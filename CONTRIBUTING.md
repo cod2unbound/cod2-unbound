@@ -22,6 +22,13 @@ Apply verified fixes to shared engine code on every affected platform.
   not x87 extended precision. Preserve fixed-width disk/wire records and
   handle/bytecode offsets; widening every integer is not an LP64 fix.
 
+Use a value test such as `#if COD2_APPLE_SDK` for a switch that is defined
+as either 0 or 1. Reserve a presence test for a switch whose build contract
+omits the definition when disabled. Run `python3 tests/fixes13/legacy.py
+--base main` to check for new inactive-branch differences. This comparison
+also reports edits that exactly restore upstream source. Run the same
+command with `--base 410342a` to see all remaining inactive-branch differences.
+
 Verify behavior against actual commands, code and the original reference.
 Use reference implementations and retail behavior to check changes. The author
 of the published cod2engine repository gave CoD2 Unbound [project-specific permission](https://github.com/nawaftahir/cod2engine/issues/1#issuecomment-7019327494)
@@ -71,7 +78,7 @@ Run the launcher capture suite when the change affects the Mac launcher.
 The x86 byte-for-byte comparison (`tools/ci/compare-x86.sh`) is not a
 required check. It defines `__cdecl` and `__stdcall` away for both builds,
 but upstream `410342a` still fails to compile in seven files with GCC 14 on
-Linux, so it never links, and this tree's 32-bit objects still differ from it.
+Linux, so it never links.
 To run it on a Mac, use Docker with `--platform linux/amd64`, an `ubuntu:24.04`
 image with the packages from the `x86-reference` job in
 `.github/workflows/ci.yml`, and `bash tools/ci/compare-x86.sh` inside it; see
