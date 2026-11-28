@@ -136,7 +136,7 @@ class UtmTransport:
 
 class Kit:
     def __init__(self, transport, name, output, game_path, arm_rehearsal, online=False, graphics_label="Default",
-                 internet_play=False, stage_parent=None, profile_name=None, cool_down=False):
+                 internet_play=False, stage_parent=None, profile_name=None, cool_down=False, allow_busy_pc=False):
         self.transport = transport
         self.name = name
         self.output = output
@@ -149,6 +149,7 @@ class Kit:
         self.stage_parent = stage_parent
         self.profile_name = profile_name
         self.cool_down = cool_down
+        self.allow_busy_pc = allow_busy_pc
         if internet_play and (not online or self.arm_rehearsal or
                               getattr(transport, "host", "") in ("localhost", "127.0.0.1", "::1")):
             raise ValueError("Internet play requires an online physical laptop run.")
@@ -223,6 +224,8 @@ class Kit:
         if operation == "queue":
             if self.cool_down:
                 args += " -CoolDown"
+            if self.allow_busy_pc:
+                args += " -AllowBusyPC"
             args += f" -GraphicsLabel {powershell_literal(self.graphics_label)}"
             args += f" -DriverUtc {powershell_literal(datetime.now(timezone.utc).isoformat())}"
         return self.exec("& (Join-Path $stage 'CoD2-Unbound-Windows-Kit\\Remote-Kit.ps1') -Stage $stage" + args)
@@ -374,6 +377,7 @@ def main():
     parser.add_argument("--game-path")
     parser.add_argument("--graphics-label", choices=("Default", "Intel", "Radeon"), default="Default")
     parser.add_argument("--cool-down", action="store_true", help="allow two idle minutes between local engine runs")
+    parser.add_argument("--allow-busy-pc", action="store_true", help="run launcher checks even if the PC is busy")
     parser.add_argument("--pack-only", action="store_true")
     parser.add_argument("--steps", type=int, default=0, help="pause after pulling this many steps")
     args = parser.parse_args()
@@ -410,7 +414,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     driver = Kit(transport, f"CoD2-Kit-{args.run}", args.output.resolve(), args.game_path,
                  args.arm_rehearsal, args.online, args.graphics_label, args.internet_play,
-                 args.stage_parent, args.profile_name, cool_down=args.cool_down)
+                 args.stage_parent, args.profile_name, cool_down=args.cool_down, allow_busy_pc=args.allow_busy_pc)
     driver.deploy(args.kit.resolve(), digest)
     driver.run(args.steps)
 

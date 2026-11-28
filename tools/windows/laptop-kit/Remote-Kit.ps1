@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 param([string]$Stage, [string]$Operation, [string]$Step, [string]$Answer, [string]$GamePath,
     [string]$Sid, [switch]$ArmRehearsal, [switch]$Online, [switch]$InternetPlay,
-    [string]$ProfileName, [switch]$CoolDown,
+    [string]$ProfileName, [switch]$CoolDown, [switch]$AllowBusyPC,
     [ValidateSet('Default','Intel','Radeon')][string]$GraphicsLabel = 'Default', [string]$DriverUtc)
 $ErrorActionPreference = 'Stop'
 $kit = Join-Path $Stage 'CoD2-Unbound-Windows-Kit'
@@ -67,7 +67,7 @@ if ($Operation -eq 'queue') {
     $definition.Settings.StopIfGoingOnBatteries = $false
     @{ Step=$Step; Answer=$Answer; GamePath=$GamePath; ArmRehearsal=$ArmRehearsal.IsPresent; Online=$Online.IsPresent
         GraphicsLabel=$GraphicsLabel; DriverUtc=$DriverUtc; InternetPlay=$InternetPlay.IsPresent; ProfileName=$ProfileName
-        CoolDown=$CoolDown.IsPresent } |
+        CoolDown=$CoolDown.IsPresent; AllowBusyPC=$AllowBusyPC.IsPresent } |
         ConvertTo-Json -Compress | Set-Content -LiteralPath $reply -Encoding UTF8
     $workerLog = Join-Path $Stage 'worker-error.txt'
     if (Test-Path -LiteralPath $workerLog) { Remove-Item -LiteralPath $workerLog }
@@ -84,7 +84,7 @@ if ($Operation -eq 'worker') {
     try {
         & $runner -RunId $runName -Mode Step -ExpectedStep $request.Step -Answer $request.Answer -GamePath $request.GamePath `
             -GraphicsLabel $request.GraphicsLabel -DriverUtc $request.DriverUtc -InternetPlay:([bool]$request.InternetPlay) `
-            -ProfileName $request.ProfileName
+            -ProfileName $request.ProfileName -AllowBusyPC:([bool]$request.AllowBusyPC)
     } catch {
         $workerLog = Join-Path $Stage 'worker-error.txt'
         [IO.File]::WriteAllText($workerLog, $_.Exception.Message)

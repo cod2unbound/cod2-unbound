@@ -30,6 +30,12 @@
    Use the same command and run name to pick up after an interruption.
    Use your usual account. The offline kit installs **CoD2 Unbound Test**
    alongside your regular copy.
+
+   Preflight and launcher receipts record free physical memory and processor
+   load over ten seconds. Launcher checks are skipped if preflight or the
+   check's own sample finds less than 15% free memory or more than 50% load.
+   Start a new run once the PC is idle to repeat skipped checks. To continue
+   deliberately on a busy PC, add `-AllowBusyPC` (Mac driver `--allow-busy-pc`).
 2. **Let the Mac drive.** On Windows 10, open Windows PowerShell as
    administrator for these three OpenSSH Server commands. Read and answer
    any Windows approval prompts yourself.

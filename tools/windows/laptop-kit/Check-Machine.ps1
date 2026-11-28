@@ -14,6 +14,33 @@ function Test-KitFiles {
     'All kit checksums matched.' | Set-Content -LiteralPath (Join-Path $Results 'kit-checksums.txt')
 }
 
+function Get-KitComputerLoad {
+    $memory = Get-CimInstance Win32_OperatingSystem -Property FreePhysicalMemory,TotalVisibleMemorySize -OperationTimeoutSec 6
+    $cpu = @{
+        ClassName = 'Win32_PerfRawData_Counters_ProcessorInformation'
+        Filter = "Name='_Total'"
+        Property = 'PercentProcessorTime','Timestamp_Sys100NS'
+        OperationTimeoutSec = 6
+    }
+    $first = Get-CimInstance @cpu
+    Start-Sleep -Seconds 10
+    $last = Get-CimInstance @cpu
+    $interval = [double]$last.Timestamp_Sys100NS - [double]$first.Timestamp_Sys100NS
+    if (-not $first -or -not $last -or $interval -le 0 -or $memory.TotalVisibleMemorySize -le 0) {
+        throw 'Windows did not return an aggregate memory and processor sample.'
+    }
+    # PERF_100NSEC_TIMER_INV reports idle time, so take its complement.
+    $idle = [double]$last.PercentProcessorTime - [double]$first.PercentProcessorTime
+    $processor = [math]::Min(100, [math]::Max(0, 100 * (1 - $idle / $interval)))
+    $free = 100 * $memory.FreePhysicalMemory / $memory.TotalVisibleMemorySize
+    [ordered]@{
+        FreePhysicalMemoryMB = [math]::Round($memory.FreePhysicalMemory / 1KB)
+        FreePhysicalMemoryPercent = [math]::Round($free, 2)
+        ProcessorLoadPercent = [math]::Round($processor, 2)
+        Busy = $free -lt 15 -or $processor -gt 50
+    }
+}
+
 function Save-KitPreflightComputer {
     $version = Get-KitWindowsVersion
     $now = [DateTimeOffset]::UtcNow

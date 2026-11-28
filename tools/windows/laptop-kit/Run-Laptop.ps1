@@ -9,7 +9,8 @@ param(
     [ValidateSet('Default','Intel','Radeon')][string]$GraphicsLabel = 'Default',
     [string]$DriverUtc,
     [ValidatePattern('^[a-zA-Z0-9_-]{0,48}$')][string]$ProfileName,
-    [switch]$InternetPlay
+    [switch]$InternetPlay,
+    [switch]$AllowBusyPC
 )
 
 . (Join-Path $PSScriptRoot 'Common.ps1')
@@ -68,14 +69,15 @@ function Get-KitStatus {
     return [ordered]@{ Done = $true }
 }
 
-function Save-KitReceipt($Step, [string]$Status, [string]$Detail, [int]$Seconds) {
+function Save-KitReceipt($Step, [string]$Status, [string]$Detail, [int]$Seconds, $ComputerLoad) {
     $Detail = (Protect-KitText $Detail) -replace '[\r\n]+',' '
     $line = "$Status - $($Step.Title)"
     if ($Detail) { $line += ". $Detail" }
     if ($script:KitFrameLines.Count) { $line += '. ' + ($script:KitFrameLines -join ' | ') }
     $temporary = Join-Path $Results 'result.tmp'
-    [ordered]@{ Id=$Step.Id; Status=$Status; Line=$line; Seconds=$Seconds } |
-        ConvertTo-Json -Compress | Set-Content -LiteralPath $temporary -Encoding UTF8
+    $result = [ordered]@{ Id=$Step.Id; Status=$Status; Line=$line; Seconds=$Seconds }
+    if ($null -ne $ComputerLoad) { $result.ComputerLoad = $ComputerLoad }
+    $result | ConvertTo-Json -Compress | Set-Content -LiteralPath $temporary -Encoding UTF8
     [IO.File]::Move($temporary, (Join-Path $Results 'result.json'))
     Write-Host $line
 }
@@ -88,6 +90,7 @@ function Invoke-LaptopStep($Step, [string]$Reply) {
     $script:KitFrameLines = @()
     $env:COD2_FRAME_TRACE_FILE = $null
     $watch = [Diagnostics.Stopwatch]::StartNew()
+    $computerLoad = $null
     if ($skip = Get-KitUpdateSkip $Step.Id) {
         Save-KitReceipt $Step 'SKIP' $skip 0
         return
@@ -100,19 +103,35 @@ function Invoke-LaptopStep($Step, [string]$Reply) {
             return
         }
     }
-    if ($Step.Consent -and $Reply -cne 'YES') {
-        Save-KitReceipt $Step 'SKIP' 'No permission given' 0
-        return
-    }
-    if ($Step.Prompt -and -not $Step.Consent) {
-        if ([string]::IsNullOrWhiteSpace($Reply) -or $Reply -ieq 'skip') {
-            Save-KitReceipt $Step 'SKIP' 'No observation recorded' 0
-        } else {
-            Save-KitReceipt $Step 'NOTE' $Reply 0
-        }
-        return
-    }
     try {
+        if ($Step.Id -eq 'preflight' -or $Step.Id -like 'launcher*') {
+            $computerLoad = Get-KitComputerLoad
+            $busyMessage = 'This PC is busy. The check requires at least 15% free physical memory and at most 50% processor load over ten seconds.'
+            if ($Step.Id -eq 'preflight') {
+                if ($computerLoad.Busy) { Write-Warning $busyMessage }
+            } else {
+                $preflight = Get-Content -LiteralPath (Join-Path $RunResults 'preflight\result.json') -Raw | ConvertFrom-Json
+                if (($computerLoad.Busy -or $preflight.ComputerLoad.Busy) -and -not $AllowBusyPC) {
+                    Save-KitReceipt $Step 'SKIP' "$busyMessage Pass -AllowBusyPC to run anyway." 0 $computerLoad
+                    return
+                }
+            }
+            # Keep the wait for the machine sample out of the step's action timing.
+            $watch.Restart()
+        }
+        if ($Mode -eq 'Run' -and $Step.Prompt) { $Reply = Read-Host $Step.Prompt }
+        if ($Step.Consent -and $Reply -cne 'YES') {
+            Save-KitReceipt $Step 'SKIP' 'No permission given' 0 $computerLoad
+            return
+        }
+        if ($Step.Prompt -and -not $Step.Consent) {
+            if ([string]::IsNullOrWhiteSpace($Reply) -or $Reply -ieq 'skip') {
+                Save-KitReceipt $Step 'SKIP' 'No observation recorded' 0 $computerLoad
+            } else {
+                Save-KitReceipt $Step 'NOTE' $Reply 0 $computerLoad
+            }
+            return
+        }
         if (Test-Path -LiteralPath $GamePathFile) {
             $GamePath = [IO.File]::ReadAllText($GamePathFile)
         }
@@ -126,7 +145,8 @@ function Invoke-LaptopStep($Step, [string]$Reply) {
         [IO.File]::WriteAllText($receipt, [DateTime]::UtcNow.ToString('o'))
         & $Step.Action $Step | Out-Null
         if ($script:KitExternalLookup) { throw "External engine lookup: $script:KitExternalLookup" }
-        Save-KitReceipt $Step 'PASS' '' ([int]$watch.Elapsed.TotalSeconds)
+        $detail = if ($Step.Id -eq 'preflight' -and $computerLoad.Busy) { $busyMessage } else { '' }
+        Save-KitReceipt $Step 'PASS' $detail ([int]$watch.Elapsed.TotalSeconds) $computerLoad
     } catch {
         $status = if ($_.Exception -is [NotSupportedException]) { 'SKIP' } else { 'FAIL' }
         $detail = $_.Exception.Message
@@ -134,7 +154,7 @@ function Invoke-LaptopStep($Step, [string]$Reply) {
             $status = 'FAIL'
             $detail += " External engine lookup: $script:KitExternalLookup"
         }
-        Save-KitReceipt $Step $status $detail ([int]$watch.Elapsed.TotalSeconds)
+        Save-KitReceipt $Step $status $detail ([int]$watch.Elapsed.TotalSeconds) $computerLoad
     }
 }
 
@@ -192,9 +212,6 @@ try {
                 if ($Mode -eq 'Step') { return }
                 continue
             }
-        }
-        if ($Mode -eq 'Run' -and $next.Prompt) {
-            $Answer = Read-Host $next.Prompt
         }
         Invoke-LaptopStep ($Steps | Where-Object Id -eq $next.Id) $Answer
     } while ($Mode -eq 'Run')

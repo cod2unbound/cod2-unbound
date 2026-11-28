@@ -5,12 +5,13 @@ param(
     [string]$RetailPath,
     [string]$RunId = 'laptop',
     [ValidateSet('Default','Intel','Radeon')][string]$GraphicsLabel = 'Default',
+    [Parameter(ParameterSetName = 'Essential')][switch]$AllowBusyPC,
     [Parameter(ParameterSetName = 'Extras', Mandatory)][switch]$Extras,
     [Parameter(ParameterSetName = 'Lan', Mandatory)][switch]$LanOnly
 )
 
 if (-not ($Extras -or $LanOnly)) {
-    & (Join-Path $PSScriptRoot 'Run-Laptop.ps1') -GamePath $GamePath -RunId $RunId -GraphicsLabel $GraphicsLabel
+    & (Join-Path $PSScriptRoot 'Run-Laptop.ps1') -GamePath $GamePath -RunId $RunId -GraphicsLabel $GraphicsLabel -AllowBusyPC:$AllowBusyPC
     return
 }
 
