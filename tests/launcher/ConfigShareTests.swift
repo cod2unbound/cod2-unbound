@@ -49,6 +49,7 @@ struct ConfigShareTests {
     static func main() async {
         do {
             try await cleaning()
+            try await checkedConfigOutputs()
             try await tenLineRule()
             serviceRules()
             names()
@@ -64,6 +65,35 @@ struct ConfigShareTests {
         }
     }
 
+    @MainActor static func checkedConfigOutputs() async throws {
+        let source = "password \"sample-é\"; seta snaps \"99\"\r\nbind F8 \"say unfinished\r\n"
+        let original = try ConfigDocument.encode(source)
+        let fixed = try ConfigDocument.encode(source.replacingOccurrences(of: "; seta snaps \"99\"", with: ";seta snaps \"30\""))
+        let report = try await ConfigChecker.check(original, dialect: .stock, ruleset: nil, catalog: catalog().catalog, rules: nil)
+        let checker = ConfigCheckerModel(studio: ConfigStudioModel(session: nil, dialect: .stock))
+        checker.preview(report, source: .init(name: "checked.cfg", origin: "test"))
+        let clipboard = NSPasteboard.withUniqueName()
+        defer { clipboard.releaseGlobally() }
+        func copiedBytes() throws -> Data {
+            checker.copyCleaned(to: clipboard)
+            guard let text = clipboard.string(forType: .string) else { return Data() }
+            return try ConfigDocument.encode(text)
+        }
+        require(try copiedBytes() == original, "Copy Config preserves the original bytes")
+        let fix = report.findings.first { $0.line == 1 && $0.fix != nil }!
+        checker.fix(fix)
+        require(!checker.lines[0].text.contains("sample-") && checker.lines[0].text.contains("••••••••"), "the fixed checker preview hides the password")
+        require(try copiedBytes() == fixed, "Copy Cleaned Config changes only the selected value")
+        let write = checker.prepareExport()
+        let target = folder.appendingPathComponent("checked-export.cfg")
+        try write(target)
+        require(try Data(contentsOf: target) == fixed, "Export writes the password and unreadable line byte for byte")
+        var loadout: (name: String, data: Data)?
+        checker.save = { loadout = ($0, $1) }
+        checker.saveAsLoadout()
+        require(loadout?.name == "checked" && loadout?.data == fixed, "Save as Loadout passes the exact fixed bytes to review")
+        print("PASS: checker Copy Config, Export, and Save as Loadout preserve private config bytes")
+    }
     #endif
 
     static func cleaning() async throws {
@@ -104,6 +134,12 @@ struct ConfigShareTests {
         let clean = try await ConfigClean.clean(Data(loadout.utf8), catalog: try catalog())
         require(clean.bytes == prepared.bytes && clean.comments == 1 && clean.leftOut.count == 6, "Share sends exactly what ConfigClean keeps here")
         print("PASS: cleaning keeps \(prepared.lines) lines and leaves out \(prepared.leftOut.count) with reasons")
+
+        let credentialText = loadout + "\npassword audit-direct; seta password \"audit-assigned\"\nbind F10 \"password audit-nested\"\n"
+        let credentials = try await ConfigShare.prepare(Data(credentialText.utf8), catalog: try catalog())
+        let request = ConfigShare.requestBody(credentials, name: "Test", dialect: .stock, app: "0.4.0")
+        require(!request.config.contains("audit-") && !credentials.leftOut.contains { $0.shown.contains("audit-") },
+                "direct, assigned and nested credentials are excluded from the payload and masked in Share Preview")
 
         // What the game loads: the config, then the advanced binds' companion file.
         let read = ConfigProfileRead(profile: .init(id: "Main", displayName: "Main", isActive: true),

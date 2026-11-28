@@ -11,7 +11,7 @@ enum ConfigImportRisk: String, Sendable {
         case .unknownForwardedCommand: return "Unknown command; the game may send it to the server"
         case .unknownSetting: return "Creates a helper variable or a setting we cannot verify"
         case .inertName: return "Has no effect in CoD2"
-        case .credential: return "Contains a password, key or login credential"
+        case .credential: return "Contains a password, key or login"
         case .filesystemPath: return "Contains a filesystem path"
         case .protectedSetting: return "Protected by the game; cannot be imported as a setting"
         case .connect: return "Joins or leaves a server you did not choose"
@@ -163,7 +163,7 @@ struct ConfigImportSafety: Sendable {
                 var assessment = assess(command, document: file.document, location: location,
                                         files: files, graph: graph, stack: [], budget: &budget, previewStoredRoot: true)
                 if invalidBundle || graph.limited { assessment.add(.limit, level: .blocked, importable: false) }
-                let details = assessment.reasons.contains(.credential) ? "[credential-bearing command removed]" : ConfigDocument.text(file.document.serialized().subdata(in: command.range))
+                let details = assessment.reasons.contains(.credential) ? "[Password, key or login hidden]" : ConfigDocument.text(file.document.serialized().subdata(in: command.range))
                 candidates.append(.init(location: location, command: command, classification: assessment.level,
                                         importable: assessment.importable, reasons: assessment.reasons,
                                         effects: assessment.effects, dependencies: assessment.dependencies, details: details))
@@ -208,6 +208,7 @@ struct ConfigImportSafety: Sendable {
         if let assignment {
             assessSetting(assignment.name, value: assignment.value, dialect: dialect,
                           archived: graph.archivedNames.contains(assignment.name), into: &result)
+            if graph.credentialSources.contains(assignment.name) { result.add(.credential, level: .blocked, importable: false) }
             if ["sets", "setu"].contains(name) { result.add(.network) }
             if graph.referenced.contains(assignment.name) || ConfigImportScript.looksExecutable(assignment.value, dialect: dialect) {
                 result.add(.script)
@@ -374,7 +375,7 @@ struct ConfigImportSafety: Sendable {
             var child = assess(command, document: document, location: childLocation, files: files,
                                graph: graph, stack: stack + (label?.hasPrefix("bind:") == true ? [label!] : []),
                                budget: &budget, detectCycles: detectCycles)
-            let details = child.reasons.contains(.credential) ? "[credential-bearing command removed]" : ConfigDocument.text(data.subdata(in: command.range))
+            let details = child.reasons.contains(.credential) ? "[Password, key or login hidden]" : ConfigDocument.text(data.subdata(in: command.range))
             child.effects.insert(.init(location: childLocation, command: command, classification: child.level,
                                        reasons: child.reasons, details: details), at: 0)
             result.merge(child)
@@ -425,10 +426,19 @@ struct ConfigImportSafety: Sendable {
         if ["activeaction", "com_writeconfig", "cl_avidemo", "developer", "developer_script", "logfile", "g_log", "r_logfile"].contains(name) { result.add(.sideEffect) }
     }
 
-    private static func credentialName(_ name: String) -> Bool {
+    static func credentialName(_ name: String) -> Bool {
         name.contains("password") || name.contains("passwd") || name.contains("cdkey") || name.contains("cd_key")
             || name.contains("token") || name.contains("secret") || name.hasPrefix("cl_hwid")
             || ["match_login", "codkey", "auth", "apikey", "api_key"].contains(name)
+    }
+    /// Only syntactic command names and credential setting names may precede the mask.
+    static func credentialPreview(_ tokens: [String], mask: String) -> String {
+        guard let verb = tokens.first?.lowercased(), ConfigDocument.validName(verb) else { return mask }
+        if ["set", "seta", "sets", "setu"].contains(verb), let name = tokens.dropFirst().first,
+           ConfigDocument.validName(name), credentialName(name.lowercased()) {
+            return "\(verb) \(name) \(mask)"
+        }
+        return "\(verb) \(mask)"
     }
     static func credentialURLParameter(_ name: String) -> Bool {
         let name = name.lowercased()
@@ -464,6 +474,7 @@ struct ConfigImportSafety: Sendable {
         var values: [String: Set<Data>] = [:]
         var origins: [String: [ConfigImportLocation]] = [:]
         var referenced = Set<String>()
+        var credentialSources = Set<String>()
         var archivedNames = Set<String>()
         var copies: [(String, String)] = []
         var visited = Set<Data>()
@@ -504,6 +515,9 @@ struct ConfigImportSafety: Sendable {
             for _ in 0..<32 {
                 var changed = false
                 for (dest, source) in copies {
+                    if ConfigImportSafety.credentialName(dest) || credentialSources.contains(dest) {
+                        if credentialSources.insert(source).inserted { changed = true }
+                    }
                     let before = values[dest, default: []].count
                     values[dest, default: []].formUnion(values[source] ?? [])
                     changed = changed || values[dest, default: []].count != before

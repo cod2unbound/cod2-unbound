@@ -768,9 +768,17 @@ enum CrashReporting {
         result = result.components(separatedBy: "\n").filter { line in
             let range = NSRange(line.startIndex..., in: line)
             return commandKey?.firstMatch(in: line, range: range) == nil && commandText?.firstMatch(in: line, range: range) == nil
+                && !carriesConnectionDetails(line)
         }.joined(separator: "\n")
         guard !containsKey(result) else { throw .key }
         return result
+    }
+    static func carriesConnectionDetails(_ line: String) -> Bool {
+        let plain = QuakeColors.plain(line).lowercased()
+        // showpackets can echo an authorization packet containing a key without its checksum.
+        let sensitive = ["password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
+                         "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"]
+        return sensitive.contains(where: plain.contains)
     }
     /// Twenty key characters, together or in the game's groups of four, that pass the game's key checksum.
     static func containsKey(_ text: String) -> Bool {
@@ -1216,7 +1224,7 @@ struct GameSettings: Codable, Sendable, Equatable {
             guard let pair, name.range(of: "^[A-Za-z_][A-Za-z0-9_]{0,63}$", options: .regularExpression) != nil,
                   !["r_mode", "fs_basepath", "fs_homepath", "password", "cl_cdkey", "cdkey", "dpi", "r_renderer", "r_renderscale", "r_metalfx", "r_hdr", "cl_matchsummaries"].contains(name.lowercased()),
                   !name.lowercased().contains("password"), !name.lowercased().contains("codkey") else {
-                throw LauncherError(message: "Advanced options use one “dvar value” per line. Paths, credentials and the renderer’s settings are managed separately.")
+                throw LauncherError(message: "Advanced options use one “dvar value” per line. Paths, passwords and the renderer’s settings are managed separately.")
             }
             let value = pair.1
             guard Self.safeValue(value) else { throw LauncherError(message: "Dvar values cannot contain quotes, separators or control characters.") }
@@ -1437,10 +1445,7 @@ final class GameSessionLog: @unchecked Sendable {
         }
     }
     static func filtered(_ line: String, secrets: Set<String> = []) -> String {
-        let plain = QuakeColors.plain(line).lowercased()
-        // showpackets can echo an authorization packet containing a key without its checksum.
-        let sensitive = ["password", "passwd", "cdkey", "codkey", "cd key", "cd-key", "rcon", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"]
-        if sensitive.contains(where: plain.contains) || secrets.contains(where: line.contains) || CrashReporting.containsKey(line) {
+        if CrashReporting.carriesConnectionDetails(line) || secrets.contains(where: line.contains) || CrashReporting.containsKey(line) {
             return "[Private connection or key details omitted]"
         }
         return (try? CrashReporting.redact(line)) ?? "[Private details omitted]"

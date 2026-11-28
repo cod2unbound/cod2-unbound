@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include "cod2x_native_shaders.h"
 #include "macos_home_adopt.h"
+#include "../headers/cod2_platform.h"
 
 static NSString *Cod2xAppHome(void)
 {
@@ -101,14 +102,39 @@ static void Cod2xGameDataAlert(void)
         [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/cod2unbound/cod2-unbound#game-data"]];
 }
 
-static NSString *Cod2xDataInFolder(NSString *folder)
+#define COD2_GAME_DATA_SUBFOLDERS @[@"", @"Contents/Resources", @"Contents", @"Call of Duty 2.app/Contents/Resources"]
+
+#if COD2_APPLE_SDK
+static BOOL Cod2xSteamDownloadUnfinished(NSString *folder)
 {
-    for (NSString *relative in @[@"", @"Contents/Resources", @"Contents", @"Call of Duty 2.app/Contents/Resources"] ) {
+    if (!folder.length) return NO;
+    for (NSString *relative in COD2_GAME_DATA_SUBFOLDERS) {
+        NSString *path = relative.length ? [folder stringByAppendingPathComponent:relative] : folder;
+        struct stat marker;
+        if (lstat([path stringByAppendingPathComponent:@".DepotDownloader"].fileSystemRepresentation, &marker) == 0) return YES;
+    }
+    return NO;
+}
+
+static NSString *Cod2xDataArchivesInFolder(NSString *folder)
+#else
+static NSString *Cod2xDataInFolder(NSString *folder)
+#endif
+{
+    for (NSString *relative in COD2_GAME_DATA_SUBFOLDERS ) {
         NSString *path = relative.length ? [folder stringByAppendingPathComponent:relative] : folder;
         if (Cod2xGameDirectoryValid(path)) return path;
     }
     return nil;
 }
+#undef COD2_GAME_DATA_SUBFOLDERS
+
+#if COD2_APPLE_SDK
+static NSString *Cod2xDataInFolder(NSString *folder)
+{
+    return Cod2xSteamDownloadUnfinished(folder) ? nil : Cod2xDataArchivesInFolder(folder);
+}
+#endif
 
 static NSString *Cod2xGameDirectory(NSBundle *bundle)
 {

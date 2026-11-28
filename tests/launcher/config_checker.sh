@@ -10,4 +10,4 @@ taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc \
     "$root/launcher/ConfigCatalog.swift" "$root/launcher/ConfigImportCatalogAdapter.swift" "$root/launcher/ConfigRules.swift" \
     "$root/launcher/ConfigChecker.swift" "$root/tests/launcher/ConfigCheckerTests.swift" \
     -o "$scratch/ConfigCheckerTests"
-"$scratch/ConfigCheckerTests" "$root/launcher/Resources"
+"$scratch/ConfigCheckerTests" "$root/launcher/Resources" "$@"

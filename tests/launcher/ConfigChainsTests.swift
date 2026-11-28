@@ -155,6 +155,11 @@ import Foundation
         try ConfigChains.exportWindows(read: read, to: target, home: store.homeURL)
         require(try Data(contentsOf: target) == export, "export file exact")
         require(try store.read(id: "Main").version == read.version, "export does not mutate loadout")
+        let privateBytes = Data("seta password \"audit-export-fixture\"\r\n".utf8)
+        let privateRead = try store.create(id: "Private", displayName: "Private",
+            document: ConfigDocument(data: privateBytes, dialect: .cod2x))
+        try ConfigChains.exportWindows(read: privateRead, to: target, home: store.homeURL)
+        require(try Data(contentsOf: target) == privateBytes, "Windows export preserves the password line byte for byte")
         let copy = try store.duplicate(id: "Main", as: "Copy", displayName: "Copy", expected: read.version)
         require(try ConfigChains.ownedChains(read: copy) == chains && copy.version.chain == edit.script, "copied chain still resolves")
         rejects("export into active home") { try ConfigChains.exportWindows(read: read, to: store.homeURL.appendingPathComponent("main/exports.cfg"), home: store.homeURL) }

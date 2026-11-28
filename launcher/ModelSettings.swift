@@ -344,7 +344,8 @@ extension KeyStore {
     }
     func useGameData(_ url: URL) {
         guard let valid = LauncherFindData(url.path) else {
-            dataChangeError = "“\(url.lastPathComponent)” is incomplete, so the game still uses \(dataPathDisplay.isEmpty ? "no folder" : dataPathDisplay). Choose the folder whose main folder has all 16 game archives."
+            dataChangeError = Self.steamDownloadUnfinished(url.path) ? Self.steamUnfinishedMessage
+                : "“\(url.lastPathComponent)” is incomplete, so the game still uses \(dataPathDisplay.isEmpty ? "no folder" : dataPathDisplay). Choose the folder whose main folder has all 16 game archives."
             recordUsage(.errorShown(.badGameData))
             return
         }

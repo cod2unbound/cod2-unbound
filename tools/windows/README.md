@@ -44,6 +44,11 @@ libcurl once per architecture. Set `COD2_WINDOWS_JOBS` to change Ninja's paralle
 from the default of three. Both scripts accept a locally built image name via
 `COD2_WINDOWS_IMAGE`. Use `COD2_WINDOWS_OUTPUT` to choose a different absolute evidence directory.
 
+For 32-bit, use `cmake/toolchain-mingw32.cmake`. You can share a
+`COD2_CURL_DIR` cache between builds. Each curl version and MinGW target has
+its own entry, for example `curl-8.14.1-x86_64-w64-mingw32`. The matrix keeps
+its dependency cache under `output/r05/builds/matrix/deps/` by default.
+
 Each target directory under `output/r05/builds/matrix/` contains the executable,
 `configure.log`, `build.log`, `pe-header.txt` and `imports.txt`. The build checks
 the PE architecture and looks for the system Direct3D 9 entry point on the

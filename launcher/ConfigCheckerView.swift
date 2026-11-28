@@ -177,10 +177,14 @@ import UniformTypeIdentifiers
         studio.announce(summary.title + ". " + summary.detail)
     }
     func undo() { applied = []; studio.announce("Put every line back.") }
-    func copyCleaned() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(ConfigDocument.text(cleaned), forType: .string)
+    func copyCleaned(to pasteboard: NSPasteboard = .general) {
+        pasteboard.clearContents()
+        pasteboard.setString(ConfigDocument.text(cleaned), forType: .string)
         notify(applied.isEmpty ? "Copied the config." : "Copied the config with your fixes.")
+    }
+    func prepareExport() -> (URL) throws -> Void {
+        let data = cleaned
+        return { url in try data.write(to: url, options: .atomic) }
     }
     func export(in window: NSWindow? = NSApp?.keyWindow) {
         let panel = NSSavePanel()
@@ -188,16 +192,16 @@ import UniformTypeIdentifiers
         panel.nameFieldStringValue = name.hasSuffix(".cfg") ? name : "config.cfg"
         panel.allowedContentTypes = [UTType(filenameExtension: "cfg")].compactMap { $0 }
         panel.message = "Save the config with your fixes as a new file. The one you checked stays as it is."
-        let data = cleaned
-        let write: (URL) -> Void = { [weak self] url in
-            do { try data.write(to: url, options: .atomic) } catch { self?.notify("Couldn’t save the file. \(error.localizedDescription)") }
+        let write = prepareExport()
+        let save: (URL) -> Void = { [weak self] url in
+            do { try write(url) } catch { self?.notify("Couldn’t save the file. \(error.localizedDescription)") }
         }
         if let window, window.isVisible, window.attachedSheet == nil {
             panel.beginSheetModal(for: window) { response in
                 guard response == .OK, let url = panel.url else { return }
-                MainActor.assumeIsolated { write(url) }
+                MainActor.assumeIsolated { save(url) }
             }
-        } else if panel.runModal() == .OK, let url = panel.url { write(url) }
+        } else if panel.runModal() == .OK, let url = panel.url { save(url) }
     }
     func saveAsLoadout() {
         let name = (source?.name ?? "Checked config").replacingOccurrences(of: ".cfg", with: "")
