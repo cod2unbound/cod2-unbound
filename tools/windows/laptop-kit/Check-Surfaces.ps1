@@ -380,6 +380,16 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
                 if (-not $hostedProcess) { throw 'The Hosting picture check could not verify its own server process.' }
                 Invoke-KitHostingExport $app (New-Folder (Join-Path $Private 'export'))
                 Invoke-KitControl $app 'Stop server' -Name
+                # A shell refresh can discard the first request. Retry only while the same room is still running.
+                if (!$hostedProcess.WaitForExit(5500) -and
+                    ((Request-KitServer $room.Port 'getstatus Kit') -match 'Kit Export')) {
+                    $stop = Find-KitControl $app 'Stop server' -Name
+                    if ($stop -and !$hostedProcess.HasExited) {
+                        $stop.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+                        'The test room still responded after the first Stop server request. Sent Stop server again.' |
+                            Set-Content -LiteralPath (Join-Path $Results 'hosting-stop-retry.txt')
+                    }
+                }
                 Wait-KitCondition {
                     $hostedProcess.HasExited -and !(Find-KitControl $app 'Stop server' -Name)
                 } 20 'the Hosting room to stop and its dashboard to close' | Out-Null
