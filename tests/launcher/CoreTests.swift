@@ -280,6 +280,9 @@ import Foundation
         let users = try CrashReporting.redact("dyld /Users/sam/a\n/Users/sam", home: "/Elsewhere/sam")
         let elsewhere = try CrashReporting.redact("in /Elsewhere/sam/game", home: "/Elsewhere/sam")
         precondition(users == "dyld ~/a\n~" && elsewhere == "in ~/game", "any /Users name, and a home outside /Users")
+        let credentialLines = "Reason: test\npassword audit-one; seta rconpassword \"audit-two\"\nbind F9 \"rcon login audit-three\""
+        let credentialReport = try CrashReporting.redact(credentialLines)
+        precondition(credentialReport == "Reason: test", "problem reports drop credential lines")
         for key in ["0000-0000-0000-0000-86D3", "0000 0000 0000 0000 86d3", "key 000000000000000086D3.", "codkey=whatever"] {
             do { _ = try CrashReporting.redact("crash : x\n" + key, home: "/Users/a"); preconditionFailure(key) } catch { precondition(error == .key, key) }
         }

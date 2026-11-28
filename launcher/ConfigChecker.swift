@@ -27,6 +27,7 @@ struct ConfigCheckLine: Identifiable, Equatable, Sendable {
     let range: Range<Int>
     /// Safe to show: a password is replaced by dots.
     let text: String
+    let redactions: [Range<Int>: String]
 }
 
 /// One line as the page shows it after some fixes were applied.
@@ -70,7 +71,9 @@ struct ConfigCheckReport: Sendable {
         var output = Data()
         for line in lines {
             let end = min(line.range.upperBound + 1, bytes.count)
-            guard let here = fixes[line.id] else { output.append(bytes.subdata(in: line.range.lowerBound..<end)); continue }
+            guard let here = fixes[line.id] else {
+                output.append(bytes.subdata(in: line.range.lowerBound..<end)); continue
+            }
             let content = edited(line, here)
             if Self.blank(content) { continue }
             output.append(contentsOf: content); output.append(bytes.subdata(in: line.range.upperBound..<end))
@@ -91,8 +94,12 @@ struct ConfigCheckReport: Sendable {
             let content = edited(line, fixed)
             if Self.blank(content) { return ConfigCheckShownLine(id: line.id, text: line.text, mark: .removed, note: "Removed") }
             let label = fixed.count == 1 ? fixed[0].fixLabel.map { $0.hasPrefix("Set to ") ? "Changed to " + $0.dropFirst(7) : $0 == "Rename" ? "Renamed" : "Changed" } : nil
-            // A line that still holds a password after a fix beside it keeps its dots.
-            let text = here.contains { $0.title.contains("password") && !applied.contains($0.id) } ? line.text : ConfigChecker.display(Data(content))
+            var replacements = line.redactions
+            for finding in fixed where !line.redactions.keys.contains(where: { $0.overlaps(finding.range) }) {
+                if case .replace(let text) = finding.fix { replacements[finding.range] = text }
+                else { replacements[finding.range] = "" }
+            }
+            let text = ConfigChecker.display(bytes, in: line.range, replacing: replacements)
             return ConfigCheckShownLine(id: line.id, text: text, mark: .changed, note: label ?? "Changed")
         }
     }
@@ -118,8 +125,10 @@ enum ConfigChecker {
             return low + 1
         }
 
-        let candidates = ConfigImportSafety(catalog: adapter).review(bundle).candidates
+        let reviewed = ConfigImportSafety(catalog: adapter).review(bundle).candidates
+        let candidates = reviewed
             .filter { $0.location.file == bundle.entryPath && $0.location.context.isEmpty && !$0.command.tokens.isEmpty }
+        let references = referencedNames(in: candidates)
         // The last direct assignment of each setting wins; earlier ones are repeats.
         var last: [String: (offset: Int, line: Int)] = [:]
         for candidate in candidates { if let name = assignment(candidate.command)?.name.lowercased() {
@@ -127,14 +136,17 @@ enum ConfigChecker {
         } }
         let policy = ruleset.flatMap { id in rules?.ruleset(id: id).map { (id: id, title: $0.title, rules: rules?.resolvedRules(id: id) ?? []) } }
 
-        var findings: [ConfigCheckFinding] = [], secret: [Int: String] = [:]
+        var findings: [ConfigCheckFinding] = []
+        var redactions: [Int: [Range<Int>: String]] = [:]
+        let mask = "\"••••••••\""
+        var maskedLines = Set(reviewed.filter { $0.command.splitAtLimit || $0.command.tokenizationFailure != nil }
+            .map { line(of: $0.location.range.lowerBound) })
+        if let suffix = file.document.ignoredSuffixRange {
+            maskedLines.formUnion(line(of: suffix.lowerBound)...ranges.count)
+        }
         for candidate in candidates {
             let range = candidate.location.range, number = line(of: range.lowerBound)
             let reasons = Set(candidate.reasons)
-            if reasons.contains(.credential) {
-                // The line with its secret replaced by dots: the command and what it is set on stay readable.
-                secret[number] = candidate.command.tokens.prefix(2).map(\.text).joined(separator: " ") + " \"••••••••\""
-            }
             func add(_ kind: ConfigCheckFinding.Kind, _ title: String, _ detail: String, _ note: String, fix: ConfigCheckFinding.Fix? = .remove, label: String? = "Remove") {
                 findings.append(.init(id: range.lowerBound, range: range, line: number, kind: kind, title: title, detail: detail, note: note, fix: fix, fixLabel: fix == nil ? nil : label))
             }
@@ -142,21 +154,26 @@ enum ConfigChecker {
             let verb = candidate.command.tokens[0].text
             func rewritten(_ name: String, _ value: String) -> ConfigCheckFinding.Fix { .replace("\(verb) \(name) \"\(value)\"") }
 
-            if reasons.contains(.malformed) || candidate.command.tokenizationFailure != nil {
-                add(.broken, "The game can’t read this line", "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read")
+            if reasons.contains(.credential) {
+                redactions[number, default: [:]][range] = ConfigImportSafety.credentialPreview(candidate.command.tokens.map(\.text), mask: mask)
+                add(.note, "A password is stored on this line", "Anyone you share this file with would see it.", "Contains a password", fix: nil)
             } else if let set, reasons.contains(.unknownSetting) || reasons.contains(.inertName) || catalog.setting(named: set.name)?.variant(for: mode) == nil {
-                if let known = catalog.setting(named: set.name), known.variant(for: mode) == nil, !known.variants.isEmpty {
-                    add(.broken, "“\(set.name)” isn’t a setting of \(game)", "Only \(dialect == .cod2x ? "the original 1.3" : "CoD2x") has it. This line does nothing here.", "Not in \(dialect == .cod2x ? "CoD2x" : "1.3")")
+                // Assignments create dvars even when their names are absent from the game's catalogue.
+                if references.contains(set.name.lowercased()) { continue }
+                if maskedLines.contains(number) || reasons.contains(.malformed) {
+                    add(.note, "The game can’t read this setting reliably", "Review this line before editing it.", "Can’t be read", fix: nil)
+                } else if let known = catalog.setting(named: set.name), known.variant(for: mode) == nil, !known.variants.isEmpty {
+                    add(.note, "“\(set.name)” isn’t built into \(game)", "Only \(dialect == .cod2x ? "the original 1.3" : "CoD2x") has this built-in setting. A mod may still use it.", "Not in \(dialect == .cod2x ? "CoD2x" : "1.3")")
                 } else if let near = nearest(set.name, in: catalog, mode: mode) {
-                    add(.broken, "Unknown setting “\(set.name)”", "Probably \(near), which is a setting of this game. As written, the line does nothing.", "Unknown setting. Did you mean \(near)?",
+                    add(.note, "Unknown setting “\(set.name)”", "This could be a custom variable. If it’s a typo, \(near) is a setting of this game.", "Unknown setting. Did you mean \(near)?",
                         fix: rewritten(near, set.value), label: "Rename")
                 } else {
-                    add(.broken, "“\(set.name)” isn’t a Call of Duty 2 setting", "It may belong to another game or to a mod. Without that, the line does nothing.", "Not a CoD2 setting")
+                    add(.note, "“\(set.name)” isn’t a built-in Call of Duty 2 setting", "It may be a custom variable or belong to a mod.", "Unknown setting")
                 }
+            } else if maskedLines.contains(number) || reasons.contains(.malformed) {
+                add(.broken, "The game can’t read this line", "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read")
             } else if let set, let winner = last[set.name.lowercased()], winner.offset != range.lowerBound {
                 add(.different, "\(set.name) is set twice", "Line \(winner.line) sets it again and the later line wins, so this one changes nothing.", "Set again on line \(winner.line)")
-            } else if reasons.contains(.credential) {
-                add(.note, "A password is stored on this line", "Anyone you share this file with would see it.", "Contains a password")
             } else if let set, let setting = catalog.setting(named: set.name), let variant = setting.variant(for: mode) {
                 let flags = Set(variant.flagNames)
                 let number = ConfigRules.number(set.value)
@@ -194,14 +211,21 @@ enum ConfigChecker {
             }
         }
         let lines = ranges.enumerated().map { index, range in
-            ConfigCheckLine(id: index + 1, range: range, text: secret[index + 1] ?? display(bytes.subdata(in: range)))
+            let number = index + 1
+            let concealed = maskedLines.contains(number) ? [range: mask] : redactions[number] ?? [:]
+            return ConfigCheckLine(id: number, range: range, text: display(bytes, in: range, replacing: concealed), redactions: concealed)
         }
         let commands = candidates.filter { [.setting, .bind].contains($0.command.kind) }.count
         return ConfigCheckReport(bytes: bytes, lines: lines, findings: findings.sorted { $0.range.lowerBound < $1.range.lowerBound }, commands: commands)
     }
 
-    static func display(_ data: Data) -> String {
-        var text = ConfigDocument.text(data)
+    fileprivate static func display(_ bytes: Data, in range: Range<Int>, replacing edits: [Range<Int>: String]) -> String {
+        var text = "", cursor = range.lowerBound
+        for (span, replacement) in edits.sorted(by: { $0.key.lowerBound < $1.key.lowerBound }) {
+            text += ConfigDocument.text(bytes.subdata(in: cursor..<span.lowerBound)) + replacement
+            cursor = span.upperBound
+        }
+        text += ConfigDocument.text(bytes.subdata(in: cursor..<range.upperBound))
         if text.hasSuffix("\r") { text.removeLast() }
         return text.replacingOccurrences(of: "\t", with: "    ")
     }
@@ -209,6 +233,20 @@ enum ConfigChecker {
     static func assignment(_ command: ConfigCommand) -> (name: String, value: String)? {
         guard command.kind == .setting, command.tokens.count > 2 else { return nil }
         return (command.tokens[1].text, command.tokens.dropFirst(2).map(\.text).joined(separator: " "))
+    }
+    /// A name mentioned outside its declaration may be part of a player script,
+    /// including quoted bind or variable text. Match whole, case-insensitive names.
+    private static func referencedNames(in candidates: [ConfigImportCandidate]) -> Set<String> {
+        var names = Set<String>()
+        for candidate in candidates {
+            let command = candidate.command
+            let start = command.kind == .setting ? 2 : command.kind == .unknown ? 0 : 1
+            for token in command.tokens.dropFirst(start) {
+                let words = token.text.lowercased().split { !$0.isASCII || !($0.isLetter || $0.isNumber || $0 == "_") }
+                names.formUnion(words.map(String.init))
+            }
+        }
+        return names
     }
     static func text(_ number: Double) -> String {
         number == number.rounded() && abs(number) < 1e15 ? String(Int64(number)) : String(format: "%g", number)

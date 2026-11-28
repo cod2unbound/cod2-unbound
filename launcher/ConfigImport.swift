@@ -64,7 +64,8 @@ enum ConfigImportScript {
         if document.commands.filter({ !$0.tokens.isEmpty }).count > 1 { return true }
         guard let command = document.commands.first(where: { !$0.tokens.isEmpty }),
               let name = command.tokens.first?.text.lowercased() else { return false }
-        return name.hasPrefix("+") || name.hasPrefix("-") || [.setting, .bind, .exec, .vstr, .unbind, .unbindall].contains(command.kind)
+        return name.hasPrefix("+") || name.hasPrefix("-") || ConfigImportSafety.credentialName(name) || name.contains("login")
+            || [.setting, .bind, .exec, .vstr, .unbind, .unbindall].contains(command.kind)
             || ["connect", "reconnect", "quit", "rcon", "openscriptmenu", "match", "mr", "say", "say_team", "wait", "toggle", "togglep", "setfromdvar", "writeconfig"].contains(name)
     }
     static func execPath(_ value: Data) -> String? {
@@ -99,7 +100,7 @@ enum ConfigImportError: Error, LocalizedError, Sendable {
         case .missingEntry: return "The selected config could not be read."
         case .tooLarge: return "Config text exceeds the game's 65,535-byte buffer limit."
         case .nonText: return "Choose plain config text, rather than a web page or binary file."
-        case .invalidURL: return "Use HTTPS, or HTTP on localhost or 127.0.0.1, without URL credentials."
+        case .invalidURL: return "Use HTTPS, or HTTP on localhost or 127.0.0.1, without a username or password in the URL."
         case .outsideRoot: return "A dependency or redirect leaves the selected folder or repository."
         case .limits: return "This import exceeds the bounded dependency review limits."
         case .httpStatus(let status): return "The config server returned HTTP \(status)."

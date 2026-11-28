@@ -150,6 +150,25 @@ set_source_files_properties(src/platform/macos_cpp_abi.cpp PROPERTIES COMPILE_OP
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
   COMPILE_DEFINITIONS "COD2_GIT_HASH=\"${COD2_GIT_HASH}\"")
 
+# Clients may download from server redirects.
+set(win_needs_curl ${COD2_WIN32_CLIENT})
+# export-begin: codx
+if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
+  set(win_needs_curl ON)
+endif()
+# export-end
+if(win_needs_curl)
+  set(COD2_CURL_DIR "${CMAKE_BINARY_DIR}/curl" CACHE PATH "Cache for static libcurl builds")
+  execute_process(COMMAND sh "${CMAKE_SOURCE_DIR}/tools/windows/fetch-curl.sh" "${COD2_CURL_DIR}"
+      "${CMAKE_TOOLCHAIN_FILE}" "${WIN_TRIPLE}"
+    RESULT_VARIABLE fetch_result OUTPUT_VARIABLE curl_install OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(fetch_result)
+    message(FATAL_ERROR "Could not build libcurl in ${COD2_CURL_DIR}")
+  endif()
+  target_link_libraries(${WIN_TARGET} PRIVATE "${curl_install}/install/lib/libcurl.a"
+    ws2_32 bcrypt crypt32 secur32 advapi32 iphlpapi)
+endif()
+
 if(COD2_WIN32_CLIENT)
   # The official SDL2 MinGW package, at the version of the headers in src/win32/sdl2.
   set(COD2_SDL2_DIR "${CMAKE_BINARY_DIR}/sdl2" CACHE PATH "Unpacked SDL2 MinGW development package")
@@ -166,24 +185,13 @@ if(COD2_WIN32_CLIENT)
   target_link_directories(${WIN_TARGET} PRIVATE "${COD2_SDL2_DIR}/${WIN_TRIPLE}/lib")
   target_link_libraries(${WIN_TARGET} PRIVATE SDL2 opengl32 imm32 ole32 oleaut32 version uuid
     setupapi shell32 dinput8 dsound dxguid gdi32 user32 winmm kernel32)
-  # HTTP downloads from servers that redirect to a web host (the 1.3 feature):
-  # a static libcurl built from pinned source, on Windows' own TLS.
-  set(COD2_CURL_DIR "${CMAKE_BINARY_DIR}/curl" CACHE PATH "Static libcurl build for this target")
-  execute_process(COMMAND sh "${CMAKE_SOURCE_DIR}/tools/windows/fetch-curl.sh" "${COD2_CURL_DIR}"
-      "${CMAKE_TOOLCHAIN_FILE}"
-    RESULT_VARIABLE fetch_result)
-  if(fetch_result)
-    message(FATAL_ERROR "Could not build libcurl in ${COD2_CURL_DIR}; see its configure.log and build.log")
-  endif()
-  target_link_directories(${WIN_TARGET} PRIVATE "${COD2_CURL_DIR}/install/lib")
-  target_link_libraries(${WIN_TARGET} PRIVATE curl ws2_32 bcrypt crypt32 secur32 advapi32 iphlpapi)
   # export-begin: codx
   if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
     # The CoD2x machine identity reads WMI (src/PC/qcommon/cod2x_identity.c), and
     # its demo upload uses the libcurl headers (src/PC/qcommon/cod2x_demo.c).
     target_link_libraries(${WIN_TARGET} PRIVATE wbemuuid)
     # CoD2x's HTTP (src/PC/qcommon/cod2x_http.c) includes the curl headers.
-    target_include_directories(${WIN_TARGET} PRIVATE "${COD2_CURL_DIR}/install/include")
+    target_include_directories(${WIN_TARGET} PRIVATE "${curl_install}/install/include")
     target_compile_definitions(${WIN_TARGET} PRIVATE CURL_STATICLIB)
   endif()
   # export-end
@@ -194,17 +202,8 @@ else()
   if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
     # Except a CoD2x server: its update check, zPAM downloads, script HTTP and reports
     # use the same static libcurl as the client (src/PC/qcommon/cod2x_http.c).
-    set(COD2_CURL_DIR "${CMAKE_BINARY_DIR}/curl" CACHE PATH "Static libcurl build for this target")
-    execute_process(COMMAND sh "${CMAKE_SOURCE_DIR}/tools/windows/fetch-curl.sh" "${COD2_CURL_DIR}"
-        "${CMAKE_TOOLCHAIN_FILE}"
-      RESULT_VARIABLE fetch_result)
-    if(fetch_result)
-      message(FATAL_ERROR "Could not build libcurl in ${COD2_CURL_DIR}; see its configure.log and build.log")
-    endif()
-    target_include_directories(${WIN_TARGET} PRIVATE "${COD2_CURL_DIR}/install/include")
+    target_include_directories(${WIN_TARGET} PRIVATE "${curl_install}/install/include")
     target_compile_definitions(${WIN_TARGET} PRIVATE CURL_STATICLIB)
-    target_link_directories(${WIN_TARGET} PRIVATE "${COD2_CURL_DIR}/install/lib")
-    target_link_libraries(${WIN_TARGET} PRIVATE curl ws2_32 bcrypt crypt32 secur32 advapi32 iphlpapi)
   endif()
   # export-end
 endif()

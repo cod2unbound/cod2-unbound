@@ -16,11 +16,10 @@ void LauncherMigrate(void)
     [NSFileManager.defaultManager createDirectoryAtPath:LauncherHome() withIntermediateDirectories:YES attributes:nil error:nil];
     Cod2xMigrate();
 }
-NSString *LauncherFindData(NSString *selected)
+static NSArray<NSString *> *LauncherGameDataCandidates(void)
 {
-    if (selected) return Cod2xDataInFolder(selected);
     NSString *override = Cod2xSetupOverride("COD2_SETUP_GAME_DIR");
-    if (override) return Cod2xDataInFolder(override);
+    if (override) return @[override];
     NSString *saved = [NSString stringWithContentsOfFile:[Cod2xAppHome() stringByAppendingPathComponent:@"data-path.txt"] encoding:NSUTF8StringEncoding error:nil];
     NSMutableArray *candidates = [NSMutableArray array];
     if (saved) [candidates addObject:[saved stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]];
@@ -28,12 +27,25 @@ NSString *LauncherFindData(NSString *selected)
     if ([configured isKindOfClass:NSString.class]) [candidates addObject:configured];
     [candidates addObject:[NSHomeDirectory() stringByAppendingPathComponent:@"Games/CoD2"]];
     [candidates addObjectsFromArray:Cod2xInstallFolders()];
-    for (NSString *candidate in candidates) {
+    return candidates;
+}
+NSString *LauncherFindData(NSString *selected)
+{
+    if (selected) return Cod2xDataInFolder(selected);
+    for (NSString *candidate in LauncherGameDataCandidates()) {
         NSString *data = Cod2xDataInFolder(candidate);
         if (data) return data;
     }
     return nil;
 }
+NSString *LauncherFindUnfinishedData(void)
+{
+    for (NSString *candidate in LauncherGameDataCandidates())
+        if (Cod2xSteamDownloadUnfinished(candidate)) return candidate;
+    return nil;
+}
+BOOL LauncherSteamDownloadUnfinished(NSString *folder) { return Cod2xSteamDownloadUnfinished(folder); }
+NSString *LauncherSteamDataArchives(NSString *folder) { return Cod2xDataArchivesInFolder(folder); }
 BOOL LauncherKeyValid(NSString *key) { return Cod2xKeyValid(key); }
 BOOL LauncherPrepareShaders(NSString *data, NSString *selected)
 {

@@ -16,6 +16,8 @@ struct SteamSetup: Equatable {
     var language = SteamLanguage.english
     var folder = ""
     var freeBytes: Int64?
+    /// Allocated archives in the unfinished download, separated by the language depot.
+    var installedBytes = SteamArchiveUsage()
     /// While starting: true once the tool is on this Mac and Steam is being reached.
     var reachingSteam = false
     var qr: QRMatrix?
@@ -90,8 +92,9 @@ struct SteamWork {
     var steamFolderDisplay: String { PathDisplay.short(steam.folder) }
     var steamRoomShort: Bool {
         guard let free = steam.freeBytes else { return false }
-        return free < SteamGame.roomNeeded(steam.language)
+        return free < steamRoomNeeded
     }
+    var steamRoomNeeded: Int64 { SteamGame.roomNeeded(steam.language, keeping: steam.installedBytes.bytes(for: steam.language)) }
     var steamSizeWords: String { SteamGame.gigabytes(SteamGame.bytes(steam.language)) + " GB" }
     /// “1.42 of 3.70 GB”.
     var steamAmountWords: String { "\(SteamGame.gigabytes(steam.doneBytes)) of \(SteamGame.gigabytes(steam.totalBytes)) GB" }
@@ -184,6 +187,8 @@ struct SteamWork {
         while !FileManager.default.fileExists(atPath: probe.path), probe.path != "/" { probe.deleteLastPathComponent() }
         let values = try? probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         steam.freeBytes = snapshot ? 212_000_000_000 : values?.volumeAvailableCapacityForImportantUsage
+        steam.installedBytes = !snapshot && Self.steamDownloadUnfinished(steam.folder)
+            ? SteamArchiveUsage(folder: steam.folder) : SteamArchiveUsage()
     }
     func pickSteamFolder() {
         guard steam.phase == .offer, let window = launcherWindow ?? NSApp.keyWindow, window.attachedSheet == nil else { return }
@@ -395,7 +400,14 @@ struct SteamWork {
             guard let self, self.steamWork.generation == generation else { return }
             self.steamWork.task = nil
             if ended, let valid {
-                try? FileManager.default.removeItem(at: URL(fileURLWithPath: folder).appendingPathComponent(".DepotDownloader"))
+                if Self.steamDownloadUnfinished(folder) {
+                    try? FileManager.default.removeItem(at: URL(fileURLWithPath: folder).appendingPathComponent(".DepotDownloader"))
+                }
+                guard LauncherFindData(folder) == valid else {
+                    self.steamStopped(title: "Steam finished, but the game isn’t ready",
+                                      detail: "The download couldn’t be marked complete. Resume, or choose another folder.", retry: "Resume")
+                    return
+                }
                 try? FileManager.default.removeItem(at: self.steamScratch)
                 self.forgetSteamUnfinished()
                 self.steamWork.progress.finish()
@@ -420,15 +432,15 @@ struct SteamWork {
     }
     /// The folder as game data, when all sixteen archives and the chosen language's own are there.
     nonisolated static func steamGameComplete(_ folder: String) -> String? {
-        guard let valid = LauncherFindData(folder) else { return nil }
+        // The tool has finished, but the marker must stay until its output is checked.
+        guard let valid = LauncherSteamDataArchives(folder) else { return nil }
         let main = ((try? FileManager.default.contentsOfDirectory(atPath: valid + "/main")) ?? []).map { $0.lowercased() }
         return main.contains { $0.hasPrefix("localized_") && $0.hasSuffix(".iwd") } ? valid : nil
     }
     /// A folder a Steam download was started into and never finished: its archives exist at full size
     /// whether or not anything is in them, so the game data step must not take it as it is.
     nonisolated static func steamDownloadUnfinished(_ folder: String) -> Bool {
-        var directory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: folder + "/.DepotDownloader", isDirectory: &directory) && directory.boolValue
+        LauncherSteamDownloadUnfinished(folder)
     }
     nonisolated static func steamFolderBytes(_ folder: String) -> Int64 {
         let root = URL(fileURLWithPath: folder)

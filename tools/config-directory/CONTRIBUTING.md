@@ -80,9 +80,11 @@ launcher's `ConfigCatalog.json`.
    sh tools/config-directory/sign-index.sh "$CATALOGUE" <private key file>
    ```
 
-   The key is kept outside every repository. `index.pub` must not change: the
-   launcher is built with it, so a different key means no released launcher
-   accepts the catalogue.
+   Keep the key outside every repository. For a new catalogue only, run
+   `sh tools/config-directory/sign-index.sh --create-key "$CATALOGUE" <private key file>`
+   and back up the key before signing. For an intentional key rotation, sign
+   with `--replace-key` and coordinate the new `index.pub` with both launchers.
+   Released launchers trust the public key they were built with.
 
 ## A setup shared from the app
 

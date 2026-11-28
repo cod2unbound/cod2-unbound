@@ -32,12 +32,55 @@ import Foundation
             try await live(scratch)
             return
         }
+        try gameDataReadiness(home)
         parser()
         progress()
         try await tool(scratch)
         try await flows(scratch)
         await crashQuestion()
         print("PASS: Steam download (parser, progress, tool, eight flows) and the crash reports question")
+    }
+
+    @MainActor static func gameDataReadiness(_ home: URL) throws {
+        let files = FileManager.default
+        let folder = home.appendingPathComponent("Games/CoD2")
+        let main = folder.appendingPathComponent("main")
+        let marker = folder.appendingPathComponent(".DepotDownloader")
+        try files.createDirectory(at: marker, withIntermediateDirectories: true)
+        try files.createDirectory(at: main, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: folder) }
+        for name in GameArchives.names { try Data().write(to: main.appendingPathComponent(name)) }
+        let archive = main.appendingPathComponent(GameArchives.names[0])
+        let sparse = try FileHandle(forWritingTo: archive)
+        try sparse.truncate(atOffset: 2_000_000_000)
+        try sparse.close()
+
+        let model = LauncherModel()
+        require(LauncherFindData(nil) == nil && model.dataPath.isEmpty && model.dataIsUnfinishedSteam,
+                "startup skips the default folder when its archives are preallocated but unfinished")
+        model.setupStep = .data
+        require(!model.chooseData(folder) && model.dataIsUnfinishedSteam, "the picker refuses the unfinished directory")
+        model.useGameData(folder)
+        require(model.dataPath.isEmpty && model.dataChangeError == LauncherModel.steamUnfinishedMessage, "Settings uses the picker's refusal")
+        model.dataPath = folder.path
+        model.dataError = ""
+        model.nextSetup()
+        require(model.setupStep == .data && model.dataIsUnfinishedSteam, "Continue rechecks a previously selected path")
+
+        model.finishSteamDownload()
+        model.steam.freeBytes = SteamGame.roomNeeded(.english) - 1_000_000
+        require(model.steamRoomShort, "preallocated sparse length does not count as downloaded bytes")
+        try Data(repeating: 0x41, count: 2_000_000).write(to: main.appendingPathComponent(GameArchives.names[1]))
+        model.refreshSteamRoom()
+        model.steam.freeBytes = SteamGame.roomNeeded(.english) - 1_000_000
+        require(!model.steamRoomShort && model.setupCanContinue, "Resume credits the space already allocated to game archives")
+
+        try files.removeItem(at: marker)
+        try Data().write(to: marker)
+        require(!model.chooseData(folder), "a marker file also keeps the folder from being treated as ready")
+        try files.removeItem(at: marker)
+        require(model.chooseData(folder) && LauncherFindData(nil) != nil, "the same folder is discoverable after the marker is removed")
+        print("PASS: game data readiness and remaining download space")
     }
 
     // MARK: What the tool prints
@@ -286,7 +329,7 @@ import Foundation
         require(reopened.steam.phase == .off && reopened.steamUnfinished != nil, "backing out keeps the offer to finish")
 
         // The folder now looks complete to a plain check: sixteen archives, none finished.
-        require(LauncherFindData(target.path) != nil && LauncherModel.steamDownloadUnfinished(target.path), "an unfinished download has every archive on disk")
+        require(GameArchives.survey(target.path).found == 16 && LauncherModel.steamDownloadUnfinished(target.path), "an unfinished download has every archive on disk")
         model.backSetup(); model.backSetup()
         require(model.steam.phase == .off, "back to the game data step")
         require(!model.chooseData(target) && model.dataIsUnfinishedSteam && !model.setupCanContinue, "the folder picker won't take it as it is")
