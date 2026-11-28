@@ -42,10 +42,10 @@ internal sealed partial class WindowsLauncherSession
     private static string? FixtureHome()
     {
 #if UPDATE_FIXTURES
-        if (Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_MASTER_PORT") is not null)
-            return Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_HOME");
-#endif
+        return Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_HOME");
+#else
         return null;
+#endif
     }
 
 #if UPDATE_FIXTURES
@@ -54,31 +54,24 @@ internal sealed partial class WindowsLauncherSession
 
     internal static string ResolveHome()
     {
-        string gameHome = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CoD2 Unbound");
 #if UPDATE_FIXTURES
-        // Native clients accept private homes under this root. Fixture owns a child of it.
-        return FixtureHome() ?? Path.Join(gameHome, "Fixture");
+        return FixtureHome() ?? throw new InvalidOperationException("A private test profile is required.");
 #else
-        return gameHome;
+        return Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CoD2 Unbound");
 #endif
     }
 
     internal WindowsLauncherSession()
     {
-        bool useWindowsCredentials = FixtureHome() is null;
-        bool rejectFixturePasswordWrites = false;
 #if UPDATE_FIXTURES
         if (Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_MASTER_PORT") is { } test)
             TestMaster = int.TryParse(test, out int port) && port is > 0 and <= 65535 ? [new("127.0.0.1", port)] : [];
-        useWindowsCredentials |= TestMaster is { Length: > 0 } &&
-            Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_WINDOWS_CREDENTIALS") == "1";
-        rejectFixturePasswordWrites = TestMaster is not null &&
-            Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_SERVER_PASSWORD_WRITE_FAILURE") == "1";
+        credentials = new WindowsCredentials();
+        serverCredentials = new ProbeCredentials(
+            Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_SERVER_PASSWORD_WRITE_FAILURE") == "1");
+#else
+        credentials = serverCredentials = new WindowsCredentials();
 #endif
-        bool hasTestSlot = WindowsCredentials.ResolveTestSlot() is not null;
-        var probeCredentials = new ProbeCredentials(rejectFixturePasswordWrites);
-        credentials = useWindowsCredentials || hasTestSlot ? new WindowsCredentials() : probeCredentials;
-        serverCredentials = hasTestSlot ? probeCredentials : credentials;
         gameFolder = new WindowsSettingsFolder(ResolveHome(), allowNestedWrites: true);
         var settingsFolder = new WindowsSettingsFolder(Path.Join(HomePath, "launcher"));
         folder = settingsFolder;
@@ -533,6 +526,7 @@ internal sealed partial class WindowsLauncherSession
             unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard);
     }
 
+#if UPDATE_FIXTURES
     private sealed class ProbeCredentials(bool rejectServerWrites) : ISecretStore
     {
         private readonly Dictionary<string, string> values = new(StringComparer.Ordinal);
@@ -559,4 +553,5 @@ internal sealed partial class WindowsLauncherSession
             return ValueTask.CompletedTask;
         }
     }
+#endif
 }

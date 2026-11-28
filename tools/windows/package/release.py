@@ -105,7 +105,7 @@ def stage_launcher(bundle, tree, work):
 def require_public_launcher(bundle):
     with zipfile.ZipFile(bundle) as archive:
         assembly = archive.read("CoD2Unbound.Windows.dll")
-    markers = (b"CoD2Unbound.UpdateFixture", b"CoD2Unbound.ReportingFixture")
+    markers = (b"CoD2Unbound.UpdateFixture", b"CoD2Unbound.ReportingFixture", b"WindowsFixtureLaunch")
     fixture_variables = (
         "COD2_UNBOUND_TEST_UPDATE_ORIGIN",
         "COD2_UNBOUND_TEST_UPDATE_MIRROR_ORIGIN",
@@ -117,6 +117,7 @@ def require_public_launcher(bundle):
         "COD2_UNBOUND_TEST_CONFIG_DIRECTORY",
         "COD2_USAGE_URL",
         "COD2_CRASH_URL",
+        "fixture-launch-environment.json",
     )
     if (any(marker in assembly for marker in markers) or
             any(name.encode("utf-16le") in assembly for name in fixture_variables)):

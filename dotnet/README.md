@@ -236,7 +236,12 @@ installation.
 For an offline test build, set `UpdateBuildProfile=Fixture` and
 `EnableLocalUpdateFeed=true` when publishing and
 set `COD2_UNBOUND_TEST_UPDATE_ORIGIN` in the launcher process environment to a
-`127.0.0.1` origin. Serve the feed at `/releases` and the exact Setup filename
+`127.0.0.1` origin. For a direct Fixture start, provide
+`COD2_UNBOUND_TEST_HOME` pointing to an isolated local test directory and
+`COD2_UNBOUND_TEST_KEY_SLOT` containing 1–32 lowercase ASCII letters, digits or
+hyphens. An installed kit writes these settings for the current Windows user so
+shell starts use the same profile and key slot. Process values take precedence.
+Serve the feed at `/releases` and the exact Setup filename
 and `SHA256SUMS` at `/releases/download/v<version>/`. Use a test signer trusted
 by the test machine and configure its root and test profile OID in the test
 launcher. The loopback feed uses cache-only revocation retrieval.
