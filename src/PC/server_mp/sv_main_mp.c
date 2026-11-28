@@ -985,9 +985,8 @@ void SV_PacketEvent(netadr_t from, msg_t *msg)
 #endif
 
     cl->reliableAcknowledge = MSG_ReadLong(msg);
-    /* The original tested only the old end of the window. A number ahead of
-       the server's own sequence (0x7fffffff, say) made the command loop in
-       SV_UpdateServerCommandsToClient run for about two billion steps. */
+    /* The original tested only the old end of the window; a number ahead of
+       the server's own sequence was accepted. Both ends are checked now. */
     if (!NetHardening_ReliableAckInWindow(cl->reliableSequence, cl->reliableAcknowledge)) {
 #if defined(COD2_X64)
         Com_Printf("Out of range reliableAcknowledge message from %s - cl->reliableSequence is %i, reliableAcknowledge is %i\n",
