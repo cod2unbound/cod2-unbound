@@ -1,5 +1,37 @@
+function Invoke-KitPictureTaskbarButton([IntPtr]$Window) {
+    $app = Get-Process -Id ([KitDesktop]::WindowPid($Window)) -ErrorAction SilentlyContinue
+    if (!$app -or $app.MainWindowHandle -ne $Window -or
+        $app.MainWindowTitle -ne 'CoD2 Unbound' -or
+        $app.Path -ine (Join-Path $InstallRoot 'launcher\CoD2Unbound.Windows.exe')) { return $false }
+    $bar = Get-KitTaskbar
+    if (!$bar) { return $false }
+    $matches = @(Get-KitFixtureTaskbarButtons $bar)
+    if ($matches.Count -ne 1) { return $false }
+    $target = $matches[0]
+    $runtimeId = $target.GetRuntimeId() -join ','
+    $bounds = [Windows.Rect]::Intersect($target.Current.BoundingRectangle, $bar.Current.BoundingRectangle)
+    if ($bounds.IsEmpty) { return $false }
+    $x = [int]($bounds.Left + $bounds.Width / 2)
+    $y = [int]($bounds.Top + $bounds.Height / 2)
+    $verify = [Func[bool]]{
+        if ([KitDesktop]::GetForegroundWindow() -eq $Window) { return $false }
+        $current = @(Get-KitFixtureTaskbarButtons $bar)
+        if ($current.Count -ne 1 -or ($current[0].GetRuntimeId() -join ',') -ne $runtimeId) {
+            return $false
+        }
+        $cursor = [Windows.Forms.Cursor]::Position
+        $current[0].Current.BoundingRectangle.Contains([Windows.Point]::new($cursor.X, $cursor.Y))
+    }
+    [KitDesktop]::ClickSurface([KitDesktop]::PrimaryTaskbar(), $x, $y, $false, $null, $verify)
+}
+
 function Focus-KitPictureWindow([IntPtr]$Window, [uint32]$Owner) {
-    Wait-KitCondition { [KitDesktop]::TryFocusPictureWindow($Window, $Owner) } 12 'the owned launcher picture window to take focus' -OnTimeout {
+    $taskbar = [Func[bool]]{
+        try { Invoke-KitPictureTaskbarButton $Window }
+        catch [Windows.Automation.ElementNotAvailableException] { $false }
+        catch [Runtime.InteropServices.COMException] { $false }
+    }
+    Wait-KitCondition { [KitDesktop]::TryFocusPictureWindow($Window, $Owner, $taskbar) } 12 'the owned launcher picture window to take focus' -OnTimeout {
         Save-KitForegroundTimeout 'Launcher picture focus' $Owner
     } | Out-Null
 }
@@ -292,7 +324,7 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
         $app = Get-KitLauncherWindow $run.Process
         Wait-KitHome $app
         [KitDesktop]::SizeSurfaceWindow($app, 1440, 900)
-        if ($Page -ne 'home') { Focus-KitWindow $app }
+        if ($Page -ne 'home') { Focus-KitPictureWindow $app $run.Process.Id }
         switch ($Page) {
             'home' {
                 if ($Variant -eq 'first') {
@@ -308,12 +340,12 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
                 } else {
                     Save-KitSurface $app 'returning-home' @('LaunchButton') -PictureOwner $run.Process.Id
                     Open-KitJump $app 'open game menu' 'Open Game Menu' | Out-Null
-                    Save-KitSurface $app 'game-menu-jump' @('JumpBox', 'JumpList')
+                    Save-KitSurface $app 'game-menu-jump' @('JumpBox', 'JumpList') -PictureOwner $run.Process.Id
                     [KitDesktop]::Tap(27)
                     Wait-KitCondition { -not (Find-KitControl $app 'JumpBox') } 12 'Jump to to close' | Out-Null
                     Focus-KitPictureWindow $app $run.Process.Id
                     Open-KitConnect $app
-                    Save-KitSurface $app 'connect' @('AddressBox', 'CloseButton')
+                    Save-KitSurface $app 'connect' @('AddressBox', 'CloseButton') -PictureOwner $run.Process.Id
                     Invoke-KitControl $app 'CloseButton'
                 }
             }
@@ -348,6 +380,16 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
                 if (-not $hostedProcess) { throw 'The Hosting picture check could not verify its own server process.' }
                 Invoke-KitHostingExport $app (New-Folder (Join-Path $Private 'export'))
                 Invoke-KitControl $app 'Stop server' -Name
+                # A shell refresh can discard the first request. Retry only while the same room is still running.
+                if (!$hostedProcess.WaitForExit(5500) -and
+                    ((Request-KitServer $room.Port 'getstatus Kit') -match 'Kit Export')) {
+                    $stop = Find-KitControl $app 'Stop server' -Name
+                    if ($stop -and !$hostedProcess.HasExited) {
+                        $stop.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+                        'The test room still responded after the first Stop server request. Sent Stop server again.' |
+                            Set-Content -LiteralPath (Join-Path $Results 'hosting-stop-retry.txt')
+                    }
+                }
                 Wait-KitCondition {
                     $hostedProcess.HasExited -and !(Find-KitControl $app 'Stop server' -Name)
                 } 20 'the Hosting room to stop and its dashboard to close' | Out-Null
@@ -582,17 +624,8 @@ function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
     }
     if (@(Get-ChildItem -LiteralPath $Destination -Force).Count) { throw 'Cancel wrote export files.' }
 
-    $surface = $null
-    foreach ($attempt in 1..3) {
-        Invoke-KitControl $App 'ExportHost'
-        try {
-            $surface = Wait-KitHostingExport $App 'page' 6
-            break
-        } catch {
-            # WinUI may expose the page before its previous dialog's action has finished.
-            if ($attempt -eq 3 -or $_.Exception.Message -ne 'Timed out waiting for the Hosting export surface opened by page.') { throw }
-        }
-    }
+    Invoke-KitControl $App 'ExportHost'
+    $surface = Wait-KitHostingExport $App 'page'
     if ($surface.Kind -eq 'dialog') {
         Save-KitWindow $App (Join-Path $Results 'hosting-export-accept.png')
         Invoke-KitControl $surface.Root 'PrimaryButton'
@@ -615,6 +648,7 @@ function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
     if ($settings -notmatch 'Kit Export' -or $settings -notmatch 'CHANGE_ME') {
         throw 'The Hosting export did not contain the selected server and password placeholders.'
     }
+    Wait-KitCondition { Find-KitControl $App 'Show in File Explorer' -Name } 12 'the Hosting export confirmation' | Out-Null
     "Row export canceled. Page export wrote $($files -join ', ') for Kit Export with password placeholders." |
         Set-Content -LiteralPath (Join-Path $Results 'hosting-export.txt') -Encoding UTF8
 }

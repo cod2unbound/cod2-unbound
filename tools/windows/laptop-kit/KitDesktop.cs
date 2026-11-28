@@ -270,6 +270,11 @@ public static class KitDesktop {
 
     public static bool TryFocus(IntPtr window)
     {
+        return TryFocus(window, true);
+    }
+
+    static bool TryFocus(IntPtr window, bool dismissShellOverlay)
+    {
         IntPtr foreground = GetForegroundWindow();
         if (foreground == window) return true;
         if (foreground == IntPtr.Zero) return false;
@@ -280,7 +285,7 @@ public static class KitDesktop {
                 string name = process.ProcessName.ToLowerInvariant();
                 if (name == "searchhost" || name == "startmenuexperiencehost") {
                     // Dismiss only the foreground Start or Search overlay.
-                    if (GetForegroundWindow() == foreground) Tap(27);
+                    if (dismissShellOverlay && GetForegroundWindow() == foreground) Tap(27);
                     return false;
                 }
                 if (WindowClass(foreground) == "#32770" || name == "pickerhost" || name == "consent" || name == "smartscreen" || name == "securityhealthhost" ||
@@ -311,6 +316,12 @@ public static class KitDesktop {
 
     public static bool ClickSurface(IntPtr window, int x, int y, bool requireForeground, Action whilePressed)
     {
+        return ClickSurface(window, x, y, requireForeground, whilePressed, null);
+    }
+
+    public static bool ClickSurface(IntPtr window, int x, int y, bool requireForeground, Action whilePressed,
+                                    Func<bool> verifyTarget)
+    {
         IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
         System.Drawing.Point cursor = Cursor.Position;
         try {
@@ -325,6 +336,13 @@ public static class KitDesktop {
             GetCursorPos(out point);
             if (GetAncestor(WindowFromPoint(point), 2) != window || SecurityPrompt() != "" ||
                 (requireForeground && GetForegroundWindow() != window)) return false;
+            if (verifyTarget != null) {
+                if (!verifyTarget()) return false;
+                Point confirmed;
+                GetCursorPos(out confirmed);
+                if (confirmed.X != point.X || confirmed.Y != point.Y ||
+                    GetAncestor(WindowFromPoint(confirmed), 2) != window) return false;
+            }
             ClickButton(false);
             try {
                 Thread.Sleep(85);
@@ -337,13 +355,15 @@ public static class KitDesktop {
         }
     }
 
-    public static bool TryFocusPictureWindow(IntPtr window, uint owner)
+    public static bool TryFocusPictureWindow(IntPtr window, uint owner, Func<bool> activateTaskbarButton)
     {
         if (owner == 0 || WindowPid(window) != owner) return false;
-        if (TryFocus(window)) return true;
+        if (TryFocus(window, false)) return true;
+        if (!QuietDesktop(1200) || SecurityPrompt() != "") return false;
+        if (activateTaskbarButton != null && activateTaskbarButton())
+            return GetForegroundWindow() == window;
         IntPtr foreground = GetForegroundWindow();
-        if (!QuietDesktop(1200) || SecurityPrompt() != "" || WindowClass(foreground) == "#32770")
-            return false;
+        if (WindowClass(foreground) == "#32770") return false;
         IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
         try {
             // Place the owned window where a title-bar click can activate it normally.

@@ -21,6 +21,7 @@ public sealed partial class MainWindow : Window
     private readonly ThemeSettings windowTheme;
     private readonly bool useCustomTitleBar;
     private bool busy;
+    private TaskCompletionSource? busyCommandFinished;
     private bool loaded;
     private double sizedAtScale;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer gameWatcher;
@@ -555,8 +556,10 @@ public sealed partial class MainWindow : Window
         return (await picker.PickSingleFolderAsync())?.Path;
     }
 
-    internal async Task RunAsync(Func<Task> action, bool clearProblem = true)
+    internal async Task RunAsync(Func<Task> action, bool clearProblem = true, bool waitForBusyCommand = false)
     {
+        while (waitForBusyCommand && busy && !closing)
+            await (busyCommandFinished ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
         if (busy || closing)
             return;
         busy = true;
@@ -566,6 +569,9 @@ public sealed partial class MainWindow : Window
         finally
         {
             busy = false;
+            var finished = busyCommandFinished;
+            busyCommandFinished = null;
+            finished?.SetResult();
             // Jump can reopen as a sheet closes, before the owning command releases busy.
             if (jumpOpen && !jumpSettings && !closing)
                 RenderJumpResults(preserveSelection: true);

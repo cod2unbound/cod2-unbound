@@ -217,7 +217,7 @@ $Steps = @(
                     (Select-String -LiteralPath $trace -SimpleMatch " $id first content frame" -Quiet)
                 } 60 'first launcher content' | Out-Null
                 if ($number -eq 1) {
-                    Complete-KitLauncherSetup (Get-KitLauncherWindow $run.Process) $Results
+                    Complete-KitLauncherSetup (Get-KitLauncherWindow $run.Process) $Results $id
                     Invoke-TestKey 'verify'
                 }
             } finally {
@@ -253,6 +253,9 @@ $Steps = @(
     Add-KitStep 'launcher-activation-browser' 'Open a Test server link from a local browser page (attended)' {} `
         'Follow the disposable-account instructions in FOR-ENGINEERS.md. Record what happened, or type skip'
     Add-KitStep 'launcher-taskbar-caption' 'Capture the launcher taskbar button and window caption' { Invoke-KitTaskbarCaption }
+    Add-KitStep 'notice-control' 'Send an independent Windows test notice and sample its banner' {
+        Invoke-KitNoticeControl
+    }
     foreach ($state in 'foreground','minimized','closed') {
         Add-KitStep "launcher-update-notice-$state" "Check the local update notice with the launcher $state" {
             param($step)

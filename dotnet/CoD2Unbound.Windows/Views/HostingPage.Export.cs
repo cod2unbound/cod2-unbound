@@ -15,6 +15,7 @@ public sealed partial class HostingPage
     private readonly Button exportButton;
     private readonly InfoBar exportStatus;
     private (ShellCommand Command, Func<Task> Action)? exportFeedback;
+    private bool pageExportPending;
 
     private HostedServer? SelectedSaved => form is { IsNew: true } ? null : Selected;
 
@@ -45,7 +46,7 @@ public sealed partial class HostingPage
             menu.Items.Clear();
             if (row.Content is not HostedServer server)
                 return;
-            var export = Item(ExportTitle, "X", () => ExportSavedAsync(server.Id), automationName: "Export for another machine…");
+            var export = Item(ExportTitle, "X", () => ExportSavedAsync(server.Id, fromRow: true), automationName: "Export for another machine…");
             var reveal = Item(RevealFolderTitle, "F", () => hosting.RevealServerFolderAsync(server.Id),
                 hosting.HasServerFolder(server.Id), "Show its folder in File Explorer");
             AutomationProperties.SetAutomationId(export, "HostingRowExport");
@@ -64,6 +65,26 @@ public sealed partial class HostingPage
             item.Click += async (_, _) => await shell.RunAsync(action);
             return item;
         }
+    }
+
+    private async Task RunPageExportAsync()
+    {
+        if (pageExportPending)
+            return;
+        pageExportPending = true;
+        StartupTrace.Mark($"hosting page export requested busy={shell.IsBusy}");
+        try
+        {
+            // A closing sheet or a background refresh can hold the shell while Export is clickable.
+            await shell.RunAsync(async () =>
+            {
+                if (!IsLoaded)
+                    return;
+                StartupTrace.Mark("hosting page export starting");
+                await ExportSelectedAsync();
+            }, waitForBusyCommand: true);
+        }
+        finally { pageExportPending = false; }
     }
 
     private async Task DeleteServerAsync(HostedServer server)
@@ -87,13 +108,13 @@ public sealed partial class HostingPage
         ? ExportSavedAsync(server.Id)
         : ExportAsync(HostedServer.New(edition: session.Settings.Working.Engine), running: false);
 
-    private async Task ExportSavedAsync(string id)
+    private async Task ExportSavedAsync(string id, bool fromRow = false)
     {
         var saved = await hosting.ReadSavedAsync(id);
-        await ExportAsync(saved, hosting.IsActive(id));
+        await ExportAsync(saved, hosting.IsActive(id), fromRow);
     }
 
-    private async Task ExportAsync(HostedServer server, bool running)
+    private async Task ExportAsync(HostedServer server, bool running, bool fromRow = false)
     {
         var passwords = ExportToggle("Passwords", isOn: false);
         AutomationProperties.SetAutomationId(passwords, "HostingExportPasswords");
@@ -119,6 +140,10 @@ public sealed partial class HostingPage
         var dialog = Dialog($"Export “{server.Name}” for another PC", content, "Export…")
             .WithSymbol("FluentDocument", explanation);
         AutomationProperties.SetAutomationId(dialog, "HostingExportDialog");
+#if UPDATE_FIXTURES
+        if (fromRow)
+            dialog.Closing += (_, args) => StartupTrace.Mark($"hosting row export closing result={args.Result}");
+#endif
         if (await dialog.ShowSheetAsync() == ContentDialogResult.Primary)
             await WriteExportAsync(server, passwords.IsOn, match.IsOn);
 

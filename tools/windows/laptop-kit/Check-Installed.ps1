@@ -101,7 +101,7 @@ function Open-KitSettings([IntPtr]$Window) {
     } 12 'the separate Settings window'
 }
 
-function Complete-KitLauncherSetup([IntPtr]$Window, [string]$Evidence, [switch]$SkipKey) {
+function Complete-KitLauncherSetup([IntPtr]$Window, [string]$Evidence, [uint32]$Owner, [switch]$SkipKey) {
     $complete = Join-Path $LauncherHome 'launcher\.launcher-setup-complete'
     if (Test-Path -LiteralPath $complete) { return }
     foreach ($step in 'welcome','game-data','key','personalize','crash','usage','ready') {
@@ -117,11 +117,11 @@ function Complete-KitLauncherSetup([IntPtr]$Window, [string]$Evidence, [switch]$
                     $keyAction = 'SetupAlternate'
                     Wait-KitCondition { Find-KitControl $Window 'SetupAlternate' } 12 'Skip for Now on the CD key step' | Out-Null
                 } elseif ($box) {
-                    Focus-KitWindow $Window
+                    Focus-KitPictureWindow $Window $Owner
                     $box.SetFocus()
                     [Windows.Forms.SendKeys]::SendWait('000000000000000086D3')
                 }
-                Focus-KitWindow $Window
+                Focus-KitPictureWindow $Window $Owner
                 Save-KitWindow $Window (Join-Path $Evidence 'setup-key.png')
                 Invoke-KitControl $Window $keyAction
             }
@@ -129,19 +129,19 @@ function Complete-KitLauncherSetup([IntPtr]$Window, [string]$Evidence, [switch]$
                 Wait-KitCondition {
                     Find-KitControl $Window 'How the game fills your screen' -Name -AllowOffscreen
                 } 12 'personalization choices' | Out-Null
-                Focus-KitWindow $Window
+                Focus-KitPictureWindow $Window $Owner
                 Save-KitWindow $Window (Join-Path $Evidence 'setup-personalize.png')
                 Invoke-KitControl $Window 'SetupAlternate'
             }
             { $_ -in 'usage','crash' } {
                 Wait-KitCondition { Find-KitControl $Window 'DeclineReport' } 12 'the reporting choice' | Out-Null
-                Focus-KitWindow $Window
+                Focus-KitPictureWindow $Window $Owner
                 Save-KitWindow $Window (Join-Path $Evidence "setup-$step.png")
                 Invoke-KitControl $Window 'DeclineReport'
             }
             default {
                 Wait-KitCondition { Find-KitControl $Window 'SetupNext' } 12 'Setup Continue' | Out-Null
-                Focus-KitWindow $Window
+                Focus-KitPictureWindow $Window $Owner
                 Save-KitWindow $Window (Join-Path $Evidence "setup-$step.png")
                 Invoke-KitControl $Window 'SetupNext'
             }
@@ -216,7 +216,7 @@ function Invoke-InstalledKitClient([string]$Edition, [string]$Renderer, [switch]
     $window = [IntPtr]::Zero
     try {
         $launcher = Get-KitLauncherWindow $run.Process
-        Complete-KitLauncherSetup $launcher $Results
+        Complete-KitLauncherSetup $launcher $Results $run.Process.Id
         $binary = Get-Binary $Edition -Root $InstallRoot
         $start = Get-Date
         Open-KitGameMenu $launcher -UseJump:$useJump

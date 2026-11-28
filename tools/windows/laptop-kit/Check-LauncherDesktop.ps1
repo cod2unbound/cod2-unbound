@@ -441,19 +441,28 @@ function Get-KitTaskbar {
     if ($handle -ne [IntPtr]::Zero) { [Windows.Automation.AutomationElement]::FromHandle($handle) }
 }
 
+function Get-KitFixtureTaskbarButtons($Taskbar, [switch]$IncludeOffscreen) {
+    if (!$Taskbar) { return }
+    $element = [Windows.Automation.AutomationElement]
+    $button = [Windows.Automation.PropertyCondition]::new(
+        $element::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+    foreach ($candidate in $Taskbar.FindAll([Windows.Automation.TreeScope]::Descendants, $button)) {
+        $item = $candidate.Current
+        if (($IncludeOffscreen -or !$item.IsOffscreen) -and
+            ($item.AutomationId -eq 'Appid:CoD2Unbound.Launcher.Fixture' -or
+                $item.Name -eq $FixtureName -or $item.Name -like "$FixtureName - *")) { $candidate }
+    }
+}
+
 function Invoke-KitTaskbarCaption {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Set-KitLauncherProfile 'original' 'dx9'
-    $buttons = [Windows.Automation.PropertyCondition]::new(
-        [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
     $taskbarBefore = Get-KitTaskbar
-    $beforeIds = @(if ($taskbarBefore) {
-        foreach ($button in $taskbarBefore.FindAll([Windows.Automation.TreeScope]::Descendants,$buttons)) {
-            $button.GetRuntimeId() -join ','
-        }
+    $beforeIds = @(Get-KitFixtureTaskbarButtons $taskbarBefore -IncludeOffscreen | ForEach-Object {
+        $_.GetRuntimeId() -join ','
     })
     $run = Start-KitDesktopLauncher $exe
     try {
@@ -469,14 +478,11 @@ function Invoke-KitTaskbarCaption {
             throw [NotSupportedException]::new('Show the Windows taskbar to check the Test icon in person.')
         }
         $bar = $taskbar.Current.BoundingRectangle
-        $captionCondition = [Windows.Automation.PropertyCondition]::new(
-            [Windows.Automation.AutomationElement]::NameProperty,$caption,[Windows.Automation.PropertyConditionFlags]::IgnoreCase)
-        $target = [Windows.Automation.AndCondition]::new($buttons,$captionCondition)
-        $matches = @($taskbar.FindAll([Windows.Automation.TreeScope]::Descendants,$target) | Where-Object {
-            !$_.Current.IsOffscreen -and ($_.GetRuntimeId() -join ',') -notin $beforeIds
+        $matches = @(Get-KitFixtureTaskbarButtons $taskbar | Where-Object {
+            ($_.GetRuntimeId() -join ',') -notin $beforeIds
         })
         if ($matches.Count -ne 1) {
-            'Windows did not expose one new taskbar button with the Test window caption. Confirm the Test button by pointing at it.' |
+            'Windows did not expose one new Test taskbar button. Confirm the Test button by pointing at it.' |
                 Set-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
             throw [NotSupportedException]::new('The Test taskbar icon needs an attended check.')
         }
@@ -487,12 +493,15 @@ function Invoke-KitTaskbarCaption {
     } finally { Stop-KitLauncher $run $Results }
 }
 
-function Find-KitUpdateToast($TitleCondition, [ref]$SawBannerWindow) {
+function Find-KitToastBanner($TitleCondition, [ref]$SawBannerWindow) {
     foreach ($handle in [KitDesktop]::NotificationBannerCandidates()) {
         try {
             $root = [Windows.Automation.AutomationElement]::FromHandle($handle)
             $window = $root.Current
-            if ($window.AutomationId -notlike '*ToastView*' -or $window.IsOffscreen -or
+            # Windows 10 exposes the ShellExperienceHost CoreWindow as a ToastView window.
+            # The window marker also keeps Notification Centre history out of the sample.
+            if ($window.ControlType -ne [Windows.Automation.ControlType]::Window -or
+                $window.AutomationId -notlike '*ToastView*' -or $window.IsOffscreen -or
                 $window.BoundingRectangle.IsEmpty) { continue }
             $SawBannerWindow.Value = $true
             $title = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $TitleCondition)
@@ -509,6 +518,66 @@ function Save-KitNotificationState([string]$Receipt, [string]$Phase) {
     $result = [KitDesktop]::SHQueryUserNotificationState([ref]$state)
     "$([DateTimeOffset]::UtcNow.ToString('o')) ShellQuery=$Phase. HRESULT=$result. NotificationState=$state." |
         Add-Content -LiteralPath $Receipt
+}
+
+function Invoke-KitNoticeControl {
+    Initialize-KitLauncherDesktop
+    $identity = 'CoD2Unbound.WindowsKit.NoticeControl'
+    $sender = "HKCU:\Software\Classes\AppUserModelId\$identity"
+    if (Test-Path -LiteralPath $sender) { throw 'The kit notice sender is already registered.' }
+
+    $title = 'CoD2 Unbound test notice'
+    $receipt = Join-Path $Results 'notice.txt'
+    $condition = [Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::NameProperty, $title)
+    $toastManager = [Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]
+    $xml = [Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime]::new()
+    $xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text>$title</text></binding></visual></toast>")
+    $toast = [Windows.UI.Notifications.ToastNotification,Windows.UI.Notifications,ContentType=WindowsRuntime]::new($xml)
+    $toast.Tag = 'notice-control'
+
+    $null = New-Item -Path $sender -Force
+    try {
+        $null = New-ItemProperty -LiteralPath $sender -Name DisplayName -Value $title -PropertyType String
+        $history = $toastManager::History
+        $notifier = $toastManager::CreateToastNotifier($identity)
+        Save-KitNotificationState $receipt 'before-send'
+        $notifier.Show($toast)
+        'Submission=returned.' | Add-Content -LiteralPath $receipt
+
+        $sawBannerWindow = $false
+        $banner = $null
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $banner = Find-KitToastBanner $condition ([ref]$sawBannerWindow)
+            if ($banner) { break }
+            Start-Sleep -Milliseconds 100
+        } while ($clock.ElapsedMilliseconds -lt 5000)
+        Save-KitNotificationState $receipt 'banner-sample-end'
+        "BannerWindowVisible=$sawBannerWindow. TestBannerIdentified=$([bool]$banner)." |
+            Add-Content -LiteralPath $receipt
+        $present = @($history.GetHistory($identity) | Where-Object Tag -eq $toast.Tag).Count -gt 0
+        "HistoryPresent=$present." | Add-Content -LiteralPath $receipt
+        if (!$present) { throw 'Windows did not retain the kit test notice in history.' }
+    } finally {
+        try {
+            if ($notifier) { $notifier.Hide($toast) }
+        } finally {
+            try {
+                if ($history) {
+                    $history.Clear($identity)
+                    $empty = @($history.GetHistory($identity) | Where-Object Tag -eq $toast.Tag).Count -eq 0
+                    "HistoryCleared=$empty." | Add-Content -LiteralPath $receipt
+                    if (!$empty) { throw 'The kit test notice is still in history.' }
+                }
+            } finally {
+                Remove-Item -LiteralPath $sender
+                $removed = !(Test-Path -LiteralPath $sender)
+                "SenderRemoved=$removed." | Add-Content -LiteralPath $receipt
+                if (!$removed) { throw 'The kit notice sender is still registered.' }
+            }
+        }
+    }
 }
 
 function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized-foreground','closed')][string]$State) {
@@ -571,7 +640,7 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
             }
             Save-KitNotificationState $receipt 'foreground-offer'
             $sawBannerWindow = $false
-            $banner = Find-KitUpdateToast $titleCondition ([ref]$sawBannerWindow)
+            $banner = Find-KitToastBanner $titleCondition ([ref]$sawBannerWindow)
             "BannerWindowVisible=$sawBannerWindow. TestBannerIdentified=$([bool]$banner)." | Add-Content -LiteralPath $receipt
             if ($banner -or (Select-String -LiteralPath $timing -Pattern $showResult -Quiet)) {
                 'Submission=sent.' | Add-Content -LiteralPath $receipt
@@ -622,7 +691,7 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
                 $closedAfterSubmission = $true
                 $deadline = (Get-Date).AddSeconds(4)
             }
-            if (!$banner) { $banner = Find-KitUpdateToast $titleCondition ([ref]$sawBannerWindow) }
+            if (!$banner) { $banner = Find-KitToastBanner $titleCondition ([ref]$sawBannerWindow) }
             if ($accepted -and $banner -and ($State -ne 'closed' -or !$run)) { break }
             [Windows.Forms.Application]::DoEvents()
             Start-Sleep -Milliseconds 100
