@@ -57,7 +57,7 @@ extension SetupView {
             if model.steamRoomShort {
                 cornered {
                     Banner(.error, symbol: "exclamationmark.triangle",
-                           message: "There isn’t enough room here. The game needs about \(String(format: "%.0f", Double(SteamGame.roomNeeded(model.steam.language)) / 1_000_000_000)) GB. Choose another place, or free some space.")
+                           message: "There isn’t enough room here. The download needs about \(SteamGame.gigabytes(model.steamRoomNeeded)) GB of free space. Choose another place, or free some space.")
                 }
             }
             group {

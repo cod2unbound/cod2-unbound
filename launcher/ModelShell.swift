@@ -145,6 +145,10 @@ enum PlayerNameRules {
         let present = { [weak self] (response: NSApplication.ModalResponse) in
             guard let self, response == .OK, let url = panel.url else { return }
             guard let valid = LauncherFindData(url.path) else {
+                if Self.steamDownloadUnfinished(url.path) {
+                    self.notice = Self.steamUnfinishedMessage
+                    return
+                }
                 let survey = GameArchives.survey(url.path)
                 self.notice = "That folder has \(survey.found) of the 16 game archives. Choose the Call of Duty 2 folder that contains “main” with iw_00.iwd through iw_15.iwd."
                 return

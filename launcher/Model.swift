@@ -431,8 +431,15 @@ struct MediaEntry: Identifiable {
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-library.json")), let value = try? JSONDecoder().decode(LauncherLibrary.self, from: data) { library = value; servers = value.cache }
         let found = LauncherFindData(nil)
         let setupComplete = FileManager.default.fileExists(atPath: home.appendingPathComponent(".launcher-setup-complete").path)
-        dataPath = GameDataFolder.atStart(found: found, remembered: try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8),
-                                          setupComplete: setupComplete)
+        let remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let unfinished = found == nil && (!setupComplete || remembered.map(LauncherSteamDownloadUnfinished) == true)
+            ? LauncherFindUnfinishedData() : nil
+        dataPath = GameDataFolder.atStart(found: found, remembered: unfinished == nil ? remembered : nil, setupComplete: setupComplete)
+        if let unfinished {
+            attemptedDataPath = unfinished
+            dataError = Self.steamUnfinishedMessage
+        }
         refreshSteamUnfinished()
         refreshCoD2xFiles()
         keyVerified = KeyStore.hasValidKey(at: preferences)

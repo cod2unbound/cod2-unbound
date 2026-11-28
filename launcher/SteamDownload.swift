@@ -32,10 +32,36 @@ enum SteamGame {
     }
     static func bytes(_ language: SteamLanguage) -> Int64 { depots(language).reduce(0) { $0 + $1.bytes } }
     /// Free room asked for before a download starts: the game, and what the tool keeps beside it while it works.
-    static func roomNeeded(_ language: SteamLanguage) -> Int64 { bytes(language) + 300_000_000 }
+    static func roomNeeded(_ language: SteamLanguage, keeping: Int64 = 0) -> Int64 {
+        max(0, bytes(language) - keeping) + 300_000_000
+    }
     static let storePage = URL(string: "https://store.steampowered.com/app/2630/Call_of_Duty_2/")!
     /// “1.42” for 1,420,000,000 bytes: gigabytes as Steam and Finder count them.
     static func gigabytes(_ bytes: Int64) -> String { String(format: "%.2f", Double(max(0, bytes)) / 1_000_000_000) }
+}
+
+struct SteamArchiveUsage: Equatable, Sendable {
+    private var common: Int64 = 0
+    private var localized: [SteamLanguage: Int64] = [:]
+
+    init() {}
+    init(folder: String) {
+        let main = URL(fileURLWithPath: folder).appendingPathComponent("main")
+        let keys: Set<URLResourceKey> = [.fileAllocatedSizeKey, .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: main, includingPropertiesForKeys: Array(keys))) ?? []
+        for file in files {
+            let name = file.lastPathComponent.lowercased()
+            guard name.hasSuffix(".iwd"), let values = try? file.resourceValues(forKeys: keys),
+                  values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+            // DepotDownloader preallocates the logical size of an archive before filling its chunks.
+            let bytes = Int64(min(values.fileAllocatedSize ?? 0, values.fileSize ?? 0))
+            if GameArchives.names.contains(name) { common += bytes }
+            if let language = SteamLanguage.allCases.first(where: { name.hasPrefix("localized_\($0.rawValue)_iw") }) {
+                localized[language, default: 0] += bytes
+            }
+        }
+    }
+    func bytes(for language: SteamLanguage) -> Int64 { common + localized[language, default: 0] }
 }
 
 struct DepotToolError: LocalizedError, Equatable {
