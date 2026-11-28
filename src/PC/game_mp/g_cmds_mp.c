@@ -1296,8 +1296,12 @@ void ClientCommand(int clientNum)
         return;
     }
 
+    /* Any player could print the whole entity list (up to 1,024 lines) to the
+       server console and log, as often as they liked. Like entitycount above,
+       it now needs cheats on. */
     if (!I_stricmp(cmd, "printentities")) {
-        G_PrintEntities();
+        if ((g_cheats)->current.enabled)
+            G_PrintEntities();
         return;
     }
 
