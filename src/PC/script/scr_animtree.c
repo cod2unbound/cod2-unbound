@@ -3,6 +3,7 @@
 #if defined(COD2_X64)
 #include <stdlib.h>
 #endif
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
 extern void Com_Printf(const char *fmt, ...);
 extern int MT_SearchTreeAny(int nodeNum);
@@ -724,7 +725,7 @@ static Bool Scr_LoadAnimTreeInternal(const char *filename, unsigned int parentNo
     const char *errorPos;
     char extFilename[96];
 
-    sprintf(extFilename, "animtrees/%s.atr", filename);
+    Com_sprintf(extFilename, sizeof(extFilename), "animtrees/%s.atr", filename);
     oldSourceBuf = scrParserPub.sourceBuf;
     oldFilename = scrParserPub.scriptfilename;
 

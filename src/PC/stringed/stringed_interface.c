@@ -23,6 +23,7 @@ extern void *__ZNSs6assignEPKcm(void *_this, const char *s, unsigned int n);
 
 extern char __ZNSs4_Rep11_S_terminalE;
 #endif
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
 unsigned char *SE_LoadFileData(const char *psFileName);
 void SE_FreeFileDataAfterLoad(unsigned char *psLoadedFile);
@@ -61,7 +62,7 @@ static void __attribute_regparm__(3)
         if (entry[0] == '\0' || entry[0] == '.') {
             continue;
         }
-        sprintf(sDirName, "%s/%s", psDir, entry);
+        Com_sprintf(sDirName, sizeof(sDirName), "%s/%s", psDir, entry);
         SE_R_ListFiles(psExtension, sDirName, strResults);
     }
 
@@ -73,7 +74,7 @@ static void __attribute_regparm__(3)
         unsigned int new_size;
 #endif
 
-        sprintf(sDirName, "%s/%s", psDir, sysFiles[j]);
+        Com_sprintf(sDirName, sizeof(sDirName), "%s/%s", psDir, sysFiles[j]);
 
         __ZNSs6appendEPKcm(strResults, sDirName, strlen(sDirName));
 

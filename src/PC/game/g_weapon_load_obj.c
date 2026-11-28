@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include <stdlib.h>
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
 extern int FS_FOpenFileByMode(const char *filename, int *f, int mode);
 extern int FS_Read(void *buffer, int len, int f);
@@ -40,7 +41,7 @@ static Bool G_ParseWeaponAccuracyGraph(const char *dirName, const char *graphNam
     if (*graphName == '\0')
         return 1;
 
-    sprintf(fileName, "accuracy/%s/%s", dirName, graphName);
+    Com_sprintf(fileName, sizeof(fileName), "accuracy/%s/%s", dirName, graphName);
 
     fileLength = FS_FOpenFileByMode(fileName, &fileHandle, 0);
     if (fileLength < 0) {
@@ -135,7 +136,7 @@ Bool G_ParseWeaponAccurayGraphs(WeaponDef *weaponDef)
             continue;
 
         char fileName[64];
-        sprintf(fileName, "accuracy/%s/%s", dirName, graphName);
+        Com_sprintf(fileName, sizeof(fileName), "accuracy/%s/%s", dirName, graphName);
 
         int fileHandle;
         int fileLength = FS_FOpenFileByMode(fileName, &fileHandle, 0);
