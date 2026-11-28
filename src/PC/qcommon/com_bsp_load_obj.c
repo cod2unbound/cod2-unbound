@@ -10,6 +10,9 @@ extern unsigned int Com_BlockChecksum(const void *buffer, int length);
 extern void Com_Error(int code, const char *fmt, ...);
 extern char *va(const char *fmt, ...);
 
+/* The entity text; cm_load_obj.c copies it as CMod_LoadEntityString does. */
+#define COM_BSP_LUMP_ENTITIES 37
+
 static dheader_t *comBspGlob;
 static int comBspFileSize;
 static unsigned int comBspChecksum;
@@ -68,8 +71,29 @@ void Com_LoadBsp(const char *filename)
 #endif
     }
 
+    /* The original left this loop empty, so every loader trusted the
+       header's lump offsets and lengths and could read past the end of the
+       file. A lump with no data may point anywhere. */
     for (i = 0; i < 39; i++) {
+        lump_t *lump = &comBspGlob->lumps[i];
+        long long end = (long long)lump->fileofs + (long long)lump->filelen;
 
+        if (lump->filelen == 0)
+            continue;
+        if (lump->filelen > 0 && lump->fileofs >= 0 && end <= comBspFileSize)
+            continue;
+        /* Some custom maps were compiled with an entity lump that runs past
+           the end of the file; they load when it is cut at the end of the
+           file. The entity text must still end in a zero byte. */
+        if (i == COM_BSP_LUMP_ENTITIES && lump->filelen > 0 && lump->fileofs >= 0 &&
+            lump->fileofs < comBspFileSize) {
+            lump->filelen = comBspFileSize - lump->fileofs;
+            ((char *)comBspGlob)[comBspFileSize - 1] = '\0';
+            continue;
+        }
+        Z_FreeInternal(comBspGlob);
+        comBspGlob = 0;
+        Com_Error(1, "Com_LoadBsp: lump %i lies outside the file %s", i, filename);
     }
 }
 
