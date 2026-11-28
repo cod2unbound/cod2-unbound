@@ -123,6 +123,8 @@ Name: "links"; Description: "Handle server and player setup links when no other 
 [Registry]
 ; Register() uses the existing per-user activator when its LocalServer32 is present.
 Root: HKCU64; Subkey: "Software\Classes\AppUserModelId\{#LauncherId}"; ValueType: string; ValueName: "CustomActivator"; ValueData: "{{{#ToastActivator}}"; Flags: uninsdeletekey
+Root: HKCU64; Subkey: "Software\Classes\AppUserModelId\{#LauncherId}"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#Product}"
+Root: HKCU64; Subkey: "Software\Classes\AppUserModelId\{#LauncherId}"; ValueType: expandsz; ValueName: "IconUri"; ValueData: "{app}\launcher\Assets\mark-48.png"
 Root: HKCU64; Subkey: "Software\Classes\CLSID\{{{#ToastActivator}}"; ValueType: none; Flags: uninsdeletekey
 Root: HKCU64; Subkey: "Software\Classes\CLSID\{{{#ToastActivator}}\LocalServer32"; ValueType: string; ValueData: """{app}\launcher\{#Launcher}"" ----AppNotificationActivated:"
 Root: HKA; Subkey: "Software\Classes\{#ProductId}.Demo"; ValueType: string; ValueData: "Call of Duty 2 demo"; Flags: uninsdeletekey
