@@ -142,6 +142,20 @@ void ScriptEntCmd_MoveX(scr_entref_t entref);
 void ScriptEntCmd_RotateTo(scr_entref_t entref);
 void ScriptEntCmd_MoveTo(scr_entref_t entref);
 
+/* Seconds to whole milliseconds as the original converts them, except that
+   a positive time under one millisecond gives 1 instead of 0. Accelerating and
+   decelerating moves, and the speed of a timed move, divide by this length;
+   at 0 the mover's position became infinite or not a number. Used only where
+   the length is divided by: a zero-length straight move is fine as it is. */
+static int ScriptMover_TimeToMsec(float seconds)
+{
+    int msec = (int)(seconds * 1000.0f);
+
+    if (msec == 0 && seconds > 0.0f)
+        return 1;
+    return msec;
+}
+
 void ScriptEntCmdGetCommandTimes(float *pfTotalTime, float *pfAccelTime, float *pfDecelTime)
 {
     int iNumParms;
@@ -417,7 +431,7 @@ static inline __attribute__((always_inline)) void SetupVelocityTrajectory(gentit
             pTr->trType = TR_LINEAR_STOP;
         } else {
             pTr->trTime = level.time;
-            pTr->trDuration = (int)(*pfDecelTime * 1000.0f);
+            pTr->trDuration = ScriptMover_TimeToMsec(*pfDecelTime);
             VectorCopy(vCurrPos, pTr->trBase);
             VectorCopy(vSpeed, pTr->trDelta);
             pTr->trType = TR_DECELERATE;
@@ -425,7 +439,7 @@ static inline __attribute__((always_inline)) void SetupVelocityTrajectory(gentit
     } else {
 
         pTr->trTime = level.time;
-        pTr->trDuration = (int)(fAccelTime * 1000.0f);
+        pTr->trDuration = ScriptMover_TimeToMsec(fAccelTime);
         VectorCopy(vCurrPos, pTr->trBase);
         VectorCopy(vSpeed, pTr->trDelta);
         pTr->trType = TR_ACCELERATE;
@@ -442,7 +456,7 @@ static inline __attribute__((always_inline)) void SetupVelocityTrajectory(gentit
         trajectory_t tr;
         tr.trType = TR_DECELERATE;
         tr.trTime = level.time;
-        tr.trDuration = (int)(*pfDecelTime * 1000.0f);
+        tr.trDuration = ScriptMover_TimeToMsec(*pfDecelTime);
         VectorCopy(result, tr.trBase);
         VectorCopy(vSpeed, tr.trDelta);
         BG_EvaluateTrajectory(&tr, level.time + tr.trDuration, endPos);
@@ -503,7 +517,7 @@ static qboolean ScriptMover_Updatemove(trajectory_t *pTr, float *vCurrPos, float
         if (fDecelTime > 0.0f) {
 
             pTr->trTime = level.time;
-            pTr->trDuration = (int)(fDecelTime * 1000.0f);
+            pTr->trDuration = ScriptMover_TimeToMsec(fDecelTime);
             VectorCopy(vPos2, pTr->trBase);
 
             VectorSubtract(vPos3, vPos2, vMove);
@@ -600,7 +614,7 @@ static void ScriptMover_SetupMove(trajectory_t *pTr, const vec3_t vPos, vec3_t v
     if (fAccelTime == 0.0f && fDecelTime == 0.0f) {
 
         pTr->trTime = level.time;
-        pTr->trDuration = (int)(fTotalTime * 1000.0f);
+        pTr->trDuration = ScriptMover_TimeToMsec(fTotalTime);
         *pfMidTime = fTotalTime;
         *pfDecelTime = 0.0f;
         VectorCopy(vPos, vPos3);
@@ -629,7 +643,7 @@ static void ScriptMover_SetupMove(trajectory_t *pTr, const vec3_t vPos, vec3_t v
             if (*pfMidTime != 0.0f) {
 
                 pTr->trTime = level.time;
-                pTr->trDuration = (int)(*pfMidTime * 1000.0f);
+                pTr->trDuration = ScriptMover_TimeToMsec(*pfMidTime);
                 VectorCopy(vCurrPos, pTr->trBase);
 
                 VectorScale(vMaxSpeed, *pfMidTime, vMove);
@@ -639,7 +653,7 @@ static void ScriptMover_SetupMove(trajectory_t *pTr, const vec3_t vPos, vec3_t v
             } else {
 
                 pTr->trTime = level.time;
-                pTr->trDuration = (int)(*pfDecelTime * 1000.0f);
+                pTr->trDuration = ScriptMover_TimeToMsec(*pfDecelTime);
                 VectorCopy(vCurrPos, pTr->trBase);
                 VectorCopy(vMaxSpeed, pTr->trDelta);
                 pTr->trType = TR_DECELERATE;
@@ -647,7 +661,7 @@ static void ScriptMover_SetupMove(trajectory_t *pTr, const vec3_t vPos, vec3_t v
         } else {
 
             pTr->trTime = level.time;
-            pTr->trDuration = (int)(fAccelTime * 1000.0f);
+            pTr->trDuration = ScriptMover_TimeToMsec(fAccelTime);
             VectorCopy(vCurrPos, pTr->trBase);
 #if defined(COD2_X64)
             VectorCopy(vMaxSpeed, pTr->trDelta);
