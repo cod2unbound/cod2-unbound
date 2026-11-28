@@ -77,7 +77,15 @@ internal static class WindowsFixtureLaunch
             using var input = WindowsFiles.Open(kitRoot, RecordName);
             if (input.Length > 32 * 1024)
                 return [];
-            return JsonSerializer.Deserialize<Dictionary<string, string?>>(input) ?? [];
+            // Unpackaged Windows publishes disable reflection-based JSON serialization.
+            using var document = JsonDocument.Parse(input);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return [];
+            var values = new Dictionary<string, string?>();
+            foreach (string name in RecordVariables)
+                if (document.RootElement.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.String)
+                    values[name] = item.GetString();
+            return values;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
