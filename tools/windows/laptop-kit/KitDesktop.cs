@@ -118,11 +118,6 @@ public static class KitDesktop {
         return hosts;
     }
 
-    public static IntPtr FindExplorerFolder(string title)
-    {
-        return FindWindowEx(IntPtr.Zero, IntPtr.Zero, "CabinetWClass", title);
-    }
-
     public static bool IsOwnedWindow(IntPtr window, IntPtr owner)
     {
         for (IntPtr parent = GetWindow(window, 4); parent != IntPtr.Zero; parent = GetWindow(parent, 4))
