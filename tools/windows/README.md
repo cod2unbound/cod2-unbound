@@ -31,7 +31,10 @@ docker run --rm --platform linux/amd64 -v "$PWD":/src:ro -v cod2-win-build:/w co
   cmake --build /w/cli64 --parallel 8'
 ```
 
-For 32-bit, use `cmake/toolchain-mingw32.cmake`. To copy a result out:
+For 32-bit, use `cmake/toolchain-mingw32.cmake`. You can share a
+`COD2_CURL_DIR` cache between builds. Each curl version and MinGW target has
+its own entry, for example `curl-8.14.1-x86_64-w64-mingw32`.
+To copy a result out:
 
 ```sh
 docker run --rm --platform linux/amd64 -v cod2-win-build:/w -v "$PWD/out-win":/out cod2-build-win \
