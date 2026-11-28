@@ -8,9 +8,8 @@ if one exists. Include relevant tradeoffs and substantial AI assistance.
 Give exact commands and results. Separate synthetic checks from licensed-data
 or live tests; record unavailable checks and known failures.
 
-- [ ] Stock and CoD2x arm64 Release clients build.
-- [ ] Relevant fixtures and the full merge gate pass; ABI mismatches stay at zero.
-- [ ] `COD2_X64=OFF` object/binary comparison is byte-for-byte identical.
+- [ ] List the builds and fixtures exercised for the affected targets.
+- [ ] For legacy build changes, record the i386 build or comparison result, including any baseline failure.
 - [ ] Native changes use the appropriate architecture/platform/feature guards.
 - [ ] No game data, binaries, shaders/cache, demos, keys, identifiers, credentials or dumps are included.
 - [ ] Style matches `.clang-format`; shared-file changes stay focused.

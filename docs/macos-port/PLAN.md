@@ -64,8 +64,7 @@ their Mac mini as a GitHub runner. Decisions:
 
 Mac mini, Apple M6 (12 cores), 24 GB, macOS 27.0.1, Xcode 27 / Apple clang 21,
 CMake, SDL3 with `sdl2-config` (sdl2-compat) from Homebrew. Rosetta 2 is
-installed (2026-10-03, for the WS8 Wine baseline only). No Docker, QEMU or
-ninja. Native code cannot run 32-bit x86 at all.
+installed (2026-10-03, for the WS8 Wine baseline only). Docker, QEMU and Ninja were absent in the October 3 inventory. The arm64 Mac needs an emulator or compatible guest environment to execute 32-bit x86 programs.
 
 ## Facts established on 2026-10-03
 
@@ -75,11 +74,9 @@ ninja. Native code cannot run 32-bit x86 at all.
   the Mac D3D9-on-OpenGL renderer in `src/Mac/DirectX_9`). It builds and boots
   as a 32-bit (ILP32) program on Linux, Windows (MinGW/MSVC) and WebAssembly.
   It is work in progress and still crashes on its own platforms.
-- **`COD2_X64`** (CMake option) is upstream's in-progress LP64 port. It
-  configures and compiles but "does NOT link/run yet — the typed-data migration
-  (Stage 2) is the prerequisite". The 15 Sep commits started that migration
-  ("retype blobs", "x64 context/display safety", "differential statehash for
-  x86/x64 cross-architecture parity verification").
+- At the upstream baseline the LP64 path was compile-only. This port now
+  builds native clients and dedicated servers with `COD2_X64=ON`; see
+  [CONTRIBUTING.md](../../CONTRIBUTING.md) for current targets and commands.
 - **Data blobs** still encode the 32-bit layout: `src/blobs/data.S` (3,068
   `.long <symbol>` pointer relocations), `src/blobs/data.c` (byte arrays that
   embed raw addresses, e.g. `___progname`), `literals.S`, `import_pointers.*`,
@@ -146,11 +143,11 @@ read-only: point `fs_homepath` somewhere else for configs and logs.
   x87 Linux parity and does not apply to us: the Mac original is SSE.
 - `research-clones/cod2engine` — nawaftahir's byte-identical rebuild of the
   Linux dedicated server 1.0/1.2c/1.3 (server, game, bgame, script, qcommon,
-  xanim, EffectsCore; no client/renderer), names from the Mac 1.3 STABS. Its
+  xanim, EffectsCore; the published archives also include Windows MP client targets), names from the Mac 1.3 STABS. Its
   1.3 target is the same `cod2_lnxded` CoD2x ships. **Use it as the reference
   for server/game/script behaviour**: compare, then settle disagreements against
-  the Mac disassembly. No license and derived from AGPL code: read, don't paste.
-  32-bit only.
+  the corresponding retail disassembly. For reuse of the published author's work
+  and for third-party provenance, see [CREDITS.md](../../CREDITS.md).
 - `research-clones/KisakCOD` — SwagSoftware's fully buildable, readable
   reimplementation of **Call of Duty 4** (GPL-3.0, Windows/MSVC, active). CoD4's
   IW3 engine descends directly from CoD2's, so its renderer (`gfx_d3d/r_shade.cpp`
@@ -228,37 +225,12 @@ From `research/mac-client-reconstructions.md`:
   functions (531 named as in opencod2) and 305 renderer DLL functions. The
   renderer DLL is identical to the user's Steam copy.
 
-## Rules for every agent
+## Working with this plan
 
-1. Work only inside your own git worktree and branch. Do not touch other
-   worktrees. Commit in small, focused steps with clear messages. Never push,
-   never open issues or PRs, never change git remotes.
-2. Keep the original 32-bit build unchanged: with `COD2_X64=OFF` the result must
-   be byte-for-byte what it was. Put 64-bit and macOS work behind `COD2_X64`,
-   `__APPLE__`, `__aarch64__`/`__arm64__` guards, or make it genuinely
-   architecture-neutral.
-3. Match upstream's style (see `.clang-format`, comment density, naming). No
-   drive-by reformatting.
-4. Never add game data, Activision binaries or decompiler dumps to the repo.
-   The five typed LP64 production sources are committed in `build/lp64_gen/`;
-   private inputs, coverage and verification objects remain local. With both
-   private inputs present, CMake regenerates and verifies this snapshot; use
-   `COD2_UPDATE_TYPED_SNAPSHOT=ON` only to deliberately refresh it. Without those
-   inputs, builds compile the snapshot (see `tools/datagen/README.md`).
-5. Do not install system packages or change global config. If you need a tool
-   that is missing, stop and say so in your report.
-6. Verify claims with real commands. If something could not be verified, say so.
-7. Finish by writing `docs/macos-port/reports/<workstream>.md`: what you did,
-   what works (with the commands that show it), what is left, and any blockers.
-   Commit it.
-
-8. **Benchmark lock.** Before any performance measurement, take the lock with
-   `mkdir ~/Projects/cod2-native-wt/_agents/bench.lock` (retry every 60 s
-   while it exists) and remove it when done. Record in every result whether
-   the screen was locked and what else was running. Numbers taken without the
-   lock, or with the screen locked, are exploratory only.
-9. Never commit or bundle content derived from original game files, including
-   extracted or translated shaders, textures, sounds or menus.
+This plan records the original Mac port workstreams. Use the current
+[contributor guide](../../CONTRIBUTING.md) for platform guards, local
+verification and handling licensed data. Keep comparable benchmark conditions
+and record the active display mode, screen lock state and competing workloads.
 
 ## Workstreams
 

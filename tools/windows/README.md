@@ -111,16 +111,16 @@ The i686 build of this option has not been run.
 
 ## Building on Windows (not tested)
 
-Nobody has run these steps. The project has only been built by cross-compiling and run under Wine.
+The commands in this section have not been verified in a native MSYS2 shell.
 
 **MSYS2.** In the UCRT64 shell (MINGW32 for a 32-bit build, with the matching package prefix):
 
 ```sh
 pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
   mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-python
-cmake -S . -B out -G Ninja
+cmake -S . -B out -G Ninja -DCOD2_X64=ON
 cmake --build out
-cmake -S . -B out-client -G Ninja -DCOD2_WIN32_CLIENT=ON
+cmake -S . -B out-client -G Ninja -DCOD2_X64=ON -DCOD2_WIN32_CLIENT=ON
 cmake --build out-client
 ```
 

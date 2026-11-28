@@ -26,7 +26,8 @@ umask 022
 printf 'base=%s\nhead=%s\nepoch=%s\n' "$base" "$head" "$SOURCE_DATE_EPOCH" > "$out/inputs.txt"
 "$compiler" --version >> "$out/inputs.txt"
 cmake --version >> "$out/inputs.txt"
-for name in base head; do
+# Build the candidate first so an unbuildable upstream revision cannot hide its result.
+for name in head base; do
     rev=$base
     [[ $name != head ]] || rev=$head
     root="$out/$name"

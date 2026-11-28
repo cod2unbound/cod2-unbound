@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real SDL input QA. Evidence and private configs belong outside the repository."""
+"""Real SDL input QA. Live runs keep their private home and captures outside the checkout."""
 import argparse
 import json
 import math
@@ -12,7 +12,6 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE = Path.home() / 'Library/Application Support/CoD2-native-ws42'
 
 
 def build(output, compile_db, binary=None):
@@ -346,8 +345,8 @@ def main():
     parser.add_argument('--scenario', choices=['inventory', 'menus', 'browser', 'join', 'all', 'options', 'controls', 'maps', 'dialogs'], default='menus')
     args = parser.parse_args()
     output = args.output.expanduser().resolve()
-    if EVIDENCE != output and EVIDENCE not in output.parents:
-        parser.error(f'Evidence must be under {EVIDENCE}')
+    if not (args.self_test or args.build_only) and (output == ROOT or ROOT in output.parents):
+        parser.error('Choose an output directory outside the checkout for live game data')
     if not 1024 <= args.port <= 65535: parser.error('Use a private unprivileged net_port')
     if not 1024 <= args.server_port <= 65535 or args.server_port == args.port:
         parser.error('Use a distinct private server port')

@@ -17,12 +17,13 @@ The normal game binary has no test library dependency.
 Use a fresh output directory for each command:
 
 ```sh
+input_evidence=$(mktemp -d)
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/input -p 'test_*.py' -v
 python3 tests/input/run.py --self-test \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-selftest-stock"
+  --output "$input_evidence/input-selftest-stock"
 python3 tests/input/run.py --self-test \
   --compile-db build-macos-codx/compile_commands.json \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-selftest-codx"
+  --output "$input_evidence/input-selftest-codx"
 ```
 
 The standalone executable opens no window. The test checks motion fields, timed
@@ -49,19 +50,20 @@ for it to exit. It uses a private home and net port, a read-only shader
 cache, a windowed timeout, and only terminates its own process groups.
 
 ```sh
+input_evidence=$(mktemp -d)
 python3 tests/input/run.py build-macos/cod2_macos --scenario inventory \
   --port 29942 \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-inventory"
+  --output "$input_evidence/input-inventory"
 python3 tests/input/run.py build-macos/cod2_macos --scenario all \
   --server-binary /path/to/cod2_macos_ded --server-port 29952 --port 29942 \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-live-stock"
+  --output "$input_evidence/input-live-stock"
 python3 tests/input/run.py build-macos-codx/cod2_macos --scenario all \
   --compile-db build-macos-codx/compile_commands.json \
   --server-binary /path/to/cod2_macos_ded --server-port 29953 --port 29943 \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-live-codx"
+  --output "$input_evidence/input-live-codx"
 python3 tests/input/run.py build-macos/cod2_macos --scenario browser --fullscreen \
   --port 29944 \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-fullscreen"
+  --output "$input_evidence/input-fullscreen"
 ```
 
 An existing owned localhost server can be supplied with `--server-address`
@@ -115,7 +117,7 @@ exits; every run starts a fresh process.
 
 `results.json` records checks and any failure. `inventory.json`, atomic UI
 snapshots, input acknowledgments, private server/client logs, and screenshots
-stay under `~/Library/Application Support/CoD2-native-ws42/`. Credential/HWID dvar
+stay in the chosen output directory outside the checkout. Credential/HWID dvar
 values are redacted; password assertions compare length. The observer avoids
 engine feeder callbacks because they can change server selection and caches.
 `processes.log` retains the `pgrep -fl` checks before waiting and before launch.
