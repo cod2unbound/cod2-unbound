@@ -152,7 +152,8 @@ function Invoke-KitJumpPointer([ValidateRange(1,5)][int]$Rounds = 1, [switch]$St
                         "Pointer down: $([DateTime]::UtcNow.ToString('o'))" | Set-Content -LiteralPath $pressTrace
                         [IO.File]::WriteAllText($sendStatus, '')
                         Wait-KitCondition {
-                            Select-String -LiteralPath $library -SimpleMatch 'Fixture 000' -Quiet
+                            # The launcher replaces the library file while this probe reads it.
+                            (Read-KitText $library) -like '*Fixture 000*'
                         } 12 'the local server status to reach the library with the pointer held' | Out-Null
                         "Status arrived before release: $([DateTime]::UtcNow.ToString('o'))" | Add-Content -LiteralPath $pressTrace
                         $deferred = @(Select-String -LiteralPath $timing -SimpleMatch 'jump results deferred for pointer').Count
