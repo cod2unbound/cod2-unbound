@@ -1,5 +1,37 @@
+function Invoke-KitPictureTaskbarButton([IntPtr]$Window) {
+    $app = Get-Process -Id ([KitDesktop]::WindowPid($Window)) -ErrorAction SilentlyContinue
+    if (!$app -or $app.MainWindowHandle -ne $Window -or
+        $app.MainWindowTitle -ne 'CoD2 Unbound' -or
+        $app.Path -ine (Join-Path $InstallRoot 'launcher\CoD2Unbound.Windows.exe')) { return $false }
+    $bar = Get-KitTaskbar
+    if (!$bar) { return $false }
+    $matches = @(Get-KitFixtureTaskbarButtons $bar)
+    if ($matches.Count -ne 1) { return $false }
+    $target = $matches[0]
+    $runtimeId = $target.GetRuntimeId() -join ','
+    $bounds = [Windows.Rect]::Intersect($target.Current.BoundingRectangle, $bar.Current.BoundingRectangle)
+    if ($bounds.IsEmpty) { return $false }
+    $x = [int]($bounds.Left + $bounds.Width / 2)
+    $y = [int]($bounds.Top + $bounds.Height / 2)
+    $verify = [Func[bool]]{
+        if ([KitDesktop]::GetForegroundWindow() -eq $Window) { return $false }
+        $current = @(Get-KitFixtureTaskbarButtons $bar)
+        if ($current.Count -ne 1 -or ($current[0].GetRuntimeId() -join ',') -ne $runtimeId) {
+            return $false
+        }
+        $cursor = [Windows.Forms.Cursor]::Position
+        $current[0].Current.BoundingRectangle.Contains([Windows.Point]::new($cursor.X, $cursor.Y))
+    }
+    [KitDesktop]::ClickSurface([KitDesktop]::PrimaryTaskbar(), $x, $y, $false, $null, $verify)
+}
+
 function Focus-KitPictureWindow([IntPtr]$Window, [uint32]$Owner) {
-    Wait-KitCondition { [KitDesktop]::TryFocusPictureWindow($Window, $Owner) } 12 'the owned launcher picture window to take focus' -OnTimeout {
+    $taskbar = [Func[bool]]{
+        try { Invoke-KitPictureTaskbarButton $Window }
+        catch [Windows.Automation.ElementNotAvailableException] { $false }
+        catch [Runtime.InteropServices.COMException] { $false }
+    }
+    Wait-KitCondition { [KitDesktop]::TryFocusPictureWindow($Window, $Owner, $taskbar) } 12 'the owned launcher picture window to take focus' -OnTimeout {
         Save-KitForegroundTimeout 'Launcher picture focus' $Owner
     } | Out-Null
 }
@@ -292,7 +324,7 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
         $app = Get-KitLauncherWindow $run.Process
         Wait-KitHome $app
         [KitDesktop]::SizeSurfaceWindow($app, 1440, 900)
-        if ($Page -ne 'home') { Focus-KitWindow $app }
+        if ($Page -ne 'home') { Focus-KitPictureWindow $app $run.Process.Id }
         switch ($Page) {
             'home' {
                 if ($Variant -eq 'first') {

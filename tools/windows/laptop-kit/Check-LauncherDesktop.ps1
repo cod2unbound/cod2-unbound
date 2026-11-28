@@ -441,19 +441,28 @@ function Get-KitTaskbar {
     if ($handle -ne [IntPtr]::Zero) { [Windows.Automation.AutomationElement]::FromHandle($handle) }
 }
 
+function Get-KitFixtureTaskbarButtons($Taskbar, [switch]$IncludeOffscreen) {
+    if (!$Taskbar) { return }
+    $element = [Windows.Automation.AutomationElement]
+    $button = [Windows.Automation.PropertyCondition]::new(
+        $element::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+    foreach ($candidate in $Taskbar.FindAll([Windows.Automation.TreeScope]::Descendants, $button)) {
+        $item = $candidate.Current
+        if (($IncludeOffscreen -or !$item.IsOffscreen) -and
+            ($item.AutomationId -eq 'Appid:CoD2Unbound.Launcher.Fixture' -or
+                $item.Name -eq $FixtureName -or $item.Name -like "$FixtureName - *")) { $candidate }
+    }
+}
+
 function Invoke-KitTaskbarCaption {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Set-KitLauncherProfile 'original' 'dx9'
-    $buttons = [Windows.Automation.PropertyCondition]::new(
-        [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
     $taskbarBefore = Get-KitTaskbar
-    $beforeIds = @(if ($taskbarBefore) {
-        foreach ($button in $taskbarBefore.FindAll([Windows.Automation.TreeScope]::Descendants,$buttons)) {
-            $button.GetRuntimeId() -join ','
-        }
+    $beforeIds = @(Get-KitFixtureTaskbarButtons $taskbarBefore -IncludeOffscreen | ForEach-Object {
+        $_.GetRuntimeId() -join ','
     })
     $run = Start-KitDesktopLauncher $exe
     try {
@@ -469,14 +478,11 @@ function Invoke-KitTaskbarCaption {
             throw [NotSupportedException]::new('Show the Windows taskbar to check the Test icon in person.')
         }
         $bar = $taskbar.Current.BoundingRectangle
-        $captionCondition = [Windows.Automation.PropertyCondition]::new(
-            [Windows.Automation.AutomationElement]::NameProperty,$caption,[Windows.Automation.PropertyConditionFlags]::IgnoreCase)
-        $target = [Windows.Automation.AndCondition]::new($buttons,$captionCondition)
-        $matches = @($taskbar.FindAll([Windows.Automation.TreeScope]::Descendants,$target) | Where-Object {
-            !$_.Current.IsOffscreen -and ($_.GetRuntimeId() -join ',') -notin $beforeIds
+        $matches = @(Get-KitFixtureTaskbarButtons $taskbar | Where-Object {
+            ($_.GetRuntimeId() -join ',') -notin $beforeIds
         })
         if ($matches.Count -ne 1) {
-            'Windows did not expose one new taskbar button with the Test window caption. Confirm the Test button by pointing at it.' |
+            'Windows did not expose one new Test taskbar button. Confirm the Test button by pointing at it.' |
                 Set-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
             throw [NotSupportedException]::new('The Test taskbar icon needs an attended check.')
         }
