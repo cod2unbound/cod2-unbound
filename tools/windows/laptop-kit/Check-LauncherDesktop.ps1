@@ -180,12 +180,13 @@ function Find-KitShellControl([string[]]$Hosts, [string[]]$Names) {
 }
 
 function Click-KitShellControl($Target) {
-    $area = $Target.Item.Current.BoundingRectangle
-    if (!$area.IsEmpty) {
-        $x = [int]($area.X + $area.Width / 2)
-        $y = [int]($area.Y + $area.Height / 2)
-        if ([KitDesktop]::ClickSurface($Target.Window,$x,$y,$false)) { return }
+    $point = [Windows.Point]::new(0,0)
+    if (!$Target.Item.TryGetClickablePoint([ref]$point)) {
+        $area = $Target.Item.Current.BoundingRectangle
+        if ($area.IsEmpty) { throw 'The Windows shell control has no clickable area.' }
+        $point = [Windows.Point]::new(($area.Left + $area.Width / 2),($area.Top + $area.Height / 2))
     }
+    if ([KitDesktop]::ClickSurface($Target.Window,[int]$point.X,[int]$point.Y,$false)) { return }
     throw 'Pointer input did not reach the exact Windows shell control.'
 }
 
@@ -221,18 +222,23 @@ function Open-KitExplorerFile([string]$File, [string]$Class, [string]$Exe) {
         [KitDesktop]::Chord(16,121)
         $hosts = @('explorer','OpenWith','ShellExperienceHost','ShellHost')
         $menu = Wait-KitCondition {
-            Find-KitShellControl $hosts @('Open with','Open with...',('Open with' + [char]0x2026),'Show more options')
+            Find-KitShellControl $hosts @('Open with','Open with >','Open with...',('Open with' + [char]0x2026),'Show more options')
         } 8 'Open with for the selected kit file'
         if ($menu.Item.Current.Name -eq 'Show more options') {
             Click-KitShellControl $menu
             $menu = Wait-KitCondition {
-                Find-KitShellControl $hosts @('Open with','Open with...',('Open with' + [char]0x2026))
+                Find-KitShellControl $hosts @('Open with','Open with >','Open with...',('Open with' + [char]0x2026))
             } 8 'the full Explorer Open with menu'
         }
-        $menu.Item.SetFocus()
-        [KitDesktop]::Tap(39)
+        $expand = $null
+        if ($menu.Item.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$expand)) {
+            $expand.Expand()
+        } else {
+            $menu.Item.SetFocus()
+            [KitDesktop]::Tap(39)
+        }
         $entry = Wait-KitCondition {
-            Find-KitShellControl $hosts @($FixtureName,'Choose another app')
+            Find-KitShellControl $hosts @($FixtureName,'Choose another app','Choose an app','Choose another app...')
         } 8 'CoD2 Unbound Test or Choose another app'
         if ($entry.Item.Current.Name -ne $FixtureName) {
             Click-KitShellControl $entry
@@ -365,7 +371,7 @@ function Invoke-KitBrowserActivation {
         $page = Join-Path $Private ($route.Id + '.html')
         $profile = New-Folder (Join-Path $Private ($route.Id + '-browser'))
         [IO.File]::WriteAllText($page, ('<!doctype html><title>CoD2 Unbound Test links</title><a href="{0}">{1}</a>' -f $route.Uri,$route.Label))
-        $arguments = '--user-data-dir="{0}" --no-first-run --no-default-browser-check --disable-background-networking --app="{1}"' -f $profile,([Uri]$page).AbsoluteUri
+        $arguments = '--user-data-dir="{0}" --new-window --no-first-run --no-default-browser-check --disable-background-networking --no-proxy-server "{1}"' -f $profile,([Uri]$page).AbsoluteUri
         $since = Get-Date
         $run = Start-Process $browser -ArgumentList $arguments -PassThru
         try {
@@ -378,11 +384,17 @@ function Invoke-KitBrowserActivation {
             Click-KitShellControl $link
             $confirmed = Wait-KitCondition {
                 foreach ($handle in [KitDesktop]::VisibleProcessWindows($run.Id)) {
-                    foreach ($label in "Open $FixtureName?", "$FixtureName", "This site is trying to open $FixtureName.", "Open $FixtureName") {
-                        if (!(Find-KitControl $handle $label -Name)) { continue }
+                    $root = [Windows.Automation.AutomationElement]::FromHandle($handle)
+                    foreach ($label in "Open $FixtureName?", "This site is trying to open $FixtureName.",
+                        'This site is trying to open CoD2Unbound.Windows.', "Open $FixtureName") {
+                        $title = [Windows.Automation.PropertyCondition]::new(
+                            [Windows.Automation.AutomationElement]::NameProperty,$label)
+                        if (!$root.FindFirst([Windows.Automation.TreeScope]::Descendants,$title)) { continue }
                         foreach ($button in "Open $FixtureName",'Open') {
                             $item = Find-KitControl $handle $button -Name
-                            if ($item) { return @{ Window=$handle; Item=$item } }
+                            if ($item -and $item.Current.ControlType -eq [Windows.Automation.ControlType]::Button) {
+                                return @{ Window=$handle; Item=$item }
+                            }
                         }
                     }
                 }
