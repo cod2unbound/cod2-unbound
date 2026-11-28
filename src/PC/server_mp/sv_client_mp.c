@@ -2216,9 +2216,14 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
                     return;
                 }
 
+                /* A settings update ("userinfo") always runs, flood window or
+                   not, but in the original it also opened a new 800 ms window:
+                   a chat line or game command sent just after a name or rate
+                   change was dropped without a word. It no longer counts. */
                 clientOK = I_strncmp(s, "team ", 5) &&
                            I_strncmp(s, "score ", 6) &&
-                           I_strncmp(s, "mr ", 3);
+                           I_strncmp(s, "mr ", 3) &&
+                           I_strncmp(s, "userinfo ", 9);
 
 #if defined(COD2_X64)
                 /* The first test is legacyHacks.cl_running (Mac 1.3 0x1803c4 reads +4): no flood
