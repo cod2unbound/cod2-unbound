@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Run the input-validation tests against production C; no engine link or network.
+
+Each test compiles production functions with the engine's own flags from a
+compile database, plus small stand-ins for the engine services around them,
+under AddressSanitizer and UndefinedBehaviorSanitizer. --baseline extracts the
+production code from an older local commit instead, to show a test failing
+before its fix. --data extracts every map from the licensed game folder into a
+temporary folder outside the repository and loads each one through Com_LoadBsp.
+"""
+import argparse
+import json
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message', 'connect', 'commands']
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--build', type=Path, required=True, help='a configured COD2_X64 build directory')
+parser.add_argument('--test', action='append', choices=TESTS)
+parser.add_argument('--baseline', help='extract production code from this local git commit')
+parser.add_argument('--data', type=Path, help='licensed game folder (the parent of main/) for the map check')
+args = parser.parse_args()
+
+suffix = ''
+if args.baseline:
+    suffix = '-baseline-' + subprocess.check_output(
+        ['git', 'rev-parse', '--short', args.baseline], cwd=ROOT, text=True).strip()
+out = args.build.resolve() / ('hardening-tests' + suffix)
+out.mkdir(parents=True, exist_ok=True)
+database = args.build / 'compile_commands.json'
+entries = json.loads(database.read_text())
+entry = next(e for e in entries if e['file'].endswith('/src/PC/server_mp/sv_client_mp.c'))
+flags = shlex.split(entry['command'])
+flags = flags[:flags.index('-o')]
+old_root = str(Path(entry['file']).parents[3])
+flags = [f.replace(old_root, str(ROOT)) for f in flags if f not in ('-DNDEBUG', '-c')]
+flags += ['-UNDEBUG', '-I' + str(out), '-fsanitize=address,undefined',
+          '-fno-sanitize-recover=undefined', '-fno-omit-frame-pointer']
+codx = '-DCOD2_CODX=1' in flags
+preprocessed = {}
+
+
+def source_text(path):
+    if args.baseline:
+        return subprocess.check_output(['git', 'show', f'{args.baseline}:{path}'], text=True, cwd=ROOT)
+    return (ROOT / path).read_text()
+
+
+def active(path):
+    if path not in preprocessed:
+        preprocessed[path] = subprocess.run(
+            [*flags, '-iquote', str((ROOT / path).parent), '-E', '-P', '-x', 'c', '-'],
+            input=source_text(path), capture_output=True, text=True, cwd=ROOT, check=True).stdout
+    return preprocessed[path]
+
+
+def function(path, name):
+    source = active(path)
+    match = re.search(r'^[^\n;]*\b' + name + r'\([^;{]*\)\s*\{', source, re.M)
+    if not match:
+        raise ValueError(f'function {name} missing in {path}')
+    tokens = re.finditer(r'/\*[\s\S]*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\x27(?:\\.|[^\x27\\])*\x27|[{}]',
+                         source[match.start():])
+    depth = 0
+    for token in tokens:
+        if token[0] == '{':
+            depth += 1
+        elif token[0] == '}':
+            depth -= 1
+            if depth == 0:
+                return source[match.start():match.start() + token.end()] + '\n'
+    raise ValueError('unterminated function')
+
+
+def link_with_stubs(name, objects):
+    """Link; any engine function the test does not stand in for aborts if called."""
+    exe = out / name
+    command = ['clang', '-fsanitize=address,undefined', *objects, '-o', str(exe)]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode:
+        missing = sorted(set(re.findall(r'^\s+"_(\w+)", referenced from:', result.stderr, re.M)))
+        if not missing:
+            print(result.stderr)
+            raise SystemExit(f'FAIL {name}: link')
+        stubs = out / f'{name}_stubs.c'
+        stubs.write_text('#include <stdio.h>\n#include <stdlib.h>\n' + ''.join(
+            f'void {symbol}(void) {{ fprintf(stderr, "unexpected call to {symbol}\\n"); abort(); }}\n'
+            for symbol in missing))
+        stub_obj = out / f'{name}_stubs.o'
+        subprocess.run(['clang', '-c', str(stubs), '-o', str(stub_obj)], check=True)
+        result = subprocess.run([*command[:-2], str(stub_obj), '-o', str(exe)], capture_output=True, text=True)
+        if result.returncode:
+            print(result.stderr)
+            raise SystemExit(f'FAIL {name}: link')
+    return exe
+
+
+def compile_and_run(name, generated, sources=(), run_args=()):
+    (out / f'{name}_source.h').write_text(generated)
+    objects = []
+    for index, source in enumerate([*sources, f'tests/hardening/{name}.c']):
+        obj = out / f'{name}_{index}.o'
+        log = out / f'{name}_{index}.log'
+        extra = ['-DHARDENING_CODX=1'] if codx else []
+        if index < len(sources) and args.baseline:
+            # A whole production file is taken from the baseline commit too.
+            text = source_text(source)
+            source_path = out / f'{name}_{index}_baseline.c'
+            source_path.write_text(text)
+            command = [*flags, '-iquote', str((ROOT / source).parent), *extra, '-c', str(source_path), '-o', str(obj)]
+        else:
+            command = [*flags, *extra, '-c', str(ROOT / source), '-o', str(obj)]
+        with log.open('w') as handle:
+            result = subprocess.run(command, cwd=ROOT, stdout=handle, stderr=handle)
+        if result.returncode:
+            print(log.read_text())
+            raise SystemExit(f'FAIL {name}: compile')
+        objects.append(str(obj))
+    exe = link_with_stubs(name, objects)
+    result = subprocess.run([str(exe), *run_args], env={'ASAN_OPTIONS': 'symbolize=0', 'PATH': '/usr/bin:/bin'})
+    if result.returncode:
+        print(f'FAIL {name}', flush=True)
+        return False
+    print(f'PASS {name}', flush=True)
+    return True
+
+
+def selected(name):
+    return not args.test or name in args.test
+
+
+results = []
+if selected('net_hardening'):
+    if args.baseline:
+        print('SKIP net_hardening: the checks it tests did not exist before this change')
+    else:
+        results.append(compile_and_run('net_hardening', '', ['src/PC/qcommon/net_hardening.c']))
+
+if selected('bsp'):
+    with tempfile.TemporaryDirectory(prefix='cod2-hardening-maps-') as maps:
+        count = 0
+        if args.data:
+            for iwd in sorted((args.data / 'main').glob('*.iwd')):
+                with zipfile.ZipFile(iwd) as archive:
+                    for info in archive.infolist():
+                        if info.filename.lower().endswith('.d3dbsp'):
+                            target = Path(maps) / Path(info.filename).name
+                            target.write_bytes(archive.read(info))
+                            count += 1
+            print(f'bsp: {count} maps from {args.data}')
+        results.append(compile_and_run('bsp', '', ['src/PC/qcommon/com_bsp_load_obj.c'],
+                                       sorted(str(p) for p in Path(maps).glob('*.d3dbsp'))))
+
+if selected('mover'):
+    mover = 'src/PC/game_mp/g_scr_mover_mp.c'
+    bg = 'src/PC/bgame/bg_misc.c'
+    generated = ''.join(function(bg, n) for n in
+                        ['BG_Vec3Clear', 'BG_Vec3Copy', 'BG_Vec3Scale', 'BG_Vec3Mad',
+                         'BG_EvaluateTrajectory', 'BG_EvaluateTrajectoryDelta'])
+    if 'ScriptMover_TimeToMsec(' in active(mover):
+        generated += function(mover, 'ScriptMover_TimeToMsec')
+    else:
+        # Before the fix every site converted with (int)(seconds * 1000.0f).
+        generated += 'static int ScriptMover_TimeToMsec(float seconds) { return (int)(seconds * 1000.0f); }\n'
+    results.append(compile_and_run('mover', generated))
+
+if selected('packet'):
+    results.append(compile_and_run('packet', '', ['src/PC/server_mp/sv_main_mp.c',
+                                                  'src/PC/qcommon/net_hardening.c']))
+
+if selected('download'):
+    path = 'src/PC/server_mp/sv_client_mp.c'
+    results.append(compile_and_run('download', function(path, 'SV_WriteDownloadToClient'),
+                                   ['src/PC/qcommon/net_hardening.c']))
+
+if selected('client_message'):
+    results.append(compile_and_run('client_message', '', ['src/PC/server_mp/sv_client_mp.c',
+                                                           'src/PC/qcommon/net_hardening.c']))
+
+if selected('connect'):
+    results.append(compile_and_run('connect', '', ['src/PC/server_mp/sv_client_mp.c',
+                                                    'src/PC/qcommon/net_hardening.c']))
+
+if selected('commands'):
+    results.append(compile_and_run('commands', '', ['src/PC/game_mp/g_cmds_mp.c']))
+
+if not all(results):
+    sys.exit(1)
