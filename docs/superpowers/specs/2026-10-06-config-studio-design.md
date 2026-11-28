@@ -39,7 +39,7 @@ It covers:
 | Audience: newcomers and competitive players equally, via a Guided and an Expert view | user |
 | Edit the real active-profile `config_mp.cfg` while the game isn't running, with snapshots and undo | user |
 | Named loadouts built on CoD2 player profiles | user |
-| Directory: a curated public GitHub repo, `cod2unbound/cod2-configs`, credited and permissioned, that Windows players can also download from; plus import from files, links, GitHub, localhost and paste | user |
+| Directory: a curated public GitHub repo, `cod2unbound/cod2-configs`, with player credits and source links, that Windows players can also download from; plus import from files, links, GitHub, localhost and paste | user |
 | Imports: Review by default (safe), with Import everything (with a warning) available; the user picks per import | user |
 | Optimizer scope: frame rate and physics, network, aim and input, visibility and HUD | user |
 | Server-aware ready check with suggestions; no auto-switching | user |
@@ -397,7 +397,7 @@ Rules never touch locked settings or violate the selected ruleset. Every rule is
 
 ## 18. Risks and open questions
 
-- **Permissions** for player configs. The directory launches with only permissioned entries; it may start small.
+- **Sourcing player configs.** Follow the catalogue’s current contribution and removal process.
 - **Rule detection on servers** varies by mod version. Unknown rules must degrade to general advice.
 - **Profile switching:** confirm how the engine selects the active profile at start, and that the in-game profile UI behaves correctly with many profiles.
 - **Third-party keyboard size** can't be detected. User confirmation is required, and that's acceptable.
@@ -515,7 +515,7 @@ Rules never touch locked settings or violate the selected ruleset. Every rule is
 
 **Inert names.** Popular configs contain dvars that don't exist in 1.3: `cl_timeNudge`, `r_vsync`, `cl_run`, `pmove_fixed`, `cvarlist`, and CoD4/CoD1 dvars (12 of the 71 collected configs are contaminated). The import review labels these "has no effect in CoD2" and leaves them off by default.
 
-**Player configs.** None of the 71 collected configs has a licence or confirmed permission, and none states a DPI. The directory launches with permissioned entries only; until then it links to and describes configs, and never mirrors them.
+**Player configs.** None of the 71 collected configs has a licence or confirmed permission, and none states a DPI. The owner subsequently approved collecting publicly shared setups with source links, credit and cleanup. See the [catalogue contribution guide](https://github.com/cod2unbound/cod2-configs/blob/main/CONTRIBUTING.md).
 
 ## Appendix C: catalog statistics
 

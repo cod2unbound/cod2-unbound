@@ -151,8 +151,8 @@ def main():
         with (args.app / "Contents/Info.plist").open("rb") as file:
             if plistlib.load(file).get("CFBundleIdentifier") != args.bundle_id:
                 parser.error("refusing to replace a different application")
-    if args.resolution not in {"1920x1080", "2560x1440", "3008x1692", "3840x2160", "5120x2880", "6016x3384"}:
-        parser.error("resolution must be one of the measured 1080p through 6K modes")
+    if not re.fullmatch(r"[1-9][0-9]*x[1-9][0-9]*", args.resolution):
+        parser.error("resolution must be WIDTHxHEIGHT with positive dimensions")
     game_dir = str(args.game_dir.resolve()) if args.game_dir else None
     if game_dir and any(c in game_dir for c in '\";+\r\n'):
         parser.error("game directory cannot contain quotes, semicolons, plus signs, or newlines")

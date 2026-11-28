@@ -168,9 +168,9 @@ The Docker checks above cover cross-compilation and headless Wine.
 ```sh
 pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
   mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-python
-cmake -S . -B out -G Ninja
+cmake -S . -B out -G Ninja -DCOD2_X64=ON
 cmake --build out
-cmake -S . -B out-client -G Ninja -DCOD2_WIN32_CLIENT=ON -DCOD2_WIN32_D3D9=ON
+cmake -S . -B out-client -G Ninja -DCOD2_X64=ON -DCOD2_WIN32_CLIENT=ON -DCOD2_WIN32_D3D9=ON
 cmake --build out-client
 ```
 

@@ -1,7 +1,9 @@
 # Metal 0.3 integration map — U1
 
 2026-10-15. U1 is complete as recovery and documentation work. No renderer code
-has been integrated, built, or certified by this unit. U2–U7 remain future work.
+was integrated, built, or certified by this recovery unit. U2–U7 described the
+earlier donor proposal. The shipping mtld3d backend and its measured results are
+documented in the [0.4.0 release verification](release-0.4.0-verification.md).
 The user authorized U1 and requested a Rizin/REA decompilation plan; see the
 [analysis plan](../plans/2026-10-15-cod2-binary-analysis-plan.md).
 

@@ -36,9 +36,7 @@ A mid-frame backend switch cannot preserve GPU resources or partial passes.
 This is a rollout decision; Phase 2's intended final default remains Metal.
 
 All production integration must be behind `COD2_X64 && __APPLE__` and arm64
-guards, with new native sources added only to the native target. Keep existing
-OFF preprocessing byte-for-byte unchanged; run the ABI and merge gates when
-integration starts. WS24's design file changes no build or runtime behavior.
+guards, with new native sources added only to the native target. Use the current contributor guide for legacy and ABI checks. WS24's design file changes no build or runtime behavior.
 
 ## Contract boundary and current GL reference
 

@@ -18,8 +18,7 @@ COD2_BORDERLESS=1 tools/macos/fullscreen.sh
 The default is exclusive 1920×1080, `com_maxfps 333`, `r_swapInterval 0`,
 raw mouse input, and `logfile 0`. The writable home is `output/fullscreen/home`;
 licensed data stays at `~/Games/CoD2`. Override `COD2_BINARY`, `COD2_DATA_DIR`,
-or `COD2_RUN_DIR` as needed. Extra engine arguments come last. The six explicit
-resolution choices run from 1080p through 6016×3384. A cap is a timing setting;
+or `COD2_RUN_DIR` as needed. Extra engine arguments come last. Choose a display mode with `COD2_RESOLUTION=WIDTHxHEIGHT`. A cap is a timing setting;
 it does not guarantee 333 FPS 1% lows (see the WS17 report).
 
 To build a signed local bundle that starts with those settings:

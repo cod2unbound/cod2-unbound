@@ -1,6 +1,6 @@
 # Config Studio remaining sub-project plans
 
-> **For agentic workers:** Execute bounded units through the ce-work orchestrator, Sol 6.1 xhigh engineering and Astra high design. The user authorized all four spec sub-projects and autonomous verification. Do not treat this as authorization to publish unpermissioned player configs or private research.
+> **For agentic workers:** Execute bounded units through the ce-work orchestrator, Sol 6.1 xhigh engineering and Astra high design. The user authorized all four spec sub-projects and autonomous verification. Private research stays local. The catalogue contribution guide records the later decision on sourced player configs.
 
 **Goal:** Complete Binds, Directory/import, Check-up, local match summaries and the server ready check after the foundation.
 
@@ -65,7 +65,7 @@
 - [ ] Test default new-loadout target, Review default with risky entries unchecked, Import everything still blocking forbidden content, lock preservation, failed apply retaining prior bytes and one transaction per confirmed import.
 - [ ] Implement actual change review grouped in plain language, exact details on demand, platform translation and explicit confirmation. Wire real import sources and errors.
 - [ ] Implement versioned index schema, Ed25519 verification, tampered/wrong-key rejection and offline cache; ensure fetching profile bytes validates the expected identity/digest and still invokes normal safety review.
-- [ ] Directory entries require redistribution permission and source credit. Ship honest empty/unavailable state until permissioned entries and a real signing/publication setup exist. Do not fabricate players, permissions, URLs or signatures. A local fixture key is test-only, never a production trust root.
+- [ ] Attribute sourced setups and use the catalogue contribution and removal process. Show an empty or unavailable state when no signed catalogue is available. Do not fabricate players, permissions, URLs or signatures. A local fixture key is test-only, never a production trust root.
 - [ ] Prepare standalone repository contents for the requested cod2-configs project without publishing until delivery authorization. Review source artifacts and verify local generator/CI checks.
 
 ## A1 — Rulesets and evidence-based Check-up

@@ -181,7 +181,7 @@ def main():
         raise RuntimeError(f"translator unavailable: {args.translator}; build the standalone Metal translator first")
     evidence = args.evidence.expanduser().resolve()
     if evidence == ROOT or ROOT in evidence.parents:
-        raise RuntimeError("derived shaders/results must be outside the repository (PLAN rule 9)")
+        raise RuntimeError("choose a directory outside the repository for game-derived shaders and results")
     evidence.mkdir(parents=True, exist_ok=True)
     harness = args.harness or evidence / "semantic"
     if args.harness is None:
