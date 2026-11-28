@@ -139,6 +139,7 @@ enum ConfigChecker {
         let reviewed = ConfigImportSafety(catalog: adapter).review(bundle).candidates
         let candidates = reviewed
             .filter { $0.location.file == bundle.entryPath && $0.location.context.isEmpty && !$0.command.tokens.isEmpty }
+        let references = referencedNames(in: candidates)
         // The last direct assignment of each setting wins; earlier ones are repeats.
         var last: [String: (offset: Int, line: Int)] = [:]
         for candidate in candidates { if let name = assignment(candidate.command)?.name.lowercased() {
@@ -167,19 +168,23 @@ enum ConfigChecker {
             if reasons.contains(.credential) {
                 redactions[number, default: [:]][range] = ConfigImportSafety.credentialPreview(candidate.command.tokens.map(\.text), mask: mask)
                 add(.note, "A password is stored on this line", "The checker leaves credentials out when you copy or save this config.", "Contains a password", fix: nil)
+            } else if let set, reasons.contains(.unknownSetting) || reasons.contains(.inertName) || catalog.setting(named: set.name)?.variant(for: mode) == nil {
+                // Assignments create dvars even when their names are absent from the game's catalogue.
+                if references.contains(set.name.lowercased()) { continue }
+                if maskedLines.contains(number) || reasons.contains(.malformed) {
+                    add(.note, "The game can’t read this setting reliably", "Review this line before editing it.", "Can’t be read", fix: nil)
+                } else if let known = catalog.setting(named: set.name), known.variant(for: mode) == nil, !known.variants.isEmpty {
+                    add(.note, "“\(set.name)” isn’t built into \(game)", "Only \(dialect == .cod2x ? "the original 1.3" : "CoD2x") has this built-in setting. A mod may still use it.", "Not in \(dialect == .cod2x ? "CoD2x" : "1.3")")
+                } else if let near = nearest(set.name, in: catalog, mode: mode) {
+                    add(.note, "Unknown setting “\(set.name)”", "This could be a custom variable. If it’s a typo, \(near) is a setting of this game.", "Unknown setting. Did you mean \(near)?",
+                        fix: rewritten(near, set.value), label: "Rename")
+                } else {
+                    add(.note, "“\(set.name)” isn’t a built-in Call of Duty 2 setting", "It may be a custom variable or belong to a mod.", "Unknown setting")
+                }
             } else if maskedLines.contains(number) {
                 add(.broken, "The game can’t read this line", "The checker leaves text it cannot read out of the preview and export.", "Can’t be read")
             } else if reasons.contains(.malformed) || candidate.command.tokenizationFailure != nil {
                 add(.broken, "The game can’t read this line", "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read")
-            } else if let set, reasons.contains(.unknownSetting) || reasons.contains(.inertName) || catalog.setting(named: set.name)?.variant(for: mode) == nil {
-                if let known = catalog.setting(named: set.name), known.variant(for: mode) == nil, !known.variants.isEmpty {
-                    add(.broken, "“\(set.name)” isn’t a setting of \(game)", "Only \(dialect == .cod2x ? "the original 1.3" : "CoD2x") has it. This line does nothing here.", "Not in \(dialect == .cod2x ? "CoD2x" : "1.3")")
-                } else if let near = nearest(set.name, in: catalog, mode: mode) {
-                    add(.broken, "Unknown setting “\(set.name)”", "Probably \(near), which is a setting of this game. As written, the line does nothing.", "Unknown setting. Did you mean \(near)?",
-                        fix: rewritten(near, set.value), label: "Rename")
-                } else {
-                    add(.broken, "“\(set.name)” isn’t a Call of Duty 2 setting", "It may belong to another game or to a mod. Without that, the line does nothing.", "Not a CoD2 setting")
-                }
             } else if let set, let winner = last[set.name.lowercased()], winner.offset != range.lowerBound {
                 add(.different, "\(set.name) is set twice", "Line \(winner.line) sets it again and the later line wins, so this one changes nothing.", "Set again on line \(winner.line)")
             } else if let set, let setting = catalog.setting(named: set.name), let variant = setting.variant(for: mode) {
@@ -241,6 +246,20 @@ enum ConfigChecker {
     static func assignment(_ command: ConfigCommand) -> (name: String, value: String)? {
         guard command.kind == .setting, command.tokens.count > 2 else { return nil }
         return (command.tokens[1].text, command.tokens.dropFirst(2).map(\.text).joined(separator: " "))
+    }
+    /// A name mentioned outside its declaration may be part of a player script,
+    /// including quoted bind or variable text. Match whole, case-insensitive names.
+    private static func referencedNames(in candidates: [ConfigImportCandidate]) -> Set<String> {
+        var names = Set<String>()
+        for candidate in candidates {
+            let command = candidate.command
+            let start = command.kind == .setting ? 2 : command.kind == .unknown ? 0 : 1
+            for token in command.tokens.dropFirst(start) {
+                let words = token.text.lowercased().split { !$0.isASCII || !($0.isLetter || $0.isNumber || $0 == "_") }
+                names.formUnion(words.map(String.init))
+            }
+        }
+        return names
     }
     static func text(_ number: Double) -> String {
         number == number.rounded() && abs(number) < 1e15 ? String(Int64(number)) : String(format: "%g", number)
