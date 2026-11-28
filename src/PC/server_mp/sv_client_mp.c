@@ -1762,6 +1762,29 @@ void SV_DirectConnect(netadr_t from)
         }
     }
 
+    /* One address holds at most one connection that has not finished
+       connecting. Without this, one machine could fill every slot with
+       connections that never finish. A connection that is downloading is
+       making progress and does not count; bots, this computer and the local
+       network are not limited. */
+    if (from.type != NA_BOT && !NET_IsLocalAddress(from) && !Sys_IsLANAddress(from)) {
+        for (clientNum = 0, cl = svs->clients; clientNum < maxClients; ++clientNum, ++cl) {
+            if (cl->state != 2 || !NET_CompareBaseAdr(from, cl->netchan.remoteAddress) ||
+                qport == cl->netchan.qport || from.port == cl->netchan.remoteAddress.port)
+                continue;
+            if (cl->downloadName[0] || cl->download)
+                continue;
+#if COD2_IS_PATCH_13
+            if (cl->downloadingWWW)
+                continue;
+#endif
+            NET_OutOfBandPrint((netsrc_t)1, from,
+                               "error\nAnother connection from your address is still connecting. Try again in a moment.");
+            Com_DPrintf("%s:connect rejected : unfinished connection in slot %i\n", NET_AdrToString(from), clientNum);
+            return;
+        }
+    }
+
     if (NET_IsLocalAddress(from)) {
         guid = 0;
         ping = 0;
