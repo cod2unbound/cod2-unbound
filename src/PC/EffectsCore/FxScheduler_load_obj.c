@@ -3,6 +3,7 @@
 #include "bytematch.h"
 #include <string.h>
 #include <stdio.h>
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
 extern char *strlwr(char *s);
 
@@ -123,7 +124,7 @@ static Bool BM_NOINLINE FX_ParseEffectFile(const char *name, GenericParser2 *par
     char *buf;
     char *bufParse;
 
-    sprintf(fileName, "fx/%s.efx", name);
+    Com_sprintf(fileName, sizeof(fileName), "fx/%s.efx", name);
 #if defined(COD2_X64)
     fileLength = FS_FOpenFileByMode(fileName, &fileHandle, FS_READ);
 #else
