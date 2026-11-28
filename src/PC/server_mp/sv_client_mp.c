@@ -2132,7 +2132,11 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
             return;
         }
 
-        if (cl->messageAcknowledge <= cl->gamestateMessageNum) {
+        /* An active client has had this map's gamestate. Resending it for a
+           wrong id put the player back through the primed state and into the
+           world again without dying. A client is sent a new map's gamestate
+           when the map changes, while it is still connecting. */
+        if (cl->messageAcknowledge <= cl->gamestateMessageNum || cl->state == 4) {
             return;
         }
 #if !defined(COD2_X64)
