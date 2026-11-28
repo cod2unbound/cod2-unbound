@@ -90,7 +90,7 @@ internal sealed partial class WindowsLauncherSession
         discovery = new WindowsGameDiscovery(inventory);
         var processes = new WindowsProcessSupervisor(inventory, Path.Join(folder.Root, "logs"));
         gameHost = new(inventory, files, HomePath, () => Settings.Working, () => Renderer, SaveIntroAsync);
-        Game = new GameLifecycle(processes, gameHost, files, TimeProvider.System);
+        Game = new GameLifecycle(processes, gameHost, files, TimeProvider.System, WindowsGameDiscovery.SteamDownloadUnfinished);
         ServerQuery = new ServerQueryClient(new WindowsUdpTransport(TestMaster is not null));
         Browser = new ServerBrowser(ServerQuery, TimeProvider.System);
         Hosting = new(HomePath, inventory, files, TestMaster is not null);
@@ -135,7 +135,8 @@ internal sealed partial class WindowsLauncherSession
             : null;
         bool hasKey = SetupSession.KeyTail(await credentials.ReadAsync(SetupSession.KeySecret, default)) is not null;
         Setup = SetupComplete && !string.IsNullOrEmpty(remembered)
-            ? new SetupSession(files, folder, credentials, remembered, hasKey, step: SetupStep.Complete)
+            ? new SetupSession(files, folder, credentials, remembered, hasKey, step: SetupStep.Complete,
+                unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished)
             : await CreateSetupAsync(remembered, hasKey, SetupComplete ? SetupStep.Complete : SetupStep.Welcome,
                 wizard: !SetupComplete);
         RefreshUpdateOutcome();
@@ -197,11 +198,13 @@ internal sealed partial class WindowsLauncherSession
     {
         await using var lease = await WindowsGameSessionHost.OpenLeaseAsync(HomePath, ".launcher-start.lock", default);
         RequireStopped();
-        var change = new SetupSession(files, folder, credentials, Setup.DataPath, Setup.HasStoredKey, step: SetupStep.Key);
+        var change = new SetupSession(files, folder, credentials, Setup.DataPath, Setup.HasStoredKey, step: SetupStep.Key,
+            unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished);
         change.ReplaceKey();
         if (!await change.ContinueAsync(key))
             return false;
-        Setup = new SetupSession(files, folder, credentials, Setup.DataPath, change.HasStoredKey, step: Setup.Step);
+        Setup = new SetupSession(files, folder, credentials, Setup.DataPath, change.HasStoredKey, step: Setup.Step,
+            unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished);
         Record(new(UsageKind.SettingChanged, (int)UsageSetting.CdKey));
         return true;
     }

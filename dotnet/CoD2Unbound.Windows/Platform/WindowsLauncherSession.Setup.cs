@@ -102,11 +102,9 @@ internal sealed partial class WindowsLauncherSession
     private Task<ImmutableArray<GameInstallation>> FindGameDataAsync(string? preferred) => Task.Run(async () =>
     {
         var installs = await discovery.DiscoverAsync(default);
-        var candidates = SetupDiscovery.Complete(files, preferred, installs);
-        if (!string.IsNullOrEmpty(preferred) && !candidates.Any(copy => SamePath(copy.DataPath, preferred)) &&
-            GameArchives.Survey(files, preferred).IsComplete)
-            return candidates.Insert(0, new(preferred, []));
-        return candidates;
+        if (!string.IsNullOrEmpty(preferred) && !installs.Any(copy => SamePath(copy.DataPath, preferred)))
+            installs = installs.Insert(0, new(preferred, []));
+        return SetupDiscovery.Complete(files, preferred, installs, WindowsGameDiscovery.SteamDownloadUnfinished);
     });
 
     internal static bool SamePath(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
@@ -114,7 +112,8 @@ internal sealed partial class WindowsLauncherSession
     internal Task<bool> CanOpenSteamAsync() => Task.Run(WindowsGameDiscovery.SteamInstalled);
 
     internal Task<GameInstallation> WaitForSteamAsync(CancellationToken token) => Task.Run(() =>
-        SetupDiscovery.WaitForSteamAsync(files, discovery.DiscoverAsync, TimeSpan.FromSeconds(2), token), token);
+        SetupDiscovery.WaitForSteamAsync(files, discovery.DiscoverAsync, TimeSpan.FromSeconds(2), token,
+            WindowsGameDiscovery.SteamDownloadUnfinished), token);
 
     internal string? ReadDiscKeyForSetup() => Setup.Step == SetupStep.Key && FixtureHome() is null
         ? WindowsGameDiscovery.ReadDiscKey() : null;
@@ -142,7 +141,9 @@ internal sealed partial class WindowsLauncherSession
     }
 
     internal LaunchRecovery RecoverLaunch(GameEdition edition, string message) =>
-        LaunchRecovery.Classify(Setup.DataPath, GameArchives.Survey(files, Setup.DataPath).IsComplete, HasClient(edition), message);
+        LaunchRecovery.Classify(Setup.DataPath,
+            SetupDiscovery.Inspect(files, Setup.DataPath, WindowsGameDiscovery.SteamDownloadUnfinished).State == SetupDataState.Found,
+            HasClient(edition), message);
 
     internal async Task<SetupDataChoice> RepairGameDataAsync(string path)
     {

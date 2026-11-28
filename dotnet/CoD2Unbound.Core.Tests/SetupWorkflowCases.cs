@@ -240,6 +240,36 @@ internal static partial class Program
             Equal<string?>(null, SetupDiscovery.VirtualStoreCopy(@"C:\Local", @"\\server\share\Call of Duty 2"));
         });
 
+        Check("Setup does not accept preallocated Steam archives through discovery or Continue", () =>
+        {
+            var files = new ArchiveChoices { Complete = true };
+            var storage = new MemoryPlatform("home");
+            bool pending = true;
+            bool Unfinished(string folder) => folder == "new" && pending &&
+                SetupDiscovery.SteamDownloadPending("\"StateFlags\" \"1026\"\n");
+            var alreadySelected = new SetupSession(files, storage, storage, "new", false, step: SetupStep.Data,
+                unfinishedSteam: Unfinished);
+            Equal(SetupDataState.UnfinishedSteam, alreadySelected.Data.State);
+            Equal(false, Sync(alreadySelected.ContinueAsync()));
+            Equal(SetupDataState.UnfinishedSteam, alreadySelected.ChooseData("new", picked: true).State);
+            Equal(0, SetupDiscovery.Complete(files, "new", [new("new", [], GameInstallSource.Steam)], Unfinished).Length);
+            pending = false;
+            Equal(1, SetupDiscovery.Complete(files, "new", [new("new", [], GameInstallSource.Steam)], Unfinished).Length);
+            Equal(SetupDataState.Found, alreadySelected.ChooseData("new").State);
+            Equal(true, Sync(alreadySelected.ContinueAsync()));
+        });
+
+        Check("Setup identifies missing archives after Steam reports the installation complete", () =>
+        {
+            var files = new ArchiveChoices();
+            var damaged = SetupDiscovery.Inspect(files, "new",
+                _ => SetupDiscovery.SteamDownloadPending("\"StateFlags\" \"4\"\n"));
+            Equal(SetupDataState.Damaged, damaged.State);
+            Equal(true, damaged.Problem!.StartsWith("This folder is missing main/iw_", StringComparison.Ordinal));
+            Equal(true, SetupDiscovery.SteamDownloadPending("\"StateFlags\" \"2\"\n\"BytesToDownload\" \"15\"\n\"BytesDownloaded\" \"4\""));
+            Equal(false, SetupDiscovery.SteamDownloadPending("\"StateFlags\" \"6\"\n\"BytesToDownload\" \"15\"\n\"BytesDownloaded\" \"4\""));
+        });
+
         Check("Steam watch resurvey advances only on a complete archive set", () =>
         {
             var files = new ArchiveChoices();
