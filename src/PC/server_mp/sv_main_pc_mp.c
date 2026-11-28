@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
+#include "PC/qcommon/net_hardening.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_udp_operations.h"
 #include "cod2x_server.h"
@@ -124,7 +125,9 @@ void SVC_RemoteCommand(struct netadr_t from, msg_t *msg)
     password = SV_Cmd_Argv(1);
 
     rcon_dvar = rcon_password;
-    if (rcon_dvar->current.string[0] != '\0' && strcmp(password, rcon_dvar->current.string) == 0) {
+    /* strcmp stops at the first differing byte, so its timing tells an
+       attacker how much of a guess was right. */
+    if (NetHardening_PasswordMatches(password, rcon_dvar->current.string)) {
 
         cmd = SV_Cmd_Argv(2);
         Com_Printf("Rcon from %s:\n%s\n", NET_AdrToString(from), cmd);

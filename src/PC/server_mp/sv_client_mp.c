@@ -1858,7 +1858,10 @@ void SV_DirectConnect(netadr_t from)
         }
     }
 
-    if (!strcmp(Info_ValueForKey(userinfo, "password"), (*(const dvar_t **)imp_sv_privatePassword)->current.string)) {
+    /* With no private password set, the empty "password" every client sends
+       matched it, so anyone could take the reserved slots. */
+    if (NetHardening_PasswordMatches(Info_ValueForKey(userinfo, "password"),
+                                     (*(const dvar_t **)imp_sv_privatePassword)->current.string)) {
         startIndex = 0;
     } else {
         startIndex = (*(const dvar_t **)imp_sv_privateClients)->current.integer;
