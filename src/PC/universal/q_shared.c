@@ -381,8 +381,8 @@ void Info_NextPair(const char **head, char *key, char *value)
     value[0] = '\0';
 
     o = key;
-#if COD2_FEATURE_NET_HARDENING
-
+    /* key and value are 8192-byte buffers (BIG_INFO_KEY and BIG_INFO_VALUE);
+       a longer pair from the network is cut short instead of overflowing. */
     {
         char *kend = key + 8191;
         while (*s != '\\') {
@@ -396,21 +396,10 @@ void Info_NextPair(const char **head, char *key, char *value)
             s++;
         }
     }
-#else
-    while (*s != '\\') {
-        if (!*s) {
-            *o = '\0';
-            *head = s;
-            return;
-        }
-        *o++ = *s++;
-    }
-#endif
     *o = '\0';
     s++;
 
     o = value;
-#if COD2_FEATURE_NET_HARDENING
     {
         char *vend = value + 8191;
         while (*s != '\\' && *s) {
@@ -419,11 +408,6 @@ void Info_NextPair(const char **head, char *key, char *value)
             s++;
         }
     }
-#else
-    while (*s != '\\' && *s) {
-        *o++ = *s++;
-    }
-#endif
     *o = '\0';
 
     *head = s;

@@ -4,6 +4,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
 extern scr_classStruct_t g_classMap[5];
 
@@ -966,7 +967,7 @@ void Scr_AddFields(const char *path, const char *extension)
         const char *sourcePos;
         const char *token;
 
-        sprintf(filename, "%s/%s", path, files[i]);
+        Com_sprintf(filename, sizeof(filename), "%s/%s", path, files[i]);
 
         len = FS_FOpenFileByMode(filename, &f, FS_READ);
         if (len < 0) {

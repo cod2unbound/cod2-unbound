@@ -117,6 +117,7 @@ extern int MSG_ReadLong(msg_t *msg);
 extern char *MSG_ReadString(msg_t *msg);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern qboolean FS_iwIwd(char *iwd, char *base);
+extern const char *Dvar_GetString(const char *dvarName);
 extern int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp);
 extern int FS_Read(void *buffer, int len, fileHandle_t f);
 extern void *Z_MallocInternal(int size);
@@ -683,13 +684,9 @@ void SV_AuthorizeIpPacket(netadr_t from)
     if (reason && *reason) {
         char ret[1024];
 
-#if defined(COD2_X64)
         /* The original has sprintf here. The reason comes from a line of at most 1023
            characters, so it fits; the bound costs nothing and holds if that ever changes. */
-        snprintf(ret, sizeof(ret), "error\n%s", reason);
-#else
-        sprintf(ret, "error\n%s", reason);
-#endif
+        Com_sprintf(ret, sizeof(ret), "error\n%s", reason);
         NET_OutOfBandPrint(NS_SERVER, challengeInfo->adr, ret);
     } else {
         NET_OutOfBandPrint(NS_SERVER, challengeInfo->adr, "error\nEXE_ERR_BAD_CDKEY");
@@ -898,6 +895,7 @@ void SV_RetransmitDownload_f(client_t *cl)
 void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
 {
     char errorMessage[1024];
+    char iwdStem[256];
     int rate;
     int maxRate;
     int blocksThisFrame;
@@ -914,6 +912,19 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
 #endif
 
     if (!cl->download) {
+        /* The original opened any name the client sent, below fs_homepath or
+           fs_basepath: "../" paths and files such as the server's own
+           config, with its passwords. A client is sent only an IWD that the
+           server lists in sv_referencedIwdNames, which is all a 1.3 client
+           ever asks for. The redirect below also reads the file, so this
+           comes first. */
+        if (!NetHardening_ValidDownloadName(cl->downloadName, 1) ||
+            !NetHardening_ReferencedIwd(cl->downloadName, Dvar_GetString("sv_referencedIwdNames"))) {
+            Com_Printf("clientDownload: %d : \"%s\" is not a file this server offers\n",
+                       SV_ClientNumForClient(cl), cl->downloadName);
+            Com_sprintf(errorMessage, sizeof(errorMessage), "EXE_AUTODL_FILENOTONSERVER\x15%s", cl->downloadName);
+            goto send_error;
+        }
 #if COD2_IS_PATCH_13
 
         if (sv_wwwDownload->current.enabled && cl->wwwOk) {
@@ -940,7 +951,12 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         Com_Printf("clientDownload: %d : begining \"%s\"\n", clientNum, cl->downloadName);
 #endif
 
-        if (FS_iwIwd(cl->downloadName, (char *)"main")) {
+        /* FS_iwIwd compares names without ".iwd", so the original never
+           matched a stock iw_NN.iwd here; the name ends in ".iwd" (checked
+           above). */
+        I_strncpyz(iwdStem, cl->downloadName, sizeof(iwdStem));
+        iwdStem[strlen(iwdStem) - 4] = '\0';
+        if (FS_iwIwd(iwdStem, (char *)"main")) {
 #if defined(COD2_X64)
             Com_Printf("clientDownload: %d : \"%s\" cannot download IW iwd files\n", clientNum, cl->downloadName);
             Com_sprintf(errorMessage, sizeof(errorMessage), "EXE_CANTAUTODLGAMEPAK\x15%s", cl->downloadName);
@@ -1746,6 +1762,29 @@ void SV_DirectConnect(netadr_t from)
         }
     }
 
+    /* One address holds at most one connection that has not finished
+       connecting. Without this, one machine could fill every slot with
+       connections that never finish. A connection that is downloading is
+       making progress and does not count; bots, this computer and the local
+       network are not limited. */
+    if (from.type != NA_BOT && !NET_IsLocalAddress(from) && !Sys_IsLANAddress(from)) {
+        for (clientNum = 0, cl = svs->clients; clientNum < maxClients; ++clientNum, ++cl) {
+            if (cl->state != 2 || !NET_CompareBaseAdr(from, cl->netchan.remoteAddress) ||
+                qport == cl->netchan.qport || from.port == cl->netchan.remoteAddress.port)
+                continue;
+            if (cl->downloadName[0] || cl->download)
+                continue;
+#if COD2_IS_PATCH_13
+            if (cl->downloadingWWW)
+                continue;
+#endif
+            NET_OutOfBandPrint((netsrc_t)1, from,
+                               "error\nAnother connection from your address is still connecting. Try again in a moment.");
+            Com_DPrintf("%s:connect rejected : unfinished connection in slot %i\n", NET_AdrToString(from), clientNum);
+            return;
+        }
+    }
+
     if (NET_IsLocalAddress(from)) {
         guid = 0;
         ping = 0;
@@ -1819,7 +1858,10 @@ void SV_DirectConnect(netadr_t from)
         }
     }
 
-    if (!strcmp(Info_ValueForKey(userinfo, "password"), (*(const dvar_t **)imp_sv_privatePassword)->current.string)) {
+    /* With no private password set, the empty "password" every client sends
+       matched it, so anyone could take the reserved slots. */
+    if (NetHardening_PasswordMatches(Info_ValueForKey(userinfo, "password"),
+                                     (*(const dvar_t **)imp_sv_privatePassword)->current.string)) {
         startIndex = 0;
     } else {
         startIndex = (*(const dvar_t **)imp_sv_privateClients)->current.integer;
@@ -1961,19 +2003,6 @@ void SV_NextDownload_f(client_t *cl)
 void SV_BeginDownload_f(client_t *cl)
 {
     SV_CloseDownload(cl);
-#if COD2_FEATURE_NET_HARDENING
-
-    {
-        const char *requested = SV_Cmd_Argv(1);
-        if (requested[0] && !NetHardening_ValidDownloadName(requested, 0)) {
-            Com_Printf("WARNING: client requested malicious download path "
-                       "'%s' - refused\n",
-                       requested);
-            cl->downloadName[0] = '\0';
-            return;
-        }
-    }
-#endif
     I_strncpyz(cl->downloadName, SV_Cmd_Argv(1), sizeof(cl->downloadName));
 }
 
@@ -2129,7 +2158,11 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
             return;
         }
 
-        if (cl->messageAcknowledge <= cl->gamestateMessageNum) {
+        /* An active client has had this map's gamestate. Resending it for a
+           wrong id put the player back through the primed state and into the
+           world again without dying. A client is sent a new map's gamestate
+           when the map changes, while it is still connecting. */
+        if (cl->messageAcknowledge <= cl->gamestateMessageNum || cl->state == 4) {
             return;
         }
 #if !defined(COD2_X64)
@@ -2183,9 +2216,14 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
                     return;
                 }
 
+                /* A settings update ("userinfo") always runs, flood window or
+                   not, but in the original it also opened a new 800 ms window:
+                   a chat line or game command sent just after a name or rate
+                   change was dropped without a word. It no longer counts. */
                 clientOK = I_strncmp(s, "team ", 5) &&
                            I_strncmp(s, "score ", 6) &&
-                           I_strncmp(s, "mr ", 3);
+                           I_strncmp(s, "mr ", 3) &&
+                           I_strncmp(s, "userinfo ", 9);
 
 #if defined(COD2_X64)
                 /* The first test is legacyHacks.cl_running (Mac 1.3 0x1803c4 reads +4): no flood

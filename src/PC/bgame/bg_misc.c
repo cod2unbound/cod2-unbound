@@ -655,7 +655,8 @@ void BG_EvaluateTrajectoryDelta(const trajectory_t *tr, int atTime, vec_t *resul
         return;
 
     case TR_SINE:
-        elapsed = (float)(atTime - tr->trTime) / (float)tr->trDuration;
+        /* A zero length divided zero by zero; such a move has no phase yet. */
+        elapsed = tr->trDuration ? (float)(atTime - tr->trTime) / (float)tr->trDuration : 0.0f;
 #if COD2_APPLE_SDK
         scale = cosf(elapsed * 6.2831854820251465f) * 0.5f;
 #else
@@ -1118,7 +1119,7 @@ void BG_EvaluateTrajectory(const trajectory_t *tr, int atTime, vec_t *result)
         return;
 
     case TR_SINE:
-        elapsed = (float)(atTime - tr->trTime) / (float)tr->trDuration;
+        elapsed = tr->trDuration ? (float)(atTime - tr->trTime) / (float)tr->trDuration : 0.0f;
 #if COD2_APPLE_SDK
         {
             /* FSIN retains extra precision until the first x87 multiply. */
@@ -1145,6 +1146,12 @@ void BG_EvaluateTrajectory(const trajectory_t *tr, int atTime, vec_t *result)
         return;
 
     case TR_ACCELERATE:
+        /* A move of zero length has not left its start: dividing by the
+           length gave an infinite speed and a position that is not a number. */
+        if (tr->trDuration == 0) {
+            BG_Vec3Copy(tr->trBase, result);
+            return;
+        }
         endTime = tr->trTime + tr->trDuration;
         if (atTime > endTime) {
             atTime = endTime;
@@ -1158,6 +1165,10 @@ void BG_EvaluateTrajectory(const trajectory_t *tr, int atTime, vec_t *result)
         return;
 
     case TR_DECELERATE:
+        if (tr->trDuration == 0) {
+            BG_Vec3Copy(tr->trBase, result);
+            return;
+        }
         endTime = tr->trTime + tr->trDuration;
         if (endTime < atTime) {
             atTime = endTime;

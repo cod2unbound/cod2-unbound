@@ -1,0 +1,34 @@
+# Network and file input checks
+
+Tests for the validation the original game lacks and every CoD2 Unbound build
+now applies (issues 214, 215 and 216). Each test compiles production C with the
+engine's own flags from a configured `COD2_X64` build, plus small stand-ins for
+the engine services around it, under AddressSanitizer and
+UndefinedBehaviorSanitizer. A stand-in the test does not provide aborts when
+called. No game, server or network is started.
+
+```sh
+cmake -S . -B build-macos -DCOD2_X64=ON -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+python3 tests/hardening/run.py --build build-macos --data "$HOME/Games/CoD2"
+# The same tests against the code before the fixes: each one fails.
+python3 tests/hardening/run.py --build build-macos --baseline ea7f1f3c
+```
+
+Configure a second build with `-DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1` to run them
+as the CoD2x edition. `--data` extracts every map in the licensed IWDs into a
+temporary folder outside the repository and loads each through `Com_LoadBsp`.
+
+| Test | Production code | What it checks |
+| --- | --- | --- |
+| `net_hardening` | `net_hardening.c`, whole file | Download names, referenced IWDs, redirect addresses, the acknowledgement window, password compare, query rate limit. The names that must pass are real IWD, checksum-copy and `.tmp` names. |
+| `bsp` | `com_bsp_load_obj.c`, whole file | Lumps outside the file are refused; an entity lump past the end is cut; every stock map loads unchanged. |
+| `mover` | `ScriptMover_TimeToMsec`, `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` | Times under 1 ms; zero-length moves stay finite; ordinary moves give the same values. |
+| `packet` | `sv_main_mp.c`, whole file | Acknowledgements ahead of the server or far off are dropped; real ones pass. |
+| `download` | `SV_WriteDownloadToClient` | Only listed IWDs are opened or redirected; config files, `../`, `_svr_` and stock IWDs are refused. |
+| `client_message` | `sv_client_mp.c`, whole file | A settings update no longer drops the next chat line; the flood window otherwise behaves as before; an active client is not sent the gamestate again. |
+| `connect` | `sv_client_mp.c`, whole file | Reserved slots need a non-empty password; one unfinished connection per internet address. |
+| `commands` | `g_cmds_mp.c`, whole file | `printentities` needs cheats. |
+
+`net_hardening` has no baseline run: the functions it tests did not exist
+before the change.
