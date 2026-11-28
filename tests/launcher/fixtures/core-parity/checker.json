@@ -65,9 +65,9 @@
           "title" : "m_pitch is set twice"
         },
         {
-          "detail" : "Anyone you share this file with would see it.",
+          "detail" : "The checker leaves credentials out when you copy or save this config.",
           "end" : 287,
-          "fixLabel" : "Remove",
+          "fixLabel" : null,
           "id" : 250,
           "kind" : 2,
           "line" : 13,
@@ -111,7 +111,7 @@
         "seta m_pitch \"0.022\"",
         "seta m_pitch \"0.022\"",
         "bind MOUSE1 \"+attack\"",
-        "bind F9 \"••••••••\"",
+        "bind \"••••••••\"",
         "seta cg_fov \"90\"; seta m_rinput \"1\""
       ],
       "policy" : "zpam-3.36",
@@ -166,7 +166,7 @@
         },
         {
           "note" : "Contains a password",
-          "text" : "bind F9 \"••••••••\""
+          "text" : "bind \"••••••••\""
         },
         {
           "note" : "Removed",
@@ -219,9 +219,9 @@
           "title" : "m_pitch is set twice"
         },
         {
-          "detail" : "Anyone you share this file with would see it.",
+          "detail" : "The checker leaves credentials out when you copy or save this config.",
           "end" : 287,
-          "fixLabel" : "Remove",
+          "fixLabel" : null,
           "id" : 250,
           "kind" : 2,
           "line" : 13,
@@ -255,7 +255,7 @@
         "seta m_pitch \"0.022\"",
         "seta m_pitch \"0.022\"",
         "bind MOUSE1 \"+attack\"",
-        "bind F9 \"••••••••\"",
+        "bind \"••••••••\"",
         "seta cg_fov \"90\"; seta m_rinput \"1\""
       ],
       "policy" : null,
@@ -310,7 +310,7 @@
         },
         {
           "note" : "Contains a password",
-          "text" : "bind F9 \"••••••••\""
+          "text" : "bind \"••••••••\""
         },
         {
           "note" : "Changed",
@@ -333,9 +333,9 @@
           "title" : "snaps is above the limit"
         },
         {
-          "detail" : "Anyone you share this file with would see it.",
+          "detail" : "The checker leaves credentials out when you copy or save this config.",
           "end" : 44,
-          "fixLabel" : "Remove",
+          "fixLabel" : null,
           "id" : 14,
           "kind" : 2,
           "line" : 1,
@@ -343,7 +343,7 @@
           "title" : "A password is stored on this line"
         },
         {
-          "detail" : "A quote is left open or the line is too long, so the game would read something else than what is written.",
+          "detail" : "The checker leaves text it cannot read out of the preview and export.",
           "end" : 76,
           "fixLabel" : "Remove",
           "id" : 57,
@@ -357,15 +357,15 @@
       "id" : "mixed",
       "input" : "c2V0YSBzbmFwcyA5OTsgc2V0IHBhc3N3b3JkIHN5bnRoZXRpYy1zZWNyZXQKCS8vIGNvbW1lbnQKc2V0YSBzZW5zaXRpdml0eSAiNQ==",
       "lines" : [
-        "set password \"••••••••\"",
+        "seta snaps 99;set password \"••••••••\"",
         "    // comment",
-        "seta sensitivity \"5"
+        "\"••••••••\""
       ],
       "policy" : null,
       "shown" : [
         {
           "note" : "Changed to 30",
-          "text" : "set password \"••••••••\""
+          "text" : "seta snaps \"30\";set password \"••••••••\""
         },
         {
           "note" : "",
@@ -373,7 +373,7 @@
         },
         {
           "note" : "Removed",
-          "text" : "seta sensitivity \"5"
+          "text" : "\"••••••••\""
         }
       ]
     },

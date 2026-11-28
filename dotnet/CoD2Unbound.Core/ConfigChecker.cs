@@ -14,7 +14,10 @@ public sealed record ConfigCheckFinding(ByteSpan Range, int Line, ConfigCheckSev
 {
     public int Id => Range.Start;
 }
-public sealed record ConfigCheckLine(int Id, ByteSpan Range, string Text);
+public sealed record ConfigCheckLine(int Id, ByteSpan Range, string Text)
+{
+    internal ImmutableDictionary<ByteSpan, string> Redactions { get; init; } = ImmutableDictionary<ByteSpan, string>.Empty;
+}
 public sealed record ConfigCheckShownLine(int Id, string Text, ConfigCheckMark? Mark, string Note);
 
 public sealed record ConfigCheckReport(ImmutableArray<byte> Bytes, ImmutableArray<ConfigCheckLine> Lines,
@@ -22,15 +25,20 @@ public sealed record ConfigCheckReport(ImmutableArray<byte> Bytes, ImmutableArra
 {
     public IEnumerable<ConfigCheckFinding> Fixable => Findings.Where(item => item.Kind != ConfigCheckSeverity.Note && item.Fix is not null);
 
-    public ImmutableArray<byte> Apply(IReadOnlySet<int> ids)
+    public ImmutableArray<byte> Apply(IReadOnlySet<int> ids) => Output(ids, omitProtectedText: false);
+
+    public ImmutableArray<byte> Export(IReadOnlySet<int> ids) => Output(ids, omitProtectedText: true);
+
+    private ImmutableArray<byte> Output(IReadOnlySet<int> ids, bool omitProtectedText)
     {
-        if (ids.Count == 0)
+        if (ids.Count == 0 && !omitProtectedText)
             return Bytes;
         var edits = Findings.Where(item => item.Fix is not null && ids.Contains(item.Id)).ToLookup(item => item.Line);
         var output = ImmutableArray.CreateBuilder<byte>(Bytes.Length);
         foreach (var line in Lines)
         {
-            var fixes = edits[line.Id];
+            var fixes = Edits(line, edits[line.Id], omitProtectedText ? line.Redactions.Keys : [])
+                .Concat(omitProtectedText ? line.Redactions.Keys.Select(span => (span, (string?)null)) : []);
             if (!fixes.Any())
                 output.AddRange(Bytes.AsSpan()[line.Range.Start..Math.Min(line.Range.End + 1, Bytes.Length)]);
             else if (Edit(line, fixes) is { } edited && !Blank(edited))
@@ -55,28 +63,32 @@ public sealed record ConfigCheckReport(ImmutableArray<byte> Bytes, ImmutableArra
                 var first = here.MinBy(item => item.Kind);
                 return new ConfigCheckShownLine(line.Id, line.Text, (ConfigCheckMark?)first?.Kind, first?.Note ?? "");
             }
-            var edited = Edit(line, selected);
+            var edited = Edit(line, Edits(line, selected, []));
             if (Blank(edited))
                 return new(line.Id, line.Text, ConfigCheckMark.Removed, "Removed");
             string? label = selected.Length == 1 ? selected[0].Fix!.Label : null;
             string note = label?.StartsWith("Set to ", StringComparison.Ordinal) == true ? "Changed to " + label[7..] :
                 label == "Rename" ? "Renamed" : "Changed";
-            string text = line.Text.EndsWith(" \"••••••••\"", StringComparison.Ordinal)
-                ? line.Text : ConfigChecker.Display(edited);
+            string text = ConfigChecker.Display(Bytes, line.Range,
+                Edits(line, selected, line.Redactions.Keys).Concat(line.Redactions.Select(edit => (edit.Key, (string?)edit.Value))));
             return new(line.Id, text, ConfigCheckMark.Changed, note);
         })];
     }
 
-    private byte[] Edit(ConfigCheckLine line, IEnumerable<ConfigCheckFinding> fixes)
+    private static IEnumerable<(ByteSpan Span, string? Text)> Edits(ConfigCheckLine line,
+        IEnumerable<ConfigCheckFinding> fixes, IEnumerable<ByteSpan> protectedSpans) =>
+        fixes.Where(finding => line.Range.Start <= finding.Range.Start && line.Range.End >= finding.Range.End &&
+                !protectedSpans.Any(span => span.Overlaps(finding.Range)))
+            .Select(finding => (finding.Range, finding.Fix?.Replacement));
+
+    private byte[] Edit(ConfigCheckLine line, IEnumerable<(ByteSpan Span, string? Text)> fixes)
     {
         var content = new List<byte>(Bytes.AsSpan()[line.Range.Start..line.Range.End].ToArray());
-        foreach (var finding in fixes.OrderByDescending(item => item.Range.Start))
+        foreach (var edit in fixes.OrderByDescending(item => item.Span.Start))
         {
-            int offset = finding.Range.Start - line.Range.Start;
-            if (offset < 0 || offset + finding.Range.Length > content.Count)
-                continue;
-            content.RemoveRange(offset, finding.Range.Length);
-            if (finding.Fix?.Replacement is { } replacement)
+            int offset = edit.Span.Start - line.Range.Start;
+            content.RemoveRange(offset, edit.Span.Length);
+            if (edit.Text is { } replacement)
                 content.InsertRange(offset, ConfigDocument.Encode(replacement));
         }
         return [.. content];
@@ -93,7 +105,8 @@ public static class ConfigChecker
         var adapter = new ConfigImportCatalogAdapter(catalog);
         var bundle = await new ConfigImportLoader(adapter).LoadAsync(new ConfigImportInput.Paste(data), dialect, cancellationToken)
             .ConfigureAwait(false);
-        var bytes = bundle.Files.First(file => file.Path == bundle.EntryPath).Document.Serialized;
+        var document = bundle.Files.First(file => file.Path == bundle.EntryPath).Document;
+        var bytes = document.Serialized;
         ConfigCatalogMode mode = dialect == ConfigDialect.Cod2x ? ConfigCatalogMode.Cod2x : ConfigCatalogMode.Stock;
         string game = mode == ConfigCatalogMode.Cod2x ? "CoD2x" : "the original 1.3";
         string other = mode == ConfigCatalogMode.Cod2x ? "the original 1.3" : "CoD2x";
@@ -132,7 +145,12 @@ public static class ConfigChecker
         ConfigRuleset? policy = ruleset is null ? null : rules?.RuleSet(ruleset);
         var constraints = policy is null ? [] : rules!.ResolvedRules(policy.Id);
         var findings = ImmutableArray.CreateBuilder<ConfigCheckFinding>();
-        var secrets = new Dictionary<int, string>();
+        const string mask = "\"••••••••\"";
+        var secrets = new Dictionary<int, ImmutableDictionary<ByteSpan, string>.Builder>();
+        var maskedLines = candidates.Where(item => item.Command.SplitAtLimit || item.Command.Syntax.Failure is not null)
+            .Select(item => LineOf(item.Location.Span.Start)).ToHashSet();
+        if (document.IgnoredSuffix is { } suffix && ranges.Count > 0)
+            maskedLines.UnionWith(Enumerable.Range(LineOf(suffix.Start), ranges.Count - LineOf(suffix.Start) + 1));
         foreach (var candidate in candidates)
         {
             var range = candidate.Location.Span;
@@ -157,11 +175,15 @@ public static class ConfigChecker
 
             if (reasons.Contains(ConfigImportRisk.Credential))
             {
-                int prefixLength = set is not null || candidate.Command.Kind == ConfigCommandKind.Bind ? 2 : 1;
-                secrets[line] = string.Join(' ', tokens.Take(prefixLength).Select(token => token.Text)) + " \"••••••••\"";
+                if (!secrets.TryGetValue(line, out var spans))
+                    secrets[line] = spans = ImmutableDictionary.CreateBuilder<ByteSpan, string>();
+                spans[range] = CredentialPreview(verb, set?.Name, mask);
                 Add(ConfigCheckSeverity.Note, "A password is stored on this line",
-                    "Anyone you share this file with would see it.", "Contains a password");
+                    "The checker leaves credentials out when you copy or save this config.", "Contains a password", removable: false);
             }
+            else if (maskedLines.Contains(line))
+                Add(ConfigCheckSeverity.Broken, "The game can’t read this line",
+                    "The checker leaves text it cannot read out of the preview and export.", "Can’t be read");
             else if (reasons.Contains(ConfigImportRisk.Malformed) || candidate.Command.Syntax.Failure is not null)
                 Add(ConfigCheckSeverity.Broken, "The game can’t read this line",
                     "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read");
@@ -237,13 +259,43 @@ public static class ConfigChecker
                 }
             }
         }
-        var lines = ranges.Select((range, index) => new ConfigCheckLine(index + 1, range,
-            secrets.GetValueOrDefault(index + 1) ?? Display(bytes.AsSpan()[range.Start..range.End])));
+        var lines = ranges.Select((range, index) =>
+        {
+            int line = index + 1;
+            var edits = maskedLines.Contains(line) ? ImmutableDictionary<ByteSpan, string>.Empty.Add(range, mask) :
+                secrets.GetValueOrDefault(line)?.ToImmutable() ?? ImmutableDictionary<ByteSpan, string>.Empty;
+            return new ConfigCheckLine(line, range, Display(bytes, range, edits.Select(edit => (edit.Key, (string?)edit.Value))))
+                { Redactions = edits };
+        });
         return new(bytes, [.. lines], [.. findings.OrderBy(item => item.Id)],
             candidates.Count(item => item.Command.Kind is ConfigCommandKind.Setting or ConfigCommandKind.Bind));
     }
 
     public static string Display(ReadOnlySpan<byte> bytes) => Encoding.Latin1.GetString(bytes).TrimEnd('\r').Replace("\t", "    ", StringComparison.Ordinal);
+
+    internal static string Display(ImmutableArray<byte> bytes, ByteSpan range, IEnumerable<(ByteSpan Span, string? Text)> edits)
+    {
+        var text = new StringBuilder();
+        int cursor = range.Start;
+        foreach (var edit in edits.OrderBy(item => item.Span.Start))
+        {
+            text.Append(Encoding.Latin1.GetString(bytes.AsSpan()[cursor..edit.Span.Start]));
+            text.Append(edit.Text);
+            cursor = edit.Span.End;
+        }
+        text.Append(Encoding.Latin1.GetString(bytes.AsSpan()[cursor..range.End]));
+        return text.ToString().TrimEnd('\r').Replace("\t", "    ", StringComparison.Ordinal);
+    }
+
+    private static string CredentialPreview(string verb, string? name, string mask)
+    {
+        verb = verb.ToLowerInvariant();
+        if (!ConfigDocument.ValidName(verb))
+            return mask;
+        if (name is not null && ConfigDocument.ValidName(name) && ConfigFetchRequest.CredentialName(name.ToLowerInvariant()))
+            return $"{verb} {name} {mask}";
+        return $"{verb} {mask}";
+    }
 
     internal static (string Name, string Value)? Assignment(ConfigCommand command) =>
         command.Kind == ConfigCommandKind.Setting && command.Syntax.Tokens.Length > 2

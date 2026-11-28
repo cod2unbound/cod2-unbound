@@ -14,6 +14,40 @@ internal static partial class Program
                 report.Show(new HashSet<int>()).Select(line => line.Text));
             Sequence(input, report.Bytes);
         });
+        Check("Checker protects credential commands, copied values and unreadable text in every output", () =>
+        {
+            var input = ImportBytes("""
+                password audit-direct
+                "password" "audit-quoted words"
+                set password audit-set
+                seta "rconpassword" "audit-seta words"
+                sets g_password audit-sets words
+                setu password audit-setu
+                bind F9 "rcon login audit-bind"
+                seta loginScript "password audit-stored"
+                seta carrier "password audit-embedded"
+                password audit-first; seta snaps "99"; rconpassword "audit-last"
+                password "audit-open-quote
+                seta firstValue "audit-copied"
+                setfromdvar nextValue firstValue
+                setfromdvar password nextValue
+                """ + "\n");
+            foreach (var dialect in new[] { ConfigDialect.Stock, ConfigDialect.Cod2x })
+            {
+                var report = Sync(ConfigChecker.CheckAsync(input, dialect, null, catalog, rules));
+                var applied = report.Findings.Where(item => item.Fix is not null).Select(item => item.Id).ToHashSet();
+                Equal(false, report.Lines.Any(line => line.Text.Contains("audit-", StringComparison.Ordinal)));
+                Equal(false, report.Show(applied).Any(line => line.Text.Contains("audit-", StringComparison.Ordinal)));
+                Equal(false, report.Findings.Any(item => item.ToString().Contains("audit-", StringComparison.Ordinal)));
+                Equal(true, report.Lines[9].Text.Contains("snaps", StringComparison.Ordinal));
+                Equal(true, report.Lines[9].Text.Contains("rconpassword", StringComparison.Ordinal));
+                var limit = dialect == ConfigDialect.Stock ? "30" : "40";
+                var exported = ConfigChecker.Display(report.Export(applied).AsSpan());
+                Equal(false, exported.Contains("audit-", StringComparison.Ordinal));
+                Equal(true, exported.Contains($"snaps \"{limit}\"", StringComparison.Ordinal));
+                Equal(true, report.Show(applied)[9].Text.Contains($"snaps \"{limit}\"", StringComparison.Ordinal));
+            }
+        });
         Check("Checker Fix All keeps custom variables and their vstr binds", () =>
         {
             const string helper = "seta sensitivty \"say ready\"\nseta kit_help \"vstr SENSITIVTY\"\nbind F5 \"vstr kit_help\"\n";

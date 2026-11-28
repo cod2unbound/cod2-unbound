@@ -487,7 +487,7 @@ public sealed class ConfigDocument
     private static bool ChangesSetting(ConfigCommand command, string name) =>
         command.Tokens.Length > 1 && IsDynamic(command) && Equal(command.Tokens[1].Text, name);
     private static bool Equal(string left, string right) => left.ToLowerInvariant() == right.ToLowerInvariant();
-    private static bool ValidName(string name) => name.Length > 0 && name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
+    internal static bool ValidName(string name) => name.Length > 0 && name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
     private static byte[] Ascii(string text) => Encoding.UTF8.GetBytes(text);
     private static string? Text(ImmutableArray<byte>? value) => value is { } bytes ? Encoding.Latin1.GetString(bytes.AsSpan()) : null;
     public static byte[] Encode(string text) => text.All(character => character <= 255)

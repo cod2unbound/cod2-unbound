@@ -101,6 +101,8 @@ public sealed class ConfigImportSafety(IConfigImportCatalog catalog, int maximum
             if (ConfigImportScript.Assignment(command, document, catalog, graph.Values.ContainsKey) is { } assignment)
             {
                 AssessSetting(assignment.Name, assignment.Value, dialect, result);
+                if (graph.CredentialSources.Contains(assignment.Name))
+                    result.Block(Credential);
                 if (name is "sets" or "setu")
                     result.Add(Network);
                 if (graph.Referenced.Contains(assignment.Name) || ConfigImportScript.LooksExecutable(assignment.Value, dialect))
