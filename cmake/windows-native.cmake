@@ -150,7 +150,7 @@ set_source_files_properties(src/platform/macos_cpp_abi.cpp PROPERTIES COMPILE_OP
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
   COMPILE_DEFINITIONS "COD2_GIT_HASH=\"${COD2_GIT_HASH}\"")
 
-# Clients may download from server redirects. CoD2x servers also use HTTP.
+# Clients may download from server redirects.
 set(win_needs_curl ${COD2_WIN32_CLIENT})
 # export-begin: codx
 if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
