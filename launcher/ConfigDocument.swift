@@ -414,7 +414,7 @@ struct ConfigDocument: Sendable {
     }
     private static func ascii(_ string: String) -> Data { Data(string.utf8) }
     private static func equal(_ left: String, _ right: String) -> Bool { left.lowercased() == right.lowercased() }
-    private static func validName(_ name: String) -> Bool {
+    static func validName(_ name: String) -> Bool {
         !name.isEmpty && name.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95 }
     }
 

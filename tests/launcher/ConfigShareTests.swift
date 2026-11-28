@@ -99,6 +99,12 @@ import Darwin
         require(clean.bytes == prepared.bytes && clean.comments == 1 && clean.leftOut.count == 6, "Share sends exactly what ConfigClean keeps here")
         print("PASS: cleaning keeps \(prepared.lines) lines and leaves out \(prepared.leftOut.count) with reasons")
 
+        let credentialText = loadout + "\npassword audit-direct; seta password \"audit-assigned\"\nbind F10 \"password audit-nested\"\n"
+        let credentials = try await ConfigShare.prepare(Data(credentialText.utf8), catalog: try catalog())
+        let request = ConfigShare.requestBody(credentials, name: "Test", dialect: .stock, app: "0.4.0")
+        require(!request.config.contains("audit-") && !credentials.leftOut.contains { $0.shown.contains("audit-") },
+                "direct, assigned and nested credentials are excluded from the payload and masked in Share Preview")
+
         // What the game loads: the config, then the advanced binds' companion file.
         let read = ConfigProfileRead(profile: .init(id: "Main", displayName: "Main", isActive: true),
                                      document: ConfigDocument(data: Data("seta a \"1\"".utf8), dialect: .cod2x),

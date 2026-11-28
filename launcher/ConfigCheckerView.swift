@@ -50,7 +50,7 @@ import UniformTypeIdentifiers
     var open: [ConfigCheckFinding] { report?.findings.filter { !applied.contains($0.id) } ?? [] }
     var fixable: [ConfigCheckFinding] { report?.fixable.filter { !applied.contains($0.id) } ?? [] }
     func open(_ kind: ConfigCheckFinding.Kind) -> [ConfigCheckFinding] { open.filter { $0.kind == kind } }
-    var cleaned: Data { report?.applying(applied) ?? Data() }
+    var cleaned: Data { report?.exporting(applied) ?? Data() }
     var summary: (count: Int, title: String, detail: String) {
         guard let report else { return (0, "", "") }
         let left = open.count
@@ -187,7 +187,7 @@ import UniformTypeIdentifiers
         let name = source?.name ?? "config.cfg"
         panel.nameFieldStringValue = name.hasSuffix(".cfg") ? name : "config.cfg"
         panel.allowedContentTypes = [UTType(filenameExtension: "cfg")].compactMap { $0 }
-        panel.message = "Save the config with your fixes as a new file. The one you checked stays as it is."
+        panel.message = "Save a new config with your fixes. Credentials are left out."
         let data = cleaned
         let write: (URL) -> Void = { [weak self] url in
             do { try data.write(to: url, options: .atomic) } catch { self?.notify("Couldn’t save the file. \(error.localizedDescription)") }
@@ -507,7 +507,7 @@ private struct CheckerFindings: View {
             }
             Button(checker.applied.isEmpty ? "Copy Config" : "Copy Cleaned Config") { checker.copyCleaned() }.glassAction()
             if !checker.applied.isEmpty {
-                Button("Export…") { checker.export() }.glassAction().help("Saves the config with your fixes as a new file")
+                Button("Export…") { checker.export() }.glassAction().help("Saves a new config with your fixes and leaves out credentials")
                 Button { checker.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }.quietAction().help("Puts every line back as it was")
             }
         }

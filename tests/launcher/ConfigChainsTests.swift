@@ -152,12 +152,21 @@ import Foundation
         let export = try ConfigChains.windowsExport(read: read)
         require(ConfigDocument(data: export, dialect: .cod2x).effectiveSetting(named: edit.runtimeVariables.last!) != nil, "portable helper archive")
         let target = scratch.appendingPathComponent("windows.cfg")
-        try ConfigChains.exportWindows(read: read, to: target, home: store.homeURL)
+        let catalog = ConfigImportCatalogSnapshot(settings: [:], commands: [:])
+        try ConfigChains.exportWindows(read: read, to: target, home: store.homeURL, catalog: catalog)
         require(try Data(contentsOf: target) == export, "export file exact")
         require(try store.read(id: "Main").version == read.version, "export does not mutate loadout")
+        let privateRead = try store.create(id: "Private", displayName: "Private",
+            document: ConfigDocument(data: Data("seta password \"audit-export-fixture\"\n".utf8), dialect: .cod2x))
+        do {
+            try ConfigChains.exportWindows(read: privateRead, to: target, home: store.homeURL, catalog: catalog)
+            require(false, "a Windows export must refuse a credential")
+        } catch ConfigChainError.privateExport {
+            require(try Data(contentsOf: target) == export, "a credential refusal leaves the destination intact")
+        }
         let copy = try store.duplicate(id: "Main", as: "Copy", displayName: "Copy", expected: read.version)
         require(try ConfigChains.ownedChains(read: copy) == chains && copy.version.chain == edit.script, "copied chain still resolves")
-        rejects("export into active home") { try ConfigChains.exportWindows(read: read, to: store.homeURL.appendingPathComponent("main/exports.cfg"), home: store.homeURL) }
+        rejects("export into active home") { try ConfigChains.exportWindows(read: read, to: store.homeURL.appendingPathComponent("main/exports.cfg"), home: store.homeURL, catalog: catalog) }
         _ = try store.restore(id: "Main", snapshotID: entry.id, expected: read.version, revision: .before)
         read = try store.read(id: "Main")
         require(read.version == original, "undo restores imported bytes and absent script")

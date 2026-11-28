@@ -64,7 +64,8 @@ enum ConfigImportScript {
         if document.commands.filter({ !$0.tokens.isEmpty }).count > 1 { return true }
         guard let command = document.commands.first(where: { !$0.tokens.isEmpty }),
               let name = command.tokens.first?.text.lowercased() else { return false }
-        return name.hasPrefix("+") || name.hasPrefix("-") || [.setting, .bind, .exec, .vstr, .unbind, .unbindall].contains(command.kind)
+        return name.hasPrefix("+") || name.hasPrefix("-") || ConfigImportSafety.credentialName(name) || name.contains("login")
+            || [.setting, .bind, .exec, .vstr, .unbind, .unbindall].contains(command.kind)
             || ["connect", "reconnect", "quit", "rcon", "openscriptmenu", "match", "mr", "say", "say_team", "wait", "toggle", "togglep", "setfromdvar", "writeconfig"].contains(name)
     }
     static func execPath(_ value: Data) -> String? {

@@ -208,6 +208,7 @@ struct ConfigImportSafety: Sendable {
         if let assignment {
             assessSetting(assignment.name, value: assignment.value, dialect: dialect,
                           archived: graph.archivedNames.contains(assignment.name), into: &result)
+            if graph.credentialSources.contains(assignment.name) { result.add(.credential, level: .blocked, importable: false) }
             if ["sets", "setu"].contains(name) { result.add(.network) }
             if graph.referenced.contains(assignment.name) || ConfigImportScript.looksExecutable(assignment.value, dialect: dialect) {
                 result.add(.script)
@@ -425,10 +426,19 @@ struct ConfigImportSafety: Sendable {
         if ["activeaction", "com_writeconfig", "cl_avidemo", "developer", "developer_script", "logfile", "g_log", "r_logfile"].contains(name) { result.add(.sideEffect) }
     }
 
-    private static func credentialName(_ name: String) -> Bool {
+    static func credentialName(_ name: String) -> Bool {
         name.contains("password") || name.contains("passwd") || name.contains("cdkey") || name.contains("cd_key")
             || name.contains("token") || name.contains("secret") || name.hasPrefix("cl_hwid")
             || ["match_login", "codkey", "auth", "apikey", "api_key"].contains(name)
+    }
+    /// Only syntactic command names and credential setting names may precede the mask.
+    static func credentialPreview(_ tokens: [String], mask: String) -> String {
+        guard let verb = tokens.first?.lowercased(), ConfigDocument.validName(verb) else { return mask }
+        if ["set", "seta", "sets", "setu"].contains(verb), let name = tokens.dropFirst().first,
+           ConfigDocument.validName(name), credentialName(name.lowercased()) {
+            return "\(verb) \(name) \(mask)"
+        }
+        return "\(verb) \(mask)"
     }
     static func credentialURLParameter(_ name: String) -> Bool {
         let name = name.lowercased()
@@ -464,6 +474,7 @@ struct ConfigImportSafety: Sendable {
         var values: [String: Set<Data>] = [:]
         var origins: [String: [ConfigImportLocation]] = [:]
         var referenced = Set<String>()
+        var credentialSources = Set<String>()
         var archivedNames = Set<String>()
         var copies: [(String, String)] = []
         var visited = Set<Data>()
@@ -504,6 +515,9 @@ struct ConfigImportSafety: Sendable {
             for _ in 0..<32 {
                 var changed = false
                 for (dest, source) in copies {
+                    if ConfigImportSafety.credentialName(dest) || credentialSources.contains(dest) {
+                        if credentialSources.insert(source).inserted { changed = true }
+                    }
                     let before = values[dest, default: []].count
                     values[dest, default: []].formUnion(values[source] ?? [])
                     changed = changed || values[dest, default: []].count != before

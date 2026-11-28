@@ -27,6 +27,7 @@ struct ConfigCheckLine: Identifiable, Equatable, Sendable {
     let range: Range<Int>
     /// Safe to show: a password is replaced by dots.
     let text: String
+    let redactions: [Range<Int>: String]
 }
 
 /// One line as the page shows it after some fixes were applied.
@@ -50,12 +51,17 @@ struct ConfigCheckReport: Sendable {
     var fixable: [ConfigCheckFinding] { findings.filter { $0.kind != .note && $0.fix != nil } }
 
     /// One line's bytes after these fixes, which all belong to it.
-    private func edited(_ line: ConfigCheckLine, _ fixes: [ConfigCheckFinding]) -> [UInt8] {
+    private func edited(_ line: ConfigCheckLine, _ fixes: [ConfigCheckFinding], excludingPrivateText: Bool = false) -> [UInt8] {
         var content = Array(bytes[line.range])
-        for finding in fixes.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
-            let local = (finding.range.lowerBound - line.range.lowerBound)..<(finding.range.upperBound - line.range.lowerBound)
+        var edits = fixes.map { ($0.range, $0.fix ?? .remove) }
+        if excludingPrivateText {
+            edits.removeAll { edit in line.redactions.keys.contains { $0.overlaps(edit.0) } }
+            edits += line.redactions.keys.map { ($0, .remove) }
+        }
+        for (range, fix) in edits.sorted(by: { $0.0.lowerBound > $1.0.lowerBound }) {
+            let local = (range.lowerBound - line.range.lowerBound)..<(range.upperBound - line.range.lowerBound)
             guard local.lowerBound >= 0, local.upperBound <= content.count else { continue }
-            if case .replace(let text) = finding.fix { content.replaceSubrange(local, with: Array((try? ConfigDocument.encode(text)) ?? Data())) }
+            if case .replace(let text) = fix { content.replaceSubrange(local, with: Array((try? ConfigDocument.encode(text)) ?? Data())) }
             else { content.removeSubrange(local) }
         }
         return content
@@ -64,14 +70,22 @@ struct ConfigCheckReport: Sendable {
 
     /// The config with these findings' fixes applied. A line left with nothing on it goes, with its
     /// line break.
-    func applying(_ ids: Set<Int>) -> Data {
+    func applying(_ ids: Set<Int>) -> Data { output(applying: ids, excludingPrivateText: false) }
+
+    /// Text the checker can copy, export, or pass to the loadout import review.
+    func exporting(_ ids: Set<Int>) -> Data { output(applying: ids, excludingPrivateText: true) }
+
+    private func output(applying ids: Set<Int>, excludingPrivateText: Bool) -> Data {
         let fixes = Dictionary(grouping: findings.filter { ids.contains($0.id) && $0.fix != nil }, by: \.line)
-        guard !fixes.isEmpty else { return bytes }
+        guard !fixes.isEmpty || excludingPrivateText else { return bytes }
         var output = Data()
         for line in lines {
             let end = min(line.range.upperBound + 1, bytes.count)
-            guard let here = fixes[line.id] else { output.append(bytes.subdata(in: line.range.lowerBound..<end)); continue }
-            let content = edited(line, here)
+            let here = fixes[line.id] ?? []
+            guard !here.isEmpty || (excludingPrivateText && !line.redactions.isEmpty) else {
+                output.append(bytes.subdata(in: line.range.lowerBound..<end)); continue
+            }
+            let content = edited(line, here, excludingPrivateText: excludingPrivateText)
             if Self.blank(content) { continue }
             output.append(contentsOf: content); output.append(bytes.subdata(in: line.range.upperBound..<end))
         }
@@ -91,8 +105,12 @@ struct ConfigCheckReport: Sendable {
             let content = edited(line, fixed)
             if Self.blank(content) { return ConfigCheckShownLine(id: line.id, text: line.text, mark: .removed, note: "Removed") }
             let label = fixed.count == 1 ? fixed[0].fixLabel.map { $0.hasPrefix("Set to ") ? "Changed to " + $0.dropFirst(7) : $0 == "Rename" ? "Renamed" : "Changed" } : nil
-            // A line that still holds a password after a fix beside it keeps its dots.
-            let text = here.contains { $0.title.contains("password") && !applied.contains($0.id) } ? line.text : ConfigChecker.display(Data(content))
+            var replacements = line.redactions
+            for finding in fixed where !line.redactions.keys.contains(where: { $0.overlaps(finding.range) }) {
+                if case .replace(let text) = finding.fix { replacements[finding.range] = text }
+                else { replacements[finding.range] = "" }
+            }
+            let text = ConfigChecker.display(bytes, in: line.range, replacing: replacements)
             return ConfigCheckShownLine(id: line.id, text: text, mark: .changed, note: label ?? "Changed")
         }
     }
@@ -118,7 +136,8 @@ enum ConfigChecker {
             return low + 1
         }
 
-        let candidates = ConfigImportSafety(catalog: adapter).review(bundle).candidates
+        let reviewed = ConfigImportSafety(catalog: adapter).review(bundle).candidates
+        let candidates = reviewed
             .filter { $0.location.file == bundle.entryPath && $0.location.context.isEmpty && !$0.command.tokens.isEmpty }
         // The last direct assignment of each setting wins; earlier ones are repeats.
         var last: [String: (offset: Int, line: Int)] = [:]
@@ -127,14 +146,17 @@ enum ConfigChecker {
         } }
         let policy = ruleset.flatMap { id in rules?.ruleset(id: id).map { (id: id, title: $0.title, rules: rules?.resolvedRules(id: id) ?? []) } }
 
-        var findings: [ConfigCheckFinding] = [], secret: [Int: String] = [:]
+        var findings: [ConfigCheckFinding] = []
+        var redactions: [Int: [Range<Int>: String]] = [:]
+        let mask = "\"••••••••\""
+        var maskedLines = Set(reviewed.filter { $0.command.splitAtLimit || $0.command.tokenizationFailure != nil }
+            .map { line(of: $0.location.range.lowerBound) })
+        if let suffix = file.document.ignoredSuffixRange {
+            maskedLines.formUnion(line(of: suffix.lowerBound)...ranges.count)
+        }
         for candidate in candidates {
             let range = candidate.location.range, number = line(of: range.lowerBound)
             let reasons = Set(candidate.reasons)
-            if reasons.contains(.credential) {
-                // The line with its secret replaced by dots: the command and what it is set on stay readable.
-                secret[number] = candidate.command.tokens.prefix(2).map(\.text).joined(separator: " ") + " \"••••••••\""
-            }
             func add(_ kind: ConfigCheckFinding.Kind, _ title: String, _ detail: String, _ note: String, fix: ConfigCheckFinding.Fix? = .remove, label: String? = "Remove") {
                 findings.append(.init(id: range.lowerBound, range: range, line: number, kind: kind, title: title, detail: detail, note: note, fix: fix, fixLabel: fix == nil ? nil : label))
             }
@@ -142,7 +164,12 @@ enum ConfigChecker {
             let verb = candidate.command.tokens[0].text
             func rewritten(_ name: String, _ value: String) -> ConfigCheckFinding.Fix { .replace("\(verb) \(name) \"\(value)\"") }
 
-            if reasons.contains(.malformed) || candidate.command.tokenizationFailure != nil {
+            if reasons.contains(.credential) {
+                redactions[number, default: [:]][range] = ConfigImportSafety.credentialPreview(candidate.command.tokens.map(\.text), mask: mask)
+                add(.note, "A password is stored on this line", "The checker leaves credentials out when you copy or save this config.", "Contains a password", fix: nil)
+            } else if maskedLines.contains(number) {
+                add(.broken, "The game can’t read this line", "The checker leaves text it cannot read out of the preview and export.", "Can’t be read")
+            } else if reasons.contains(.malformed) || candidate.command.tokenizationFailure != nil {
                 add(.broken, "The game can’t read this line", "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read")
             } else if let set, reasons.contains(.unknownSetting) || reasons.contains(.inertName) || catalog.setting(named: set.name)?.variant(for: mode) == nil {
                 if let known = catalog.setting(named: set.name), known.variant(for: mode) == nil, !known.variants.isEmpty {
@@ -155,8 +182,6 @@ enum ConfigChecker {
                 }
             } else if let set, let winner = last[set.name.lowercased()], winner.offset != range.lowerBound {
                 add(.different, "\(set.name) is set twice", "Line \(winner.line) sets it again and the later line wins, so this one changes nothing.", "Set again on line \(winner.line)")
-            } else if reasons.contains(.credential) {
-                add(.note, "A password is stored on this line", "Anyone you share this file with would see it.", "Contains a password")
             } else if let set, let setting = catalog.setting(named: set.name), let variant = setting.variant(for: mode) {
                 let flags = Set(variant.flagNames)
                 let number = ConfigRules.number(set.value)
@@ -194,14 +219,21 @@ enum ConfigChecker {
             }
         }
         let lines = ranges.enumerated().map { index, range in
-            ConfigCheckLine(id: index + 1, range: range, text: secret[index + 1] ?? display(bytes.subdata(in: range)))
+            let number = index + 1
+            let concealed = maskedLines.contains(number) ? [range: mask] : redactions[number] ?? [:]
+            return ConfigCheckLine(id: number, range: range, text: display(bytes, in: range, replacing: concealed), redactions: concealed)
         }
         let commands = candidates.filter { [.setting, .bind].contains($0.command.kind) }.count
         return ConfigCheckReport(bytes: bytes, lines: lines, findings: findings.sorted { $0.range.lowerBound < $1.range.lowerBound }, commands: commands)
     }
 
-    static func display(_ data: Data) -> String {
-        var text = ConfigDocument.text(data)
+    fileprivate static func display(_ bytes: Data, in range: Range<Int>, replacing edits: [Range<Int>: String]) -> String {
+        var text = "", cursor = range.lowerBound
+        for (span, replacement) in edits.sorted(by: { $0.key.lowerBound < $1.key.lowerBound }) {
+            text += ConfigDocument.text(bytes.subdata(in: cursor..<span.lowerBound)) + replacement
+            cursor = span.upperBound
+        }
+        text += ConfigDocument.text(bytes.subdata(in: cursor..<range.upperBound))
         if text.hasSuffix("\r") { text.removeLast() }
         return text.replacingOccurrences(of: "\t", with: "    ")
     }

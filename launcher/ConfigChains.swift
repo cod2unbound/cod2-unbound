@@ -175,7 +175,7 @@ struct ConfigChainMachine: Sendable {
 enum ConfigChainError: Error, LocalizedError, Sendable {
     case invalidIdentity, duplicateKey, invalidCommands, unsafeQuotes, heldActionInCycle
     case helperTooLong, unsafeExecution, opaqueOwnedFile, conflictNeedsReview, locked(String), unsafeExport
-    case portableDependency, portablePreviewLimit
+    case portableDependency, portablePreviewLimit, privateExport
     var errorDescription: String? {
         switch self {
         case .invalidIdentity: return "Use a unique chain identifier with ASCII letters, numbers and underscores."
@@ -191,6 +191,7 @@ enum ConfigChainError: Error, LocalizedError, Sendable {
         case .unsafeExport: return "Choose an export file outside the active game home and its linked folders."
         case .portableDependency: return "This loadout requires an exec file, an unresolved variable, or an unarchived script helper. Include and review those commands in the loadout before exporting for Windows."
         case .portablePreviewLimit: return "This imported script has more states than the 128-press export preview can verify. Simplify the cycle or review and export its dependencies separately."
+        case .privateExport: return "This loadout contains a credential. Remove it from a copy of the loadout before exporting."
         }
     }
 }
@@ -536,13 +537,19 @@ enum ConfigChains {
             if let value = machine.variables[key], value.contains(34) || value.last == 92 { throw ConfigChainError.unsafeQuotes }
         }
     }
-    static func exportWindows(read: ConfigProfileRead, to url: URL, home: URL) throws {
+    static func exportWindows(read: ConfigProfileRead, to url: URL, home: URL, catalog: any ConfigImportCatalog) throws {
         let root = home.resolvingSymlinksInPath().standardizedFileURL.path
         let target = url.resolvingSymlinksInPath().standardizedFileURL.path
         guard url.isFileURL, target != root, !target.hasPrefix(root + "/"),
               !ConfigProfileStore.isContained(url, in: home) else { throw ConfigChainError.unsafeExport }
         try ConfigProfileStore.checkPath(url, under: url.deletingLastPathComponent())
         let bytes = try windowsExport(read: read)
+        // Check both dialects since the exported file can be used by either Windows edition.
+        for dialect in [ConfigDialect.stock, .cod2x] {
+            let file = ConfigImportFile(path: "export.cfg", data: bytes, dialect: dialect)
+            let review = ConfigImportSafety(catalog: catalog).review(.init(source: .init(kind: .paste), entryPath: file.path, files: [file]))
+            guard !review.candidates.contains(where: { $0.reasons.contains(.credential) }) else { throw ConfigChainError.privateExport }
+        }
         try PrivateFile.write(bytes, to: url)
     }
 

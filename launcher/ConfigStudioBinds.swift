@@ -807,13 +807,14 @@ struct ConfigCommandWords: Equatable { let text: String; let literal: Bool }
         case .unsafeExport: return "Choose a place outside the game’s own folders."
         case .portableDependency: return "This loadout runs files or values Windows won’t have. Put those commands in the loadout itself, then export."
         case .portablePreviewLimit: return "A bind here has more steps than the export check can follow (128 presses). Simplify it, then export."
+        case .privateExport: return "This loadout contains a credential. Remove it from a copy of the loadout before exporting."
         }
     }
 
     func exportWindows(to url: URL) {
-        guard let current = studio.current, let session = studio.session else { return }
+        guard let current = studio.current, let session = studio.session, let catalog = studio.catalog else { return }
         do {
-            try ConfigChains.exportWindows(read: current, to: url, home: session.home)
+            try ConfigChains.exportWindows(read: current, to: url, home: session.home, catalog: ConfigImportCatalogAdapter(catalog: catalog))
             studio.announce("Exported for Windows.")
             studio.notice = "Exported \(url.lastPathComponent) for Windows."
         } catch {

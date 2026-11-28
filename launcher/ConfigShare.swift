@@ -95,7 +95,7 @@ enum ConfigShare {
     /// A left-out line as the preview shows it. A line with a secret shows its command and name only.
     static func shown(text: Data, tokens: [String], reasons: [String]) -> String {
         if reasons.contains("credential") {
-            return (tokens.prefix(2) + ["…"]).joined(separator: " ")
+            return ConfigImportSafety.credentialPreview(tokens, mask: "…")
         }
         let line = String(decoding: text, as: UTF8.self).replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: " ")
         return line.count > 200 ? String(line.prefix(200)) + "…" : line
