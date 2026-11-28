@@ -500,6 +500,13 @@ function Find-KitUpdateToast($TitleCondition, [ref]$SawBannerWindow) {
     }
 }
 
+function Save-KitNotificationState([string]$Receipt, [string]$Phase) {
+    $state = 0
+    $result = [KitDesktop]::SHQueryUserNotificationState([ref]$state)
+    "$([DateTimeOffset]::UtcNow.ToString('o')) ShellQuery=$Phase. HRESULT=$result. NotificationState=$state." |
+        Add-Content -LiteralPath $Receipt
+}
+
 function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized-foreground','closed')][string]$State) {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
@@ -574,6 +581,7 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
         $foregroundAtRelease = [KitDesktop]::GetForegroundWindow() -eq $window
         "Iconic=$([KitDesktop]::IsIconic($window)). Foreground match at feed release=$foregroundAtRelease." |
             Add-Content -LiteralPath $receipt
+        Save-KitNotificationState $receipt 'feed-release'
         [IO.File]::WriteAllText($presented, $State)
         $library = Join-Path $LauncherHome 'launcher\launcher-library.json'
         $banner = $null
@@ -589,6 +597,7 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
             if (!$accepted -and (Test-Path -LiteralPath $timing)) {
                 $accepted = Select-String -LiteralPath $timing -Pattern $showResult -Quiet
                 if ($accepted) {
+                    Save-KitNotificationState $receipt 'submission'
                     $deadline = (Get-Date).AddSeconds(4)
                 }
             }
@@ -605,6 +614,7 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
             Start-Sleep -Milliseconds 100
         } while ((Get-Date) -lt $deadline -or ($State -eq 'closed' -and $run -and $accepted))
 
+        Save-KitNotificationState $receipt 'banner-sample-end'
         "BannerWindowVisible=$sawBannerWindow. TestBannerIdentified=$([bool]$banner)." | Add-Content -LiteralPath $receipt
         if (!$accepted) {
             'Submission=not acknowledged. See startup-timing.log.' | Add-Content -LiteralPath $receipt
