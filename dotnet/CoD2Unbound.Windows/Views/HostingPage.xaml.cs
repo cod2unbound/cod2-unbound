@@ -35,7 +35,7 @@ public sealed partial class HostingPage : Page
         InitializeComponent();
         HostingBody.SizeChanged += (_, args) => Sidebar.Width = args.NewSize.Width < 950 ? 220 : 300;
         Servers.ItemsSource = hosts;
-        exportButton.Click += async (_, _) => await shell.RunAsync(ExportSelectedAsync);
+        exportButton.Click += async (_, _) => await RunPageExportAsync();
         exportStatus.Closed += (_, _) =>
         {
             exportFeedback = null;

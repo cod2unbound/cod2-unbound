@@ -614,17 +614,8 @@ function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
     }
     if (@(Get-ChildItem -LiteralPath $Destination -Force).Count) { throw 'Cancel wrote export files.' }
 
-    $surface = $null
-    foreach ($attempt in 1..3) {
-        Invoke-KitControl $App 'ExportHost'
-        try {
-            $surface = Wait-KitHostingExport $App 'page' 6
-            break
-        } catch {
-            # WinUI may expose the page before its previous dialog's action has finished.
-            if ($attempt -eq 3 -or $_.Exception.Message -ne 'Timed out waiting for the Hosting export surface opened by page.') { throw }
-        }
-    }
+    Invoke-KitControl $App 'ExportHost'
+    $surface = Wait-KitHostingExport $App 'page'
     if ($surface.Kind -eq 'dialog') {
         Save-KitWindow $App (Join-Path $Results 'hosting-export-accept.png')
         Invoke-KitControl $surface.Root 'PrimaryButton'
