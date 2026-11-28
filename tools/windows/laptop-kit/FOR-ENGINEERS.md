@@ -236,10 +236,13 @@ Windows appearance, notifications and default apps as they are.
   A recording plays immediately. The steps check its copy in the private demos
   folder and the playable name passed to the game, close the game, and capture
   Library in the foreground.
-- `launcher-taskbar-caption` captures the caption and the taskbar before and
-  after starting Test. When Windows names the button, it saves a close-up.
-  Otherwise compare the two taskbar pictures and point to the new icon to
-  confirm the Test window owns it.
+- `launcher-taskbar-caption` records the caption and saves a close-up if
+  Windows exposes one matching Test button. If the step skips, point to the
+  Test icon to confirm its caption.
+- `notice-control` uses the Windows notification API to send “CoD2 Unbound
+  test notice” from a temporary kit sender. Compare its banner and shell
+  state with the launcher notice receipts. The step clears its own history
+  and removes the sender registration.
 - `launcher-update-notice-foreground`, `-minimized`, `-minimized-foreground`
   and `-closed` use an update offer from a loopback feed. Home shows the offer
   while foregrounded. The regular minimize case sends the system command.
