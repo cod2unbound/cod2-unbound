@@ -159,7 +159,8 @@ public static class ConfigChecker
         var findings = ImmutableArray.CreateBuilder<ConfigCheckFinding>();
         const string mask = "\"••••••••\"";
         var secrets = new Dictionary<int, ImmutableDictionary<ByteSpan, string>.Builder>();
-        var maskedLines = candidates.Where(item => item.Command.SplitAtLimit || item.Command.Syntax.Failure is not null)
+        var maskedLines = candidates.Where(item => item.Command.SplitAtLimit || item.Command.Syntax.Failure is not null ||
+                item.Command.Syntax.Tokens.Any(token => !token.Closed))
             .Select(item => LineOf(item.Location.Span.Start)).ToHashSet();
         if (document.IgnoredSuffix is { } suffix && ranges.Count > 0)
             maskedLines.UnionWith(Enumerable.Range(LineOf(suffix.Start), ranges.Count - LineOf(suffix.Start) + 1));
