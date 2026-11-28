@@ -212,6 +212,39 @@ function Set-KitHarborView([IntPtr]$Window, [string]$Log, [string]$Phase) {
     throw "The game did not reach the Harbor water viewpoint $Phase. No picture was taken for this phase."
 }
 
+function Save-KitHarborGlow([IntPtr]$Window, [string]$GameHome, [string]$Log, [string]$Renderer) {
+    Focus-KitWindow $Window
+    $start = @(Get-Content -LiteralPath $Log).Count
+    [KitDesktop]::SendGameConsole($Window, 'r_glow 1; r_glow; wait 5; screenshot harbor-glow-on')
+    $shot = Join-Path $GameHome 'main\screenshots\harbor-glow-on.tga'
+    Wait-KitCondition {
+        (Test-Path -LiteralPath $shot) -and (Get-Item -LiteralPath $shot).Length -ge 921618
+    } 10 'the Harbor glow-on picture' | Out-Null
+    $witness = Get-Content -LiteralPath $Log | Select-Object -Skip $start | Where-Object { $_ -match '^"r_glow" is: "1(?:\^7)?"' }
+    if (-not $witness) { throw 'The game did not apply the Harbor glow-on setting.' }
+    $witness | Add-Content -LiteralPath (Join-Path $Results 'harbor-graphics.txt')
+    Copy-Item -LiteralPath $shot -Destination $Results
+
+    if (-not ('KitFrames' -as [type])) {
+        Add-Type -Path (Join-Path $Kit 'Compare-Frames.cs') -ReferencedAssemblies System.Drawing
+    }
+    $off = [KitFrames]::MeasureHarbor((Join-Path $Results 'water-3.tga'))
+    $on = [KitFrames]::MeasureHarbor($shot)
+    $wallIncrease = $on[0] - $off[0]
+    $maximumIncrease = 3
+    [ordered]@{
+        Renderer=$Renderer
+        GlowOff=@{ NearWall=[math]::Round($off[0],3); WholePicture=[math]::Round($off[1],3) }
+        GlowOn=@{ NearWall=[math]::Round($on[0],3); WholePicture=[math]::Round($on[1],3) }
+        NearWallIncrease=[math]::Round($wallIncrease,3)
+        ExpectedMaximumIncrease=$maximumIncrease
+    } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Results 'harbor-glow.json') -Encoding UTF8
+    [KitDesktop]::SendGameConsole($Window, 'r_glow 0')
+    if ($wallIncrease -gt $maximumIncrease) {
+        throw ('Glow raised near-wall brightness by {0:F3} levels. Expected at most {1}.' -f $wallIncrease,$maximumIncrease)
+    }
+}
+
 function Invoke-KitHarborWater([string]$Edition, [string]$Renderer) {
     Stop-KitIfNoGame
     Wait-KitCooling
@@ -265,6 +298,7 @@ function Invoke-KitHarborWater([string]$Edition, [string]$Renderer) {
                 (Test-Path -LiteralPath $shot) -and (Get-Item -LiteralPath $shot).Length -ge 921618
             } 10 "the $name picture" | Out-Null
             Copy-Item -LiteralPath $shot -Destination $Results
+            if ($name -eq 'water-3') { Save-KitHarborGlow $window $gameHome $log $Renderer }
         }
         $samplePaths = 1..3 | ForEach-Object { Join-Path $Results "water-$_.tga" }
         $samples = @((Get-FileHash -LiteralPath $samplePaths).Hash | Select-Object -Unique)

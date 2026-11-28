@@ -271,7 +271,7 @@ $Steps = @(
     foreach ($edition in 'original','cod2x') {
         $name = Get-EditionName $edition
         foreach ($renderer in 'dx9','dx7') {
-            Add-KitStep "harbor-water-$edition-$renderer" "$name Harbor water before and after restart in $(Get-GraphicsMode $renderer)" {
+            Add-KitStep "harbor-water-$edition-$renderer" "$name Harbor water, glow, and restart in $(Get-GraphicsMode $renderer)" {
                 param($step)
                 Invoke-KitHarborWater $step.Edition $step.Renderer
             } -Edition $edition -Renderer $renderer

@@ -257,6 +257,10 @@ Windows appearance, notifications and default apps as they are.
   The kit checks the in-game camera position before saving either view. It
   also records the shared anti-aliasing and effects settings before the first
   capture, so the editions' first-run defaults do not affect the comparison.
+  The last view before restart has a matching glow-on picture.
+  `harbor-glow.json` records the near-wall and whole-picture mean brightness
+  on the 0–255 scale. Turning on glow should raise the near-wall mean by
+  at most three levels.
 
 ### Attended Explorer, browser and cold notification checks
 

@@ -6,15 +6,49 @@ using System.IO;
 
 public static class KitFrames
 {
-    public static string Compare(string capture, string reference, string output)
+    private static byte[] ReadTga(string capture, out int width, out int height, out int stride, out int offset)
     {
         byte[] raw = File.ReadAllBytes(capture);
         if (raw.Length < 18 || raw[1] != 0 || raw[2] != 2 || (raw[16] != 24 && raw[16] != 32))
             throw new InvalidDataException("Expected an uncompressed color TGA from the game.");
-        int height = raw[14] + 256 * raw[15], width = raw[12] + 256 * raw[13];
-        int stride = raw[16] / 8, offset = 18 + raw[0];
+        height = raw[14] + 256 * raw[15];
+        width = raw[12] + 256 * raw[13];
+        stride = raw[16] / 8;
+        offset = 18 + raw[0];
         if (width < 1 || height < 1 || (long)offset + (long)stride * width * height > raw.Length)
             throw new InvalidDataException("The game's TGA is incomplete.");
+        return raw;
+    }
+
+    public static double[] MeasureHarbor(string capture)
+    {
+        int width, height, stride, offset;
+        byte[] raw = ReadTga(capture, out width, out height, out stride, out offset);
+        if (width != 640 || height != 480)
+            throw new InvalidDataException("Expected a 640 by 480 Harbor picture.");
+
+        // Near wall above the compass, matching the original-game comparison.
+        const int wallLeft = 25, wallTop = 335, wallWidth = 120, wallHeight = 35;
+        long wall = 0, whole = 0;
+        for (int y = 0; y < height; y++)
+        {
+            int row = (raw[17] & 32) != 0 ? y : height - 1 - y;
+            for (int x = 0; x < width; x++)
+            {
+                int index = offset + (row * width + x) * stride;
+                int sum = raw[index] + raw[index + 1] + raw[index + 2];
+                whole += sum;
+                if (x >= wallLeft && x < wallLeft + wallWidth && y >= wallTop && y < wallTop + wallHeight)
+                    wall += sum;
+            }
+        }
+        return new[] { wall / (3.0 * wallWidth * wallHeight), whole / (3.0 * width * height) };
+    }
+
+    public static string Compare(string capture, string reference, string output)
+    {
+        int width, height, stride, offset;
+        byte[] raw = ReadTga(capture, out width, out height, out stride, out offset);
 
         using (var baseline = new Bitmap(reference))
         using (var pair = new Bitmap(width * 2, height))
