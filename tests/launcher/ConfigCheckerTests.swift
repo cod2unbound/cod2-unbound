@@ -67,6 +67,7 @@ import Foundation
     }
 
     static func credentials(_ catalog: ConfigCatalog) async throws {
+        let unreadableLine = "bind F8 \"say " + String(repeating: "x", count: 4081) + "\""
         let source = """
             password audit-direct
             "password" "audit-quoted words"
@@ -82,17 +83,29 @@ import Foundation
             seta firstValue "audit-copied"
             setfromdvar nextValue firstValue
             setfromdvar password nextValue
-            """ + "\n"
+            \(unreadableLine)
+            """.replacingOccurrences(of: "\n", with: "\r\n") + "\r\n"
+        let bytes = try ConfigDocument.encode(source)
         for dialect in [ConfigDialect.stock, .cod2x] {
-            let report = try await ConfigChecker.check(Data(source.utf8), dialect: dialect, ruleset: nil, catalog: catalog, rules: nil)
+            let report = try await ConfigChecker.check(bytes, dialect: dialect, ruleset: nil, catalog: catalog, rules: nil)
             require(report.lines.allSatisfy { !$0.text.contains("audit-") }, "every credential is masked in the original preview")
-            let ids = Set(report.findings.filter { $0.fix != nil }.map(\.id))
+            guard let snaps = report.findings.first(where: { $0.line == 10 && $0.fix != nil }),
+                  let unreadable = report.findings.first(where: { $0.line == 15 && $0.fix == .remove }) else {
+                require(false, "the neighboring value and unreadable line offer fixes")
+                return
+            }
+            let ids: Set<Int> = [snaps.id]
             require(report.shown(applied: ids).allSatisfy { !$0.text.contains("audit-") }, "the fixed preview also masks credentials")
+            require(!report.lines[14].text.contains(unreadableLine), "the preview masks a command at the game’s line limit")
             require(report.findings.allSatisfy { !String(describing: $0).contains("audit-") }, "finding labels and suggested edits omit credentials")
             require(report.lines[9].text.contains("snaps") && report.lines[9].text.contains("rconpassword"), "mixed commands keep their readable names")
-            let exported = ConfigDocument.text(report.exporting(ids))
             let limit = dialect == .stock ? 30 : 40
-            require(!exported.contains("audit-") && exported.contains("snaps \"\(limit)\""), "copy and export exclude credential commands and keep the neighboring fix")
+            let fixed = source.replacingOccurrences(of: "; seta snaps \"99\"", with: ";seta snaps \"\(limit)\"")
+            let fixedBytes = try ConfigDocument.encode(fixed)
+            let removed = try ConfigDocument.encode(fixed.replacingOccurrences(of: unreadableLine + "\r\n", with: ""))
+            require(report.applying([]) == bytes && report.applying(ids) == fixedBytes, "private outputs preserve passwords and unreadable lines byte for byte")
+            require(report.applying([snaps.id, unreadable.id]) == removed, "an unreadable line is removed when its fix is selected")
+            require(report.findings.first { $0.line == 1 }?.detail == "Anyone you share this file with would see it.", "the password note describes the risk of sharing this file")
             require(report.shown(applied: ids)[9].text.contains("snaps \"\(limit)\""), "the masked preview shows a neighboring fix on the same line")
         }
         print("PASS: config checker credential previews, findings and export")

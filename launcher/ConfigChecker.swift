@@ -51,17 +51,12 @@ struct ConfigCheckReport: Sendable {
     var fixable: [ConfigCheckFinding] { findings.filter { $0.kind != .note && $0.fix != nil } }
 
     /// One line's bytes after these fixes, which all belong to it.
-    private func edited(_ line: ConfigCheckLine, _ fixes: [ConfigCheckFinding], excludingPrivateText: Bool = false) -> [UInt8] {
+    private func edited(_ line: ConfigCheckLine, _ fixes: [ConfigCheckFinding]) -> [UInt8] {
         var content = Array(bytes[line.range])
-        var edits = fixes.map { ($0.range, $0.fix ?? .remove) }
-        if excludingPrivateText {
-            edits.removeAll { edit in line.redactions.keys.contains { $0.overlaps(edit.0) } }
-            edits += line.redactions.keys.map { ($0, .remove) }
-        }
-        for (range, fix) in edits.sorted(by: { $0.0.lowerBound > $1.0.lowerBound }) {
-            let local = (range.lowerBound - line.range.lowerBound)..<(range.upperBound - line.range.lowerBound)
+        for finding in fixes.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
+            let local = (finding.range.lowerBound - line.range.lowerBound)..<(finding.range.upperBound - line.range.lowerBound)
             guard local.lowerBound >= 0, local.upperBound <= content.count else { continue }
-            if case .replace(let text) = fix { content.replaceSubrange(local, with: Array((try? ConfigDocument.encode(text)) ?? Data())) }
+            if case .replace(let text) = finding.fix { content.replaceSubrange(local, with: Array((try? ConfigDocument.encode(text)) ?? Data())) }
             else { content.removeSubrange(local) }
         }
         return content
@@ -70,22 +65,16 @@ struct ConfigCheckReport: Sendable {
 
     /// The config with these findings' fixes applied. A line left with nothing on it goes, with its
     /// line break.
-    func applying(_ ids: Set<Int>) -> Data { output(applying: ids, excludingPrivateText: false) }
-
-    /// Text the checker can copy, export, or pass to the loadout import review.
-    func exporting(_ ids: Set<Int>) -> Data { output(applying: ids, excludingPrivateText: true) }
-
-    private func output(applying ids: Set<Int>, excludingPrivateText: Bool) -> Data {
+    func applying(_ ids: Set<Int>) -> Data {
         let fixes = Dictionary(grouping: findings.filter { ids.contains($0.id) && $0.fix != nil }, by: \.line)
-        guard !fixes.isEmpty || excludingPrivateText else { return bytes }
+        guard !fixes.isEmpty else { return bytes }
         var output = Data()
         for line in lines {
             let end = min(line.range.upperBound + 1, bytes.count)
-            let here = fixes[line.id] ?? []
-            guard !here.isEmpty || (excludingPrivateText && !line.redactions.isEmpty) else {
+            guard let here = fixes[line.id] else {
                 output.append(bytes.subdata(in: line.range.lowerBound..<end)); continue
             }
-            let content = edited(line, here, excludingPrivateText: excludingPrivateText)
+            let content = edited(line, here)
             if Self.blank(content) { continue }
             output.append(contentsOf: content); output.append(bytes.subdata(in: line.range.upperBound..<end))
         }
@@ -167,7 +156,7 @@ enum ConfigChecker {
 
             if reasons.contains(.credential) {
                 redactions[number, default: [:]][range] = ConfigImportSafety.credentialPreview(candidate.command.tokens.map(\.text), mask: mask)
-                add(.note, "A password is stored on this line", "The checker leaves credentials out when you copy or save this config.", "Contains a password", fix: nil)
+                add(.note, "A password is stored on this line", "Anyone you share this file with would see it.", "Contains a password", fix: nil)
             } else if let set, reasons.contains(.unknownSetting) || reasons.contains(.inertName) || catalog.setting(named: set.name)?.variant(for: mode) == nil {
                 // Assignments create dvars even when their names are absent from the game's catalogue.
                 if references.contains(set.name.lowercased()) { continue }
@@ -181,9 +170,7 @@ enum ConfigChecker {
                 } else {
                     add(.note, "“\(set.name)” isn’t a built-in Call of Duty 2 setting", "It may be a custom variable or belong to a mod.", "Unknown setting")
                 }
-            } else if maskedLines.contains(number) {
-                add(.broken, "The game can’t read this line", "The checker leaves text it cannot read out of the preview and export.", "Can’t be read")
-            } else if reasons.contains(.malformed) || candidate.command.tokenizationFailure != nil {
+            } else if maskedLines.contains(number) || reasons.contains(.malformed) {
                 add(.broken, "The game can’t read this line", "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read")
             } else if let set, let winner = last[set.name.lowercased()], winner.offset != range.lowerBound {
                 add(.different, "\(set.name) is set twice", "Line \(winner.line) sets it again and the later line wins, so this one changes nothing.", "Set again on line \(winner.line)")

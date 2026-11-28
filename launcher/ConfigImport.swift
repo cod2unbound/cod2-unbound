@@ -100,7 +100,7 @@ enum ConfigImportError: Error, LocalizedError, Sendable {
         case .missingEntry: return "The selected config could not be read."
         case .tooLarge: return "Config text exceeds the game's 65,535-byte buffer limit."
         case .nonText: return "Choose plain config text, rather than a web page or binary file."
-        case .invalidURL: return "Use HTTPS, or HTTP on localhost or 127.0.0.1, without URL credentials."
+        case .invalidURL: return "Use HTTPS, or HTTP on localhost or 127.0.0.1, without a username or password in the URL."
         case .outsideRoot: return "A dependency or redirect leaves the selected folder or repository."
         case .limits: return "This import exceeds the bounded dependency review limits."
         case .httpStatus(let status): return "The config server returned HTTP \(status)."
