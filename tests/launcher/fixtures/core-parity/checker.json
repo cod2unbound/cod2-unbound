@@ -15,11 +15,11 @@
           "title" : "zPAM 3.36 limits com_maxfps"
         },
         {
-          "detail" : "Probably cl_maxpackets, which is a setting of this game. As written, the line does nothing.",
+          "detail" : "This can be a variable the config uses. If it was meant to be a game setting, check cl_maxpackets.",
           "end" : 90,
-          "fixLabel" : "Rename",
+          "fixLabel" : null,
           "id" : 67,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 4,
           "note" : "Unknown setting. Did you mean cl_maxpackets?",
           "title" : "Unknown setting “cl_maxpakets”"
@@ -45,11 +45,11 @@
           "title" : "cg_fov is set twice"
         },
         {
-          "detail" : "It may belong to another game or to a mod. Without that, the line does nothing.",
+          "detail" : "It may be a variable used by this config or a mod.",
           "end" : 162,
-          "fixLabel" : "Remove",
+          "fixLabel" : null,
           "id" : 146,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 8,
           "note" : "Not a CoD2 setting",
           "title" : "“r_vsync” isn’t a Call of Duty 2 setting"
@@ -95,7 +95,7 @@
           "title" : "“m_rinput” isn’t a setting of the original 1.3"
         }
       ],
-      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFja2V0cyAiMTAwIg0Kc2V0YSByYXRlICIyNTAwMCINCnNldGEgc25hcHMgIjMwIg0Kc2V0YSByX3BpY21pcCAiMyINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCg==",
+      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiMzAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCmJpbmQgTU9VU0UxICIrYXR0YWNrIg0KYmluZCBGOSAicmNvbiBsb2dpbiBzeW50aGV0aWMtc2VjcmV0Ig0K",
       "id" : "original",
       "input" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiNDAiDQpzZXRhIGNnX2ZvdiAiOTAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCnNldGEgY2dfZm92ICI5MCI7IHNldGEgbV9yaW5wdXQgIjEiDQo=",
       "lines" : [
@@ -129,8 +129,8 @@
           "text" : "seta sensitivity \"1.4\""
         },
         {
-          "note" : "Renamed",
-          "text" : "seta cl_maxpackets \"100\""
+          "note" : "Unknown setting. Did you mean cl_maxpackets?",
+          "text" : "seta cl_maxpakets \"100\""
         },
         {
           "note" : "",
@@ -145,7 +145,7 @@
           "text" : "seta cg_fov \"90\""
         },
         {
-          "note" : "Removed",
+          "note" : "Not a CoD2 setting",
           "text" : "seta r_vsync \"0\""
         },
         {
@@ -179,11 +179,11 @@
       "commands" : 14,
       "findings" : [
         {
-          "detail" : "Probably cl_maxpackets, which is a setting of this game. As written, the line does nothing.",
+          "detail" : "This can be a variable the config uses. If it was meant to be a game setting, check cl_maxpackets.",
           "end" : 90,
-          "fixLabel" : "Rename",
+          "fixLabel" : null,
           "id" : 67,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 4,
           "note" : "Unknown setting. Did you mean cl_maxpackets?",
           "title" : "Unknown setting “cl_maxpakets”"
@@ -199,11 +199,11 @@
           "title" : "cg_fov is set twice"
         },
         {
-          "detail" : "It may belong to another game or to a mod. Without that, the line does nothing.",
+          "detail" : "It may be a variable used by this config or a mod.",
           "end" : 162,
-          "fixLabel" : "Remove",
+          "fixLabel" : null,
           "id" : 146,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 8,
           "note" : "Not a CoD2 setting",
           "title" : "“r_vsync” isn’t a Call of Duty 2 setting"
@@ -239,7 +239,7 @@
           "title" : "cg_fov only changes with cheats on"
         }
       ],
-      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFja2V0cyAiMTAwIg0Kc2V0YSByYXRlICIyNTAwMCINCnNldGEgc25hcHMgIjQwIg0Kc2V0YSByX3BpY21pcCAiMyINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCjsgc2V0YSBtX3JpbnB1dCAiMSINCg==",
+      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiNDAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCmJpbmQgTU9VU0UxICIrYXR0YWNrIg0KYmluZCBGOSAicmNvbiBsb2dpbiBzeW50aGV0aWMtc2VjcmV0Ig0KOyBzZXRhIG1fcmlucHV0ICIxIg0K",
       "id" : "cod2x",
       "input" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiNDAiDQpzZXRhIGNnX2ZvdiAiOTAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCnNldGEgY2dfZm92ICI5MCI7IHNldGEgbV9yaW5wdXQgIjEiDQo=",
       "lines" : [
@@ -273,8 +273,8 @@
           "text" : "seta sensitivity \"1.4\""
         },
         {
-          "note" : "Renamed",
-          "text" : "seta cl_maxpackets \"100\""
+          "note" : "Unknown setting. Did you mean cl_maxpackets?",
+          "text" : "seta cl_maxpakets \"100\""
         },
         {
           "note" : "",
@@ -289,7 +289,7 @@
           "text" : "seta cg_fov \"90\""
         },
         {
-          "note" : "Removed",
+          "note" : "Not a CoD2 setting",
           "text" : "seta r_vsync \"0\""
         },
         {

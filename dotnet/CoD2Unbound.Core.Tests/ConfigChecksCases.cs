@@ -6,6 +6,23 @@ internal static partial class Program
     {
         var catalog = ConfigCatalog.LoadBundled();
         var rules = ConfigRules.LoadBundled();
+        Check("Checker masks command and assignment passwords in the preview", () =>
+        {
+            var input = ImportBytes("password direct-secret\nseta rcon_password \"assignment-secret\"\n");
+            var report = Sync(ConfigChecker.CheckAsync(input, ConfigDialect.Cod2x, null, catalog, rules));
+            Sequence(new[] { "password \"••••••••\"", "seta rcon_password \"••••••••\"" },
+                report.Show(new HashSet<int>()).Select(line => line.Text));
+            Sequence(input, report.Bytes);
+        });
+        Check("Checker Fix All keeps custom variables and their vstr binds", () =>
+        {
+            const string helper = "seta sensitivty \"say ready\"\nseta kit_help \"vstr SENSITIVTY\"\nbind F5 \"vstr kit_help\"\n";
+            var report = Sync(ConfigChecker.CheckAsync(ImportBytes(helper + "seta sensitivity 2\nseta sensitivity 3\n"),
+                ConfigDialect.Cod2x, null, catalog, rules));
+            var copy = new ConfigCheckCopy(report);
+            copy.FixAll();
+            Sequence(ImportBytes(helper + "seta sensitivity 3\n"), copy.Bytes);
+        });
         Check("Checker stages individual and bulk edits on a copy, then undoes byte for byte", () =>
         {
             var input = ImportBytes("seta cl_maxpackets 999\r\nseta com_maxfps 333\r\n");

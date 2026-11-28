@@ -141,22 +141,28 @@ public static class ConfigChecker
             var tokens = candidate.Command.Syntax.Tokens;
             string verb = tokens[0].Text;
             var set = Assignment(candidate.Command);
-            if (reasons.Contains(ConfigImportRisk.Credential))
-                secrets[line] = string.Join(' ', tokens.Take(2).Select(token => token.Text)) + " \"••••••••\"";
-
-            void Add(ConfigCheckSeverity kind, string title, string detail, string note) =>
-                findings.Add(new(range, line, kind, title, detail, note, new(null, "Remove")));
-            void Change(ConfigCheckSeverity kind, string title, string detail, string note, string? value, string? label = null,
-                string? name = null)
+            // The import review marks assignments read by vstr, including inside other variables and binds.
+            bool scriptAssignment = set is not null && reasons.Contains(ConfigImportRisk.Script);
+            void Add(ConfigCheckSeverity kind, string title, string detail, string note, bool removable = true) =>
+                findings.Add(new(range, line, kind, title, detail, note,
+                    removable && !scriptAssignment ? new(null, "Remove") : null));
+            void Change(ConfigCheckSeverity kind, string title, string detail, string note, string? value)
             {
-                string? written = value is null ? null : $"{verb} {name ?? set?.Name} \"{value}\"";
+                string? written = value is null ? null : $"{verb} {set?.Name} \"{value}\"";
                 // Display accepts source text, but a generated edit must still be one plain assignment.
-                bool safe = value is not null && !value.AsSpan().ContainsAny("\"\r\n\0") && value.All(character => character <= 255) &&
+                bool safe = !scriptAssignment && value is not null && !value.AsSpan().ContainsAny("\"\r\n\0") && value.All(character => character <= 255) &&
                     !reasons.Contains(ConfigImportRisk.Credential);
-                findings.Add(new(range, line, kind, title, detail, note, safe ? new(written, label ?? $"Set to {value}") : null));
+                findings.Add(new(range, line, kind, title, detail, note, safe ? new(written, $"Set to {value}") : null));
             }
 
-            if (reasons.Contains(ConfigImportRisk.Malformed) || candidate.Command.Syntax.Failure is not null)
+            if (reasons.Contains(ConfigImportRisk.Credential))
+            {
+                int prefixLength = set is not null || candidate.Command.Kind == ConfigCommandKind.Bind ? 2 : 1;
+                secrets[line] = string.Join(' ', tokens.Take(prefixLength).Select(token => token.Text)) + " \"••••••••\"";
+                Add(ConfigCheckSeverity.Note, "A password is stored on this line",
+                    "Anyone you share this file with would see it.", "Contains a password");
+            }
+            else if (reasons.Contains(ConfigImportRisk.Malformed) || candidate.Command.Syntax.Failure is not null)
                 Add(ConfigCheckSeverity.Broken, "The game can’t read this line",
                     "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read");
             else if (set is { } unknown && (reasons.Contains(ConfigImportRisk.UnknownSetting) ||
@@ -167,12 +173,12 @@ public static class ConfigChecker
                     Add(ConfigCheckSeverity.Broken, $"“{name}” isn’t a setting of {game}",
                         $"Only {other} has it. This line does nothing here.", $"Not in {(mode == ConfigCatalogMode.Cod2x ? "CoD2x" : "1.3")}");
                 else if (Nearest(name, catalog, mode) is { } near)
-                    Change(ConfigCheckSeverity.Broken, $"Unknown setting “{name}”",
-                        $"Probably {near}, which is a setting of this game. As written, the line does nothing.",
-                        $"Unknown setting. Did you mean {near}?", unknown.Value, "Rename", near);
+                    Add(ConfigCheckSeverity.Note, $"Unknown setting “{name}”",
+                        $"This can be a variable the config uses. If it was meant to be a game setting, check {near}.",
+                        $"Unknown setting. Did you mean {near}?", removable: false);
                 else
-                    Add(ConfigCheckSeverity.Broken, $"“{name}” isn’t a Call of Duty 2 setting",
-                        "It may belong to another game or to a mod. Without that, the line does nothing.", "Not a CoD2 setting");
+                    Add(ConfigCheckSeverity.Note, $"“{name}” isn’t a Call of Duty 2 setting",
+                        "It may be a variable used by this config or a mod.", "Not a CoD2 setting", removable: false);
             }
             else if (set is { } duplicate && last[duplicate.Name] != range.Start)
             {
@@ -180,9 +186,6 @@ public static class ConfigChecker
                 Add(ConfigCheckSeverity.Different, $"{duplicate.Name} is set twice",
                     $"Line {winner} sets it again and the later line wins, so this one changes nothing.", $"Set again on line {winner}");
             }
-            else if (reasons.Contains(ConfigImportRisk.Credential))
-                Add(ConfigCheckSeverity.Note, "A password is stored on this line",
-                    "Anyone you share this file with would see it.", "Contains a password");
             else if (set is { } assignment && catalog.Setting(assignment.Name)?.Variant(mode) is { } variant)
             {
                 string name = assignment.Name, value = assignment.Value;
