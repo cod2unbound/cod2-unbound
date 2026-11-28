@@ -551,7 +551,11 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
         Wait-KitHome $window
         Focus-KitPictureWindow $window $run.Process.Id
         $offerLine = 'update notice offer version=' + [regex]::Escape($version) + ' '
+        $showResult = 'update notice show version=' + [regex]::Escape($version) + ' id=[1-9][0-9]*$'
+        $titleCondition = [Windows.Automation.PropertyCondition]::new(
+            [Windows.Automation.AutomationElement]::NameProperty, "CoD2 Unbound $version is ready")
         if ($State -eq 'foreground') {
+            Save-KitNotificationState $receipt 'feed-release'
             [IO.File]::WriteAllText($presented, 'foreground')
             try {
                 Wait-KitCondition {
@@ -565,6 +569,15 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
                 }
                 throw
             }
+            Save-KitNotificationState $receipt 'foreground-offer'
+            $sawBannerWindow = $false
+            $banner = Find-KitUpdateToast $titleCondition ([ref]$sawBannerWindow)
+            "BannerWindowVisible=$sawBannerWindow. TestBannerIdentified=$([bool]$banner)." | Add-Content -LiteralPath $receipt
+            if ($banner -or (Select-String -LiteralPath $timing -Pattern $showResult -Quiet)) {
+                'Submission=sent.' | Add-Content -LiteralPath $receipt
+                throw 'A Test notice appeared with the launcher in front.'
+            }
+            'Submission=not sent.' | Add-Content -LiteralPath $receipt
             Save-KitWindow $window (Join-Path $Results 'in-app-offer.png')
             'Home showed the offer. The launcher reserves Windows notifications for background offers.' |
                 Add-Content -LiteralPath $receipt
@@ -590,12 +603,9 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
         $library = Join-Path $LauncherHome 'launcher\launcher-library.json'
         $banner = $null
         $sawBannerWindow = $false
-        $titleCondition = [Windows.Automation.PropertyCondition]::new(
-            [Windows.Automation.AutomationElement]::NameProperty, "CoD2 Unbound $version is ready")
         $accepted = $false
         $closedAfterSubmission = $false
         $historyLine = "update notice history version=$version present=True"
-        $showResult = 'update notice show version=' + [regex]::Escape($version) + ' id=[1-9][0-9]*$'
         $deadline = (Get-Date).AddSeconds(40)
         do {
             if (!$accepted -and (Test-Path -LiteralPath $timing)) {
