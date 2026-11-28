@@ -519,12 +519,12 @@ void SVC_Status(netadr_t from)
     int mod;
 
 #if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
-#if COD2_FEATURE_NET_HARDENING
-
+    /* At most ten queries a second from one address and fifty in all, so the
+       server cannot be used to flood a third party with large replies.
+       CoD2x builds use CoD2x's own limiter instead. */
     if (NetHardening_SVC_RateLimitAddress(from, svs.time) ||
         NetHardening_SVC_RateLimit(svs.time))
         return;
-#endif
 #endif
 
     LargeLocal_LargeLocal(&status_large_local, MAX_MSGLEN);
@@ -698,12 +698,12 @@ void SVC_Info(netadr_t from)
     int argc;
 
 #if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
-#if COD2_FEATURE_NET_HARDENING
-
+    /* At most ten queries a second from one address and fifty in all, so the
+       server cannot be used to flood a third party with large replies.
+       CoD2x builds use CoD2x's own limiter instead. */
     if (NetHardening_SVC_RateLimitAddress(from, svs.time) ||
         NetHardening_SVC_RateLimit(svs.time))
         return;
-#endif
 #endif
 
     privateClients = sv_privateClients->current.integer;
