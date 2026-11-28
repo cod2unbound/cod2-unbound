@@ -66,6 +66,7 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
             source = source[:source.index('extern const dvar_t *Dvar_RegisterBool')]
         functions = [] if names else [source]
         if name == 'www_download':
+            functions.append('#include "PC/qcommon/net_hardening.h"')
             client_source = (root / 'src/PC/client_mp/cl_main_mp.c').read_text()
             clear_start = client_source.index('int CL_ClearStaticDownload(void)\n{')
             clear_end = client_source.index('\n}\n', clear_start) + 3
@@ -115,6 +116,12 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
             subprocess.run([*flags, '-c', str(root / 'src/PC/EffectsCore/FxMemMgr.c'),
                             '-o', str(memory_obj)], check=True, cwd=root)
             extra_objects.append(str(memory_obj))
+        if name == 'www_download':
+            # The redirect address and local name pass the production checks.
+            hardening_obj = out / 'net_hardening.o'
+            subprocess.run([*flags, '-c', str(root / 'src/PC/qcommon/net_hardening.c'),
+                            '-o', str(hardening_obj)], check=True, cwd=root)
+            extra_objects.append(str(hardening_obj))
         subprocess.run(['clang', '-fsanitize=address,undefined', str(obj), str(trace_obj), *extra_objects, '-o', str(exe)],
                        check=True)
         subprocess.run([str(exe)], check=True, timeout=20,

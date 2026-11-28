@@ -112,6 +112,13 @@ int Com_AddToString(const char *s, char *b, int n, int cap, qboolean quote)
 }
 int NetHardening_SVC_RateLimitAddress(netadr_t from, int time) { (void)from; (void)time; ++hardeningCalls; return 0; }
 int NetHardening_SVC_RateLimit(int time) { (void)time; ++hardeningCalls; return 0; }
+/* The CoD2x release this build runs as. */
+int Cod2x_HostRevision(void) { return COD2X_REVISION; }
+/* The production password and acknowledgement checks, by their contract. */
+int NetHardening_PasswordMatches(const char *given, const char *expected)
+{ return expected && expected[0] && given && !strcmp(given, expected); }
+int NetHardening_ReliableAckInWindow(int sequence, int acknowledge)
+{ return (unsigned)sequence - (unsigned)acknowledge <= 127u; }
 #include "udp_lan.h"
 void SVC_RemoteCommand(netadr_t from, msg_t *msg);
 static int fixture_clock_gettime(clockid_t clock, struct timespec *value)
