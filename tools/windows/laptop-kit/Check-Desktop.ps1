@@ -239,7 +239,6 @@ function Save-KitHarborGlow([IntPtr]$Window, [string]$GameHome, [string]$Log, [s
         NearWallIncrease=[math]::Round($wallIncrease,3)
         ExpectedMaximumIncrease=$maximumIncrease
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Results 'harbor-glow.json') -Encoding UTF8
-    [KitDesktop]::SendGameConsole($Window, 'r_glow 0')
     if ($wallIncrease -gt $maximumIncrease) {
         throw ('Glow raised near-wall brightness by {0:F3} levels. Expected at most {1}.' -f $wallIncrease,$maximumIncrease)
     }
@@ -284,7 +283,8 @@ function Invoke-KitHarborWater([string]$Edition, [string]$Renderer) {
             if ($name -eq 'water-after-restart') {
                 $loads = @(Select-String -LiteralPath $log -SimpleMatch 'CL_InitCGame:').Count
                 Focus-KitWindow $window
-                [KitDesktop]::SendGameConsole($window,'noclip; map_restart')
+                # Give the native console one submission. A second Enter can overwrite its pending input.
+                [KitDesktop]::SendGameConsole($window,'r_glow 0; noclip; map_restart')
                 Wait-KitCondition {
                     if ($run.Process.HasExited) { throw 'The game stopped during the Harbor restart.' }
                     @(Select-String -LiteralPath $log -SimpleMatch 'CL_InitCGame:').Count -gt $loads
