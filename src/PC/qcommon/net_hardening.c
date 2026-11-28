@@ -1,71 +1,137 @@
-#include "cod2_feature_config.h"
+/* Checks on input that arrives from the network: download names and
+ * addresses, reliable-command acknowledgements, passwords, and the query rate
+ * limit. The original game has none of them; every build applies them. */
+#include "common_types.h"
+#include "PC/qcommon/net_hardening.h"
+#include <string.h>
 
-#if COD2_FEATURE_NET_HARDENING
-
-#    include "common_types.h"
-#    include <string.h>
-
-extern void Com_Printf(const char *fmt, ...);
-extern void Com_DPrintf(const char *fmt, ...);
-
-extern const dvar_t *Dvar_FindVar(const char *dvarName);
-
-#    define NH_DVAR_FLAG_SAVED 0x01
-#    define NH_DVAR_FLAG_LATCH 0x20
-#    define NH_DVAR_FLAG_READONLY 0x40
-#    define NH_DVAR_FLAG_WRITEPROTECTED 0x10
-#    define NH_DVAR_FLAG_CHEAT 0x80
-#    define NH_DVAR_FLAG_EXTERNAL 0x4000
-
-static int NetHardening_HasBadSubstring(const char *name)
+static int NetHardening_Lower(int c)
 {
-    const char *p;
+    return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c;
+}
 
-    for (p = name; *p; ++p) {
-        if (p[0] == '.' && p[1] == '.')
-            return 1;
+static int NetHardening_EndsWith(const char *name, size_t len, const char *suffix)
+{
+    size_t n = strlen(suffix);
+    size_t i;
+
+    if (len < n)
+        return 0;
+    for (i = 0; i < n; ++i) {
+        if (NetHardening_Lower((unsigned char)name[len - n + i]) != suffix[i])
+            return 0;
     }
-
-    for (p = name; *p; ++p) {
-        if (*p == '~')
-            return 1;
-    }
-
-    return 0;
+    return 1;
 }
 
 int NetHardening_ValidDownloadName(const char *name, int require_iwd_ext)
 {
-    size_t len;
     const char *p;
+    const char *part;
+    size_t len;
 
     if (!name || name[0] == '\0')
         return 0;
 
+    /* An absolute path, a Windows share, or a drive or stream (":"). */
     if (name[0] == '/' || name[0] == '\\')
         return 0;
 
     for (p = name; *p; ++p) {
-        if (*p == ':')
-            return 0;
-
-        if ((unsigned char)*p < 0x20)
+        if (*p == ':' || (unsigned char)*p < 0x20 || (unsigned char)*p == 0x7f)
             return 0;
     }
 
-    if (NetHardening_HasBadSubstring(name))
-        return 0;
+    /* No folder part made only of dots: "." and ".." leave the game folder,
+     * and Windows treats "..." and longer like ".". Dots inside a name such
+     * as "zzz_map_v1.2.iwd" are fine. */
+    part = name;
+    for (p = name;; ++p) {
+        if (*p == '\0' || *p == '/' || *p == '\\') {
+            const char *q;
+            int dotsOnly = p > part;
 
-    if (require_iwd_ext) {
-        len = strlen(name);
-        if (len >= 4 && (strcmp(name + len - 4, ".iwd") == 0 ||
-                         strcmp(name + len - 4, ".pk3") == 0))
-            return 1;
-        if (len >= 5 && strcmp(name + len - 5, ".dm_1") == 0)
-            return 1;
-        return 0;
+            for (q = part; q < p; ++q) {
+                if (*q != '.')
+                    dotsOnly = 0;
+            }
+            if (dotsOnly)
+                return 0;
+            if (*p == '\0')
+                break;
+            part = p + 1;
+        }
     }
 
+    len = strlen(name);
+    if (require_iwd_ext && !NetHardening_EndsWith(name, len, ".iwd"))
+        return 0;
+
+    return 1;
+}
+
+int NetHardening_ReferencedIwd(const char *name, const char *referencedNames)
+{
+    const char *p;
+    const char *entry;
+    size_t len;
+    size_t stem;
+
+    if (!name || !referencedNames)
+        return 0;
+
+    len = strlen(name);
+    if (!NetHardening_EndsWith(name, len, ".iwd"))
+        return 0;
+    stem = len - 4;
+
+    /* Server-only IWDs carry "_svr_" in their name. The 1.3 client never
+     * asks for them (it skips them when it lists missing files). */
+    for (p = name; *p; ++p) {
+        if (NetHardening_Lower((unsigned char)p[0]) == '_' &&
+            NetHardening_Lower((unsigned char)p[1]) == 's' &&
+            NetHardening_Lower((unsigned char)p[2]) == 'v' &&
+            NetHardening_Lower((unsigned char)p[3]) == 'r' &&
+            NetHardening_Lower((unsigned char)p[4]) == '_')
+            return 0;
+    }
+
+    p = referencedNames;
+    for (;;) {
+        size_t i;
+
+        while (*p == ' ')
+            ++p;
+        if (*p == '\0')
+            return 0;
+        entry = p;
+        while (*p && *p != ' ')
+            ++p;
+        if ((size_t)(p - entry) != stem)
+            continue;
+        for (i = 0; i < stem; ++i) {
+            int a = NetHardening_Lower((unsigned char)entry[i]);
+            int b = NetHardening_Lower((unsigned char)name[i]);
+            if (a == '\\')
+                a = '/';
+            if (b == '\\')
+                b = '/';
+            if (a != b)
+                break;
+        }
+        if (i == stem)
+            return 1;
+    }
+}
+
+static int NetHardening_HasScheme(const char *url, const char *scheme)
+{
+    size_t i;
+
+    for (i = 0; scheme[i]; ++i) {
+        if (NetHardening_Lower((unsigned char)url[i]) != scheme[i])
+            return 0;
+    }
     return 1;
 }
 
@@ -74,50 +140,38 @@ int NetHardening_ValidUrl(const char *url)
     if (!url || url[0] == '\0')
         return 0;
 
-    if (strncmp(url, "http://", 7) == 0)
-        return 1;
-    if (strncmp(url, "https://", 8) == 0)
-        return 1;
-
-    return 0;
+    return NetHardening_HasScheme(url, "http://") || NetHardening_HasScheme(url, "https://") ||
+           NetHardening_HasScheme(url, "ftp://");
 }
 
-static int NetHardening_NameHasPrefix(const char *name, const char *prefix)
+int NetHardening_ReliableAckInWindow(int sequence, int acknowledge)
 {
-    size_t n = strlen(prefix);
-    return strncmp(name, prefix, n) == 0;
+    /* Unsigned so that a far-off value cannot overflow the subtraction. An
+     * acknowledgement ahead of the sequence gives a large difference too. */
+    unsigned int behind = (unsigned int)sequence - (unsigned int)acknowledge;
+
+    return behind <= 127u;
 }
 
-int NetHardening_ServerMaySetCvar(const char *key)
+int NetHardening_PasswordMatches(const char *given, const char *expected)
 {
-    const dvar_t *dvar;
+    size_t givenLen;
+    size_t expectedLen;
+    size_t i;
+    unsigned int diff;
 
-    if (!key || key[0] == '\0')
-        return 0;
-
-    if (NetHardening_NameHasPrefix(key, "fs_"))
-        return 0;
-    if (NetHardening_NameHasPrefix(key, "sv_"))
-        return 0;
-    if (NetHardening_NameHasPrefix(key, "net_"))
-        return 0;
-    if (NetHardening_NameHasPrefix(key, "rcon"))
-        return 0;
-    if (NetHardening_NameHasPrefix(key, "in_"))
-        return 0;
-    if (strcmp(key, "cl_allowDownload") == 0)
+    if (!given || !expected || expected[0] == '\0')
         return 0;
 
-    dvar = Dvar_FindVar(key);
-    if (dvar) {
-        unsigned int flags = (unsigned int)dvar->flags;
-        if (flags & (NH_DVAR_FLAG_READONLY |
-                     NH_DVAR_FLAG_WRITEPROTECTED |
-                     NH_DVAR_FLAG_CHEAT))
-            return 0;
+    givenLen = strlen(given);
+    expectedLen = strlen(expected);
+    diff = givenLen != expectedLen;
+    /* Every byte of the expected password is read whatever the input. */
+    for (i = 0; i < expectedLen; ++i) {
+        unsigned char g = i < givenLen ? (unsigned char)given[i] : 0;
+        diff |= (unsigned int)(g ^ (unsigned char)expected[i]);
     }
-
-    return 1;
+    return diff == 0;
 }
 
 typedef struct {
@@ -127,18 +181,18 @@ typedef struct {
     byte inUse;
 } nh_bucket_t;
 
-#    define NH_ADDR_BUCKETS 256
+#define NH_ADDR_BUCKETS 256
 
 static nh_bucket_t nh_addrBuckets[NH_ADDR_BUCKETS];
 static int nh_globalLastMsec;
 static float nh_globalTokens;
 static int nh_initialized;
 
-#    define NH_ADDR_PERIOD_MSEC 100
-#    define NH_ADDR_BURST 8.0f
+#define NH_ADDR_PERIOD_MSEC 100
+#define NH_ADDR_BURST 8.0f
 
-#    define NH_GLOBAL_PERIOD_MSEC 20
-#    define NH_GLOBAL_BURST 100.0f
+#define NH_GLOBAL_PERIOD_MSEC 20
+#define NH_GLOBAL_BURST 100.0f
 
 static void NetHardening_RateInit(int nowMsec)
 {
@@ -182,6 +236,7 @@ static nh_bucket_t *NetHardening_FindAddrBucket(const byte ip[4], int nowMsec)
     nh_bucket_t *oldest = 0;
     int oldestTime = 0;
 
+    (void)nowMsec;
     hash = (unsigned int)ip[0] * 2654435761u;
     hash ^= (unsigned int)ip[1] * 40503u;
     hash ^= (unsigned int)ip[2] * 2246822519u;
@@ -252,9 +307,3 @@ int NetHardening_SVC_RateLimitAddress(netadr_t from, int nowMsec)
 
     return 1;
 }
-
-#else
-
-typedef int net_hardening_translation_unit_not_empty;
-
-#endif

@@ -202,16 +202,6 @@ void CL_SystemInfoChanged(void)
             Info_NextPair(&s, key, value);
             if (key[0] == '\0')
                 break;
-#if COD2_FEATURE_NET_HARDENING
-
-            if (!NetHardening_ServerMaySetCvar(key)) {
-                Com_Printf("WARNING: server tried to set protected cvar '%s' "
-                           "via systeminfo - ignored\n",
-                           key);
-                continue;
-            }
-#endif
-
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
             if (Cod2x_SetClientDvar(key, value))
                 continue;
@@ -407,8 +397,8 @@ void CL_ParseDownload(msg_t *msg)
         return;
     }
 
-#if COD2_FEATURE_NET_HARDENING
-
+    /* The server chose these names (from its sv_referencedIwdNames). A "../"
+       part or a drive would make the client write outside its game folder. */
     if (clc->downloadTempName[0] &&
         !NetHardening_ValidDownloadName(clc->downloadTempName, 0)) {
         Com_Printf("WARNING: refusing malicious download temp path '%s'\n",
@@ -437,7 +427,6 @@ void CL_ParseDownload(msg_t *msg)
         ZN10LargeLocalD1Ev(&data_large_local);
         return;
     }
-#endif
 
     if (clc->download == 0) {
 
@@ -526,8 +515,8 @@ void CL_ParseWWWDownload(msg_t *msg)
     cls.downloadSize = MSG_ReadLong(msg);
     cls.downloadFlags = MSG_ReadLong(msg);
 
-#    if COD2_FEATURE_NET_HARDENING && COD2_FEATURE_WWW_DOWNLOAD
-
+    /* A redirect is fetched with libcurl, so only web addresses are taken,
+       and the file is saved under a name that stays in the game folder. */
     if (!(cls.downloadFlags & 0x2) && !NetHardening_ValidUrl(cls.downloadName)) {
         Com_Printf("WARNING: refusing wwwdl redirect to non-http(s) URL '%s'\n",
                    cls.downloadName);
@@ -545,7 +534,6 @@ void CL_ParseWWWDownload(msg_t *msg)
         cls.wwwDlInProgress = 0;
         return;
     }
-#    endif
 
 #if defined(COD2_X64)
     /* External redirects return before the UI update at Mac 0x1d58a1. */
