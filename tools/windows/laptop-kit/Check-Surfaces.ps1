@@ -638,6 +638,7 @@ function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
     if ($settings -notmatch 'Kit Export' -or $settings -notmatch 'CHANGE_ME') {
         throw 'The Hosting export did not contain the selected server and password placeholders.'
     }
+    Wait-KitCondition { Find-KitControl $App 'Show in File Explorer' -Name } 12 'the Hosting export confirmation' | Out-Null
     "Row export canceled. Page export wrote $($files -join ', ') for Kit Export with password placeholders." |
         Set-Content -LiteralPath (Join-Path $Results 'hosting-export.txt') -Encoding UTF8
 }
