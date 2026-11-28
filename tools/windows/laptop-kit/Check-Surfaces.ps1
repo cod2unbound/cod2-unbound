@@ -340,12 +340,12 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
                 } else {
                     Save-KitSurface $app 'returning-home' @('LaunchButton') -PictureOwner $run.Process.Id
                     Open-KitJump $app 'open game menu' 'Open Game Menu' | Out-Null
-                    Save-KitSurface $app 'game-menu-jump' @('JumpBox', 'JumpList')
+                    Save-KitSurface $app 'game-menu-jump' @('JumpBox', 'JumpList') -PictureOwner $run.Process.Id
                     [KitDesktop]::Tap(27)
                     Wait-KitCondition { -not (Find-KitControl $app 'JumpBox') } 12 'Jump to to close' | Out-Null
                     Focus-KitPictureWindow $app $run.Process.Id
                     Open-KitConnect $app
-                    Save-KitSurface $app 'connect' @('AddressBox', 'CloseButton')
+                    Save-KitSurface $app 'connect' @('AddressBox', 'CloseButton') -PictureOwner $run.Process.Id
                     Invoke-KitControl $app 'CloseButton'
                 }
             }
