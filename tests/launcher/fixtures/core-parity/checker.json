@@ -15,9 +15,9 @@
           "title" : "zPAM 3.36 limits com_maxfps"
         },
         {
-          "detail" : "This can be a variable the config uses. If it was meant to be a game setting, check cl_maxpackets.",
+          "detail" : "This could be a custom variable. If it’s a typo, cl_maxpackets is a setting of this game.",
           "end" : 90,
-          "fixLabel" : null,
+          "fixLabel" : "Rename",
           "id" : 67,
           "kind" : 2,
           "line" : 4,
@@ -45,14 +45,14 @@
           "title" : "cg_fov is set twice"
         },
         {
-          "detail" : "It may be a variable used by this config or a mod.",
+          "detail" : "It may be a custom variable or belong to a mod.",
           "end" : 162,
-          "fixLabel" : null,
+          "fixLabel" : "Remove",
           "id" : 146,
           "kind" : 2,
           "line" : 8,
-          "note" : "Not a CoD2 setting",
-          "title" : "“r_vsync” isn’t a Call of Duty 2 setting"
+          "note" : "Unknown setting",
+          "title" : "“r_vsync” isn’t a built-in Call of Duty 2 setting"
         },
         {
           "detail" : "Line 11 sets it again and the later line wins, so this one changes nothing.",
@@ -85,17 +85,17 @@
           "title" : "cg_fov only changes with cheats on"
         },
         {
-          "detail" : "Only CoD2x has it. This line does nothing here.",
+          "detail" : "Only CoD2x has this built-in setting. A mod may still use it.",
           "end" : 324,
           "fixLabel" : "Remove",
           "id" : 306,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 14,
           "note" : "Not in 1.3",
-          "title" : "“m_rinput” isn’t a setting of the original 1.3"
+          "title" : "“m_rinput” isn’t built into the original 1.3"
         }
       ],
-      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiMzAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCmJpbmQgTU9VU0UxICIrYXR0YWNrIg0KYmluZCBGOSAicmNvbiBsb2dpbiBzeW50aGV0aWMtc2VjcmV0Ig0K",
+      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiMzAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCmJpbmQgTU9VU0UxICIrYXR0YWNrIg0KYmluZCBGOSAicmNvbiBsb2dpbiBzeW50aGV0aWMtc2VjcmV0Ig0KOyBzZXRhIG1fcmlucHV0ICIxIg0K",
       "id" : "original",
       "input" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiNDAiDQpzZXRhIGNnX2ZvdiAiOTAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCnNldGEgY2dfZm92ICI5MCI7IHNldGEgbV9yaW5wdXQgIjEiDQo=",
       "lines" : [
@@ -145,7 +145,7 @@
           "text" : "seta cg_fov \"90\""
         },
         {
-          "note" : "Not a CoD2 setting",
+          "note" : "Unknown setting",
           "text" : "seta r_vsync \"0\""
         },
         {
@@ -169,8 +169,8 @@
           "text" : "bind \"••••••••\""
         },
         {
-          "note" : "Removed",
-          "text" : "seta cg_fov \"90\"; seta m_rinput \"1\""
+          "note" : "Changed",
+          "text" : "; seta m_rinput \"1\""
         }
       ]
     },
@@ -179,9 +179,9 @@
       "commands" : 14,
       "findings" : [
         {
-          "detail" : "This can be a variable the config uses. If it was meant to be a game setting, check cl_maxpackets.",
+          "detail" : "This could be a custom variable. If it’s a typo, cl_maxpackets is a setting of this game.",
           "end" : 90,
-          "fixLabel" : null,
+          "fixLabel" : "Rename",
           "id" : 67,
           "kind" : 2,
           "line" : 4,
@@ -199,14 +199,14 @@
           "title" : "cg_fov is set twice"
         },
         {
-          "detail" : "It may be a variable used by this config or a mod.",
+          "detail" : "It may be a custom variable or belong to a mod.",
           "end" : 162,
-          "fixLabel" : null,
+          "fixLabel" : "Remove",
           "id" : 146,
           "kind" : 2,
           "line" : 8,
-          "note" : "Not a CoD2 setting",
-          "title" : "“r_vsync” isn’t a Call of Duty 2 setting"
+          "note" : "Unknown setting",
+          "title" : "“r_vsync” isn’t a built-in Call of Duty 2 setting"
         },
         {
           "detail" : "Line 11 sets it again and the later line wins, so this one changes nothing.",
@@ -289,7 +289,7 @@
           "text" : "seta cg_fov \"90\""
         },
         {
-          "note" : "Not a CoD2 setting",
+          "note" : "Unknown setting",
           "text" : "seta r_vsync \"0\""
         },
         {

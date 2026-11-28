@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace CoD2Unbound.Core;
 
@@ -99,6 +100,8 @@ public sealed record ConfigCheckReport(ImmutableArray<byte> Bytes, ImmutableArra
 
 public static class ConfigChecker
 {
+    private static readonly Regex VariableWord = new("[A-Za-z0-9_]+", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+
     public static async ValueTask<ConfigCheckReport> CheckAsync(ImmutableArray<byte> data, ConfigDialect dialect,
         string? ruleset, ConfigCatalog catalog, ConfigRules? rules, CancellationToken cancellationToken = default)
     {
@@ -137,6 +140,15 @@ public static class ConfigChecker
         var candidates = new ConfigImportSafety(adapter).Review(bundle).Candidates
             .Where(item => item.Location.File == bundle.EntryPath && item.Location.Context.IsEmpty && !item.Command.Syntax.Tokens.IsEmpty)
             .ToArray();
+        var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var candidate in candidates)
+        {
+            var command = candidate.Command;
+            int startAt = command.Kind == ConfigCommandKind.Setting ? 2 : command.Kind == ConfigCommandKind.Unknown ? 0 : 1;
+            foreach (var token in command.Syntax.Tokens.Skip(startAt))
+                foreach (Match word in VariableWord.Matches(token.Text))
+                    references.Add(word.Value);
+        }
         var last = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in candidates)
             if (Assignment(item.Command) is { } assignment)
@@ -164,13 +176,13 @@ public static class ConfigChecker
             void Add(ConfigCheckSeverity kind, string title, string detail, string note, bool removable = true) =>
                 findings.Add(new(range, line, kind, title, detail, note,
                     removable && !scriptAssignment ? new(null, "Remove") : null));
-            void Change(ConfigCheckSeverity kind, string title, string detail, string note, string? value)
+            void Change(ConfigCheckSeverity kind, string title, string detail, string note, string? value, string? rename = null)
             {
-                string? written = value is null ? null : $"{verb} {set?.Name} \"{value}\"";
+                string? written = value is null ? null : $"{verb} {rename ?? set?.Name} \"{value}\"";
                 // Display accepts source text, but a generated edit must still be one plain assignment.
                 bool safe = !scriptAssignment && value is not null && !value.AsSpan().ContainsAny("\"\r\n\0") && value.All(character => character <= 255) &&
                     !reasons.Contains(ConfigImportRisk.Credential);
-                findings.Add(new(range, line, kind, title, detail, note, safe ? new(written, $"Set to {value}") : null));
+                findings.Add(new(range, line, kind, title, detail, note, safe ? new(written, rename is null ? $"Set to {value}" : "Rename") : null));
             }
 
             if (reasons.Contains(ConfigImportRisk.Credential))
@@ -181,27 +193,32 @@ public static class ConfigChecker
                 Add(ConfigCheckSeverity.Note, "A password is stored on this line",
                     "The checker leaves credentials out when you copy or save this config.", "Contains a password", removable: false);
             }
+            else if (set is { } unknown && (reasons.Contains(ConfigImportRisk.UnknownSetting) ||
+                reasons.Contains(ConfigImportRisk.InertName) || catalog.Setting(unknown.Name)?.Variant(mode) is null))
+            {
+                string name = unknown.Name;
+                if (references.Contains(name))
+                    continue;
+                if (maskedLines.Contains(line) || reasons.Contains(ConfigImportRisk.Malformed))
+                    Add(ConfigCheckSeverity.Note, "The game can’t read this setting reliably",
+                        "Review this line before editing it.", "Can’t be read", removable: false);
+                else if (catalog.Setting(name) is { Variants.Count: > 0 } known && known.Variant(mode) is null)
+                    Add(ConfigCheckSeverity.Note, $"“{name}” isn’t built into {game}",
+                        $"Only {other} has this built-in setting. A mod may still use it.", $"Not in {(mode == ConfigCatalogMode.Cod2x ? "CoD2x" : "1.3")}");
+                else if (Nearest(name, catalog, mode) is { } near)
+                    Change(ConfigCheckSeverity.Note, $"Unknown setting “{name}”",
+                        $"This could be a custom variable. If it’s a typo, {near} is a setting of this game.",
+                        $"Unknown setting. Did you mean {near}?", unknown.Value, rename: near);
+                else
+                    Add(ConfigCheckSeverity.Note, $"“{name}” isn’t a built-in Call of Duty 2 setting",
+                        "It may be a custom variable or belong to a mod.", "Unknown setting");
+            }
             else if (maskedLines.Contains(line))
                 Add(ConfigCheckSeverity.Broken, "The game can’t read this line",
                     "The checker leaves text it cannot read out of the preview and export.", "Can’t be read");
             else if (reasons.Contains(ConfigImportRisk.Malformed) || candidate.Command.Syntax.Failure is not null)
                 Add(ConfigCheckSeverity.Broken, "The game can’t read this line",
                     "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read");
-            else if (set is { } unknown && (reasons.Contains(ConfigImportRisk.UnknownSetting) ||
-                reasons.Contains(ConfigImportRisk.InertName) || catalog.Setting(unknown.Name)?.Variant(mode) is null))
-            {
-                string name = unknown.Name;
-                if (catalog.Setting(name) is { Variants.Count: > 0 } known && known.Variant(mode) is null)
-                    Add(ConfigCheckSeverity.Broken, $"“{name}” isn’t a setting of {game}",
-                        $"Only {other} has it. This line does nothing here.", $"Not in {(mode == ConfigCatalogMode.Cod2x ? "CoD2x" : "1.3")}");
-                else if (Nearest(name, catalog, mode) is { } near)
-                    Add(ConfigCheckSeverity.Note, $"Unknown setting “{name}”",
-                        $"This can be a variable the config uses. If it was meant to be a game setting, check {near}.",
-                        $"Unknown setting. Did you mean {near}?", removable: false);
-                else
-                    Add(ConfigCheckSeverity.Note, $"“{name}” isn’t a Call of Duty 2 setting",
-                        "It may be a variable used by this config or a mod.", "Not a CoD2 setting", removable: false);
-            }
             else if (set is { } duplicate && last[duplicate.Name] != range.Start)
             {
                 int winner = LineOf(last[duplicate.Name]);

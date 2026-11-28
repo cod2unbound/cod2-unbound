@@ -57,6 +57,41 @@ internal static partial class Program
             copy.FixAll();
             Sequence(ImportBytes(helper + "seta sensitivity 3\n"), copy.Bytes);
         });
+        Check("Checker leaves referenced custom assignments alone and offers manual fixes for unused names", () =>
+        {
+            const string input = """
+                seta cl_maxpakets "vstr zoom_in"
+                seta zoom_in "cg_fov 65; vstr zoom_out"
+                seta zoom_out "cg_fov 80"
+                bind MOUSE3 "vstr CL_MAXPAKETS"
+                seta middle "1"
+                toggle middle 1 2 3
+                seta direct_alias "wait 1"
+                vstr direct_alias
+                seta alternate "weapnext"
+                seta helper "alternate"
+                bind F7 "toggle z_cycle 0 1"
+                seta z_cycle "0"
+                seta r_vsync "0"
+                seta cl_maxpacets "95"
+                seta snaps "99"
+                """;
+            foreach (var dialect in new[] { ConfigDialect.Stock, ConfigDialect.Cod2x })
+            {
+                var report = Sync(ConfigChecker.CheckAsync(ImportBytes(input), dialect, null, catalog, rules));
+                Equal(false, report.Findings.Any(item => item.Line is 1 or 2 or 3 or 5 or 7 or 9 or 12));
+                Equal("Remove", report.Findings.Single(item => item.Line == 13).Fix?.Label);
+                var typo = report.Findings.Single(item => item.Line == 14);
+                Equal("Rename", typo.Fix?.Label);
+                var copy = new ConfigCheckCopy(report);
+                copy.FixAll();
+                string limit = dialect == ConfigDialect.Stock ? "30" : "40";
+                Sequence(ImportBytes(input.Replace("snaps \"99\"", $"snaps \"{limit}\"", StringComparison.Ordinal)), copy.Bytes);
+                copy.Undo();
+                copy.Fix(typo.Id);
+                Sequence(ImportBytes(input.Replace("cl_maxpacets", "cl_maxpackets", StringComparison.Ordinal)), copy.Bytes);
+            }
+        });
         Check("Checker stages individual and bulk edits on a copy, then undoes byte for byte", () =>
         {
             var input = ImportBytes("seta cl_maxpackets 999\r\nseta com_maxfps 333\r\n");
