@@ -191,9 +191,7 @@ function Wait-KitCooling {
     Start-Sleep -Seconds 120
 }
 
-function Start-KitProcess {
-    param([string]$Exe, [string]$Arguments, [string]$Folder, [hashtable]$Settings = @{}, [switch]$NoWindow, [string]$WorkingDirectory)
-    Assert-Offline
+function Get-KitProcessSettings([string]$Folder, [hashtable]$Settings) {
     $values = @{
         HOME = $Folder
         CFFIXED_USER_HOME = $Folder
@@ -223,6 +221,13 @@ function Start-KitProcess {
         $values[$name] = $Settings[$name]
     }
     $values.COD2_UNBOUND_TEST_KEY_SLOT = Get-KitKeySlot
+    $values
+}
+
+function Start-KitProcess {
+    param([string]$Exe, [string]$Arguments, [string]$Folder, [hashtable]$Settings = @{}, [switch]$NoWindow, [string]$WorkingDirectory)
+    Assert-Offline
+    $values = Get-KitProcessSettings $Folder $Settings
 
     # A per-child environment and one raw argument string preserve Unicode and engine quotes.
     $info = New-Object Diagnostics.ProcessStartInfo
@@ -351,17 +356,7 @@ function Get-KitSerials {
 }
 
 function Invoke-KitProcessEnvironment([string]$Folder, [hashtable]$Settings, [scriptblock]$Action) {
-    $environment = @{
-        HOME = $Folder
-        CFFIXED_USER_HOME = $Folder
-        COD2_PROFILE_CHOSEN = '1'
-        COD2X_TEST_ISOLATE_REGISTRY = '1'
-        COD2X_TEST_SERVICE_URL = 'http://127.0.0.1:9'
-        COD2X_TEST_UPDATER_ADDRESS = '127.0.0.1:9'
-        COD2X_TEST_UPDATER_URL = 'http://127.0.0.1:9/api/updater/check'
-    }
-    foreach ($name in $Settings.Keys) { $environment[$name] = $Settings[$name] }
-    $environment.COD2_UNBOUND_TEST_KEY_SLOT = Get-KitKeySlot
+    $environment = Get-KitProcessSettings $Folder $Settings
     $original = @{}
     try {
         foreach ($name in $environment.Keys) {

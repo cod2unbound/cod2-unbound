@@ -34,6 +34,7 @@ public static class KitDesktop {
     [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr window, IntPtr after,
         int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback, IntPtr state);
@@ -87,6 +88,29 @@ public static class KitDesktop {
             return true;
         }, IntPtr.Zero);
         return windows.ToArray();
+    }
+
+    public static IntPtr[] VisibleShellWindows(string[] names)
+    {
+        var hosts = new HashSet<uint>();
+        foreach (string name in names)
+            foreach (var process in Process.GetProcessesByName(name))
+                using (process) hosts.Add((uint)process.Id);
+        var windows = new List<IntPtr>();
+        var visited = new HashSet<IntPtr>();
+        for (IntPtr window = GetTopWindow(IntPtr.Zero); window != IntPtr.Zero && visited.Add(window);
+             window = GetWindow(window, 2)) {
+            if (!IsWindowVisible(window) || !hosts.Contains(WindowPid(window))) continue;
+            int cloaked;
+            if (DwmGetWindowAttribute(window, 14, out cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            windows.Add(window);
+        }
+        return windows.ToArray();
+    }
+
+    public static IntPtr FindExplorerFolder(string title)
+    {
+        return FindWindowEx(IntPtr.Zero, IntPtr.Zero, "CabinetWClass", title);
     }
 
     public static bool IsOwnedWindow(IntPtr window, IntPtr owner)
@@ -380,25 +404,10 @@ public static class KitDesktop {
 
     public static IntPtr[] NotificationBannerCandidates()
     {
-        // The shell's ToastView is hosted in a top-level CoreWindow.
-        var windows = new List<IntPtr>();
-        EnumWindows((window, state) => {
-            if (!IsWindowVisible(window) || WindowClass(window) != "Windows.UI.Core.CoreWindow") return true;
-            int cloaked;
-            if (DwmGetWindowAttribute(window, 14, out cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
-            int owner = (int)WindowPid(window);
-            if (owner == 0) return true;
-            try {
-                using (var process = Process.GetProcessById(owner)) {
-                    string name = process.ProcessName;
-                    if (name.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase) ||
-                        name.Equals("ShellHost", StringComparison.OrdinalIgnoreCase)) windows.Add(window);
-                }
-            } catch (ArgumentException) { }
-            catch (InvalidOperationException) { }
-            return true;
-        }, IntPtr.Zero);
-        return windows.ToArray();
+        // Follow the desktop z-order, as for the overlap probe. The Windows 10
+        // rendered banner need not appear in the desktop-app EnumWindows list.
+        return Array.FindAll(VisibleShellWindows(new[] { "ShellExperienceHost", "ShellHost", "explorer" }),
+            window => WindowClass(window) == "Windows.UI.Core.CoreWindow");
     }
 
     [DllImport("user32.dll")] public static extern bool GetClipCursor(out Rect r);

@@ -167,6 +167,252 @@ function Find-KitActivatedLauncher([string]$Exe, [DateTime]$Since, [int]$Session
     } | Sort-Object StartTime | Select-Object -First 1
 }
 
+function Find-KitShellControl([string[]]$Hosts, [string[]]$Names) {
+    foreach ($handle in [KitDesktop]::VisibleShellWindows($Hosts)) {
+        try {
+            foreach ($name in $Names) {
+                $item = Find-KitControl $handle $name -Name
+                if ($item) { return @{ Window=$handle; Item=$item } }
+            }
+        } catch [Windows.Automation.ElementNotAvailableException] { }
+        catch [Runtime.InteropServices.COMException] { }
+    }
+}
+
+function Click-KitShellControl($Target) {
+    $area = $Target.Item.Current.BoundingRectangle
+    if (!$area.IsEmpty) {
+        $x = [int]($area.X + $area.Width / 2)
+        $y = [int]($area.Y + $area.Height / 2)
+        if ([KitDesktop]::ClickSurface($Target.Window,$x,$y,$false)) { return }
+    }
+    throw 'Pointer input did not reach the exact Windows shell control.'
+}
+
+function Assert-KitShellAssociation([string]$Class, [string]$Exe) {
+    $command = Get-Item -LiteralPath "HKCU:\Software\Classes\$Class\shell\open\command"
+    if ($command.GetValue('') -ine ('"{0}" "%1"' -f $Exe)) {
+        throw 'The Test shell association points to a different program.'
+    }
+}
+
+function Open-KitExplorerFile([string]$File, [string]$Class, [string]$Exe) {
+    Assert-KitShellAssociation $Class $Exe
+    $name = Split-Path $File -Leaf
+    $folder = Split-Path (Split-Path $File -Parent) -Leaf
+    $explorer = Join-Path $env:SystemRoot 'explorer.exe'
+    $null = Start-Process $explorer -ArgumentList ('/n,/select,"{0}"' -f $File)
+    $window = Wait-KitCondition {
+        $handle = [KitDesktop]::FindExplorerFolder($folder)
+        if ($handle -ne [IntPtr]::Zero) { $handle }
+    } 15 'the Explorer window for the private kit folder'
+    try {
+        Focus-KitPictureWindow $window ([KitDesktop]::WindowPid($window))
+        $fileItem = Wait-KitCondition {
+            foreach ($label in $name,([IO.Path]::GetFileNameWithoutExtension($name))) {
+                $entry = Find-KitControl $window $label -Name
+                $selected = $null
+                if ($entry -and $entry.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$selected) -and
+                    $selected.Current.IsSelected) { return $entry }
+            }
+        } 8 'the selected kit file'
+        $fileItem.SetFocus()
+        if ([KitDesktop]::GetForegroundWindow() -ne $window) { throw 'The kit Explorer window lost foreground.' }
+        [KitDesktop]::Chord(16,121)
+        $hosts = @('explorer','OpenWith','ShellExperienceHost','ShellHost')
+        $menu = Wait-KitCondition {
+            Find-KitShellControl $hosts @('Open with','Open with...',('Open with' + [char]0x2026),'Show more options')
+        } 8 'Open with for the selected kit file'
+        if ($menu.Item.Current.Name -eq 'Show more options') {
+            Click-KitShellControl $menu
+            $menu = Wait-KitCondition {
+                Find-KitShellControl $hosts @('Open with','Open with...',('Open with' + [char]0x2026))
+            } 8 'the full Explorer Open with menu'
+        }
+        $menu.Item.SetFocus()
+        [KitDesktop]::Tap(39)
+        $entry = Wait-KitCondition {
+            Find-KitShellControl $hosts @($FixtureName,'Choose another app')
+        } 8 'CoD2 Unbound Test or Choose another app'
+        if ($entry.Item.Current.Name -ne $FixtureName) {
+            Click-KitShellControl $entry
+            $entry = Wait-KitCondition { Find-KitShellControl $hosts @($FixtureName) } 8 'CoD2 Unbound Test in Open with'
+        }
+        Click-KitShellControl $entry
+        $dialog = Find-KitShellControl $hosts @('Just once','OK')
+        if ($dialog -and (Find-KitControl $dialog.Window $FixtureName -Name)) {
+            # Windows 11 offers Just once. Windows 10 uses OK with an optional default checkbox.
+            $toggle = $null
+            $always = Find-KitControl $dialog.Window 'Always use this app to open' -Name
+            if ($always -and $always.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$toggle) -and
+                $toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) {
+                throw 'Explorer is offering to change the default app.'
+            }
+            Click-KitShellControl $dialog
+        }
+        "Explorer selected $FixtureName for the kit file." | Set-Content -LiteralPath (Join-Path $directory 'shell-route.txt')
+    } finally {
+        $script:KitExplorerWindow = $window
+        $script:KitExplorerFolder = $folder
+    }
+}
+
+function Close-KitExplorerFile {
+    if ($script:KitExplorerWindow -and
+        [KitDesktop]::FindExplorerFolder($script:KitExplorerFolder) -eq $script:KitExplorerWindow) {
+        [KitDesktop]::CloseOwnedWindow($script:KitExplorerWindow)
+    }
+    $script:KitExplorerWindow = $null
+    $script:KitExplorerFolder = $null
+}
+
+function Get-KitShellArrival([string]$Exe, [DateTime]$Since) {
+    $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+    Wait-KitCondition {
+        $front = [KitDesktop]::GetForegroundWindow()
+        if (!$front) { return }
+        $process = Get-Process -Id ([KitDesktop]::WindowPid($front)) -ErrorAction SilentlyContinue
+        if ($process -and $process.Path -ieq $Exe -and $process.SessionId -eq $session -and $process.StartTime -ge $Since) {
+            @{ Window=$front; Process=$process }
+        }
+    } 35 'the installed Test launcher in the foreground after Windows opened it'
+}
+
+function Stop-KitShellLauncher([string]$Exe, [DateTime]$Since) {
+    $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+    $process = Find-KitActivatedLauncher $Exe $Since $session
+    if (!$process) { return }
+    $front = [KitDesktop]::GetForegroundWindow()
+    if ($front -and [KitDesktop]::WindowPid($front) -eq $process.Id -and
+        (Find-KitControl $front 'SettingsUpdatesPane' -AllowOffscreen)) {
+        [KitDesktop]::CloseOwnedWindow($front)
+        Start-Sleep -Milliseconds 350
+    }
+    $process.Refresh()
+    if (!$process.HasExited) { [void]$process.CloseMainWindow() }
+    if (!$process.WaitForExit(12000)) {
+        $process.Kill()
+        [void]$process.WaitForExit(8000)
+        throw 'The shell-started Test launcher did not close cleanly.'
+    }
+}
+
+function Invoke-KitStartMenu {
+    Stop-KitIfNoGame
+    Initialize-KitLauncherDesktop
+    $exe = Get-KitStartTarget
+    if (!(Test-KitFixtureLaunchRecord)) { throw 'Install the Test launcher and its private settings first.' }
+    $trace = Join-Path $LauncherHome 'startup-timing.log'
+    $hosts = @('StartMenuExperienceHost','ShellExperienceHost','ShellHost','SearchHost','SearchApp','SearchUI')
+    foreach ($mode in 'closed','running') {
+        $since = Get-Date
+        $run = $null
+        try {
+            if ($mode -eq 'running') {
+                $run = Start-KitDesktopLauncher $exe
+                $window = Get-KitLauncherWindow $run.Process
+                Wait-KitHome $window
+                if (![KitDesktop]::RequestMinimize($window)) { throw 'The Test launcher could not be minimized.' }
+                Wait-KitCondition { [KitDesktop]::IsIconic($window) } 5 'the Test launcher to minimize' | Out-Null
+            }
+            [KitDesktop]::Tap(91)
+            Wait-KitCondition {
+                [KitDesktop]::GetForegroundWindow() -in [KitDesktop]::VisibleShellWindows($hosts)
+            } 8 'the Start menu in the foreground' | Out-Null
+            [Windows.Forms.SendKeys]::SendWait($FixtureName)
+            $entry = Wait-KitCondition { Find-KitShellControl $hosts @($FixtureName) } 15 'the installed Test entry in Start'
+            Click-KitShellControl $entry
+            $opened = Get-KitShellArrival $exe $since
+            Wait-KitHome $opened.Window
+            if ($run -and ($opened.Process.Id -ne $run.Process.Id -or $window -ne $opened.Window)) {
+                throw 'Start opened a second launcher instead of restoring the kit-started instance.'
+            }
+            if (!(Select-String -LiteralPath $trace -SimpleMatch " $($opened.Process.Id) managed entry" -Quiet)) {
+                throw 'The Start-menu launch did not use the kit profile.'
+            }
+            "$mode process=$($opened.Process.Id) foreground=$($opened.Window)" |
+                Add-Content -LiteralPath (Join-Path $Results 'start-menu.txt')
+            Save-KitWindow $opened.Window (Join-Path $Results "$mode.png")
+        } finally {
+            if ([KitDesktop]::GetForegroundWindow() -in [KitDesktop]::VisibleShellWindows($hosts)) { [KitDesktop]::Tap(27) }
+            if ($run) { Stop-KitLauncher $run $Results -RequireCleanExit }
+            Stop-KitShellLauncher $exe $since
+        }
+    }
+}
+
+function Invoke-KitBrowserActivation {
+    Stop-KitIfNoGame
+    Initialize-KitLauncherDesktop
+    $exe = Get-KitStartTarget
+    if (!(Test-KitFixtureLaunchRecord)) { throw 'Install the Test launcher and its private settings first.' }
+    $browser = @(
+        foreach ($root in ${env:ProgramFiles(x86)},$env:ProgramFiles) {
+            if (!$root) { continue }
+            foreach ($name in 'Microsoft\Edge\Application\msedge.exe','Google\Chrome\Application\chrome.exe') {
+                $path = Join-Path $root $name
+                if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
+            }
+        }
+    ) | Select-Object -First 1
+    if (!$browser) { throw [NotSupportedException]::new('No installed Edge or Chrome browser was available for the local link check.') }
+    foreach ($route in @(
+        @{ Id='server'; Label='Open Test server link'; Uri='cod2-test://127.0.0.1:9'; Class='cod2-test'; Witness='Connect to an address' },
+        @{ Id='setup'; Label='Open Test setup link'; Uri='cod2unbound-test://setup/sample'; Class='cod2unbound-test'; Witness='Try This Setup' }
+    )) {
+        Assert-KitShellAssociation $route.Class $exe
+        $directory = New-Folder (Join-Path $Results $route.Id)
+        $page = Join-Path $Private ($route.Id + '.html')
+        $profile = New-Folder (Join-Path $Private ($route.Id + '-browser'))
+        [IO.File]::WriteAllText($page, ('<!doctype html><title>CoD2 Unbound Test links</title><a href="{0}">{1}</a>' -f $route.Uri,$route.Label))
+        $arguments = '--user-data-dir="{0}" --no-first-run --no-default-browser-check --disable-background-networking --app="{1}"' -f $profile,([Uri]$page).AbsoluteUri
+        $since = Get-Date
+        $run = Start-Process $browser -ArgumentList $arguments -PassThru
+        try {
+            $link = Wait-KitCondition {
+                foreach ($handle in [KitDesktop]::VisibleProcessWindows($run.Id)) {
+                    $item = Find-KitControl $handle $route.Label -Name
+                    if ($item) { return @{ Window=$handle; Item=$item } }
+                }
+            } 25 'the link in the browser private page'
+            Click-KitShellControl $link
+            $confirmed = Wait-KitCondition {
+                foreach ($handle in [KitDesktop]::VisibleProcessWindows($run.Id)) {
+                    foreach ($label in "Open $FixtureName?", "$FixtureName", "This site is trying to open $FixtureName.", "Open $FixtureName") {
+                        if (!(Find-KitControl $handle $label -Name)) { continue }
+                        foreach ($button in "Open $FixtureName",'Open') {
+                            $item = Find-KitControl $handle $button -Name
+                            if ($item) { return @{ Window=$handle; Item=$item } }
+                        }
+                    }
+                }
+            } 12 'the browser confirmation naming CoD2 Unbound Test'
+            Click-KitShellControl $confirmed
+            $opened = Get-KitShellArrival $exe $since
+            Wait-KitCondition { Find-KitControl $opened.Window $route.Witness -Name } 18 $route.Witness | Out-Null
+            if ($route.Id -eq 'server') {
+                $address = Find-KitControl $opened.Window 'AddressBox'
+                if (!$address -or $address.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -ne '127.0.0.1:9') {
+                    throw 'The Connect sheet did not receive the local server address.'
+                }
+            }
+            Save-KitWindow $opened.Window (Join-Path $directory 'arrival.png')
+            "$($route.Label) clicked in $([IO.Path]::GetFileName($browser)). One-time open confirmed. $($route.Witness) in foreground." |
+                Set-Content -LiteralPath (Join-Path $directory 'browser.txt')
+            $dismiss = if (Find-KitControl $opened.Window 'Cancel' -Name) { 'Cancel' } else { 'Close' }
+            Invoke-KitControl $opened.Window $dismiss -Name
+        } finally {
+            try { Stop-KitShellLauncher $exe $since }
+            finally {
+                if (!$run.HasExited) {
+                    [void]$run.CloseMainWindow()
+                    if (!$run.WaitForExit(5000)) { $run.Kill(); [void]$run.WaitForExit(5000) }
+                }
+            }
+        }
+    }
+}
+
 function Find-KitBindEdit([IntPtr]$Window, [string]$Field) {
     Get-KitControls $Window $Field -Name -AllowOffscreen | Where-Object {
         $_.Current.ControlType -eq [Windows.Automation.ControlType]::Edit
@@ -269,7 +515,7 @@ function Invoke-KitBindChain {
     }
 }
 
-function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$Opening) {
+function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$Opening, [switch]$Explorer) {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
@@ -281,6 +527,12 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
     Stop-KitIfMissing $recording 'The test recording is missing.'
     $demo = Join-Path $Private 'kit activation recording.cod2-unbound-test-demo'
     Copy-Item -LiteralPath $recording -Destination $demo
+    if ($Explorer) {
+        if (!(Test-KitFixtureLaunchRecord)) { throw 'Install the Test launcher and its private settings first.' }
+        $explorerFiles = New-Folder (Join-Path $Private ('Test Open with ' + [Guid]::NewGuid().ToString('N')))
+        $config = (Move-Item -LiteralPath $config -Destination $explorerFiles -PassThru).FullName
+        $demo = (Move-Item -LiteralPath $demo -Destination $explorerFiles -PassThru).FullName
+    }
     if ($Opening -eq 'running') {
         '<!doctype html><title>Test launcher activation</title><a href="cod2-test://127.0.0.1:9">Open the Test Connect sheet</a>' |
             Set-Content -LiteralPath (Join-Path $Private 'Test launcher activation.html') -Encoding ASCII
@@ -292,8 +544,11 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
         @{ Type='demo'; Source=$demo; Class=$FixtureDemo },
         @{ Type='server'; Source='cod2-test://127.0.0.1:9'; Class='cod2-test'; Sheet='Connect to an address'; Witness='Server address' }
     )) {
+        if ($Explorer -and $case.Type -eq 'server') { continue }
         $directory = New-Folder (Join-Path $Results $case.Type)
-        $LauncherHome = New-KitLauncherTestHome $profile (New-Folder (Join-Path $Private $case.Type))
+        $LauncherHome = if ($Explorer) { $profile } else {
+            New-KitLauncherTestHome $profile (New-Folder (Join-Path $Private $case.Type))
+        }
         Set-KitLauncherProfile 'original' 'dx9'
         $settings = Get-KitLauncherSettings
         $run = $process = $sheet = $game = $gameSince = $null
@@ -331,7 +586,8 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
                     throw "The installed Test file type $suffix does not list its registered handler."
                 }
             }
-            Open-KitAssociation $case.Source $case.Class $exe $settings
+            if ($Explorer) { Open-KitExplorerFile $case.Source $case.Class $exe }
+            else { Open-KitAssociation $case.Source $case.Class $exe $settings }
             $window = Wait-KitCondition {
                 $front = [KitDesktop]::GetForegroundWindow()
                 if (!$front -or ($expectedWindow -ne [IntPtr]::Zero -and $front -ne $expectedWindow)) { return }
@@ -405,6 +661,7 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
                     Invoke-KitControl $window $dismiss -Name
                 }
             } finally {
+                if ($Explorer) { Close-KitExplorerFile }
                 if ($run) { Stop-KitLauncher $run $directory }
                 else {
                     try {
@@ -427,11 +684,25 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
     if ($failures) { throw ($failures -join ' ') }
 }
 
-function Save-KitScreenRegion([Windows.Rect]$Bounds, [string]$Path) {
-    $bitmap = [Drawing.Bitmap]::new([int]$Bounds.Width,[int]$Bounds.Height)
+function Save-KitScreenRegion([Windows.Rect]$Bounds, [IntPtr]$Owner, [string]$Path) {
+    $left = [int][Math]::Ceiling($Bounds.Left + 1)
+    $top = [int][Math]::Ceiling($Bounds.Top + 1)
+    $right = [int][Math]::Floor($Bounds.Right - 1)
+    $bottom = [int][Math]::Floor($Bounds.Bottom - 1)
+    $owned = {
+        foreach ($x in $left,([int](($left + $right) / 2)),$right) {
+            foreach ($y in $top,([int](($top + $bottom) / 2)),$bottom) {
+                if ([KitDesktop]::RootWindowAt($x,$y) -ne $Owner) { return $false }
+            }
+        }
+        return $true
+    }
+    if ($left -ge $right -or $top -ge $bottom -or -not (& $owned)) { throw 'The Test taskbar crop is covered.' }
+    $bitmap = [Drawing.Bitmap]::new(($right - $left),($bottom - $top))
     $drawing = [Drawing.Graphics]::FromImage($bitmap)
     try {
-        $drawing.CopyFromScreen([int]$Bounds.X,[int]$Bounds.Y,0,0,$bitmap.Size)
+        $drawing.CopyFromScreen($left,$top,0,0,$bitmap.Size)
+        if (-not (& $owned)) { throw 'The Test taskbar crop changed while it was being captured.' }
         $bitmap.Save($Path,[Drawing.Imaging.ImageFormat]::Png)
     } finally { $drawing.Dispose(); $bitmap.Dispose() }
 }
@@ -441,16 +712,18 @@ function Get-KitTaskbar {
     if ($handle -ne [IntPtr]::Zero) { [Windows.Automation.AutomationElement]::FromHandle($handle) }
 }
 
-function Get-KitFixtureTaskbarButtons($Taskbar, [switch]$IncludeOffscreen) {
+function Get-KitFixtureTaskbarButtons($Taskbar, [switch]$IncludeOffscreen, [string]$WindowCaption) {
     if (!$Taskbar) { return }
     $element = [Windows.Automation.AutomationElement]
-    $button = [Windows.Automation.PropertyCondition]::new(
-        $element::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+    $button = [Windows.Automation.OrCondition]::new(
+        [Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [Windows.Automation.ControlType]::Button),
+        [Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem))
     foreach ($candidate in $Taskbar.FindAll([Windows.Automation.TreeScope]::Descendants, $button)) {
         $item = $candidate.Current
         if (($IncludeOffscreen -or !$item.IsOffscreen) -and
             ($item.AutomationId -eq 'Appid:CoD2Unbound.Launcher.Fixture' -or
-                $item.Name -eq $FixtureName -or $item.Name -like "$FixtureName - *")) { $candidate }
+                $item.Name -eq $FixtureName -or $item.Name -like "$FixtureName - *" -or
+                ($WindowCaption -and $item.Name -eq $WindowCaption))) { $candidate }
     }
 }
 
@@ -461,10 +734,12 @@ function Invoke-KitTaskbarCaption {
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Set-KitLauncherProfile 'original' 'dx9'
     $taskbarBefore = Get-KitTaskbar
-    $beforeIds = @(Get-KitFixtureTaskbarButtons $taskbarBefore -IncludeOffscreen | ForEach-Object {
+    $beforeIds = @(Get-KitFixtureTaskbarButtons $taskbarBefore -IncludeOffscreen -WindowCaption 'CoD2 Unbound' | ForEach-Object {
         $_.GetRuntimeId() -join ','
     })
     $run = Start-KitDesktopLauncher $exe
+    $cursor = [Windows.Forms.Cursor]::Position
+    $buttonId = $null
     try {
         $window = Get-KitLauncherWindow $run.Process
         Wait-KitHome $window
@@ -478,19 +753,54 @@ function Invoke-KitTaskbarCaption {
             throw [NotSupportedException]::new('Show the Windows taskbar to check the Test icon in person.')
         }
         $bar = $taskbar.Current.BoundingRectangle
-        $matches = @(Get-KitFixtureTaskbarButtons $taskbar | Where-Object {
+        $matches = @(Get-KitFixtureTaskbarButtons $taskbar -WindowCaption $caption | Where-Object {
             ($_.GetRuntimeId() -join ',') -notin $beforeIds
-        })
-        if ($matches.Count -ne 1) {
-            'Windows did not expose one new Test taskbar button. Confirm the Test button by pointing at it.' |
-                Set-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
-            throw [NotSupportedException]::new('The Test taskbar icon needs an attended check.')
+        } | ForEach-Object {
+            $bounds = [Windows.Rect]::Intersect($_.Current.BoundingRectangle,$bar)
+            if ($bounds.Width -ge 16 -and $bounds.Width -le 430 -and $bounds.Height -ge 15) {
+                [pscustomobject]@{Node=$_; Bounds=$bounds}
+            }
+        } | Group-Object { $_.Bounds.ToString() })
+        if ($matches.Count -ne 1) { throw 'Windows did not expose one newly appearing Test taskbar button.' }
+        $button = $matches[0].Group[0]
+        $buttonId = $button.Node.GetRuntimeId() -join ','
+        $taskbarHandle = [KitDesktop]::PrimaryTaskbar()
+        $bounds = $button.Bounds
+        Save-KitScreenRegion $bounds $taskbarHandle (Join-Path $Results 'taskbar-button.png')
+        $x = [int]($bounds.Left + $bounds.Width / 2)
+        $y = [int]($bounds.Top + $bounds.Height / 2)
+        if ([KitDesktop]::RootWindowAt($x,$y) -ne $taskbarHandle) { throw 'The Test taskbar button is covered.' }
+        [Windows.Forms.Cursor]::Position = [Drawing.Point]::new($x,$y)
+        $tooltip = Wait-KitCondition {
+            foreach ($handle in [KitDesktop]::VisibleProcessWindows([KitDesktop]::WindowPid($taskbarHandle))) {
+                if ([KitDesktop]::WindowClass($handle) -notin 'tooltips_class32','TaskListThumbnailWnd','Windows.UI.Core.CoreWindow') { continue }
+                $root = [Windows.Automation.AutomationElement]::FromHandle($handle)
+                try {
+                    $area = $root.Current.BoundingRectangle
+                    if ($root.Current.IsOffscreen -or $area.IsEmpty -or $x -lt $area.Left - 24 -or
+                        $x -gt $area.Right + 24 -or [Math]::Min([Math]::Abs($area.Top-$y),[Math]::Abs($area.Bottom-$y)) -gt 100) { continue }
+                    foreach ($label in $FixtureName,$caption) {
+                        if ($root.Current.Name -ceq $label -or (Find-KitControl $root $label -Name)) { return $label }
+                    }
+                } catch [Windows.Automation.ElementNotAvailableException] { }
+                catch [Runtime.InteropServices.COMException] { }
+            }
+        } 8 'the Test taskbar hover title'
+        "$caption, bounds=$bounds, hover=$tooltip" | Set-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
+    } finally {
+        [Windows.Forms.Cursor]::Position = $cursor
+        Stop-KitLauncher $run $Results -RequireCleanExit
+        if ($buttonId) {
+            Wait-KitCondition {
+                $ids = @(Get-KitFixtureTaskbarButtons (Get-KitTaskbar) -IncludeOffscreen -WindowCaption $caption | ForEach-Object {
+                    $_.GetRuntimeId() -join ','
+                })
+                $buttonId -notin $ids
+            } 8 'the Test taskbar button to disappear' | Out-Null
+            'The selected button disappeared after the Test launcher closed.' |
+                Add-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
         }
-        $bounds = [Windows.Rect]::Intersect($matches[0].Current.BoundingRectangle, $bar)
-        if ($bounds.IsEmpty) { throw [NotSupportedException]::new('The Test taskbar icon is outside the visible taskbar.') }
-        "$caption, bounds=$bounds" | Set-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
-        Save-KitScreenRegion $bounds (Join-Path $Results 'taskbar-button.png')
-    } finally { Stop-KitLauncher $run $Results }
+    }
 }
 
 function Find-KitToastBanner($TitleCondition, [ref]$SawBannerWindow) {
@@ -498,14 +808,18 @@ function Find-KitToastBanner($TitleCondition, [ref]$SawBannerWindow) {
         try {
             $root = [Windows.Automation.AutomationElement]::FromHandle($handle)
             $window = $root.Current
-            # Windows 10 exposes the ShellExperienceHost CoreWindow as a ToastView window.
-            # The window marker also keeps Notification Centre history out of the sample.
-            if ($window.ControlType -ne [Windows.Automation.ControlType]::Window -or
-                $window.AutomationId -notlike '*ToastView*' -or $window.IsOffscreen -or
-                $window.BoundingRectangle.IsEmpty) { continue }
-            $SawBannerWindow.Value = $true
+            if ($window.IsOffscreen -or $window.BoundingRectangle.IsEmpty) { continue }
+            $known = $window.AutomationId -like '*ToastView*'
+            $area = $window.BoundingRectangle
+            $screen = [Windows.Forms.Screen]::FromHandle($handle).Bounds
+            # Windows 10 can leave the root ID empty. Only look in a compact shell
+            # surface near the screen edge, away from the full-height history pane.
+            if (!$known -and ($area.Height -ge $screen.Height / 2 -or $area.Width -ge $screen.Width / 2 -or
+                $area.Bottom -lt $screen.Top + ($screen.Height * 0.8))) { continue }
+            if ($known) { $SawBannerWindow.Value = $true }
             $title = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $TitleCondition)
             if ($title -and !$title.Current.IsOffscreen -and !$title.Current.BoundingRectangle.IsEmpty) {
+                $SawBannerWindow.Value = $true
                 return @{ Window = $handle; Title = $title }
             }
         } catch [Windows.Automation.ElementNotAvailableException] { }
@@ -580,11 +894,65 @@ function Invoke-KitNoticeControl {
     }
 }
 
-function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized-foreground','closed')][string]$State) {
+function Invoke-KitNoticeHistoryClick([string]$Version, [string]$Exe, [string]$Receipt) {
+    $manager = [Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]
+    $app = 'CoD2Unbound.Launcher.Fixture'
+    $tag = "update-$Version"
+    if ($tag -notin @($manager::History.GetHistory($app) | ForEach-Object Tag)) {
+        throw 'The exact Test notice is missing from Windows notification history.'
+    }
+    $hosts = @('ShellExperienceHost','ShellHost','explorer')
+    $key = if ((Get-KitWindowsVersion).BuildNumber -ge 22000) { 78 } else { 65 }
+    $since = Get-Date
+    $title = "CoD2 Unbound $Version is ready"
+    $panel = [IntPtr]::Zero
+    [KitDesktop]::Chord(91,$key)
+    try {
+        $entry = Wait-KitCondition {
+            foreach ($handle in [KitDesktop]::VisibleShellWindows($hosts)) {
+                try {
+                    $ui = [Windows.Automation.AutomationElement]::FromHandle($handle)
+                    $area = $ui.Current.BoundingRectangle
+                    $monitor = [Windows.Forms.Screen]::FromHandle($handle)
+                    if ($ui.Current.IsOffscreen -or $area.Height -lt ($monitor.Bounds.Height / 3) -or
+                        $area.Width -ge ($monitor.Bounds.Width / 2)) { continue }
+                    $caption = Find-KitControl $ui $title -Name
+                    if ($caption) { return @{ Window=$handle; Item=$caption } }
+                } catch [Windows.Automation.ElementNotAvailableException] { }
+                catch [Runtime.InteropServices.COMException] { }
+            }
+        } 14 'the exact Test notification title in history'
+        $panel = $entry.Window
+        Click-KitShellControl $entry
+        $opened = Get-KitShellArrival $exe $since
+        $updates = Wait-KitCondition {
+            $front = [KitDesktop]::GetForegroundWindow()
+            if ([KitDesktop]::WindowPid($front) -ne $opened.Process.Id) { return }
+            $pane = Find-KitControl $front 'SettingsUpdatesPane'
+            $selection = $null
+            if ($pane -and $pane.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$selection) -and
+                $selection.Current.IsSelected) { $front }
+        } 20 'Settings Updates selected in front after the history click'
+        Save-KitWindow $updates (Join-Path $Results 'history-updates.png')
+        'Clicked the exact Windows history entry with the Test launcher closed. Settings Updates opened in the foreground.' |
+            Add-Content -LiteralPath $Receipt
+    } finally {
+        try { Stop-KitShellLauncher $exe $since }
+        finally {
+            if ($panel -and [KitDesktop]::GetForegroundWindow() -eq $panel) { [KitDesktop]::Tap(27) }
+            $manager::History.Remove($tag,$app)
+        }
+    }
+}
+
+function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized-foreground','closed','history')][string]$State) {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
-    $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
+    $close = $State -in 'closed','history'
+    if ($State -eq 'history') {
+        if (!(Test-KitFixtureLaunchRecord)) { throw 'Install the Test launcher and its private settings first.' }
+    } else { $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private }
     Set-KitLauncherProfile 'original' 'dx9'
     $preferencesPath = Join-Path $LauncherHome 'launcher\launcher-settings.json'
     $preferences = Get-Content -LiteralPath $preferencesPath -Raw | ConvertFrom-Json
@@ -684,7 +1052,7 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
                     $deadline = (Get-Date).AddSeconds(4)
                 }
             }
-            if ($State -eq 'closed' -and $run -and $accepted -and
+            if ($close -and $run -and $accepted -and
                 ((Select-String -LiteralPath $timing -SimpleMatch $historyLine -Quiet) -or (Get-Date) -ge $deadline)) {
                 Stop-KitLauncher $run $Results
                 $run = $null
@@ -692,10 +1060,10 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
                 $deadline = (Get-Date).AddSeconds(4)
             }
             if (!$banner) { $banner = Find-KitToastBanner $titleCondition ([ref]$sawBannerWindow) }
-            if ($accepted -and $banner -and ($State -ne 'closed' -or !$run)) { break }
+            if ($accepted -and $banner -and (!$close -or !$run)) { break }
             [Windows.Forms.Application]::DoEvents()
             Start-Sleep -Milliseconds 100
-        } while ((Get-Date) -lt $deadline -or ($State -eq 'closed' -and $run -and $accepted))
+        } while ((Get-Date) -lt $deadline -or ($close -and $run -and $accepted))
 
         Save-KitNotificationState $receipt 'banner-sample-end'
         "BannerWindowVisible=$sawBannerWindow. TestBannerIdentified=$([bool]$banner)." | Add-Content -LiteralPath $receipt
@@ -707,7 +1075,7 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
         if (!(Select-String -LiteralPath $timing -Pattern ($offerLine + "foregroundMatch=$match minimized=True visible=(True|False) foreground=False eligible=True$") -Quiet)) {
             throw 'The launcher did not decide on the offer in the required minimized state. See startup-timing.log.'
         }
-        if ($State -eq 'closed') {
+        if ($close) {
             if (!$closedAfterSubmission) { throw 'The launcher did not close after the notice was submitted.' }
             'Closed after Windows acknowledged the notice.' | Add-Content -LiteralPath $receipt
         }
@@ -718,11 +1086,11 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
         }
         $history = Select-String -LiteralPath $timing -SimpleMatch $historyLine -Quiet
         "HistoryPresent=$([bool]$history)." | Add-Content -LiteralPath $receipt
-        if (!$banner) { return }
-        if ($State -eq 'closed') {
-            'Click=attended in a disposable offline account with the kit environment.' | Add-Content -LiteralPath $receipt
+        if ($State -eq 'history') {
+            Invoke-KitNoticeHistoryClick $version $exe $receipt
             return
         }
+        if (!$banner -or $close) { return }
         $area = $banner.Title.Current.BoundingRectangle
         if ($area.IsEmpty) { throw 'The Test banner disappeared before pointer input.' }
         $x = [int]($area.Left + $area.Width / 2)
