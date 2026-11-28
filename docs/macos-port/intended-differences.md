@@ -3,9 +3,10 @@
 The reference is opencod2 `410342a`. The owner confirmed the first six shared
 fixes on 2026-11-21. The Windows warning review added the renderer declaration,
 map loader and directory size fixes. The `mp_burgundy` load failure (issue 164)
-added the thread locals fix. Fifteen catalogued files differ in all ten
+added the thread locals fix. The input hardening of issues 214, 215 and 216
+added eighteen files. Thirty-three catalogued files differ in all ten
 include-free configurations. The Mach-O alias differs in both Apple i386 patch
-modes, bringing the total to 152. Player effects come from source
+modes, bringing the total to 332. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
 ## Shared fixes
@@ -22,6 +23,37 @@ inspection. The compiler controls establish which objects change.
 | Map loader prototypes | [`r_loadworld_new.c`](../../src/PC/gfx_d3d/r_loadworld_new.c), `R_LoadWorldInternal` | Calls functions that take `GfxBspLoad *` through a function pointer type that takes `void *`. The `R_LoadCells` declaration also omits the legacy register convention used by its definition. | Calls each loader through its declared type and gives `R_LoadCells` the matching register convention. This removes undefined behavior from loading map geometry. | MinGW diagnoses the incompatible call before the fix. Apple arm64 text and relocations match before and after. GCC 14 produces the same stripped Linux i386 object at the upstream base, the reviewed commit and the Windows integration baseline. |
 | Directory size split | [`MacWin32.c`](../../src/Mac/Tools/MacWin32.c), `FindFirstFileA`, `FindNextFileA` | Shifts the file size right by 32, which is undefined with a 32-bit `st_size`. | Widens the signed size to `int64_t` before the split. Native Windows already reads directories through its Unicode file layer and skips this emulation. | The i686 Windows probe reports the two invalid shifts before the fix. Apple arm64 text and relocations match before and after. |
 | Thread locals after a wait | [`scr_vm.c`](../../src/PC/script/scr_vm.c), `VM_RestoreLocalVarsFromSibling`, called by `VM_Resume` | Rebuilds no local cache when the waiting thread's local object has id 1 or 2. The thread resumes with none of its parameters or locals. | Walks the local object's children for every id. A level whose script thread is given id 1 or 2 after a level change keeps that thread's values. Before, such a thread read its parameters as undefined; on `mp_burgundy` that stopped the level load with "undefined is not an array index" whenever the log file or `developer` was on. | Mac 1.3 `VM_Resume` walks the siblings with no id test, at `0x86b33` for the resumed frame and `0x86cc4` for its callers. A diagnostic build caught local id 2 resuming with 0 of its 8 locals, followed by the same error. |
+
+## Input hardening
+
+These entries check what the network, a server, a map or a mod sends before the
+engine uses it (issues 214, 215 and 216). Every build gets them, unguarded. The
+tests are in [`tests/hardening`](../../tests/hardening/README.md); each one
+fails on the code before the change. The Windows x64 servers still match the
+licensed Windows 1.3 server on the two-bot Toujane replay, the eleven extra
+retail cases and the Toujane snapshot wire. The Linux i386 objects were not
+rebuilt for these entries: the local Linux image has no 32-bit C library.
+
+| Entry | Source and functions | Upstream | CoD2 Unbound and player impact | Evidence |
+| --- | --- | --- | --- | --- |
+| Network input checks | [`net_hardening.c`](../../src/PC/qcommon/net_hardening.c), `NetHardening_ValidDownloadName`, `NetHardening_ReferencedIwd`, `NetHardening_ValidUrl`, `NetHardening_ReliableAckInWindow`, `NetHardening_PasswordMatches`, `NetHardening_SVC_RateLimit`, `NetHardening_SVC_RateLimitAddress` | The checks compiled only with `COD2_FEATURE_NET_HARDENING`, which no build sets. Its systeminfo filter refused every key a real server sends. | Always compiled. Download names may not leave the game folder; redirects must be http, https or ftp; the acknowledgement window and password compare used by the server checks below. The systeminfo filter is removed. | `net_hardening` test, with real map, mod, checksum-copy and `.tmp` names. |
+| Network check declarations | [`net_hardening.h`](../../src/PC/qcommon/net_hardening.h) | Declared the checks only with the feature flag. | Declares them for every build. | Every build in the Windows matrix and the Mac and Linux targets compile against it. |
+| Client download names | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_ParseDownload`, `CL_ParseWWWDownload`, `CL_SystemInfoChanged` | Writes a download under whatever name and temporary file the server chose, and follows any redirect. | Refuses a name or temporary file that would leave the game folder and a redirect that is not http, https or ftp. Only a hostile server is refused. | `net_hardening` test; the download names a 1.3 server sends pass. |
+| Systeminfo pair bounds | [`q_shared.c`](../../src/PC/universal/q_shared.c), `Info_NextPair` | Copies a systeminfo key and value without a bound. | Stops each copy at 8,191 bytes, inside the caller's 8,192-byte buffers. | Its only caller is `CL_SystemInfoChanged`; real systeminfo strings are far shorter. |
+| Queries and acknowledgements | [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SVC_Status`, `SVC_Info`, `SV_PacketEvent` | Answers every status and info query, and accepts a reliable acknowledgement any distance ahead of the server. `0x7fffffff` made the next update loop about two billion times and stopped the server. | An Original server answers at most about ten queries a second from one address and fifty in all; CoD2x keeps its own limiter. A packet whose acknowledgement lies outside sequence − 127 to sequence is dropped, as one that was too old already was. | `packet` and `net_hardening` tests. The Windows server smoke check still answers `getinfo` and `getstatus`. |
+| Server client input | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_WriteDownloadToClient`, `SV_BeginDownload_f`, `SV_DirectConnect`, `SV_ExecuteClientMessage`, `SV_AuthorizeIpPacket` | Opens any file a client asks to download, including the server config; resends the gamestate to an active client that sends another map's id; lets one address hold many unfinished connections; lets the empty password take reserved slots when none is set; drops a chat line sent within 800 ms after a settings update; formats the authorization reply with `sprintf`. | Sends only `.iwd` files listed in `sv_referencedIwdNames`, inside the game folder and not `_svr_`, and the stock IWD check now compares the name without `.iwd`; ignores such a packet from an active client; refuses a second unfinished connection from one internet address unless the first is downloading; needs a non-empty, correct private password, compared in constant time; leaves the flood window alone for `userinfo`; bounds the reply. | `download`, `client_message` and `connect` tests. The licensed Windows 1.3 server exempts only `team`, `score` and `mr` from the window at `0x455e9d` and runs `userinfo` from its command table at `0x5d43b8`, so it drops the chat line too. |
+| Constant-time rcon | [`sv_main_pc_mp.c`](../../src/PC/server_mp/sv_main_pc_mp.c), `SVC_RemoteCommand` | Compares the rcon password with `strcmp`, whose time depends on the first wrong byte. | Compares in constant time. An empty rcon password is still refused, and the 500 ms limit is unchanged. | `net_hardening` test for the compare. |
+| Map lump bounds | [`com_bsp_load_obj.c`](../../src/PC/qcommon/com_bsp_load_obj.c), `Com_LoadBsp` | Has an empty loop where lumps should be checked, so loaders trust any offset and length. | Refuses a map with a lump outside the file. An entity lump that runs past the end is cut at the end of the file and ends in a zero byte, so those maps still load. | `bsp` test; all 54 maps in the stock IWDs load unchanged. |
+| Static model text | [`cm_staticmodel_load_obj.c`](../../src/PC/qcommon/cm_staticmodel_load_obj.c), `CM_LoadStaticModels` | Copies entity keys and values into 64-byte buffers with `strcpy`. | Copies with `I_strncpyz`. | The longest such text in the 54 stock maps is 49 characters. |
+| Mover times | [`g_scr_mover_mp.c`](../../src/PC/game_mp/g_scr_mover_mp.c), `SetupVelocityTrajectory`, `ScriptMover_Updatemove`, `ScriptMover_SetupMove` | A script time under 1 ms becomes a 0 ms duration that an accelerating or timed move divides by, giving infinite or not-a-number positions. | Where the duration is divided by, a positive time under 1 ms gives 1 ms. Other conversions are unchanged. | `mover` test; ordinary times convert as before. |
+| Zero-length trajectories | [`bg_misc.c`](../../src/PC/bgame/bg_misc.c), `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` | Divides by a zero duration for accelerating, decelerating and sine moves. | Returns the start position for an accelerating or decelerating move of zero length, and evaluates a zero-length sine move at its start phase. | `mover` test. The Toujane replays and snapshot wire still match the licensed server. |
+| printentities needs cheats | [`g_cmds_mp.c`](../../src/PC/game_mp/g_cmds_mp.c), `ClientCommand` | Any player can print the whole entity list to the server console and log. | Does nothing unless cheats are on, like `entitycount`. | `commands` test. |
+| Hud enum error bound | [`g_hudelem_mp.c`](../../src/PC/game_mp/g_hudelem_mp.c), `HudElem_SetEnumString_impl` | Builds the error text from a script string with `sprintf`. | Uses `Com_sprintf` with the buffer's size. | Source inspection; the text of an ordinary error is unchanged. |
+| Animtree name bound | [`scr_animtree.c`](../../src/PC/script/scr_animtree.c), `Scr_LoadAnimTreeInternal` | Builds the animtree file name with `sprintf`. | Uses `Com_sprintf`; a cut name is not found through the existing error path. | Source inspection. |
+| Field file name bound | [`scr_variable.c`](../../src/PC/script/scr_variable.c), `Scr_AddFields` | Builds the field file name with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
+| Effect file name bound | [`FxScheduler_load_obj.c`](../../src/PC/EffectsCore/FxScheduler_load_obj.c), `FX_ParseEffectFile` | Builds the effect file name with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
+| String file name bound | [`stringed_interface.c`](../../src/PC/stringed/stringed_interface.c), `SE_R_ListFiles` | Builds two string file paths with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
+| Accuracy graph name bound | [`g_weapon_load_obj.c`](../../src/PC/game/g_weapon_load_obj.c), `G_ParseWeaponAccuracyGraph`, `G_ParseWeaponAccurayGraphs` | Builds the graph file paths from weapon data with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 
 ## Other differences from the source check
 
@@ -67,7 +99,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "e2050a93099292feb476e5ba502efbb77fe5107b",
+  "reviewed": "6ae5a62201639beca7f4706ef36d10d8abeaeeb9",
   "entries": [
     {
       "id": "Query allocation",
@@ -108,6 +140,92 @@ the known upstream build failures.
       "id": "Thread locals after a wait",
       "source": "src/PC/script/scr_vm.c",
       "objects": ["CMakeFiles/cod2_objs.dir/src/PC/script/scr_vm.c.o"]
+    },
+    {
+      "id": "Network input checks",
+      "source": "src/PC/qcommon/net_hardening.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/qcommon/net_hardening.c.o"]
+    },
+    {"id": "Network check declarations", "source": "src/PC/qcommon/net_hardening.h"},
+    {
+      "id": "Client download names",
+      "source": "src/PC/client_mp/cl_parse_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/client_mp/cl_parse_mp.c.o"]
+    },
+    {
+      "id": "Systeminfo pair bounds",
+      "source": "src/PC/universal/q_shared.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/universal/q_shared.c.o"]
+    },
+    {
+      "id": "Queries and acknowledgements",
+      "source": "src/PC/server_mp/sv_main_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/server_mp/sv_main_mp.c.o"]
+    },
+    {
+      "id": "Server client input",
+      "source": "src/PC/server_mp/sv_client_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/server_mp/sv_client_mp.c.o"]
+    },
+    {
+      "id": "Constant-time rcon",
+      "source": "src/PC/server_mp/sv_main_pc_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/server_mp/sv_main_pc_mp.c.o"]
+    },
+    {
+      "id": "Map lump bounds",
+      "source": "src/PC/qcommon/com_bsp_load_obj.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/qcommon/com_bsp_load_obj.c.o"]
+    },
+    {
+      "id": "Static model text",
+      "source": "src/PC/qcommon/cm_staticmodel_load_obj.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/qcommon/cm_staticmodel_load_obj.c.o"]
+    },
+    {
+      "id": "Mover times",
+      "source": "src/PC/game_mp/g_scr_mover_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_scr_mover_mp.c.o"]
+    },
+    {
+      "id": "Zero-length trajectories",
+      "source": "src/PC/bgame/bg_misc.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/bgame/bg_misc.c.o"]
+    },
+    {
+      "id": "printentities needs cheats",
+      "source": "src/PC/game_mp/g_cmds_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_cmds_mp.c.o"]
+    },
+    {
+      "id": "Hud enum error bound",
+      "source": "src/PC/game_mp/g_hudelem_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_hudelem_mp.c.o"]
+    },
+    {
+      "id": "Animtree name bound",
+      "source": "src/PC/script/scr_animtree.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/script/scr_animtree.c.o"]
+    },
+    {
+      "id": "Field file name bound",
+      "source": "src/PC/script/scr_variable.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/script/scr_variable.c.o"]
+    },
+    {
+      "id": "Effect file name bound",
+      "source": "src/PC/EffectsCore/FxScheduler_load_obj.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxScheduler_load_obj.c.o"]
+    },
+    {
+      "id": "String file name bound",
+      "source": "src/PC/stringed/stringed_interface.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/stringed/stringed_interface.c.o"]
+    },
+    {
+      "id": "Accuracy graph name bound",
+      "source": "src/PC/game/g_weapon_load_obj.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game/g_weapon_load_obj.c.o"]
     },
     {"id": "Directory name alias", "source": "src/Mac/Main/mac_common.c"},
     {"id": "DPVS cell declaration", "source": "src/PC/gfx_d3d/r_dpvs.c"},
