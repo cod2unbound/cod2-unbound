@@ -117,6 +117,7 @@ extern int MSG_ReadLong(msg_t *msg);
 extern char *MSG_ReadString(msg_t *msg);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern qboolean FS_iwIwd(char *iwd, char *base);
+extern const char *Dvar_GetString(const char *dvarName);
 extern int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp);
 extern int FS_Read(void *buffer, int len, fileHandle_t f);
 extern void *Z_MallocInternal(int size);
@@ -898,6 +899,7 @@ void SV_RetransmitDownload_f(client_t *cl)
 void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
 {
     char errorMessage[1024];
+    char iwdStem[256];
     int rate;
     int maxRate;
     int blocksThisFrame;
@@ -914,6 +916,19 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
 #endif
 
     if (!cl->download) {
+        /* The original opened any name the client sent, below fs_homepath or
+           fs_basepath: "../" paths and files such as the server's own
+           config, with its passwords. A client is sent only an IWD that the
+           server lists in sv_referencedIwdNames, which is all a 1.3 client
+           ever asks for. The redirect below also reads the file, so this
+           comes first. */
+        if (!NetHardening_ValidDownloadName(cl->downloadName, 1) ||
+            !NetHardening_ReferencedIwd(cl->downloadName, Dvar_GetString("sv_referencedIwdNames"))) {
+            Com_Printf("clientDownload: %d : \"%s\" is not a file this server offers\n",
+                       SV_ClientNumForClient(cl), cl->downloadName);
+            Com_sprintf(errorMessage, sizeof(errorMessage), "EXE_AUTODL_FILENOTONSERVER\x15%s", cl->downloadName);
+            goto send_error;
+        }
 #if COD2_IS_PATCH_13
 
         if (sv_wwwDownload->current.enabled && cl->wwwOk) {
@@ -940,7 +955,12 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         Com_Printf("clientDownload: %d : begining \"%s\"\n", clientNum, cl->downloadName);
 #endif
 
-        if (FS_iwIwd(cl->downloadName, (char *)"main")) {
+        /* FS_iwIwd compares names without ".iwd", so the original never
+           matched a stock iw_NN.iwd here; the name ends in ".iwd" (checked
+           above). */
+        I_strncpyz(iwdStem, cl->downloadName, sizeof(iwdStem));
+        iwdStem[strlen(iwdStem) - 4] = '\0';
+        if (FS_iwIwd(iwdStem, (char *)"main")) {
 #if defined(COD2_X64)
             Com_Printf("clientDownload: %d : \"%s\" cannot download IW iwd files\n", clientNum, cl->downloadName);
             Com_sprintf(errorMessage, sizeof(errorMessage), "EXE_CANTAUTODLGAMEPAK\x15%s", cl->downloadName);
@@ -1961,19 +1981,6 @@ void SV_NextDownload_f(client_t *cl)
 void SV_BeginDownload_f(client_t *cl)
 {
     SV_CloseDownload(cl);
-#if COD2_FEATURE_NET_HARDENING
-
-    {
-        const char *requested = SV_Cmd_Argv(1);
-        if (requested[0] && !NetHardening_ValidDownloadName(requested, 0)) {
-            Com_Printf("WARNING: client requested malicious download path "
-                       "'%s' - refused\n",
-                       requested);
-            cl->downloadName[0] = '\0';
-            return;
-        }
-    }
-#endif
     I_strncpyz(cl->downloadName, SV_Cmd_Argv(1), sizeof(cl->downloadName));
 }
 
