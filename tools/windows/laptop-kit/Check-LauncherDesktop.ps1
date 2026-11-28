@@ -447,10 +447,14 @@ function Invoke-KitTaskbarCaption {
     $exe = Get-KitStartTarget
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Set-KitLauncherProfile 'original' 'dx9'
-    $taskbar = Get-KitTaskbar
-    if ($taskbar -and !$taskbar.Current.BoundingRectangle.IsEmpty) {
-        Save-KitScreenRegion $taskbar.Current.BoundingRectangle (Join-Path $Results 'taskbar-before.png')
-    }
+    $buttons = [Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
+    $taskbarBefore = Get-KitTaskbar
+    $beforeIds = @(if ($taskbarBefore) {
+        foreach ($button in $taskbarBefore.FindAll([Windows.Automation.TreeScope]::Descendants,$buttons)) {
+            $button.GetRuntimeId() -join ','
+        }
+    })
     $run = Start-KitDesktopLauncher $exe
     try {
         $window = Get-KitLauncherWindow $run.Process
@@ -461,24 +465,24 @@ function Invoke-KitTaskbarCaption {
         $caption | Set-Content -LiteralPath (Join-Path $Results 'caption.txt')
         Save-KitWindow $window (Join-Path $Results 'caption-window.png')
         $taskbar = Get-KitTaskbar
-        if (!$taskbar -or $taskbar.Current.BoundingRectangle.IsEmpty) {
+        if (!$taskbarBefore -or !$taskbar -or $taskbar.Current.BoundingRectangle.IsEmpty) {
             throw [NotSupportedException]::new('Show the Windows taskbar to check the Test icon in person.')
         }
         $bar = $taskbar.Current.BoundingRectangle
-        Save-KitScreenRegion $bar (Join-Path $Results 'taskbar-launcher-open.png')
-        $buttons = [Windows.Automation.PropertyCondition]::new(
-            [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
-        $matches = if ($taskbar) { @($taskbar.FindAll([Windows.Automation.TreeScope]::Descendants,$buttons) | Where-Object {
-            !$_.Current.IsOffscreen -and $_.Current.Name -like "*$caption*"
-        }) }
-        if (@($matches).Count -ne 1) {
-            'The taskbar is pictured before and after the Test launcher opened. Compare the pictures to identify the new icon. Confirm it belongs to this window by pointing at it.' |
+        $captionCondition = [Windows.Automation.PropertyCondition]::new(
+            [Windows.Automation.AutomationElement]::NameProperty,$caption,[Windows.Automation.PropertyConditionFlags]::IgnoreCase)
+        $target = [Windows.Automation.AndCondition]::new($buttons,$captionCondition)
+        $matches = @($taskbar.FindAll([Windows.Automation.TreeScope]::Descendants,$target) | Where-Object {
+            !$_.Current.IsOffscreen -and ($_.GetRuntimeId() -join ',') -notin $beforeIds
+        })
+        if ($matches.Count -ne 1) {
+            'Windows did not expose one new taskbar button with the Test window caption. Confirm the Test button by pointing at it.' |
                 Set-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
             throw [NotSupportedException]::new('The Test taskbar icon needs an attended check.')
         }
-        $bounds = [Windows.Rect]::Intersect(@($matches)[0].Current.BoundingRectangle, $bar)
+        $bounds = [Windows.Rect]::Intersect($matches[0].Current.BoundingRectangle, $bar)
         if ($bounds.IsEmpty) { throw [NotSupportedException]::new('The Test taskbar icon is outside the visible taskbar.') }
-        "$(@($matches)[0].Current.Name), bounds=$bounds" | Set-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
+        "$caption, bounds=$bounds" | Set-Content -LiteralPath (Join-Path $Results 'taskbar.txt')
         Save-KitScreenRegion $bounds (Join-Path $Results 'taskbar-button.png')
     } finally { Stop-KitLauncher $run $Results }
 }
