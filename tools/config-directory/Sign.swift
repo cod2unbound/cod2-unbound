@@ -6,23 +6,32 @@ import Darwin
 ///
 ///     sign   <file> <private key> <signature out>
 ///     verify <file> <public key>  <signature>
-///     create <private key>                 a new key, readable by its owner only; never replaces one
-///     public <private key> <public key out>
+///     create <private key> <catalogue>     a new key readable by its owner only
+///     public <private key> <catalogue> <public key out>
 ///
 /// Publication and putting the public key into the launcher stay with the maintainer.
 @main struct DirectorySign {
     static func main() {
         do {
             let args = CommandLine.arguments
-            if args.count == 3, args[1] == "create" {
-                guard !FileManager.default.fileExists(atPath: args[2]),
-                      FileManager.default.createFile(atPath: args[2], contents: Curve25519.Signing.PrivateKey().rawRepresentation,
-                                                     attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteFileExists) }
+            if args.count == 4, args[1] == "create" {
+                let key = try externalKey(args[2], catalogue: args[3])
+                try FileManager.default.createDirectory(at: key.deletingLastPathComponent(), withIntermediateDirectories: true)
+                let fd = open(key.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+                guard fd >= 0 else { throw CocoaError(.fileWriteFileExists) }
+                let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+                do {
+                    try handle.write(contentsOf: Curve25519.Signing.PrivateKey().rawRepresentation)
+                    try handle.close()
+                } catch {
+                    try? FileManager.default.removeItem(at: key)
+                    throw error
+                }
                 return
             }
-            if args.count == 4, args[1] == "public" {
-                let key = try Curve25519.Signing.PrivateKey(rawRepresentation: Data(contentsOf: URL(fileURLWithPath: args[2])))
-                try key.publicKey.rawRepresentation.write(to: URL(fileURLWithPath: args[3]), options: .atomic)
+            if args.count == 5, args[1] == "public" {
+                let key = try Curve25519.Signing.PrivateKey(rawRepresentation: Data(contentsOf: externalKey(args[2], catalogue: args[3])))
+                try key.publicKey.rawRepresentation.write(to: URL(fileURLWithPath: args[4]), options: .atomic)
                 return
             }
             guard args.count == 5, ["sign", "verify"].contains(args[1]) else { throw CocoaError(.fileReadInvalidFileName) }
@@ -40,5 +49,19 @@ import Darwin
             // Never include file contents or private key bytes in a failure log.
             FileHandle.standardError.write(Data("Directory signature operation failed.\n".utf8)); exit(1)
         }
+    }
+
+    private static func externalKey(_ path: String, catalogue: String) throws -> URL {
+        let key = resolved(URL(fileURLWithPath: path))
+        guard key.path != catalogue, !key.path.hasPrefix(catalogue + "/") else {
+            FileHandle.standardError.write(Data("Keep the key outside the catalogue folder.\n".utf8))
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+        return key
+    }
+
+    private static func resolved(_ url: URL) -> URL {
+        if FileManager.default.fileExists(atPath: url.path) { return url.resolvingSymlinksInPath().standardizedFileURL }
+        return resolved(url.deletingLastPathComponent()).appendingPathComponent(url.lastPathComponent).standardizedFileURL
     }
 }
