@@ -541,6 +541,17 @@ function Select-KitExportFolder($Picker, [string]$Destination) {
     }
 }
 
+function Find-KitPublishedServerConfig([string]$Destination) {
+    foreach ($folder in Get-ChildItem -LiteralPath $Destination -Directory) {
+        if ($folder.Name -like '.hosting-*') { continue }
+        $file = Join-Path $folder.FullName 'server.cfg'
+        if (Test-Path -LiteralPath $file -PathType Leaf) {
+            Get-Item -LiteralPath $file
+            return
+        }
+    }
+}
+
 function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
     $row = Wait-KitCondition { Find-KitControl $App 'Kit Export' -Name } 12 'the saved Hosting row'
     $row.SetFocus()
@@ -592,8 +603,8 @@ function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
     }
     Select-KitExportFolder $surface $Destination
     $config = Wait-KitCondition {
-        Get-ChildItem -LiteralPath $Destination -Recurse -File -Filter 'server.cfg' | Select-Object -First 1
-    } 15 'server.cfg in the private export folder'
+        Find-KitPublishedServerConfig $Destination
+    } 15 'server.cfg in the published export folder'
     $files = @('server.cfg','start-linux.sh','start-windows.bat','README.txt')
     foreach ($name in $files) {
         if (-not (Test-Path -LiteralPath (Join-Path $config.DirectoryName $name) -PathType Leaf)) {
