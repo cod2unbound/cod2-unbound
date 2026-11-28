@@ -940,7 +940,7 @@ function Invoke-KitNoticeHistoryClick([string]$Version, [string]$Exe, [string]$R
         try { Stop-KitShellLauncher $exe $since }
         finally {
             if ($panel -and [KitDesktop]::GetForegroundWindow() -eq $panel) { [KitDesktop]::Tap(27) }
-            $manager::History.Remove($tag,$app)
+            $manager::History.Remove($tag,'',$app)
         }
     }
 }

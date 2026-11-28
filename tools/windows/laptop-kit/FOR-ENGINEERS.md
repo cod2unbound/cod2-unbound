@@ -275,7 +275,7 @@ Windows appearance, notifications and default apps as they are.
   on the 0–255 scale. Turning on glow should raise the near-wall mean by
   at most three levels.
 
-Setup writes the private launch record after installing Test. Start, Explorer,
+The kit writes the private launch record after installing Test. Start, Explorer,
 the browser and Windows notifications use that record when Windows starts Test.
 Keep the kit's cleanup receipt. Cleanup removes the record with the Test
 installation, test key slot and profile.

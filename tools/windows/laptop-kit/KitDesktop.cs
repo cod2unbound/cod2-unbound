@@ -92,10 +92,11 @@ public static class KitDesktop {
 
     public static IntPtr[] VisibleShellWindows(string[] names)
     {
-        var hosts = new HashSet<uint>();
-        foreach (string name in names)
-            foreach (var process in Process.GetProcessesByName(name))
-                using (process) hosts.Add((uint)process.Id);
+        return VisibleShellWindows(ProcessIds(names));
+    }
+
+    private static IntPtr[] VisibleShellWindows(HashSet<uint> hosts)
+    {
         var windows = new List<IntPtr>();
         var visited = new HashSet<IntPtr>();
         for (IntPtr window = GetTopWindow(IntPtr.Zero); window != IntPtr.Zero && visited.Add(window);
@@ -106,6 +107,15 @@ public static class KitDesktop {
             windows.Add(window);
         }
         return windows.ToArray();
+    }
+
+    private static HashSet<uint> ProcessIds(string[] names)
+    {
+        var hosts = new HashSet<uint>();
+        foreach (string name in names)
+            foreach (var process in Process.GetProcessesByName(name))
+                using (process) hosts.Add((uint)process.Id);
+        return hosts;
     }
 
     public static IntPtr FindExplorerFolder(string title)
@@ -406,8 +416,22 @@ public static class KitDesktop {
     {
         // Follow the desktop z-order, as for the overlap probe. The Windows 10
         // rendered banner need not appear in the desktop-app EnumWindows list.
-        return Array.FindAll(VisibleShellWindows(new[] { "ShellExperienceHost", "ShellHost", "explorer" }),
-            window => WindowClass(window) == "Windows.UI.Core.CoreWindow");
+        var hosts = ProcessIds(new[] { "ShellExperienceHost", "ShellHost", "explorer" });
+        var candidates = new HashSet<IntPtr>(Array.FindAll(VisibleShellWindows(hosts),
+            window => WindowClass(window) == "Windows.UI.Core.CoreWindow"));
+        // Fall back to the corner hit-test used by the overlap probe. A
+        // rendered shell overlay can be returned at a point but absent from
+        // the visible-window inventory. UI Automation confirms its title.
+        foreach (var screen in Screen.AllScreens) {
+            Rectangle area = screen.Bounds;
+            foreach (int x in new[] { area.Right - 24, area.Right - 120, area.Right - 260 })
+                foreach (int y in new[] { area.Bottom - 64, area.Bottom - 124, area.Bottom - 186 }) {
+                    IntPtr pane = RootWindowAt(x, y);
+                    if (pane != IntPtr.Zero && hosts.Contains(WindowPid(pane)) &&
+                        WindowClass(pane) == "Windows.UI.Core.CoreWindow") candidates.Add(pane);
+                }
+        }
+        return new List<IntPtr>(candidates).ToArray();
     }
 
     [DllImport("user32.dll")] public static extern bool GetClipCursor(out Rect r);
