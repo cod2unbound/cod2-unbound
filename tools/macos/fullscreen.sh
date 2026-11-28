@@ -12,10 +12,7 @@ borderless=${COD2_BORDERLESS:-1}
 run_dir=${COD2_RUN_DIR:-"$repo/output/fullscreen"}
 [[ -x $binary && -d $data/main ]] || { echo 'Build cod2_macos and set COD2_DATA_DIR to the licensed game directory.' >&2; exit 2; }
 binary=$(cd "$(dirname "$binary")" && pwd)/$(basename "$binary")
-case "$resolution" in
-    1920x1080|2560x1440|3008x1692|3840x2160|5120x2880|6016x3384) ;;
-    *) echo 'COD2_RESOLUTION must be one of the measured 1080p through 6K resolutions.' >&2; exit 2 ;;
-esac
+[[ $resolution =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo 'COD2_RESOLUTION must be WIDTHxHEIGHT with positive dimensions.' >&2; exit 2; }
 [[ $borderless == 0 || $borderless == 1 ]] || { echo 'COD2_BORDERLESS must be 0 or 1.' >&2; exit 2; }
 case "$data$run_dir" in
     *\"*|*\;*|*+*|*$'\n'*|*$'\r'*) echo 'Paths cannot contain quotes, semicolons, + or newlines.' >&2; exit 2 ;;

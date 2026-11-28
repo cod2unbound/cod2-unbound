@@ -76,7 +76,8 @@ build_missing_recorded_objects() {
 }
 
 incomplete=0
-for name in base head; do
+# Build the candidate first so an unbuildable upstream revision cannot hide its result.
+for name in head base; do
     rev=$base
     [[ $name != head ]] || rev=$head
     configure "$name" "$rev"

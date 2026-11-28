@@ -376,9 +376,9 @@ jobs:
           python3 tests/lp64/ui/run.py --build build-macos
           python3 tests/lp64/ui/run.py --build build-macos-codx
           python3 tests/input/run.py --self-test --compile-db build-macos/compile_commands.json \
-            --output "$HOME/Library/Application Support/CoD2-native-ws42/ci-input-stock"
+            --output "$RUNNER_TEMP/ci-input-stock"
           python3 tests/input/run.py --self-test --compile-db build-macos-codx/compile_commands.json \
-            --output "$HOME/Library/Application Support/CoD2-native-ws42/ci-input-codx"
+            --output "$RUNNER_TEMP/ci-input-codx"
           # fixes13 timing cases live in CoD2x-only code; the stock database
           # preprocesses them away, so run it on the CoD2x build as the gate does.
           python3 tests/fixes13/run.py --build build-macos-codx

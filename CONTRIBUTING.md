@@ -41,8 +41,10 @@ against upstream. It reports intended differences and fails on unlisted or
 stale ones.
 
 Verify behavior against actual commands, code and the original reference.
-Compare other projects to understand intent, then independently implement;
-do not copy unlicensed, GPL or AGPL reference code into the MIT port changes.
+Use reference implementations and retail behavior to check changes. The author
+of the published cod2engine repository gave CoD2 Unbound [project-specific permission](https://github.com/nawaftahir/cod2engine/issues/1#issuecomment-7019327494)
+to reuse their work. Credit the author and identify the source in files that
+draw on it. Check third-party material against its own terms.
 Record evidence and uncertainties. Preserve third-party notices.
 
 ## Keep private and proprietary material out
@@ -54,9 +56,8 @@ HWIDs, credentials, tokens or decompiler dumps. Keep them outside the repo;
 game-derived data also stays local. Redact logs before sharing.
 
 Use your own licensed install as a read-only `fs_basepath` and a separate
-writable `fs_homepath`. Do not install system packages or change global
-configuration during autonomous port work. If an existing tool is missing,
-record it rather than silently installing it. Use isolated branches/worktrees
+writable `fs_homepath`. Prefer project-local tools for missing dependencies. Coordinate system-wide
+changes with the machine owner. Use isolated branches/worktrees
 and never touch another contributor's checkout. Publication/push authority
 belongs to the maintainer/orchestrator.
 
@@ -82,8 +83,8 @@ submit the contribution. AI assistance does not replace that responsibility:
 review the output, verify it and describe substantial AI use in the PR.
 
 GitHub Actions are switched off for this repository at the moment, so no
-check runs on a pull request by itself. Run the merge gate below on your Mac
-and say in the pull request what you ran.
+check runs on a pull request by itself. Run the local checks below that exercise the change and record what you ran.
+Run the launcher capture suite when the change affects the Mac launcher.
 
 The optional x86 comparison (`tools/ci/compare-x86.sh`) checks the compiled
 Linux i386 differences against the same record. Upstream `410342a` still
@@ -335,29 +336,30 @@ changes. Neither fixture success nor frame-cap registration proves live
 stability or performance:
 
 ```sh
+input_evidence=$(mktemp -d)
 COD2_MAC_SHADER_CACHE="$HOME/Library/Application Support/CoD2 Unbound/shaders" \
 python3 tools/parity/record.py --binary build-macos-codx/cod2_macos --windowed \
   --data "$HOME/Games/CoD2" --port 29945 --frames 100 \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/smoke-new"
+  --output "$input_evidence/smoke-new"
 
 # Real SDL input: the --self-test fixture needs no data; live scenarios do.
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/input -p 'test_*.py' -v
 python3 tests/input/run.py --self-test \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/injector-new"
+  --output "$input_evidence/injector-new"
 python3 tests/input/run.py --self-test --compile-db build-macos-codx/compile_commands.json \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/injector-codx-new"
+  --output "$input_evidence/injector-codx-new"
 # Run sequentially, with no other game using the display. Each output must be new.
 cmake --build build-macos --target cod2_macos_ded --parallel 3
 python3 tests/input/run.py build-macos/cod2_macos --scenario all \
   --server-binary build-macos/cod2_macos_ded --server-port 29952 --port 29942 \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-stock-new"
+  --output "$input_evidence/input-stock-new"
 python3 tests/input/run.py build-macos-codx/cod2_macos --scenario all \
   --compile-db build-macos-codx/compile_commands.json \
   --server-binary build-macos/cod2_macos_ded --server-port 29953 --port 29943 \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-codx-new"
+  --output "$input_evidence/input-codx-new"
 python3 tests/input/run.py build-macos/cod2_macos --scenario browser --fullscreen \
   --port 29944 \
-  --output "$HOME/Library/Application Support/CoD2-native-ws42/input-fullscreen-new"
+  --output "$input_evidence/input-fullscreen-new"
 # Scenarios, assertions and fixture limits are documented in tests/input/README.md.
 # Menu acceptance: run sequentially when pgrep -fl cod2_macos is empty.
 # Output directories must be new and outside the repository.

@@ -26,13 +26,8 @@ cmake_minimum_required(VERSION 3.16)
 # and the global GAS ASM language (MSVC's blobs become C, not MASM).
 option(COD2_WIN_MSVC "Native Windows build with MSVC/cl instead of MinGW" OFF)
 
-# x86_64 (LP64) target. OFF (default) = the original ILP32/x86 reconstruction
-# (4-byte pointers, the committed 32-bit data blobs). ON is an IN-PROGRESS port:
-# it suppresses the -m32 seed and the 32-bit-only asserts/lib paths so an x64
-# toolchain can configure and COMPILE the source set (to measure the x64 error
-# surface). It does NOT link/run yet — the typed-data migration (Stage 2) is the
-# prerequisite. Additive: every 32-bit path below is preserved as the default.
-option(COD2_X64 "Target x86_64/LP64 instead of the original ILP32/x86 (port in progress)" OFF)
+# Native port targets use the reconstructed engine with typed data.
+option(COD2_X64 "Select the native port build instead of the legacy i386 build" OFF)
 
 # -m32 must be in effect when the native compiler is probed (multilib link
 # tests). Seed it ONLY for the plain native 32-bit build — the MinGW (i686) and

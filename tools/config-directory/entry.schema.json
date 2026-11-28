@@ -133,6 +133,6 @@
     "story",
     "styleTags"
   ],
-  "title": "Permissioned source metadata v1",
+  "title": "Catalogue source metadata v1",
   "type": "object"
 }
