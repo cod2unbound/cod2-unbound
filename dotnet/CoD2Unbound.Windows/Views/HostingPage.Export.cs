@@ -15,8 +15,7 @@ public sealed partial class HostingPage
     private readonly Button exportButton;
     private readonly InfoBar exportStatus;
     private (ShellCommand Command, Func<Task> Action)? exportFeedback;
-    private Task? rowExport;
-    private bool rowExportCanceling;
+    private bool pageExportPending;
 
     private HostedServer? SelectedSaved => form is { IsNew: true } ? null : Selected;
 
@@ -47,15 +46,15 @@ public sealed partial class HostingPage
             menu.Items.Clear();
             if (row.Content is not HostedServer server)
                 return;
-            var export = Item(ExportTitle, "X", () => RunRowExportAsync(server.Id), automationName: "Export for another machine…");
-            var reveal = Item(RevealFolderTitle, "F", () => shell.RunAsync(() => hosting.RevealServerFolderAsync(server.Id)),
+            var export = Item(ExportTitle, "X", () => ExportSavedAsync(server.Id, fromRow: true), automationName: "Export for another machine…");
+            var reveal = Item(RevealFolderTitle, "F", () => hosting.RevealServerFolderAsync(server.Id),
                 hosting.HasServerFolder(server.Id), "Show its folder in File Explorer");
             AutomationProperties.SetAutomationId(export, "HostingRowExport");
             AutomationProperties.SetAutomationId(reveal, "HostingRowReveal");
             menu.Items.Add(export);
             menu.Items.Add(reveal);
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(Item(DeleteTitle, "D", () => shell.RunAsync(() => DeleteServerAsync(server)), !hosting.IsActive(server.Id)));
+            menu.Items.Add(Item(DeleteTitle, "D", () => DeleteServerAsync(server), !hosting.IsActive(server.Id)));
         };
         row.ContextFlyout = menu;
 
@@ -63,31 +62,29 @@ public sealed partial class HostingPage
         {
             var item = new MenuFlyoutItem { Text = title, AccessKey = accessKey, IsEnabled = enabled };
             AutomationProperties.SetName(item, automationName ?? title);
-            item.Click += async (_, _) => await action();
+            item.Click += async (_, _) => await shell.RunAsync(action);
             return item;
         }
     }
 
-    private Task RunRowExportAsync(string id)
-    {
-        if (rowExport is { IsCompleted: false })
-            return Task.CompletedTask;
-        rowExportCanceling = false;
-        return rowExport = shell.RunAsync(() => ExportSavedAsync(id, fromRow: true));
-    }
-
     private async Task RunPageExportAsync()
     {
-        StartupTrace.Mark($"hosting page export requested busy={shell.IsBusy} rowCanceling={rowExportCanceling}");
-        if (rowExportCanceling && rowExport is { IsCompleted: false } previous)
+        if (pageExportPending)
+            return;
+        pageExportPending = true;
+        StartupTrace.Mark($"hosting page export requested busy={shell.IsBusy}");
+        try
         {
-            // Once Cancel starts, the page can receive input before the row command releases the shell.
-            rowExportCanceling = false;
-            StartupTrace.Mark("hosting page export deferred until row cancel completes");
-            await previous;
+            // A closing sheet or a background refresh can hold the shell while Export is clickable.
+            await shell.RunAsync(async () =>
+            {
+                if (!IsLoaded)
+                    return;
+                StartupTrace.Mark("hosting page export starting");
+                await ExportSelectedAsync();
+            }, waitForBusyCommand: true);
         }
-        if (IsLoaded)
-            await shell.RunAsync(ExportSelectedAsync);
+        finally { pageExportPending = false; }
     }
 
     private async Task DeleteServerAsync(HostedServer server)
@@ -143,14 +140,10 @@ public sealed partial class HostingPage
         var dialog = Dialog($"Export “{server.Name}” for another PC", content, "Export…")
             .WithSymbol("FluentDocument", explanation);
         AutomationProperties.SetAutomationId(dialog, "HostingExportDialog");
+#if UPDATE_FIXTURES
         if (fromRow)
-        {
-            dialog.Closing += (_, args) =>
-            {
-                rowExportCanceling = args.Result == ContentDialogResult.None;
-                StartupTrace.Mark($"hosting row export closing result={args.Result}");
-            };
-        }
+            dialog.Closing += (_, args) => StartupTrace.Mark($"hosting row export closing result={args.Result}");
+#endif
         if (await dialog.ShowSheetAsync() == ContentDialogResult.Primary)
             await WriteExportAsync(server, passwords.IsOn, match.IsOn);
 
