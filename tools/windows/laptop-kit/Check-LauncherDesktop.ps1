@@ -636,7 +636,9 @@ function Invoke-KitBrowserActivation {
             Save-KitWindow $opened.Window (Join-Path $directory 'arrival.png')
             "$($route.Label) clicked in $([IO.Path]::GetFileName($browser)). One-time open confirmed. $($route.Witness) in foreground." |
                 Set-Content -LiteralPath (Join-Path $directory 'browser.txt')
-            Close-KitActivationSheet $opened.Window $opened.Process.Id
+            if ($route.Id -eq 'server') {
+                Close-KitActivationSheet $opened.Window $opened.Process.Id
+            }
         } finally {
             try { Stop-KitShellLauncher $exe $since }
             finally {
