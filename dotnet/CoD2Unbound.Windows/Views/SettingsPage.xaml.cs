@@ -19,6 +19,10 @@ public sealed partial class SettingsPage : Page
     private readonly SettingsViewModel model;
     private CancellationTokenSource? saveDelay;
     private bool settingsSaveFailed;
+    // Set when the Settings window closes: saves still running finish, but nothing touches the closed window.
+    private bool detached;
+    private int savesRunning;
+    private TaskCompletionSource? savesSettled;
     private readonly Dictionary<string, Func<Task>> retryDirectSaves = [];
     private Control? saveEditor;
     private Border? updateCard;
@@ -91,6 +95,8 @@ public sealed partial class SettingsPage : Page
 
     private void Render()
     {
+        if (detached)
+            return;
         Fields.Children.Clear();
         updateCard = null;
         int pane = Panes.Items.IndexOf(Panes.SelectedItem);
@@ -715,8 +721,26 @@ public sealed partial class SettingsPage : Page
         return SaveChangesAsync();
     }
 
+    /// Called as the Settings window closes, before its owner flushes the settings.
+    internal void Detach() => detached = true;
+
+    /// Completes when every save this page started has finished.
+    internal Task SettledAsync() => savesRunning == 0
+        ? Task.CompletedTask
+        : (savesSettled ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+    private void EndSave()
+    {
+        if (--savesRunning == 0 && savesSettled is { } settled)
+        {
+            savesSettled = null;
+            settled.SetResult();
+        }
+    }
+
     private async Task SaveChangesAsync(bool immediately = false)
     {
+        savesRunning++;
         var before = model.Settings.Saved;
         saveDelay?.Cancel();
         using var delay = new CancellationTokenSource();
@@ -748,11 +772,13 @@ public sealed partial class SettingsPage : Page
                 saveDelay = null;
                 RefreshSaveFailure();
             }
+            EndSave();
         }
     }
 
     private async Task SaveDirectAsync(string name, Func<Task> save)
     {
+        savesRunning++;
         try
         {
             await save();
@@ -763,11 +789,14 @@ public sealed partial class SettingsPage : Page
             retryDirectSaves[name] = save;
             session.ShowError(UsageProblem.SaveSettings);
         }
+        finally { EndSave(); }
         RefreshSaveFailure();
     }
 
     private void RefreshSaveFailure()
     {
+        if (detached)
+            return;
         bool failed = settingsSaveFailed || retryDirectSaves.Count > 0;
         bool reveal = failed && !SaveFailure.IsOpen;
         SaveFailure.IsOpen = failed;

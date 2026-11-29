@@ -59,7 +59,11 @@ public sealed partial class SettingsWindow : Window
             IsInFront = args.WindowActivationState != WindowActivationState.Deactivated;
             StartupTrace.Mark($"settings activation state={args.WindowActivationState}");
         };
-        Closed += (_, _) => systemTheme.Changed -= OnSystemThemeChanged;
+        Closed += (_, _) =>
+        {
+            systemTheme.Changed -= OnSystemThemeChanged;
+            Page.Detach();
+        };
         Place();
     }
 

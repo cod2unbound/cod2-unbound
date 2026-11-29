@@ -78,6 +78,7 @@ public sealed partial class MainWindow
                     break;
                 case QuitPrompt.StopServers:
                 case QuitPrompt.Exit:
+                    await CloseSettingsWindowAsync();
                     if (session.Settings is { } settings)
                         await settings.FlushAsync();
                     await session.Hosting.ShutdownAsync();

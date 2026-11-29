@@ -525,6 +525,7 @@ public sealed partial class MainWindow : Window
                 var result = await session.Updates.InstallAsync(session.UpdateInstaller, request.Token);
                 if (result.Phase == UpdatePhase.Installing)
                 {
+                    await CloseSettingsWindowAsync();
                     await session.Reports.Usage.FlushAsync();
                     flushedForClose = true;
                     Close();
