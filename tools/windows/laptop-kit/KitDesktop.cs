@@ -24,6 +24,7 @@ public static class KitDesktop {
     [StructLayout(LayoutKind.Sequential)] struct Input { public uint type; public Payload value; }
     [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint count, Input[] input, int size);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w,int mode);
@@ -302,6 +303,23 @@ public static class KitDesktop {
     public static bool TryFocus(IntPtr window)
     {
         return TryFocus(window, true);
+    }
+
+    public static bool TryFocusGameFromShellDesktop(IntPtr window)
+    {
+        IntPtr desktop = GetShellWindow();
+        if (desktop == IntPtr.Zero || GetForegroundWindow() != desktop ||
+            WindowClass(window) != "SDL_app" || !IsWindowVisible(window) || IsIconic(window))
+            return false;
+
+        // Closing the final task-switch window can leave the desktop holding foreground.
+        // A bare Alt releases that lock without clicking the game or a shell control.
+        Tap(18);
+        IntPtr foreground = GetForegroundWindow();
+        if (foreground == window) return true;
+        if (foreground != desktop) return false;
+        SetForegroundWindow(window);
+        return GetForegroundWindow() == window;
     }
 
     static bool TryFocus(IntPtr window, bool dismissShellOverlay)
