@@ -44,18 +44,21 @@ internal sealed class BindCapture : IDisposable
         };
         presses = (_, args) =>
         {
-            int number = args.GetCurrentPoint(root).Properties.PointerUpdateKind switch
+            var kind = args.GetCurrentPoint(root).Properties.PointerUpdateKind;
+            int number = kind switch
             {
                 PointerUpdateKind.LeftButtonPressed => 1, PointerUpdateKind.RightButtonPressed => 2,
                 PointerUpdateKind.MiddleButtonPressed => 3, PointerUpdateKind.XButton1Pressed => 4,
                 PointerUpdateKind.XButton2Pressed => 5, _ => 0
             };
+            StartupTrace.Mark($"bind capture pointer kind={kind} number={number}");
             if (number != 0 && pointer is not null)
                 args.Handled = pointer(number);
         };
         wheel = (_, args) =>
         {
             var properties = args.GetCurrentPoint(root).Properties;
+            StartupTrace.Mark($"bind capture wheel delta={properties.MouseWheelDelta} horizontal={properties.IsHorizontalMouseWheel}");
             if (scroll is not null && !properties.IsHorizontalMouseWheel)
                 args.Handled = scroll(properties.MouseWheelDelta);
         };

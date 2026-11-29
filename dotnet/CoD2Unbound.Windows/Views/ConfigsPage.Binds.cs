@@ -312,9 +312,11 @@ public sealed partial class ConfigsPage
                 BindStatus(InfoBarSeverity.Warning, "", $"{name} can’t be used by the game.");
                 return true;
             }
+            StartupTrace.Mark($"bind slot captured key={key.Value.Spelling}");
             End();
             _ = DispatcherQueue.TryEnqueue(async () => await shell.RunAsync(async () =>
             {
+                StartupTrace.Mark("bind slot applying capture");
                 try { await change(key.Value); }
                 catch (ConfigChainException error) { BindStatus(InfoBarSeverity.Warning, "", error.Message); }
                 catch (ConfigBindingException error) { BindStatus(InfoBarSeverity.Warning, "", error.Message); }
