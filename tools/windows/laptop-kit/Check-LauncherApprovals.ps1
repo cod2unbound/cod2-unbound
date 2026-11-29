@@ -31,6 +31,21 @@ function Select-KitApprovalFile([IntPtr]$Owner, [string]$Path) {
     Wait-KitCondition { [KitDesktop]::GetForegroundWindow() -eq $Owner } 8 'the file picker to finish' | Out-Null
 }
 
+function Open-KitHostingRoomMenu([IntPtr]$Window, [string]$Name) {
+    $row = Wait-KitCondition {
+        if (Find-KitHostedServer $Name) {
+            Get-KitControls $Window $Name -Name | Where-Object {
+                $_.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem
+            } | Select-Object -First 1
+        }
+    } 8 'the saved Hosting list item'
+    $row.SetFocus()
+    Wait-KitCondition {
+        [KitDesktop]::GetForegroundWindow() -eq $Window -and $row.Current.HasKeyboardFocus
+    } 4 'keyboard focus on the saved Hosting row' | Out-Null
+    [KitDesktop]::Chord(16,121)
+}
+
 function Invoke-KitHeldApprovals {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
@@ -176,16 +191,14 @@ function Invoke-KitHeldApprovals {
                 }
                 'hosting-save' { $witness = { Find-KitHostedServer 'Approval Kit Room' } }
                 'hosting-delete' {
-                    (Find-KitControl $window 'Approval Kit Room' -Name).SetFocus()
-                    [KitDesktop]::Chord(16,121)
+                    Open-KitHostingRoomMenu $window 'Approval Kit Room'
                     Invoke-KitControl $window ('Delete Server' + [char]0x2026) -Name
                     Invoke-KitControl $window 'Delete' -Name
                     $witness = { !(Find-KitHostedServer 'Approval Kit Room') }
                 }
                 'hosting-export' {
                     $destination = New-Folder (Join-Path $folder 'export')
-                    (Find-KitControl $window 'Approval Kit Room' -Name).SetFocus()
-                    [KitDesktop]::Chord(16,121)
+                    Open-KitHostingRoomMenu $window 'Approval Kit Room'
                     Invoke-KitControl $window 'HostingRowExport'
                     $dialog = Wait-KitCondition { Find-KitHostingExportDialog $window } 8 'Hosting export options'
                     Invoke-KitControl $dialog 'PrimaryButton'

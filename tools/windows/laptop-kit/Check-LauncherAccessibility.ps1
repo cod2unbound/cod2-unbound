@@ -36,10 +36,22 @@ function Invoke-KitSettingsTooltip {
                 $x = [int]($box.Left + 48)
                 $y = [int]($box.Top + $box.Height / 2)
                 [KitDesktop]::PointAtNavigation($window,[int]($away.Left + 48),[int]($away.Top + $away.Height / 2))
-                Start-Sleep -Milliseconds 450
-                [KitDesktop]::PointAtNavigation($window,$x,$y)
-                [KitDesktop]::Move(1,0)
+                Start-Sleep -Milliseconds 300
+                # Cross the top edge with injected movement. A one-pixel nudge
+                # from inside the row can round to zero at the current pointer speed.
+                [KitDesktop]::PointAtNavigation($window,$x,[int]$box.Top - 10)
+                Start-Sleep -Milliseconds 200
+                $approach = [Windows.Forms.Cursor]::Position
+                for ($attempt = 0; $attempt -lt 5; $attempt++) {
+                    $positionAtHover = [Windows.Forms.Cursor]::Position
+                    if ($positionAtHover.Y -ge $box.Top -and $positionAtHover.Y -lt $box.Bottom) { break }
+                    [KitDesktop]::Move(0,$y - $positionAtHover.Y)
+                    Start-Sleep -Milliseconds 100
+                }
                 $positionAtHover = [Windows.Forms.Cursor]::Position
+                if ($approach.Y -ge $box.Top -or $positionAtHover.Y -lt $box.Top -or $positionAtHover.Y -ge $box.Bottom) {
+                    throw 'The injected pointer did not cross into the Settings row.'
+                }
                 $hit = [Windows.Automation.AutomationElement]::FromPoint(
                     [Windows.Point]::new($positionAtHover.X,$positionAtHover.Y))
                 $walker = [Windows.Automation.TreeWalker]::RawViewWalker
@@ -71,10 +83,10 @@ function Invoke-KitSettingsTooltip {
     if ($failures) { throw ($failures -join ' ') }
 }
 
-function Get-KitKeyboardScope($Peer, [string]$Kind) {
+function Get-KitKeyboardScope($Peer, [string]$Kind, [string]$Title) {
     $walker = [Windows.Automation.TreeWalker]::RawViewWalker
-    for ($item = $Peer; $item; $item = $walker.GetParent($item)) {
-        if ($Kind -eq 'sheet' -and ($item.Current.ClassName -eq 'ContentDialog' -or $item.Current.LocalizedControlType -eq 'dialog')) {
+    for ($item = $Peer; $item -and $item.Current.ProcessId -eq $Peer.Current.ProcessId; $item = $walker.GetParent($item)) {
+        if ($Kind -eq 'sheet' -and $Title -and $item.Current.Name -like $Title) {
             return $item
         }
         if ($Kind -eq 'menu' -and $item.Current.ControlType -eq [Windows.Automation.ControlType]::Menu) {
@@ -84,19 +96,31 @@ function Get-KitKeyboardScope($Peer, [string]$Kind) {
 }
 
 function Trace-KitSurfaceKeys([IntPtr]$Window, [uint32]$ProcessId, [string]$Name, [string]$Kind,
-        $Witness, [string]$Folder, [string[]]$FirstStops) {
+        $Witness, [string]$Folder, [string[]]$FirstStops, [string]$Title) {
     if ([KitDesktop]::GetForegroundWindow() -ne $Window) { throw "The $Name owner is not in front." }
-    $scope = Get-KitKeyboardScope $Witness $Kind
-    if (!$scope) { throw "UI Automation did not expose the $Name container." }
+    $scope = Get-KitKeyboardScope $Witness $Kind $Title
+    if (!$scope) {
+        $walker = [Windows.Automation.TreeWalker]::RawViewWalker
+        for ($peer = $Witness; $peer -and $peer.Current.ProcessId -eq $ProcessId; $peer = $walker.GetParent($peer)) {
+            "$($peer.Current.ClassName) $($peer.Current.AutomationId) $($peer.Current.Name)" |
+                Add-Content -LiteralPath (Join-Path $Folder 'witness-ancestry.txt')
+        }
+        throw "UI Automation did not expose the $Name container."
+    }
     $scopeId = $scope.GetRuntimeId() -join ','
     $key = if ($Kind -eq 'menu') { 40 } else { 9 }
     $visited = [Collections.Generic.HashSet[string]]::new()
     $element = [Windows.Automation.AutomationElement]
+    Wait-KitCondition {
+        $focus = $element::FocusedElement
+        $parent = Get-KitKeyboardScope $focus $Kind $Title
+        $parent -and ($parent.GetRuntimeId() -join ',') -eq $scopeId
+    } 3 "keyboard focus to enter $Name" | Out-Null
     # Read actual initial focus, then walk until the first repeated stop.
     for ($i = 0; $i -lt 40; $i++) {
         if ([KitDesktop]::GetForegroundWindow() -ne $Window) { throw "The $Name owner lost foreground." }
         $focus = $element::FocusedElement
-        $parent = Get-KitKeyboardScope $focus $Kind
+        $parent = Get-KitKeyboardScope $focus $Kind $Title
         if (!$parent -or ($parent.GetRuntimeId() -join ',') -ne $scopeId) {
             throw "Keyboard focus left $Name at stop $i."
         }
@@ -134,7 +158,7 @@ function Trace-KitSurfaceKeys([IntPtr]$Window, [uint32]$ProcessId, [string]$Name
 }
 
 function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
-        [ValidateSet('system','dark','light')][string]$Appearance = 'dark') {
+        [ValidateSet('system','dark','light')][string]$Appearance = 'dark', [string[]]$Surfaces) {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $source = $LauncherHome
@@ -143,35 +167,45 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
     $ellipsis = [char]0x2026
     $cases = @(
         @{Id='help-menu'; Kind='menu'; Peer='Open Help'; Open={ [KitDesktop]::Tap(112) }},
-        @{Id='shortcuts'; Peer='Done'; Enter=$true; Open={ [KitDesktop]::Chord(17,191) }},
-        @{Id='connect'; Peer='AddressBox'; ById=$true; First=@('Server address','Server password','Add to favorites'); Open={
+        @{Id='shortcuts'; Title='Keyboard shortcuts'; Peer='Done'; Enter=$true; Open={ [KitDesktop]::Chord(17,191) }},
+        @{Id='connect'; Title='Connect to an address'; Peer='AddressBox'; ById=$true; First=@('Server address','Server password','Add to favorites'); Open={
             Invoke-KitControl $window 'ServersItem'
             Wait-KitCondition { Find-KitControl $window 'SearchBox' } 8 'the Servers page' | Out-Null
             Open-KitConnect $window
         }},
-        @{Id='help-report'; Peer='ProblemReportCopyDetails'; ById=$true; Open={
+        @{Id='help-report'; Title='Report a problem'; Peer='ProblemReportCopyDetails'; ById=$true; Open={
             [KitDesktop]::Tap(112)
-            $report = Wait-KitCondition { Find-KitControl $window "Report a Problem$ellipsis" -Name } 8 'the problem report menu item'
-            $report.SetFocus()
+            Wait-KitCondition { Find-KitControl $window "Report a Problem$ellipsis" -Name } 8 'the problem report menu item' | Out-Null
+            Wait-KitCondition {
+                if ([KitDesktop]::GetForegroundWindow() -ne $window) { throw 'The Help menu lost foreground.' }
+                if ([Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq "Report a Problem$ellipsis") {
+                    return $true
+                }
+                [KitDesktop]::Tap(40)
+            } 5 'arrow focus on the problem report menu item' | Out-Null
             [KitDesktop]::Tap(13)
         }},
-        @{Id='settings-report'; Peer='ProblemReportCopyDetails'; ById=$true; Open={
+        @{Id='settings-report'; Title='Report a problem'; Peer='ProblemReportCopyDetails'; ById=$true; Open={
             $owner = Open-KitSettings $window
             Invoke-KitControl (Find-KitControl $owner 'Panes') 'About' -Name
             Invoke-KitControl $owner 'SettingsReportProblem'
         }},
-        @{Id='acknowledgements'; Peer='Done'; Open={
+        @{Id='acknowledgements'; Title='Acknowledgements'; Peer='Done'; Open={
             $owner = Open-KitSettings $window
             Invoke-KitControl (Find-KitControl $owner 'Panes') 'About' -Name
             Invoke-KitControl $owner 'SettingsAcknowledgements'
         }},
-        @{Id='settings-reset'; Peer='Reset Settings'; Open={
+        @{Id='settings-reset'; Title='Reset launcher settings?'; Peer='Reset Settings'; Open={
             $owner = Open-KitSettings $window
             Invoke-KitControl (Find-KitControl $owner 'Panes') 'Advanced' -Name
             Invoke-KitControl $owner "Reset Settings$ellipsis" -Name -AllowOffscreen
         }},
-        @{Id='release-notes'; Peer='Done'; Open={
-            (Open-KitJump $window 'release notes' 'Release Notes').Invoke()
+        @{Id='release-notes'; Title='What*s new in *'; Peer='Done'; Open={
+            $news = Wait-KitCondition {
+                foreach ($id in 'SeeAllNews','NewsChip') { if (Find-KitControl $window $id) { return $id } }
+            } 8 'the Home news action'
+            Invoke-KitControl $window $news
+            Invoke-KitControl $window 'Release Notes' -Name
         }},
         @{Id='server-menu'; Kind='menu'; Peer='Refresh This Server'; Open={
             Invoke-KitControl $window 'ServersItem'
@@ -193,16 +227,16 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
             Open-KitApprovalConfigs $window
             Invoke-KitControl $window 'Add a config' -Name
         }},
-        @{Id='import-link'; Peer='Config link'; Open={
+        @{Id='import-link'; Title='Add a config from a link'; Peer='Config link'; Open={
             Open-KitApprovalConfigs $window
             Invoke-KitControl $window 'Add a config' -Name
             Invoke-KitControl $window "From a Link or GitHub$ellipsis" -Name
         }},
-        @{Id='loadout-new'; Peer='Loadout name'; Open={
+        @{Id='loadout-new'; Title='New loadout'; Peer='Loadout name'; Open={
             Open-KitApprovalConfigs $window
             Invoke-KitControl $window 'New loadout' -Name
         }},
-        @{Id='loadout-rename'; Peer='Loadout name'; Open={
+        @{Id='loadout-rename'; Title='Rename *'; Peer='Loadout name'; Open={
             Open-KitApprovalConfigs $window
             (Find-KitControl $window 'ConfigsLoadout-kit').SetFocus()
             [KitDesktop]::Tap(113)
@@ -212,13 +246,13 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
             (Find-KitControl $window 'ConfigsLoadout-kit').SetFocus()
             [KitDesktop]::Chord(16,121)
         }},
-        @{Id='share'; Peer='ShareCreditName'; ById=$true; Open={
+        @{Id='share'; Title='Share * with other players'; Peer='ShareCreditName'; ById=$true; Open={
             Open-KitApprovalConfigs $window
             (Find-KitControl $window 'ConfigsLoadout-kit').SetFocus()
             [KitDesktop]::Chord(16,121)
             Invoke-KitControl $window 'ShareSetupInMore'
         }},
-        @{Id='expert-discard'; Peer='Discard Edits'; Open={
+        @{Id='expert-discard'; Title='Apply your text edits?'; Peer='Discard Edits'; Open={
             Open-KitApprovalConfigs $window
             $edit = Open-KitExpertText $window
             $edit.SetFocus()
@@ -233,23 +267,20 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
             Invoke-KitControl $window 'HostingEmptyNewServer'
             Set-KitEdit $window 'HostingServerName' 'Keyboard Kit Room'
             Invoke-KitControl $window 'Save server' -Name -AllowOffscreen
-            $row = Wait-KitCondition { Find-KitControl $window 'Keyboard Kit Room' -Name } 8 'the saved Hosting room'
-            $row.SetFocus()
-            [KitDesktop]::Chord(16,121)
+            Open-KitHostingRoomMenu $window 'Keyboard Kit Room'
         }},
-        @{Id='hosting-export'; Peer='HostingExportPasswords'; ById=$true; Open={
+        @{Id='hosting-export'; Title='Export * for another PC'; Peer='HostingExportPasswords'; ById=$true; Open={
             Invoke-KitControl $window 'ServersItem'
             Invoke-KitControl $window 'HostingTab'
             Invoke-KitControl $window 'HostingEmptyNewServer'
             Set-KitEdit $window 'HostingServerName' 'Keyboard Kit Room'
             Invoke-KitControl $window 'Save server' -Name -AllowOffscreen
-            $row = Wait-KitCondition { Find-KitControl $window 'Keyboard Kit Room' -Name } 8 'the saved Hosting room'
-            $row.SetFocus()
-            [KitDesktop]::Chord(16,121)
+            Open-KitHostingRoomMenu $window 'Keyboard Kit Room'
             Invoke-KitControl $window 'HostingRowExport'
         }}
     )
     foreach ($case in $cases) {
+        if ($Surfaces -and $case.Id -notin $Surfaces) { continue }
         $folder = New-Folder (Join-Path $Results $case.Id)
         $LauncherHome = New-KitLauncherTestHome $source (New-Folder (Join-Path $Private $case.Id))
         Set-KitLauncherProfile 'original' 'dx9'
@@ -268,7 +299,7 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
                 Find-KitControl $owner $case.Peer -Name:(!$case.ById) -AllowOffscreen
             } 8 "the $($case.Id) witness"
             $kind = if ($case.Kind) { $case.Kind } else { 'sheet' }
-            Trace-KitSurfaceKeys $owner $run.Process.Id $case.Id $kind $peer $folder $case.First
+            Trace-KitSurfaceKeys $owner $run.Process.Id $case.Id $kind $peer $folder $case.First $case.Title
             [KitDesktop]::Tap(27)
             Wait-KitCondition { !(Find-KitControl $owner $case.Peer -Name:(!$case.ById)) } 8 "Escape to dismiss $($case.Id)" | Out-Null
             'Escape dismissed the surface.' | Set-Content -LiteralPath (Join-Path $folder 'keys.txt')
