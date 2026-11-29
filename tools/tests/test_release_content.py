@@ -63,6 +63,17 @@ class ReleaseContentTests(unittest.TestCase):
             self.check("other.dll", candidate, "cd-key", "--rules", str(custom))
             self.check("vendor.dll", candidate + b"\x00AB12CD34EF56GH78ABCE", "cd-key", "--rules", str(custom))
 
+    def test_fixture_preview_key_is_blocked_in_public_builds(self):
+        candidate = b"AB12CD34EF56GH78ABCD"
+        with tempfile.TemporaryDirectory() as temp:
+            rules = json.loads((GATE.parent / "release-content-rules.json").read_text())
+            rules["fixture_key_sha256"]["preview.dll"] = [hashlib.sha256(candidate).hexdigest()]
+            custom = Path(temp) / "rules.json"
+            custom.write_text(json.dumps(rules))
+            self.check("preview.dll", candidate, "cd-key", "--rules", str(custom))
+            self.check("preview.dll", candidate, None, "--rules", str(custom), "--fixture")
+            self.check("other.dll", candidate, "cd-key", "--rules", str(custom), "--fixture")
+
     def test_checks_nested_archives(self):
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as nested:
