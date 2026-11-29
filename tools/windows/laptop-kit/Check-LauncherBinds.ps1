@@ -73,10 +73,48 @@ function Test-KitBindPointer([IntPtr]$Window, [string]$Config, [string]$Evidence
     $failures
 }
 
+function Test-KitBindWhileChecking([string]$Exe, [string]$SourceHome) {
+    $folder = New-Folder (Join-Path $Private 'bind-during-check')
+    $evidence = New-Folder (Join-Path $Results 'bind-during-check')
+    $LauncherHome = New-KitLauncherTestHome $SourceHome $folder
+    Set-KitLauncherProfile 'original' 'dx9'
+    $config = Join-Path $LauncherHome 'main\players\kit\config_mp.cfg'
+    $feed = Start-KitCloseFeed $folder $evidence (Get-KitUpdateTrust).Setup 'NoticeGate'
+    $run = $null
+    try {
+        $settings = Get-KitLauncherSettings
+        $settings.COD2_UNBOUND_TEST_UPDATE_ORIGIN = $feed.Origin
+        $run = Start-KitDesktopLauncher $Exe 'dark' $settings
+        $window = Get-KitLauncherWindow $run.Process
+        Wait-KitHome $window
+        Focus-KitPictureWindow $window $run.Process.Id
+        $modes = Open-KitBinds $window
+        Invoke-KitControl $modes 'List' -Name
+        Wait-KitCondition { Test-Path -LiteralPath "$($feed.Gate).request" } 18 'the held automatic check' | Out-Null
+        $slot = Select-KitBindSlot $window 'Melee attack' 'primary'
+        $rect = $slot.Current.BoundingRectangle
+        [KitDesktop]::SendBindPointer($window,[int]($rect.Left + $rect.Width / 2),
+            [int]($rect.Top + $rect.Height / 2),'MOUSE3')
+        Wait-KitCondition {
+            Select-String -LiteralPath $run.LauncherTrace -SimpleMatch 'bind slot captured key=mouse3' -Quiet
+        } 5 'the captured middle button' | Out-Null
+        $binding = '^bind\s+MOUSE3\s+"\+melee"\s*$'
+        if (Select-String -LiteralPath $config -Pattern $binding -Quiet) { throw 'The check was not holding the edit.' }
+        [IO.File]::WriteAllText($feed.Gate,'continue')
+        Wait-KitCondition { Select-String -LiteralPath $config -Pattern $binding -Quiet } 8 'the queued middle-button bind' | Out-Null
+        'The middle button was captured during the held check and saved after it finished.' |
+            Set-Content -LiteralPath (Join-Path $evidence 'result.txt')
+    } finally {
+        try { if ($run) { Stop-KitLauncher $run $evidence -RequireCleanExit } }
+        finally { Stop-KitCloseFeed $feed }
+    }
+}
+
 function Invoke-KitBindInputs {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
+    $sourceHome = $LauncherHome
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Set-KitLauncherProfile 'original' 'dx9'
     $config = Join-Path $LauncherHome 'main\players\kit\config_mp.cfg'
@@ -129,4 +167,5 @@ function Invoke-KitBindInputs {
         } finally { Stop-KitLauncher $run $evidence -RequireCleanExit }
     }
     if ($mouseFailure) { throw ($mouseFailure -join ' ') }
+    Test-KitBindWhileChecking $exe $sourceHome
 }

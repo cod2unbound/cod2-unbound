@@ -328,11 +328,13 @@ public sealed partial class ConfigsPage
             End();
             _ = DispatcherQueue.TryEnqueue(async () => await shell.RunAsync(async () =>
             {
+                if (!IsLoaded)
+                    return;
                 StartupTrace.Mark("bind slot applying capture");
                 try { await change(key.Value); }
                 catch (ConfigChainException error) { BindStatus(InfoBarSeverity.Warning, "", error.Message); }
                 catch (ConfigBindingException error) { BindStatus(InfoBarSeverity.Warning, "", error.Message); }
-            }));
+            }, waitForBusyCommand: true));
             return true;
         }
 
