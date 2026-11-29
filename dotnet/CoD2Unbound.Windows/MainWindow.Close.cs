@@ -24,7 +24,8 @@ public sealed partial class MainWindow
             return;
 
         var settings = settingsWindow;
-        var mainSheet = SheetPresentation.ActiveSheet(DialogRoot);
+        var mainRoot = Root.XamlRoot;
+        var mainSheet = SheetPresentation.ActiveSheet(mainRoot);
         var settingsSheet = SheetPresentation.ActiveSheet(settings?.DialogRoot);
         StartupTrace.Mark($"launcher close requested busy={busy} settings={settings is not null}");
         if ((settingsSheet ?? mainSheet) is ProblemReportDialog report)
@@ -38,7 +39,7 @@ public sealed partial class MainWindow
             if (commandOwnsReport)
                 return;
         }
-        else if (KeepCloseModalOpen(this, DialogRoot) ||
+        else if (KeepCloseModalOpen(this, mainRoot) ||
             settings is not null && KeepCloseModalOpen(settings, settings.DialogRoot))
             return;
         if (updateRequest is not null && session.Updates.State.IsBusy)

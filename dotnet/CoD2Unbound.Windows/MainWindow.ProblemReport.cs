@@ -26,24 +26,27 @@ public sealed partial class MainWindow
 
     private async void OnReportProblem(object sender, RoutedEventArgs args) => await RunAsync(() => ShowProblemReportAsync());
 
-    internal async Task ShowProblemReportAsync(XamlRoot? settingsRoot = null)
+    internal async Task ShowProblemReportAsync(XamlRoot? ownerRoot = null)
     {
+        ownerRoot ??= DialogRoot;
+        var settings = settingsWindow;
+        bool fromSettings = ReferenceEquals(settings?.DialogRoot, ownerRoot);
         ReportCopied.IsOpen = ReportWarning.IsOpen = false;
         var report = await session.ReadProblemReportAsync();
         (ProblemLogFile? Game, ProblemLogFile? Server) logs = default;
         try { logs = await session.FindProblemLogsAsync(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
 
-        if (settingsRoot is not null)
+        if (fromSettings)
         {
-            if (settingsWindow is not { } settings || !ReferenceEquals(settingsRoot, settings.DialogRoot))
+            if (settings is null || !ReferenceEquals(settingsWindow, settings))
                 return;
             settings.Show(null);
         }
-        StartupTrace.Mark($"problem report owner={(settingsRoot is null ? "main" : "settings")}");
+        StartupTrace.Mark($"problem report owner={(fromSettings ? "settings" : "main")}");
         var dialog = new ProblemReportDialog(report, logs.Game is not null, logs.Server is not null)
         {
-            XamlRoot = settingsRoot ?? DialogRoot, RequestedTheme = DialogTheme
+            XamlRoot = ownerRoot, RequestedTheme = DialogTheme
         };
         if (await ShowShellSheetAsync(dialog) != ContentDialogResult.Primary)
             return;

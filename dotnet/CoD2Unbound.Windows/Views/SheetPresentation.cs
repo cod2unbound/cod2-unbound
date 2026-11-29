@@ -40,8 +40,8 @@ internal static class SheetPresentation
             dialog.Resources.Remove("ContentDialogSmokeFill");
             dialog.Resources.Remove("SystemControlPageBackgroundMediumAltMediumBrush");
         }
-        var root = dialog.XamlRoot ?? throw new InvalidOperationException("Set the sheet's window before showing it.");
-        ActiveSheets.Add(root, dialog);
+        var xamlRoot = dialog.XamlRoot ?? throw new InvalidOperationException("Set the sheet's window before showing it.");
+        ActiveSheets.Add(xamlRoot, dialog);
         string kind = dialog.GetType().Name;
         StartupTrace.Mark($"sheet showing kind={kind}");
         try
@@ -50,7 +50,7 @@ internal static class SheetPresentation
             StartupTrace.Mark($"sheet finished kind={kind} result={result}");
             return result;
         }
-        finally { ActiveSheets.Remove(root); }
+        finally { ActiveSheets.Remove(xamlRoot); }
     }
 
     internal static void FitSheetBody(this ContentDialog dialog, FrameworkElement body)
