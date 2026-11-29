@@ -20,6 +20,9 @@ assert engine['CoD2AutomaticShaderSetup'] is False
 assert not {'CFBundleURLTypes', 'CFBundleDocumentTypes', 'UTImportedTypeDeclarations'} & set(engine)
 assert 'CoD2GameDirectory' not in info
 for contents, plist in [(app / 'Contents', info), (game / 'Contents', engine)]:
+    assert plist.get('NSLocalNetworkUsageDescription') == (
+        'CoD2 Unbound uses your local network to find and join games and let other players join games you host.'
+    ), contents
     assert plist['LSMinimumSystemVersion'] == '26.0', plist['LSMinimumSystemVersion']
     assert plist['CFBundleIconFile'] == 'CoD2 Unbound', plist.get('CFBundleIconFile')
     assert (contents / 'Resources/CoD2 Unbound.icns').is_file()
