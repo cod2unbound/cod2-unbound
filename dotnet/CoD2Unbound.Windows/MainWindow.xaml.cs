@@ -22,6 +22,8 @@ public sealed partial class MainWindow : Window
     private readonly bool useCustomTitleBar;
     private bool busy;
     private TaskCompletionSource? busyCommandFinished;
+    private Func<Task>? pendingNavigation;
+    private bool dispatchingNavigation;
     private bool loaded;
     private double sizedAtScale;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer gameWatcher;
@@ -235,39 +237,76 @@ public sealed partial class MainWindow : Window
     private async void OnNavigation(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (ReferenceEquals(args.InvokedItemContainer, HomeItem))
-            await RunAsync(() => NavigateAsync(LauncherPlace.Home));
+            await RequestPageAsync(LauncherPlace.Home);
         else if (ReferenceEquals(args.InvokedItemContainer, ServersItem))
-            await RunAsync(() => NavigateAsync(LauncherPlace.Servers));
+            await RequestPageAsync(LauncherPlace.Servers);
         else if (ReferenceEquals(args.InvokedItemContainer, LibraryItem))
-            await RunAsync(() => NavigateAsync(LauncherPlace.Library));
+            await RequestPageAsync(LauncherPlace.Library);
         else if (ReferenceEquals(args.InvokedItemContainer, ConfigsItem))
-            await RunAsync(() => NavigateAsync(LauncherPlace.Configs));
+            await RequestPageAsync(LauncherPlace.Configs);
         else if (ReferenceEquals(args.InvokedItemContainer, SettingsItem))
             OpenSettingsWindow(null);
         else if (args.InvokedItemContainer?.Tag is string address)
             await OpenServersAsync(ServerScope.Favorites, address);
     }
 
-    internal Task OpenServersAsync(ServerScope scope, string? address = null) =>
-        RunAsync(() => NavigateAsync(LauncherPlace.Servers, scope, address));
+    private Task RequestPageAsync(LauncherPlace place, ServerScope? scope = null, string? address = null)
+    {
+        StartupTrace.Mark($"page requested {place} busy={busy}");
+        return RequestNavigationAsync(() => NavigateAsync(place, scope, address));
+    }
 
-    internal Task OpenCheckupAsync() => RunAsync(async () =>
+    // An in-flight command owns its current page. Keep the latest requested destination
+    // until the command releases the shell, including any action for that destination.
+    private async Task RequestNavigationAsync(Func<Task> navigate)
+    {
+        if (closing || flushedForClose || windowsSessionEnding)
+            return;
+        pendingNavigation = navigate;
+        if (dispatchingNavigation)
+            return;
+
+        dispatchingNavigation = true;
+        try
+        {
+            while (pendingNavigation is not null && !closing && !flushedForClose && !windowsSessionEnding)
+                await RunAsync(async () =>
+                {
+                    var next = pendingNavigation;
+                    pendingNavigation = null;
+                    if (next is not null && !flushedForClose && !windowsSessionEnding)
+                        await next();
+                }, waitForBusyCommand: true);
+        }
+        finally
+        {
+            pendingNavigation = null;
+            dispatchingNavigation = false;
+        }
+    }
+
+    internal Task OpenServersAsync(ServerScope scope, string? address = null) =>
+        RequestPageAsync(LauncherPlace.Servers, scope, address);
+
+    internal Task OpenCheckupAsync() => RequestNavigationAsync(async () =>
     {
         await NavigateAsync(LauncherPlace.Configs);
         if (ContentFrame.Content is ConfigsPage configs)
             configs.OpenCheckup();
     });
 
-    internal async Task OpenResolutionAsync()
+    internal Task OpenResolutionAsync() => RequestNavigationAsync(async () =>
     {
-        await OpenConfigsFromSettingsAsync();
+        BringMainWindowForward();
+        await NavigateAsync(LauncherPlace.Configs);
         if (ContentFrame.Content is ConfigsPage configs)
             configs.OpenResolution();
-    }
+    });
 
     internal async Task NavigateAsync(LauncherPlace place, ServerScope? scope = null, string? address = null,
         bool refreshServers = true, LauncherPlace cancelSetupTo = LauncherPlace.GameDataSettings)
     {
+        StartupTrace.Mark($"page opening {place}");
         CloseJumpTo(restoreFocus: false);
         if (place is LauncherPlace.Settings or LauncherPlace.GameDataSettings or LauncherPlace.UpdateSettings)
         {

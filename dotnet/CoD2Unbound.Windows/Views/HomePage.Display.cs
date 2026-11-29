@@ -161,7 +161,7 @@ public sealed partial class HomePage
         await shell.NavigateAsync(LauncherPlace.Settings);
     });
 
-    private async void OnResolutionChip(object sender, RoutedEventArgs args) => await shell.RunAsync(shell.OpenResolutionAsync);
+    private async void OnResolutionChip(object sender, RoutedEventArgs args) => await shell.OpenResolutionAsync();
 
     private async void OnDataChip(object sender, RoutedEventArgs args) =>
         await shell.RunAsync(() => shell.OpenSetupAgainAsync(LauncherPlace.Home));

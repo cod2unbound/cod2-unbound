@@ -53,10 +53,10 @@ public sealed partial class MainWindow
         return Task.CompletedTask;
     }
 
-    internal Task OpenConfigsFromSettingsAsync()
+    internal Task OpenConfigsFromSettingsAsync() => RequestNavigationAsync(() =>
     {
         StartupTrace.Mark("main activation requested reason=settings-configs");
         BringMainWindowForward();
         return NavigateAsync(LauncherPlace.Configs);
-    }
+    });
 }

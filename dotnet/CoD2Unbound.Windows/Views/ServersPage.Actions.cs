@@ -260,13 +260,20 @@ public sealed partial class ServersPage
     {
         if (refreshing is not null)
             return;
+        StartupTrace.Mark("server row refresh started");
         var found = await session.RefreshServerAsync(row.Server.Address);
+#if UPDATE_FIXTURES
+        // Keep the one-second input trial inside the busy interval even when both UDP timeouts finish on schedule.
+        if (Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_NAVIGATION_HOLD") == "1")
+            await Task.Delay(TimeSpan.FromMilliseconds(250));
+#endif
         Render();
         if (found is not null)
             shell.RefreshFavorites();
         RefreshStatus.Text = found is null
             ? $"{row.Name} didn’t answer. It may be offline or busy."
             : $"{QuakeColors.Plain(found.Name)} answered. {found.PlayerCount} of {found.MaxPlayers} players, {found.Ping} ms.";
+        StartupTrace.Mark("server row refresh finished");
     });
 
     private Task LaunchRowAsync(ServerRow row, string? id = null) => shell.RunAsync(async () =>

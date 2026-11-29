@@ -13,7 +13,7 @@ public sealed partial class MainWindow
     internal WindowsMediaShare LibraryShare =>
         mediaShare ??= new(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
-    internal Task OpenLibraryCheckupAsync(MatchSummary match) => RunAsync(async () =>
+    internal Task OpenLibraryCheckupAsync(MatchSummary match) => RequestNavigationAsync(async () =>
     {
         await NavigateAsync(LauncherPlace.Configs);
         if (ContentFrame.Content is ConfigsPage configs)

@@ -63,7 +63,7 @@ public sealed partial class MainWindow
                     OnFullScreen(sender, args);
                 else if (shortcut.Command == ShellCommand.Find)
                     args.Handled = FocusPageSearch();
-                else if (DeferHomeShortcut(shortcut.Command))
+                else if (ShortcutPage(shortcut.Command) is null && DeferHomeShortcut(shortcut.Command))
                     args.Handled = true;
                 else if (scopeToOwner || CanRunShellCommand(shortcut.Command))
                 {
@@ -121,13 +121,23 @@ public sealed partial class MainWindow
     private GameServer? LastJumpServer => session.Library.Recent.FirstOrDefault() is { } address
         ? session.ServerForAddress(address) : null;
 
+    private static LauncherPlace? ShortcutPage(ShellCommand command) => command switch
+    {
+        ShellCommand.Home => LauncherPlace.Home,
+        ShellCommand.Servers => LauncherPlace.Servers,
+        ShellCommand.Library => LauncherPlace.Library,
+        ShellCommand.Configs => LauncherPlace.Configs,
+        _ => null
+    };
+
     private bool CanRunShellCommand(ShellCommand command)
     {
         if (command == ShellCommand.Help)
             return initialized && jumpEnabled && !busy && !closing;
         if (!initialized || !jumpEnabled || closing)
             return false;
-        if (busy && command is not (ShellCommand.Jump or ShellCommand.ReturnToGame) &&
+        if (busy && ShortcutPage(command) is null &&
+            command is not (ShellCommand.Jump or ShellCommand.ReturnToGame or ShellCommand.Settings or ShellCommand.ToggleSidebar) &&
             (command != ShellCommand.RefreshServers || ContentFrame.Content is not ServersPage { IsRefreshing: true }))
             return false;
         var configs = ContentFrame.Content as ConfigsPage;
@@ -155,7 +165,7 @@ public sealed partial class MainWindow
 
     private bool FocusPageSearch()
     {
-        if (!initialized || busy || closing)
+        if (!initialized || closing)
             return false;
         return ContentFrame.Content switch
         {
@@ -206,6 +216,11 @@ public sealed partial class MainWindow
     {
         if (!CanRunShellCommand(command))
             return;
+        if (ShortcutPage(command) is { } place)
+        {
+            await RequestPageAsync(place);
+            return;
+        }
         if (command == ShellCommand.ReturnToGame)
         {
             ReturnToGame();
@@ -260,10 +275,6 @@ public sealed partial class MainWindow
         {
             switch (command)
             {
-                case ShellCommand.Home: await NavigateAsync(LauncherPlace.Home); break;
-                case ShellCommand.Servers: await NavigateAsync(LauncherPlace.Servers); break;
-                case ShellCommand.Library: await NavigateAsync(LauncherPlace.Library); break;
-                case ShellCommand.Configs: await NavigateAsync(LauncherPlace.Configs); break;
                 case ShellCommand.Launch:
                 case ShellCommand.OpenGameMenu:
                     await LaunchFromShellAsync(useServer: command == ShellCommand.Launch);
