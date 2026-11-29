@@ -182,7 +182,7 @@ function Request-KitLauncherClose([Diagnostics.Process]$Process, [string]$Trace)
     if ($Process.HasExited) { return }
     $previous = if ($Trace -and [IO.File]::Exists($Trace)) { [IO.File]::ReadAllLines($Trace).Length } else { 0 }
     [void]$Process.CloseMainWindow()
-    if (-not $Trace -or $Process.WaitForExit(1000) -or -not [IO.File]::Exists($Trace)) { return }
+    if (-not $Trace -or $Process.WaitForExit(750) -or -not [IO.File]::Exists($Trace)) { return }
 
     # A normal cleanup request can arrive while an action finishes or while the
     # sheet the test just answered is still closing. Retry only with a fresh,
