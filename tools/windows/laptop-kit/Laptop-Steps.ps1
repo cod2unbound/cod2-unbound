@@ -196,6 +196,11 @@ $Steps = @(
             Invoke-TestKey 'verify'
         }
     }
+    if (Test-KitOfflineArmRehearsal) {
+        Add-KitStep 'firewall-staged-warmup' 'Warm up the portable clients and servers' {
+            Invoke-KitRehearsalFirewallWarmup (Join-Path $Kit 'portable')
+        }
+    }
     foreach ($edition in 'original','cod2x') {
         $name = Get-EditionName $edition
         Add-KitStep "server-$edition" "$name server and saved Toujane match" {
@@ -203,6 +208,7 @@ $Steps = @(
             Stop-KitIfNoGame
             $extracted = Expand-ServerPackage
             try {
+                if (Test-KitOfflineArmRehearsal) { Invoke-KitRehearsalBind $extracted $step.Edition -Server }
                 Invoke-ServerCheck $step.Edition $GamePath $extracted 'server'
                 Wait-KitCooling
                 Invoke-Replay $step.Edition $GamePath 'standing' 'mp_toujane' 'dm' 12345 600 2 (Join-Path $Kit 'replays\standing\usercmds.txt') ''

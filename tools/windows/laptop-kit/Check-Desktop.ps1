@@ -24,6 +24,11 @@ function Wait-KitCondition([scriptblock]$Condition, [int]$Seconds, [string]$Desc
     throw "Timed out waiting for $Description."
 }
 
+function Test-KitOfflineArmRehearsal {
+    $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -and $env:COD2_KIT_ARM_REHEARSAL -eq '1' -and
+        $env:COD2_KIT_ONLINE -ne '1'
+}
+
 function Wait-KitSecurity([scriptblock]$OnManagedFirewall) {
     if (-not ('KitDesktop' -as [type])) { return }
     $prompt = [KitDesktop]::SecurityPrompt()
@@ -37,7 +42,7 @@ function Wait-KitSecurity([scriptblock]$OnManagedFirewall) {
     $attention = Join-Path $Results 'attention.txt'
     $instruction | Set-Content -LiteralPath $attention -Encoding UTF8
     Write-Host $instruction
-    $managed = $prompt -eq 'windows-security' -and $OnManagedFirewall -and $env:COD2_KIT_ARM_REHEARSAL -eq '1'
+    $managed = $prompt -eq 'windows-security' -and $OnManagedFirewall -and (Test-KitOfflineArmRehearsal)
     if ($managed) {
         'Windows Security appeared. The scratch policy will dismiss it when the rehearsal process exits.' |
             Set-Content -LiteralPath $attention -Encoding UTF8
@@ -60,9 +65,67 @@ function Wait-KitSecurity([scriptblock]$OnManagedFirewall) {
     throw 'Windows is still waiting for a person at the laptop. See attention.txt.'
 }
 
+function Invoke-KitRehearsalBind([string]$BinaryRoot, [string]$Edition, [switch]$Server) {
+    if (!(Test-KitOfflineArmRehearsal)) { throw 'This warm-up is for the offline ARM rehearsal.' }
+    Assert-Offline
+    Stop-KitIfNoGame
+    Initialize-KitDesktop
+    # Establish that the desktop is clear before starting the one process we own.
+    Wait-KitSecurity
+
+    $role = if ($Server) { 'server' } else { 'client' }
+    $entry = New-RunContext "firewall-$Edition-$role"
+    $exe = Get-Binary $Edition -Server:$Server -Root $BinaryRoot
+    $port = 29789
+    $arguments = (Get-EngineArgs $entry.Folder $GamePath -Address '0.0.0.0' -Port $port) + ' +set net_noudp 0'
+    $arguments += if ($Server) { ' +set dedicated 1 +map mp_toujane' }
+        else { ' +set r_fullscreen 0 +set r_mode 800x600 +set com_introPlayed 1' }
+    $run = Start-KitProcess $exe $arguments $entry.Folder -NoWindow:$Server
+    $ownedPid = $run.Process.Id
+    $stop = {
+        if (!$run.Process.HasExited) { $run.Process.Kill() }
+        if (!$run.Process.WaitForExit(8000)) { throw 'The rehearsal engine did not exit.' }
+    }
+    $promptCleared = $false
+    $sawBind = $false
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(45)
+        do {
+            if (Wait-KitSecurity $stop) { $promptCleared = $true; break }
+            if ($run.Process.HasExited) { throw "The $Edition $role exited during its firewall warm-up." }
+            if (!$sawBind) {
+                $listing = & "$env:SystemRoot\System32\netstat.exe" -ano -p udp
+                $sawBind = [bool]($listing -match "^\s*UDP\s+0\.0\.0\.0:${port}\s+\S+\s+$ownedPid\s*$")
+                if ($sawBind) { $deadline = [DateTime]::UtcNow.AddSeconds(8) }
+            }
+            Start-Sleep -Milliseconds 400
+        } while ([DateTime]::UtcNow -lt $deadline)
+    } finally {
+        try { & $stop }
+        finally { Complete-KitProcess $run $entry.Evidence 8 | Out-Null }
+    }
+    # Check once more in case the prompt appeared as the warm-up ended.
+    if (!$promptCleared -and (Wait-KitSecurity {})) { $promptCleared = $true }
+    if (!$sawBind -and !$promptCleared) { throw "The $Edition $role did not open its rehearsal UDP socket." }
+    $witness = if ($promptCleared) { 'Windows Security cleared after the rehearsal process exited.' }
+        else { 'Wildcard UDP bind observed; process exited.' }
+    $witness | Set-Content -LiteralPath (Join-Path $entry.Evidence 'warmup.txt') -Encoding UTF8
+}
+
+function Invoke-KitRehearsalFirewallWarmup([string]$BinaryRoot) {
+    foreach ($edition in 'original','cod2x') {
+        Invoke-KitRehearsalBind $BinaryRoot $edition -Server
+        Invoke-KitRehearsalBind $BinaryRoot $edition
+    }
+}
+
 function Invoke-KitFirewallWarmup {
     Stop-KitIfNoGame
     Stop-KitIfMissing $InstallMarker 'The kit has no installation to run.'
+    if (Test-KitOfflineArmRehearsal) {
+        Invoke-KitRehearsalFirewallWarmup $InstallRoot
+        return
+    }
     Initialize-KitDesktop
     Wait-KitSecurity
     $entry = New-RunContext 'firewall-first-server'
