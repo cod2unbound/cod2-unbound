@@ -13,7 +13,7 @@ X86 = "i686-w64-mingw32"
 
 class FetchCurlTests(unittest.TestCase):
     def setUp(self):
-        self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.cache = self.scratch / "custom cache"
         self.cache.mkdir()
         self.unrelated = self.cache / "keep-me"
@@ -25,7 +25,12 @@ class FetchCurlTests(unittest.TestCase):
             touch "$3"
         """)
         self.stub("sha256sum", "cat >/dev/null")
-        self.stub("tar", "true")
+        self.stub("tar", """
+            archive=${2##*/}
+            source="$4/${archive%.tar.gz}"
+            mkdir -p "$source"
+            printf 'fixture licence\n' > "$source/COPYING"
+        """)
         self.stub("cmake", """
             case "$1" in
                 -E)
@@ -75,6 +80,7 @@ class FetchCurlTests(unittest.TestCase):
         self.assertEqual(x64.parent, self.cache)
         self.assertTrue(x64.name.endswith(X64))
         self.assertTrue((x64 / "install/lib/libcurl.a").is_file())
+        self.assertEqual((x64 / "COPYING").read_text(), "fixture licence\n")
         markers = list(x64.glob(".complete-*"))
         self.assertEqual(len(markers), 1)
         self.assertIn(markers[0].name.removeprefix(".complete-"), x64.name)
