@@ -21,7 +21,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message',
-         'connect', 'commands', 'format_text', 'format_compat']
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -200,6 +200,10 @@ if selected('connect'):
 if selected('commands'):
     results.append(compile_and_run('commands', '', ['src/PC/game_mp/g_cmds_mp.c']))
 
+if selected('menu_source'):
+    results.append(compile_and_run('menu_source', '', ['src/PC/botlib/l_precomp.c', 'src/PC/botlib/l_script.c',
+                                                        'src/PC/botlib/l_memory.c']))
+
 if selected('format_text'):
     if args.baseline:
         print('SKIP format_text: use format_calls.py for the pre-fix source check')
@@ -215,6 +219,7 @@ if selected('format_text'):
         max_clients = re.search(r'GCMDS_MAX_CLIENTS\s*=\s*\d+', active(scoreboard))[0]
         generated += f'enum {{ {max_clients} }};\n'
         generated += function(scoreboard, 'DeathmatchScoreboardMessage')
+        generated += function('src/PC/ui_mp/ui_shared_mp.c', 'Script_GameTypeMenuName')
         results.append(compile_and_run('format_text', generated))
 
 if selected('format_compat'):

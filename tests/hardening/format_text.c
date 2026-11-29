@@ -175,12 +175,25 @@ static void check_scoreboard(void)
     assert(*end == '\0');
 }
 
+static void check_game_type_menu_names(void)
+{
+    /* Stock menus name a menu per game type with one "%s". */
+    assert(strcmp(Script_GameTypeMenuName("settings_%s", "tdm"), "settings_tdm") == 0);
+    assert(strcmp(Script_GameTypeMenuName("plain", "tdm"), "plain") == 0);
+    assert(strcmp(Script_GameTypeMenuName("100%%_%s", "sd"), "100%_sd") == 0);
+    /* Any other directive is part of the name, never formatting. */
+    static const char *const literal[] = {"a%n%n", "%s_%s", "%x%s", "%", "%d"};
+    for (size_t i = 0; i < sizeof(literal) / sizeof(literal[0]); ++i)
+        assert(Script_GameTypeMenuName(literal[i], "tdm") == literal[i]);
+}
+
 int main(void)
 {
     check_table_lines();
     check_localized_messages();
     check_localization_developer_error();
     check_scoreboard();
-    puts("format text: line advancement, translated arguments, clipped text, and complete score rows pass");
+    check_game_type_menu_names();
+    puts("format text: line advancement, translated arguments, clipped text, complete score rows and menu names pass");
     return 0;
 }

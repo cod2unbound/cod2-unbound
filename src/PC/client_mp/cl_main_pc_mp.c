@@ -703,7 +703,9 @@ void CL_GlobalServers_f(void)
     to.type = (netadrtype_t)(4);
     to.port = (unsigned short)0xe650;
 
-    sprintf(command, (const char *)"getservers %s", Cmd_Argv(2));
+    /* Leave room for the " demo" suffix written below. */
+    enum { GLOBALSERVERS_TEXT = sizeof(command) - sizeof(" demo") };
+    Com_sprintf(command, GLOBALSERVERS_TEXT, (const char *)"getservers %s", Cmd_Argv(2));
 
     buffptr = command + strlen(command);
 
@@ -711,7 +713,8 @@ void CL_GlobalServers_f(void)
     if (count > 3) {
 
         for (i = 3; i != count; i++) {
-            buffptr += sprintf(buffptr, (const char *)" %s", Cmd_Argv(i));
+            Com_sprintf(buffptr, (int)(command + GLOBALSERVERS_TEXT - buffptr), (const char *)" %s", Cmd_Argv(i));
+            buffptr += strlen(buffptr);
         }
     }
 

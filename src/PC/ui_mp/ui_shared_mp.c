@@ -1502,6 +1502,9 @@ void Item_Text_Wrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *color)
     const char *lineStart = textPtr;
     while (p && p[0] != '\0') {
         int lineLen = (int)(p - lineStart);
+        /* A line too long for the buffer is drawn cut to it. */
+        if (lineLen >= (int)sizeof(buff))
+            lineLen = (int)sizeof(buff) - 1;
         strncpy(buff, lineStart, lineLen + 1);
         buff[lineLen] = '\0';
 
@@ -2314,13 +2317,32 @@ void Script_Orbit(displayContextDef_t *dc, itemDef_t *item, const char **args)
     Menu_OrbitItemByName(item->parent, name, x, y, cx, cy, time);
 }
 
+/* Menu text names a menu with one "%s" for the game type. Text with any other
+   directive is used as the menu name itself, never as formatting. */
+static const char *Script_GameTypeMenuName(const char *name, const char *gameType)
+{
+    int conversions = 0;
+
+    for (const char *c = name; *c; ++c) {
+        if (*c != '%')
+            continue;
+        if (c[1] == '%') {
+            ++c;
+            continue;
+        }
+        if (c[1] != 's' || ++conversions > 1)
+            return name;
+    }
+    return va(name, gameType);
+}
+
 void Script_CloseForGameType(displayContextDef_t *dc, itemDef_t *item, const char **args)
 {
     char name[0x400];
     (void)item;
     if (!String_Parse(args, name, 0x400))
         return;
-    const char *p = va(name, Dvar_GetString(item->dvar));
+    const char *p = Script_GameTypeMenuName(name, Dvar_GetString(item->dvar));
     Menus_CloseByName_core(dc, p);
 }
 
@@ -2433,7 +2455,7 @@ void Script_OpenForGameType(displayContextDef_t *dc, itemDef_t *item, const char
     char name[0x400];
     if (!String_Parse(args, name, 0x400))
         return;
-    const char *p = va(name, Dvar_GetString(item->dvar));
+    const char *p = Script_GameTypeMenuName(name, Dvar_GetString(item->dvar));
     Menus_OpenByName(dc, p);
 }
 

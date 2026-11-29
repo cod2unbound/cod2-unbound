@@ -433,14 +433,20 @@ qboolean FS_iwIwd(char *iwd, char *base)
         return 0;
     }
 
-    strcpy(szFile, iwd);
+    /* Server-supplied names can be long; a prefix this long never names
+       the base folder's localized files. */
+    if ((size_t)(p - iwd) + 10 >= sizeof(szFile)) {
+        return 0;
+    }
+
+    I_strncpyz(szFile, iwd, sizeof(szFile));
     szFile[(p - iwd) + 10] = '\0';
 
     if (FS_FilenameCompare(szFile, va("%s/localized_", base)) != 0) {
         return 0;
     }
 
-    strcpy(szFile, p + 10);
+    I_strncpyz(szFile, p + 10, sizeof(szFile));
     I_strlwr(szFile);
 
     for (i = 0; i < 25; i++) {

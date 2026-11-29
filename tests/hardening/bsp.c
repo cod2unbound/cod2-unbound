@@ -5,6 +5,7 @@
 #include "common_types.h"
 #include <limits.h>
 #include <setjmp.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -17,6 +18,8 @@ static int fileSize;
 static jmp_buf onDrop;
 static int dropped;
 static int failures;
+static const char *dropFormat;
+static const char *dropName;
 
 #define CHECK(expr)                                                        \
     do {                                                                   \
@@ -64,7 +67,15 @@ unsigned int Com_BlockChecksum(const void *buffer, int length)
 
 void Com_Error(int code, const char *fmt, ...)
 {
-    (void)fmt;
+    va_list args;
+
+    dropFormat = fmt;
+    dropName = NULL;
+    if (strstr(fmt, "%s")) {
+        va_start(args, fmt);
+        dropName = va_arg(args, const char *);
+        va_end(args);
+    }
     CHECK(code == ERR_DROP);
     dropped = 1;
     longjmp(onDrop, 1);
@@ -77,12 +88,17 @@ char *va(const char *fmt, ...)
 }
 
 /* Loads the current file; returns 1 when the loader refused it. */
-static int load(void)
+static int load_named(const char *name)
 {
     dropped = 0;
     if (setjmp(onDrop) == 0)
-        Com_LoadBsp("maps/mp/test.d3dbsp");
+        Com_LoadBsp(name);
     return dropped;
+}
+
+static int load(void)
+{
+    return load_named("maps/mp/test.d3dbsp");
 }
 
 enum { SYNTH_SIZE = (int)sizeof(dheader_t) + 64 };
@@ -169,6 +185,26 @@ static void test_synthetic(void)
     expect_refused(37, 16, SYNTH_SIZE);
     expect_refused(37, 16, -4);
     expect_refused(37, -16, 64);
+
+    /* A refused map's name, which a server chooses, is shown as text and is
+       never read as formatting directives. */
+    {
+        static const char name[] = "maps/mp/100%n%s%x.d3dbsp";
+        reset_synth();
+        header()->version = 5;
+        CHECK(load_named(name));
+        CHECK(dropFormat && strchr(dropFormat, '%') && !strstr(dropFormat, "100%"));
+        CHECK(dropName == name);
+        CHECK(Com_GetBsp(NULL, NULL) == NULL);
+        Com_CleanupBsp();
+
+        /* A file too short to hold the header is refused the same way. */
+        reset_synth();
+        fileSize = 100;
+        CHECK(load());
+        CHECK(Com_GetBsp(NULL, NULL) == NULL);
+        Com_CleanupBsp();
+    }
 }
 
 static int test_map(const char *path)

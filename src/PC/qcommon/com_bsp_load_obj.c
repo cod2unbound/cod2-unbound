@@ -41,9 +41,9 @@ void Com_LoadBsp(const char *filename)
     comBspFileSize = FS_FOpenFileRead(filename, &h, 0);
     if (!h) {
 #if defined(COD2_X64)
-        Com_Error(1, va("EXE_ERR_COULDNT_LOAD\x15%s", filename));
+        Com_Error(1, "EXE_ERR_COULDNT_LOAD\x15%s", filename);
 #else
-        Com_Error(1, va("EXE_ERR_COULDNT_LOAD%s", filename));
+        Com_Error(1, "EXE_ERR_COULDNT_LOAD%s", filename);
 #endif
     }
 
@@ -53,21 +53,24 @@ void Com_LoadBsp(const char *filename)
 
     if (bytesRead != comBspFileSize || (unsigned int)bytesRead <= 0x13f) {
         Z_FreeInternal(comBspGlob);
+        comBspGlob = 0;
 #if defined(COD2_X64)
-        Com_Error(1, va("EXE_ERR_COULDNT_LOAD\x15%s", filename));
+        Com_Error(1, "EXE_ERR_COULDNT_LOAD\x15%s", filename);
 #else
-        Com_Error(1, va("EXE_ERR_COULDNT_LOAD%s", filename));
+        Com_Error(1, "EXE_ERR_COULDNT_LOAD%s", filename);
 #endif
     }
 
     comBspChecksum = Com_BlockChecksum(comBspGlob, comBspFileSize);
 
     if (comBspGlob->ident != 0x50534249 || comBspGlob->version != 4) {
+        /* The error's clean-up frees the map again unless it is cleared. */
         Z_FreeInternal(comBspGlob);
+        comBspGlob = 0;
 #if defined(COD2_X64)
-        Com_Error(1, va("EXE_ERR_WRONG_MAP_VERSION_NUM\x15%s", filename));
+        Com_Error(1, "EXE_ERR_WRONG_MAP_VERSION_NUM\x15%s", filename);
 #else
-        Com_Error(1, va("EXE_ERR_WRONG_MAP_VERSION_NUM%s", filename));
+        Com_Error(1, "EXE_ERR_WRONG_MAP_VERSION_NUM%s", filename);
 #endif
     }
 

@@ -22,14 +22,15 @@ temporary folder outside the repository and loads each through `Com_LoadBsp`.
 | Test | Production code | What it checks |
 | --- | --- | --- |
 | `net_hardening` | `net_hardening.c`, whole file | Download names, referenced IWDs, redirect addresses, the acknowledgement window, password compare, query rate limit. The names that must pass are real IWD, checksum-copy and `.tmp` names. |
-| `bsp` | `com_bsp_load_obj.c`, whole file | Lumps outside the file are refused; an entity lump past the end is cut; every stock map loads unchanged. |
+| `bsp` | `com_bsp_load_obj.c`, whole file | Lumps outside the file are refused; an entity lump past the end is cut; a short or wrong-version map is refused and freed once, with its name passed as text; every stock map loads unchanged. |
 | `mover` | `ScriptMover_TimeToMsec`, `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` | Times under 1 ms; zero-length moves stay finite; ordinary moves give the same values. |
 | `packet` | `sv_main_mp.c`, whole file | Acknowledgements ahead of the server or far off are dropped; real ones pass. |
 | `download` | `SV_WriteDownloadToClient` | Only listed IWDs are opened or redirected; config files, `../`, `_svr_` and stock IWDs are refused. |
 | `client_message` | `sv_client_mp.c`, whole file | A settings update no longer drops the next chat line; the flood window otherwise behaves as before; an active client is not sent the gamestate again. |
 | `connect` | `sv_client_mp.c`, whole file | Reserved slots need a non-empty password; one unfinished connection per internet address. |
 | `commands` | `g_cmds_mp.c`, whole file | `printentities` needs cheats. |
-| `format_text` | String table line reader, `SEH_LocalizeTextMessage`, `DeathmatchScoreboardMessage` | Progress after a clipped line, localized argument order, clipping to output capacity, the developer warnings-as-errors error, and complete scoreboard rows. |
+| `menu_source` | `l_precomp.c`, `l_script.c`, `l_memory.c`, whole files | Menu includes, pasted tokens, long menu names and doubled path separators stay in their buffers; ordinary menus read the same tokens. Set `MENU_DEBUG=1` to see the precompiler's messages. |
+| `format_text` | String table line reader, `SEH_LocalizeTextMessage`, `DeathmatchScoreboardMessage` | Progress after a clipped line, localized argument order, clipping to output capacity, the developer warnings-as-errors error, complete scoreboard rows, and game-type menu names. |
 | `format_compat` | `CStringEdPackage_ReadLine`, `SEH_LocalizeTextMessage`, `UI_ReplaceConversions`, current and at `7cac1520` | Identical output for every stock string-table line and value and for generated messages with one to nine insertions in and out of order. |
 
 `format_compat` needs local Git history containing `7cac1520` (it is skipped

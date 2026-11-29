@@ -117,6 +117,55 @@ class FormatCalls(unittest.TestCase):
         self.assertIn(r'Com_Error(ERR_SERVERDISCONNECT, "\x15%s", msg);', code)
         self.assertIn('Com_Error(ERR_SERVERDISCONNECT, "%s", msg);', code)
 
+    def test_menu_precompiler_bounds_names_and_tokens(self):
+        code = source('botlib/l_precomp.c')
+        self.assertIn('Com_sprintf(path, sizeof(path), "%s%s", source->includepath, token.string);', code)
+        self.assertIn('strncat(path, token.string, sizeof(path) - strlen(path) - 1);', code)
+        self.assertEqual(code.count('sizeof(left->string) - strlen(left->string) - 1);'), 2)
+        self.assertIn('memmove(ptr, ptr + 1, strlen(ptr + 1) + 1);', code)
+        self.assertIn('Com_sprintf(script->filename, sizeof(script->filename), "%s", filename);',
+                      source('botlib/l_script.c'))
+
+    def test_sound_alias_source_names_fit(self):
+        code = source('universal/com_sndalias_load_obj.c')
+        self.assertIn('I_strncpyz(alias->szSourceFile, sourceFile, sizeof(alias->szSourceFile));', code)
+        self.assertIn('I_strncpyz(alias.szSourceFile, sourceFile, sizeof(alias.szSourceFile));', code)
+        self.assertNotRegex(code, r'strcpy\(alias(?:->|\.)szSourceFile')
+
+    def test_names_from_servers_and_files_are_not_formats(self):
+        bsp = source('qcommon/com_bsp_load_obj.c')
+        self.assertNotIn('Com_Error(1, va(', bsp)
+        self.assertEqual(bsp.count('", filename);'), 6)
+        self.assertIn('Com_Printf("LOADING... %s\\n", s);', source('cgame_mp/cg_info_mp.c'))
+        self.assertIn('Com_Error(1, "EXE_UNPURECLIENTDETECTED\\x15\\n%s", impureIwd->iwdFilename);',
+                      source('universal/com_files.c'))
+        self.assertIn('Com_Error(1, (const char *)"EXE_ERR_NOT_FOUND\\x15%s", name);',
+                      source('client_mp/cl_main_mp.c'))
+        ui = source('ui_mp/ui_shared_mp.c')
+        self.assertEqual(ui.count('Script_GameTypeMenuName(name, Dvar_GetString(item->dvar));'), 2)
+        self.assertNotIn('va(name, Dvar_GetString(item->dvar))', ui)
+
+    def test_refused_map_is_not_freed_twice(self):
+        self.assertEqual(source('qcommon/com_bsp_load_obj.c').count(
+            'Z_FreeInternal(comBspGlob);\n        comBspGlob = 0;'), 4)
+
+    def test_server_list_request_fits_its_buffer(self):
+        code = source('client_mp/cl_main_pc_mp.c')
+        self.assertIn('GLOBALSERVERS_TEXT = sizeof(command) - sizeof(" demo")', code)
+        self.assertNotRegex(code, r'\bsprintf\((?:command|buffptr),')
+
+    def test_wrapped_menu_text_line_fits(self):
+        code = source('ui_mp/ui_shared_mp.c')
+        self.assertIn('if (lineLen >= (int)sizeof(buff))', code)
+        self.assertIn('lineLen = (int)sizeof(buff) - 1;', code)
+
+    def test_stock_iwd_check_bounds_server_names(self):
+        code = source('qcommon/files.c')
+        self.assertIn('if ((size_t)(p - iwd) + 10 >= sizeof(szFile)) {', code)
+        self.assertIn('I_strncpyz(szFile, iwd, sizeof(szFile));', code)
+        self.assertIn('I_strncpyz(szFile, p + 10, sizeof(szFile));', code)
+        self.assertNotRegex(code, r'strcpy\(szFile,')
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
