@@ -421,6 +421,8 @@ function Invoke-KitFaults {
         Wait-KitCondition { Test-Path -LiteralPath $shot } 16 'a picture after the freeze' | Out-Null
         "Freeze recovered and wrote a picture in $($clock.ElapsedMilliseconds) ms." |
             Set-Content -LiteralPath (Join-Path $Results 'fault.txt')
+        # Keep the handle open so ExitCode is available after the game exits.
+        $null = $game.Handle
         Send-KitCommand $window '/crash'
         if (-not $game.WaitForExit(18000)) { throw 'The crash command did not end the game within 18 seconds.' }
         "Game exit $($game.ExitCode)" | Add-Content -LiteralPath (Join-Path $Results 'fault.txt')
@@ -429,7 +431,8 @@ function Invoke-KitFaults {
             if ($file.LastWriteTime -ge $since) { Save-Text $file.FullName (Join-Path $Results $file.Name) }
         }
     } finally {
-        Stop-KitOwnedGame $game $window
+        try { Stop-KitOwnedGame $game $window }
+        finally { if ($game) { $game.Dispose() } }
         if ($launcher) { Stop-KitLauncher $launcher $Results }
         if (-not $sink.Process.HasExited) { $sink.Process.Kill() }
         Complete-KitProcess $sink $entry.Evidence 8 | Out-Null
