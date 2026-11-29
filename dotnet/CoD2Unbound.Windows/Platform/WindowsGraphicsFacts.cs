@@ -26,36 +26,50 @@ internal static unsafe class WindowsGraphicsFacts
             var enumerate = (delegate* unmanaged[Stdcall]<nint, uint, uint, Guid*, nint*, int>)
                 Method(factory, EnumAdapterByGpuPreference);
             Guid iid = Adapter1Id;
-            (string? Name, ulong DedicatedBytes, string? Driver)? software = null;
-            for (uint index = 0; ; index++)
+            var selected = SelectAdapter(index =>
             {
+                Guid adapterId = iid;
                 nint adapter;
-                int result = enumerate(factory, index, HighPerformance, &iid, &adapter);
+                int result = enumerate(factory, index, HighPerformance, &adapterId, &adapter);
                 if (result < 0)
-                    return result == AdapterNotFound ? software.GetValueOrDefault() : default;
-                try
-                {
-                    var getDescription = (delegate* unmanaged[Stdcall]<nint, AdapterDescription*, int>)Method(adapter, GetDesc1);
-                    AdapterDescription description;
-                    if (getDescription(adapter, &description) < 0)
-                        continue;
-                    var text = new ReadOnlySpan<char>(description.Name, 128);
-                    int terminator = text.IndexOf('\0');
-                    string? name = terminator < 0 ? null : text[..terminator].ToString();
-                    // Windows can also expose its Basic Render Driver as a display adapter with the software flag clear.
-                    bool isSoftware = (description.Flags & SoftwareAdapter) != 0 ||
-                        name?.Trim() is "Microsoft Basic Render Driver" or "Microsoft Basic Display Adapter";
-                    if (isSoftware && software.HasValue)
-                        continue;
-                    var facts = (name, (ulong)description.DedicatedVideoBytes, ReadDriver(adapter));
-                    if (!isSoftware)
-                        return facts;
-                    software = facts;
-                }
+                    return (result, null);
+                try { return (result, ReadAdapter(adapter)); }
                 finally { Marshal.Release(adapter); }
-            }
+            });
+            return selected is { } facts ? (facts.Name, facts.DedicatedBytes, facts.Driver) : default;
         }
         finally { Marshal.Release(factory); }
+    }
+
+    internal readonly record struct Adapter(string? Name, ulong DedicatedBytes, string? Driver, bool SoftwareFlag);
+
+    internal static Adapter? SelectAdapter(Func<uint, (int Status, Adapter? Adapter)> enumerate)
+    {
+        Adapter? software = null;
+        for (uint index = 0; ; index++)
+        {
+            var (status, adapter) = enumerate(index);
+            if (status < 0)
+                return status == AdapterNotFound ? software : null;
+            if (adapter is not { } facts)
+                continue;
+            // Windows can expose its Basic Render Driver with the software flag clear.
+            if (!facts.SoftwareFlag && facts.Name?.Trim() is not ("Microsoft Basic Render Driver" or "Microsoft Basic Display Adapter"))
+                return facts;
+            software ??= facts;
+        }
+    }
+
+    private static Adapter? ReadAdapter(nint adapter)
+    {
+        var describe = (delegate* unmanaged[Stdcall]<nint, AdapterDescription*, int>)Method(adapter, GetDesc1);
+        AdapterDescription description;
+        if (describe(adapter, &description) < 0)
+            return null;
+        var text = new ReadOnlySpan<char>(description.Name, 128);
+        int end = text.IndexOf('\0');
+        return new(end < 0 ? null : text[..end].ToString(), (ulong)description.DedicatedVideoBytes, ReadDriver(adapter),
+            (description.Flags & SoftwareAdapter) != 0);
     }
 
     internal static string[] AdapterNames()

@@ -86,7 +86,7 @@ function Invoke-KitPrivacyHardware {
             Memory = $facts.memory_gb -eq $baseline.MemoryGB
             Graphics = $null -ne $gpu
             GraphicsMemory = $null -ne $gpu -and $null -ne $gpu.MemoryBytes -and
-                $facts.graphics_memory_gb -eq [math]::Floor($gpu.MemoryBytes / 1GB)
+                $facts.graphics_memory_gb -eq [math]::Round($gpu.MemoryBytes / 1GB, [MidpointRounding]::AwayFromZero)
             GraphicsDriver = $null -ne $gpu -and $facts.graphics_driver -eq $gpu.Driver
         }
         [ordered]@{ Preview=$hardware; Match=$comparison; PropertyNames=@($facts.PSObject.Properties.Name) } |
