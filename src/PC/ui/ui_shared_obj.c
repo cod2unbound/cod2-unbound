@@ -698,7 +698,7 @@ qboolean ItemParse_dvarStrList(const char (*item)[4], int handle)
             }
 
             multiPtr->dvarStr[multiPtr->count] = String_Alloc(token.string);
-#if defined(COD2_APPLE_SDK) && COD2_APPLE_SDK
+#if COD2_APPLE_SDK
             /* Options > Sound > Sound Provider lists three Creative Labs EAX providers. None
                exists on a Mac: the sound layer offers one provider, and choosing another
                snapped back to it after Apply. The row lists what there is. */
