@@ -202,16 +202,17 @@ function Stop-KitCloseFeed($Feed) {
 }
 
 function Assert-KitApprovalCheck($Feed, $Run) {
+    $settled = " $($Run.Process.Id) update operation settled"
     if ($Run.Process.HasExited -or $Feed.Run.Process.HasExited -or
         !(Test-Path -LiteralPath "$($Feed.Gate).request") -or (Test-Path -LiteralPath $Feed.Gate) -or
-        (Select-String -LiteralPath $Run.LauncherTrace -SimpleMatch 'update operation settled' -Quiet)) {
+        (Select-String -LiteralPath $Run.LauncherTrace -SimpleMatch $settled -Quiet)) {
         throw 'The update response was no longer held when checking the approval.'
     }
 }
 
 function Wait-KitApprovalCheck($Feed, $Run, [switch]$Automatic) {
     Wait-KitCondition { Test-Path -LiteralPath "$($Feed.Gate).request" } 18 'the held update response' | Out-Null
-    $started = "update operation started install=False automatic=$($Automatic.IsPresent)"
+    $started = " $($Run.Process.Id) update operation started install=False automatic=$($Automatic.IsPresent)"
     if (!(Select-String -LiteralPath $Run.LauncherTrace -SimpleMatch $started -Quiet)) {
         throw 'The launcher did not start the expected update check.'
     }
