@@ -44,6 +44,8 @@ awk '
     /^struct DepotToolError: / || /^\/\/\/ One run of the download tool/ { copy = 0 }
     copy { print }
 ' "$root/launcher/SteamDownload.swift" > "$scratch/SteamParityReference.swift"
+# The progress rules count the game's archives by name.
+awk '/^enum GameArchives / {copy = 1} copy {print} copy && /^}/ {exit}' "$root/launcher/ModelSetup.swift" >> "$scratch/SteamParityReference.swift"
 # Compile the binding editor rules without its AppKit capture and observation layer.
 {
     printf '%s\n' 'import Foundation'
