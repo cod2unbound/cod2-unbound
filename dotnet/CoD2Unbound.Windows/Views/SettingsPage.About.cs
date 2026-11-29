@@ -108,9 +108,17 @@ public sealed partial class SettingsPage
         }.WithSymbol("SystemPeople", "CoD2 Unbound stands on other people’s work. Select one to read its licence.");
         dialog.Resources["ContentDialogMaxWidth"] = 600d;
         dialog.Resources["ContentDialogMinWidth"] = 600d;
-        var content = new StackPanel { Spacing = 10 };
         var list = new StackPanel { Spacing = 2 };
-        var body = new ContentControl { Content = list, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var body = new ScrollViewer
+        {
+            Content = list,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            MaxHeight = XamlRoot is { } root ? Math.Clamp(root.Size.Height - 270, 160, 460) : 460,
+            // Let the dialog cycle through the contents and the command buttons.
+            IsTabStop = false
+        };
         foreach (var notice in WindowsAcknowledgements.Notices)
         {
             var entry = new Button
@@ -120,11 +128,10 @@ public sealed partial class SettingsPage
                     Fluent("ChevronRight", 16), grouped: true)
             };
             AutomationProperties.SetName(entry, $"{notice.Name}, {notice.Author}, {notice.Licence}. {notice.Role}");
+            entry.GotFocus += (_, _) => Reveal(entry);
             entry.Click += (_, _) => ShowLicence(notice, entry);
             list.Children.Add(entry);
         }
-        content.Children.Add(Body("CoD2 Unbound stands on other people’s work. Select one to read its licence."));
-        content.Children.Add(body);
         dialog.SecondaryButtonClick += async (_, args) =>
         {
             args.Cancel = true;
@@ -137,7 +144,7 @@ public sealed partial class SettingsPage
             await Task.Delay(1800);
             dialog.SecondaryButtonText = "Copy all";
         };
-        dialog.Content = content;
+        dialog.Content = body;
         dialog.Opened += (_, _) =>
         {
             if (list.Children.FirstOrDefault() is Button first)
@@ -149,6 +156,7 @@ public sealed partial class SettingsPage
         {
             var back = new Button { Content = IconLabel("ChevronLeft", "All acknowledgements", 16) };
             AutomationProperties.SetName(back, "All acknowledgements");
+            back.GotFocus += (_, _) => Reveal(back);
             back.Click += (_, _) =>
             {
                 FocusOnLoad(entry);
@@ -166,6 +174,9 @@ public sealed partial class SettingsPage
                 back, label, Caption($"{notice.Author} · {notice.Licence}"), text
             } };
         }
+
+        static void Reveal(Control control) =>
+            control.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
 
         static void FocusOnLoad(Control control)
         {
