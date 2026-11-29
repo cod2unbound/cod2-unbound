@@ -144,7 +144,8 @@ function Invoke-KitSheetDimming {
     if ($failures) { throw ($failures -join ' ') }
 }
 
-function Get-KitTabTrace([IntPtr]$Window, [string]$Page, [int]$Count, $Start, [int]$Owner, [int]$Delay = 140) {
+function Get-KitTabTrace([IntPtr]$Window, [string]$Page, [int]$Count, $Start, [int]$Owner,
+        [int]$Delay = 140, [switch]$UntilWrap) {
     foreach ($attempt in 1..2) {
         Focus-KitPictureWindow $Window $Owner
         $Start.SetFocus()
@@ -158,33 +159,45 @@ function Get-KitTabTrace([IntPtr]$Window, [string]$Page, [int]$Count, $Start, [i
                     Add-Content -LiteralPath (Join-Path $Results 'tab-foreground-loss.txt') -Encoding UTF8
                 break
             }
-            $focus = [Windows.Automation.AutomationElement]::FocusedElement.Current
+            $element = [Windows.Automation.AutomationElement]::FocusedElement
+            if ($UntilWrap) {
+                $identity = $element.GetRuntimeId() -join ','
+                if ($index -eq 0) { $first = $identity }
+                elseif ($identity -eq $first) { return $rows }
+            }
+            $focus = $element.Current
+            $bounds = $focus.BoundingRectangle
             $rows.Add([pscustomobject]@{ Page=$Page; Tab=$index; Name=$focus.Name; Id=$focus.AutomationId
-                Type=$focus.ControlType.ProgrammaticName; Focused=$focus.HasKeyboardFocus })
+                Type=$focus.ControlType.ProgrammaticName; Focused=$focus.HasKeyboardFocus; Offscreen=$focus.IsOffscreen
+                Left=$bounds.Left; Top=$bounds.Top; Width=$bounds.Width; Height=$bounds.Height })
             if ($index -lt $Count) {
                 [KitDesktop]::Tap(9)
                 Start-Sleep -Milliseconds $Delay
             }
         }
-        if ($rows.Count -eq ($Count + 1)) { return $rows }
+        if ($rows.Count -eq ($Count + 1)) {
+            if ($UntilWrap) { throw "The $Page Tab walk did not return to the starting control within $Count stops." }
+            return $rows
+        }
     }
     throw "The $Page window lost foreground in both Tab walks. See tab-foreground-loss.txt."
 }
 
-function Invoke-KitTabNames {
+function Invoke-KitTabNames([int]$Width = 1440, [int]$Height = 900,
+        [ValidateSet('system','dark','light')][string]$Appearance = 'system', [switch]$FocusPictures, [switch]$UntilWrap) {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Set-KitLauncherProfile 'original' 'dx9'
-    $run = Start-KitDesktopLauncher $exe
+    $run = Start-KitDesktopLauncher $exe $Appearance
     $receipt = Join-Path $Results 'tab-names.csv'
     $repeats = Join-Path $Results 'tab-settings-general.csv'
     $unnamed = $false
     try {
         $window = Get-KitLauncherWindow $run.Process
         Wait-KitHome $window
-        [KitDesktop]::SizeSurfaceWindow($window, 1440, 900)
+        [KitDesktop]::SizeSurfaceWindow($window, $Width, $Height)
         $pages = @(
             @{Name='Home'; Item='HomeItem'; Witness='HeroTitle'},
             @{Name='Servers'; Item='ServersItem'; Witness='SearchBox'},
@@ -202,8 +215,10 @@ function Invoke-KitTabNames {
             }
             Wait-KitCondition { Find-KitControl $window $page.Witness -AllowOffscreen } 12 $page.Name | Out-Null
             $start = Wait-KitCondition { Find-KitControl $window 'SettingsItem' } 8 'the Settings sidebar item'
-            $rows = @(Get-KitTabTrace $window $page.Name 12 $start $run.Process.Id)
+            $limit = if ($UntilWrap) { 180 } else { 12 }
+            $rows = @(Get-KitTabTrace $window $page.Name $limit $start $run.Process.Id -UntilWrap:$UntilWrap)
             $rows | Export-Csv -LiteralPath $receipt -Append -NoTypeInformation -Encoding UTF8
+            if ($FocusPictures) { Save-KitWindow $window (Join-Path $Results "focus-$($page.Name).png") }
             if ($rows.Where({ !$_.Name -or !$_.Focused }).Count -or $rows[0].Id -ne 'SettingsItem') { $unnamed = $true }
         }
         $settingsWindow = Open-KitSettings $window
@@ -212,8 +227,10 @@ function Invoke-KitTabNames {
             foreach ($name in 'General','Display','Game Data','Privacy','Updates','Advanced','About') {
                 Invoke-KitControl $selector $name -Name
                 $item = Find-KitControl $selector $name -Name
-                $rows = @(Get-KitTabTrace $settingsWindow "Settings / $name" 10 $item $run.Process.Id)
+                $limit = if ($UntilWrap) { 180 } else { 10 }
+                $rows = @(Get-KitTabTrace $settingsWindow "Settings / $name" $limit $item $run.Process.Id -UntilWrap:$UntilWrap)
                 $rows | Export-Csv -LiteralPath $receipt -Append -NoTypeInformation -Encoding UTF8
+                if ($FocusPictures) { Save-KitWindow $settingsWindow (Join-Path $Results "focus-settings-$name.png") }
                 if ($rows.Where({ !$_.Name -or !$_.Focused }).Count -or $rows[0].Name -ne $name) { $unnamed = $true }
             }
         } finally { [KitDesktop]::CloseOwnedWindow($settingsWindow) }

@@ -77,8 +77,9 @@ try {
             if ($repeats.Count -ne 3) { throw "Expected three $edition $renderer exclusive matches." }
         }
     }
-    foreach ($id in 'launcher-jump-pointer','launcher-jump-pointer-repeat','launcher-queued-navigation','launcher-sheet-dimming','launcher-problem-report',
-        'launcher-tab-names','launcher-bind-chain','launcher-activation-running','launcher-activation-closed',
+    foreach ($id in 'launcher-jump-pointer','launcher-jump-pointer-repeat','launcher-queued-navigation','launcher-sheet-dimming',
+        'launcher-problem-report','launcher-close-dialogs',
+        'launcher-tab-names','launcher-bind-inputs','launcher-bind-chain','launcher-activation-running','launcher-activation-closed',
         'launcher-activation-start','launcher-activation-explorer','launcher-activation-browser','launcher-taskbar-caption',
         'notice-control','launcher-update-notice-foreground','launcher-update-notice-minimized','launcher-update-notice-minimized-foreground','launcher-update-notice-closed',
         'launcher-update-notice-history','harbor-water-original-dx9','harbor-water-original-dx7','harbor-water-cod2x-dx9','harbor-water-cod2x-dx7',
