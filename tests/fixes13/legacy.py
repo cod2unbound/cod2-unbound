@@ -75,9 +75,11 @@ def main():
     for path in sorted(set(paths) | (listed.keys() if upstream_mode else set())):
         if not path.endswith(('.c', '.h', '.inc')):
             continue
+        # export-begin: app
         # The Metal providers and the Direct3D 9 on Metal glue are native-only.
         if path.startswith(('src/Mac/Metal/', 'src/platform/mac_d3d9')):
             continue
+        # export-end
         old = git('show', f'{args.base}:{path}')
         try:
             new = (ROOT / path).read_text()
