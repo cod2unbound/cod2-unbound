@@ -213,7 +213,7 @@ function Assert-KitShellAssociation([string]$Class, [string]$Exe) {
     }
 }
 
-function Get-KitExplorerFolder([string]$Folder) {
+function Get-KitExplorerFolder([string]$Folder, [string]$SelectFile) {
     $shell = New-Object -ComObject Shell.Application
     $windows = $null
     try {
@@ -223,6 +223,16 @@ function Get-KitExplorerFolder([string]$Folder) {
                 $uri = $null
                 if ([Uri]::TryCreate([string]$view.LocationURL,[UriKind]::Absolute,[ref]$uri) -and
                     $uri.IsFile -and $uri.LocalPath.TrimEnd('\') -ieq $Folder) {
+                    if ($SelectFile) {
+                        $document = $view.Document
+                        $item = $document.Folder.ParseName([IO.Path]::GetFileName($SelectFile))
+                        if (!$item -or $item.Path -ine $SelectFile) { return }
+                        # Select, deselect others, ensure visible, and give the item focus.
+                        $document.SelectItem($item, 29)
+                        $selected = $document.SelectedItems()
+                        if ($selected.Count -ne 1 -or $selected.Item(0).Path -ine $SelectFile -or
+                            $document.FocusedItem.Path -ine $SelectFile) { return }
+                    }
                     return [IntPtr][long]$view.HWND
                 }
             } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($view) }
@@ -242,6 +252,11 @@ function Open-KitExplorerSelection([string]$File) {
     $script:KitExplorerWindow = $window
     $script:KitExplorerFolder = $folder
     Focus-KitPictureWindow $window ([KitDesktop]::WindowPid($window))
+    if ([IO.Path]::GetExtension($File) -ieq '.lnk') {
+        Wait-KitCondition { Get-KitExplorerFolder $folder $File } 8 'the exact shortcut selection in Explorer' | Out-Null
+        if ([KitDesktop]::GetForegroundWindow() -ne $window) { throw 'The kit Explorer window lost foreground.' }
+        return $window
+    }
     $fileItem = Wait-KitCondition {
         foreach ($label in $name,([IO.Path]::GetFileNameWithoutExtension($name))) {
             $entry = Find-KitControl $window $label -Name
