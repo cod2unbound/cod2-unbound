@@ -159,6 +159,13 @@ class FormatCalls(unittest.TestCase):
         self.assertIn('if (lineLen >= (int)sizeof(buff))', code)
         self.assertIn('lineLen = (int)sizeof(buff) - 1;', code)
 
+    def test_auto_wrapped_menu_text_stays_in_its_buffer(self):
+        code = source('ui_mp/ui_shared_mp.c')
+        start = code.index('void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *color)\n{')
+        body = code[start:code.index('void Item_Text_Wrapped_Paint', start)]
+        self.assertIn('if (len < (int)sizeof(buff) - 1) {\n            buff[len] = ch;', body)
+        self.assertNotIn('\n        buff[len] = ch;', body)
+
     def test_stock_iwd_check_bounds_server_names(self):
         code = source('qcommon/files.c')
         self.assertIn('if ((size_t)(p - iwd) + 10 >= sizeof(szFile)) {', code)

@@ -1457,8 +1457,11 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *co
             continue;
         }
 
-        buff[len] = ch;
-        len++;
+        /* Text with no break for longer than the buffer is drawn cut to it. */
+        if (len < (int)sizeof(buff) - 1) {
+            buff[len] = ch;
+            len++;
+        }
         p++;
 
         if (len > 0 && buff[len - 1] == '\r')
