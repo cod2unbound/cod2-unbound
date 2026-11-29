@@ -154,8 +154,11 @@ public static class ConfigChecker
         var findings = ImmutableArray.CreateBuilder<ConfigCheckFinding>();
         const string mask = "\"••••••••\"";
         var secrets = new Dictionary<int, ImmutableDictionary<ByteSpan, string>.Builder>();
+        // A plain numeric assignment can be shown with its open quote. When the
+        // unterminated text could contain an opaque script, keep the entire line hidden.
         var maskedLines = candidates.Where(item => item.Command.SplitAtLimit || item.Command.Syntax.Failure is not null ||
-                item.Command.Syntax.Tokens.Any(token => !token.Closed))
+                item.Command.Syntax.Tokens.Any(token => !token.Closed) &&
+                (Assignment(item.Command) is not { } assignment || ConfigRules.Number(assignment.Value) is null))
             .Select(item => LineOf(item.Location.Span.Start)).ToHashSet();
         if (document.IgnoredSuffix is { } suffix && ranges.Count > 0)
             maskedLines.UnionWith(Enumerable.Range(LineOf(suffix.Start), ranges.Count - LineOf(suffix.Start) + 1));

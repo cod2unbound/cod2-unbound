@@ -71,14 +71,25 @@ internal static partial class Program
         Check("optional launcher settings round trip and reset", () =>
         {
             var legacy = GameSettingsJson.Decode("{}"u8.ToArray());
-            Equal(false, legacy.SendUsageData);
+            Equal(UsageConsent.NotAsked, legacy.UsageConsent);
             Equal<WindowsRenderMode?>(null, legacy.WindowsRenderer);
-            var edited = legacy with { SendUsageData = true, WindowsRenderer = WindowsRenderMode.DirectX7 };
+            var edited = legacy.WithUsageConsent(UsageConsent.Yes) with { WindowsRenderer = WindowsRenderMode.DirectX7 };
             var restored = GameSettingsJson.Decode(GameSettingsJson.Encode(edited));
-            Equal(true, restored.SendUsageData);
+            Equal(UsageConsent.Yes, restored.UsageConsent);
             Equal<WindowsRenderMode?>(WindowsRenderMode.DirectX7, restored.WindowsRenderer);
-            Equal(true, restored.Reset(new()).SendUsageData);
+            Equal(UsageConsent.Yes, restored.Reset(new()).UsageConsent);
             Equal<WindowsRenderMode?>(null, restored.Reset(new()).WindowsRenderer);
+        });
+        Check("Windows usage consent migrates without changing the answer", () =>
+        {
+            Equal(UsageConsent.Yes, GameSettingsJson.Decode("""{"sendUsageData":true}"""u8.ToArray()).UsageConsent);
+            Equal(UsageConsent.No, GameSettingsJson.Decode("""{"usageDataAsked":true}"""u8.ToArray()).UsageConsent);
+            Equal(UsageConsent.No, GameSettingsJson.Decode("""{"usageConsent":"no","sendUsageData":true}"""u8.ToArray()).UsageConsent);
+            Equal(UsageConsent.NotAsked, GameSettingsJson.Decode("""{"usageConsent":"future","sendUsageData":true}"""u8.ToArray()).UsageConsent);
+            using var encoded = JsonDocument.Parse(GameSettingsJson.Encode(new GameSettings().WithUsageConsent(UsageConsent.No)));
+            Equal("no", encoded.RootElement.String("usageConsent"));
+            Equal(false, encoded.RootElement.TryGetProperty("sendUsageData", out _));
+            Equal(false, encoded.RootElement.TryGetProperty("usageDataAsked", out _));
         });
         Check("stream archive SHA-256 verification", () =>
         {

@@ -144,6 +144,7 @@
     "sendCoD2xReports" : false,
     "sendCrashReports" : false,
     "sensitivity" : 5,
+    "usageConsent" : "notAsked",
     "volume" : 0.80000000000000004,
     "vsync" : false
   },
@@ -478,6 +479,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : true
       },
@@ -507,6 +509,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       }
@@ -537,6 +540,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       },
@@ -566,6 +570,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       }
@@ -597,6 +602,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : true,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       },
@@ -626,6 +632,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       }
@@ -656,6 +663,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       },
@@ -685,6 +693,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       }
@@ -719,6 +728,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       },
@@ -748,6 +758,7 @@
         "sendCoD2xReports" : false,
         "sendCrashReports" : false,
         "sensitivity" : 5,
+        "usageConsent" : "notAsked",
         "volume" : 0.80000000000000004,
         "vsync" : false
       }
@@ -761,7 +772,7 @@
       "json" : "null"
     }
   ],
-  "swiftRevision" : "c7ee91656e679b86e6e2f17f58f6b641d1b7ba2c",
+  "swiftRevision" : "ed7ffc85e60af60c0486fd2675ac096666b08fa2",
   "tags" : [
     {
       "input" : " Vv0.5.0 \t",

@@ -29,6 +29,16 @@ public static class GameSettingsJson
         T Known<T>(string key, T fallback, Func<string?, T> values) =>
             Read(key, fallback, value => values(value.GetString()), lenient: true);
 
+        // A Windows settings file from before the shared consent field used two flags.
+        UsageConsent usageConsent = root.TryGetProperty("usageConsent", out _)
+            ? Known("usageConsent", defaults.UsageConsent, value => value switch
+            {
+                "yes" => UsageConsent.Yes, "no" => UsageConsent.No, _ => UsageConsent.NotAsked
+            })
+            : Read("sendUsageData", false, value => value.GetBoolean(), lenient: true) ? UsageConsent.Yes
+            : Read("usageDataAsked", false, value => value.GetBoolean(), lenient: true) ? UsageConsent.No
+            : UsageConsent.NotAsked;
+
         return defaults with
         {
             Resolution = Read("resolution", defaults.Resolution, value => value.GetString()!),
@@ -50,8 +60,7 @@ public static class GameSettingsJson
             }, lenient: true),
             SendCrashReports = Read("sendCrashReports", defaults.SendCrashReports, value => value.GetBoolean(), lenient: true),
             SendCoD2xReports = Read("sendCoD2xReports", defaults.SendCoD2xReports, value => value.GetBoolean(), lenient: true),
-            UsageDataAsked = Read("usageDataAsked", false, value => value.GetBoolean(), lenient: true),
-            SendUsageData = Read("sendUsageData", false, value => value.GetBoolean(), lenient: true),
+            UsageConsent = usageConsent,
             WindowsRenderer = Known<WindowsRenderMode?>("windowsRenderer", null, value => value switch
             {
                 "Direct3D9" => WindowsRenderMode.Direct3D9, "DirectX7" => WindowsRenderMode.DirectX7, _ => null

@@ -55,7 +55,7 @@ internal static class ConfigImportScript
         var command = populated[0];
         string name = command.Tokens[0].Text.ToLowerInvariant();
         return name.StartsWith('+') || name.StartsWith('-') ||
-            command.Tokens.Length > 1 && ConfigFetchRequest.CredentialName(name) ||
+            ConfigFetchRequest.CredentialName(name) || name.Contains("login", StringComparison.Ordinal) ||
             command.Kind is ConfigCommandKind.Setting or ConfigCommandKind.Bind or ConfigCommandKind.Exec or ConfigCommandKind.Vstr or
                 ConfigCommandKind.Unbind or ConfigCommandKind.Unbindall ||
             name is "connect" or "reconnect" or "quit" or "rcon" or "openscriptmenu" or "match" or "mr" or "say" or "say_team" or

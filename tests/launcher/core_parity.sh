@@ -11,6 +11,9 @@ esac
 if ! git -C "$root" diff --quiet "$revision" -- launcher \
     src/PC/qcommon/cod2x_url.c src/PC/qcommon/cod2x_url.h \
     src/platform/cod2x_native_setup.h src/platform/cod2x_native_shaders.m \
+    ':(glob)tests/launcher/CoreParity*' tests/launcher/artwork_fixtures.py \
+    tests/launcher/DirectoryFixture.swift tests/launcher/ConfigImportTests.swift tests/launcher/ConfigImportSafetyTests.swift \
+    tests/launcher/ConfigImportSessionTests.swift tests/launcher/ConfigShareTests.swift \
     ':(glob)tests/launcher/fixtures/*.bin' tests/launcher/fixtures/releases.json tests/launcher/fixtures/match-freezes.json \
     tests/launcher/fixtures/match-freeze-legacy.json; then
     echo "Swift sources, resources or input fixtures differ from $revision." >&2
@@ -100,3 +103,22 @@ PYTHON
     "$root/tests/launcher/CoreParityLifecycle.swift" \
     "$scratch/setup.o" "$scratch/shaders.o" "$scratch/url.o" -framework AppKit -lz -o "$scratch/parity"
 "$scratch/parity" "$mode" "$output" "$revision" "$root" "$scratch"
+python3 - "$mode" "$output" "$revision" <<'PYTHON'
+import hashlib
+import sys
+from pathlib import Path
+
+mode, output, revision = sys.argv[1:]
+output = Path(output)
+manifest = output / "swift-reference.sha256"
+rows = [revision]
+rows.extend(
+    f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}"
+    for path in sorted(output.glob("*.json"))
+)
+expected = ("\n".join(rows) + "\n").encode("ascii")
+if mode == "--write":
+    manifest.write_bytes(expected)
+elif manifest.read_bytes() != expected:
+    sys.exit(f"Swift reference digest list differs from {manifest}.")
+PYTHON

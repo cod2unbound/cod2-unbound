@@ -65,6 +65,14 @@ internal static partial class Program
                 Sequence(ConfigDocument.Encode(fixedSource.Replace(unreadable + "\r\n", "", StringComparison.Ordinal)), copy.Bytes);
             }
         });
+        Check("Checker shows an open quote on a numeric setting and masks an unreadable bind", () =>
+        {
+            var input = ImportBytes("seta sensitivity \"5\nbind invalid-key \"password audit-malformed\n");
+            var report = Sync(ConfigChecker.CheckAsync(input, ConfigDialect.Stock, null, catalog, rules));
+            Equal("seta sensitivity \"5", report.Lines[0].Text);
+            Equal("\"••••••••\"", report.Lines[1].Text);
+            Sequence(input, new ConfigCheckCopy(report).Bytes);
+        });
         Check("Checker Fix All keeps custom variables and their vstr binds", () =>
         {
             const string helper = "seta sensitivty \"say ready\"\nseta kit_help \"vstr SENSITIVTY\"\nbind F5 \"vstr kit_help\"\n";

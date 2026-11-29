@@ -359,7 +359,7 @@
       "lines" : [
         "seta snaps 99;set password \"••••••••\"",
         "    // comment",
-        "\"••••••••\""
+        "seta sensitivity \"5"
       ],
       "policy" : null,
       "shown" : [
@@ -373,7 +373,7 @@
         },
         {
           "note" : "Removed",
-          "text" : "\"••••••••\""
+          "text" : "seta sensitivity \"5"
         }
       ]
     },
@@ -395,5 +395,5 @@
       ]
     }
   ],
-  "swiftRevision" : "c7ee91656e679b86e6e2f17f58f6b641d1b7ba2c"
+  "swiftRevision" : "ed7ffc85e60af60c0486fd2675ac096666b08fa2"
 }

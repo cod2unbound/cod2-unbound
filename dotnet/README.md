@@ -56,9 +56,11 @@ Both suites read `tests/launcher/fixtures/core-parity/`. On macOS with Xcode,
 `sh tests/launcher/core_parity.sh --check` recompiles the Swift reference code and
 compares its answers with the checked-in JSON. To refresh expectations after a
 deliberate Swift change, run `sh tests/launcher/core_parity.sh --write` against
-that revision and review the diff before committing. Every fixture records the
-Swift source revision. Binary inputs and outputs use Base64, and config ranges use
-zero-based, half-open byte offsets.
+that revision and review the diff before committing. The generator writes
+`swift-reference.sha256` with the source revision and the SHA-256 of each JSON
+file. The .NET suite checks the full list, file contents and revision before
+reading any expectations. Binary inputs and outputs use Base64, and config ranges
+use zero-based, half-open byte offsets.
 
 ## Windows adapter responsibilities
 

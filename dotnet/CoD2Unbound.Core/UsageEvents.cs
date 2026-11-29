@@ -4,7 +4,12 @@ using System.Text.Json.Serialization;
 
 namespace CoD2Unbound.Core;
 
-public enum UsageConsent { NotAsked, No, Yes }
+public enum UsageConsent
+{
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("notAsked")] NotAsked,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("no")] No,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("yes")] Yes
+}
 public enum UsageSource { Setup, Settings }
 public enum UsagePage
 {

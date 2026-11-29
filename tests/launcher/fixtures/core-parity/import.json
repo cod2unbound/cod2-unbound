@@ -13,6 +13,7 @@
           "reasons" : [
             "credential",
             "hosting",
+            "script",
             "unknownSetting"
           ],
           "start" : 31,
@@ -112,7 +113,7 @@
         "keyRelease" : 1,
         "looseCommand" : 2,
         "macro" : 1,
-        "script" : 1,
+        "script" : 2,
         "sideEffect" : 2,
         "unknownSetting" : 1,
         "unresolvedExec" : 1
@@ -607,7 +608,21 @@
           ],
           "details" : "[Password, key or login hidden]",
           "effects" : [
-
+            {
+              "classification" : 2,
+              "details" : "[Password, key or login hidden]",
+              "location" : {
+                "context" : [
+                  "variable:password"
+                ],
+                "end" : 6,
+                "file" : "config.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+                "credential"
+              ]
+            }
           ],
           "importable" : false,
           "location" : {
@@ -620,7 +635,8 @@
           },
           "reasons" : [
             "credential",
-            "unknownSetting"
+            "unknownSetting",
+            "script"
           ]
         }
       ],
@@ -680,7 +696,21 @@
           ],
           "details" : "[Password, key or login hidden]",
           "effects" : [
-
+            {
+              "classification" : 2,
+              "details" : "[Password, key or login hidden]",
+              "location" : {
+                "context" : [
+                  "variable:cl_cdkey"
+                ],
+                "end" : 6,
+                "file" : "config.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+                "credential"
+              ]
+            }
           ],
           "importable" : false,
           "location" : {
@@ -693,7 +723,8 @@
           },
           "reasons" : [
             "credential",
-            "unknownSetting"
+            "unknownSetting",
+            "script"
           ]
         }
       ],
@@ -717,7 +748,21 @@
           ],
           "details" : "[Password, key or login hidden]",
           "effects" : [
-
+            {
+              "classification" : 2,
+              "details" : "[Password, key or login hidden]",
+              "location" : {
+                "context" : [
+                  "variable:match_login"
+                ],
+                "end" : 6,
+                "file" : "config.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+                "credential"
+              ]
+            }
           ],
           "importable" : false,
           "location" : {
@@ -730,7 +775,8 @@
           },
           "reasons" : [
             "credential",
-            "unknownSetting"
+            "unknownSetting",
+            "script"
           ]
         }
       ],
@@ -7671,5 +7717,5 @@
       ]
     }
   ],
-  "swiftRevision" : "c7ee91656e679b86e6e2f17f58f6b641d1b7ba2c"
+  "swiftRevision" : "ed7ffc85e60af60c0486fd2675ac096666b08fa2"
 }

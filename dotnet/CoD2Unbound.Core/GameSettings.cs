@@ -44,15 +44,10 @@ public sealed partial record GameSettings
     public int RenderScale { get; init; } = 100;
     public bool SendCrashReports { get; init; }
     public bool SendCoD2xReports { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool SendUsageData { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool UsageDataAsked { get; init; }
-    [JsonIgnore]
-    public UsageConsent UsageConsent => SendUsageData ? UsageConsent.Yes : UsageDataAsked ? UsageConsent.No : UsageConsent.NotAsked;
+    public UsageConsent UsageConsent { get; init; }
 
     public GameSettings WithUsageConsent(UsageConsent answer) =>
-        this with { UsageDataAsked = answer != UsageConsent.NotAsked, SendUsageData = answer == UsageConsent.Yes };
+        this with { UsageConsent = answer };
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WindowsRenderMode? WindowsRenderer { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -75,8 +70,7 @@ public sealed partial record GameSettings
         IntroFilmsPlayed = IntroFilmsPlayed,
         LastSettingsPane = LastSettingsPane,
         CrashReportsAsked = CrashReportsAsked,
-        UsageDataAsked = UsageDataAsked,
-        SendUsageData = SendUsageData
+        UsageConsent = UsageConsent
     };
 
     public static FrozenSet<string> MachineDvarNames { get; } = new[]
