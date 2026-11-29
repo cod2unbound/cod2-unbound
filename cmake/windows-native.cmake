@@ -133,7 +133,6 @@ if(NOT WIN_RELEASE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
   message(FATAL_ERROR "RELEASE_VERSION must contain major.minor.patch")
 endif()
 if(NOT COD2_PRODUCT_VERSION)
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
   execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/build-version.py"
     OUTPUT_VARIABLE COD2_PRODUCT_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 endif()

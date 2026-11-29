@@ -667,8 +667,14 @@ internal static partial class Program
                 Equal<string?>(null, WindowsCrashReport.Parse(Bytes(WindowsCrashReport.Example.Replace("End", line + "\nEnd", StringComparison.Ordinal)), ["private"]));
             Equal<string?>(null, WindowsCrashReport.Parse(Bytes("Crash: test\n"), []));
             Equal<string?>(null, WindowsCrashReport.Parse([0xc3, 0xff], []));
+            const string development = "0.5.0+17.g1234abcd";
+            string stamped = WindowsCrashReport.Example.Replace("Fault:", $"Build: {development}\nFault:", StringComparison.Ordinal);
+            Equal(stamped, WindowsCrashReport.Parse(Bytes(stamped), []));
+            Equal<string?>(null, WindowsCrashReport.Parse(Bytes(stamped.Replace(development, "unsafe", StringComparison.Ordinal)), []));
             var envelope = Encoding.UTF8.GetString(CrashReporting.WindowsPreview(
-                new("0.5.0", "Windows", "10.0.26100", "Lenovo ThinkPad T14"), DateTimeOffset.UnixEpoch).AsSpan());
+                new(development, "Windows", "10.0.26100", "Lenovo ThinkPad T14"), DateTimeOffset.UnixEpoch).AsSpan());
+            using var crashEvent = System.Text.Json.JsonDocument.Parse(envelope.Split('\n')[2]);
+            Equal(development, crashEvent.RootElement.GetProperty("release").GetString());
             Equal(true, envelope.Contains(WindowsCrashReport.Example, StringComparison.Ordinal));
             Equal(false, envelope.Contains("windows_arch", StringComparison.Ordinal));
             Equal(false, envelope.Contains("\"dsn\"", StringComparison.Ordinal));

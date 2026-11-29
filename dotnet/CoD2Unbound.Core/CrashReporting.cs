@@ -186,7 +186,7 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
         string engine = windowsEdition is { } edition ? (edition == GameEdition.Cod2x ? "cod2x" : "original") :
             name.StartsWith("cod2x_", StringComparison.Ordinal) ? "cod2x" : "original";
         if (windowsEdition is not null)
-            facts = new(WindowsReleaseAssets.ReportVersion(facts.Release) ?? "unknown", "Windows",
+            facts = new(WindowsCrashReport.Build(redacted) ?? WindowsReleaseAssets.ReportVersion(facts.Release) ?? "unknown", "Windows",
                 UsageFacts.SafeWindows(facts.OsVersion), UsageFacts.SafeModel(facts.Model));
         var tags = new Dictionary<string, string> { ["engine"] = engine, [mac ? "macos" : "windows"] = facts.OsVersion,
             [mac ? "mac_model" : windowsEdition is not null ? "pc_model" : "windows_arch"] = facts.Model };

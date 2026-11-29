@@ -151,6 +151,9 @@ void Win_WriteLauncherCrash(EXCEPTION_POINTERS *exception)
     }
     fprintf(out, "CoD2 Unbound Windows crash 1\nException: 0x%08lX at 0x%llX\n",
         (unsigned long)code, (unsigned long long)pc);
+#if defined(COD2_PRODUCT_VERSION)
+    fputs("Build: " COD2_PRODUCT_VERSION "\n", out);
+#endif
     WriteFrame(out, "Fault", pc, system);
     WriteStack(out, context, system);
     WriteModules(out, system);

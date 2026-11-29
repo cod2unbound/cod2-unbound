@@ -13,6 +13,7 @@ public static partial class WindowsCrashReport
     public const int ReportsPerExit = 10;
     public const int LedgerLimit = 500;
     private const string Header = "CoD2 Unbound Windows crash 1";
+    private const string BuildPrefix = "Build: ";
     public const string Example = Header + "\nException: 0xC0000005 at 0x140001234\nFault: engine.exe+0x1234\n" +
         "Frame: engine.exe+0x1234\nModule: engine.exe 0.5.0.0\nEnd\n";
     private static readonly UTF8Encoding Utf8 = new(false, true);
@@ -29,13 +30,22 @@ public static partial class WindowsCrashReport
         if (CrashReporting.ContainsKey(input))
             return null;
         string[] lines = input.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-        if (lines.Length is < 5 or > 165 || lines[0] != Header || lines[^2] != "End" || lines[^1].Length != 0 ||
-            !ExceptionLine().IsMatch(lines[1]) || !FrameLine().IsMatch(lines[2]) || !lines[2].StartsWith("Fault: ", StringComparison.Ordinal))
+        if (lines.Length is < 5 or > 166 || lines[0] != Header || lines[^2] != "End" || lines[^1].Length != 0 ||
+            !ExceptionLine().IsMatch(lines[1]))
+            return null;
+        int firstFrame = 2;
+        if (lines[firstFrame].StartsWith(BuildPrefix, StringComparison.Ordinal))
+        {
+            if (ParseBuild(lines[firstFrame]) is null)
+                return null;
+            firstFrame++;
+        }
+        if (!FrameLine().IsMatch(lines[firstFrame]) || !lines[firstFrame].StartsWith("Fault: ", StringComparison.Ordinal))
             return null;
 
         string[] names = privateValues.Where(value => !string.IsNullOrWhiteSpace(value)).ToArray();
         bool modules = false;
-        for (int index = 2; index < lines.Length - 2; index++)
+        for (int index = firstFrame; index < lines.Length - 2; index++)
         {
             string line = lines[index];
             if (line.Length > 120) return null;
@@ -44,7 +54,7 @@ public static partial class WindowsCrashReport
                 return null;
             if (line.StartsWith("Module: ", StringComparison.Ordinal))
                 modules = true;
-            else if (index > 2 && (modules || !line.StartsWith("Frame: ", StringComparison.Ordinal)))
+            else if (index > firstFrame && (modules || !line.StartsWith("Frame: ", StringComparison.Ordinal)))
                 return null;
             string module = field.Groups["module"].Value;
             if (names.Any(value => Regex.IsMatch(module, @"(?<![a-z0-9])" + Regex.Escape(value) + @"(?![a-z0-9])",
@@ -55,6 +65,11 @@ public static partial class WindowsCrashReport
     }
 
     internal static string Reason(string safeText) => safeText.Split('\n', 3)[1];
+    internal static string? Build(string safeText) => ParseBuild(safeText.Split('\n', 4)[2]);
+
+    private static string? ParseBuild(string line) =>
+        line.Length <= 80 && line.StartsWith(BuildPrefix, StringComparison.Ordinal)
+            ? WindowsReleaseAssets.ReportVersion(line[BuildPrefix.Length..]) : null;
 
     [GeneratedRegex(@"\Acod2_unbound_crash_[0-9A-F]{16}_[0-9]{1,10}\.txt\z", RegexOptions.CultureInvariant)]
     private static partial Regex FileName();
