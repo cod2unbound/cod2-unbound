@@ -29,7 +29,7 @@ temporary folder outside the repository and loads each through `Com_LoadBsp`.
 | `client_message` | `sv_client_mp.c`, whole file | A settings update no longer drops the next chat line; the flood window otherwise behaves as before; an active client is not sent the gamestate again. |
 | `connect` | `sv_client_mp.c`, whole file | Reserved slots need a non-empty password; one unfinished connection per internet address. |
 | `commands` | `g_cmds_mp.c`, whole file | `printentities` needs cheats. |
-| `format_text` | String table line reader and `SEH_LocalizeTextMessage` | Complete lines and comments, progress after a clipped line, localized argument order, and clipping to the output capacity. |
+| `format_text` | String table line reader, `SEH_LocalizeTextMessage`, `DeathmatchScoreboardMessage` | Progress after a clipped line, localized argument order, clipping to output capacity and complete scoreboard rows. |
 
 `net_hardening` has no baseline run: the functions it tests did not exist
 before the change.

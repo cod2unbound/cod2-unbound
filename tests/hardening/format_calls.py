@@ -41,6 +41,12 @@ class FormatCalls(unittest.TestCase):
         code = source('server_mp/sv_main_mp.c')
         self.assertIn(r'Com_sprintf(response, sizeof(response), "gameCompleteStatus\n%s\n%s"', code)
 
+    def test_scoreboard_reserves_room_for_complete_rows(self):
+        code = source('game_mp/g_cmds_mp.c')
+        self.assertIn('sizeof(response) - 1 - headerLength', code)
+        self.assertIn('if (stringlength + j > rowLimit)', code)
+        self.assertIn('Com_sprintf(response, sizeof(response), "b %i %i %i%s",', code)
+
     def test_fragment_assembly_caps_each_append(self):
         code = source('client_mp/cl_cgame_mp.c')
         self.assertEqual(code.count('I_strncat(bigConfigString, sizeof(bigConfigString), arg2);'), 2)

@@ -207,6 +207,10 @@ if selected('format_text'):
         generated += re.search(r'enum\s*\{\s*STRINGED_LINE_SIZE\s*=\s*[^}]+\};', active(stringed))[0] + '\n'
         generated += ''.join(function(stringed, n) for n in ['SE_CopyLine', 'CStringEdPackage_ReadLine'])
         generated += function(localized, 'SEH_LocalizeTextMessage')
+        scoreboard = 'src/PC/game_mp/g_cmds_mp.c'
+        max_clients = re.search(r'GCMDS_MAX_CLIENTS\s*=\s*\d+', active(scoreboard))[0]
+        generated += f'enum {{ {max_clients} }};\n'
+        generated += function(scoreboard, 'DeathmatchScoreboardMessage')
         results.append(compile_and_run('format_text', generated))
 
 if not all(results):

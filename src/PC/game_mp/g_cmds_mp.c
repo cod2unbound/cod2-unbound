@@ -126,7 +126,8 @@ void DeathmatchScoreboardMessage(gentity_t *ent)
     int j;
     int numSorted;
     int ping;
-    char string[1400];
+    char response[1024];
+    char string[sizeof(response)];
     int stringlength;
 
     string[0] = '\0';
@@ -136,6 +137,11 @@ void DeathmatchScoreboardMessage(gentity_t *ent)
     if (numSorted > GCMDS_MAX_CLIENTS) {
         numSorted = GCMDS_MAX_CLIENTS;
     }
+
+    /* Reserve the widest possible header before adding whole score rows. */
+    int headerLength = Com_sprintf(response, sizeof(response), "b %i %i %i",
+                                   numSorted, lvl->teamScores[TEAM_AXIS], lvl->teamScores[TEAM_ALLIES]);
+    int rowLimit = (int)sizeof(response) - 1 - headerLength;
 
     for (i = 0; i < numSorted; ++i) {
         clientNum = lvl->sortedClients[i];
@@ -153,7 +159,7 @@ void DeathmatchScoreboardMessage(gentity_t *ent)
         }
 
         j = strlen(entry);
-        if (stringlength + j > 1024) {
+        if (stringlength + j > rowLimit) {
             break;
         }
 
@@ -161,9 +167,9 @@ void DeathmatchScoreboardMessage(gentity_t *ent)
         stringlength += j;
     }
 
-    SV_GameSendServerCommand(ent - g_entities, SV_CMD_RELIABLE,
-                             va("%c %i %i %i%s", 98, i, lvl->teamScores[TEAM_AXIS],
-                                lvl->teamScores[TEAM_ALLIES], string));
+    Com_sprintf(response, sizeof(response), "b %i %i %i%s",
+                i, lvl->teamScores[TEAM_AXIS], lvl->teamScores[TEAM_ALLIES], string);
+    SV_GameSendServerCommand(ent - g_entities, SV_CMD_RELIABLE, response);
 }
 
 void Cmd_Score_f(gentity_t *ent)

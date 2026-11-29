@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include <assert.h>
 #include <ctype.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +13,9 @@ static dvar_t translate;
 static const dvar_t *loc_translate = &translate;
 static const dvar_t *loc_warnings;
 static const dvar_t *loc_warningsAsErrors;
+static level_locals_t level;
+static gentity_t g_entities[1];
+static char scoreboardMessage[1024];
 
 static int SEH_IsDigit(int c)
 {
@@ -36,6 +40,18 @@ static void Com_Error(int code, const char *fmt, ...)
 {
     fprintf(stderr, "unexpected error %d: %s\n", code, fmt);
     abort();
+}
+
+static int SV_GetClientPing(int clientNum)
+{
+    return 100 + clientNum;
+}
+
+static void SV_GameSendServerCommand(int clientNum, svscmd_type type, const char *text)
+{
+    assert(clientNum == 0 && type == SV_CMD_RELIABLE);
+    assert(strlen(text) < sizeof(scoreboardMessage));
+    snprintf(scoreboardMessage, sizeof(scoreboardMessage), "%s", text);
 }
 
 #include "format_text_source.h"
@@ -77,10 +93,44 @@ static void check_localized_messages(void)
     assert(memcmp(result, text, strlen(result)) == 0);
 }
 
+static void check_scoreboard(void)
+{
+    static gclient_t clients[GCMDS_MAX_CLIENTS];
+    level.clients = clients;
+    level.numConnectedClients = 2;
+    level.teamScores[TEAM_AXIS] = 4;
+    level.teamScores[TEAM_ALLIES] = 5;
+    for (int i = 0; i < GCMDS_MAX_CLIENTS; ++i) {
+        level.sortedClients[i] = i;
+        clients[i].sess.connected = CON_CONNECTED;
+        clients[i].sess.score = 10 + i;
+    }
+
+    DeathmatchScoreboardMessage(g_entities);
+    assert(strcmp(scoreboardMessage, "b 2 4 5 0 10 100 0 0 1 11 101 0 0") == 0);
+
+    level.numConnectedClients = GCMDS_MAX_CLIENTS;
+    for (int i = 0; i < GCMDS_MAX_CLIENTS; ++i) {
+        clients[i].sess.score = INT_MAX;
+        clients[i].sess.deaths = INT_MAX;
+    }
+    DeathmatchScoreboardMessage(g_entities);
+    char *end;
+    int rowCount = (int)strtol(scoreboardMessage + 1, &end, 10);
+    assert(rowCount > 0 && rowCount < GCMDS_MAX_CLIENTS);
+    for (int i = 0; i < 2 + 5 * rowCount; ++i) {
+        const char *field = end;
+        strtol(field, &end, 10);
+        assert(end != field);
+    }
+    assert(*end == '\0');
+}
+
 int main(void)
 {
     check_table_lines();
     check_localized_messages();
-    puts("format text: line advancement, translated arguments, and clipped text pass");
+    check_scoreboard();
+    puts("format text: line advancement, translated arguments, clipped text, and complete score rows pass");
     return 0;
 }
