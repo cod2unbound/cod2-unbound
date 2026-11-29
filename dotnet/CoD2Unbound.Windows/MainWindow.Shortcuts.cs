@@ -250,6 +250,12 @@ public sealed partial class MainWindow
             ShowHelpMenu();
             return;
         }
+        if (command == ShellCommand.CheckUpdates)
+        {
+            OpenSettingsWindow(SettingsPage.UpdatesPane);
+            await ShowProblemAsync(() => RunUpdateAsync(install: false));
+            return;
+        }
         if (command == ShellCommand.RefreshServers)
         {
             if (ContentFrame.Content is not ServersPage { ShowsServerBrowser: true })
@@ -303,10 +309,6 @@ public sealed partial class MainWindow
                 case ShellCommand.LogsFolder:
                     Directory.CreateDirectory(session.LogsPath);
                     await OpenAsync(session.LogsPath);
-                    break;
-                case ShellCommand.CheckUpdates:
-                    OpenSettingsWindow(SettingsPage.UpdatesPane);
-                    await RunUpdateAsync(install: false);
                     break;
                 case ShellCommand.ShortcutHelp: await KeyboardShortcutsDialog.ShowAsync(this); break;
                 case ShellCommand.ReleaseNotes:

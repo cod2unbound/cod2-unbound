@@ -6,6 +6,51 @@ internal static partial class Program
 {
     private static void ShellCases()
     {
+        Check("An approval waits for the current shell command", () => Verify().GetAwaiter().GetResult());
+        Check("Closing prevents a waiting approval from starting", () => VerifyClose().GetAwaiter().GetResult());
+        Check("A maintenance tick can skip an occupied shell", () => VerifyTick().GetAwaiter().GetResult());
+
+        static async Task Verify()
+        {
+            var gate = new LauncherCommandGate();
+            Equal(true, await gate.EnterAsync(() => false));
+            var first = gate.EnterAsync(() => false);
+            var second = gate.EnterAsync(() => false);
+            Equal(false, first.IsCompleted);
+            Equal(false, second.IsCompleted);
+            gate.Leave();
+            Equal(true, await first.WaitAsync(TimeSpan.FromSeconds(5)));
+            Equal(false, second.IsCompleted);
+            gate.Leave();
+            Equal(true, await second.WaitAsync(TimeSpan.FromSeconds(5)));
+            gate.Leave();
+            Equal(false, gate.IsBusy);
+        }
+
+        static async Task VerifyClose()
+        {
+            var gate = new LauncherCommandGate();
+            bool closing = false;
+            Equal(true, await gate.EnterAsync(() => closing));
+            var approval = gate.EnterAsync(() => closing);
+            Equal(false, approval.IsCompleted);
+            closing = true;
+            gate.Leave();
+            Equal(false, await approval);
+            Equal(false, gate.IsBusy);
+            Equal(true, await gate.EnterAsync(() => false));
+            gate.Leave();
+        }
+
+        static async Task VerifyTick()
+        {
+            var gate = new LauncherCommandGate();
+            Equal(true, await gate.EnterAsync(() => false));
+            Equal(false, await gate.EnterAsync(() => false, waitForBusyCommand: false));
+            Equal(true, gate.IsBusy);
+            gate.Leave();
+        }
+
         Check("Jump groups and ranks titles, console names and maps", () =>
         {
             JumpTarget[] entries =
