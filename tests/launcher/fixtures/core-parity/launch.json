@@ -1072,7 +1072,7 @@
       "chainExists" : false,
       "dataPath" : "/Game data",
       "engine" : "cod2x",
-      "error" : "Advanced options use one “dvar value” per line. Paths, credentials and the renderer’s settings are managed separately.",
+      "error" : "Advanced options use one “dvar value” per line. Paths, passwords and the renderer’s settings are managed separately.",
       "forwarded" : [
 
       ],

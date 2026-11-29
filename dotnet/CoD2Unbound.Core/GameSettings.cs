@@ -123,7 +123,7 @@ public sealed partial record GameSettings
             var pair = AdvancedPair(line);
             if (pair is not { } valid || !AdvancedName().IsMatch(valid.Name) || ReservedAdvancedNames.Contains(valid.Name) ||
                 valid.Name.Contains("password", StringComparison.OrdinalIgnoreCase) || valid.Name.Contains("codkey", StringComparison.OrdinalIgnoreCase))
-                throw new LaunchPlanException("Advanced options use one “dvar value” per line. Paths, credentials and the renderer’s settings are managed separately.");
+                throw new LaunchPlanException("Advanced options use one “dvar value” per line. Paths, passwords and the renderer’s settings are managed separately.");
             if (!SafeValue(valid.Value))
                 throw new LaunchPlanException("Dvar values cannot contain quotes, separators or control characters.");
 
