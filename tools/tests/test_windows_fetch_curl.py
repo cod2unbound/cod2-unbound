@@ -13,7 +13,7 @@ X86 = "i686-w64-mingw32"
 
 class FetchCurlTests(unittest.TestCase):
     def setUp(self):
-        self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.cache = self.scratch / "custom cache"
         self.cache.mkdir()
         self.unrelated = self.cache / "keep-me"
