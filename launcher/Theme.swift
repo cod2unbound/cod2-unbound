@@ -499,6 +499,7 @@ private struct QuietAction: ViewModifier {
     func body(content: Content) -> some View {
         content.buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.link)
             .padding(.horizontal, 6).contentShape(Rectangle())
+            .contentShape(.focusEffect, Capsule())
     }
 }
 

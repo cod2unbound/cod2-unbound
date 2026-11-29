@@ -6,7 +6,7 @@ import AppKit
 // open. The words are in UsageDataQuestion (ModelUsage.swift); every answer goes through the model.
 
 /// Asked once of people set up before Setup had the question (SheetUsageAsk board), the way Send crash
-/// reports? is: Escape is “Don’t Send”, and Return presses nothing because neither answer is the default.
+/// reports? is: Escape is “Don’t Send”, and Return presses nothing. Focus starts on Send Usage Data.
 /// Closed without an answer (the app quit with it open), it is asked again at the next start.
 struct UsageQuestionSheet: View {
     @ObservedObject var model: LauncherModel
@@ -15,7 +15,7 @@ struct UsageQuestionSheet: View {
     var body: some View {
         SheetScaffold(icon: .symbol(UsageDataQuestion.symbol), title: UsageDataQuestion.sheetTitle, message: UsageDataQuestion.sheetDetail,
                       actions: [.cancel(UsageDataQuestion.dontSend) { model.setUsageConsent(send: false, source: .sheet); model.dismissSheet() },
-                                SheetAction(title: UsageDataQuestion.send, role: .primary, returnKey: false) {
+                                SheetAction(title: UsageDataQuestion.send, role: .primary, returnKey: false, initialFocus: true) {
                                     model.setUsageConsent(send: true, source: .sheet); model.dismissSheet()
                                 }]) {
             VStack(alignment: .leading, spacing: 16) {

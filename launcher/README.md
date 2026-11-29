@@ -401,7 +401,7 @@ events from that point and holds delivery until setup ends. The question
 is asked once: as setup's Usage data step (after Crash reports, so setup has eight steps while the
 question is due) or, for someone set up before 0.4.2, as a sheet after the update. Don’t Send is
 remembered; a sheet closed without an answer (the app quit with it open) asks again at the next
-start. Neither answer is the default, so Return presses nothing. See What’s Sent… (from the step,
+start. In the sheet, focus starts on Send Usage Data. Return presses nothing. See What’s Sent… (from the step,
 the sheet and Settings) lists what is recorded in twelve rows and shows one event, a join request from
 the list, through the sender’s own encoder with this Mac’s facts and its install number
 (all zeros before a yes). The heading, rows, JSON example and full privacy notice link

@@ -497,7 +497,7 @@ final class Watchdog: @unchecked Sendable {
                     if let image = captured.window {
                         try? write(image, to: output.appendingPathComponent(name + ".png")); written += 1
                         let items = Array(audit.items.values)
-                        let found = ShapeCheck.findings(items, image: image).map { "\(name): \($0)" }
+                        let found = ShapeCheck.findings(items, image: captured.parentForAudit ?? image).map { "\(name): \($0)" }
                         checked += items.count; findings += found
                         report.append(["screen": name, "items": items.map(ShapeCheck.json), "findings": found])
                     } else { fputs("Capture failed: \(name)\n", stderr) }
@@ -566,33 +566,45 @@ final class Watchdog: @unchecked Sendable {
 
     /// The window, and an attached sheet (the import review) as its own image. A popover the screen
     /// opens is composited over the window.
-    @MainActor static func capture(model: LauncherModel, dark: Bool, fallback: Bool, audit: ShapeAudit, accessibility: Accessibility = .init(), screen: String? = nil) async -> (window: CGImage?, sheet: CGImage?, sheetSize: CGSize?, geometry: [String: Any]) {
+    @MainActor static func capture(model: LauncherModel, dark: Bool, fallback: Bool, audit: ShapeAudit, accessibility: Accessibility = .init(), screen: String? = nil) async -> (window: CGImage?, sheet: CGImage?, sheetSize: CGSize?, parentForAudit: CGImage?, geometry: [String: Any]) {
         let window = await show(model: model, dark: dark, glass: !fallback, audit: audit, accessibility: accessibility, screen: screen)
         await preparePageWindow(window, screen: screen)
-        // Attached sheets have their own image/audit. Every other visible child joins the composite.
+        // A sheet opened over a sheet (See What’s Sent… over Share) is the one in front.
+        let front = window.attachedSheet.map { $0.attachedSheet ?? $0 }
+        // The Settings usage preview also needs a picture of the whole sheet in context.
+        let settingsPreview = screen == "settings-privacy-usage-sent" ? front : nil
+        if let settingsPreview, let display = window.screen?.visibleFrame, settingsPreview.frame.height <= display.height {
+            let sheetFrame = settingsPreview.frame
+            let offset = max(0, display.minY - sheetFrame.minY) + min(0, display.maxY - sheetFrame.maxY)
+            if offset != 0 {
+                window.setFrameOrigin(NSPoint(x: window.frame.minX, y: window.frame.minY + offset))
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+        // Attached sheets have their own image and audit. Visible popovers join the composite.
         var popovers = (window.childWindows ?? []).filter { $0.isVisible && $0 !== window.attachedSheet }
         for child in NSApp.windows where child !== window && child.isVisible && String(describing: type(of: child)).contains("Popover") {
             if !popovers.contains(where: { $0 === child }) { popovers.append(child) }
         }
-        let image = popovers.isEmpty ? WindowCapture.image(of: window) : WindowCapture.image(of: popovers + [window], in: window)
-        // A sheet opened over a sheet (See What’s Sent… over Share) is the one in front, so it is the image.
-        let front = window.attachedSheet.map { $0.attachedSheet ?? $0 }
+        let children = settingsPreview.map { [$0] + popovers } ?? popovers
+        let parent = WindowCapture.image(of: window)
+        let image = children.isEmpty ? parent : WindowCapture.image(of: children + [window], in: window)
         let sheet = front.flatMap { WindowCapture.image(of: $0) }
         let sheetSize = front?.frame.size
-        let parent = WindowCapture.image(of: window)
-        let receipt: [String: Any] = [
+        var receipt: [String: Any] = [
             "parent": WindowCapture.frameJSON(window.frame),
             "parentPixels": [parent?.width ?? 0, parent?.height ?? 0],
-            "children": popovers.map { WindowCapture.frameJSON($0.frame) },
+            "children": children.map { WindowCapture.frameJSON($0.frame) },
             "display": WindowCapture.frameJSON(NSScreen.screens.first?.frame ?? .zero),
-            "capture": WindowCapture.frameJSON(popovers.isEmpty ? window.frame : WindowCapture.bounds(of: popovers, in: window))
+            "capture": WindowCapture.frameJSON(children.isEmpty ? window.frame : WindowCapture.bounds(of: children, in: window))
         ]
+        if let settingsPreview { receipt["sheet"] = WindowCapture.frameJSON(settingsPreview.frame) }
         geometry(window, "capture", image: image)
         if let nested = window.attachedSheet?.attachedSheet { window.attachedSheet?.endSheet(nested) }
         window.attachedSheet.map { window.endSheet($0) }
         popovers.forEach { $0.orderOut(nil) }
         window.orderOut(nil); window.close()
-        return (image, sheet, sheetSize, receipt)
+        return (image, sheet, sheetSize, settingsPreview == nil ? nil : parent, receipt)
     }
 
     /// Reach validation through the actual sheet controls, without a production preview override.

@@ -237,6 +237,13 @@ def check_capture(png, screen, minimum=False):
         import math
         expected_pixels = (math.ceil(right * scale) - math.floor(left * scale), math.ceil(top * scale) - math.floor(bottom * scale))
         assert (width, height) == expected_pixels, (png, "composite pixels", (width, height), expected_pixels)
+    if screen == "settings-privacy-usage-sent":
+        left, bottom, wide, high = geometry["capture"]
+        x, y, sheet_width, sheet_height = geometry["sheet"]
+        assert left <= x and bottom <= y and x + sheet_width <= left + wide and y + sheet_height <= bottom + high, (png, "sheet was clipped", geometry)
+        (sw, sh), sheet_bytes = size(png.with_stem(png.stem + "-sheet"))
+        assert abs(sw - sheet_width * scale) <= 1 and abs(sh - sheet_height * scale) <= 1, (png, "sheet pixels", sw, sh)
+        assert sheet_bytes > content_floor(sw, sh), (png, "sheet looks blank", sheet_bytes)
     assert length > content_floor(width, height), f"{png} looks blank ({length} bytes)"
 
 

@@ -409,6 +409,11 @@ extension Snapshots {
                 ok = ok && primary && indicators.count == 1
                 detail = ", primary “\(model.setupPrimaryTitle)” \(primary), step indicator \(indicators.count)"
             }
+            if screen == "sheet-usage-question" {
+                let label = AccessibilityTree.focusedLabel()
+                ok = ok && label == UsageDataQuestion.send
+                detail += ", initial focus “\(label)” (expected “\(UsageDataQuestion.send)”)"
+            }
             let expected = labels[screen] ?? []
             // Rows read as one element ("path, 4 of 16 game archives found"), so a label may be part of one.
             let missing = expected.filter { label in !tree.elements.contains { $0.label.contains(label) || $0.value.contains(label) } }
