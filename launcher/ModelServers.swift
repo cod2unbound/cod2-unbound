@@ -285,12 +285,16 @@ enum ServerPasswords {
     /// Asks both master servers for the list, then every server (and your favourites and recent servers)
     /// for its status. Answers appear as they arrive; Stop keeps what has arrived.
     func refresh() {
+        refresh(masterAddresses: ServerQueries.masterAddresses, query: ServerQueries.server)
+    }
+    func refresh(masterAddresses: @escaping @MainActor @Sendable () async -> [String],
+                 query: @escaping @MainActor @Sendable (String) async -> GameServer?) {
         guard !snapshot, !refreshing else { return }
         loadServerPrefsOnce()
         if let list = UsageServerList(rawValue: serverScope.rawValue) { recordUsage(.serverListRefreshed(list)) }
         refreshing = true; refreshAsked = 0; refreshFinished = 0; refreshAnswered = 0
         browserTask = Task {
-            let discovered = await ServerQueries.masterAddresses()
+            let discovered = await masterAddresses()
             guard !Task.isCancelled else { refreshing = false; studio.announce("Refresh stopped."); return }
             let answered = !discovered.isEmpty
             mastersDidNotAnswer = !answered
@@ -298,14 +302,13 @@ enum ServerPasswords {
             refreshAsked = addresses.count
             let earlier = servers.isEmpty ? library.cache : servers
             var fresh: [GameServer] = []
-            // With a new list, the page fills as servers answer; without one, answers update the old list.
-            if answered { servers = [] }
+            if servers.isEmpty && !earlier.isEmpty { servers = earlier }
             for start in stride(from: 0, to: addresses.count, by: 6) {
                 if Task.isCancelled { break }
                 let batch = Array(addresses[start..<min(start + 6, addresses.count)])
                 await withTaskGroup(of: GameServer?.self) { group in
                     for address in batch {
-                        group.addTask { await ServerQueries.server(address) }
+                        group.addTask { await query(address) }
                         try? await Task.sleep(for: .milliseconds(40))
                     }
                     for await value in group {
@@ -313,17 +316,17 @@ enum ServerPasswords {
                         if let value { fresh.append(value); refreshAnswered = fresh.count }
                     }
                 }
-                servers = answered ? fresh : Self.merge(fresh, over: earlier)
+                // Replace rows as they answer and keep the others while their queries run.
+                servers = Self.merge(fresh, over: earlier)
             }
             let stopped = Task.isCancelled
-            if answered {
-                servers = fresh
-                if !fresh.isEmpty || !stopped { library.cache = fresh; library.cachedAt = Date() }
+            if stopped && fresh.isEmpty {
+                servers = earlier
             } else {
-                servers = Self.merge(fresh, over: earlier)
+                if answered { servers = fresh; library.cachedAt = Date() }
                 library.cache = servers
+                saveLibrary()
             }
-            saveLibrary()
             refreshing = false
             let count = "\(fresh.count) \(fresh.count == 1 ? "server" : "servers")"
             if !stopped, !answered { recordUsage(.errorShown(.serverList)) }

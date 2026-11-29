@@ -44,6 +44,10 @@ elif [[ ${2:-} == --snapshots ]]; then
 elif [[ ${2:-} == --network-test ]]; then
     sources+=("$root/launcher/Network.swift" "$root/tests/launcher/NetworkTests.swift")
     name=LauncherNetworkTests
+elif [[ ${2:-} == --server-refresh-test ]]; then
+    sources+=("${views[@]}" "$root/tests/launcher/ServerRefreshTests.swift")
+    swift_flags+=(-Onone -whole-module-optimization)
+    name=LauncherServerRefreshTests
 else
     sources+=("${views[@]}" "$root/launcher/Main.swift")
 fi
