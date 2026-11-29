@@ -79,7 +79,16 @@ public sealed partial class ConfigsPage
         BuildChainRail(cards, state, profile);
         var rows = new StackPanel { Spacing = 16 };
         list.Children.Add(rows);
-        find.TextChanged += (_, _) => { bindQuery = find.Text; BuildRows(); };
+        find.TextChanged += (_, _) =>
+        {
+            if (!ReferenceEquals(studioFind, find) || bindQuery == find.Text)
+            {
+                StartupTrace.Mark("bind filter ignored redundant text event");
+                return;
+            }
+            bindQuery = find.Text;
+            BuildRows();
+        };
         BuildRows();
 
         var editor = chainDraft is null || jumpBinding is not null ? null : ChainEditor(state, profile, binds);
