@@ -7,6 +7,9 @@
     <WarningsAsErrors>$(WarningsAsErrors);CA1416</WarningsAsErrors>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <Platforms>x64;ARM64</Platforms>
+    <!-- Keep the publish RID local to the launcher so Core uses its portable lock. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
     <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</PlatformTarget>
     <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</PlatformTarget>
     <UseWinUI>true</UseWinUI>
@@ -24,8 +27,7 @@
     <BuildVersionPython Condition="'$(OS)' == 'Windows_NT'">python</BuildVersionPython>
     <BuildVersionPython Condition="'$(OS)' != 'Windows_NT'">python3</BuildVersionPython>
     <Product>CoD2 Unbound</Product>
-    <!-- The portable projects already lock their own restores. -->
-    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <UpdateBuildProfile Condition="'$(UpdateBuildProfile)' == ''">Public</UpdateBuildProfile>
     <EnableLocalReportReceivers Condition="'$(EnableLocalReportReceivers)' == ''">false</EnableLocalReportReceivers>
     <EnableLocalUpdateFeed Condition="'$(EnableLocalUpdateFeed)' == ''">false</EnableLocalUpdateFeed>

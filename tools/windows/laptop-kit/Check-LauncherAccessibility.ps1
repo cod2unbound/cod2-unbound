@@ -96,7 +96,7 @@ function Get-KitKeyboardScope($Peer, [string]$Kind, [string]$Title) {
 }
 
 function Trace-KitSurfaceKeys([IntPtr]$Window, [uint32]$ProcessId, [string]$Name, [string]$Kind,
-        $Witness, [string]$Folder, [string[]]$FirstStops, [string]$Title) {
+        $Witness, [string]$Folder, [string[]]$FirstStops, [string]$Title, [int]$CycleLength) {
     if ([KitDesktop]::GetForegroundWindow() -ne $Window) { throw "The $Name owner is not in front." }
     $scope = Get-KitKeyboardScope $Witness $Kind $Title
     if (!$scope) {
@@ -117,8 +117,13 @@ function Trace-KitSurfaceKeys([IntPtr]$Window, [uint32]$ProcessId, [string]$Name
         $parent -and ($parent.GetRuntimeId() -join ',') -eq $scopeId
     } 3 "keyboard focus to enter $Name" -OnTimeout {
         $state = $element::FocusedElement.Current
-        "Name=$($state.Name); Id=$($state.AutomationId); Focused=$($state.HasKeyboardFocus)" |
+        "Name=$($state.Name); Id=$($state.AutomationId); Class=$($state.ClassName); Focused=$($state.HasKeyboardFocus); Bounds=$($state.BoundingRectangle)" |
             Set-Content -LiteralPath (Join-Path $Folder 'entry-focus-timeout.txt')
+        $walker = [Windows.Automation.TreeWalker]::RawViewWalker
+        for ($item = $element::FocusedElement; $item -and $item.Current.ProcessId -eq $ProcessId; $item = $walker.GetParent($item)) {
+            "$($item.Current.ClassName) $($item.Current.AutomationId) $($item.Current.Name)" |
+                Add-Content -LiteralPath (Join-Path $Folder 'entry-focus-timeout.txt')
+        }
         Save-KitWindow $Window (Join-Path $Folder 'focus-timeout.png')
     } | Out-Null
     # Read actual initial focus, then walk until the first repeated stop.
@@ -146,7 +151,21 @@ function Trace-KitSurfaceKeys([IntPtr]$Window, [uint32]$ProcessId, [string]$Name
         if ($FirstStops -and $i -lt $FirstStops.Count -and $current.Name -ne $FirstStops[$i]) {
             throw "$Name stop $i was $($current.Name), expected $($FirstStops[$i])."
         }
-        if (!$visited.Add($focusId)) { return }
+        if (!$visited.Add($focusId)) {
+            if ($CycleLength) {
+                if ($focusId -ne $first -or $i -ne $CycleLength) {
+                    throw "$Name cycled after $i stops, expected $CycleLength stops and a return to the first."
+                }
+                [KitDesktop]::Chord(16,9)
+                Wait-KitCondition { ($element::FocusedElement.GetRuntimeId() -join ',') -eq $last } 3 `
+                    "Shift+Tab to wrap $Name to the final stop" | Out-Null
+                [KitDesktop]::Tap(9)
+                Wait-KitCondition { ($element::FocusedElement.GetRuntimeId() -join ',') -eq $first } 3 `
+                    "Tab to wrap $Name back to the first stop" | Out-Null
+            }
+            return
+        }
+        $last = $focusId
         [pscustomobject]@{ Stop=$i; Name=$current.Name; Id=$current.AutomationId
             Type=$current.ControlType.ProgrammaticName; Bounds=$current.BoundingRectangle.ToString() } |
             Export-Csv -LiteralPath (Join-Path $Folder 'focus.csv') -Append -NoTypeInformation -Encoding UTF8
@@ -203,7 +222,8 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
             Invoke-KitControl (Find-KitControl $owner 'Panes') 'About' -Name
             Invoke-KitControl $owner 'SettingsReportProblem'
         }},
-        @{Id='acknowledgements'; Title='Acknowledgements'; Peer='Done'; Open={
+        @{Id='acknowledgements'; Title='Acknowledgements'; Peer='Done'; CycleLength=15; Enter=$true;
+          ReturnFocus='SettingsAcknowledgements'; Open={
             $owner = Open-KitSettings $window
             Invoke-KitControl (Find-KitControl $owner 'Panes') 'About' -Name
             $button = Wait-KitCondition { Find-KitControl $owner 'SettingsAcknowledgements' } 8 'the Acknowledgements button'
@@ -317,10 +337,21 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
                 Find-KitControl $owner $case.Peer -Name:(!$case.ById) -AllowOffscreen
             } 8 "the $($case.Id) witness"
             $kind = if ($case.Kind) { $case.Kind } else { 'sheet' }
-            Trace-KitSurfaceKeys $owner $run.Process.Id $case.Id $kind $peer $folder $case.First $case.Title
+            Trace-KitSurfaceKeys $owner $run.Process.Id $case.Id $kind $peer $folder $case.First $case.Title $case.CycleLength
+            if ($case.Id -eq 'acknowledgements') {
+                $stops = @(Import-Csv -LiteralPath (Join-Path $folder 'focus.csv'))
+                if ($stops[0].Name -notlike 'opencod2,*' -or $stops[-2].Name -ne 'Copy all' -or $stops[-1].Name -ne 'Done') {
+                    throw 'Acknowledgements did not start on the first notice and finish with Copy all and Done.'
+                }
+            }
             [KitDesktop]::Tap(27)
             Wait-KitCondition { !(Find-KitControl $owner $case.Peer -Name:(!$case.ById)) } 8 "Escape to dismiss $($case.Id)" | Out-Null
             'Escape dismissed the surface.' | Set-Content -LiteralPath (Join-Path $folder 'keys.txt')
+            if ($case.ReturnFocus) {
+                Wait-KitCondition { (Find-KitControl $owner $case.ReturnFocus).Current.HasKeyboardFocus } `
+                    3 'keyboard focus to return to the opener after Escape' | Out-Null
+                'Escape restored focus.' | Add-Content -LiteralPath (Join-Path $folder 'keys.txt')
+            }
             if ($case.Enter) {
                 . $case.Open
                 $done = Wait-KitCondition { Find-KitControl $owner $case.Peer -Name } 8 'the reopened Done action'
@@ -328,6 +359,11 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
                 [KitDesktop]::Tap(13)
                 Wait-KitCondition { !(Find-KitControl $owner $case.Peer -Name) } 8 'Enter to choose Done' | Out-Null
                 'Enter chose Done.' | Add-Content -LiteralPath (Join-Path $folder 'keys.txt')
+                if ($case.ReturnFocus) {
+                    Wait-KitCondition { (Find-KitControl $owner $case.ReturnFocus).Current.HasKeyboardFocus } `
+                        3 'keyboard focus to return to the opener after Done' | Out-Null
+                    'Done restored focus.' | Add-Content -LiteralPath (Join-Path $folder 'keys.txt')
+                }
             }
         } catch {
             $failures += "$($case.Id): $($_.Exception.Message)"

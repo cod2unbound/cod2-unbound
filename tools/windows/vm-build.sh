@@ -157,8 +157,8 @@ try {
         foreach ($platform in 'ARM64', 'x64') {
             $rid = "win-$($platform.ToLowerInvariant())"
             $output = Join-Path $work $rid
-            Invoke-DotNet restore $project -r $rid "-p:Platform=$platform" --source $source '-p:NuGetAudit=false' '-m:4'
-            Invoke-DotNet publish $project --no-restore -c Release -r $rid "-p:Platform=$platform" `
+            Invoke-DotNet restore $project --locked-mode "-p:Platform=$platform" --source $source '-p:NuGetAudit=false' '-m:4'
+            Invoke-DotNet publish $project --no-restore -c Release "-p:Platform=$platform" `
                 '-p:UpdateBuildProfile=Public' '-p:EnableLocalUpdateFeed=false' "-p:UpdatePublisherRules=$PublisherRules" -o $output '-m:4'
             $assembly = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $output 'CoD2Unbound.Windows.dll')))
             if ($assembly.Contains('CoD2Unbound.UpdateFixture')) { throw "Fixture launcher in public $rid publish." }
