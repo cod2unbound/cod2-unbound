@@ -40,6 +40,7 @@ function Invoke-KitBindInputs {
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Set-KitLauncherProfile 'original' 'dx9'
     $config = Join-Path $LauncherHome 'main\players\kit\config_mp.cfg'
+    $mouseFailure = $null
     foreach ($phase in 'input','reopen') {
         $evidence = New-Folder (Join-Path $Results $phase)
         $appearance = if ($phase -eq 'input') { 'dark' } else { 'light' }
@@ -70,22 +71,24 @@ function Invoke-KitBindInputs {
                 Invoke-KitControl $window $replace -Name
                 Wait-KitCondition { Select-String -LiteralPath $config -Pattern '^bind\s+F7\s+"\+gostand"\s*$' -Quiet } 8 'the approved F7 jump bind' | Out-Null
 
-                [void](Select-KitBindSlot $window 'Jump or stand' 'second')
-                # Use the editor's background label so the input cannot
-                # also invoke the listening button.
-                $label = Wait-KitCondition { Find-KitControl $window 'Jump or stand' -Name } 8 'the jump action label'
-                $rect = $label.Current.BoundingRectangle
-                if ($rect.IsEmpty -or ![KitDesktop]::ClickSurface($window,
-                        [int]($rect.Left + $rect.Width / 2), [int]($rect.Top + $rect.Height / 2), $true)) {
-                    throw 'The capture control could not receive the mouse press.'
-                }
-                Wait-KitCondition {
-                    Select-String -LiteralPath $config -Pattern '^bind\s+MOUSE1\s+"\+gostand"\s*$' -Quiet
-                } 8 'the MOUSE1 jump bind' -OnTimeout {
+                try {
+                    [void](Select-KitBindSlot $window 'Jump or stand' 'second')
+                    # Use the editor's background label so the input cannot
+                    # also invoke the listening button.
+                    $label = Wait-KitCondition { Find-KitControl $window 'Jump or stand' -Name } 8 'the jump action label'
+                    $rect = $label.Current.BoundingRectangle
+                    if ($rect.IsEmpty -or ![KitDesktop]::ClickSurface($window,
+                            [int]($rect.Left + $rect.Width / 2), [int]($rect.Top + $rect.Height / 2), $true)) {
+                        throw 'The Binds page could not receive the mouse press.'
+                    }
+                    Wait-KitCondition {
+                        Select-String -LiteralPath $config -Pattern '^bind\s+MOUSE1\s+"\+gostand"\s*$' -Quiet
+                    } 8 'the MOUSE1 jump bind' | Out-Null
+                } catch {
+                    $mouseFailure = $_.Exception.Message
                     Save-KitWindow $window (Join-Path $evidence 'mouse-capture-timeout.png')
-                    Select-String -LiteralPath $config -Pattern '^bind\s+(F7|MOUSE1)\s+' |
-                        ForEach-Object Line | Set-Content -LiteralPath (Join-Path $evidence 'mouse-capture-binds.txt')
-                } | Out-Null
+                    if ([KitDesktop]::GetForegroundWindow() -eq $window) { [KitDesktop]::Tap(27) }
+                }
             }
             Invoke-KitControl $modes 'Visual' -Name
             Wait-KitCondition { Find-KitControl $window 'PC keyboard' -Name } 8 'the keyboard drawing' | Out-Null
@@ -102,4 +105,5 @@ function Invoke-KitBindInputs {
                 ForEach-Object Line | Set-Content -LiteralPath (Join-Path $evidence 'saved-binds.txt')
         } finally { Stop-KitLauncher $run $evidence -RequireCleanExit }
     }
+    if ($mouseFailure) { throw $mouseFailure }
 }
