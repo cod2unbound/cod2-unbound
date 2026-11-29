@@ -77,8 +77,9 @@ function Invoke-KitQueuedNavigation {
                 $request = $events | Where-Object { $_ -like '* page requested Configs busy=True' } | Select-Object -First 1
                 $finish = [Array]::FindIndex([string[]]$events,[Predicate[string]]{ param($line) $line -like '* server row refresh finished' })
                 $open = [Array]::FindIndex([string[]]$events,[Predicate[string]]{ param($line) $line -like '* page opening Configs' })
-                $qualified = $start -and $request -and $finish -ge 0 -and $open -gt $finish
                 $from = if ($start) { [DateTimeOffset]::Parse(($start -split ' ',2)[0]) } else { $sent }
+                # A delayed datagram from an earlier query can wake the input worker prematurely.
+                $qualified = $start -and $sent -ge $from -and $request -and $finish -ge 0 -and $open -gt $finish
                 [pscustomobject]@{Trial=$trial + 1;Pointer=$pointer;DelayMs=$delay;Attempt=$attempt
                     SentMs=[Math]::Round(($sent - $from).TotalMilliseconds,1);Queued=[bool]$qualified} |
                     Export-Csv -LiteralPath (Join-Path $Results 'navigation-trials.csv') -Append -NoTypeInformation
