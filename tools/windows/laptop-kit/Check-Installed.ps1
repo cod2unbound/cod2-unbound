@@ -178,25 +178,8 @@ function New-KitLauncherTestHome([string]$Source, [string]$PrivateRun) {
     $testHome
 }
 
-function Request-KitLauncherClose([Diagnostics.Process]$Process, [string]$Trace) {
-    if ($Process.HasExited) { return }
-    $previous = if ($Trace -and [IO.File]::Exists($Trace)) { [IO.File]::ReadAllLines($Trace).Length } else { 0 }
-    [void]$Process.CloseMainWindow()
-    if (-not $Trace -or $Process.WaitForExit(750) -or -not [IO.File]::Exists($Trace)) { return }
-
-    # A normal cleanup request can arrive while an action finishes or while the
-    # sheet the test just answered is still closing. Retry only with a fresh,
-    # matching decision from this process. Leave an unanswered sheet alone.
-    $owner = '^\S+ ' + $Process.Id + ' '
-    $events = @([IO.File]::ReadAllLines($Trace) | Select-Object -Skip $previous | Where-Object { $_ -match $owner })
-    if (($events -match 'close refused while an operation is running$') -or
-        (($events -match 'close refused for sheet owner=') -and ($events -match 'sheet finished kind='))) {
-        [void]$Process.CloseMainWindow()
-    }
-}
-
 function Stop-KitLauncher($Run, [string]$Evidence, [switch]$RequireCleanExit) {
-    Request-KitLauncherClose $Run.Process $Run.LauncherTrace
+    if (!$Run.Process.HasExited) { [void]$Run.Process.CloseMainWindow() }
     $exit = Complete-KitProcess $Run $Evidence 12
     $logRoot = Join-Path $LauncherHome 'launcher\logs'
     if (Test-Path -LiteralPath $logRoot) {

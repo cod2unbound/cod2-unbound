@@ -376,7 +376,7 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
             'Cancel dismissed the confirmation and the server still answered.' | Set-Content -LiteralPath $closeTrace
             Start-Sleep -Milliseconds 700
             Focus-KitWindow $app
-            Request-KitLauncherClose $launcher.Process $launcher.LauncherTrace
+            [KitDesktop]::CloseOwnedWindow($app)
             $confirm = Wait-KitCondition { Find-KitControl $app $closeAction -Name } 12 'the reopened quit confirmation'
             $confirm.SetFocus()
             [KitDesktop]::Tap(13)

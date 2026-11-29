@@ -74,19 +74,8 @@ function Invoke-KitCloseDialogs {
         try {
             $settings = Get-KitLauncherSettings
             if ($case -eq 'update-check') {
-                $entry = New-RunContext 'close-update-feed'
-                $ready = Join-Path $entry.Folder 'port'
-                $gate = Join-Path $entry.Folder 'release-gate'
-                $setup = (Get-KitUpdateTrust).Setup
-                $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-                $server = Join-Path $Kit 'Local-Update-Feed.ps1'
-                $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Setup "{1}" -Ready "{2}" -NoticeVersion 0.5.19005 -NoticeGate "{3}"' -f $server,$setup.FullName,$ready,$gate
-                $feed = Start-KitProcess $powershell $arguments $entry.Folder -NoWindow
-                $port = Wait-KitCondition {
-                    if ($feed.Process.HasExited) { throw 'The offline update feed exited.' }
-                    if (Test-Path -LiteralPath $ready) { [IO.File]::ReadAllText($ready) }
-                } 12 'the offline update feed'
-                $settings.COD2_UNBOUND_TEST_UPDATE_ORIGIN = "http://127.0.0.1:$port/"
+                $feed = Start-KitCloseFeed $Private $evidence (Get-KitUpdateTrust).Setup 'NoticeGate'
+                $settings.COD2_UNBOUND_TEST_UPDATE_ORIGIN = $feed.Origin
             }
             $run = Start-KitDesktopLauncher $exe 'dark' $settings
             $main = Get-KitLauncherWindow $run.Process
@@ -130,9 +119,7 @@ function Invoke-KitCloseDialogs {
                     $owner = Open-KitSettings $main
                     Invoke-KitControl (Find-KitControl $owner 'Panes') 'Updates' -Name
                     Invoke-KitControl $owner 'UpdateCheck'
-                    Wait-KitCondition {
-                        Find-KitControl $owner ('Checking for updates' + [char]0x2026) -Name -AllowOffscreen
-                    } 8 'the in-progress update check' | Out-Null
+                    Wait-KitCondition { Test-Path -LiteralPath "$($feed.Gate).request" } 8 'the held update check' | Out-Null
                 }
             }
             if ($button) {
@@ -164,13 +151,11 @@ function Invoke-KitCloseDialogs {
                 [KitDesktop]::Tap(27)
                 Wait-KitCondition { [KitDesktop]::GetForegroundWindow() -ne $picker } 8 'the native picker to dismiss' | Out-Null
             } else {
-                [KitDesktop]::CloseOwnedWindow($main)
-                Wait-KitCondition {
-                    Find-KitControl $owner 'An update is in progress. Finish or cancel it before closing the launcher.' -Name -AllowOffscreen
-                } 8 'the update close refusal in Settings' | Out-Null
-                Save-KitWindow $owner (Join-Path $evidence 'close-refused.png')
-                [IO.File]::WriteAllText($gate,'continue')
-                Wait-KitCondition { Find-KitControl $owner 'UpdateInstall' } 8 'the completed update offer' | Out-Null
+                Save-KitWindow $owner (Join-Path $evidence 'checking.png')
+                $closingRun = $run
+                $run = $null
+                Complete-KitSingleClose $closingRun $main $evidence $case 'update operation settled cancelled=True' | Out-Null
+                continue
             }
             'Refusal visible. The blocking action was answered or completed.' |
                 Set-Content -LiteralPath (Join-Path $evidence 'result.txt')
@@ -182,10 +167,147 @@ function Invoke-KitCloseDialogs {
                 $exit = Complete-KitProcess $run $evidence 12
                 if ($exit.TimedOut -or $exit.ExitCode -ne 0) { $failures += "${case}: follow-up close failed." }
             }
-            if ($feed) {
-                if (!$feed.Process.HasExited) { $feed.Process.Kill() }
-                [void](Complete-KitProcess $feed $entry.Evidence 6)
+            if ($feed) { Stop-KitCloseFeed $feed }
+        }
+    }
+    if ($failures.Count) { throw ($failures -join ' ') }
+}
+
+function Start-KitCloseFeed([string]$Folder, [string]$Evidence, [IO.FileInfo]$Setup, [string]$GateOption) {
+    $folder = New-Folder (Join-Path $Folder 'update-feed')
+    $ready = Join-Path $folder 'port'
+    $gate = Join-Path $folder 'response-gate'
+    $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $server = Join-Path $Kit 'Local-Update-Feed.ps1'
+    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Setup "{1}" -Ready "{2}" -NoticeVersion 0.5.19005 -{3} "{4}"' -f $server,$Setup.FullName,$ready,$GateOption,$gate
+    $run = Start-KitProcess $powershell $arguments $folder -NoWindow
+    $feed = [pscustomobject]@{ Run=$run; Gate=$gate; Evidence=(New-Folder (Join-Path $Evidence 'update-feed')); Origin='' }
+    try {
+        $port = Wait-KitCondition {
+            if ($run.Process.HasExited) { throw 'The offline update feed exited.' }
+            if (Test-Path -LiteralPath $ready) { [IO.File]::ReadAllText($ready) }
+        } 12 'the offline update feed'
+        $feed.Origin = "http://127.0.0.1:$port/"
+        $feed
+    } catch {
+        Stop-KitCloseFeed $feed
+        throw
+    }
+}
+
+function Stop-KitCloseFeed($Feed) {
+    if (!$Feed.Run.Process.HasExited) { $Feed.Run.Process.Kill() }
+    [void](Complete-KitProcess $Feed.Run $Feed.Evidence 6)
+}
+
+function Complete-KitSingleClose($Run, [IntPtr]$Window, [string]$Evidence, [string]$Case, [string]$Cancelled) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    [KitDesktop]::CloseOwnedWindow($Window)
+    [void]$Run.Process.WaitForExit(4000)
+    $timer.Stop()
+    $exit = Complete-KitProcess $Run $Evidence 0
+    $trace = Join-Path $Evidence 'startup-timing.log'
+    $requests = @(Select-String -LiteralPath $trace -SimpleMatch 'launcher close requested')
+    $settled = Select-String -LiteralPath $trace -SimpleMatch $Cancelled | Select-Object -First 1
+    $commit = Select-String -LiteralPath $trace -SimpleMatch 'launcher close committed' | Select-Object -First 1
+    $passed = !$exit.TimedOut -and $exit.ExitCode -eq 0 -and $requests.Count -eq 1 -and
+        $settled -and $commit -and $requests[0].LineNumber -lt $settled.LineNumber -and $settled.LineNumber -lt $commit.LineNumber
+    [pscustomobject]@{ Case=$Case; Milliseconds=$timer.ElapsedMilliseconds; ExitCode=$exit.ExitCode
+        TimedOut=$exit.TimedOut; Requests=$requests.Count; Cancelled=[bool]$settled; Passed=[bool]$passed } |
+        Export-Csv -LiteralPath (Join-Path $Results 'close-trials.csv') -Append -NoTypeInformation
+    if (!$passed) { throw "$Case did not cancel the held operation and exit on its one close request." }
+}
+
+function Invoke-KitCloseWhileBusy {
+    Initialize-KitLauncherDesktop
+    $exe = Get-KitStartTarget
+    $originalHome = $LauncherHome
+    $setup = (Get-KitUpdateTrust).Setup
+    $failures = @()
+    $cases = @(1..20 | ForEach-Object { "refresh-$_", "automatic-check-$_" })
+    $cases += 'row-refresh','update-download'
+    foreach ($case in $cases) {
+        $evidence = New-Folder (Join-Path $Results $case)
+        $folder = New-Folder (Join-Path $Private $case)
+        $LauncherHome = New-KitLauncherTestHome $originalHome $folder
+        Set-KitLauncherProfile 'original' 'dx9'
+        $run = $feed = $listener = $null
+        try {
+            $settings = Get-KitLauncherSettings
+            if ($case -like '*refresh*') {
+                $listener = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0))
+                $port = $listener.Client.LocalEndPoint.Port
+                if ($case -eq 'row-refresh') {
+                    $endpoint = "127.0.0.1:$port"
+                    @{ cache=@(@{address=$endpoint; ping=0; players=@()
+                        fields=@{hostname='Offline close test';mapname='mp_toujane';protocol='118'}}) } |
+                        ConvertTo-Json -Depth 5 -Compress |
+                        Set-Content -LiteralPath (Join-Path $LauncherHome 'launcher\launcher-library.json') -Encoding ASCII
+                    $settings.COD2_UNBOUND_TEST_NAVIGATION_HOLD = '1'
+                } else { $settings.COD2_UNBOUND_TEST_MASTER_PORT = [string]$port }
+            } else {
+                $gateOption = if ($case -eq 'update-download') { 'DownloadGate' } else { 'NoticeGate' }
+                $feed = Start-KitCloseFeed $folder $evidence $setup $gateOption
+                $settings.COD2_UNBOUND_TEST_UPDATE_ORIGIN = $feed.Origin
             }
+            $run = Start-KitDesktopLauncher $exe 'dark' $settings
+            $main = Get-KitLauncherWindow $run.Process
+            Wait-KitHome $main
+            if ($listener) {
+                Invoke-KitControl $main 'ServersItem'
+                if ($case -eq 'row-refresh') {
+                    $listItem = [Windows.Automation.PropertyCondition]::new(
+                        [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ListItem)
+                    $row = Wait-KitCondition {
+                        $list = Find-KitControl $main 'ServerList'
+                        if ($list) {
+                            $list.FindAll([Windows.Automation.TreeScope]::Descendants,$listItem) |
+                                Where-Object { $_.Current.Name -like 'Offline close test*' -and !$_.Current.IsOffscreen } |
+                                Select-Object -First 1
+                        }
+                    } 8 'the offline server row'
+                    Focus-KitPictureWindow $main $run.Process.Id
+                    $row.SetFocus()
+                    [KitDesktop]::Chord(16,121)
+                    Invoke-KitControl $main 'Refresh This Server' -Name
+                    $cancelled = 'server row refresh cancelled'
+                } else {
+                    Start-KitPublicRefresh $main
+                    $cancelled = 'server list refresh settled cancelled=True'
+                }
+                Wait-KitCondition { $listener.Available -gt 0 } 2 'the loopback master query' | Out-Null
+            } else {
+                if ($case -eq 'update-download') {
+                    $owner = Open-KitSettings $main
+                    Invoke-KitControl (Find-KitControl $owner 'Panes') 'Updates' -Name
+                    Invoke-KitControl $owner 'UpdateCheck'
+                    Wait-KitCondition { Find-KitControl $owner 'UpdateInstall' } 12 'the local update offer' | Out-Null
+                    Invoke-KitControl $owner 'UpdateInstall'
+                }
+                Wait-KitCondition { Test-Path -LiteralPath "$($feed.Gate).request" } 18 'the held HTTP response' | Out-Null
+                if ($case -eq 'update-download') {
+                    Save-KitWindow $owner (Join-Path $evidence 'downloading.png')
+                } elseif (!(Select-String -LiteralPath $run.LauncherTrace -SimpleMatch 'update operation started install=False automatic=True' -Quiet)) {
+                    throw 'The held check did not come from the automatic startup check.'
+                }
+                $cancelled = 'update operation settled cancelled=True'
+            }
+            $closingRun = $run
+            $run = $null
+            Complete-KitSingleClose $closingRun $main $evidence $case $cancelled
+            if ($case -eq 'update-download') {
+                $staging = Join-Path $LauncherHome 'launcher\updates'
+                if ((Test-Path -LiteralPath $staging) -and
+                    (Get-ChildItem -LiteralPath $staging -Recurse -File | Where-Object Name -Match '\.exe$|^pending\.txt$')) {
+                    throw 'The cancelled download left a Setup file or a pending install.'
+                }
+            }
+        } catch {
+            $failures += "${case}: $($_.Exception.Message)"
+        } finally {
+            if ($run) { Stop-KitLauncher $run $evidence }
+            if ($feed) { Stop-KitCloseFeed $feed }
+            if ($listener) { $listener.Dispose() }
         }
     }
     if ($failures.Count) { throw ($failures -join ' ') }

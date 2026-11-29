@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 param([string]$Setup, [string]$Ready, [ValidatePattern('^0\.5\.[1-9][0-9]{4}$')][string]$NoticeVersion,
-    [string]$NoticeGate)
+    [string]$NoticeGate, [string]$DownloadGate)
 $ErrorActionPreference = 'Stop'
 $version = [IO.Path]::GetFileName($Setup).Split('-')[2]
 $name = [IO.Path]::GetFileName($Setup)
@@ -33,6 +33,15 @@ function Send-Bytes([byte[]]$Bytes) {
     $stream.Write($Bytes, 0, $Bytes.Length)
 }
 
+function Wait-FeedGate([string]$Gate) {
+    [IO.File]::WriteAllText("$Gate.request", 'The response is held.')
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    while (!(Test-Path -LiteralPath $Gate) -and [DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds 100
+    }
+    Test-Path -LiteralPath $Gate
+}
+
 $deadline = [DateTime]::UtcNow.AddMinutes(6)
 try {
     while ([DateTime]::UtcNow -lt $deadline) {
@@ -50,23 +59,25 @@ try {
                 if ($n -eq 80) { Send-Header 400 0; continue }
                 switch ($target) {
                     '/releases' {
-                        if ($NoticeGate) {
-                            $presentationDeadline = [DateTime]::UtcNow.AddSeconds(20)
-                            while (!(Test-Path -LiteralPath $NoticeGate) -and [DateTime]::UtcNow -lt $presentationDeadline) {
-                                Start-Sleep -Milliseconds 100
-                            }
-                            if (!(Test-Path -LiteralPath $NoticeGate)) { Send-Header 503 0; continue }
-                        }
+                        if ($NoticeGate -and !(Wait-FeedGate $NoticeGate)) { Send-Header 503 0; continue }
                         Write-Output 'Release list'
                         Send-Bytes ([Text.Encoding]::UTF8.GetBytes($release))
                     }
                     $sums { Write-Output 'Installer checksum'; Send-Bytes $checksum }
                     $asset {
-                        if ($NoticeVersion) { Send-Header 404 0; continue }
+                        if ($NoticeVersion -and !$DownloadGate) { Send-Header 404 0; continue }
                         Write-Output 'Installer'
                         Send-Header 200 $length
                         $file = [IO.File]::OpenRead($Setup)
-                        try { $file.CopyTo($stream) } finally { $file.Dispose() }
+                        try {
+                            if ($DownloadGate) {
+                                $chunk = [byte[]]::new(65536)
+                                $count = $file.Read($chunk,0,$chunk.Length)
+                                $stream.Write($chunk,0,$count)
+                                if (!(Wait-FeedGate $DownloadGate)) { continue }
+                            }
+                            $file.CopyTo($stream)
+                        } finally { $file.Dispose() }
                     }
                     default { Send-Header 404 0 }
                 }

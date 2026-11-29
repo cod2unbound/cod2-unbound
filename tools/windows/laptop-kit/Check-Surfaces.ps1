@@ -295,7 +295,6 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
         $settingsFile = Join-Path $LauncherHome 'launcher\launcher-settings.json'
         $settings = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
         $settings | Add-Member -NotePropertyName appearance -NotePropertyValue $Variant
-        $settings | Add-Member -NotePropertyName checkUpdatesAutomatically -NotePropertyValue $false -Force
         $settings | ConvertTo-Json | Set-Content -LiteralPath $settingsFile -Encoding ASCII
     }
     if ($Page -eq 'configs') {
