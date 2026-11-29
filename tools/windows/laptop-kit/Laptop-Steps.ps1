@@ -289,6 +289,12 @@ $Steps = @(
     Add-KitStep 'launcher-close-busy' 'Close once during server refreshes, automatic checks and a download' { Invoke-KitCloseWhileBusy }
     Add-KitStep 'launcher-tab-names' 'Record Tab stops from Settings into each page and through Settings sections' { Invoke-KitTabNames }
     Add-KitStep 'launcher-sheet-menu-keys' 'Record keyboard focus inside launcher sheets and menus' { Invoke-KitSheetMenuKeys }
+    Add-KitStep 'launcher-reading-order' 'Compare launcher page reading order with the visible layout' { Invoke-KitPageAccessibility 'reading-order' }
+    Add-KitStep 'launcher-contrast-samples' 'Measure visible controls in the active Windows contrast theme' { Invoke-KitContrastSamples }
+    Add-KitStep 'launcher-acknowledgements-compact' 'Picture keyboard focus in compact Acknowledgements' {
+        Invoke-KitSheetMenuKeys -Width 1100 -Height 700 -Surfaces 'acknowledgements'
+    }
+    Add-KitStep 'launcher-steam-room' 'Picture the rounded free-space warning in Setup' { Invoke-KitSteamRoomPicture }
     Add-KitStep 'launcher-settings-tooltip' 'Find the Settings shortcut tooltip at both launcher sizes' { Invoke-KitSettingsTooltip }
     Add-KitStep 'launcher-bind-inputs' 'Capture keyboard and mouse binds, resolve a conflict and reopen the saved DPI' { Invoke-KitBindInputs }
     Add-KitStep 'launcher-bind-chain' 'Create, reopen and edit a multi-step bind' { Invoke-KitBindChain }

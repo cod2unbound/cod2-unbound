@@ -181,6 +181,8 @@ public static class KitDesktop {
         return Rectangle.FromLTRB(rect.L, rect.T, rect.R, rect.B);
     }
 
+    public static Rectangle VisibleFrame(IntPtr window) { return Frame(window); }
+
     public static void SizeSurfaceWindow(IntPtr window, int width, int height)
     {
         IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
