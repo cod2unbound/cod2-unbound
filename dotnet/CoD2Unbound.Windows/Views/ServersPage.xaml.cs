@@ -26,6 +26,8 @@ public sealed partial class ServersPage : Page
     private HostingPage? hosting;
     private string? currentMap;
     private CancellationTokenSource? refreshing;
+    private TaskCompletionSource? refreshFinished;
+    private CancellationTokenSource? rowRefresh;
     private readonly ObservableCollection<ServerRow> rows = [];
     private readonly RefreshProgress progress = new();
     private ServerRefreshState? shownRefresh;
@@ -578,9 +580,6 @@ public sealed partial class ServersPage : Page
         refreshing?.Cancel();
         rowRefresh?.Cancel();
     }
-
-    private TaskCompletionSource? refreshFinished;
-    private CancellationTokenSource? rowRefresh;
 
     internal Task RefreshSettledAsync() => refreshFinished?.Task ?? Task.CompletedTask;
 

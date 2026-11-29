@@ -475,7 +475,8 @@ public sealed partial class MainWindow : Window
         {
             session.RefreshUpdateOutcome();
             await session.RecordInstalledUpdateAsync();
-            RefreshUpdateViews(session.Updates.State);
+            if (!IsClosing)
+                RefreshUpdateViews(session.Updates.State);
             return;
         }
         if (!session.SetupComplete)
@@ -524,6 +525,8 @@ public sealed partial class MainWindow : Window
     private void OnUpdateChanged(LauncherUpdateState state) =>
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (flushedForClose || windowsSessionEnding)
+                return;
             session.ObserveUpdate(state);
             RefreshUpdateViews(state);
         });
