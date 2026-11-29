@@ -33,6 +33,46 @@ function Find-KitMouseDpi([IntPtr]$Window) {
     }
 }
 
+function Test-KitBindPointer([IntPtr]$Window, [string]$Config, [string]$Evidence) {
+    $failures = @()
+    foreach ($case in @(
+        @{ Input='MOUSE1'; Action='Jump or stand'; Slot='second'; Command='+gostand'; Target='label' },
+        @{ Input='MOUSE1'; Action='Reload'; Slot='primary'; Command='+reload'; Target='slot'; Conflict='Use Mouse 1 for Reload' },
+        @{ Input='MOUSE2'; Action='Crouch'; Slot='primary'; Command='gocrouch'; Target='label' },
+        @{ Input='MOUSE3'; Action='Melee attack'; Slot='primary'; Command='+melee'; Target='label' },
+        @{ Input='MOUSE4'; Action='Throw frag grenade'; Slot='primary'; Command='+frag'; Target='label' },
+        @{ Input='MWHEELUP'; Action='Move forward'; Slot='primary'; Command='+forward'; Target='label' }
+    )) {
+        $label = "$($case.Input)-$($case.Target)"
+        try {
+            $slot = Select-KitBindSlot $Window $case.Action $case.Slot
+            $target = if ($case.Target -eq 'slot') { $slot } else {
+                Wait-KitCondition { Find-KitControl $Window $case.Action -Name } 8 'the bind action label'
+            }
+            $rect = $target.Current.BoundingRectangle
+            if ($rect.IsEmpty) { throw 'The bind target has no visible bounds.' }
+            [KitDesktop]::SendBindPointer($Window,[int]($rect.Left + $rect.Width / 2),
+                [int]($rect.Top + $rect.Height / 2),$case.Input)
+            if ($case.Conflict -and (Select-String -LiteralPath $Config -Pattern '^bind\s+MOUSE1\s+"\+gostand"' -Quiet)) {
+                Wait-KitCondition { Find-KitControl $Window $case.Conflict -Name } 5 'the mouse bind conflict' | Out-Null
+                Invoke-KitControl $Window $case.Conflict -Name
+            }
+            $expected = '^bind\s+' + $case.Input + '\s+"' + [regex]::Escape($case.Command) + '"\s*$'
+            Wait-KitCondition { Select-String -LiteralPath $Config -Pattern $expected -Quiet } 5 "the $label bind" | Out-Null
+            "$label PASS" | Add-Content -LiteralPath (Join-Path $Evidence 'pointer-results.txt')
+            Save-KitWindow $Window (Join-Path $Evidence "$label.png")
+        } catch {
+            $failures += "${label}: $($_.Exception.Message)"
+            "$label FAIL $($_.Exception.Message)" | Add-Content -LiteralPath (Join-Path $Evidence 'pointer-results.txt')
+            if ([KitDesktop]::GetForegroundWindow() -eq $Window) {
+                Save-KitWindow $Window (Join-Path $Evidence "$label-timeout.png")
+                [KitDesktop]::Tap(27)
+            }
+        }
+    }
+    $failures
+}
+
 function Invoke-KitBindInputs {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
@@ -71,24 +111,7 @@ function Invoke-KitBindInputs {
                 Invoke-KitControl $window $replace -Name
                 Wait-KitCondition { Select-String -LiteralPath $config -Pattern '^bind\s+F7\s+"\+gostand"\s*$' -Quiet } 8 'the approved F7 jump bind' | Out-Null
 
-                try {
-                    [void](Select-KitBindSlot $window 'Jump or stand' 'second')
-                    # Use the editor's background label so the input cannot
-                    # also invoke the listening button.
-                    $label = Wait-KitCondition { Find-KitControl $window 'Jump or stand' -Name } 8 'the jump action label'
-                    $rect = $label.Current.BoundingRectangle
-                    if ($rect.IsEmpty -or ![KitDesktop]::ClickSurface($window,
-                            [int]($rect.Left + $rect.Width / 2), [int]($rect.Top + $rect.Height / 2), $true)) {
-                        throw 'The Binds page could not receive the mouse press.'
-                    }
-                    Wait-KitCondition {
-                        Select-String -LiteralPath $config -Pattern '^bind\s+MOUSE1\s+"\+gostand"\s*$' -Quiet
-                    } 8 'the MOUSE1 jump bind' | Out-Null
-                } catch {
-                    $mouseFailure = $_.Exception.Message
-                    Save-KitWindow $window (Join-Path $evidence 'mouse-capture-timeout.png')
-                    if ([KitDesktop]::GetForegroundWindow() -eq $window) { [KitDesktop]::Tap(27) }
-                }
+                $mouseFailure = @(Test-KitBindPointer $window $config $evidence)
             }
             Invoke-KitControl $modes 'Visual' -Name
             Wait-KitCondition { Find-KitControl $window 'PC keyboard' -Name } 8 'the keyboard drawing' | Out-Null
@@ -101,9 +124,9 @@ function Invoke-KitBindInputs {
                 $dpi -and $dpi.Current.Value -eq 800
             } 8 'the loadout DPI of 800' | Out-Null
             Save-KitWindow $window (Join-Path $evidence 'visual-binds.png')
-            Select-String -LiteralPath $config -Pattern '^bind\s+(F7|MOUSE1)\s+' |
+            Select-String -LiteralPath $config -Pattern '^bind\s+(F7|MOUSE[1-4]|MWHEELUP)\s+' |
                 ForEach-Object Line | Set-Content -LiteralPath (Join-Path $evidence 'saved-binds.txt')
         } finally { Stop-KitLauncher $run $evidence -RequireCleanExit }
     }
-    if ($mouseFailure) { throw $mouseFailure }
+    if ($mouseFailure) { throw ($mouseFailure -join ' ') }
 }

@@ -60,10 +60,8 @@ function Invoke-KitQueuedNavigation {
                 $command = Wait-KitCondition { Find-KitControl $window 'Refresh This Server' -Name } 8 'the refresh command'
                 $action = $command.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
                 if ($pointer) { [KitDesktop]::PointAtNavigation($window,$x,$y) }
-                $peer = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0)
-                while ($listener.Available) { [void]$listener.Receive([ref]$peer) }
                 $before = @(Get-Content -LiteralPath $trace).Count
-                $pending = [KitDesktop]::RequestPageOnStatus($listener,$window,$delay,$pointer)
+                $pending = [KitDesktop]::RequestPageOnRefresh($trace,$before,$window,$delay,$pointer)
                 $action.Invoke()
                 try { $sent = $pending.GetAwaiter().GetResult() }
                 catch {
@@ -78,7 +76,6 @@ function Invoke-KitQueuedNavigation {
                 $finish = [Array]::FindIndex([string[]]$events,[Predicate[string]]{ param($line) $line -like '* server row refresh finished' })
                 $open = [Array]::FindIndex([string[]]$events,[Predicate[string]]{ param($line) $line -like '* page opening Configs' })
                 $from = if ($start) { [DateTimeOffset]::Parse(($start -split ' ',2)[0]) } else { $sent }
-                # A delayed datagram from an earlier query can wake the input worker prematurely.
                 $qualified = $start -and $sent -ge $from -and $request -and $finish -ge 0 -and $open -gt $finish
                 [pscustomobject]@{Trial=$trial + 1;Pointer=$pointer;DelayMs=$delay;Attempt=$attempt
                     SentMs=[Math]::Round(($sent - $from).TotalMilliseconds,1);Queued=[bool]$qualified} |
@@ -162,8 +159,10 @@ function Get-KitTabTrace([IntPtr]$Window, [string]$Page, [int]$Count, $Start, [i
             $element = [Windows.Automation.AutomationElement]::FocusedElement
             if ($UntilWrap) {
                 $identity = $element.GetRuntimeId() -join ','
-                if ($index -eq 0) { $first = $identity }
-                elseif ($identity -eq $first) { return $rows }
+                # The starting SelectorBar item is focused directly by UIA.
+                # Use the first stop reached with Tab to measure the keyboard cycle.
+                if ($index -eq 1) { $first = $identity }
+                elseif ($index -gt 1 -and $identity -eq $first) { return $rows }
             }
             $focus = $element.Current
             $bounds = $focus.BoundingRectangle
@@ -176,7 +175,10 @@ function Get-KitTabTrace([IntPtr]$Window, [string]$Page, [int]$Count, $Start, [i
             }
         }
         if ($rows.Count -eq ($Count + 1)) {
-            if ($UntilWrap) { throw "The $Page Tab walk did not return to the starting control within $Count stops." }
+            if ($UntilWrap) {
+                $rows | Export-Csv -LiteralPath (Join-Path $Results 'tab-no-wrap.csv') -Append -NoTypeInformation -Encoding UTF8
+                throw "The $Page Tab walk did not return to its first keyboard stop within $Count stops."
+            }
             return $rows
         }
     }
@@ -473,7 +475,7 @@ function Stop-KitShellLauncher([string]$Exe, [DateTime]$Since) {
         Start-Sleep -Milliseconds 350
     }
     $process.Refresh()
-    Request-KitLauncherClose $process (Join-Path $LauncherHome 'startup-timing.log')
+    [void]$process.CloseMainWindow()
     if (!$process.WaitForExit(12000)) {
         $process.Kill()
         [void]$process.WaitForExit(8000)
@@ -890,7 +892,7 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
                     try {
                         if (!$process) { $process = Find-KitActivatedLauncher $exe $started $session }
                         if ($process -and !$process.HasExited) {
-                            Request-KitLauncherClose $process (Join-Path $LauncherHome 'startup-timing.log')
+                            [KitDesktop]::CloseOwnedWindow($window)
                             if (!$process.WaitForExit(12000)) {
                                 $process.Kill()
                                 [void]$process.WaitForExit(8000)

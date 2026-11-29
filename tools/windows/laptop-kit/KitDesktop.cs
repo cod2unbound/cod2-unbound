@@ -4,8 +4,7 @@ using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using System.Threading;
 using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
+using System.IO;
 using System.Threading.Tasks;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -357,18 +356,56 @@ public static class KitDesktop {
         }
     }
 
-    public static Task<DateTimeOffset> RequestPageOnStatus(UdpClient listener, IntPtr window, int delay, bool pointer)
+    public static void SendBindPointer(IntPtr window, int x, int y, string input)
+    {
+        PointAtNavigation(window, x, y);
+        Move(1, 0);
+        Thread.Sleep(100);
+        Point point;
+        if (!GetCursorPos(out point) || RootWindowAt(point.X, point.Y) != window ||
+            GetForegroundWindow() != window || SecurityPrompt() != "")
+            throw new InvalidOperationException("The bind input would leave the test launcher.");
+        if (input == "MWHEELUP") {
+            Send(new Input { value = new Payload { mouse = new Mouse { flags = 0x800, data = 120 } } });
+            return;
+        }
+        uint down, up, data = 0;
+        switch (input) {
+            case "MOUSE1": down = 0x002; up = 0x004; break;
+            case "MOUSE2": down = 0x008; up = 0x010; break;
+            case "MOUSE3": down = 0x020; up = 0x040; break;
+            case "MOUSE4": down = 0x080; up = 0x100; data = 1; break;
+            default: throw new ArgumentOutOfRangeException("input");
+        }
+        Send(new Input { value = new Payload { mouse = new Mouse { flags = down, data = data } } });
+        try { Thread.Sleep(85); }
+        finally { Send(new Input { value = new Payload { mouse = new Mouse { flags = up, data = data } } }); }
+    }
+
+    public static Task<DateTimeOffset> RequestPageOnRefresh(string trace, int before, IntPtr window, int delay, bool pointer)
     {
         return Task.Run(() => {
-            listener.Client.ReceiveTimeout = 4500;
-            IPEndPoint source = new IPEndPoint(IPAddress.Loopback, 0);
-            for (;;) {
-                byte[] packet = listener.Receive(ref source);
-                if (packet.Length >= 14 && Encoding.ASCII.GetString(packet, 4, 10) == "getstatus ") break;
+            var watchdog = Stopwatch.StartNew();
+            DateTimeOffset started = default(DateTimeOffset);
+            while (started == default(DateTimeOffset) && watchdog.ElapsedMilliseconds < 4500) {
+                try {
+                    using (var file = new FileStream(trace, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    using (var reader = new StreamReader(file)) {
+                        int lineNumber = 0;
+                        for (string line; (line = reader.ReadLine()) != null;) {
+                            if (++lineNumber > before && line.EndsWith(" server row refresh started", StringComparison.Ordinal) &&
+                                DateTimeOffset.TryParse(line.Split(' ')[0], out started))
+                                break;
+                        }
+                    }
+                } catch (IOException) { }
+                if (started == default(DateTimeOffset)) Thread.Sleep(1);
             }
-            var timer = Stopwatch.StartNew();
-            while (timer.Elapsed.TotalMilliseconds < delay) Thread.Sleep(1);
-            while (GetForegroundWindow() != window && timer.Elapsed.TotalMilliseconds < delay + 75) Thread.Sleep(1);
+            if (started == default(DateTimeOffset))
+                throw new InvalidOperationException("The server refresh did not start. No input was issued.");
+            DateTimeOffset due = started.AddMilliseconds(delay);
+            while (DateTimeOffset.UtcNow < due) Thread.Sleep(1);
+            while (GetForegroundWindow() != window && DateTimeOffset.UtcNow < due.AddMilliseconds(75)) Thread.Sleep(1);
             if (GetForegroundWindow() != window)
                 throw new InvalidOperationException("The launcher did not regain foreground. No input was issued.");
             DateTimeOffset sent = DateTimeOffset.UtcNow;
