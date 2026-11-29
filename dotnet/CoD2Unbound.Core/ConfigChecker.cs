@@ -26,20 +26,15 @@ public sealed record ConfigCheckReport(ImmutableArray<byte> Bytes, ImmutableArra
 {
     public IEnumerable<ConfigCheckFinding> Fixable => Findings.Where(item => item.Kind != ConfigCheckSeverity.Note && item.Fix is not null);
 
-    public ImmutableArray<byte> Apply(IReadOnlySet<int> ids) => Output(ids, omitProtectedText: false);
-
-    public ImmutableArray<byte> Export(IReadOnlySet<int> ids) => Output(ids, omitProtectedText: true);
-
-    private ImmutableArray<byte> Output(IReadOnlySet<int> ids, bool omitProtectedText)
+    public ImmutableArray<byte> Apply(IReadOnlySet<int> ids)
     {
-        if (ids.Count == 0 && !omitProtectedText)
+        if (ids.Count == 0)
             return Bytes;
         var edits = Findings.Where(item => item.Fix is not null && ids.Contains(item.Id)).ToLookup(item => item.Line);
         var output = ImmutableArray.CreateBuilder<byte>(Bytes.Length);
         foreach (var line in Lines)
         {
-            var fixes = Edits(line, edits[line.Id], omitProtectedText ? line.Redactions.Keys : [])
-                .Concat(omitProtectedText ? line.Redactions.Keys.Select(span => (span, (string?)null)) : []);
+            var fixes = Edits(line, edits[line.Id], []);
             if (!fixes.Any())
                 output.AddRange(Bytes.AsSpan()[line.Range.Start..Math.Min(line.Range.End + 1, Bytes.Length)]);
             else if (Edit(line, fixes) is { } edited && !Blank(edited))
@@ -192,7 +187,7 @@ public static class ConfigChecker
                     secrets[line] = spans = ImmutableDictionary.CreateBuilder<ByteSpan, string>();
                 spans[range] = CredentialPreview(verb, set?.Name, mask);
                 Add(ConfigCheckSeverity.Note, "A password is stored on this line",
-                    "The checker leaves credentials out when you copy or save this config.", "Contains a password", removable: false);
+                    "Anyone you share this file with would see it.", "Contains a password", removable: false);
             }
             else if (set is { } unknown && (reasons.Contains(ConfigImportRisk.UnknownSetting) ||
                 reasons.Contains(ConfigImportRisk.InertName) || catalog.Setting(unknown.Name)?.Variant(mode) is null))
@@ -214,10 +209,7 @@ public static class ConfigChecker
                     Add(ConfigCheckSeverity.Note, $"“{name}” isn’t a built-in Call of Duty 2 setting",
                         "It may be a custom variable or belong to a mod.", "Unknown setting");
             }
-            else if (maskedLines.Contains(line))
-                Add(ConfigCheckSeverity.Broken, "The game can’t read this line",
-                    "The checker leaves text it cannot read out of the preview and export.", "Can’t be read");
-            else if (reasons.Contains(ConfigImportRisk.Malformed) || candidate.Command.Syntax.Failure is not null)
+            else if (maskedLines.Contains(line) || reasons.Contains(ConfigImportRisk.Malformed))
                 Add(ConfigCheckSeverity.Broken, "The game can’t read this line",
                     "A quote is left open or the line is too long, so the game would read something else than what is written.", "Can’t be read");
             else if (set is { } duplicate && last[duplicate.Name] != range.Start)

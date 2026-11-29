@@ -7,7 +7,7 @@ namespace CoD2Unbound.Core;
 /// <summary>Conservatively reviews possible commands and saved representations without executing text.</summary>
 public sealed class ConfigImportSafety(IConfigImportCatalog catalog, int maximumEffects = 4096, int maximumDepth = 32)
 {
-    private const string Redacted = "[credential-bearing command removed]";
+    private const string Redacted = "[Password, key or login hidden]";
 
     public ConfigImportReview Review(ConfigImportBundle bundle)
     {

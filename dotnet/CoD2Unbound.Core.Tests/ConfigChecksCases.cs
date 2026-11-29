@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Text;
+
 namespace CoD2Unbound.Core.Tests;
 
 internal static partial class Program
@@ -14,9 +17,10 @@ internal static partial class Program
                 report.Show(new HashSet<int>()).Select(line => line.Text));
             Sequence(input, report.Bytes);
         });
-        Check("Checker protects credential commands, copied values and unreadable text in every output", () =>
+        Check("Checker masks passwords in the preview and preserves private output bytes", () =>
         {
-            var input = ImportBytes("""
+            string unreadable = "bind F8 \"say " + new string('x', 4081) + "\"";
+            string source = ("""
                 password audit-direct
                 "password" "audit-quoted words"
                 set password audit-set
@@ -28,24 +32,37 @@ internal static partial class Program
                 seta carrier "password audit-embedded"
                 password audit-first; seta snaps "99"; rconpassword "audit-last"
                 password "audit-open-quote
-                seta firstValue "audit-copied"
+                seta firstValue "audit-copied-é"
                 setfromdvar nextValue firstValue
                 setfromdvar password nextValue
-                """ + "\n");
+                """ + "\n" + unreadable + "\n").Replace("\n", "\r\n", StringComparison.Ordinal);
+            ImmutableArray<byte> input = [.. ConfigDocument.Encode(source)];
             foreach (var dialect in new[] { ConfigDialect.Stock, ConfigDialect.Cod2x })
             {
                 var report = Sync(ConfigChecker.CheckAsync(input, dialect, null, catalog, rules));
-                var applied = report.Findings.Where(item => item.Fix is not null).Select(item => item.Id).ToHashSet();
+                var copy = new ConfigCheckCopy(report);
+                Sequence(input, copy.Bytes);
+                var fix = report.Findings.Single(item => item.Line == 10 && item.Fix?.Replacement is not null);
+                var remove = report.Findings.First(item => item.Line == 15 && item.Fix?.Label == "Remove");
                 Equal(false, report.Lines.Any(line => line.Text.Contains("audit-", StringComparison.Ordinal)));
-                Equal(false, report.Show(applied).Any(line => line.Text.Contains("audit-", StringComparison.Ordinal)));
+                Equal(false, report.Lines[14].Text.Contains(unreadable, StringComparison.Ordinal));
                 Equal(false, report.Findings.Any(item => item.ToString().Contains("audit-", StringComparison.Ordinal)));
-                Equal(true, report.Lines[9].Text.Contains("snaps", StringComparison.Ordinal));
-                Equal(true, report.Lines[9].Text.Contains("rconpassword", StringComparison.Ordinal));
+                Equal("Anyone you share this file with would see it.", report.Findings.First(item => item.Line == 1).Detail);
+                copy.Fix(fix.Id);
+                var preview = copy.Lines(markedOnly: false);
+                Equal(false, preview.Any(line => line.Text.Contains("audit-", StringComparison.Ordinal)));
+                Equal(true, preview[9].Text.Contains("rconpassword", StringComparison.Ordinal));
                 var limit = dialect == ConfigDialect.Stock ? "30" : "40";
-                var exported = ConfigChecker.Display(report.Export(applied).AsSpan());
-                Equal(false, exported.Contains("audit-", StringComparison.Ordinal));
-                Equal(true, exported.Contains($"snaps \"{limit}\"", StringComparison.Ordinal));
-                Equal(true, report.Show(applied)[9].Text.Contains($"snaps \"{limit}\"", StringComparison.Ordinal));
+                Equal(true, preview[9].Text.Contains($"snaps \"{limit}\"", StringComparison.Ordinal));
+                string fixedSource = source.Replace("; seta snaps \"99\"", $";seta snaps \"{limit}\"", StringComparison.Ordinal);
+                ImmutableArray<byte> expected = [.. ConfigDocument.Encode(fixedSource)];
+                Sequence(expected, copy.Bytes);
+                Sequence(expected, ConfigDocument.Encode(Encoding.Latin1.GetString(copy.Bytes.AsSpan())));
+                var review = Sync(new ConfigImportLoader(new ConfigImportCatalogAdapter(catalog))
+                    .LoadAsync(new ConfigImportInput.Paste(copy.Bytes), dialect));
+                Sequence(expected, review.Files.Single().Document.Serialized);
+                copy.Fix(remove.Id);
+                Sequence(ConfigDocument.Encode(fixedSource.Replace(unreadable + "\r\n", "", StringComparison.Ordinal)), copy.Bytes);
             }
         });
         Check("Checker Fix All keeps custom variables and their vstr binds", () =>
@@ -123,10 +140,14 @@ internal static partial class Program
         {
             var folder = Directory.CreateTempSubdirectory("cod2-check-export-");
             string path = Path.Combine(folder.FullName, "checked.cfg");
-            var bytes = ImportBytes("seta sensitivity 2\r\n");
+            var report = Sync(ConfigChecker.CheckAsync([.. ConfigDocument.Encode("password \"sample-é\"; seta snaps 99\r\n")],
+                ConfigDialect.Stock, null, catalog, rules));
+            var copy = new ConfigCheckCopy(report);
+            copy.Fix(report.Fixable.Single().Id);
+            var bytes = ConfigDocument.Encode("password \"sample-é\";seta snaps \"30\"\r\n");
             try
             {
-                ConfigCheckCopy.ExportAsync(path, bytes).GetAwaiter().GetResult();
+                ConfigCheckCopy.ExportAsync(path, copy.Bytes).GetAwaiter().GetResult();
                 Sequence(bytes, File.ReadAllBytes(path));
                 bool refused = false;
                 try { ConfigCheckCopy.ExportAsync(path, ImportBytes("seta sensitivity 3")).GetAwaiter().GetResult(); }

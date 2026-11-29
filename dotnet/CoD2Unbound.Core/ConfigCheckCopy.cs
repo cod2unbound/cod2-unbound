@@ -13,7 +13,6 @@ public sealed class ConfigCheckCopy(ConfigCheckReport report)
     public ImmutableArray<ConfigCheckFinding> Findings => [.. report.Findings.Where(item => !applied.Contains(item.Id))];
     public ImmutableArray<ConfigCheckFinding> Fixable => [.. report.Fixable.Where(item => !applied.Contains(item.Id))];
     public ImmutableArray<byte> Bytes => report.Apply(applied);
-    public ImmutableArray<byte> ExportBytes => report.Export(applied);
 
     public ImmutableArray<ConfigCheckShownLine> Lines(bool markedOnly)
     {

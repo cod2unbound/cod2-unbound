@@ -65,7 +65,7 @@
           "title" : "m_pitch is set twice"
         },
         {
-          "detail" : "The checker leaves credentials out when you copy or save this config.",
+          "detail" : "Anyone you share this file with would see it.",
           "end" : 287,
           "fixLabel" : null,
           "id" : 250,
@@ -219,7 +219,7 @@
           "title" : "m_pitch is set twice"
         },
         {
-          "detail" : "The checker leaves credentials out when you copy or save this config.",
+          "detail" : "Anyone you share this file with would see it.",
           "end" : 287,
           "fixLabel" : null,
           "id" : 250,
@@ -333,7 +333,7 @@
           "title" : "snaps is above the limit"
         },
         {
-          "detail" : "The checker leaves credentials out when you copy or save this config.",
+          "detail" : "Anyone you share this file with would see it.",
           "end" : 44,
           "fixLabel" : null,
           "id" : 14,
@@ -343,7 +343,7 @@
           "title" : "A password is stored on this line"
         },
         {
-          "detail" : "The checker leaves text it cannot read out of the preview and export.",
+          "detail" : "A quote is left open or the line is too long, so the game would read something else than what is written.",
           "end" : 76,
           "fixLabel" : "Remove",
           "id" : 57,

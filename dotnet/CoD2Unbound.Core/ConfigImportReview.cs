@@ -24,7 +24,7 @@ public static class ConfigImportRiskText
         ConfigImportRisk.UnknownForwardedCommand => "Unknown command; the game may send it to the server",
         ConfigImportRisk.UnknownSetting => "Creates a helper variable or a setting we cannot verify",
         ConfigImportRisk.InertName => "Has no effect in CoD2",
-        ConfigImportRisk.Credential => "Contains a password, key or login credential",
+        ConfigImportRisk.Credential => "Contains a password, key or login",
         ConfigImportRisk.FilesystemPath => "Contains a filesystem path",
         ConfigImportRisk.ProtectedSetting => "Protected by the game; cannot be imported as a setting",
         ConfigImportRisk.Connect => "Joins or leaves a server you did not choose",

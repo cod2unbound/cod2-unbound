@@ -410,7 +410,7 @@ public sealed partial class ConfigsPage
         var copyButton = Action(copy.HasEdits ? "Copy Cleaned Config" : "Copy Config", () =>
         {
             var clipboard = new DataPackage();
-            clipboard.SetText(Encoding.Latin1.GetString(copy.ExportBytes.AsSpan()));
+            clipboard.SetText(Encoding.Latin1.GetString(copy.Bytes.AsSpan()));
             Clipboard.SetContent(clipboard);
             Announce(copy.HasEdits ? "Copied the config with your fixes." : "Copied the config.");
             return Task.CompletedTask;
@@ -545,7 +545,7 @@ public sealed partial class ConfigsPage
                 var catalog = new ConfigImportCatalogAdapter(model.Catalog);
                 var dialect = model.Dialect;
                 string name = Path.GetFileNameWithoutExtension(source.Name);
-                var bundle = await new ConfigImportLoader(catalog).LoadAsync(new ConfigImportInput.Paste(copy.ExportBytes), dialect, token);
+                var bundle = await new ConfigImportLoader(catalog).LoadAsync(new ConfigImportInput.Paste(copy.Bytes), dialect, token);
                 return new(bundle, dialect, catalog, name, ConfigImportPlatform.Windows, ConfigImportPlatform.Windows);
             });
 
@@ -559,7 +559,7 @@ public sealed partial class ConfigsPage
         picker.FileTypeChoices.Add("Config file", new List<string> { ".cfg" });
         if (await picker.PickSaveFileAsync() is not { } file)
             return;
-        await model.ExportCheckedCopyAsync(file.Path, copy.ExportBytes);
+        await model.ExportCheckedCopyAsync(file.Path, copy.Bytes);
         Feedback("Cleaned config exported.");
     }
 

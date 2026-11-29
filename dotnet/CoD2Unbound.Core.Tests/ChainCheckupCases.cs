@@ -22,6 +22,13 @@ internal static partial class Program
                 foreach (var (want, got) in expected.Zip(actual.Commands))
                     Sequence(Texts(want), got.Select(token => token.Text));
             });
+        Check("Windows export keeps a loadout password", () =>
+        {
+            var input = ConfigDocument.Encode("password \"sample-é\"\r\nseta rconpassword \"sample-rcon\"\r\n");
+            var store = new ConfigProfileStore(new FixtureProfileFiles(), ConfigDialect.Stock, timeProvider: new FixedClock());
+            var profile = store.Create("Private", "Private", new ConfigDocument(input.AsSpan(), ConfigDialect.Stock));
+            Sequence(input, ConfigChains.WindowsExport(profile));
+        });
         Check("Swift managed bindings, conflicts and portable export", () =>
         {
             var compiled = fixture.RootElement.GetProperty("compiled");
