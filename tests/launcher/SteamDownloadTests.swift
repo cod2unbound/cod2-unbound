@@ -143,6 +143,8 @@ import Foundation
                 "a folder that only starts like a home, or is on another disk, is shown whole")
         require(PathDisplay.accountHome?.hasPrefix("/") == true, "the system knows the account's home")
         require(SteamGame.gigabytes(SteamGame.bytes(.english)) == "3.70" && SteamGame.gigabytes(1_420_000_000) == "1.42", "sizes as the boards say them")
+        require(SteamGame.approximateGigabytes(SteamGame.roomNeeded(.english)) == "4", "the full download estimate has no trailing decimal")
+        require(SteamGame.approximateGigabytes(SteamGame.roomNeeded(.english, keeping: 500_000_000)) == "3.5", "a partial download estimate keeps one decimal")
     }
 
     static func progress() {

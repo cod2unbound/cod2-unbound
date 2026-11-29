@@ -38,6 +38,10 @@ enum SteamGame {
     static let storePage = URL(string: "https://store.steampowered.com/app/2630/Call_of_Duty_2/")!
     /// “1.42” for 1,420,000,000 bytes: gigabytes as Steam and Finder count them.
     static func gigabytes(_ bytes: Int64) -> String { String(format: "%.2f", Double(max(0, bytes)) / 1_000_000_000) }
+    /// An estimate in gigabytes, with no decimal place when the rounded value is whole.
+    static func approximateGigabytes(_ bytes: Int64) -> String {
+        (Double(max(0, bytes)) / 1_000_000_000).formatted(.number.precision(.fractionLength(0...1)))
+    }
 }
 
 struct SteamArchiveUsage: Equatable, Sendable {
