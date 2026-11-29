@@ -82,7 +82,7 @@ try {
         'launcher-activation-start','launcher-activation-explorer','launcher-activation-browser','launcher-taskbar-caption',
         'notice-control','launcher-update-notice-foreground','launcher-update-notice-minimized','launcher-update-notice-minimized-foreground','launcher-update-notice-closed',
         'launcher-update-notice-history','harbor-water-original-dx9','harbor-water-original-dx7','harbor-water-cod2x-dx9','harbor-water-cod2x-dx7',
-        'resolution-original','carentan-direct-2','carentan-direct-3',
+        'resolution-original','carentan-direct-2','carentan-direct-3','download-original','download-cod2x','download-cod2x-zpam',
         'carentan-installed-2','carentan-installed-3','collect-dumps') {
         if ($id -notin $Steps.Id) { throw "Laptop check is missing $id." }
     }

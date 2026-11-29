@@ -417,6 +417,15 @@ $Steps = @(
         }
     }
     foreach ($edition in 'original','cod2x') {
+        Add-KitStep "download-$edition" "$(Get-EditionName $edition) downloads a missing server archive and joins" {
+            param($step)
+            Invoke-KitDownload $step.Edition
+        } -Edition $edition
+    }
+    Add-KitStep 'download-cod2x-zpam' 'CoD2x downloads a missing archive through its zPAM route and joins' {
+        Invoke-KitDownload 'cod2x' -Zpam
+    }
+    foreach ($edition in 'original','cod2x') {
         Add-KitStep "open-demo-$edition" "Open the $(Get-EditionName $edition) demo through Windows" {
             param($step)
             Invoke-KitOpenDemo $step.Edition
