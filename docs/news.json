@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-11-29",
+      "title": "Safer game input and private LAN hosting",
+      "summary": "0.4.4 checks game input more strictly, keeps LAN-only servers off public services and hides passwords in config check previews.",
+      "open": "updates"
+    },
+    {
       "date": "2026-11-22",
       "title": "A second place to get updates",
       "summary": "From 0.4.3, updates and this news keep working when GitHub can’t be reached: the launcher asks cod2unbound.com instead.",
