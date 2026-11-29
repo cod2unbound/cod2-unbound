@@ -1169,8 +1169,9 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
         Focus-KitPictureWindow $window $run.Process.Id
         $offerLine = 'update notice offer version=' + [regex]::Escape($version) + ' '
         $showResult = 'update notice show version=' + [regex]::Escape($version) + ' id=[1-9][0-9]*$'
+        $noticeTitle = "CoD2 Unbound $version is ready"
         $titleCondition = [Windows.Automation.PropertyCondition]::new(
-            [Windows.Automation.AutomationElement]::NameProperty, "CoD2 Unbound $version is ready")
+            [Windows.Automation.AutomationElement]::NameProperty, $noticeTitle)
         if ($State -eq 'foreground') {
             Save-KitNotificationState $receipt 'feed-release'
             [IO.File]::WriteAllText($presented, 'foreground')
@@ -1275,12 +1276,18 @@ function Invoke-KitUpdateNotice([ValidateSet('foreground','minimized','minimized
         if ($area.IsEmpty) { throw 'The Test banner disappeared before pointer input.' }
         $x = [int]($area.Left + $area.Width / 2)
         $y = [int]($area.Top + $area.Height / 2)
-        $toastWindow = [KitDesktop]::RootWindowAt($x,$y)
-        $target = [Windows.Automation.AutomationElement]::FromPoint([Windows.Point]::new($x,$y))
-        if (!$banner.Title.Equals($target) -or $toastWindow -ne $banner.Window -or
-            ![KitDesktop]::ClickSurface($toastWindow,$x,$y,$false)) {
+        # Windows can hit the banner container instead of the text under the pointer.
+        # ClickSurface checks the native window. Recheck the exact notice after moving.
+        $verify = [Func[bool]]{
+            $title = $banner.Title.Current
+            $cursor = [Windows.Forms.Cursor]::Position
+            !$title.IsOffscreen -and $title.Name -ceq $noticeTitle -and
+                $title.BoundingRectangle.Contains([Windows.Point]::new($cursor.X,$cursor.Y))
+        }
+        if (![KitDesktop]::ClickSurface($banner.Window,$x,$y,$false,$null,$verify)) {
             throw 'The Test banner did not receive pointer input.'
         }
+        'Pointer input reached the exact Test banner.' | Add-Content -LiteralPath $receipt
         $updates = Wait-KitCondition {
             foreach ($candidate in [KitDesktop]::VisibleProcessWindows($run.Process.Id)) {
                 if ($candidate -eq $window -or $candidate -ne [KitDesktop]::GetForegroundWindow()) { continue }
