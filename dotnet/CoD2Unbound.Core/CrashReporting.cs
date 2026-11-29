@@ -186,7 +186,7 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
         string engine = windowsEdition is { } edition ? (edition == GameEdition.Cod2x ? "cod2x" : "original") :
             name.StartsWith("cod2x_", StringComparison.Ordinal) ? "cod2x" : "original";
         if (windowsEdition is not null)
-            facts = new(UsageEvent.Version(facts.Release) ?? "unknown", "Windows",
+            facts = new(WindowsReleaseAssets.ReportVersion(facts.Release) ?? "unknown", "Windows",
                 UsageFacts.SafeWindows(facts.OsVersion), UsageFacts.SafeModel(facts.Model));
         var tags = new Dictionary<string, string> { ["engine"] = engine, [mac ? "macos" : "windows"] = facts.OsVersion,
             [mac ? "mac_model" : windowsEdition is not null ? "pc_model" : "windows_arch"] = facts.Model };
@@ -276,7 +276,7 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
             var id = newEventId?.Invoke() ?? new Guid(Convert.FromHexString(digest[..32]));
             var upload = new CrashUpload(dsn.EnvelopeUrl,
                 EncodeEnvelope(WindowsCrashReport.AttachmentName, text, file.Modified, facts, null, id, clock.GetUtcNow(), edition),
-                TimeSpan.FromSeconds(15), dsn.Authorization("cod2-unbound-launcher/" + (UsageEvent.Version(facts.Release) ?? "unknown")));
+                TimeSpan.FromSeconds(15), dsn.Authorization("cod2-unbound-launcher/" + (WindowsReleaseAssets.ReportVersion(facts.Release) ?? "unknown")));
             int code;
             try { code = await lease.SendAsync(upload, cancellationToken).ConfigureAwait(false); }
             catch (Exception error) when ((error is IOException or HttpRequestException or OperationCanceledException) &&

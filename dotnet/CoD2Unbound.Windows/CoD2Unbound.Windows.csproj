@@ -19,7 +19,10 @@
     <ApplicationIcon>Assets/mark.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationTitle>CoD2 Unbound</ApplicationTitle>
-    <Version>0.5.0</Version>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../RELEASE_VERSION').Trim())</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <BuildVersionPython Condition="'$(OS)' == 'Windows_NT'">python</BuildVersionPython>
+    <BuildVersionPython Condition="'$(OS)' != 'Windows_NT'">python3</BuildVersionPython>
     <Product>CoD2 Unbound</Product>
     <!-- The portable projects already lock their own restores. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
@@ -27,6 +30,17 @@
     <EnableLocalReportReceivers Condition="'$(EnableLocalReportReceivers)' == ''">false</EnableLocalReportReceivers>
     <EnableLocalUpdateFeed Condition="'$(EnableLocalUpdateFeed)' == ''">false</EnableLocalUpdateFeed>
   </PropertyGroup>
+  <Target Name="ResolveUnboundBuildVersion" BeforeTargets="GetAssemblyVersion">
+    <Exec Condition="'$(UnboundBuildVersion)' == '' and Exists('$(MSBuildProjectDirectory)/../../.git')"
+          Command="$(BuildVersionPython) &quot;$(MSBuildProjectDirectory)/../../tools/build-version.py&quot;"
+          ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="UnboundBuildVersion" />
+    </Exec>
+    <PropertyGroup>
+      <InformationalVersion Condition="'$(UnboundBuildVersion)' == ''">$(Version)+unknown</InformationalVersion>
+      <InformationalVersion Condition="'$(UnboundBuildVersion)' != ''">$(UnboundBuildVersion)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
   <PropertyGroup Condition="'$(UpdateBuildProfile)' == 'Fixture'">
     <DefineConstants>$(DefineConstants);UPDATE_FIXTURES</DefineConstants>
   </PropertyGroup>

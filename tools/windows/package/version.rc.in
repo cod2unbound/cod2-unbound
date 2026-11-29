@@ -14,7 +14,7 @@ BEGIN
             VALUE "FileDescription", "CoD2 Unbound"
             VALUE "FileVersion", "@WIN_RELEASE_VERSION@"
             VALUE "ProductName", "CoD2 Unbound"
-            VALUE "ProductVersion", "@WIN_RELEASE_VERSION@"
+            VALUE "ProductVersion", "@COD2_PRODUCT_VERSION@"
             VALUE "OriginalFilename", "@WIN_TARGET@.exe"
         END
     END

@@ -158,7 +158,7 @@ def version_string(resources, name):
     return resources[value:value + length * 2].decode("utf-16le").rstrip("\x00 ")
 
 
-def check_version(exe, version, company, product="CoD2 Unbound"):
+def check_version(exe, version, company, product="CoD2 Unbound", *, build_version=None):
     image = exe.read_bytes()
     header = struct.unpack_from("<I", image, 0x3C)[0]
     count = struct.unpack_from("<H", image, header + 6)[0]
@@ -174,7 +174,7 @@ def check_version(exe, version, company, product="CoD2 Unbound"):
         major, minor, patch = map(int, version.split("."))
         product_version = struct.pack("<II", (major << 16) | minor, patch << 16)
         if (fixed >= 0 and resources[fixed + 16:fixed + 24] == product_version
-                and version_string(resources, "ProductVersion") == version
+                and version_string(resources, "ProductVersion") == (build_version or version)
                 and version_string(resources, "ProductName") == product
                 and version_string(resources, "CompanyName") == company):
             return
@@ -195,6 +195,7 @@ def build_engine(edition, is_client, tree, work, version, company, jobs):
         "-DCOD2_WIN32_LEGACY=OFF", f"-DCOD2_WIN32_CLIENT={on_off}",
         f"-DCOD2_WIN32_D3D9={on_off}", f"-DCOD2_FEATURE_CFLAGS={features}",
         f"-DCOD2_GIT_HASH={os.environ['COD2_WINDOWS_COMMIT']}",
+        f"-DCOD2_PRODUCT_VERSION={os.environ['COD2_PRODUCT_VERSION']}",
         f"-DCOD2_WINDOWS_COMPANY={company}",
         f"-DCOD2_CURL_DIR={work / 'curl'}", f"-DCOD2_SDL2_DIR={work / 'sdl2'}",
     ], config / "configure.log")
@@ -209,7 +210,7 @@ def build_engine(edition, is_client, tree, work, version, company, jobs):
         raise ValueError(f"{exe}: unexpected native D3D9 entry point")
     binary = tree / edition / name
     subprocess.run([OBJ + "strip", "--strip-all", "-o", binary, exe], check=True)
-    check_version(binary, version, company)
+    check_version(binary, version, company, build_version=os.environ["COD2_PRODUCT_VERSION"])
 
 
 def stage(tree, work, version, company, jobs, launcher=None):

@@ -107,6 +107,9 @@ static void cr_emit_common(int fd, const char *crashDesc)
     cr_emit(fd, "crash      : %s\n", crashDesc);
     cr_emit(fd, "time       : %s\n", when);
     cr_emit(fd, "version    : %s (game data %s)\n", cr_version, cr_buildDate);
+#if COD2_WINDOWS_NATIVE && defined(COD2_PRODUCT_VERSION)
+    cr_emit(fd, "product    : CoD2 Unbound %s\n", COD2_PRODUCT_VERSION);
+#endif
     cr_emit(fd, "build      : %s  (git %s)\n", CR_BUILD_STAMP, COD2_GIT_HASH);
     if (cr_exePath[0])
         cr_emit(fd, "executable : %s\n", cr_exePath);

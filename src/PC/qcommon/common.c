@@ -2810,6 +2810,10 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #endif
 #endif
 
+#if COD2_WINDOWS_NATIVE && defined(COD2_PRODUCT_VERSION)
+    Com_Printf("CoD2 Unbound %s\n", COD2_PRODUCT_VERSION);
+#endif
+
     memset(com_pushedEvents, 0, sizeof(com_pushedEvents));
     com_pushedEventsHead = 0;
     com_pushedEventsTail = 0;

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Reflection;
 using System.Text;
 using CoD2Unbound.Core;
 
@@ -136,13 +137,16 @@ internal sealed partial class WindowsLauncherSession
         await RecordInstalledUpdateAsync();
     }
 
-    internal string Version => typeof(WindowsLauncherSession).Assembly.GetName().Version!.ToString(3);
+    internal static string ProductVersion { get; } = typeof(WindowsLauncherSession).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+
+    internal string Version => ProductVersion;
 
     internal async Task RecordStartupAsync(LauncherPlace route, string? homeLayout)
     {
         // Overwrite the previous startup result. Only status fields belong in this log.
         string status = FormattableString.Invariant(
-            $"{DateTimeOffset.UtcNow:O} pid={Environment.ProcessId} route={route} home={homeLayout ?? "-"} game={Setup.Data.State} key={(Setup.HasStoredKey ? "Recognised" : "Missing")}\n");
+            $"{DateTimeOffset.UtcNow:O} pid={Environment.ProcessId} route={route} home={homeLayout ?? "-"} game={Setup.Data.State} key={(Setup.HasStoredKey ? "Recognised" : "Missing")} version={Version}\n");
         try
         {
             await folder.WriteAsync("startup.log", [.. Encoding.UTF8.GetBytes(status)], default);

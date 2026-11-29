@@ -22,7 +22,7 @@ internal static class StartupTrace
             if (step == "managed entry")
             {
                 using var process = Process.GetCurrentProcess();
-                line = $"{process.StartTime.ToUniversalTime():O} {Environment.ProcessId} process start\n" + line;
+                line = $"{process.StartTime.ToUniversalTime():O} {Environment.ProcessId} process start version={Platform.WindowsLauncherSession.ProductVersion}\n" + line;
             }
             File.AppendAllText(Path.Combine(home, "startup-timing.log"), line);
         }

@@ -7,11 +7,16 @@ if [[ $# -gt 1 || ( $# -eq 1 && $1 != --source-checks ) ]]; then
     exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
+if [[ -f "$root/tools/build-version.py" ]]; then
+    COD2_PRODUCT_VERSION=$(python3 -B "$root/tools/build-version.py")
+    export COD2_PRODUCT_VERSION
+fi
 output="${COD2_WINDOWS_OUTPUT:-$root/output/r05/builds}/matrix"
 mkdir -p "$output"
 
 exec docker run --rm --init -i --pull=never --platform linux/amd64 \
     --label cod2.windows.check=matrix \
+    -e COD2_PRODUCT_VERSION \
     -v "$root:/src:ro" -v "$output:/out" \
     "${COD2_WINDOWS_IMAGE:-cod2-build-win}" bash -s -- "${COD2_WINDOWS_JOBS:-3}" "${1:-}" <<'BASH'
 set -euo pipefail
@@ -55,6 +60,9 @@ build() {
     local build_dir="/out/$name" triple=x86_64-w64-mingw32 format=pei-x86-64
     local client=OFF d3d9=OFF features= exe=cod2_win32_ded.exe imports="$name" added
     local deps=()
+    if [[ -n ${COD2_PRODUCT_VERSION:-} ]]; then
+        deps+=("-DCOD2_PRODUCT_VERSION=$COD2_PRODUCT_VERSION")
+    fi
     if [[ $arch == 32 ]]; then
         triple=i686-w64-mingw32
         format=pei-i386

@@ -16,6 +16,8 @@ launcher=${2:-}
 export COD2_WINDOWS_COMPANY COD2_WINDOWS_JOBS="${COD2_WINDOWS_JOBS:-3}"
 export COD2_WINDOWS_COMMIT
 COD2_WINDOWS_COMMIT=$(git -C "$root" rev-parse --short=12 HEAD)
+COD2_PRODUCT_VERSION=$(python3 -B "$root/tools/build-version.py")
+export COD2_PRODUCT_VERSION
 export SOURCE_DATE_EPOCH
 SOURCE_DATE_EPOCH=$(git -C "$root" log -1 --format=%ct)
 image=$base
@@ -43,6 +45,6 @@ exec docker run --rm --init --pull=never --platform linux/amd64 \
     --label cod2.windows.check=package \
     -v "$root:/src:ro" -v "$run:/out" \
     ${handoff[@]+"${handoff[@]}"} \
-    -e COD2_WINDOWS_COMPANY -e COD2_WINDOWS_JOBS -e COD2_WINDOWS_COMMIT -e SOURCE_DATE_EPOCH \
+    -e COD2_WINDOWS_COMPANY -e COD2_WINDOWS_JOBS -e COD2_WINDOWS_COMMIT -e COD2_PRODUCT_VERSION -e SOURCE_DATE_EPOCH \
     -e COD2_SIGN_ENDPOINT -e COD2_SIGN_ACCOUNT -e COD2_SIGN_PROFILE -e COD2_SIGN_TOKEN \
     "$image" ${runner[@]+"${runner[@]}"} python3 -B /src/tools/windows/package/release.py "$mode"

@@ -34,6 +34,19 @@ internal static partial class Program
 
     private static void UpdateReleaseCases()
     {
+        Check("Windows orders development builds between their base release and the next release", () =>
+        {
+            const string development = "0.5.1+42.g1234abcd";
+            Equal(true, WindowsReleaseAssets.IsNewer(development, "0.5.1"));
+            Equal(false, WindowsReleaseAssets.IsNewer("0.5.1", development));
+            Equal(true, WindowsReleaseAssets.IsNewer("0.5.2", development));
+            Equal(false, WindowsReleaseAssets.IsNewer(development, "0.5.2"));
+            Equal(true, WindowsReleaseAssets.IsNewer(development, "0.5.1+9.g7654abcd"));
+            Equal(false, WindowsReleaseAssets.IsNewer(development, "0.5.1+42.g7654abcd"));
+            Equal(true, WindowsReleaseAssets.IsNewer("0.5.2", "0.5.1+unknown"));
+            Equal(false, WindowsReleaseAssets.IsNewer("0.5.2", "0.5.1+42.gnotahash"));
+            Equal<Version?>(null, WindowsReleaseAssets.ParseVersion(development));
+        });
         Check("Windows accepts exact versioned Setup and checksum addresses from both lists", () =>
         {
             foreach (var (root, link) in new[] { (GitHubRoot, GitHubNotes), (MirrorRoot, MirrorNotes) })

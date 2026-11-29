@@ -202,7 +202,15 @@ Windows validates the chain, including the intermediate and timestamp. Public
 updates require an available revocation result. Until a publisher is
 configured, the launcher can check for releases and open the download page.
 
-Publish the launcher and Setup with the same three-field version. Routine leaf
+Publish release builds from their matching `vN.N.N` tag so the launcher and
+Setup display the same three-field version. Checkout builds need Python 3
+on PATH and include the distance from the last release tag and a short
+commit ID, for example `0.4.3+42.g1234abcd`. When moving the source to an
+offline Windows builder, run `python3 tools/build-version.py` in the original
+checkout and pass its output to publish as `-p:UnboundBuildVersion=...`.
+Source archives without an explicit build version display `N.N.N+unknown`.
+
+Routine leaf
 or intermediate rotation under the same root and profile needs no rule change.
 For a root or profile change, first release a transition launcher with
 `UpdatePublisherRules=<OLD_ROOT_SHA256>=<OLD_PROFILE_EKU_OID>|<NEW_ROOT_SHA256>=<NEW_PROFILE_EKU_OID>`.

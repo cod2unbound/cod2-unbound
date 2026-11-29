@@ -125,12 +125,23 @@ set(COD2_WIN_C_OPTIONS -msse -mno-ms-bitfields -fcommon -ffp-contract=off -fno-s
 
 add_executable(${WIN_TARGET} ${WIN_TARGET_C} src/win32/unbound.rc)
 # export-begin: app
+set(COD2_PRODUCT_VERSION "" CACHE STRING "Product version from tools/build-version.py")
+file(STRINGS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" WIN_RELEASE_VERSION LIMIT_COUNT 1)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" "${CMAKE_SOURCE_DIR}/tools/build-version.py")
+if(NOT WIN_RELEASE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  message(FATAL_ERROR "RELEASE_VERSION must contain major.minor.patch")
+endif()
+if(NOT COD2_PRODUCT_VERSION)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/build-version.py"
+    OUTPUT_VARIABLE COD2_PRODUCT_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+endif()
+if(NOT COD2_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(\\+(unknown|[1-9][0-9]*\\.g[0-9a-f]+))?$")
+  message(FATAL_ERROR "Invalid COD2_PRODUCT_VERSION")
+endif()
+target_compile_definitions(${WIN_TARGET} PRIVATE COD2_PRODUCT_VERSION="${COD2_PRODUCT_VERSION}")
 if(DEFINED COD2_WINDOWS_COMPANY)
-  file(STRINGS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" WIN_RELEASE_VERSION LIMIT_COUNT 1)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION")
-  if(NOT WIN_RELEASE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-    message(FATAL_ERROR "RELEASE_VERSION must contain major.minor.patch")
-  endif()
   string(REPLACE "." "," WIN_RELEASE_VERSION_RC "${WIN_RELEASE_VERSION}")
   configure_file("${CMAKE_SOURCE_DIR}/tools/windows/package/version.rc.in" unbound-version.rc @ONLY)
   target_sources(${WIN_TARGET} PRIVATE "${CMAKE_BINARY_DIR}/unbound-version.rc")
