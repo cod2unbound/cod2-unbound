@@ -883,7 +883,14 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
                 }
                 if ($sheet -and (Find-KitControl $window $case.Sheet -Name)) {
                     $dismiss = if (Find-KitControl $window 'Cancel' -Name) { 'Cancel' } else { 'Close' }
+                    $tracePath = Join-Path $LauncherHome 'startup-timing.log'
+                    $beforeDismiss = @(Get-Content -LiteralPath $tracePath).Count
                     Invoke-KitControl $window $dismiss -Name
+                    # UI Automation Invoke returns while the dialog is still animating out.
+                    Wait-KitCondition {
+                        Select-String -LiteralPath $tracePath -SimpleMatch " $($process.Id) sheet finished kind=" |
+                            Where-Object LineNumber -gt $beforeDismiss | Select-Object -First 1
+                    } 8 'the activation sheet to finish closing' | Out-Null
                 }
             } finally {
                 if ($Explorer) { Close-KitExplorerFile }
