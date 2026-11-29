@@ -28,29 +28,33 @@ public sealed partial class MainWindow
         var mainSheet = SheetPresentation.ActiveSheet(mainRoot);
         var settingsSheet = SheetPresentation.ActiveSheet(settings?.DialogRoot);
         StartupTrace.Mark($"launcher close requested busy={busy} settings={settings is not null}");
+        if ((mainSheet is not ProblemReportDialog && KeepCloseModalOpen(this, mainRoot)) ||
+            (settings is not null && settingsSheet is not ProblemReportDialog && KeepCloseModalOpen(settings, settings.DialogRoot)))
+            return;
+        if (updateRequest is not null && session.Updates.State.Phase == UpdatePhase.Installing)
+        {
+            OpenSettingsWindow(SettingsPage.UpdatesPane);
+            ExplainCloseRefusal("The update is being installed. The launcher will close when Setup is ready.");
+            return;
+        }
+
+        closeRequested = busy;
         if ((settingsSheet ?? mainSheet) is ProblemReportDialog report)
         {
             // The report has no unsaved work. Hide resolves it as Cancel so its
             // owning command can unwind before the windows are torn down.
             StartupTrace.Mark($"launcher close dismissing problem report owner={(settingsSheet is null ? "main" : "settings")}");
-            bool commandOwnsReport = busy;
-            closeRequested = commandOwnsReport;
             report.Hide();
-            if (commandOwnsReport)
-                return;
         }
-        else if (KeepCloseModalOpen(this, mainRoot) ||
-            settings is not null && KeepCloseModalOpen(settings, settings.DialogRoot))
-            return;
-        if (updateRequest is not null && session.Updates.State.IsBusy)
+        serversPage?.StopRefresh();
+        if (updateRequest is { IsCancellationRequested: false } request)
         {
-            OpenSettingsWindow(SettingsPage.UpdatesPane);
-            ExplainCloseRefusal("An update is in progress. Finish or cancel it before closing the launcher.");
-            return;
+            StartupTrace.Mark($"launcher close cancelling update phase={session.Updates.State.Phase}");
+            request.Cancel();
         }
-        if (busy)
+        if (closeRequested)
         {
-            ExplainCloseRefusal("Let the current action finish before closing the launcher.");
+            StartupTrace.Mark("launcher close queued behind command");
             return;
         }
         await CompleteCloseAsync();
@@ -58,7 +62,7 @@ public sealed partial class MainWindow
 
     private void ExplainCloseRefusal(string message)
     {
-        StartupTrace.Mark("launcher close refused while an operation is running");
+        StartupTrace.Mark("launcher close refused during installer handoff");
         if (settingsWindow is { IsInFront: true } settings)
             settings.Page.ShowCloseNotice(message);
         else
@@ -99,7 +103,12 @@ public sealed partial class MainWindow
         {
             // Let the canceled app-window close finish before a clean close re-enters it.
             await Task.Yield();
-            await ShowProblemAsync(ConfirmCloseAsync);
+            if (updateFinished is { } update)
+                await update.Task;
+            if (serversPage is { } servers)
+                await servers.RefreshSettledAsync();
+            if (!flushedForClose && !windowsSessionEnding)
+                await ShowProblemAsync(ConfirmCloseAsync);
         }
         finally { closing = false; }
     }

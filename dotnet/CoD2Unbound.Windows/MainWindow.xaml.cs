@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
     private DateTimeOffset hostPolled;
     private DateTimeOffset? attemptedUpdate;
     private CancellationTokenSource? updateRequest;
+    private TaskCompletionSource? updateFinished;
     private readonly DateTimeOffset firstUpdate = DateTimeOffset.UtcNow.AddSeconds(8);
 
     public MainWindow()
@@ -261,7 +262,7 @@ public sealed partial class MainWindow : Window
     // until the command releases the shell, including any action for that destination.
     private async Task RequestNavigationAsync(Func<Task> navigate)
     {
-        if (closing || flushedForClose || windowsSessionEnding)
+        if (IsClosing)
             return;
         pendingNavigation = navigate;
         if (dispatchingNavigation)
@@ -270,7 +271,7 @@ public sealed partial class MainWindow : Window
         dispatchingNavigation = true;
         try
         {
-            while (pendingNavigation is not null && !closing && !flushedForClose && !windowsSessionEnding)
+            while (pendingNavigation is not null && !IsClosing)
                 await RunAsync(async () =>
                 {
                     var next = pendingNavigation;
@@ -496,17 +497,14 @@ public sealed partial class MainWindow : Window
                 if (ContentFrame.Content is ServersPage hosting)
                     await hosting.UpdateHostingStateAsync();
             }
-            if (sameRunningState && session.CanAutoCheckUpdates &&
+            if (!closeRequested && sameRunningState && session.CanAutoCheckUpdates &&
                 session.Settings.Working.CheckUpdatesAutomatically && updateRequest is null &&
                 session.Updates.State.Phase is not (UpdatePhase.Installed or UpdatePhase.Ready or UpdatePhase.Installing) &&
                 now >= firstUpdate &&
                 LauncherUpdates.AutoCheckDue(now, attemptedUpdate, session.Library.DispatchesCheckedAt, state.Running))
             {
                 attemptedUpdate = now;
-                using var request = new CancellationTokenSource();
-                updateRequest = request;
-                try { await CheckUpdatesAndRefreshNewsAsync(automatic: true, request.Token); }
-                finally { updateRequest = null; }
+                await RunUpdateOperationAsync(install: false, automatic: true);
             }
         }, clearProblem: false);
     }
@@ -554,10 +552,18 @@ public sealed partial class MainWindow : Window
                 updateRequest.Cancel();
             return;
         }
-        if (!session.CanCheckUpdates || closing)
+        if (!session.CanCheckUpdates || IsClosing)
             return;
+        await RunUpdateOperationAsync(install, automatic: false);
+    }
+
+    private async Task RunUpdateOperationAsync(bool install, bool automatic)
+    {
         using var request = new CancellationTokenSource();
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         updateRequest = request;
+        updateFinished = finished;
+        StartupTrace.Mark($"update operation started install={install} automatic={automatic}");
         try
         {
             if (install && session.Updates.State.Offer is not null)
@@ -573,9 +579,15 @@ public sealed partial class MainWindow : Window
                 }
             }
             else
-                await CheckUpdatesAndRefreshNewsAsync(automatic: false, request.Token);
+                await CheckUpdatesAndRefreshNewsAsync(automatic, request.Token);
         }
-        finally { updateRequest = null; }
+        finally
+        {
+            StartupTrace.Mark($"update operation settled cancelled={request.IsCancellationRequested} phase={session.Updates.State.Phase}");
+            updateRequest = null;
+            updateFinished = null;
+            finished.SetResult();
+        }
     }
 
     internal void ApplyAppearance(LauncherAppearance appearance)
@@ -590,19 +602,22 @@ public sealed partial class MainWindow : Window
     }
 
     internal bool IsBusy => busy;
+    internal bool IsClosing => closing || closeRequested || flushedForClose || windowsSessionEnding;
     internal void ClearProblem() => Problem.IsOpen = false;
 
     internal async Task<string?> PickFolderAsync(string title = "Choose the Call of Duty 2 folder", WindowId? owner = null)
     {
+        if (IsClosing)
+            return null;
         var picker = new FolderPicker(owner ?? AppWindow.Id) { Title = title };
         return (await picker.PickSingleFolderAsync())?.Path;
     }
 
     internal async Task RunAsync(Func<Task> action, bool clearProblem = true, bool waitForBusyCommand = false)
     {
-        while (waitForBusyCommand && busy && !closing)
+        while (waitForBusyCommand && busy && !IsClosing)
             await (busyCommandFinished ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
-        if (busy || closing)
+        if (busy || IsClosing)
             return;
         busy = true;
         if (clearProblem)
@@ -615,12 +630,13 @@ public sealed partial class MainWindow : Window
             busyCommandFinished = null;
             finished?.SetResult();
             // Jump can reopen as a sheet closes, before the owning command releases busy.
-            if (jumpOpen && !jumpSettings && !closing)
+            if (jumpOpen && !jumpSettings && !IsClosing)
                 RenderJumpResults(preserveSelection: true);
             if (closeRequested)
             {
                 closeRequested = false;
-                await CompleteCloseAsync();
+                if (!flushedForClose && !windowsSessionEnding)
+                    await CompleteCloseAsync();
             }
             if (!flushedForClose && !windowsSessionEnding)
             {

@@ -64,9 +64,9 @@ internal sealed partial class WindowsLauncherSession
     internal Task RememberServerAsync(GameServer server) =>
         UpdateLibraryAsync(library => WithServerObservation(library, server));
 
-    internal async Task<GameServer?> RefreshServerAsync(string address)
+    internal async Task<GameServer?> RefreshServerAsync(string address, CancellationToken cancellationToken)
     {
-        var server = await ServerQuery.ServerAsync(address);
+        var server = await ServerQuery.ServerAsync(address, cancellationToken);
         if (server is not null)
             await RememberServerAsync(server);
         return server;
