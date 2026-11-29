@@ -271,8 +271,8 @@ function Find-KitShellControl([string[]]$Hosts, [string[]]$Names, [scriptblock]$
     $handles = @([KitDesktop]::VisibleShellWindows($Hosts))
     $front = [KitDesktop]::GetForegroundWindow()
     if ($front -ne [IntPtr]::Zero -and $front -notin $handles) {
-        $owner = Get-Process -Id ([KitDesktop]::WindowPid($front)) -ErrorAction SilentlyContinue
-        if ($owner.ProcessName -in $Hosts) { $handles += $front }
+        $shell = Get-Process -Name $Hosts -ErrorAction SilentlyContinue
+        if ([KitDesktop]::WindowPid($front) -in $shell.Id) { $handles += $front }
     }
     foreach ($handle in $handles) {
         if ($InScope -and !(& $InScope $handle)) { continue }
@@ -382,8 +382,8 @@ function Open-KitExplorerFile([string]$File, [string]$Class, [string]$Exe) {
         param($handle)
         if ($handle -eq $window -or [KitDesktop]::IsOwnedWindow($handle,$window)) { return $true }
         $front = [KitDesktop]::GetForegroundWindow()
-        $owner = Get-Process -Id ([KitDesktop]::WindowPid($handle)) -ErrorAction SilentlyContinue
-        if ($handle -eq $front -and $owner.ProcessName -eq 'OpenWith') { return $true }
+        $chooser = Get-Process -Name 'OpenWith' -ErrorAction SilentlyContinue
+        if ($handle -eq $front -and [KitDesktop]::WindowPid($handle) -in $chooser.Id) { return $true }
         [KitDesktop]::WindowClass($handle) -in '#32768','Xaml_WindowedPopupClass' -and
             [KitDesktop]::WindowPid($handle) -eq [KitDesktop]::WindowPid($window) -and $front -in $window,$handle
     }
@@ -521,8 +521,8 @@ function Invoke-KitStartMenu {
                 Wait-KitCondition {
                     $front = [KitDesktop]::GetForegroundWindow()
                     if ($front -ne [IntPtr]::Zero) {
-                        $shell = Get-Process -Id ([KitDesktop]::WindowPid($front)) -ErrorAction SilentlyContinue
-                        $shell.ProcessName -in $hosts
+                        $shell = Get-Process -Name $hosts -ErrorAction SilentlyContinue
+                        [KitDesktop]::WindowPid($front) -in $shell.Id
                     }
                 } 10 'the Start menu in the foreground' | Out-Null
                 $allApps = Find-KitShellControl $hosts @('All apps','All')
@@ -587,6 +587,7 @@ function Invoke-KitBrowserActivation {
         }
     ) | Select-Object -First 1
     if (!$browser) { throw [NotSupportedException]::new('No installed Edge or Chrome browser was available for the local link check.') }
+    $confirmations = @()
     foreach ($route in @(
         @{ Id='server'; Label='Open Test server link'; Uri='cod2-test://127.0.0.1:9'; Class='cod2-test'; Witness='Connect to an address' },
         @{ Id='setup'; Label='Open Test setup link'; Uri='cod2unbound-test://setup/sample'; Class='cod2unbound-test'; Witness='Try This Setup' }
@@ -614,17 +615,17 @@ function Invoke-KitBrowserActivation {
                         'This site is trying to open CoD2Unbound.Windows.', "Open $FixtureName") {
                         $title = [Windows.Automation.PropertyCondition]::new(
                             [Windows.Automation.AutomationElement]::NameProperty,$label)
-                        if (!$root.FindFirst([Windows.Automation.TreeScope]::Descendants,$title)) { continue }
-                        foreach ($button in "Open $FixtureName",'Open') {
-                            $item = Find-KitControl $handle $button -Name
-                            if ($item -and $item.Current.ControlType -eq [Windows.Automation.ControlType]::Button) {
-                                return @{ Window=$handle; Item=$item }
-                            }
-                        }
+                        if ($root.FindFirst([Windows.Automation.TreeScope]::Descendants,$title)) { return 'confirmation' }
                     }
                 }
-            } 12 'the browser confirmation naming CoD2 Unbound Test'
-            Click-KitShellControl $confirmed
+                if (Find-KitActivatedLauncher $exe $since $run.SessionId) { return 'opened' }
+            } 12 'the browser confirmation or Test launcher arrival'
+            if ($confirmed -eq 'confirmation') {
+                "$($route.Label) clicked. The browser requested confirmation." |
+                    Set-Content -LiteralPath (Join-Path $directory 'browser.txt')
+                $confirmations += $route.Id
+                continue
+            }
             $opened = Get-KitShellArrival $exe $since
             Wait-KitCondition { Find-KitControl $opened.Window $route.Witness -Name } 18 $route.Witness | Out-Null
             if ($route.Id -eq 'server') {
@@ -634,7 +635,7 @@ function Invoke-KitBrowserActivation {
                 }
             }
             Save-KitWindow $opened.Window (Join-Path $directory 'arrival.png')
-            "$($route.Label) clicked in $([IO.Path]::GetFileName($browser)). One-time open confirmed. $($route.Witness) in foreground." |
+            "$($route.Label) clicked in $([IO.Path]::GetFileName($browser)). $($route.Witness) in foreground." |
                 Set-Content -LiteralPath (Join-Path $directory 'browser.txt')
             if ($route.Id -eq 'server') {
                 Close-KitActivationSheet $opened.Window $opened.Process.Id
@@ -649,6 +650,9 @@ function Invoke-KitBrowserActivation {
                 }
             }
         }
+    }
+    if ($confirmations) {
+        throw [NotSupportedException]::new("Browser security confirmation awaits a person for: $($confirmations -join ', ').")
     }
 }
 
@@ -1210,9 +1214,9 @@ function Invoke-KitNoticeHistoryClick([string]$Version, [string]$Exe, [string]$R
     try {
         $entry = Wait-KitCondition {
             $front = [KitDesktop]::GetForegroundWindow()
-            $owner = Get-Process -Id ([KitDesktop]::WindowPid($front)) -ErrorAction SilentlyContinue
+            $shell = Get-Process -Name $hosts -ErrorAction SilentlyContinue
             $handles = @([KitDesktop]::VisibleShellWindows($hosts))
-            if ($front -and $owner.ProcessName -in $hosts -and $front -notin $handles) { $handles += $front }
+            if ($front -and [KitDesktop]::WindowPid($front) -in $shell.Id -and $front -notin $handles) { $handles += $front }
             foreach ($handle in $handles) {
                 try {
                     $ui = [Windows.Automation.AutomationElement]::FromHandle($handle)

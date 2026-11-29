@@ -508,16 +508,14 @@ function Assert-KitExclusiveForeground([IntPtr]$Window, [string]$Evidence, [swit
     if ($front -eq [IntPtr]::Zero -or $front -eq $Window) { return }
     $owner = [KitDesktop]::WindowPid($front)
     if ($owner -in @([KitDesktop]::WindowPid($Window), [Diagnostics.Process]::GetCurrentProcess().Id)) { return }
-    $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
-    if (-not $process) { return }
-    try {
-        $name = $process.ProcessName
-        if ($AllowShell -and $name -in 'explorer','ShellExperienceHost','StartMenuExperienceHost','SearchHost','dwm') { return }
-        if ($ModalOnly -and [KitDesktop]::WindowClass($front) -ne '#32770' -and -not [KitDesktop]::SecurityPrompt()) { return }
-        $message = "$name has the foreground. The full-screen check stopped. Dismiss or move that window yourself before retrying."
-        $message | Set-Content -LiteralPath (Join-Path $Evidence 'foreground-block.txt') -Encoding UTF8
-        throw [NotSupportedException]::new($message)
-    } finally { $process.Dispose() }
+    if ($AllowShell) {
+        $shell = Get-Process -Name 'explorer','ShellExperienceHost','StartMenuExperienceHost','SearchHost','dwm' -ErrorAction SilentlyContinue
+        if ($owner -in $shell.Id) { return }
+    }
+    if ($ModalOnly -and [KitDesktop]::WindowClass($front) -ne '#32770' -and -not [KitDesktop]::SecurityPrompt()) { return }
+    $message = 'Another window has the foreground. The full-screen check stopped.'
+    $message | Set-Content -LiteralPath (Join-Path $Evidence 'foreground-block.txt') -Encoding UTF8
+    throw [NotSupportedException]::new($message)
 }
 
 function Invoke-KitTaskSwitch([IntPtr]$Window, [string]$HomePath, [string]$Evidence, [string]$Label,
