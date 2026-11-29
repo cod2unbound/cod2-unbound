@@ -21,9 +21,11 @@ MEMBER_LIMIT = 512 * 1024 * 1024
 UTF16_ASCII = re.compile(rb"(?:[\x20-\x7e]\x00){4,}|(?:\x00[\x20-\x7e]){4,}")
 
 
-def key_shaped(pattern, data, ignored=()):
+def key_shaped(pattern, data, ignored=(), fixture_keys=()):
     for match in pattern.finditer(data):
         candidate = match.group().upper().replace(b"-", b"").replace(b" ", b"")
+        if fixture_keys and hashlib.sha256(candidate).hexdigest() in fixture_keys:
+            continue
         if len(match.group()) != len(candidate) or (candidate == match.group() and not candidate.isdigit()):
             if not ignored or hashlib.sha256(candidate).hexdigest() not in ignored:
                 return True
@@ -66,7 +68,7 @@ class Gate:
         # Diagnostics describe where to look and never include matched contents.
         self.findings.append((rule, location))
 
-    def content(self, location, data, launcher=False, ignored_keys=()):
+    def content(self, location, data, launcher=False, ignored_keys=(), fixture_keys=()):
         remaining = set(self.contents)
         marker = launcher and not self.fixture
         user = self.user
@@ -75,7 +77,7 @@ class Gate:
         for fragment in chain((data,), wide):
             for rule in tuple(sorted(remaining)):
                 pattern = self.contents[rule]
-                if (key_shaped(pattern, fragment, ignored_keys) if rule == "cd-key" else pattern.search(fragment)):
+                if (key_shaped(pattern, fragment, ignored_keys, fixture_keys) if rule == "cd-key" else pattern.search(fragment)):
                     self.issue(rule, location)
                     remaining.remove(rule)
             if user and user.search(fragment):
@@ -109,8 +111,9 @@ class Gate:
                 self.archive(archive, location, depth + 1)
             return
         launcher = leaf.lower() in self.rules["fixture_launchers"]
+        fixture_keys = self.rules["fixture_key_sha256"].get(leaf.lower(), ()) if self.fixture else ()
         self.content(location, data, launcher=launcher,
-                     ignored_keys=self.rules["non_key_sha256"].get(leaf.lower(), ()))
+                     ignored_keys=self.rules["non_key_sha256"].get(leaf.lower(), ()), fixture_keys=fixture_keys)
         if (self.require_publisher and leaf.lower() == "cod2unbound.windows.dll" and
                 b"UpdatePublisherRules" not in data):
             self.issue("publisher-identity", location)

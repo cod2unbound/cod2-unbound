@@ -88,5 +88,14 @@
     "directml.dll": [
       "6b4fd4f58d66ce908e6cfbdab06730a388732d231829db24e870c109609fdf20"
     ]
+  },
+  "fixture_key_sha256": {
+    "cod2unbound.windows.dll": [
+      "4e5f0984c52ff340daab064254fd9770e977906256be9e622eceae10218bf49d",
+      "6f94b20375333b58aa3a4621bb8f2b98216b326deb0f6d3c9f1f5dcbea89c485"
+    ],
+    "cod2unbound.windows.pri": [
+      "4e5f0984c52ff340daab064254fd9770e977906256be9e622eceae10218bf49d"
+    ]
   }
 }
