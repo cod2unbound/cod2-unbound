@@ -189,6 +189,14 @@ function Trace-KitSurfaceKeys([IntPtr]$Window, [uint32]$ProcessId, [string]$Name
     throw "The $Name walk did not repeat a focus stop within 40 presses."
 }
 
+function Wait-KitKeyboardSheetClose($Run, [int]$BeforeDismiss) {
+    # UI Automation stops exposing the buttons before the close transition finishes.
+    Wait-KitCondition {
+        Select-String -LiteralPath $Run.LauncherTrace -SimpleMatch " $($Run.Process.Id) sheet finished kind=" |
+            Where-Object LineNumber -gt $BeforeDismiss | Select-Object -First 1
+    } 8 'the keyboard sheet to finish closing' | Out-Null
+}
+
 function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
         [ValidateSet('system','dark','light')][string]$Appearance = 'dark', [string[]]$Surfaces) {
     Stop-KitIfNoGame
@@ -344,8 +352,10 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
                     throw 'Acknowledgements did not start on the first notice and finish with Copy all and Done.'
                 }
             }
+            $beforeDismiss = if ($kind -eq 'sheet') { @(Get-Content -LiteralPath $run.LauncherTrace).Count }
             [KitDesktop]::Tap(27)
             Wait-KitCondition { !(Find-KitControl $owner $case.Peer -Name:(!$case.ById)) } 8 "Escape to dismiss $($case.Id)" | Out-Null
+            if ($kind -eq 'sheet') { Wait-KitKeyboardSheetClose $run $beforeDismiss }
             'Escape dismissed the surface.' | Set-Content -LiteralPath (Join-Path $folder 'keys.txt')
             if ($case.ReturnFocus) {
                 Wait-KitCondition { (Find-KitControl $owner $case.ReturnFocus).Current.HasKeyboardFocus } `
@@ -356,8 +366,10 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
                 . $case.Open
                 $done = Wait-KitCondition { Find-KitControl $owner $case.Peer -Name } 8 'the reopened Done action'
                 $done.SetFocus()
+                $beforeDismiss = @(Get-Content -LiteralPath $run.LauncherTrace).Count
                 [KitDesktop]::Tap(13)
                 Wait-KitCondition { !(Find-KitControl $owner $case.Peer -Name) } 8 'Enter to choose Done' | Out-Null
+                Wait-KitKeyboardSheetClose $run $beforeDismiss
                 'Enter chose Done.' | Add-Content -LiteralPath (Join-Path $folder 'keys.txt')
                 if ($case.ReturnFocus) {
                     Wait-KitCondition { (Find-KitControl $owner $case.ReturnFocus).Current.HasKeyboardFocus } `
