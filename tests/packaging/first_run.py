@@ -67,6 +67,26 @@ with tempfile.TemporaryDirectory(prefix="cod2-unbound-first-run-", suffix=".noin
     subprocess.run(command, env=environment, check=True)
     assert (new / "data-path.txt").read_text() == str(steam_game)
     assert (new / "main/config_mp.cfg").read_text() == '// changed after migration\n'
+    # Steam records the folder a game was installed into in the library's manifest. A copy
+    # under another name, in a second library, is found through that record (issue 202).
+    (new / "data-path.txt").unlink()
+    second = scratch / "Second Library"
+    named = second / "steamapps/common/CoD2 (my copy)"
+    named.parent.mkdir(parents=True)
+    steam_game.rename(named)
+    (steam / "libraryfolders.vdf").write_text(
+        f'"libraryfolders" {{ "1" {{ "path" "{library}" }} "2" {{ "path" "{second}" }} }}')
+    manifest = second / "steamapps/appmanifest_2630.acf"
+    # A recorded name that is a path is never followed out of the library.
+    outside = scratch / "outside"
+    manifest.write_text('"AppState" { "appid" "2630" "installdir" "../../../outside" }')
+    assert subprocess.run(command, env=environment).returncode == 1
+    assert not (new / "data-path.txt").exists() and not outside.exists()
+    manifest.write_text('"AppState"\n{\n\t"appid"\t\t"2630"\n\t"installdir"\t\t"CoD2 (my copy)"\n}\n')
+    subprocess.run(command, env=environment, check=True)
+    assert (new / "data-path.txt").read_text() == str(named)
+    named.rename(steam_game)
+    (new / "data-path.txt").write_text(str(steam_game))
     environment["COD2_SETUP_GAME_DIR"] = str(scratch / "absent")
     assert subprocess.run(command, env=environment).returncode == 1
     # 0.3.6 renamed the app. A home that only has the old folder is taken over whole, once;
@@ -91,4 +111,4 @@ with tempfile.TemporaryDirectory(prefix="cod2-unbound-first-run-", suffix=".noin
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
     subprocess.run(["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
                     "-u", str(app)], check=True)
-    print("PASS: identity, no baked path/runtime Python, empty home, private fake key, auto/remembered/Steam data, migration once, invalid data, the old folder taken over once")
+    print("PASS: identity, no baked path/runtime Python, empty home, private fake key, auto/remembered/Steam data, a Steam copy under another folder name in a second library, migration once, invalid data, the old folder taken over once")
