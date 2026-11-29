@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -44,13 +45,23 @@ class ReleaseContentTests(unittest.TestCase):
 
     def test_digest_catches_a_renamed_game_file(self):
         # Add a synthetic digest to a temporary copy of the production rules.
-        import json
         with tempfile.TemporaryDirectory() as temp:
             rules = json.loads((GATE.parent / "release-content-rules.json").read_text())
             rules["stock_sha256"][hashlib.sha256(b"stock bytes").hexdigest()] = "synthetic example"
             custom = Path(temp) / "rules.json"
             custom.write_text(json.dumps(rules))
             self.check("innocent.bin", b"stock bytes", "game-digest", "--rules", str(custom))
+
+    def test_non_key_exception_is_bound_to_the_binary_and_bytes(self):
+        candidate = b"AB12CD34EF56GH78ABCD"
+        with tempfile.TemporaryDirectory() as temp:
+            rules = json.loads((GATE.parent / "release-content-rules.json").read_text())
+            rules["non_key_sha256"]["vendor.dll"] = [hashlib.sha256(candidate).hexdigest()]
+            custom = Path(temp) / "rules.json"
+            custom.write_text(json.dumps(rules))
+            self.check("vendor.dll", candidate, None, "--rules", str(custom))
+            self.check("other.dll", candidate, "cd-key", "--rules", str(custom))
+            self.check("vendor.dll", candidate + b"\x00AB12CD34EF56GH78ABCE", "cd-key", "--rules", str(custom))
 
     def test_checks_nested_archives(self):
         output = io.BytesIO()
@@ -65,4 +76,6 @@ class ReleaseContentTests(unittest.TestCase):
                    "publisher-identity", "--require-publisher")
         self.check("launcher/CoD2Unbound.Windows.dll", b"WindowsFixtureLaunch", None, "--fixture")
         self.check("log.txt", b"C:\\Users\\Public\\Documents", None)
+        self.check("log.txt", b"C:\\Users\\ContainerAdministrator\\Documents", None)
+        self.check("regexp.txt", b"/Users/[^/]+", None)
         self.check("log.txt", b"symbol=System.ComponentModel; public API", None)

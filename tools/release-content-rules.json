@@ -24,8 +24,8 @@
     "(?<![A-Za-z0-9_])(?:cl_cdkey|codkey|cd[ _-]?key)[ \\\"':=\\t]+[A-Za-z0-9]{16}[A-Fa-f0-9]{4}(?![A-Za-z0-9_])"
   ],
   "personal_path": [
-    "(?:/|\\\\)(?:users|home)(?:/|\\\\)(?!(?:public|default(?: user)?|all users)(?:[/\\\\\\x00\\\"' ]|$))[^/\\\\\\x00\\\"'<>\\r\\n%$?*()]+[/\\\\]",
-    "(?:[A-Z]:[/\\\\]users[/\\\\]|/(?:(?:Users)|(?:home))/)(?!(?:public|default(?: user)?|all users)(?:[/\\\\\\x00\\\"' ]|$))[A-Za-z0-9_.-]+(?=[\\x00\\\"'\\r\\n ]|$)"
+    "(?:/|\\\\)(?:users|home)(?:/|\\\\)(?!(?:public|default(?: user)?|all users|containeradministrator|containeruser)(?:[/\\\\\\x00\\\"' ]|$))[\\w.-][^/\\\\\\x00\\\"'<>\\r\\n%$?*()]+[/\\\\]",
+    "(?:[A-Z]:[/\\\\]users[/\\\\]|/(?:(?:Users)|(?:home))/)(?!(?:public|default(?: user)?|all users|containeradministrator|containeruser)(?:[/\\\\\\x00\\\"' ]|$))[A-Za-z0-9_.-]+(?=[\\x00\\\"'\\r\\n ]|$)"
   ],
   "fixture_launchers": [
     "cod2unbound.windows.dll",
@@ -76,5 +76,17 @@
     "62b220f6403c4a60f65856592a097e1a8a25512deb0a7a930006ed559cec7e65": "pbcls.dll",
     "7958c56df879ddadd98fae442b527bdebf3997836f467e16b4f2b7b7b06882a0": "pbsv.dll",
     "8f482e647b250babe098c6e3deb10129f9a935d013e852c99689cf8dff0d12cc": "CoD2MP_s.exe (retail 1.3)"
+  },
+  "non_key_sha256": {
+    "bouncycastle.cryptography.dll": [
+      "533108e19a6b8bbe9802a352b07d4232f208fc8ccbee75a1499120c8ec6c3610",
+      "5f2646b6480d96ae0bd919d7cbd9471e34527ed769697e5e504c8eae69a31e6a",
+      "6c20edfabdf1dab762a63e47a1815eacba67b09a0fe355e68eb609842a26c155",
+      "70430ddb904a8e9392b241404a02cf3a07dd65b0459330fbc9c8ff37f70d0b4e",
+      "d4ad2ec4f1bee7b1967d3661cd29cd8f5c3ac23bd3a49e71b37d93231d9dcb61"
+    ],
+    "directml.dll": [
+      "6b4fd4f58d66ce908e6cfbdab06730a388732d231829db24e870c109609fdf20"
+    ]
   }
 }
