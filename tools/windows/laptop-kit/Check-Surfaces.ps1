@@ -174,7 +174,8 @@ function Invoke-KitJumpPointer([ValidateRange(1,5)][int]$Rounds = 1, [switch]$St
                 Focus-KitPictureWindow $app $run.Process.Id
                 $whilePressed = $null
                 if ($case.Server -and $StatusDuringPress) {
-                    Invoke-KitControl $app 'ServersItem'
+                    # Connect to Address already opened Servers. A second request can
+                    # be queued and dismiss the Jump to popup during this check.
                     $refresh = Wait-KitCondition { Find-KitControl $app 'Refresh server list' -Name } 12 'the Servers refresh button'
                     $refresh.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
                     Wait-KitCondition { Find-KitControl $app 'RefreshMessage' } 6 'the refresh to start' | Out-Null
