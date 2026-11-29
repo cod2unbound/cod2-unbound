@@ -102,8 +102,13 @@ int main(int argc, char **argv)
     check_rejected(0x400);
     puts("PASS CoD2x item masks: valid boundary registers assets; oversized masks drop before registration");
 #else
+    reset_config(0);
+    CG_RegisterItems();
+    assert(registrationCount == 0);
     check_valid(0x108);
-    puts("PASS stock item masks: valid registrations and original 0x108 boundary");
+    check_valid(0x109);
+    check_valid(0x400);
+    puts("PASS Original item masks: empty, ordinary, full and clipped masks register the expected items");
 #endif
     return 0;
 }

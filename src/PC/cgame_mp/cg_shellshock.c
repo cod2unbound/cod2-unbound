@@ -54,6 +54,7 @@ extern qboolean Com_SaveDvarsToBuffer(const char **dvar_names, int count, char *
 extern qboolean Com_LoadDvarsFromBuffer(const char **dvar_names, int count, const char *buf, const char *path);
 extern const char *va(const char *format, ...);
 extern int FS_FOpenFileByMode(const char *name, int *fh, int mode);
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern int FS_Write(const void *buf, int len, int fh);
 extern int FS_Read(void *buf, int len, int fh);
 extern void FS_FCloseFile(fileHandle_t fh);
@@ -365,22 +366,14 @@ qboolean CG_SaveShellShockDvars(const char *name)
 
 qboolean CG_LoadShellShockDvars(const char *name)
 {
-    const char *fullpath;
-#if defined(COD2_X64)
-    char fullpathBuffer[1024];
-#endif
+    char fullpath[1024];
     int fh;
     int filesize;
     char *buf;
     qboolean result;
 
-    fullpath = va("shock/%s.shock", name);
-#if defined(COD2_X64)
-    /* File loading and dvar parsing can reuse both thread-local va buffers. */
-    strncpy(fullpathBuffer, fullpath, sizeof(fullpathBuffer));
-    fullpathBuffer[sizeof(fullpathBuffer) - 1] = '\0';
-    fullpath = fullpathBuffer;
-#endif
+    Com_sprintf(fullpath, sizeof(fullpath), "shock/%.*s.shock",
+                (int)(sizeof(fullpath) - sizeof("shock/.shock")), name);
 
     filesize = FS_FOpenFileByMode(fullpath, &fh, 0);
     if (filesize < 0) {

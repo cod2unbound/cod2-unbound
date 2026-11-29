@@ -433,14 +433,20 @@ qboolean FS_iwIwd(char *iwd, char *base)
         return 0;
     }
 
-    strcpy(szFile, iwd);
+    /* Server-supplied names can be long; a prefix this long never names
+       the base folder's localized files. */
+    if ((size_t)(p - iwd) + 10 >= sizeof(szFile)) {
+        return 0;
+    }
+
+    I_strncpyz(szFile, iwd, sizeof(szFile));
     szFile[(p - iwd) + 10] = '\0';
 
     if (FS_FilenameCompare(szFile, va("%s/localized_", base)) != 0) {
         return 0;
     }
 
-    strcpy(szFile, p + 10);
+    I_strncpyz(szFile, p + 10, sizeof(szFile));
     I_strlwr(szFile);
 
     for (i = 0; i < 25; i++) {
@@ -879,32 +885,27 @@ void FS_PureServerSetReferencedIwds(const char *iwdSums, const char *iwdNames)
 
 const char *FS_GetMapBaseName(const char *mapname)
 {
-    int len;
-    int i;
-    char *p;
+    size_t len;
 
     if (I_strnicmp(mapname, "maps/mp/", 8) == 0) {
         mapname += 8;
     }
 
-    len = (int)strlen(mapname);
+    len = strlen(mapname);
 
-    if (stricmp(mapname + len - 3, "bsp") == 0) {
+    if (len >= 7 && stricmp(mapname + len - 3, "bsp") == 0) {
         len -= 7;
     }
+
+    if (len >= sizeof(fs_map_basename))
+        len = sizeof(fs_map_basename) - 1;
 
     memcpy(fs_map_basename, mapname, len);
     fs_map_basename[len] = '\0';
 
-    if (len > 0) {
-        char *end = fs_map_basename + len;
-        p = fs_map_basename;
-        do {
-            if (*p == '%') {
-                *p = '_';
-            }
-            p++;
-        } while (p != end);
+    for (char *p = fs_map_basename; *p; p++) {
+        if (*p == '%')
+            *p = '_';
     }
 
     return fs_map_basename;

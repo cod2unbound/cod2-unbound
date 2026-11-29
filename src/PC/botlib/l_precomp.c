@@ -23,6 +23,8 @@ extern int vsnprintf(char *str, size_t size, const char *format, va_list ap);
 extern char *strncat(char *dest, const char *src, size_t count);
 #endif
 #include <time.h>
+
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern void free(void *ptr);
 extern int I_stricmp(const char *s1, const char *s2);
 
@@ -350,7 +352,7 @@ static int PC_MergeTokenPaste(source_t *source, token_t **firsttoken, token_t **
                 SourceError(source, "can't merge %s with %s", left->string, right->string);
                 return 0;
             }
-            strcat(left->string, right->string);
+            strncat(left->string, right->string, sizeof(left->string) - strlen(left->string) - 1);
         } else if (left->type == 1) {
             size_t len;
 
@@ -363,7 +365,7 @@ static int PC_MergeTokenPaste(source_t *source, token_t **firsttoken, token_t **
             if (len >= 1) {
                 left->string[len - 1] = '\0';
             }
-            strcat(left->string, right->string + 1);
+            strncat(left->string, right->string + 1, sizeof(left->string) - strlen(left->string) - 1);
         } else {
             SourceError(source, "can't merge %s with %s", left->string, right->string);
             return 0;
@@ -442,7 +444,7 @@ static void PC_CollapseIncludePathSeparators(char *path)
 
     for (ptr = path; *ptr; ) {
         if ((*ptr == '\\' || *ptr == '/') && (ptr[1] == '\\' || ptr[1] == '/')) {
-            strcpy(ptr, ptr + 1);
+            memmove(ptr, ptr + 1, strlen(ptr + 1) + 1);
         } else {
             ++ptr;
         }
@@ -1646,8 +1648,7 @@ int PC_Directive_include(source_t *source)
 
         script = LoadScriptFile(token.string);
         if (!script) {
-            strcpy(path, source->includepath);
-            strcat(path, token.string);
+            Com_sprintf(path, sizeof(path), "%s%s", source->includepath, token.string);
             script = LoadScriptFile(path);
         }
 
@@ -1680,7 +1681,7 @@ int PC_Directive_include(source_t *source)
             break;
         }
 
-        strncat(path, token.string, 64);
+        strncat(path, token.string, sizeof(path) - strlen(path) - 1);
     }
 
     if (token.string[0] != '>') {

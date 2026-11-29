@@ -630,6 +630,7 @@ void SVC_GameCompleteStatus(netadr_t from)
     char infostring[0x400];
     char keywords[0x400];
     char player[0x400];
+    char response[0x2000];
     int statusLength;
     int i;
 
@@ -673,8 +674,8 @@ void SVC_GameCompleteStatus(netadr_t from)
         statusLength = newStatusLength;
     }
 
-    NET_OutOfBandPrint((netsrc_t)1, from,
-                       va( "gameCompleteStatus\n%s\n%s", infostring, status));
+    Com_sprintf(response, sizeof(response), "gameCompleteStatus\n%s\n%s", infostring, status);
+    NET_OutOfBandPrint((netsrc_t)1, from, response);
 
     ZN10LargeLocalD1Ev(&status_large_local);
 }

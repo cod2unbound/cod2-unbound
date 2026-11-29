@@ -3,6 +3,7 @@
 #include "imports.h"
 #include <string.h>
 #include <stdlib.h>
+extern void I_strncpyz(char *dest, const char *src, int destsize);
 /* dvar globals */
 extern const dvar_t *fs_copyfiles;
 extern const dvar_t *snd_touchStreamFilesOnLoad;
@@ -1312,7 +1313,7 @@ static qboolean Com_SoundAliasSubtitleReferenceExists(const char *subtitleRefere
 static void Com_SoundAliasInitBuildDefaults(snd_alias_build_t *alias, const char *sourceFile)
 {
     memset(alias, 0, sizeof(*alias));
-    strcpy(alias->szSourceFile, sourceFile);
+    I_strncpyz(alias->szSourceFile, sourceFile, sizeof(alias->szSourceFile));
     alias->fVolMin = 1.0f;
     alias->fVolMax = 1.0f;
     alias->fVolMod = 1.0f;
@@ -2095,7 +2096,7 @@ void Com_LoadSoundAliasFile(const char *loadspec, const char *loadspecCurGame, c
 
         memset(bFieldSet, 0, sizeof(bFieldSet));
 
-        strcpy(alias.szSourceFile, sourceFile);
+        I_strncpyz(alias.szSourceFile, sourceFile, sizeof(alias.szSourceFile));
         alias.szAliasName[0] = 0;
         alias.szSecondaryAliasName[0] = 0;
         alias.subtitleText = NULL;
