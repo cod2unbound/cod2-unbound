@@ -72,8 +72,7 @@ internal sealed class WindowsGameDiscovery(WindowsEngineInventory inventory) : I
         }
     }
 
-    /// <summary>A Steam download that didn't finish: the folder is the one Steam's manifest for app 2630
-    /// installs into, and its library holds the manifest, but the game archives are not all there yet.</summary>
+    /// <summary>Recognizes an unfinished download using the matching Steam library manifest.</summary>
     internal static bool SteamDownloadUnfinished(string folder)
     {
         try
@@ -87,7 +86,7 @@ internal sealed class WindowsGameDiscovery(WindowsEngineInventory inventory) : I
                 return false;
             string manifest = ReadSteamFile(library, "steamapps/appmanifest_2630.acf", 64 * 1024);
             return string.Equals(SetupDiscovery.SteamInstallDirectory(manifest), Path.GetFileName(full), StringComparison.OrdinalIgnoreCase) &&
-                !GameArchives.Survey(new WindowsFiles(), full).IsComplete;
+                SetupDiscovery.SteamDownloadPending(manifest);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or
             NotSupportedException or RegexMatchTimeoutException)

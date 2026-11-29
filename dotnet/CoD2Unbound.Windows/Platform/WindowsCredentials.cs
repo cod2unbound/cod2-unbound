@@ -12,18 +12,10 @@ internal sealed class WindowsCredentials : ISecretStore
     private const string EngineCdKey = "CoD2 Unbound/CD Key";
     private const uint CdKeyBytes = 20;
 
-    private readonly string? testKeyTarget = ResolveTestSlot() is { } slot ? $"{EngineCdKey} (test {slot})" : null;
-
-    internal static string? ResolveTestSlot()
-    {
 #if UPDATE_FIXTURES
-        string? slot = Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_KEY_SLOT");
-        if (slot is { Length: >= 1 and <= 32 } &&
-            slot.All(ch => ch is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-'))
-            return slot;
+    private readonly string testKeyTarget = WindowsFixtureLaunch.KeySlot is { } slot
+        ? $"{EngineCdKey} (test {slot})" : throw new InvalidOperationException("A test key slot is required.");
 #endif
-        return null;
-    }
 
     public ValueTask<string?> ReadAsync(string name, CancellationToken cancellationToken)
     {
@@ -32,8 +24,12 @@ internal sealed class WindowsCredentials : ISecretStore
         if (name != SetupSession.KeySecret)
             return ValueTask.FromResult(Read(target, ascii: false).Value);
 
-        var (found, key) = Read(testKeyTarget ?? EngineCdKey, ascii: true);
-        if (found || testKeyTarget is not null)
+#if UPDATE_FIXTURES
+        string? key = Read(testKeyTarget, ascii: true).Value;
+        return ValueTask.FromResult(key is not null && CdKey.IsValid(key) ? key : null);
+#else
+        var (found, key) = Read(EngineCdKey, ascii: true);
+        if (found)
             return ValueTask.FromResult(key is not null && CdKey.IsValid(key) ? key : null);
 
         // Earlier launchers stored the CD key under the core name in UTF-16.
@@ -43,21 +39,24 @@ internal sealed class WindowsCredentials : ISecretStore
         key = CdKey.Normalize(previous);
         Write(EngineCdKey, key, ascii: true);
         return ValueTask.FromResult<string?>(key);
+#endif
     }
 
     public ValueTask WriteAsync(string name, string? value, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (name == SetupSession.KeySecret && testKeyTarget is { } testTarget)
+#if UPDATE_FIXTURES
+        if (name == SetupSession.KeySecret)
         {
             if (value is null)
-                Delete(testTarget);
+                Delete(testKeyTarget);
             else if (!CdKey.IsValid(value))
                 throw new ArgumentException("The CD key is invalid.", nameof(value));
             else
-                Write(testTarget, CdKey.Normalize(value), ascii: true);
+                Write(testKeyTarget, CdKey.Normalize(value), ascii: true);
             return ValueTask.CompletedTask;
         }
+#endif
         string target = Target(name);
         bool cdKey = name == SetupSession.KeySecret;
         if (value is null)

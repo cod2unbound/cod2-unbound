@@ -66,6 +66,7 @@ foreach ($refusal in 'Server uses a different version.', 'Unpure client detected
 $root = Join-Path ([IO.Path]::GetTempPath()) ('kit-tests-' + [guid]::NewGuid().ToString('N'))
 try {
     $KitProfile = $root
+    $KitScratchRoot = $root
     . (Join-Path $PSScriptRoot 'Laptop-Steps.ps1')
     if (@($Steps.Id | Sort-Object -Unique).Count -ne $Steps.Count) { throw 'Laptop step IDs must be unique.' }
     foreach ($edition in 'original','cod2x') {
@@ -78,14 +79,30 @@ try {
     }
     foreach ($id in 'launcher-jump-pointer','launcher-jump-pointer-repeat','launcher-sheet-dimming',
         'launcher-tab-names','launcher-bind-chain','launcher-activation-running','launcher-activation-closed',
-        'launcher-activation-explorer','launcher-activation-browser','launcher-taskbar-caption',
+        'launcher-activation-start','launcher-activation-explorer','launcher-activation-browser','launcher-taskbar-caption',
         'notice-control','launcher-update-notice-foreground','launcher-update-notice-minimized','launcher-update-notice-minimized-foreground','launcher-update-notice-closed',
-        'harbor-water-original-dx9','harbor-water-original-dx7','harbor-water-cod2x-dx9','harbor-water-cod2x-dx7',
+        'launcher-update-notice-history','harbor-water-original-dx9','harbor-water-original-dx7','harbor-water-cod2x-dx9','harbor-water-cod2x-dx7',
         'resolution-original','carentan-direct-2','carentan-direct-3',
         'carentan-installed-2','carentan-installed-3','collect-dumps') {
         if ($id -notin $Steps.Id) { throw "Laptop check is missing $id." }
     }
+    foreach ($id in 'launcher-activation-start','launcher-activation-explorer','launcher-activation-browser','launcher-update-notice-history') {
+        if (($Steps | Where-Object Id -eq $id).Prompt) { throw "The installed shell route $id must run directly." }
+    }
     $main = New-Folder (Join-Path $root 'main')
+    $KitKeySlot = 'fixture-test'
+    Write-KitFixtureLaunchRecord
+    $saved = [IO.File]::ReadAllText($FixtureLaunchRecord) | ConvertFrom-Json
+    if (!(Test-KitFixtureLaunchRecord) -or $saved.HOME -ne $LauncherHome -or
+        $saved.COD2X_TEST_SERVICE_URL -cne 'http://127.0.0.1:9') {
+        throw 'The shell record did not inherit the kit process settings.'
+    }
+    [IO.File]::WriteAllText($KeyMarker,'sample')
+    Write-KitFixtureLaunchRecord
+    $saved = [IO.File]::ReadAllText($FixtureLaunchRecord) | ConvertFrom-Json
+    if ($saved.COD2_UNBOUND_TEST_WINDOWS_CREDENTIALS -cne '1') { throw 'The shell record was not updated.' }
+    Remove-KitFixtureLaunchRecord
+    if ([IO.File]::Exists($FixtureLaunchRecord)) { throw 'The shell record was not removed.' }
     [IO.File]::WriteAllText((Join-Path $main 'iw_00.iwd'), 'fixture archive')
     [IO.File]::WriteAllText((Join-Path $main 'config_mp.cfg'), 'synthetic retail profile marker')
     $inventory = @(Get-KitArchiveInventory $root)

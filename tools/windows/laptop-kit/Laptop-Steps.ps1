@@ -3,6 +3,7 @@ $InstallKey = "HKCU:\$FixtureUninstall"
 $InstallMarker = Join-Path $KitProfile 'owns-install.txt'
 $KeyMarker = Join-Path $KitProfile 'owns-key.txt'
 $LauncherHome = Join-Path $KitProfile 'launcher-profile'
+$FixtureLaunchRecord = Join-Path $KitScratchRoot 'fixture-launch-environment.json'
 $programs = [Environment]::GetFolderPath('Programs')
 if (-not $programs -and $Mode -eq 'Status') { $programs = $Kit }
 $StartGroup = Join-Path $programs $FixtureName
@@ -57,6 +58,39 @@ function Get-KitLauncherSettings {
         COD2_USAGE_URL = 'http://127.0.0.1:9'
         COD2_CRASH_URL = 'http://127.0.0.1:9'
     }
+}
+
+function Test-KitFixtureLaunchRecord {
+    if (-not (Test-Path -LiteralPath $FixtureLaunchRecord)) { return $false }
+    $record = Get-Item -LiteralPath $FixtureLaunchRecord -Force
+    if ($record.PSIsContainer -or $record.Length -gt 32768 -or
+        ($record.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'The Test launcher settings record is not an ordinary kit file.'
+    }
+    $stored = [IO.File]::ReadAllText($FixtureLaunchRecord) | ConvertFrom-Json
+    if ($stored.COD2_UNBOUND_TEST_HOME -ine $LauncherHome -or
+        $stored.COD2_UNBOUND_TEST_KEY_SLOT -cne (Get-KitKeySlot)) {
+        throw 'The Test launcher settings belong to another kit run.'
+    }
+    return $true
+}
+
+function Write-KitFixtureLaunchRecord {
+    $replace = Test-KitFixtureLaunchRecord
+    $settings = Get-KitProcessSettings $LauncherHome (Get-KitLauncherSettings)
+    [IO.File]::WriteAllText($settings.COD2_UNBOUND_TEST_RELEASES, '[]')
+    $temporary = Join-Path $KitScratchRoot ('fixture-launch-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [IO.File]::WriteAllText($temporary, ($settings | ConvertTo-Json -Compress))
+        if ($replace) { [IO.File]::Replace($temporary, $FixtureLaunchRecord, [NullString]::Value) }
+        else { [IO.File]::Move($temporary, $FixtureLaunchRecord) }
+    } finally {
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    }
+}
+
+function Remove-KitFixtureLaunchRecord {
+    if (Test-KitFixtureLaunchRecord) { [IO.File]::Delete($FixtureLaunchRecord) }
 }
 
 function Get-KitStartTarget {
@@ -177,13 +211,16 @@ $Steps = @(
     }
     Add-KitStep 'install' 'Install the previous version for this user' {
         Assert-NoKitInstall
+        [void](Test-KitFixtureLaunchRecord)
         [IO.File]::WriteAllText($InstallMarker, 'current user')
         Invoke-KitSetupVersion $true
+        Write-KitFixtureLaunchRecord
     } 'Type YES to install the previous test version for this Windows account, or press Enter to skip' -Consent
     Add-KitStep 'update' 'Install the current version and check its files' {
         Stop-KitIfMissing $InstallMarker 'The previous version was skipped.'
         Invoke-KitSetupVersion $false
         Assert-InstalledFiles $InstallRoot (Join-Path $Kit 'portable')
+        Write-KitFixtureLaunchRecord
     } 'Type YES to update this Windows account to the current test version, or press Enter to skip' -Consent
     Add-KitStep 'firewall-first-start' 'Start the first installed server and let Windows finish asking' { Invoke-KitFirewallWarmup }
     Add-KitStep 'security-note' 'Windows Security, SmartScreen or UAC' {} 'For this offline test, choose Cancel on a firewall prompt. Read any SmartScreen or UAC screen. Leave security settings alone. Write what you saw and chose, or type skip'
@@ -248,10 +285,11 @@ $Steps = @(
             Invoke-KitDesktopActivation $step.Variant
         } -Variant $opening
     }
-    Add-KitStep 'launcher-activation-explorer' 'Open a Test config with File Explorer (attended)' {} `
-        'Follow the disposable-account instructions in FOR-ENGINEERS.md. Record what happened, or type skip'
-    Add-KitStep 'launcher-activation-browser' 'Open a Test server link from a local browser page (attended)' {} `
-        'Follow the disposable-account instructions in FOR-ENGINEERS.md. Record what happened, or type skip'
+    Add-KitStep 'launcher-activation-start' 'Open the installed Test entry in the Windows Start menu' { Invoke-KitStartMenu }
+    Add-KitStep 'launcher-activation-explorer' 'Choose the Test launcher in File Explorer Open with for a config and recording' {
+        Invoke-KitDesktopActivation 'closed' -Explorer
+    }
+    Add-KitStep 'launcher-activation-browser' 'Click the Test server and setup links in a local browser page' { Invoke-KitBrowserActivation }
     Add-KitStep 'launcher-taskbar-caption' 'Capture the launcher taskbar button and window caption' { Invoke-KitTaskbarCaption }
     Add-KitStep 'notice-control' 'Send an independent Windows test notice and sample its banner' {
         Invoke-KitNoticeControl
@@ -264,6 +302,9 @@ $Steps = @(
     }
     Add-KitStep 'launcher-update-notice-minimized-foreground' 'Check the update notice while the minimized launcher still owns foreground' {
         Invoke-KitUpdateNotice 'minimized-foreground'
+    }
+    Add-KitStep 'launcher-update-notice-history' 'Click the Test update notification in Windows history with the launcher closed' {
+        Invoke-KitUpdateNotice 'history'
     }
     Add-KitStep 'resolution-original' 'First Original launch at the chosen resolution without a configuration question' {
         Invoke-KitFirstResolution
@@ -410,6 +451,7 @@ $Steps = @(
     Add-KitStep 'narrator' 'Windows appearance and Narrator' {} 'Check Home and Settings > Privacy with Narrator. Write what read out of order, what was hard to reach, or what looked out of place. Type skip to skip'
     Add-KitStep 'cleanup' 'Uninstall and clear the test folders and sample key' {
         $failures = @()
+        try { Remove-KitFixtureLaunchRecord } catch { $failures += $_.Exception.Message }
         if (Test-Path -LiteralPath $InstallMarker) {
             try {
                 Invoke-KitDemoUninstall

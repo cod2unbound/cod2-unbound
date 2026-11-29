@@ -50,7 +50,8 @@ public interface IGameSessionHost
     (string? Log, string? Crash) FindExitFiles(DateTimeOffset since);
 }
 
-public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost host, IGameFiles files, TimeProvider clock)
+public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost host, IGameFiles files, TimeProvider clock,
+    Func<string, bool>? unfinishedSteam = null)
 {
     private readonly SemaphoreSlim gate = new(1);
     private IEngineProcess? owned;
@@ -73,7 +74,7 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
                 return alreadyKnown ? GameStartState.AlreadyRunning : GameStartState.Attached;
             if (!setupComplete)
                 return GameStartState.NeedsSetup;
-            if (!GameArchives.Survey(files, request.DataPath).IsComplete)
+            if (SetupDiscovery.Inspect(files, request.DataPath, unfinishedSteam).State != SetupDataState.Found)
                 return GameStartState.MissingData;
 
             await using var reservation = await host.ReserveAsync(request, cancellationToken).ConfigureAwait(false);

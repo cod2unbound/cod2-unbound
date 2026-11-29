@@ -6,6 +6,92 @@ internal static partial class Program
     {
         var catalog = ConfigCatalog.LoadBundled();
         var rules = ConfigRules.LoadBundled();
+        Check("Checker masks command and assignment passwords in the preview", () =>
+        {
+            var input = ImportBytes("password direct-secret\nseta rcon_password \"assignment-secret\"\n");
+            var report = Sync(ConfigChecker.CheckAsync(input, ConfigDialect.Cod2x, null, catalog, rules));
+            Sequence(new[] { "password \"••••••••\"", "seta rcon_password \"••••••••\"" },
+                report.Show(new HashSet<int>()).Select(line => line.Text));
+            Sequence(input, report.Bytes);
+        });
+        Check("Checker protects credential commands, copied values and unreadable text in every output", () =>
+        {
+            var input = ImportBytes("""
+                password audit-direct
+                "password" "audit-quoted words"
+                set password audit-set
+                seta "rconpassword" "audit-seta words"
+                sets g_password audit-sets words
+                setu password audit-setu
+                bind F9 "rcon login audit-bind"
+                seta loginScript "password audit-stored"
+                seta carrier "password audit-embedded"
+                password audit-first; seta snaps "99"; rconpassword "audit-last"
+                password "audit-open-quote
+                seta firstValue "audit-copied"
+                setfromdvar nextValue firstValue
+                setfromdvar password nextValue
+                """ + "\n");
+            foreach (var dialect in new[] { ConfigDialect.Stock, ConfigDialect.Cod2x })
+            {
+                var report = Sync(ConfigChecker.CheckAsync(input, dialect, null, catalog, rules));
+                var applied = report.Findings.Where(item => item.Fix is not null).Select(item => item.Id).ToHashSet();
+                Equal(false, report.Lines.Any(line => line.Text.Contains("audit-", StringComparison.Ordinal)));
+                Equal(false, report.Show(applied).Any(line => line.Text.Contains("audit-", StringComparison.Ordinal)));
+                Equal(false, report.Findings.Any(item => item.ToString().Contains("audit-", StringComparison.Ordinal)));
+                Equal(true, report.Lines[9].Text.Contains("snaps", StringComparison.Ordinal));
+                Equal(true, report.Lines[9].Text.Contains("rconpassword", StringComparison.Ordinal));
+                var limit = dialect == ConfigDialect.Stock ? "30" : "40";
+                var exported = ConfigChecker.Display(report.Export(applied).AsSpan());
+                Equal(false, exported.Contains("audit-", StringComparison.Ordinal));
+                Equal(true, exported.Contains($"snaps \"{limit}\"", StringComparison.Ordinal));
+                Equal(true, report.Show(applied)[9].Text.Contains($"snaps \"{limit}\"", StringComparison.Ordinal));
+            }
+        });
+        Check("Checker Fix All keeps custom variables and their vstr binds", () =>
+        {
+            const string helper = "seta sensitivty \"say ready\"\nseta kit_help \"vstr SENSITIVTY\"\nbind F5 \"vstr kit_help\"\n";
+            var report = Sync(ConfigChecker.CheckAsync(ImportBytes(helper + "seta sensitivity 2\nseta sensitivity 3\n"),
+                ConfigDialect.Cod2x, null, catalog, rules));
+            var copy = new ConfigCheckCopy(report);
+            copy.FixAll();
+            Sequence(ImportBytes(helper + "seta sensitivity 3\n"), copy.Bytes);
+        });
+        Check("Checker leaves referenced custom assignments alone and offers manual fixes for unused names", () =>
+        {
+            const string input = """
+                seta cl_maxpakets "vstr zoom_in"
+                seta zoom_in "cg_fov 65; vstr zoom_out"
+                seta zoom_out "cg_fov 80"
+                bind MOUSE3 "vstr CL_MAXPAKETS"
+                seta middle "1"
+                toggle middle 1 2 3
+                seta direct_alias "wait 1"
+                vstr direct_alias
+                seta alternate "weapnext"
+                seta helper "alternate"
+                bind F7 "toggle z_cycle 0 1"
+                seta z_cycle "0"
+                seta r_vsync "0"
+                seta cl_maxpacets "95"
+                seta snaps "99"
+                """;
+            foreach (var dialect in new[] { ConfigDialect.Stock, ConfigDialect.Cod2x })
+            {
+                var report = Sync(ConfigChecker.CheckAsync(ImportBytes(input), dialect, null, catalog, rules));
+                Equal(false, report.Findings.Any(item => item.Line is 1 or 2 or 3 or 5 or 7 or 9 or 12));
+                Equal("Remove", report.Findings.Single(item => item.Line == 13).Fix?.Label);
+                var typo = report.Findings.Single(item => item.Line == 14);
+                Equal("Rename", typo.Fix?.Label);
+                var copy = new ConfigCheckCopy(report);
+                copy.FixAll();
+                string limit = dialect == ConfigDialect.Stock ? "30" : "40";
+                Sequence(ImportBytes(input.Replace("snaps \"99\"", $"snaps \"{limit}\"", StringComparison.Ordinal)), copy.Bytes);
+                copy.Undo();
+                copy.Fix(typo.Id);
+                Sequence(ImportBytes(input.Replace("cl_maxpacets", "cl_maxpackets", StringComparison.Ordinal)), copy.Bytes);
+            }
+        });
         Check("Checker stages individual and bulk edits on a copy, then undoes byte for byte", () =>
         {
             var input = ImportBytes("seta cl_maxpackets 999\r\nseta com_maxfps 333\r\n");

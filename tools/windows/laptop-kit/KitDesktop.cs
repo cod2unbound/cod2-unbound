@@ -34,6 +34,7 @@ public static class KitDesktop {
     [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr window, IntPtr after,
         int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback, IntPtr state);
@@ -87,6 +88,34 @@ public static class KitDesktop {
             return true;
         }, IntPtr.Zero);
         return windows.ToArray();
+    }
+
+    public static IntPtr[] VisibleShellWindows(string[] names)
+    {
+        return VisibleShellWindows(ProcessIds(names));
+    }
+
+    private static IntPtr[] VisibleShellWindows(HashSet<uint> hosts)
+    {
+        var windows = new List<IntPtr>();
+        var visited = new HashSet<IntPtr>();
+        for (IntPtr window = GetTopWindow(IntPtr.Zero); window != IntPtr.Zero && visited.Add(window);
+             window = GetWindow(window, 2)) {
+            if (!IsWindowVisible(window) || !hosts.Contains(WindowPid(window))) continue;
+            int cloaked;
+            if (DwmGetWindowAttribute(window, 14, out cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            windows.Add(window);
+        }
+        return windows.ToArray();
+    }
+
+    private static HashSet<uint> ProcessIds(string[] names)
+    {
+        var hosts = new HashSet<uint>();
+        foreach (string name in names)
+            foreach (var process in Process.GetProcessesByName(name))
+                using (process) hosts.Add((uint)process.Id);
+        return hosts;
     }
 
     public static bool IsOwnedWindow(IntPtr window, IntPtr owner)
@@ -380,25 +409,24 @@ public static class KitDesktop {
 
     public static IntPtr[] NotificationBannerCandidates()
     {
-        // The shell's ToastView is hosted in a top-level CoreWindow.
-        var windows = new List<IntPtr>();
-        EnumWindows((window, state) => {
-            if (!IsWindowVisible(window) || WindowClass(window) != "Windows.UI.Core.CoreWindow") return true;
-            int cloaked;
-            if (DwmGetWindowAttribute(window, 14, out cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
-            int owner = (int)WindowPid(window);
-            if (owner == 0) return true;
-            try {
-                using (var process = Process.GetProcessById(owner)) {
-                    string name = process.ProcessName;
-                    if (name.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase) ||
-                        name.Equals("ShellHost", StringComparison.OrdinalIgnoreCase)) windows.Add(window);
+        // Follow the desktop z-order, as for the overlap probe. The Windows 10
+        // rendered banner need not appear in the desktop-app EnumWindows list.
+        var hosts = ProcessIds(new[] { "ShellExperienceHost", "ShellHost", "explorer" });
+        var candidates = new HashSet<IntPtr>(Array.FindAll(VisibleShellWindows(hosts),
+            window => WindowClass(window) == "Windows.UI.Core.CoreWindow"));
+        // Fall back to the corner hit-test used by the overlap probe. A
+        // rendered shell overlay can be returned at a point but absent from
+        // the visible-window inventory. UI Automation confirms its title.
+        foreach (var screen in Screen.AllScreens) {
+            Rectangle area = screen.Bounds;
+            foreach (int x in new[] { area.Right - 24, area.Right - 120, area.Right - 260 })
+                foreach (int y in new[] { area.Bottom - 64, area.Bottom - 124, area.Bottom - 186 }) {
+                    IntPtr pane = RootWindowAt(x, y);
+                    if (pane != IntPtr.Zero && hosts.Contains(WindowPid(pane)) &&
+                        WindowClass(pane) == "Windows.UI.Core.CoreWindow") candidates.Add(pane);
                 }
-            } catch (ArgumentException) { }
-            catch (InvalidOperationException) { }
-            return true;
-        }, IntPtr.Zero);
-        return windows.ToArray();
+        }
+        return new List<IntPtr>(candidates).ToArray();
     }
 
     [DllImport("user32.dll")] public static extern bool GetClipCursor(out Rect r);

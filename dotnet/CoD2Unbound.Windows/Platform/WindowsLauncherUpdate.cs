@@ -241,11 +241,9 @@ internal sealed class WindowsLauncherUpdate(string installRoot, string home, str
     {
         if (pid <= 0 || started <= 0)
             return false;
-        long now = DateTime.UtcNow.ToFileTimeUtc();
-        if (started > now || now - started > TimeSpan.FromMinutes(2).Ticks)
-            return false;
         try
         {
+            // A process can outlast any time limit. Its creation time distinguishes it from a reused PID.
             using var process = Process.GetProcessById(pid);
             return process.StartTime.ToUniversalTime().ToFileTimeUtc() == started && !process.HasExited;
         }

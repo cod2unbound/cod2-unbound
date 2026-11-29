@@ -15,11 +15,11 @@
           "title" : "zPAM 3.36 limits com_maxfps"
         },
         {
-          "detail" : "Probably cl_maxpackets, which is a setting of this game. As written, the line does nothing.",
+          "detail" : "This could be a custom variable. If it’s a typo, cl_maxpackets is a setting of this game.",
           "end" : 90,
           "fixLabel" : "Rename",
           "id" : 67,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 4,
           "note" : "Unknown setting. Did you mean cl_maxpackets?",
           "title" : "Unknown setting “cl_maxpakets”"
@@ -45,14 +45,14 @@
           "title" : "cg_fov is set twice"
         },
         {
-          "detail" : "It may belong to another game or to a mod. Without that, the line does nothing.",
+          "detail" : "It may be a custom variable or belong to a mod.",
           "end" : 162,
           "fixLabel" : "Remove",
           "id" : 146,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 8,
-          "note" : "Not a CoD2 setting",
-          "title" : "“r_vsync” isn’t a Call of Duty 2 setting"
+          "note" : "Unknown setting",
+          "title" : "“r_vsync” isn’t a built-in Call of Duty 2 setting"
         },
         {
           "detail" : "Line 11 sets it again and the later line wins, so this one changes nothing.",
@@ -65,9 +65,9 @@
           "title" : "m_pitch is set twice"
         },
         {
-          "detail" : "Anyone you share this file with would see it.",
+          "detail" : "The checker leaves credentials out when you copy or save this config.",
           "end" : 287,
-          "fixLabel" : "Remove",
+          "fixLabel" : null,
           "id" : 250,
           "kind" : 2,
           "line" : 13,
@@ -85,17 +85,17 @@
           "title" : "cg_fov only changes with cheats on"
         },
         {
-          "detail" : "Only CoD2x has it. This line does nothing here.",
+          "detail" : "Only CoD2x has this built-in setting. A mod may still use it.",
           "end" : 324,
           "fixLabel" : "Remove",
           "id" : 306,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 14,
           "note" : "Not in 1.3",
-          "title" : "“m_rinput” isn’t a setting of the original 1.3"
+          "title" : "“m_rinput” isn’t built into the original 1.3"
         }
       ],
-      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFja2V0cyAiMTAwIg0Kc2V0YSByYXRlICIyNTAwMCINCnNldGEgc25hcHMgIjMwIg0Kc2V0YSByX3BpY21pcCAiMyINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCg==",
+      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiMzAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCmJpbmQgTU9VU0UxICIrYXR0YWNrIg0KYmluZCBGOSAicmNvbiBsb2dpbiBzeW50aGV0aWMtc2VjcmV0Ig0KOyBzZXRhIG1fcmlucHV0ICIxIg0K",
       "id" : "original",
       "input" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiNDAiDQpzZXRhIGNnX2ZvdiAiOTAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCnNldGEgY2dfZm92ICI5MCI7IHNldGEgbV9yaW5wdXQgIjEiDQo=",
       "lines" : [
@@ -111,7 +111,7 @@
         "seta m_pitch \"0.022\"",
         "seta m_pitch \"0.022\"",
         "bind MOUSE1 \"+attack\"",
-        "bind F9 \"••••••••\"",
+        "bind \"••••••••\"",
         "seta cg_fov \"90\"; seta m_rinput \"1\""
       ],
       "policy" : "zpam-3.36",
@@ -129,8 +129,8 @@
           "text" : "seta sensitivity \"1.4\""
         },
         {
-          "note" : "Renamed",
-          "text" : "seta cl_maxpackets \"100\""
+          "note" : "Unknown setting. Did you mean cl_maxpackets?",
+          "text" : "seta cl_maxpakets \"100\""
         },
         {
           "note" : "",
@@ -145,7 +145,7 @@
           "text" : "seta cg_fov \"90\""
         },
         {
-          "note" : "Removed",
+          "note" : "Unknown setting",
           "text" : "seta r_vsync \"0\""
         },
         {
@@ -166,11 +166,11 @@
         },
         {
           "note" : "Contains a password",
-          "text" : "bind F9 \"••••••••\""
+          "text" : "bind \"••••••••\""
         },
         {
-          "note" : "Removed",
-          "text" : "seta cg_fov \"90\"; seta m_rinput \"1\""
+          "note" : "Changed",
+          "text" : "; seta m_rinput \"1\""
         }
       ]
     },
@@ -179,11 +179,11 @@
       "commands" : 14,
       "findings" : [
         {
-          "detail" : "Probably cl_maxpackets, which is a setting of this game. As written, the line does nothing.",
+          "detail" : "This could be a custom variable. If it’s a typo, cl_maxpackets is a setting of this game.",
           "end" : 90,
           "fixLabel" : "Rename",
           "id" : 67,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 4,
           "note" : "Unknown setting. Did you mean cl_maxpackets?",
           "title" : "Unknown setting “cl_maxpakets”"
@@ -199,14 +199,14 @@
           "title" : "cg_fov is set twice"
         },
         {
-          "detail" : "It may belong to another game or to a mod. Without that, the line does nothing.",
+          "detail" : "It may be a custom variable or belong to a mod.",
           "end" : 162,
           "fixLabel" : "Remove",
           "id" : 146,
-          "kind" : 0,
+          "kind" : 2,
           "line" : 8,
-          "note" : "Not a CoD2 setting",
-          "title" : "“r_vsync” isn’t a Call of Duty 2 setting"
+          "note" : "Unknown setting",
+          "title" : "“r_vsync” isn’t a built-in Call of Duty 2 setting"
         },
         {
           "detail" : "Line 11 sets it again and the later line wins, so this one changes nothing.",
@@ -219,9 +219,9 @@
           "title" : "m_pitch is set twice"
         },
         {
-          "detail" : "Anyone you share this file with would see it.",
+          "detail" : "The checker leaves credentials out when you copy or save this config.",
           "end" : 287,
-          "fixLabel" : "Remove",
+          "fixLabel" : null,
           "id" : 250,
           "kind" : 2,
           "line" : 13,
@@ -239,7 +239,7 @@
           "title" : "cg_fov only changes with cheats on"
         }
       ],
-      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFja2V0cyAiMTAwIg0Kc2V0YSByYXRlICIyNTAwMCINCnNldGEgc25hcHMgIjQwIg0Kc2V0YSByX3BpY21pcCAiMyINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCjsgc2V0YSBtX3JpbnB1dCAiMSINCg==",
+      "fixed" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiNDAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCmJpbmQgTU9VU0UxICIrYXR0YWNrIg0KYmluZCBGOSAicmNvbiBsb2dpbiBzeW50aGV0aWMtc2VjcmV0Ig0KOyBzZXRhIG1fcmlucHV0ICIxIg0K",
       "id" : "cod2x",
       "input" : "Ly8gYSBzYW1wbGUgY29uZmlnDQpzZXRhIGNvbV9tYXhmcHMgIjMzMyINCnNldGEgc2Vuc2l0aXZpdHkgIjEuNCINCnNldGEgY2xfbWF4cGFrZXRzICIxMDAiDQpzZXRhIHJhdGUgIjI1MDAwIg0Kc2V0YSBzbmFwcyAiNDAiDQpzZXRhIGNnX2ZvdiAiOTAiDQpzZXRhIHJfdnN5bmMgIjAiDQpzZXRhIHJfcGljbWlwICIzIg0Kc2V0YSBtX3BpdGNoICIwLjAyMiINCnNldGEgbV9waXRjaCAiMC4wMjIiDQpiaW5kIE1PVVNFMSAiK2F0dGFjayINCmJpbmQgRjkgInJjb24gbG9naW4gc3ludGhldGljLXNlY3JldCINCnNldGEgY2dfZm92ICI5MCI7IHNldGEgbV9yaW5wdXQgIjEiDQo=",
       "lines" : [
@@ -255,7 +255,7 @@
         "seta m_pitch \"0.022\"",
         "seta m_pitch \"0.022\"",
         "bind MOUSE1 \"+attack\"",
-        "bind F9 \"••••••••\"",
+        "bind \"••••••••\"",
         "seta cg_fov \"90\"; seta m_rinput \"1\""
       ],
       "policy" : null,
@@ -273,8 +273,8 @@
           "text" : "seta sensitivity \"1.4\""
         },
         {
-          "note" : "Renamed",
-          "text" : "seta cl_maxpackets \"100\""
+          "note" : "Unknown setting. Did you mean cl_maxpackets?",
+          "text" : "seta cl_maxpakets \"100\""
         },
         {
           "note" : "",
@@ -289,7 +289,7 @@
           "text" : "seta cg_fov \"90\""
         },
         {
-          "note" : "Removed",
+          "note" : "Unknown setting",
           "text" : "seta r_vsync \"0\""
         },
         {
@@ -310,7 +310,7 @@
         },
         {
           "note" : "Contains a password",
-          "text" : "bind F9 \"••••••••\""
+          "text" : "bind \"••••••••\""
         },
         {
           "note" : "Changed",
@@ -333,9 +333,9 @@
           "title" : "snaps is above the limit"
         },
         {
-          "detail" : "Anyone you share this file with would see it.",
+          "detail" : "The checker leaves credentials out when you copy or save this config.",
           "end" : 44,
-          "fixLabel" : "Remove",
+          "fixLabel" : null,
           "id" : 14,
           "kind" : 2,
           "line" : 1,
@@ -343,7 +343,7 @@
           "title" : "A password is stored on this line"
         },
         {
-          "detail" : "A quote is left open or the line is too long, so the game would read something else than what is written.",
+          "detail" : "The checker leaves text it cannot read out of the preview and export.",
           "end" : 76,
           "fixLabel" : "Remove",
           "id" : 57,
@@ -357,15 +357,15 @@
       "id" : "mixed",
       "input" : "c2V0YSBzbmFwcyA5OTsgc2V0IHBhc3N3b3JkIHN5bnRoZXRpYy1zZWNyZXQKCS8vIGNvbW1lbnQKc2V0YSBzZW5zaXRpdml0eSAiNQ==",
       "lines" : [
-        "set password \"••••••••\"",
+        "seta snaps 99;set password \"••••••••\"",
         "    // comment",
-        "seta sensitivity \"5"
+        "\"••••••••\""
       ],
       "policy" : null,
       "shown" : [
         {
           "note" : "Changed to 30",
-          "text" : "set password \"••••••••\""
+          "text" : "seta snaps \"30\";set password \"••••••••\""
         },
         {
           "note" : "",
@@ -373,7 +373,7 @@
         },
         {
           "note" : "Removed",
-          "text" : "seta sensitivity \"5"
+          "text" : "\"••••••••\""
         }
       ]
     },

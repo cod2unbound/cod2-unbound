@@ -13,6 +13,7 @@ internal sealed class ConfigImportGraph(IConfigImportCatalog catalog)
     internal Dictionary<string, HashSet<ImmutableArray<byte>>> Values { get; } = new(StringComparer.Ordinal);
     internal Dictionary<string, List<ConfigImportLocation>> Origins { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> Referenced { get; } = new(StringComparer.Ordinal);
+    internal HashSet<string> CredentialSources { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> ArchivedNames { get; } = new(StringComparer.Ordinal);
     internal bool Limited { get; private set; }
 
@@ -102,6 +103,8 @@ internal sealed class ConfigImportGraph(IConfigImportCatalog catalog)
             bool changed = false;
             foreach (var (destination, source) in copies)
             {
+                if (ConfigFetchRequest.CredentialName(destination) || CredentialSources.Contains(destination))
+                    changed |= CredentialSources.Add(source);
                 var target = ValuesFor(destination);
                 if (destination == source || !Values.TryGetValue(source, out var values))
                     continue;

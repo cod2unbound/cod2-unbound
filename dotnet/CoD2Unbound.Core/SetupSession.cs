@@ -21,7 +21,7 @@ public sealed class SetupSession
     private readonly IGameFiles files;
     private readonly ISettingsFolder folder;
     private readonly ISecretStore secrets;
-    private readonly Func<string, bool> unfinishedSteam;
+    private readonly Func<string, bool>? unfinishedSteam;
     private readonly bool hasReportService;
     private readonly bool hasUsageService;
     private readonly bool deferWrites;
@@ -51,7 +51,7 @@ public sealed class SetupSession
         this.files = files;
         this.folder = folder;
         this.secrets = secrets;
-        this.unfinishedSteam = unfinishedSteam ?? (_ => false);
+        this.unfinishedSteam = unfinishedSteam;
         this.hasReportService = hasReportService;
         this.hasUsageService = hasUsageService;
         this.canCancel = canCancel;
@@ -259,19 +259,5 @@ public sealed class SetupSession
     private ValueTask WriteDataAsync(string path, CancellationToken cancellationToken) =>
         folder.WriteAsync(DataPathFile, [.. Encoding.UTF8.GetBytes(path + "\n")], cancellationToken);
 
-    private SetupDataChoice Inspect(string path)
-    {
-        var empty = new GameArchiveSurvey(0, GameArchives.Required);
-        if (string.IsNullOrWhiteSpace(path))
-            return new(path, SetupDataState.Missing, empty, null);
-        if (unfinishedSteam(path))
-            return new(path, SetupDataState.UnfinishedSteam, empty, SteamUnfinishedMessage);
-        var survey = GameArchives.Survey(files, path);
-        if (survey.IsComplete)
-            return new(path, SetupDataState.Found, survey, null);
-        int more = survey.Missing.Length - 1;
-        string missing = more > 0 ? $"{survey.Missing[0]} and {more} more game archive{(more == 1 ? "" : "s")}" : survey.Missing[0];
-        return new(path, SetupDataState.Damaged, survey, $"This folder is missing {missing}. " +
-            "Choose the Call of Duty 2 folder itself, the one that contains “main” with iw_00.iwd through iw_15.iwd.");
-    }
+    private SetupDataChoice Inspect(string path) => SetupDiscovery.Inspect(files, path, unfinishedSteam);
 }

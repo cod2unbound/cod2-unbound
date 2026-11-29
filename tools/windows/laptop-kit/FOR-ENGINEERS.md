@@ -236,9 +236,19 @@ Windows appearance, notifications and default apps as they are.
   A recording plays immediately. The steps check its copy in the private demos
   folder and the playable name passed to the game, close the game, and capture
   Library in the foreground.
-- `launcher-taskbar-caption` records the caption and saves a close-up if
-  Windows exposes one matching Test button. If the step skips, point to the
-  Test icon to confirm its caption.
+- `launcher-activation-start` selects the installed Test entry in Start.
+  It checks a cold start and that Start restores the same Test instance
+  when the kit already has it running. If the Start entry is inaccessible,
+  the receipt records a separate check of the installed shortcut in Explorer
+  and leaves the Start menu check open.
+- `launcher-activation-explorer` selects CoD2 Unbound Test in Explorer's
+  Open with menu for a kit config and demo. It uses the one-time option.
+- `launcher-activation-browser` opens a local page in a separate browser
+  profile and clicks a server link and a player-setup link. It confirms the
+  one-time handoff when the browser names CoD2 Unbound Test.
+- `launcher-taskbar-caption` records the launcher caption, captures the
+  newly appearing Test button, reads its hover title and checks that the
+  button goes away after closing Test.
 - `notice-control` uses the Windows notification API to send “CoD2 Unbound
   test notice” from a temporary kit sender. Compare its banner and shell
   state with the launcher notice receipts. The step clears its own history
@@ -254,7 +264,9 @@ Windows appearance, notifications and default apps as they are.
   The check examines the Windows shell's banner window for the Test title.
   Check Focus assist or Do not disturb and the Test sender's banner setting
   by observation. A notice in Notification Centre passes submission.
-  Cold activation is attended and uses the disposable account below.
+- `launcher-update-notice-history` clicks that run's exact Test notice in
+  Windows notification history with Test closed. It checks that Settings
+  opens in the foreground with Updates selected.
 - The four `harbor-water-*` steps save three water views and a matching view
   after restart. Review motion, lighting and surface detail in the pictures.
   The kit checks the in-game camera position before saving either view. It
@@ -265,25 +277,7 @@ Windows appearance, notifications and default apps as they are.
   on the 0–255 scale. Turning on glow should raise the near-wall mean by
   at most three levels.
 
-### Attended Explorer, browser and cold notification checks
-
-Use a disposable standard Windows account with no personal launcher install
-or stored game key. Disconnect its network, install Test for that account,
-and run the kit there. Keep personal Windows accounts out of these three
-checks. The Windows shell can start a new process with its own environment.
-Before running these steps, open Test from that account's Start menu and
-complete its setup with the kit's game-data folder and sample key. Close Test
-from Home. Leave the game stopped and cancel any file review or join opened
-by these checks.
-
-1. Run `launcher-activation-running`. In its private run folder, right-click
-   `kit activation.cod2-unbound-test-config`. Choose **Open with** and select
-   **CoD2 Unbound Test**. Choose the one-time option and leave the default
-   association alone. Confirm the Test window comes forward and shows the
-   config review. Choose **Cancel**.
-2. In the same private run folder, open `Test launcher activation.html` in
-   the browser and click **Open the Test Connect sheet**. If the browser asks,
-   allow the one-time handoff to **CoD2 Unbound Test**. Confirm the Test window
-   comes forward and Connect contains `127.0.0.1:9`. Choose **Cancel**.
-3. Run `launcher-update-notice-closed`. After Test closes, select the matching
-   version in Notification Centre. Confirm Test opens Settings on **Updates**.
+The kit writes the private launch record after installing Test. Start, Explorer,
+the browser and Windows notifications use that record when Windows starts Test.
+Keep the kit's cleanup receipt. Cleanup removes the record with the Test
+installation, test key slot and profile.

@@ -16,6 +16,13 @@ internal static class Program
     {
         // Older shortcuts and shell activations can start inside the directory Setup replaces.
         Environment.CurrentDirectory = Environment.SystemDirectory;
+#if UPDATE_FIXTURES
+        if (!WindowsFixtureLaunch.Initialize())
+        {
+            WindowsFixtureLaunch.ExplainMissingSettings();
+            return 2;
+        }
+#endif
         StartupTrace.Mark("managed entry");
 #if UPDATE_FIXTURES
         if (Environment.GetCommandLineArgs().Skip(1).ToArray() is ["--style-parts", .. var options])
@@ -40,8 +47,9 @@ internal static class Program
         try
         {
             string instanceKey = WindowsInstallIdentity.AppId;
-            if (WindowsCredentials.ResolveTestSlot() is { } slot)
-                instanceKey += "." + slot;
+#if UPDATE_FIXTURES
+            instanceKey += "." + WindowsFixtureLaunch.KeySlot;
+#endif
             var owner = AppInstance.FindOrRegisterForKey(instanceKey);
             if (!owner.IsCurrent)
                 return Redirect(owner, current.GetActivatedEventArgs());
@@ -58,7 +66,7 @@ internal static class Program
                 _ = new App(window =>
                 {
                     window.UpdateNotifications = notifications;
-                    window.ReceiveActivation(ReadArguments(initial), bringForward: false);
+                    window.ReceiveActivation(ReadArguments(initial), bringForward: initial.Data is AppNotificationActivatedEventArgs);
                     Volatile.Write(ref schedule, () => dispatcher.TryEnqueue(Drain));
                     Drain();
 
