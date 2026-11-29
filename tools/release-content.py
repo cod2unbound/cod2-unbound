@@ -112,9 +112,6 @@ class Gate:
             return
         launcher = leaf.lower() in self.rules["fixture_launchers"]
         fixture_keys = self.rules["fixture_key_sha256"].get(leaf.lower(), ()) if self.fixture else ()
-        # A sample key that a public program is known to show in its own sample screens (the
-        # all-zero key). Named per program and by digest, so no other value or file passes.
-        fixture_keys = tuple(fixture_keys) + tuple(self.rules.get("sample_key_sha256", {}).get(leaf.lower(), ()))
         self.content(location, data, launcher=launcher,
                      ignored_keys=self.rules["non_key_sha256"].get(leaf.lower(), ()), fixture_keys=fixture_keys)
         if (self.require_publisher and leaf.lower() == "cod2unbound.windows.dll" and

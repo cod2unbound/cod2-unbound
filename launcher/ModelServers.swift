@@ -638,6 +638,7 @@ enum ServerPasswords {
         })
     }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness
     /// Review-harness states for this unit's screens; true when `screen` is one of them.
     func previewServers(_ screen: String) -> Bool {
@@ -687,4 +688,5 @@ enum ServerPasswords {
         }
         return true
     }
+    #endif
 }

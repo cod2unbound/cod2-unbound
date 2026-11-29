@@ -284,11 +284,13 @@ extension KeyStore {
     /// Reads what Game Data shows: the folder, the key's last four, the shaders' source and date, the size of the player's files.
     func refreshGameData() {
         guard !snapshot else {
+            #if COD2_LAUNCHER_SNAPSHOTS
             // Filled once; a harness state's own changes stay.
             if gameData.myFilesBytes == nil {
                 gameData = GameDataFacts(found: true, keyEnding: keyVerified ? "7K2D" : nil, shadersFromGameFiles: approximate ? nil : true,
                                          shadersBuilt: Self.previewDate, myFilesBytes: 214_000_000)
             }
+            #endif
             return
         }
         var facts = gameData
@@ -316,7 +318,9 @@ extension KeyStore {
         }
         return total
     }
+    #if COD2_LAUNCHER_SNAPSHOTS
     static let previewDate = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 11, day: 11, hour: 14, minute: 2)) ?? Date()
+    #endif
     /// What the shaders row says.
     var shaderSummary: String {
         if shaderBusy { return "Building from your game files… \(shaderCount) of \(Self.shaderTotal)" }
@@ -746,6 +750,7 @@ extension KeyStore {
         restartSetup()
     }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness
     /// Review-harness states for this unit's screens; true when `screen` is one of them. Screens named
     /// `settings…` and `about…` render the Settings window (the harness picks the window by name).
@@ -829,6 +834,7 @@ extension KeyStore {
                        ReleaseNoteItem(tag: "Fixed", title: "Map art is no longer stretched", detail: "Loading screens are shown at their real 4:3 shape everywhere."),
                        ReleaseNoteItem(tag: "Fixed", title: "Setup remembers your CD key", detail: "Going Back no longer asks you to type it again.")]
     }
+    #endif
 }
 
 /// A short confirmation shown where the person acted, in the pane that did it (“Shaders rebuilt.”).
