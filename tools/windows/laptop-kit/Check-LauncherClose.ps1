@@ -133,23 +133,20 @@ function Invoke-KitCloseDialogs {
                     [KitDesktop]::GetForegroundWindow() -eq $owner -and (Find-KitControl $owner $button -Name)
                 } 6 'the still visible decision and its focused window' | Out-Null
                 Save-KitWindow $owner (Join-Path $evidence 'close-refused.png')
-                Invoke-KitControl $owner $button -Name
-                Wait-KitCondition {
-                    Select-String -LiteralPath $trace -SimpleMatch 'sheet finished kind=ContentDialog result=None' -Quiet
-                } 6 'the cancelled sheet to finish closing' | Out-Null
             } elseif ($case -like '*-picker') {
                 $picker = Wait-KitCondition {
                     $front = [KitDesktop]::GetForegroundWindow()
                     if ([KitDesktop]::IsOwnedWindow($front,$owner) -and ![KitDesktop]::SecurityPrompt()) { $front }
                 } 10 'the native picker owned by the requesting window'
                 [KitDesktop]::CloseOwnedWindow($main)
-                Start-Sleep -Milliseconds 400
-                if ($run.Process.HasExited -or [KitDesktop]::GetForegroundWindow() -ne $picker) {
-                    throw 'The native picker did not stay in front on a close request.'
-                }
-                Save-KitWindow $picker (Join-Path $evidence 'close-refused.png')
-                [KitDesktop]::Tap(27)
-                Wait-KitCondition { [KitDesktop]::GetForegroundWindow() -ne $picker } 8 'the native picker to dismiss' | Out-Null
+                Wait-KitCondition {
+                    if ($run.Process.HasExited) { throw 'The launcher exited with a native picker open.' }
+                    [KitDesktop]::GetForegroundWindow() -eq $picker -and
+                        (Select-String -LiteralPath $run.LauncherTrace -SimpleMatch 'close refused for native modal' -Quiet)
+                } 6 'the same native picker in front after the close refusal' | Out-Null
+                # A native picker can show folders from the interactive user's profile.
+                "Picker=$picker Owner=$owner Foreground=$([KitDesktop]::GetForegroundWindow())" |
+                    Set-Content -LiteralPath (Join-Path $evidence 'picker-owner.txt')
             } else {
                 Save-KitWindow $owner (Join-Path $evidence 'checking.png')
                 $closingRun = $run
@@ -157,15 +154,19 @@ function Invoke-KitCloseDialogs {
                 Complete-KitSingleClose $closingRun $main $evidence $case 'update operation settled cancelled=True' | Out-Null
                 continue
             }
-            'Refusal visible. The blocking action was answered or completed.' |
+            $requests = @(Select-String -LiteralPath $run.LauncherTrace -SimpleMatch 'launcher close requested')
+            if ($requests.Count -ne 1 -or $run.Process.HasExited) {
+                throw 'The launcher did not keep the modal open after exactly one close request.'
+            }
+            'One close request. The modal stayed in front and the launcher remained open.' |
                 Set-Content -LiteralPath (Join-Path $evidence 'result.txt')
         } catch {
             $failures += "${case}: $($_.Exception.Message)"
         } finally {
             if ($run) {
-                [KitDesktop]::CloseOwnedWindow($main)
-                $exit = Complete-KitProcess $run $evidence 12
-                if ($exit.TimedOut -or $exit.ExitCode -ne 0) { $failures += "${case}: follow-up close failed." }
+                # Retire the isolated test process without submitting another close.
+                if (!$run.Process.HasExited) { $run.Process.Kill() }
+                [void](Complete-KitProcess $run $evidence 5)
             }
             if ($feed) { Stop-KitCloseFeed $feed }
         }
