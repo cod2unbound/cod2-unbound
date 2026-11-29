@@ -276,6 +276,7 @@ $Steps = @(
     }
     Add-KitStep 'launcher-jump-pointer' 'Click Jump to results in dark and light' { Invoke-KitJumpPointer }
     Add-KitStep 'launcher-jump-pointer-repeat' 'Repeat the Jump to pointer sweep five times' { Invoke-KitJumpPointer -Rounds 5 }
+    Add-KitStep 'launcher-queued-navigation' 'Request a page during a server refresh twenty times' { Invoke-KitQueuedNavigation }
     Add-KitStep 'launcher-sheet-dimming' 'Sample sheet dimming in Light, Dark and Match System' { Invoke-KitSheetDimming }
     Add-KitStep 'launcher-tab-names' 'Record Tab stops from Settings into each page and through Settings sections' { Invoke-KitTabNames }
     Add-KitStep 'launcher-bind-chain' 'Create, reopen and edit a multi-step bind' { Invoke-KitBindChain }

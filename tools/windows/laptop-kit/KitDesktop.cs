@@ -4,6 +4,9 @@ using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using System.Threading;
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.Tasks;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
@@ -341,6 +344,42 @@ public static class KitDesktop {
     public static IntPtr RootWindowAt(int x, int y)
     {
         return GetAncestor(WindowFromPoint(new Point { X = x, Y = y }), 2);
+    }
+
+    public static void PointAtNavigation(IntPtr window, int x, int y)
+    {
+        IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
+        try {
+            if (RootWindowAt(x, y) != window) throw new InvalidOperationException("The sidebar is covered.");
+            Cursor.Position = new System.Drawing.Point(x, y);
+        } finally {
+            if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
+        }
+    }
+
+    public static Task<DateTimeOffset> RequestPageOnStatus(UdpClient listener, IntPtr window, int delay, bool pointer)
+    {
+        return Task.Run(() => {
+            listener.Client.ReceiveTimeout = 4500;
+            IPEndPoint source = new IPEndPoint(IPAddress.Loopback, 0);
+            for (;;) {
+                byte[] packet = listener.Receive(ref source);
+                if (packet.Length >= 14 && Encoding.ASCII.GetString(packet, 4, 10) == "getstatus ") break;
+            }
+            var timer = Stopwatch.StartNew();
+            while (timer.Elapsed.TotalMilliseconds < delay) Thread.Sleep(1);
+            while (GetForegroundWindow() != window && timer.Elapsed.TotalMilliseconds < delay + 75) Thread.Sleep(1);
+            if (GetForegroundWindow() != window)
+                throw new InvalidOperationException("The launcher did not regain foreground. No input was issued.");
+            DateTimeOffset sent = DateTimeOffset.UtcNow;
+            if (pointer) {
+                ClickButton(false);
+                try { Thread.SpinWait(2000); } finally { ClickButton(true); }
+            } else {
+                Chord(17, 52);
+            }
+            return sent;
+        });
     }
 
     public static bool ClickSurface(IntPtr window, int x, int y, bool requireForeground, Action whilePressed)

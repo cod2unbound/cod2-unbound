@@ -13,6 +13,86 @@ function Start-KitDesktopLauncher([string]$Exe, [string]$Appearance = 'system', 
     Start-KitProcess $Exe '' $LauncherHome $Settings
 }
 
+function Invoke-KitQueuedNavigation {
+    Stop-KitIfNoGame
+    Initialize-KitLauncherDesktop
+    $exe = Get-KitStartTarget
+    $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
+    Set-KitLauncherProfile 'original' 'dx9'
+    $listener = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0))
+    $run = $null
+    try {
+        $endpoint = "127.0.0.1:$($listener.Client.LocalEndPoint.Port)"
+        $cache = @{favorites=@($endpoint);cache=@(@{address=$endpoint;ping=0;players=@()
+            fields=@{hostname='Offline navigation test';mapname='mp_toujane';protocol='118'}})}
+        $cache | ConvertTo-Json -Depth 5 -Compress |
+            Set-Content -LiteralPath (Join-Path $LauncherHome 'launcher\launcher-library.json') -Encoding ASCII
+        $settings = Get-KitLauncherSettings
+        $settings.COD2_UNBOUND_TEST_NAVIGATION_HOLD = '1'
+        $trace = Join-Path $LauncherHome 'startup-timing.log'
+        $run = Start-KitDesktopLauncher $exe 'dark' $settings
+        $window = Get-KitLauncherWindow $run.Process
+        Wait-KitHome $window
+        Focus-KitPictureWindow $window $run.Process.Id
+        $sidebar = (Find-KitControl $window 'ConfigsItem').Current.BoundingRectangle
+        $x = [int]($sidebar.Left + $sidebar.Width / 2)
+        $y = [int]($sidebar.Top + $sidebar.Height / 2)
+        $delays = @(0,100,300,1000)
+        $listItem = [Windows.Automation.PropertyCondition]::new(
+            [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ListItem)
+        foreach ($trial in 0..19) {
+            $pointer = $trial % 2 -eq 0
+            $delay = $delays[[int][Math]::Floor($trial / 2) % $delays.Count]
+            $qualified = $false
+            foreach ($attempt in 1..3) {
+                Focus-KitPictureWindow $window $run.Process.Id
+                [KitDesktop]::Chord(17,50)
+                $row = Wait-KitCondition {
+                    $list = Find-KitControl $window 'ServerList'
+                    if ($list) {
+                        $list.FindAll([Windows.Automation.TreeScope]::Descendants,$listItem) | Where-Object {
+                            $_.Current.Name -like 'Offline navigation test*' -and -not $_.Current.IsOffscreen
+                        } | Select-Object -First 1
+                    }
+                } 8 'the offline server row'
+                $row.SetFocus()
+                [KitDesktop]::Chord(16,121)
+                $command = Wait-KitCondition { Find-KitControl $window 'Refresh This Server' -Name } 8 'the refresh command'
+                $action = $command.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+                if ($pointer) { [KitDesktop]::PointAtNavigation($window,$x,$y) }
+                $peer = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0)
+                while ($listener.Available) { [void]$listener.Receive([ref]$peer) }
+                $before = @(Get-Content -LiteralPath $trace).Count
+                $pending = [KitDesktop]::RequestPageOnStatus($listener,$window,$delay,$pointer)
+                $action.Invoke()
+                try { $sent = $pending.GetAwaiter().GetResult() }
+                catch {
+                    if ($_.Exception.GetBaseException().Message -notlike '*No input was issued*') { throw }
+                    Start-Sleep -Milliseconds 1300
+                    continue
+                }
+                Wait-KitCondition { Find-KitControl $window 'ConfigsCheckConfig' -AllowOffscreen } 8 'queued Configs page' | Out-Null
+                $events = @(Get-Content -LiteralPath $trace | Select-Object -Skip $before)
+                $start = $events | Where-Object { $_ -like '* server row refresh started' } | Select-Object -First 1
+                $request = $events | Where-Object { $_ -like '* page requested Configs busy=True' } | Select-Object -First 1
+                $finish = [Array]::FindIndex([string[]]$events,[Predicate[string]]{ param($line) $line -like '* server row refresh finished' })
+                $open = [Array]::FindIndex([string[]]$events,[Predicate[string]]{ param($line) $line -like '* page opening Configs' })
+                $qualified = $start -and $request -and $finish -ge 0 -and $open -gt $finish
+                $from = if ($start) { [DateTimeOffset]::Parse(($start -split ' ',2)[0]) } else { $sent }
+                [pscustomobject]@{Trial=$trial + 1;Pointer=$pointer;DelayMs=$delay;Attempt=$attempt
+                    SentMs=[Math]::Round(($sent - $from).TotalMilliseconds,1);Queued=[bool]$qualified} |
+                    Export-Csv -LiteralPath (Join-Path $Results 'navigation-trials.csv') -Append -NoTypeInformation
+                if ($qualified) { break }
+            }
+            if (!$qualified) { throw "Trial $($trial + 1) did not prove that Configs waited for the command." }
+        }
+    } finally {
+        $listener.Dispose()
+        if ($run) { Stop-KitLauncher $run $Results -RequireCleanExit }
+        Save-Text (Join-Path $LauncherHome 'startup-timing.log') (Join-Path $Results 'startup-timing.log')
+    }
+}
+
 function Invoke-KitSheetDimming {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
