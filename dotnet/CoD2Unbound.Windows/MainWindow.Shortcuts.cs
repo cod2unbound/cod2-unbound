@@ -77,6 +77,10 @@ public sealed partial class MainWindow
 
     internal async Task<ContentDialogResult> ShowShellSheetAsync(ContentDialog sheet)
     {
+        // A busy command can reach a new question after a close has been queued.
+        // Resolve that question as Cancel so the command can release the shell.
+        if (closeRequested)
+            return ContentDialogResult.None;
         if (!busy || ContentFrame.Content is not HomePage)
             return await sheet.ShowSheetAsync();
 

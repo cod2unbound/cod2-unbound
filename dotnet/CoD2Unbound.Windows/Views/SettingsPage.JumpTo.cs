@@ -38,7 +38,4 @@ public sealed partial class SettingsPage
             pane.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
         }
     }
-
-    internal Task ReportProblemFromShellAsync() =>
-        shell.ShowProblemReportAsync();
 }

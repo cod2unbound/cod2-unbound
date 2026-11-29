@@ -79,7 +79,16 @@ public sealed partial class ConfigsPage
         BuildChainRail(cards, state, profile);
         var rows = new StackPanel { Spacing = 16 };
         list.Children.Add(rows);
-        find.TextChanged += (_, _) => { bindQuery = find.Text; BuildRows(); };
+        find.TextChanged += (_, _) =>
+        {
+            if (!ReferenceEquals(studioFind, find) || bindQuery == find.Text)
+            {
+                StartupTrace.Mark("bind filter ignored redundant text event");
+                return;
+            }
+            bindQuery = find.Text;
+            BuildRows();
+        };
         BuildRows();
 
         var editor = chainDraft is null || jumpBinding is not null ? null : ChainEditor(state, profile, binds);
@@ -296,9 +305,12 @@ public sealed partial class ConfigsPage
         bindNotice.IsOpen = false;
         button.Unloaded += SlotUnloaded;
         finishListening = End;
-        listening = new BindCapture(this, shell, End,
+        // A slot listens throughout its window, including pointer input that
+        // routes outside the page. Unloading the slot still ends capture.
+        listening = new BindCapture(shell.Content ?? this, shell, End,
             (vk, scan, extended) => Capture((windowsKeyboard ?? new WindowsKeyboard()).Map((int)vk, scan, extended), vk),
             number => Capture(WindowsBindInput.Button(number)), delta => Capture(WindowsBindInput.Wheel(delta)));
+        StartupTrace.Mark("bind slot listening");
 
         bool Capture(EngineKey? key, VirtualKey? vk = null)
         {
@@ -312,20 +324,29 @@ public sealed partial class ConfigsPage
                 BindStatus(InfoBarSeverity.Warning, "", $"{name} can’t be used by the game.");
                 return true;
             }
+            StartupTrace.Mark($"bind slot captured key={key.Value.Spelling}");
             End();
             _ = DispatcherQueue.TryEnqueue(async () => await shell.RunAsync(async () =>
             {
+                if (!IsLoaded)
+                    return;
+                StartupTrace.Mark("bind slot applying capture");
                 try { await change(key.Value); }
                 catch (ConfigChainException error) { BindStatus(InfoBarSeverity.Warning, "", error.Message); }
                 catch (ConfigBindingException error) { BindStatus(InfoBarSeverity.Warning, "", error.Message); }
-            }));
+            }, waitForBusyCommand: true));
             return true;
         }
 
-        void SlotUnloaded(object sender, RoutedEventArgs args) => End();
+        void SlotUnloaded(object sender, RoutedEventArgs args)
+        {
+            StartupTrace.Mark("bind slot unloaded");
+            End();
+        }
 
         void End()
         {
+            StartupTrace.Mark("bind slot ended");
             button.Unloaded -= SlotUnloaded;
             finishListening = null;
             StopListening();

@@ -2,6 +2,7 @@ using System.Globalization;
 using CoD2Unbound.Core;
 using CoD2Unbound.Windows.Platform;
 using CoD2Unbound.Windows.ViewModels;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -15,6 +16,7 @@ namespace CoD2Unbound.Windows.Views;
 public sealed partial class SettingsPage : Page
 {
     private readonly MainWindow shell;
+    private readonly WindowId windowId;
     private readonly WindowsLauncherSession session;
     private readonly SettingsViewModel model;
     private CancellationTokenSource? saveDelay;
@@ -48,10 +50,11 @@ public sealed partial class SettingsPage : Page
         (EnlargedText ? PaneStrip.ActualHeight : Panes.ActualHeight + Panes.Margin.Top + Panes.Margin.Bottom) + 1;
     internal double PaneContentHeight => PaneBody.ActualHeight;
 
-    internal SettingsPage(MainWindow shell, WindowsLauncherSession session, string? openPane = null)
+    internal SettingsPage(MainWindow shell, WindowsLauncherSession session, WindowId windowId, string? openPane = null)
     {
         this.shell = shell;
         this.session = session;
+        this.windowId = windowId;
         model = new(session);
         InitializeComponent();
         if (textSettings.TextScaleFactor >= 2)
@@ -147,7 +150,7 @@ public sealed partial class SettingsPage : Page
         Group("Game files");
         var choose = Action("Change…", async () =>
         {
-            if (await shell.PickFolderAsync() is { } path)
+            if (await shell.PickFolderAsync(owner: windowId) is { } path)
             {
                 await model.ChooseAsync(path);
                 retryDirectSaves.Remove(SaveGameData);
@@ -884,6 +887,8 @@ public sealed partial class SettingsPage : Page
         Feedback.Message = message;
         Feedback.IsOpen = true;
     }
+
+    internal void ShowCloseNotice(string message) => ShowFeedback(message, InfoBarSeverity.Informational);
 
     private ContentDialog Dialog(string title, object content, string primary) => new()
     {

@@ -278,7 +278,11 @@ $Steps = @(
     Add-KitStep 'launcher-jump-pointer-repeat' 'Repeat the Jump to pointer sweep five times' { Invoke-KitJumpPointer -Rounds 5 }
     Add-KitStep 'launcher-queued-navigation' 'Request a page during a server refresh twenty times' { Invoke-KitQueuedNavigation }
     Add-KitStep 'launcher-sheet-dimming' 'Sample sheet dimming in Light, Dark and Match System' { Invoke-KitSheetDimming }
+    Add-KitStep 'launcher-problem-report' 'Open and close the problem report from Help and Settings' { Invoke-KitProblemReport }
+    Add-KitStep 'launcher-close-dialogs' 'Ask the launcher to close during decisions, pickers and an update check' { Invoke-KitCloseDialogs }
+    Add-KitStep 'launcher-close-busy' 'Close once during server refreshes, automatic checks and a download' { Invoke-KitCloseWhileBusy }
     Add-KitStep 'launcher-tab-names' 'Record Tab stops from Settings into each page and through Settings sections' { Invoke-KitTabNames }
+    Add-KitStep 'launcher-bind-inputs' 'Capture keyboard and mouse binds, resolve a conflict and reopen the saved DPI' { Invoke-KitBindInputs }
     Add-KitStep 'launcher-bind-chain' 'Create, reopen and edit a multi-step bind' { Invoke-KitBindChain }
     foreach ($opening in 'running','closed') {
         Add-KitStep "launcher-activation-$opening" "Open a config, recording and server link with the launcher $opening" {

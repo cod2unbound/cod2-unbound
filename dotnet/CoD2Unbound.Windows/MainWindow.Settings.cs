@@ -35,16 +35,24 @@ public sealed partial class MainWindow
     {
         await earlier;
         // Every change saves itself; closing the window writes anything still waiting, as the Mac does.
+        StartupTrace.Mark("settings close settling saves");
         await window.Page.SettledAsync();
         if (session.Settings is { } settings)
             await ShowProblemAsync(() => settings.FlushAsync());
+        StartupTrace.Mark("settings close settled");
     }
 
     /// The launcher closes its Settings window, and waits for its saves, before it closes itself.
-    private async Task CloseSettingsWindowAsync()
+    private async Task<bool> CloseSettingsWindowAsync()
     {
-        settingsWindow?.Close();
+        if (settingsWindow is { } window)
+        {
+            if (KeepCloseModalOpen(window, window.DialogRoot))
+                return false;
+            window.Close();
+        }
         await settingsClosed;
+        return true;
     }
 
     internal Task OpenSettingsPaneAsync(string pane)

@@ -179,7 +179,7 @@ function New-KitLauncherTestHome([string]$Source, [string]$PrivateRun) {
 }
 
 function Stop-KitLauncher($Run, [string]$Evidence, [switch]$RequireCleanExit) {
-    if (-not $Run.Process.HasExited) { [void]$Run.Process.CloseMainWindow() }
+    if (!$Run.Process.HasExited) { [void]$Run.Process.CloseMainWindow() }
     $exit = Complete-KitProcess $Run $Evidence 12
     $logRoot = Join-Path $LauncherHome 'launcher\logs'
     if (Test-Path -LiteralPath $logRoot) {

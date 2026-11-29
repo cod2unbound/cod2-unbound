@@ -60,10 +60,8 @@ function Invoke-KitQueuedNavigation {
                 $command = Wait-KitCondition { Find-KitControl $window 'Refresh This Server' -Name } 8 'the refresh command'
                 $action = $command.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
                 if ($pointer) { [KitDesktop]::PointAtNavigation($window,$x,$y) }
-                $peer = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0)
-                while ($listener.Available) { [void]$listener.Receive([ref]$peer) }
                 $before = @(Get-Content -LiteralPath $trace).Count
-                $pending = [KitDesktop]::RequestPageOnStatus($listener,$window,$delay,$pointer)
+                $pending = [KitDesktop]::RequestPageOnRefresh($trace,$before,$window,$delay,$pointer)
                 $action.Invoke()
                 try { $sent = $pending.GetAwaiter().GetResult() }
                 catch {
@@ -78,7 +76,6 @@ function Invoke-KitQueuedNavigation {
                 $finish = [Array]::FindIndex([string[]]$events,[Predicate[string]]{ param($line) $line -like '* server row refresh finished' })
                 $open = [Array]::FindIndex([string[]]$events,[Predicate[string]]{ param($line) $line -like '* page opening Configs' })
                 $from = if ($start) { [DateTimeOffset]::Parse(($start -split ' ',2)[0]) } else { $sent }
-                # A delayed datagram from an earlier query can wake the input worker prematurely.
                 $qualified = $start -and $sent -ge $from -and $request -and $finish -ge 0 -and $open -gt $finish
                 [pscustomobject]@{Trial=$trial + 1;Pointer=$pointer;DelayMs=$delay;Attempt=$attempt
                     SentMs=[Math]::Round(($sent - $from).TotalMilliseconds,1);Queued=[bool]$qualified} |
@@ -144,7 +141,8 @@ function Invoke-KitSheetDimming {
     if ($failures) { throw ($failures -join ' ') }
 }
 
-function Get-KitTabTrace([IntPtr]$Window, [string]$Page, [int]$Count, $Start, [int]$Owner, [int]$Delay = 140) {
+function Get-KitTabTrace([IntPtr]$Window, [string]$Page, [int]$Count, $Start, [int]$Owner,
+        [int]$Delay = 140, [switch]$UntilWrap) {
     foreach ($attempt in 1..2) {
         Focus-KitPictureWindow $Window $Owner
         $Start.SetFocus()
@@ -158,33 +156,50 @@ function Get-KitTabTrace([IntPtr]$Window, [string]$Page, [int]$Count, $Start, [i
                     Add-Content -LiteralPath (Join-Path $Results 'tab-foreground-loss.txt') -Encoding UTF8
                 break
             }
-            $focus = [Windows.Automation.AutomationElement]::FocusedElement.Current
+            $element = [Windows.Automation.AutomationElement]::FocusedElement
+            if ($UntilWrap) {
+                $identity = $element.GetRuntimeId() -join ','
+                # The starting SelectorBar item is focused directly by UIA.
+                # Use the first stop reached with Tab to measure the keyboard cycle.
+                if ($index -eq 1) { $first = $identity }
+                elseif ($index -gt 1 -and $identity -eq $first) { return $rows }
+            }
+            $focus = $element.Current
+            $bounds = $focus.BoundingRectangle
             $rows.Add([pscustomobject]@{ Page=$Page; Tab=$index; Name=$focus.Name; Id=$focus.AutomationId
-                Type=$focus.ControlType.ProgrammaticName; Focused=$focus.HasKeyboardFocus })
+                Type=$focus.ControlType.ProgrammaticName; Focused=$focus.HasKeyboardFocus; Offscreen=$focus.IsOffscreen
+                Left=$bounds.Left; Top=$bounds.Top; Width=$bounds.Width; Height=$bounds.Height })
             if ($index -lt $Count) {
                 [KitDesktop]::Tap(9)
                 Start-Sleep -Milliseconds $Delay
             }
         }
-        if ($rows.Count -eq ($Count + 1)) { return $rows }
+        if ($rows.Count -eq ($Count + 1)) {
+            if ($UntilWrap) {
+                $rows | Export-Csv -LiteralPath (Join-Path $Results 'tab-no-wrap.csv') -Append -NoTypeInformation -Encoding UTF8
+                throw "The $Page Tab walk did not return to its first keyboard stop within $Count stops."
+            }
+            return $rows
+        }
     }
     throw "The $Page window lost foreground in both Tab walks. See tab-foreground-loss.txt."
 }
 
-function Invoke-KitTabNames {
+function Invoke-KitTabNames([int]$Width = 1440, [int]$Height = 900,
+        [ValidateSet('system','dark','light')][string]$Appearance = 'system', [switch]$FocusPictures, [switch]$UntilWrap) {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Set-KitLauncherProfile 'original' 'dx9'
-    $run = Start-KitDesktopLauncher $exe
+    $run = Start-KitDesktopLauncher $exe $Appearance
     $receipt = Join-Path $Results 'tab-names.csv'
     $repeats = Join-Path $Results 'tab-settings-general.csv'
     $unnamed = $false
     try {
         $window = Get-KitLauncherWindow $run.Process
         Wait-KitHome $window
-        [KitDesktop]::SizeSurfaceWindow($window, 1440, 900)
+        [KitDesktop]::SizeSurfaceWindow($window, $Width, $Height)
         $pages = @(
             @{Name='Home'; Item='HomeItem'; Witness='HeroTitle'},
             @{Name='Servers'; Item='ServersItem'; Witness='SearchBox'},
@@ -202,8 +217,10 @@ function Invoke-KitTabNames {
             }
             Wait-KitCondition { Find-KitControl $window $page.Witness -AllowOffscreen } 12 $page.Name | Out-Null
             $start = Wait-KitCondition { Find-KitControl $window 'SettingsItem' } 8 'the Settings sidebar item'
-            $rows = @(Get-KitTabTrace $window $page.Name 12 $start $run.Process.Id)
+            $limit = if ($UntilWrap) { 180 } else { 12 }
+            $rows = @(Get-KitTabTrace $window $page.Name $limit $start $run.Process.Id -UntilWrap:$UntilWrap)
             $rows | Export-Csv -LiteralPath $receipt -Append -NoTypeInformation -Encoding UTF8
+            if ($FocusPictures) { Save-KitWindow $window (Join-Path $Results "focus-$($page.Name).png") }
             if ($rows.Where({ !$_.Name -or !$_.Focused }).Count -or $rows[0].Id -ne 'SettingsItem') { $unnamed = $true }
         }
         $settingsWindow = Open-KitSettings $window
@@ -212,8 +229,10 @@ function Invoke-KitTabNames {
             foreach ($name in 'General','Display','Game Data','Privacy','Updates','Advanced','About') {
                 Invoke-KitControl $selector $name -Name
                 $item = Find-KitControl $selector $name -Name
-                $rows = @(Get-KitTabTrace $settingsWindow "Settings / $name" 10 $item $run.Process.Id)
+                $limit = if ($UntilWrap) { 180 } else { 10 }
+                $rows = @(Get-KitTabTrace $settingsWindow "Settings / $name" $limit $item $run.Process.Id -UntilWrap:$UntilWrap)
                 $rows | Export-Csv -LiteralPath $receipt -Append -NoTypeInformation -Encoding UTF8
+                if ($FocusPictures) { Save-KitWindow $settingsWindow (Join-Path $Results "focus-settings-$name.png") }
                 if ($rows.Where({ !$_.Name -or !$_.Focused }).Count -or $rows[0].Name -ne $name) { $unnamed = $true }
             }
         } finally { [KitDesktop]::CloseOwnedWindow($settingsWindow) }
@@ -445,6 +464,18 @@ function Get-KitShellArrival([string]$Exe, [DateTime]$Since) {
     } 35 'the installed Test launcher in the foreground after Windows opened it'
 }
 
+function Close-KitActivationSheet([IntPtr]$Window, [int]$ProcessId) {
+    $dismiss = if (Find-KitControl $Window 'Cancel' -Name) { 'Cancel' } else { 'Close' }
+    $tracePath = Join-Path $LauncherHome 'startup-timing.log'
+    $beforeDismiss = @(Get-Content -LiteralPath $tracePath).Count
+    Invoke-KitControl $Window $dismiss -Name
+    # UI Automation Invoke returns while the dialog is still animating out.
+    Wait-KitCondition {
+        Select-String -LiteralPath $tracePath -SimpleMatch " $ProcessId sheet finished kind=" |
+            Where-Object LineNumber -gt $beforeDismiss | Select-Object -First 1
+    } 8 'the activation sheet to finish closing' | Out-Null
+}
+
 function Stop-KitShellLauncher([string]$Exe, [DateTime]$Since) {
     $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
     $process = Find-KitActivatedLauncher $Exe $Since $session
@@ -456,7 +487,7 @@ function Stop-KitShellLauncher([string]$Exe, [DateTime]$Since) {
         Start-Sleep -Milliseconds 350
     }
     $process.Refresh()
-    if (!$process.HasExited) { [void]$process.CloseMainWindow() }
+    [void]$process.CloseMainWindow()
     if (!$process.WaitForExit(12000)) {
         $process.Kill()
         [void]$process.WaitForExit(8000)
@@ -605,11 +636,13 @@ function Invoke-KitBrowserActivation {
             Save-KitWindow $opened.Window (Join-Path $directory 'arrival.png')
             "$($route.Label) clicked in $([IO.Path]::GetFileName($browser)). One-time open confirmed. $($route.Witness) in foreground." |
                 Set-Content -LiteralPath (Join-Path $directory 'browser.txt')
-            $dismiss = if (Find-KitControl $opened.Window 'Cancel' -Name) { 'Cancel' } else { 'Close' }
-            Invoke-KitControl $opened.Window $dismiss -Name
+            if ($route.Id -eq 'server') {
+                Close-KitActivationSheet $opened.Window $opened.Process.Id
+            }
         } finally {
             try { Stop-KitShellLauncher $exe $since }
             finally {
+                Save-Text (Join-Path $LauncherHome 'startup-timing.log') (Join-Path $directory 'startup-timing.log')
                 if (!$run.HasExited) {
                     [void]$run.CloseMainWindow()
                     if (!$run.WaitForExit(5000)) { $run.Kill(); [void]$run.WaitForExit(5000) }
@@ -863,8 +896,7 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
                     Stop-KitOwnedGame $game ([IntPtr]::Zero)
                 }
                 if ($sheet -and (Find-KitControl $window $case.Sheet -Name)) {
-                    $dismiss = if (Find-KitControl $window 'Cancel' -Name) { 'Cancel' } else { 'Close' }
-                    Invoke-KitControl $window $dismiss -Name
+                    Close-KitActivationSheet $window $process.Id
                 }
             } finally {
                 if ($Explorer) { Close-KitExplorerFile }
@@ -873,7 +905,7 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
                     try {
                         if (!$process) { $process = Find-KitActivatedLauncher $exe $started $session }
                         if ($process -and !$process.HasExited) {
-                            [void]$process.CloseMainWindow()
+                            [KitDesktop]::CloseOwnedWindow($window)
                             if (!$process.WaitForExit(12000)) {
                                 $process.Kill()
                                 [void]$process.WaitForExit(8000)

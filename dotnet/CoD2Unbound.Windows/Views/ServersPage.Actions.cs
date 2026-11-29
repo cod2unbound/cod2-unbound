@@ -260,20 +260,31 @@ public sealed partial class ServersPage
     {
         if (refreshing is not null)
             return;
+        using var request = new CancellationTokenSource();
+        rowRefresh = request;
         StartupTrace.Mark("server row refresh started");
-        var found = await session.RefreshServerAsync(row.Server.Address);
+        try
+        {
+            var found = await session.RefreshServerAsync(row.Server.Address, request.Token);
 #if UPDATE_FIXTURES
-        // Keep the one-second input trial inside the busy interval even when both UDP timeouts finish on schedule.
-        if (Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_NAVIGATION_HOLD") == "1")
-            await Task.Delay(TimeSpan.FromMilliseconds(250));
+            // Keep the one-second input trial inside the busy interval even when both UDP timeouts finish on schedule.
+            if (Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_NAVIGATION_HOLD") == "1")
+                await Task.Delay(TimeSpan.FromMilliseconds(250), request.Token);
 #endif
-        Render();
-        if (found is not null)
-            shell.RefreshFavorites();
-        RefreshStatus.Text = found is null
-            ? $"{row.Name} didn’t answer. It may be offline or busy."
-            : $"{QuakeColors.Plain(found.Name)} answered. {found.PlayerCount} of {found.MaxPlayers} players, {found.Ping} ms.";
-        StartupTrace.Mark("server row refresh finished");
+            request.Token.ThrowIfCancellationRequested();
+            Render();
+            if (found is not null)
+                shell.RefreshFavorites();
+            RefreshStatus.Text = found is null
+                ? $"{row.Name} didn’t answer. It may be offline or busy."
+                : $"{QuakeColors.Plain(found.Name)} answered. {found.PlayerCount} of {found.MaxPlayers} players, {found.Ping} ms.";
+            StartupTrace.Mark("server row refresh finished");
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            StartupTrace.Mark("server row refresh cancelled");
+        }
+        finally { rowRefresh = null; }
     });
 
     private Task LaunchRowAsync(ServerRow row, string? id = null) => shell.RunAsync(async () =>

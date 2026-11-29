@@ -26,6 +26,8 @@ public sealed partial class ServersPage : Page
     private HostingPage? hosting;
     private string? currentMap;
     private CancellationTokenSource? refreshing;
+    private TaskCompletionSource? refreshFinished;
+    private CancellationTokenSource? rowRefresh;
     private readonly ObservableCollection<ServerRow> rows = [];
     private readonly RefreshProgress progress = new();
     private ServerRefreshState? shownRefresh;
@@ -527,7 +529,7 @@ public sealed partial class ServersPage : Page
 
     internal async Task RefreshAsync()
     {
-        if (!ShowsServerBrowser)
+        if (!ShowsServerBrowser || shell.IsClosing)
             return;
         if (refreshing is { } active)
         {
@@ -535,27 +537,39 @@ public sealed partial class ServersPage : Page
             return;
         }
         using var cancellation = new CancellationTokenSource();
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        refreshFinished = finished;
         refreshing = cancellation;
         UpdateRefreshDisplay();
         shell.ClearProblem();
+        StartupTrace.Mark("server list refresh started");
         try
         {
             await shell.ShowProblemAsync(() => model.RefreshAsync(progress, cancellation.Token));
         }
         finally
         {
-            var completed = progress.TakeLatest() ?? shownRefresh;
-            if (!cancellation.IsCancellationRequested && completed is { Refreshing: false })
-                mastersDidNotAnswer = completed.MastersDidNotAnswer;
-            refreshing = null;
-            shownRefresh = null;
-            UpdateRefreshDisplay();
-            if (IsLoaded && ShowsServerBrowser && (cancellation.IsCancellationRequested || completed is { Refreshing: false }))
+            try
             {
-                string result = cancellation.IsCancellationRequested ? "Server refresh stopped"
-                    : mastersDidNotAnswer ? OfflineBanner.Message : "Server refresh complete";
-                Announce(ServerList, $"{result.TrimEnd('.')}. {OverflowCount.Text}.", "ServerRefresh",
-                    AutomationNotificationKind.ActionCompleted);
+                var completed = progress.TakeLatest() ?? shownRefresh;
+                if (!cancellation.IsCancellationRequested && completed is { Refreshing: false })
+                    mastersDidNotAnswer = completed.MastersDidNotAnswer;
+                refreshing = null;
+                shownRefresh = null;
+                UpdateRefreshDisplay();
+                if (IsLoaded && ShowsServerBrowser && (cancellation.IsCancellationRequested || completed is { Refreshing: false }))
+                {
+                    string result = cancellation.IsCancellationRequested ? "Server refresh stopped"
+                        : mastersDidNotAnswer ? OfflineBanner.Message : "Server refresh complete";
+                    Announce(ServerList, $"{result.TrimEnd('.')}. {OverflowCount.Text}.", "ServerRefresh",
+                        AutomationNotificationKind.ActionCompleted);
+                }
+            }
+            finally
+            {
+                StartupTrace.Mark($"server list refresh settled cancelled={cancellation.IsCancellationRequested}");
+                refreshFinished = null;
+                finished.SetResult();
             }
         }
     }
@@ -564,7 +578,10 @@ public sealed partial class ServersPage : Page
     {
         CompositionTarget.Rendering -= OnRefreshRendering;
         refreshing?.Cancel();
+        rowRefresh?.Cancel();
     }
+
+    internal Task RefreshSettledAsync() => refreshFinished?.Task ?? Task.CompletedTask;
 
     private void UpdateRefreshDisplay()
     {
