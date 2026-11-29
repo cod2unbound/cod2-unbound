@@ -115,20 +115,33 @@ function Trace-KitSurfaceKeys([IntPtr]$Window, [uint32]$ProcessId, [string]$Name
         $focus = $element::FocusedElement
         $parent = Get-KitKeyboardScope $focus $Kind $Title
         $parent -and ($parent.GetRuntimeId() -join ',') -eq $scopeId
-    } 3 "keyboard focus to enter $Name" | Out-Null
+    } 3 "keyboard focus to enter $Name" -OnTimeout {
+        $state = $element::FocusedElement.Current
+        "Name=$($state.Name); Id=$($state.AutomationId); Focused=$($state.HasKeyboardFocus)" |
+            Set-Content -LiteralPath (Join-Path $Folder 'entry-focus-timeout.txt')
+        Save-KitWindow $Window (Join-Path $Folder 'focus-timeout.png')
+    } | Out-Null
     # Read actual initial focus, then walk until the first repeated stop.
     for ($i = 0; $i -lt 40; $i++) {
         if ([KitDesktop]::GetForegroundWindow() -ne $Window) { throw "The $Name owner lost foreground." }
-        $focus = $element::FocusedElement
+        $focus = Wait-KitCondition {
+            $candidate = $element::FocusedElement
+            $state = $candidate.Current
+            if ($state.ProcessId -eq $ProcessId -and $state.HasKeyboardFocus -and $state.Name -and
+                !$state.IsOffscreen -and !$state.BoundingRectangle.IsEmpty) {
+                $candidate
+            }
+        } 2 "a visible, named keyboard stop $i in $Name" -OnTimeout {
+            $state = $element::FocusedElement.Current
+            "Name=$($state.Name); Id=$($state.AutomationId); Focused=$($state.HasKeyboardFocus); Offscreen=$($state.IsOffscreen); Bounds=$($state.BoundingRectangle)" |
+                Set-Content -LiteralPath (Join-Path $Folder 'focus-timeout.txt')
+            Save-KitWindow $Window (Join-Path $Folder 'focus-timeout.png')
+        }
         $parent = Get-KitKeyboardScope $focus $Kind $Title
         if (!$parent -or ($parent.GetRuntimeId() -join ',') -ne $scopeId) {
             throw "Keyboard focus left $Name at stop $i."
         }
         $current = $focus.Current
-        if ($current.ProcessId -ne $ProcessId -or !$current.HasKeyboardFocus -or !$current.Name -or
-            $current.IsOffscreen -or $current.BoundingRectangle.IsEmpty) {
-            throw "Keyboard stop $i in $Name lacks a visible, named focus target."
-        }
         $focusId = $focus.GetRuntimeId() -join ','
         if ($FirstStops -and $i -lt $FirstStops.Count -and $current.Name -ne $FirstStops[$i]) {
             throw "$Name stop $i was $($current.Name), expected $($FirstStops[$i])."
@@ -193,7 +206,12 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
         @{Id='acknowledgements'; Title='Acknowledgements'; Peer='Done'; Open={
             $owner = Open-KitSettings $window
             Invoke-KitControl (Find-KitControl $owner 'Panes') 'About' -Name
-            Invoke-KitControl $owner 'SettingsAcknowledgements'
+            $button = Wait-KitCondition { Find-KitControl $owner 'SettingsAcknowledgements' } 8 'the Acknowledgements button'
+            $button.SetFocus()
+            Wait-KitCondition {
+                [KitDesktop]::GetForegroundWindow() -eq $owner -and $button.Current.HasKeyboardFocus
+            } 4 'keyboard focus on Acknowledgements' | Out-Null
+            [KitDesktop]::Tap(13)
         }},
         @{Id='settings-reset'; Title='Reset launcher settings?'; Peer='Reset Settings'; Open={
             $owner = Open-KitSettings $window
