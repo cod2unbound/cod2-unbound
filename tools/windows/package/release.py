@@ -231,7 +231,7 @@ def stage(tree, work, version, company, jobs, launcher=None):
     licenses.mkdir()
     for name, source in {
         "SDL2.txt": work / "sdl2/LICENSE.txt",
-        "curl.txt": work / "curl/curl-8.14.1/COPYING",
+        "curl.txt": work / "curl/curl-8.14.1-x86_64-w64-mingw32/COPYING",
         "minimp3.txt": ROOT / "third_party/minimp3/LICENSE",
         "mingw-w64.txt": Path("/usr/share/doc/mingw-w64-common/copyright"),
         "zlib.txt": Path("/usr/share/doc/libz-mingw-w64-dev/copyright"),
