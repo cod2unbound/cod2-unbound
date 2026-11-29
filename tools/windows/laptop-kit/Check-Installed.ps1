@@ -162,7 +162,19 @@ function Set-KitLauncherProfile([string]$Edition, [string]$Renderer, [string]$Di
         advanced="logfile 2`nnet_ip 127.0.0.1`nnet_noipx 1`nnet_lanauthorize 0`ncl_allowDownload 0`nsv_allowDownload 0"
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $settings 'launcher-settings.json') -Encoding Ascii
     $activeProfile = Join-Path $LauncherHome 'main\players\active.txt'
-    if (-not (Test-Path -LiteralPath $activeProfile)) { New-TestProfile $LauncherHome }
+    if (-not (Test-Path -LiteralPath $activeProfile)) {
+        New-TestProfile $LauncherHome
+    } elseif (Test-KitOfflineArmRehearsal) {
+        # Advanced settings migrate once. A reused loadout supplies startup dvars itself.
+        $profile = [IO.File]::ReadAllText($activeProfile).Trim()
+        if ($profile -notmatch '\A[A-Za-z0-9][A-Za-z0-9_.-]{0,40}\z') { throw 'The private launcher profile name is invalid.' }
+        $config = Join-Path (Split-Path $activeProfile -Parent) "$profile\config_mp.cfg"
+        $bind = 'seta net_ip "127.0.0.1"'
+        $current = Select-String -LiteralPath $config -Pattern '^\s*seta?\s+net_ip\s' | Select-Object -Last 1
+        if (!$current -or $current.Line.Trim() -ine $bind) {
+            [IO.File]::AppendAllText($config, "`r`n$bind`r`n", [Text.Encoding]::ASCII)
+        }
+    }
     $main = New-Folder (Join-Path $LauncherHome 'main')
     @('set developer 0','set logfile 2','set com_introPlayed 1',
         'set g_gametype dm','set r_aaSamples 1','set cl_punkbuster 0','set sv_punkbuster 0') |
