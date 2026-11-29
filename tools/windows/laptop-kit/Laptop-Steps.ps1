@@ -282,8 +282,11 @@ $Steps = @(
     Add-KitStep 'launcher-close-dialogs' 'Ask the launcher to close during decisions, pickers and an update check' { Invoke-KitCloseDialogs }
     Add-KitStep 'launcher-close-busy' 'Close once during server refreshes, automatic checks and a download' { Invoke-KitCloseWhileBusy }
     Add-KitStep 'launcher-tab-names' 'Record Tab stops from Settings into each page and through Settings sections' { Invoke-KitTabNames }
+    Add-KitStep 'launcher-sheet-menu-keys' 'Record keyboard focus inside launcher sheets and menus' { Invoke-KitSheetMenuKeys }
+    Add-KitStep 'launcher-settings-tooltip' 'Find the Settings shortcut tooltip at both launcher sizes' { Invoke-KitSettingsTooltip }
     Add-KitStep 'launcher-bind-inputs' 'Capture keyboard and mouse binds, resolve a conflict and reopen the saved DPI' { Invoke-KitBindInputs }
     Add-KitStep 'launcher-bind-chain' 'Create, reopen and edit a multi-step bind' { Invoke-KitBindChain }
+    Add-KitStep 'launcher-held-approvals' 'Approve Configs, Settings, Hosting and Servers actions during an update check' { Invoke-KitHeldApprovals }
     foreach ($opening in 'running','closed') {
         Add-KitStep "launcher-activation-$opening" "Open a config, recording and server link with the launcher $opening" {
             param($step)
