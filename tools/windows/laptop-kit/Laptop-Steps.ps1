@@ -471,6 +471,9 @@ $Steps = @(
     Add-KitStep 'launcher-privacy-hardware' 'Compare the Privacy preview with Windows hardware facts' {
         Invoke-KitPrivacyHardware
     }
+    Add-KitStep 'launcher-expert-loadout' 'Compare, lock and annotate a loadout in Expert, then reopen' {
+        Invoke-KitExpertLoadout
+    }
     Add-KitStep 'collect' 'Windows application and Defender events for the test installation' { Save-KitEvents }
     Add-KitStep 'collect-dumps' 'Collect Windows crash dumps' {
         throw [NotSupportedException]::new('The Windows dump folder belongs to the whole account. The kit uses its own local crash-report check.')
