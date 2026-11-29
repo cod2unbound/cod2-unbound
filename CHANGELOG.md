@@ -45,6 +45,7 @@ Stricter game input checks and more private LAN hosting.
 
 - The Mac release build checks the contents for licensed game files and private
   data before signing and checks the release archives again.
+- The programs no longer carry the folder names of the Mac they were built on.
 
 ## [0.4.3] - 2026-11-22
 

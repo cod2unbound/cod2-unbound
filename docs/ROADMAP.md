@@ -80,7 +80,9 @@ says what was tested for it.
 
 0.4.4 improves game input checks and LAN server privacy. The launcher clarifies
 what it shares, hides passwords in config check previews and checks whether
-game files are ready. See the [0.4.4 release notes](../CHANGELOG.md#044---2026-11-29).
+game files are ready. See the [0.4.4 release notes](../CHANGELOG.md#044---2026-11-29);
+the [0.4.4 verification](macos-port/release-0.4.4-verification.md) says what was
+tested for it.
 
 ## 0.3.7 — One look across the launcher (released 0.3.7)
 
