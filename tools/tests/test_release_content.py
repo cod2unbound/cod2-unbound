@@ -88,6 +88,8 @@ class ReleaseContentTests(unittest.TestCase):
                    "publisher-identity", "--require-publisher")
         self.check("launcher/CoD2Unbound.Windows.dll", b"WindowsFixtureLaunch", None, "--fixture")
         self.check("log.txt", b"C:\\Users\\Public\\Documents", None)
+        # The launcher's sample screens name a placeholder account; the build user rule still guards the real one.
+        self.check("CoD2Launcher", b"dataPath\x00/Users/Player/Games/CoD2\x00", None)
         self.check("log.txt", b"C:\\Users\\ContainerAdministrator\\Documents", None)
         self.check("regexp.txt", b"/Users/[^/]+", None)
         self.check("log.txt", b"symbol=System.ComponentModel; public API", None)

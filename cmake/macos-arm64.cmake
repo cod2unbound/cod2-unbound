@@ -26,6 +26,11 @@ if(COD2_MACOS_RELEASE)
   endif()
   set(CMAKE_SKIP_BUILD_RPATH TRUE)
   set(COD2_MACOS_APP_FRAMEWORK_ARGS --frameworks "${COD2_MACOS_SDL_PREFIX}")
+  # A shipped program must not carry this machine's folders: file names in messages are
+  # written relative to the source tree, and the linker leaves out the debug map, which
+  # names every object file by its full path. Function names stay in the symbol table.
+  add_compile_options("-ffile-prefix-map=${CMAKE_BINARY_DIR}=build" "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=.")
+  add_link_options(-Wl,-S)
 endif()
 # export-end
 file(GLOB MACOS_PLATFORM_SOURCES "${CMAKE_SOURCE_DIR}/src/platform/*.[cm]" "${CMAKE_SOURCE_DIR}/src/platform/*.cpp")

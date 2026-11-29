@@ -25,8 +25,8 @@
     "(?<![A-Za-z0-9_])(?:cl_cdkey|codkey|cd[ _-]?key)[ \\\"':=\\t]+[A-Za-z0-9]{16}[A-Fa-f0-9]{4}(?![A-Za-z0-9_])"
   ],
   "personal_path": [
-    "(?:/|\\\\)(?:users|home)(?:/|\\\\)(?!(?:public|default(?: user)?|all users|containeradministrator|containeruser)(?:[/\\\\\\x00\\\"' ]|$))[\\w.-][^/\\\\\\x00\\\"'<>\\r\\n%$?*()]+[/\\\\]",
-    "(?:[A-Z]:[/\\\\]users[/\\\\]|/(?:(?:Users)|(?:home))/)(?!(?:public|default(?: user)?|all users|containeradministrator|containeruser)(?:[/\\\\\\x00\\\"' ]|$))[A-Za-z0-9_.-]+(?=[\\x00\\\"'\\r\\n ]|$)"
+    "(?:/|\\\\)(?:users|home)(?:/|\\\\)(?!(?:public|default(?: user)?|all users|containeradministrator|containeruser|player)(?:[/\\\\\\x00\\\"' ]|$))[\\w.-][^/\\\\\\x00\\\"'<>\\r\\n%$?*()]+[/\\\\]",
+    "(?:[A-Z]:[/\\\\]users[/\\\\]|/(?:(?:Users)|(?:home))/)(?!(?:public|default(?: user)?|all users|containeradministrator|containeruser|player)(?:[/\\\\\\x00\\\"' ]|$))[A-Za-z0-9_.-]+(?=[\\x00\\\"'\\r\\n ]|$)"
   ],
   "fixture_launchers": [
     "cod2unbound.windows.dll",
