@@ -29,17 +29,21 @@ def group_screens(listing, group):
 class Phases:
     """Runs each phase, keeps going after a failure, and reports all of them at the end."""
 
-    def __init__(self, write=print, after_failure=None):
+    def __init__(self, write=print, after_failure=None, only=()):
         self.results = []
         self._write = write
         self._after_failure = after_failure
+        # A retake: only the named phases run, and what they need is taken from the earlier run's output.
+        self._only = list(only)
 
     def status(self, name):
         return next((status for phase, status, _ in self.results if phase == name), None)
 
     def phase(self, name, needs, body):
         """Runs `body` unless a phase it needs did not pass. Returns whether it passed."""
-        missing = [need for need in needs if self.status(need) != "passed"]
+        if self._only and name not in self._only:
+            return False
+        missing = [] if self._only else [need for need in needs if self.status(need) != "passed"]
         if missing:
             self.results.append((name, "skipped", "needs " + ", ".join(missing)))
             self._write(f"SKIP {name}: needs {', '.join(missing)}")
@@ -64,6 +68,11 @@ class Phases:
             self._write(f"FAIL {name}: {reason}")
         for name, reason in skipped:
             self._write(f"SKIP {name}: {reason}")
+        unknown = [name for name in self._only if self.status(name) is None]
+        for name in unknown:
+            self._write(f"FAIL {name}: no phase has this name")
         summary = f"SNAPSHOTS: {len(self.results)} phases, {len(failed)} failed"
+        if self._only:
+            summary += " (a retake of the named phases, not the full suite)"
         self._write(summary + (f", {len(skipped)} skipped" if skipped else ""))
-        return 1 if failed or skipped else 0
+        return 1 if failed or skipped or unknown else 0

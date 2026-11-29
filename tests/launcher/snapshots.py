@@ -28,8 +28,12 @@ from snapshot_phases import GROUPS, Phases, group_screens  # noqa: E402
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("output", nargs="?", type=pathlib.Path, default=root / "output/ws28/unit/snapshots")
 parser.add_argument("--group", choices=GROUPS, help="capture only this group of screens, full size and at the minimum; not the full suite")
+parser.add_argument("--phase", action="append", default=[], metavar="NAME",
+                    help="run only this phase of the full suite, by the name in its FAIL line (repeatable): retakes a phase"
+                         " that failed, over the output of the run it failed in; not the full suite")
 arguments = parser.parse_args()
 out, group = arguments.output, arguments.group
+assert not (group and arguments.phase), "--group and --phase are different runs"
 build = out.parent / "snapshot-harness.noindex"
 subprocess.run(["taskpolicy", "-b", "nice", "-n", "19", str(root / "scripts/build-launcher.sh"), str(build), "--snapshots"], check=True)
 # A normal bundle gives the review host a stable application identity for native
@@ -250,7 +254,7 @@ def check_pair(folder, screen, minimum=False, label=None):
 
 # Each phase runs even when an earlier one failed, unless it reads that phase's output; every
 # failure is listed again at the end, and the last line is the summary to read.
-phases = Phases(after_failure=release_lease)
+phases = Phases(after_failure=release_lease, only=arguments.phase)
 minimum = out / "minimum"
 
 if group:
@@ -422,7 +426,9 @@ for variant in ["increase-contrast", "reduce-transparency", "reduce-motion"]:
     phases.phase(f"pages {variant}", [], lambda variant=variant: page_variant(variant))
 
 status = phases.report()
-if status == 0:
+if status == 0 and arguments.phase:
+    print(f"PASS: retake of {', '.join(arguments.phase)}. This is not the full suite.")
+elif status == 0:
     # The harness exits non-zero on any shape-audit finding, so reaching here means none.
     print(f"PASS: {len(screens) * 2} launcher screens (main window 1440x900, Settings 900x700 points) in dark and light, plus the material fallback, with bundled fonts"
           " and a clean shape audit (capsule buttons, concentric nesting, equal insets); Config Studio under Increase Contrast,"

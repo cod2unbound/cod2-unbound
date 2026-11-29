@@ -45,6 +45,22 @@ class PhasesTest(unittest.TestCase):
         self.assertIn("FAIL overlays: CalledProcessError", text)
         self.assertEqual(self.lines[-1], "SNAPSHOTS: 3 phases, 2 failed")
 
+    def test_a_retake_runs_only_the_named_phases_and_says_it_is_not_the_suite(self):
+        lines, ran = [], []
+        phases = Phases(write=lines.append, only=["material fallback"])
+        phases.phase("captures", [], lambda: ran.append("captures"))
+        phases.phase("material fallback", ["captures"], lambda: ran.append("material fallback"))
+        self.assertEqual(ran, ["material fallback"], "what it needs comes from the earlier run")
+        self.assertEqual(phases.report(), 0)
+        self.assertEqual(lines[-1], "SNAPSHOTS: 1 phases, 0 failed (a retake of the named phases, not the full suite)")
+
+    def test_a_retake_of_a_name_no_phase_has_fails(self):
+        lines = []
+        phases = Phases(write=lines.append, only=["suite shell-accesibility"])
+        phases.phase("suite shell-accessibility", [], lambda: None)
+        self.assertEqual(phases.report(), 1)
+        self.assertIn("FAIL suite shell-accesibility: no phase has this name", lines)
+
     def test_a_phase_that_needs_a_failed_one_is_skipped_not_run(self):
         ran = []
         self.phases.phase("captures", [], lambda: fail("no window"))

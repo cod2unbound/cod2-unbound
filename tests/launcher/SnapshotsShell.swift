@@ -432,7 +432,7 @@ extension Snapshots {
         "setup-data-unfinished": ["Choose Folder…", "An unfinished Steam download", "Finish the Download…"],
         "setup-steam-unfinished": ["Your Steam download isn’t finished", "Finish the Download…", "Choose Folder…"],
         "setup-steam": ["Download your copy from Steam", "Language", "Change…", "Signed out when it ends", "~/Games/CoD2, 212 GB free on this Mac"],
-        "setup-steam-short": ["The game needs about 4 GB", "Change…"],
+        "setup-steam-short": ["The download needs about 4.00 GB", "Change…"],
         "setup-steam-starting": ["Getting the download tool…", "Open the Steam app on your phone."],
         "setup-steam-qr": ["QR code for the Steam app", "Waiting for you to approve on your phone…", "Open the Steam app on your phone."],
         "setup-steam-not-owned": ["Use Another Account", "Choose Folder…", "Call of Duty 2 on Steam"],
