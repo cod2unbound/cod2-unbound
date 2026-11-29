@@ -201,7 +201,7 @@ enum NewsFeed {
 enum HomeDispatches {
     static func builtIn(version: String) -> Dispatch {
         Dispatch(stamp: "NOW", title: "CoD2 Unbound \(version)",
-                 summary: version == "0.4.4" ? (Dispatch.bundled.first?.summary ?? "")
+                 summary: version == "0.4.4" ? "The game checks input more strictly, LAN-only servers stay off public services, and config check previews hide passwords."
                         : version == "0.4.3" ? "Updates and the news on Home keep working when GitHub can’t be reached: the launcher asks cod2unbound.com instead."
                         : version == "0.4.2" ? "The launcher asks once whether you want to send usage data. It stays off unless you say yes, and Settings › Privacy lets you change your mind."
                         : version == "0.4.1" ? "Share one of your loadouts with other players from Configs, and a round of fixes for Metal, voice chat and the launcher."
