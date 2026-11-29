@@ -119,8 +119,33 @@ function Invoke-KitDemoFrames([string]$Edition, [string]$Renderer) {
 function Open-KitComparison {
     $picture = Get-ChildItem -LiteralPath $RunResults -Filter '*-windows-pair.png' -File -Recurse |
         Where-Object Name -like '*toujane*' | Select-Object -First 1
-    if ($picture) {
-        # Use the shell's normal picture viewer in the signed-in session.
+    if (!$picture) { throw [NotSupportedException]::new('No software-adapter comparison picture was saved.') }
+    if ($env:COD2_KIT_COOL_DOWN -ne '1') {
         Start-Process -FilePath $picture.FullName
-    } else { throw [NotSupportedException]::new('No software-adapter comparison picture was saved.') }
+        return
+    }
+
+    # The controller has to retire every window it starts on the physical PC.
+    Initialize-KitDesktop
+    $image = [Drawing.Image]::FromFile($picture.FullName)
+    $form = [Windows.Forms.Form]::new()
+    $timer = [Windows.Forms.Timer]::new()
+    try {
+        $form.Text = 'CoD2 Unbound Test comparison'
+        $form.ClientSize = [Drawing.Size]::new(960, 480)
+        $box = [Windows.Forms.PictureBox]::new()
+        $box.Dock = 'Fill'
+        $box.SizeMode = 'Zoom'
+        $box.Image = $image
+        $form.Controls.Add($box)
+        $timer.Interval = 2000
+        $timer.Add_Tick({ $form.Close() })
+        $form.Add_Shown({ $timer.Start() })
+        [void]$form.ShowDialog()
+        $picture.Name | Set-Content -LiteralPath (Join-Path $Results 'comparison-opened.txt')
+    } finally {
+        $timer.Dispose()
+        $form.Dispose()
+        $image.Dispose()
+    }
 }
