@@ -44,7 +44,7 @@ function Wait-KitSecurity([scriptblock]$OnManagedFirewall) {
     Write-Host $instruction
     $managed = $prompt -eq 'windows-security' -and $OnManagedFirewall -and (Test-KitOfflineArmRehearsal)
     if ($managed) {
-        'Windows Security appeared. The scratch policy will dismiss it when the rehearsal process exits.' |
+        'Windows Security appeared. Waiting for it to clear after the rehearsal process exits.' |
             Set-Content -LiteralPath $attention -Encoding UTF8
         & $OnManagedFirewall
     }
@@ -77,9 +77,13 @@ function Invoke-KitRehearsalBind([string]$BinaryRoot, [string]$Edition, [switch]
     $entry = New-RunContext "firewall-$Edition-$role"
     $exe = Get-Binary $Edition -Server:$Server -Root $BinaryRoot
     $port = 29789
-    $arguments = (Get-EngineArgs $entry.Folder $GamePath -Address '0.0.0.0' -Port $port) + ' +set net_noudp 0'
-    $arguments += if ($Server) { ' +set dedicated 1 +map mp_toujane' }
-        else { ' +set r_fullscreen 0 +set r_mode 800x600 +set com_introPlayed 1' }
+    $arguments = (Get-EngineArgs $entry.Folder $GamePath -Port $port) + ' +set net_noudp 0'
+    if ($Server) {
+        $arguments += ' +set dedicated 1 +map mp_toujane'
+    } else {
+        New-TestProfile $entry.Folder
+        $arguments += ' +set r_rendererPreference dx9 +set r_fullscreen 0 +set r_mode 800x600 +set r_aaSamples 1 +set com_introPlayed 1'
+    }
     $run = Start-KitProcess $exe $arguments $entry.Folder -NoWindow:$Server
     $ownedPid = $run.Process.Id
     $stop = {
@@ -95,7 +99,7 @@ function Invoke-KitRehearsalBind([string]$BinaryRoot, [string]$Edition, [switch]
             if ($run.Process.HasExited) { throw "The $Edition $role exited during its firewall warm-up." }
             if (!$sawBind) {
                 $listing = & "$env:SystemRoot\System32\netstat.exe" -ano -p udp
-                $sawBind = [bool]($listing -match "^\s*UDP\s+0\.0\.0\.0:${port}\s+\S+\s+$ownedPid\s*$")
+                $sawBind = [bool]($listing -match "^\s*UDP\s+127\.0\.0\.1:${port}\s+\S+\s+$ownedPid\s*$")
                 if ($sawBind) { $deadline = [DateTime]::UtcNow.AddSeconds(8) }
             }
             Start-Sleep -Milliseconds 400
@@ -108,7 +112,7 @@ function Invoke-KitRehearsalBind([string]$BinaryRoot, [string]$Edition, [switch]
     if (!$promptCleared -and (Wait-KitSecurity {})) { $promptCleared = $true }
     if (!$sawBind -and !$promptCleared) { throw "The $Edition $role did not open its rehearsal UDP socket." }
     $witness = if ($promptCleared) { 'Windows Security cleared after the rehearsal process exited.' }
-        else { 'Wildcard UDP bind observed; process exited.' }
+        else { 'Loopback UDP bind observed; process exited.' }
     $witness | Set-Content -LiteralPath (Join-Path $entry.Evidence 'warmup.txt') -Encoding UTF8
 }
 
