@@ -10,6 +10,7 @@ temporary folder outside the repository and loads each one through Com_LoadBsp.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -124,7 +125,11 @@ def compile_and_run(name, generated, sources=(), run_args=()):
             raise SystemExit(f'FAIL {name}: compile')
         objects.append(str(obj))
     exe = link_with_stubs(name, objects)
-    result = subprocess.run([str(exe), *run_args], env={'ASAN_OPTIONS': 'symbolize=0', 'PATH': '/usr/bin:/bin'})
+    isolated_keys = ('HOME', 'CFFIXED_USER_HOME', 'TMPDIR', 'COD2X_TEST_SERVICE_URL',
+                     'COD2X_TEST_UPDATER_ADDRESS', 'COD2X_TEST_UPDATER_URL')
+    env = {key: os.environ[key] for key in isolated_keys if key in os.environ}
+    env.update(ASAN_OPTIONS='symbolize=0', PATH='/usr/bin:/bin')
+    result = subprocess.run([str(exe), *run_args], env=env)
     if result.returncode:
         print(f'FAIL {name}', flush=True)
         return False

@@ -317,7 +317,7 @@ static int cod2xInternalMode;
 #endif
 void MacPlatform_ConfigureWindow(int width, int height, int mode, int refresh)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !COD2_WIN32_D3D9
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     if (!cod2xInternalMode) {
         /* CoD2x: a window as large as the display becomes a borderless window
            covering it; there is no dvar for this. The lines are printed when the
@@ -596,8 +596,8 @@ static void ResolveFrameBuffer(MacContext *ctx)
  * the exclusive mode chosen by SetWindowMode. */
 void MacDisplay_FocusChanged(int focused)
 {
-    /* The native D3D9 device owns exclusive mode and its reset path. */
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    /* The system D3D9 device owns exclusive mode and its reset path. */
     (void)focused;
 #else
     if (!sdl_gl_window || windowMode != MAC_FULLSCREEN)
@@ -634,7 +634,7 @@ int MacDisplay_WindowState(void)
 
 void MacDisplay_PumpVisibility(void)
 {
-#if !COD2_WIN32_D3D9
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     /* Mission Control briefly exposes thumbnails while animating. Latch the
      * safe desktop mode until a real focus-loss/gain pair, rather than treating
      * those exposures as a request to capture the display again. */
@@ -1417,7 +1417,7 @@ uint16_t MacDisplay_SetMode(int w, int h, int d, int r)
 int MacDisplay_SetupDisplay(int w, int h) { sdl_gl_width = w; sdl_gl_height = h; return MacDisplay_Initialize(); }
 int MacDisplay_IsFullscreen(void)
 {
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     return sdl_gl_window && windowMode == MAC_FULLSCREEN;
 #else
     return screenContext && windowMode != MAC_WINDOWED;

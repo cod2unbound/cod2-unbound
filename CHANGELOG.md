@@ -6,6 +6,47 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-11-29
+
+Stricter game input checks and more private LAN hosting.
+
+### For players
+
+- The game checks what it receives from servers, players and map files more
+  strictly. A settings update during play also leaves the next chat message
+  alone.
+- The launcher explains what is sent when you share a setup, send usage data
+  or report a crash, and where it goes. Usage recording starts when you say
+  yes. Long sheets scroll while their buttons stay in view.
+- The Favorites caption is easier to read. Setup and Settings explain when a
+  server checks your CD key.
+- The config check preview hides passwords. **Fix All** leaves your custom
+  variables alone, and saving a private config keeps its password lines.
+- Setup and Launch use the same game-file check, so an unfinished Steam
+  download will not be offered as a ready install.
+- Setup finds a Steam copy of the game whatever its folder is called, in
+  any Steam library.
+- Switching between CoD2x and Original can reuse the saved hardware settings
+  without an unnecessary setup prompt. A script fix lets Burgundy load with
+  server logging on after a map change.
+
+### For hosts
+
+- A LAN-only dedicated server (`dedicated 1`) stays off public services. A
+  listed server (`dedicated 2`) still sends its heartbeat.
+- While a player is still connecting, a second connection attempt from the
+  same internet address receives a refusal and can try again shortly.
+  Connections downloading game files are exempt.
+- Reserved slots stay empty when you set `sv_privateClients` without setting
+  `sv_privatePassword`.
+- The `printentities` command requires cheats to be enabled.
+
+### For releases
+
+- The Mac release build checks the contents for licensed game files and private
+  data before signing and checks the release archives again.
+- The programs no longer carry the folder names of the Mac they were built on.
+
 ## [0.4.3] - 2026-11-22
 
 A second place to get updates.
@@ -1151,7 +1192,9 @@ built from your own game files.
 Evidence and historical qualifications are preserved in the
 [workstream reports](docs/macos-port/README.md).
 
-[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.3...v0.4.4
+[0.4.3]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.2...v0.4.3
 [0.4.1]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/cod2unbound/cod2-unbound/compare/v0.3.7...v0.4.0
 [0.3.7]: https://github.com/cod2unbound/cod2-unbound/compare/v0.3.6...v0.3.7

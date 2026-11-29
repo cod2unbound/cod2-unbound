@@ -76,6 +76,19 @@ class ReleaseContentTests(unittest.TestCase):
             self.check("preview.dll", candidate, None, "--rules", str(custom), "--fixture")
             self.check("other.dll", candidate, "cd-key", "--rules", str(custom), "--fixture")
 
+    def test_a_named_sample_key_passes_only_in_its_own_program(self):
+        sample = b"000000000000000086D3"
+        self.check("CoD2Launcher", b"key\x00" + sample + b"\x00", None)
+        self.check("cod2_macos", b"key\x00" + sample + b"\x00", "cd-key")
+        self.check("CoD2Launcher", b"key\x00" + sample + b"\x00AB12CD34EF56GH78ABCD\x00", "cd-key")
+
+    def test_the_mac_launcher_sample_path_does_not_exempt_other_paths(self):
+        sample = b"dataPath\x00/Users/Player/Games/CoD2\x00"
+        self.check("CoD2Launcher", sample, None)
+        self.check("CoD2Launcher", sample, "build-user", "--build-user", "Player")
+        self.check("CoD2Launcher", sample + b"/Users/Player2/private.txt", "personal-path")
+        self.check("CoD2Unbound.Windows.dll", b"C:\\Users\\Player\\Documents", "personal-path")
+
     def test_checks_nested_archives(self):
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as nested:

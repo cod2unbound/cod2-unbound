@@ -50,7 +50,7 @@ fetch https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sd
     Vulkan-Headers-vulkan-sdk-1.4.363.0.tar.gz 4a078be12bef21cfebc09d878b77a63cff9d68f899254a0b00d0e37ef73e7f7e
 fetch https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz \
     SPIRV-Headers-vulkan-sdk-1.4.363.0.tar.gz 5b3a0d099f5c7649e29c0938476c462e71d66ad89a0bde42fa1ba3eb476956c9
-stamp="vkd3d-2.1 bison-3.8.2 make-4.4.1 headers-1.4.363.0 $system $(uname -m) Release v3"
+stamp="vkd3d-2.1 bison-3.8.2 make-4.4.1 headers-1.4.363.0 $system $(uname -m) Release v4"
 if [[ -f "$prefix/.complete" && $(cat "$prefix/.complete") == "$stamp" ]]; then
     exit 0
 fi
@@ -97,10 +97,12 @@ else
     flags=
     library=libvkd3d-shader.so.1
 fi
+# -ffile-prefix-map: the library keeps source file names for its messages; without the map
+# they are this machine's full paths in a file that ships.
 (cd "$cache/vkd3d-build" && run "$cache/vkd3d-2.1/configure" --prefix="$prefix" \
         --disable-tests --disable-demos --disable-doxygen-doc --disable-static \
         BISON="$bison" SONAME_LIBVULKAN=libvulkan.1.dylib \
-        CPPFLAGS="-I$tools/include" CFLAGS="-O2 $flags" LDFLAGS="$flags" >"$cache/vkd3d-configure.log" 2>&1 &&
+        CPPFLAGS="-I$tools/include" CFLAGS="-O2 -ffile-prefix-map=$cache=/build $flags" LDFLAGS="$flags" >"$cache/vkd3d-configure.log" 2>&1 &&
     run $make include/private/vkd3d_version.h >"$cache/vkd3d-build.log" 2>&1 &&
     run $make -j"$jobs" libvkd3d-shader.la >>"$cache/vkd3d-build.log" 2>&1)
 mkdir -p "$prefix/lib" "$prefix/include" "$prefix/licenses"

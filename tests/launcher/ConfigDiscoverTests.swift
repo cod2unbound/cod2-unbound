@@ -117,8 +117,11 @@ import Darwin
             require(row.section == .needsOK && row.selectable && !row.selected, "\(risky) needs an OK and starts unticked")
         }
         require(item(review, exact: "r_vsync").labels == ["Has no effect in CoD2"], "inert names are labelled")
-        let secret = item(review, exact: "credential")
-        require(secret.section == .never && !secret.selectable && !secret.exact.contains("sample-secret"), "credentials are blocked and redacted")
+        let credentialRows = review.items.filter { $0.risks.contains(ConfigImportPresentation.plain(.credential)) }
+        require(credentialRows.count == 1, "the password is represented by one review row")
+        let secret = credentialRows[0]
+        require(secret.section == .never && !secret.selectable && !secret.selected, "credentials are blocked")
+        require(!secret.exact.isEmpty && !secret.exact.contains("sample-secret"), "credentials are redacted")
         require(item(review, exact: "exec practice").section == .never, "a file that wasn't included is never imported")
         require(item(review, exact: "r_mode").section == .machine, "display choices stay on this Mac")
         let safe = review.items.filter { if case .change = $0.section { return true }; return false }

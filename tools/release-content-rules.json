@@ -89,6 +89,9 @@
     ],
     "directml.dll": [
       "6b4fd4f58d66ce908e6cfbdab06730a388732d231829db24e870c109609fdf20"
+    ],
+    "cod2launcher": [
+      "8e424765fb8ddbd68d7c6408d535bdf58237319782214d111c87c5d1c0266e32"
     ]
   },
   "fixture_key_sha256": {
@@ -99,5 +102,13 @@
     "cod2unbound.windows.pri": [
       "4e5f0984c52ff340daab064254fd9770e977906256be9e622eceae10218bf49d"
     ]
+  },
+  "sample_key_sha256": {
+    "cod2launcher": [
+      "4e5f0984c52ff340daab064254fd9770e977906256be9e622eceae10218bf49d"
+    ]
+  },
+  "sample_personal_paths": {
+    "cod2launcher": ["/users/player/", "/users/player"]
   }
 }

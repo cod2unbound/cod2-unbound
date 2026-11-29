@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build two clean git snapshots with identical metadata; never patch engine code.
+# Build clean git snapshots with identical metadata.
 set -euo pipefail
 if [[ $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
     echo 'Requires x86_64 Linux with the README multilib dependencies.' >&2
@@ -45,12 +45,10 @@ configure() {
     local name=$1 rev=$2 root map
     root="$out/$name"
     git -C "$repo" archive "$rev" | tar -x -C "$root"
-    # Identical source mtimes also cover any future __TIMESTAMP__ use.
     find "$root" -type f -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
     map="-ffile-prefix-map=$root=/cod2-reference -fdebug-prefix-map=$root=/cod2-reference"
-    # The MSVC calling-convention keywords appear in a few declarations that
-    # GCC on Linux cannot parse (upstream 410342a fails in bg_misc.c). Both
-    # snapshots get the same flags. The __attribute__((stdcall)) spellings are untouched.
+    # GCC on Linux cannot parse upstream's MSVC calling-convention keywords.
+    # The defines leave __attribute__((stdcall)) spellings untouched.
     cmake -S "$root" -B "$root/build-verify" -G 'Unix Makefiles' \
         -DCOD2_X64=OFF -DCMAKE_C_COMPILER="$compiler" -DCMAKE_ASM_COMPILER="$compiler" \
         -DCMAKE_C_FLAGS="-m32 -D__cdecl= -D__stdcall= $map" -DCMAKE_ASM_FLAGS="-m32 $map" \

@@ -489,7 +489,7 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
 
     g_TotalFilterPasses += passCount;
 
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     /* The system D3D9 resolve and filter targets already have the same
      * orientation. Flipping the last pass moves the sky mask onto the scene. */
     RB_ApplyFilterPasses(&filter, 0);
@@ -610,7 +610,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
 {
     GfxImageFilter filter;
     int passCount;
-#if !COD2_WIN32_D3D9
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     int passIndex;
 #endif
     r_backEndGlobals_t *be;
@@ -619,7 +619,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
 #if defined(COD2_X64)
     float scaledRadiusY;
 #endif
-#if !COD2_WIN32_D3D9
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     int oddPassCount;
 #endif
 
@@ -666,7 +666,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
     }
     filter.passCount = passCount;
 
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     /* StretchRect and the Direct3D filter targets keep the top row first. */
     RB_ApplyFilterPasses(&filter, 0);
 #else

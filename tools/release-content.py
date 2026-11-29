@@ -91,7 +91,7 @@ class Gate:
         # Diagnostics describe where to look and never include matched contents.
         self.findings.append((rule, location))
 
-    def content(self, location, data, launcher=False, ignored_keys=(), fixture_keys=()):
+    def content(self, location, data, launcher=False, ignored_keys=(), fixture_keys=(), sample_paths=()):
         remaining = set(self.contents)
         marker = launcher and not self.fixture
         user = self.user
@@ -100,7 +100,13 @@ class Gate:
         for fragment in chain((data,), wide):
             for rule in tuple(sorted(remaining)):
                 pattern = self.contents[rule]
-                if (key_shaped(pattern, fragment, ignored_keys, fixture_keys) if rule == "cd-key" else pattern.search(fragment)):
+                if rule == "cd-key":
+                    found = key_shaped(pattern, fragment, ignored_keys, fixture_keys)
+                elif rule == "personal-path" and sample_paths:
+                    found = any(match[0].lower() not in sample_paths for match in pattern.finditer(fragment))
+                else:
+                    found = pattern.search(fragment)
+                if found:
                     self.issue(rule, location)
                     remaining.remove(rule)
             if user and user.search(fragment):
@@ -135,11 +141,17 @@ class Gate:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 self.archive(archive, location, depth + 1)
             return
-        launcher = leaf.lower() in self.rules["fixture_launchers"]
-        fixture_keys = self.rules["fixture_key_sha256"].get(leaf.lower(), ()) if self.fixture else ()
+        program = leaf.lower()
+        launcher = program in self.rules["fixture_launchers"]
+        fixture_keys = self.rules["fixture_key_sha256"].get(program, ()) if self.fixture else ()
+        # A public program may carry its own sample values.
+        sample_keys = self.rules.get("sample_key_sha256", {}).get(program, ())
+        sample_paths = self.rules.get("sample_personal_paths", {}).get(program, ())
         self.content(location, data, launcher=launcher,
-                     ignored_keys=self.rules["non_key_sha256"].get(leaf.lower(), ()), fixture_keys=fixture_keys)
-        if (self.require_publisher and leaf.lower() == "cod2unbound.windows.dll" and
+                     ignored_keys=self.rules["non_key_sha256"].get(program, ()),
+                     fixture_keys=(*fixture_keys, *sample_keys),
+                     sample_paths=tuple(path.lower().encode() for path in sample_paths))
+        if (self.require_publisher and program == "cod2unbound.windows.dll" and
                 b"UpdatePublisherRules" not in data):
             self.issue("publisher-identity", location)
 
