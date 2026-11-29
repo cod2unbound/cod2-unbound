@@ -24,6 +24,8 @@ Stricter game input checks and more private LAN hosting.
   variables alone, and saving a private config keeps its password lines.
 - Setup and Launch use the same game-file check, so an unfinished Steam
   download will not be offered as a ready install.
+- Setup finds a Steam copy of the game whatever its folder is called, in
+  any Steam library.
 - Switching between CoD2x and Original can reuse the saved hardware settings
   without an unnecessary setup prompt. A script fix lets Burgundy load with
   server logging on after a map change.
