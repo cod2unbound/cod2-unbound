@@ -12,11 +12,11 @@ On Arm PCs: CoD2 Unbound has not been tested on Arm PCs. It runs here through Wi
 3. Open Command Prompt in the extracted folder. Replace the example paths
    with your game-data directory and writable instance path.
 
-   original\cod2_win32_ded.exe +set fs_basepath "D:/Games/Call of Duty 2" +set fs_homepath "C:/CoD2-Server-Data/lan" +set dedicated 1 +set net_port 28960 +exec server.cfg +map_rotate
+   original\cod2_win32_ded.exe +set fs_basepath "D:/Games/Call of Duty 2" +set fs_homepath "%LOCALAPPDATA%/CoD2 Unbound/servers/lan" +set dedicated 1 +set net_port 28960 +exec server.cfg +map_rotate
 
    For CoD2x (1.4.6.8), replace original with cod2x. The game-data directory
    holds main\iw_00.iwd through main\iw_15.iwd and the localization archives.
-   Use forward slashes inside both quoted path arguments.
+   Command Prompt expands %LOCALAPPDATA% to your Windows app data folder.
 
 4. UDP 28960 is conventional. Give simultaneous instances distinct ports. For
    LAN access allow inbound UDP on the selected port for the chosen executable
