@@ -473,7 +473,7 @@ function Stop-KitShellLauncher([string]$Exe, [DateTime]$Since) {
         Start-Sleep -Milliseconds 350
     }
     $process.Refresh()
-    if (!$process.HasExited) { [void]$process.CloseMainWindow() }
+    Request-KitLauncherClose $process (Join-Path $LauncherHome 'startup-timing.log')
     if (!$process.WaitForExit(12000)) {
         $process.Kill()
         [void]$process.WaitForExit(8000)
@@ -890,7 +890,7 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
                     try {
                         if (!$process) { $process = Find-KitActivatedLauncher $exe $started $session }
                         if ($process -and !$process.HasExited) {
-                            [void]$process.CloseMainWindow()
+                            Request-KitLauncherClose $process (Join-Path $LauncherHome 'startup-timing.log')
                             if (!$process.WaitForExit(12000)) {
                                 $process.Kill()
                                 [void]$process.WaitForExit(8000)
