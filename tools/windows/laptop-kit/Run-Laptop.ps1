@@ -17,7 +17,8 @@ param(
 foreach ($script in 'Check-Machine','Check-GameData','Check-Clients','Check-Servers','Check-Replays',
     'Check-Launcher','Check-Installer','Check-Desktop','Check-Diagnostics','Check-Installed','Check-Frames',
     'Check-Updates','Check-Loopback','Check-Downloads','Check-Surfaces','Check-LauncherDesktop','Check-LauncherClose',
-    'Check-LauncherBinds','Check-LauncherApprovals','Check-LauncherAccessibility','Check-Identity','Check-PublicPlay','Check-Refresh','Check-Isolation') {
+    'Check-LauncherBinds','Check-LauncherApprovals','Check-LauncherAccessibility','Check-LauncherPrivacy',
+    'Check-Identity','Check-PublicPlay','Check-Refresh','Check-Isolation') {
     . (Join-Path $PSScriptRoot "$script.ps1")
 }
 

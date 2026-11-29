@@ -468,6 +468,9 @@ $Steps = @(
     Add-KitStep 'faults-cod2x' 'CoD2x crash notice, report and launcher reopen' {
         Invoke-KitFaults 'cod2x'
     }
+    Add-KitStep 'launcher-privacy-hardware' 'Compare the Privacy preview with Windows hardware facts' {
+        Invoke-KitPrivacyHardware
+    }
     Add-KitStep 'collect' 'Windows application and Defender events for the test installation' { Save-KitEvents }
     Add-KitStep 'collect-dumps' 'Collect Windows crash dumps' {
         throw [NotSupportedException]::new('The Windows dump folder belongs to the whole account. The kit uses its own local crash-report check.')
