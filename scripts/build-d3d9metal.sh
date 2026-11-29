@@ -47,7 +47,7 @@ if [[ $(/usr/bin/shasum -a 256 "$cache/$archive" | /usr/bin/awk '{print $1}') !=
     printf 'Checksum mismatch: %s. Remove it and retry.\n' "$cache/$archive" >&2
     exit 1
 fi
-stamp="mtld3d-$commit production cargo-$cargo_version macos-26.0 v1"
+stamp="mtld3d-$commit production cargo-$cargo_version macos-26.0 v3"
 if [[ -f "$prefix/.complete" && $(cat "$prefix/.complete") == "$stamp" ]]; then
     exit 0
 fi
@@ -64,13 +64,30 @@ run() {
 }
 # `production` is the profile mtld3d ships: its `release` keeps the debug assertions
 # and overflow checks its tests run with.
+# The library keeps source file names for its error messages. Without these maps they are
+# this machine's paths, user name included, in a file that ships; with them every build
+# carries the same neutral names. (cargo's own flag list is separated by 0x1f, so a path
+# with a space survives; the C flags are split on spaces, so such a path is left alone
+# there and the release content check reports it.)
+cargo_home=${CARGO_HOME:-$HOME/.cargo}
+# rustc applies the last map that matches, so the widest prefix goes first.
+rust_maps=$(printf -- '--remap-path-prefix=%s=/build\x1f--remap-path-prefix=%s=/cargo\x1f--remap-path-prefix=%s=/mtld3d' "$cache" "$cargo_home" "$source")
+c_maps=
+case "$source$cargo_home$cache" in
+    *[[:space:]]*) ;;
+    *) c_maps="-ffile-prefix-map=$cache=/build -ffile-prefix-map=$cargo_home=/cargo -ffile-prefix-map=$source=/mtld3d" ;;
+esac
 (cd "$source/native" && MACOSX_DEPLOYMENT_TARGET=26.0 CARGO_TARGET_DIR="$cache/target" \
+    CARGO_ENCODED_RUSTFLAGS="$rust_maps" CFLAGS="${CFLAGS:-} $c_maps" CXXFLAGS="${CXXFLAGS:-} $c_maps" \
     run cargo build --profile production --locked >"$cache/cargo-build.log" 2>&1) || {
     /usr/bin/tail -n 30 "$cache/cargo-build.log" >&2
     exit 1
 }
 mkdir -p "$prefix/lib" "$prefix/include" "$prefix/licenses"
 cp "$cache/target/production/libd3d9metal.dylib" "$prefix/lib/"
+# The linker's debug map names every object file by its path on this machine; nothing at
+# run time reads it. -S removes those entries and keeps the exported symbols.
+/usr/bin/strip -S "$prefix/lib/libd3d9metal.dylib"
 /usr/bin/install_name_tool -id @rpath/libd3d9metal.dylib "$prefix/lib/libd3d9metal.dylib"
 /usr/bin/codesign --force --sign - "$prefix/lib/libd3d9metal.dylib"
 cp "$source/native/include/d3d9metal.h" "$prefix/include/"
