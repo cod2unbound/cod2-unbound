@@ -38,7 +38,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        closeRequested = busy;
+        bool queued = busy;
+        closeRequested = queued;
         if ((settingsSheet ?? mainSheet) is ProblemReportDialog report)
         {
             // The report has no unsaved work. Hide resolves it as Cancel so its
@@ -52,7 +53,7 @@ public sealed partial class MainWindow
             StartupTrace.Mark($"launcher close cancelling update phase={session.Updates.State.Phase}");
             request.Cancel();
         }
-        if (closeRequested)
+        if (queued)
         {
             StartupTrace.Mark("launcher close queued behind command");
             return;
