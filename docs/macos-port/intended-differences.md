@@ -74,7 +74,8 @@ status or challenge packet cannot trigger the stock master lookup, and
 unlisted challenges are answered by the server without using Activision's
 authorization service. CoD2x also skips master address lookups and scheduled
 server and zPAM update checks in this mode. This applies to the native
-macOS engine, including servers hosted in LAN mode by the launcher. Public hosting retains the existing master and update behavior.
+macOS engine, including servers hosted in LAN mode by the launcher.
+Listed hosting retains the existing master and update behavior.
 
 ## Native CoD2x hardware checksum
 
@@ -99,7 +100,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "6ae5a62201639beca7f4706ef36d10d8abeaeeb9",
+  "reviewed": "94b97f7034a0cadbc64bab8092bfad8423ba413a",
   "entries": [
     {
       "id": "Query allocation",
