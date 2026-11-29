@@ -521,7 +521,7 @@ void SVC_Status(netadr_t from)
 #if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
     /* At most ten queries a second from one address and fifty in all, so the
        server cannot be used to flood a third party with large replies.
-       CoD2x builds use CoD2x's own limiter instead. */
+       (Left out of a build that brings its own limiter.) */
     if (NetHardening_SVC_RateLimitAddress(from, svs.time) ||
         NetHardening_SVC_RateLimit(svs.time))
         return;
@@ -700,7 +700,7 @@ void SVC_Info(netadr_t from)
 #if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
     /* At most ten queries a second from one address and fifty in all, so the
        server cannot be used to flood a third party with large replies.
-       CoD2x builds use CoD2x's own limiter instead. */
+       (Left out of a build that brings its own limiter.) */
     if (NetHardening_SVC_RateLimitAddress(from, svs.time) ||
         NetHardening_SVC_RateLimit(svs.time))
         return;
@@ -724,7 +724,7 @@ void SVC_Info(netadr_t from)
 
     infostring[0] = '\0';
     Info_SetValueForKey(infostring, "challenge", SV_Cmd_Argv(1));
-    /* CoD2x keeps the stock 118 here; only getstatus carries the protocol dvar. */
+    /* The stock 118 stays here; only getstatus carries the protocol dvar. */
     Info_SetValueForKey(infostring, "protocol", va("%i", 0x76));
     Info_SetValueForKey(infostring, "hostname", sv_hostname->current.string);
     Info_SetValueForKey(infostring, "mapname", sv_mapname->current.string);
