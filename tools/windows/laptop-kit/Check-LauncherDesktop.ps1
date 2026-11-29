@@ -464,6 +464,18 @@ function Get-KitShellArrival([string]$Exe, [DateTime]$Since) {
     } 35 'the installed Test launcher in the foreground after Windows opened it'
 }
 
+function Close-KitActivationSheet([IntPtr]$Window, [int]$ProcessId) {
+    $dismiss = if (Find-KitControl $Window 'Cancel' -Name) { 'Cancel' } else { 'Close' }
+    $tracePath = Join-Path $LauncherHome 'startup-timing.log'
+    $beforeDismiss = @(Get-Content -LiteralPath $tracePath).Count
+    Invoke-KitControl $Window $dismiss -Name
+    # UI Automation Invoke returns while the dialog is still animating out.
+    Wait-KitCondition {
+        Select-String -LiteralPath $tracePath -SimpleMatch " $ProcessId sheet finished kind=" |
+            Where-Object LineNumber -gt $beforeDismiss | Select-Object -First 1
+    } 8 'the activation sheet to finish closing' | Out-Null
+}
+
 function Stop-KitShellLauncher([string]$Exe, [DateTime]$Since) {
     $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
     $process = Find-KitActivatedLauncher $Exe $Since $session
@@ -624,11 +636,11 @@ function Invoke-KitBrowserActivation {
             Save-KitWindow $opened.Window (Join-Path $directory 'arrival.png')
             "$($route.Label) clicked in $([IO.Path]::GetFileName($browser)). One-time open confirmed. $($route.Witness) in foreground." |
                 Set-Content -LiteralPath (Join-Path $directory 'browser.txt')
-            $dismiss = if (Find-KitControl $opened.Window 'Cancel' -Name) { 'Cancel' } else { 'Close' }
-            Invoke-KitControl $opened.Window $dismiss -Name
+            Close-KitActivationSheet $opened.Window $opened.Process.Id
         } finally {
             try { Stop-KitShellLauncher $exe $since }
             finally {
+                Save-Text (Join-Path $LauncherHome 'startup-timing.log') (Join-Path $directory 'startup-timing.log')
                 if (!$run.HasExited) {
                     [void]$run.CloseMainWindow()
                     if (!$run.WaitForExit(5000)) { $run.Kill(); [void]$run.WaitForExit(5000) }
@@ -882,15 +894,7 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
                     Stop-KitOwnedGame $game ([IntPtr]::Zero)
                 }
                 if ($sheet -and (Find-KitControl $window $case.Sheet -Name)) {
-                    $dismiss = if (Find-KitControl $window 'Cancel' -Name) { 'Cancel' } else { 'Close' }
-                    $tracePath = Join-Path $LauncherHome 'startup-timing.log'
-                    $beforeDismiss = @(Get-Content -LiteralPath $tracePath).Count
-                    Invoke-KitControl $window $dismiss -Name
-                    # UI Automation Invoke returns while the dialog is still animating out.
-                    Wait-KitCondition {
-                        Select-String -LiteralPath $tracePath -SimpleMatch " $($process.Id) sheet finished kind=" |
-                            Where-Object LineNumber -gt $beforeDismiss | Select-Object -First 1
-                    } 8 'the activation sheet to finish closing' | Out-Null
+                    Close-KitActivationSheet $window $process.Id
                 }
             } finally {
                 if ($Explorer) { Close-KitExplorerFile }
