@@ -296,9 +296,12 @@ public sealed partial class ConfigsPage
         bindNotice.IsOpen = false;
         button.Unloaded += SlotUnloaded;
         finishListening = End;
-        listening = new BindCapture(this, shell, End,
+        // A slot listens throughout its window, including pointer input that
+        // routes outside the page. Unloading the slot still ends capture.
+        listening = new BindCapture(shell.Content ?? this, shell, End,
             (vk, scan, extended) => Capture((windowsKeyboard ?? new WindowsKeyboard()).Map((int)vk, scan, extended), vk),
             number => Capture(WindowsBindInput.Button(number)), delta => Capture(WindowsBindInput.Wheel(delta)));
+        StartupTrace.Mark("bind slot listening");
 
         bool Capture(EngineKey? key, VirtualKey? vk = null)
         {
@@ -324,10 +327,15 @@ public sealed partial class ConfigsPage
             return true;
         }
 
-        void SlotUnloaded(object sender, RoutedEventArgs args) => End();
+        void SlotUnloaded(object sender, RoutedEventArgs args)
+        {
+            StartupTrace.Mark("bind slot unloaded");
+            End();
+        }
 
         void End()
         {
+            StartupTrace.Mark("bind slot ended");
             button.Unloaded -= SlotUnloaded;
             finishListening = null;
             StopListening();

@@ -41,7 +41,7 @@ function Test-KitBindPointer([IntPtr]$Window, [string]$Config, [string]$Evidence
         @{ Input='MOUSE2'; Action='Crouch'; Slot='primary'; Command='gocrouch'; Target='label' },
         @{ Input='MOUSE3'; Action='Melee attack'; Slot='primary'; Command='+melee'; Target='label' },
         @{ Input='MOUSE4'; Action='Throw frag grenade'; Slot='primary'; Command='+frag'; Target='label' },
-        @{ Input='MWHEELUP'; Action='Move forward'; Slot='primary'; Command='+forward'; Target='label' }
+        @{ Input='MWHEELUP'; Action='Forward'; Slot='primary'; Command='+forward'; Target='label' }
     )) {
         $label = "$($case.Input)-$($case.Target)"
         try {
