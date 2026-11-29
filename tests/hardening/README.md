@@ -29,7 +29,23 @@ temporary folder outside the repository and loads each through `Com_LoadBsp`.
 | `client_message` | `sv_client_mp.c`, whole file | A settings update no longer drops the next chat line; the flood window otherwise behaves as before; an active client is not sent the gamestate again. |
 | `connect` | `sv_client_mp.c`, whole file | Reserved slots need a non-empty password; one unfinished connection per internet address. |
 | `commands` | `g_cmds_mp.c`, whole file | `printentities` needs cheats. |
-| `format_text` | String table line reader, `SEH_LocalizeTextMessage`, `DeathmatchScoreboardMessage` | Progress after a clipped line, localized argument order, clipping to output capacity and complete scoreboard rows. |
+| `format_text` | String table line reader, `SEH_LocalizeTextMessage`, `DeathmatchScoreboardMessage` | Progress after a clipped line, localized argument order, clipping to output capacity, the developer warnings-as-errors error, and complete scoreboard rows. |
+| `format_compat` | `CStringEdPackage_ReadLine`, `SEH_LocalizeTextMessage`, `UI_ReplaceConversions`, current and at `7cac1520` | Identical output for every stock string-table line and value and for generated messages with one to nine insertions in and out of order. |
+
+`format_compat` needs local Git history containing `7cac1520` (it is skipped
+when the commit is missing, and in `--baseline` runs). Each edition compiles the
+current and the `7cac1520` functions side by side in one test binary. To run it
+alone:
+
+```sh
+python3 -B tests/hardening/run.py --build build-macos --test format_compat --data "$HOME/Games/CoD2"
+```
+
+The test compares string table line text and reader positions, localized
+messages with one to nine insertions, and UI substitutions. With `--data` it
+also reads the installed stock language tables and checks their values in
+localized and literal message forms. The baseline UI comparison captures
+substitution output before it reaches the formatter.
 
 `net_hardening` has no baseline run: the functions it tests did not exist
 before the change.

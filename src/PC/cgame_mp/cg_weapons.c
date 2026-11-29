@@ -921,15 +921,24 @@ void CG_RegisterItemVisuals(int itemNum)
 void CG_RegisterItems(void)
 {
     char items[0x109];
-    int itemBytes;
     int itemCount;
     int i;
 
-    I_strncpyz(items, CL_GetConfigString(8), sizeof(items));
-    itemBytes = (int)strlen(items);
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+    if (strlen(CL_GetConfigString(8)) >= sizeof(items) - 1) {
+        Com_Error(ERR_DROP, "CG_RegisterItems: overflowed");
+    }
+    strcpy(items, CL_GetConfigString(8));
     itemCount = *(int *)imp_bg_numItems;
+#else
+    I_strncpyz(items, CL_GetConfigString(8), sizeof(items));
+    itemCount = *(int *)imp_bg_numItems;
+    int suppliedItems = (int)strlen(items) * 4;
+    if (itemCount > suppliedItems)
+        itemCount = suppliedItems;
+#endif
 
-    for (i = 1; i < itemCount && (i >> 2) < itemBytes; i++) {
+    for (i = 1; i < itemCount; i++) {
         int c = (signed char)items[i >> 2];
 
         if (c <= '9') {

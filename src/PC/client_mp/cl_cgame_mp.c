@@ -607,7 +607,14 @@ restart:
         Cmd_TokenizeString2(s, 3);
         {
             const char *arg2 = Cmd_Argv(2);
-            I_strncat(bigConfigString, sizeof(bigConfigString), arg2);
+            if (strlen(bigConfigString) + strlen(arg2) > 0x1fff) {
+#if defined(COD2_X64)
+                Com_Error(ERR_DROP, "\x15" "bcs exceeded BIG_INFO_STRING");
+#else
+                Com_Error(ERR_DROP, "BCS overflow");
+#endif
+            }
+            strcat(bigConfigString, arg2);
         }
         return 0;
 #if defined(COD2_X64)
@@ -618,7 +625,14 @@ restart:
         Cmd_TokenizeString2(s, 3);
         {
             const char *arg2 = Cmd_Argv(2);
-            I_strncat(bigConfigString, sizeof(bigConfigString), arg2);
+            if (strlen(bigConfigString) + strlen(arg2) + 1 > 0x1fff) {
+#if defined(COD2_X64)
+                Com_Error(ERR_DROP, "\x15" "bcs exceeded BIG_INFO_STRING");
+#else
+                Com_Error(ERR_DROP, "BCS overflow");
+#endif
+            }
+            strcat(bigConfigString, arg2);
         }
         s = bigConfigString;
         goto restart;

@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <ctype.h>
 #include <limits.h>
+#include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,8 +12,12 @@ static int iCurrString;
 static char szStrings[2][1024];
 static dvar_t translate;
 static const dvar_t *loc_translate = &translate;
-static const dvar_t *loc_warnings;
-static const dvar_t *loc_warningsAsErrors;
+static dvar_t warnings;
+static dvar_t warningsAsErrors;
+static const dvar_t *loc_warnings = &warnings;
+static const dvar_t *loc_warningsAsErrors = &warningsAsErrors;
+static jmp_buf localizationError;
+static int expectedLocalizationError;
 static level_locals_t level;
 static gentity_t g_entities[1];
 static char scoreboardMessage[1024];
@@ -38,8 +43,30 @@ static void Com_Printf(const char *fmt, ...)
 
 static void Com_Error(int code, const char *fmt, ...)
 {
+    if (expectedLocalizationError) {
+        assert(code == ERR_DROP);
+        assert(strcmp(fmt, "%s too long when translated: \"%s\"") == 0);
+        longjmp(localizationError, 1);
+    }
     fprintf(stderr, "unexpected error %d: %s\n", code, fmt);
     abort();
+}
+
+/* The engine's va(): two 1,024-byte slots; a longer result is an error. */
+static const char *va(const char *format, ...)
+{
+    static char slots[2][1024];
+    static int slot;
+    char *text = slots[slot];
+    va_list args;
+
+    slot = (slot + 1) % 2;
+    va_start(args, format);
+    int written = vsnprintf(text, sizeof(slots[0]), format, args);
+    va_end(args);
+    if (written < 0 || (size_t)written >= sizeof(slots[0]))
+        Com_Error(ERR_DROP, "va overrun");
+    return text;
 }
 
 static int SV_GetClientPing(int clientNum)
@@ -93,6 +120,28 @@ static void check_localized_messages(void)
     assert(memcmp(result, text, strlen(result)) == 0);
 }
 
+static void check_localization_developer_error(void)
+{
+    /* The pre-insertion estimate reaches the threshold, even though the
+       completed substitution fits after replacing the three-byte marker. */
+    char message[5 + 1021 + 1] = "\x15" "&&1\x15";
+    char *argument = message + 5;
+    memset(argument, 'a', 1021);
+    message[sizeof(message) - 1] = '\0';
+    warnings.current.enabled = 1;
+    warningsAsErrors.current.enabled = 1;
+    assert(strcmp(SEH_LocalizeTextMessage(message, "test", LOCMSG_NOERR), argument) == 0);
+    expectedLocalizationError = 1;
+    if (!setjmp(localizationError)) {
+        SEH_LocalizeTextMessage(message, "test", LOCMSG_SAFE);
+        assert(!"developer warning did not raise ERR_DROP");
+    }
+    expectedLocalizationError = 0;
+    warningsAsErrors.current.enabled = 0;
+    assert(strcmp(SEH_LocalizeTextMessage(message, "test", LOCMSG_SAFE), argument) == 0);
+    warnings.current.enabled = 0;
+}
+
 static void check_scoreboard(void)
 {
     static gclient_t clients[GCMDS_MAX_CLIENTS];
@@ -130,6 +179,7 @@ int main(void)
 {
     check_table_lines();
     check_localized_messages();
+    check_localization_developer_error();
     check_scoreboard();
     puts("format text: line advancement, translated arguments, clipped text, and complete score rows pass");
     return 0;

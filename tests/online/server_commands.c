@@ -40,12 +40,6 @@ int Com_sprintf(char *dest, int size, const char *fmt, ...)
     va_end(args);
     return n;
 }
-void I_strncat(char *dest, int size, const char *src)
-{
-    size_t length = strlen(dest);
-    assert(length < (size_t)size);
-    snprintf(dest + length, (size_t)size - length, "%s", src);
-}
 void Cmd_TokenizeString2(const char *text, int flags)
 {
     (void)flags;

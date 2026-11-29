@@ -47,15 +47,11 @@ class FormatCalls(unittest.TestCase):
         self.assertIn('if (stringlength + j > rowLimit)', code)
         self.assertIn('Com_sprintf(response, sizeof(response), "b %i %i %i%s",', code)
 
-    def test_fragment_assembly_caps_each_append(self):
-        code = source('client_mp/cl_cgame_mp.c')
-        self.assertEqual(code.count('I_strncat(bigConfigString, sizeof(bigConfigString), arg2);'), 2)
-        self.assertNotIn('strcat(bigConfigString,', code)
-
-    def test_item_mask_is_bounded_on_write_and_read(self):
+    def test_original_item_mask_is_bounded_on_write_and_read(self):
         code = source('cgame_mp/cg_weapons.c')
         self.assertIn('I_strncpyz(items, CL_GetConfigString(8), sizeof(items));', code)
-        self.assertIn('i < itemCount && (i >> 2) < itemBytes', code)
+        self.assertIn('int suppliedItems = (int)strlen(items) * 4;', code)
+        self.assertIn('itemCount = suppliedItems;', code)
 
     def test_view_model_paths_use_destination_size(self):
         code = source('cgame_mp/cg_weapons.c')
