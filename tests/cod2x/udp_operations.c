@@ -112,8 +112,10 @@ int Com_AddToString(const char *s, char *b, int n, int cap, qboolean quote)
 }
 int NetHardening_SVC_RateLimitAddress(netadr_t from, int time) { (void)from; (void)time; ++hardeningCalls; return 0; }
 int NetHardening_SVC_RateLimit(int time) { (void)time; ++hardeningCalls; return 0; }
+#if defined(COD2_CODX) && COD2_CODX
 /* The CoD2x release this build runs as. */
 int Cod2x_HostRevision(void) { return COD2X_REVISION; }
+#endif
 /* The production password and acknowledgement checks, by their contract. */
 int NetHardening_PasswordMatches(const char *given, const char *expected)
 { return expected && expected[0] && given && !strcmp(given, expected); }
