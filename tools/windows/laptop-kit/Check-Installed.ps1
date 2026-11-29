@@ -514,8 +514,9 @@ function Invoke-KitFaults([ValidateSet('original','cod2x')][string]$Edition = 'o
             throw 'The loopback receiver did not identify a fatal CoD2x event with an attachment.'
         }
         if (-not $noticed.Notice -or -not $noticed.ReportAction) { throw 'The launcher did not show a crash notice with a report action.' }
-        if (-not $reopened.Notice -or -not $reopened.ReportAction) {
-            throw 'The launcher showed the crash and sent its report, but reopening did not show the notice or report action.'
+        # The notice belongs to the launcher run that saw the exit, as on the Mac: a fresh start shows none.
+        if ($reopened.Notice -or $reopened.ReportAction) {
+            throw 'A fresh launcher start still showed the earlier crash notice or its report action.'
         }
     }
 }
