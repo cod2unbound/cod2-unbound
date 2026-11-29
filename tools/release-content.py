@@ -1,0 +1,191 @@
+"""Check a release payload directory, ZIP archive or mounted macOS disk image."""
+
+import argparse
+from contextlib import contextmanager
+import getpass
+import hashlib
+import io
+from itertools import chain
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+RULES = Path(__file__).with_name("release-content-rules.json")
+MEMBER_LIMIT = 512 * 1024 * 1024
+UTF16_ASCII = re.compile(rb"(?:[\x20-\x7e]\x00){4,}|(?:\x00[\x20-\x7e]){4,}")
+
+
+def key_shaped(pattern, data):
+    for match in pattern.finditer(data):
+        candidate = match.group().upper().replace(b"-", b"").replace(b" ", b"")
+        if len(match.group()) != len(candidate) or (candidate == match.group() and not candidate.isdigit()):
+            return True
+        # Unlabelled decimal constants and lowercase identifiers are common
+        # in runtimes. A valid key in either spelling still has its CRC.
+        checksum = 0
+        for value in candidate[:16]:
+            checksum ^= value
+            for _ in range(8):
+                checksum = (checksum >> 1) ^ (0xa001 if checksum & 1 else 0)
+        if checksum == int(candidate[16:], 16):
+            return True
+    return False
+
+
+class Gate:
+    def __init__(self, rules, fixture=False, require_publisher=False, build_users=()):
+        self.rules = rules
+        self.fixture = fixture
+        self.require_publisher = require_publisher
+        self.files = 0
+        self.findings = []
+        self.names = {
+            rule: re.compile("|".join(rules[key]), re.IGNORECASE)
+            for key, rule in (("game_names", "game-file"), ("environment_files", "environment-file"),
+                              ("private_key_files", "private-key-file"))
+        }
+        self.contents = {
+            rule: re.compile("|".join(rules[key]).encode(), re.IGNORECASE if rule in
+                             {"cd-key-assignment", "personal-path"} else 0)
+            for key, rule in (("private_key", "private-key"), ("cd_key", "cd-key"),
+                              ("cd_key_assignment", "cd-key-assignment"), ("personal_path", "personal-path"))
+        }
+        self.markers = re.compile("|".join(rules["fixture_code"]).encode())
+        words = {name for name in build_users if len(name) >= 3 and name.lower() not in {"root", "admin", "administrator"}}
+        names = "|".join(re.escape(name) for name in sorted(words))
+        self.user = re.compile(fr"(?<![\w-])(?:{names})(?![\w-])".encode(), re.IGNORECASE) if names else None
+
+    def issue(self, rule, location):
+        # Diagnostics describe where to look and never include matched contents.
+        self.findings.append((rule, location))
+
+    def content(self, location, data, launcher=False):
+        remaining = set(self.contents)
+        marker = launcher and not self.fixture
+        user = self.user
+        wide = (value.group()[::2] if value.group()[0] else value.group()[1::2]
+                for value in UTF16_ASCII.finditer(data))
+        for fragment in chain((data,), wide):
+            for rule in tuple(sorted(remaining)):
+                pattern = self.contents[rule]
+                if (key_shaped(pattern, fragment) if rule == "cd-key" else pattern.search(fragment)):
+                    self.issue(rule, location)
+                    remaining.remove(rule)
+            if user and user.search(fragment):
+                self.issue("build-user", location)
+                user = None
+            if marker and self.markers.search(fragment):
+                self.issue("fixture-code", location)
+                marker = False
+
+    def entry(self, location, name, stream, size, depth):
+        self.files += 1
+        leaf = PurePosixPath(name).name
+        for rule, pattern in self.names.items():
+            if pattern.search(leaf):
+                self.issue(rule, location)
+                return
+        if size > MEMBER_LIMIT:
+            self.issue("size-limit", location)
+            return
+        data = stream.read(MEMBER_LIMIT + 1)
+        if len(data) != size:
+            self.issue("unreadable-size", location)
+            return
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in self.rules["stock_sha256"]:
+            self.issue("game-digest", location)
+            return
+        if data.startswith((b"PK\x03\x04", b"PK\x05\x06")) or leaf.lower().endswith(".zip"):
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                self.archive(archive, location, depth + 1)
+            return
+        launcher = leaf.lower() in self.rules["fixture_launchers"]
+        self.content(location, name.encode(), launcher=False)
+        self.content(location, data, launcher=launcher)
+        if (self.require_publisher and leaf.lower() == "cod2unbound.windows.dll" and
+                b"UpdatePublisherRules" not in data):
+            self.issue("publisher-identity", location)
+
+    def archive(self, archive, prefix="", depth=0):
+        if depth > 5:
+            self.issue("archive-depth", prefix)
+            return
+        for member in archive.infolist():
+            if not member.is_dir():
+                location = f"{prefix}!{member.filename}" if prefix else member.filename
+                with archive.open(member) as stream:
+                    self.entry(location, member.filename, stream, member.file_size, depth)
+
+    def path(self, path):
+        if path.is_dir():
+            for child in sorted(path.rglob("*")):
+                if child.is_symlink():
+                    data = str(child.readlink()).encode()
+                    name = child.relative_to(path).as_posix()
+                    self.entry(name, name, io.BytesIO(data), len(data), 0)
+                elif stat.S_ISREG(child.stat().st_mode):
+                    name = child.relative_to(path).as_posix()
+                    with child.open("rb") as stream:
+                        self.entry(name, name, stream, child.stat().st_size, 0)
+        elif path.suffix.lower() == ".zip":
+            with zipfile.ZipFile(path) as archive:
+                self.archive(archive)
+        else:
+            with path.open("rb") as stream:
+                self.entry(path.name, path.name, stream, path.stat().st_size, 0)
+
+
+@contextmanager
+def disk_image(path):
+    with tempfile.TemporaryDirectory(prefix="release-content-") as mount:
+        command = ["hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, str(path)]
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+        try:
+            yield Path(mount)
+        finally:
+            subprocess.run(["hdiutil", "detach", mount], check=True, stdout=subprocess.DEVNULL)
+
+
+def require_clean(paths, *, rules=RULES, fixture=False, require_publisher=False, build_users=()):
+    gate = Gate(json.loads(rules.read_text()), fixture, require_publisher, build_users)
+    for path in paths:
+        if path.suffix.lower() == ".dmg":
+            with disk_image(path) as volume:
+                gate.path(volume)
+        else:
+            gate.path(path)
+    if gate.findings:
+        raise ValueError("\n".join(f"{rule}: {location!r}" for rule, location in gate.findings))
+    if not gate.files:
+        raise ValueError("Package contains no readable files")
+    return gate.files
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("paths", type=Path, nargs="+", help="payload folder, ZIP, disk image or individual file")
+    parser.add_argument("--rules", type=Path, default=RULES)
+    parser.add_argument("--fixture", action="store_true", help="allow test launcher code in a fixture package")
+    parser.add_argument("--require-publisher", action="store_true", help="require updater identity in a Windows launcher")
+    parser.add_argument("--build-user", action="append", default=[], help="additional build account name to check")
+    args = parser.parse_args()
+    try:
+        build_users = os.environ.get("COD2_RELEASE_BUILD_USERS", "").split(";")
+        count = require_clean(args.paths, rules=args.rules, fixture=args.fixture, require_publisher=args.require_publisher,
+                              build_users=[getpass.getuser(), *build_users, *args.build_user])
+    except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
+        print(f"Release content gate failed\n{error}", file=sys.stderr)
+        return 1
+    print(f"Release content gate passed ({count} files)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -43,6 +43,9 @@ tools/windows/package/
 tools/windows/check-package.sh
 tools/windows/generate-launcher-theme.py
 tools/build-version.py
+tools/release-content.py
+tools/release-content-rules.json
+tools/tests/test_release_content.py
 tools/windows/release.sh
 tools/windows/vm-build.sh
 tools/tests/test_server_service.py

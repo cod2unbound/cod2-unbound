@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 from catalog import make_catalog
-from release import (LAUNCHER_CATALOG, WINDOWS, binary_files, check_pe, check_version, files,
+from release import (LAUNCHER_CATALOG, WINDOWS, binary_files, check_pe, check_release_content, check_version, files,
                      server_zip, sha256, write_checksums)
 from signing import Signer, azure_options, test_authority
 
@@ -97,6 +97,7 @@ def compile_setup(tree, artifacts, work, version, company, signer, *, fixture=Fa
         if first.returncode != 2 or len(unsigned) != 1:
             raise ValueError(f"Expected Inno to emit an unsigned uninstaller, see {work}")
         uninstaller = unsigned[0]
+        check_release_content(uninstaller, fixture=fixture)
         signer.sign([uninstaller])
         wine(command, "inno-signed-uninstaller").check_returncode()
 
@@ -105,10 +106,14 @@ def compile_setup(tree, artifacts, work, version, company, signer, *, fixture=Fa
     check_pe(installer, HERE / "inno-setup-imports.txt")
     for pe in (uninstaller, installer):
         check_version(pe, version, company, "CoD2 Unbound Test" if fixture else "CoD2 Unbound")
+    check_release_content(installer, fixture=fixture)
     signer.sign([installer])
 
 
 def release(mode, tree, work, version, company, *, fixture=False):
+    # Inno embeds the staged files in a compressed executable. Scan the
+    # exact source tree for those entries before it is signed and compiled.
+    check_release_content(tree, fixture=fixture, require_publisher=mode == "azure")
     fetch(JSIGN_URL, JSIGN_SHA256, work / "jsign.jar")
     if mode == "test":
         options = test_authority(work)
@@ -132,6 +137,7 @@ def release(mode, tree, work, version, company, *, fixture=False):
         compile_setup(signed_tree, artifacts, work, version, company, signer, fixture=fixture)
         archive = artifacts / f"CoD2-Unbound-{version}-windows-x64-server.zip"
         server_zip(signed_tree, archive)
+        check_release_content(archive, fixture=fixture)
         catalog = archive.with_suffix(".cat")
         make_catalog([archive], artifacts, catalog, work)
         signer.sign([catalog])

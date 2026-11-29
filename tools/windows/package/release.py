@@ -102,28 +102,13 @@ def stage_launcher(bundle, tree, work):
           flush=True)
 
 
-def require_public_launcher(bundle):
-    with zipfile.ZipFile(bundle) as archive:
-        assembly = archive.read("CoD2Unbound.Windows.dll")
-    markers = (b"CoD2Unbound.UpdateFixture", b"CoD2Unbound.ReportingFixture", b"WindowsFixtureLaunch")
-    fixture_variables = (
-        "COD2_UNBOUND_TEST_UPDATE_ORIGIN",
-        "COD2_UNBOUND_TEST_UPDATE_MIRROR_ORIGIN",
-        "COD2_UNBOUND_TEST_RELEASES",
-        "COD2_UNBOUND_TEST_MASTER_PORT",
-        "COD2_UNBOUND_TEST_HOME",
-        "COD2_UNBOUND_TEST_KEY_SLOT",
-        "COD2_UNBOUND_TEST_UPDATE_VISUAL",
-        "COD2_UNBOUND_TEST_CONFIG_DIRECTORY",
-        "COD2_USAGE_URL",
-        "COD2_CRASH_URL",
-        "fixture-launch-environment.json",
-    )
-    if (any(marker in assembly for marker in markers) or
-            any(name.encode("utf-16le") in assembly for name in fixture_variables)):
-        raise ValueError("The production release requires a launcher without updater or reporting fixtures")
-    if b"UpdatePublisherRules" not in assembly:
-        raise ValueError("The production release requires an updater publisher identity")
+def check_release_content(*paths, fixture=False, require_publisher=False):
+    command = [sys.executable, "-B", ROOT / "tools/release-content.py"]
+    if fixture:
+        command.append("--fixture")
+    if require_publisher:
+        command.append("--require-publisher")
+    subprocess.run([*command, *paths], check=True)
 
 
 def has_fixture_identity(bundle):
@@ -282,13 +267,15 @@ def main(mode):
     launcher = Path("/launcher-win-x64.zip")
     if mode != "layout" and not launcher.is_file():
         raise ValueError("A verified x64 launcher publish ZIP is required for Setup")
-    if mode == "azure":
-        require_public_launcher(launcher)
     fixture = mode == "test" and has_fixture_identity(launcher)
+    if launcher.is_file():
+        check_release_content(launcher, fixture=fixture, require_publisher=mode == "azure")
     stage(tree, work, version, company, jobs, launcher if launcher.is_file() else None)
     if mode != "layout":
         from package_installer import release
         release(mode, tree, work, version, company, fixture=fixture)
+    else:
+        check_release_content(tree)
 
 
 if __name__ == "__main__":

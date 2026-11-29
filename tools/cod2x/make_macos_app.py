@@ -15,6 +15,7 @@ import plistlib
 import shutil
 import subprocess
 import re
+import sys
 import tempfile
 import os
 
@@ -29,6 +30,9 @@ ENTITLEMENTS = {"com.apple.security.device.audio-input": True}
 
 
 def codesign(path, entitlements=None, identifier=None):
+    if os.environ.get("COD2_CHECK_RELEASE_CONTENT") == "1":
+        gate = pathlib.Path(__file__).resolve().parents[1] / "release-content.py"
+        subprocess.run([sys.executable, "-B", gate, path], check=True)
     command = ["codesign", "--force", "--sign", SIGN_IDENTITY]
     if SIGN_IDENTITY != "-":
         command += ["--options", "runtime", "--timestamp"]
