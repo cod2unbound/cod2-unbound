@@ -29,6 +29,7 @@ fi
 mkdir -p "$build" "$root/dist"
 build=$(cd "$build" && pwd -P)
 app="$build/CoD2 Unbound.app"
+export COD2_CHECK_RELEASE_CONTENT=1
 COD2_SIGN_IDENTITY=$identity build_app "$root" "$build" "$app" "$version" "$mac_binary" "$stabs_binary"
 signing="ad-hoc signed, not notarized"
 [[ $identity == "-" ]] || signing="signed by $identity, not notarized"
@@ -48,6 +49,7 @@ archive="CoD2-Unbound-$version-macos-arm64.zip"
 image="CoD2-Unbound-$version-macos-arm64.dmg"
 /usr/bin/ditto -c -k --keepParent "$app" "$root/dist/$archive"
 "$root/scripts/make-dmg.sh" "$app" "$root/dist/$image"
+python3 -B "$root/tools/release-content.py" "$root/dist/$archive" "$root/dist/$image"
 if [[ $identity != "-" ]]; then
     /usr/bin/codesign --sign "$identity" --timestamp "$root/dist/$image"
 fi

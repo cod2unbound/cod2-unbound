@@ -38,6 +38,9 @@ tools/wine/
 tools/cod2x/icon-source/
 tools/cod2x/app_icon.swift
 tools/cod2x/make_macos_app.py
+tools/release-content.py
+tools/release-content-rules.json
+tools/tests/test_release_content.py
 tools/tests/test_server_service.py
 # Written for the other copy and kept there
 tools/windows/README.md
