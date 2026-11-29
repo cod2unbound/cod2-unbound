@@ -238,7 +238,9 @@ Windows appearance, notifications and default apps as they are.
   Library in the foreground.
 - `launcher-activation-start` selects the installed Test entry in Start.
   It checks a cold start and that Start restores the same Test instance
-  when the kit already has it running.
+  when the kit already has it running. If the Start entry is inaccessible,
+  the receipt records a separate check of the installed shortcut in Explorer
+  and leaves the Start menu check open.
 - `launcher-activation-explorer` selects CoD2 Unbound Test in Explorer's
   Open with menu for a kit config and demo. It uses the one-time option.
 - `launcher-activation-browser` opens a local page in a separate browser

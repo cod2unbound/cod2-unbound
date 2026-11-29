@@ -168,7 +168,13 @@ function Find-KitActivatedLauncher([string]$Exe, [DateTime]$Since, [int]$Session
 }
 
 function Find-KitShellControl([string[]]$Hosts, [string[]]$Names, [scriptblock]$InScope) {
-    foreach ($handle in [KitDesktop]::VisibleShellWindows($Hosts)) {
+    $handles = @([KitDesktop]::VisibleShellWindows($Hosts))
+    $front = [KitDesktop]::GetForegroundWindow()
+    if ($front -ne [IntPtr]::Zero -and $front -notin $handles) {
+        $owner = Get-Process -Id ([KitDesktop]::WindowPid($front)) -ErrorAction SilentlyContinue
+        if ($owner.ProcessName -in $Hosts) { $handles += $front }
+    }
+    foreach ($handle in $handles) {
         if ($InScope -and !(& $InScope $handle)) { continue }
         try {
             foreach ($name in $Names) {
@@ -189,6 +195,15 @@ function Click-KitShellControl($Target) {
     }
     if ([KitDesktop]::ClickSurface($Target.Window,[int]$point.X,[int]$point.Y,$false)) { return }
     throw 'Pointer input did not reach the exact Windows shell control.'
+}
+
+function Invoke-KitShellChoice($Target, [switch]$Select) {
+    $action = $null
+    if ($Select -and $Target.Item.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$action)) {
+        $action.Select()
+    } elseif ($Target.Item.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$action)) {
+        $action.Invoke()
+    } else { Click-KitShellControl $Target }
 }
 
 function Assert-KitShellAssociation([string]$Class, [string]$Exe) {
@@ -218,83 +233,96 @@ function Get-KitExplorerFolder([string]$Folder) {
     }
 }
 
+function Open-KitExplorerSelection([string]$File) {
+    $folder = Split-Path $File -Parent
+    $name = Split-Path $File -Leaf
+    $explorer = Join-Path $env:SystemRoot 'explorer.exe'
+    $null = Start-Process $explorer -ArgumentList ('/select,"{0}"' -f $File)
+    $window = Wait-KitCondition { Get-KitExplorerFolder $folder } 15 'the Explorer window for the private kit folder'
+    $script:KitExplorerWindow = $window
+    $script:KitExplorerFolder = $folder
+    Focus-KitPictureWindow $window ([KitDesktop]::WindowPid($window))
+    $fileItem = Wait-KitCondition {
+        foreach ($label in $name,([IO.Path]::GetFileNameWithoutExtension($name))) {
+            $entry = Find-KitControl $window $label -Name
+            $selected = $null
+            if ($entry -and $entry.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$selected) -and
+                $selected.Current.IsSelected) { return $entry }
+        }
+    } 8 'the selected kit file'
+    $fileItem.SetFocus()
+    if ([KitDesktop]::GetForegroundWindow() -ne $window) { throw 'The kit Explorer window lost foreground.' }
+    $window
+}
+
 function Open-KitExplorerFile([string]$File, [string]$Class, [string]$Exe) {
     Assert-KitShellAssociation $Class $Exe
-    $name = Split-Path $File -Leaf
     $extension = [IO.Path]::GetExtension($File)
     $userChoice = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$extension\UserChoice"
     $default = Get-ItemPropertyValue -LiteralPath $userChoice -Name ProgId -ErrorAction SilentlyContinue
-    $folder = Split-Path $File -Parent
-    $explorer = Join-Path $env:SystemRoot 'explorer.exe'
-    $null = Start-Process $explorer -ArgumentList ('/select,"{0}"' -f $File)
-    $window = Wait-KitCondition {
-        Get-KitExplorerFolder $folder
-    } 15 'the Explorer window for the private kit folder'
-    try {
-        Focus-KitPictureWindow $window ([KitDesktop]::WindowPid($window))
-        $fileItem = Wait-KitCondition {
-            foreach ($label in $name,([IO.Path]::GetFileNameWithoutExtension($name))) {
-                $entry = Find-KitControl $window $label -Name
-                $selected = $null
-                if ($entry -and $entry.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$selected) -and
-                    $selected.Current.IsSelected) { return $entry }
-            }
-        } 8 'the selected kit file'
-        $fileItem.SetFocus()
-        if ([KitDesktop]::GetForegroundWindow() -ne $window) { throw 'The kit Explorer window lost foreground.' }
-        [KitDesktop]::Chord(16,121)
-        $hosts = @('explorer','OpenWith','ShellExperienceHost','ShellHost')
-        $shellScope = {
-            param($handle)
-            if ($handle -eq $window -or [KitDesktop]::IsOwnedWindow($handle,$window)) { return $true }
-            $front = [KitDesktop]::GetForegroundWindow()
-            $owner = Get-Process -Id ([KitDesktop]::WindowPid($handle)) -ErrorAction SilentlyContinue
-            if ($handle -eq $front -and $owner.ProcessName -eq 'OpenWith') { return $true }
-            [KitDesktop]::WindowClass($handle) -in '#32768','Xaml_WindowedPopupClass' -and
-                [KitDesktop]::WindowPid($handle) -eq [KitDesktop]::WindowPid($window) -and $front -eq $window
-        }
-        $menu = Wait-KitCondition {
-            Find-KitShellControl $hosts @('Open with','Open with >','Open with...',('Open with' + [char]0x2026),'Show more options') $shellScope
-        } 8 'Open with for the selected kit file'
-        if ($menu.Item.Current.Name -eq 'Show more options') {
-            Click-KitShellControl $menu
-            $menu = Wait-KitCondition {
-                Find-KitShellControl $hosts @('Open with','Open with >','Open with...',('Open with' + [char]0x2026)) $shellScope
-            } 8 'the full Explorer Open with menu'
-        }
-        $expand = $null
-        if ($menu.Item.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$expand)) {
-            $expand.Expand()
-        } else {
-            $menu.Item.SetFocus()
-            [KitDesktop]::Tap(39)
-        }
-        $entry = Wait-KitCondition {
-            Find-KitShellControl $hosts @($FixtureName,'Choose another app','Choose an app','Choose another app...') $shellScope
-        } 8 'CoD2 Unbound Test or Choose another app'
-        if ($entry.Item.Current.Name -ne $FixtureName) {
-            Click-KitShellControl $entry
-            $entry = Wait-KitCondition { Find-KitShellControl $hosts @($FixtureName) $shellScope } 8 'CoD2 Unbound Test in Open with'
-        }
-        Click-KitShellControl $entry
-        $dialog = Find-KitShellControl $hosts @('Just once','Only once','OK') $shellScope
-        if ($dialog -and (Find-KitControl $dialog.Window $FixtureName -Name)) {
-            # Windows 11 offers Just once. Windows 10 uses OK with an optional default checkbox.
-            $toggle = $null
-            $always = Find-KitControl $dialog.Window 'Always use this app to open' -Name
-            if ($always -and $always.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$toggle) -and
-                $toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) {
-                throw 'Explorer is offering to change the default app.'
-            }
-            Click-KitShellControl $dialog
-        }
-        $after = Get-ItemPropertyValue -LiteralPath $userChoice -Name ProgId -ErrorAction SilentlyContinue
-        if ($after -cne $default) { throw 'Open with unexpectedly changed the default app for the Test extension.' }
-        "Explorer selected $FixtureName for the kit file." | Set-Content -LiteralPath (Join-Path $directory 'shell-route.txt')
-    } finally {
-        $script:KitExplorerWindow = $window
-        $script:KitExplorerFolder = $folder
+    $window = Open-KitExplorerSelection $File
+    [KitDesktop]::Chord(16,121)
+    $hosts = @('explorer','OpenWith','ShellExperienceHost','ShellHost')
+    $shellScope = {
+        param($handle)
+        if ($handle -eq $window -or [KitDesktop]::IsOwnedWindow($handle,$window)) { return $true }
+        $front = [KitDesktop]::GetForegroundWindow()
+        $owner = Get-Process -Id ([KitDesktop]::WindowPid($handle)) -ErrorAction SilentlyContinue
+        if ($handle -eq $front -and $owner.ProcessName -eq 'OpenWith') { return $true }
+        [KitDesktop]::WindowClass($handle) -in '#32768','Xaml_WindowedPopupClass' -and
+            [KitDesktop]::WindowPid($handle) -eq [KitDesktop]::WindowPid($window) -and $front -eq $window
     }
+    $menu = Wait-KitCondition {
+        Find-KitShellControl $hosts @('Open with','Open with >','Open with...',('Open with' + [char]0x2026),'Show more options') $shellScope
+    } 8 'Open with for the selected kit file'
+    'Found the Open with command for the private selection.' | Set-Content -LiteralPath (Join-Path $directory 'shell-route.txt')
+    if ($menu.Item.Current.Name -eq 'Show more options') {
+        Invoke-KitShellChoice $menu
+        $menu = Wait-KitCondition {
+            Find-KitShellControl $hosts @('Open with','Open with >','Open with...',('Open with' + [char]0x2026)) $shellScope
+        } 8 'the full Explorer Open with menu'
+    }
+    $expand = $null
+    if ($menu.Item.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$expand)) {
+        $expand.Expand()
+    } else {
+        $menu.Item.SetFocus()
+        [KitDesktop]::Tap(39)
+    }
+    $entry = Wait-KitCondition {
+        Find-KitShellControl $hosts @($FixtureName,'Choose another app','Choose an app','Choose another app...') $shellScope
+    } 8 'CoD2 Unbound Test or Choose another app'
+    $usedChooser = $entry.Item.Current.Name -ne $FixtureName
+    if ($usedChooser) {
+        'Opened the one-time app chooser.' | Add-Content -LiteralPath (Join-Path $directory 'shell-route.txt')
+        Invoke-KitShellChoice $entry
+        $entry = Wait-KitCondition { Find-KitShellControl $hosts @($FixtureName) $shellScope } 8 'CoD2 Unbound Test in Open with'
+    }
+    Invoke-KitShellChoice $entry -Select:$usedChooser
+    $dialog = if ($usedChooser) {
+        Wait-KitCondition { Find-KitShellControl $hosts @('Just once','Only once','OK') $shellScope } 8 'the one-time Open with action'
+    } else {
+        Find-KitShellControl $hosts @('Just once','Only once','OK') $shellScope
+    }
+    if ($dialog -and (Find-KitControl $dialog.Window $FixtureName -Name)) {
+        # Windows 11 offers Just once. Windows 10 uses OK with an optional default checkbox.
+        $toggle = $null
+        $checkbox = [Windows.Automation.PropertyCondition]::new(
+            [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::CheckBox)
+        $root = [Windows.Automation.AutomationElement]::FromHandle($dialog.Window)
+        $always = $root.FindAll([Windows.Automation.TreeScope]::Descendants,$checkbox) |
+            Where-Object {$_.Current.Name -like 'Always use this app to open*'} | Select-Object -First 1
+        if ($always -and (!$always.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$toggle) -or
+            $toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off)) {
+            throw 'Explorer did not confirm that it will keep the current default app.'
+        }
+        Invoke-KitShellChoice $dialog
+    } elseif ($usedChooser) {
+        throw 'The one-time Open with action is outside the chooser for the Test launcher.'
+    }
+    $after = Get-ItemPropertyValue -LiteralPath $userChoice -Name ProgId -ErrorAction SilentlyContinue
+    if ($after -cne $default) { throw 'Open with unexpectedly changed the default app for the Test extension.' }
+    "Explorer selected $FixtureName for the kit file." | Add-Content -LiteralPath (Join-Path $directory 'shell-route.txt')
 }
 
 function Close-KitExplorerFile {
@@ -344,6 +372,7 @@ function Invoke-KitStartMenu {
     if (!(Test-KitFixtureLaunchRecord)) { throw 'Install the Test launcher and its private settings first.' }
     $trace = Join-Path $LauncherHome 'startup-timing.log'
     $hosts = @('StartMenuExperienceHost','ShellExperienceHost','ShellHost','SearchHost','SearchApp','SearchUI')
+    $usedShortcutFallback = $false
     foreach ($mode in 'closed','running') {
         $since = Get-Date
         $run = $null
@@ -366,9 +395,30 @@ function Invoke-KitStartMenu {
                     $shell.ProcessName -in $hosts
                 }
             } 10 'the Start menu in the foreground' | Out-Null
-            [Windows.Forms.SendKeys]::SendWait($FixtureName)
-            $entry = Wait-KitCondition { Find-KitShellControl $hosts @($FixtureName) } 15 'the installed Test entry in Start'
-            Click-KitShellControl $entry
+            $route = 'Start menu'
+            try {
+                $allApps = Find-KitShellControl $hosts @('All apps','All')
+                if ($allApps) { Invoke-KitShellChoice $allApps }
+                else { [Windows.Forms.SendKeys]::SendWait($FixtureName) }
+                $entry = Wait-KitCondition { Find-KitShellControl $hosts @($FixtureName) } 12 'the installed Test entry in Start'
+            } catch {
+                if ([KitDesktop]::GetForegroundWindow() -in [KitDesktop]::VisibleShellWindows($hosts)) { [KitDesktop]::Tap(27) }
+                $entry = $null
+                $route = 'Installed Start shortcut selected in Explorer'
+                $usedShortcutFallback = $true
+            }
+            if ($entry) {
+                $group = $null
+                if ($entry.Item.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$group) -and
+                    $group.Current.ExpandCollapseState -eq [Windows.Automation.ExpandCollapseState]::Collapsed) {
+                    $group.Expand()
+                    $child = Wait-KitCondition { Find-KitControl $entry.Item $FixtureName -Name } 8 'the Test shortcut inside its Start group'
+                    Invoke-KitShellChoice @{Window=$entry.Window; Item=$child}
+                } else { Invoke-KitShellChoice $entry }
+            } else {
+                [void](Open-KitExplorerSelection (Join-Path $StartGroup "$FixtureName.lnk"))
+                [KitDesktop]::Tap(13)
+            }
             $opened = Get-KitShellArrival $exe $since
             Wait-KitHome $opened.Window
             if ($run -and ($opened.Process.Id -ne $run.Process.Id -or $window -ne $opened.Window)) {
@@ -377,14 +427,18 @@ function Invoke-KitStartMenu {
             if (!(Select-String -LiteralPath $trace -SimpleMatch " $($opened.Process.Id) managed entry" -Quiet)) {
                 throw 'The Start-menu launch did not use the kit profile.'
             }
-            "$mode process=$($opened.Process.Id) foreground=$($opened.Window)" |
+            "$mode route=$route process=$($opened.Process.Id) foreground=$($opened.Window)" |
                 Add-Content -LiteralPath (Join-Path $Results 'start-menu.txt')
             Save-KitWindow $opened.Window (Join-Path $Results "$mode.png")
         } finally {
+            Close-KitExplorerFile
             if ([KitDesktop]::GetForegroundWindow() -in [KitDesktop]::VisibleShellWindows($hosts)) { [KitDesktop]::Tap(27) }
             if ($run) { Stop-KitLauncher $run $Results -RequireCleanExit }
             Stop-KitShellLauncher $exe $since
         }
+    }
+    if ($usedShortcutFallback) {
+        throw 'The installed shortcut worked through Explorer. Selecting its entry in the Start menu remains unverified.'
     }
 }
 
@@ -839,6 +893,24 @@ function Invoke-KitTaskbarCaption {
                     [Windows.Automation.PropertyCondition]::new($available::NameProperty,$label))
                 $node = $taskbar.FindFirst([Windows.Automation.TreeScope]::Descendants,$isTooltip)
                 if ($node -and !$node.Current.IsOffscreen) { return $label }
+            }
+            # Some taskbar previews have a UI Automation root without a
+            # corresponding top-level window handle in the shell inventory.
+            $shellPids = @(Get-Process -Name $shellHosts -ErrorAction SilentlyContinue | ForEach-Object Id)
+            foreach ($owner in $shellPids) {
+                $processMatch = [Windows.Automation.PropertyCondition]::new($available::ProcessIdProperty,[int]$owner)
+                foreach ($root in $available::RootElement.FindAll([Windows.Automation.TreeScope]::Children,$processMatch)) {
+                    $area = $root.Current.BoundingRectangle
+                    if ($root.Current.IsOffscreen -or $area.IsEmpty -or $area.Height -gt 300 -or
+                        $area.Bottom -gt $bounds.Top -or $bounds.Top - $area.Bottom -gt 80 -or
+                        $x -lt $area.Left - 24 -or $x -gt $area.Right + 24) { continue }
+                    foreach ($label in $FixtureName,$caption) {
+                        $exact = [Windows.Automation.PropertyCondition]::new($available::NameProperty,$label)
+                        if ($root.Current.Name -ceq $label -or $root.FindFirst([Windows.Automation.TreeScope]::Descendants,$exact)) {
+                            return $label
+                        }
+                    }
+                }
             }
             foreach ($handle in [KitDesktop]::VisibleShellWindows($shellHosts)) {
                 if ($handle -in $beforeHover) { continue }
