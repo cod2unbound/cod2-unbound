@@ -20,13 +20,15 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message', 'connect', 'commands']
+TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message',
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source']
+FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build', type=Path, required=True, help='a configured COD2_X64 build directory')
 parser.add_argument('--test', action='append', choices=TESTS)
 parser.add_argument('--baseline', help='extract production code from this local git commit')
-parser.add_argument('--data', type=Path, help='licensed game folder (the parent of main/) for the map check')
+parser.add_argument('--data', type=Path, help='licensed game folder (the parent of main/) for map and text checks')
 args = parser.parse_args()
 
 suffix = ''
@@ -48,22 +50,24 @@ codx = '-DCOD2_CODX=1' in flags
 preprocessed = {}
 
 
-def source_text(path):
-    if args.baseline:
-        return subprocess.check_output(['git', 'show', f'{args.baseline}:{path}'], text=True, cwd=ROOT)
+def source_text(path, revision=None):
+    revision = revision or args.baseline
+    if revision:
+        return subprocess.check_output(['git', 'show', f'{revision}:{path}'], text=True, cwd=ROOT)
     return (ROOT / path).read_text()
 
 
-def active(path):
-    if path not in preprocessed:
-        preprocessed[path] = subprocess.run(
+def active(path, revision=None):
+    key = (path, revision)
+    if key not in preprocessed:
+        preprocessed[key] = subprocess.run(
             [*flags, '-iquote', str((ROOT / path).parent), '-E', '-P', '-x', 'c', '-'],
-            input=source_text(path), capture_output=True, text=True, cwd=ROOT, check=True).stdout
-    return preprocessed[path]
+            input=source_text(path, revision), capture_output=True, text=True, cwd=ROOT, check=True).stdout
+    return preprocessed[key]
 
 
-def function(path, name):
-    source = active(path)
+def function(path, name, revision=None):
+    source = active(path, revision)
     match = re.search(r'^[^\n;]*\b' + name + r'\([^;{]*\)\s*\{', source, re.M)
     if not match:
         raise ValueError(f'function {name} missing in {path}')
@@ -195,6 +199,68 @@ if selected('connect'):
 
 if selected('commands'):
     results.append(compile_and_run('commands', '', ['src/PC/game_mp/g_cmds_mp.c']))
+
+if selected('menu_source'):
+    results.append(compile_and_run('menu_source', '', ['src/PC/botlib/l_precomp.c', 'src/PC/botlib/l_script.c',
+                                                        'src/PC/botlib/l_memory.c']))
+
+if selected('format_text'):
+    if args.baseline:
+        print('SKIP format_text: use format_calls.py for the pre-fix source check')
+    else:
+        shared = 'src/PC/universal/q_shared.c'
+        stringed = 'src/PC/stringed/stringed_ingame.c'
+        localized = 'src/PC/stringed/stringed_hooks.c'
+        generated = ''.join(function(shared, n) for n in ['I_strncpyz_core', 'I_strncpyz', 'Com_sprintf'])
+        generated += re.search(r'enum\s*\{\s*STRINGED_LINE_SIZE\s*=\s*[^}]+\};', active(stringed))[0] + '\n'
+        generated += ''.join(function(stringed, n) for n in ['SE_CopyLine', 'CStringEdPackage_ReadLine'])
+        generated += function(localized, 'SEH_LocalizeTextMessage')
+        scoreboard = 'src/PC/game_mp/g_cmds_mp.c'
+        max_clients = re.search(r'GCMDS_MAX_CLIENTS\s*=\s*\d+', active(scoreboard))[0]
+        generated += f'enum {{ {max_clients} }};\n'
+        generated += function(scoreboard, 'DeathmatchScoreboardMessage')
+        generated += function('src/PC/ui_mp/ui_shared_mp.c', 'Script_GameTypeMenuName')
+        results.append(compile_and_run('format_text', generated))
+
+if selected('format_compat'):
+    if args.baseline:
+        print('SKIP format_compat: this test compiles both revisions in the current-source run')
+    elif subprocess.run(['git', 'cat-file', '-e', f'{FORMAT_BASELINE}^{{commit}}'], cwd=ROOT,
+                        capture_output=True).returncode:
+        print(f'SKIP format_compat: commit {FORMAT_BASELINE} is not in the local history')
+    else:
+        shared = 'src/PC/universal/q_shared.c'
+        stringed = 'src/PC/stringed/stringed_ingame.c'
+        localized = 'src/PC/stringed/stringed_hooks.c'
+        ui = 'src/PC/ui_mp/ui_main_mp.c'
+        generated = ''.join(function(shared, name) for name in
+                            ['I_strncpyz_core', 'I_strncpyz', 'Com_sprintf'])
+        generated += re.search(r'enum\s*\{\s*STRINGED_LINE_SIZE\s*=\s*[^}]+\};', active(stringed))[0] + '\n'
+        generated += function(stringed, 'SE_CopyLine')
+        for path, name in [(stringed, 'CStringEdPackage_ReadLine'),
+                           (localized, 'SEH_LocalizeTextMessage'), (ui, 'UI_ReplaceConversions')]:
+            generated += function(path, name)
+            if path == ui:
+                generated += '#define va baseline_ui_output\n'
+            generated += function(path, name, FORMAT_BASELINE).replace(name + '(', 'Baseline_' + name + '(', 1)
+            if path == ui:
+                generated += '#undef va\n'
+
+        with tempfile.TemporaryDirectory(prefix='cod2-hardening-strings-') as strings:
+            files = []
+            if args.data:
+                for iwd in sorted((args.data / 'main').glob('localized*.iwd')):
+                    with zipfile.ZipFile(iwd) as archive:
+                        for info in archive.infolist():
+                            if info.filename.lower().startswith('localizedstrings/') and info.filename.lower().endswith('.str'):
+                                target = Path(strings) / f'{len(files)}-{Path(info.filename).name}'
+                                target.write_bytes(archive.read(info))
+                                files.append(str(target))
+                if not files:
+                    raise SystemExit(f'FAIL format_compat: no stock .str files under {args.data / "main"}')
+            else:
+                print('format_compat: pass --data to compare the licensed stock string tables')
+            results.append(compile_and_run('format_compat', generated, run_args=files))
 
 if not all(results):
     sys.exit(1)

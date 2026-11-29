@@ -95,7 +95,9 @@ if not args.test or 'snapshot' in args.test:
     run('snapshot', ''.join(function(path, n) for n in
         ['SV_WriteSnapshotToClientLocal', 'SV_WriteOverflowRecoveryCommandsLocal', 'SV_SendClientSnapshot']))
 if not args.test or 'items' in args.test:
-    run('items', function('src/PC/cgame_mp/cg_weapons.c', 'CG_RegisterItems'))
+    shared = 'src/PC/universal/q_shared.c'
+    run('items', ''.join(function(shared, name) for name in ['I_strncpyz_core', 'I_strncpyz'])
+        + function('src/PC/cgame_mp/cg_weapons.c', 'CG_RegisterItems'))
 if not args.test or 'abi' in args.test:
     for path in ABI_SOURCES:
         subprocess.run([*flags, '-include', 'stdlib.h', '-include', 'string.h',

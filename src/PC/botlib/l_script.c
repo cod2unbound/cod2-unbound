@@ -592,7 +592,7 @@ script_t * LoadScriptFile(const char *filename)
         return (script_t *)0;
     }
 
-    strcpy(script->filename, filename);
+    Com_sprintf(script->filename, sizeof(script->filename), "%s", filename);
     script->buffer = (char *)script + sizeof(*script);   /* 0x4d0 was x86 sizeof(script_s) */
     script->buffer[length] = '\0';
     script->length = length;

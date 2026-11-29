@@ -55,6 +55,7 @@ extern snd_alias_list_t *Com_FindSoundAlias(const char *name);
 extern const char *SEH_StringEd_GetString(const char *str);
 extern void Com_ClientDObjCreate(DObjModel_s *dobjModels, int numModels, struct XAnimTree_s *tree, int handle);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern void CL_RegisterHudMsgIconMaterial(const char *name);
 extern qboolean CG_ScoreboardDisplayed(void);
 extern void CG_ScrollScoreboardUp(void);
@@ -355,10 +356,10 @@ void CG_Weapons_SetToDefault(int weaponNum, DObjModel_s *dobjModels)
         Com_Error(ERR_DROP, "\x15"
                      "CG_RegisterWeapon: No gun and/or hand model specified for default weapon!");
 
-    sprintf(modelFile, "%s%s", "xmodel/", weapDef->szHandXModel);
+    Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", weapDef->szHandXModel);
     dobjModels[0].model = CL_RegisterModel(modelFile);
 
-    sprintf(modelFile, "%s%s", "xmodel/", weapDef->szGunXModel);
+    Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", weapDef->szGunXModel);
     dobjModels[1].model = CL_RegisterModel(modelFile);
 }
 
@@ -679,10 +680,10 @@ void CG_RegisterWeapon(int weaponNum)
         dobjModels[1].boneName = "tag_weapon";
         dobjModels[1].ignoreCollision = 0;
 
-        sprintf(modelFile, "%s%s", "xmodel/", weapDef->szHandXModel);
+        Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", weapDef->szHandXModel);
         dobjModels[0].model = CL_RegisterModel(modelFile);
 
-        sprintf(modelFile, "%s%s", "xmodel/", weapDef->szGunXModel);
+        Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", weapDef->szGunXModel);
         dobjModels[1].model = CL_RegisterModel(modelFile);
 
         if (XModelBad(dobjModels[0].model) || XModelBad(dobjModels[1].model))
@@ -927,9 +928,15 @@ void CG_RegisterItems(void)
     if (strlen(CL_GetConfigString(8)) >= sizeof(items) - 1) {
         Com_Error(ERR_DROP, "CG_RegisterItems: overflowed");
     }
-#endif
     strcpy(items, CL_GetConfigString(8));
     itemCount = *(int *)imp_bg_numItems;
+#else
+    I_strncpyz(items, CL_GetConfigString(8), sizeof(items));
+    itemCount = *(int *)imp_bg_numItems;
+    int suppliedItems = (int)strlen(items) * 4;
+    if (itemCount > suppliedItems)
+        itemCount = suppliedItems;
+#endif
 
     for (i = 1; i < itemCount; i++) {
         int c = (signed char)items[i >> 2];
@@ -980,7 +987,7 @@ void CG_UpdateHandViewmodels(const char *handModel)
         dobjModels[1].ignoreCollision = 0;
         dobjModels[0].model = CL_RegisterModel(handModel);
 
-        sprintf(modelFile, "%s%s", "xmodel/", weapDef->szGunXModel);
+        Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", weapDef->szGunXModel);
         dobjModels[1].model = CL_RegisterModel(modelFile);
 
         if (XModelBad(dobjModels[0].model) || XModelBad(dobjModels[1].model))
@@ -2439,11 +2446,11 @@ void CG_Weapons_SetToDefault(int weaponNum, weaponInfo_s (*dobjModels)[4])
     }
 
     viewModel = ((WeaponDef *)weapDef)->szHandXModel;
-    sprintf(modelFile, "%s%s", "xmodel/", viewModel);
+    Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", viewModel);
     *(void **)dobjModels = CL_RegisterModel(modelFile);
 
     handModel = ((WeaponDef *)weapDef)->szGunXModel;
-    sprintf(modelFile, "%s%s", "xmodel/", handModel);
+    Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", handModel);
     *(void **)((byte *)dobjModels + 0xc) = CL_RegisterModel(modelFile);
 }
 #endif

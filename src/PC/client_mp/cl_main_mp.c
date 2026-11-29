@@ -3345,7 +3345,7 @@ void CL_PlayDemo_f(void)
     conn = (clientConnection_t *)clc;
     FS_FOpenFileRead(name, &conn->demofile, 1);
     if (!conn->demofile)
-        Com_Error(1, va((const char *)"EXE_ERR_NOT_FOUND\x15%s", name));
+        Com_Error(1, (const char *)"EXE_ERR_NOT_FOUND\x15%s", name);
 
     I_strncpyz(conn->demoName, Cmd_Argv(1), sizeof(conn->demoName));
     Con_Close();

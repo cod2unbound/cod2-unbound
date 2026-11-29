@@ -25,8 +25,11 @@ void Com_Printf(const char *fmt, ...) { (void)fmt; }
 void Com_DPrintf(const char *fmt, ...) { (void)fmt; }
 void Com_Error(errorParm_t code, const char *fmt, ...)
 {
+    va_list args;
     assert(expectedError && code == ERR_SERVERDISCONNECT);
-    snprintf(reason, sizeof(reason), "%s", fmt);
+    va_start(args, fmt);
+    vsnprintf(reason, sizeof(reason), fmt, args);
+    va_end(args);
     longjmp(errorJump, 1);
 }
 int Com_sprintf(char *dest, int size, const char *fmt, ...)
@@ -56,15 +59,6 @@ char *Cmd_Argv(int n) { return n < argc ? argv[n] : ""; }
 int Cmd_Argc(void) { return argc; }
 #if defined(COD2_X64)
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
-const char *va(const char *fmt, ...)
-{
-    static char buffer[1024];
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(buffer, sizeof(buffer), fmt, args);
-    va_end(args);
-    return buffer;
-}
 #endif
 const char *SEH_SafeTranslateString(const char *s) { return s; }
 const char *UI_ReplaceConversionString(const char *s, const char *r) { (void)s; return r; }

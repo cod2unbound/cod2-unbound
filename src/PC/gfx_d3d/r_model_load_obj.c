@@ -7,6 +7,7 @@ extern const char *XModelGetSurfaceName(const XModel *model, int subMatIndex, in
 extern void *Model_Alloc(int size);
 extern MaterialHandle Material_RegisterHandle(const char *name, int imageTrack, int materialType);
 extern char *strlwr(char *);
+extern void I_strncpyz(char *dest, const char *src, int destsize);
 
 trXSkin_t *R_LoadXSkins(struct XModel *model)
 {
@@ -41,7 +42,7 @@ trXSkin_t *R_LoadXSkins(struct XModel *model)
 
         MaterialHandle *handles = *(MaterialHandle **)&skins[i];
         for (j = 0; j < numSurfaces; j++) {
-            strcpy(materialName, XModelGetSurfaceName(model, j, i));
+            I_strncpyz(materialName, XModelGetSurfaceName(model, j, i), sizeof(materialName));
             strlwr(materialName);
             handles[j] = Material_RegisterHandle(materialName, 0, 8);
         }

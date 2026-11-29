@@ -5,6 +5,28 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum { STRINGED_LINE_SIZE = 0x4000 };
+
+static qboolean SE_CopyLine(const char **position, char *dest)
+{
+    const char *start = *position;
+    if (!*start)
+        return 0;
+
+    const char *newline = strchr(start, '\n');
+    size_t length = newline ? (size_t)(newline - start) : strlen(start);
+    size_t copied = length;
+    if (copied >= STRINGED_LINE_SIZE)
+        copied = STRINGED_LINE_SIZE - 1;
+
+    memcpy(dest, start, copied);
+    dest[copied] = '\0';
+    *position = start + length;
+    while (**position && strchr("\r\n", **position))
+        ++*position;
+    return 1;
+}
+
 #if defined(_MSC_VER)
 #define STRINGED_NOINLINE __declspec(noinline)
 #else
@@ -109,26 +131,12 @@ static void SE_EraseEntries(Cod2MacTreeNode *node)
 
 qboolean CStringEdPackage_ReadLine(const CStringEdPackage *_this, const char **position, char *dest)
 {
-    const char *p = *position;
-    const char *newline;
     char *scan;
     int quotes = 0;
     size_t length;
     (void)_this;
-    if (!*p)
+    if (!SE_CopyLine(position, dest))
         return 0;
-    newline = strchr(p, '\n');
-    if (newline) {
-        length = (size_t)(newline - p);
-        strncpy(dest, p, length);
-        dest[length] = '\0';
-        *position += length;
-        while (**position && strchr("\r\n", **position))
-            ++*position;
-    } else {
-        strcpy(dest, p);
-        *position += strlen(p);
-    }
     length = strlen(dest);
     while (length && isspace((unsigned char)dest[length - 1]))
         dest[--length] = '\0';
@@ -328,7 +336,7 @@ const char *SE_Load(const char *filename, int forceEnglish)
     unsigned char *data = SE_LoadFileData(filename);
     const char *position = (const char *)data;
     const char *error = NULL;
-    char line[0x4000];
+    char line[STRINGED_LINE_SIZE];
     if (!data)
         return va("Unable to load \"%s\"!", filename);
     CStringEdPackage_SetupNewFileParse(TheStringPackage, filename);
@@ -451,27 +459,10 @@ void ZNSt8_Rb_treeISsSt4pairIKSsSsESt10_Select1stIS2_ESt4lessISsESaIS2_EE8_M_era
 
 qboolean CStringEdPackage_ReadLine(const CStringEdPackage *_this, const char **psParsePos, char *psDest)
 {
-    const char *p = *psParsePos;
-    const char *nl;
     int len, i;
 
-    if (!*p)
+    if (!SE_CopyLine(psParsePos, psDest))
         return 0;
-
-    nl = strchr(p, '\n');
-    if (nl) {
-        int charsToCopy = nl - p;
-        strncpy(psDest, p, charsToCopy);
-        psDest[charsToCopy] = '\0';
-        *psParsePos = p + charsToCopy;
-
-        while (**psParsePos && strchr((const char *)"\r\n", **psParsePos)) {
-            (*psParsePos)++;
-        }
-    } else {
-        strcpy(psDest, p);
-        *psParsePos = p + strlen(p);
-    }
 
     if (!psDest[0])
         return 1;
@@ -922,7 +913,7 @@ const char *SE_Load(const char *psFileName, int forceEnglish)
     unsigned char *psLoadedData;
     const char *psParsePos;
     const char *psErrorMessage;
-    char sLineBuffer[0x4000];
+    char sLineBuffer[STRINGED_LINE_SIZE];
 
     psLoadedData = SE_LoadFileData(psFileName);
     if (!psLoadedData) {

@@ -53,7 +53,7 @@ void CG_LoadingString(const char *s)
         return;
     }
 
-    Com_Printf(va("LOADING... %s\n", s));
+    Com_Printf("LOADING... %s\n", s);
 
     SCR_UpdateScreen();
 }

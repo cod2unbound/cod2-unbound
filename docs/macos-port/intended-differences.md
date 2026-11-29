@@ -54,6 +54,28 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Effect file name bound | [`FxScheduler_load_obj.c`](../../src/PC/EffectsCore/FxScheduler_load_obj.c), `FX_ParseEffectFile` | Builds the effect file name with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | String file name bound | [`stringed_interface.c`](../../src/PC/stringed/stringed_interface.c), `SE_R_ListFiles` | Builds two string file paths with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | Accuracy graph name bound | [`g_weapon_load_obj.c`](../../src/PC/game/g_weapon_load_obj.c), `G_ParseWeaponAccuracyGraph`, `G_ParseWeaponAccurayGraphs` | Builds the graph file paths from weapon data with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
+| Command reply and vote text | [`g_cmds_mp.c`](../../src/PC/game_mp/g_cmds_mp.c), `ClientCommand`, `Cmd_CallVote_f`, and [`g_main_mp.c`](../../src/PC/game_mp/g_main_mp.c), `CheckVote` | Builds responses and queued vote text through a shared scratch string. | Bounds the reply and keeps the closing quote. Queued votes have room for the command and terminating newline. | `format_calls` checks the reply and both vote paths. |
+| Authorization and match summary text | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_AuthorizeRequest`, and [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SVC_GameCompleteStatus` | Formats replies through a shared scratch string and copies the game name without a destination bound. | Formats into caller-owned buffers with room for the fields the server already accepts. The match summary uses the same capacity as the ordinary status reply. | `format_calls` checks the game-name copy and both reply formatters. |
+| Original edition item mask | [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_RegisterItems` | Original copies the item mask without a destination bound. | Original fits the item mask to the destination and reads only the supplied mask bytes. CoD2x retains its existing overflow error. | `format_calls` checks the Original bounds. `items` exercises the Original bounds and the CoD2x rejection under ASan. |
+| Model and shellshock paths | [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), model registration, and [`cg_shellshock.c`](../../src/PC/cgame_mp/cg_shellshock.c), `CG_LoadShellShockDvars` | Builds client asset paths with an unbounded formatter or the shared scratch string. | Bounds these paths, preserving the shellshock extension. | `format_calls` checks seven model paths and the shellshock loader. |
+| Map and arena names | [`files.c`](../../src/PC/qcommon/files.c), `FS_GetMapBaseName`, and [`ui_gameinfo_mp.c`](../../src/PC/ui_mp/ui_gameinfo_mp.c), `UI_LoadArenas` | Copies map base names and formats arena paths without destination bounds. | Fits the names to their buffers. Keeps the map prefix, extension and percent-character handling for ordinary names. | `format_calls` checks both bounds. |
+| Impact effect diagnostics | [`cg_effects_load_obj.c`](../../src/PC/cgame/cg_effects_load_obj.c), `CG_RegisterImpactEffectsForDir` | Formats parser messages into the shared scratch string. | Cuts long diagnostic text to the size of a caller-owned buffer and reports the parse problem. | `format_calls` checks all four diagnostics. |
+| Model detail names | [`xmodel_load_obj.c`](../../src/PC/xanim/xmodel_load_obj.c), `XModelLoad` | Copies detail names without a destination bound or a check that the name ends in the file. | Cuts the name to the storage limit and advances over the whole file field. Refuses incomplete configuration headers. | `format_calls` checks the file and destination bounds. |
+| Surface material names | [`r_model_load_obj.c`](../../src/PC/gfx_d3d/r_model_load_obj.c), `R_LoadXSkins` | Copies a model's surface material name without a destination bound. | Fits the name to the buffer used for material lookup. | `format_calls` checks the copy. |
+| Localized messages and string table lines | [`stringed_hooks.c`](../../src/PC/stringed/stringed_hooks.c), `SEH_LocalizeTextMessage`, and [`stringed_ingame.c`](../../src/PC/stringed/stringed_ingame.c), `CStringEdPackage_ReadLine` | Copies message components and file lines without enforcing the actual storage sizes. When an insertion finds no matching placeholder (malformed text only), it is written over the last two characters of the message, or over its start when the message has one or two characters, followed by whatever the suffix buffer held from earlier use. | Fits message components and the assembled translation to their buffers. An insertion with no matching placeholder is appended to the message. The developer warnings-as-errors setting still raises the original error. A clipped file line is consumed in full before reading the next line. | `format_text` checks clipping and the developer error. `format_compat` compiles the `7cac1520` and current functions side by side: identical output for every stock string-table line and value in the shapes server commands use and for generated messages with one to nine insertions in and out of order. |
+| Subtitle and browser text | [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SubtitlePrint`, and [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_BuildServerDisplayList` | Formats localized labels through the shared scratch string. | Fits labels to their display buffers. | `format_calls` checks the subtitle and the browser labels. |
+| Client text substitutions | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_ReplaceConversions`, and [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_GetServerCommand` | Copies substitutions without checking available space and passes finished text as a format. | Fits substitutions to the output, keeps undefined placeholders as literal text, and handles the completed message as text. A server-directed disconnect still disconnects, with the supplied reason shown as text. | `format_calls`, `ui_conversion` and `server_commands` check the bounds and handoff. `format_compat` compares the stock substitutions. |
+| Scoreboard reply | [`g_cmds_mp.c`](../../src/PC/game_mp/g_cmds_mp.c), `DeathmatchScoreboardMessage` | Limits the score rows before adding the header through the shared scratch string. | Budgets for the header first. The reply contains complete rows and reports how many fit. | `format_calls` checks the row budget. `format_text` checks complete row output. |
+| Menu precompiler bounds | [`l_precomp.c`](../../src/PC/botlib/l_precomp.c), `PC_Directive_include`, `PC_MergeTokenPaste`, `PC_CollapseIncludePathSeparators`, and [`l_script.c`](../../src/PC/botlib/l_script.c), `LoadScriptFile` | Menu files, which a server can supply in a downloaded IWD, can make an include name, a pasted token or a stored file name run past its buffer, and a doubled path separator copies a string onto itself. | Include names and pasted tokens are cut to their buffers, the stored file name is cut to its field, and the separator is removed with an overlapping move. An include whose cut name does not exist is refused through the existing "not found" error. | `menu_source` reads ordinary and oversized menus under ASan; `format_calls` checks the source. |
+| Sound alias file names | [`com_sndalias_load_obj.c`](../../src/PC/universal/com_sndalias_load_obj.c), `Com_SoundAliasInitBuildDefaults`, `Com_LoadSoundAliasFile` | Copies the alias file name, which can come from a downloaded IWD, into a 64-byte field without a bound. | Cuts the stored name, used in messages, to the field. | `format_calls` checks both copies. |
+| Names shown in error and loading text | [`com_bsp_load_obj.c`](../../src/PC/qcommon/com_bsp_load_obj.c), `Com_LoadBsp`, [`cg_info_mp.c`](../../src/PC/cgame_mp/cg_info_mp.c), `CG_LoadingString`, [`com_files.c`](../../src/PC/universal/com_files.c), the unpure-file error, [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_PlayDemo_f` | Formats a map, file or demo name into text and then uses that text as the format of the error or console line, so a `%` in a name a server chose is read as a directive. | Passes the name as text to the same format. Output is the same for names without `%`. | `bsp` checks the refused-map error; `format_calls` checks the source. |
+| Game-type menu names | [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), `Script_OpenForGameType`, `Script_CloseForGameType` | Uses the menu text as a format for the game type. | Uses it as a format only when its one directive is `%s` (with `%%` allowed); any other text is the menu name as written. Stock menus use `settings_%s` and behave as before. | `format_text` checks stock, plain and directive-bearing names. |
+| Refused map clean-up | [`com_bsp_load_obj.c`](../../src/PC/qcommon/com_bsp_load_obj.c), `Com_LoadBsp` | Frees a map that is too short or has the wrong version, then the error's clean-up frees it again. | Clears the pointer after the first free, as the lump check already did. | `bsp` refuses both kinds of map and cleans up once. |
+| Server list request | [`cl_main_pc_mp.c`](../../src/PC/client_mp/cl_main_pc_mp.c), `CL_GlobalServers_f` | Appends every command argument with `sprintf`, so a long `globalservers` command, which a menu can run, writes past the 1,024-byte request. | Cuts the arguments to the request, keeping room for the suffix the command adds. | `format_calls` checks the source. |
+| Wrapped menu text lines | [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), `Item_Text_Wrapped_Paint`, `Item_Text_AutoWrapped_Paint` | Copies each line of a menu item's text into a 1,024-byte buffer without a bound; translated text from a downloaded language file can have longer lines or a longer run without a space. | Draws such a line cut to the buffer. | `format_calls` checks the source of both painters. |
+| Stock IWD names from a server | [`files.c`](../../src/PC/qcommon/files.c), `FS_iwIwd` (Original edition) | Copies each IWD name the server lists into a 64-byte buffer to test for stock localized files. | Treats a name whose folder part cannot fit as not stock, which is what the comparison concluded for such names, and cuts the copies to the buffer. | `format_calls` checks the source. |
+
+The shared `va()` limit and its error behavior remain in place.
 
 ## Other differences from the source check
 
@@ -100,7 +122,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "94b97f7034a0cadbc64bab8092bfad8423ba413a",
+  "reviewed": "30a1fdd00e77274662c02c5b2f315e742b804d1d",
   "entries": [
     {
       "id": "Query allocation",
@@ -228,6 +250,24 @@ the known upstream build failures.
       "source": "src/PC/game/g_weapon_load_obj.c",
       "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game/g_weapon_load_obj.c.o"]
     },
+    {"id": "Queued vote text", "source": "src/PC/game_mp/g_main_mp.c"},
+    {"id": "Client config and subtitle text", "source": "src/PC/client_mp/cl_cgame_mp.c"},
+    {"id": "Item mask and model paths", "source": "src/PC/cgame_mp/cg_weapons.c"},
+    {"id": "Shellshock paths", "source": "src/PC/cgame_mp/cg_shellshock.c"},
+    {"id": "Map base name bound", "source": "src/PC/qcommon/files.c"},
+    {"id": "Arena name bound", "source": "src/PC/ui_mp/ui_gameinfo_mp.c"},
+    {"id": "Impact effect diagnostics", "source": "src/PC/cgame/cg_effects_load_obj.c"},
+    {"id": "Model detail names", "source": "src/PC/xanim/xmodel_load_obj.c"},
+    {"id": "Surface material names", "source": "src/PC/gfx_d3d/r_model_load_obj.c"},
+    {"id": "Localized message bounds", "source": "src/PC/stringed/stringed_hooks.c"},
+    {"id": "String table line bounds", "source": "src/PC/stringed/stringed_ingame.c"},
+    {"id": "Menu precompiler bounds", "source": "src/PC/botlib/l_precomp.c"},
+    {"id": "Menu file names", "source": "src/PC/botlib/l_script.c"},
+    {"id": "Sound alias file names", "source": "src/PC/universal/com_sndalias_load_obj.c"},
+    {"id": "Names shown in error and loading text", "source": "src/PC/cgame_mp/cg_info_mp.c"},
+    {"id": "Demo name in its error", "source": "src/PC/client_mp/cl_main_mp.c"},
+    {"id": "Game-type menu names", "source": "src/PC/ui_mp/ui_shared_mp.c"},
+    {"id": "Server list request", "source": "src/PC/client_mp/cl_main_pc_mp.c"},
     {"id": "Directory name alias", "source": "src/Mac/Main/mac_common.c"},
     {"id": "DPVS cell declaration", "source": "src/PC/gfx_d3d/r_dpvs.c"},
     {"id": "Vertex color block", "source": "src/PC/gfx_d3d/rb_shade.c"},

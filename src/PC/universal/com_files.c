@@ -2213,7 +2213,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
     *file = 0;
 
     if (impureIwd) {
-        Com_Error(1, va("EXE_UNPURECLIENTDETECTED\x15\n%s", impureIwd->iwdFilename));
+        Com_Error(1, "EXE_UNPURECLIENTDETECTED\x15\n%s", impureIwd->iwdFilename);
     }
 
     if (wasSkipped) {
