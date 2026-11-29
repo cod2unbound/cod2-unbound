@@ -1820,53 +1820,33 @@ qboolean UI_AnyFullScreenMenuVisible(void)
 const char *UI_ReplaceConversions(const char *sourceString, ConversionArguments *arguments)
 {
     char outputString[0x400];
-    int sourceStringLength;
-    int index;
-    int outputStringCounter;
+    size_t limit = sizeof(outputString) - 1;
+    size_t outputLength = 0;
 
     if (!strstr(sourceString, "&&"))
         return sourceString;
 
-    sourceStringLength = strlen(sourceString);
-    memset(outputString, 0, 0x400);
-
-    if (sourceStringLength <= 0)
-        return va(outputString);
-
-    outputStringCounter = 0;
-    index = 0;
-
-    while (index < sourceStringLength) {
-
-        if (memcmp(&sourceString[index], "&&", 2) == 0) {
-
-            int c = (signed char)sourceString[index + 2];
-            {
-
-                extern void *__DefaultRuneLocale;
-                unsigned int *rt = (unsigned int *)__DefaultRuneLocale;
-                if ((unsigned int)c <= 0xff && (rt[13 + c] & 0x400)) {
-
-                    int argIndex = c - '1';
-                    int argLen = strlen(arguments->args[argIndex]);
-                    int j;
-
-                    for (j = 0; j < argLen; j++) {
-                        outputString[outputStringCounter] = arguments->args[argIndex][j];
-                        outputStringCounter++;
-                    }
-                    index += 3;
-                    continue;
-                }
+    size_t sourceLength = strlen(sourceString);
+    for (size_t index = 0; index < sourceLength && outputLength < limit;) {
+        if (sourceLength - index >= 3 && sourceString[index] == '&' && sourceString[index + 1] == '&') {
+            int argIndex = sourceString[index + 2] - '1';
+            if (argIndex >= 0 && argIndex < arguments->argCount &&
+                argIndex < (int)(sizeof(arguments->args) / sizeof(arguments->args[0])) && arguments->args[argIndex]) {
+                const char *arg = arguments->args[argIndex];
+                size_t length = strlen(arg);
+                if (length > limit - outputLength)
+                    length = limit - outputLength;
+                memcpy(outputString + outputLength, arg, length);
+                outputLength += length;
+                index += 3;
+                continue;
             }
         }
-
-        outputString[outputStringCounter] = sourceString[index];
-        outputStringCounter++;
-        index++;
+        outputString[outputLength++] = sourceString[index++];
     }
 
-    return va(outputString);
+    outputString[outputLength] = '\0';
+    return va("%s", outputString);
 }
 
 const char *UI_ReplaceConversionString(const char *sourceString, const char *replaceString)

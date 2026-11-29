@@ -570,7 +570,7 @@ restart:
             const char *reason = Cmd_Argv(1);
             const char *base = SEH_SafeTranslateString("EXE_SERVERDISCONNECTREASON");
             const char *msg = UI_ReplaceConversionString(base, reason);
-            Com_Error(ERR_SERVERDISCONNECT, va("\x15%s", msg));
+            Com_Error(ERR_SERVERDISCONNECT, "\x15%s", msg);
         }
         if (argc - 1 <= 0) {
             Com_Error(ERR_SERVERDISCONNECT, "EXE_SERVER_DISCONNECTED");
@@ -584,7 +584,7 @@ restart:
             const char *reason = SEH_SafeTranslateString(Cmd_Argv(1));
             const char *base = SEH_SafeTranslateString("EXE_SERVERDISCONNECTREASON");
             const char *msg = UI_ReplaceConversionString(base, reason);
-            Com_Error(ERR_SERVERDISCONNECT, msg);
+            Com_Error(ERR_SERVERDISCONNECT, "%s", msg);
         }
 
 #if defined(COD2_X64)

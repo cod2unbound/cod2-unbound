@@ -104,6 +104,17 @@ class FormatCalls(unittest.TestCase):
         code = source('ui_mp/ui_main_mp.c')
         self.assertEqual(code.count('Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd),'), 3)
 
+    def test_ui_conversions_bound_output_and_keep_text_literal(self):
+        code = source('ui_mp/ui_main_mp.c')
+        self.assertIn('outputString[outputLength] = \'\\0\';', code)
+        self.assertIn('outputLength < limit', code)
+        self.assertIn('return va("%s", outputString);', code)
+
+    def test_disconnect_formats_reason_as_text(self):
+        code = source('client_mp/cl_cgame_mp.c')
+        self.assertIn(r'Com_Error(ERR_SERVERDISCONNECT, "\x15%s", msg);', code)
+        self.assertIn('Com_Error(ERR_SERVERDISCONNECT, "%s", msg);', code)
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

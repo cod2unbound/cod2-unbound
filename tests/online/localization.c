@@ -20,14 +20,13 @@ const char *SE_GetString(const char *key)
     if (!strcmp(key, "PAIR")) return "&&1 / &&2";
     return NULL;
 }
-const char *va(const char *format, ...)
+int Com_sprintf(char *text, int size, const char *format, ...)
 {
-    static char text[1024];
     va_list args;
     va_start(args, format);
-    vsnprintf(text, sizeof(text), format, args);
+    int result = vsnprintf(text, size, format, args);
     va_end(args);
-    return text;
+    return result;
 }
 void Com_Printf(const char *format, ...) { (void)format; }
 void Com_Error(int level, const char *format, ...) { (void)level; (void)format; abort(); }
