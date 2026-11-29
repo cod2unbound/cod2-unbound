@@ -22,6 +22,18 @@ function Find-KitControl($Window, [string]$Value, [switch]$Name, [switch]$AllowO
     Get-KitControls $Window $Value -Name:$Name -AllowOffscreen:$AllowOffscreen | Select-Object -First 1
 }
 
+function Get-KitAutomationText($Control) {
+    $pattern = $null
+    if ($Control.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) {
+        $text = $pattern.DocumentRange.GetText(-1)
+        if ($text) { return $text }
+    }
+    if ($Control.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
+        return $pattern.Current.Value
+    }
+    $Control.Current.Name
+}
+
 function Invoke-KitControl($Window, [string]$Value, [switch]$Name, [switch]$AllowOffscreen) {
     if ($Value -match '^(?:Use key from disc install|UseDiscKey|ImportInstall|Import.*(?:install|disc|retail)|From your Call of Duty 2 install)') {
         throw [ArgumentException]::new('Retail action is forbidden during kit automation.')
@@ -370,20 +382,34 @@ function Invoke-KitFirstResolution {
     }
 }
 
-function Invoke-KitFaults {
+function Get-KitCrashNotice([IntPtr]$Window) {
+    $notice = Find-KitControl $Window 'The game closed unexpectedly. Your settings and loadouts are safe.' -Name
+    $button = Find-KitControl $Window 'Show Crash Report' -Name
+    if (-not $button) { $button = Find-KitControl $Window 'Show Game Log' -Name }
+    [pscustomobject]@{
+        Notice = $(if ($notice) { $notice.Current.Name })
+        ReportAction = $(if ($button) { $button.Current.Name })
+    }
+}
+
+function Invoke-KitFaults([ValidateSet('original','cod2x')][string]$Edition = 'original') {
     Stop-KitIfNoGame
     $exe = Get-KitStartTarget
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Initialize-KitDesktop
     Wait-KitCondition { [KitDesktop]::QuietDesktop(2500) } 30 'a quiet desktop for the freeze check' | Out-Null
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-    Set-KitLauncherProfile 'original' 'dx9'
+    Set-KitLauncherProfile $Edition 'dx9'
     $settingsPath = Join-Path $LauncherHome 'launcher\launcher-settings.json'
     $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
     $settings | Add-Member -NotePropertyName sendCrashReports -NotePropertyValue $true -Force
     $settings | Add-Member -NotePropertyName crashReportsAsked -NotePropertyValue $true -Force
     # The engine registers its developer commands only at startup.
     $settings.advanced += "`ndeveloper 1"
+    if ($Edition -eq 'cod2x') {
+        $settings.advanced += "`ncom_maxfps 30`nnet_noudp 1"
+        $settings | Add-Member -NotePropertyName sendCoD2xReports -NotePropertyValue $false -Force
+    }
     $settings | ConvertTo-Json | Set-Content -LiteralPath $settingsPath -Encoding Ascii
     $log = Join-Path $LauncherHome 'main\console_mp.log'
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
@@ -391,6 +417,8 @@ function Invoke-KitFaults {
     $portFile = Join-Path $entry.Folder 'port.txt'
     $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $argsText = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Ready "{1}"' -f (Join-Path $Kit 'Local-Report.ps1'),$portFile
+    $envelope = Join-Path $entry.Evidence 'envelope-fields.json'
+    if ($Edition -eq 'cod2x') { $argsText += ' -EnvelopeFields "{0}"' -f $envelope }
     $sink = Start-KitProcess $ps $argsText $entry.Folder -NoWindow
     $launcher = $game = $null
     $window = [IntPtr]::Zero
@@ -406,7 +434,7 @@ function Invoke-KitFaults {
         $app = Get-KitLauncherWindow $launcher.Process
         $since = Get-Date
         Open-KitGameMenu $app
-        $game = Get-KitOwnedGame 'original' $since $launcher.Process.SessionId
+        $game = Get-KitOwnedGame $Edition $since $launcher.Process.SessionId
         $window = Get-KitGameWindow $game
         Start-Sleep -Seconds 4
         try { Focus-KitWindow $window }
@@ -422,35 +450,73 @@ function Invoke-KitFaults {
             }
         }
         Enable-KitGameConsole $window $LauncherHome $Results | Out-Null
-        Send-KitCommand $window '/toggleconsole; devmap mp_toujane'
-        Wait-KitCondition {
-            (Test-Path -LiteralPath $log) -and (Select-String -LiteralPath $log -SimpleMatch 'CL_InitCGame:' -Quiet)
-        } 50 'Toujane for the fault check' | Out-Null
-        $shot = Join-Path $LauncherHome 'main\screenshots\kit-freeze.jpg'
-        if (Test-Path -LiteralPath $shot) { Remove-Item -LiteralPath $shot }
-        $clock = [Diagnostics.Stopwatch]::StartNew()
-        Send-KitCommand $window '/toggleconsole; freeze 3; screenshotJpeg kit-freeze'
-        Wait-KitCondition { Test-Path -LiteralPath $shot } 16 'a picture after the freeze' | Out-Null
-        "Freeze recovered and wrote a picture in $($clock.ElapsedMilliseconds) ms." |
-            Set-Content -LiteralPath (Join-Path $Results 'fault.txt')
+        if ($Edition -eq 'original') {
+            Send-KitCommand $window '/toggleconsole; devmap mp_toujane'
+            Wait-KitCondition {
+                (Test-Path -LiteralPath $log) -and (Select-String -LiteralPath $log -SimpleMatch 'CL_InitCGame:' -Quiet)
+            } 50 'Toujane for the fault check' | Out-Null
+            $shot = Join-Path $LauncherHome 'main\screenshots\kit-freeze.jpg'
+            if (Test-Path -LiteralPath $shot) { Remove-Item -LiteralPath $shot }
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            Send-KitCommand $window '/toggleconsole; freeze 3; screenshotJpeg kit-freeze'
+            Wait-KitCondition { Test-Path -LiteralPath $shot } 16 'a picture after the freeze' | Out-Null
+            "Freeze recovered and wrote a picture in $($clock.ElapsedMilliseconds) ms." |
+                Set-Content -LiteralPath (Join-Path $Results 'fault.txt')
+        } else {
+            "Installed CoD2x PID $($game.Id), controlled crash from its game menu." |
+                Set-Content -LiteralPath (Join-Path $Results 'fault.txt')
+        }
         # Keep the handle open so ExitCode is available after the game exits.
         $null = $game.Handle
         Send-KitCommand $window '/crash'
         if (-not $game.WaitForExit(18000)) { throw 'The crash command did not end the game within 18 seconds.' }
         "Game exit $($game.ExitCode)" | Add-Content -LiteralPath (Join-Path $Results 'fault.txt')
+        if ($Edition -eq 'cod2x' -and $game.ExitCode -eq 0) { throw 'The CoD2x process exited normally.' }
         Start-Sleep -Seconds 5
         foreach ($file in Get-ChildItem -LiteralPath $LauncherHome -File -Filter '*crash*.txt') {
             if ($file.LastWriteTime -ge $since) { Save-Text $file.FullName (Join-Path $Results $file.Name) }
         }
+        if ($Edition -eq 'cod2x') {
+            $noticeFile = Join-Path $Results 'launcher-crash-notice.json'
+            $noticed = Get-KitCrashNotice $app
+            $noticed | ConvertTo-Json | Set-Content -LiteralPath $noticeFile -Encoding UTF8
+            $first = $launcher
+            $launcher = $null
+            Stop-KitLauncher $first (New-Folder (Join-Path $Results 'first-launch')) -RequireCleanExit
+            $launcher = Start-KitProcess $exe '' $LauncherHome $overrides
+            $app = Get-KitLauncherWindow $launcher.Process
+            Wait-KitHome $app
+            Start-Sleep -Seconds 5
+            $reopened = Get-KitCrashNotice $app
+            [ordered]@{ AfterCrash=$noticed; AfterReopen=$reopened } | ConvertTo-Json |
+                Set-Content -LiteralPath $noticeFile -Encoding UTF8
+        }
     } finally {
-        try { Stop-KitOwnedGame $game $window }
-        finally { if ($game) { $game.Dispose() } }
-        if ($launcher) { Stop-KitLauncher $launcher $Results }
-        if (-not $sink.Process.HasExited) { $sink.Process.Kill() }
-        Complete-KitProcess $sink $entry.Evidence 8 | Out-Null
-        Save-GameEvidence $LauncherHome $Results
+        try {
+            try { Stop-KitOwnedGame $game $window }
+            finally { if ($game) { $game.Dispose() } }
+        } finally {
+            try {
+                if ($launcher) { Stop-KitLauncher $launcher $Results -RequireCleanExit:($Edition -eq 'cod2x') }
+            } finally {
+                if (-not $sink.Process.HasExited) { $sink.Process.Kill() }
+                Complete-KitProcess $sink $entry.Evidence 8 | Out-Null
+                Save-GameEvidence $LauncherHome $Results
+            }
+        }
     }
     if (-not (Select-String -LiteralPath (Join-Path $entry.Evidence 'stdout.txt') -Pattern '^POST loopback' -Quiet)) {
         throw 'The test game exited, but the local receiver recorded no report.'
+    }
+    if ($Edition -eq 'cod2x') {
+        $posted = Get-Content -LiteralPath $envelope -Raw | ConvertFrom-Json
+        if ($posted.Engine -cne 'cod2x' -or $posted.Level -cne 'fatal' -or $posted.AttachmentType -cne 'attachment') {
+            throw 'The loopback receiver did not identify a fatal CoD2x event with an attachment.'
+        }
+        if (-not $noticed.Notice -or -not $noticed.ReportAction) { throw 'The launcher did not show a crash notice with a report action.' }
+        # The notice belongs to the launcher run that saw the exit, as on the Mac: a fresh start shows none.
+        if ($reopened.Notice -or $reopened.ReportAction) {
+            throw 'A fresh launcher start still showed the earlier crash notice or its report action.'
+        }
     }
 }

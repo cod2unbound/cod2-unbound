@@ -284,19 +284,12 @@ public static class KitDesktop {
     public static string SecurityPrompt() {
         IntPtr window = GetForegroundWindow();
         if (window == IntPtr.Zero) return "";
-        uint processId;
-        GetWindowThreadProcessId(window, out processId);
-        try {
-            using (var process = Process.GetProcessById((int)processId)) {
-                switch (process.ProcessName.ToLowerInvariant()) {
-                    case "pickerhost":
-                        return WindowClass(window) == "Shell_SystemDialog" ? "windows-security" : "";
-                    case "consent": return "uac";
-                    case "smartscreen": return "smartscreen";
-                    default: return "";
-                }
-            }
-        } catch (ArgumentException) { return ""; }
+        uint processId = WindowPid(window);
+        if (WindowClass(window) == "Shell_SystemDialog" && ProcessIds(new[] { "PickerHost" }).Contains(processId))
+            return "windows-security";
+        if (ProcessIds(new[] { "consent" }).Contains(processId)) return "uac";
+        if (ProcessIds(new[] { "smartscreen" }).Contains(processId)) return "smartscreen";
+        return "";
     }
 
     public static bool TryFocus(IntPtr window)
@@ -311,19 +304,14 @@ public static class KitDesktop {
         if (foreground == IntPtr.Zero) return false;
         uint processId;
         uint foregroundThread = GetWindowThreadProcessId(foreground, out processId);
-        try {
-            using (var process = Process.GetProcessById((int)processId)) {
-                string name = process.ProcessName.ToLowerInvariant();
-                if (name == "searchhost" || name == "startmenuexperiencehost") {
-                    // Dismiss only the foreground Start or Search overlay.
-                    if (dismissShellOverlay && GetForegroundWindow() == foreground) Tap(27);
-                    return false;
-                }
-                if (WindowClass(foreground) == "#32770" || name == "pickerhost" || name == "consent" || name == "smartscreen" || name == "securityhealthhost" ||
-                    name == "securityhealthsystray" || name == "windowsdefender" || name == "applicationframehost")
-                    return false;
-            }
-        } catch (ArgumentException) { return false; }
+        if (ProcessIds(new[] { "SearchHost", "StartMenuExperienceHost" }).Contains(processId)) {
+            // Dismiss only the foreground Start or Search overlay.
+            if (dismissShellOverlay && GetForegroundWindow() == foreground) Tap(27);
+            return false;
+        }
+        if (WindowClass(foreground) == "#32770" || ProcessIds(new[] { "PickerHost", "consent", "smartscreen",
+                "SecurityHealthHost", "SecurityHealthSystray", "WindowsDefender", "ApplicationFrameHost" }).Contains(processId))
+            return false;
         uint caller = GetCurrentThreadId();
         bool attached = caller != foregroundThread && AttachThreadInput(caller, foregroundThread, true);
         try {
