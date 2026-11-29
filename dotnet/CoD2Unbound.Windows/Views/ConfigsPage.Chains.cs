@@ -226,8 +226,12 @@ public sealed partial class ConfigsPage
                     SetProblem(InfoBarSeverity.Warning, "Needs your OK before saving:", string.Join(" ", notices),
                         state.ReadOnly ? null : Action("Save bind", () =>
                         {
-                            if (ReferenceEquals(pending, result))
+                            // The button approves this preview. The core checks its profile version on write.
+                            if (IsLoaded && ReferenceEquals(chainDraft, draft))
                                 Save(result.Edit, true);
+                            else
+                                shell.ShowShellNotice("The bind editor changed. Reopen the bind to review and save it.",
+                                    InfoBarSeverity.Warning);
                             return Task.CompletedTask;
                         }));
                 }

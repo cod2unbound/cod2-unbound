@@ -201,6 +201,23 @@ function Stop-KitCloseFeed($Feed) {
     [void](Complete-KitProcess $Feed.Run $Feed.Evidence 6)
 }
 
+function Assert-KitApprovalCheck($Feed, $Run) {
+    if ($Run.Process.HasExited -or $Feed.Run.Process.HasExited -or
+        !(Test-Path -LiteralPath "$($Feed.Gate).request") -or (Test-Path -LiteralPath $Feed.Gate) -or
+        (Select-String -LiteralPath $Run.LauncherTrace -SimpleMatch 'update operation settled' -Quiet)) {
+        throw 'The update response was no longer held when checking the approval.'
+    }
+}
+
+function Wait-KitApprovalCheck($Feed, $Run, [switch]$Automatic) {
+    Wait-KitCondition { Test-Path -LiteralPath "$($Feed.Gate).request" } 18 'the held update response' | Out-Null
+    $started = "update operation started install=False automatic=$($Automatic.IsPresent)"
+    if (!(Select-String -LiteralPath $Run.LauncherTrace -SimpleMatch $started -Quiet)) {
+        throw 'The launcher did not start the expected update check.'
+    }
+    Assert-KitApprovalCheck $Feed $Run
+}
+
 function Complete-KitSingleClose($Run, [IntPtr]$Window, [string]$Evidence, [string]$Case, [string]$Cancelled) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     [KitDesktop]::CloseOwnedWindow($Window)

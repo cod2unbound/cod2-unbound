@@ -334,7 +334,7 @@ public sealed partial class ConfigsPage
                 try { await change(key.Value); }
                 catch (ConfigChainException error) { BindStatus(InfoBarSeverity.Warning, "", error.Message); }
                 catch (ConfigBindingException error) { BindStatus(InfoBarSeverity.Warning, "", error.Message); }
-            }, waitForBusyCommand: true));
+            }));
             return true;
         }
 

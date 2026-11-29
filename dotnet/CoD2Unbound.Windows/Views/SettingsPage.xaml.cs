@@ -346,30 +346,22 @@ public sealed partial class SettingsPage : Page
     {
         var control = new ToggleSwitch { OnContent = "On", OffContent = "Off", IsOn = value, MinWidth = 0, AccessKey = key };
         AutomationProperties.SetName(control, name);
-        bool restoring = false;
         control.Toggled += async (_, _) =>
         {
-            if (restoring || !control.IsEnabled)
+            if (!control.IsEnabled)
                 return;
-            if (shell.IsBusy)
+            bool requested = control.IsOn;
+            control.IsEnabled = false;
+            try
             {
-                restoring = true;
-                control.IsOn = value;
-                restoring = false;
-                return;
+                await shell.RunAsync(() => SaveDirectAsync(name, () => save(requested)));
             }
-            await shell.RunAsync(async () =>
+            finally
             {
-                control.IsEnabled = false;
-                bool requested = control.IsOn;
-                try { await SaveDirectAsync(name, () => save(requested)); }
-                finally
-                {
-                    control.IsEnabled = true;
-                    if (Panes.SelectedItem == Panes.Items[3])
-                        Render();
-                }
-            });
+                control.IsEnabled = true;
+                if (!detached && Panes.SelectedItem == Panes.Items[3])
+                    Render();
+            }
         };
         return control;
     }

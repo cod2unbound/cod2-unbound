@@ -98,7 +98,7 @@ public sealed partial class MainWindow
             configs.UpdateGameState(ended);
     }
 
-    private void ShowShellNotice(string message, InfoBarSeverity severity)
+    internal void ShowShellNotice(string message, InfoBarSeverity severity)
     {
         Problem.Severity = severity;
         Problem.IsClosable = severity != InfoBarSeverity.Error;

@@ -75,14 +75,13 @@ public sealed partial class HostingPage
         StartupTrace.Mark($"hosting page export requested busy={shell.IsBusy}");
         try
         {
-            // A closing sheet or a background refresh can hold the shell while Export is clickable.
             await shell.RunAsync(async () =>
             {
                 if (!IsLoaded)
                     return;
                 StartupTrace.Mark("hosting page export starting");
                 await ExportSelectedAsync();
-            }, waitForBusyCommand: true);
+            });
         }
         finally { pageExportPending = false; }
     }

@@ -21,8 +21,8 @@ public sealed partial class MainWindow : Window
     private readonly WindowsLauncherSession session = new();
     private readonly ThemeSettings windowTheme;
     private readonly bool useCustomTitleBar;
-    private bool busy;
-    private TaskCompletionSource? busyCommandFinished;
+    private readonly LauncherCommandGate commands = new();
+    private bool busy => commands.IsBusy;
     private Func<Task>? pendingNavigation;
     private bool dispatchingNavigation;
     private bool loaded;
@@ -278,7 +278,7 @@ public sealed partial class MainWindow : Window
                     pendingNavigation = null;
                     if (next is not null && !flushedForClose && !windowsSessionEnding)
                         await next();
-                }, waitForBusyCommand: true);
+                });
         }
         finally
         {
@@ -483,6 +483,7 @@ public sealed partial class MainWindow : Window
             return;
         if (session.Updates.State.Phase == UpdatePhase.Ready)
             session.Updates.RefreshInstallBlock(session.UpdateInstaller.Observe());
+        bool checkForUpdates = false;
         await RunAsync(async () =>
         {
             await session.Game.ReconcileAsync();
@@ -498,16 +499,18 @@ public sealed partial class MainWindow : Window
                 if (ContentFrame.Content is ServersPage hosting)
                     await hosting.UpdateHostingStateAsync();
             }
-            if (!closeRequested && sameRunningState && session.CanAutoCheckUpdates &&
+            checkForUpdates = sameRunningState && session.CanAutoCheckUpdates &&
                 session.Settings.Working.CheckUpdatesAutomatically && updateRequest is null &&
                 session.Updates.State.Phase is not (UpdatePhase.Installed or UpdatePhase.Ready or UpdatePhase.Installing) &&
                 now >= firstUpdate &&
-                LauncherUpdates.AutoCheckDue(now, attemptedUpdate, session.Library.DispatchesCheckedAt, state.Running))
-            {
-                attemptedUpdate = now;
-                await RunUpdateOperationAsync(install: false, automatic: true);
-            }
-        }, clearProblem: false);
+                LauncherUpdates.AutoCheckDue(now, attemptedUpdate, session.Library.DispatchesCheckedAt, state.Running);
+        }, clearProblem: false, waitForBusyCommand: false);
+        // The update request owns its cancellation and completion independently of shell commands.
+        if (checkForUpdates && !IsClosing && updateRequest is null)
+        {
+            attemptedUpdate = DateTimeOffset.UtcNow;
+            await ShowProblemAsync(() => RunUpdateOperationAsync(install: false, automatic: true));
+        }
     }
 
     private void ShowMigrationProblem()
@@ -616,22 +619,16 @@ public sealed partial class MainWindow : Window
         return (await picker.PickSingleFolderAsync())?.Path;
     }
 
-    internal async Task RunAsync(Func<Task> action, bool clearProblem = true, bool waitForBusyCommand = false)
+    internal async Task RunAsync(Func<Task> action, bool clearProblem = true, bool waitForBusyCommand = true)
     {
-        while (waitForBusyCommand && busy && !IsClosing)
-            await (busyCommandFinished ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
-        if (busy || IsClosing)
+        if (!await commands.EnterAsync(() => IsClosing, waitForBusyCommand))
             return;
-        busy = true;
         if (clearProblem)
             Problem.IsOpen = false;
         try { await ShowProblemAsync(action); }
         finally
         {
-            busy = false;
-            var finished = busyCommandFinished;
-            busyCommandFinished = null;
-            finished?.SetResult();
+            commands.Leave();
             // Jump can reopen as a sheet closes, before the owning command releases busy.
             if (jumpOpen && !jumpSettings && !IsClosing)
                 RenderJumpResults(preserveSelection: true);

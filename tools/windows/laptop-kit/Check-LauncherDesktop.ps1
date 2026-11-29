@@ -681,8 +681,14 @@ function Invoke-KitBindChain {
     $title = 'Kit multi-step bind'
     foreach ($phase in 'create','reopen','reopen-edited') {
         $evidence = New-Folder (Join-Path $Results $phase)
-        $run = Start-KitDesktopLauncher $exe 'dark'
+        $feed = $run = $null
         try {
+            $settings = Get-KitLauncherSettings
+            if ($phase -eq 'reopen') {
+                $feed = Start-KitCloseFeed $Private $evidence (Get-KitUpdateTrust).Setup 'NoticeGate'
+                $settings.COD2_UNBOUND_TEST_UPDATE_ORIGIN = $feed.Origin
+            }
+            $run = Start-KitDesktopLauncher $exe 'dark' $settings
             $window = Get-KitLauncherWindow $run.Process
             Wait-KitHome $window
             [KitDesktop]::SizeSurfaceWindow($window,1440,900)
@@ -743,14 +749,20 @@ function Invoke-KitBindChain {
                 # Center View is a console command in the catalog. Request its
                 # explicit approval without routing a Tab through the editor.
                 Set-KitBindText $window 'Step 2 text' 'centerview' -KeepFocus
+                Wait-KitApprovalCheck $feed $run -Automatic
                 Invoke-KitControl $window 'Save bind' -Name -AllowOffscreen
                 Wait-KitCondition {
                     Select-String -LiteralPath $config -Pattern '^bind\s+F6\s+"weapnext\s*;\s*centerview"\s*$' -Quiet
-                } 8 'the approved Center View command to be saved' | Out-Null
-                'The Center View command was approved and saved without pressing Tab.' |
+                } 8 'the approved Center View command to be saved during the held check' | Out-Null
+                Assert-KitApprovalCheck $feed $run
+                [IO.File]::WriteAllText($feed.Gate,'continue')
+                'The Center View command was approved and saved during the held check without pressing Tab.' |
                     Add-Content -LiteralPath (Join-Path $evidence 'bind-edit.txt')
             }
-        } finally { Stop-KitLauncher $run $evidence -RequireCleanExit }
+        } finally {
+            try { if ($run) { Stop-KitLauncher $run $evidence -RequireCleanExit } }
+            finally { if ($feed) { Stop-KitCloseFeed $feed } }
+        }
     }
 }
 
