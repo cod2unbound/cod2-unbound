@@ -270,16 +270,19 @@ function Open-KitExplorerFile([string]$File, [string]$Class, [string]$Exe) {
         $owner = Get-Process -Id ([KitDesktop]::WindowPid($handle)) -ErrorAction SilentlyContinue
         if ($handle -eq $front -and $owner.ProcessName -eq 'OpenWith') { return $true }
         [KitDesktop]::WindowClass($handle) -in '#32768','Xaml_WindowedPopupClass' -and
-            [KitDesktop]::WindowPid($handle) -eq [KitDesktop]::WindowPid($window) -and $front -eq $window
+            [KitDesktop]::WindowPid($handle) -eq [KitDesktop]::WindowPid($window) -and $front -in $window,$handle
     }
+    $openWith = @('Open with','Open with >','Open with...',('Open with' + [char]0x2026))
     $menu = Wait-KitCondition {
-        Find-KitShellControl $hosts @('Open with','Open with >','Open with...',('Open with' + [char]0x2026),'Show more options') $shellScope
+        $command = Find-KitShellControl $hosts $openWith $shellScope
+        if ($command) { $command } else { Find-KitShellControl $hosts @('Show more options') $shellScope }
     } 8 'Open with for the selected kit file'
     'Found the Open with command for the private selection.' | Set-Content -LiteralPath (Join-Path $directory 'shell-route.txt')
     if ($menu.Item.Current.Name -eq 'Show more options') {
-        Invoke-KitShellChoice $menu
+        $menu.Item.SetFocus()
+        [KitDesktop]::Tap(13)
         $menu = Wait-KitCondition {
-            Find-KitShellControl $hosts @('Open with','Open with >','Open with...',('Open with' + [char]0x2026)) $shellScope
+            Find-KitShellControl $hosts $openWith $shellScope
         } 8 'the full Explorer Open with menu'
     }
     $expand = $null
@@ -384,24 +387,24 @@ function Invoke-KitStartMenu {
                 if (![KitDesktop]::RequestMinimize($window)) { throw 'The Test launcher could not be minimized.' }
                 Wait-KitCondition { [KitDesktop]::IsIconic($window) } 5 'the Test launcher to minimize' | Out-Null
             }
-            $bar = [KitDesktop]::PrimaryTaskbar()
-            $start = if ($bar -ne [IntPtr]::Zero) { Find-KitControl $bar 'Start' -Name }
-            if ($start) { Click-KitShellControl @{ Window=$bar; Item=$start } }
-            else { [KitDesktop]::Chord(17,27) }
-            Wait-KitCondition {
-                $front = [KitDesktop]::GetForegroundWindow()
-                if ($front -ne [IntPtr]::Zero) {
-                    $shell = Get-Process -Id ([KitDesktop]::WindowPid($front)) -ErrorAction SilentlyContinue
-                    $shell.ProcessName -in $hosts
-                }
-            } 10 'the Start menu in the foreground' | Out-Null
             $route = 'Start menu'
             try {
+                if ([KitDesktop]::SecurityPrompt()) { throw 'Windows has a security prompt open.' }
+                [KitDesktop]::Tap(91)
+                Wait-KitCondition {
+                    $front = [KitDesktop]::GetForegroundWindow()
+                    if ($front -ne [IntPtr]::Zero) {
+                        $shell = Get-Process -Id ([KitDesktop]::WindowPid($front)) -ErrorAction SilentlyContinue
+                        $shell.ProcessName -in $hosts
+                    }
+                } 10 'the Start menu in the foreground' | Out-Null
                 $allApps = Find-KitShellControl $hosts @('All apps','All')
                 if ($allApps) { Invoke-KitShellChoice $allApps }
                 else { [Windows.Forms.SendKeys]::SendWait($FixtureName) }
                 $entry = Wait-KitCondition { Find-KitShellControl $hosts @($FixtureName) } 12 'the installed Test entry in Start'
             } catch {
+                if ([KitDesktop]::SecurityPrompt()) { throw }
+                "$mode Start menu: $($_.Exception.Message)" | Add-Content -LiteralPath (Join-Path $Results 'start-menu.txt')
                 if ([KitDesktop]::GetForegroundWindow() -in [KitDesktop]::VisibleShellWindows($hosts)) { [KitDesktop]::Tap(27) }
                 $entry = $null
                 $route = 'Installed Start shortcut selected in Explorer'
