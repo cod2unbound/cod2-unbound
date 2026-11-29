@@ -2289,9 +2289,9 @@ static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
         if (motdLen == 0) {
             const char *translated = UI_SafeTranslateString("EXE_COD_MULTIPLAYER");
 #if defined(COD2_X64) && COD2_IS_PATCH_13
-            strcpy(sharedUiInfo.serverStatus.motd, va("%s - %s", translated, "1.3"));
+            Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd), "%s - 1.3", translated);
 #else
-            strcpy(sharedUiInfo.serverStatus.motd, va("%s - %s", translated, "1.0"));
+            Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd), "%s - 1.0", translated);
 #endif
             motdLen = strlen(sharedUiInfo.serverStatus.motd);
         }
@@ -5916,7 +5916,7 @@ static void UI_BuildServerDisplayList(qboolean force)
         motdLen = strlen(sharedUiInfo.serverStatus.motd);
         if (motdLen == 0) {
             const char *translated = UI_SafeTranslateString("EXE_COD_MULTIPLAYER");
-            strcpy(sharedUiInfo.serverStatus.motd, va("%s - %s", translated, "1.0"));
+            Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd), "%s - 1.0", translated);
             motdLen = strlen(sharedUiInfo.serverStatus.motd);
         }
         if (motdLen != sharedUiInfo.serverStatus.motdLen) {

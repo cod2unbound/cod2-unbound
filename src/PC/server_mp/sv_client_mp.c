@@ -391,6 +391,7 @@ void SV_AuthorizeRequest(struct netadr_t from, int challenge)
 #endif
 {
     char game[0x400];
+    char s[0x1000];
 
     if (svs.authorizeAddress.type == 1) {
         return;
@@ -404,7 +405,7 @@ void SV_AuthorizeRequest(struct netadr_t from, int challenge)
         const char *val = fs_game->current.string;
         if (val[0] != '\0') {
 
-            strcpy(game, val);
+            I_strncpyz(game, val, sizeof(game));
         }
     }
 
@@ -414,22 +415,21 @@ void SV_AuthorizeRequest(struct netadr_t from, int challenge)
 
 #if COD2_IS_PATCH_13
 
-    const char *s;
     if (clientPBGuid == NULL)
-        s = va((const char *)"getIpAuthorize %i %i.%i.%i.%i \"%s\" %i", challenge,
-               (unsigned int)from.ip[0], (unsigned int)from.ip[1],
-               (unsigned int)from.ip[2], (unsigned int)from.ip[3],
-               game, (int)(unsigned char)allowAnon);
+        Com_sprintf(s, sizeof(s), "getIpAuthorize %i %i.%i.%i.%i \"%s\" %i", challenge,
+                    (unsigned int)from.ip[0], (unsigned int)from.ip[1],
+                    (unsigned int)from.ip[2], (unsigned int)from.ip[3],
+                    game, (int)(unsigned char)allowAnon);
     else
-        s = va((const char *)"getIpAuthorize %i %i.%i.%i.%i \"%s\" %i PB \"%s\"", challenge,
-               (unsigned int)from.ip[0], (unsigned int)from.ip[1],
-               (unsigned int)from.ip[2], (unsigned int)from.ip[3],
-               game, (int)(unsigned char)allowAnon, clientPBGuid);
+        Com_sprintf(s, sizeof(s), "getIpAuthorize %i %i.%i.%i.%i \"%s\" %i PB \"%s\"", challenge,
+                    (unsigned int)from.ip[0], (unsigned int)from.ip[1],
+                    (unsigned int)from.ip[2], (unsigned int)from.ip[3],
+                    game, (int)(unsigned char)allowAnon, clientPBGuid);
 #else
-    const char *s = va((const char *)"getIpAuthorize %i %i.%i.%i.%i %s %i", challenge,
-                       (unsigned int)from.ip[0], (unsigned int)from.ip[1],
-                       (unsigned int)from.ip[2], (unsigned int)from.ip[3],
-                       game, (int)(unsigned char)allowAnon);
+    Com_sprintf(s, sizeof(s), "getIpAuthorize %i %i.%i.%i.%i %s %i", challenge,
+                (unsigned int)from.ip[0], (unsigned int)from.ip[1],
+                (unsigned int)from.ip[2], (unsigned int)from.ip[3],
+                game, (int)(unsigned char)allowAnon);
 #endif
 
     NET_OutOfBandPrint( (netsrc_t)(1), svs.authorizeAddress, s);

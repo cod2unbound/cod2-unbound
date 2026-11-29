@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
+#include <string.h>
 
 int XModelGetStaticBounds(const XModel *model, vec3_t *axis, vec_t *mins, vec_t *maxs);
 XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl);
@@ -130,6 +131,9 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 
     pos = (const byte *)buf;
     bufEnd = pos + i;
+    if (i < 27)
+        goto truncated_config;
+
     u.s = *(short *)pos;
     if (u.s != 0x14) {
 #if defined(COD2_X64)
@@ -156,12 +160,27 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
         const byte *cur = pos + 27;
 
         for (i = 0; i < 4; i++) {
+            const byte *nameEnd;
+            size_t nameLen;
+
+            if (bufEnd - cur < 4)
+                goto truncated_config;
             memcpy(&config.entries[i].dist, cur, 4);
             cur += 4;
-            strcpy(config.entries[i].filename, (const char *)cur);
-            cur += strlen((const char *)cur) + 1;
+            nameEnd = memchr(cur, 0, (size_t)(bufEnd - cur));
+            if (!nameEnd)
+                goto truncated_config;
+
+            nameLen = (size_t)(nameEnd - cur);
+            if (nameLen >= sizeof(config.entries[i].filename))
+                nameLen = sizeof(config.entries[i].filename) - 1;
+            memcpy(config.entries[i].filename, cur, nameLen);
+            config.entries[i].filename[nameLen] = '\0';
+            cur = nameEnd + 1;
         }
 
+        if (bufEnd - cur < 4)
+            goto truncated_config;
         memcpy(&config.collLod, cur, 4);
         cur += 4;
 
@@ -777,4 +796,9 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 
 done:
     return model;
+
+truncated_config:
+    Com_Printf("^1ERROR: xmodel '%s' has a truncated configuration\n", name);
+    FS_FreeFile(buf);
+    return NULL;
 }

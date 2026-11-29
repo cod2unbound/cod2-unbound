@@ -100,7 +100,7 @@ static int CG_RegisterImpactEffectsForDir(const char *dir, char *(*szEffectFile)
         Com_SetCSV(1);
 
         char *bufPtr = buf;
-        const char *pszErrorMsg = NULL;
+        char errorMsg[1024] = "";
 
         for (;;) {
             const char *token = Com_Parse((const char **)&bufPtr);
@@ -121,26 +121,26 @@ static int CG_RegisterImpactEffectsForDir(const char *dir, char *(*szEffectFile)
             }
 
             if (iEffectType >= 11) {
-                pszErrorMsg = va("unknown effect type '%s' in first column of file '%s'", token, filename);
+                Com_sprintf(errorMsg, sizeof(errorMsg), "unknown effect type '%s' in first column of file '%s'", token, filename);
                 break;
             }
 
             token = Com_ParseOnLine((const char **)&bufPtr);
             if (*token == '\0') {
-                pszErrorMsg = va("missing surface type in second column of file '%s'", filename);
+                Com_sprintf(errorMsg, sizeof(errorMsg), "missing surface type in second column of file '%s'", filename);
                 break;
             }
 
             int iSurfaceType = Com_SurfaceTypeFromName(token);
             if (iSurfaceType < 0) {
-                pszErrorMsg = va("unknown surface type '%s' in second column of file '%s'", token, filename);
+                Com_sprintf(errorMsg, sizeof(errorMsg), "unknown surface type '%s' in second column of file '%s'", token, filename);
                 break;
             }
 
             token = Com_ParseOnLine((const char **)&bufPtr);
             int tokenLen = strlen(token);
             if (tokenLen > 63) {
-                pszErrorMsg = va("effect filename '%s' in third column of file '%s' is longer than %i characters", token, filename, 63);
+                Com_sprintf(errorMsg, sizeof(errorMsg), "effect filename '%s' in third column of file '%s' is longer than %i characters", token, filename, 63);
                 break;
             }
 
@@ -155,8 +155,8 @@ static int CG_RegisterImpactEffectsForDir(const char *dir, char *(*szEffectFile)
         Com_EndParseSession();
         Hunk_ClearTempMemoryHigh();
 
-        if (pszErrorMsg) {
-            Com_Printf("^1ERROR: %s", pszErrorMsg);
+        if (*errorMsg) {
+            Com_Printf("^1ERROR: %s", errorMsg);
 #if defined(COD2_X64)
             return 0;
 #endif

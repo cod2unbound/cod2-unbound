@@ -54,6 +54,19 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Effect file name bound | [`FxScheduler_load_obj.c`](../../src/PC/EffectsCore/FxScheduler_load_obj.c), `FX_ParseEffectFile` | Builds the effect file name with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | String file name bound | [`stringed_interface.c`](../../src/PC/stringed/stringed_interface.c), `SE_R_ListFiles` | Builds two string file paths with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | Accuracy graph name bound | [`g_weapon_load_obj.c`](../../src/PC/game/g_weapon_load_obj.c), `G_ParseWeaponAccuracyGraph`, `G_ParseWeaponAccurayGraphs` | Builds the graph file paths from weapon data with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
+| Command reply and vote text | [`g_cmds_mp.c`](../../src/PC/game_mp/g_cmds_mp.c), `ClientCommand`, `Cmd_CallVote_f`, and [`g_main_mp.c`](../../src/PC/game_mp/g_main_mp.c), `CheckVote` | Builds responses and queued vote text through a shared scratch string. | Bounds the reply and keeps the closing quote. Queued votes have room for the command and terminating newline. | `format_calls` checks the reply and both vote paths. |
+| Authorization and match summary text | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_AuthorizeRequest`, and [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SVC_GameCompleteStatus` | Formats replies through a shared scratch string and copies the game name without a destination bound. | Formats into caller-owned buffers with room for the fields the server already accepts. The match summary uses the same capacity as the ordinary status reply. | `format_calls` checks the game-name copy and both reply formatters. |
+| Client config text and item mask | [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_GetServerCommand`, and [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_RegisterItems` | Ends the client session when assembled config text exceeds its limit. Copies the item mask without a bound or ends the session, depending on the edition. | Appends only what fits. Caps the item mask at the destination size and reads only the supplied mask bytes. | `format_calls` checks both append stages and the item mask. |
+| Model and shellshock paths | [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), model registration, and [`cg_shellshock.c`](../../src/PC/cgame_mp/cg_shellshock.c), `CG_LoadShellShockDvars` | Builds client asset paths with an unbounded formatter or the shared scratch string. | Bounds these paths, preserving the shellshock extension. | `format_calls` checks seven model paths and the shellshock loader. |
+| Map and arena names | [`files.c`](../../src/PC/qcommon/files.c), `FS_GetMapBaseName`, and [`ui_gameinfo_mp.c`](../../src/PC/ui_mp/ui_gameinfo_mp.c), `UI_LoadArenas` | Copies map base names and formats arena paths without destination bounds. | Fits the names to their buffers. Keeps the map prefix, extension and percent-character handling for ordinary names. | `format_calls` checks both bounds. |
+| Impact effect diagnostics | [`cg_effects_load_obj.c`](../../src/PC/cgame/cg_effects_load_obj.c), `CG_RegisterImpactEffectsForDir` | Formats parser messages into the shared scratch string. | Cuts long diagnostic text to the size of a caller-owned buffer and reports the parse problem. | `format_calls` checks all four diagnostics. |
+| Model detail names | [`xmodel_load_obj.c`](../../src/PC/xanim/xmodel_load_obj.c), `XModelLoad` | Copies detail names without a destination bound or a check that the name ends in the file. | Cuts the name to the storage limit and advances over the whole file field. Refuses incomplete configuration headers. | `format_calls` checks the file and destination bounds. |
+| Surface material names | [`r_model_load_obj.c`](../../src/PC/gfx_d3d/r_model_load_obj.c), `R_LoadXSkins` | Copies a model's surface material name without a destination bound. | Fits the name to the buffer used for material lookup. | `format_calls` checks the copy. |
+| Localized messages and string table lines | [`stringed_hooks.c`](../../src/PC/stringed/stringed_hooks.c), `SEH_LocalizeTextMessage`, and [`stringed_ingame.c`](../../src/PC/stringed/stringed_ingame.c), `CStringEdPackage_ReadLine` | Copies message components and file lines without enforcing the actual storage sizes. | Fits message components and the assembled translation to their buffers. Reads the next file line after consuming the entire current line. | `format_calls` checks the message writes and both line readers. |
+| Subtitle and browser text | [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SubtitlePrint`, and [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_BuildServerDisplayList` | Formats localized labels through the shared scratch string. | Fits labels to their display buffers. | `format_calls` checks the subtitle and the browser labels. |
+
+The caller-side changes above apply in both editions. The shared `va()` limit
+and its error behavior remain in place.
 
 ## Other differences from the source check
 
@@ -228,6 +241,17 @@ the known upstream build failures.
       "source": "src/PC/game/g_weapon_load_obj.c",
       "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game/g_weapon_load_obj.c.o"]
     },
+    {"id": "Queued vote text", "source": "src/PC/game_mp/g_main_mp.c"},
+    {"id": "Client config and subtitle text", "source": "src/PC/client_mp/cl_cgame_mp.c"},
+    {"id": "Item mask and model paths", "source": "src/PC/cgame_mp/cg_weapons.c"},
+    {"id": "Shellshock paths", "source": "src/PC/cgame_mp/cg_shellshock.c"},
+    {"id": "Map base name bound", "source": "src/PC/qcommon/files.c"},
+    {"id": "Arena name bound", "source": "src/PC/ui_mp/ui_gameinfo_mp.c"},
+    {"id": "Impact effect diagnostics", "source": "src/PC/cgame/cg_effects_load_obj.c"},
+    {"id": "Model detail names", "source": "src/PC/xanim/xmodel_load_obj.c"},
+    {"id": "Surface material names", "source": "src/PC/gfx_d3d/r_model_load_obj.c"},
+    {"id": "Localized message bounds", "source": "src/PC/stringed/stringed_hooks.c"},
+    {"id": "String table line bounds", "source": "src/PC/stringed/stringed_ingame.c"},
     {"id": "Directory name alias", "source": "src/Mac/Main/mac_common.c"},
     {"id": "DPVS cell declaration", "source": "src/PC/gfx_d3d/r_dpvs.c"},
     {"id": "Vertex color block", "source": "src/PC/gfx_d3d/rb_shade.c"},

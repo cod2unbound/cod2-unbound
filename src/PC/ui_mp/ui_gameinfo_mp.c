@@ -7,6 +7,7 @@ extern const char *Com_ParseOnLine(const char **buf);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern void Info_SetValueForKey(char *s, const char *key, const char *value);
 extern void Com_Printf(const char *msg, ...);
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern const char *va(const char *format, ...);
 extern void *UI_Alloc(int size, int align);
 extern int FS_GetFileList(const char *path, const char *extension, int flags, char *listBuf, int bufSize);
@@ -123,7 +124,7 @@ void UI_LoadArenas(void)
         for (i = 0; i < numdirs; i++) {
             dirlen = strlen(dirptr);
 
-            sprintf(filename, "%s/%s", "mp", dirptr);
+            Com_sprintf(filename, sizeof(filename), "mp/%s", dirptr);
 
             len = FS_FOpenFileByMode(filename, &f, 0);
             if (f == 0) {

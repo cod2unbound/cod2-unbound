@@ -20,7 +20,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message', 'connect', 'commands']
+TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message', 'connect', 'commands', 'format_text']
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build', type=Path, required=True, help='a configured COD2_X64 build directory')
@@ -195,6 +195,19 @@ if selected('connect'):
 
 if selected('commands'):
     results.append(compile_and_run('commands', '', ['src/PC/game_mp/g_cmds_mp.c']))
+
+if selected('format_text'):
+    if args.baseline:
+        print('SKIP format_text: use format_calls.py for the pre-fix source check')
+    else:
+        shared = 'src/PC/universal/q_shared.c'
+        stringed = 'src/PC/stringed/stringed_ingame.c'
+        localized = 'src/PC/stringed/stringed_hooks.c'
+        generated = ''.join(function(shared, n) for n in ['I_strncpyz_core', 'I_strncpyz', 'Com_sprintf'])
+        generated += re.search(r'enum\s*\{\s*STRINGED_LINE_SIZE\s*=\s*[^}]+\};', active(stringed))[0] + '\n'
+        generated += ''.join(function(stringed, n) for n in ['SE_CopyLine', 'CStringEdPackage_ReadLine'])
+        generated += function(localized, 'SEH_LocalizeTextMessage')
+        results.append(compile_and_run('format_text', generated))
 
 if not all(results):
     sys.exit(1)

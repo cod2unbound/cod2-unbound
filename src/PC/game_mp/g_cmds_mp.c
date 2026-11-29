@@ -436,8 +436,11 @@ void Cmd_CallVote_f(gentity_t *ent)
     }
 
     if (lvl->voteExecuteTime) {
+        char command[sizeof(lvl->voteString) + 1];
+
         lvl->voteExecuteTime = 0;
-        Cbuf_ExecuteText(2, va("%s\n", lvl->voteString));
+        Com_sprintf(command, sizeof(command), "%s\n", lvl->voteString);
+        Cbuf_ExecuteText(2, command);
     }
 
     if (!I_stricmp(arg1, "typemap")) {
@@ -1305,6 +1308,8 @@ void ClientCommand(int clientNum)
         return;
     }
 
-    SV_GameSendServerCommand(clientNum, SV_CMD_CAN_IGNORE,
-                             va("%c \"GAME_UNKNOWNCLIENTCOMMAND\x15%s\"", 101, cmd));
+    char response[1024];
+    Com_sprintf(response, sizeof(response), "e \"GAME_UNKNOWNCLIENTCOMMAND\x15%.*s\"",
+                (int)(sizeof(response) - sizeof("e \"GAME_UNKNOWNCLIENTCOMMAND\x15\"")), cmd);
+    SV_GameSendServerCommand(clientNum, SV_CMD_CAN_IGNORE, response);
 }

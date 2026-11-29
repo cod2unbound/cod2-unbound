@@ -67,6 +67,7 @@ extern const dvar_t *Dvar_RegisterBool(const char *name, qboolean value, unsigne
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
 extern int I_stricmp(const char *s1, const char *s2);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
+extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 #if defined(COD2_X64)
 extern void I_strncat(char *, int, const char *);
 #else
@@ -74,7 +75,6 @@ extern void I_strncat(char *dest, const char *src, int destsize);
 #endif
 extern void Com_Printf(const char *fmt, ...);
 extern void Com_Error(int level, const char *fmt, ...);
-extern const char *va(const char *fmt, ...);
 
 int SEH_GetCurrentLanguage(void);
 int SEH_VerifyLanguageSelection(int iLanguageSelection);
@@ -533,7 +533,6 @@ const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszM
     int bLocSkipped;
     int outputLen;
     int iTokenLen;
-    int iLen;
     int i;
     const char *pszTranslated;
 
@@ -557,8 +556,11 @@ const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszM
         }
 
         if (pszScanStart < pszIn) {
-            iTokenLen = pszIn - pszScanStart;
-            I_strncpyz(szTokenBuf, pszScanStart, iTokenLen + 1);
+            size_t tokenLen = (size_t)(pszIn - pszScanStart);
+            if (tokenLen >= sizeof(szTokenBuf))
+                tokenLen = sizeof(szTokenBuf) - 1;
+            I_strncpyz(szTokenBuf, pszScanStart, (int)tokenLen + 1);
+            iTokenLen = (int)tokenLen;
 
             if (bLocOn) {
 
@@ -588,30 +590,25 @@ const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszM
                             Com_Printf("^3WARNING: Could not translate part of %s: \"%s\"\n", pszMessageType, szTokenBuf);
                         }
 
-                        if (!loc_warnings || !loc_warnings->current.enabled) {
-                            pszTranslated = va("%s", szTokenBuf);
-                        } else {
-                            pszTranslated = va("^1UNLOCALIZED(^7%s^1)^7", szTokenBuf);
-                        }
-
                         if (errType == LOCMSG_NOERR) {
                             return NULL;
                         }
+
+                        pszTranslated = szTokenBuf;
+                        if (loc_warnings && loc_warnings->current.enabled) {
+                            Com_sprintf(szInsertBuf, sizeof(szInsertBuf), "^1UNLOCALIZED(^7%.*s^1)^7",
+                                        (int)(sizeof(szInsertBuf) - sizeof("^1UNLOCALIZED(^7^1)^7")), szTokenBuf);
+                            pszTranslated = szInsertBuf;
+                        }
                     }
                 }
 
-                strcpy(szTokenBuf, pszTranslated);
-                iTokenLen = strlen(szTokenBuf);
+                if (pszTranslated != szTokenBuf)
+                    I_strncpyz(szTokenBuf, pszTranslated, sizeof(szTokenBuf));
+                iTokenLen = (int)strlen(szTokenBuf);
             }
 
-            iLen = iTokenLen + outputLen;
-            if (iLen >= 1024) {
-                if (loc_warnings && loc_warnings->current.enabled &&
-                    loc_warningsAsErrors && loc_warningsAsErrors->current.enabled) {
-                    if (errType != LOCMSG_NOERR) {
-                        Com_Error(1, "%s too long when translated: \"%s\"", pszMessageType, pszInputBuffer);
-                    }
-                }
+            if (iTokenLen + outputLen >= (int)sizeof(szStrings[0])) {
                 Com_Printf("%s too long when translated: \"%s\"\n", pszMessageType, pszInputBuffer);
             }
 
@@ -636,50 +633,35 @@ const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszM
                 }
             }
 
-            if (iInsertLevel > 0 && outputLen > 0) {
-                int searchLen = outputLen - 2;
-                char *insertPoint;
-                int searchIdx;
-
-                if (searchLen <= 0) {
-                    insertPoint = pszString;
-                    searchLen = 0;
-                } else {
-
-                    insertPoint = NULL;
-                    for (searchIdx = 0; searchIdx < searchLen; searchIdx++) {
-                        insertPoint = &pszString[searchIdx];
-                        if (pszString[searchIdx] == '&' && pszString[searchIdx + 1] == '&' &&
-                            SEH_IsDigit((signed char)pszString[searchIdx + 2])) {
-                            int digit = (signed char)pszString[searchIdx + 2] - '0';
-                            if (digit == 0) {
-                                Com_Printf("%s cannot have &&0 as conversion format: \"%s\"\n", pszMessageType, pszInputBuffer);
-                            }
-                            if (digit == insertIndex) {
-
-                                strcpy(szInsertBuf, &pszString[searchIdx + 3]);
-                                pszString[searchIdx] = '\0';
-                                insertIndex = digit + 1;
-                                searchLen = searchIdx;
-                                insertPoint = &pszString[searchIdx];
-                                goto do_insert;
-                            }
-                        }
+            int insertOffset = outputLen;
+            if (iInsertLevel > 0) {
+                for (int searchIdx = 0; searchIdx + 2 < outputLen; searchIdx++) {
+                    if (pszString[searchIdx] != '&' || pszString[searchIdx + 1] != '&' ||
+                        !SEH_IsDigit((signed char)pszString[searchIdx + 2])) {
+                        continue;
                     }
-
-                    insertPoint = &pszString[searchIdx];
+                    int digit = (signed char)pszString[searchIdx + 2] - '0';
+                    if (digit == 0) {
+                        Com_Printf("%s cannot have &&0 as conversion format: \"%s\"\n", pszMessageType, pszInputBuffer);
+                    }
+                    if (digit == insertIndex) {
+                        insertOffset = searchIdx;
+                        break;
+                    }
                 }
-
-            do_insert:
-                strcpy(insertPoint, szTokenBuf);
-                strcpy(&pszString[searchLen + iTokenLen], szInsertBuf);
-                iInsertLevel--;
-                outputLen = outputLen + iTokenLen - 3;
-            } else {
-
-                strcpy(&pszString[outputLen], szTokenBuf);
-                outputLen = iLen;
             }
+
+            if (insertOffset < outputLen) {
+                I_strncpyz(szInsertBuf, pszString + insertOffset + 3, sizeof(szInsertBuf));
+                I_strncpyz(pszString + insertOffset, szTokenBuf, sizeof(szStrings[0]) - insertOffset);
+                int suffixOffset = (int)strlen(pszString);
+                I_strncpyz(pszString + suffixOffset, szInsertBuf, sizeof(szStrings[0]) - suffixOffset);
+                insertIndex++;
+                iInsertLevel--;
+            } else {
+                I_strncpyz(pszString + outputLen, szTokenBuf, sizeof(szStrings[0]) - outputLen);
+            }
+            outputLen = (int)strlen(pszString);
         }
 
         if (*pszIn == 0x14) {

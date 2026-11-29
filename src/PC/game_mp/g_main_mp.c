@@ -1358,8 +1358,11 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
 void CheckVote(void)
 {
     if (level.voteExecuteTime && level.voteExecuteTime < level.time) {
+        char command[sizeof(level.voteString) + 1];
+
         level.voteExecuteTime = 0;
-        Cbuf_ExecuteText(2, va("%s\n", level.voteString));
+        Com_sprintf(command, sizeof(command), "%s\n", level.voteString);
+        Cbuf_ExecuteText(2, command);
     }
 
     if (!level.voteTime) {

@@ -596,7 +596,7 @@ restart:
         {
             const char *arg2 = Cmd_Argv(2);
             const char *arg1 = Cmd_Argv(1);
-            Com_sprintf(bigConfigString, 0x2000, "%c %s %s", 'd', arg1, arg2);
+            Com_sprintf(bigConfigString, sizeof(bigConfigString), "%c %s %s", 'd', arg1, arg2);
         }
         return 0;
 #if defined(COD2_X64)
@@ -607,14 +607,7 @@ restart:
         Cmd_TokenizeString2(s, 3);
         {
             const char *arg2 = Cmd_Argv(2);
-            if (strlen(bigConfigString) + strlen(arg2) > 0x1fff) {
-#if defined(COD2_X64)
-                Com_Error(ERR_DROP, "\x15" "bcs exceeded BIG_INFO_STRING");
-#else
-                Com_Error(ERR_DROP, "BCS overflow");
-#endif
-            }
-            strcat(bigConfigString, arg2);
+            I_strncat(bigConfigString, sizeof(bigConfigString), arg2);
         }
         return 0;
 #if defined(COD2_X64)
@@ -625,14 +618,7 @@ restart:
         Cmd_TokenizeString2(s, 3);
         {
             const char *arg2 = Cmd_Argv(2);
-            if (strlen(bigConfigString) + strlen(arg2) + 1 > 0x1fff) {
-#if defined(COD2_X64)
-                Com_Error(ERR_DROP, "\x15" "bcs exceeded BIG_INFO_STRING");
-#else
-                Com_Error(ERR_DROP, "BCS overflow");
-#endif
-            }
-            strcat(bigConfigString, arg2);
+            I_strncat(bigConfigString, sizeof(bigConfigString), arg2);
         }
         s = bigConfigString;
         goto restart;
@@ -796,7 +782,10 @@ void CL_SubtitlePrint(const char *pszText, int iDuration, int iLineWidth)
         Com_Printf("^3WARNING: Could not translate subtitle text: \"%s\"\n", pszText);
     }
 
-    CL_ConsolePrint(3, va("^1UNLOCALIZED(^7%s^1)^7", pszText), iDuration, iLineWidth);
+    char text[1024];
+    Com_sprintf(text, sizeof(text), "^1UNLOCALIZED(^7%.*s^1)^7",
+                (int)(sizeof(text) - sizeof("^1UNLOCALIZED(^7^1)^7")), pszText);
+    CL_ConsolePrint(3, text, iDuration, iLineWidth);
 }
 
 const char *CL_GetConfigString(int index)
