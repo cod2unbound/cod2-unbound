@@ -33,15 +33,19 @@ function Open-KitHostingRoomMenu([IntPtr]$Window, [string]$Name) {
         if ((Find-KitHostedServer $Name) -and
             !(Find-KitControl $Window 'Save server' -Name -AllowOffscreen)) {
             Get-KitControls $Window $Name -Name | Where-Object {
-                $_.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem
+                $_.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem -and
+                $_.Current.HelpText -like 'Stopped*' -and !$_.Current.BoundingRectangle.IsEmpty
             } | Select-Object -First 1
         }
-    } 8 'the saved Hosting list item'
+    } 8 'the saved Hosting list item with its stopped status'
     $row.SetFocus()
     Wait-KitCondition {
         [KitDesktop]::GetForegroundWindow() -eq $Window -and $row.Current.HasKeyboardFocus
     } 4 'keyboard focus on the saved Hosting row' | Out-Null
     [KitDesktop]::Chord(16,121)
+    Wait-KitCondition { Find-KitControl $Window 'HostingRowExport' } 8 'the focused Hosting row menu' -OnTimeout {
+        Save-KitForegroundTimeout 'Hosting row menu' ([KitDesktop]::WindowPid($Window))
+    } | Out-Null
 }
 
 function Invoke-KitHeldApprovals([string[]]$Cases) {
@@ -162,6 +166,9 @@ function Invoke-KitHeldApprovals([string[]]$Cases) {
                     }
                 }
                 'import' {
+                    $route = 'Using loopback link import. The native Open picker did not reliably accept the selected fixture file during rehearsal.'
+                    Write-Host $route
+                    $route | Set-Content -LiteralPath (Join-Path $evidence 'import-route.txt')
                     # The update listener is holding a response. Serve the config from a separate loopback listener.
                     $configFeed = Start-KitCloseFeed (New-Folder (Join-Path $folder 'config-server')) (New-Folder (Join-Path $evidence 'config-server')) $setup 'NoticeGate'
                     Invoke-KitControl $window 'Add a config' -Name
