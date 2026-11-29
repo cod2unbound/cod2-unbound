@@ -19,6 +19,7 @@ public sealed partial class SetupPage
     private CancellationTokenSource? steamWatch;
     private GameInstallation? steamCopy;
     private bool steamUnavailable;
+    private long? steamRoomNeeded;
     private bool showCopyChoices = true;
     private string? dropProblem;
     private bool dropTargeted;
@@ -89,9 +90,14 @@ public sealed partial class SetupPage
                         "Steam isn’t installed on this PC. Install Steam, sign in, then choose Install with Steam again.",
                         Action("Get Steam", async (_, _) => await shell.ShowProblemAsync(() => OpenAsync("https://store.steampowered.com/about/")))));
                 else
+                {
+                    if (steamRoomNeeded is long bytes)
+                        items.Add(Banner(SetupBannerTone.Error, "warning",
+                            $"There isn’t enough room here. The download needs about {SteamDownloadProgress.ApproximateGigabytes(bytes)} GB of free space. Choose another place, or free some space."));
                     items.Add(Group(Row("download", "Own it on Steam, but not installed anywhere?",
                         "Steam installs it, about 3.7 GB. CoD2 Unbound finds the files when Steam finishes.",
-                        trailing: Action("Install with Steam", OnInstallWithSteam))));
+                        trailing: Action(steamRoomNeeded.HasValue ? "Continue in Steam" : "Install with Steam", OnInstallWithSteam))));
+                }
             }
             panel = GlassPanel(6, 12, [.. items]);
         }
@@ -290,6 +296,7 @@ public sealed partial class SetupPage
         showCopyChoices = false;
         dropProblem = null;
         steamUnavailable = false;
+        steamRoomNeeded = null;
         if (Setup.ChooseData(path, picked: true).State == SetupDataState.Damaged)
             session.ShowError(UsageProblem.GameData);
         focusPending = true;
@@ -301,9 +308,13 @@ public sealed partial class SetupPage
         CancellationTokenSource? watch = null;
         await shell.RunAsync(async () =>
         {
-            steamUnavailable = !await session.CanOpenSteamAsync();
-            if (!steamUnavailable)
+            bool continuing = steamRoomNeeded.HasValue;
+            var (installed, room) = await session.SteamInstallRoomAsync();
+            steamUnavailable = !installed;
+            steamRoomNeeded = room;
+            if (installed && (room is null || continuing))
             {
+                steamRoomNeeded = null;
                 try { await OpenAsync("steam://install/2630"); }
                 catch (IOException) { steamUnavailable = true; }
                 if (!steamUnavailable)

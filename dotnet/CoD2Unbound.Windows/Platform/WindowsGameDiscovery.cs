@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using CoD2Unbound.Core;
@@ -95,7 +96,38 @@ internal sealed class WindowsGameDiscovery(WindowsEngineInventory inventory) : I
         }
     }
 
-    internal static bool SteamInstalled() => SteamRoots().Any(root => File.Exists(Path.Join(root, "steam.exe")));
+    internal static (bool Installed, long? RoomNeeded) SteamInstallRoom()
+    {
+        string? root = SteamRoots().FirstOrDefault(path => File.Exists(Path.Join(path, "steam.exe")));
+        if (root is null)
+            return (false, null);
+
+        long room = new SteamDownloadProgress(SteamLanguage.English).RoomNeeded;
+        try
+        {
+            string folders = ReadSteamFile(root, "steamapps/libraryfolders.vdf", 1024 * 1024);
+            if (string.IsNullOrWhiteSpace(folders))
+                return (true, null);
+            string[] libraries = [.. SetupDiscovery.SteamLibraryPaths(folders).Prepend(root)];
+            foreach (string library in libraries)
+            {
+                string? path = Normalize(library);
+                if (path is null || !GetDiskFreeSpaceExW(path, out ulong available, out _, out _) || available >= (ulong)room)
+                    return (true, null);
+            }
+            return (true, room);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or
+            NotSupportedException or RegexMatchTimeoutException)
+        {
+            // Steam knows the install destination and the exact space requirement.
+            return (true, null);
+        }
+    }
+
+    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetDiskFreeSpaceExW(string directory, out ulong available, out ulong total, out ulong free);
 
     private static IEnumerable<string> SteamRoots()
     {

@@ -63,6 +63,9 @@ public sealed class SteamDownloadProgress(SteamLanguage language)
     public static string Gigabytes(long bytes) =>
         (Math.Max(0, bytes) / 1_000_000_000d).ToString("F2", CultureInfo.InvariantCulture);
 
+    public static string ApproximateGigabytes(long bytes) =>
+        Math.Round(Math.Max(0, bytes) / 1_000_000_000m, 1, MidpointRounding.ToEven).ToString("0.#", CultureInfo.CurrentCulture);
+
     private void Settle()
     {
         long byFiles = depots.Take(current).Sum(depot => depot.Bytes) + (long)(depots[current].Bytes * percent / 100);
