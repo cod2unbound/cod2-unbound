@@ -122,7 +122,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "ceca423aa776265073f8872cf5e4e581df56390f",
+  "reviewed": "f53b5bde318051c285894ca66a764e54909db364",
   "entries": [
     {
       "id": "Query allocation",
@@ -261,6 +261,13 @@ the known upstream build failures.
     {"id": "Surface material names", "source": "src/PC/gfx_d3d/r_model_load_obj.c"},
     {"id": "Localized message bounds", "source": "src/PC/stringed/stringed_hooks.c"},
     {"id": "String table line bounds", "source": "src/PC/stringed/stringed_ingame.c"},
+    {"id": "Menu precompiler bounds", "source": "src/PC/botlib/l_precomp.c"},
+    {"id": "Menu file names", "source": "src/PC/botlib/l_script.c"},
+    {"id": "Sound alias file names", "source": "src/PC/universal/com_sndalias_load_obj.c"},
+    {"id": "Names shown in error and loading text", "source": "src/PC/cgame_mp/cg_info_mp.c"},
+    {"id": "Demo name in its error", "source": "src/PC/client_mp/cl_main_mp.c"},
+    {"id": "Game-type menu names", "source": "src/PC/ui_mp/ui_shared_mp.c"},
+    {"id": "Server list request", "source": "src/PC/client_mp/cl_main_pc_mp.c"},
     {"id": "Directory name alias", "source": "src/Mac/Main/mac_common.c"},
     {"id": "DPVS cell declaration", "source": "src/PC/gfx_d3d/r_dpvs.c"},
     {"id": "Vertex color block", "source": "src/PC/gfx_d3d/rb_shade.c"},
