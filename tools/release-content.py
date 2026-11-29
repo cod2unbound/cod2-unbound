@@ -11,6 +11,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,28 @@ import zipfile
 RULES = Path(__file__).with_name("release-content-rules.json")
 MEMBER_LIMIT = 512 * 1024 * 1024
 UTF16_ASCII = re.compile(rb"(?:[\x20-\x7e]\x00){4,}|(?:\x00[\x20-\x7e]){4,}")
+
+
+def pe_wrapper(data):
+    """Return the mapped Inno Setup PE. Its appended payload is scanned before compilation."""
+    if len(data) < 64 or not data.startswith(b"MZ"):
+        raise ValueError("Expected an Inno Setup PE wrapper")
+    header, = struct.unpack_from("<I", data, 0x3C)
+    if header + 24 > len(data) or data[header:header + 4] != b"PE\x00\x00":
+        raise ValueError("Invalid Inno Setup PE header")
+    sections, = struct.unpack_from("<H", data, header + 6)
+    optional, = struct.unpack_from("<H", data, header + 20)
+    table = header + 24 + optional
+    end = table + 40 * sections
+    if not sections or end > len(data):
+        raise ValueError("Invalid Inno Setup PE sections")
+    for section in range(table, end, 40):
+        size, offset = struct.unpack_from("<II", data, section + 16)
+        if size:
+            end = max(end, offset + size)
+    if end > len(data):
+        raise ValueError("Truncated Inno Setup PE section")
+    return data[:end]
 
 
 def key_shaped(pattern, data, ignored=(), fixture_keys=()):
@@ -87,7 +110,7 @@ class Gate:
                 self.issue("fixture-code", location)
                 marker = False
 
-    def entry(self, location, name, stream, size, depth):
+    def entry(self, location, name, stream, size, depth, inno_wrapper=False):
         self.files += 1
         leaf = PurePosixPath(name).name
         for rule, pattern in self.names.items():
@@ -106,6 +129,8 @@ class Gate:
         if digest in self.rules["stock_sha256"]:
             self.issue("game-digest", location)
             return
+        if inno_wrapper:
+            data = pe_wrapper(data)
         if data.startswith((b"PK\x03\x04", b"PK\x05\x06")) or leaf.lower().endswith(".zip"):
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 self.archive(archive, location, depth + 1)
@@ -128,7 +153,11 @@ class Gate:
                 with archive.open(member) as stream:
                     self.entry(location, member.filename, stream, member.file_size, depth)
 
-    def path(self, path):
+    def path(self, path, inno_wrapper=False):
+        if inno_wrapper:
+            with path.open("rb") as stream:
+                self.entry(path.name, path.name, stream, path.stat().st_size, 0, inno_wrapper=True)
+            return
         if path.is_dir():
             for child in sorted(path.rglob("*")):
                 if child.is_symlink():
@@ -158,10 +187,12 @@ def disk_image(path):
             subprocess.run(["hdiutil", "detach", mount], check=True, stdout=subprocess.DEVNULL)
 
 
-def require_clean(paths, *, rules=RULES, fixture=False, require_publisher=False, build_users=()):
+def require_clean(paths, *, rules=RULES, fixture=False, require_publisher=False, build_users=(), inno_wrapper=False):
     gate = Gate(json.loads(rules.read_text()), fixture, require_publisher, build_users)
     for path in paths:
-        if path.suffix.lower() == ".dmg":
+        if inno_wrapper:
+            gate.path(path, inno_wrapper=True)
+        elif path.suffix.lower() == ".dmg":
             with disk_image(path) as volume:
                 gate.path(volume)
         else:
@@ -179,12 +210,14 @@ def main():
     parser.add_argument("--rules", type=Path, default=RULES)
     parser.add_argument("--fixture", action="store_true", help="allow test launcher code in a fixture package")
     parser.add_argument("--require-publisher", action="store_true", help="require updater identity in a Windows launcher")
+    parser.add_argument("--inno-wrapper", action="store_true",
+                        help="check the generated Setup executable after separately scanning the staged payload")
     parser.add_argument("--build-user", action="append", default=[], help="additional build account name to check")
     args = parser.parse_args()
     try:
         build_users = os.environ.get("COD2_RELEASE_BUILD_USERS", "").split(";")
         count = require_clean(args.paths, rules=args.rules, fixture=args.fixture, require_publisher=args.require_publisher,
-                              build_users=[getpass.getuser(), *build_users, *args.build_user])
+                              build_users=[getpass.getuser(), *build_users, *args.build_user], inno_wrapper=args.inno_wrapper)
     except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         print(f"Release content gate failed\n{error}", file=sys.stderr)
         return 1

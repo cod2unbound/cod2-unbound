@@ -102,12 +102,14 @@ def stage_launcher(bundle, tree, work):
           flush=True)
 
 
-def check_release_content(*paths, fixture=False, require_publisher=False):
+def check_release_content(*paths, fixture=False, require_publisher=False, inno_wrapper=False):
     command = [sys.executable, "-B", ROOT / "tools/release-content.py"]
     if fixture:
         command.append("--fixture")
     if require_publisher:
         command.append("--require-publisher")
+    if inno_wrapper:
+        command.append("--inno-wrapper")
     subprocess.run([*command, *paths], check=True)
 
 

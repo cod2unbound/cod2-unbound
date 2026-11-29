@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import struct
 from pathlib import Path
 import subprocess
 import sys
@@ -30,6 +31,7 @@ class ReleaseContentTests(unittest.TestCase):
         for name, contents, rule, options in (
             ("DATA/renamed.iwd", b"archive", "game-file", ()),
             ("CoD2MP_s.exe", b"binary", "game-file", ()),
+            ("Call of Duty 2 Multiplayer", b"binary", "game-file", ()),
             ("secret.cfg", b"set key ABCD-EFGH-IJKL-MNOP-1234", "cd-key", ()),
             ("secret.txt", "AB12CD34EF56GH78ABCD".encode("utf-16le"), "cd-key", ()),
             ("log.txt", b"prefix /Users/Example/data/file", "personal-path", ()),
@@ -90,3 +92,21 @@ class ReleaseContentTests(unittest.TestCase):
         self.check("log.txt", b"C:\\Users\\ContainerAdministrator\\Documents", None)
         self.check("regexp.txt", b"/Users/[^/]+", None)
         self.check("log.txt", b"symbol=System.ComponentModel; public API", None)
+
+    def test_checks_setup_sections_separately_from_its_prechecked_payload(self):
+        wrapper = bytearray(256)
+        wrapper[:2] = b"MZ"
+        struct.pack_into("<I", wrapper, 0x3c, 64)
+        wrapper[64:68] = b"PE\x00\x00"
+        struct.pack_into("<H", wrapper, 70, 1)
+        struct.pack_into("<II", wrapper, 104, 64, 192)
+        with tempfile.TemporaryDirectory() as temp:
+            setup = Path(temp) / "setup.exe"
+            command = [sys.executable, "-B", GATE, "--inno-wrapper", setup]
+            setup.write_bytes(wrapper + b"/Users/example/private.txt")
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            wrapper[192:218] = b"/Users/example/private.txt"
+            setup.write_bytes(wrapper)
+            result = subprocess.run(command, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"personal-path", result.stderr)

@@ -106,7 +106,7 @@ def compile_setup(tree, artifacts, work, version, company, signer, *, fixture=Fa
     check_pe(installer, HERE / "inno-setup-imports.txt")
     for pe in (uninstaller, installer):
         check_version(pe, version, company, "CoD2 Unbound Test" if fixture else "CoD2 Unbound")
-    check_release_content(installer, fixture=fixture)
+    check_release_content(installer, fixture=fixture, inno_wrapper=True)
     signer.sign([installer])
 
 
