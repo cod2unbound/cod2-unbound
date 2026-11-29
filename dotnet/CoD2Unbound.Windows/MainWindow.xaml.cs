@@ -4,6 +4,7 @@ using CoD2Unbound.Windows.Platform;
 using CoD2Unbound.Windows.Views;
 using CoD2Unbound.Windows.ViewModels;
 using static CoD2Unbound.Windows.Views.PagePresentation;
+using Microsoft.UI;
 using Microsoft.UI.System;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -564,7 +565,8 @@ public sealed partial class MainWindow : Window
                 var result = await session.Updates.InstallAsync(session.UpdateInstaller, request.Token);
                 if (result.Phase == UpdatePhase.Installing)
                 {
-                    await CloseSettingsWindowAsync();
+                    if (!await CloseSettingsWindowAsync())
+                        return;
                     await session.Reports.Usage.FlushAsync();
                     flushedForClose = true;
                     Close();
@@ -590,9 +592,9 @@ public sealed partial class MainWindow : Window
     internal bool IsBusy => busy;
     internal void ClearProblem() => Problem.IsOpen = false;
 
-    internal async Task<string?> PickFolderAsync(string title = "Choose the Call of Duty 2 folder")
+    internal async Task<string?> PickFolderAsync(string title = "Choose the Call of Duty 2 folder", WindowId? owner = null)
     {
-        var picker = new FolderPicker(AppWindow.Id) { Title = title };
+        var picker = new FolderPicker(owner ?? AppWindow.Id) { Title = title };
         return (await picker.PickSingleFolderAsync())?.Path;
     }
 
@@ -626,7 +628,7 @@ public sealed partial class MainWindow : Window
                 ScheduleActivation();
                 RefreshTaskbarJumpList();
             }
-            if (closingHomeSheet)
+            if (!flushedForClose && !windowsSessionEnding && closingHomeSheet)
                 await ResumeHomeShortcutAsync();
         }
     }

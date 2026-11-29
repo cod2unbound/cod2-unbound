@@ -39,7 +39,7 @@ public sealed partial class SettingsWindow : Window
         SettingsRoot.ActualThemeChanged += (_, _) => UpdateCaption();
         SettingsRoot.RequestedTheme = theme;
         UpdateCaption();
-        Page = new SettingsPage(shell, session, pane);
+        Page = new SettingsPage(shell, session, AppWindow.Id, pane);
         Page.PaneChanged += OnPaneChanged;
         Page.ContentResized += FitToPane;
         SettingsFrame.Content = Page;
@@ -51,9 +51,15 @@ public sealed partial class SettingsWindow : Window
             SettingsRoot.KeyboardAccelerators.Add(step);
         }
         var close = new KeyboardAccelerator { Key = VirtualKey.W, Modifiers = VirtualKeyModifiers.Control };
-        close.Invoked += (_, args) => { args.Handled = true; Close(); };
+        close.Invoked += (_, args) =>
+        {
+            args.Handled = true;
+            if (!MainWindow.KeepCloseModalOpen(this, DialogRoot))
+                Close();
+        };
         SettingsRoot.KeyboardAccelerators.Add(close);
         SettingsRoot.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;
+        AppWindow.Closing += (_, args) => args.Cancel = MainWindow.KeepCloseModalOpen(this, DialogRoot);
         Activated += (_, args) =>
         {
             IsInFront = args.WindowActivationState != WindowActivationState.Deactivated;

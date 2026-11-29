@@ -43,7 +43,7 @@ public sealed partial class SettingsPage
 
         var release = Action("Release Notes", () => OpenAsync("https://github.com/cod2unbound/cod2-unbound/releases"));
         var website = Action("Website", () => OpenAsync("https://github.com/cod2unbound/cod2-unbound"));
-        var report = Action("Report a Problem…", ReportProblemFromShellAsync);
+        var report = Action("Report a Problem…", () => shell.ShowProblemReportAsync(XamlRoot));
         var acknowledgements = Action("Acknowledgements", ShowAcknowledgementsAsync);
         foreach (var (button, icon) in new[] { (release, Fluent("Document", 16)), (website, SystemIcon("SystemGlobe", 16)),
             (report, SystemIcon("SystemBug", 16)), (acknowledgements, Fluent("People", 16)) })

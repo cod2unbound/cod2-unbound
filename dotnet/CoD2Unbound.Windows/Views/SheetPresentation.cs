@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -12,7 +13,12 @@ internal static class SheetPresentation
 {
     internal enum Tone { Accent, Negative, Positive }
 
-    internal static global::Windows.Foundation.IAsyncOperation<ContentDialogResult> ShowSheetAsync(this ContentDialog dialog)
+    private static readonly ConditionalWeakTable<XamlRoot, ContentDialog> ActiveSheets = new();
+
+    internal static ContentDialog? ActiveSheet(XamlRoot? root) =>
+        root is not null && ActiveSheets.TryGetValue(root, out var dialog) ? dialog : null;
+
+    internal static async Task<ContentDialogResult> ShowSheetAsync(this ContentDialog dialog)
     {
         if (dialog.Content is FrameworkElement body &&
             dialog is ConnectDialog or KeyboardShortcutsDialog or ProblemReportDialog or ShareSetupDialog)
@@ -34,7 +40,17 @@ internal static class SheetPresentation
             dialog.Resources.Remove("ContentDialogSmokeFill");
             dialog.Resources.Remove("SystemControlPageBackgroundMediumAltMediumBrush");
         }
-        return dialog.ShowAsync();
+        var root = dialog.XamlRoot ?? throw new InvalidOperationException("Set the sheet's window before showing it.");
+        ActiveSheets.Add(root, dialog);
+        string kind = dialog.GetType().Name;
+        StartupTrace.Mark($"sheet showing kind={kind}");
+        try
+        {
+            var result = await dialog.ShowAsync();
+            StartupTrace.Mark($"sheet finished kind={kind} result={result}");
+            return result;
+        }
+        finally { ActiveSheets.Remove(root); }
     }
 
     internal static void FitSheetBody(this ContentDialog dialog, FrameworkElement body)
