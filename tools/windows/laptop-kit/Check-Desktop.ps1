@@ -170,9 +170,9 @@ function Get-KitForegroundOwner([IntPtr]$Window, [uint32]$LauncherId = 0) {
     if (!$owner) { return 'no foreground window' }
     if ($owner -eq $LauncherId) { return 'our launcher' }
     if ($owner -eq $PID) { return 'the kit' }
-    $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
-    if ($process -and $process.ProcessName -in 'explorer','ShellExperienceHost','ShellHost','StartMenuExperienceHost',
-            'SearchHost','SearchApp','TextInputHost','ApplicationFrameHost','PickerHost') { return 'the Windows shell' }
+    $shell = Get-Process -Name 'explorer','ShellExperienceHost','ShellHost','StartMenuExperienceHost',
+        'SearchHost','SearchApp','TextInputHost','ApplicationFrameHost','PickerHost' -ErrorAction SilentlyContinue
+    if ($owner -in $shell.Id) { return 'the Windows shell' }
     return 'another program'
 }
 
@@ -185,8 +185,8 @@ function Save-KitForegroundTimeout([string]$Reason, [uint32]$LauncherId = 0) {
 function Focus-KitWindow([IntPtr]$Window) {
     Wait-KitCondition { [KitDesktop]::TryFocus($Window) } 8 'the test window to take focus' -OnTimeout {
         $owner = [KitDesktop]::WindowPid($Window)
-        $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
-        $launcherId = if ($process -and $process.ProcessName -eq 'CoD2Unbound.Windows') { $owner } else { 0 }
+        $launchers = Get-Process -Name 'CoD2Unbound.Windows' -ErrorAction SilentlyContinue
+        $launcherId = if ($owner -in $launchers.Id) { $owner } else { 0 }
         Save-KitForegroundTimeout 'Test window focus' $launcherId
     } | Out-Null
 }
