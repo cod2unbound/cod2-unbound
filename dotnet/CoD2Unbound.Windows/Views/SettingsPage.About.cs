@@ -138,6 +138,11 @@ public sealed partial class SettingsPage
             dialog.SecondaryButtonText = "Copy all";
         };
         dialog.Content = content;
+        dialog.Opened += (_, _) =>
+        {
+            if (list.Children.FirstOrDefault() is Button first)
+                first.Focus(FocusState.Keyboard);
+        };
         await dialog.ShowSheetAsync();
 
         void ShowLicence(WindowsNotice notice, Button entry)
