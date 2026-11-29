@@ -1,7 +1,8 @@
 {
   "game_names": [
     "\\.iwd$",
-    "^(?:cod2(?:mp|sp)(?:_s)?\\.exe|cod2(?:mp|sp)(?: \\(intel\\))?|mss32\\.dll|gfx_d3d(?:_mp)?_x86_s\\.dll|pb(?:ag|ags|cl|cls|sv)\\.dll|codkey(?:\\.txt)?|cdkey(?:\\.txt)?)$"
+    "^(?:cod2(?:mp|sp)(?:_s)?\\.exe|cod2(?:mp|sp)(?: \\(intel\\))?|mss32\\.dll|gfx_d3d(?:_mp)?_x86_s\\.dll|pb(?:ag|ags|cl|cls|sv)\\.dll|codkey(?:\\.txt)?|cdkey(?:\\.txt)?)$",
+    "^call of duty 2(?: multiplayer)?(?:\\.exe)?$"
   ],
   "environment_files": [
     "^\\.env(?:\\.|$)",
@@ -75,7 +76,8 @@
     "f3e3259568e390d708823e34482541d8c028cfebf7d10cf2e4adc4309e87c083": "pbags.dll",
     "62b220f6403c4a60f65856592a097e1a8a25512deb0a7a930006ed559cec7e65": "pbcls.dll",
     "7958c56df879ddadd98fae442b527bdebf3997836f467e16b4f2b7b7b06882a0": "pbsv.dll",
-    "8f482e647b250babe098c6e3deb10129f9a935d013e852c99689cf8dff0d12cc": "CoD2MP_s.exe (retail 1.3)"
+    "8f482e647b250babe098c6e3deb10129f9a935d013e852c99689cf8dff0d12cc": "CoD2MP_s.exe (retail 1.3)",
+    "a6aa70d4e2b0bf5f388b0653752847bddac95398ee0d860e757ec79e466f5d1b": "Call of Duty 2 Multiplayer (Mac)"
   },
   "non_key_sha256": {
     "bouncycastle.cryptography.dll": [

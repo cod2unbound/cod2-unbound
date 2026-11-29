@@ -30,6 +30,7 @@ class ReleaseContentTests(unittest.TestCase):
         for name, contents, rule, options in (
             ("DATA/renamed.iwd", b"archive", "game-file", ()),
             ("CoD2MP_s.exe", b"binary", "game-file", ()),
+            ("Call of Duty 2 Multiplayer", b"binary", "game-file", ()),
             ("secret.cfg", b"set key ABCD-EFGH-IJKL-MNOP-1234", "cd-key", ()),
             ("secret.txt", "AB12CD34EF56GH78ABCD".encode("utf-16le"), "cd-key", ()),
             ("log.txt", b"prefix /Users/Example/data/file", "personal-path", ()),
