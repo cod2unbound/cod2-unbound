@@ -63,6 +63,9 @@ try {
                         Write-Output 'Release list'
                         Send-Bytes ([Text.Encoding]::UTF8.GetBytes($release))
                     }
+                    '/approval-config.cfg' {
+                        Send-Bytes ([Text.Encoding]::ASCII.GetBytes('seta sensitivity "4.125"' + "`r`n"))
+                    }
                     $sums { Write-Output 'Installer checksum'; Send-Bytes $checksum }
                     $asset {
                         if ($NoticeVersion -and !$DownloadGate) { Send-Header 404 0; continue }

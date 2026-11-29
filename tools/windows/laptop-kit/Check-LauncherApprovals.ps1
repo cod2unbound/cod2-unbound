@@ -14,26 +14,24 @@ function Open-KitExpertText([IntPtr]$Window) {
     } 8 'the Expert text editor'
 }
 
-function Select-KitApprovalFile([IntPtr]$Owner, [string]$Path) {
-    $picker = Wait-KitCondition {
+function Select-KitApprovalExport([IntPtr]$Owner, [string]$Destination) {
+    $root = Wait-KitCondition {
         $front = [KitDesktop]::GetForegroundWindow()
-        if ([KitDesktop]::IsOwnedWindow($front,$Owner) -and ![KitDesktop]::SecurityPrompt()) { $front }
+        if ([KitDesktop]::IsOwnedWindow($front,$Owner) -and ![KitDesktop]::SecurityPrompt()) {
+            $candidate = [Windows.Automation.AutomationElement]::FromHandle($front)
+            if ((Find-KitControl $candidate '1') -and (Find-KitControl $candidate '2')) { $candidate }
+        }
     } 8 'the native file picker owned by the launcher'
-    $root = [Windows.Automation.AutomationElement]::FromHandle($picker)
-    $name = Wait-KitCondition {
-        Get-KitControls $root '1148' -AllowOffscreen | Where-Object {
-            $_.Current.ControlType -eq [Windows.Automation.ControlType]::Edit
-        } | Select-Object -First 1
-    } 8 'the file name field'
-    if ([KitDesktop]::GetForegroundWindow() -ne $picker) { throw 'The file picker lost foreground.' }
-    $name.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($Path)
-    Invoke-KitControl $root '1'
-    Wait-KitCondition { [KitDesktop]::GetForegroundWindow() -eq $Owner } 8 'the file picker to finish' | Out-Null
+    $picker = Open-KitPickerFolder $root $Destination
+    $pickerProcess = [KitDesktop]::WindowPid($picker)
+    Confirm-KitPicker $root @('Save')
+    Wait-KitCondition { $picker -notin [KitDesktop]::VisibleProcessWindows($pickerProcess) } 8 'the file picker to close' | Out-Null
 }
 
 function Open-KitHostingRoomMenu([IntPtr]$Window, [string]$Name) {
     $row = Wait-KitCondition {
-        if (Find-KitHostedServer $Name) {
+        if ((Find-KitHostedServer $Name) -and
+            !(Find-KitControl $Window 'Save server' -Name -AllowOffscreen)) {
             Get-KitControls $Window $Name -Name | Where-Object {
                 $_.Current.ControlType -eq [Windows.Automation.ControlType]::ListItem
             } | Select-Object -First 1
@@ -46,7 +44,7 @@ function Open-KitHostingRoomMenu([IntPtr]$Window, [string]$Name) {
     [KitDesktop]::Chord(16,121)
 }
 
-function Invoke-KitHeldApprovals {
+function Invoke-KitHeldApprovals([string[]]$Cases) {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
@@ -55,6 +53,7 @@ function Invoke-KitHeldApprovals {
     $failures = @()
     foreach ($case in 'new','rename','delete','apply-text','discard-text','import','export','share',
             'reset','hosting-save','hosting-delete','hosting-export','servers-clear','servers-favorite') {
+        if ($Cases -and $case -notin $Cases) { continue }
         $folder = New-Folder (Join-Path $Private $case)
         $evidence = New-Folder (Join-Path $Results $case)
         $LauncherHome = New-KitLauncherTestHome $source $folder
@@ -72,10 +71,16 @@ function Invoke-KitHeldApprovals {
         if ($case -eq 'delete') {
             $extra = Join-Path (Split-Path $profile) 'approval'
             Copy-Item -LiteralPath $profile -Destination $extra -Recurse
-            [IO.File]::WriteAllText((Join-Path $extra 'studio.json'),
-                '{"displayName":"Approval Kit","origin":{"kind":"created"},"schemaVersion":1}')
         }
-        $run = $feed = $null
+        if ($case -eq 'share') {
+            # Give the share cleaner enough valid, non-default lines to enable submission.
+            @('unbindall', 'bind TAB "+scores"', 'bind SPACE "+gostand"', 'bind w "+forward"',
+                'bind s "+back"', 'bind MOUSE1 "+attack"', 'seta cl_maxpackets "100"',
+                'seta r_gamma "1.4"', 'seta r_picmip "2"', 'seta rate "25000"',
+                'seta sensitivity "2.6"', 'seta snaps "30"') |
+                Set-Content -LiteralPath $config -Encoding ASCII
+        }
+        $run = $feed = $configFeed = $null
         try {
             $feed = Start-KitCloseFeed $folder $evidence $setup 'NoticeGate'
             $environment = Get-KitLauncherSettings
@@ -85,7 +90,12 @@ function Invoke-KitHeldApprovals {
             Wait-KitHome $window
             Focus-KitPictureWindow $window $run.Process.Id
             # Use the Jump to command, whose manual check also used to occupy the shell.
-            (Open-KitJump $window 'check for updates' ('Check for Updates' + [char]0x2026)).Invoke()
+            [KitDesktop]::Chord(17,75)
+            Set-KitEdit $window 'JumpBox' 'check for updates'
+            $command = Wait-KitCondition {
+                Find-KitControl $window 'JumpCommandCheckUpdates'
+            } 12 'the Check for Updates Jump command'
+            Invoke-KitControl $command ('Check for Updates' + [char]0x2026) -Name
             $owner = Wait-KitCondition {
                 foreach ($candidate in [KitDesktop]::VisibleProcessWindows($run.Process.Id)) {
                     if ($candidate -ne $window -and (Find-KitControl $candidate 'Panes')) { return $candidate }
@@ -120,7 +130,9 @@ function Invoke-KitHeldApprovals {
                     [KitDesktop]::Tap(113)
                     Set-KitEdit $window 'Loadout name' 'Approval Renamed' -Name
                     Invoke-KitControl $window 'Rename' -Name
-                    $witness = { [IO.File]::ReadAllText((Join-Path $profile 'studio.json')) -match 'Approval Renamed' }
+                    $metadata = Join-Path $profile 'studio.json'
+                    $witness = { [IO.File]::Exists($metadata) -and
+                        [IO.File]::ReadAllText($metadata) -match 'Approval Renamed' }
                 }
                 'delete' {
                     Invoke-KitControl $window 'ConfigsLoadout-approval'
@@ -150,10 +162,12 @@ function Invoke-KitHeldApprovals {
                     }
                 }
                 'import' {
-                    $inputFile = Join-Path $folder 'approval-import.cfg'
-                    [IO.File]::WriteAllText($inputFile, 'seta sensitivity "4.125"' + "`r`n")
-                    [KitDesktop]::Chord(17,79)
-                    Select-KitApprovalFile $window $inputFile
+                    # The update listener is holding a response. Serve the config from a separate loopback listener.
+                    $configFeed = Start-KitCloseFeed (New-Folder (Join-Path $folder 'config-server')) (New-Folder (Join-Path $evidence 'config-server')) $setup 'NoticeGate'
+                    Invoke-KitControl $window 'Add a config' -Name
+                    Invoke-KitControl $window ('From a Link or GitHub' + [char]0x2026) -Name
+                    Set-KitEdit $window 'Config link' ($configFeed.Origin + 'approval-config.cfg') -Name
+                    Invoke-KitControl $window 'Review' -Name
                     $primary = Wait-KitCondition {
                         foreach ($item in Get-KitControls $window 'PrimaryButton') {
                             if ($item.Current.Name -like 'Apply *') { $item }
@@ -166,9 +180,10 @@ function Invoke-KitHeldApprovals {
                     }
                 }
                 'export' {
-                    $destination = Join-Path $folder 'approval-export.cfg'
+                    $exportFolder = New-Folder (Join-Path $folder 'export')
+                    $destination = Join-Path $exportFolder 'config_mp.cfg'
                     [KitDesktop]::Chord(17,16,69)
-                    Select-KitApprovalFile $window $destination
+                    Select-KitApprovalExport $window $exportFolder
                     $witness = { Test-Path -LiteralPath $destination -PathType Leaf }
                 }
                 'share' {
@@ -238,9 +253,13 @@ function Invoke-KitHeldApprovals {
             "$case passed before the update response was released." | Set-Content -LiteralPath (Join-Path $evidence 'result.txt')
         } catch {
             $failures += "${case}: $($_.Exception.Message)"
+            $_.Exception.Message | Set-Content -LiteralPath (Join-Path $evidence 'error.txt')
         } finally {
             try { if ($run) { Stop-KitLauncher $run $evidence } }
-            finally { if ($feed) { Stop-KitCloseFeed $feed } }
+            finally {
+                try { if ($configFeed) { Stop-KitCloseFeed $configFeed } }
+                finally { if ($feed) { Stop-KitCloseFeed $feed } }
+            }
         }
     }
     if ($failures.Count) { throw ($failures -join ' ') }

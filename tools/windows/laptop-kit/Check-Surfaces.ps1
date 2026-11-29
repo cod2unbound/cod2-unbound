@@ -534,7 +534,7 @@ function Save-KitHostingExportPeers($Root, [string]$Route, [string]$Kind) {
         Add-Content -LiteralPath (Join-Path $Results 'hosting-export-peers.txt') -Encoding UTF8
 }
 
-function Select-KitExportFolder($Picker, [string]$Destination) {
+function Open-KitPickerFolder($Picker, [string]$Destination) {
     $window = [IntPtr]$Picker.Current.NativeWindowHandle
     if ($window -eq [IntPtr]::Zero -or [KitDesktop]::GetForegroundWindow() -ne $window) {
         throw 'The launcher folder picker is no longer in front.'
@@ -553,19 +553,31 @@ function Select-KitExportFolder($Picker, [string]$Destination) {
         if ([KitDesktop]::GetForegroundWindow() -ne $window) { throw 'The folder picker lost foreground.' }
         Find-KitControl $Picker $marker -Name
     } 10 'the folder picker to show the marker in the private destination' | Out-Null
+    $window
+}
+
+function Select-KitExportFolder($Picker, [string]$Destination) {
+    Open-KitPickerFolder $Picker $Destination | Out-Null
     'The folder picker displayed the private destination marker.' |
         Add-Content -LiteralPath (Join-Path $Results 'hosting-export-peers.txt') -Encoding UTF8
+    Confirm-KitPicker $Picker @('Select Folder','Open') (Join-Path $Results 'hosting-export-peers.txt')
+}
+
+function Confirm-KitPicker($Picker, [string[]]$Names, [string]$Receipt) {
+    $window = [IntPtr]$Picker.Current.NativeWindowHandle
     $commit = Wait-KitCondition {
         $button = Find-KitControl $Picker '1'
         if ($button -and -not $button.Current.BoundingRectangle.IsEmpty) { return $button }
-        foreach ($name in 'Select Folder', 'Open') {
+        foreach ($name in $Names) {
             $button = Find-KitControl $Picker $name -Name
             if ($button -and -not $button.Current.BoundingRectangle.IsEmpty) { return $button }
         }
     } 10 'the folder picker to expose its selection button'
     if ([KitDesktop]::GetForegroundWindow() -ne $window) { throw 'The folder picker lost foreground.' }
-    "picker commit=$($commit.Current.ControlType.ProgrammaticName)/$($commit.Current.AutomationId)" |
-        Add-Content -LiteralPath (Join-Path $Results 'hosting-export-peers.txt') -Encoding UTF8
+    if ($Receipt) {
+        "picker commit=$($commit.Current.ControlType.ProgrammaticName)/$($commit.Current.AutomationId)" |
+            Add-Content -LiteralPath $Receipt -Encoding UTF8
+    }
     $action = $null
     if ($commit.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$action)) {
         $action.Invoke()
