@@ -6,7 +6,10 @@ if [[ $# != 4 ]]; then
     exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
-data=$(cd "$1" && pwd)
+data="$1"
+. "$root/tools/game-data.sh"
+require_game_archives "$data/main"
+data=$(cd "$data" && pwd)
 retail=$(cd "$2" && pwd)
 matrix=${COD2_WINDOWS_OUTPUT:-$root/output/r05/builds}/matrix
 if [[ ! -f "$matrix/ded64-original/cod2_win32_ded.exe" ]]; then

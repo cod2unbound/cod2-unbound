@@ -14,7 +14,7 @@ function Stop-KitIfMissing([string]$Path, [string]$Reason) {
 }
 
 function Stop-KitIfNoGame {
-    if (-not $GamePath) { throw [NotSupportedException]::new('A game folder is required. Give its path with -GamePath.') }
+    if (-not $GamePath) { throw [NotSupportedException]::new('OWED: SKIP: no game data. Give its path with -GamePath.') }
 }
 
 function Save-KitFirewall([string]$Label) {
@@ -190,7 +190,8 @@ $Steps = @(
         }
         Invoke-TestKey 'absent'
         try {
-            if ($GamePath) { Invoke-KitEmptySlotClients }
+            Stop-KitIfNoGame
+            Invoke-KitEmptySlotClients
         } finally {
             Invoke-TestKey 'seed'
             Invoke-TestKey 'verify'

@@ -9,7 +9,10 @@ fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 package=$(cd "$1" && pwd)
 previous=$(cd "$(dirname "$2")" && pwd)
-data=$(cd "${3:-$HOME/Games/CoD2}" && pwd)
+data="${3:-$HOME/Games/CoD2}"
+. "$root/tools/game-data.sh"
+require_game_archives "$data/main"
+data=$(cd "$data" && pwd)
 : "${COD2_WINDOWS_PACKAGE_IMAGE:?Specify the package build image by ID}"
 [[ $COD2_WINDOWS_PACKAGE_IMAGE =~ ^sha256:[0-9a-f]{64}$ ]]
 output="${COD2_WINDOWS_RELEASE_OUTPUT:-$root/output/r05/package}"

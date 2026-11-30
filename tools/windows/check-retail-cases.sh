@@ -6,7 +6,10 @@ if [[ $# -lt 2 || $# -gt 3 ]]; then
     exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
-data=$(cd "$1" && pwd)
+data="$1"
+. "$root/tools/game-data.sh"
+require_game_archives "$data/main"
+data=$(cd "$data" && pwd)
 retail=$(cd "$2" && pwd)
 only=${3:-}
 fixture="$root/tools/windows/fixtures/retail-extra"

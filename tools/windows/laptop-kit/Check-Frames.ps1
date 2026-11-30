@@ -38,7 +38,12 @@ function Save-KitFrameTrace($Trace, [string]$Evidence, [string]$Log, [string]$La
         $analyser = Join-Path $Kit 'frame-times.py'
         $message = & $python -I -X utf8 $analyser $Trace.Path --source engine --cap $Trace.Cap `
             --qpc-start $Trace.Start --qpc-end $Trace.End --receipt --adapter "$adapter" 2>&1
-        if ($LASTEXITCODE -ne 0) { throw ($message -join ' ') }
+        $exitCode = $LASTEXITCODE
+        if ($exitCode -eq 77 -and @($message) -ccontains 'SKIP: no game data') {
+            $script:KitPythonOwed = 'OWED: Python analysis (SKIP: no game data)'
+        } elseif ($exitCode -ne 0) {
+            throw "Python analysis exited ${exitCode}: $($message -join ' ')"
+        }
         $message
     } catch {
         "Frame times unavailable ($($_.Exception.Message))"

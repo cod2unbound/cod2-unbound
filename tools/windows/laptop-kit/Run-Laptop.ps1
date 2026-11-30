@@ -90,6 +90,7 @@ function Invoke-LaptopStep($Step, [string]$Reply) {
     $script:KitAttentionTimedOut = $false
     $script:KitExternalLookup = $null
     $script:KitFrameLines = @()
+    $script:KitPythonOwed = $null
     $env:COD2_FRAME_TRACE_FILE = $null
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $computerLoad = $null
@@ -148,7 +149,11 @@ function Invoke-LaptopStep($Step, [string]$Reply) {
         & $Step.Action $Step | Out-Null
         if ($script:KitExternalLookup) { throw "External engine lookup: $script:KitExternalLookup" }
         $detail = if ($Step.Id -eq 'preflight' -and $computerLoad.Busy) { $busyMessage } else { '' }
-        Save-KitReceipt $Step 'PASS' $detail ([int]$watch.Elapsed.TotalSeconds) $computerLoad
+        if ($script:KitPythonOwed) {
+            Save-KitReceipt $Step 'SKIP' $script:KitPythonOwed ([int]$watch.Elapsed.TotalSeconds) $computerLoad
+        } else {
+            Save-KitReceipt $Step 'PASS' $detail ([int]$watch.Elapsed.TotalSeconds) $computerLoad
+        }
     } catch {
         $status = if ($_.Exception -is [NotSupportedException]) { 'SKIP' } else { 'FAIL' }
         $detail = $_.Exception.Message

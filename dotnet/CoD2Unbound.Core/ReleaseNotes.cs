@@ -103,7 +103,31 @@ public static partial class ReleaseNotes
     public static string Version(string tag) => Prefix(TrimHorizontal(tag).TrimStart('v', 'V'), 32);
 
     public static bool IsNewer(string candidate, string current) =>
-        CultureInfo.InvariantCulture.CompareInfo.Compare(candidate, current, CompareOptions.NumericOrdering) > 0;
+        OrderedVersion(candidate) is { } offered && OrderedVersion(current) is { } installed &&
+        (offered.Release > installed.Release || (offered.Release == installed.Release && offered.Commits > installed.Commits));
+
+    internal static Version? ParseReleaseVersion(string value) =>
+        System.Version.TryParse(value, out var version) &&
+        version is { Revision: -1, Major: <= 65535, Minor: <= 65535, Build: >= 0 and <= 65535 } &&
+        version.ToString(3) == value ? version : null;
+
+    internal static (Version Release, int Commits)? OrderedVersion(string value)
+    {
+        int separator = value.IndexOf('+');
+        if (separator < 0)
+            return ParseReleaseVersion(value) is { } release ? (release, 0) : null;
+        if (ParseReleaseVersion(value[..separator]) is not { } baseRelease)
+            return null;
+        string suffix = value[(separator + 1)..];
+        if (suffix == "unknown")
+            return (baseRelease, 0);
+        var match = DevelopmentSuffix().Match(suffix);
+        return match.Success && int.TryParse(match.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int commits)
+            ? (baseRelease, commits) : null;
+    }
+
+    [GeneratedRegex(@"\A([1-9][0-9]*)\.g[0-9a-f]{8,40}\z", RegexOptions.CultureInvariant)]
+    internal static partial Regex DevelopmentSuffix();
 
     public static string Summary(string body, int length = 160)
     {

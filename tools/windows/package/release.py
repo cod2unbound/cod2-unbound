@@ -12,6 +12,10 @@ import sys
 import zipfile
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from release_components import report_components
+
+
 ROOT = Path("/src")
 OUT = Path("/out")
 WINDOWS = ROOT / "tools/windows"
@@ -100,6 +104,7 @@ def stage_launcher(bundle, tree, work):
             raise ValueError(f"{launcher}: expected an x64 PE")
     print(f"Staged launcher from {revision.decode().strip()} (ZIP SHA-256 {sha256(bundle)})",
           flush=True)
+    return {f"launcher/{name}" for name in hashes if name != "SOURCE_REVISION"}
 
 
 def check_release_content(*paths, fixture=False, require_publisher=False, inno_wrapper=False):
@@ -202,8 +207,9 @@ def build_engine(edition, is_client, tree, work, version, company, jobs):
 
 def stage(tree, work, version, company, jobs, launcher=None):
     work.mkdir(parents=True)
-    if launcher is not None:
-        stage_launcher(launcher, tree, work)
+    expected = stage_launcher(launcher, tree, work) if launcher is not None else set()
+    expected.update(f"{edition}/{exe}" for edition in EDITION_NAMES for exe in EXE_NAMES)
+    expected.update(("RELEASE_VERSION", "SHA256SUMS", "server.cfg", "README-server.txt", "THIRD-PARTY.txt"))
     for edition in EDITION_NAMES:
         (tree / edition).mkdir(parents=True)
         for is_client in (True, False):
@@ -212,6 +218,7 @@ def stage(tree, work, version, company, jobs, launcher=None):
     (tree / "RELEASE_VERSION").write_text(f"{version}\n")
     for name in ("LICENSE", "NOTICE.md", "CREDITS.md"):
         shutil.copyfile(ROOT / name, tree / name)
+        expected.add(name)
     shutil.copyfile(ROOT / "scripts/server/server.cfg", tree / "server.cfg")
     shutil.copyfile(WINDOWS / "package/README-server.txt", tree / "README-server.txt")
     shutil.copyfile(WINDOWS / "package/THIRD-PARTY.txt", tree / "THIRD-PARTY.txt")
@@ -225,11 +232,13 @@ def stage(tree, work, version, company, jobs, launcher=None):
         "zlib.txt": Path("/usr/share/doc/libz-mingw-w64-dev/copyright"),
     }.items():
         shutil.copyfile(source, licenses / name)
+        expected.add(f"licenses/{name}")
     write_checksums(tree, files(tree))
     epoch = int(os.environ["SOURCE_DATE_EPOCH"])
     for path in [tree, *tree.rglob("*")]:
         path.chmod(0o755 if path.is_dir() else 0o644)
         os.utime(path, (epoch, epoch))
+    return expected
 
 
 def server_zip(tree, archive):
@@ -272,12 +281,13 @@ def main(mode):
     fixture = mode == "test" and has_fixture_identity(launcher)
     if launcher.is_file():
         check_release_content(launcher, fixture=fixture, require_publisher=mode == "azure")
-    stage(tree, work, version, company, jobs, launcher if launcher.is_file() else None)
+    expected = stage(tree, work, version, company, jobs, launcher if launcher.is_file() else None)
     if mode != "layout":
         from package_installer import release
-        release(mode, tree, work, version, company, fixture=fixture)
+        release(mode, tree, work, version, company, expected, fixture=fixture)
     else:
         check_release_content(tree)
+        report_components(tree, expected)
 
 
 if __name__ == "__main__":

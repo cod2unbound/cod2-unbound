@@ -1,9 +1,6 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
-
 namespace CoD2Unbound.Core;
 
-public static partial class WindowsReleaseAssets
+public static class WindowsReleaseAssets
 {
     private const string Project = "https://github.com/cod2unbound/cod2-unbound/releases";
     public const int ChecksumsLimit = 64 * 1024;
@@ -13,33 +10,11 @@ public static partial class WindowsReleaseAssets
     public static Uri NotesPage(string version) => ParseVersion(version) is null ? ReleasesPage : new($"{Project}/tag/v{version}");
     public static readonly Uri Feed = new("https://api.github.com/repos/cod2unbound/cod2-unbound/releases?per_page=10");
 
-    public static Version? ParseVersion(string value) =>
-        Version.TryParse(value, out var version) && version is { Revision: -1, Major: <= 65535, Minor: <= 65535, Build: >= 0 and <= 65535 } &&
-        version.ToString(3) == value ? version : null;
+    public static Version? ParseVersion(string value) => ReleaseNotes.ParseReleaseVersion(value);
 
-    public static bool IsNewer(string candidate, string current) =>
-        OrderedVersion(candidate) is { } offered && OrderedVersion(current) is { } installed &&
-        (offered.Release > installed.Release || (offered.Release == installed.Release && offered.Commits > installed.Commits));
+    public static bool IsNewer(string candidate, string current) => ReleaseNotes.IsNewer(candidate, current);
 
-    internal static string? ReportVersion(string value) => OrderedVersion(value) is not null ? value : null;
-
-    private static (Version Release, int Commits)? OrderedVersion(string value)
-    {
-        int separator = value.IndexOf('+');
-        if (separator < 0)
-            return ParseVersion(value) is { } release ? (release, 0) : null;
-        if (ParseVersion(value[..separator]) is not { } baseRelease)
-            return null;
-        string suffix = value[(separator + 1)..];
-        if (suffix == "unknown")
-            return (baseRelease, 0);
-        var match = DevelopmentSuffix().Match(suffix);
-        return match.Success && int.TryParse(match.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int commits)
-            ? (baseRelease, commits) : null;
-    }
-
-    [GeneratedRegex(@"\A([1-9][0-9]*)\.g[0-9a-f]{8,40}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex DevelopmentSuffix();
+    internal static string? ReportVersion(string value) => ReleaseNotes.OrderedVersion(value) is not null ? value : null;
 
     public static bool IsLoopbackOrigin(Uri? origin) => origin is
         { IsAbsoluteUri: true, Scheme: "http" or "https", Host: "127.0.0.1", UserInfo.Length: 0, AbsolutePath: "/", Query.Length: 0, Fragment.Length: 0 };

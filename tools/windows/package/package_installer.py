@@ -9,7 +9,7 @@ import tempfile
 
 from catalog import make_catalog
 from release import (LAUNCHER_CATALOG, WINDOWS, binary_files, check_pe, check_release_content, check_version, files,
-                     server_zip, sha256, write_checksums)
+                     report_components, server_zip, sha256, write_checksums)
 from signing import Signer, azure_options, test_authority
 
 
@@ -110,7 +110,7 @@ def compile_setup(tree, artifacts, work, version, company, signer, *, fixture=Fa
     signer.sign([installer])
 
 
-def release(mode, tree, work, version, company, *, fixture=False):
+def release(mode, tree, work, version, company, expected, *, fixture=False):
     # Inno embeds the staged files in a compressed executable. Scan the
     # exact source tree for those entries before it is signed and compiled.
     check_release_content(tree, fixture=fixture, require_publisher=mode == "azure")
@@ -134,6 +134,7 @@ def release(mode, tree, work, version, company, *, fixture=False):
         write_checksums(signed_tree, [p for p in files(signed_tree) if p.name != "SHA256SUMS"])
         artifacts = work.parent / "artifacts"
         artifacts.mkdir()
+        report_components(signed_tree, expected | {LAUNCHER_CATALOG})
         compile_setup(signed_tree, artifacts, work, version, company, signer, fixture=fixture)
         archive = artifacts / f"CoD2-Unbound-{version}-windows-x64-server.zip"
         server_zip(signed_tree, archive)

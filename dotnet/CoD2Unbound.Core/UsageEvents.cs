@@ -227,7 +227,17 @@ public sealed record UsageEvent(UsageKind Kind, int Choice = 0, int Other = 0, i
 
     public static string? Version(string? value)
     {
-        if (value is null || value.Length > 18)
+        if (value is null)
+            return null;
+        int separator = value.IndexOf('+');
+        if (separator >= 0)
+        {
+            string suffix = value[(separator + 1)..];
+            if (suffix != "unknown" && !ReleaseNotes.DevelopmentSuffix().IsMatch(suffix))
+                return null;
+            value = value[..separator];
+        }
+        if (value.Length > 18)
             return null;
         var parts = (value.StartsWith('v') ? value[1..] : value).Split('.');
         if (parts.Length != 3 || parts.Any(part => part.Length is < 1 or > 5 || !part.All(char.IsAsciiDigit) ||
