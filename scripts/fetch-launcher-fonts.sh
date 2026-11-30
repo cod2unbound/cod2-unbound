@@ -16,6 +16,11 @@ courierprime/CourierPrime-Regular.ttf|CourierPrime-Regular.ttf|72f793376f8e28416
 courierprime/CourierPrime-Bold.ttf|CourierPrime-Bold.ttf|ff1f38786c849d1c41fa8e447960abdb2bd75fdfb0cfcdeb524fad65a5af3638
 courierprime/OFL.txt|OFL-CourierPrime.txt|9a755af092b494944c99f471be6fddd19b006a448fefdc4717e4ee0aa09a97b0'
 
+if [ "${1:-}" = --list ]; then
+    printf '%s\n' "$manifest" | cut -d '|' -f 2
+    exit 0
+fi
+
 mkdir -p "$destination"
 status=0
 printf '%s\n' "$manifest" | while IFS='|' read -r path name digest; do

@@ -10,13 +10,16 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/datagen'))
+sys.path.insert(0, str(ROOT))
 from macho32 import MachO32
 from stabs import Database
+from tools.game_data import require_archives
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--data', type=Path, help='Optional owned install for menu caller inventory')
 args = parser.parse_args()
+archives = require_archives(args.data / 'main') if args.data else []
 reference = MachO32(args.binary)
 assert hashlib.sha256(reference.data).hexdigest() == '15efec53aa25a3bc686745edbb32ad4b565b9e82606e1cc5349c61753a708f12'
 
@@ -85,7 +88,7 @@ print('PASS Mac 1.3 ownerdraw dispatch, imports, constants and nested STABS fiel
 
 if args.data:
     callers = {33: [], 86: []}
-    for archive_path in sorted((args.data / 'main').glob('*.iwd')):
+    for archive_path in archives:
         with zipfile.ZipFile(archive_path) as archive:
             for name in archive.namelist():
                 if not name.lower().endswith('.menu'):

@@ -48,8 +48,20 @@ elif [[ ${2:-} == --server-refresh-test ]]; then
     sources+=("${views[@]}" "$root/tests/launcher/ServerRefreshTests.swift")
     swift_flags+=(-Onone -whole-module-optimization)
     name=LauncherServerRefreshTests
+elif [[ ${2:-} == --steam-download-test ]]; then
+    sources+=("${views[@]}" "$root/tests/launcher/SteamDownloadTests.swift" "$root/tests/launcher/SteamQRFixture.swift")
+    swift_flags+=(-Onone -whole-module-optimization -parse-as-library)
+    name=SteamDownloadTests
 else
     sources+=("${views[@]}" "$root/launcher/Main.swift")
+    version=$(/usr/bin/xcrun python3 -B "$root/tools/build-version.py")
+    /usr/bin/plutil -create xml1 "$out/LauncherInfo.plist"
+    /usr/bin/plutil -insert CFBundleShortVersionString -string "${version%%+*}" "$out/LauncherInfo.plist"
+    /usr/bin/plutil -insert CFBundleVersion -string 1 "$out/LauncherInfo.plist"
+    if [[ $version == *+* ]]; then
+        /usr/bin/plutil -insert CoD2BuildVersion -string "$version" "$out/LauncherInfo.plist"
+    fi
+    swift_flags+=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$out/LauncherInfo.plist")
 fi
 /usr/bin/xcrun swiftc -j 1 -swift-version 6 -strict-concurrency=complete -warnings-as-errors \
     -target arm64-apple-macos26 -sdk "$sdk" -O -import-objc-header "$root/launcher/NativeSetup.h" \

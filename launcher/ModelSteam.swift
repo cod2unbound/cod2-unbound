@@ -416,7 +416,9 @@ struct SteamWork {
                 self.attemptedDataPath = valid; self.dataPath = valid; self.dataError = ""
                 self.steam.phase = .done
                 self.recordUsage(.setupStepReached(.gameData, source: .steam))
-                if !NSApp.isActive { self.notifySteamDone() }
+                if let app = NSApp, !app.isActive {
+                    app.requestUserAttention(.informationalRequest)
+                }
             } else if ended {
                 let more = survey.missing.count - 1
                 let missing = survey.missing.first.map { first in
@@ -453,10 +455,6 @@ struct SteamWork {
         }
         return total
     }
-    private func notifySteamDone() {
-        NSApp.requestUserAttention(.informationalRequest)
-    }
-
     // MARK: Leaving
     /// The bar's Stop while downloading: the files stay, the sign-in goes.
     func stopSteam() {

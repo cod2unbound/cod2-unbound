@@ -5,7 +5,11 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -18,6 +22,9 @@ parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--seconds', type=float, default=600)
 parser.add_argument('--primary', choices=['enfield_mp', 'sten_mp'], default='sten_mp')
 args = parser.parse_args()
+if not args.binary.is_file() or not os.access(args.binary, os.X_OK):
+    parser.error('missing game executable')
+require_archives(Path.home() / 'Games/CoD2/main')
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=False)
 home = out / 'home'

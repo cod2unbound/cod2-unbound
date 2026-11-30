@@ -6,7 +6,11 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -22,6 +26,9 @@ p.add_argument('--mode', choices=['exclusive', 'borderless'], required=True)
 p.add_argument('--cycles', type=int, default=5)
 p.add_argument('--sleep-wake', action='store_true', help='briefly sleep the display, then request user activity')
 a = p.parse_args()
+if not a.app.is_dir():
+    p.error('missing private test app')
+require_archives(a.base / 'main')
 app, out = a.app.resolve(), a.output.expanduser().resolve()
 if out == ROOT or ROOT in out.parents:
     p.error('Game captures must stay outside the repository')

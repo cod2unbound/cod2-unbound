@@ -7,7 +7,11 @@ from pathlib import Path
 import re
 import signal
 import subprocess
+import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -21,6 +25,9 @@ p.add_argument('--base', type=Path, default=Path.home() / 'Games/CoD2')
 p.add_argument('--output', type=Path, required=True)
 p.add_argument('--port', type=int, default=29936)
 a = p.parse_args()
+if not os.access(a.binary, os.X_OK) or not a.binary.is_file():
+    p.error('missing game executable')
+require_archives(a.base / 'main')
 out = a.output.expanduser().resolve()
 if out == ROOT or ROOT in out.parents:
     p.error('Captures must stay outside the repository')

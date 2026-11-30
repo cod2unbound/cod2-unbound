@@ -19,6 +19,9 @@ import sys
 import tempfile
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
+
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source']
@@ -30,6 +33,7 @@ parser.add_argument('--test', action='append', choices=TESTS)
 parser.add_argument('--baseline', help='extract production code from this local git commit')
 parser.add_argument('--data', type=Path, help='licensed game folder (the parent of main/) for map and text checks')
 args = parser.parse_args()
+archives = require_archives(args.data / 'main') if args.data else []
 
 suffix = ''
 if args.baseline:
@@ -156,13 +160,15 @@ if selected('bsp'):
     with tempfile.TemporaryDirectory(prefix='cod2-hardening-maps-') as maps:
         count = 0
         if args.data:
-            for iwd in sorted((args.data / 'main').glob('*.iwd')):
+            for iwd in archives:
                 with zipfile.ZipFile(iwd) as archive:
                     for info in archive.infolist():
                         if info.filename.lower().endswith('.d3dbsp'):
                             target = Path(maps) / Path(info.filename).name
                             target.write_bytes(archive.read(info))
                             count += 1
+            if not count:
+                raise SystemExit('No BSP maps found in the supplied game archives')
             print(f'bsp: {count} maps from {args.data}')
         results.append(compile_and_run('bsp', '', ['src/PC/qcommon/com_bsp_load_obj.c'],
                                        sorted(str(p) for p in Path(maps).glob('*.d3dbsp'))))

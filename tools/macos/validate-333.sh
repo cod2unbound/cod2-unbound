@@ -7,6 +7,9 @@ cd "$repo"
 # shellcheck source=/dev/null
 . "$repo/tools/cod2x/standin_env.sh"
 out=${COD2_VALIDATE_OUT:-"$repo/output/validate-333-$(date -u +%Y%m%dT%H%M%SZ)-$$"}
+data=${COD2_DATA_DIR:-"$HOME/Games/CoD2"}
+. "$repo/tools/game-data.sh"
+require_game_archives "$data/main"
 if [[ -z ${COD2_BINARY:-} ]]; then
     cmake -S . -B build-macos-codx -DCOD2_X64=ON \
         -DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1 -DCMAKE_BUILD_TYPE=Release \
@@ -14,7 +17,6 @@ if [[ -z ${COD2_BINARY:-} ]]; then
     cmake --build build-macos-codx --target cod2_macos -j12
 fi
 binary=${COD2_BINARY:-"$repo/build-macos-codx/cod2_macos"}
-data=${COD2_DATA_DIR:-"$HOME/Games/CoD2"}
 demo_data=${COD2_DEMO_DATA:-"$HOME/Library/Application Support/CoD2-native-ws18/bench-data"}
 [[ -x $binary ]] || { echo "Missing Release CoD2x executable: $binary" >&2; exit 2; }
 command -v timeout >/dev/null || { echo 'timeout is required; no packages were installed' >&2; exit 2; }

@@ -12,6 +12,24 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 GATE = ROOT / "tools/release-content.py"
+sys.path.insert(0, str(ROOT / "tools"))
+from release_components import report_components
+
+
+class PackageComponentTests(unittest.TestCase):
+    def test_extra_and_missing_components_are_advisory(self):
+        from contextlib import redirect_stdout
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "launcher.exe").touch()
+            (root / "unplanned.dll").touch()
+            output = io.StringIO()
+            with redirect_stdout(output):
+                report_components(root, {"launcher.exe", "licenses/SDL2.txt"})
+            self.assertIn("1 unexpected, 1 missing", output.getvalue())
+            self.assertIn("Unexpected component: 'unplanned.dll'", output.getvalue())
+            self.assertIn("Missing component: 'licenses/SDL2.txt'", output.getvalue())
 
 
 class ReleaseContentTests(unittest.TestCase):

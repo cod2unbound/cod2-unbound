@@ -5,6 +5,33 @@ import SwiftUI
 // loadout's cleaned text for the menus, the sheet's states, and Stop Sharing. The views are in
 // ConfigShareView.swift; what is sent and how is in ConfigShare.swift.
 
+enum ConfigShareLoadoutStatus: Equatable {
+    case notShared, waiting, listed(ConfigDirectoryEntry), stopping
+
+    var subtitle: String? {
+        switch self {
+        case .notShared: nil
+        case .waiting: "Shared · waiting for review"
+        case .listed: "Shared · in Player Setups"
+        case .stopping: "Stopping sharing…"
+        }
+    }
+
+    var spokenStatus: String? {
+        switch self {
+        case .notShared: nil
+        case .waiting: "shared, waiting for review"
+        case .listed: "shared, in Player Setups"
+        case .stopping: "stopping sharing"
+        }
+    }
+
+    var isListed: Bool {
+        if case .listed = self { return true }
+        return false
+    }
+}
+
 /// One per launcher folder: the records file and each loadout's cleaned text, so the menus know at
 /// once whether a loadout has anything to share.
 @MainActor final class ConfigShareCenter: ObservableObject {
@@ -41,6 +68,15 @@ import SwiftUI
     }
 
     func record(_ loadout: String) -> ConfigShareRecord? { records.record(loadout) }
+    func loadoutStatus(_ loadout: String, snapshot: ConfigDirectorySnapshot?) -> ConfigShareLoadoutStatus {
+        if withdrawing.contains(loadout.lowercased()) { return .stopping }
+        guard let record = record(loadout) else { return .notShared }
+        guard let listing = snapshot?.index.entries.first(where: {
+            $0.sha256 == record.sha256 && $0.sourceURL.absoluteString == record.url.absoluteString
+        }) else { return .waiting }
+        return .listed(listing)
+    }
+
     func analysis(_ loadout: String) -> Analysis? { analyses[loadout.lowercased()] }
     var rememberedName: String { records.name ?? "" }
 
@@ -273,6 +309,14 @@ struct ConfigShareStart {
         guard let record = shareCenter.record(id) else { return }
         NSWorkspace.shared.open(record.url)
     }
+    /// Opens the catalogue entry that still matches this loadout's share record.
+    func openListedShare(_ id: String) {
+        guard canNavigate, case .listed(let entry) = shareCenter.loadoutStatus(id, snapshot: discover.snapshot) else { return }
+        if launcherWindow?.isVisible != true || settingsInFront { showMainWindow() }
+        navigate(to: .configs)
+        discover.landsOnHome = false
+        discover.open(.player(entry.id))
+    }
     /// Stop Sharing…: its alert, then the withdraw.
     func requestStopSharing(_ id: String) {
         guard let profile = studio.profiles.first(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }), shareCenter.record(id) != nil else { return }
@@ -313,6 +357,8 @@ struct ConfigShareStart {
             page = .configs; studio.level = .guided; studio.group = .frame
             try? shareCenter.remember(ConfigSharePreview.record, loadout: "Main")
             confirmation = stopSharingConfirmation(ConfigProfile(id: "Main", displayName: "Main", isActive: true))
+        case "configs-share-waiting", "configs-share-listed":
+            page = .configs; studio.level = .guided; studio.group = .frame
         case "configs-home-share", "discover-player-shared", "discover-player-shared-credit": page = .configs; discover.page = .home
         default: return false
         }

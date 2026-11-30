@@ -10,10 +10,11 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 # shellcheck source=/dev/null
 . "$repo/tools/cod2x/standin_env.sh"
 binary=${COD2_BINARY:-"$repo/output/build-macos/cod2_macos"}
+[[ -x $binary ]] || { echo "Missing executable: $binary" >&2; exit 2; }
+. "$repo/tools/game-data.sh"
+require_game_archives "$1/main"
 data=$(cd "$1" && pwd)
 shift
-[[ -x $binary ]] || { echo "Missing executable: $binary" >&2; exit 2; }
-compgen -G "$data/main/*.iwd" >/dev/null || { echo 'Expected GAME_DIRECTORY/main/*.iwd' >&2; exit 2; }
 run_dir=${COD2_RUN_DIR:-"$repo/output/macos-run-$(date -u +%Y%m%dT%H%M%SZ)-$$"}
 mkdir -p "$run_dir/home"
 run_dir=$(cd "$run_dir" && pwd)

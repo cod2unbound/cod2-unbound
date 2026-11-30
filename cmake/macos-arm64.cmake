@@ -239,6 +239,7 @@ if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
   add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/launcher/CoD2Launcher"
     COMMAND "${CMAKE_SOURCE_DIR}/scripts/build-launcher.sh" "${CMAKE_BINARY_DIR}/launcher"
     DEPENDS ${COD2_LAUNCHER_SOURCES} "${CMAKE_SOURCE_DIR}/scripts/build-launcher.sh"
+      "${CMAKE_SOURCE_DIR}/tools/build-version.py" "${CMAKE_SOURCE_DIR}/RELEASE_VERSION"
       "${CMAKE_SOURCE_DIR}/src/platform/cod2x_native_setup.h"
       "${CMAKE_SOURCE_DIR}/src/platform/cod2x_native_shaders.m"
       "${CMAKE_SOURCE_DIR}/src/PC/qcommon/cod2x_url.c"

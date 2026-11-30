@@ -96,6 +96,9 @@ enum MouseMath {
         return 360 / (yaw * sensitivity) / dpi * 2.54
     }
     static func label(_ value: Double?) -> String { value.map { String(format: "%.1f", $0) } ?? "—" }
+    static func turnLabel(_ distance: Double?) -> String {
+        distance.map { "\(label($0)) cm per full turn" } ?? "Distance unavailable"
+    }
 }
 
 enum StencilDate {
@@ -302,7 +305,22 @@ enum ReleaseNotes {
         String(tag.trimmingCharacters(in: .whitespaces).drop { $0 == "v" || $0 == "V" }.prefix(32))
     }
     static func isNewer(_ candidate: String, than current: String) -> Bool {
-        candidate.compare(current, options: .numeric) == .orderedDescending
+        guard let offered = orderedVersion(candidate), let installed = orderedVersion(current) else { return false }
+        if offered.release != installed.release {
+            return offered.release.lexicographicallyPrecedes(installed.release) == false
+        }
+        return offered.commits > installed.commits
+    }
+    private static func orderedVersion(_ version: String) -> (release: [Int], commits: Int)? {
+        let parts = version.split(separator: "+", omittingEmptySubsequences: false)
+        guard parts.count <= 2, let base = parts.first,
+              base.wholeMatch(of: #/(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}/#) != nil else { return nil }
+        let release = base.split(separator: ".").compactMap { Int($0) }
+        guard release.count == 3, release.allSatisfy({ $0 <= 65_535 }) else { return nil }
+        if parts.count == 1 || parts[1] == "unknown" { return (release, 0) }
+        guard let suffix = parts[1].wholeMatch(of: #/([1-9][0-9]*)\.g[0-9a-f]{8,40}/#),
+              let commits = Int32(suffix.1) else { return nil }
+        return (release, Int(commits))
     }
     /// First prose paragraph of a Markdown body, without markup, at most `length` characters.
     static func summary(_ body: String, length: Int = 160) -> String {

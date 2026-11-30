@@ -23,6 +23,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
+
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
 os.environ.setdefault('COD2X_TEST_UPDATER_ADDRESS', '127.0.0.1:9')
@@ -168,8 +171,11 @@ def main():
     installed = (pathlib.Path('/Applications'), pathlib.Path.home() / 'Applications')
     if any(folder in app.parents for folder in installed):
         parser.error('give a freshly packaged app, not an installed one: this test starts and unregisters what it is given')
-    if not (game / 'main').is_dir():
-        parser.error(f'{game} has no main folder')
+    for name, executable in ENGINES:
+        binary = bundle / 'Contents/MacOS' / executable
+        if name in chosen and (not binary.is_file() or not os.access(binary, os.X_OK)):
+            parser.error(f'{binary} is not executable or is missing')
+    require_archives(game / 'main')
     if not 1024 < args.port < 65500:
         parser.error('use a private unprivileged port')
     # Never beside a game somebody is playing: the owner's own game is not ours to disturb or to measure against.

@@ -21,7 +21,7 @@ done
 # shellcheck disable=SC2086
 taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc -j 1 -swift-version 6 -strict-concurrency=complete -warnings-as-errors \
     -target arm64-apple-macos26 -sdk "$sdk" -Onone -import-objc-header "$root/launcher/NativeSetup.h" \
-    $sources "$root/tests/launcher/ConfigShareTests.swift" \
+    $sources "$root/tests/launcher/ConfigShareTests.swift" "$root/tests/launcher/DirectoryFixture.swift" \
     "$scratch/NativeSetup.o" "$scratch/NativeShaders.o" "$scratch/URL.o" \
     -framework AppKit -framework SwiftUI -framework Network -lz -o "$scratch/ConfigShareTests"
 cp "$root/launcher/Resources/ConfigCatalog.json" "$scratch/"

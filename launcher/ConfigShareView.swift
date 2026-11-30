@@ -256,19 +256,32 @@ struct ShareYourSetupButton: View {
     }
 }
 
-/// The loadout's share items, after Export for Windows… in its More menu and its row's context
-/// menu: Share with Other Players…, or once shared, Stop Sharing… and View Request.
+/// Sharing actions for the More menu, the row's context menu and the Loadout menu.
 struct ShareMenuItems: View {
     @ObservedObject var model: LauncherModel
     @ObservedObject var center: ConfigShareCenter
+    @ObservedObject var discover: ConfigDiscoverModel
     var profile: ConfigProfile
-    init(model: LauncherModel, profile: ConfigProfile) { self.model = model; center = model.shareCenter; self.profile = profile }
+    var openListed: () -> Void
+
+    init(model: LauncherModel, profile: ConfigProfile, openListed: (() -> Void)? = nil) {
+        self.model = model; center = model.shareCenter; discover = model.discover; self.profile = profile
+        self.openListed = openListed ?? { model.openListedShare(profile.id) }
+    }
+
     var body: some View {
-        if center.record(profile.id) != nil {
-            Button("Stop Sharing…") { model.requestStopSharing(profile.id) }.disabled(center.withdrawing.contains(profile.id.lowercased()))
-            Button("View Request") { model.viewShareRequest(profile.id) }
-        } else {
+        let status = center.loadoutStatus(profile.id, snapshot: discover.snapshot)
+        if status == .notShared {
             Button("Share with Other Players…") { model.shareLoadout(profile.id) }.disabled(!model.canShareLoadout(profile))
+        } else {
+            Button("Stop Sharing…") { model.requestStopSharing(profile.id) }.disabled(status == .stopping)
+            switch status {
+            case .waiting:
+                Button("View Request") { model.viewShareRequest(profile.id) }
+            case .listed:
+                Button("Open in Player Setups", action: openListed).disabled(!model.canNavigate)
+            case .notShared, .stopping: EmptyView()
+            }
         }
     }
 }
