@@ -307,7 +307,7 @@ unsigned char smodelLoadGlob[128];
 unsigned char outdoorGlob[128];
 unsigned char sOldButtonState[128];
 sval_t yaccResult;
-BSSINT yy_start;
+int yy_start;
 YY_BUFFER_STATE yy_current_buffer;
 char ch_buf[16388];
 sval_t g_dummyVal;
@@ -316,8 +316,8 @@ unsigned int g_sourcePos;
 unsigned int g_out_pos;
 char yy_hold_char;
 char *yy_c_buf_p;
-BSSINT yy_n_chars;
-BSSINT yy_did_buffer_switch_on_eof;
+int yy_n_chars;
+int yy_did_buffer_switch_on_eof;
 char *yy_last_accepting_cpos;
 yy_state_type yy_last_accepting_state;
 BSSINT sSoundEngine;
@@ -975,8 +975,8 @@ const dvar_t *r_sunflare_shader;
 const dvar_t *r_sunsprite_size;
 const dvar_t *r_sunsprite_shader;
 char *yytext;
-BSSINT yyleng;
-BSSINT yynerrs;
+int yyleng;
+int yynerrs;
 #if defined(COD2_X64) || defined(__x86_64__) || defined(__aarch64__)
 stype_t yylval;   /* x86 blob 8; x64 sizeof(stype_t)=16 -> overflow */
 #else

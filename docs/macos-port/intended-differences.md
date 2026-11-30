@@ -4,9 +4,9 @@ The reference is opencod2 `410342a`. The owner confirmed the first six shared
 fixes on 2026-11-21. The Windows warning review added the renderer declaration,
 map loader and directory size fixes. The `mp_burgundy` load failure (issue 164)
 added the thread locals fix. The input hardening of issues 214, 215 and 216
-added eighteen files. Thirty-three catalogued files differ in all ten
-include-free configurations. The Mach-O alias differs in both Apple i386 patch
-modes, bringing the total to 332. Player effects come from source
+added eighteen files. The parser storage fix (issue 91) affects the same file
+as the Mach-O alias. Thirty-four catalogued files differ in all ten include-free
+configurations, bringing the total to 340. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
 ## Shared fixes
@@ -23,6 +23,7 @@ inspection. The compiler controls establish which objects change.
 | Map loader prototypes | [`r_loadworld_new.c`](../../src/PC/gfx_d3d/r_loadworld_new.c), `R_LoadWorldInternal` | Calls functions that take `GfxBspLoad *` through a function pointer type that takes `void *`. The `R_LoadCells` declaration also omits the legacy register convention used by its definition. | Calls each loader through its declared type and gives `R_LoadCells` the matching register convention. This removes undefined behavior from loading map geometry. | MinGW diagnoses the incompatible call before the fix. Apple arm64 text and relocations match before and after. GCC 14 produces the same stripped Linux i386 object at the upstream base, the reviewed commit and the Windows integration baseline. |
 | Directory size split | [`MacWin32.c`](../../src/Mac/Tools/MacWin32.c), `FindFirstFileA`, `FindNextFileA` | Shifts the file size right by 32, which is undefined with a 32-bit `st_size`. | Widens the signed size to `int64_t` before the split. Native Windows already reads directories through its Unicode file layer and skips this emulation. | The i686 Windows probe reports the two invalid shifts before the fix. Apple arm64 text and relocations match before and after. |
 | Thread locals after a wait | [`scr_vm.c`](../../src/PC/script/scr_vm.c), `VM_RestoreLocalVarsFromSibling`, called by `VM_Resume` | Rebuilds no local cache when the waiting thread's local object has id 1 or 2. The thread resumes with none of its parameters or locals. | Walks the local object's children for every id. A level whose script thread is given id 1 or 2 after a level change keeps that thread's values. Before, such a thread read its parameters as undefined; on `mp_burgundy` that stopped the level load with "undefined is not an array index" whenever the log file or `developer` was on. | Mac 1.3 `VM_Resume` walks the siblings with no id test, at `0x86b33` for the resumed frame and `0x86cc4` for its callers. A diagnostic build caught local id 2 resuming with 0 of its 8 locals, followed by the same error. |
+| Script parser counter size | [`bss.c`](../../src/blobs/bss.c) and its [generated snapshot](../../build/lp64_gen/bss_native.c), `yy_start`, `yy_n_chars`, `yy_did_buffer_switch_on_eof`, `yyleng`, `yynerrs` | Defines the five counters with pointer-width storage. The parser accesses them as `int`. | Defines each counter as `int`. The native definitions agree on four bytes and the i386 size stays four bytes. No player-visible change was observed. | GCC 14 and GNU ld report five 4-to-8-byte discrepancies before the fix. Both Linux dedicated editions link with four-byte symbols after the fix. |
 
 ## Input hardening
 
@@ -274,7 +275,7 @@ the known upstream build failures.
     {"id": "Depth target predicate", "source": "src/PC/gfx_d3d/rb_state.c"},
     {"id": "File handles and removal", "source": "src/PC/universal/com_files.c"},
     {"id": "Sound global expression", "source": "src/PC/win32/snd_driver.c"},
-    {"id": "Ban-list symbol spelling", "source": "src/blobs/bss.c"}
+    {"id": "Ban-list symbol spelling and script parser counter size", "source": "src/blobs/bss.c"}
   ]
 }
 ```
