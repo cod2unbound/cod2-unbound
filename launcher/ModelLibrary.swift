@@ -128,7 +128,7 @@ enum PlayedDate {
     var dispatches: [Dispatch] { dispatches(rows: 3) }
     /// What’s New in `rows` lines. A card too short for three drops what comes next first, then older lines.
     func dispatches(rows: Int) -> [Dispatch] {
-        HomeDispatches.list(version: version, releases: library.dispatches, news: library.news, next: rows >= 3 ? library.newsNext : nil, rows: rows)
+        HomeDispatches.list(version: releaseVersion, releases: library.dispatches, news: library.news, next: rows >= 3 ? library.newsNext : nil, rows: rows)
     }
     /// Every line the launcher has, for the What’s New dialog.
     var allDispatches: [Dispatch] { dispatches(rows: 12) }

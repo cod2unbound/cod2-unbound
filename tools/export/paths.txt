@@ -45,6 +45,8 @@ tools/windows/generate-launcher-theme.py
 tools/build-version.py
 tools/release-content.py
 tools/release-content-rules.json
+tools/release_components.py
+tools/build-version.py
 tools/tests/test_release_content.py
 tools/windows/release.sh
 tools/windows/vm-build.sh

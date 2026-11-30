@@ -99,6 +99,10 @@ build_app() {
     run_build cmake --build "$build/client-metal" --target cod2_macos --parallel "${COD2_BUILD_JOBS:-$(/usr/sbin/sysctl -n hw.ncpu)}"
     run_build cmake --build "$build/client-stock-metal" --target cod2_macos --parallel "${COD2_BUILD_JOBS:-$(/usr/sbin/sysctl -n hw.ncpu)}"
     run_build cmake --build "$build/client" --target cod2_launcher --parallel "${COD2_BUILD_JOBS:-3}"
+    local component_args=()
+    if [[ ${COD2_CHECK_RELEASE_CONTENT:-0} == 1 ]]; then
+        component_args=(--component-manifest "$build/components.json")
+    fi
     run_build "$python" "$root/tools/cod2x/make_macos_app.py" \
         "$build/client/cod2_macos" "$app" --replace --launcher "$build/client/launcher/CoD2Launcher" --frameworks "$prefix" \
         --stock-engine "$build/client-stock/cod2_macos" \
@@ -106,6 +110,7 @@ build_app() {
         --d3d9metal "$build/d3d9metal/install" \
         --server-engine "$build/client/cod2_macos_ded" --stock-server-engine "$build/client-stock/cod2_macos_ded" \
         --shadergen "$build/client/cod2-shadergen" --vkd3d "$build/vkd3d/install" --version "$version" \
+        "${component_args[@]}" \
         ${COD2_SENTRY_DSN:+--sentry-dsn "$COD2_SENTRY_DSN"} \
         ${COD2_POSTHOG_KEY:+--posthog-key "$COD2_POSTHOG_KEY"}
 }

@@ -48,14 +48,20 @@ enum UsageError: String, Codable, Sendable {
 }
 
 /// Version strings come from the signed bundle or the project's release feed.
-/// Restrict them to numeric release tags and encode numbers, never the input string.
+/// Restrict them to numeric release tags and encode numbers, never the input string. A build made
+/// between releases ("0.4.4+12.g9b86c940") reports the release it follows.
 struct UsageVersion: Codable, Sendable {
     private let major: UInt16
     private let minor: UInt16
     private let patch: UInt16
 
     init?(_ version: String) {
-        let tag = version.hasPrefix("v") ? version.dropFirst() : version[...]
+        var tag = version.hasPrefix("v") ? version.dropFirst() : version[...]
+        if let plus = tag.firstIndex(of: "+") {
+            let suffix = tag[tag.index(after: plus)...]
+            guard suffix == "unknown" || suffix.wholeMatch(of: #/[1-9][0-9]*\.g[0-9a-f]{8,40}/#) != nil else { return nil }
+            tag = tag[..<plus]
+        }
         let parts = tag.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3, parts.allSatisfy({ $0.utf8.count <= 5 && $0.utf8.allSatisfy { (48...57).contains($0) } }),
               let major = UInt16(parts[0]), let minor = UInt16(parts[1]), let patch = UInt16(parts[2]) else { return nil }

@@ -6,9 +6,12 @@ set -eu
 : "${ORACLE_DATA:?Set the guest licensed data root}"
 : "${ORACLE_RUN_ROOT:?Set the guest private evidence root}"
 binary=$(realpath "$ORACLE_BINARY")
+test -x "$binary"
+repo=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
+. "$repo/tools/game-data.sh"
+require_game_archives "$ORACLE_DATA/main"
 data=$(realpath "$ORACLE_DATA")
 run_root=$(realpath "$ORACLE_RUN_ROOT")
-test -x "$binary"
 exec docker run --rm --platform linux/386 --cpuset-cpus=0,1 --network host \
     -u "$(id -u):$(id -g)" \
     -v "$(dirname "$binary"):/oracle-server:ro" \

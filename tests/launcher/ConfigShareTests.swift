@@ -57,6 +57,7 @@ struct ConfigShareTests {
             replies()
             try records()
             credit()
+            try await loadoutStatus()
             try await standIn()
             print("PASS: Share Your Setup: cleaning, the 10-line rule, the request, every reply, the record and the credit line")
             exit(0)
@@ -296,6 +297,33 @@ struct ConfigShareTests {
     }
 
     #if !CORE_PARITY_TESTS
+    @MainActor static func loadoutStatus() async throws {
+        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("share-index-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: cache) }
+        let directory = try DirectoryFixture.directory(cacheURL: cache.appendingPathComponent("index.json"), shared: ["player-1"])
+        let result = try await directory.load()
+        guard let snapshot = result.snapshot, let listing = snapshot.index.entries.first else {
+            require(false, "the signed catalogue loaded")
+            return
+        }
+        let center = ConfigShareCenter(home: nil)
+        require(center.loadoutStatus("Pub", snapshot: snapshot) == .notShared, "no local record means not shared")
+        let record = ConfigShareRecord(request: 128, url: listing.sourceURL, token: String(repeating: "d", count: 64),
+                                       sent: "2026-11-21", sha256: listing.sha256, name: "morrow")
+        var differentDigest = record
+        differentDigest.sha256 = String(repeating: "0", count: 64)
+        try center.remember(differentDigest, loadout: "Pub")
+        require(center.loadoutStatus("Pub", snapshot: snapshot) == .waiting, "the request URL alone cannot identify a listing")
+        var differentURL = record
+        differentURL.url = URL(string: record.url.absoluteString + "?view=1")!
+        try center.remember(differentURL, loadout: "Pub")
+        require(center.loadoutStatus("Pub", snapshot: snapshot) == .waiting, "the digest and request number alone cannot identify a listing")
+        try center.remember(record, loadout: "Pub")
+        require(center.loadoutStatus("Pub", snapshot: nil) == .waiting, "stay waiting until a catalogue loads")
+        require(center.loadoutStatus("pub", snapshot: snapshot) == .listed(listing), "matching digest and full source URL yield that entry")
+        print("PASS: local sharing status requires both the digest and source URL and waits for the catalogue")
+    }
+
     /// The client against the stand-in service: what it sends, and each reply it can get.
     static func standIn() async throws {
         guard let address = environment["COD2_SHARE_URL"], let base = URL(string: address), base.host == "127.0.0.1",
@@ -394,7 +422,9 @@ struct ConfigShareTests {
         try await script("unavailable")
         center.withdraw(profile, studio: studio)
         require(center.withdrawing.contains("main"), "Stop Sharing is on its way")
+        require(center.loadoutStatus("Main", snapshot: nil) == .stopping, "an in-flight withdrawal takes precedence")
         try await waitWithdraw()
+        require(center.loadoutStatus("Main", snapshot: nil) == .waiting, "a failed withdrawal restores the share status")
         require(center.record("Main") == record && ConfigShareRecordFile.load(home: home).record("Main") == record, "a failed withdraw keeps the record")
         require(studio.failure?.title == "Couldn’t stop sharing Main" && studio.failure?.message.hasPrefix("Couldn’t reach cod2unbound.com") == true, "and says so")
         require(announced.last?.hasPrefix("Couldn’t stop sharing Main") == true, "the failure is announced")
@@ -402,6 +432,7 @@ struct ConfigShareTests {
         try await script("withdrawn")
         center.withdraw(profile, studio: studio)
         try await waitWithdraw()
+        require(center.loadoutStatus("Main", snapshot: nil) == .notShared, "a successful withdrawal clears the share status")
         require(center.record("Main") == nil && ConfigShareRecordFile.load(home: home).record("Main") == nil, "a withdraw forgets the record")
         require(studio.failure == nil && studio.notice == "Main is no longer shared.", "and says so: \(studio.notice ?? "nil")")
         print("PASS: Stop Sharing keeps the record when it fails and forgets it when the request is withdrawn")

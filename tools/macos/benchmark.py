@@ -13,6 +13,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
+
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
 os.environ.setdefault('COD2X_TEST_UPDATER_ADDRESS', '127.0.0.1:9')
@@ -151,6 +154,7 @@ def main():
     if args.resolution and not re.fullmatch(r'[1-9][0-9]{2,4}x[1-9][0-9]{2,4}', args.resolution):
         parser.error('resolution must be WIDTHxHEIGHT')
     data, out = args.data.resolve(), args.output.resolve()
+    require_archives(data / 'main')
     demo = args.demo if args.demo.endswith('.dm_1') else args.demo + '.dm_1'
     if not (data / 'main' / 'demos' / demo).is_file():
         parser.error(f'missing {data / "main" / "demos" / demo}')
@@ -215,7 +219,9 @@ def main():
             natural_exit = process.poll()
             stop(process)
     if natural_exit not in (None, 0):
-        raise ValueError(f'Engine/wrapper failed ({natural_exit}); inspect {out}')
+        print((out / 'wrapper.log').read_text(errors='replace'), end='',
+              file=sys.stdout if natural_exit == 77 else sys.stderr)
+        raise SystemExit(natural_exit if natural_exit > 0 else 128 - natural_exit)
     if not completed:
         raise ValueError(f'No completion before exit/timeout; inspect {out}')
     candidates = list((out / 'home').rglob('timedemo_*_mode_*.csv'))

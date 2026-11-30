@@ -243,7 +243,7 @@ struct PlayerGrid: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 236), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
             ForEach(entries) { entry in
-                SetupCard(entry: entry, saved: discover.isSaved(entry.id), image: artwork.image(for: entry.artMap), source: true,
+                SetupCard(entry: entry, discover: discover, saved: discover.isSaved(entry.id), image: artwork.image(for: entry.artMap), source: true,
                           figure: discover.figureLine(for: entry.id)) {
                     discover.open(.player(entry.id))
                 }
@@ -651,6 +651,10 @@ private struct InSetupPanel: View {
             VStack(alignment: .leading, spacing: 14) {
                 DetailHeading(title: "In this setup")
                 if case .ready(let summary)? = discover.detail?.phase {
+                    if let distance = summary.setupDistance {
+                        Label(MouseMath.turnLabel(distance), systemImage: "computermouse")
+                            .font(.system(size: 13)).foregroundStyle(palette.text)
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         count(summary.settings, one: "setting", many: "settings", symbol: "slider.horizontal.3")
                         count(summary.keys, one: "key binding", many: "key bindings", symbol: "keyboard")

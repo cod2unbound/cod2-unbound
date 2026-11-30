@@ -11,6 +11,10 @@ import signal
 import statistics
 import subprocess
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -52,6 +56,9 @@ if args.record and not re.fullmatch(r'[A-Za-z0-9_-]+', args.record):
 for path in (args.data, args.binary, args.output):
     if any(char in str(path) for char in '\";+\r\n'):
         parser.error('paths cannot contain quotes, semicolons, plus signs, or newlines')
+if not args.binary.is_file() or not os.access(args.binary, os.X_OK):
+    parser.error('missing game executable')
+require_archives(args.data / 'main')
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=False)
 from bench_state import snapshot

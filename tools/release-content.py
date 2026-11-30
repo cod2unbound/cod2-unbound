@@ -17,6 +17,8 @@ import sys
 import tempfile
 import zipfile
 
+from release_components import report_components
+
 RULES = Path(__file__).with_name("release-content-rules.json")
 MEMBER_LIMIT = 512 * 1024 * 1024
 UTF16_ASCII = re.compile(rb"(?:[\x20-\x7e]\x00){4,}|(?:\x00[\x20-\x7e]){4,}")
@@ -198,7 +200,8 @@ def disk_image(path):
             subprocess.run(["hdiutil", "detach", mount], check=True, stdout=subprocess.DEVNULL)
 
 
-def require_clean(paths, *, rules=RULES, fixture=False, require_publisher=False, build_users=(), inno_wrapper=False):
+def require_clean(paths, *, rules=RULES, fixture=False, require_publisher=False, build_users=(), inno_wrapper=False,
+                  components=None):
     gate = Gate(json.loads(rules.read_text()), fixture, require_publisher, build_users)
     for path in paths:
         if inno_wrapper:
@@ -206,6 +209,14 @@ def require_clean(paths, *, rules=RULES, fixture=False, require_publisher=False,
         elif path.suffix.lower() == ".dmg":
             with disk_image(path) as volume:
                 gate.path(volume)
+                if components is not None:
+                    app = components["app"]
+                    extra = {"Applications", ".DS_Store", ".VolumeIcon.icns"}
+                    expected = extra | {f"{app}/{item}" for item in components["files"]}
+                    # hdiutil and the disk image builder may leave different filesystem metadata.
+                    pictures = {".background/background.png", ".background/background@2x.png",
+                                ".fseventsd/no_log"}
+                    report_components(volume, expected, optional=pictures, label=path.name)
         else:
             gate.path(path)
     if gate.findings:
@@ -224,11 +235,14 @@ def main():
     parser.add_argument("--inno-wrapper", action="store_true",
                         help="check the generated Setup executable after separately scanning the staged payload")
     parser.add_argument("--build-user", action="append", default=[], help="additional build account name to check")
+    parser.add_argument("--components", type=Path, help="report disk image inventory against this app component manifest")
     args = parser.parse_args()
     try:
         build_users = os.environ.get("COD2_RELEASE_BUILD_USERS", "").split(";")
+        components = json.loads(args.components.read_text()) if args.components else None
         count = require_clean(args.paths, rules=args.rules, fixture=args.fixture, require_publisher=args.require_publisher,
-                              build_users=[getpass.getuser(), *build_users, *args.build_user], inno_wrapper=args.inno_wrapper)
+                              build_users=[getpass.getuser(), *build_users, *args.build_user], inno_wrapper=args.inno_wrapper,
+                              components=components)
     except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         print(f"Release content gate failed\n{error}", file=sys.stderr)
         return 1

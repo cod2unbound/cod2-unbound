@@ -372,6 +372,10 @@ import Foundation
         let sample = try require(usage.sampleEventJSON)
         let sensitive = ["PRIVATE-HANDLE", "ABCD0123EF45678986D3", "203.0.113.97:28960", "/Users/private/game", "seta name \"SECRET\"", "private-slug"]
         var after = GameSettings()
+        try check(UsageVersion("0.4.4+12.g9b86c940")?.label == "0.4.4" && UsageVersion("0.4.4+unknown")?.label == "0.4.4",
+                  "a build between releases reports the release it follows")
+        try check(UsageVersion("0.4.4+12.gPRIVATE0") == nil && UsageVersion("0.4.4+") == nil && UsageVersion("0.4.4+12.g9b86c940+x") == nil,
+                  "a version with any other suffix is refused")
         for value in sensitive {
             try check(index.usageID(value) == nil && UsageVersion(value) == nil && UsageDisplayMode(rawValue: value) == nil,
                       "untrusted string acquired a typed representation")

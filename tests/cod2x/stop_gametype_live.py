@@ -7,8 +7,12 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -23,6 +27,9 @@ p.add_argument('--map', default='mp_toujane')
 p.add_argument('--other-map', default='mp_carentan')
 p.add_argument('--port', type=int, default=29967)
 args = p.parse_args()
+if not args.binary.is_file() or not os.access(args.binary, os.X_OK):
+    p.error('missing dedicated server executable')
+archives = require_archives(args.data / 'main')
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=False)
 home = out / 'home'
@@ -30,7 +37,7 @@ game = home / 'ws81_stop'
 script = game / 'maps/mp/gametypes/_callbacksetup.gsc'
 script.parent.mkdir(parents=True)
 original = None
-for archive in sorted((args.data / 'main').glob('*.iwd')):
+for archive in archives:
     with zipfile.ZipFile(archive) as z:
         if 'maps/mp/gametypes/_callbacksetup.gsc' in z.namelist():
             original = z.read('maps/mp/gametypes/_callbacksetup.gsc').decode('latin1')

@@ -51,7 +51,7 @@ struct ConfigsShell: View {
         HStack(spacing: 0) {
             // The same column on every Configs page, so moving between Discover and a loadout changes
             // only what is beside it.
-            LoadoutColumn(model: model, studio: studio, session: session, discover: discover,
+            LoadoutColumn(model: model, studio: studio, session: session, discover: discover, shareCenter: model.shareCenter,
                           select: { id in leaveText { discover.page = nil; studio.select(id) } },
                           act: { action in leaveText(action) },
                           open: { page in leaveText { if page == .home { discover.openFront() } else { discover.open(page) } } })
@@ -149,7 +149,7 @@ struct ConfigsShell: View {
                 Button("Duplicate “\(name)”") { leaveText { model.duplicateLoadout() } }.disabled(!model.canDuplicateLoadout)
                 Button("Rename “\(name)”…") { model.renameLoadout() }.disabled(!model.canRenameLoadout)
                 Button("Export for Windows…") { model.exportLoadout() }.disabled(!model.canExportLoadout)
-                ShareMenuItems(model: model, profile: current.profile)
+                ShareMenuItems(model: model, profile: current.profile) { leaveText { model.openListedShare(current.profile.id) } }
                 Button("Show in Finder") { model.showLoadoutInFinder(current.profile.id) }
                 Divider()
                 Button("Delete “\(name)”…") { leaveText { model.requestDeleteLoadout() } }.disabled(!model.canDeleteLoadout)
@@ -210,6 +210,7 @@ private struct LoadoutColumn: View {
     @ObservedObject var studio: ConfigStudioModel
     @ObservedObject var session: ConfigStudioSession
     @ObservedObject var discover: ConfigDiscoverModel
+    @ObservedObject var shareCenter: ConfigShareCenter
     var select: (String) -> Void
     /// Runs a loadout command once any unapplied text edits are dealt with.
     var act: (@escaping @MainActor () -> Void) -> Void
@@ -227,7 +228,7 @@ private struct LoadoutColumn: View {
                     DiscoverColumnSection(discover: discover, open: open)
                     GroupLabel("My loadouts").padding(.horizontal, 10).padding(.top, 22).padding(.bottom, 6)
                     ForEach(session.profiles) { profile in
-                        LoadoutRow(profile: profile, subtitle: subtitle(profile),
+                        LoadoutRow(profile: profile, subtitle: subtitle(profile), shareStatus: shareCenter.loadoutStatus(profile.id, snapshot: discover.snapshot),
                                    selected: discover.page == nil && profile.id == session.current?.profile.id, focused: focused) { select(profile.id) }
                             .contextMenu { contextMenu(profile) }
                     }
@@ -266,7 +267,7 @@ private struct LoadoutColumn: View {
         Button("Duplicate") { act { model.duplicateLoadout(profile.id) } }.disabled(readOnly)
         Button("Rename…") { act { model.renameLoadout(profile.id) } }.disabled(readOnly)
         Button("Export…") { act { model.exportLoadout(profile.id) } }.disabled(studio.catalog == nil || !model.canNavigate)
-        ShareMenuItems(model: model, profile: profile)
+        ShareMenuItems(model: model, profile: profile) { act { model.openListedShare(profile.id) } }
         Button("Show in Finder") { model.showLoadoutInFinder(profile.id) }
         Divider()
         Button("Delete Loadout…") { act { model.requestDeleteLoadout(profile.id) } }.disabled(studio.deleteBlock(profile.id) != nil || !model.canNavigate)
@@ -329,17 +330,28 @@ private struct AddConfigRow: View {
 private struct LoadoutRow: View {
     var profile: ConfigProfile
     var subtitle: String
+    var shareStatus: ConfigShareLoadoutStatus
     var selected: Bool
     var focused: Bool
     var action: () -> Void
     @Environment(\.palette) private var palette
+
+    private var spokenLabel: String {
+        if let shared = shareStatus.spokenStatus {
+            let useState = profile.isActive ? "in use for your next game" : "ready to use"
+            return "\(profile.displayName), \(useState), \(shared)"
+        }
+        return "\(profile.displayName), \(profile.isActive ? "in use for your next game" : subtitle)"
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 MonogramTile(text: String(profile.displayName.prefix(1)).uppercased())
                 VStack(alignment: .leading, spacing: 3) {
                     Text(profile.displayName).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(palette.secondary).lineLimit(1)
+                    Text(shareStatus.subtitle ?? subtitle).font(.system(size: 11))
+                        .foregroundStyle(shareStatus.isListed ? palette.positive : palette.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if profile.isActive {
@@ -354,7 +366,7 @@ private struct LoadoutRow: View {
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(RowButtonStyle(radius: 12))
-        .accessibilityLabel("\(profile.displayName), \(profile.isActive ? "in use for your next game" : subtitle)")
+        .accessibilityLabel(spokenLabel)
         .accessibilityHint("Shows this loadout. Control-click for its actions.")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
