@@ -296,8 +296,8 @@ play and retry pending crash and freeze reports after startup. Its error body
 includes the kind, message, system details, recent CoD2x log text, and a stack
 trace for fatal errors. Its crash and freeze body also includes the
 time, server settings, executable and report paths, command line, loaded modules,
-and the affected thread's stack, registers and memory samples. The Mac console
-buffer is empty. The reporter has no populated install or hardware-ID fields and
+and the affected thread's stack, registers and memory samples. Both bodies carry
+the game console's recent text (at most 64 KB), as CoD2x's Windows client does. The reporter has no populated install or hardware-ID fields and
 no separate graphics or player-name fields.
 
 Other crash and freeze reports go to the project's Sentry with “Send crash reports

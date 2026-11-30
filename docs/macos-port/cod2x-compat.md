@@ -129,7 +129,7 @@ These are acquisition mappings, not recorded machine values. The nine labeled te
 - cod2x links are restricted to connect/password. Downloads validate certificates.
 - Crash reports follow fault ownership. The Mac CoD2x crash and freeze body carries a single thread’s
   diagnostics, selected server settings, command line, module paths, system and process details,
-  and recent CoD2x log text. The install ID and console buffer are empty. CoD2x error reports have a shorter
+  recent CoD2x log text and the console's recent text, as on Windows. The install ID is empty. CoD2x error reports have a shorter
   body. See [what the Mac app sends](../../README.md#what-the-app-sends).
 - The macOS CoD2x client update check sends computed hardware IDs and a system description.
   The Mac machine-history provider leaves the install number and old and changed hardware details
