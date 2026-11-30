@@ -10,6 +10,7 @@ COD2_MAC_D3D9 (they draw with Metal through libd3d9metal) travel beside them as
 cod2_macos_metal and cod2_macos_stock_metal, with the library from --d3d9metal.
 """
 import argparse
+import json
 import pathlib
 import plistlib
 import shutil
@@ -19,6 +20,9 @@ import sys
 import tempfile
 import os
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from release_components import report_components
+
 # "-" signs ad hoc. A real identity, such as "Developer ID Application: Name (TEAMID)",
 # also gets the hardened runtime and a secure timestamp, which notarization requires.
 SIGN_IDENTITY = os.environ.get("COD2_SIGN_IDENTITY", "-")
@@ -27,6 +31,14 @@ SIGN_IDENTITY = os.environ.get("COD2_SIGN_IDENTITY", "-")
 # Voice chat records from the microphone. The hardened runtime refuses that
 # without this entitlement, whatever the player answers when macOS asks.
 ENTITLEMENTS = {"com.apple.security.device.audio-input": True}
+
+# The redistributables named in the app's notices. Keep the aliases explicit so
+# an extra dylib or license picked up by a directory copy appears in the report.
+SDL_LIBRARIES = ("libSDL2.dylib", "libSDL2-2.0.dylib", "libSDL2-2.0.0.dylib",
+                 "libSDL3.dylib", "libSDL3.0.dylib")
+SDL_LICENSES = ("SDL3-LICENSE.txt", "sdl2-compat-LICENSE.txt")
+METAL_LICENSES = ("mtld3d-LICENSE.txt", "mtld3d-crates.txt")
+VKD3D_LICENSES = ("vkd3d-COPYING.txt", "vkd3d-LICENSE.txt", "vkd3d-AUTHORS.txt")
 
 
 def codesign(path, entitlements=None, identifier=None):
@@ -127,6 +139,7 @@ def main():
     parser.add_argument("--shadergen", type=pathlib.Path, help="cod2-shadergen executable to bundle")
     parser.add_argument("--vkd3d", type=pathlib.Path, help="libvkd3d-shader install prefix from scripts/build-vkd3d.sh")
     parser.add_argument("--version", help="override the numeric release version")
+    parser.add_argument("--component-manifest", type=pathlib.Path, help="report expected components and save the list for the disk image")
     parser.add_argument("--resolution", default="1920x1080")
     fullscreen = parser.add_mutually_exclusive_group()
     fullscreen.add_argument("--borderless", dest="borderless", action="store_true", default=True,
@@ -224,6 +237,13 @@ def main():
     staging = tempfile.TemporaryDirectory(prefix=".cod2x-build-", dir=destination.parent)
     app = pathlib.Path(staging.name) / destination.name
     contents = app / "Contents"
+    expected = set()
+
+    def expect(directory, *names):
+        prefix = directory.relative_to(app)
+        expected.update((prefix / name).as_posix() for name in names)
+
+    expect(contents, "Info.plist", "_CodeSignature/CodeResources")
     macos = contents / "MacOS"
     macos.mkdir(parents=True)
     game_contents = contents if args.engine_only else contents / "Helpers/CoD2 Game.app/Contents"
@@ -251,10 +271,13 @@ def main():
             shutil.copy2(source, server)
             server.chmod(server.stat().st_mode | 0o111)
             hosted.append(server)
+    expect(game_macos, *(executable.name for executable in engines + hosted))
     resources = contents / "Resources"
     resources.mkdir(parents=True)
     if args.frameworks:
         frameworks = game_contents / "Frameworks"
+        expect(frameworks, *SDL_LIBRARIES)
+        expect(resources / "licenses", *SDL_LICENSES)
         frameworks.mkdir()
         for source in sorted((args.frameworks / "lib").glob("libSDL*.dylib")):
             target = frameworks / source.name
@@ -267,6 +290,8 @@ def main():
         shutil.copytree(args.frameworks / "licenses", resources / "licenses")
         if len(engines) > 1 + bool(args.stock_engine):
             shutil.copy2(args.d3d9metal / "lib/libd3d9metal.dylib", frameworks / "libd3d9metal.dylib")
+            expect(frameworks, "libd3d9metal.dylib")
+            expect(resources / "licenses", *METAL_LICENSES)
             for licence in sorted((args.d3d9metal / "licenses").iterdir()):
                 shutil.copy2(licence, resources / "licenses" / licence.name)
         machos = engines + sorted(p for p in frameworks.glob("*.dylib") if not p.is_symlink())
@@ -284,6 +309,9 @@ def main():
         helpers.mkdir(exist_ok=True)
         tool = helpers / "cod2-shadergen"
         library = frameworks / "libvkd3d-shader.1.dylib"
+        expect(helpers, tool.name)
+        expect(frameworks, library.name)
+        expect(resources / "licenses", *VKD3D_LICENSES)
         shutil.copy2(args.shadergen, tool)
         shutil.copy2(args.vkd3d / "lib/libvkd3d-shader.1.dylib", library)
         (resources / "licenses").mkdir(exist_ok=True)
@@ -304,6 +332,7 @@ def main():
         plistlib.dump(ENTITLEMENTS, file)
     for icon_file in icon_files:
         shutil.copy2(icon_file, resources / icon_file.name)
+    expect(resources, *(icon_file.name for icon_file in icon_files))
     info = {
         "CFBundleDevelopmentRegion": "en",
         "CFBundleExecutable": "cod2_macos" if args.engine_only else "CoD2Launcher",
@@ -377,6 +406,8 @@ def main():
             if not dependency.startswith(("/System/", "/usr/lib/")):
                 parser.error(f"non-system launcher dependency: {dependency}")
         shutil.copy2(launcher, macos / "CoD2Launcher")
+        expect(macos, "CoD2Launcher")
+        expect(game_contents, "Info.plist", "_CodeSignature/CodeResources")
         game_info = dict(info)
         game_info.update(CFBundleExecutable="cod2_macos", CFBundleIdentifier=args.bundle_id + ".game",
                          NSHighResolutionCapable=False, CoD2AutomaticShaderSetup=False, CoD2LaunchArguments="")
@@ -387,6 +418,7 @@ def main():
         game_resources.mkdir()
         for icon_file in icon_files:
             shutil.copy2(icon_file, game_resources / icon_file.name)
+        expect(game_resources, *(icon_file.name for icon_file in icon_files))
         with (game_contents / "Info.plist").open("wb") as file:
             plistlib.dump(game_info, file)
         # A second engine is nested code: it carries its own signature and entitlements
@@ -414,16 +446,23 @@ def main():
         # registers them at runtime when run outside a bundle.
         fonts = root / "launcher/Resources/Fonts"
         subprocess.run([str(root / "scripts/fetch-launcher-fonts.sh"), "--check"], check=True, stdout=subprocess.DEVNULL)
+        font_names = subprocess.check_output([root / "scripts/fetch-launcher-fonts.sh", "--list"], text=True).splitlines()
+        expect(resources / "Fonts", *font_names)
         shutil.copytree(fonts, resources / "Fonts", ignore=shutil.ignore_patterns(".*"))
         info["ATSApplicationFontsPath"] = "Fonts"
         for policy in ["ConfigCatalog.json", "ConfigRulesets.json", "ConfigOptimizer.json"]:
             shutil.copy2(root / "launcher/Resources" / policy, resources / policy)
+            expect(resources, policy)
         for name in ["LICENSE", "NOTICE.md", "CREDITS.md"]:
             shutil.copy2(root / name, resources / name)
+            expect(resources, name)
     with (contents / "Info.plist").open("wb") as file:
         plistlib.dump(info, file)
     codesign(app, entitlements)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+    if args.component_manifest:
+        report_components(app, expected)
+        args.component_manifest.write_text(json.dumps({"app": app.name, "files": sorted(expected)}, indent=2) + "\n")
     if destination.exists():
         previous = pathlib.Path(staging.name) / "previous.app"
         os.replace(destination, previous)

@@ -49,7 +49,7 @@ archive="CoD2-Unbound-$version-macos-arm64.zip"
 image="CoD2-Unbound-$version-macos-arm64.dmg"
 /usr/bin/ditto -c -k --keepParent "$app" "$root/dist/$archive"
 "$root/scripts/make-dmg.sh" "$app" "$root/dist/$image"
-python3 -B "$root/tools/release-content.py" "$root/dist/$archive" "$root/dist/$image"
+python3 -B "$root/tools/release-content.py" --components "$build/components.json" "$root/dist/$archive" "$root/dist/$image"
 if [[ $identity != "-" ]]; then
     /usr/bin/codesign --sign "$identity" --timestamp "$root/dist/$image"
 fi
