@@ -22,14 +22,27 @@ static void adapter_memory(void)
     }
     for (UINT index = 0; ; index++) {
         IDXGIAdapter1 *adapter;
-        if (FAILED(IDXGIFactory1_EnumAdapters1(factory, index, &adapter))) break;
+        HRESULT result = IDXGIFactory1_EnumAdapters1(factory, index, &adapter);
+        if (result == DXGI_ERROR_NOT_FOUND) {
+            puts("DXGI adapter inventory complete");
+            break;
+        }
+        if (FAILED(result)) break;
         DXGI_ADAPTER_DESC1 info;
-        if (SUCCEEDED(IDXGIAdapter1_GetDesc1(adapter, &info))) {
-            char name[512] = "";
-            WideCharToMultiByte(CP_UTF8, 0, info.Description, -1, name, sizeof(name), NULL, NULL);
-            printf("DXGI adapter %u: %s | dedicated video bytes=%llu | shared bytes=%llu | software=%u\n",
-                   index, name, (unsigned long long)info.DedicatedVideoMemory,
-                   (unsigned long long)info.SharedSystemMemory, !!(info.Flags & DXGI_ADAPTER_FLAG_SOFTWARE));
+        if (FAILED(IDXGIAdapter1_GetDesc1(adapter, &info))) {
+            IDXGIAdapter1_Release(adapter);
+            break;
+        }
+        char name[512] = "";
+        WideCharToMultiByte(CP_UTF8, 0, info.Description, -1, name, sizeof(name), NULL, NULL);
+        printf("DXGI adapter %u: %s | dedicated video bytes=%llu | shared bytes=%llu | software=%u\n",
+               index, name, (unsigned long long)info.DedicatedVideoMemory,
+               (unsigned long long)info.SharedSystemMemory, !!(info.Flags & DXGI_ADAPTER_FLAG_SOFTWARE));
+        LARGE_INTEGER driver = {0};
+        if (SUCCEEDED(IDXGIAdapter1_CheckInterfaceSupport(adapter, &IID_IDXGIDevice, &driver)) && driver.QuadPart) {
+            unsigned long long version = (unsigned long long)driver.QuadPart;
+            printf("DXGI adapter %u driver: %u.%u.%u.%u\n", index, (unsigned)(version >> 48),
+                   (unsigned)((version >> 32) & 0xffff), (unsigned)((version >> 16) & 0xffff), (unsigned)(version & 0xffff));
         }
         IDXGIAdapter1_Release(adapter);
     }
