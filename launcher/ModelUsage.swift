@@ -7,10 +7,14 @@ import Foundation
     var usageAvailable: Bool { previewUsage != nil || usageData.available }
     var shouldAskUsageInSetup: Bool { onboard && (previewUsage.map { $0.consent == .notAsked } ?? usageData.shouldAsk) }
     var usageSampleJSON: String? {
-        guard let previewUsage else { return usageData.sampleEventJSON }
-        // The harness's fixed example: the boards' Mac, 21 November 2026 at 20:14 UTC.
-        return UsageData.sampleJSON(facts: .preview, install: previewUsage.install, minute: 29_921_534,
-                                    id: UUID(uuidString: "2B9D3E51-7C0A-4F6B-9E21-5A8C4D7F0E13")!)
+        #if COD2_LAUNCHER_SNAPSHOTS || COD2_LAUNCHER_USAGE_TESTS
+        if let previewUsage {
+            // The harness's fixed example: the boards' Mac, 21 November 2026 at 20:14 UTC.
+            return UsageData.sampleJSON(facts: .preview, install: previewUsage.install, minute: 29_921_534,
+                                        id: UUID(uuidString: "2B9D3E51-7C0A-4F6B-9E21-5A8C4D7F0E13")!)
+        }
+        #endif
+        return usageData.sampleEventJSON
     }
     var usagePreviewGroups: [UsagePreviewGroup] { UsagePreviewGroup.allCases }
     /// The number shown under the switch: its first eight characters, as the board shows it.

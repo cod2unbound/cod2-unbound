@@ -407,6 +407,7 @@ enum PlayedDate {
         })
     }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness
     /// Review-harness states for this unit's screens; true when `screen` is one of them.
     func previewHomeLibrary(_ screen: String) -> Bool {
@@ -541,4 +542,5 @@ enum PlayedDate {
         studio.checkup.readMatches = { _ in stored }
         studio.checkup.refreshMatches(home: home)
     }
+    #endif
 }

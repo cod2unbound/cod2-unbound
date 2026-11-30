@@ -56,3 +56,35 @@ network text and asset names. It reads source only. Run it with
 `--baseline 7cac1520` to check the pre-fix source. The assertions are edition
 independent. The runtime `format_text` test uses that source check for the
 baseline. The build and sanitizer tests above check the compiled editions.
+
+## Live custom mod (`custom_mod_server.py`)
+
+The tests above compile single functions. `custom_mod_server.py` runs the
+ordinary thing a player does instead: it writes a small mod of its own (a
+script menu with an include, macros and a pasted token, wrapped and
+auto-wrapped text, a long unbroken word, a game-type menu name and a
+server-set menu text; a sound alias file; a language file), starts the
+dedicated server with it on 127.0.0.1 and has a client without the mod join,
+download it and open the menus. The client opens a small window. Every engine
+gets a private home and the CoD2x stand-in services; only the licensed game
+folder is read.
+
+```sh
+B=build-macos
+python3 -B tests/hardening/custom_mod_server.py run --client $B/cod2_macos \
+  --server $B/cod2_macos_ded --output output/mod/ordinary --variant ordinary
+# The same against a build of the previous release: text and pictures must match.
+python3 -B tests/hardening/custom_mod_server.py compare output/mod/ordinary-old output/mod/ordinary
+# Edge content, one entry per bounded buffer at its size -1, 0, +1 and far past it:
+python3 -B tests/hardening/custom_mod_server.py run ... --variant over --output output/mod/over
+python3 -B tests/hardening/custom_mod_server.py check output/mod/over
+```
+
+`check` fails when a bound is missing: the long alias file name must be cut to
+its 63 characters in the duplicate-alias message, an over-long include must be
+refused as "not found" under its cut name, the reference after an over-long
+language line must still load, an over-long translated message must arrive cut
+to 1,023 characters, every edge menu must open, both engines must quit cleanly
+and, with a sanitizer build, no fault may be reported. `--server-only` runs the
+server half without a window. Each case's buffer size is listed at the top of
+the script with the function it comes from.

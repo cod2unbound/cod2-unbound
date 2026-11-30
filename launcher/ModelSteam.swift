@@ -520,6 +520,7 @@ struct SteamWork {
         Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: scratch) }
     }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness
     func previewSteam(_ screen: String) -> Bool {
         guard screen.hasPrefix("setup-steam") else { return false }
@@ -550,4 +551,5 @@ struct SteamWork {
         }
         return true
     }
+    #endif
 }

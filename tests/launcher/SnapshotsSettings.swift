@@ -36,7 +36,7 @@ extension Snapshots {
         "settings-display-opengl": ["Graphics", "Render scale", "Needs Metal. OpenGL always draws the 3D picture at full size.", "The game has no control for these four"],
         "settings-game-data": ["Show in Finder", "Change…", "Replace…", "Rebuild", "Set Up Again…", "Game versions installed"],
         "settings-privacy": ["Send crash reports to CoD2 Unbound", "See What’s Sent…", "Send CoD2x crash reports to the CoD2x project",
-                             "Match summaries", "Delete Summaries…", "Master servers"],
+                             "Match summaries", "Delete Summaries…", "Master servers", "Steam, Only if you choose to download the game from Steam in setup"],
         "settings-privacy-usage": ["Send usage data to CoD2 Unbound", "See What’s Sent…", "PostHog, in the EU"],
         "settings-privacy-usage-on": ["Send usage data to CoD2 Unbound", "Install number", "Reset Number", "PostHog, in the EU"],
         "settings-updates": ["CoD2 Unbound \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") is up to date", "Check Now", "Check for updates automatically", "Release notes for every version"],

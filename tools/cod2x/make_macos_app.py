@@ -315,6 +315,9 @@ def main():
         "NSHighResolutionCapable": not args.engine_only,
         # macOS shows this when voice chat first opens the microphone.
         "NSMicrophoneUsageDescription": "Voice chat sends your microphone to the players on your server while you hold the voice chat key.",
+        "NSLocalNetworkUsageDescription": (
+            "CoD2 Unbound uses your local network to find and join games and let other players join games you host."
+        ),
         "LSApplicationCategoryType": "public.app-category.action-games",
         "LSSupportsGameMode": not args.no_game_mode,
         "CoD2AutomaticShaderSetup": True,

@@ -142,6 +142,7 @@ import UniformTypeIdentifiers
         discover.page = nil
     }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness
     /// Review-harness states for this unit's screens; true when `screen` is one of them.
     func previewConfigs(_ screen: String) -> Bool {
@@ -174,4 +175,5 @@ import UniformTypeIdentifiers
         }
         return true
     }
+    #endif
 }
