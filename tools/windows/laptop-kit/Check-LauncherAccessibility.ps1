@@ -235,6 +235,8 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
             $owner = Open-KitSettings $window
             Invoke-KitControl (Find-KitControl $owner 'Panes') 'About' -Name
             $button = Wait-KitCondition { Find-KitControl $owner 'SettingsAcknowledgements' } 8 'the Acknowledgements button'
+            [KitDesktop]::SizeSurfaceWindow($owner,$Width,$Height)
+            [KitDesktop]::WindowFacts($owner) | Set-Content -LiteralPath (Join-Path $folder 'window.txt')
             $button.SetFocus()
             Wait-KitCondition {
                 [KitDesktop]::GetForegroundWindow() -eq $owner -and $button.Current.HasKeyboardFocus
@@ -383,4 +385,299 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
         } finally { Stop-KitLauncher $run $folder }
     }
     if ($failures) { throw ($failures -join ' ') }
+}
+
+function Get-KitVisibleReadingNodes([IntPtr]$Window) {
+    $walker = [Windows.Automation.TreeWalker]::ContentViewWalker
+    $root = [Windows.Automation.AutomationElement]::FromHandle($Window)
+    $frame = [KitDesktop]::VisibleFrame($Window)
+    $nodes = [Collections.Generic.List[object]]::new()
+    function Read-Children($parent, [string]$scope) {
+        for ($child = $walker.GetFirstChild($parent); $child; $child = $walker.GetNextSibling($child)) {
+            $state = $child.Current
+            $box = $state.BoundingRectangle
+            if ($state.IsOffscreen) { continue }
+            $identity = $child.GetRuntimeId() -join ','
+            $type = $state.ControlType.ProgrammaticName
+            if ($state.Name -and $type -notin 'ControlType.ScrollBar','ControlType.Thumb','ControlType.TitleBar' -and
+                !$box.IsEmpty -and $box.Left -ge $frame.Left -and $box.Top -ge $frame.Top -and
+                $box.Right -le $frame.Right -and $box.Bottom -le $frame.Bottom) {
+                $nodes.Add([pscustomobject]@{
+                    Order=$nodes.Count; Name=$state.Name; Id=$state.AutomationId; Type=$type; Parent=$scope
+                    Left=$box.Left - $frame.Left; Top=$box.Top - $frame.Top; Width=$box.Width; Height=$box.Height
+                })
+            }
+            Read-Children $child $identity
+        }
+    }
+    Read-Children $root 'window'
+    $nodes
+}
+
+function Compare-KitReadingOrder($Nodes, [string]$Folder) {
+    $Nodes | Export-Csv -LiteralPath (Join-Path $Folder 'uia-order.csv') -NoTypeInformation -Encoding UTF8
+    $pairs = @(foreach ($group in $Nodes | Group-Object Parent) {
+        for ($i = 0; $i -lt $group.Count; $i++) {
+            $a = $group.Group[$i]
+            for ($j = $i + 1; $j -lt $group.Count; $j++) {
+                $b = $group.Group[$j]
+                $overlapX = [Math]::Min($a.Left + $a.Width, $b.Left + $b.Width) - [Math]::Max($a.Left, $b.Left)
+                $overlapY = [Math]::Min($a.Top + $a.Height, $b.Top + $b.Height) - [Math]::Max($a.Top, $b.Top)
+                if ($overlapX -ge [Math]::Min($a.Width, $b.Width) / 2 -and $overlapY -le 0) {
+                    $axis = 'top to bottom'
+                    $ordered = $a.Top -lt $b.Top
+                } elseif ($overlapY -ge [Math]::Min($a.Height, $b.Height) / 2 -and $overlapX -le 0) {
+                    $axis = 'left to right'
+                    $ordered = $a.Left -lt $b.Left
+                } else { continue }
+                [pscustomobject]@{ First=$a.Order; Second=$b.Order; FirstName=$a.Name; SecondName=$b.Name
+                    Axis=$axis; Ordered=$ordered }
+            }
+        }
+    })
+    $pairs | Export-Csv -LiteralPath (Join-Path $Folder 'visual-comparison.csv') -NoTypeInformation -Encoding UTF8
+    $reversed = @($pairs | Where-Object { !$_.Ordered }).Count
+    "Nodes=$($Nodes.Count); comparable sibling pairs=$($pairs.Count); reversed=$reversed" |
+        Set-Content -LiteralPath (Join-Path $Folder 'reading-order.txt')
+    if (!$pairs.Count -or $reversed) { throw "Reading order: $reversed of $($pairs.Count) comparable pairs reversed." }
+}
+
+function Get-KitContrastLuminance([int]$Argb) {
+    $channels = foreach ($shift in 16,8,0) {
+        $value = (($Argb -shr $shift) -band 255) / 255.0
+        if ($value -le 0.04045) { $value / 12.92 }
+        else { [Math]::Pow(($value + 0.055) / 1.055, 2.4) }
+    }
+    0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2]
+}
+
+function Measure-KitContrastInk([Drawing.Bitmap]$Image, $Node, [int]$Inset = 2) {
+    $counts = [Collections.Generic.Dictionary[int,int]]::new()
+    $positions = [Collections.Generic.Dictionary[int,object]]::new()
+    $left = [Math]::Max(0, [int][Math]::Ceiling($Node.Left) + $Inset)
+    $top = [Math]::Max(0, [int][Math]::Ceiling($Node.Top) + $Inset)
+    $right = [Math]::Min($Image.Width, [int][Math]::Floor($Node.Left + $Node.Width) - $Inset)
+    $bottom = [Math]::Min($Image.Height, [int][Math]::Floor($Node.Top + $Node.Height) - $Inset)
+    for ($y = $top; $y -lt $bottom; $y++) {
+        for ($x = $left; $x -lt $right; $x++) {
+            $pixel = $Image.GetPixel($x,$y).ToArgb()
+            if ($counts.ContainsKey($pixel)) { $counts[$pixel]++ }
+            else {
+                $counts[$pixel] = 1
+                $positions[$pixel] = [Drawing.Point]::new($x, $y)
+            }
+        }
+    }
+    if ($counts.Count -lt 2) { return }
+    $palette = @($counts.GetEnumerator() | Sort-Object Value -Descending)
+    $ground = Get-KitContrastLuminance $palette[0].Key
+    $ink = $null
+    $ratio = 0.0
+    # Edges are antialiased. Find the most distinct ink with at least three pixels in the sampled region.
+    foreach ($entry in $palette | Select-Object -Skip 1) {
+        if ($entry.Value -lt 3) { break }
+        $light = Get-KitContrastLuminance $entry.Key
+        $sample = ([Math]::Max($light,$ground) + 0.05) / ([Math]::Min($light,$ground) + 0.05)
+        if ($sample -gt $ratio) { $ratio = $sample; $ink = $entry.Key }
+    }
+    if ($null -ne $ink) {
+        [pscustomobject]@{ Order=$Node.Order; Name=$Node.Name; Id=$Node.Id; Type=$Node.Type
+            Ink=('{0:X6}' -f ($ink -band 0xffffff)); InkAt=$positions[$ink].ToString()
+            Ground=('{0:X6}' -f ($palette[0].Key -band 0xffffff)); GroundAt=$positions[$palette[0].Key].ToString()
+            Contrast=[Math]::Round($ratio,3); Pass=$ratio -ge 4.5 }
+    }
+}
+
+function Save-KitPageAccessibility([IntPtr]$Window, $Run, [string]$Page, [string]$Folder, [switch]$Contrast) {
+    Focus-KitPictureWindow $Window $Run.Process.Id
+    # UI Automation exposes rows while their entrance transition still blends the ink with the background.
+    if ($Contrast) { Start-Sleep -Milliseconds 800 }
+    $target = New-Folder (Join-Path $Folder $Page)
+    $picture = Join-Path $target 'page.png'
+    Save-KitWindow $Window $picture
+    [KitDesktop]::WindowFacts($Window) | Set-Content -LiteralPath (Join-Path $target 'window.txt')
+    $nodes = @(Get-KitVisibleReadingNodes $Window)
+    if (!$Contrast) {
+        Compare-KitReadingOrder $nodes $target
+        return
+    }
+    $bitmap = [Drawing.Bitmap]::new($picture)
+    try {
+        # Sample labels and in-control ink near the visible content rather than the frame or sidebar.
+        $samples = @(foreach ($node in $nodes) {
+            if ($node.Width * $node.Height -gt 40000 -or $node.Height -lt 10 -or $node.Width -lt 12 -or
+                $node.Type -notin 'ControlType.Text','ControlType.Button','ControlType.Hyperlink','ControlType.TabItem',
+                    'ControlType.CheckBox','ControlType.ListItem','ControlType.Image') { continue }
+            Measure-KitContrastInk $bitmap $node
+        })
+    } finally { $bitmap.Dispose() }
+    if (!$samples.Count) { throw 'No drawn ink was measurable.' }
+    $samples | Export-Csv -LiteralPath (Join-Path $target 'contrast.csv') -NoTypeInformation -Encoding UTF8
+    $failed = @($samples | Where-Object { !$_.Pass })
+    if ($failed.Count) { throw "Below 4.5:1 in $($failed.Count) of $($samples.Count) samples." }
+}
+
+function Invoke-KitPageAccessibility([string]$Variant, [string]$Theme = 'system') {
+    Stop-KitIfNoGame
+    Initialize-KitLauncherDesktop
+    $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
+    Set-KitLauncherProfile 'original' 'dx9'
+    $run = Start-KitDesktopLauncher (Get-KitStartTarget)
+    $failures = [Collections.Generic.List[string]]::new()
+    try {
+        $window = Get-KitLauncherWindow $run.Process
+        Wait-KitHome $window
+        foreach ($width in 1440,1100) {
+            $height = if ($width -eq 1440) { 900 } else { 700 }
+            $variantResults = New-Folder (Join-Path $Results "$Theme-${width}x$height")
+            $variantResults = New-Folder (Join-Path $variantResults $Variant)
+            [KitDesktop]::SizeSurfaceWindow($window,$width,$height)
+            foreach ($page in @(
+                @{Name='Home'; Item='HomeItem'; Witness='HeroTitle'},
+                @{Name='Servers'; Item='ServersItem'; Witness='SearchBox'},
+                @{Name='Hosting'; Item='HostingTab'; Witness='HostingNewServer'},
+                @{Name='Library'; Item='LibraryItem'; Witness='DemosSection'},
+                @{Name='Configs'; Item='ConfigsItem'; Witness='ConfigsCheckConfig'}
+            )) {
+                try {
+                    Focus-KitPictureWindow $window $run.Process.Id
+                    Invoke-KitControl $window $page.Item
+                    if ($page.Name -eq 'Servers') {
+                        # The Servers sidebar item remembers Hosting across page visits.
+                        $scopes = Wait-KitCondition { Find-KitControl $window 'Scopes' } 8 'the server scopes'
+                        Invoke-KitControl $scopes 'All' -Name
+                    }
+                    Wait-KitCondition { Find-KitControl $window $page.Witness } 12 $page.Name | Out-Null
+                    Save-KitPageAccessibility $window $run $page.Name $variantResults -Contrast:($Variant -eq 'contrast')
+                } catch { $failures.Add("$Theme ${width}x${height} $($page.Name). $($_.Exception.Message)") }
+            }
+            $settings = Open-KitSettings $window
+            try {
+                foreach ($pane in 'General','Display','Game Data','Privacy','Updates','Advanced','About') {
+                    try {
+                        Invoke-KitControl (Find-KitControl $settings 'Panes') $pane -Name
+                        Start-Sleep -Milliseconds 350
+                        Save-KitPageAccessibility $settings $run "Settings - $pane" $variantResults -Contrast:($Variant -eq 'contrast')
+                    } catch { $failures.Add("$Theme ${width}x${height} Settings $pane. $($_.Exception.Message)") }
+                }
+            } finally {
+                [KitDesktop]::CloseOwnedWindow($settings)
+                Wait-KitCondition { $settings -notin [KitDesktop]::VisibleProcessWindows($run.Process.Id) } 8 'Settings to close' | Out-Null
+            }
+        }
+    } finally { Stop-KitLauncher $run $Results -RequireCleanExit }
+    if ($failures.Count) {
+        $failures | Set-Content -LiteralPath (Join-Path $Results "$Theme-$Variant-findings.txt")
+        throw ($failures -join ' ')
+    }
+}
+
+function Set-KitContrastTheme([string]$Theme) {
+    Start-Process 'ms-settings:easeofaccess-highcontrast'
+    $settings = Wait-KitCondition {
+        $handle = [KitDesktop]::GetForegroundWindow()
+        if ($handle -ne [IntPtr]::Zero) {
+            $node = [Windows.Automation.AutomationElement]::FromHandle($handle)
+            if ($node.Current.Name -eq 'Settings') { return $node }
+        }
+    } 20 'Windows Accessibility Settings'
+    $combo = Wait-KitCondition {
+        $pattern = [Windows.Automation.PropertyCondition]::new(
+            [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::ComboBox)
+        $visible = @($settings.FindAll([Windows.Automation.TreeScope]::Descendants,$pattern) |
+            Where-Object { !$_.Current.IsOffscreen })
+        $named = $visible | Where-Object { $_.Current.Name -match 'Contrast themes' } | Select-Object -First 1
+        if ($named) { return $named }
+        if ($visible.Count -eq 1) { return $visible[0] }
+    } 20 'Windows Settings contrast selector'
+    $selected = $combo.GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern)
+    $enabled = $Theme -ne 'None'
+    if ($Theme -notin @($selected.Current.GetSelection() | ForEach-Object { $_.Current.Name }) -or
+            [KitDesktop]::HighContrastEnabled() -ne $enabled) {
+        $expand = $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $expand.Expand()
+        $choice = Wait-KitCondition {
+            $match = [Windows.Automation.PropertyCondition]::new(
+                [Windows.Automation.AutomationElement]::NameProperty, $Theme)
+            [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Descendants,$match) |
+                Where-Object { !$_.Current.IsOffscreen -and $_.Current.ControlType.ProgrammaticName -in 'ControlType.ListItem','ControlType.MenuItem' } |
+                Select-Object -First 1
+        } 12 "$Theme on the contrast selector"
+        $option = $null
+        if ($choice.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$option)) { $option.Select() }
+        if ($Theme -notin @($selected.Current.GetSelection() | ForEach-Object { $_.Current.Name })) {
+            $combo.SetFocus()
+            if ($expand.Current.ExpandCollapseState -ne [Windows.Automation.ExpandCollapseState]::Expanded) { $expand.Expand() }
+            [KitDesktop]::Tap(36)
+            $index = [array]::IndexOf(@('None','Aquatic','Desert','Dusk','Night sky'), $Theme)
+            for ($i = 0; $i -lt $index; $i++) { [KitDesktop]::Tap(40) }
+            [KitDesktop]::Tap(13)
+        } elseif ($expand.Current.ExpandCollapseState -eq [Windows.Automation.ExpandCollapseState]::Expanded) {
+            [KitDesktop]::Tap(13)
+        }
+        $apply = Wait-KitCondition {
+            $match = [Windows.Automation.PropertyCondition]::new(
+                [Windows.Automation.AutomationElement]::NameProperty, 'Apply')
+            $settings.FindAll([Windows.Automation.TreeScope]::Descendants,$match) |
+                Where-Object { !$_.Current.IsOffscreen -and $_.Current.IsEnabled -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' } |
+                Select-Object -First 1
+        } 12 "Apply $Theme"
+        $apply.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        [void](Wait-KitCondition { [KitDesktop]::HighContrastEnabled() -eq $enabled } 18 "$Theme system contrast flag")
+        Start-Sleep -Seconds 3
+    }
+    if ($Theme -notin @($selected.Current.GetSelection() | ForEach-Object { $_.Current.Name })) {
+        throw "Windows Settings did not select $Theme"
+    }
+    $windowPattern = $null
+    if ($settings.TryGetCurrentPattern([Windows.Automation.WindowPattern]::Pattern,[ref]$windowPattern)) { $windowPattern.Close() }
+}
+
+
+function Invoke-KitContrastSamples {
+    Initialize-KitLauncherDesktop
+    if (!(Test-KitOfflineArmRehearsal)) {
+        if (![KitDesktop]::HighContrastEnabled()) {
+            throw [NotSupportedException]::new('Select a Windows contrast theme before running this step on a PC.')
+        }
+        Invoke-KitPageAccessibility 'contrast' 'current-contrast'
+        return
+    }
+    if ([KitDesktop]::HighContrastEnabled()) {
+        throw 'The offline scratch account must start with its ordinary theme.'
+    }
+    $failures = foreach ($theme in 'Night sky','Desert') {
+        try {
+            Set-KitContrastTheme $theme
+            Invoke-KitPageAccessibility 'contrast' $theme
+        } catch { $_.Exception.Message }
+        finally {
+            if ([KitDesktop]::HighContrastEnabled()) { Set-KitContrastTheme 'None' }
+        }
+    }
+    if ($failures) { throw ($failures -join ' ') }
+}
+
+function Invoke-KitSteamRoomPicture {
+    Initialize-KitLauncherDesktop
+    $LauncherHome = New-Folder (Join-Path $Private 'steam-room-profile')
+    New-Folder (Join-Path $LauncherHome 'launcher') | Out-Null
+    New-Folder (Join-Path $Private 'steam-room-folders') | Out-Null
+    $settings = Get-KitLauncherSettings
+    $settings.COD2_UNBOUND_TEST_SETUP_STATE = 'data-steam-room'
+    $settings.COD2_UNBOUND_TEST_SETUP_ROOT = Join-Path $Private 'steam-room-folders'
+    $run = Start-KitProcess (Get-KitStartTarget) '' $LauncherHome $settings
+    try {
+        $window = Get-KitLauncherWindow $run.Process
+        $message = 'There isn' + [char]0x2019 + 't enough room here. The download needs about 4 GB of free space. Choose another place, or free some space.'
+        Wait-KitCondition { Find-KitControl $window $message -Name -AllowOffscreen } 15 'the rounded Setup free-space warning' | Out-Null
+        foreach ($width in 1440,1100) {
+            $height = if ($width -eq 1440) { 900 } else { 700 }
+            $dir = New-Folder (Join-Path $Results "${width}x$height")
+            [KitDesktop]::SizeSurfaceWindow($window,$width,$height)
+            Focus-KitPictureWindow $window $run.Process.Id
+            Save-KitWindow $window (Join-Path $dir 'steam-room.png')
+            Compare-KitReadingOrder @(Get-KitVisibleReadingNodes $window) $dir
+        }
+    } finally { Stop-KitLauncher $run $Results -RequireCleanExit }
 }

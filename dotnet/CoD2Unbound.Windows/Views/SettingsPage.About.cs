@@ -108,7 +108,8 @@ public sealed partial class SettingsPage
         }.WithSymbol("SystemPeople", "CoD2 Unbound stands on other people’s work. Select one to read its licence.");
         dialog.Resources["ContentDialogMaxWidth"] = 600d;
         dialog.Resources["ContentDialogMinWidth"] = 600d;
-        var list = new StackPanel { Spacing = 2 };
+        const double outlineSpace = 4;
+        var list = new StackPanel { Spacing = 2, Padding = new Thickness(outlineSpace) };
         var body = new ScrollViewer
         {
             Content = list,
@@ -175,8 +176,19 @@ public sealed partial class SettingsPage
             } };
         }
 
-        static void Reveal(Control control) =>
-            control.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+        void Reveal(Control control)
+        {
+            var options = new BringIntoViewOptions { AnimationDesired = false };
+            if (ReferenceEquals(body.Content, list))
+            {
+                // Include the system focus outline in the part of the list that must stay visible.
+                options.TargetRect = control.TransformToVisual(list).TransformBounds(new global::Windows.Foundation.Rect(
+                    -outlineSpace, -outlineSpace, control.ActualWidth + 2 * outlineSpace, control.ActualHeight + 2 * outlineSpace));
+                list.StartBringIntoView(options);
+            }
+            else
+                control.StartBringIntoView(options);
+        }
 
         static void FocusOnLoad(Control control)
         {

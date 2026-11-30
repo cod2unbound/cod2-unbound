@@ -60,7 +60,7 @@ internal sealed class WindowsReportFacts
         var (graphics, bytes, driver) = WindowsGraphicsFacts.Read();
         return new(cores, ArchitectureName(RuntimeInformation.OSArchitecture),
             ArchitectureName(RuntimeInformation.ProcessArchitecture), UsageHardware.InstalledMemoryGb(InstalledMemoryKiB()),
-            UsageFacts.SafeGraphics(graphics, machine.Value.PrivateValues), (long)(bytes >> 30), driver);
+            UsageFacts.SafeGraphics(graphics, machine.Value.PrivateValues), UsageHardware.DedicatedGraphicsMemoryGb(bytes), driver);
     }
 
     private static string? ArchitectureName(Architecture architecture) => architecture switch

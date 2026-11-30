@@ -329,7 +329,7 @@ public sealed record UsageFacts(string App, string Windows, string PcModel, stri
             fields.Add("app_arch", UsageHardware.SafeArchitecture(hardware.AppArchitecture));
             fields.Add("memory_gb", Math.Clamp(hardware.MemoryGb, 1, 4096));
             fields.Add("graphics", SafeGraphics(hardware.Graphics));
-            fields.Add("graphics_memory_gb", Math.Clamp(hardware.GraphicsMemoryGb, 0, (long)(ulong.MaxValue >> 30)));
+            fields.Add("graphics_memory_gb", Math.Clamp(hardware.GraphicsMemoryGb, 0, UsageHardware.DedicatedGraphicsMemoryGb(ulong.MaxValue)));
             fields.Add("graphics_driver", UsageHardware.SafeGraphicsDriver(hardware.GraphicsDriver));
         }
         return fields;
@@ -344,6 +344,12 @@ public sealed record UsageHardware(int ProcessorCores, string? PcArchitecture, s
         const ulong kibPerGb = 1024 * 1024;
         ulong rounded = kibibytes / kibPerGb + (kibibytes % kibPerGb >= kibPerGb / 2 ? 1UL : 0UL);
         return (int)Math.Clamp(rounded, 1UL, 4096UL);
+    }
+
+    public static long DedicatedGraphicsMemoryGb(ulong bytes)
+    {
+        const ulong bytesPerGb = 1UL << 30;
+        return (long)(bytes / bytesPerGb) + (bytes % bytesPerGb >= bytesPerGb / 2 ? 1 : 0);
     }
 
     internal static string? SafeArchitecture(string? value) => value is "x64" or "arm64" ? value : null;

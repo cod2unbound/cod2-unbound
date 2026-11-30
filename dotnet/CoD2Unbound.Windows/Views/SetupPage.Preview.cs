@@ -44,12 +44,13 @@ public sealed partial class SetupPage
             await Setup.ContinueAsync();
             switch (state)
             {
-                case "data-missing" or "data-dragging" or "data-waiting" or "data-nosteam":
+                case "data-missing" or "data-dragging" or "data-waiting" or "data-nosteam" or "data-steam-room":
                     session.PreviewSetupCopies([]);
                     Setup.ChooseData("");
                     if (state == "data-waiting")
                         steamWatch = new CancellationTokenSource();
                     steamUnavailable = state == "data-nosteam";
+                    steamRoomNeeded = state == "data-steam-room" ? new SteamDownloadProgress(SteamLanguage.English).RoomNeeded : null;
                     await RefreshAsync();
                     if (state == "data-dragging")
                         ShowDropTarget(true);

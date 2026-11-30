@@ -109,7 +109,7 @@ internal sealed partial class WindowsLauncherSession
 
     internal static bool SamePath(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
-    internal Task<bool> CanOpenSteamAsync() => Task.Run(WindowsGameDiscovery.SteamInstalled);
+    internal Task<(bool Installed, long? RoomNeeded)> SteamInstallRoomAsync() => Task.Run(WindowsGameDiscovery.SteamInstallRoom);
 
     internal Task<GameInstallation> WaitForSteamAsync(CancellationToken token) => Task.Run(() =>
         SetupDiscovery.WaitForSteamAsync(files, discovery.DiscoverAsync, TimeSpan.FromSeconds(2), token,

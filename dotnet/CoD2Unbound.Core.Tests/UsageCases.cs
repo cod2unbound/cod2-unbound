@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using CoD2Unbound.Windows.Platform;
 
 namespace CoD2Unbound.Core.Tests;
 
@@ -641,12 +642,41 @@ internal static partial class Program
             Equal("x64", props.GetProperty("app_arch").GetString());
             Equal(1024, props.GetProperty("processor_cores").GetInt32());
             Equal(4096, props.GetProperty("memory_gb").GetInt32());
-            Equal((long)(ulong.MaxValue >> 30), props.GetProperty("graphics_memory_gb").GetInt64());
+            Equal(1L << 34, props.GetProperty("graphics_memory_gb").GetInt64());
             Equal("65535.65535.65535.65535", props.GetProperty("graphics_driver").GetString());
             Equal(7, UsageHardware.InstalledMemoryGb(7 * 1024 * 1024 + 512 * 1024 - 1));
             Equal(8, UsageHardware.InstalledMemoryGb(7 * 1024 * 1024 + 512 * 1024));
             Equal(1, UsageHardware.InstalledMemoryGb(0));
             Equal(4096, UsageHardware.InstalledMemoryGb(ulong.MaxValue));
+        });
+        Check("Dedicated graphics memory rounds to the nearest whole GiB", () =>
+        {
+            const ulong gib = 1UL << 30;
+            Equal(0L, UsageHardware.DedicatedGraphicsMemoryGb(0));
+            Equal(0L, UsageHardware.DedicatedGraphicsMemoryGb(gib / 2 - 1));
+            Equal(1L, UsageHardware.DedicatedGraphicsMemoryGb(gib / 2));
+            Equal(1L, UsageHardware.DedicatedGraphicsMemoryGb(gib - 1));
+            Equal(1L, UsageHardware.DedicatedGraphicsMemoryGb(gib + 1));
+            Equal(2L, UsageHardware.DedicatedGraphicsMemoryGb(2 * gib - 1));
+            Equal(2L, UsageHardware.DedicatedGraphicsMemoryGb(2 * gib + 1));
+            Equal(1L << 34, UsageHardware.DedicatedGraphicsMemoryGb(ulong.MaxValue));
+        });
+        Check("Windows usage hardware takes the first DXGI hardware adapter in performance order", () =>
+        {
+            var software = new WindowsGraphicsFacts.Adapter("Microsoft Basic Display Adapter", 0, null, false);
+            var discrete = new WindowsGraphicsFacts.Adapter("Discrete", 2UL << 30, "1.2.3.4", false);
+            var integrated = new WindowsGraphicsFacts.Adapter("Integrated", 128UL << 20, "5.6.7.8", false);
+            const int notFound = unchecked((int)0x887a0002);
+            Equal(discrete, WindowsGraphicsFacts.SelectAdapter(index => index switch
+            {
+                0 => (0, software), 1 => (0, discrete), 2 => (0, integrated), _ => (notFound, null)
+            })!.Value);
+            Equal(integrated, WindowsGraphicsFacts.SelectAdapter(index => index switch
+            {
+                0 => (0, integrated), 1 => (0, discrete), _ => (notFound, null)
+            })!.Value);
+            Equal(software, WindowsGraphicsFacts.SelectAdapter(index =>
+                index == 0 ? (0, software) : (notFound, null))!.Value);
         });
         Usage("queued legacy events preserve display facts and add the current hardware", async () =>
         {

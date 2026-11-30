@@ -4,6 +4,14 @@ internal static partial class Program
 {
     private static void SteamCases()
     {
+        Check("Steam free-space estimates use at most one decimal", () =>
+        {
+            Equal("4", SteamDownloadProgress.ApproximateGigabytes(new SteamDownloadProgress(SteamLanguage.English).RoomNeeded));
+            Equal("3.9", SteamDownloadProgress.ApproximateGigabytes(3_949_999_999));
+            Equal("4.1", SteamDownloadProgress.ApproximateGigabytes(4_050_000_001));
+            Equal("0", SteamDownloadProgress.ApproximateGigabytes(-1));
+            Equal("4.00", SteamDownloadProgress.Gigabytes(4_002_000_000));
+        });
         using var fixture = Fixtures("setup");
         foreach (var row in fixture.RootElement.GetProperty("steam").EnumerateArray())
             Check("Swift Steam depot progress " + row.GetProperty("language").GetString(), () =>

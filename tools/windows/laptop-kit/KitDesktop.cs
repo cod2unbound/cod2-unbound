@@ -181,6 +181,23 @@ public static class KitDesktop {
         return Rectangle.FromLTRB(rect.L, rect.T, rect.R, rect.B);
     }
 
+    public static Rectangle VisibleFrame(IntPtr window) { return Frame(window); }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct HighContrastSettings { public uint Size, Flags; public IntPtr Scheme; }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool SystemParametersInfoW(uint action, uint size, ref HighContrastSettings contrast, uint flags);
+
+    public static bool HighContrastEnabled()
+    {
+        var contrast = new HighContrastSettings { Size = (uint)Marshal.SizeOf(typeof(HighContrastSettings)) };
+        if (!SystemParametersInfoW(0x0042, contrast.Size, ref contrast, 0))
+            throw new InvalidOperationException("Windows did not report the current contrast mode.");
+        return (contrast.Flags & 1) != 0;
+    }
+
     public static void SizeSurfaceWindow(IntPtr window, int width, int height)
     {
         IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
