@@ -27,7 +27,8 @@ extension Snapshots {
                                 // its credit line (the page's footer, scrolled to).
                                 "configs-share-empty", "configs-share-sheet", "configs-share-sending", "configs-share-preview",
                                 "configs-share-offline", "configs-share-limit", "configs-share-already", "configs-share-nothing",
-                                "configs-share-sent", "configs-share-stop-confirm", "configs-home-share", "discover-player-shared",
+                                "configs-share-sent", "configs-share-stop-confirm", "configs-share-waiting", "configs-share-listed",
+                                "configs-home-share", "discover-player-shared",
                                 "discover-player-shared-credit"]
 }
 
@@ -136,6 +137,7 @@ extension Snapshots {
         case "configs-binds-advanced": model.studio.binds.selectChain("greetings"); model.studio.binds.showLines = true
         case "configs-guided-rules", "configs-expert-rules": model.studio.checkup.rulesetIDs = ["zpam-4.08"]
         case "configs-other-loadout": model.studio.select("Scrim")
+        case "configs-share-waiting", "configs-share-listed": model.studio.select("Pub")
         case "configs-delete-confirm":
             // The Delete Loadout alert for a loadout that isn't in use, as the menu asks it.
             model.studio.select("Scrim")
@@ -216,6 +218,14 @@ extension Snapshots {
             try await fixture()
             discover.setSaved("player-2", true); discover.setSaved("player-4", true)
         case "discover-players", "configs-home", "configs-home-end", "configs-home-share": try await fixture()
+        case "configs-share-waiting", "configs-share-listed":
+            // Both catalogues contain the same config bytes. Only the listed setup has Pub's request URL.
+            let shared: Set<String> = screen == "configs-share-listed" ? ["player-1"] : []
+            discover.use(try DirectoryFixture.directory(cacheURL: home.appendingPathComponent("directory/index.json"), shared: shared))
+            await discover.reload()
+            var record = ConfigSharePreview.record
+            record.sha256 = ConfigDirectory.digest(Data(DirectoryFixture.firstConfig.utf8))
+            try model.shareCenter.remember(record, loadout: "Pub")
         case "configs-home-all":
             // See All on the Classic era shelf.
             try await fixture()
@@ -1404,6 +1414,8 @@ extension Snapshots {
         "configs-share-nothing": ["Main still has the game’s own settings.", "Cancel"],
         "configs-share-sent": ["Your setup was sent", "Request address: github.com/cod2unbound/cod2-configs/pull/128", "View Request", "Done"],
         "configs-share-stop-confirm": ["Stop sharing “Main”?", "Stop Sharing", "Cancel"],
+        "configs-share-waiting": ["Main, in use for your next game", "Pub, ready to use, shared, waiting for review"],
+        "configs-share-listed": ["Main, in use for your next game", "Pub, ready to use, shared, in Player Setups"],
         "configs-home-share": ["Share Your Setup", "Add a Config"],
         "discover-player-shared": ["Compare", "Try This Setup"],
         "discover-player-shared-credit": ["Shared by its player from CoD2 Unbound on", "Ask to remove or correct this setup"],

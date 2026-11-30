@@ -235,6 +235,9 @@ struct LauncherCommands: Commands {
         Button("New Loadout…") { show(.configs); model.newLoadout() }.keyboardShortcut("n", modifiers: .command).disabled(!model.canNewLoadout)
         Button("Duplicate") { show(.configs); model.duplicateLoadout() }.keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!model.canDuplicateLoadout)
         Button("Rename…") { show(.configs); model.renameLoadout() }.disabled(!model.canRenameLoadout)
+        if let profile = model.menuLoadout {
+            ShareMenuItems(model: model, profile: profile)
+        }
         Divider()
         Button("Run Check-up") { model.showMainWindow(); model.openCheckup() }.disabled(!model.canUseLoadouts)
         Button("Show History") { model.showMainWindow(); model.showHistory() }.disabled(!model.canUseLoadouts)
