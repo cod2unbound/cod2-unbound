@@ -56,6 +56,10 @@ private enum InjectedFailure: Error { case write }
                                        loadout: { ["r_mode": "1024x768", "r_swapinterval": "1"][$0.lowercased()] })
         require(!owned.arguments.contains("r_mode") && !owned.arguments.contains("r_swapInterval"), "a loadout's own resolution and vertical sync are left alone")
         require(!GameSettings.machineDvarNames.contains("r_mode") && !GameSettings.machineDvarNames.contains("r_swapinterval"))
+        // The original's first recommended settings leave the loadout's own graphics settings alone: the
+        // engine is told which of those the loadout sets, and nothing when it sets none.
+        require(owned.configureKeep == "r_mode r_swapInterval" && unset.configureKeep == nil && plan.configureKeep == nil,
+                "only the configure settings a loadout sets are kept")
         require(try store.read(id: id).document.effectiveSetting(named: "sensitivity") == "3")
         require(!plan.arguments.contains("+exec"))
         // The intro films: once, on a new player's first plain launch; never with a link, a demo or forwarded arguments.

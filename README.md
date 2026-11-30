@@ -309,8 +309,11 @@ all of it before you post.
 - Whether macOS Game Mode turns on for the game has not been confirmed, and
   restoring the display after it sleeps in exclusive full screen has not been
   retested.
-- Some rendering and mod edge cases remain. A server restart during an HTTP
-  download can stall it; reconnecting recovered in the tested case.
+- Some rendering and mod edge cases remain. A map change or map restart during
+  an HTTP download can leave the download waiting on a server that does not run
+  this project's dedicated server, and a `fast_restart` during a download from
+  the game server itself (no web redirect) can do so on any server;
+  reconnecting recovers.
 - This engine inherits security-sensitive networking, file parsing and memory
   behavior from an old reconstruction. It is not hardened. Use trusted content
   and servers; see [SECURITY.md](SECURITY.md).
