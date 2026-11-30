@@ -321,16 +321,19 @@ void MacPlatform_ConfigureWindow(int width, int height, int mode, int refresh)
     if (!cod2xInternalMode) {
         /* CoD2x: a window as large as the display becomes a borderless window
            covering it; there is no dvar for this. The lines are printed when the
-           window is created, as CoD2x's R_CreateWindow does. */
+           window is created, as CoD2x's R_CreateWindow does. CoD2x compares the
+           game's size with the monitor's, both in the pixels Windows gives the
+           game. The game's sizes are pixels here too, but SDL's desktop mode on
+           a Retina display is in points, so the display's size in pixels is its
+           native mode: the largest size the game offers (MacPlatform_SelectMonitor). */
         int creating = !sdl_gl_window;
         if (mode == MAC_FULLSCREEN) {
             if (creating)
                 Com_Printf("Attempting %i x %i fullscreen with 32 bpp at %i hz\n", width, height, refresh);
         } else if (mode == MAC_WINDOWED) {
-            SDL_DisplayMode desktop;
             SDL_Rect bounds;
-            if (MacDisplay_Initialize() == 0 && SDL_GetDesktopDisplayMode(selectedDisplay, &desktop) == 0 &&
-                desktop.w == width && desktop.h == height && SDL_GetDisplayBounds(selectedDisplay, &bounds) == 0) {
+            if (MacDisplay_Initialize() == 0 && nativeWidth == width && nativeHeight == height &&
+                SDL_GetDisplayBounds(selectedDisplay, &bounds) == 0) {
                 if (creating)
                     Com_Printf("Attempting %i x %i borderless window at (%i, %i)\n", width, height, bounds.x, bounds.y);
                 mode = MAC_BORDERLESS;

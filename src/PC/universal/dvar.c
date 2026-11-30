@@ -2574,7 +2574,7 @@ void Dvar_SetColorByName(const char *dvarName, int r, int g, int b, int a)
     Dvar_SetColorFromSource(var, (float)red, (float)green, (float)blue, (float)alpha, DVAR_SOURCE_INTERNAL);
 }
 
-#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+#if (COD2_WINDOWS_NATIVE || COD2_APPLE_SDK) && !defined(DEDICATED)
 static const char *dvarConfigureProtectedNames;
 
 void Dvar_ProtectConfigureValues(const char *names)
@@ -2604,7 +2604,7 @@ const dvar_t *Dvar_SetFromStringByNameFromSource(const char *dvarName, const cha
 
     dvar = Dvar_FindVar_inl(dvarName);
     if (dvar) {
-#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+#if (COD2_WINDOWS_NATIVE || COD2_APPLE_SDK) && !defined(DEDICATED)
         // configure_mp.cfg and the CSV rows both set dvars through this function.
         if (dvarConfigureProtectedNames && Dvar_IsProtectedDuringConfigure(dvarName))
             return dvar;
