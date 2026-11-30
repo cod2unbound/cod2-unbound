@@ -5,6 +5,8 @@ $Mode = 'Status'
 . (Join-Path $PSScriptRoot 'Check-Installed.ps1')
 . (Join-Path $PSScriptRoot 'Check-Machine.ps1')
 . (Join-Path $PSScriptRoot 'Check-PublicPlay.ps1')
+. (Join-Path $PSScriptRoot 'Check-Desktop.ps1')
+. (Join-Path $PSScriptRoot 'Check-CustomMod.ps1')
 
 # The shared action entry point must reject these before it even queries UI Automation.
 foreach ($name in @('Use key from disc install' + [char]0x2026; 'Import from the installed game';
@@ -85,6 +87,7 @@ try {
         'notice-control','launcher-update-notice-foreground','launcher-update-notice-minimized','launcher-update-notice-minimized-foreground','launcher-update-notice-closed',
         'launcher-update-notice-history','harbor-water-original-dx9','harbor-water-original-dx7','harbor-water-cod2x-dx9','harbor-water-cod2x-dx7',
         'resolution-original','carentan-direct-2','carentan-direct-3','download-original','download-cod2x','download-cod2x-zpam',
+        'custom-mod-original-ordinary','custom-mod-original-far','custom-mod-cod2x-ordinary','custom-mod-cod2x-far',
         'carentan-installed-2','carentan-installed-3','collect-dumps') {
         if ($id -notin $Steps.Id) { throw "Laptop check is missing $id." }
     }

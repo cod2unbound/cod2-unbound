@@ -447,6 +447,19 @@ $Steps = @(
         Invoke-KitDownload 'cod2x' -Zpam
     }
     foreach ($edition in 'original','cod2x') {
+        foreach ($variant in $CustomModVariants) {
+            # One variant per step keeps each step inside the task time limit and copies its evidence at once.
+            Add-KitStep "custom-mod-$edition-$variant" "$(Get-EditionName $edition) live server with a custom mod: menus, sounds and text ($variant)" {
+                param($step)
+                Invoke-KitCustomMod $step.Edition $step.Variant
+            } -Edition $edition -Variant $variant
+        }
+        Add-KitStep "custom-mod-$edition-http" "$(Get-EditionName $edition) custom mod downloaded from a local web server" {
+            param($step)
+            Invoke-KitCustomMod $step.Edition 'ordinary' -Http
+        } -Edition $edition
+    }
+    foreach ($edition in 'original','cod2x') {
         Add-KitStep "open-demo-$edition" "Open the $(Get-EditionName $edition) demo through Windows" {
             param($step)
             Invoke-KitOpenDemo $step.Edition
