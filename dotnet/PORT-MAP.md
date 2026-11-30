@@ -98,7 +98,7 @@ Coverage is 117 rows, with 49 ported, 0 planned, 4 partly ported, 48 UI and 16 A
 | ModelSetup.swift · Mac setup effects | Apple-only | Retail/Steam discovery and path validation. Windows uses the system shader compiler |
 | ModelShell.swift | UI | Status, windows, menu actions and notifications |
 | ModelSteam.swift · recovery and progress | Ported | `SteamDownload`, `SteamAttempt` and `SteamDownloadProgress` run validation, stall, stop and resume policy over a typed downloader process and folder seam |
-| ModelSteam.swift · helper and UI | Apple-only | Windows supplies the approved Steam downloader and emits typed progress, sign-in and file events. |
+| ModelSteam.swift · helper and UI | Apple-only | Windows opens the installed Steam app and watches for completed game files. Steam handles sign-in and the download. |
 | Network.swift · query orchestration | Ported | `ServerQueryClient`, `IUdpTransport`, `UdpExchange`, `UdpReplies` |
 | Network.swift · Network.framework connection | Apple-only | Connected Windows UDP sockets and cancellation behind `IUdpTransport` |
 | PlayerCard.swift | UI | Native player card and CD-key status |
@@ -160,6 +160,10 @@ The core keeps the Swift English for shared behavior and fixture comparisons.
 Windows sentence case, Windows terminology, accessibility labels, and platform
 specific references are mapped by the UI from the owner-approved design
 canvas. File picker, shell, accessibility and localization behavior belongs to WinUI.
+
+The Privacy contact for Steam describes the platform's setup flow. On Windows
+the installed Steam app handles sign-in and download. The QR-code and saved
+sign-in cleanup statements apply to the download tool used on macOS.
 
 `ConfigCatalog.json`, `ConfigRulesets.json` and `ConfigOptimizer.json` are shared
 embedded resources. Usage-data events are absent from the launcher sources at
