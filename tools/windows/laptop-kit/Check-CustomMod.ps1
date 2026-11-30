@@ -86,9 +86,45 @@ function Wait-KitModText([string[]]$Paths, [string]$Pattern, [int]$Seconds, $Pro
 
 function Send-KitModConsole([IntPtr]$Window, $Process, [string]$Command) {
     if ($Process.HasExited) { return $false }
-    Focus-KitWindow $Window
-    [KitDesktop]::SendGameConsole($Window, $Command)
-    # The native console takes one submission per frame or so; a quick second one can replace it.
+    if (-not ('KitModConsole' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class KitModConsole {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr window, uint msg, IntPtr w, string l, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint msg, IntPtr w, IntPtr l);
+    // The game's own console input (hidden in a windowed game) takes a command without
+    // the game window having the keyboard, so the check never changes the foreground.
+    public static void Send(uint pid, string command) {
+        IntPtr console = IntPtr.Zero;
+        while ((console = FindWindowEx(IntPtr.Zero, console, "CoD2 WinConsole", null)) != IntPtr.Zero) {
+            uint owner;
+            GetWindowThreadProcessId(console, out owner);
+            if (owner != pid) continue;
+            IntPtr input = GetDlgItem(console, 101), result;
+            if (input == IntPtr.Zero || SendMessageTimeout(input, 0x000C, IntPtr.Zero, command, 2, 3000, out result) == IntPtr.Zero ||
+                result == IntPtr.Zero || !PostMessage(input, 0x0102, new IntPtr(13), new IntPtr(1)))
+                throw new InvalidOperationException("The game did not accept a console command.");
+            return;
+        }
+        throw new InvalidOperationException("The game's console input was not found.");
+    }
+}
+'@
+    }
+    # A console that is still printing a long list answers late: retry for up to a minute.
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        try { [KitModConsole]::Send([uint32]$Process.Id, $Command); break }
+        catch {
+            if ($Process.HasExited -or $watch.Elapsed.TotalSeconds -gt 60) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
+    # The console takes one submission per frame or so; a quick second one can replace it.
     Start-Sleep -Milliseconds 400
     $true
 }
@@ -428,10 +464,11 @@ function Invoke-KitCustomMod {
         }
         $mark = Get-KitModMark $clientLogs
         [void](Send-KitModConsole $window $client.Process 'snd_list')
-        [void](Add-ModStep 'client sound list' (Wait-KitModText $clientLogs 'total usage' 20 $client.Process $mark))
+        # The Windows console window prints the whole sound list line by line: give it time.
+        [void](Add-ModStep 'client sound list' (Wait-KitModText $clientLogs 'total usage' 240 $client.Process $mark))
         $mark = Get-KitModMark $clientLogs
         [void](Send-KitModConsole $window $client.Process 'fs_referencedList')
-        [void](Add-ModStep 'client file list' (Wait-KitModText $clientLogs 'Referenced IWD Names' 20 $client.Process $mark))
+        [void](Add-ModStep 'client file list' (Wait-KitModText $clientLogs 'Referenced IWD Names' 60 $client.Process $mark))
         [void](Send-KitModConsole $window $client.Process 'condump mod214_condump.txt')
         [void](Add-ModStep 'client console dump' ([bool](Wait-KitModFile $clientHome.Folder 'mod214_condump.txt' $client.Process 20)))
         [void](Send-KitModConsole $window $client.Process 'disconnect')
