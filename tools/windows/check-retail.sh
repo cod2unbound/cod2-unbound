@@ -7,7 +7,10 @@ if [[ $# -lt 3 || $# -gt 4 ]]; then
     exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
-data=$(cd "$1" && pwd)
+data="$1"
+. "$root/tools/game-data.sh"
+require_game_archives "$data/main"
+data=$(cd "$data" && pwd)
 retail=$(cd "$2" && pwd)
 trace=$(cd "$3" && pwd)
 input=${4:-$root/tools/windows/fixtures/two-bot/usercmds.txt}

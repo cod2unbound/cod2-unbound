@@ -6,7 +6,10 @@ if [[ $# != 4 ]]; then
     exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
-data=$(cd "$1" && pwd)
+data="$1"
+. "$root/tools/game-data.sh"
+require_game_archives "$data/main"
+data=$(cd "$data" && pwd)
 retail=$(cd "$2" && pwd)
 run=$(cd "$3" && pwd)
 export COD2_RETAIL_GAMETYPE=$4
