@@ -48,6 +48,10 @@ elif [[ ${2:-} == --server-refresh-test ]]; then
     sources+=("${views[@]}" "$root/tests/launcher/ServerRefreshTests.swift")
     swift_flags+=(-Onone -whole-module-optimization)
     name=LauncherServerRefreshTests
+elif [[ ${2:-} == --steam-download-test ]]; then
+    sources+=("${views[@]}" "$root/tests/launcher/SteamDownloadTests.swift" "$root/tests/launcher/SteamQRFixture.swift")
+    swift_flags+=(-Onone -whole-module-optimization -parse-as-library)
+    name=SteamDownloadTests
 else
     sources+=("${views[@]}" "$root/launcher/Main.swift")
     version=$(/usr/bin/xcrun python3 -B "$root/tools/build-version.py")

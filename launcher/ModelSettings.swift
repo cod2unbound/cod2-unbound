@@ -185,12 +185,12 @@ extension KeyStore {
     }
     /// General › Appearance on every window, alerts and panels included. The review harness sets its own.
     func applyAppearance() {
-        guard !snapshot, appliedAppearance != settings.appearance else { return }
+        guard let app = NSApp, !snapshot, appliedAppearance != settings.appearance else { return }
         appliedAppearance = settings.appearance
         switch settings.appearance {
-        case .system: NSApp.appearance = nil
-        case .light: NSApp.appearance = NSAppearance(named: .aqua)
-        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        case .system: app.appearance = nil
+        case .light: app.appearance = NSAppearance(named: .aqua)
+        case .dark: app.appearance = NSAppearance(named: .darkAqua)
         }
     }
 

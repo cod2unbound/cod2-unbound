@@ -230,7 +230,7 @@ import Foundation
 
     // MARK: Setup, end to end
     @MainActor static func flows(_ scratch: URL) async throws {
-        _ = NSApplication.shared
+        require(NSApp == nil, "the stand-in test runs without a Mac app")
         let files = FileManager.default
         let model = LauncherModel()
         model.steamTimings = SteamTimings(signIn: 1.5, connect: 4, stall: 1.5, stallUnseen: 1.5, tick: 0.1)
@@ -270,7 +270,9 @@ import Foundation
         let good = try archive("ok", in: scratch, body: """
         approve
         echo "Processing depot 2631"; echo "Downloading depot 2631"; files
-        echo " 50.00% $dir/main/iw_03.iwd"; sleep 0.3; echo "100.00% $dir/main/iw_15.iwd"
+        echo " 50.00% $dir/main/iw_03.iwd"
+        while [ ! -f '\(scratch.path)/resume-release' ]; do sleep 0.05; done
+        echo "100.00% $dir/main/iw_15.iwd"
         echo "Downloading depot 2636"; printf data > "$dir/main/localized_german_iw00.iwd"; echo "100.00% $dir/main/localized_german_iw00.iwd"
         echo "Total downloaded: 3697552613 bytes (3697552613 bytes uncompressed) from 4 depots"
         """)
@@ -304,13 +306,28 @@ import Foundation
         require(model.steamHeading.title == "This account doesn’t have the game" && sessions().isEmpty && !model.setupCanContinue, "an account without the game is told so")
 
         // 4. The connection goes mid-download.
-        model.steamTool = try archive("stall", in: scratch, body: "approve\necho 'Downloading depot 2631'; files\necho \" 25.00% $dir/main/iw_03.iwd\"\nsleep 30")
+        let stallReady = scratch.appendingPathComponent("stall-ready")
+        let stallRelease = scratch.appendingPathComponent("stall-release")
+        model.steamTool = try archive("stall", in: scratch, body: """
+        approve
+        echo 'Downloading depot 2631'
+        files
+        /usr/bin/touch '\(stallReady.path)'
+        while [ ! -f '\(stallRelease.path)' ]; do sleep 0.05; done
+        echo " 25.00% $dir/main/iw_03.iwd"
+        exec sleep 30
+        """)
         model.startSteam()  // Use Another Account
+        await wait("the ticker to account for the fixture’s writes before the quarter-depot line") {
+            guard files.fileExists(atPath: stallReady.path), model.steam.phase == .downloading,
+                  let run = model.steamWork.run else { return false }
+            return model.steam.doneBytes == run.bytesWritten
+        }
+        try Data().write(to: stallRelease)
         await wait("the download") { model.steam.phase == .downloading && model.steam.currentFile == "main/iw_03.iwd" }
-        // The ticker may sample the fixture’s small disk writes after it receives the file percentage.
-        require((3_000_000...4_000_000).contains(model.steam.doneBytes) &&
+        require(model.steam.doneBytes == 3_000_000 &&
                 model.steam.totalBytes == 3_702_000_000 && model.setupAlternateTitle == "Stop",
-                "at least a quarter of the first depot, with only the fixture’s small writes added, and Stop is offered: \(model.steam.doneBytes)")
+                "exactly a quarter of the first depot, and Stop is offered: \(model.steam.doneBytes)")
         await wait("the stall to be noticed") { model.steam.phase == .stopped }
         require(model.steam.stoppedTitle == "The download stopped at 0.00 of 3.70 GB" && model.steam.stoppedDetail.hasPrefix("The connection to Steam was lost.")
                 && model.steam.retryTitle == "Resume", "a lost connection is a stop that can be resumed: \(model.steam.stoppedTitle)")
@@ -369,6 +386,7 @@ import Foundation
         await wait("the code") { model.steam.phase == .qr }
         await wait("the download") { model.steam.phase == .downloading }
         require(model.steamHeading.title == "Downloading Call of Duty 2", "the download's heading")
+        try Data().write(to: scratch.appendingPathComponent("resume-release"))
         await wait("the end") { model.steam.phase == .done }
         let folder = URL(fileURLWithPath: LauncherFindData(target.path) ?? "").resolvingSymlinksInPath().path
         require(URL(fileURLWithPath: model.dataPath).resolvingSymlinksInPath().path == folder && model.dataError.isEmpty && model.setupCanContinue,
