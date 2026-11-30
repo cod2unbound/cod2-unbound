@@ -540,6 +540,11 @@ function Invoke-KitPageAccessibility([string]$Variant, [string]$Theme = 'system'
                 try {
                     Focus-KitPictureWindow $window $run.Process.Id
                     Invoke-KitControl $window $page.Item
+                    if ($page.Name -eq 'Servers') {
+                        # The Servers sidebar item remembers Hosting across page visits.
+                        $scopes = Wait-KitCondition { Find-KitControl $window 'Scopes' } 8 'the server scopes'
+                        Invoke-KitControl $scopes 'All' -Name
+                    }
                     Wait-KitCondition { Find-KitControl $window $page.Witness } 12 $page.Name | Out-Null
                     Save-KitPageAccessibility $window $run $page.Name $variantResults -Contrast:($Variant -eq 'contrast')
                 } catch { $failures.Add("$Theme ${width}x${height} $($page.Name). $($_.Exception.Message)") }
@@ -586,7 +591,7 @@ function Set-KitContrastTheme([string]$Theme) {
     $selected = $combo.GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern)
     $enabled = $Theme -ne 'None'
     if ($Theme -notin @($selected.Current.GetSelection() | ForEach-Object { $_.Current.Name }) -or
-            [Windows.Forms.SystemInformation]::HighContrast -ne $enabled) {
+            [KitDesktop]::HighContrastEnabled() -ne $enabled) {
         $expand = $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
         $expand.Expand()
         $choice = Wait-KitCondition {
@@ -616,7 +621,7 @@ function Set-KitContrastTheme([string]$Theme) {
                 Select-Object -First 1
         } 12 "Apply $Theme"
         $apply.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-        [void](Wait-KitCondition { [Windows.Forms.SystemInformation]::HighContrast -eq $enabled } 18 "$Theme system contrast flag")
+        [void](Wait-KitCondition { [KitDesktop]::HighContrastEnabled() -eq $enabled } 18 "$Theme system contrast flag")
         Start-Sleep -Seconds 3
     }
     if ($Theme -notin @($selected.Current.GetSelection() | ForEach-Object { $_.Current.Name })) {
@@ -630,13 +635,13 @@ function Set-KitContrastTheme([string]$Theme) {
 function Invoke-KitContrastSamples {
     Initialize-KitLauncherDesktop
     if (!(Test-KitOfflineArmRehearsal)) {
-        if (![Windows.Forms.SystemInformation]::HighContrast) {
+        if (![KitDesktop]::HighContrastEnabled()) {
             throw [NotSupportedException]::new('Select a Windows contrast theme before running this step on a PC.')
         }
         Invoke-KitPageAccessibility 'contrast' 'current-contrast'
         return
     }
-    if ([Windows.Forms.SystemInformation]::HighContrast) {
+    if ([KitDesktop]::HighContrastEnabled()) {
         throw 'The offline scratch account must start with its ordinary theme.'
     }
     $failures = foreach ($theme in 'Night sky','Desert') {
@@ -645,7 +650,7 @@ function Invoke-KitContrastSamples {
             Invoke-KitPageAccessibility 'contrast' $theme
         } catch { $_.Exception.Message }
         finally {
-            if ([Windows.Forms.SystemInformation]::HighContrast) { Set-KitContrastTheme 'None' }
+            if ([KitDesktop]::HighContrastEnabled()) { Set-KitContrastTheme 'None' }
         }
     }
     if ($failures) { throw ($failures -join ' ') }
