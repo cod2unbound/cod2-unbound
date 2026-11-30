@@ -126,7 +126,7 @@ def main():
     parser.add_argument("--frameworks", type=pathlib.Path, help="pinned SDL install prefix for a self-contained bundle")
     parser.add_argument("--shadergen", type=pathlib.Path, help="cod2-shadergen executable to bundle")
     parser.add_argument("--vkd3d", type=pathlib.Path, help="libvkd3d-shader install prefix from scripts/build-vkd3d.sh")
-    parser.add_argument("--version", default=(root / "RELEASE_VERSION").read_text().strip())
+    parser.add_argument("--version", help="override the numeric release version")
     parser.add_argument("--resolution", default="1920x1080")
     fullscreen = parser.add_mutually_exclusive_group()
     fullscreen.add_argument("--borderless", dest="borderless", action="store_true", default=True,
@@ -143,6 +143,9 @@ def main():
     args = parser.parse_args()
     if args.posthog_key and not re.fullmatch(r"phc_[A-Za-z0-9_-]{1,200}", args.posthog_key):
         parser.error("--posthog-key needs a public PostHog token starting with phc_")
+    build_version = subprocess.check_output([sys.executable, "-B", root / "tools/build-version.py"], text=True).strip()
+    release_version = build_version.split("+", 1)[0]
+    args.version = args.version or release_version
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
         parser.error("version must be N.N.N")
     if not args.executable.is_file():
@@ -353,6 +356,8 @@ def main():
              "UTTypeConformsTo": ["public.plain-text"], "UTTypeTagSpecification": {"public.filename-extension": ["cfg"]}},
         ],
     }
+    if args.version == release_version and build_version != release_version:
+        info["CoD2BuildVersion"] = build_version
     if game_dir:
         info["CoD2GameDirectory"] = game_dir
     if not args.engine_only:
