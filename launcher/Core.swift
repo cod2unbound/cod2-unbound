@@ -230,6 +230,18 @@ struct GameLaunchPlan {
     var link: LaunchLink?
     /// This launch shows the intro films; once the game has started the launcher records them as played.
     let playsIntroFilms: Bool
+    /// The environment variable that carries `configureKeep` to the engine.
+    static let configureKeepVariable = "COD2_UNBOUND_CONFIGURE_KEEP"
+    /// What the original 1.3's first recommended settings set: configure_mp.cfg and the CPU and GPU
+    /// columns of configure_mp.csv (the same list as the Windows launcher's).
+    static let configureGraphicsDvars = ["fx_sort",
+        "r_rendererPreference", "r_mode", "sc_enable", "r_zfeather", "r_glow", "r_distortion", "r_lodscale",
+        "r_dlightLimit", "cg_marks", "cg_brass", "r_depthPrepassModels", "r_aaSamples",
+        "r_aspectRatio", "r_gamma", "r_picmip_manual", "r_swapInterval", "r_textureMode", "r_multiGpu"]
+    /// The ones of those the loadout sets, space-separated, or nil. On a profile's first start the
+    /// original 1.3 applies its recommended settings after reading the loadout; the engine leaves
+    /// these alone then, so what the player set in the launcher is what the first game starts with.
+    let configureKeep: String?
     /// loadout: the value the game's profile config gives a dvar; with it, what that config leaves
     /// unset is supplied from GameSettings.loadoutDefaults.
     /// engine: the one that will start; its command line limits apply (EngineCommandLine). Only
@@ -241,6 +253,8 @@ struct GameLaunchPlan {
         // played. Only a plain launch to the game menu shows them: a server link, a demo or forwarded
         // engine arguments start straight away and leave the films for the next plain launch.
         playsIntroFilms = !settings.introFilmsPlayed && link == nil && demo == nil && forwarded.isEmpty
+        let kept = loadout.map { value in Self.configureGraphicsDvars.filter { value($0) != nil } } ?? []
+        configureKeep = kept.isEmpty ? nil : kept.joined(separator: " ")
         let introPlayed = playsIntroFilms ? "0" : "1"
         var args = try settings.launchDvars(migrated: configStudio != nil, metal: metal).flatMap {
             ["+set", $0.0, "\"\($0.0.lowercased() == "com_introplayed" ? introPlayed : $0.1)\""]
