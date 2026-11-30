@@ -37,6 +37,18 @@ internal static partial class Program
             Equal("Day 2", rows[^2].Title);
             Equal("Next", rows[^1].Title);
         });
+        Check("Home uses the release note for a build between releases", () =>
+        {
+            const string build = "0.4.4+972.g8fa8bae9";
+            var fallback = NewsFeed.Home(build, [], []).Single();
+            Equal("CoD2 Unbound 0.4.4", fallback.Title);
+            Equal("0.4.4", fallback.Version);
+            Equal("The game checks input more strictly, LAN-only servers stay off public services, and config check previews hide passwords.", fallback.Summary);
+
+            var release = new ReleaseDispatch("29 NOV", "CoD2 Unbound 0.4.4", "From the feed", null,
+                DateTimeOffset.UnixEpoch, "0.4.4");
+            Equal("From the feed", NewsFeed.Home(build, [release], []).Single().Summary);
+        });
         Check("Release feed keeps notes for installed and offered versions across launches", () =>
         {
             var feeds = ReleaseNotes.Parse("""

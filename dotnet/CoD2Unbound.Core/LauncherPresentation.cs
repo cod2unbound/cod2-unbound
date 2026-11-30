@@ -195,10 +195,14 @@ public sealed record NewsFeed(ImmutableArray<NewsDispatch> Items, NewsDispatch? 
     public static ImmutableArray<NewsDispatch> Home(string version, IEnumerable<ReleaseDispatch> releases,
         IEnumerable<NewsDispatch> news, NewsDispatch? next = null, int rows = 3)
     {
+        version = ReleaseNotes.OrderedVersion(version)?.Release.ToString(3) ?? version;
         var available = releases.Select(item => new NewsDispatch(item.Stamp, item.Title, item.Summary, item.Link, item.Date, item.Version)).ToArray();
+        string summary = version == "0.4.4"
+            ? "The game checks input more strictly, LAN-only servers stay off public services, and config check previews hide passwords."
+            : "What changed in this version is in the release notes.";
         var own = available.FirstOrDefault(item => item.Version == version || item.Title == version ||
             item.Title.EndsWith(" " + version, StringComparison.Ordinal)) ?? new("NOW", "CoD2 Unbound " + version,
-                "What changed in this version is in the release notes.", "https://github.com/cod2unbound/cod2-unbound/releases", Version: version);
+                summary, "https://github.com/cod2unbound/cod2-unbound/releases", Version: version);
         int limit = Math.Max(0, rows - (next is null ? 0 : 1));
         var visible = available.Concat(news).Where(item => item.Date is not null).OrderByDescending(item => item.Date)
             .Take(limit).ToList();
