@@ -490,6 +490,8 @@ function Measure-KitContrastInk([Drawing.Bitmap]$Image, $Node, [int]$Inset = 2) 
 
 function Save-KitPageAccessibility([IntPtr]$Window, $Run, [string]$Page, [string]$Folder, [switch]$Contrast) {
     Focus-KitPictureWindow $Window $Run.Process.Id
+    # UI Automation exposes rows while their entrance transition still blends the ink with the background.
+    if ($Contrast) { Start-Sleep -Milliseconds 800 }
     $target = New-Folder (Join-Path $Folder $Page)
     $picture = Join-Path $target 'page.png'
     Save-KitWindow $Window $picture
