@@ -5,6 +5,7 @@ $Mode = 'Status'
 . (Join-Path $PSScriptRoot 'Check-Installed.ps1')
 . (Join-Path $PSScriptRoot 'Check-Machine.ps1')
 . (Join-Path $PSScriptRoot 'Check-PublicPlay.ps1')
+. (Join-Path $PSScriptRoot 'Check-Desktop.ps1')
 . (Join-Path $PSScriptRoot 'Check-CustomMod.ps1')
 
 # The shared action entry point must reject these before it even queries UI Automation.
