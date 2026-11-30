@@ -4,9 +4,9 @@ The reference is opencod2 `410342a`. The owner confirmed the first six shared
 fixes on 2026-11-21. The Windows warning review added the renderer declaration,
 map loader and directory size fixes. The `mp_burgundy` load failure (issue 164)
 added the thread locals fix. The input hardening of issues 214, 215 and 216
-added eighteen files. Thirty-three catalogued files differ in all ten
-include-free configurations. The Mach-O alias differs in both Apple i386 patch
-modes, bringing the total to 332. Player effects come from source
+added eighteen files. The parser storage fix (issue 91) affects the same file
+as the Mach-O alias. Fifty-two catalogued files differ in all ten include-free
+configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
 ## Shared fixes
@@ -24,6 +24,8 @@ inspection. The compiler controls establish which objects change.
 | Directory size split | [`MacWin32.c`](../../src/Mac/Tools/MacWin32.c), `FindFirstFileA`, `FindNextFileA` | Shifts the file size right by 32, which is undefined with a 32-bit `st_size`. | Widens the signed size to `int64_t` before the split. Native Windows already reads directories through its Unicode file layer and skips this emulation. | The i686 Windows probe reports the two invalid shifts before the fix. Apple arm64 text and relocations match before and after. |
 | Thread locals after a wait | [`scr_vm.c`](../../src/PC/script/scr_vm.c), `VM_RestoreLocalVarsFromSibling`, called by `VM_Resume` | Rebuilds no local cache when the waiting thread's local object has id 1 or 2. The thread resumes with none of its parameters or locals. | Walks the local object's children for every id. A level whose script thread is given id 1 or 2 after a level change keeps that thread's values. Before, such a thread read its parameters as undefined; on `mp_burgundy` that stopped the level load with "undefined is not an array index" whenever the log file or `developer` was on. | Mac 1.3 `VM_Resume` walks the siblings with no id test, at `0x86b33` for the resumed frame and `0x86cc4` for its callers. A diagnostic build caught local id 2 resuming with 0 of its 8 locals, followed by the same error. |
 | Web download after a map restart | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_ExecuteClientMessage`, `SV_BeginDownload_f` | A client fetching a file from the server's web redirect (`sv_wwwDownload`, with `sv_wwwDlDisconnected 0`) is still marked as downloading from the web after a map change. The new map's download request is then never answered. After `map_restart` or `fast_restart` the server reads that client's commands only while a server download is open, so the client's `wwwdl done` and `donedl` are dropped and it never gets the new gamestate. Either way the client waits on the connecting screen with no error until the player reconnects. | A new download request ends the earlier web download, and the commands of a client downloading from the web are read after a map restart as a server download's are. The download goes on through a map change or restart, the client gets the new gamestate when it is done, and the player joins. | Live Mac test on 127.0.0.1 (Original 1.3 server and client, a 3 MB mod over a slow local web server): `map`, `map_restart` and `fast_restart` during the download left the client waiting for 150 seconds before the change, and after it the client joined without help about 25 seconds later. Stopping and starting the server process still ends the download with the original's "Server Disconnected" and a working reconnect, before and after. The retail Mac 1.3 server takes the same two paths: its `SV_BeginDownload_f` leaves the flag set, and its `SV_ExecuteClientMessage` reads commands with an outdated id only while a download name is set. |
+| Archive lifetime for thread locals | [`scr_vm.c`](../../src/PC/script/scr_vm.c), `VM_TerminateStack`, `VM_TrimStack`, `Scr_Init` | A canceled wait in the legacy 32-bit VM can leave cached locals behind after the thread ends or its locals are cleared. A later restore can select the old entry by its recycled thread ID. | Clears the cache entry when a saved stack is terminated or trimmed and resets the cache with the ID allocator. The next restore uses the live locals, including when cancellation resumes a caller. The cache is used by the legacy reference builds. | A 32-bit regression check using the VM code and test stand-ins failed four cancellation and trimming cases before the fix. All four, a normal resume and the caller handoff passed afterwards. |
+| Script parser counter size | [`bss.c`](../../src/blobs/bss.c) and its [generated snapshot](../../build/lp64_gen/bss_native.c), `yy_start`, `yy_n_chars`, `yy_did_buffer_switch_on_eof`, `yyleng`, `yynerrs` | Defines the five counters with pointer-width storage. The parser accesses them as `int`. | Defines each counter as `int`. The native definitions agree on four bytes and the i386 size stays four bytes. No player-visible change was observed. | GCC 14 and GNU ld report five 4-to-8-byte discrepancies before the fix. Both Linux dedicated editions link with four-byte symbols after the fix. |
 
 ## Input hardening
 
@@ -123,7 +125,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "294ba5ff04679b658b740862ea7bf3f9ac5ff773",
+  "reviewed": "95086be4c22553ccaf9f9096ab743c5ba6150660",
   "entries": [
     {
       "id": "Query allocation",
@@ -161,7 +163,7 @@ the known upstream build failures.
       "objects": ["CMakeFiles/cod2_objs.dir/src/Mac/Tools/MacWin32.c.o"]
     },
     {
-      "id": "Thread locals after a wait",
+      "id": "Thread locals after a wait and archive lifetime",
       "source": "src/PC/script/scr_vm.c",
       "objects": ["CMakeFiles/cod2_objs.dir/src/PC/script/scr_vm.c.o"]
     },
@@ -275,7 +277,7 @@ the known upstream build failures.
     {"id": "Depth target predicate", "source": "src/PC/gfx_d3d/rb_state.c"},
     {"id": "File handles and removal", "source": "src/PC/universal/com_files.c"},
     {"id": "Sound global expression", "source": "src/PC/win32/snd_driver.c"},
-    {"id": "Ban-list symbol spelling", "source": "src/blobs/bss.c"}
+    {"id": "Ban-list symbol spelling and script parser counter size", "source": "src/blobs/bss.c"}
   ]
 }
 ```

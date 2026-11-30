@@ -10,7 +10,9 @@ data=${COD2_DATA_DIR:-"$HOME/Games/CoD2"}
 resolution=${COD2_RESOLUTION:-1920x1080}
 borderless=${COD2_BORDERLESS:-1}
 run_dir=${COD2_RUN_DIR:-"$repo/output/fullscreen"}
-[[ -x $binary && -d $data/main ]] || { echo 'Build cod2_macos and set COD2_DATA_DIR to the licensed game directory.' >&2; exit 2; }
+[[ -x $binary ]] || { echo "Missing executable: $binary" >&2; exit 2; }
+. "$repo/tools/game-data.sh"
+require_game_archives "$data/main"
 binary=$(cd "$(dirname "$binary")" && pwd)/$(basename "$binary")
 [[ $resolution =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo 'COD2_RESOLUTION must be WIDTHxHEIGHT with positive dimensions.' >&2; exit 2; }
 [[ $borderless == 0 || $borderless == 1 ]] || { echo 'COD2_BORDERLESS must be 0 or 1.' >&2; exit 2; }

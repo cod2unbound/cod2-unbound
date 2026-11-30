@@ -12,6 +12,9 @@ import subprocess
 import sys
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
+
 from compare import read_players, read_trace, validate_players
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
@@ -101,9 +104,9 @@ def main():
     if replay is not None and (not replay.is_file() or not replay.stat().st_size):
         parser.error('--replay needs a nonempty command stream')
     binary, data, out = args.binary.resolve(), args.data.resolve(), args.output.resolve()
-    iwds = sorted((data / 'main').glob('*.iwd'))
-    if not binary.is_file() or not os.access(binary, os.X_OK) or not iwds:
-        parser.error('need an executable binary and data/main/*.iwd')
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        parser.error('need an executable binary')
+    iwds = require_archives(data / 'main')
     if any(c in str(data) + str(out) for c in '";+\n\r'):
         parser.error('paths cannot contain quotes, semicolons, + or newlines')
     bootstrap = testclients_bootstrap(iwds) if args.clients is not None else None

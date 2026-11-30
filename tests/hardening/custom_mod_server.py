@@ -38,6 +38,9 @@ import sys
 import time
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
+
 ROOT = Path(__file__).resolve().parents[2]
 MOD = 'mod214'
 IWD = 'mod214.iwd'
@@ -553,8 +556,12 @@ def run(args):
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f'{out} exists; use a new folder for each run')
-    out.mkdir(parents=True)
+    for binary in (args.server, args.client):
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            raise SystemExit(f'missing game executable: {binary}')
     data = args.data.expanduser().resolve()
+    require_archives(data / 'main')
+    out.mkdir(parents=True)
     cases = args.cases.split(',') if args.cases else CASES
     for case in cases:
         if case not in CASES:

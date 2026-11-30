@@ -3,6 +3,10 @@
 import os, subprocess, time, socket, json, re, shutil, signal
 from pathlib import Path
 import argparse
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -27,8 +31,7 @@ if len(options.client) != 2 or not 1024 < options.port < 65533 or options.durati
 for binary in [options.server, *options.client]:
     if not binary.is_file() or not os.access(binary, os.X_OK):
         parser.error('missing executable')
-if not (options.data / 'main/iw_00.iwd').is_file():
-    parser.error('missing owned game data')
+require_archives(options.data / 'main', 'iw_00.iwd')
 if options.codx_iwd and (options.codx_iwd.name != 'iw_CoD2x_01.iwd' or not options.codx_iwd.is_file()):
     parser.error('expected an owned iw_CoD2x_01.iwd')
 data = options.data.resolve()

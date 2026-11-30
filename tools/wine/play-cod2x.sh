@@ -126,6 +126,11 @@ else
     if ((local_map)); then args+=(+set dedicated 0 +set g_gametype dm); fi
 fi
 [[ -f "$exe" ]] || fail "Executable is missing: $exe"
+if ((!steam)); then
+    repo=$(cd "$(dirname "$0")/../.." && pwd)
+    . "$repo/tools/game-data.sh"
+    require_game_archives "$game/main"
+fi
 printf 'Backend: %s; renderer: %s; %s; fullscreen=%s; maxfps=%s; sync=%s\n' \
     "$backend" "$renderer" "$resolution" "$fullscreen" "$fps" "$WINEMSYNC"
 printf 'Prefix: %s\nExecutable: %s\nConsole log: %s/main/console_mp.log\n' "$WINEPREFIX" "$exe" "$game"

@@ -353,7 +353,7 @@ private struct SetupShelf: View {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(shelf.entries) { entry in
-                            SetupCard(entry: entry, saved: discover.isSaved(entry.id), image: artwork.image(for: entry.artMap)) { discover.open(.player(entry.id)) }
+                            SetupCard(entry: entry, discover: discover, saved: discover.isSaved(entry.id), image: artwork.image(for: entry.artMap)) { discover.open(.player(entry.id)) }
                                 .frame(width: 250).id(entry.id)
                         }
                     }
@@ -382,9 +382,10 @@ private struct SetupShelf: View {
 
 // MARK: - Cards
 
-/// One player setup: a picture, who and when, how it feels, and the three numbers its config writes.
+/// One player setup: a picture, who and when, and the setup’s mouse distance and resolution.
 struct SetupCard: View {
     var entry: ConfigDirectoryEntry
+    @ObservedObject var discover: ConfigDiscoverModel
     var saved: Bool
     var image: NSImage?
     /// A grid names where each setup was published; a shelf leaves that to the setup's own page.
@@ -394,9 +395,11 @@ struct SetupCard: View {
     var open: () -> Void
     @Environment(\.palette) private var palette
     @State private var hovering = false
+    @State private var distance: Double?
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: StudioMetrics.cardRadius, style: .continuous)
+        let distanceKey = discover.setupDistanceKey(entry)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
@@ -421,7 +424,7 @@ struct SetupCard: View {
                     }
                     Text(entry.feel).font(.system(size: 13)).foregroundStyle(palette.chipText).lineLimit(1)
                     HStack(alignment: .top, spacing: 16) {
-                        fact(entry.facts?.sensitivity, "sensitivity")
+                        if let distance { fact("\(MouseMath.label(distance)) cm", "Mouse speed") }
                         fact(size, "resolution")
                     }
                     if let figure {
@@ -440,6 +443,13 @@ struct SetupCard: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
+        .task(id: distanceKey) {
+            distance = nil
+            if let distanceKey {
+                let value = await discover.shelfDistance(distanceKey)
+                if !Task.isCancelled { distance = value }
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
         .accessibilityHint("Shows what this setup changes for you").accessibilityAddTraits(.isButton)
@@ -457,7 +467,7 @@ struct SetupCard: View {
     }
     private var spoken: String {
         var parts = [[entry.player, entry.team, entry.era].compactMap { $0 }.joined(separator: ", ") + ".", entry.feel + "."]
-        if let sensitivity = entry.facts?.sensitivity { parts.append("Sensitivity \(sensitivity).") }
+        if let distance { parts.append("Mouse speed, \(MouseMath.turnLabel(distance)).") }
         if let figure { parts.append(figure + ".") } else if source { parts.append("As published by \(entry.provenance.publishedBy).") }
         if saved { parts.append("Saved.") }
         return parts.joined(separator: " ")

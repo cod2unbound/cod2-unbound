@@ -377,6 +377,9 @@ gates cannot establish fidelity to the original.
 
 ## Which checks need game data?
 
+Checks using the player's archives print \`SKIP: no game data\` and exit 77
+when those inputs are absent. Release summaries mark that check as owed.
+
 “No” below describes the test's inputs. A suite that needs an engine compile
 database or generated object still inherits the current build's private
 reference prerequisite. Interactive tests need a real display/audio session
