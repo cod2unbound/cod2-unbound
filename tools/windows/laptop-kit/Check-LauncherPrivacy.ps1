@@ -19,6 +19,63 @@ function Get-KitHardwareBaseline {
     }
 }
 
+function Get-KitSoftwareGraphics([string]$Name) {
+    $basic = @('Microsoft Basic Render Driver','Microsoft Basic Display Adapter')
+    if ($Name -notin $basic) { return }
+    $probe = Join-Path $Kit 'probes\media-probe.exe'
+    if (!(Test-Path -LiteralPath $probe -PathType Leaf)) { return }
+    $entry = New-RunContext 'graphics-adapters'
+    $run = Start-KitProcess $probe 'adapter' $entry.Folder -NoWindow
+    $done = Complete-KitProcess $run $entry.Evidence 10
+    if ($done.TimedOut) { return }
+    $lines = @(Get-Content -LiteralPath $done.Stdout)
+    if ($lines -cnotcontains 'DXGI adapter inventory complete') { return }
+    $adapters = @(
+        foreach ($line in $lines) {
+            if ($line -cmatch '^DXGI adapter (\d+): (.*) \| dedicated video bytes=(\d+) \| shared bytes=\d+ \| software=([01])$') {
+                @{ Index=[int]$Matches[1]; Name=$Matches[2]; Bytes=[uint64]$Matches[3]; Software=$Matches[4] -eq '1' }
+            }
+        }
+    )
+    if (!$adapters.Count -or @($adapters | Where-Object { -not $_.Software -and $_.Name -notin $basic }).Count) { return }
+    $matching = @($adapters | Where-Object Name -eq $Name)
+    if ($matching.Count -ne 1) { return }
+    $adapter = $matching[0]
+    $adapter.Driver = 'unknown'
+    foreach ($line in $lines) {
+        if ($line -cmatch "^DXGI adapter $($adapter.Index) driver: (\d+\.\d+\.\d+\.\d+)$") {
+            $adapter.Driver = $Matches[1]
+            break
+        }
+    }
+    $adapter
+}
+
+function Compare-KitHardwarePreview($Facts, $Baseline, $SoftwareGraphics) {
+    $gpu = $Baseline.Graphics | Where-Object Name -eq $Facts.graphics | Select-Object -First 1
+    $memory = $gpu.MemoryBytes
+    $driver = $gpu.Driver
+    if (!$gpu -and $SoftwareGraphics) {
+        $gpu = $SoftwareGraphics
+        $memory = $SoftwareGraphics.Bytes
+        $driver = $SoftwareGraphics.Driver
+    }
+    $virtual = $Baseline.Manufacturer -eq 'QEMU' -and $Baseline.Model -eq 'QEMU Virtual Machine'
+    [ordered]@{
+        Model = $Facts.pc_model -eq ($Baseline.Manufacturer + ' ' + $Baseline.Model) -or
+            ($virtual -and $Facts.pc_model -eq 'no model given')
+        Processor = $Facts.processor -in $Baseline.Processor -or
+            ($virtual -and $Facts.processor -eq 'unknown' -and $Baseline.Processor.Count -gt 0 -and
+                -not @($Baseline.Processor -notmatch '^virt-\d+(\.\d+)+$').Count)
+        LogicalProcessors = $Facts.processor_cores -eq $Baseline.LogicalProcessors
+        Memory = $Facts.memory_gb -eq $Baseline.MemoryGB
+        Graphics = $null -ne $gpu -and $gpu.Name -eq $Facts.graphics
+        GraphicsMemory = $null -ne $memory -and
+            $Facts.graphics_memory_gb -eq [math]::Round($memory / 1GB, [MidpointRounding]::AwayFromZero)
+        GraphicsDriver = $null -ne $driver -and $Facts.graphics_driver -eq $driver
+    }
+}
+
 function Invoke-KitPrivacyHardware {
     Stop-KitIfNoGame
     Initialize-KitLauncherDesktop
@@ -78,24 +135,23 @@ function Invoke-KitPrivacyHardware {
                 'graphics_memory_gb','graphics_driver','display_width','display_height','display_hz','language','windows','app') {
             $hardware[$name] = $facts.$name
         }
-        $gpu = $baseline.Graphics | Where-Object Name -eq $facts.graphics | Select-Object -First 1
-        $comparison = [ordered]@{
-            Model = $facts.pc_model -eq ($baseline.Manufacturer + ' ' + $baseline.Model)
-            Processor = $facts.processor -in $baseline.Processor
-            LogicalProcessors = $facts.processor_cores -eq $baseline.LogicalProcessors
-            Memory = $facts.memory_gb -eq $baseline.MemoryGB
-            Graphics = $null -ne $gpu
-            GraphicsMemory = $null -ne $gpu -and $null -ne $gpu.MemoryBytes -and
-                $facts.graphics_memory_gb -eq [math]::Round($gpu.MemoryBytes / 1GB, [MidpointRounding]::AwayFromZero)
-            GraphicsDriver = $null -ne $gpu -and $facts.graphics_driver -eq $gpu.Driver
+        $software = if ($facts.graphics -notin $baseline.Graphics.Name) {
+            Get-KitSoftwareGraphics $facts.graphics
         }
-        [ordered]@{ Preview=$hardware; Match=$comparison; PropertyNames=@($facts.PSObject.Properties.Name) } |
+        $comparison = Compare-KitHardwarePreview $facts $baseline $software
+        [ordered]@{
+            Preview=$hardware; Match=$comparison; SoftwareGraphics=$software
+            PropertyNames=@($facts.PSObject.Properties.Name)
+        } |
             ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Results 'hardware-preview.json') -Encoding UTF8
         $beforeDismiss = [IO.File]::ReadAllLines($run.LauncherTrace).Length
         Invoke-KitControl $preview.Window 'Done' -Name
         Wait-KitKeyboardSheetClose $run $beforeDismiss
         $different = @($comparison.Keys | Where-Object { -not $comparison[$_] })
         if ($different.Count) { throw "The usage preview and Windows CIM differed on $($different -join ', ')." }
+        if ($software) {
+            $script:KitStepDetail = 'DXGI found no hardware graphics adapter. The preview matches the software renderer, while CIM lists the display controller.'
+        }
     } finally {
         try {
             if ($settingsWindow -ne [IntPtr]::Zero) {
