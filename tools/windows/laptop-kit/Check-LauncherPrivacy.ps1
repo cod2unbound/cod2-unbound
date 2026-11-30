@@ -39,16 +39,20 @@ function Get-KitSoftwareGraphics([string]$Name) {
     )
     if (!$adapters.Count -or @($adapters | Where-Object { -not $_.Software -and $_.Name -notin $basic }).Count) { return }
     $matching = @($adapters | Where-Object Name -eq $Name)
-    if ($matching.Count -ne 1) { return }
-    $adapter = $matching[0]
-    $adapter.Driver = 'unknown'
-    foreach ($line in $lines) {
-        if ($line -cmatch "^DXGI adapter $($adapter.Index) driver: (\d+\.\d+\.\d+\.\d+)$") {
-            $adapter.Driver = $Matches[1]
-            break
+    if (!$matching.Count) { return }
+    foreach ($adapter in $matching) {
+        $adapter.Driver = 'unknown'
+        foreach ($line in $lines) {
+            if ($line -cmatch "^DXGI adapter $($adapter.Index) driver: (\d+\.\d+\.\d+\.\d+)$") {
+                $adapter.Driver = $Matches[1]
+                break
+            }
         }
     }
-    $adapter
+    # Windows can expose the same Basic renderer in more than one enumeration slot.
+    $reference = $matching[0]
+    if (@($matching | Where-Object { $_.Bytes -ne $reference.Bytes -or $_.Driver -ne $reference.Driver }).Count) { return }
+    $reference
 }
 
 function Compare-KitHardwarePreview($Facts, $Baseline, $SoftwareGraphics) {
