@@ -1523,7 +1523,7 @@ void Com_CheckSetRecommended(void)
     }
 
     if (needSet) {
-#if (COD2_WINDOWS_NATIVE || COD2_APPLE_SDK) && !defined(DEDICATED)
+#if COD2_APPLE_SDK && !defined(DEDICATED)
         /* A launcher names the graphics settings its setup sets itself; a profile's
            first recommendation leaves those alone and sets the rest. */
         extern void Dvar_ProtectConfigureValues(const char *names);
@@ -1531,7 +1531,7 @@ void Com_CheckSetRecommended(void)
             Dvar_ProtectConfigureValues(getenv("COD2_UNBOUND_CONFIGURE_KEEP"));
 #endif
         Com_SetRecommended(0);
-#if (COD2_WINDOWS_NATIVE || COD2_APPLE_SDK) && !defined(DEDICATED)
+#if COD2_APPLE_SDK && !defined(DEDICATED)
         Dvar_ProtectConfigureValues(NULL);
 #endif
         Dvar_SetBool(com_recommendedSet, 1);
