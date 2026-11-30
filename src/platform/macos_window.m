@@ -259,15 +259,6 @@ void MacConsole_AppendText(const char *text, int language)
     @autoreleasepool {
         /* Keep Windows' visible newline/color handling, including its stock
          * digit-only colors. Preserve stdout separately in mac_syscon.c. */
-#if defined(COD2_CODX) && COD2_CODX
-        extern void Cod2x_ConsoleMirror(const char *text, size_t length);
-        extern void Cod2x_ConsoleMirrorText(const char *message);
-        /* CoD2x's reports carry the console text (console.cpp); its Windows
-         * console feeds the same copy (win_syscon.c Conbuf_AppendText). */
-        if (![NSThread isMainThread]) {
-            Cod2x_ConsoleMirrorText(text);
-        }
-#endif
         size_t length = strlen(text);
         if (length > MAC_CONSOLE_BUFFER_SIZE - 1)
             text += length - MAC_CONSOLE_BUFFER_SIZE + 1;
@@ -291,10 +282,6 @@ void MacConsole_AppendText(const char *text, int language)
                 buffer[used++] = *text;
             }
         }
-#if defined(COD2_CODX) && COD2_CODX
-        if ([NSThread isMainThread] && used > 0)
-            Cod2x_ConsoleMirror(buffer, used);
-#endif
         NSData *data = [NSData dataWithBytes:buffer length:used];
         if (![NSThread isMainThread]) {
             dispatch_async(dispatch_get_main_queue(), ^{
