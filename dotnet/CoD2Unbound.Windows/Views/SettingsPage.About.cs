@@ -179,7 +179,7 @@ public sealed partial class SettingsPage
         void Reveal(Control control)
         {
             var options = new BringIntoViewOptions { AnimationDesired = false };
-            if (body.Content == list)
+            if (ReferenceEquals(body.Content, list))
             {
                 // Include the system focus outline in the part of the list that must stay visible.
                 options.TargetRect = control.TransformToVisual(list).TransformBounds(new global::Windows.Foundation.Rect(
