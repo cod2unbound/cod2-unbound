@@ -5,7 +5,8 @@ fixes on 2026-11-21. The Windows warning review added the renderer declaration,
 map loader and directory size fixes. The `mp_burgundy` load failure (issue 164)
 added the thread locals fix. The input hardening of issues 214, 215 and 216
 added eighteen files. The parser storage fix (issue 91) affects the same file
-as the Mach-O alias. Fifty-two catalogued files differ in all ten include-free
+as the Mach-O alias. The web download fix (issue 40) affects a file the input
+hardening already lists. Fifty-two catalogued files differ in all ten include-free
 configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
