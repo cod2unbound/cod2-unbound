@@ -165,6 +165,12 @@ The Privacy contact for Steam describes the platform's setup flow. On Windows
 the installed Steam app handles sign-in and download. The QR-code and saved
 sign-in cleanup statements apply to the download tool used on macOS.
 
+Setup's short-room warning differs in its place words for the same reason. On
+macOS the folder row above the warning shows where the download goes and has a
+Change button, so the sentence says "here" and "Choose another place". On
+Windows Steam chooses the place, so it says "where Steam installs games" and
+"choose another drive in Steam". The figure and its rounding are the same.
+
 `ConfigCatalog.json`, `ConfigRulesets.json` and `ConfigOptimizer.json` are shared
 embedded resources. Usage-data events are absent from the launcher sources at
 the branch base and remain a later addition from `feature/usage-data`.

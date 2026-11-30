@@ -93,7 +93,7 @@ public sealed partial class SetupPage
                 {
                     if (steamRoomNeeded is long bytes)
                         items.Add(Banner(SetupBannerTone.Error, "warning",
-                            $"There isn’t enough room here. The download needs about {SteamDownloadProgress.ApproximateGigabytes(bytes)} GB of free space. Choose another place, or free some space."));
+                            $"There isn’t enough room where Steam installs games. The download needs about {SteamDownloadProgress.ApproximateGigabytes(bytes)} GB of free space. Free some space, or choose another drive in Steam."));
                     items.Add(Group(Row("download", "Own it on Steam, but not installed anywhere?",
                         "Steam installs it, about 3.7 GB. CoD2 Unbound finds the files when Steam finishes.",
                         trailing: Action(steamRoomNeeded.HasValue ? "Continue in Steam" : "Install with Steam", OnInstallWithSteam))));

@@ -669,7 +669,7 @@ function Invoke-KitSteamRoomPicture {
     $run = Start-KitProcess (Get-KitStartTarget) '' $LauncherHome $settings
     try {
         $window = Get-KitLauncherWindow $run.Process
-        $message = 'There isn' + [char]0x2019 + 't enough room here. The download needs about 4 GB of free space. Choose another place, or free some space.'
+        $message = 'There isn' + [char]0x2019 + 't enough room where Steam installs games. The download needs about 4 GB of free space. Free some space, or choose another drive in Steam.'
         Wait-KitCondition { Find-KitControl $window $message -Name -AllowOffscreen } 15 'the rounded Setup free-space warning' | Out-Null
         foreach ($width in 1440,1100) {
             $height = if ($width -eq 1440) { 900 } else { 700 }
