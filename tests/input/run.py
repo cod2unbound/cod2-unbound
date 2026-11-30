@@ -9,7 +9,11 @@ import re
 import shlex
 import signal
 import subprocess
+import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -344,6 +348,10 @@ def main():
     parser.add_argument('--native-trace', action='store_true')
     parser.add_argument('--scenario', choices=['inventory', 'menus', 'browser', 'join', 'all', 'options', 'controls', 'maps', 'dialogs'], default='menus')
     args = parser.parse_args()
+    if not (args.self_test or args.build_only):
+        if args.binary is None or not args.binary.is_file() or not os.access(args.binary, os.X_OK):
+            parser.error('An executable game binary is required')
+        require_archives(args.base / 'main')
     output = args.output.expanduser().resolve()
     if not (args.self_test or args.build_only) and (output == ROOT or ROOT in output.parents):
         parser.error('Choose an output directory outside the checkout for live game data')
@@ -353,7 +361,6 @@ def main():
     if args.server_address and args.server_binary: parser.error('Choose an existing server address or an owned server binary')
     if args.fullscreen and args.scenario not in ('inventory', 'browser'):
         parser.error('Fullscreen QA is limited to the inventory or browser scenario (60 seconds)')
-    if not args.self_test and not args.build_only and not args.binary: parser.error('A game binary is required')
     output.mkdir(parents=True, exist_ok=False)
     probe, fixture = build(output, args.compile_db, args.binary)
     if args.build_only:

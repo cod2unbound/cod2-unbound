@@ -8,8 +8,12 @@ from pathlib import Path
 import shlex
 import struct
 import subprocess
+import sys
 import time
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
 
 ROOT = Path(__file__).resolve().parents[2]
 RECORD = struct.Struct('<4f5i')
@@ -35,6 +39,7 @@ def main():
     parser.add_argument('--queries', type=int, default=120000)
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
+    archives = reversed(require_archives(args.data / 'main'))
     out = args.output.resolve()
     if out.is_relative_to(ROOT):
         parser.error('Keep maps and captures outside the repository')
@@ -90,7 +95,6 @@ def main():
         result.check_returncode()
         executables[mode] = exe
     maps = ('mp_toujane', 'mp_carentan', 'mp_dawnville')
-    archives = sorted((args.data / 'main').glob('*.iwd'), reverse=True)
     for name in maps:
         member = 'maps/mp/' + name + '.d3dbsp'
         for archive in archives:

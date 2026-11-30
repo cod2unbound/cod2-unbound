@@ -44,6 +44,20 @@ jobs:
           ./scripts/build-launcher.sh "$RUNNER_TEMP/launcher-core" --test
           "$RUNNER_TEMP/launcher-core/LauncherTests" tests/launcher/fixtures
           python3 tests/packaging/first_run.py
+      - name: Record licensed-game release smoke
+        run: |
+          if python3 tests/packaging/release_smoke.py "build/package/release/CoD2 Unbound.app" \
+              --game "${COD2_RELEASE_GAME_DATA:-$HOME/Games/CoD2}" --output "$RUNNER_TEMP/release-smoke"; then
+            echo "PASS: packaged engine smoke" >> "$GITHUB_STEP_SUMMARY"
+          else
+            result=$?
+            if [ "$result" -eq 77 ]; then
+              echo "OWED: packaged engine smoke (SKIP: no game data)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "FAIL: packaged engine smoke (exit $result)" >> "$GITHUB_STEP_SUMMARY"
+              exit "$result"
+            fi
+          fi
       - name: Keep verified assets as a workflow artifact
         uses: actions/upload-artifact@v4
         with:

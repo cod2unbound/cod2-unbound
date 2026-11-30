@@ -25,6 +25,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+from tools.game_data import require_archives
+
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
 os.environ.setdefault('COD2X_TEST_UPDATER_ADDRESS', '127.0.0.1:9')
@@ -119,8 +122,10 @@ def start_original(binary, game, out, port):
 
 def record(args):
     client, game, out = args.client.resolve(), args.game.resolve(), args.output.resolve()
-    if not (game / 'main').is_dir():
-        raise Failed(f'{game} has no main folder')
+    for binary in (client, (args.ours or args.original).resolve()):
+        if not binary.is_file():
+            raise Failed(f'missing game executable: {binary}')
+    require_archives(game / 'main')
     if subprocess.run(['pgrep', '-x', 'cod2_macos|cod2_macos_stock'], capture_output=True, text=True).stdout.split():
         raise Failed('a game is already running; nothing was started')
     out.mkdir(parents=True, exist_ok=False)

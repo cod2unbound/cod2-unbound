@@ -8,6 +8,8 @@ data=${COD2_DATA_DIR:-"$HOME/Games/CoD2"}
 [[ -d $app && $app == *.app ]] || { echo "Missing test app: $app" >&2; exit 2; }
 app=$(cd "$app" && pwd -P)
 command -v timeout >/dev/null || { echo 'timeout is required; no packages were installed' >&2; exit 2; }
+. "$repo/tools/game-data.sh"
+require_game_archives "$data/main"
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 # Only unregister the test bundle passed to this command. Do not use the installed app.
 case "$app" in "$HOME/Applications/CoD2x Native.app") echo 'Use a worktree test bundle' >&2; exit 2;; esac

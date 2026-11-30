@@ -4,6 +4,14 @@
 # 127.0.0.1 ports 28991 and 28992; CoD2x's services are pointed at a closed local port for that.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
+if [ -n "${COD2_HOSTING_LIVE:-}" ]; then
+    case $COD2_HOSTING_LIVE in
+        *'|'?*) game=${COD2_HOSTING_LIVE#*|} ;;
+        *) printf 'Expected COD2_HOSTING_LIVE="<game app>|<game data>".\n' >&2; exit 2 ;;
+    esac
+    . "$root/tools/game-data.sh"
+    require_game_archives "$game/main"
+fi
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/cod2-hosting.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT INT TERM
 # The model is built with the launcher's own core, so a server start writes through the real
