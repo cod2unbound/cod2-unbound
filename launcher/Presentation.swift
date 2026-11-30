@@ -96,6 +96,9 @@ enum MouseMath {
         return 360 / (yaw * sensitivity) / dpi * 2.54
     }
     static func label(_ value: Double?) -> String { value.map { String(format: "%.1f", $0) } ?? "—" }
+    static func turnLabel(_ distance: Double?) -> String {
+        distance.map { "\(label($0)) cm per full turn" } ?? "Distance unavailable"
+    }
 }
 
 enum StencilDate {

@@ -581,12 +581,13 @@ private struct ExpertRow: View {
                             .font(StudioTypography.help).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     if let theirs, let source = studio.comparisonName {
-                        StudioCompareValue(value: theirs.display, source: source).fixedSize()
+                        let value = studio.comparisonDisplay(spec, theirs: theirs)
+                        StudioCompareValue(value: value, source: source).fixedSize()
                         // The same rule guards the action: locks, the game running, the launcher and server-owned settings.
                         let blocked = studio.takeTheirsBlock(spec)
                         Button("Take Theirs") { studio.takeTheirs(spec, undo: undo) }.glassAction().controlSize(.large).fixedSize()
                             .disabled(blocked != nil)
-                            .accessibilityLabel("Take \(source)’s \(spec.title), \(theirs.display)")
+                            .accessibilityLabel("Take \(source)’s \(spec.title), \(value)")
                             .accessibilityHint(blocked ?? "")
                         if let blocked {
                             Text(blocked).font(StudioTypography.help).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)

@@ -344,13 +344,25 @@ import Darwin
         guard case .ready(let summary)? = discover.detail?.phase else { require(false, "player detail loads"); return }
         require(summary.comparedWith == "Main", "compared with the active loadout")
         require(summary.changes.contains { $0.title == "Your brightness stays 1.4" && $0.locked }, "locks are acknowledged")
-        require(summary.changes.contains { $0.title == "You’ll turn about 19% slower" && $0.detail.contains("DPI") }, "no distance claim without a DPI")
+        require(summary.changes.contains { $0.title == "Mouse speed" && $0.detail == "Distance unavailable" }, "no distance claim without a DPI")
         require(summary.needsOK > 0 && summary.never > 0, "risky and blocked lines are counted")
         require(home.bytes("Main") == mainBefore, "looking at a player writes nothing")
+        home.studio.setDPI(800)
+        let fixture = discover.entry("player-1")!
+        let shelfKey = discover.setupDistanceKey(fixture)!
+        let shelfDistance = await discover.shelfDistance(shelfKey)
+        require(MouseMath.turnLabel(shelfDistance) == "24.7 cm per full turn", "the shelf uses the reviewed config")
+        discover.loadDetail(fixture.id)
+        for _ in 0..<200 where { if case .loading = discover.detail?.phase { return true }; return false }() { try? await Task.sleep(for: .milliseconds(25)) }
+        guard case .ready(let withDPI)? = discover.detail?.phase else { require(false, "player detail reloads with DPI"); return }
+        require(withDPI.setupDistance == shelfDistance && withDPI.changes.contains { $0.detail == "20.0 cm per full turn → 24.7 cm per full turn" },
+                "the detail and its comparison use the same setup distance")
         discover.tryEntry(discover.entry("player-1")!)
         guard let review = discover.review else { require(false, "Try this setup opens a review"); return }
         for _ in 0..<200 where { if case .loading = review.phase { return true }; return false }() { try? await Task.sleep(for: .milliseconds(25)) }
         require(review.provenance.signed && review.provenance.credit == "vargr" && review.targetID == nil, "a signed entry reviews into a new loadout")
+        require(discover.entry("player-1")?.facts?.sensitivity == "2.5", "the catalogue deliberately disagrees with the config’s 2.1")
+        require(item(review, exact: "sensitivity").detail == "24.7 cm per full turn", "the review shows the distance from the reviewed config")
         require(item(review, exact: "r_mode").section == .machine, "a Windows entry keeps display choices on this Mac")
         discover.closeImport()
         require(home.bytes("Main") == mainBefore && home.players == ["Main", "Pub", "Scrim"], "closing the review writes nothing")
@@ -369,6 +381,8 @@ import Darwin
         require(studio.comparisonProvenance == "Players catalog · signed entry · credit vargr", "the source and credit stay visible")
         let speed = studio.spec(named: "sensitivity")!, cap = studio.spec(named: "com_maxfps")!, gamma = studio.spec(named: "r_gamma")!
         require(studio.theirs(speed)?.raw == "2.1" && studio.theirs(cap)?.raw == "250" && studio.theirs(gamma)?.raw == "1.5", "their reviewed values, a locked one included")
+        require(studio.theirs(speed).map { studio.comparisonDisplay(speed, theirs: $0) } == "24.7 cm per full turn",
+                "Expert shows the same distance and keeps the reviewed value for Take Theirs")
         require(studio.theirs(studio.spec(named: "name")!) == nil && studio.spec(named: "r_mode").map({ studio.theirs($0) == nil }) != false,
                 "lines that need an OK or stay on this Mac aren't offered")
         require(studio.theirs(studio.spec(named: "rate")!) == nil, "a setting their config doesn't set isn't compared")

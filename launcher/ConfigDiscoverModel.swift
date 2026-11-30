@@ -183,11 +183,13 @@ enum ConfigImportPresentation {
         return "A chain of commands"
     }
 
-    @MainActor static func items(_ session: ConfigImportSession, studio: ConfigStudioModel) -> [ConfigImportItem] {
+    @MainActor static func items(_ session: ConfigImportSession, studio: ConfigStudioModel, signedSetup: Bool = false) -> [ConfigImportItem] {
         let catalog = studio.catalog
         let adapter = catalog.map { ConfigImportCatalogAdapter(catalog: $0) }
         let files = Dictionary(session.review.bundle.files.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         let selected = session.selectedIDs
+        let setupSensitivity = signedSetup ? turnSetting("sensitivity", in: session) : nil
+        let setupDistance = signedSetup ? setupTurnDistance(session, dpi: studio.activeMouseDPI) : nil
         return session.rows.compactMap { row -> ConfigImportItem? in
             let command = row.candidate.command
             guard ![.empty, .comment].contains(command.kind) else { return nil }
@@ -220,6 +222,11 @@ enum ConfigImportPresentation {
                 if secret { detail = "Hidden, because it holds a password or key." }
                 else if let oldShown, let newShown { detail = oldShown == newShown ? "Already \(newShown)" : "\(oldShown) → \(newShown)" }
                 else if let newShown { detail = "Set to \(newShown)" }
+                if row.id == setupSensitivity?.id {
+                    oldShown = nil
+                    newShown = MouseMath.turnLabel(setupDistance)
+                    detail = newShown
+                }
                 if !secret, let old = row.oldValue { previous = "\(name) \"\(old)\"" }
             } else if command.kind == .bind, command.tokens.count > 1 {
                 isBinding = true
@@ -285,6 +292,7 @@ struct ConfigPlayerSummary {
     let keys: Int
     let needsOK: Int
     let never: Int
+    let setupDistance: Double?
 }
 
 struct ConfigPlayerDetail {
@@ -298,6 +306,24 @@ struct ConfigPlayerDetail {
 }
 
 extension ConfigImportPresentation {
+    private static func turnSetting(_ name: String, in session: ConfigImportSession) -> ConfigImportRow? {
+        session.rows.last {
+            $0.title.caseInsensitiveCompare("Set \(name)") == .orderedSame && $0.newValue != nil
+                && $0.candidate.selectedByDefault && ($0.canSelect || (!$0.lockedNames.isEmpty && $0.platformNote == nil))
+        }
+    }
+
+    static func setupTurnDistance(_ session: ConfigImportSession, dpi: Double?) -> Double? {
+        turnDistance(dpi: dpi, sensitivity: turnSetting("sensitivity", in: session)?.newValue,
+                     yaw: turnSetting("m_yaw", in: session)?.newValue)
+    }
+
+    private static func turnDistance(dpi: Double?, sensitivity: String?, yaw: String?) -> Double? {
+        guard let dpi, let sensitivity, let value = ConfigValues.number(sensitivity) else { return nil }
+        return MouseMath.centimetresPer360(dpi: dpi, sensitivity: value,
+                                          yaw: yaw.map { abs(ConfigValues.number($0) ?? 0) } ?? 0.022)
+    }
+
     /// “What changes for you”, from a review that targets the active loadout. Nothing is written.
     @MainActor static func summary(_ session: ConfigImportSession, studio: ConfigStudioModel, comparedWith: ConfigProfileRead?) -> ConfigPlayerSummary {
         let items = items(session, studio: studio)
@@ -306,6 +332,8 @@ extension ConfigImportPresentation {
         let files = Dictionary(session.review.bundle.files.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         // What trying it changes: the lines Review ticks by default, and the locks that keep yours.
         let counted = session.rows.filter { ($0.canSelect && $0.candidate.selectedByDefault) || !$0.lockedNames.isEmpty }
+        let setupSensitivity = turnSetting("sensitivity", in: session)
+        let setupDistance = setupTurnDistance(session, dpi: comparedWith?.metadata.dpi)
         var values: [String: String] = [:]
         for row in counted {
             guard let file = files[row.candidate.location.file], let adapter, let value = row.newValue,
@@ -321,11 +349,17 @@ extension ConfigImportPresentation {
             let mine = comparedWith.map { studio.state(spec, in: $0.document, metadata: $0.metadata) }
             if let value = mine?.value, ConfigValues.same(spec, value, theirs) { continue }
             let change: ConfigPlayerChange
-            if !row.lockedNames.isEmpty, let mine {
+            if row.id == setupSensitivity?.id {
+                let source = MouseMath.turnLabel(setupDistance)
+                let before = turnDistance(dpi: comparedWith?.metadata.dpi, sensitivity: mine?.value,
+                                          yaw: comparedWith?.document.effectiveSetting(named: "m_yaw"))
+                let detail = before.map { "\(MouseMath.turnLabel($0)) → \(source)" } ?? source
+                change = .init(id: row.id, title: spec.title,
+                               detail: row.lockedNames.isEmpty ? detail : "\(source). Your mouse speed is locked.",
+                               locked: !row.lockedNames.isEmpty)
+            } else if !row.lockedNames.isEmpty, let mine {
                 change = .init(id: row.id, title: "Your \(spec.title.lowercased()) stays \(mine.display)",
                                detail: "They use \(ConfigValues.display(spec, theirs)), but you locked yours, so it won’t change.", locked: true)
-            } else if spec.name.lowercased() == "sensitivity", let mine, let turn = turnChange(mine: mine, theirs: theirs, spec: spec, session: session, files: files, adapter: adapter, comparedWith: comparedWith, studio: studio) {
-                change = .init(id: row.id, title: turn.title, detail: turn.detail, locked: false)
             } else {
                 change = .init(id: row.id, title: "\(spec.title): \(ConfigValues.display(spec, theirs))",
                                detail: mine.map { "Yours is \($0.display)." } ?? "Set to their value.", locked: false)
@@ -344,7 +378,8 @@ extension ConfigImportPresentation {
         return ConfigPlayerSummary(comparedWith: comparedWith?.profile.displayName, changes: changes, more: more,
                                    settings: items.filter { $0.isSetting && $0.selectable }.count, keys: keys,
                                    needsOK: items.filter { $0.section == .needsOK }.count,
-                                   never: items.filter { $0.section == .never || $0.section == .machine }.count)
+                                   never: items.filter { $0.section == .never || $0.section == .machine }.count,
+                                   setupDistance: setupDistance)
     }
 
     /// The values Compare shows: the lines Review ticks by default, including ones a lock keeps,
@@ -362,30 +397,6 @@ extension ConfigImportPresentation {
         return values
     }
 
-    /// Turning speed scales with mouse speed while the turn rate per count stays the same. A
-    /// distance per full turn needs the person's own DPI; without it, only the ratio is claimed.
-    @MainActor private static func turnChange(mine: ConfigSettingState, theirs: String, spec: ConfigSettingSpec, session: ConfigImportSession,
-                                              files: [String: ConfigImportFile], adapter: ConfigImportCatalogAdapter,
-                                              comparedWith: ConfigProfileRead?, studio: ConfigStudioModel) -> (title: String, detail: String)? {
-        guard let old = mine.number, let new = ConfigValues.number(theirs), old > 0, new > 0 else { return nil }
-        let yaw = comparedWith?.document.effectiveSetting(named: "m_yaw").flatMap(ConfigValues.number) ?? 0.022
-        let theirYaw = session.rows.compactMap { row -> Double? in
-            guard row.canSelect, let file = files[row.candidate.location.file],
-                  let assignment = ConfigImportScript.assignment(row.candidate.command, document: file.document, catalog: adapter),
-                  assignment.name == "m_yaw" else { return nil }
-            return row.newValue.flatMap(ConfigValues.number)
-        }.last ?? yaw
-        guard abs(theirYaw - yaw) < 1e-9 else { return nil }
-        let ratio = new / old
-        guard abs(ratio - 1) >= 0.005 else { return nil }
-        let percent = Int((abs(1 - ratio) * 100).rounded())
-        let title = "You’ll turn about \(percent)% \(ratio < 1 ? "slower" : "faster")"
-        if let dpi = comparedWith?.metadata.dpi,
-           let a = MouseMath.centimetresPer360(dpi: dpi, sensitivity: new, yaw: yaw), let b = MouseMath.centimetresPer360(dpi: dpi, sensitivity: old, yaw: yaw) {
-            return (title, "A full turn takes about \(MouseMath.label(a)) cm of mouse movement instead of \(MouseMath.label(b)) cm.")
-        }
-        return (title, "Mouse speed \(ConfigValues.display(spec, theirs)) instead of \(mine.display). Add your mouse DPI in Guided to see the distance for a full turn.")
-    }
 }
 
 // MARK: - Import review store
@@ -446,7 +457,9 @@ extension ConfigImportPresentation {
         self.session = session; phase = .ready
     }
 
-    private func refreshItems() { items = session.map { ConfigImportPresentation.items($0, studio: studio) } ?? [] }
+    private func refreshItems() {
+        items = session.map { ConfigImportPresentation.items($0, studio: studio, signedSetup: provenance.signed) } ?? []
+    }
 
     var mode: ConfigImportMode { session?.mode ?? .review }
     var targetID: String? { if case .existing(let read)? = session?.target { return read.profile.id }; return nil }
@@ -626,6 +639,13 @@ extension ConfigImportPresentation {
         await Task.detached(priority: .userInitiated) { ConfigDiscoverModel.searchWindowsProfiles(folders) }.value
     }
     private var detailTask: Task<Void, Never>?
+    struct SetupDistanceKey: Hashable {
+        let entryID: String
+        let digest: String
+        let dialect: ConfigDialect
+        let dpi: Double
+    }
+    private var shelfDistances: [SetupDistanceKey: Task<Double?, Never>] = [:]
 
     init(studio: ConfigStudioModel, directory: ConfigDirectory) {
         self.studio = studio; self.directory = directory
@@ -638,6 +658,7 @@ extension ConfigImportPresentation {
     /// The review harness swaps in a signed fixture directory (preview mode only).
     func use(_ directory: ConfigDirectory) {
         detailTask?.cancel()
+        clearShelfDistances()
         reloadID = UUID()
         self.directory = directory; state = .idle; saved = []; detail = nil; popularity = nil
     }
@@ -761,6 +782,7 @@ extension ConfigImportPresentation {
         if case .idle = state { await reload() }
     }
     func reload() async {
+        clearShelfDistances()
         let request = UUID()
         reloadID = request; state = .loading
         let directory = self.directory
@@ -794,6 +816,33 @@ extension ConfigImportPresentation {
             saved = try directory.savedEntries(snapshot: snapshot)
             studio.announce(value ? "Saved for later." : "Removed from Saved.")
         } catch { notify("Couldn’t update Saved. \(error.localizedDescription)") }
+    }
+
+    private func clearShelfDistances() {
+        for task in shelfDistances.values { task.cancel() }
+        shelfDistances.removeAll()
+    }
+
+    func setupDistanceKey(_ entry: ConfigDirectoryEntry) -> SetupDistanceKey? {
+        guard let dpi = studio.activeMouseDPI, dpi.isFinite, dpi > 0 else { return nil }
+        return SetupDistanceKey(entryID: entry.id, digest: entry.sha256, dialect: studio.dialect, dpi: dpi)
+    }
+
+    func shelfDistance(_ key: SetupDistanceKey) async -> Double? {
+        if let task = shelfDistances[key] { return await task.value }
+        guard let snapshot, let entry = entry(key.entryID), entry.sha256 == key.digest, let catalog = catalog() else { return nil }
+        let directory = self.directory, adapter = ConfigImportCatalogAdapter(catalog: catalog)
+        let task = Task<Double?, Never> {
+            do {
+                let bundle = try await directory.profile(entryID: entry.id, snapshot: snapshot, dialect: key.dialect, catalog: adapter)
+                let platform: ConfigImportPlatform = entry.platform == .windows ? .windows : .native
+                let review = try ConfigImportSession(bundle: bundle, dialect: key.dialect, catalog: adapter,
+                                                     displayName: entry.player, platform: platform)
+                return ConfigImportPresentation.setupTurnDistance(review, dpi: key.dpi)
+            } catch { return nil }
+        }
+        shelfDistances[key] = task
+        return await task.value
     }
 
     func loadDetail(_ id: String) {
@@ -835,9 +884,10 @@ extension ConfigImportPresentation {
     /// Opens Expert with this player's reviewed values as the comparison. Nothing is written;
     /// Take Theirs is still one guarded edit per setting.
     func compareInExpert(_ entry: ConfigDirectoryEntry) {
-        guard canCompare(entry.id), let values = detail?.values else { return }
+        guard canCompare(entry.id), let detail, let values = detail.values, case .ready(let summary) = detail.phase else { return }
         studio.compare(with: ConfigPlayerComparison(entryID: entry.id, name: entry.player,
-                                                    provenance: "Players catalog · signed entry · credit \(entry.credit)", values: values))
+                                                    provenance: "Players catalog · signed entry · credit \(entry.credit)", values: values,
+                                                    setupDistance: summary.setupDistance))
         page = nil
         studio.announce("Comparing with \(entry.player) in Expert.")
     }

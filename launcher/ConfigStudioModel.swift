@@ -490,6 +490,7 @@ struct ConfigPlayerComparison: Equatable {
     let provenance: String
     /// Config text by lowercased setting name.
     let values: [String: String]
+    var setupDistance: Double? = nil
 }
 
 struct ConfigStudioFailure: Identifiable {
@@ -657,6 +658,15 @@ struct ConfigStudioFailure: Identifiable {
     var isReadOnly: Bool { guard let session else { return true }; return session.launchReserved || !session.runningPIDs.isEmpty }
     var gameRunning: Bool { guard let session else { return false }; return session.launchReserved || !session.runningPIDs.isEmpty }
     var activeProfile: ConfigProfile? { profiles.first { $0.isActive } }
+    var activeMouseDPI: Double? {
+        if current?.profile.isActive == true { return current?.metadata.dpi }
+        return (try? session?.readActive())?.metadata.dpi
+    }
+
+    func comparisonDisplay(_ spec: ConfigSettingSpec, theirs: ConfigSettingState) -> String {
+        guard let player, spec.name.caseInsensitiveCompare("sensitivity") == .orderedSame else { return theirs.display }
+        return MouseMath.turnLabel(player.setupDistance)
+    }
     /// A failed save keeps its draft on screen until it is retried or discarded.
     var document: ConfigDocument? {
         guard let current else { return nil }
