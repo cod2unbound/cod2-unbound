@@ -29,7 +29,8 @@ elif [[ ${2:-} == --snapshots ]]; then
     # Review harness: every launcher view with a test-only window that can capture real glass.
     # Like an app bundle, it names its accent colour in an embedded Info.plist and finds the
     # compiled Assets.car beside the executable.
-    sources+=("${views[@]}" "$root"/tests/launcher/Snapshots*.swift "$root/tests/launcher/DirectoryFixture.swift")
+    swift_flags+=(-DCOD2_LAUNCHER_SNAPSHOTS)
+    sources+=("${views[@]}" "$root"/tests/launcher/Snapshots*.swift "$root/tests/launcher/DirectoryFixture.swift" "$root/tests/launcher/SteamQRFixture.swift")
     name=LauncherSnapshots
     /usr/bin/plutil -create xml1 "$out/Info.plist"
     /usr/bin/plutil -insert CFBundleIdentifier -string com.cod2unbound.app.snapshots "$out/Info.plist"
@@ -43,6 +44,10 @@ elif [[ ${2:-} == --snapshots ]]; then
 elif [[ ${2:-} == --network-test ]]; then
     sources+=("$root/launcher/Network.swift" "$root/tests/launcher/NetworkTests.swift")
     name=LauncherNetworkTests
+elif [[ ${2:-} == --server-refresh-test ]]; then
+    sources+=("${views[@]}" "$root/tests/launcher/ServerRefreshTests.swift")
+    swift_flags+=(-Onone -whole-module-optimization)
+    name=LauncherServerRefreshTests
 else
     sources+=("${views[@]}" "$root/launcher/Main.swift")
 fi

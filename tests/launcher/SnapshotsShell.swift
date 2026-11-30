@@ -409,6 +409,11 @@ extension Snapshots {
                 ok = ok && primary && indicators.count == 1
                 detail = ", primary “\(model.setupPrimaryTitle)” \(primary), step indicator \(indicators.count)"
             }
+            if screen == "sheet-usage-question" {
+                let label = AccessibilityTree.focusedLabel()
+                ok = ok && label == UsageDataQuestion.send
+                detail += ", initial focus “\(label)” (expected “\(UsageDataQuestion.send)”)"
+            }
             let expected = labels[screen] ?? []
             // Rows read as one element ("path, 4 of 16 game archives found"), so a label may be part of one.
             let missing = expected.filter { label in !tree.elements.contains { $0.label.contains(label) || $0.value.contains(label) } }
@@ -432,7 +437,7 @@ extension Snapshots {
         "setup-data-unfinished": ["Choose Folder…", "An unfinished Steam download", "Finish the Download…"],
         "setup-steam-unfinished": ["Your Steam download isn’t finished", "Finish the Download…", "Choose Folder…"],
         "setup-steam": ["Download your copy from Steam", "Language", "Change…", "Signed out when it ends", "~/Games/CoD2, 212 GB free on this Mac"],
-        "setup-steam-short": ["The download needs about 4.00 GB", "Change…"],
+        "setup-steam-short": ["The download needs about 4 GB", "Change…"],
         "setup-steam-starting": ["Getting the download tool…", "Open the Steam app on your phone."],
         "setup-steam-qr": ["QR code for the Steam app", "Waiting for you to approve on your phone…", "Open the Steam app on your phone."],
         "setup-steam-not-owned": ["Use Another Account", "Choose Folder…", "Call of Duty 2 on Steam"],
