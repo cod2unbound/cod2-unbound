@@ -124,7 +124,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "a9052c7d2ac22ec4997f00a7af9687f2292582c2",
+  "reviewed": "95086be4c22553ccaf9f9096ab743c5ba6150660",
   "entries": [
     {
       "id": "Query allocation",
