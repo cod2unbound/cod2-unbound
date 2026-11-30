@@ -465,6 +465,26 @@ internal static partial class Program
                     throw new InvalidDataException($"Usage disclosure differs for {scope}. Unlisted: [{string.Join(", ", extra)}]. Unseen: [{string.Join(", ", missing)}].");
             }
         });
+        Usage("app versions in the preview contain only the release", async () =>
+        {
+            var f = new UsageFixture();
+            var usage = await f.Start();
+            foreach (var (build, release) in new[]
+            {
+                ("0.4.4+972.g8fa8bae9", "0.4.4"),
+                ("0.4.4", "0.4.4"),
+                ("0.4.4+unknown", "0.4.4"),
+                ("0.4.4+972.g8fa8bae9/private", "unknown"),
+                ("0.4.4+unknown+private", "unknown"),
+                ("0.4.4+0.g8fa8bae9", "unknown"),
+                ("0.4.4+972.g8fa8bae9\n", "unknown")
+            })
+            {
+                f.Facts = WindowsFacts with { App = build };
+                using var sample = JsonDocument.Parse((await usage.PreviewAsync())!);
+                Equal(release, Props(sample.RootElement).GetProperty("app").GetString());
+            }
+        });
         Usage("hostile inputs, shared facts and exact preview", async () =>
         {
             string[] hostile = ["PRIVATE-HANDLE", "000000000000000086D3", "203.0.113.97:28960",
