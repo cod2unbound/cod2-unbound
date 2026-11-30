@@ -137,6 +137,19 @@ static void check_localization_developer_error(void)
         assert(!"developer warning did not raise ERR_DROP");
     }
     expectedLocalizationError = 0;
+
+    /* One component longer than its buffer is still "too long": the copy is
+       cut, the check is not. */
+    char component[1024 + 1];
+    memset(component, 'b', sizeof(component) - 1);
+    component[sizeof(component) - 1] = '\0';
+    expectedLocalizationError = 1;
+    if (!setjmp(localizationError)) {
+        SEH_LocalizeTextMessage(component, "test", LOCMSG_SAFE);
+        assert(!"an over-long component did not raise ERR_DROP");
+    }
+    expectedLocalizationError = 0;
+
     warningsAsErrors.current.enabled = 0;
     assert(strcmp(SEH_LocalizeTextMessage(message, "test", LOCMSG_SAFE), argument) == 0);
     warnings.current.enabled = 0;

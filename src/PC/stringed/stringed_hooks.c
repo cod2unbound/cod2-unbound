@@ -558,6 +558,9 @@ const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszM
 
         if (pszScanStart < pszIn) {
             size_t tokenLen = (size_t)(pszIn - pszScanStart);
+            /* The length check below sees the whole component, as the original's did;
+               only the copy is cut to the buffer. */
+            size_t fullLen = tokenLen;
             if (tokenLen >= sizeof(szTokenBuf))
                 tokenLen = sizeof(szTokenBuf) - 1;
             I_strncpyz(szTokenBuf, pszScanStart, (int)tokenLen + 1);
@@ -603,12 +606,14 @@ const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszM
                     }
                 }
 
-                if (pszTranslated != szTokenBuf)
+                if (pszTranslated != szTokenBuf) {
+                    fullLen = strlen(pszTranslated);
                     I_strncpyz(szTokenBuf, pszTranslated, sizeof(szTokenBuf));
+                }
                 iTokenLen = strlen(szTokenBuf);
             }
 
-            iLen = iTokenLen + outputLen;
+            iLen = (int)fullLen + outputLen;
             if (iLen >= 1024) {
                 if (loc_warnings && loc_warnings->current.enabled &&
                     loc_warningsAsErrors && loc_warningsAsErrors->current.enabled) {
