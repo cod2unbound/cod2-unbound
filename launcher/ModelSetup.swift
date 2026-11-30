@@ -188,7 +188,10 @@ enum GameArchives {
     /// The stored key's last four characters, the only part setup and the player card ever show.
     var storedKeyTail: String? {
         guard keyVerified else { return nil }
+        #if COD2_LAUNCHER_SNAPSHOTS
         if snapshot { return "7K2D" }
+        #endif
+        guard !snapshot else { return nil }
         guard let text = try? String(contentsOf: preferences, encoding: .utf8) else { return nil }
         let key = text.components(separatedBy: "\n").last { $0.hasPrefix("codkey=") && KeyStore.valid(String($0.dropFirst(7))) }
         return key.map { String(KeyStore.normalize(String($0.dropFirst(7))).suffix(4)) }
@@ -431,6 +434,7 @@ enum GameArchives {
         navigate(to: destination)
     }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness
     /// Review-harness states for this unit's screens; true when `screen` is one of them.
     func previewShell(_ screen: String) -> Bool {
@@ -490,4 +494,5 @@ enum GameArchives {
     }
     /// A key that passes the game's checksum, for the harness's verified state (never stored).
     static let previewKey = "000000000000000086D3"
+    #endif
 }

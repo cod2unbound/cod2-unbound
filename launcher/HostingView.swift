@@ -722,6 +722,7 @@ private struct HostingPlayersSheet: View {
     }
 }
 
+#if COD2_LAUNCHER_SNAPSHOTS
 // MARK: - Review harness
 
 extension LauncherModel {
@@ -765,3 +766,4 @@ extension LauncherModel {
         }
     }
 }
+#endif

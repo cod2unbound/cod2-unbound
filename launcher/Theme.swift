@@ -497,8 +497,20 @@ private struct DestructiveAction: ViewModifier {
 private struct QuietAction: ViewModifier {
     @Environment(\.palette) private var palette
     func body(content: Content) -> some View {
-        content.buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.link)
-            .padding(.horizontal, 6).contentShape(Rectangle())
+        content.buttonStyle(QuietActionStyle()).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.link)
+    }
+}
+
+/// A plain text button whose padding is part of the button itself, so the keyboard focus ring is a
+/// capsule around the words. (Padding added outside the button leaves the ring a rectangle hugging the text.)
+private struct QuietActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 6)
+            .contentShape(Rectangle())
+            .contentShape(.focusEffect, Capsule().inset(by: -3))
+            .opacity(!isEnabled ? 0.35 : configuration.isPressed ? 0.6 : 1)
     }
 }
 

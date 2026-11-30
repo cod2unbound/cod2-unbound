@@ -20,7 +20,7 @@ taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc -j 1 \
     -swift-version 6 -strict-concurrency=complete -warnings-as-errors -DCOD2_LIQUID_GLASS \
     -target arm64-apple-macos26 -sdk "$(/usr/bin/xcrun --sdk macosx --show-sdk-path)" -O -parse-as-library \
     -import-objc-header "$root/launcher/NativeSetup.h" \
-    $sources "$root/tests/launcher/SteamDownloadTests.swift" \
+    $sources "$root/tests/launcher/SteamDownloadTests.swift" "$root/tests/launcher/SteamQRFixture.swift" \
     "$scratch/core/NativeSetup.o" "$scratch/core/NativeShaders.o" "$scratch/core/URL.o" \
     -framework AppKit -framework SwiftUI -framework Network -lz -o "$scratch/core/SteamDownloadTests"
 mkdir "$scratch/run" "$scratch/run/home"

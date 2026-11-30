@@ -18,6 +18,7 @@ for file in "$root"/launcher/*.swift; do
     if [ "${file##*/}" != Main.swift ]; then set -- "$@" "$file"; fi
 done
 /usr/bin/xcrun swiftc -j 1 -swift-version 6 -strict-concurrency=complete -warnings-as-errors \
+    -DCOD2_LAUNCHER_USAGE_TESTS \
     -target arm64-apple-macos26 -sdk "$sdk" -Onone -whole-module-optimization -import-objc-header "$root/launcher/NativeSetup.h" \
     "$@" "$root/tests/launcher/DirectoryFixture.swift" "$root/tests/launcher/UsageDataTests.swift" \
     "$out/NativeSetup.o" "$out/NativeShaders.o" "$out/URL.o" \

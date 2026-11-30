@@ -402,7 +402,12 @@ struct MediaEntry: Identifiable {
         hosting.onStarted = { [weak self] reach, engine in self?.recordUsage(.hostingStarted(reach, engine: engine)) }
         hosting.onFailure = { [weak self] in self?.recordUsage(.errorShown(.hosting)) }
         if let sessionError { notice = sessionError }
-        if snapshot { seedPreview(); return }
+        if snapshot {
+            #if COD2_LAUNCHER_SNAPSHOTS
+            seedPreview()
+            #endif
+            return
+        }
         mainDisplay = MainDisplay.current()
         if let display = mainDisplay { settings.resolution = DisplayResolutions.initial(native: display.native) }
         if let mode = Bundle.main.object(forInfoDictionaryKey: "CoD2DefaultFullscreen") as? String { settings.fullscreen = mode }
@@ -949,6 +954,7 @@ struct MediaEntry: Identifiable {
     // MARK: Folders
     func openHomeFolder() { NSWorkspace.shared.open(home) }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Preview data for the review harness (documentation-range addresses, invented names)
     private func seedPreview() {
         onboard = false; dataPath = "/Users/Player/Games/CoD2"; keyVerified = true; playerName = "^3Sgt. ^7Morrow"
@@ -999,6 +1005,7 @@ struct MediaEntry: Identifiable {
         }
         return true
     }
+    #endif
 }
 
 extension Animation {

@@ -409,6 +409,7 @@ enum ZPAMState: Equatable {
         return target
     }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness (preview mode only)
 
     func preview(servers: [HostedServer], selection: String?, draft: HostedServer? = nil, editing: String? = nil, phases: [String: Phase] = [:], statuses: [String: HostedStatus] = [:],
@@ -418,6 +419,7 @@ enum ZPAMState: Equatable {
         for (line, state) in zpam { self.zpam[line] = state }
         self.exporting = exporting; self.showingPlayers = showingPlayers; self.onWiFi = onWiFi
     }
+    #endif
 }
 
 /// Downloads a zPAM release, checks it against the size and SHA-256 its release publishes, and keeps

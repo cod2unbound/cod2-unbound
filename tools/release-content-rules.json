@@ -103,11 +103,6 @@
       "4e5f0984c52ff340daab064254fd9770e977906256be9e622eceae10218bf49d"
     ]
   },
-  "sample_key_sha256": {
-    "cod2launcher": [
-      "4e5f0984c52ff340daab064254fd9770e977906256be9e622eceae10218bf49d"
-    ]
-  },
   "sample_personal_paths": {
     "cod2launcher": ["/users/player/", "/users/player"]
   }

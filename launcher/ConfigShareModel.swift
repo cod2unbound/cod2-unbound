@@ -288,6 +288,7 @@ struct ConfigShareStart {
         }
     }
 
+    #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness
     /// Share Your Setup's review-harness states: each sheet state, the Sent sheet, the Stop Sharing
     /// alert, and Player Setups with its Share Your Setup… button. Sample data, as on the boards.
@@ -317,8 +318,10 @@ struct ConfigShareStart {
         }
         return true
     }
+    #endif
 }
 
+#if COD2_LAUNCHER_SNAPSHOTS
 /// Sample data for the review harness, as on the boards (generic values, no real player).
 enum ConfigSharePreview {
     static let sentLines = ["seta sensitivity \"2.6\"", "seta cl_mouseAccel \"0\"", "seta m_filter \"0\"", "seta cg_fov \"80\"", "seta com_maxfps \"250\"",
@@ -347,3 +350,4 @@ enum ConfigSharePreview {
     static let record = ConfigShareRecord(request: 128, url: URL(string: ConfigShareClient.pulls + "128")!, token: String(repeating: "0", count: 64),
                                           sent: "2026-11-21", sha256: String(repeating: "0", count: 64), name: "morrow")
 }
+#endif

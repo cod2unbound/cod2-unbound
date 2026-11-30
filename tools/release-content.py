@@ -144,12 +144,11 @@ class Gate:
         program = leaf.lower()
         launcher = program in self.rules["fixture_launchers"]
         fixture_keys = self.rules["fixture_key_sha256"].get(program, ()) if self.fixture else ()
-        # A public program may carry its own sample values.
-        sample_keys = self.rules.get("sample_key_sha256", {}).get(program, ())
+        # A public program may carry its own sample paths.
         sample_paths = self.rules.get("sample_personal_paths", {}).get(program, ())
         self.content(location, data, launcher=launcher,
                      ignored_keys=self.rules["non_key_sha256"].get(program, ()),
-                     fixture_keys=(*fixture_keys, *sample_keys),
+                     fixture_keys=fixture_keys,
                      sample_paths=tuple(path.lower().encode() for path in sample_paths))
         if (self.require_publisher and program == "cod2unbound.windows.dll" and
                 b"UpdatePublisherRules" not in data):
