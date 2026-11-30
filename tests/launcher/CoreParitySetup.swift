@@ -47,8 +47,11 @@ enum SetupParity {
         var bounded = WindowsProfiles()
         bounded.maximumEntries = 0
         let full = WindowsProfiles().discover(mountedVolumes: [volume], selectedFolders: [players])
+        // Discovery may return resolved paths (a temporary folder under /private loses that prefix),
+        // so the relative path is cut from the resolved form of both.
+        let listed = players.resolvingSymlinksInPath().path
         let windows: [String: Any] = [
-            "profiles": full.profiles.map { ["name": $0.profileName, "path": String($0.configURL.path.dropFirst(players.path.count + 1)),
+            "profiles": full.profiles.map { ["name": $0.profileName, "path": String($0.configURL.resolvingSymlinksInPath().path.dropFirst(listed.count + 1)),
                                             "active": $0.isActive, "backup": $0.isBackup] },
             "truncated": bounded.discover(mountedVolumes: [volume]).truncated
         ]
