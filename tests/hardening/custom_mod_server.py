@@ -908,9 +908,10 @@ def check(args):
             expect(seen.get('after_long_line') and 'mod214_e_strline' in result['pictures'],
                    'strline: the reference after the long line was not read')
         elif case == 'locmsg':
-            # The translation is cut to the 1,023 characters its buffer holds before the
-            # length check, so a bounded build never reaches "too long when translated".
-            expect(seen.get('too_long', 0) == 0, 'locmsg: an unbounded translation reached the length check')
+            # The copy is cut to the 1,023 characters its buffer holds, but the length check
+            # sees the whole translation, as the original's did: 1,024 or more is reported.
+            expect((seen.get('too_long', 0) > 0) == (n >= 1024),
+                   f'locmsg: a translation of {n} characters gave {seen.get("too_long", 0)} "too long when translated" lines')
         elif case == 'gametype':
             # The menu named literally "mod214_gt_%d" is a red band; it opens only when
             # the directive is not used as a format.
