@@ -839,6 +839,9 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
 {
     static WebGL2Vertex *verts;
     static size_t capacity;
+    static uint16_t *rebased_indices;
+    static size_t index_capacity;
+    unsigned int min_index = 0;
     uint32_t *legacy_indices;
     unsigned int max_index = 0;
     int i;
@@ -852,15 +855,37 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         return;
     }
 
-    for (i = 0; i < count; i++) {
-        unsigned int index = read_index_value(indices, type, i);
-        if (index > max_index)
-            max_index = index;
+    if (type == GL_UNSIGNED_SHORT && mode == GL_TRIANGLES) {
+        const uint16_t *source = indices;
+        min_index = UINT16_MAX;
+        for (i = 0; i < count; ++i) {
+            if (source[i] < min_index) min_index = source[i];
+            if (source[i] > max_index) max_index = source[i];
+        }
+        if (min_index && (size_t)count > index_capacity) {
+            uint16_t *storage = realloc(rebased_indices, (size_t)count * sizeof(*storage));
+            if (storage) {
+                rebased_indices = storage;
+                index_capacity = count;
+            } else {
+                min_index = 0;
+            }
+        }
+        if (min_index) {
+            for (i = 0; i < count; ++i)
+                rebased_indices[i] = source[i] - min_index;
+            indices = rebased_indices;
+        }
+    } else {
+        for (i = 0; i < count; ++i) {
+            unsigned int index = read_index_value(indices, type, i);
+            if (index > max_index) max_index = index;
+        }
     }
     if (max_index > 1048576)
         return;
 
-    size_t needed = (size_t)max_index + 1;
+    size_t needed = max_index - min_index + 1;
     if (needed > capacity) {
         size_t next = capacity ? capacity * 2 : 256;
         if (next < needed) next = needed;
@@ -871,12 +896,12 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     }
     legacy_indices = build_legacy_triangle_indices(mode, 0, count, type, indices, &legacy_count);
     if ((mode == GL_QUADS || mode == GL_QUAD_STRIP) && !legacy_indices) return;
-    for (i = 0; i <= (int)max_index; i++)
-        fill_vertex_from_arrays(&verts[i], (unsigned int)i);
+    for (i = 0; i < (int)needed; ++i)
+        fill_vertex_from_arrays(&verts[i], min_index + (unsigned int)i);
 
     use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
     use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
-    bind_compat_arrays(verts, (int)max_index + 1, use_tex0, use_tex1);
+    bind_compat_arrays(verts, (int)needed, use_tex0, use_tex1);
     if (legacy_indices) {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
         glDrawElements(webgl_draw_mode(mode), legacy_count, GL_UNSIGNED_INT, 0);
