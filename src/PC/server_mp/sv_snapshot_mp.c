@@ -73,17 +73,13 @@ extern int __mh_execute_header;
 #define CLIENT_CMDENTRY_SIZE 0x408
 #define CLIENT_CMDENTRY_STROFF 0x400
 #define CLIENT_CMDENTRY_MASK 0x7f
-#if defined(COD2_X64)
 #define CLIENT_STRIDE sizeof(client_t)
 #define CACHEDCLIENT_STRIDE sizeof(cachedClient_t)
-#else
-#define CLIENT_STRIDE 0x78f0c
+#if !defined(COD2_X64)
 #define CLIENT_NETCHAN_SENDFRAG 0x725dc
 #define CLIENT_NETCHAN_SENDLEN 0x725e4
 #define CLIENT_NETCHAN_SENDSTART 0x725e0
 #define CLIENT_DOWNLOAD 0x20c68
-
-#define CACHEDCLIENT_STRIDE 9992
 #endif
 
 #define SVS_TIME 0x4
@@ -633,7 +629,7 @@ void SV_ArchiveSnapshot(void)
 #if defined(COD2_X64)
                                     if (((client_t *)clients)[newIdx].state <= 1) {
 #else
-                                    if (*(int *)(clients + (long)newIdx * 0x78f0c) <= 1) {
+                                    if (*(int *)(clients + (long)newIdx * sizeof(client_t)) <= 1) {
 #endif
                                         newIdx++;
                                         continue;
@@ -824,7 +820,7 @@ void SV_ArchiveSnapshot(void)
 #if defined(COD2_X64)
                 if (((client_t *)clients)[c].state <= 1)
 #else
-                if (*(int *)(clients + (long)c * 0x78f0c) <= 1)
+                if (*(int *)(clients + (long)c * sizeof(client_t)) <= 1)
 #endif
                     continue;
 
@@ -1431,11 +1427,10 @@ Bool SV_GetClientPositionAtTime(int clientNum, int gametime, vec_t *pos)
 #endif
 #if defined(COD2_X64)
 #    define SV_ARCHIVED_ENTITY_STRIDE sizeof(archivedEntity_t)
-#    define SV_CACHED_CLIENT_STRIDE sizeof(cachedClient_t)
 #else
 #    define SV_ARCHIVED_ENTITY_STRIDE 276
-#    define SV_CACHED_CLIENT_STRIDE 9992
 #endif
+#define SV_CACHED_CLIENT_STRIDE sizeof(cachedClient_t)
 
 static int SV_SignedModSnapshotEntLocal(int value, int modulus)
 {

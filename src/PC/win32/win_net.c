@@ -286,13 +286,22 @@ qboolean Sys_StringToAdr(const char *s, netadr_t *a)
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 
-EM_JS(int, Web_ReadDatagram, (byte *out, int capacity), {
+EM_JS(int, Web_ReadDatagram, (byte *out, int capacity, byte *ip, unsigned short *port), {
     var queue = Module['gameTransport']?.incoming;
     while (queue && queue.length) {
         var packet = queue.shift();
         if (packet.length && packet.length <= capacity) {
             HEAPU8.set(packet, out);
-            return packet.authorize ? -packet.length : packet.length;
+            if (packet.peer) {
+                HEAPU8.set(packet.peer.subarray(0, 4), ip);
+                HEAPU8.set(packet.peer.subarray(4, 6), port);
+            } else {
+                HEAPU8.set([192, 0, 2, packet.authorize ? 2 : 1], ip);
+                const sourcePort = packet.authorize ? 20700 : 28960;
+                HEAPU8[port] = sourcePort >> 8;
+                HEAPU8[port + 1] = sourcePort & 255;
+            }
+            return packet.length;
         }
     }
     return 0;
@@ -301,20 +310,24 @@ EM_JS(int, Web_ReadDatagram, (byte *out, int capacity), {
 EM_JS(int, Web_SendDatagram, (const void *data, int length, int authorize), {
     return Module['gameTransport']?.send(HEAPU8.subarray(data, data + length), authorize) ? 1 : 0;
 });
+
+EM_JS(int, Web_SendPeerDatagram, (const void *data, int length, const byte *ip, const unsigned short *port), {
+    var transport = Module['gameTransport'];
+    if (!transport?.hosting) return 0;
+    var address = new Uint8Array(6);
+    address.set(HEAPU8.subarray(ip, ip + 4));
+    address.set(HEAPU8.subarray(port, port + 2), 4);
+    return transport.sendToPeer(HEAPU8.subarray(data, data + length), address) ? 1 : 0;
+});
 #endif
 
 qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message)
 {
 #ifdef __EMSCRIPTEN__
-    int size = Web_ReadDatagram(net_message->data, net_message->maxsize);
-    if (!size) return 0;
     memset(net_from, 0, sizeof(*net_from));
+    int size = Web_ReadDatagram(net_message->data, net_message->maxsize, net_from->ip, &net_from->port);
+    if (!size) return 0;
     net_from->type = NA_IP;
-    net_from->ip[0] = 192;
-    net_from->ip[2] = 2;
-    net_from->ip[3] = size < 0 ? 2 : 1;
-    net_from->port = htons(size < 0 ? 20700 : 28960);
-    if (size < 0) size = -size;
     net_message->readcount = 0;
     net_message->cursize = size;
     return 1;
@@ -422,7 +435,7 @@ void Sys_SendPacket(int length, const void *data, netadr_t to)
         return Web_SendDatagram(data, length, 0);
     if (to.port == htons(20700) && !memcmp(to.ip, authorizeIP, sizeof(authorizeIP)))
         return Web_SendDatagram(data, length, 1);
-    return 0;
+    return Web_SendPeerDatagram(data, length, to.ip, &to.port);
 #else
     int net_socket;
     struct sockaddr_in addr;

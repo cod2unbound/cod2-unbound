@@ -25,6 +25,23 @@ trailing slash. The relay streams archives from that directory to browsers
 when the file host does not supply cross-origin headers. A remote
 HTTPS deployment needs a same-host WSS endpoint forwarding to the relay.
 
+### Host a stock multiplayer match
+
+A browser can run the game server and play in the match. The relay binds
+a UDP port for incoming players. For a loopback match with both the hosting
+browser and a joining browser on the same machine, run
+
+```sh
+python tools/web/game_relay.py --host-port 28991 --server 127.0.0.1 --port 28991 --listen 18745 --origin http://127.0.0.1:18743
+```
+
+Open [the host launcher](http://127.0.0.1:18743/cod2.html?hostRelay=ws://127.0.0.1:18745/host),
+choose **Host stock game**, select a map and game type, then press **Play multiplayer**. Keep that tab open.
+Native players connect to the relay's UDP port. Browser players choose
+**Join server** with a game relay targeting that same UDP address.
+For a LAN match, set `--host-bind` to the relay machine's LAN address and
+use that address for joining players. Host control stays on loopback.
+
 For a provisioned host the player can press **Play multiplayer** on the first
 visit. Run this with Python 3.11 or newer, using an installation whose archives
 you are authorized to serve. For example, on the loopback test host:

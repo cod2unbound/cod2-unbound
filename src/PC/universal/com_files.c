@@ -4,6 +4,7 @@
 #include "common_types.h"
 #ifdef __EMSCRIPTEN__
 #include "web/dvar_register.h"
+#include <emscripten.h>
 #endif
 #include "imports.h"
 #include "PC/qcommon/com_fileaccess.h"
@@ -1946,6 +1947,14 @@ static void __attribute_regparm__(3)
     search->next = (intptr_t)*insert;
     *insert = search;
 
+#ifdef __EMSCRIPTEN__
+    /* Keep profiles mounted while starting a stock server after a modded join. */
+    if (!strcmp(szGameFolder, "main") && fs_homepath && fs_basepath &&
+        !strcmp(path, fs_homepath->current.string) && strcmp(path, fs_basepath->current.string) &&
+        EM_ASM_INT({ return Module['stockHostAssets'] ? 1 : 0; })) {
+        return;
+    }
+#endif
     FS_AddIwdFilesForGameDirectory(path, szGameFolder);
 }
 

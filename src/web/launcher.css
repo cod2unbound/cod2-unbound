@@ -32,6 +32,6 @@ button:disabled { opacity: .48; cursor: wait; }
 
 #frameMeter { position: fixed; top: .5rem; right: .5rem; padding: .3rem .6rem; color: white; background: #101510dc; font: 13px monospace; pointer-events: none; }
 
-#renderer { margin: 0 0 16px 8px; padding: 8px 26px 8px 10px; font: inherit; color: #e7e8df; background: #202820; border: 1px solid #899184; }
+#panel select { margin: 0 0 16px 8px; padding: 8px 26px 8px 10px; font: inherit; color: #e7e8df; background: #202820; border: 1px solid #899184; }
 
 #enterFullscreen { position: fixed; right: 1rem; top: 1rem; z-index: 3; }

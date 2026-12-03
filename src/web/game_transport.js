@@ -20,15 +20,46 @@ class CoD2GameTransport {
     }
   }
 
+  async host(url) {
+    this.close();
+    if (location.hostname !== '127.0.0.1' || url.hostname !== '127.0.0.1')
+      throw new Error('Hosting requires a relay on this computer.');
+    await this.open(url, ['cod2.host.v1']);
+    if (this.socket.protocol !== 'cod2.host.v1') {
+      this.close();
+      throw new Error('This relay does not support hosting.');
+    }
+  }
+
+  get hosting() {
+    return this.socket?.protocol === 'cod2.host.v1';
+  }
+
+  sendToPeer(bytes, address) {
+    if (!this.hosting || this.socket.readyState !== WebSocket.OPEN ||
+        this.socket.bufferedAmount > 262144) return false;
+    const packet = new Uint8Array(6 + bytes.length);
+    packet.set(address);
+    packet.set(bytes, 6);
+    this.socket.send(packet);
+    return true;
+  }
+
   async open(url, protocols, acceptLocalIdentity) {
     const socket = new WebSocket(url, protocols);
     this.socket = socket;
     socket.binaryType = 'arraybuffer';
     socket.onmessage = event => {
       if (socket !== this.socket || !(event.data instanceof ArrayBuffer)) return;
-      if (event.data.byteLength > 65507) return;
+      let packet = new Uint8Array(event.data);
+      if (this.hosting) {
+        if (packet.length < 7 || packet.length > 65513) return;
+        const payload = packet.subarray(6);
+        payload.peer = packet.subarray(0, 6);
+        packet = payload;
+      } else if (packet.length > 65507) return;
       if (this.incoming.length >= 128) this.incoming.shift();
-      this.incoming.push(new Uint8Array(event.data));
+      this.incoming.push(packet);
     };
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => socket.close(), 8000);
@@ -101,6 +132,7 @@ class CoD2GameTransport {
 
   send(bytes, authorize = false) {
     if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 262144) return false;
+    if (this.hosting) return false;
     if (authorize) return this.sendAuthorization(bytes);
     this.socket.send(bytes);
     return true;

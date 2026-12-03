@@ -22,6 +22,36 @@
       <h1>CoD2 <span>Unbound</span></h1>
       <p class="sub">Choose your Call of Duty 2 installation to load multiplayer from your own game files.</p>
 
+      <label for="sessionMode">Session</label>
+      <select id="sessionMode"><option value="join">Join server</option><option value="host">Host stock game</option></select>
+      <div id="hostSettings" hidden>
+        <label for="hostMap">Map</label>
+        <select id="hostMap">
+          <option value="mp_farmhouse">Beltot, France</option>
+          <option value="mp_brecourt">Brecourt, France</option>
+          <option value="mp_burgundy">Burgundy, France</option>
+          <option value="mp_trainstation">Caen, France</option>
+          <option value="mp_carentan">Carentan, France</option>
+          <option value="mp_decoy">El Alamein, Egypt</option>
+          <option value="mp_leningrad">Leningrad, Russia</option>
+          <option value="mp_matmata">Matmata, Tunisia</option>
+          <option value="mp_downtown">Moscow, Russia</option>
+          <option value="mp_harbor">Rostov, Russia</option>
+          <option value="mp_dawnville">St. Mere Eglise, France</option>
+          <option value="mp_railyard">Stalingrad, Russia</option>
+          <option value="mp_toujane" selected>Toujane, Tunisia</option>
+          <option value="mp_breakout">Villers-Bocage, France</option>
+          <option value="mp_rhine">Wallendar, Germany</option>
+        </select>
+        <label for="hostGameType">Game type</label>
+        <select id="hostGameType">
+          <option value="dm">Deathmatch</option>
+          <option value="tdm">Team Deathmatch</option>
+          <option value="sd">Search and Destroy</option>
+          <option value="ctf">Capture the Flag</option>
+          <option value="hq">Headquarters</option>
+        </select>
+      </div>
       <label for="renderer">Renderer</label>
       <select id="renderer"><option value="">Player profile</option><option value="dx9">DirectX 9</option><option value="dx7">DirectX 7</option></select>
       <div class="row" id="actions">
@@ -63,6 +93,11 @@
   (function () {
     'use strict';
 
+    const sessionMode = document.getElementById('sessionMode');
+    const hostSettings = document.getElementById('hostSettings');
+    sessionMode.onchange = () => { hostSettings.hidden = sessionMode.value !== 'host'; };
+    if (new URLSearchParams(location.search).has('hostRelay')) sessionMode.value = 'host';
+    sessionMode.onchange();
     var canvas    = document.getElementById('canvas');
     function fitCanvas() {
       const aspect = canvas.width / Math.max(1, canvas.height);
@@ -369,15 +404,19 @@
       showBar(false);
       fileLine.textContent = '';
       try {
-        const relay = new URLSearchParams(location.search).get('relay') || hostedRelay;
+        const hosting = sessionMode.value === 'host';
+        sessionMode.disabled = true;
+        const params = new URLSearchParams(location.search);
+        const relay = (hosting && params.get('hostRelay')) || params.get('relay') || hostedRelay;
         if (relay) {
           const endpoint = new URL(relay, location.href);
           if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
           if (endpoint.protocol === 'https:') endpoint.protocol = 'wss:';
           if (!['ws:', 'wss:'].includes(endpoint.protocol) || endpoint.hostname !== location.hostname)
             throw new Error('Use a game relay on the same host as the browser client.');
-          setMsg('Enter your multiplayer CD key to join.');
+          setMsg(hosting ? 'Enter your multiplayer CD key to host.' : 'Enter your multiplayer CD key to join.');
           const form = document.getElementById('keyForm');
+          form.querySelector('button').textContent = hosting ? 'Host game' : 'Join server';
           const input = document.getElementById('sessionKey');
           form.hidden = false;
           input.focus();
@@ -397,10 +436,21 @@
               resolve();
             };
           });
-          setMsg('Connecting to game server…');
-          await transport.connect(endpoint, Module._cod2_set_local_identity &&
-            (value => Module.ccall('cod2_set_local_identity', 'number', ['string'], [value])));
-          GAME_ARGS.push('+connect', '192.0.2.1:28960');
+          if (hosting) {
+            endpoint.pathname = '/host';
+            setMsg('Opening the game port…');
+            await transport.host(endpoint);
+          } else {
+            setMsg('Connecting to game server…');
+            await transport.connect(endpoint, Module._cod2_set_local_identity &&
+              (value => Module.ccall('cod2_set_local_identity', 'number', ['string'], [value])));
+            GAME_ARGS.push('+connect', '192.0.2.1:28960');
+          }
+        }
+        Module['stockHostAssets'] = hosting;
+        if (hosting) {
+          GAME_ARGS.push('+set', 'dedicated', '0', '+set', 'g_gametype',
+                         document.getElementById('hostGameType').value, '+map', document.getElementById('hostMap').value);
         }
         setMsg('Starting renderer and loading shaders…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -681,7 +731,7 @@
       loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
       clientState: function (state) {
         if (failed) return;
-        if (transport.socket && state < 8) {
+        if (transport.socket && !transport.hosting && state < 8) {
           if (state === 3) setMsg('Waiting for server challenge…');
           if (state === 4) setMsg('Requesting a server slot…');
           if (state === 5) setMsg('Receiving game state…');

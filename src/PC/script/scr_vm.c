@@ -611,7 +611,7 @@ static VariableStackBuffer *__attribute_regparm__(3)
     unsigned int localId = *pLocalId;
     char *record;
     int i;
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
     unsigned int cacheLocalVarCount = VM_CurrentFrameLocalCacheCount();
 
     if (cacheLocalVarCount > localVarCount)
@@ -624,7 +624,7 @@ static VariableStackBuffer *__attribute_regparm__(3)
     stackValue->pos = pos;
     stackValue->time = (byte)svp->time;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* As in 1.3, release every cached local of the suspended frames; VM_Resume
        rebuilds the caches from the thread's local objects. */
     scrVmPub.localVars -= localVarCount;
@@ -9339,7 +9339,7 @@ static unsigned int VM_RestoreLocalVarsFromSibling(unsigned int localId)
 {
     unsigned int localVarCount = 0;
     unsigned int varId;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     unsigned int *localVarLimit = ((scrVmGlob_t *)scrVmGlob)->localVarsStack + 2046;
 #else
     unsigned int *localVarLimit = (unsigned int *)(scrVmGlob + 24) + 2047;
@@ -9461,7 +9461,7 @@ static void VM_Resume(unsigned int timeId)
         localId = stackValue->localId;
         Scr_ClearWaitTime(startLocalId);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* As VM_UnarchiveStack in 1.3: the resumed thread owns frames
            1..function_count (deepest last; frame 0 is this caller), and each
            caller frame rebuilds its local-variable cache from its local object.
@@ -9601,7 +9601,7 @@ __attribute__((noinline)) unsigned int __attribute_regparm__(3)
     VariableValue *startTop;
     unsigned int oldInParamCount;
     unsigned int result;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     int startTopType;
 #endif
 
@@ -9641,7 +9641,7 @@ __attribute__((noinline)) unsigned int __attribute_regparm__(3)
     ++scrVmPub.function_frame;
     scrVmPub.function_frame->fs.localId = threadId;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     startTopType = startTop->type;
 #endif
     startTop->type = 8;
@@ -9654,7 +9654,7 @@ __attribute__((noinline)) unsigned int __attribute_regparm__(3)
     fs.startTop = startTop;
 
     result = VM_Execute(fs);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     startTop->type = startTopType;
 #endif
 
