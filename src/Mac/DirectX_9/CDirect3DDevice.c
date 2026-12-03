@@ -3300,7 +3300,12 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             }
             webgl2_set_model_probe(colors, visibility, webWorldMatrix,
                                    colors ? vertBase + normalOffset : NULL, stride);
-            Web_SetWorldMaterial((usesLightmap && !dx7World) || colors ? batch->material : NULL, usesLightmap && !dx7World ? batch->lmapIndex : -1, !is2D && (!dev->alphaBlendEnable || (dev->srcBlend == 2 && dev->destBlend == 2)));
+            enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
+            int fogged = !is2D && (!dev->alphaBlendEnable ||
+                (dev->srcBlend == D3DBLEND_ONE && dev->destBlend == D3DBLEND_ONE) ||
+                (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
+            Web_SetWorldMaterial((usesLightmap && !dx7World) || colors ? batch->material : NULL,
+                                 usesLightmap && !dx7World ? batch->lmapIndex : -1, fogged);
 #endif
             if (is2D || stride != 0x44) {
                 CDirect3DDevice_UpdateTextureIfNeeded(g_boundTextures[0]);
