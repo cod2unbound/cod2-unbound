@@ -1172,7 +1172,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
             goto next_iwd;
         }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         {
             const char *p;
             for (p = iwdName; *p; ++p) {
@@ -1209,7 +1209,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
         if (!dlstring) {
 
             I_strncat(needediwds, len, iwdName);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             I_strncat(needediwds, len, ".iwd");
 #else
             I_strncat(needediwds, len, " ");
@@ -1226,7 +1226,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
                     if (f != NULL) {
                         FS_FileClose(f);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         I_strncat(needediwds, len, " (local file exists with wrong checksum)");
 #else
                         I_strncat(needediwds, len, "@");
@@ -1235,7 +1235,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
                 }
             }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             I_strncat(needediwds, len, "\n");
 #else
             I_strncat(needediwds, len, " ");
@@ -1244,7 +1244,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
 
             I_strncat(needediwds, len, "@");
             I_strncat(needediwds, len, iwdName);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             I_strncat(needediwds, len, ".iwd");
 #else
             I_strncat(needediwds, len, " ");
@@ -1268,7 +1268,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
                     } else {
 
                         I_strncat(needediwds, len, iwdName);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         I_strncat(needediwds, len, ".iwd");
 #else
                         I_strncat(needediwds, len, " ");
@@ -1277,7 +1277,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
                 }
             }
 
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
             I_strncat(needediwds, len, " ");
 #endif
         }
