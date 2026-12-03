@@ -681,7 +681,7 @@ static void RB_Cod2xHeadCmd(GfxRenderCommandExecState *state)
 #endif
 
 /* Mac table 0x36ace0: only slot 0 is the command-list terminator. */
-#if defined(COD2_X64)
+#if defined(COD2_X64) || COD2X_FILM
 void (*const RB_RenderCommandTable[])(GfxRenderCommandExecState *execState) = {
 #else
 void (*const RB_RenderCommandTable[34])(GfxRenderCommandExecState *execState) = {

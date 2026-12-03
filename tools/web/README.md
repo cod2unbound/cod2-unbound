@@ -73,6 +73,9 @@ cmake --build build/web/cod2x-release --parallel
 Open the host root to play. Add `?perf` to display submitted FPS and p95
 frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.
 The CoD2x build supports native identity on loopback with the helper below.
+Both renderer modes apply the archived CoD2x `r_filmTweak*` controls to the
+scene before drawing the HUD. Identity settings skip the framebuffer copy and
+shader pass.
 
 ### Local CoD2x multiplayer on macOS
 

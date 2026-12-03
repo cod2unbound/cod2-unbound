@@ -155,6 +155,10 @@ list(APPEND WEB_C
   src/PC/zlib/inflate.c src/PC/zlib/inftrees.c src/PC/zlib/infutil.c src/PC/zlib/zutil.c
   src/web/web_download.c src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c)
 
+if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
+  set_source_files_properties(src/PC/gfx_d3d/r_cod2x_film.c PROPERTIES HEADER_FILE_ONLY FALSE)
+  list(APPEND WEB_C src/web/cod2x_film.c)
+endif()
 add_executable(cod2 ${WEB_C} ${WEB_GEN_C})
 target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H)
 target_include_directories(cod2 PRIVATE

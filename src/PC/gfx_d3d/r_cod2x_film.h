@@ -1,7 +1,7 @@
 #ifndef R_COD2X_FILM_H
 #define R_COD2X_FILM_H
 
-#if defined(__APPLE__) && defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if ((defined(__APPLE__) && defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
 #define COD2X_FILM 1
 #include "platform/cod2x_film_gl.h"
 

@@ -4,7 +4,7 @@
 #if COD2X_FILM
 #include <string.h>
 #include <stdatomic.h>
-#if !defined(COD2_ENGINE_ONLY)
+#if !defined(COD2_ENGINE_ONLY) && !defined(__EMSCRIPTEN__)
 #include "Mac/Metal/metal_backend.h"
 #else
 #define MacShim_IsMetal() 0 /* there is one renderer here, and it is OpenGL */
