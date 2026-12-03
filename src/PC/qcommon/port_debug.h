@@ -22,9 +22,9 @@ static inline int COD2_NativeTraceEnabled(void)
 
 #endif
 /* Keep the reconstruction's probes available without charging every frame
- * and script opcode in the native port. The legacy build retains its probes. */
+ * and script opcode in native and browser release builds. */
 #ifndef COD2_PORT_DEBUG
-#if defined(COD2_X64)
+#if defined(COD2_X64) || (defined(__EMSCRIPTEN__) && defined(NDEBUG))
 #define COD2_PORT_DEBUG 0
 #else
 #define COD2_PORT_DEBUG 1
