@@ -214,11 +214,7 @@ extern int Sys_Milliseconds(void);
 extern int Sys_MillisecondsRaw(void);
 extern void NET_Sleep(int msec);
 extern Bool NET_OutOfBandPrint(int sock, netadr_t adr, const char *data);
-#if defined(COD2_X64)
 extern int G_GetSavePersist(void);
-#else
-extern int *G_GetSavePersist(void);
-#endif
 extern const char *ClientConnect(int clientNum, unsigned short scriptId);
 extern int __mh_execute_header;
 
@@ -827,11 +823,7 @@ void SV_Startup(void)
 #endif
     }
 
-#if defined(COD2_X64)
     isDedicated = com_dedicated->current.integer;
-#else
-    isDedicated = *(int *)((byte *)(void *)imp_com_dedicated + 8);
-#endif
     maxclients = (dvar_t *)(sv_maxclients);
     numClients = maxclients->current.integer;
     if (isDedicated) {
@@ -923,11 +915,7 @@ void SV_ChangeMaxClients(void)
 
     Hunk_FreeTempMemory(oldClients);
 
-#if defined(COD2_X64)
     isDedicated = com_dedicated->current.integer;
-#else
-    isDedicated = *(int *)((byte *)(void *)imp_com_dedicated + 8);
-#endif
     numClients = (sv_maxclients)->current.integer;
     svs = (serverStatic_t *)imp_svs;
     if (isDedicated) {
@@ -1020,11 +1008,7 @@ void SV_SpawnServer(const char *server)
 #endif
     }
 
-#if defined(COD2_X64)
     isDedicated = com_dedicated->current.integer;
-#else
-    isDedicated = *(int *)((byte *)(void *)imp_com_dedicated + 8);
-#endif
     if (isDedicated) {
         FX_FreeSystem();
     }
@@ -1071,7 +1055,7 @@ void SV_SpawnServer(const char *server)
     SV_SetExpectedHunkUsage(filename);
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
     CL_StartLoading(server, svg->gametype);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     UI_LoadIngameMenus();
 #endif
 #endif
@@ -1113,11 +1097,11 @@ void SV_SpawnServer(const char *server)
     {
         serverStatic_t *svsPtr = (serverStatic_t *)imp_svs;
         int numSnapEnts = svsPtr->numSnapshotEntities;
-        svsPtr->snapshotEntities = (entityState_t *)(Hunk_AllocInternal((numSnapEnts * 256) - (numSnapEnts * 16)));
+        svsPtr->snapshotEntities = (entityState_t *)(Hunk_AllocInternal(numSnapEnts * sizeof(entityState_t)));
         svsPtr->nextSnapshotEntities = 0;
         {
             int numSnapClients = svsPtr->numSnapshotClients;
-            *(void **)&svsPtr->snapshotClients = Hunk_AllocInternal(numSnapClients * 92);
+            *(void **)&svsPtr->snapshotClients = Hunk_AllocInternal(numSnapClients * sizeof(clientState_t));
         }
         svsPtr->nextSnapshotClients = 0;
 
@@ -1177,11 +1161,7 @@ void SV_SpawnServer(const char *server)
     }
     SV_InitGameProgs(savepersist);
 
-#if defined(COD2_X64)
     isDedicated = com_dedicated->current.integer;
-#else
-    isDedicated = *(int *)((byte *)(void *)imp_com_dedicated + 8);
-#endif
     if (isDedicated) {
         FX_InitSystem(0);
         FX_CreateDefaultEffect();
@@ -1195,7 +1175,7 @@ void SV_SpawnServer(const char *server)
     }
     COD2_DEBUG_ONLY(Com_Printf("[ckpt] SV_RunFrame loop done\n");)
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     for (i = 1; i < svg->num_entities; i++) {
         gentity_t *gent = SV_GentityNum(i);
         archivedEntity_t *baseline = &svg->svEntities[i].baseline;

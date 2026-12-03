@@ -1097,14 +1097,8 @@ BSSINT rcon_password;
 BSSINT sv_zombietime;
 BSSINT sv_timeout;
 unsigned char sv_fps[108];
-#if defined(__x86_64__)
-
 server_t sv;
 serverStatic_t svs;
-#else
-unsigned char sv[390528];
-unsigned char svs[41216];
-#endif
 BSSINT con_restricted;
 BSSINT con_miniconlines;
 BSSINT con_minicontime;
@@ -1195,7 +1189,7 @@ BSSINT g_maxclients;
 BSSINT g_password;
 unsigned char g_gametype_017e1a58[40];
 unsigned char g_entities[573440];
-unsigned char level_bgs[813568];
+bgs_t level_bgs;
 unsigned char level[13952];
 unsigned char itemRegistered[1024];
 unsigned char g_hudelems[143392];

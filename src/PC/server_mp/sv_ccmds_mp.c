@@ -50,7 +50,11 @@ extern void FS_ConvertPath(char *s);
 extern const char *va(const char *fmt, ...);
 extern unsigned char Com_HasPlayerProfile(void);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern const char *Dvar_GetString(const char *dvarName);
 extern const char *Com_Parse(const char **data_p);

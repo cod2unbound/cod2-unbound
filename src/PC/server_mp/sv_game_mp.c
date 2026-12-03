@@ -45,7 +45,11 @@ extern void CM_ModelBounds(unsigned int model, vec_t *mins, vec_t *maxs);
 extern void SV_LinkEntity(gentity_t *ent);
 extern qboolean ConsoleCommand(void);
 extern qboolean NET_IsLocalAddress(netadr_t addr);
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern dvar_t *Dvar_RegisterString(const char *dvarName, const char *defaultValue, int flags);
+#endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern qboolean Scr_IsValidGameType(const char *gametype);
 extern int ___tolower(int c);

@@ -139,11 +139,7 @@ static void Scr_StorePackedFloat(void *destination, float value)
 #define SCRCOMP_CHILD_BLOCK_BYTES 0x1000
 #endif
 
-#ifndef __EMSCRIPTEN__
 static unsigned int LinkThread(unsigned int threadId, VariableValue *pos, int allowFarCall) __attribute_regparm__(3);
-#else
-static unsigned int LinkThread(unsigned int threadId, VariableUnion (*pos)[16]);
-#endif
 static unsigned int SpecifyThreadPosition(unsigned int threadId, unsigned int name, unsigned int sourcePos, int type) __attribute_regparm__(3);
 static void Scr_EvalVariableValue(unsigned int id, VariableValue *value);
 #if defined(COD2_X64)
@@ -187,7 +183,6 @@ static void Scr_EmitLocalVarsRemove(scr_block_t *block, int count);
 static void Scr_MergeBranchChildBlocks(scr_block_t *block, scr_block_t **childBlocks, int childCount);
 static intptr_t *ScriptStatementListFirstExecNode(sval_t val);
 
-#ifndef __EMSCRIPTEN__
 static unsigned int __attribute_regparm__(3)
     LinkThread(unsigned int threadId, VariableValue *pos, int allowFarCall)
 {
@@ -6608,50 +6603,3 @@ unsigned int EmitDeveloperStatementList(sval_t val, scr_block_t *block, sval_t *
     );
 }
 #    endif
-
-#else
-static unsigned int LinkThread(unsigned int threadId, VariableUnion (*pos)[16])
-{
-
-    unsigned int varId;
-    int count, i;
-    int allowFarCall = 0;
-
-    varId = FindVariable(threadId, 0);
-    if (!varId)
-        return 0;
-
-    count = Scr_EvalVariable(varId);
-    if (count <= 0)
-        return 0;
-
-    for (i = 0; i < count; i++) {
-        unsigned int valueId = FindVariable(threadId, i + 2);
-        int *value = (int *)GetVariableValueAddress(valueId);
-        int type = GetVarType(valueId);
-        int posType = ((int *)pos)[1];
-
-        if (posType == 0xc) {
-            if (type == 7) {
-                CompileError2(*value, (const char *)"normal script cannot reference a function in a /# ... #/ comment");
-                continue;
-            }
-        } else {
-            if (!posType) {
-                CompileError2(*value, (const char *)"unknown function");
-                continue;
-            }
-            if (!allowFarCall) {
-                int *target = (int *)*value;
-                if (*target == 1) {
-                    CompileError2(*value, (const char *)"unknown function");
-                    continue;
-                }
-            }
-        }
-
-        *(int *)*value = *(int *)pos;
-    }
-    return 0;
-}
-#endif

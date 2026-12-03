@@ -253,7 +253,7 @@ void Scr_ResetTimeout(void);
 void VM_CancelNotify(unsigned int notifyListOwnerId, unsigned int startLocalId);
 void Scr_CancelNotifyList(unsigned int notifyListOwnerId);
 void Scr_FreeThread(int handle);
-void Scr_InitSystem(void);
+void Scr_InitSystem(int sys);
 void Scr_ShutdownSystem(int sys, int bComplete);
 int Scr_IsSystemActive(int sys);
 unsigned int Scr_GetNumParam(void);

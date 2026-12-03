@@ -383,11 +383,7 @@ static void __attribute_regparm__(3) VM_TrimStack(unsigned int startLocalId, Var
 static void __attribute_regparm__(1) Scr_CancelWaittill(unsigned int startLocalId);
 void Scr_CancelNotifyList(unsigned int notifyListOwnerId);
 void Scr_FreeThread(int handle);
-#if defined(COD2_X64)
 void Scr_InitSystem(int sys);
-#else
-void Scr_InitSystem(void);
-#endif
 void Scr_ShutdownSystem(int sys, int bComplete);
 int Scr_IsSystemActive(int sys);
 unsigned int Scr_GetNumParam(void);
@@ -893,15 +889,9 @@ void Scr_FreeThread(int handle)
     RemoveRefToObject((unsigned short)handle);
 }
 
-#if defined(COD2_X64)
 void Scr_InitSystem(int sys)
-#else
-void Scr_InitSystem(void)
-#endif
 {
-#if defined(COD2_X64)
     (void)sys;
-#endif
     unsigned int timeArrayId = AllocObject();
     struct scrVarPub_t *p = (struct scrVarPub_t *)imp_scrVarPub;
 
@@ -6741,7 +6731,7 @@ static void VM_CandidateCallBuiltin(const char **pos, VariableValue **top, unsig
 {
     struct scrCompilePub_t *compilePub = (struct scrCompilePub_t *)imp_scrCompilePub;
     unsigned int builtinIndex = VM_ReadU16(pos);
-    BuiltinFunction func;
+    void (*func)(void);
 
     scrVmPub.outparamcount = paramCount;
     scrVmPub.top = *top;
@@ -6756,7 +6746,7 @@ static void VM_CandidateCallBuiltin(const char **pos, VariableValue **top, unsig
         VM_CandidateAbortNullBuiltin(builtinIndex, *pos);
     }
 
-    func = (BuiltinFunction)(uintptr_t)compilePub->func_table[builtinIndex];
+    func = (void (*)(void))(uintptr_t)compilePub->func_table[builtinIndex];
     COD2_DEBUG_ONLY({ extern void dbg_check439_pre(unsigned int); dbg_check439_pre(builtinIndex); })
     COD2_DEBUG_ONLY({ extern unsigned int g_dbg_lastBuiltin; extern void *g_dbg_lastBuiltinFn;
       g_dbg_lastBuiltin = builtinIndex; g_dbg_lastBuiltinFn = (void *)func; })
