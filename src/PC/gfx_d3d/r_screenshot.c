@@ -6,6 +6,9 @@
 #include "PC/gfx_d3d/r_log.h"
 #endif
 #include "imports.h"
+#ifdef __EMSCRIPTEN__
+#include "web/webgl2_compat.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -180,7 +183,9 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
      * fixed-function attribute stack are desktop OpenGL only. */
     R_ClearGLErrors();
     glGetIntegerv(0x0BA2, viewport);
-    glReadPixels(0, viewport[3] - height, width, height, 0x1908, 0x1401, tempBuffer);
+    ScreenWidth = viewport[2];
+    ScreenHeight = viewport[3];
+    webgl2_read_pixels_rgba(0, ScreenHeight - height, width, height, tempBuffer);
     readErr = glGetError();
 #else
     R_ClearGLErrors();
@@ -417,7 +422,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     int forwardWeight;
     float colorScale;
     int i;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     int sourceIndex = oldSize - 1;
 #endif
 
@@ -425,7 +430,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     currSrc = src + (oldSize - 1) * nextSample;
 
     dst = dst + (newSize - 1) * nextSample;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     currSrc[nextSample] = currSrc[0];
     currSrc[nextSample + 1] = currSrc[1];
     currSrc[nextSample + 2] = currSrc[2];
@@ -440,7 +445,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     colorScale = 0.5f / (float)newSize;
 
     for (i = 0; i < newSize; i++) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (sourceIndex >= 0) {
 #else
         if (currSrc >= src) {
@@ -463,7 +468,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
             dst[2] = (byte)(int)floorf((float)((int)src[2] * totalWeight) * colorScale + 0.5f);
         }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (i + 1 == newSize)
             break;
 #endif
@@ -474,7 +479,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
         if (forwardWeight < 0) {
             backwardWeight -= newSize * 2;
             forwardWeight += newSize * 2;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (--sourceIndex >= 0)
                 currSrc -= nextSample;
 #else
@@ -491,7 +496,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
     int residual;
     int column;
     int accR, accG, accB;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     int sourceIndex = 0;
 #endif
 
@@ -503,7 +508,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
         accR = (int)src[0] * residual;
         accG = (int)src[1] * residual;
         accB = (int)src[2] * residual;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (++sourceIndex < oldSize)
             src += nextSample;
 #else
@@ -516,7 +521,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
             accR += (int)src[0] * newSize;
             accG += (int)src[1] * newSize;
             accB += (int)src[2] * newSize;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (++sourceIndex < oldSize)
                 src += nextSample;
 #else
@@ -527,13 +532,13 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
 
         {
             int frac = newSize - residual;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (frac) {
 #endif
             accG += (int)src[1] * frac;
             accB += (int)src[2] * frac;
             accR += (int)src[0] * frac;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             }
 #endif
         }
@@ -557,7 +562,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
     int maxWidth, maxHeight;
 
     maxWidth = vidConfig.width;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (width > maxWidth) {
 #else
     if (width < maxWidth) {
@@ -565,7 +570,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
         maxWidth = width;
     }
     maxHeight = vidConfig.height;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (height > maxHeight) {
 #else
     if (height < maxHeight) {
@@ -614,7 +619,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
         if (oldHeight > 0) {
             for (i = 0; i < oldHeight; i++) {
                 R_UpsamplePixelData(oldWidth, width, 1, bytesPerPixel, srcRow, dstRow);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 if (i + 1 == oldHeight)
                     break;
 #endif
@@ -642,7 +647,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
             srcRow = dstRow;
             for (i = 0; i < width; i++) {
                 R_UpsamplePixelData(oldHeight, height, width, bytesPerPixel, srcRow, dstRow);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 if (i + 1 == width)
                     break;
 #endif
@@ -678,8 +683,11 @@ void R_LevelShot(void)
         buffer[12] = 128;
         buffer[14] = 128;
         buffer[16] = 24;
+#ifdef __EMSCRIPTEN__
+        buffer[17] = 32; /* The first row in the readback is the top of the image. */
+#endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* Native readback is RGB; preserve the original levelshot's BGR data. */
         for (int i = 18; i < 0xC012; i += 3) {
             byte red = buffer[i];
@@ -1079,8 +1087,8 @@ static void R_CaptureScreenshotNow(GfxScreenshotType type, const char *filename,
         buffer[17] = 32;
 
         if (R_GetFrontBufferData(width, height, 3, buffer + 18)) {
-#if defined(COD2_X64)
-            /* Native readback is RGB; TGA stores BGR pixels. */
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+            /* TGA stores BGR pixels. */
             for (int i = 18; i < fileSize; i += 3) {
                 byte red = buffer[i];
                 buffer[i] = buffer[i + 2];
@@ -1097,6 +1105,20 @@ static void R_CaptureScreenshotNow(GfxScreenshotType type, const char *filename,
     }
 }
 
+static void R_QueueScreenshot(GfxScreenshotType type, const char *filename, int silent)
+{
+    PendingScreenshot *request = ri.Z_MallocInternal(sizeof(*request));
+    if (!request) return;
+    request->next = NULL;
+    request->type = type;
+    request->silent = silent;
+    request->delayFrames = 2;
+    I_strncpyz(request->filename, filename ? filename : "", sizeof(request->filename));
+    if (pendingScreenshotTail) pendingScreenshotTail->next = request;
+    else pendingScreenshotHead = request;
+    pendingScreenshotTail = request;
+}
+
 void R_CapturePendingScreenshotBeforePresent(void)
 {
     /* Age every request independently. cl_avidemo submits on every frame, so
@@ -1107,7 +1129,10 @@ void R_CapturePendingScreenshotBeforePresent(void)
         PendingScreenshot *request = pendingScreenshotHead;
         pendingScreenshotHead = request->next;
         if (!pendingScreenshotHead) pendingScreenshotTail = NULL;
-        R_CaptureScreenshotNow(request->type, request->filename, request->silent);
+        if (request->filename[0])
+            R_CaptureScreenshotNow(request->type, request->filename, request->silent);
+        else
+            R_LevelShot();
         ri.Z_FreeInternal(request);
     }
 }
@@ -1146,7 +1171,11 @@ void R_ScreenshotCommand(GfxScreenshotType type)
 
     arg = ri.Cmd_Argv(1);
     if (strcmp(arg, "levelshot") == 0) {
+#ifdef __EMSCRIPTEN__
+        R_QueueScreenshot(type, NULL, 0);
+#else
         R_LevelShot();
+#endif
         return;
     }
 
@@ -1200,16 +1229,7 @@ void R_ScreenshotCommand(GfxScreenshotType type)
         lastNumber++;
     }
 
-    PendingScreenshot *request = ri.Z_MallocInternal(sizeof(*request));
-    if (!request) return;
-    request->next = NULL;
-    request->type = type;
-    request->silent = silent;
-    request->delayFrames = 2;
-    I_strncpyz(request->filename, filename, sizeof(request->filename));
-    if (pendingScreenshotTail) pendingScreenshotTail->next = request;
-    else pendingScreenshotHead = request;
-    pendingScreenshotTail = request;
+    R_QueueScreenshot(type, filename, silent);
 #if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
 #endif

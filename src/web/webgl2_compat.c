@@ -524,6 +524,16 @@ void webgl2_resume_after_present(void)
     if (multisample_target) glBindFramebuffer(GL_FRAMEBUFFER, multisample_target);
 }
 
+void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels)
+{
+    GLint read_target = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_target);
+    int needs_resolve = multisample_target && (GLuint)read_target == multisample_target;
+    if (needs_resolve) webgl2_resolve_for_present();
+    glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    if (needs_resolve) webgl2_resume_after_present();
+}
+
 /* Both programs are shared by all retail maps. Link them while the loading
  * screen is visible so the first world or sky draw can use them immediately. */
 int webgl2_prepare_programs(void)
