@@ -77,13 +77,12 @@ void XSurfaceOptimizeRigid(XModel *model, XSurface *surface, XVertexBuffer *surf
         return;
     }
 
-    vbVtable = *(void ***)surface->surfRigid.vb;
+    void **vbVtable = *(void ***)surface->surfRigid.vb;
     hr = ((int(__attribute__((cdecl)) *)(void *, int, int, void *, int))vbVtable[0x2c / 4])(surface->surfRigid.vb, 0, 0, &vertexBuffer, 0);
 
     if (hr < 0) {
 
-        vbVtable = *(void ***)surface->surfRigid.vb;
-        ((void(__attribute__((cdecl)) *)(void *))vbVtable[8 / 4])(surface->surfRigid.vb);
+        R_FreeStaticVertexBuffer(surface->surfRigid.vb);
         surface->surfRigid.vb = NULL;
         return;
     }
