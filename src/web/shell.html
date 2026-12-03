@@ -731,7 +731,7 @@
       loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
       clientState: function (state) {
         if (failed) return;
-        if (transport.socket && !transport.hosting && state < 8) {
+        if ((transport.socket || Module['stockHostAssets']) && state < 8) {
           if (state === 3) setMsg('Waiting for server challenge…');
           if (state === 4) setMsg('Requesting a server slot…');
           if (state === 5) setMsg('Receiving game state…');

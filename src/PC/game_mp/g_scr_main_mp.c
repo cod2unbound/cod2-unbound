@@ -4743,12 +4743,12 @@ void Scr_PlayFX(void)
 
 void iprintln(void)
 {
-    Scr_MakeGameMessage_core(-1, va("%c", 0x66));
+    Scr_MakeGameMessage_core(-1, "f");
 }
 
 void iprintlnbold(void)
 {
-    Scr_MakeGameMessage_core(-1, va("%c", 0x67));
+    Scr_MakeGameMessage_core(-1, "g");
 }
 
 static inline __attribute__((always_inline)) scr_func_t GScr_LoadScriptFunction(const char *script, const char *label, int errorIfMissing)

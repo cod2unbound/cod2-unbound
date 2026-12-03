@@ -705,13 +705,13 @@ void PlayerCmd_SetWeaponClipAmmo(scr_entref_t entref)
 void iclientprintln(scr_entref_t entref)
 {
     PlayerCmd_GetPlayerEntity(entref);
-    Scr_MakeGameMessage(entref.entnum, va("%c", 0x66));
+    Scr_MakeGameMessage(entref.entnum, "f");
 }
 
 void iclientprintlnbold(scr_entref_t entref)
 {
     PlayerCmd_GetPlayerEntity(entref);
-    Scr_MakeGameMessage(entref.entnum, va("%c", 0x67));
+    Scr_MakeGameMessage(entref.entnum, "g");
 }
 
 void PlayerCmd_spawn(scr_entref_t entref)
