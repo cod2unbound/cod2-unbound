@@ -980,7 +980,7 @@ unsigned char frame_msec[28];
 unsigned char re_0121c6a0[352];
 unsigned char cl_pinglist[16704];
 unsigned char g_waitingForServer[32];
-unsigned char cls[2755264];
+clientStatic_t cls;
 
 unsigned char clientConnections[sizeof(clientConnection_t)];
 
