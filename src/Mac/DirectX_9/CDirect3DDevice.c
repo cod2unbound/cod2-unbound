@@ -1613,6 +1613,14 @@ static void CDirect3DDevice_ApplySamplerState(UINT sampler, GLenum target)
                     CDirect3DDevice_MapTextureMinFilter(minFilter, mipFilter));
     glTexParameteri(target, 0x2800 ,
                     CDirect3DDevice_MapTextureMagFilter(magFilter));
+#ifdef __EMSCRIPTEN__
+    extern DxGlobals dx;
+    if (dx.maxAnisotropy > 1) {
+        int filtered = minFilter == D3DTEXF_ANISOTROPIC || magFilter == D3DTEXF_ANISOTROPIC;
+        int samples = filtered ? (int)g_samplerState[sampler][D3DSAMP_MAXANISOTROPY] : 1;
+        glTexParameteri(target, 0x84fe /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, samples);
+    }
+#endif
 }
 
 static void CDirect3DDevice_UpdateTextureIfNeeded(IDirect3DBaseTexture9 *texture)
