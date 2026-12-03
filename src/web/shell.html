@@ -7,6 +7,11 @@
   <link rel="stylesheet" href="launcher.css">
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs><filter id="displayGamma" color-interpolation-filters="sRGB">
+      <feComponentTransfer><feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/></feComponentTransfer>
+    </filter></defs>
+  </svg>
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
   <output id="frameMeter" hidden></output>
@@ -17,7 +22,7 @@
       <p class="sub">Choose your Call of Duty 2 installation to load multiplayer from your own game files.</p>
 
       <label for="renderer">Renderer</label>
-      <select id="renderer"><option value="dx9">DirectX 9</option><option value="dx7">DirectX 7</option></select>
+      <select id="renderer"><option value="">Player profile</option><option value="dx9">DirectX 9</option><option value="dx7">DirectX 7</option></select>
       <div class="row" id="actions">
         <button id="hostPlay" type="button" hidden>Play multiplayer</button>
         <button id="pickBtn" type="button" disabled>Select your Call of Duty 2 folder</button>
@@ -58,6 +63,13 @@
     'use strict';
 
     var canvas    = document.getElementById('canvas');
+    function fitCanvas() {
+      const aspect = canvas.width / Math.max(1, canvas.height);
+      canvas.style.setProperty('--canvas-width', (100 * aspect) + 'vh');
+      canvas.style.setProperty('--canvas-height', (100 / aspect) + 'vw');
+    }
+    new MutationObserver(fitCanvas).observe(canvas, {attributes: true, attributeFilter: ['width', 'height']});
+    fitCanvas();
     var overlay   = document.getElementById('overlay');
     var pickBtn   = document.getElementById('pickBtn');
     var resumeBtn = document.getElementById('resumeBtn');
@@ -82,14 +94,11 @@
     //   MEMFS:  assets streamed into /cod2; saves under /cod2home (IDBFS-persisted).
     var FS_BASEPATH = '/cod2';
     var FS_HOMEPATH = '/cod2home';
-    var idbfsHome = false;            // MEMFS only: /cod2home backed by IDBFS
     var GAME_ARGS = [];               // built once the FS backend is known
 
     function buildArgs() {
       GAME_ARGS = ['+set', 'fs_basepath', FS_BASEPATH,
                    '+set', 'fs_homepath', FS_HOMEPATH,
-                   '+set', 'r_picmip_manual', '1', '+set', 'r_picmip', '0',
-                   '+set', 'r_picmip_bump', '0', '+set', 'r_picmip_spec', '0',
                    '+set', 'r_fullscreen', '0'];
       if (window.Module) Module.arguments = GAME_ARGS;
     }
@@ -138,7 +147,7 @@
       // The WORKERFS zero-copy build links -lworkerfs.js (WORKERFS global) and
       // runs main() on a worker (PROXY_TO_PTHREAD). WORKERFS provides the
       // synchronous on-demand reads of the picked folder's File objects.
-      return typeof WORKERFS !== 'undefined';
+      return Boolean(FS.filesystems?.WORKERFS);
     }
 
     // Pick mount roots + (MEMFS) persistent home, then build the launch args.
@@ -149,35 +158,44 @@
         // OPFS-backed writable tree; assets are NOT copied anywhere.
         FS_BASEPATH = '/cod2';
         FS_HOMEPATH = '/cod2home';
-        idbfsHome = false;
       } else if (isWasmfsBuild()) {
         FS_BASEPATH = '/opfs/cod2';
         FS_HOMEPATH = '/opfs/home';
-        idbfsHome = false;
       } else {
         FS_BASEPATH = '/cod2';
         FS_HOMEPATH = '/cod2home';
         // Persist savegames/config across reloads via IDBFS (MEMFS has no disk).
-        idbfsHome = (typeof IDBFS !== 'undefined');
       }
       buildArgs();
     }
 
     var homeSyncTimer = 0;
-    function setupIdbfsHome() {
-      if (!idbfsHome) return Promise.resolve();
-      mkdirTree(FS_HOMEPATH);
-      try { FS.mount(IDBFS, {}, FS_HOMEPATH); } catch (e) { if (e && e.errno !== undefined) {/* already */} }
-      return new Promise(function (resolve) {
-        FS.syncfs(true, function () {            // populate from IndexedDB
-          if (!homeSyncTimer) {
-            homeSyncTimer = setInterval(function () {
-              FS.syncfs(false, function () {});
-            }, 15000);
-          }
-          resolve();
-        });
+    var homeReady;
+    function setupHome() {
+      if (!homeReady) homeReady = mountHome().catch(error => {
+        homeReady = null;
+        throw error;
       });
+      return homeReady;
+    }
+
+    async function mountHome() {
+      if (isWasmfsBuild()) {
+        if (Module.ccall('cod2_mount_opfs', 'number', [], []) !== 0)
+          throw new Error('Could not mount browser storage.');
+      } else if (isWorkerfsBuild()) {
+        await setupWorkerfsHome();
+      } else {
+        mkdirTree(FS_HOMEPATH);
+        FS.mount(FS.filesystems.IDBFS, {autoPersist: true}, FS_HOMEPATH);
+        try {
+          await new Promise((resolve, reject) =>
+            FS.syncfs(true, error => error ? reject(error) : resolve()));
+        } catch (error) {
+          FS.unmount(FS_HOMEPATH);
+          throw error;
+        }
+      }
     }
 
     // ---- Zero-copy WORKERFS mount (the preferred no-copy path) ----------
@@ -254,22 +272,16 @@
         return { name: rec.path, data: rec.file };
       });
       setMsg('Mounting ' + wf.length + ' files (read-only, no copy)…');
-      FS.mount(WORKERFS, { files: wf }, FS_BASEPATH);
-      await setupWorkerfsHome();
+      FS.mount(FS.filesystems.WORKERFS, { files: wf }, FS_BASEPATH);
+      await setupHome();
     }
 
     // Mount the cached assets so FS_Startup sees <fs_basepath>/main/*.iwd.
     // WASMFS  -> mount OPFS at /opfs (engine reads iwd bytes on demand).
     // MEMFS   -> stream each cached file from OPFS into MEMFS once.
     async function mountAssets(meta) {
-      if (isWasmfsBuild()) {
-        setMsg('Mounting OPFS at /opfs…');
-        var rc = Module.ccall('cod2_mount_opfs', 'number', [], []);
-        if (rc !== 0) throw new Error('OPFS mount failed (rc=' + rc + ')');
-        return;
-      }
-      // Legacy MEMFS: stream cached files from OPFS into the in-memory FS.
-      await setupIdbfsHome();
+      await setupHome();
+      if (isWasmfsBuild()) return;
       mkdirTree(FS_BASEPATH);
       mkdirTree(FS_HOMEPATH);
       var files = meta.files;
@@ -401,7 +413,12 @@
         }
         setMsg('Starting renderer and loading shaders…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        GAME_ARGS.unshift('+set', 'r_rendererPreference', document.getElementById('renderer').value);
+        const renderer = document.getElementById('renderer').value;
+        if (!FS.analyzePath(FS_HOMEPATH + '/main/players/active.txt').exists) {
+          GAME_ARGS.unshift('+set', 'r_mode', 'Native', '+set', 'r_picmip_manual', '1',
+                            '+set', 'r_picmip', '0', '+set', 'r_picmip_bump', '0', '+set', 'r_picmip_spec', '0');
+        }
+        if (renderer) GAME_ARGS.unshift('+set', 'r_rendererPreference', renderer);
         FS.chdir(FS_BASEPATH);
         Module.callMain(GAME_ARGS);
       } catch (error) {
@@ -472,6 +489,7 @@
       if (!files.length) return;
       (async function () {
         setBusy(true);
+        await setupHome();
         mkdirTree(FS_BASEPATH); mkdirTree(FS_HOMEPATH);
         // Keep only the wanted assets, mapped under main/ (strip the chosen
         // root folder name, like the File System Access path does).
@@ -522,11 +540,7 @@
           try {
             setMsg('Preparing multiplayer archives…');
             showBar(true);
-            if (isWasmfsBuild()) {
-              if (Module.ccall('cod2_mount_opfs', 'number', [], []) !== 0) throw new Error('Could not mount browser storage.');
-            } else {
-              await setupIdbfsHome();
-            }
+            await setupHome();
             mkdirTree(FS_BASEPATH + '/main');
             mkdirTree(FS_HOMEPATH);
             await HostedAssets.load(hosted.files, (file, bytes) =>

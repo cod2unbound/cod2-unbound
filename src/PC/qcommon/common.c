@@ -2947,7 +2947,9 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
     /* The Linux 1.3 server has neither: it does not configure graphics. */
     com_recommendedSet = Dvar_RegisterBool("com_recommendedSet", 0, 0x1001);
+#ifndef __EMSCRIPTEN__
     Com_CheckSetRecommended();
+#endif
 #endif
     Com_StartupVariable(NULL);
 #if !defined(COD2_X64)

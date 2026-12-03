@@ -1072,7 +1072,7 @@ static void RB_EndFrame_real(void)
         r_ignoreHwGamma_cvar = *(char **)imp_r_ignoreHwGamma;
         ri.Dvar_ClearModified((const dvar_t *)r_ignoreHwGamma_cvar);
 
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(__EMSCRIPTEN__) || (defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE))
         R_SetColorMappings();
         return;
 #else

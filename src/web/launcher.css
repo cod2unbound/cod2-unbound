@@ -1,7 +1,7 @@
 :root { color-scheme: dark; font-family: "Helvetica Neue", Arial, sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; color: #f5f2e7; background: #101210; }
-#canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: none; background: #000; outline: none; }
+#canvas { position: fixed; inset: 0; margin: auto; width: min(100vw, var(--canvas-width, 100vw)); height: min(100vh, var(--canvas-height, 100vh)); display: none; background: #000; outline: none; }
 #overlay { position: fixed; inset: 0; z-index: 5; overflow: auto; display: grid; align-items: end;
   background: linear-gradient(90deg,rgba(13,17,14,.91),rgba(17,21,17,.60) 48%,transparent 90%),
               linear-gradient(0deg,#101510 0%,transparent 65%), url(carentan.webp) center / cover; }

@@ -707,6 +707,9 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
         SDL_WarpMouseInWindow(sdl_gl_window, sdl_gl_width / 2, sdl_gl_height / 2);
     }
 
+#    ifdef __EMSCRIPTEN__
+    SDL_SetWindowSize(sdl_gl_window, sdl_gl_width, sdl_gl_height);
+#    endif
     sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
     if (!sdl_gl_context)
         return (ContextRef)0;

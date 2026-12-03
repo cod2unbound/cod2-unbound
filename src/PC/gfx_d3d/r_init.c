@@ -11,10 +11,15 @@
 
 static void R_GetBrowserRenderSize(int *width, int *height)
 {
+    extern const dvar_t *r_mode;
+    int index = r_mode ? r_mode->current.integer : 0;
+    if (index > 0 && index < r_mode->domain.enumeration.stringCount &&
+        sscanf(r_mode->domain.enumeration.strings[index], "%dx%d", width, height) == 2)
+        return;
     MAIN_THREAD_EM_ASM({
         var w = Math.max(1, window.innerWidth);
         var h = Math.max(1, window.innerHeight);
-        var scale = Math.min(window.devicePixelRatio || 1, 1920 / w, 1080 / h);
+        var scale = window.devicePixelRatio || 1;
         HEAP32[$0 >> 2] = Math.max(1, Math.round(w * scale));
         HEAP32[$1 >> 2] = Math.max(1, Math.round(h * scale));
     }, width, height);
@@ -212,7 +217,7 @@ static inline void R_SafeRelease(void **objPtr)
     if (*objPtr) {
         do {
             void *obj = *objPtr;
-            ((void (*)(void *))((*(void ***)obj)[2]))(obj);
+            ((ULONG (*)(void *))((*(void ***)obj)[2]))(obj);
             *objPtr = NULL;
         } while (*(int *)&alwaysfails);
     }
@@ -754,7 +759,22 @@ void R_SetColorMappings(void)
             gammaRamp[i] = (unsigned short)(int)floorf((float)pow((double)(i / 255.0f), (double)invGamma) * 65535.0f + 0.5f);
     }
 
+#ifdef __EMSCRIPTEN__
+    MAIN_THREAD_EM_ASM({
+        const canvas = Module.canvas;
+        if ($1) {
+            canvas.style.removeProperty('filter');
+            return;
+        }
+        const start = $0 >>> 1;
+        const values = Array.from(HEAPU16.subarray(start, start + 256), x => x / 65535).join(' ');
+        for (const channel of document.querySelectorAll('#displayGamma feComponentTransfer > *'))
+            channel.setAttribute('tableValues', values);
+        canvas.style.filter = 'url(#displayGamma)';
+    }, gammaRamp, invGamma == 1.0f || (*(const dvar_t **)imp_r_ignoreHwGamma)->current.enabled);
+#else
     RB_SetGammaRamp( (const GfxGammaRamp *)(gammaRamp));
+#endif
 }
 
 extern void R_InitRenderTargets(void);
@@ -1516,7 +1536,7 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
     }
 #endif
 #endif
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(__EMSCRIPTEN__) || (defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE))
     /* Gamma belongs to presentation, including windowed native rendering. */
     vidConfig.deviceSupportsGamma = 1;
     R_SetColorMappings();

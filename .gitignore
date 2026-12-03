@@ -31,7 +31,7 @@ build/win32c/*.bak
 /cod2.exe
 /cod2_lnxded.exe
 build/web/*.wasm
-build/web/*.js
+/build/web/
 # compiled equiv-harness runner (built from native_equiv_runner.c)
 utils/decomp/native_equiv_runner
 

@@ -2612,7 +2612,7 @@ void FS_Startup(const char *gameName)
         FS_AddGameDirectoryAllLanguages(path, gameName);
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     path = fs_basepath->current.string;
     if (*path && I_stricmp(fs_homepath->current.string, path)) {
         FS_AddGameDirectoryAllLanguages(fs_homepath->current.string, gameName);
