@@ -23,11 +23,16 @@ async def run(args):
         if helper.returncode or not re.fullmatch(b'[0-9a-fA-F]{32}', identity):
             raise ValueError('The native client identity provider failed')
 
+    local = args.bind == '127.0.0.1' and urlsplit(args.origin).hostname == '127.0.0.1'
+    protocols = (['cod2x.local.v1'] if identity else []) + (['cod2.auth.v1'] if local else [])
+
     async def session(client):
-        if client.request.path != "/game":
+        authorize = local and client.request.path == "/authorize" and client.subprotocol == 'cod2.auth.v1'
+        destination = ('cod2master.activision.com', 20700) if authorize else (args.server, args.port)
+        if not authorize and (client.request.path != "/game" or client.subprotocol == "cod2.auth.v1"):
             await client.close(1008, "Unknown game endpoint")
             return
-        if identity:
+        if identity and not authorize:
             if client.subprotocol != 'cod2x.local.v1':
                 await client.close(1008, "CoD2x client required")
                 return
@@ -35,12 +40,15 @@ async def run(args):
         loop = asyncio.get_running_loop()
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
             udp.setblocking(False)
-            await loop.sock_connect(udp, (args.server, args.port))
+            await loop.sock_connect(udp, destination)
 
             async def to_server():
                 async for data in client:
                     if not isinstance(data, bytes):
                         await client.close(1003, "Expected a binary game packet")
+                        return
+                    if authorize and not data.startswith(b'\xff\xff\xff\xffgetKeyAuthorize '):
+                        await client.close(1008, "Unexpected authorization request")
                         return
                     await loop.sock_sendall(udp, data)
 
@@ -62,7 +70,8 @@ async def run(args):
                 await asyncio.gather(*tasks, return_exceptions=True)
 
     async with serve(session, args.bind, args.listen, origins=[args.origin],
-                     subprotocols=["cod2x.local.v1"] if identity else None,
+                     subprotocols=protocols or None,
+                     select_subprotocol=lambda _, offered: next((p for p in protocols if p in offered), None),
                      max_size=65507, max_queue=32, compression=None):
         await asyncio.Future()
 

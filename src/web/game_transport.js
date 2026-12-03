@@ -2,6 +2,7 @@
 class CoD2GameTransport {
   constructor() {
     this.socket = null;
+    this.authSocket = null;
     this.incoming = [];
   }
 
@@ -48,13 +49,45 @@ class CoD2GameTransport {
     });
   }
 
-  send(bytes) {
+  sendAuthorization(bytes) {
+    const url = new URL(this.socket.url);
+    if (location.hostname !== '127.0.0.1' || url.hostname !== '127.0.0.1') return false;
+    if (this.authSocket?.readyState === WebSocket.OPEN) {
+      this.authSocket.send(bytes);
+      return true;
+    }
+    if (!this.authSocket || this.authSocket.readyState === WebSocket.CLOSED) {
+      url.pathname = '/authorize';
+      const socket = new WebSocket(url, 'cod2.auth.v1');
+      this.authSocket = socket;
+      socket.binaryType = 'arraybuffer';
+      const first = bytes.slice();
+      socket.onopen = () => {
+        if (socket.protocol === 'cod2.auth.v1' && this.authSocket === socket) socket.send(first);
+        else socket.close();
+      };
+      socket.onmessage = event => {
+        if (socket === this.authSocket && event.data instanceof ArrayBuffer &&
+            event.data.byteLength <= 65507 && this.incoming.length < 128) {
+          const bytes = new Uint8Array(event.data);
+          bytes.authorize = true;
+          this.incoming.push(bytes);
+        }
+      };
+    }
+    return false;
+  }
+
+  send(bytes, authorize = false) {
     if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 262144) return false;
+    if (authorize) return this.sendAuthorization(bytes);
     this.socket.send(bytes);
     return true;
   }
 
   close() {
+    if (this.authSocket) this.authSocket.close();
+    this.authSocket = null;
     if (this.socket) this.socket.close();
     this.socket = null;
     this.incoming.length = 0;

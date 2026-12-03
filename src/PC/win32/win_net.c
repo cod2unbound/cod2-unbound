@@ -249,6 +249,11 @@ qboolean Sys_StringToAdr(const char *s, netadr_t *a)
     sadr.sin_family = AF_INET;
     sadr.sin_port = 0;
 
+#ifdef __EMSCRIPTEN__
+    /* The local relay resolves the real authorization hostname. */
+    if (!I_stricmp(s, "cod2master.activision.com"))
+        s = "192.0.2.2";
+#endif
     if (I_isdigit((signed char)s[0])) {
         sadr.sin_addr.s_addr = inet_addr(s);
     } else {
@@ -287,14 +292,14 @@ EM_JS(int, Web_ReadDatagram, (byte *out, int capacity), {
         var packet = queue.shift();
         if (packet.length && packet.length <= capacity) {
             HEAPU8.set(packet, out);
-            return packet.length;
+            return packet.authorize ? -packet.length : packet.length;
         }
     }
     return 0;
 });
 
-EM_JS(int, Web_SendDatagram, (const void *data, int length), {
-    return Module['gameTransport']?.send(HEAPU8.subarray(data, data + length)) ? 1 : 0;
+EM_JS(int, Web_SendDatagram, (const void *data, int length, int authorize), {
+    return Module['gameTransport']?.send(HEAPU8.subarray(data, data + length), authorize) ? 1 : 0;
 });
 #endif
 
@@ -307,8 +312,9 @@ qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message)
     net_from->type = NA_IP;
     net_from->ip[0] = 192;
     net_from->ip[2] = 2;
-    net_from->ip[3] = 1;
-    net_from->port = htons(28960);
+    net_from->ip[3] = size < 0 ? 2 : 1;
+    net_from->port = htons(size < 0 ? 20700 : 28960);
+    if (size < 0) size = -size;
     net_message->readcount = 0;
     net_message->cursize = size;
     return 1;
@@ -409,10 +415,14 @@ void Sys_SendPacket(int length, const void *data, netadr_t to)
 #endif
 {
 #ifdef __EMSCRIPTEN__
-    static const byte relayIP[4] = {192, 0, 2, 1};
-    if (to.type != NA_IP || memcmp(to.ip, relayIP, sizeof(relayIP)) ||
-        to.port != htons(28960) || length <= 0 || length > 65507) return 0;
-    return Web_SendDatagram(data, length);
+    static const byte gameIP[4] = {192, 0, 2, 1};
+    static const byte authorizeIP[4] = {192, 0, 2, 2};
+    if (to.type != NA_IP || length <= 0 || length > 65507) return 0;
+    if (to.port == htons(28960) && !memcmp(to.ip, gameIP, sizeof(gameIP)))
+        return Web_SendDatagram(data, length, 0);
+    if (to.port == htons(20700) && !memcmp(to.ip, authorizeIP, sizeof(authorizeIP)))
+        return Web_SendDatagram(data, length, 1);
+    return 0;
 #else
     int net_socket;
     struct sockaddr_in addr;

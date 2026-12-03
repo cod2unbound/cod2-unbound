@@ -15,7 +15,11 @@ python tools/web/game_relay.py --server 127.0.0.1 --port 28979 --listen 18745 --
 
 Open [the multiplayer launcher](http://127.0.0.1:18743/cod2.html?relay=ws://127.0.0.1:18745/game).
 Enter the multiplayer key in the launcher. It is held in memory for the session.
-The game uses its normal key validation and server connection protocol. A remote
+For an internet server, set `--server` and `--port` to its advertised UDP
+address and restart the relay. Run the relay on the player's machine and open
+the launcher on `127.0.0.1` for retail CD-key authorization. The local relay
+forwards authorization packets to `cod2master.activision.com:20700` through
+a separate WebSocket. The game server receives the normal game handshake. A remote
 HTTPS deployment needs a same-host WSS endpoint forwarding to the relay.
 
 For a provisioned host the player can press **Play multiplayer** on the first
