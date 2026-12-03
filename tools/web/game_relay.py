@@ -1,6 +1,7 @@
 """Relay browser game packets and files for one operator-selected CoD2 server."""
 import argparse
 import asyncio
+import errno
 import re
 import socket
 import struct
@@ -91,7 +92,12 @@ async def run(args):
                     header = msg.data[:6]
                     if header in peers and loop.time() - peers[header] < 60:
                         addr = socket.inet_ntoa(header[:4]), struct.unpack('!H', header[4:])[0]
-                        await loop.sock_sendto(udp, msg.data[6:], addr)
+                        try:
+                            await loop.sock_sendto(udp, msg.data[6:], addr)
+                        except OSError as error:
+                            if error.errno not in (errno.EHOSTUNREACH, errno.ENETUNREACH, errno.ECONNREFUSED):
+                                raise
+                            peers.pop(header, None)
 
             tasks = [asyncio.create_task(receive_peers()), asyncio.create_task(send_replies())]
             try:
