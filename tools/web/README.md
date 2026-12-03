@@ -39,6 +39,8 @@ Open [the host launcher](http://127.0.0.1:18743/cod2.html?hostRelay=ws://127.0.0
 choose **Host stock game**, select a map and game type, then press **Play multiplayer**. Keep that tab open.
 Native players connect to the relay's UDP port. Browser players choose
 **Join server** with a game relay targeting that same UDP address.
+Set `--host-relay ws://127.0.0.1:18745/host` when provisioning to make the
+launcher’s host selection use this relay without a URL parameter.
 For a LAN match, set `--host-bind` to the relay machine's LAN address and
 use that address for joining players. Host control stays on loopback.
 

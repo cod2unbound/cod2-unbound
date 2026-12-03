@@ -121,7 +121,7 @@
     var runtimeReady = false;
     var busy = false;
     var started = false;
-    let hostedRelay;
+    let hostedRelay, hostedHostRelay;
 
     // Mount roots differ by FS backend:
     //   WORKERFS (zero-copy): picked folder's File objects mounted read-only at
@@ -407,7 +407,8 @@
         const hosting = sessionMode.value === 'host';
         sessionMode.disabled = true;
         const params = new URLSearchParams(location.search);
-        const relay = (hosting && params.get('hostRelay')) || params.get('relay') || hostedRelay;
+        const relay = (hosting && params.get('hostRelay')) || params.get('relay') ||
+                      (hosting && hostedHostRelay) || hostedRelay;
         if (relay) {
           const endpoint = new URL(relay, location.href);
           if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
@@ -571,6 +572,7 @@
       const hosted = await HostedAssets.manifest();
       if (hosted) {
         hostedRelay = hosted.relay;
+        hostedHostRelay = hosted.hostRelay;
         const play = document.getElementById('hostPlay');
         document.querySelector('.sub').textContent = 'Join a multiplayer match. Game files download on your first visit.';
         pickBtn.hidden = true;

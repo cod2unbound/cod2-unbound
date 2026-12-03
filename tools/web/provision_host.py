@@ -9,7 +9,7 @@ import shutil
 import tempfile
 
 
-def provision(install, output, relay, cod2x_iwd=None):
+def provision(install, output, relay, cod2x_iwd=None, host_relay=None):
     main = install / 'main'
     files = sorted(p for p in main.iterdir() if p.is_file() and
                    re.fullmatch(r'(?:localized_[a-z]+_)?iw_?\d+\.iwd', p.name, re.I))
@@ -39,8 +39,11 @@ def provision(install, output, relay, cod2x_iwd=None):
                 finally:
                     Path(tmp.name).unlink(missing_ok=True)
         records.append(dict(path='main/' + path.name, size=target.stat().st_size, sha256=digest))
+    manifest = dict(version=1, files=records, relay=relay)
+    if host_relay:
+        manifest['hostRelay'] = host_relay
     with tempfile.NamedTemporaryFile(mode='w', dir=dest, delete=False) as tmp:
-        json.dump(dict(version=1, files=records, relay=relay), tmp)
+        json.dump(manifest, tmp)
     os.replace(tmp.name, dest / 'manifest.json')
     print(f'Provisioned {len(records)} archives in {dest}')
 
@@ -50,6 +53,7 @@ if __name__ == '__main__':
     parser.add_argument('install', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--relay', help='Same-host WebSocket endpoint for the dedicated server')
+    parser.add_argument('--host-relay', help='Local WebSocket endpoint for hosting a stock match')
     parser.add_argument('--cod2x-iwd', type=Path, help='Include the IWD supplied by the CoD2x server')
     args = parser.parse_args()
-    provision(args.install, args.output, args.relay, args.cod2x_iwd)
+    provision(args.install, args.output, args.relay, args.cod2x_iwd, args.host_relay)
