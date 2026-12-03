@@ -60,6 +60,14 @@ try {
   ({sessionId} = await call('Target.attachToTarget', {targetId, flatten:true}));
   await call('Runtime.enable');
   await call('Page.enable');
+  await call('Page.addScriptToEvaluateOnNewDocument', {source: `
+    const originalBlit = WebGL2RenderingContext.prototype.blitFramebuffer;
+    WebGL2RenderingContext.prototype.blitFramebuffer = function (...args) {
+      if (window.resolveError !== undefined) return originalBlit.apply(this, args);
+      this.getError();
+      originalBlit.apply(this, args);
+      window.resolveError = this.getError();
+    };`});
   await call('Emulation.setDeviceMetricsOverride', {width:1280, height:720, deviceScaleFactor:2, mobile:false});
   for (const first of [true, false]) {
     const testConfig = first ? [
@@ -94,6 +102,8 @@ try {
       await until('profile config', () => evaluate("Module.FS.analyzePath('/cod2home/main/settingsprobe.cfg').exists"));
       assert.deepEqual(await evaluate('[canvas.width,canvas.height,canvas.clientWidth,canvas.clientHeight]'), [1024,768,960,720]);
       assert.equal(activeRenderer, values.renderer);
+      await until('first multisample resolve', () => evaluate('window.resolveError !== undefined'));
+      assert.equal(await evaluate('window.resolveError'), 0);
       assert.equal(await evaluate("canvas.getContext('webgl2').getParameter(WebGL2RenderingContext.SAMPLES)"), 4);
       const programs = await evaluate("document.querySelector('#gpuPrograms').textContent");
       assert(programs.includes('surface linked') && programs.includes('sky linked'));

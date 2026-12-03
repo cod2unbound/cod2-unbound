@@ -1248,7 +1248,7 @@ void CL_InitCGame(void)
         clientConnection_t *clui = CLUI_STATE;
         clui->state = (connstate_t)(6);
         cl->cgameInitCalled = 1;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* Mac 0x17b4d2: CG_Init(serverMessageNum, serverCommandSequence, clientNum).
            The reversed order put a message sequence into cg.clientNum. */
         CG_Init(clui->serverMessageSequence, clui->lastExecutedServerCommand, clui->clientNum);

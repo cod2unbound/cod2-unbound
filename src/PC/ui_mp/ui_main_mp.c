@@ -3224,7 +3224,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     case 265:
 #else
     case 263:
@@ -3232,7 +3232,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         UI_DrawRecordLevel((rectDef_t *)rect);
         return;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     case 266:
 #else
     case 264:
@@ -3249,7 +3249,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
     case 265:
     case 266:
 #endif
@@ -3258,7 +3258,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     case 269:
     case 270:
     {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         int targetTalker = ownerDraw - 267;
 #else
         int targetTalker = ownerDraw - 265;
@@ -3279,7 +3279,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         if (clientNum < 0)
             return;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (clientNum >= 64)
             return;
 #else
@@ -3310,13 +3310,13 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
 
             {
                 float scaledHeight = (float)((int)((float)textHeight * actualScale));
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 float textY = (scaledHeight + rect[1]) + (rect[3] - scaledHeight) * 0.5f;
 #else
                 float textY = rect[1] + (rect[3] - scaledHeight) * 0.5f + scaledHeight;
 #endif
                 float textX = rect[0] + rect[2] + 2.0f;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 /* A talker absent from the rebuilt list has no owned name. */
                 UI_DrawText(num >= 0 ? sharedUiInfo.playerNames[num] : "", 32, font, textX, textY, *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else

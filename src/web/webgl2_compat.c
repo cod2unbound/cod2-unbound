@@ -484,11 +484,13 @@ void webgl2_set_samples(int requested, int width, int height)
     int samples = requested < limit ? requested : limit;
     if (samples < 2) return;
 
+    GLint alpha_bits;
+    glGetIntegerv(GL_ALPHA_BITS, &alpha_bits);
     glGenFramebuffers(1, &multisample_target);
     glBindFramebuffer(GL_FRAMEBUFFER, multisample_target);
     glGenRenderbuffers(1, &multisample_color);
     glBindRenderbuffer(GL_RENDERBUFFER, multisample_color);
-    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, width, height);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, alpha_bits ? GL_RGBA8 : GL_RGB8, width, height);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, multisample_color);
     glGenRenderbuffers(1, &multisample_depth);
     glBindRenderbuffer(GL_RENDERBUFFER, multisample_depth);
