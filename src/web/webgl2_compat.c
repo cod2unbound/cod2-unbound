@@ -382,7 +382,7 @@ static CompatProgram *ensure_program(int sky)
         "    c.rgb *= indirect + u_sun_color*u_probe_visibility*max(dot(n,u_sun),0.0);\n"
         "    if (u_maps.y) {\n"
         "      vec4 mask=texture(u_specular,v_tex0); vec3 H=normalize(u_sun+normalize(u_view_origin-v_world));\n"
-        "      vec3 gloss=texture(u_gloss,clamp(vec2(mask.a,dot(n,H)),0.0,1.0)).rgb;\n"
+        "      float gloss=texture(u_gloss,clamp(vec2(mask.a,dot(n,H)),0.0,1.0)).r;\n"
         "      c.rgb += mix(0.3,1.0,u_probe_visibility)*u_sun_color*mask.rgb*gloss;\n"
         "    }\n"
         "  }\n"
