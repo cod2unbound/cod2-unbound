@@ -655,7 +655,6 @@ void UI_DrawMapLevelshot(void)
     UI_FillRect(0, 0, 640.0f, 480.0f, 0, 0, (const vec_t *)imp_colorBlack);
 }
 
-#ifndef __EMSCRIPTEN__
 void UI_LoadIngameMenus(void)
 {
     MenuList *menuList;
@@ -668,7 +667,6 @@ void UI_LoadIngameMenus(void)
     menuList = UI_LoadMenus("ui_mp/ingame.txt", 3);
     UI_AddMenuList(&uiInfo->uiDC, menuList);
 }
-#endif
 
 #ifndef __EMSCRIPTEN__
 void UI_SetMap(const char *mapname, const char *gametype)
@@ -5691,7 +5689,6 @@ void UI_Init(void)
 
     menuList = UI_LoadMenus("ui_mp/menus.txt", 3);
     UI_AddMenuList(&uiInfo->uiDC, menuList);
-    UI_LoadIngameMenus();
 
     if (g_mapname[0] != '\0') {
         UI_MapLoadInfo(va("maps/mp/%s.csv", g_mapname));
@@ -5755,33 +5752,6 @@ static void UI_BuildPlayerList(void)
         I_CleanStr(sharedUiInfo.playerNames[playerCount]);
         sharedUiInfo.playerCount = playerCount + 1;
     }
-}
-
-void UI_LoadIngameMenus(void)
-{
-    if (g_ingameMenusLoaded)
-        return;
-
-    g_ingameMenusLoaded = 1;
-
-    Load_ScriptMenu("ingame", 3);
-    Load_ScriptMenu("callvote", 3);
-    Load_ScriptMenu("muteplayer", 3);
-    Load_ScriptMenu("quickcommands", 3);
-    Load_ScriptMenu("quickresponses", 3);
-    Load_ScriptMenu("quickstatements", 3);
-    Load_ScriptMenu("serverinfo_dm", 3);
-    Load_ScriptMenu("serverinfo_tdm", 3);
-    Load_ScriptMenu("serverinfo_ctf", 3);
-    Load_ScriptMenu("serverinfo_hq", 3);
-    Load_ScriptMenu("serverinfo_sd", 3);
-    Load_ScriptMenu("team_americangerman", 3);
-    Load_ScriptMenu("team_britishgerman", 3);
-    Load_ScriptMenu("team_russiangerman", 3);
-    Load_ScriptMenu("weapon_american", 3);
-    Load_ScriptMenu("weapon_british", 3);
-    Load_ScriptMenu("weapon_german", 3);
-    Load_ScriptMenu("weapon_russian", 3);
 }
 
 static int UI_ServersQsortCompare(const void *arg1, const void *arg2)
