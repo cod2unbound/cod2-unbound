@@ -301,7 +301,7 @@ extern void Scr_FreeObjects(void);
 extern unsigned int Scr_GetEntityIdRef(unsigned int entId);
 
 #define VM_STACKBUF_HEADER_SIZE ((unsigned)offsetof(VariableStackBuffer, buf)) /* 0x0b on x86; 0x0f on x64 (pos is 8 bytes) */
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 #define VM_PAUSE_ARRAY(pub) pub->pauseArrayId
 #define VM_TIME_ARRAY(pub) pub->timeArrayId
 #else

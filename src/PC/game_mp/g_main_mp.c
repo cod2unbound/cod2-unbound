@@ -1372,7 +1372,7 @@ void G_ShutdownGame(qboolean freeScripts)
             scr_data_t *scrData = (scr_data_t *)imp_g_scr_data;
             for (i = 0; i < 8; i++) {
                 corpseInfo_t *corpse = &scrData->playerCorpseInfo[i];
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 /* Slots own trees even before a player has been cloned into ci. */
                 struct XAnimTree_s *tree = corpse->tree;
 #else

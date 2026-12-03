@@ -194,7 +194,7 @@ static clientInfo_t *CG_ScoreboardClientInfo(cg_t *cg, int clientNum)
     if (!cg || clientNum < 0 || clientNum >= 64)
         return 0;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     return &cg->bgs.clientinfo[clientNum];
 #else
     return &((clientInfo_t *)((byte *)cg + CG_SCOREBOARD_CLIENTINFO_OFFSET))[clientNum];

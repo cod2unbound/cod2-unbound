@@ -215,7 +215,7 @@ extern int Sys_MillisecondsRaw(void);
 extern void NET_Sleep(int msec);
 extern Bool NET_OutOfBandPrint(int sock, netadr_t adr, const char *data);
 extern int G_GetSavePersist(void);
-extern const char *ClientConnect(int clientNum, unsigned short scriptId);
+extern char *ClientConnect(int clientNum, int scriptPersId);
 extern int __mh_execute_header;
 
 #if defined(COD2_X64)

@@ -1200,7 +1200,7 @@ const char *Dvar_GetString(const char *dvarName)
         return "";
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (var->type == DVAR_TYPE_STRING) {
         return var->current.string;
     }
