@@ -772,7 +772,7 @@ static void Image_LoadLightmapWeights(GfxImage *image)
     byte pic[32 * 32 * 4];
     int t, s;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Mac 1.3's four weights partition unity; its byte order is part of the
        shader interface (BGRA upload), rather than an ordinary color. */
     for (t = 0; t < 32; ++t) {

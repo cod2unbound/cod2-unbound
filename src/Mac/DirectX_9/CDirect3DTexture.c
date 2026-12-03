@@ -1,6 +1,9 @@
 #include "Mac/Metal/shim_dispatch.h"
 #include "common_types.h"
 #include "imports.h"
+#if defined(__EMSCRIPTEN__) && !defined(GL_TEXTURE_MAX_LEVEL)
+#define GL_TEXTURE_MAX_LEVEL 0x813D
+#endif
 #include <stdlib.h>
 #include <string.h>
 typedef void (*fnptr_t)(void);
@@ -506,7 +509,7 @@ void CDirect3DTexture_CDirect3DTexture(const CDirect3DTexture *_this, UINT32 Wid
         width >>= 1;
         height >>= 1;
     }
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     /* Native GL requires an explicit end for the engine's truncated chains. */
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, tex->surfaceCount - 1);
 #endif
@@ -554,7 +557,7 @@ void CDirect3DTexture_CDirect3DTexture(const CDirect3DTexture *_this, UINT32 Wid
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTex);
     glBindTexture(GL_TEXTURE_2D, tex->texIDStorage);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     /* D3D allows a truncated mip chain; GL otherwise requires every level. */
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, tex->levelCount - 1);
 #endif

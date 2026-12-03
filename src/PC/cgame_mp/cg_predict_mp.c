@@ -26,7 +26,7 @@ extern int CM_TransformedBoxTraceExternal(trace_t *results, const vec_t *start, 
 extern float CM_RadiusOfModel(unsigned int model);
 extern int CL_GetCurrentCmdNumber(void);
 extern qboolean CL_GetUserCmd(int cmdNumber, usercmd_t *ucmd);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern void PM_UpdateViewAngles(playerState_t *, float, usercmd_t *, int);
 #else
 extern void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd, int, int);
@@ -139,7 +139,7 @@ static void CG_InterpolatePlayerState(qboolean grabAngles)
         int cmdNum = CL_GetCurrentCmdNumber();
         CL_GetUserCmd(cmdNum, &cmd);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         PM_UpdateViewAngles(out, 0.0f, &cmd, 0);
 #else
         PM_UpdateViewAngles(out, &cmd, 0, 0);

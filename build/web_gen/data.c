@@ -544,21 +544,12 @@ unsigned char dvarOnOffStrings[32] = {
 
 /* wasm duplicate omitted: fxInitialized */
 
-unsigned char theFxHelper[4] = {
-     0x00, 0x00, 0x00, 0x00
-};
-
-unsigned char effectListNonBolt[4] = {
-     0x00, 0x00, 0x00, 0x00
-};
-
-unsigned char effectListBolt[4] = {
-     0x00, 0x00, 0x00, 0x00
-};
-
-unsigned char effectClusters[16] = {
-     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-};
+/* These four i386 data relocations must point into the Wasm BSS. */
+extern unsigned char theFxHelpers[], effectListArrayNonBolt[], effectListArrayBolt[], effectClusterArray[];
+void *theFxHelper = theFxHelpers;
+void *effectListNonBolt = effectListArrayNonBolt;
+void *effectListBolt = effectListArrayBolt;
+void *effectClusters = effectClusterArray;
 
 char defaultEffect[4] = {0};
 
@@ -1311,14 +1302,9 @@ unsigned char s_barrelTags[32] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
-unsigned char cg_activeLocalEntities[4] = {
-     0x00, 0x00, 0x00, 0x00
-};
-
-unsigned char cg_localEntities[28] = {
-     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-};
+extern unsigned char cg_eachClientActiveLocalEntities[], cg_eachClientLocalEntities[];
+void *cg_activeLocalEntities = cg_eachClientActiveLocalEntities;
+void *cg_localEntities = cg_eachClientLocalEntities;
 
 /* wasm duplicate omitted: accuracyDirName */
 

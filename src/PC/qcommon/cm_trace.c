@@ -17,7 +17,7 @@ static void CM_TraceThroughLeafBrushNode_r(const traceWork_t *tw, cLeafBrushNode
 static Bool CM_TraceThroughLeafBrushNode(const traceWork_t *tw, cLeaf_t *leaf, trace_t *trace);
 static int CM_SightTraceThroughTree(const traceWork_t *tw, int num, const vec_t *p1, const vec_t *p2, trace_t *trace);
 #else
-#if COD2_APPLE_SDK || defined(COD2_X64)
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 static int CM_SightTraceThroughBrush(const traceWork_t *tw, cbrush_t *brush, trace_t *tr);
 #else
 static int CM_SightTraceThroughBrush(cbrush_t *brush);

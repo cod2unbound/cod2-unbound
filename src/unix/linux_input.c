@@ -6,6 +6,9 @@
 #define __m128 __m128_cod2
 #include "common_types.h"
 #undef __m128
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
 #include "imports.h"
 #endif
@@ -693,13 +696,24 @@ void IN_Frame(void)
         static int grabbed = -1;
         int wantGrab = (cl && keyCatchers == 0) ? 1 : 0;
         if (wantGrab != grabbed) {
+#ifdef __EMSCRIPTEN__
+            MAIN_THREAD_EM_ASM({ Module['setGameMouseCapture']?.(!!$0); }, wantGrab);
+#else
             if (sdl_gl_window)
                 SDL_SetWindowGrab(sdl_gl_window, wantGrab ? SDL_TRUE : SDL_FALSE);
             SDL_SetRelativeMouseMode(wantGrab ? SDL_TRUE : SDL_FALSE);
+#endif
             grabbed = wantGrab;
         }
     }
 
+#ifdef __EMSCRIPTEN__
+    /* SDL delivers browser input. The second queue below belongs to X11. */
+    SDL_PumpInputEvents();
+#if COD2_FEATURE_GAMEPAD
+    CL_Gamepad_Frame();
+#endif
+#else
     if (SDL_PumpInputEvents() > 0) {
         suppressNativeInputFrames = 12;
     }
@@ -751,5 +765,6 @@ void IN_Frame(void)
         }
         }
     }
+#endif
 #endif
 }

@@ -4,7 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 DWORD timeGetTime(void);
 #else
 __declspec(dllimport) DWORD __stdcall timeGetTime(void);

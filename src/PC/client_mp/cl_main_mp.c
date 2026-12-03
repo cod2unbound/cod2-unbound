@@ -12,10 +12,13 @@
 #include "../qcommon/cod2x.h"
 #endif
 #include "common_types.h"
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#endif
 #if COD2_APPLE_SDK
 #include "PC/universal/windows_number.h"
 #endif
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 #include "../qcommon/cdkey_hash.h"
 #endif
 #include "imports.h"
@@ -59,7 +62,9 @@ extern const dvar_t *sv_disableClientConsole;
 extern const dvar_t *sv_paused;
 extern const dvar_t *sv_voice;
 
+#ifndef __EMSCRIPTEN__
 extern const dvar_t *Dvar_RegisterBool(const char *dvarName, unsigned char value, unsigned short flags);
+#endif
 extern int CM_BoxSightTrace(int oldHitNum, const vec_t *start, const vec_t *end,
                             const vec_t *mins, const vec_t *maxs, clipHandle_t model, int brushmask);
 extern int I_strnicmp(const char *s0, const char *s1, size_t n);
@@ -124,7 +129,9 @@ extern qboolean CL_ShutdownUI(void);
 extern void CL_ShutdownUI(void);
 #endif
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
+#ifndef __EMSCRIPTEN__
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern void UI_SetMap(const char *mapname, const char *gametype);
 extern void SCR_UpdateScreenInternal(void);
@@ -179,10 +186,12 @@ extern void Cbuf_ExecuteText(int, const char *);
 extern void Com_DPrintf(const char *fmt, ...);
 extern void Com_PrintMessage(int, const char *);
 extern void Com_Restart(void);
+#ifndef __EMSCRIPTEN__
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int defaultValue, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int min, int max, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *defaultValue, int flags);
+#endif
 extern Bool Dvar_GetBool(const char *name);
 extern void Cmd_AddCommand(const char *name, void (*cmd)(void));
 extern void Cmd_RemoveCommand(const char *name);
@@ -652,7 +661,7 @@ void CL_Setenv_f(void)
 
 extern void Cbuf_AddText(const char *text);
 extern const char *va(const char *fmt, ...);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 void CL_NextDemo(void)
 {
     char command[1024];
@@ -1939,7 +1948,7 @@ static const char cl_getKeyAuthorizeFmt_13[] = "getKeyAuthorize %i %s PB %s";
 
 static void CL_BuildMd5StrFromCDKey(char *md5Str)
 {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 /* Mac 1.3 (0x14a90a) scans min(strlen, 32) bytes, never past the NUL. */
 #    define CL_CDKEY_SCAN_LENGTH(len) ((len) > 32 ? 32 : (len))
 #else
@@ -1983,7 +1992,7 @@ static void CL_BuildMd5StrFromCDKey(char *md5Str)
         memmove(nums, p, (size_t)(e - p) + 1);
     strupr(nums);
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     Com_CDKeyHashBytes(nums, (unsigned int)strlen(nums), md5Str);
 #else
 #    if COD2_FEATURE_PUNKBUSTER
@@ -2110,7 +2119,7 @@ void CL_CheckForResend(void)
         if (lanAuthorize->current.enabled || !Sys_IsLANAddress(conn->serverAddress))
             CL_RequestAuthorization();
 
-#if COD2_IS_PATCH_13 && (COD2_APPLE_SDK || (defined(COD2_CODX) && COD2_CODX))
+#if COD2_IS_PATCH_13 && (COD2_APPLE_SDK || defined(__EMSCRIPTEN__) || (defined(COD2_CODX) && COD2_CODX))
         {
             char hash[33];
             CL_BuildMd5StrFromCDKey(hash);
@@ -3009,6 +3018,41 @@ void CL_Snd_Restart_f(void)
     Z_FreeInternal(savedBuf);
 }
 
+#ifdef __EMSCRIPTEN__
+/* An offline replay can control its camera independently of a live server.
+ * Restore the viewer's original settings when leaving the demo. */
+static struct {
+    const char *name;
+    int saved;
+} demoCamera[] = {{"cg_draw2D", -1}, {"cg_drawGun", -1}, {"cg_thirdPerson", -1}};
+
+int CL_AllowDemoCameraSetting(const dvar_t *dvar)
+{
+    if (!clientConnections[0].demoplaying)
+        return 0;
+    for (unsigned i = 0; i < sizeof(demoCamera) / sizeof(demoCamera[0]); ++i) {
+        if (!strcmp(demoCamera[i].name, dvar->name)) {
+            if (demoCamera[i].saved < 0)
+                demoCamera[i].saved = dvar->current.enabled;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void CL_RestoreDemoCamera(void)
+{
+    for (unsigned i = 0; i < sizeof(demoCamera) / sizeof(demoCamera[0]); ++i) {
+        if (demoCamera[i].saved >= 0) {
+            const dvar_t *var = Dvar_FindVar(demoCamera[i].name);
+            if (var)
+                Dvar_SetBool(var, demoCamera[i].saved);
+            demoCamera[i].saved = -1;
+        }
+    }
+}
+#endif
+
 void CL_Disconnect(void)
 {
     LegacyHacks *legacy = *(LegacyHacks **)imp_legacyHacks;
@@ -3016,6 +3060,9 @@ void CL_Disconnect(void)
     clientActive_t *active = (clientActive_t *)cl;
     connstate_t oldState;
     int sequence;
+#ifdef __EMSCRIPTEN__
+    int wasPlayingDemo = conn->demoplaying;
+#endif
 #if defined(COD2_CODX) && COD2_CODX
     Cod2x_Disconnect();
 #endif
@@ -3045,6 +3092,9 @@ void CL_Disconnect(void)
     legacy->cl_downloadName[0] = 0;
 
     if (conn->demofile) {
+#ifdef __EMSCRIPTEN__
+        CL_RestoreDemoCamera();
+#endif
         FS_FCloseFile(conn->demofile);
         conn->demofile = 0;
         conn->demoplaying = 0;
@@ -3053,7 +3103,11 @@ void CL_Disconnect(void)
 
     SCR_StopCinematic();
 
-    if (conn->state > CA_CHALLENGING) {
+    if (conn->state > CA_CHALLENGING
+#ifdef __EMSCRIPTEN__
+        && !wasPlayingDemo
+#endif
+    ) {
         sequence = conn->reliableSequence;
         if (sequence - conn->reliableAcknowledge - 128 <= 0) {
             conn->reliableSequence = sequence + 1;
@@ -3237,7 +3291,7 @@ void CL_DemoCompleted(void)
         conn->timeDemoLog = 0;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     CL_Disconnect();
     CL_NextDemo();
 #else

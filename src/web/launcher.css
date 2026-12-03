@@ -1,0 +1,35 @@
+:root { color-scheme: dark; font-family: "Helvetica Neue", Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #f5f2e7; background: #101210; }
+#canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: none; background: #000; outline: none; }
+#overlay { position: fixed; inset: 0; z-index: 5; overflow: auto; display: grid; align-items: end;
+  background: linear-gradient(90deg,rgba(13,17,14,.91),rgba(17,21,17,.60) 48%,transparent 90%),
+              linear-gradient(0deg,#101510 0%,transparent 65%), url(carentan.webp) center / cover; }
+#panel { width: min(100%, 840px); padding: clamp(24px,6vw,102px); }
+.edition { display: flex; align-items: center; gap: 12px; color: #e9c380; font: bold .76rem/1.3 ui-monospace,monospace; letter-spacing: .16em; text-transform: uppercase; }
+.edition::before { content: ''; width: 34px; border-top: 2px solid currentColor; }
+h1 { margin: 16px 0 0; font-size: clamp(3.2rem,7.8vw,7.5rem); letter-spacing: -.075em; line-height: .96; }
+h1 span { display: block; color: #dfc393; }
+.sub { margin: 24px 0; font-size: 1.05rem; line-height: 1.55; color: #e3e5da; max-width: 40ch; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+button { min-height: 46px; padding: 10px 20px; border: 1px solid #e3c28d; background: #e3c28d; color: #181914; font-size: .94rem; line-height: 1.3; font-family: inherit; font-weight: 650; cursor: pointer; }
+button.secondary { border-color: #899184; color: #e7e8df; background: #202820; }
+button:hover:enabled { filter: brightness(1.13); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #faf2ce; outline-offset: 3px; }
+button:disabled { opacity: .48; cursor: wait; }
+.status { margin-top: 28px; padding-top: 16px; border-top: 1px solid #75806b; max-width: 580px; }
+#msg { font-size: .92rem; white-space: pre-wrap; }
+#msg.error, #shaderFailures { color: #ffc0a6; }
+#bar { display: none; height: 4px; background: #465041; margin: 12px 0 8px; }
+#barFill { height: 100%; background: #dfbb7e; width: 0; }
+#fileLine, #shaders, #gpuPrograms { font: .78rem/1.6 ui-monospace,monospace; color: #d3d8c8; overflow-wrap: anywhere; }
+#pickFallback, [hidden] { display: none; }
+#retry { margin-top: 12px; }
+@media (max-height: 560px) { #panel { padding: 24px; } h1 { font-size: 3rem; } .sub { margin: 12px 0; } }
+
+#keyForm label, #keyHint { display: block; margin: 8px 0; }
+#sessionKey { min-height: 46px; padding: 8px 12px; color: inherit; background: #19201b; border: 1px solid #899184; }
+
+#frameMeter { position: fixed; top: .5rem; right: .5rem; padding: .3rem .6rem; color: white; background: #101510dc; font: 13px monospace; pointer-events: none; }
+
+#renderer { margin: 0 0 16px 8px; padding: 8px 26px 8px 10px; font: inherit; color: #e7e8df; background: #202820; border: 1px solid #899184; }

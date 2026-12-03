@@ -12,7 +12,7 @@ extern const dvar_t *r_objectiveColorDx7Min;
 extern const dvar_t *r_objectiveColorDx7Max;
 extern const dvar_t *r_outdoorAwayBias;
 extern const dvar_t *r_outdoorDownBias;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern const dvar_t *sc_enable;
 extern const dvar_t *r_lightMap;
 extern const dvar_t *r_colorMap;
@@ -39,7 +39,7 @@ extern void RB_SetSampler(int samplerIndex, int samplerState, GfxImage *image);
 extern void RB_SetSamplerConstantDx7(unsigned int color);
 extern void RB_SetViewMatrixForWDx7(float w);
 extern void RB_UpdateFogColor(FogColorSrcEnum fogColorSrc);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern void RB_ChangeGenTexCoords(int samplerIndex, int genTexCoords);
 extern void RB_UploadWaterTexture(GfxImage *image, water_t *water);
 #endif
@@ -1350,7 +1350,7 @@ static const float *RB_GetCodeMatrix(int source, int firstRow)
 
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState)
 {
     GfxImage *image;
@@ -1463,7 +1463,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                 const Material *tessMat = ((materialCommands_t *)tess)->material;
                 refStateBits = (byte *)tessMat->stateBits;
             }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             stateMap = (byte *)((MaterialPassDx7 *)pass)->stateMap;
 #else
             stateMap = *(byte **)(pass + 8);
@@ -1542,7 +1542,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
 
             {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 int fogSrc = ((MaterialPassDx7 *)pass)->fogToBlack ? 2 : 0;
 #else
                 int fogSrc = (*(byte *)(pass + 8) == 1) ? 0 : 2;
@@ -1551,7 +1551,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
 
             {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 byte passNormalize = ((MaterialPassDx7 *)pass)->gridLighting;
 #else
                 byte passNormalize = *(byte *)(pass + 4);
@@ -1565,7 +1565,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 #if defined(COD2_X64)
                         R_LOG("dx.device->SetRenderState( D3DRS_LIGHTING, pass->gridLighting ? 1 : 0 )\n");
 #endif
-                        ((void(D3DVTCC *)(void *, int, int))vt[0xe4 / 4])(dev, 0x89,
+                        ((HRESULT(D3DVTCC *)(void *, int, int))vt[0xe4 / 4])(dev, 0x89,
                                                                           passNormalize ? 1 : 0);
                     } while (*af);
                     dxState.gridLighting = passNormalize;
@@ -1583,7 +1583,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 #if defined(COD2_X64)
                         R_LOG("dx.device->SetFVF( fvf )\n");
 #endif
-                        ((void(D3DVTCC *)(void *, DWORD))vt[0x164 / 4])(dev, fvf);
+                        ((HRESULT(D3DVTCC *)(void *, DWORD))vt[0x164 / 4])(dev, fvf);
                     } while (*af);
                     dxState.fvf = fvf;
                     dxState.vertexDecl = NULL;
@@ -1596,14 +1596,14 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 #if defined(COD2_X64)
                         R_LOG("dx.device->SetFVF( fvf )\n");
 #endif
-                        ((void(D3DVTCC *)(void *, DWORD))vt[0x164 / 4])(dev, fvf);
+                        ((HRESULT(D3DVTCC *)(void *, DWORD))vt[0x164 / 4])(dev, fvf);
                     } while (*af);
                     dxState.fvf = fvf;
                     dxState.vertexDecl = NULL;
                 }
             }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (((MaterialPassDx7 *)pass)->objectiveGlow) {
 #else
             if (*(byte *)(pass + 7)) {
@@ -1654,7 +1654,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             {
                 int samplerIndex;
                 for (samplerIndex = 0; samplerIndex < 2; samplerIndex++) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     const MaterialPassDx7 *dx7Pass = (const MaterialPassDx7 *)pass;
                     const MaterialShaderArgument *sampler = &dx7Pass->samplers[samplerIndex];
                     void *image = NULL;
@@ -2180,6 +2180,19 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
         if (isDx7 && ((MaterialPassDx7 *)pass)->projectToInfinity)
             RB_SetViewMatrixForWDx7(0.0f);
 #endif
+#ifdef __EMSCRIPTEN__
+        extern void webgl2_set_multiply_pass(int mode);
+        int multiplyPass = 0;
+        if (!isDx7) {
+            const MaterialShader *shader = ((MaterialPassDx9 *)pass)->pixelShader;
+            const char *name = shader ? shader->name : NULL;
+            if (name && (!strcmp(name, "mul.hlsl") || !strcmp(name, "mul")))
+                multiplyPass = 1;
+            else if (name && (!strcmp(name, "mul_pfog.hlsl") || !strcmp(name, "mul_pfog")))
+                multiplyPass = 2;
+        }
+        webgl2_set_multiply_pass(multiplyPass);
+#endif
         { extern volatile int g_rigid_step; g_rigid_step = 13; }
         if (!((r_backEndGlobals_t *)backEnd)->projection2D) {
             int primCount = args->primCount;
@@ -2195,6 +2208,9 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             { extern volatile int g_rigid_step; g_rigid_step = 14; }
             RB_DrawIndexedPrim(args, args->primCount);
         }
+#ifdef __EMSCRIPTEN__
+        webgl2_set_multiply_pass(0);
+#endif
         { extern volatile int g_rigid_step; g_rigid_step = 15; }
 
         if (isDx7) {
@@ -2506,7 +2522,7 @@ void RB_EndSurface(void)
 
                         void *device = ((DxGlobals *)imp_dx)->device;
                         void **vtable = *(void ***)device;
-                        ((void(D3DVTCC *)(void *, int, void *))vtable[0x104 / 4])(device, 0, d3dTexture);
+                        ((HRESULT(D3DVTCC *)(void *, unsigned int, void *))vtable[0x104 / 4])(device, 0, d3dTexture);
 
                         {
                             unsigned int texID = *(unsigned int *)((byte *)d3dTexture + 0x54);

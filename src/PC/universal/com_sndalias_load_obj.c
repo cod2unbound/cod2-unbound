@@ -324,7 +324,6 @@ front_exhausted:
     return result;
 }
 
-#ifndef __EMSCRIPTEN__
 static snd_alias_build_t *COM_REGPARM3 Com_SortTempSoundAliases_r(snd_alias_build_t *pAliasList, int *piAliasCount, int (*test)(snd_alias_build_t *, snd_alias_build_t *), int isRemovingDups)
 {
     return Com_SortTempSoundAliases_r_impl(pAliasList, piAliasCount, test, isRemovingDups);
@@ -2206,53 +2205,3 @@ void Com_LoadSoundAliasFile(const char *loadspec, const char *loadspecCurGame, c
         Com_SkipRestOfLine(&ptr);
     }
 }
-
-#else
-static snd_alias_build_t *Com_SortTempSoundAliases_r(snd_alias_build_t *pAliasList, int *piAliasCount, int (*test)(snd_alias_build_t *, snd_alias_build_t *), int isRemovingDups)
-{
-    return Com_SortTempSoundAliases_r_impl(pAliasList, piAliasCount, test, isRemovingDups);
-}
-
-void Com_InitDefaultSoundAliasVolumeFalloffCurve(SndCurve *sndCurve)
-{
-    sndCurve->filename = "";
-    sndCurve->knots[0][0] = 0.0f;
-    sndCurve->knots[0][1] = 1.0f;
-    sndCurve->knots[1][0] = 1.0f;
-    sndCurve->knots[1][1] = 0.0f;
-    sndCurve->knotCount = 2;
-}
-
-int Com_LoadSoundAliasSounds(SoundFileInfo *soundFileInfo)
-{
-    int soundIndex;
-    int numMissing;
-
-    if (soundFileInfo->count <= 0)
-        return 0;
-
-    numMissing = 0;
-    for (soundIndex = 0; soundIndex < soundFileInfo->count; soundIndex++) {
-        SoundFile *soundFile = &soundFileInfo->files[soundIndex];
-
-        if (soundFile->type == 1) {
-            SND_LoadSoundFile(soundFile);
-            if (!soundFile->fileMem)
-                numMissing++;
-            continue;
-        }
-
-        if ((snd_touchStreamFilesOnLoad)->current.enabled ||
-            (fs_copyfiles)->current.enabled) {
-            soundFile->isStreamFound = FS_TouchFile(va("sound/%s", soundFile->soundName));
-        } else {
-            soundFile->isStreamFound = 1;
-        }
-
-        if (!soundFile->isStreamFound)
-            Com_Printf("^1ERROR: Streamed sound file '%s' not found\n", soundFile->soundName);
-    }
-
-    return numMissing;
-}
-#endif

@@ -712,6 +712,42 @@ extern void *CColorConverter_GetColorConverter(int mode);
 extern int XSurfaceGetBoneOffset(const XSurface *surf);
 extern float floorf(float x);
 
+#ifdef __EMSCRIPTEN__
+/* Sample the model's 2x2x2 DX9 light probe at its world-space normal.
+ * The retail lightprobe_sm shader rotates into probe space and projects onto
+ * the cube. Each color channel contains the same eight trilinear corners. */
+static void Web_LightCachedVertex(const GfxWorld *world, int model, const float normal[3],
+                                  const byte source[4], byte argb[4])
+{
+    extern const float lightGridLookupMatrix[4][4];
+    float coord[3];
+    for (int axis = 0; axis < 3; ++axis)
+        coord[axis] = normal[0] * lightGridLookupMatrix[0][axis] +
+                      normal[1] * lightGridLookupMatrix[1][axis] +
+                      normal[2] * lightGridLookupMatrix[2][axis];
+    float extent = fmaxf(fabsf(coord[0]), fmaxf(fabsf(coord[1]), fabsf(coord[2])));
+    for (int axis = 0; axis < 3; ++axis)
+        coord[axis] = extent > 0 ? 0.5f + 0.5f * coord[axis] / extent : 0.5f;
+    const float *sun = world->sunLight.position;
+    float sunlight = world->smodelLightingSunVisTable[model] *
+                     fmaxf(0, normal[0] * sun[0] + normal[1] * sun[1] + normal[2] * sun[2]);
+    float rgb[3] = {0};
+    const vec4_t *probe = world->smodelLightingColorTable[model];
+    for (int corner = 0; corner < 8; ++corner) {
+        float weight = ((corner & 1) ? coord[0] : 1 - coord[0]) *
+                       ((corner & 2) ? coord[1] : 1 - coord[1]) *
+                       ((corner & 4) ? coord[2] : 1 - coord[2]);
+        for (int channel = 0; channel < 3; ++channel)
+            rgb[channel] += weight * probe[channel * 2 + corner / 4][corner % 4];
+    }
+    argb[0] = source[3];
+    for (int channel = 0; channel < 3; ++channel) {
+        float value = source[2 - channel] * (rgb[channel] + sunlight * world->sunLight.color[channel]);
+        argb[3 - channel] = (byte)fminf(255, fmaxf(0, value + 0.5f));
+    }
+}
+#endif
+
 void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *skinBuffers)
 {
     byte *cached;
@@ -872,7 +908,10 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
                 {
                     byte *srcColor = skinVerts + i * 0x40 + 0xc;
                     byte *dstColor = dst + i * 0x40 + 0x18;
-#if COD2_WIN32_D3D9
+#if defined(__EMSCRIPTEN__)
+                    Web_LightCachedVertex(rgp.world, smodelIndex, (const float *)(dst + i * 0x40 + 0xc),
+                                          srcColor, dstColor);
+#elif COD2_WIN32_D3D9
                     /* Model colours are blue first, which is what Direct3D reads. */
                     memcpy(dstColor, srcColor, 4);
 #else
@@ -957,7 +996,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
 #if defined(COD2_X64)
                 R_LOG("dx.smodelCacheVb->Unlock()\n");
 #endif
-                ((void(D3DVTCC *)(void *))vtable[0x30 / 4])(vb);
+                ((HRESULT(D3DVTCC *)(void *))vtable[0x30 / 4])(vb);
             } while (*(volatile int *)&alwaysfails != 0);
         }
     } else {
@@ -1011,7 +1050,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
                     int li;
 
                     for (li = 0; li < lightCount; li++) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         float *lightData = (float *)&lights[li].Ambient;
 #else
                         float *lightData = (float *)&lights[li];
@@ -1040,7 +1079,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
                         float oneOver255 = 0.003921568859368563f;
                         int ch;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         /* Mac 0xe04d1 emits ARGB for the color converter. */
                         ch = (intptr_t)floorf((float)srcColor[3] * oneOver255 * 255.0f + 0.5f);
                         if (ch > 255)
@@ -1142,7 +1181,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
 #if defined(COD2_X64)
                 R_LOG("dx.smodelCacheVb->Unlock()\n");
 #endif
-                ((void(D3DVTCC *)(void *))vtable[0x30 / 4])(vb);
+                ((HRESULT(D3DVTCC *)(void *))vtable[0x30 / 4])(vb);
             } while (*(volatile int *)&alwaysfails != 0);
         }
     }

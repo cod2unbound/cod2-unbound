@@ -3,8 +3,12 @@
 
 extern float sqrtf(float);
 
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
+#endif
 extern int PM_GetEffectiveStance(playerState_t *ps);
 extern void PM_AddEvent(playerState_t *ps, int event);
 extern int PM_GroundSurfaceType(pml_t *pml);

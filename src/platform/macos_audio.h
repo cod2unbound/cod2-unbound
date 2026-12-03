@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || defined(__EMSCRIPTEN__)
 
 /* Matches the native AILSOUNDINFO fields, without importing reconstructed SDK types. */
 typedef struct {

@@ -8,6 +8,10 @@
 #include "cod2x.h"
 #endif
 #include "common_types.h"
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#include <emscripten/emscripten.h>
+#endif
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
@@ -130,14 +134,20 @@ extern void StatMon_Warning(int type, int timeout, const char *msg);
 extern void Sys_ShowConsole(int visLevel, qboolean quitOnClose);
 extern void Sys_NormalExit(void);
 extern void SV_AddDedicatedCommands(void);
+#ifdef __EMSCRIPTEN__
+extern Bool Com_HasPlayerProfile(void);
+#else
 extern qboolean Com_HasPlayerProfile(void);
+#endif
 #if defined(COD2_X64)
 extern int Com_BuildPlayerProfilePath(char *, int, const char *, ...);
 #else
 extern void Com_BuildPlayerProfilePath(char *buf, int bufsize, const char *suffix);
 #endif
 
+#ifndef __EMSCRIPTEN__
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
+#endif
 extern int Sys_Milliseconds(void);
 extern float floorf(float x);
 extern qboolean UI_SetActiveMenu(int menu);
@@ -381,7 +391,9 @@ void Com_DPrintf(const char *fmt, ...)
 
 static void Com_SetErrorMessage(const char *errMsg)
 {
+#ifndef __EMSCRIPTEN__
     extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
+#endif
     extern void Dvar_SetString(const dvar_t *dvar, const char *value);
     extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int flag);
     extern void I_strncpyz(char *dest, const char *src, int destsize);
@@ -1451,9 +1463,14 @@ void Com_CheckSetRecommended(void)
 {
     extern int FS_ReadFile(const char *path, void **buffer);
     extern void FS_FreeFile(void *buffer);
+#ifdef __EMSCRIPTEN__
+    extern Bool Sys_HasConfigureChecksumChanged(int checksum);
+    extern Bool Sys_HasInfoChanged(void);
+#else
     extern qboolean Sys_HasConfigureChecksumChanged(int checksum);
     extern qboolean Sys_HasInfoChanged(void);
     extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
 
     int needSet;
 
@@ -1518,6 +1535,18 @@ void Com_CheckSetRecommended(void)
 }
 
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
+#ifdef __EMSCRIPTEN__
+static char webSessionKey[21];
+
+EMSCRIPTEN_KEEPALIVE int cod2_set_session_key(const char *key)
+{
+    extern qboolean CL_CDKeyValidate(const char *, const char *);
+    if (strlen(key) != 20 || !CL_CDKeyValidate(key, key + 16))
+        return 0;
+    memcpy(webSessionKey, key, sizeof(webSessionKey));
+    return 1;
+}
+#endif
 void Com_ReadCDKey(void)
 {
 #if defined(COD2_X64)
@@ -1528,7 +1557,10 @@ void Com_ReadCDKey(void)
     extern qboolean CL_CDKeyValidate(const char *key, const char *checksum);
     char regkey[21];
 
-#if defined(COD2_X64) && COD2_WINDOWS_NATIVE
+#ifdef __EMSCRIPTEN__
+    if (webSessionKey[0]) {
+        memcpy(regkey, webSessionKey, sizeof(regkey));
+#elif defined(COD2_X64) && COD2_WINDOWS_NATIVE
     extern int Win_ReadRegistryCDKey(char *key, int size);
 
     /* Windows 1.3 keeps the key in the registry; the preferences file stays a fallback. */
@@ -1726,7 +1758,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     extern void Cbuf_Init(void);
     extern qboolean UI_SetActiveMenu(int menu);
     extern void CL_ConsoleFixPosition(void);
-    extern qboolean QuitOnError(void);
+    extern Bool QuitOnError(void);
     extern void I_strncpyz(char *dest, const char *src, int destsize);
     extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int flag);
 
@@ -1755,6 +1787,9 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     FS_PureServerSetLoadedIwds("", "");
     SEH_UpdateLanguageInfo();
     strcpy(szUnlocedMsg, com_errorMessage);
+#ifdef __EMSCRIPTEN__
+    MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, szUnlocedMsg);
+#endif
 
     if (errorcode == 3) {
         if (com_errorMessage[0]) {
@@ -2010,7 +2045,7 @@ int Com_EventLoop(void)
         case 5:
         {
             netadr_t *from = (netadr_t *)evPtr;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
             int dataLen = evPtrLength - (int)sizeof(netadr_t);
 #else
             int dataLen = evPtrLength - 12;
@@ -2026,7 +2061,7 @@ int Com_EventLoop(void)
             }
             memcpy(&evFrom, from, sizeof(netadr_t));
             buf.cursize = dataLen;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
             memcpy(buf.data, (char *)evPtr + sizeof(netadr_t), dataLen);
 #else
             memcpy(buf.data, (char *)evPtr + 12, dataLen);
@@ -2195,6 +2230,34 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
     matchFrameCap = Cod2x_FrameFPS(matchFrameCap);
 #endif
 #endif
+#ifdef __EMSCRIPTEN__
+    /* requestAnimationFrame already schedules the browser thread. Preserve a
+     * lower requested cap across callbacks without blocking input or audio. */
+    static double nextFrameTime;
+    static int lastCap;
+    int cap = com_maxfps->current.integer;
+#if defined(COD2_CODX) && COD2_CODX
+    cap = Cod2x_FrameFPS(cap);
+#endif
+    com_frameTime = Com_EventLoop();
+    rawMsec = com_frameTime - com_lastFrameTime;
+    if (rawMsec < 0) {
+        nextFrameTime = 0;
+        com_lastFrameTime = com_frameTime;
+        return;
+    }
+    if (rawMsec == 0) return;
+    if (cap > 0) {
+        double interval = 1000.0 / cap;
+        if (cap != lastCap || com_frameTime - nextFrameTime >= interval)
+            nextFrameTime = com_frameTime;
+        lastCap = cap;
+        if (com_frameTime < nextFrameTime) return;
+        nextFrameTime += interval;
+    } else {
+        lastCap = 0;
+    }
+#else
 #if defined(COD2_CODX) && COD2_CODX
     if (Cod2x_FrameFPS(com_maxfps->current.integer) > 0 && !com_dedicated->current.integer) {
         minMsec = 1000 / Cod2x_FrameFPS(com_maxfps->current.integer);
@@ -2227,6 +2290,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             NET_Sleep(0);
 #endif
     } while (rawMsec < minMsec);
+#endif
 
 #if COD2_APPLE_SDK && !defined(DEDICATED)
     MacSystem_ObserveFrame(com_frameTime);
@@ -2732,12 +2796,16 @@ void Com_Init_Try_Block_Function(char *commandLine)
     extern void Cmd_Init(void);
     extern void CL_InitKeyCommands(void);
     extern void FS_InitFilesystem(void);
+#ifndef __EMSCRIPTEN__
     extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
     extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
     extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
+#endif
     extern void Dvar_SetString(const dvar_t *dvar, const char *value);
     extern void Dvar_SetInt(const dvar_t *dvar, int value);
+#ifndef __EMSCRIPTEN__
     extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
     extern void Com_InitPlayerProfiles(void);
     extern void SEH_InitLanguage(void);
     extern void SEH_UpdateLanguageInfo(void);
@@ -2831,7 +2899,11 @@ void Com_Init_Try_Block_Function(char *commandLine)
         }
     }
 
+#ifdef __EMSCRIPTEN__
+    com_maxfps = Dvar_RegisterInt("com_maxfps", 0, 0, 1000, 0x1001);
+#else
     com_maxfps = Dvar_RegisterInt("com_maxfps", 85, 0, 1000, 0x1001);
+#endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     Dvar_RegisterBool("com_writeConfig", 1, 0x1);
 #endif

@@ -6,6 +6,9 @@
 #include <string.h>
 #include <unistd.h>
 #include "common_types.h"
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#endif
 #include "imports.h"
 #include "cod2_feature_config.h"
 #if COD2_CODX
@@ -60,10 +63,12 @@ extern double Sys_CpuGHz(void);
 extern int Sys_SystemMemoryMB(void);
 extern void Sys_DetectVideoCard(int maxLen, char *outDesc);
 extern Bool Sys_SupportsSSE(void);
+#ifndef __EMSCRIPTEN__
 extern const dvar_t *Dvar_RegisterBool(const char *name, Bool value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
 extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
+#endif
 extern void Dvar_SetBool(const dvar_t *dvar, Bool value);
 extern void Dvar_SetFloat(const dvar_t *dvar, float value);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
@@ -221,6 +226,9 @@ void Sys_Error(const char *error, ...)
     vsnprintf(text, sizeof(text), error, argptr);
     va_end(argptr);
     sys_exitCode = 1;
+#ifdef __EMSCRIPTEN__
+    MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, text);
+#endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     if (!reported) {
         reported = 1;
@@ -379,6 +387,13 @@ static HINSTANCE g_hInstance;
 static void Sys_WebFrame(void)
 {
     Com_Frame();
+    extern const clientConnection_t *clc;
+    static int lastState = -1;
+    int state = clc ? (int)clc->state : CA_DISCONNECTED;
+    if (lastState != state) {
+        lastState = state;
+        MAIN_THREAD_EM_ASM({ Module['clientState']?.($0); }, state);
+    }
 }
 #endif
 
@@ -394,7 +409,7 @@ static void cr_atexit_diag(void)
 #endif
 }
 
-#if !COD2_APPLE_SDK
+#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
 /* A CRT secure-function failure (e.g. a buffer size wrong on x64) invokes the invalid-parameter
    handler, which by default __fastfails -- terminating abruptly with no SEH report. Trap it so it
    logs and CONTINUES (returns an error to the caller) instead of killing the process. */
@@ -539,10 +554,10 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 #endif
 #endif
     { extern int atexit(void (*)(void)); atexit(cr_atexit_diag); }
-#if !COD2_APPLE_SDK
+#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
     _set_invalid_parameter_handler(cr_inv_param);
 #endif
-#if defined(COD2_X64) && defined(_DEBUG) && !COD2_APPLE_SDK
+#if defined(COD2_X64) && defined(_DEBUG) && !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
     cr_heapdiag_init();
 #endif
 
@@ -754,7 +769,7 @@ sysEvent_t Sys_GetEvent(void)
     memset(&adr, 0, sizeof(adr));
 #endif
     if (NET_GetPacket(&adr, &netmsg)) {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         len = netmsg.cursize - netmsg.readcount + (int)sizeof(netadr_t);
         byte *buf = (byte *)Z_MallocInternal(len);
         memcpy(buf, &adr, sizeof(netadr_t));

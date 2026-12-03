@@ -4,6 +4,9 @@
 #endif
 #include "common_types.h"
 #include "imports.h"
+#if defined(__EMSCRIPTEN__) && !defined(GL_TEXTURE_MAX_LEVEL)
+#define GL_TEXTURE_MAX_LEVEL 0x813D
+#endif
 #include <stdlib.h>
 #include <string.h>
 typedef void (*fnptr_t)(void);
@@ -523,7 +526,7 @@ void CDirect3DCubeTexture_CDirect3DCubeTexture(const CDirect3DCubeTexture *_this
             width >>= 1;
         }
     }
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, tex->levelCount - 1);
 #endif
     glBindTexture(GL_TEXTURE_CUBE_MAP, previous);
@@ -566,7 +569,7 @@ void CDirect3DCubeTexture_CDirect3DCubeTexture(const CDirect3DCubeTexture *_this
     glGetIntegerv(GL_TEXTURE_BINDING_CUBE_MAP, &prevTex);
     glBindTexture(GL_TEXTURE_CUBE_MAP, tex->texIDStorage);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, tex->levelCount - 1);
 #endif
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

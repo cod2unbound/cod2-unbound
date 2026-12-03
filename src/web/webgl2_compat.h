@@ -3,6 +3,9 @@
 
 #ifdef __EMSCRIPTEN__
 
+void webgl2_set_model_probe(const float *colors, float visibility, const float *matrix,
+                            const void *normals, unsigned stride);
+void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3], const float color[3], const float fog[4], const float fog_color[3]);
 void glActiveTextureARB(unsigned int texture);
 void glAlphaFunc(unsigned int func, float ref);
 void glBindProgramARB(unsigned int target, unsigned int program);
@@ -37,6 +40,7 @@ void glTexParameteri(unsigned int target, unsigned int pname, int param);
 void glVertexPointer(int size, unsigned int type, int stride, const void *pointer);
 void glViewport(int x, int y, int width, int height);
 
+void webgl2_glGetIntegerv(unsigned int name, int *value);
 void webgl2_glDisable(unsigned int cap);
 void webgl2_glDrawArrays(unsigned int mode, int first, int count);
 void webgl2_glDrawElements(unsigned int mode, int count, unsigned int type, const void *indices);

@@ -1799,7 +1799,7 @@ static unsigned short XAnimCalcBuildAnimToModelLocal(const DObj *obj, const XAni
 
             name = boneNames[localBoneIndex];
             for (animPartIndex = storedBoneCount - 1; animPartIndex >= 0; --animPartIndex) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 if (parts->names[animPartIndex] == name && animToModel.boneIndex[animPartIndex] != 0x7f) {
                     break;
                 }
@@ -1859,7 +1859,7 @@ static void XAnimCalcAccumulateFullQuatLocal(DObjAnimMat *mat, const XAnimPartQu
         mat->quat[1] += (float)quat->u.frame0[1] * scale;
         mat->quat[2] += (float)quat->u.frame0[2] * scale;
         mat->quat[3] += (float)quat->u.frame0[3] * scale;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     } else if (animTime->time == 1.0f || !animTime->frameCount) {
         const short *frame = quat->u.frames.u.frames[quat->size];
         mat->quat[0] += (float)frame[0] * scale;
@@ -1874,7 +1874,9 @@ static void XAnimCalcAccumulateFullQuatLocal(DObjAnimMat *mat, const XAnimPartQu
 
 #if !defined(COD2_X64)
         if ((unsigned)quat->size > 4096u ||
-#if defined(COD2_X64)
+#if defined(__EMSCRIPTEN__)
+                !frames ||
+#elif defined(COD2_X64)
             COD2_POINTER_LOOKS_TRUNCATED(frames) ||
 #else
             (uintptr_t)frames + 0x100000000ULL < 0x200000000ULL ||
@@ -1903,7 +1905,7 @@ static void XAnimCalcAccumulateSimpleQuatLocal(DObjAnimMat *mat, const XAnimPart
     if (!quat->size) {
         mat->quat[2] += (float)quat->u.frame02[0] * scale;
         mat->quat[3] += (float)quat->u.frame02[1] * scale;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     } else if (animTime->time == 1.0f || !animTime->frameCount) {
         const short *frame = quat->u.frames.u.frames2[quat->size];
         mat->quat[2] += (float)frame[0] * scale;
@@ -1916,7 +1918,9 @@ static void XAnimCalcAccumulateSimpleQuatLocal(DObjAnimMat *mat, const XAnimPart
 
 #if !defined(COD2_X64)
         if ((unsigned)quat->size > 4096u ||
-#if defined(COD2_X64)
+#if defined(__EMSCRIPTEN__)
+                !frames ||
+#elif defined(COD2_X64)
             COD2_POINTER_LOOKS_TRUNCATED(frames) ||
 #else
             (uintptr_t)frames + 0x100000000ULL < 0x200000000ULL ||
@@ -1940,7 +1944,7 @@ static void XAnimCalcAccumulateTransLocal(DObjAnimMat *mat, const XAnimPartTrans
             mat->trans[0] += trans->u.frame0[0] * weightScale;
             mat->trans[1] += trans->u.frame0[1] * weightScale;
             mat->trans[2] += trans->u.frame0[2] * weightScale;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         } else if (animTime->time == 1.0f || !animTime->frameCount) {
             const float *frame = trans->u.frames.frames[trans->size];
             mat->trans[0] += frame[0] * weightScale;
@@ -1959,7 +1963,9 @@ static void XAnimCalcAccumulateTransLocal(DObjAnimMat *mat, const XAnimPartTrans
                x64-correct, so the corruption is post-load (anim tree/DObj bone path).
                Skip this bone's trans accumulation to avoid dereferencing bad data. */
             if ((unsigned)trans->size > 4096u ||
-#if defined(COD2_X64)
+#if defined(__EMSCRIPTEN__)
+                !frames ||
+#elif defined(COD2_X64)
                 COD2_POINTER_LOOKS_TRUNCATED(frames) ||
 #else
                 (uintptr_t)frames + 0x100000000ULL < 0x200000000ULL ||
@@ -2033,7 +2039,7 @@ static void XAnimCalcAccumulateLeafLocal(const DObj *obj, const XAnimTree_s *tre
         mat = &rotTransArray[modelBoneIndex];
         part = &parts->parts[animPartIndex];
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (!part->quat) {
             mat->quat[3] += weightScale;
         } else
@@ -2060,7 +2066,7 @@ static void XAnimCalcNormalizeBonesLocal(const DObj *obj, DObjAnimMat *rotTransA
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void XAnimCalcClearBonesLocal(const DObj *obj, DObjAnimMat *matArray, const XAnimCalcAnimInfo *info)
 {
     int boneIndex;
@@ -2362,7 +2368,7 @@ void DObjCalcAnim(const DObj *obj, int *partBits)
                     mat->quat[1] = (float)quat[1] * 3.0518509447574615e-05f;
                     mat->quat[2] = (float)quat[2] * 3.0518509447574615e-05f;
                     mat->quat[3] = (float)quat[3] * 3.0518509447574615e-05f;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     /* DObjCalcSkel adds the model's bind translation once for
                      * every child. An unanimated bone has no displacement. */
                     mat->trans[0] = 0.0f;

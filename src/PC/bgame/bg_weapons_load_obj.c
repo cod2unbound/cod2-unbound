@@ -16,11 +16,11 @@ extern const char *Com_Parse(const char **data_p);
 extern void Com_EndParseSession(void);
 extern void *Hunk_AllocLowInternal(int size);
 extern void *Hunk_AllocLowAlignInternal(int size, int align);
-extern qboolean G_ParseWeaponAccurayGraphs(WeaponDef *weapDef);
+extern Bool G_ParseWeaponAccurayGraphs(WeaponDef *weapDef);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern void Com_Printf(const char *fmt, ...);
 extern qboolean Info_Validate(const char *s);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern int ParseConfigStringToStruct(byte *pStruct, cspField_t *fields, int numFields, const char *buffer, int maxFieldTypes, qboolean (*parseSpecificFieldType)(byte *, const char *, int), void (*setConfigString)(byte *, const char *));
 #else
 extern int ParseConfigStringToStruct(byte *pStruct, cspField_t *fields, int numFields, const char *buffer, int maxFieldTypes, qboolean (*parseSpecificFieldType)(byte *, const char *, int), long int (*setConfigString)(byte *, const char *));
@@ -441,7 +441,7 @@ WeaponDef *BG_LoadWeaponDefInternal(const char *folder, const char *name)
 
     if (!ParseConfigStringToStruct((byte *)weapDef, weaponDefFields, 366, szBuffer, 16,
                                    BG_ParseWeaponDefSpecificFieldType,
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                                    SetConfigString2)) {
 #else
                                    (long int (*)(byte *, const char *))SetConfigString2)) {

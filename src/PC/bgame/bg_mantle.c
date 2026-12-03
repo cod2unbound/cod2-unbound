@@ -83,8 +83,12 @@ static char (*s_mantleAnims)[64];
 #define s_mantleTrans ((MantleAnimTransition *)s_mantleTrans)
 #endif
 
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
+#endif
 extern void *Hunk_AllocAlignInternal(int size, int align);
 extern void *XAnimCreateAnims(const char *name, int count, void *allocFunc);
 extern void XAnimBlend(XAnim *anims, unsigned int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags);

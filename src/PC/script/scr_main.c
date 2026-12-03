@@ -17,7 +17,7 @@ extern unsigned int SL_FindLowercaseString(const char *str);
 extern void SL_ShutdownSystem(int user);
 
 extern unsigned int Scr_CreateCanonicalFilename(const char *filename);
-extern byte *Scr_AddSourceBuffer(const char *filename, const char *extFilename, byte *oldFilename, int flag);
+extern char *Scr_AddSourceBuffer(const char *filename, const char *extFilename, const char *codePos, unsigned char archive);
 extern int Scr_AllocArray(void);
 extern void Scr_LoadAnimTreeAtIndex(int index, Alloc_t Alloc, int user);
 #if defined(COD2_X64)

@@ -115,6 +115,7 @@ int glVertexAttribPointerARB(unsigned int index, int size, unsigned int type, un
 int gluCheckExtension();
 void gluOrtho2D(double l, double r, double b, double t);
 
+#define glGetIntegerv webgl2_glGetIntegerv
 #define glDisable webgl2_glDisable
 #define glDrawArrays webgl2_glDrawArrays
 #define glDrawElements webgl2_glDrawElements

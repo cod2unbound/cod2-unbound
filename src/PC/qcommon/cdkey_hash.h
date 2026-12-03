@@ -1,7 +1,7 @@
 #ifndef COD2_CDKEY_HASH_H
 #define COD2_CDKEY_HASH_H
 
-#if defined(COD2_X64) && COD2_X64 && !defined(__APPLE__)
+#if (defined(COD2_X64) && COD2_X64 && !defined(__APPLE__)) || defined(__EMSCRIPTEN__)
 /* RFC 1321 MD5 with the same state fields as CommonCrypto's CC_MD5_CTX, which the
  * seeding adjusts. No system library on Linux or Windows exposes those fields. */
 #include <stdint.h>

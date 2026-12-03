@@ -681,6 +681,11 @@ static Bool Dvar_CanChangeValue(const dvar_t *dvar, DvarSetSource source)
         (dvar->flags & DVAR_FLAG_CHEAT) &&
         dvar_cheats &&
         !dvar_cheats->current.enabled) {
+#if defined(__EMSCRIPTEN__) && !defined(DEDICATED)
+        extern int CL_AllowDemoCameraSetting(const dvar_t *);
+        if (CL_AllowDemoCameraSetting(dvar))
+            return 1;
+#endif
         Com_Printf("%s is cheat protected.\n", dvar->name);
         return 0;
     }

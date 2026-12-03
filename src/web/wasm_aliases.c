@@ -5,16 +5,14 @@
 
 extern PlayerKeyState playerKeys[1];
 
+const char str_002157b8[] = "";
+
 qkey_t *keys = 0;
 int __mh_execute_header = 0;
 char name[64] __attribute__((aligned(4))) = {0};
 
 void *TheStringPackage = 0;
 
-const CodeSamplerSource s_codeSamplers[1] = {{0}};
-const CodeSamplerSource s_defaultCodeSamplers[1] = {{0}};
-const CodeConstantSource s_codeConsts[1] = {{0}};
-const CodeConstantSource s_defaultCodeConsts[1] = {{0}};
 
 byte *_dvar_shellshock_fadein = 0;
 byte *_dvar_shellshock_fadeout = 0;

@@ -65,8 +65,12 @@ extern void free(void *ptr);
 extern char *strchr(const char *s, int c);
 extern int atoi(const char *s);
 extern void I_strncpyz(char *dest, const char *src, int size);
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern const dvar_t *Dvar_RegisterBool(const char *name, qboolean defaultValue, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int minValue, int maxValue, int flags);
+#endif
 extern void Cmd_AddCommand(const char *cmd_name, void (*function)(void));
 extern void MSG_Init(msg_t *buf, byte *data, int length);
 extern void MSG_WriteLong(msg_t *sb, int c);

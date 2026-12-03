@@ -30,7 +30,6 @@ COD2_ASSERT_FIELD(struct r_globals_load_t, portalVerts, 12);
 COD2_ASSERT_FIELD(struct r_globals_load_t, aabbTrees, 16);
 COD2_ASSERT_FIELD(struct r_globals_load_t, aabbTreeCount, 20);
 
-#ifndef __EMSCRIPTEN__
 typedef struct daabbnode_ondisk_s {
     float mins[3];
     float maxs[3];
@@ -50,11 +49,10 @@ typedef struct dcell_ondisk_s {
     int reflectionProbeCount;
 } dcell_ondisk_t;
 
-#if COD2_APPLE_SDK || defined(COD2_X64)
+#if COD2_APPLE_SDK || defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static int R_FinishLoadingAabbTrees_r(GfxAabbTree *tree, int totalTreesUsed);
 #else
 static int R_FinishLoadingAabbTrees_r(byte *tree, int totalTreesUsed);
-#endif
 #endif
 const char *R_ParseSunLight(SunLightParseParams *params, const char *text);
 void R_InterpretSunLightParseParamsIntoLights(SunLightParseParams *sunParse, GfxLight *sunLight);
@@ -488,7 +486,7 @@ snd_alias_list_t R_LoadEntities_stub(void)
 
 extern void *Hunk_AllocateTempMemoryInternal(int size);
 extern void Hunk_ClearTempMemory(void);
-extern int XModelGetFlags(struct XModel *model);
+extern unsigned char XModelGetFlags(const struct XModel *model);
 extern void R_PrepareStaticModelLightingCache(GfxWorld *world, int smodelCount);
 extern void R_CreateStaticModel(GfxWorld *world, struct XModel *model, const vec_t *origin, const vec_t *angles, vec_t scale, GfxStaticModelInstance *smodelInst);
 extern void R_GetStaticModelLightingFromGrid(const GfxWorld *world, GfxStaticModelInstance *smodelInst, float *sunVisibility, vec4_t *colorForDir);
@@ -825,7 +823,6 @@ finish:
     Hunk_ClearTempMemory();
 }
 
-#ifndef __EMSCRIPTEN__
 
 static void R_LoadNodesAndLeafs_impl(const GfxBspLoad *load)
 {
@@ -1273,7 +1270,6 @@ void __attribute_regparm__(1) R_LoadCullGroups(GfxBspLoad *load)
     R_LoadCullGroups_impl(load);
 }
 
-#endif
 
 static int R_LoadSurfacesLump(const GfxBspLoad *load, int lumpOfs, int elemSize, const byte **outData)
 {

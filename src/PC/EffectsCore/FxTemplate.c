@@ -1,7 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Flag names/masks verified against the Mac 1.3 tables at 0x36a800/0x36a760. */
 static const FxFlagEntry fxAttributeFlags[] = {
     { "depthHack", { 0x1, 0 } },
@@ -935,11 +935,7 @@ Bool PrimitiveTemplate_ParseFlags(const PrimitiveTemplate *_this, const char *li
     if (lineLen == 0)
         return 0;
 
-    #if defined(COD2_X64)
     flag = (char *)Hunk_AllocateTempMemoryInternal(lineLen + 1);
-#else
-    flag = (char *)Hunk_AllocateTempMemoryInternal(lineLen);
-#endif
 
     parsedLength = 0;
     while (parsedLength < lineLen) {
@@ -1864,7 +1860,7 @@ Bool PrimitiveTemplate_ParsePrimitiveInternal(const PrimitiveTemplate *_this, Ba
         }
 
         else if (stricmp(key, "flags") == 0 || stricmp(key, "flag") == 0) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (!PrimitiveTemplate_ParseFlags(_this, val, fxAttributeFlags, sizeof(fxAttributeFlags) / sizeof(fxAttributeFlags[0])))
 #else
             if (!PrimitiveTemplate_ParseFlags(_this, val, fxAttributeFlags, 26))

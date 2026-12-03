@@ -1,6 +1,8 @@
 #ifdef __EMSCRIPTEN__
 
 #include <GLES3/gl3.h>
+#include <emscripten.h>
+#include "arb_program.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -17,6 +19,9 @@
 #endif
 #ifndef GL_PROJECTION
 #define GL_PROJECTION 0x1701
+#endif
+#ifndef GL_TEXTURE
+#define GL_TEXTURE 0x1702
 #endif
 #ifndef GL_TEXTURE_ENV
 #define GL_TEXTURE_ENV 0x2300
@@ -76,23 +81,21 @@ typedef struct {
 
 typedef struct {
     float xyz[3];
+    float normal[3];
     float color[4];
     float tex0[2];
     float tex1[2];
 } WebGL2Vertex;
 
 typedef struct {
-    GLuint program;
     GLuint vbo;
     GLuint ibo;
     GLuint vao;
-    GLint u_mvp;
-    GLint u_use_tex0;
-    GLint u_use_tex1;
-    GLint u_alpha_test;
-    GLint u_alpha_func;
-    GLint u_alpha_ref;
     GLenum matrix_mode;
+    float texture_matrix[2][16];
+    float view_origin[3];
+    float texture_stack[2][32][16];
+    int texture_depth[2];
     float modelview[16];
     float projection[16];
     float modelview_stack[32][16];
@@ -104,6 +107,8 @@ typedef struct {
     int active_tex_unit;
     int client_tex_unit;
     int texture_2d_enabled[2];
+    int cube_enabled[2];
+    int rgb_scale[2];
     int tex_env_mode[2];
     int alpha_test;
     GLenum alpha_func;
@@ -120,6 +125,11 @@ typedef struct {
 } WebGL2CompatState;
 
 static WebGL2CompatState gl2;
+
+void webgl2_set_view_origin(const float origin[3])
+{
+    memcpy(gl2.view_origin, origin, sizeof(gl2.view_origin));
+}
 
 static void mat_identity(float *m)
 {
@@ -151,6 +161,7 @@ static void mat_mul(float *out, const float *a, const float *b)
 
 static float *current_matrix(void)
 {
+    if (gl2.matrix_mode == GL_TEXTURE) return gl2.texture_matrix[gl2.active_tex_unit];
     return gl2.matrix_mode == GL_PROJECTION ? gl2.projection : gl2.modelview;
 }
 
@@ -168,7 +179,10 @@ static void gl2_init_state(void)
         return;
 
     initialized = 1;
+    gl2.rgb_scale[0] = gl2.rgb_scale[1] = 1;
     gl2.matrix_mode = GL_MODELVIEW;
+    mat_identity(gl2.texture_matrix[0]);
+    mat_identity(gl2.texture_matrix[1]);
     mat_identity(gl2.modelview);
     mat_identity(gl2.projection);
     gl2.color[0] = 1.0f;
@@ -181,6 +195,70 @@ static void gl2_init_state(void)
     gl2.tex_env_mode[1] = GL_MODULATE;
     gl2.alpha_func = GL_ALWAYS;
     gl2.alpha_ref = 0.0f;
+}
+
+/* Program names index the same compatibility shaders across material lifetimes. */
+struct ArbSlot { unsigned char used; enum WebArbProgram kind; };
+static struct ArbSlot *arb_slots;
+static unsigned arb_capacity;
+static GLuint bound_vertex, bound_fragment;
+static int fragment_enabled, arb_error = -1;
+typedef struct {
+    GLuint name;
+    GLint directional, fog, fog_color, view, multiply;
+    GLint probe, probe_colors, probe_matrix, probe_visibility;
+    GLint maps, detail_scale, sun, sun_color;
+    GLint texture_matrix, stage_scale, view_origin;
+    GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
+} CompatProgram;
+static CompatProgram regular_program, sky_program;
+
+static struct {
+    unsigned maps[8];
+    float scale[2], sun[3], color[3], fog[4], fog_color[3];
+} world_material;
+
+static struct {
+    const unsigned char *normals;
+    unsigned stride;
+    float colors[24], visibility, matrix[16];
+} model_probe;
+
+static int multiply_pass;
+
+void webgl2_set_multiply_pass(int mode)
+{
+    multiply_pass = mode;
+}
+
+void webgl2_set_model_probe(const float *colors, float visibility, const float *matrix,
+                            const void *normals, unsigned stride)
+{
+    model_probe.normals = colors ? normals : NULL;
+    if (!model_probe.normals)
+        return;
+    model_probe.stride = stride;
+    model_probe.visibility = visibility;
+    memcpy(model_probe.colors, colors, sizeof(model_probe.colors));
+    memcpy(model_probe.matrix, matrix, sizeof(model_probe.matrix));
+}
+
+void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3], const float color[3], const float fog[4], const float fog_color[3])
+{
+    memcpy(world_material.fog, fog, sizeof(world_material.fog));
+    memcpy(world_material.fog_color, fog_color, sizeof(world_material.fog_color));
+    memcpy(world_material.maps, maps, sizeof(world_material.maps));
+    memcpy(world_material.scale, scale, sizeof(world_material.scale));
+    memcpy(world_material.sun, sun, sizeof(world_material.sun));
+    memcpy(world_material.color, color, sizeof(world_material.color));
+}
+
+void webgl2_glGetIntegerv(GLenum name, GLint *value)
+{
+    if (name == 0x864B)
+        *value = arb_error;
+    else
+        glGetIntegerv(name, value);
 }
 
 static GLuint compile_shader(GLenum type, const char *src)
@@ -200,33 +278,55 @@ static GLuint compile_shader(GLenum type, const char *src)
     return shader;
 }
 
-static void ensure_program(void)
+static CompatProgram *ensure_program(int sky)
 {
     static const char *vs =
         "#version 300 es\n"
         "layout(location=0) in vec3 a_pos;\n"
+        "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; out vec3 v_probe_normal;\n"
         "layout(location=1) in vec4 a_color;\n"
         "layout(location=2) in vec2 a_tex0;\n"
         "layout(location=3) in vec2 a_tex1;\n"
         "uniform mat4 u_mvp;\n"
+        "uniform mat4 u_tex_matrix[2];\n"
+        "uniform mat4 u_view;\n"
+        "uniform vec4 u_fog; out highp float v_visibility;\n"
+        "out highp vec3 v_world;\n"
         "out vec4 v_color;\n"
         "out vec2 v_tex0;\n"
         "out vec2 v_tex1;\n"
         "void main() {\n"
         "  gl_Position = u_mvp * vec4(a_pos, 1.0);\n"
+        "  float dist = length((u_view*vec4(a_pos,1.0)).xyz);\n"
+        "  v_visibility = u_fog.x == 1.0 ? clamp((u_fog.z-dist)/max(u_fog.z-u_fog.y,0.001),0.0,1.0) :\n"
+        "                 u_fog.x == 2.0 ? exp(-dist*u_fog.w) : 1.0;\n"
+        "  v_world = u_probe ? (u_probe_matrix*vec4(a_pos,1.0)).xyz : a_pos;\n"
+        "  v_probe_normal = mat3(u_probe_matrix)*a_normal;\n"
         "  v_color = a_color;\n"
-        "  v_tex0 = a_tex0;\n"
-        "  v_tex1 = a_tex1;\n"
+        "  v_tex0 = (u_tex_matrix[0]*vec4(a_tex0,0.0,1.0)).xy;\n"
+        "  v_tex1 = (u_tex_matrix[1]*vec4(a_tex1,0.0,1.0)).xy;\n"
         "}\n";
     static const char *fs =
         "#version 300 es\n"
-        "precision mediump float;\n"
+        "precision highp float;\n"
+        "in highp float v_visibility;\n"
+        "in highp vec3 v_world;\n"
+        "uniform vec3 u_view_origin, u_sun, u_sun_color;\n"
+        "uniform bvec3 u_maps;\n"
+        "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
+        "uniform int u_multiply;\n"
+        "uniform bool u_directional;\n"
+        "uniform vec3 u_fog_color;\n"
+        "uniform sampler2D u_coeff_g, u_coeff_b, u_visibility, u_weights, u_gloss;\n"
+        "uniform vec2 u_detail_scale;\n"
+        "uniform sampler2D u_normal, u_specular, u_detail;\n"
         "in vec4 v_color;\n"
         "in vec2 v_tex0;\n"
         "in vec2 v_tex1;\n"
         "uniform sampler2D u_tex0;\n"
         "uniform sampler2D u_tex1;\n"
         "uniform int u_use_tex0;\n"
+        "uniform vec2 u_stage_scale;\n"
         "uniform int u_use_tex1;\n"
         "uniform int u_alpha_test;\n"
         "uniform int u_alpha_func;\n"
@@ -242,67 +342,179 @@ static void ensure_program(void)
         "  if (u_alpha_func == 518) return a >= u_alpha_ref;\n"
         "  return true;\n"
         "}\n"
+        "vec3 surfaceNormal(vec3 N,vec2 sampleXY) {\n"
+        "  vec3 dx=dFdx(v_world), dy=dFdy(v_world); vec2 ux=dFdx(v_tex0), uy=dFdy(v_tex0);\n"
+        "  vec3 T=cross(dy,N)*ux.x+cross(N,dx)*uy.x; vec3 B=cross(dy,N)*ux.y+cross(N,dx)*uy.y;\n"
+        "  float inv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec2 slope=sampleXY*2.0-1.0;\n"
+        "  return normalize(N+inv*(T*slope.x+B*slope.y));\n"
+        "}\n"
         "void main() {\n"
         "  vec4 c = v_color;\n"
-        "  if (u_use_tex0 != 0) c *= texture(u_tex0, v_tex0);\n"
-        "  if (u_use_tex1 != 0) c *= texture(u_tex1, v_tex1);\n"
+        "  if (u_use_tex0 != 0) { c *= texture(u_tex0, v_tex0); c.rgb = min(vec3(1), c.rgb*u_stage_scale.x); }\n"
+        "  if (u_use_tex1 != 0) {\n"
+        "    vec4 bake = texture(u_tex1, v_tex1);\n"
+        "    if (u_maps.z) c.rgb += texture(u_detail, v_tex0 * u_detail_scale).rgb - 0.5;\n"
+        "    if (u_directional) {\n"
+        "      vec2 uv = u_maps.x ? texture(u_normal,v_tex0).ag : vec2(0.5);\n"
+        "      vec4 weights = texture(u_weights,uv);\n"
+        "      vec3 indirect = vec3(dot(bake,weights),dot(texture(u_coeff_g,v_tex1),weights),dot(texture(u_coeff_b,v_tex1),weights));\n"
+        "      float visibility = texture(u_visibility,v_tex1).r;\n"
+        "      vec3 N = normalize(cross(dFdx(v_world),dFdy(v_world)));\n"
+        "      vec3 bump = surfaceNormal(N,uv);\n"
+        "      vec3 L = u_sun * inversesqrt(max(dot(u_sun,u_sun),1e-20));\n"
+        "      c.rgb *= indirect + u_sun_color*visibility*max(dot(bump,L),0.0);\n"
+        "      if (u_maps.y) {\n"
+        "        vec4 mask = texture(u_specular,v_tex0);\n"
+        "        vec3 H = normalize(L+normalize(u_view_origin-v_world));\n"
+        "        float highlight = texture(u_gloss,clamp(vec2(mask.a,dot(bump,H)),0.0,1.0)).r;\n"
+        "        c.rgb += mix(0.3,1.0,visibility)*mask.rgb*highlight*u_sun_color;\n"
+        "      }\n"
+        "    } else c.rgb *= bake.rgb*u_stage_scale.y;\n"
+        "  }\n"
+        "  if (u_probe) {\n"
+        "    vec3 n=normalize(v_probe_normal);\n"
+        "    if (u_maps.x) n=surfaceNormal(n,texture(u_normal,v_tex0).ag);\n"
+        "    vec3 d=mat3(0.81649658,-0.40824829,-0.40824829,0.0,0.70710678,-0.70710678,0.57735027,0.57735027,0.57735027)*n;\n"
+        "    vec3 q=smoothstep(vec3(0),vec3(1),0.5+0.5*d/max(max(abs(d.x),abs(d.y)),max(abs(d.z),1e-8)));\n"
+        "    vec4 xy=vec4((1.0-q.x)*(1.0-q.y),q.x*(1.0-q.y),(1.0-q.x)*q.y,q.x*q.y);\n"
+        "    vec4 lo=xy*(1.0-q.z), hi=xy*q.z;\n"
+        "    vec3 indirect=vec3(dot(lo,u_probe_colors[0])+dot(hi,u_probe_colors[1]),dot(lo,u_probe_colors[2])+dot(hi,u_probe_colors[3]),dot(lo,u_probe_colors[4])+dot(hi,u_probe_colors[5]));\n"
+        "    c.rgb *= indirect + u_sun_color*u_probe_visibility*max(dot(n,u_sun),0.0);\n"
+        "    if (u_maps.y) {\n"
+        "      vec4 mask=texture(u_specular,v_tex0); vec3 H=normalize(u_sun+normalize(u_view_origin-v_world));\n"
+        "      vec3 gloss=texture(u_gloss,clamp(vec2(mask.a,dot(n,H)),0.0,1.0)).rgb;\n"
+        "      c.rgb += mix(0.3,1.0,u_probe_visibility)*u_sun_color*mask.rgb*gloss;\n"
+        "    }\n"
+        "  }\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
-        "  fragColor = c;\n"
+        "  if (u_multiply==1) fragColor=vec4(mix(vec3(1.0),c.rgb,v_color.a),1.0);\n"
+        "  else if (u_multiply==2) fragColor=vec4((1.0-c.rgb)*v_color.a*u_fog_color*(1.0-v_visibility),1.0);\n"
+        "  else fragColor = vec4(mix(u_fog_color,c.rgb,v_visibility),c.a);\n"
         "}\n";
+    static const char *sky_vs =
+        "#version 300 es\n"
+        "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; uniform vec3 u_view_origin; out vec3 direction;"
+        "void main(){ direction=a_pos-u_view_origin; gl_Position=u_mvp*vec4(a_pos,1.0); }";
+    static const char *sky_fs =
+        "#version 300 es\nprecision mediump float;\n"
+        "uniform samplerCube u_tex0; in vec3 direction; out vec4 fragColor;"
+        "void main(){ fragColor=vec4(texture(u_tex0,direction).rgb,1.0); }";
+    CompatProgram *program = sky ? &sky_program : &regular_program;
     GLuint vert;
     GLuint frag;
     GLint ok = 0;
 
     gl2_init_state();
-    if (gl2.program)
-        return;
+    if (program->name)
+        return program;
 
-    vert = compile_shader(GL_VERTEX_SHADER, vs);
-    frag = compile_shader(GL_FRAGMENT_SHADER, fs);
-    gl2.program = glCreateProgram();
-    glAttachShader(gl2.program, vert);
-    glAttachShader(gl2.program, frag);
-    glLinkProgram(gl2.program);
-    glGetProgramiv(gl2.program, GL_LINK_STATUS, &ok);
+    vert = compile_shader(GL_VERTEX_SHADER, sky ? sky_vs : vs);
+    frag = compile_shader(GL_FRAGMENT_SHADER, sky ? sky_fs : fs);
+    program->name = glCreateProgram();
+    glAttachShader(program->name, vert);
+    glAttachShader(program->name, frag);
+    glLinkProgram(program->name);
+    glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
+    program->linked = ok;
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.($0 ? "sky" : "surface", !!$1); }, sky, ok);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
-        glGetProgramInfoLog(gl2.program, sizeof(log), &len, log);
+        glGetProgramInfoLog(program->name, sizeof(log), &len, log);
         fprintf(stderr, "webgl2 compat program link failed: %.*s\n", (int)len, log);
     }
     glDeleteShader(vert);
     glDeleteShader(frag);
 
-    gl2.u_mvp = glGetUniformLocation(gl2.program, "u_mvp");
-    gl2.u_use_tex0 = glGetUniformLocation(gl2.program, "u_use_tex0");
-    gl2.u_use_tex1 = glGetUniformLocation(gl2.program, "u_use_tex1");
-    gl2.u_alpha_test = glGetUniformLocation(gl2.program, "u_alpha_test");
-    gl2.u_alpha_func = glGetUniformLocation(gl2.program, "u_alpha_func");
-    gl2.u_alpha_ref = glGetUniformLocation(gl2.program, "u_alpha_ref");
+    program->view = glGetUniformLocation(program->name, "u_view");
+    program->fog = glGetUniformLocation(program->name, "u_fog");
+    program->fog_color = glGetUniformLocation(program->name, "u_fog_color");
+    program->probe = glGetUniformLocation(program->name, "u_probe");
+    program->probe_colors = glGetUniformLocation(program->name, "u_probe_colors[0]");
+    program->probe_matrix = glGetUniformLocation(program->name, "u_probe_matrix");
+    program->probe_visibility = glGetUniformLocation(program->name, "u_probe_visibility");
+    program->multiply = glGetUniformLocation(program->name, "u_multiply");
+    program->directional = glGetUniformLocation(program->name, "u_directional");
+    program->maps = glGetUniformLocation(program->name, "u_maps");
+    program->detail_scale = glGetUniformLocation(program->name, "u_detail_scale");
+    program->sun = glGetUniformLocation(program->name, "u_sun");
+    program->sun_color = glGetUniformLocation(program->name, "u_sun_color");
+    program->view_origin = glGetUniformLocation(program->name, "u_view_origin");
+    program->stage_scale = glGetUniformLocation(program->name, "u_stage_scale");
+    program->texture_matrix = glGetUniformLocation(program->name, "u_tex_matrix[0]");
+    program->mvp = glGetUniformLocation(program->name, "u_mvp");
+    program->tex0 = glGetUniformLocation(program->name, "u_use_tex0");
+    program->tex1 = glGetUniformLocation(program->name, "u_use_tex1");
+    program->alpha_test = glGetUniformLocation(program->name, "u_alpha_test");
+    program->alpha_func = glGetUniformLocation(program->name, "u_alpha_func");
+    program->alpha_ref = glGetUniformLocation(program->name, "u_alpha_ref");
 
-    glGenVertexArrays(1, &gl2.vao);
-    glGenBuffers(1, &gl2.vbo);
-    glGenBuffers(1, &gl2.ibo);
+    if (!gl2.vao) {
+        glGenVertexArrays(1, &gl2.vao);
+        glGenBuffers(1, &gl2.vbo);
+        glGenBuffers(1, &gl2.ibo);
+    }
 
-    glUseProgram(gl2.program);
-    glUniform1i(glGetUniformLocation(gl2.program, "u_tex0"), 0);
-    glUniform1i(glGetUniformLocation(gl2.program, "u_tex1"), 1);
+    glUseProgram(program->name);
+    glUniform1i(glGetUniformLocation(program->name, "u_tex0"), 0);
+    glUniform1i(glGetUniformLocation(program->name, "u_tex1"), 1);
+    glUniform1i(glGetUniformLocation(program->name, "u_normal"), 2);
+    glUniform1i(glGetUniformLocation(program->name, "u_specular"), 3);
+    glUniform1i(glGetUniformLocation(program->name, "u_detail"), 4);
+    const char *lookup[] = {"u_coeff_g","u_coeff_b","u_visibility","u_weights","u_gloss"};
+    for (int i = 0; i < 5; ++i) glUniform1i(glGetUniformLocation(program->name, lookup[i]), 5+i);
+    return program;
 }
 
 static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int use_tex0, int use_tex1)
 {
     float mvp[16];
 
-    ensure_program();
+    int sky = gl2.cube_enabled[0] || (fragment_enabled && bound_fragment && arb_slots[bound_fragment].kind == WEB_ARB_SKY_FRAGMENT);
+    CompatProgram *program = ensure_program(sky);
 
     mat_mul(mvp, gl2.projection, gl2.modelview);
-    glUseProgram(gl2.program);
-    glUniformMatrix4fv(gl2.u_mvp, 1, GL_FALSE, mvp);
-    glUniform1i(gl2.u_use_tex0, use_tex0);
-    glUniform1i(gl2.u_use_tex1, use_tex1);
-    glUniform1i(gl2.u_alpha_test, gl2.alpha_test);
-    glUniform1i(gl2.u_alpha_func, gl2.alpha_func);
-    glUniform1f(gl2.u_alpha_ref, gl2.alpha_ref);
+    glUseProgram(program->name);
+    glUniformMatrix4fv(program->texture_matrix, 2, GL_FALSE, gl2.texture_matrix[0]);
+    glUniformMatrix4fv(program->mvp, 1, GL_FALSE, mvp);
+    /* The compatibility shader consumes the sampler stages that the D3D
+     * material actually bound. Some model techniques share the same ARB
+     * approximation while sourcing their color from different stages. */
+    if (!sky) {
+        const unsigned *maps = world_material.maps;
+        int lit = use_tex1 || model_probe.normals != NULL;
+        glUniform3i(program->maps, lit && maps[0], lit && maps[1] && maps[7], use_tex1 && maps[2]);
+        glUniform1i(program->multiply, multiply_pass);
+        glUniform1i(program->directional, use_tex1 && maps[3] && maps[4] && maps[5] && maps[6]);
+        glUniformMatrix4fv(program->view, 1, GL_FALSE, gl2.modelview);
+        glUniform4fv(program->fog, 1, world_material.fog);
+        glUniform3fv(program->fog_color, 1, world_material.fog_color);
+        glUniform1i(program->probe, model_probe.normals != NULL);
+        if (model_probe.normals) {
+            glUniform4fv(program->probe_colors, 6, model_probe.colors);
+            glUniformMatrix4fv(program->probe_matrix, 1, GL_FALSE, model_probe.matrix);
+            glUniform1f(program->probe_visibility, model_probe.visibility);
+        }
+        if (model_probe.normals || use_tex1) {
+            glUniform3fv(program->sun, 1, world_material.sun);
+            glUniform3fv(program->sun_color, 1, world_material.color);
+        }
+        if (lit) {
+            for (int i = 0; i < 8; ++i) {
+                glActiveTexture(GL_TEXTURE2 + i);
+                glBindTexture(GL_TEXTURE_2D, maps[i]);
+            }
+            glActiveTexture(GL_TEXTURE0);
+            glUniform2fv(program->detail_scale, 1, world_material.scale);
+        }
+    }
+    glUniform3fv(program->view_origin, 1, gl2.view_origin);
+    glUniform2f(program->stage_scale, (float)gl2.rgb_scale[0], (float)gl2.rgb_scale[1]);
+    glUniform1i(program->tex0, use_tex0);
+    glUniform1i(program->tex1, use_tex1);
+    glUniform1i(program->alpha_test, gl2.alpha_test);
+    glUniform1i(program->alpha_func, gl2.alpha_func);
+    glUniform1f(program->alpha_ref, gl2.alpha_ref);
 
     glBindVertexArray(gl2.vao);
     glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
@@ -312,6 +524,12 @@ static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int us
     glEnableVertexAttribArray(1);
     glEnableVertexAttribArray(2);
     glEnableVertexAttribArray(3);
+    if (model_probe.normals) {
+        glEnableVertexAttribArray(4);
+        glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, normal));
+    } else {
+        glDisableVertexAttribArray(4);
+    }
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, xyz));
     glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, color));
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, tex0));
@@ -371,6 +589,8 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
 {
     int i;
 
+    if (model_probe.normals)
+        memcpy(dst->normal, model_probe.normals + index * model_probe.stride, sizeof(dst->normal));
     dst->xyz[0] = 0.0f;
     dst->xyz[1] = 0.0f;
     dst->xyz[2] = 0.0f;
@@ -537,8 +757,8 @@ static GLenum webgl_draw_mode(GLenum mode)
 
 WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned int type, const void *indices)
 {
-    WebGL2Vertex *verts;
-    void *index_copy;
+    static WebGL2Vertex *verts;
+    static size_t capacity;
     uint32_t *legacy_indices;
     unsigned int max_index = 0;
     int i;
@@ -560,34 +780,33 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     if (max_index > 1048576)
         return;
 
-    verts = (WebGL2Vertex *)malloc((max_index + 1) * sizeof(WebGL2Vertex));
-    legacy_indices = build_legacy_triangle_indices(mode, 0, count, type, indices, &legacy_count);
-    index_copy = legacy_indices ? (void *)legacy_indices : malloc((size_t)count * index_type_size(type));
-    if (!verts || !index_copy) {
-        free(verts);
-        free(index_copy);
-        return;
+    size_t needed = (size_t)max_index + 1;
+    if (needed > capacity) {
+        size_t next = capacity ? capacity * 2 : 256;
+        if (next < needed) next = needed;
+        WebGL2Vertex *storage = realloc(verts, next * sizeof(*verts));
+        if (!storage) return;
+        verts = storage;
+        capacity = next;
     }
-
+    legacy_indices = build_legacy_triangle_indices(mode, 0, count, type, indices, &legacy_count);
+    if ((mode == GL_QUADS || mode == GL_QUAD_STRIP) && !legacy_indices) return;
     for (i = 0; i <= (int)max_index; i++)
         fill_vertex_from_arrays(&verts[i], (unsigned int)i);
-    if (!legacy_indices)
-        memcpy(index_copy, indices, (size_t)count * index_type_size(type));
 
     use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
     use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
     bind_compat_arrays(verts, (int)max_index + 1, use_tex0, use_tex1);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
     if (legacy_indices) {
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), index_copy, GL_STREAM_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
         glDrawElements(webgl_draw_mode(mode), legacy_count, GL_UNSIGNED_INT, 0);
     } else {
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(count * index_type_size(type)), index_copy, GL_STREAM_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(count * index_type_size(type)), indices, GL_STREAM_DRAW);
         glDrawElements(webgl_draw_mode(mode), count, type, 0);
     }
 
-    free(verts);
-    free(index_copy);
+    free(legacy_indices);
 }
 
 WEBGL2_WEAK void webgl2_glDrawArrays(unsigned int mode, int first, int count)
@@ -637,7 +856,10 @@ WEBGL2_WEAK void webgl2_glDrawRangeElements(unsigned int mode, unsigned int star
 
 WEBGL2_WEAK void webgl2_glEnable(unsigned int cap)
 {
+    if (cap == 0x8804) { fragment_enabled = 1; return; }
+    if (cap == 0x8620) return;
     gl2_init_state();
+    if (cap == GL_TEXTURE_CUBE_MAP) { gl2.cube_enabled[gl2.active_tex_unit] = 1; return; }
     if (cap == GL_TEXTURE_2D) {
         gl2.texture_2d_enabled[gl2.active_tex_unit] = 1;
         return;
@@ -653,7 +875,10 @@ WEBGL2_WEAK void webgl2_glEnable(unsigned int cap)
 
 WEBGL2_WEAK void webgl2_glDisable(unsigned int cap)
 {
+    if (cap == 0x8804) { fragment_enabled = 0; return; }
+    if (cap == 0x8620) return;
     gl2_init_state();
+    if (cap == GL_TEXTURE_CUBE_MAP) { gl2.cube_enabled[gl2.active_tex_unit] = 0; return; }
     if (cap == GL_TEXTURE_2D) {
         gl2.texture_2d_enabled[gl2.active_tex_unit] = 0;
         return;
@@ -823,7 +1048,7 @@ WEBGL2_WEAK void glTexCoord2f(float s, float t)
 WEBGL2_WEAK void glMatrixMode(unsigned int mode)
 {
     gl2_init_state();
-    if (mode == GL_MODELVIEW || mode == GL_PROJECTION)
+    if (mode == GL_MODELVIEW || mode == GL_PROJECTION || mode == GL_TEXTURE)
         gl2.matrix_mode = mode;
 }
 
@@ -843,6 +1068,12 @@ WEBGL2_WEAK void glLoadMatrixf(const float *m)
 WEBGL2_WEAK void glPushMatrix(void)
 {
     gl2_init_state();
+    if (gl2.matrix_mode == GL_TEXTURE) {
+        int unit = gl2.active_tex_unit;
+        if (gl2.texture_depth[unit] < 32)
+            memcpy(gl2.texture_stack[unit][gl2.texture_depth[unit]++], gl2.texture_matrix[unit], sizeof(gl2.texture_matrix[unit]));
+        return;
+    }
     if (gl2.matrix_mode == GL_PROJECTION) {
         if (gl2.projection_depth < 32)
             memcpy(gl2.projection_stack[gl2.projection_depth++], gl2.projection, sizeof(gl2.projection));
@@ -855,6 +1086,12 @@ WEBGL2_WEAK void glPushMatrix(void)
 WEBGL2_WEAK void glPopMatrix(void)
 {
     gl2_init_state();
+    if (gl2.matrix_mode == GL_TEXTURE) {
+        int unit = gl2.active_tex_unit;
+        if (gl2.texture_depth[unit] > 0)
+            memcpy(gl2.texture_matrix[unit], gl2.texture_stack[unit][--gl2.texture_depth[unit]], sizeof(gl2.texture_matrix[unit]));
+        return;
+    }
     if (gl2.matrix_mode == GL_PROJECTION) {
         if (gl2.projection_depth > 0)
             memcpy(gl2.projection, gl2.projection_stack[--gl2.projection_depth], sizeof(gl2.projection));
@@ -906,6 +1143,8 @@ WEBGL2_WEAK void glAlphaFunc(unsigned int func, float ref)
 WEBGL2_WEAK void glTexEnvi(unsigned int target, unsigned int pname, int param)
 {
     gl2_init_state();
+    if (target == GL_TEXTURE_ENV && pname == 0x8573 /* GL_RGB_SCALE */)
+        gl2.rgb_scale[gl2.active_tex_unit] = param;
     if (target == GL_TEXTURE_ENV && pname == GL_TEXTURE_ENV_MODE)
         gl2.tex_env_mode[gl2.active_tex_unit] = param;
 }
@@ -951,12 +1190,25 @@ WEBGL2_WEAK int glBindVertexArrayAPPLE(unsigned int array) { glBindVertexArray(a
 WEBGL2_WEAK int glGenVertexArraysAPPLE(int n, unsigned int *arrays) { glGenVertexArrays(n, arrays); return 0; }
 WEBGL2_WEAK int glDeleteVertexArraysAPPLE(int n, const unsigned int *arrays) { glDeleteVertexArrays(n, arrays); return 0; }
 
-WEBGL2_WEAK void glBindProgramARB(unsigned int target, unsigned int program) { (void)target; (void)program; }
+WEBGL2_WEAK void glBindProgramARB(unsigned int target, unsigned int program) {
+    if (program && (program >= arb_capacity || !arb_slots[program].used)) return;
+    if (target == 0x8620) bound_vertex = program;
+    if (target == 0x8804) bound_fragment = program;
+}
 WEBGL2_WEAK int glColorMaterial(unsigned int face, unsigned int mode) { (void)face; (void)mode; return 0; }
 WEBGL2_WEAK int glCombinerParameterfvNV(unsigned int pname, const float *params) { (void)pname; (void)params; return 0; }
 WEBGL2_WEAK int glCombinerStageParameterfvNV(unsigned int stage, unsigned int pname, const float *params) { (void)stage; (void)pname; (void)params; return 0; }
 WEBGL2_WEAK int glDeleteFencesAPPLE(int n, const unsigned int *fences) { (void)n; (void)fences; return 0; }
-WEBGL2_WEAK int glDeleteProgramsARB(int n, const unsigned int *programs) { (void)n; (void)programs; return 0; }
+WEBGL2_WEAK int glDeleteProgramsARB(int n, const unsigned int *programs) {
+    for (int i = 0; i < n; ++i) {
+        GLuint id = programs[i];
+        if (!id || id >= arb_capacity) continue;
+        arb_slots[id] = (struct ArbSlot){0};
+        if (bound_vertex == id) bound_vertex = 0;
+        if (bound_fragment == id) bound_fragment = 0;
+    }
+    return 0;
+}
 WEBGL2_WEAK int glDrawBuffer(unsigned int mode) { (void)mode; return 0; }
 WEBGL2_WEAK int glFinishFenceAPPLE(unsigned int fence) { (void)fence; return 0; }
 WEBGL2_WEAK int glFlushVertexArrayRangeAPPLE(int length, const void *pointer) { (void)length; (void)pointer; return 0; }
@@ -974,19 +1226,26 @@ WEBGL2_WEAK int glGenFencesAPPLE(int n, unsigned int *fences)
 }
 WEBGL2_WEAK int glGenProgramsARB(int n, unsigned int *programs)
 {
-    int i;
-    if (programs) {
-        for (i = 0; i < n; i++)
-            programs[i] = (unsigned int)(i + 1);
+    unsigned id = 1;
+    for (int i = 0; i < n; ++i) {
+        while (id < arb_capacity && arb_slots[id].used) ++id;
+        if (id >= arb_capacity) {
+            unsigned next = arb_capacity ? arb_capacity * 2 : 128;
+            struct ArbSlot *slots = realloc(arb_slots, next * sizeof(*slots));
+            if (!slots) { memset(programs + i, 0, (n - i) * sizeof(*programs)); break; }
+            memset(slots + arb_capacity, 0, (next - arb_capacity) * sizeof(*slots));
+            arb_slots = slots;
+            arb_capacity = next;
+        }
+        arb_slots[id].used = 1;
+        programs[i] = id++;
     }
     return 0;
 }
 WEBGL2_WEAK int glGetProgramivARB(unsigned int target, unsigned int pname, int *params)
 {
-    (void)target;
-    (void)pname;
-    if (params)
-        *params = 1;
+    if (pname == 0x8677) *params = target == 0x8620 ? bound_vertex : bound_fragment;
+    else *params = 0;
     return 0;
 }
 WEBGL2_WEAK int glLightModelfv(unsigned int pname, const float *params) { (void)pname; (void)params; return 0; }
@@ -1001,7 +1260,16 @@ WEBGL2_WEAK int glPolygonMode(unsigned int face, unsigned int mode) { (void)face
 WEBGL2_WEAK int glPopAttrib(void) { return 0; }
 WEBGL2_WEAK int glPopClientAttrib(void) { return 0; }
 WEBGL2_WEAK void glProgramEnvParameter4fvARB(unsigned int target, unsigned int index, const float *params) { (void)target; (void)index; (void)params; }
-WEBGL2_WEAK int glProgramStringARB(unsigned int target, unsigned int format, int len, const void *string) { (void)target; (void)format; (void)len; (void)string; return 0; }
+WEBGL2_WEAK int glProgramStringARB(unsigned int target, unsigned int format, int len, const void *string) {
+    GLuint id = target == 0x8620 ? bound_vertex : bound_fragment;
+    arb_error = 0;
+    if (!id || format != 0x8875 || !string || len <= 0) return 0;
+    enum WebArbProgram kind = web_arb_identify(target, string, len);
+    CompatProgram *program = ensure_program(kind == WEB_ARB_SKY_VERTEX || kind == WEB_ARB_SKY_FRAGMENT);
+    arb_slots[id].kind = kind;
+    if (kind && program->linked) arb_error = -1;
+    return 0;
+}
 WEBGL2_WEAK int glPushAttrib(unsigned int mask) { (void)mask; return 0; }
 WEBGL2_WEAK int glPushClientAttrib(unsigned int mask) { (void)mask; return 0; }
 WEBGL2_WEAK int glSetFenceAPPLE(unsigned int fence) { (void)fence; return 0; }

@@ -30,17 +30,9 @@ static int warnCount_00c85b08;
 static int warnCount_00c85b0c;
 static int warnCount_00c85b10;
 extern void *Hunk_AllocInternal(int size);
-extern void DB_EnumXAssets(int type, void (*func)(XAssetHeader, void *), void *data, qboolean overrides);
-#if defined(COD2_X64)
-extern int XModelBad(const XModel *);
-#else
-extern int XModelBad(union XAssetHeader header);
-#endif
-#if defined(COD2_X64)
-extern void XModelUnoptimize(XModel *);
-#else
-extern void XModelUnoptimize(union XAssetHeader header);
-#endif
+extern void DB_EnumXAssets(int type, XAssetEnum func, void *data, int includeOverride);
+extern int XModelBad(const XModel *model);
+extern void XModelUnoptimize(XModel *model);
 extern void XModelOptimize(XModel *xmodel);
 extern float Vec3Distance(const void *a, const void *b);
 extern int DObjGetLodForDist(const DObj *obj, int modelIndex, float dist);
@@ -138,11 +130,11 @@ qboolean R_GetIgnorePrecacheErrors(void);
 void R_UnlockSkinnedCache(void);
 struct DObj_s *R_GetGfxEntityDObj(GfxSceneEntity *sceneEnt, GfxEntity *ent);
 void R_DObjReplaceMaterial(struct DObj_s *obj, int lod, int surfaceIndex, MaterialHandle material);
-static void R_ReleaseModel(union XAssetHeader header, void *data);
+static void R_ReleaseModel(void *asset, void *data);
 void R_OptimizeAllModels(void);
 void R_ReleaseAllModels(void);
 void *Model_Alloc(int size);
-static void R_OptimizeModel(XAssetHeader header, void *data);
+static void R_OptimizeModel(void *asset, void *data);
 void R_GetRigidTransform(const DObjSkelMat *bone, const vec_t *origin, vec3_t *axis, float scale, vec3_t *boneAxis);
 void R_ModelBounds(GfxBrushModel *bmodel, vec_t *mins, vec_t *maxs);
 void R_LockSkinnedCache(GfxLockType lockType);
@@ -260,21 +252,11 @@ void R_DObjReplaceMaterial(struct DObj_s *obj, int lod, int surfaceIndex, Materi
     ((MaterialHandle **)skins)[lodVal][subMatIndex] = material;
 }
 
-static void R_ReleaseModel(union XAssetHeader header, void *data)
+static void R_ReleaseModel(void *asset, void *data)
 {
-
-#if defined(COD2_X64)
-    if (XModelBad(header.model))
-#else
-    if (XModelBad(header))
-#endif
-        return;
-
-#if defined(COD2_X64)
-    XModelUnoptimize(header.model);
-#else
-    XModelUnoptimize(header);
-#endif
+    XModel *model = asset;
+    if (!XModelBad(model))
+        XModelUnoptimize(model);
 }
 
 void R_OptimizeAllModels(void)
@@ -295,16 +277,11 @@ void *Model_Alloc(int size)
     return Hunk_AllocInternal(size);
 }
 
-static void R_OptimizeModel(XAssetHeader header, void *data)
+static void R_OptimizeModel(void *asset, void *data)
 {
-
-#if defined(COD2_X64)
-    if (XModelBad(header.model))
-#else
-    if (XModelBad(header))
-#endif
-        return;
-    XModelOptimize(header.model);
+    XModel *model = asset;
+    if (!XModelBad(model))
+        XModelOptimize(model);
 }
 
 void R_GetRigidTransform(const DObjSkelMat *bone, const vec_t *origin, vec3_t *axis, float scale, vec3_t *boneAxis)
@@ -1147,7 +1124,7 @@ static int R_PreSkinStaticSurface(GfxSceneEntity *sceneEnt, GfxEntity *ent, int 
         void *xsurfMat = (void *)xsurf;
         if (XSurfaceGetBoneOffset((const XSurface *)xsurfMat) != -1) { /* was (int)(intptr_t) -> truncated */
             int isDx7 = (r_rendererInUse->current.integer == 2);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (isDx7) {
 #else
             if (!isDx7) {
@@ -1339,11 +1316,7 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
 #endif
 
 
-#if defined(COD2_X64)
     if (XModelBad(model)) {
-#else
-    if (XModelBad(*(union XAssetHeader *)&model)) {
-#endif
         if (developer->current.integer) {
             void *defaultObj = rgg->modelDObj;
             DObjSetModel((struct DObj_s *)defaultObj, model);

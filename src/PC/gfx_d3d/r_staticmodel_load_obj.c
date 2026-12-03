@@ -92,10 +92,15 @@ void R_PrepareStaticModelLightingCache(GfxWorld *world, int smodelCount)
 {
     int rendererType = r_rendererInUse->current.integer;
 
-    if (rendererType == 2) {
+    /* WebGL shades cached model vertices using the same eight probe corners. */
+#ifndef __EMSCRIPTEN__
+    if (rendererType == 2)
+#endif
+    {
         world->smodelLightingColorTable = (vec4_t(*)[6])ri.Hunk_AllocInternal(smodelCount * 3 * 32);
         world->smodelLightingSunVisTable = (float *)ri.Hunk_AllocInternal(smodelCount * 4);
-    } else {
+    }
+    if (rendererType != 2) {
         int width;
         int size;
 
@@ -540,11 +545,15 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
     float fbase;
     int z, y, x, c;
 
-    if (r_rendererInUse->current.integer == 2) {
+#ifndef __EMSCRIPTEN__
+    if (r_rendererInUse->current.integer == 2)
+#endif
+    {
         memcpy(world->smodelLightingColorTable + idx, colorForDir, 96);
         world->smodelLightingSunVisTable[idx] = sunVisibility;
-        return;
     }
+    if (r_rendererInUse->current.integer == 2)
+        return;
 
     x0 = 2 * (idx % ((int *)&smodelLoadGlob)[0]);
     y0 = 2 * (idx / ((int *)&smodelLoadGlob)[0]);

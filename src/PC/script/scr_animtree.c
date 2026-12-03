@@ -87,7 +87,7 @@ extern void XAnimPrecache(const char *name, Alloc_t Alloc);
 #endif
 extern void XAnimCreate(struct XAnim_s *anims, unsigned int animIndex, const char *name);
 extern void XAnimSetupSyncNodes(XAnim *anims);
-extern byte *Scr_AddSourceBuffer(const char *filename, const char *extFilename, byte *oldFilename, int flag);
+extern char *Scr_AddSourceBuffer(const char *filename, const char *extFilename, const char *codePos, unsigned char archive);
 extern void Com_BeginParseSession(const char *name);
 extern void Com_EndParseSession(void);
 extern const char *Com_Parse(const char **buf);

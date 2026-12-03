@@ -55,9 +55,13 @@ extern r_global_permanent_t rgp;
 
 extern unsigned char *r_sunFlareState;
 
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *dvarName, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterVec3(const char *dvarName, float x, float y, float z, float min, float max, int flags);
+#endif
 extern MaterialHandle Material_RegisterHandle(const char *name, int lightmapIndex, int imageTrack);
 extern void R_LoadSunThroughDvars(const char *sunName, sunflare_t *sun);
 extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up);

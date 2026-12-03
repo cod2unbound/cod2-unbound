@@ -1,5 +1,9 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #include "r_cod2x_xray.h"
 #include "imports.h"
 #include "r_cod2x_film.h"
@@ -747,6 +751,7 @@ void R_InitBackendData(void)
 #endif
     data->frameCount = ++rg.frameCountInternal;
 
+
     R_UnlockSkinnedCache();
 
     dx = (DxGlobals *)imp_dx;
@@ -798,6 +803,13 @@ static void R_EndFrame_impl(void)
     }
 #endif
     data->frameCount = ++rg.frameCountInternal;
+#ifdef __EMSCRIPTEN__
+    static int measure = -1;
+    if (measure < 0)
+        measure = MAIN_THREAD_EM_ASM_INT({ return typeof Module['renderFrame'] === 'function'; });
+    if (measure)
+        MAIN_THREAD_EM_ASM({ Module['renderFrame'](); });
+#endif
 
     R_UnlockSkinnedCache();
     dx = (DxGlobals *)imp_dx;

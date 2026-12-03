@@ -146,12 +146,18 @@ extern char *Com_Parse(const char **data_p);
 extern void ReplaceStringInternal(const char **dest, const char *src);
 extern char *CopyStringInternal(const char *in);
 extern void SV_SendServerCommand(client_t *client, svscmd_type type, const char *fmt, ...);
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern dvar_t *Dvar_RegisterString(const char *dvarName, const char *defaultValue, int flags);
 extern dvar_t *Dvar_RegisterInt(const char *dvarName, int defaultValue, int min, int max, int flags);
 extern dvar_t *Dvar_RegisterBool(const char *dvarName, qboolean defaultValue, int flags);
 extern dvar_t *Dvar_RegisterFloat(const char *dvarName, float defaultValue, float min, float max, int flags);
+#endif
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
+#ifndef __EMSCRIPTEN__
 extern void Dvar_SetBool(dvar_t *dvar, int value);
+#endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern void Dvar_SetStringByName(const char *dvarName, const char *value);
 extern void Dvar_ClearModified(const dvar_t *dvar);

@@ -166,7 +166,7 @@ Bool Tail_Update(const Tail *_this);
 Bool Line_Update(const Line *_this);
 Bool Cloud_Update(const Cloud *_this);
 Bool OrientedParticle_Update(const OrientedParticle *_this);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 Bool Particle_Update(const Particle *_this);
 #else
 Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud *_this_2);
@@ -290,7 +290,7 @@ void FxBoltFrame_Release(const FxBoltFrame *_this)
 #endif
 }
 
-extern int FX_GetBoneOrientation(int *boltInfo, orientation_t *orient);
+extern Bool FX_GetBoneOrientation(const FxBoltInfo *boltInfo, orientation_t *orient);
 const orientation_t *FxBoltFrame_GetOrientation(const FxBoltFrame *_this)
 {
     byte *p = (byte *)_this;
@@ -309,7 +309,7 @@ const orientation_t *FxBoltFrame_GetOrientation(const FxBoltFrame *_this)
 
         (((FxBoltFrame *)(p))->cachedServerTime) = serverTime;
 
-        if (!FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(p))->mBolt)), orient)) {
+        if (!FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(p))->mBolt)), orient)) {
 
             (((FxBoltFrame *)(p))->mBolt.dobjHandle) = -1;
             (((FxBoltFrame *)(p))->mBolt.boneIndex) = -1;
@@ -1734,7 +1734,7 @@ Bool Light_Update(const Light *_this)
         int clTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
         if ((((FxBoltFrame *)(boltFrame))->cachedServerTime) != clTime) {
             (((FxBoltFrame *)(boltFrame))->cachedServerTime) = clTime;
-            if (!FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
+            if (!FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
                 (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                 (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;
                 return 0;
@@ -2141,7 +2141,7 @@ void Particle_GetTotalVelocityAtTime0(const Particle *_this, vec_t *outVector)
         int curTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
         if (curTime != (((FxBoltFrame *)(boltFrame))->cachedServerTime)) {
             (((FxBoltFrame *)(boltFrame))->cachedServerTime) = curTime;
-            Bool ok = FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)));
+            Bool ok = FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)));
             if (!ok) {
                 (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                 (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;
@@ -2414,7 +2414,7 @@ Bool Emitter_Update(const Emitter *_this)
             int clTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
             if ((((FxBoltFrame *)(boltFrame))->cachedServerTime) != clTime) {
                 (((FxBoltFrame *)(boltFrame))->cachedServerTime) = clTime;
-                if (!FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
+                if (!FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
                     (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                     (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;
                 }
@@ -2548,7 +2548,7 @@ Bool Cylinder_Update(const Cylinder *_this)
             int clTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
             if ((((FxBoltFrame *)(boltFrame))->cachedServerTime) != clTime) {
                 (((FxBoltFrame *)(boltFrame))->cachedServerTime) = clTime;
-                if (!FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
+                if (!FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
                     (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                     (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;
                 }
@@ -2709,7 +2709,7 @@ Bool Tail_Update(const Tail *_this)
             int clTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
             if ((((FxBoltFrame *)(boltFrame))->cachedServerTime) != clTime) {
                 (((FxBoltFrame *)(boltFrame))->cachedServerTime) = clTime;
-                if (!FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
+                if (!FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
                     (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                     (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;
                 }
@@ -2825,7 +2825,7 @@ Bool Line_Update(const Line *_this)
             int clTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
             if ((((FxBoltFrame *)(boltFrame))->cachedServerTime) != clTime) {
                 (((FxBoltFrame *)(boltFrame))->cachedServerTime) = clTime;
-                if (!FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
+                if (!FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
                     (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                     (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;
                 }
@@ -2957,7 +2957,7 @@ Bool Cloud_Update(const Cloud *_this)
             int clTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
             if ((((FxBoltFrame *)(boltFrame))->cachedServerTime) != clTime) {
                 (((FxBoltFrame *)(boltFrame))->cachedServerTime) = clTime;
-                if (!FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
+                if (!FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
                     (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                     (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;
                 }
@@ -3163,7 +3163,7 @@ Bool OrientedParticle_Update(const OrientedParticle *_this)
             int clTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
             if ((((FxBoltFrame *)(boltFrame))->cachedServerTime) != clTime) {
                 (((FxBoltFrame *)(boltFrame))->cachedServerTime) = clTime;
-                if (!FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
+                if (!FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)))) {
                     (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                     (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;
                 }
@@ -3238,13 +3238,13 @@ Bool OrientedParticle_Update(const OrientedParticle *_this)
 }
 
 extern void OrientationPosToWorldPos(const orientation_t *or_, const vec_t *pos, vec_t *out);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 Bool Particle_Update(const Particle *_this)
 #else
 Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud *_this_2)
 #endif
 {
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
 #if defined(COD2_X64)
     /* Mac Cloud::Cloud() has only the implicit this argument. */
 #else
@@ -3281,7 +3281,7 @@ Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud
             int clTime = (*(clientActive_t **)imp_cl)->skelTimeStamp;
             if (cachedTime != clTime) {
                 (((FxBoltFrame *)(boltFrame))->cachedServerTime) = clTime;
-                Bool ok = FX_GetBoneOrientation( (int *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)));
+                Bool ok = FX_GetBoneOrientation( (const FxBoltInfo *)(((void *)&((FxBoltFrame *)(boltFrame))->mBolt)), (orientation_t *)(((void *)&((FxBoltFrame *)(boltFrame))->orientation)));
                 if (!ok) {
                     (((FxBoltFrame *)(boltFrame))->mBolt.dobjHandle) = -1;
                     (((FxBoltFrame *)(boltFrame))->mBolt.boneIndex) = -1;

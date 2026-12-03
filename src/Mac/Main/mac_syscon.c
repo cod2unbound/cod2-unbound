@@ -138,7 +138,13 @@ void Sys_ShowConsole(int visLevel, qboolean quitOnClose)
     }
 }
 
-#if defined(COD2_X64)
+#if defined(__EMSCRIPTEN__)
+char *Sys_ConsoleInput(void)
+{
+    /* Browser console input arrives through SDL, without a terminal. */
+    return NULL;
+}
+#elif defined(COD2_X64)
 char *Sys_ConsoleInput(void)
 {
     fd_set fds;

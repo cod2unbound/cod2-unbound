@@ -1,0 +1,95 @@
+# Testing multiplayer in a browser
+
+Serve the Emscripten output directory on localhost. The launcher, JavaScript,
+Wasm, stylesheet and map image must come from the same build. Choose a licensed
+installation containing the multiplayer IWD archives.
+
+Browsers connect through a WebSocket relay. Each connection owns a UDP socket
+connected to the dedicated server selected by the operator. Install the Python
+`websockets` package (tested with 17.4) in a virtual environment. For a local
+server listening on UDP port 28979 and a client served on port 18743, run
+
+```sh
+python tools/web/game_relay.py --server 127.0.0.1 --port 28979 --listen 18745 --origin http://127.0.0.1:18743
+```
+
+Open [the multiplayer launcher](http://127.0.0.1:18743/cod2.html?relay=ws://127.0.0.1:18745/game).
+Enter the multiplayer key in the launcher. It is held in memory for the session.
+The game uses its normal key validation and server connection protocol. A remote
+HTTPS deployment needs a same-host WSS endpoint forwarding to the relay.
+
+For a provisioned host the player can press **Play multiplayer** on the first
+visit. Run this with Python 3.11 or newer, using an installation whose archives
+you are authorized to serve. For example, on the loopback test host:
+
+```sh
+python3 tools/web/provision_host.py "/Users/stix/Games/CoD2" build/web/release --relay ws://127.0.0.1:18745/game
+```
+
+Serve the resulting directory over HTTPS or loopback HTTP. Open `cod2.html`
+on the origin allowed by the relay. The provisioner writes a manifest and
+content-addressed copies of stock IWDs under `game-data/`. Original filenames
+and contents are restored in the game's filesystem for stock pure checks.
+Use the same command after an archive update. Clients verify new downloads by
+SHA-256 before caching. The game still asks for the player's multiplayer key.
+
+
+The stock release and the CoD2x protocol build use separate output directories.
+With an activated Emscripten SDK, build each from the repository root:
+
+```sh
+emcmake cmake -S . -B build/web/release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/web/release --parallel
+emcmake cmake -S . -B build/web/cod2x-release -DCMAKE_BUILD_TYPE=Release -DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1
+cmake --build build/web/cod2x-release --parallel
+```
+
+Open the host root to play. Add `?perf` to display submitted FPS and p95
+frame time. Stock 1.3 gameplay has been verified on a local native server.
+The CoD2x build supports native identity on loopback with the helper below.
+
+### Local CoD2x multiplayer on macOS
+
+For a browser running on the player’s Mac, compile the identity helper against
+the same implementation as the native client. Configure the
+CoD2x site's asset manifest to use this relay when provisioning the site.
+
+```sh
+clang -O2 -DCOD2_CODX=1 -DCOD2_X64=1 tools/web/local_cod2x_identity.c src/PC/qcommon/cod2x_identity.c -framework CoreFoundation -framework IOKit -o build/web/local-cod2x-identity
+python3 tools/web/game_relay.py --server 127.0.0.1 --port 28980 --listen 18749 --origin http://127.0.0.1:18747 --local-cod2x-identity build/web/local-cod2x-identity
+```
+
+The relay negotiates a local CoD2x WebSocket subprotocol with the CoD2x client.
+It transmits the native identity digest in memory before forwarding game
+datagrams. Keep the launcher origin and relay listener on loopback. The relay
+uses the one dedicated server supplied with `--server` and `--port`. For a LAN
+or internet match, use that server’s address there. Every player runs their
+own helper and relay. The verified match used the server on this Mac.
+
+### Compare the browser with a native Mac replay
+
+Use the same multiplayer demo and camera configuration for both clients.
+Start Chrome with remote debugging on loopback using a dedicated test profile.
+The capture tool opens a fresh tab, waits for the selected renderer and the
+timedemo to finish, and saves each named camera frame as a 1920 × 1080 PNG.
+Pass the test profile's DevTools port and the Mac multiplayer preferences file.
+
+```sh
+node tools/web/compare_replay.mjs --site http://127.0.0.1:18747/ --port 9222 \
+  --renderer dx9 --demo /path/to/vis_toujane.dm_1 --config /path/to/play.cfg \
+  --preferences "$HOME/.cod2/preferences" --output /tmp/browser-toujane-dx9
+```
+
+Repeat with `--renderer dx7` and a separate output directory. In ImageMagick,
+the following reports the full-frame mean absolute RGB error on a 0–255 scale.
+
+```sh
+magick native/toujane_gun.tga /tmp/browser-toujane-dx9/toujane_gun.png \
+  -compose difference -composite -format '%[fx:255*mean]\n' info:
+```
+
+For the upstream Linux CoD2x 1.4.6.8 server, pass its
+`iw_CoD2x_01.iwd` to `provision_host.py --cod2x-iwd` when provisioning the
+CoD2x launcher. The server extracts this file from its own release. Keep its
+original name and bytes so the browser uses the same menus and radar assets
+as the server. The renderer selector applies to stock and CoD2x alike.

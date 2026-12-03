@@ -1186,7 +1186,7 @@ void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
         }
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (i < 0) {
         Window_RemoveDynamicFlags((itemDef_t *)menu, 6);
         return;
@@ -1230,7 +1230,7 @@ void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
 
 void Menus_CloseAll(displayContextDef_t *dc)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     for (int i = 0; i < dc->menuCount; ++i)
         Menus_Close(dc, dc->Menus[i]);
 #else

@@ -84,7 +84,7 @@ extern const MtlStateMapBitGroup s_stateMapDstFogBitGroup[];
 extern const MtlStateMapBitGroup s_stateMapDstPolygonOffsetBitGroup[];
 extern const MtlStateMapBitGroup s_stateMapDstWireframeBitGroup[];
 extern const MtlStateMapBitGroup s_stateMapDstStencilBitGroup[];
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Verified names, enumerants and option order from the i386 reference tables.
  * Reconstructed static declarations otherwise shadow their data with zeros. */
 static const MtlTextureFunctionDx7 s_textureFuncsDx7[21] = {
@@ -126,7 +126,7 @@ extern void *Hunk_AllocAlignInternal(int size, int align);
 static Bool Material_CachedShaderTextLess(const GfxCachedShaderText *cached0, const GfxCachedShaderText *cached1);
 HRESULT IncludeClass_Open(const IncludeClass *_this, D3DXINCLUDE_TYPE IncludeType, LPCSTR filename, LPCVOID parentData, LPCVOID *data, MaterialTechnique *(*byteCount)[4][34]);
 void Material_PreLoadAllShaderText(void);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Private parser state. CTAB records themselves keep their fixed-width offsets. */
 typedef struct {
     byte firstRow, rowCount;
@@ -435,7 +435,7 @@ found:;
     int arrayIndex = 0;
 
     if (arrayCount != 0) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         byte componentCount = ((const MaterialCodeConstantRouting *)routing)->rowCount;
 #else
         byte componentCount = *(routing + 5);
@@ -499,17 +499,17 @@ found:;
 
     if (source <= 0xBA) {
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.index = (unsigned short)source;
 #else
         *(unsigned short *)(arg + 4) = (unsigned short)source;
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.firstRow = 0;
 #else
         *(arg + 6) = 0;
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.rowCount = ((const MaterialCodeConstantRouting *)routing)->rowCount;
 #else
         *(arg + 7) = *(routing + 5);
@@ -517,7 +517,7 @@ found:;
         return 1;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     const short *routingShaderType = (const short *)((const MaterialCodeConstantRouting *)routing)->typeInfo;
 #else
     short *routingShaderType = *(short **)(routing + 0xc);
@@ -529,17 +529,17 @@ found:;
     if (*nextToken == ';') {
 
         Com_UngetToken();
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.index = (unsigned short)source;
 #else
         *(unsigned short *)(arg + 4) = (unsigned short)source;
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.firstRow = 0;
 #else
         *(arg + 6) = 0;
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.rowCount =
             (byte)((const MaterialCodeConstantRouting *)routing)->registerCount;
 #else
@@ -551,7 +551,7 @@ found:;
 
     if (*nextToken == '[') {
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.index = (unsigned short)source;
 #else
         *(unsigned short *)(arg + 4) = (unsigned short)source;
@@ -561,12 +561,12 @@ found:;
             Com_ScriptWarning("row index %i should be in the range [0, 3]\n", rowIndex);
             return 0;
         }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.firstRow = (byte)rowIndex;
 #else
         *(arg + 6) = (byte)rowIndex;
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((MaterialShaderArgument *)arg)->u.codeConst.rowCount = 1;
 #else
         *(arg + 7) = 1;
@@ -885,7 +885,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
     MaterialShaderArgument *allocatedArgs;
     Bool success;
     unsigned short constType;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     MaterialCodeConstantRouting routingStorage;
     byte *routing = (byte *)&routingStorage;
 #else
@@ -947,12 +947,13 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
             if (tok[0] == '}')
                 break;
 
+            int isMaterialColor = strcmp(tok, "materialColor") == 0;
             dest = Material_FallbackSamplerDest(tok);
             if (!Com_MatchToken(text, "=", 1))
                 goto fail;
 
             memset(&arg, 0, sizeof(arg));
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
             const char *source = Com_Parse(text);
             if (strcmp(source, "constant") == 0) {
                 unsigned short typeInfo[6] = {1, 3, 1, 4, 1, 0};
@@ -962,7 +963,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
                                                               s_codeConsts, (byte *)&arg))
                     goto fail;
                 /* The native channel mixer reads its RGBA weights from env[0]. */
-                dest = strcmp(tok, "materialColor") == 0 ? 0 : -1;
+                dest = isMaterialColor ? 0 : -1;
             } else {
                 Com_UngetToken();
                 if (!Material_ParseSamplerSource_impl(text, &arg))
@@ -1097,7 +1098,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
             rowCount = 1;
         }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         routingStorage.firstRow = firstRow;
         routingStorage.rowCount = rowCount;
         routingStorage.typeInfo = typeInfo;
@@ -1305,7 +1306,7 @@ succeed:
 fail:
     success = 0;
 cleanup:
-    ((void (D3DVTCC *)(void *))((*(void ***)constants)[2]))(constants);   /* was (int**)[2] -- truncated vtable ptr on x64 */
+    ((unsigned int (D3DVTCC *)(void *))((*(void ***)constants)[2]))(constants);   /* was (int**)[2] -- truncated vtable ptr on x64 */
     return success;
 }
 
@@ -1745,6 +1746,15 @@ extern HRESULT D3DXCompileShader(const char *src, int srcLen, const void *define
                                  const char *entry, const char *target, int flags, void **shader, void **messages, void **constants);
 extern const char *R_ErrorDescription(HRESULT hr);
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+static void Web_ReportShader(const char *name, const char *profile, int loaded)
+{
+    MAIN_THREAD_EM_ASM({ Module['shaderResult']?.(UTF8ToString($0), UTF8ToString($1), !!$2); },
+                       name, profile, loaded);
+}
+#endif
+
 static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Material_LoadPassShader_impl(const char **text, int shaderType)
 {
     float fversion;
@@ -1827,6 +1837,9 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
     }
 
     if (!entry) {
+#ifdef __EMSCRIPTEN__
+        Web_ReportShader(filename, target, 0);
+#endif
         Com_ScriptWarning("Shader '%s' wasn't preloaded\n", path);
         return NULL;
     }
@@ -1910,8 +1923,8 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
         extern HRESULT MacD3DXCompileShader(const char *name, const char *source, UINT length, const char *profile,
                                             void **shader, void **messages);
         hr = MacD3DXCompileShader(filename, (const char *)fileData, fileSize, target, &shaderBlob, &messages);
-#elif defined(COD2_X64)
-        /* x64: pass the actual HLSL source (fileData/fileSize), not the name buffer
+#elif defined(COD2_X64) || defined(__EMSCRIPTEN__)
+        /* Pass the actual HLSL source (fileData/fileSize), not the name buffer
          * -- the x86 path passes sourceName, which made hlsl_has scan a
          * 256-byte stack buffer for `fileSize` bytes and run into the stack guard. */
         (void)sourceName;
@@ -2009,6 +2022,9 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
     if (mtlShader) {
         Material_SetShader(filename, (MaterialShaderType)shaderType, version, mtlShader);
     }
+#ifdef __EMSCRIPTEN__
+    Web_ReportShader(filename, target, mtlShader != NULL);
+#endif
     return mtlShader;
 }
 

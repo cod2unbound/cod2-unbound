@@ -1518,7 +1518,6 @@ static void __attribute_regparm__(2) CG_CalcCrosshairPosition(float *x, float *y
     *y = vert / (forward * (float)tan((double)cg->refdef.fov_y * 0.008726646259971648)) * -240.0f;
 }
 
-#ifndef __EMSCRIPTEN__
 static inline int CG_RoundFPS(float value)
 {
 #if defined(_MSC_VER) && defined(_M_IX86)
@@ -2663,10 +2662,3 @@ unsigned int CG_Draw2D(void)
 
     return 0;
 }
-
-#else
-static float CG_DrawFPS(float y)
-{
-    return 0.0f;
-}
-#endif

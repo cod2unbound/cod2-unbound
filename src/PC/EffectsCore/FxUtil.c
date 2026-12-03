@@ -131,7 +131,7 @@ extern void Cylinder_Cylinder(const Cylinder *_this);
 extern void Light_Light(const Light *_this);
 extern const orientation_t *FxBoltFrame_GetOrientation(const FxBoltFrame *_this);
 extern void OrientationDirFromWorldDir(const orientation_t *or_, const vec_t *dir, vec_t *out);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern void FxScheduler_Clean(const FxScheduler *, unsigned char, EffectTemplate *);
 #else
 extern void FxScheduler_Clean(void *scheduler, int bRemoveTemplates, int arg3);
@@ -2440,7 +2440,7 @@ int FX_Init(int rendererExists)
 }
 
 extern void Z_FreeInternal(void *ptr);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern void FxScheduler_Clean(const FxScheduler *, unsigned char, EffectTemplate *);
 #else
 extern void FxScheduler_Clean(void *scheduler, int bRemoveTemplates, int arg3);

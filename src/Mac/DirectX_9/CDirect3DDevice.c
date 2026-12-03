@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#ifdef __EMSCRIPTEN__
+#include <math.h>
+#endif
 #if COD2_APPLE_SDK
 #include "platform/macos_display.h"
 #endif
@@ -981,7 +984,36 @@ static const D3DVERTEXELEMENT9 *CDirect3DDevice_FindVertexElement(
     return NULL;
 }
 
-#if defined(COD2_X64)
+#ifdef __EMSCRIPTEN__
+static D3DLIGHT9 webLights[8];
+static int webLightEnabled[8];
+static const byte *webLitNormals;
+static const float *webWorldMatrix;
+
+/* DX7 gridLighting supplies half-intensity ambient and directional lights.
+ * The authored texture stage restores their brightness with MODULATE2X. */
+static void Web_LightDx7Color(byte color[4], const float normal[3])
+{
+    float n[3], rgb[3] = {0};
+    for (int c = 0; c < 3; ++c)
+        n[c] = normal[0] * webWorldMatrix[c] + normal[1] * webWorldMatrix[4+c] +
+               normal[2] * webWorldMatrix[8+c];
+    float length = sqrtf(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]);
+    for (int i = 0; i < 8; ++i) {
+        if (!webLightEnabled[i]) continue;
+        const D3DLIGHT9 *light = &webLights[i];
+        float dot = -(n[0]*light->Direction.x + n[1]*light->Direction.y + n[2]*light->Direction.z);
+        float diffuse = length > 0 ? fmaxf(0, dot / length) : 0;
+        rgb[0] += light->Ambient.r + diffuse * light->Diffuse.r;
+        rgb[1] += light->Ambient.g + diffuse * light->Diffuse.g;
+        rgb[2] += light->Ambient.b + diffuse * light->Diffuse.b;
+    }
+    for (int c = 0; c < 3; ++c)
+        color[c] = (byte)fminf(255, fmaxf(0, color[c] * rgb[c] + 0.5f));
+}
+#endif
+
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT stride,
                                                      int colorOffset, UINT vertexCount, int byteOrder,
                                                      const unsigned short *indices, UINT indexCount)
@@ -996,9 +1028,13 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
     if (colorOffset < 0 || vertexCount == 0)
         return NULL;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Callers already accept the original interleaved RGBA array on NULL. */
-    if (byteOrder == COLOR_BYTES_RGBA)
+    if (byteOrder == COLOR_BYTES_RGBA
+#ifdef __EMSCRIPTEN__
+        && !webLitNormals
+#endif
+    )
         return NULL;
     if (!indexCount)
         return NULL;
@@ -1022,7 +1058,7 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
         g_colorArrayScratchCapacity = bytesNeeded;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     for (i = firstVertex; i < vertexCount; ++i) {
 #else
     for (i = 0; i < vertexCount; ++i) {
@@ -1050,6 +1086,10 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
             dst[3] = src[3];
             break;
         }
+#ifdef __EMSCRIPTEN__
+        if (webLitNormals)
+            Web_LightDx7Color(dst, (const float *)(webLitNormals + i * stride));
+#endif
     }
 
     return g_colorArrayScratch;
@@ -1633,6 +1673,13 @@ static GfxImage *CDirect3DDevice_SelectMaterialColorImage(const Material *materi
     if (!material || !material->textures || !material->textureCount)
         return NULL;
 
+#if defined(__EMSCRIPTEN__)
+    for (textureIndex = 0; textureIndex < material->textureCount; ++textureIndex) {
+        const MaterialTextureDef *texture = &material->textures[textureIndex];
+        if (texture->semantic == 2 && texture->name && !strcmp(texture->name, "colorMap") && texture->u.image)
+            return texture->u.image;
+    }
+#endif
     fallback = NULL;
     for (textureIndex = 0; textureIndex < material->textureCount; ++textureIndex) {
         const MaterialTextureDef *texture = &material->textures[textureIndex];
@@ -1810,6 +1857,58 @@ static unsigned int CDirect3DDevice_GetImageGLId(GfxImage *image)
     CDirect3DDevice_UpdateTextureIfNeeded(texture);
     return CDirect3DDevice_GetTextureGLId(texture);
 }
+
+#ifdef __EMSCRIPTEN__
+/* Match cod2-wasm WebMaterials_Select against the original IWD material. */
+static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, int fogged)
+{
+    extern GfxWorld s_world;
+    extern r_global_permanent_t rgp;
+    extern GfxBackEndData *backEndData;
+    extern const dvar_t *r_fog;
+    unsigned maps[8] = {0};
+    float fog[4] = {0}, fogColor[3] = {0};
+    if (fogged && backEndData && r_fog && r_fog->current.enabled) {
+        const GfxFog *settings = &backEndData->fogSettings;
+        if (settings->registered) {
+            fog[0] = settings->techniqueOffset;
+            fog[1] = settings->fogStart;
+            fog[2] = settings->fogEnd;
+            fog[3] = settings->density;
+            for (int i = 0; i < 3; ++i) fogColor[i] = settings->color.array[2-i] / 255.0f;
+        }
+    }
+    if (lightmapIndex >= 0 && lightmapIndex < s_world.lightmapCount && s_world.lightmaps) {
+        for (int i = 1; i < 4; ++i)
+            maps[i+2] = CDirect3DDevice_GetImageGLId(s_world.lightmaps[lightmapIndex][i]);
+        maps[6] = CDirect3DDevice_GetImageGLId(rgp.lightmapWeightsImage);
+    }
+    float scale[2] = {0};
+    if (material) {
+        for (int i = 0; i < material->textureCount; ++i) {
+            const MaterialTextureDef *tex = &material->textures[i];
+            int stage;
+            if (tex->semantic == 3) stage = 0;
+            else if (tex->semantic == 4) stage = 1;
+            else if (tex->semantic == 2 && tex->name && !strcmp(tex->name, "detailMap")) stage = 2;
+            else continue;
+            maps[stage] = CDirect3DDevice_GetImageGLId(tex->u.image);
+        }
+        if (maps[1])
+            maps[7] = CDirect3DDevice_GetImageGLId(rgp.specularityImage);
+        for (int i = 0; maps[2] && i < material->constantCount; ++i) {
+            const MaterialConstantDef *constant = &material->constants[i];
+            if (constant->name && !strcmp(constant->name, "detailScale")) {
+                scale[0] = constant->literal[0];
+                scale[1] = constant->literal[1];
+                break;
+            }
+        }
+        if (!(scale[0] > 0 && scale[1] > 0)) maps[2] = 0;
+    }
+    webgl2_set_world_material(maps, scale, s_world.sunLight.position, s_world.sunLight.color, fog, fogColor);
+}
+#endif
 
 ULONG CDirect3DDevice_AddRef(const CDirect3DDevice *_this)
 {
@@ -2905,6 +3004,12 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     backEndState = (r_backEndGlobals_t *)imp_backEnd;
     is2D = backEndState && backEndState->projection2D;
     usesLightmap = !is2D && stride == 0x44;
+#ifdef __EMSCRIPTEN__
+    extern GfxWorld s_world;
+    extern DxGlobals dx;
+    int dx7World = !is2D && stride == 0x20 && (void *)dev->streams[0] == (void *)s_world.vd.worldVb;
+    usesLightmap |= dx7World;
+#endif
     stage0Target = 0x0DE1;
 
     positionOffset = 0;
@@ -2924,6 +3029,19 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                    : stride == 0x24 ? 0x0c
                                     : -1;
 
+#ifdef __EMSCRIPTEN__
+    if (stride == 0x18)
+        texOffset = 0x10;
+    if (stride == 0x40 && (void *)dev->streams[0] == (void *)dx.smodelCacheVb) {
+        colorOffset = 0x18;
+        texOffset = 0x1c;
+        normalOffset = 0x0c;
+    }
+    if (dx7World) {
+        texOffset = 0x10;
+        lightmapOffset = 0x18;
+    }
+#endif
     element = CDirect3DDevice_FindVertexElement(0, 0, 0);
     if (!element)
         element = CDirect3DDevice_FindVertexElement(0, 9, 0);
@@ -2947,8 +3065,17 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 #if defined(COD2_X64)
     colorByteOrder = MacShader_ColorByteOrder(stride, colorOffset, positionComponents);
 #else
+#ifdef __EMSCRIPTEN__
+    if (stride == 0x18 && (void *)dev->streams[0] == (void *)dx.smodelCacheVb)
+        colorByteOrder = COLOR_BYTES_BGRA;
+    else
+#endif
     if (stride == 0x44 || stride == 0x20 || stride == 0x18)
         colorByteOrder = COLOR_BYTES_RGBA;
+#if defined(__EMSCRIPTEN__)
+    else if (stride == 0x40 && colorOffset == 0x18)
+        colorByteOrder = COLOR_BYTES_RGBA;
+#endif
     else if (stride == 0x40 && positionComponents == 3)
         colorByteOrder = COLOR_BYTES_ARGB;
     else
@@ -2978,7 +3105,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     {
 
         {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             extern GLuint CDirect3DVertexShader_GetProgramId(const CDirect3DVertexShader *shader);
             GLuint vsId = (!is2D && g_activeVertexShader)
                               ? CDirect3DVertexShader_GetProgramId((const CDirect3DVertexShader *)g_activeVertexShader)
@@ -2990,6 +3117,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 #endif
 #if defined(COD2_X64)
             int useProg = vsId && dev->pixelShader && CDirect3DDevice_UsePrograms();
+#elif defined(__EMSCRIPTEN__)
+            int useProg = vsId && dev->pixelShader;
 #else
             int useProg = vsId && dev->pixelShader && getenv("D3D_PROG");
 #endif
@@ -3053,6 +3182,10 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                                    ? ((float)dev->viewportW / (float)dev->viewportH)
                                    : (640.0f / 480.0f);
 
+#ifdef __EMSCRIPTEN__
+                extern void webgl2_set_view_origin(const float origin[3]);
+                webgl2_set_view_origin(viewParms->origin);
+#endif
                 (void)aspect;
                 if (backEndState && backEndState->codeMatrixStackLevel >= 0 &&
                     backEndState->codeMatrixStackLevel < 3) {
@@ -3060,8 +3193,14 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                 }
                 if (activeMatrices) {
                     memcpy(world, &activeMatrices->world.matrix[0], sizeof(world));
+#ifdef __EMSCRIPTEN__
+                    /* The per-view camera is populated before BSP submission. */
+                    memcpy(view, &viewParms->viewMatrix, sizeof(view));
+                    memcpy(proj, &viewParms->projectionMatrix, sizeof(proj));
+#else
                     memcpy(view, &activeMatrices->view.matrix[0], sizeof(view));
                     memcpy(proj, &activeMatrices->projection.matrix[0], sizeof(proj));
+#endif
                 } else {
                     D3DMATRIX *activeWorld = RB_GetActiveWorldMatrix();
                     CDirect3DDevice_LoadIdentityMatrix(world);
@@ -3119,6 +3258,42 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             unsigned int glTexID;
             GfxImage *materialImage = NULL;
 
+#ifdef __EMSCRIPTEN__
+            extern void *imp_tess;
+            const materialCommands_t *batch = (const materialCommands_t *)imp_tess;
+            const GfxEntityLighting *probe = backEndState->currentEntityLighting;
+            extern const dvar_t *r_rendererInUse;
+            extern struct DxState dxState;
+            int dx7 = r_rendererInUse && r_rendererInUse->current.integer == 2;
+            webLitNormals = dx7 && dxState.gridLighting && !is2D && normalOffset >= 0 ?
+                            vertBase + normalOffset : NULL;
+            webWorldMatrix = (const float *)RB_GetActiveWorldMatrix();
+            const float *colors = NULL;
+            float visibility = 0;
+            if (!dx7 && !is2D && !usesLightmap && normalOffset >= 0 &&
+                (stride == 0x40 || stride == 0x24) && !dev->alphaBlendEnable &&
+                (void *)dev->streams[0] != (void *)dx.smodelCacheVb) {
+                if (probe && probe->viewCount == backEndState->viewCount) {
+                    colors = probe->colorForDir[0];
+                    visibility = probe->sunVisibility;
+                } else if (backEndState->currentEntity && backEndState->currentEntity->reType == 2 &&
+                           s_world.smodelLightingColorTable && s_world.smodelLightingLookupScale[0] > 0 &&
+                           s_world.smodelLightingLookupScale[1] > 0) {
+                    /* A rigid static model addresses its two-texel probe by its atlas center. */
+                    const float *uv = backEndState->currentEntity->lighting.baseCoords;
+                    int width = (int)(0.25f / s_world.smodelLightingLookupScale[0] + 0.5f);
+                    int height = (int)(0.25f / s_world.smodelLightingLookupScale[1] + 0.5f);
+                    int model = (int)(uv[1] * height) * width + (int)(uv[0] * width);
+                    if (model >= 0 && model < s_world.smodelCount) {
+                        colors = s_world.smodelLightingColorTable[model][0];
+                        visibility = s_world.smodelLightingSunVisTable[model];
+                    }
+                }
+            }
+            webgl2_set_model_probe(colors, visibility, webWorldMatrix,
+                                   colors ? vertBase + normalOffset : NULL, stride);
+            Web_SetWorldMaterial((usesLightmap && !dx7World) || colors ? batch->material : NULL, usesLightmap && !dx7World ? batch->lmapIndex : -1, !is2D && (!dev->alphaBlendEnable || (dev->srcBlend == 2 && dev->destBlend == 2)));
+#endif
             if (is2D || stride != 0x44) {
                 CDirect3DDevice_UpdateTextureIfNeeded(g_boundTextures[0]);
                 glTexID = CDirect3DDevice_GetTextureGLId(g_boundTextures[0]);
@@ -3169,8 +3344,11 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                         const materialCommands_t *tess = (const materialCommands_t *)imp_tess;
                         int lmapIndex = tess->lmapIndex;
                         int lmapAllowed = !dev->alphaBlendEnable || dev->destBlend == 6;
+#ifdef __EMSCRIPTEN__
+                        lmapAllowed |= batch->techType >= TECHNIQUE_LIGHTMAP && batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
+#endif
                         CDirect3DDevice_DisableExtraTextureUnits();
-                        if (lmapAllowed && stage0Target != GL_TEXTURE_CUBE_MAP && lmapIndex >= 0 && lmapIndex < 31 && s_world.lightmaps) {
+                        if (lmapAllowed && stage0Target != GL_TEXTURE_CUBE_MAP && lmapIndex >= 0 && lmapIndex < s_world.lightmapCount && s_world.lightmaps) {
                             GfxImage *lmapImg = s_world.lightmaps[lmapIndex][0];
                             if (lmapImg) {
                                 unsigned int lmTexID = CDirect3DDevice_GetImageGLId(lmapImg);
@@ -3209,6 +3387,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                                     glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND0_ALPHA, 0x0302 );
                                     glTexEnvi(GL_TEXTURE_ENV, 0x0D1C , 1);
 
+#ifdef __EMSCRIPTEN__
+                                    if (!dx7World)
+#endif
                                     glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE,
                                               dev->alphaBlendEnable ? 1 : CDirect3DDevice_LightmapScale());
                                     glActiveTextureARB(GL_TEXTURE0_ARB);
@@ -3243,7 +3424,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         if (usesLightmap) {
             const byte *colors = CDirect3DDevice_ConvertColorArray(
                 vertBase, stride, colorOffset, MinVertexIndex + NumVertices,
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 colorByteOrder, (const unsigned short *)(ibData + startIndex * 2), primCount * 3);
 #else
                 colorByteOrder);
@@ -3266,7 +3447,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         } else if (colorOffset >= 0) {
             const byte *colors = CDirect3DDevice_ConvertColorArray(
                 vertBase, stride, colorOffset, MinVertexIndex + NumVertices,
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 colorByteOrder, (const unsigned short *)(ibData + startIndex * 2), primCount * 3);
 #else
                 colorByteOrder);
@@ -3302,6 +3483,11 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 
     {
         extern void glDrawElements(unsigned int, int, unsigned int, const void *);
+#ifdef __EMSCRIPTEN__
+        extern const dvar_t *r_rendererInUse;
+        if (!r_rendererInUse || r_rendererInUse->current.integer != 2)
+            glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
+#endif
         indexCount = primCount * 3;
 
         glDrawElements(0x0004 , indexCount,
@@ -3314,6 +3500,10 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     glDisableClientState(0x8078);
     CDirect3DDevice_DisableExtraTextureUnits();
 
+#ifdef __EMSCRIPTEN__
+    webLitNormals = NULL;
+    webgl2_set_model_probe(NULL, 0, NULL, NULL, 0);
+#endif
     return 0;
 #endif
 }
@@ -4136,6 +4326,9 @@ HRESULT CDirect3DDevice_SetLight(const CDirect3DDevice *_this, DWORD Index, cons
         COpenGL_SetLight((const COpenGL *)CDirect3DDevice_GL(), Index, light);
     return 0;
 #else
+#ifdef __EMSCRIPTEN__
+    if (Index < 8 && pLight) webLights[Index] = *pLight;
+#endif
 
     (void)_this;
     (void)Index;
@@ -4181,6 +4374,9 @@ HRESULT CDirect3DDevice_LightEnable(const CDirect3DDevice *_this, DWORD Index, B
     }
     return 0;
 #else
+#ifdef __EMSCRIPTEN__
+    if (Index < 8) webLightEnabled[Index] = !!Enable;
+#endif
 
     (void)_this;
     (void)Index;
@@ -6197,6 +6393,11 @@ void CDirect3DDevice_Init(void *device)
     dev->viewportW = renderWidth;
     dev->viewportH = renderHeight;
     glViewport(0, 0, renderWidth, renderHeight);
+#elif defined(__EMSCRIPTEN__)
+    extern int sdl_gl_width, sdl_gl_height;
+    dev->viewportW = sdl_gl_width;
+    dev->viewportH = sdl_gl_height;
+    glViewport(0, 0, sdl_gl_width, sdl_gl_height);
 #else
     glViewport(0, 0, 640, 480);
 #endif

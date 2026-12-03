@@ -65,7 +65,15 @@ extern animStringItem_t weaponStrings[128];
 extern animStringItem_t weaponStrings[];
 #endif
 extern const dvar_t *bg_swingSpeed;
+#if defined(__EMSCRIPTEN__)
+/* The original assembly table contains six relocations into scr_const. */
+static const scr_string_t *const controller_names[] = {
+    &scr_const.back_low, &scr_const.back_mid, &scr_const.back_up,
+    &scr_const.neck, &scr_const.head, &scr_const.pelvis
+};
+#else
 extern void *(*controller_names[6])();
+#endif
 
 extern void Com_Error(int code, const char *fmt, ...);
 extern void Com_Printf(const char *fmt, ...);

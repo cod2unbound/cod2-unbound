@@ -175,6 +175,14 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
         return 0;
     }
 
+#ifdef __EMSCRIPTEN__
+    /* WebGL exposes the current framebuffer directly. GL_FRONT and the
+     * fixed-function attribute stack are desktop OpenGL only. */
+    R_ClearGLErrors();
+    glGetIntegerv(0x0BA2, viewport);
+    glReadPixels(0, viewport[3] - height, width, height, 0x1908, 0x1401, tempBuffer);
+    readErr = glGetError();
+#else
     R_ClearGLErrors();
 
     glPushAttrib(0xFFFFF);
@@ -278,6 +286,7 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
 
     glPopClientAttrib();
     glPopAttrib();
+#endif
 
     if (readErr != 0) {
         ri.Printf(0, "R_GetFrontBufferData: glReadPixels failed err=0x%x screen=%dx%d request=%dx%d bpp=%d\n",

@@ -49,9 +49,13 @@ static char socksBuf[4096];
 
 extern void Com_Printf(const char *fmt, ...);
 extern void Com_Error(int code, const char *fmt, ...);
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern const dvar_t *Dvar_RegisterBool(const char *name, qboolean value, int flags);
 extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
+#endif
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
 extern const char *NET_AdrToString(netadr_t adr);
 #ifndef _WIN32
@@ -60,7 +64,11 @@ extern int WSAGetLastError(void);
 extern int closesocket(int s);
 extern int ioctlsocket(int s, long cmd, unsigned long *argp);
 #endif
+#ifdef __EMSCRIPTEN__
+extern Bool I_isdigit(int c);
+#else
 extern qboolean I_isdigit(int c);
+#endif
 extern int I_stricmp(const char *s1, const char *s2);
 
 typedef struct {
@@ -85,7 +93,7 @@ static qboolean NET_GetDvars(void);
 void NET_Sleep(int msec);
 qboolean Sys_StringToAdr(const char *s, netadr_t *a);
 qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 Bool Sys_SendPacket(int length, const void *data, netadr_t to);
 #else
 void Sys_SendPacket(int length, const void *data, netadr_t to);
@@ -270,8 +278,41 @@ qboolean Sys_StringToAdr(const char *s, netadr_t *a)
     return 1;
 }
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+EM_JS(int, Web_ReadDatagram, (byte *out, int capacity), {
+    var queue = Module['gameTransport']?.incoming;
+    while (queue && queue.length) {
+        var packet = queue.shift();
+        if (packet.length && packet.length <= capacity) {
+            HEAPU8.set(packet, out);
+            return packet.length;
+        }
+    }
+    return 0;
+});
+
+EM_JS(int, Web_SendDatagram, (const void *data, int length), {
+    return Module['gameTransport']?.send(HEAPU8.subarray(data, data + length)) ? 1 : 0;
+});
+#endif
+
 qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message)
 {
+#ifdef __EMSCRIPTEN__
+    int size = Web_ReadDatagram(net_message->data, net_message->maxsize);
+    if (!size) return 0;
+    memset(net_from, 0, sizeof(*net_from));
+    net_from->type = NA_IP;
+    net_from->ip[0] = 192;
+    net_from->ip[2] = 2;
+    net_from->ip[3] = 1;
+    net_from->port = htons(28960);
+    net_message->readcount = 0;
+    net_message->cursize = size;
+    return 1;
+#else
     int protocol;
     int net_socket;
     int ret;
@@ -358,14 +399,21 @@ qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message)
     }
 
     return 0;
+#endif
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 Bool Sys_SendPacket(int length, const void *data, netadr_t to)
 #else
 void Sys_SendPacket(int length, const void *data, netadr_t to)
 #endif
 {
+#ifdef __EMSCRIPTEN__
+    static const byte relayIP[4] = {192, 0, 2, 1};
+    if (to.type != NA_IP || memcmp(to.ip, relayIP, sizeof(relayIP)) ||
+        to.port != htons(28960) || length <= 0 || length > 65507) return 0;
+    return Web_SendDatagram(data, length);
+#else
     int net_socket;
     struct sockaddr_in addr;
     int ret;
@@ -464,6 +512,7 @@ void Sys_SendPacket(int length, const void *data, netadr_t to)
     Com_Printf("Sys_SendPacket: %s\n", strerror(errno));
 #if defined(COD2_X64)
     return 0;
+#endif
 #endif
 }
 
@@ -1058,7 +1107,9 @@ check_start:
     }
 
     if (!net_noudp->current.enabled) {
+#ifndef __EMSCRIPTEN__
         NET_OpenIP();
+#endif
     }
 }
 

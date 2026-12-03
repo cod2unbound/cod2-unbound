@@ -71,9 +71,13 @@ int Cmd_Argc(void);
 char *Cmd_Argv(int arg);
 int atoi(const char *str);
 double atof(const char *str);
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 const dvar_t *Dvar_RegisterBool(const char *name, int defaultValue, unsigned int flags);
 const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int min, int max, unsigned int flags);
 const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, unsigned int flags);
+#endif
 Bool SND_InitDriver(void);
 int Sys_Milliseconds(void);
 void Cmd_AddCommand(const char *cmdName, void (*function)(void));
@@ -1128,7 +1132,10 @@ void SND_Init(void)
     Com_Printf("------- Sound Initialized -------\n");
 #endif
 
+#ifndef __EMSCRIPTEN__
+    /* The desktop capture backend opens a native microphone device. */
     Voice_Init();
+#endif
 }
 
 static __attribute_regparm__(3) int SND_PlaySoundAlias_Internal(const snd_alias_t *pAlias0, const snd_alias_t *pAlias1, float lerp, int entnum, const vec_t *org, int *pChannel, int timeshift, int treatAsMaster, snd_alias_system_t system)

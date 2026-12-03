@@ -5,7 +5,7 @@
 #include <string.h>
 extern scr_const_t scr_const;
 
-extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, int flags);
+extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, unsigned short flags);
 extern int BG_GetFirstAvailableOffhand(const playerState_t *ps, int offhandClass);
 extern int BG_GetFirstEquippedOffhand(const playerState_t *ps, int offhandClass);
 extern float CG_FadeHudMenu(const dvar_t *fadeDvar, int displayStartTime, int duration);

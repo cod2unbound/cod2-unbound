@@ -2,8 +2,7 @@
 #include <string.h>
 #include "common_types.h"
 
-extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, int flags);
-extern const dvar_t *Dvar_RegisterBool(const char *dvarName, int value, int flags);
+#include "web/dvar_register.h"
 
 const dvar_t *Dvar_RegisterString_mac(const char *name, const char *value, int flags)
 {
@@ -740,25 +739,7 @@ int GetHighAndLowIndices(void)
 {
     return 0;
 }
-extern void *vtbl_CD3DXConstantTable[];
-int D3DXGetShaderConstantTable(const void *function, void **constantTable)
-{
-#ifdef GFX_REAL_D3D9
-
-    {
-        typedef int(__stdcall * PFN_GetCT)(const void *, void **);
-        extern void *__stdcall LoadLibraryA(const char *);
-        extern void *__stdcall GetProcAddress(void *, const char *);
-        static PFN_GetCT s_real;
-        static int s_tried;
-/* wasm duplicate omitted: if */
-/* wasm duplicate omitted: if */
-    }
-#endif
-    (void)function;
-/* wasm duplicate omitted: if */
-    return 0;
-}
+/* Implemented alongside the browser D3DX buffer objects. */
 
 int g_dip_vs_null = 0;
 int g_dip_vs_bound = 0;

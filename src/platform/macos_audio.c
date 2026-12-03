@@ -1,12 +1,16 @@
 #include "macos_audio.h"
 
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || defined(__EMSCRIPTEN__)
 #if defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #else
 /* Windows has the same mixer. SDL plays it and reads WAV; minimp3 reads MP3. */
+#ifdef __EMSCRIPTEN__
+#include <SDL2/SDL.h>
+#else
 #include <SDL.h>
+#endif
 #define MINIMP3_IMPLEMENTATION
 #define MINIMP3_FLOAT_OUTPUT
 #define MINIMP3_ONLY_MP3
@@ -1555,10 +1559,20 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
     sample->source_bytes = stream->bytes;
     sample->format = stream->channels == 2 ? 3 : 1;
     sample->prepared = 1;
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+    /* DecodeFile already produced interleaved PCM. The single-threaded SDL
+     * callback can consume it directly, using the ordinary sample loop. */
+    sample->pcm[0] = stream->decoded;
+    stream->decoded = NULL;
+    sample->stream = NULL;
+    pthread_mutex_unlock(&audio_mutex);
+    DisposeStream(stream);
+#else
     pthread_mutex_unlock(&audio_mutex);
     int result = pthread_create(&stream->thread, NULL, StreamWorker, stream);
     if (result) { AudioError("Stream worker", result); AIL_release_sample_handle(handle); return NULL; }
     stream->started = 1;
+#endif
     return handle;
 }
 

@@ -210,7 +210,11 @@ extern void Menu_Paint(displayContextDef_t *dc, menuDef_t *menu, qboolean full);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern void Dvar_SetIntByName(const char *name, int value);
+#ifdef __EMSCRIPTEN__
+extern void Dvar_SetBoolByName(const char *name, unsigned char value);
+#else
 extern void Dvar_SetBoolByName(const char *name, int value);
+#endif
 extern void Dvar_SetStringByName(const char *name, const char *value);
 extern int Dvar_GetInt(const char *name);
 extern Bool Dvar_GetBool(const char *name);
@@ -4773,6 +4777,8 @@ int UI_FeederCount(float feederID)
     return 0;
 }
 
+#endif
+
 static void UI_DrawCenteredText(const char *text, FontHandle font, float scale, float y, const vec_t *color, int style)
 {
     float actualScale = CL_NormalizedTextScale(font, scale);
@@ -5217,7 +5223,7 @@ check_connection_state: {
     }
 }
 }
-#else
+#ifdef __EMSCRIPTEN__
 static int UI_PlayerProfilesQsortCompare(const void *arg1, const void *arg2)
 {
     int idx1 = *(const int *)arg1;

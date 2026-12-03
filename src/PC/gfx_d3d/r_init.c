@@ -6,6 +6,20 @@
 #include "r_cod2x_film.h"
 #include <stdio.h>
 #include <stdarg.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+static void R_GetBrowserRenderSize(int *width, int *height)
+{
+    MAIN_THREAD_EM_ASM({
+        var w = Math.max(1, window.innerWidth);
+        var h = Math.max(1, window.innerHeight);
+        var scale = Math.min(window.devicePixelRatio || 1, 1920 / w, 1080 / h);
+        HEAP32[$0 >> 2] = Math.max(1, Math.round(w * scale));
+        HEAP32[$1 >> 2] = Math.max(1, Math.round(h * scale));
+    }, width, height);
+}
+#endif
 
 extern int alwaysfails;
 extern dvar_t *r_rendererInUse;
@@ -331,7 +345,7 @@ static HRESULT R_CreateDevice_impl(HWND hwnd, DWORD behavior, void *d3dpp)
 
     for (;;) {
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ri.Printf(0, "Creating Direct3D device...\n");
 #else
         ((void (*)(int, const char *))ri.Printf)(0, "Creating D3D device...\n");
@@ -399,6 +413,14 @@ static void R_TrackStatistics(trStatistics_t *stats)
 {
     rg.stats = stats;
 }
+
+#ifdef __EMSCRIPTEN__
+static void R_WebDuplicateFont(FontHandle font, const char *name)
+{
+    extern int R_DuplicateFont(FontHandle, const char *);
+    R_DuplicateFont(font, name);
+}
+#endif
 
 refexport_t *GetRefAPI(int apiVersion, refimport_t *rimp)
 {
@@ -515,7 +537,11 @@ refexport_t *GetRefAPI(int apiVersion, refimport_t *rimp)
     RE(308, imp_R_DObjReplaceMaterial);
     RE(312, imp_R_ParseSunLight);
     RE(316, imp_Material_Duplicate);
+#ifdef __EMSCRIPTEN__
+    re.DuplicateFont = R_WebDuplicateFont;
+#else
     RE(320, imp_R_DuplicateFont);
+#endif
     /* XModelAllowReadSurface: a bool that occupies a full pointer slot at x86
      * offset 324. Like the RE() pointer slots it must be doubled on x64 (slot
      * sits at 324*2=648); writing the raw 324 left the real field false AND
@@ -1420,7 +1446,13 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             int d3dpp[14];
             int width = 640, height = 480;
 
-#if COD2_APPLE_SDK
+#if defined(__EMSCRIPTEN__)
+            extern const dvar_t *r_rendererPreference;
+            int renderer = r_rendererPreference->current.integer == 2 ? 2 : 1;
+            ri.Dvar_SetInt(r_rendererInUse, renderer);
+            ri_printf(0, "Using Direct3D %d code path in WebGL 2.\n", renderer == 2 ? 7 : 9);
+            R_GetBrowserRenderSize(&width, &height);
+#elif COD2_APPLE_SDK
             extern const dvar_t *r_mode;
             if (r_mode && r_mode->current.integer >= 0 && r_mode->current.integer < r_mode->domain.enumeration.stringCount)
                 sscanf(r_mode->domain.enumeration.strings[r_mode->current.integer], "%dx%d", &width, &height);

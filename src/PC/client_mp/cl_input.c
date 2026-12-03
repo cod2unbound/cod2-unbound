@@ -1,4 +1,7 @@
 #include "common_types.h"
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#endif
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
@@ -38,9 +41,11 @@ extern char *Cmd_Argv(int arg);
 extern void Com_Printf(const char *fmt, ...);
 extern void Cmd_AddCommand(const char *cmd, void (*func)(void));
 extern void Cmd_RemoveCommand(const char *cmd);
+#ifndef __EMSCRIPTEN__
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
+#endif
 extern void MSG_Init(msg_t *buf, byte *data, int length);
 extern void MSG_WriteString(msg_t *msg, const char *s);
 extern void MSG_WriteShort(msg_t *msg, int c);

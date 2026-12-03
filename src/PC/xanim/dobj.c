@@ -1164,7 +1164,7 @@ static inline __attribute__((always_inline)) void DObjApplyDuplicatePartLocal(DO
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void DObjCalcParentLocal(DObjAnimMat *mat, const DObjAnimMat *parent, int control)
 {
     const DObjAnimMat local = *mat;

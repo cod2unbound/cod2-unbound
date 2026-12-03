@@ -1259,7 +1259,7 @@ int R_AddStaticModelToScene(int smodelIndex)
 
     if (r_rendererInUse->current.integer == 2) {
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         backEndRefEnt->lighting.dx7.colorForDir = (FxMemMgr_Emitter * (*)[2])(world->smodelLightingColorTable + smodelIndex);
 #else
         backEndRefEnt->lighting.dx7.colorForDir = (FxMemMgr_Emitter * (*)[2])((intptr_t)smodelIndex + (intptr_t)world->smodelLightingColorTable);

@@ -95,11 +95,11 @@ extern void AnglesToAxis(const vec_t *angles, vec3_t *axis);
 extern void Cmd_ArgvBuffer(int arg, char *buffer, int bufferLength);
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *value, int flags);
-extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
-extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
-extern const dvar_t *Dvar_RegisterEnum(const char *name, const char **valueList, int defaultIndex, int flags);
+extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned short flags);
+extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, unsigned short flags);
+extern const dvar_t *Dvar_RegisterEnum(const char *name, const char **valueList, int defaultIndex, unsigned short flags);
 extern const dvar_t *Dvar_RegisterColor(const char *name, float r, float g, float b, float a, int flags);
-extern const dvar_t *Dvar_RegisterVec2(const char *name, float x, float y, float min, float max, int flags);
+extern const dvar_t *Dvar_RegisterVec2(const char *name, float x, float y, float min, float max, unsigned short flags);
 extern void CL_SetADS(int ads);
 extern void CG_OffhandRegisterDvars(void);
 extern void BG_RegisterDvars(void);
@@ -776,7 +776,6 @@ void CG_GetDObjOrientation(int dobjHandle, orientation_t *orient)
     AxisCopy((vec3_t *)&cg->viewModelAxis[0][0], orient->axis);
 }
 
-#ifndef __EMSCRIPTEN__
 static inline __attribute__((always_inline)) byte *CG_FindSmokeGrenadeEntityState(int minTime, int gametime)
 {
     byte *snap = (byte *)cg->nextSnap;
@@ -1372,5 +1371,3 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 #    undef cgBase
 #    undef cgsBase
 }
-
-#endif

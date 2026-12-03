@@ -4,59 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Call of Duty 2 (Web)</title>
-  <style>
-    :root { color-scheme: dark; }
-    html, body {
-      margin: 0; width: 100%; height: 100%;
-      background: #0b0d10; color: #d6d9de;
-      font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
-      overflow: hidden;
-    }
-    #canvas {
-      position: fixed; inset: 0; width: 100%; height: 100%;
-      display: none; background: #000; outline: none;
-    }
-    #overlay {
-      position: fixed; inset: 0; z-index: 5;
-      display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at 50% 30%, #161b22, #0b0d10 70%);
-    }
-    #panel {
-      width: min(560px, 92vw);
-      padding: 28px 30px;
-      background: rgba(18, 22, 28, 0.92);
-      border: 1px solid #2a323d; border-radius: 12px;
-      box-shadow: 0 18px 60px rgba(0,0,0,0.5);
-    }
-    h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: 0.3px; }
-    .sub { margin: 0 0 20px; color: #8b95a3; font-size: 13px; }
-    button {
-      min-height: 38px; padding: 0 16px; margin: 0 8px 8px 0;
-      color: #f1f4f8; background: #2d6cdf; border: 1px solid #3f7cef;
-      border-radius: 7px; font: inherit; font-weight: 600; cursor: pointer;
-    }
-    button.secondary { background: #27313d; border-color: #3a4452; font-weight: 500; }
-    button:disabled { opacity: 0.45; cursor: default; }
-    button:hover:not(:disabled) { filter: brightness(1.08); }
-    #msg { margin: 16px 0 4px; min-height: 20px; font-size: 13px; color: #c4ccd6; white-space: pre-wrap; }
-    #msg.error { color: #ff8d8d; }
-    #bar { height: 8px; margin-top: 14px; border-radius: 5px; background: #1d242d; overflow: hidden; display: none; }
-    #barFill { height: 100%; width: 0; background: linear-gradient(90deg,#2d6cdf,#4f9bff); transition: width .15s; }
-    #fileLine { margin-top: 8px; font-size: 11px; color: #6f7a88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .note { margin-top: 18px; font-size: 11px; color: #6f7a88; line-height: 1.55; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; }
-    #pickFallback { display: none; }
-  </style>
+  <link rel="stylesheet" href="launcher.css">
 </head>
 <body>
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
+  <output id="frameMeter" hidden></output>
   <div id="overlay">
     <div id="panel">
-      <h1>Call of Duty 2 &mdash; Web</h1>
-      <p class="sub">Runs from your local game files. They stay on your machine; nothing is uploaded.</p>
+      <div class="edition">Multiplayer</div>
+      <h1>CoD2 <span>Unbound</span></h1>
+      <p class="sub">Choose your Call of Duty 2 installation to load multiplayer from your own game files.</p>
 
+      <label for="renderer">Renderer</label>
+      <select id="renderer"><option value="dx9">DirectX 9</option><option value="dx7">DirectX 7</option></select>
       <div class="row" id="actions">
+        <button id="hostPlay" type="button" hidden>Play multiplayer</button>
         <button id="pickBtn" type="button" disabled>Select your Call of Duty 2 folder</button>
         <button id="resumeBtn" type="button" class="secondary" style="display:none"></button>
         <button id="changeBtn" type="button" class="secondary" style="display:none">Change folder</button>
@@ -68,19 +31,27 @@
         <input id="folderInput" type="file" webkitdirectory multiple>
       </div>
 
-      <div id="msg">Loading runtime&hellip;</div>
-      <div id="bar"><div id="barFill"></div></div>
-      <div id="fileLine"></div>
+      <form id="keyForm" hidden>
+        <label for="sessionKey">Multiplayer CD key</label>
+        <div class="row"><input id="sessionKey" type="password" autocomplete="off" spellcheck="false" required aria-describedby="keyHint">
+          <button type="submit">Join server</button></div>
+        <small id="keyHint">Enter the 20 characters from your game. The key stays in this tab for this session.</small>
+      </form>
 
-      <div class="note" id="note">
-        Choose the folder that contains <code>main/</code> (your CoD2 install).
-        Assets are cached on-device (OPFS) and the folder is remembered, so reloads just work.
-        The folder picker requires a Chromium browser (Chrome / Edge).
-      </div>
+      <section class="status" aria-label="Startup progress">
+        <div id="msg" role="status">Loading runtime&hellip;</div>
+        <div id="bar" role="progressbar" aria-label="Game files" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
+        <div id="fileLine"></div>
+        <div id="shaders" hidden></div>
+        <div id="gpuPrograms" hidden></div>
+        <button id="retry" type="button" class="secondary" hidden>Restart client</button>
+      </section>
     </div>
   </div>
 
   <!-- Asset loader library (picker + OPFS cache + IndexedDB handle memory). -->
+  <script src="hosted_assets.js"></script>
+  <script src="game_transport.js"></script>
   <script src="cod2_fs.js"></script>
   <script>
   (function () {
@@ -102,6 +73,7 @@
     var runtimeReady = false;
     var busy = false;
     var started = false;
+    let hostedRelay;
 
     // Mount roots differ by FS backend:
     //   WORKERFS (zero-copy): picked folder's File objects mounted read-only at
@@ -116,7 +88,8 @@
     function buildArgs() {
       GAME_ARGS = ['+set', 'fs_basepath', FS_BASEPATH,
                    '+set', 'fs_homepath', FS_HOMEPATH,
-                   '+set', 'fs_game', '',
+                   '+set', 'r_picmip_manual', '1', '+set', 'r_picmip', '0',
+                   '+set', 'r_picmip_bump', '0', '+set', 'r_picmip_spec', '0',
                    '+set', 'r_fullscreen', '0'];
       if (window.Module) Module.arguments = GAME_ARGS;
     }
@@ -127,7 +100,11 @@
     }
     function showBar(show) { barEl.style.display = show ? 'block' : 'none'; }
     function setProgress(done, total, name) {
-      if (total > 0) barFill.style.width = Math.min(100, (done / total) * 100) + '%';
+      if (total > 0) {
+        const pct = Math.min(100, 100 * done / total);
+        barFill.style.width = pct + '%';
+        barEl.setAttribute('aria-valuenow', String(Math.round(pct)));
+      }
       fileLine.textContent = name || '';
     }
     function fmtMB(n) { return (n / (1024 * 1024)).toFixed(1) + ' MB'; }
@@ -358,14 +335,81 @@
       startGame();
     }
 
-    function startGame() {
+    const shaderResults = new Map();
+    const shaderLine = document.getElementById('shaders');
+    const transport = new CoD2GameTransport();
+    let failed = false;
+
+    function startupError(reason) {
+      if (failed) return;
+      failed = true;
+      overlay.style.display = 'grid';
+      setMsg(String(reason), true);
+      document.getElementById('retry').hidden = false;
+    }
+    document.getElementById('retry').onclick = () => location.reload();
+    window.addEventListener('error', event => {
+      if (started && event.error) startupError(event.error.message);
+    });
+    function shaderResult(name, profile, ok) {
+      shaderResults.set(profile + '/' + name, ok);
+      const failures = [...shaderResults.values()].filter(value => !value).length;
+      shaderLine.hidden = false;
+      shaderLine.textContent = 'Material stages · ' + (shaderResults.size - failures) + ' loaded · ' +
+        failures + ' failed · ' + name;
+    }
+    async function startGame() {
       if (started) return;
       started = true;
-      overlay.style.display = 'none';
+      document.getElementById('actions').hidden = true;
       canvas.style.display = 'block';
-      canvas.focus();
-      try { Module.callMain(GAME_ARGS); }
-      catch (e) { console.error(e); }
+      showBar(false);
+      fileLine.textContent = '';
+      try {
+        const relay = new URLSearchParams(location.search).get('relay') || hostedRelay;
+        if (relay) {
+          const endpoint = new URL(relay, location.href);
+          if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
+          if (endpoint.protocol === 'https:') endpoint.protocol = 'wss:';
+          if (!['ws:', 'wss:'].includes(endpoint.protocol) || endpoint.hostname !== location.hostname)
+            throw new Error('Use a game relay on the same host as the browser client.');
+          setMsg('Enter your multiplayer CD key to join.');
+          const form = document.getElementById('keyForm');
+          const input = document.getElementById('sessionKey');
+          form.hidden = false;
+          input.focus();
+          await new Promise(resolve => {
+            form.onsubmit = event => {
+              event.preventDefault();
+              const value = input.value.replace(/[\s-]/g, '').toUpperCase();
+              if (!/^[A-Z0-9]{20}$/.test(value) ||
+                  !Module.ccall('cod2_set_session_key', 'number', ['string'], [value])) {
+                setMsg('Check all five groups of the CD key and try again.', true);
+                input.focus();
+                return;
+              }
+              input.value = '';
+              form.hidden = true;
+              form.onsubmit = null;
+              resolve();
+            };
+          });
+          setMsg('Connecting to game server…');
+          await transport.connect(endpoint, Module._cod2_set_local_identity &&
+            (value => Module.ccall('cod2_set_local_identity', 'number', ['string'], [value])));
+          GAME_ARGS.push('+connect', '192.0.2.1:28960');
+        }
+        setMsg('Starting renderer and loading shaders…');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        GAME_ARGS.unshift('+set', 'r_rendererPreference', document.getElementById('renderer').value);
+        FS.chdir(FS_BASEPATH);
+        Module.callMain(GAME_ARGS);
+      } catch (error) {
+        if (error !== 'unwind') {
+          console.error(error);
+          startupError(error.message || error);
+        }
+      }
     }
 
     // ---- Buttons --------------------------------------------------------
@@ -463,6 +507,38 @@
     async function afterRuntime() {
       runtimeReady = true;
       configureFsBackend();
+      const hosted = await HostedAssets.manifest();
+      if (hosted) {
+        hostedRelay = hosted.relay;
+        const play = document.getElementById('hostPlay');
+        document.querySelector('.sub').textContent = 'Join a multiplayer match. Game files download on your first visit.';
+        pickBtn.hidden = true;
+        play.hidden = false;
+        setMsg('Ready to play');
+        play.onclick = async () => {
+          if (busy) return;
+          setBusy(true);
+          play.disabled = true;
+          try {
+            setMsg('Preparing multiplayer archives…');
+            showBar(true);
+            if (isWasmfsBuild()) {
+              if (Module.ccall('cod2_mount_opfs', 'number', [], []) !== 0) throw new Error('Could not mount browser storage.');
+            } else {
+              await setupIdbfsHome();
+            }
+            mkdirTree(FS_BASEPATH + '/main');
+            mkdirTree(FS_HOMEPATH);
+            await HostedAssets.load(hosted.files, (file, bytes) =>
+              FS.writeFile(FS_BASEPATH + '/' + file.path, bytes, { canOwn: true }), setProgress);
+            showBar(false);
+            await startGame();
+          } catch (error) {
+            startupError(error.message || String(error));
+          }
+        };
+        return;
+      }
       setBusy(false);
       pickBtn.disabled = false;
 
@@ -523,9 +599,65 @@
       setMsg('Select your Call of Duty 2 folder to begin.');
     }
 
+    function frameMeter() {
+      if (!new URLSearchParams(location.search).has('perf')) return;
+      const label = document.getElementById('frameMeter');
+      let last = 0, times = [];
+      return function () {
+        const now = performance.now();
+        if (document.hidden || overlay.style.display !== 'none') {
+          last = 0; times = []; label.hidden = true; return;
+        }
+        if (last) times.push(now - last);
+        last = now;
+        if (times.length < 60) return;
+        const fps = 1000 * times.length / times.reduce((a, b) => a + b, 0);
+        const sorted = times.sort((a, b) => a - b);
+        const p95 = sorted[Math.ceil(sorted.length * .95) - 1];
+        label.hidden = false;
+        label.textContent = fps.toFixed(1) + ' FPS · p95 ' + p95.toFixed(1) + ' ms';
+        times = [];
+      };
+    }
+
+    let gameWantsMouse = false;
+    canvas.addEventListener('pointerdown', event => {
+      if (!event.isTrusted || !gameWantsMouse || document.pointerLockElement === canvas) return;
+      canvas.requestPointerLock?.()?.catch(() => {});
+    });
+    function setGameMouseCapture(wanted) {
+      gameWantsMouse = wanted;
+      if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
+    }
+
     // ---- emscripten Module ---------------------------------------------
     window.Module = {
       noInitialRun: true,
+      renderFrame: frameMeter(),
+      setGameMouseCapture,
+      gameTransport: transport,
+      shaderResult: shaderResult,
+      gpuProgramResult: function (name, linked) {
+        const line = document.getElementById('gpuPrograms');
+        line.hidden = false;
+        line.textContent += (line.textContent ? ' · ' : 'GPU programs · ') +
+                            name + (linked ? ' linked' : ' failed');
+      },
+      startupError,
+      loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
+      clientState: function (state) {
+        if (failed) return;
+        if (transport.socket && state < 8) {
+          if (state === 3) setMsg('Waiting for server challenge…');
+          if (state === 4) setMsg('Requesting a server slot…');
+          if (state === 5) setMsg('Receiving game state…');
+          if (state === 7) setMsg('Waiting for the first snapshot…');
+          return;
+        }
+        overlay.style.display = 'none';
+        canvas.focus();
+      },
+      onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
       print: function (t) { console.log(t); },

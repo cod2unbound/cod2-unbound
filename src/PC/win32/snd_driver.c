@@ -10,7 +10,7 @@ extern snd_local_t g_snd;
  * pointer variable, so the reconstruction's extra dereference through imp_g_snd
  * read g_snd's first field as the struct pointer. Apple LP64 uses the address;
  * other builds keep the reconstructed expression unchanged. */
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 #define SND_GLOB_PTR (&g_snd)
 #else
 #define SND_GLOB_PTR (*(snd_local_t **)imp_g_snd)
@@ -132,8 +132,12 @@ extern float Vec3Distance(const float *a, const float *b);
 extern int SND_FindFree2DChannel(int entnum, int channel);
 extern int SND_FindFree3DChannel(int entnum, int channel);
 extern void SND_SetChannelInfo(int index, int entnum, const void *pAlias0, const void *pAlias1, float lerp, const float *org, float volume, float pitch, int channels, int rate, int total_msec, int start_msec, int startDelay, int master, int system);
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
+#endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern int Dvar_GetInt(const char *name);
 extern int stricmp(const char *a, const char *b);
@@ -142,13 +146,13 @@ extern const dvar_t *mss_3d_provider;
 extern const dvar_t *mss_q3fs;
 static struct MssLocal milesGlob;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Mac's live table is part of milesGlob and is cleared on driver shutdown. */
 #define handle_2D_004a3ad4 milesGlob.handle_2D
 #else
 static HSAMPLE handle_2D_004a3ad4[8];
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* 2D channels are numbered from 45 (after the 3D and stream channels);
    1.3 indexes this table at channel - 45 (Mac SND_Stop2DChannel reads
    0x55ead4 + 4 * channel, i.e. milesGlob + 8 for channel 45). */
@@ -1850,7 +1854,7 @@ Bool SND_InitDriver(void)
     Com_Printf((const char *)"Attempting %i kHz %i bit %s sound\n", khz, bits, channelStr);
 
     AIL_set_preference(1, 0x35);
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     milesGlob.driver_2D = (HDIGDRIVER)(AIL_open_digital_driver(rate, bits, numChannels, 0));
 #else
     milesGlob.driver_2D = (HDIGDRIVER)(AIL_open_digital_driver(rate, bytes, numChannels, 0));

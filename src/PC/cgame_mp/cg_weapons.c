@@ -166,11 +166,7 @@ static const int iSlotPreferenceOrder[2] = {1, 2};
 static void __attribute_regparm__(3) CG_PlayADSAnim(int unusedWeapon, XAnimTree *pAnimTree, int animIndex);
 static inline __attribute__((always_inline)) qboolean CG_CanCycleWeapon(cg_t **cgOut, int *serverTimeOut);
 int CG_WeaponDObjHandle(int weaponNum);
-#ifndef __EMSCRIPTEN__
 void CG_Weapons_SetToDefault(int weaponNum, DObjModel_s *dobjModels);
-#else
-void CG_Weapons_SetToDefault(int weaponNum, weaponInfo_s (*dobjModels)[4]);
-#endif
 void CG_HoldBreathInit(void);
 void CG_SetupWeaponDef(void);
 void CG_SelectWeaponIndex(int weaponIndex);
@@ -335,7 +331,6 @@ static void CG_ResetViewWeaponOffsets(cg_t *cg)
     cg->gunZOfs = 0.0f;
 }
 
-#ifndef __EMSCRIPTEN__
 void CG_Weapons_SetToDefault(int weaponNum, DObjModel_s *dobjModels)
 {
     WeaponDef *weapDef;
@@ -1308,7 +1303,7 @@ void CG_AddPlayerWeapon(GfxEntity *parent, playerState_t *ps, centity_t *cent, q
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up);
 extern float GetLeanFraction(float fraction);
 extern float AngleNormalize360(float angle);
@@ -2421,36 +2416,3 @@ void CG_UpdateViewWeaponAnim(playerState_t *ps)
     weapInfo = &weapInfoBase[weaponIndex];
     CG_PlayViewWeaponNotetrackSounds(weapInfo);
 }
-
-#else
-void CG_Weapons_SetToDefault(int weaponNum, weaponInfo_s (*dobjModels)[4])
-{
-    byte *weapDef;
-    char modelFile[80];
-    const char *handModel;
-    const char *viewModel;
-
-    CG_SetWeaponDefToDefaultWeapon(weaponNum);
-    weapDef = (byte *)BG_GetWeaponDef(weaponNum);
-    Com_Printf("WARNING: gun and/or hand model file for weapon [%s] could not be found\n",
-               *(const char **)(weapDef + 4));
-
-    handModel = ((WeaponDef *)weapDef)->szGunXModel;
-    if (!handModel || handModel[0] == '\0') {
-        Com_Error(ERR_DROP, "could not find default weapon model");
-    } else {
-        viewModel = ((WeaponDef *)weapDef)->szHandXModel;
-        if (!viewModel || viewModel[0] == '\0') {
-            Com_Error(ERR_DROP, "could not find default weapon model");
-        }
-    }
-
-    viewModel = ((WeaponDef *)weapDef)->szHandXModel;
-    Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", viewModel);
-    *(void **)dobjModels = CL_RegisterModel(modelFile);
-
-    handModel = ((WeaponDef *)weapDef)->szGunXModel;
-    Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", handModel);
-    *(void **)((byte *)dobjModels + 0xc) = CL_RegisterModel(modelFile);
-}
-#endif

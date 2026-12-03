@@ -31,7 +31,7 @@ static qboolean msgInit;
 extern unsigned int kbitmask[33];
 extern void *imp_cl_shownet;
 extern void Com_Printf(const char *fmt, ...);
-extern int I_CleanChar(int ch);
+extern int I_CleanChar(char ch);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 
 COD2_ASSERT_FIELD(struct huffman_t, decompressor, 28700);

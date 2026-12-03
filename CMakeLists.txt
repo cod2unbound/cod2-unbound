@@ -147,7 +147,9 @@ set(WEB_C ${WEB_PC_C} ${WEB_MAC_C} ${WEB_STUBS_C} ${WEB_ROOT_C})
 list(FILTER WEB_C EXCLUDE REGEX "^src/(data|import_pointers|literals|bss|rodata|strings)\\.c$")
 list(FILTER WEB_C EXCLUDE REGEX "^src/stubs/(link_stubs|missing_c_syms)\\.c$")
 # the Linux platform layer + bundled zlib + web glue are added explicitly.
+list(REMOVE_ITEM WEB_C src/Mac/Tools/MacMSS.c)
 list(APPEND WEB_C
+  src/platform/macos_audio.c
   src/unix/linux_common.c src/unix/linux_input.c src/unix/linux_net.c src/unix/sysdiff_statehash.c
   src/PC/zlib/adler32.c src/PC/zlib/infblock.c src/PC/zlib/infcodes.c src/PC/zlib/inffast.c
   src/PC/zlib/inflate.c src/PC/zlib/inftrees.c src/PC/zlib/infutil.c src/PC/zlib/zutil.c
@@ -158,17 +160,20 @@ target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H)
 target_include_directories(cod2 PRIVATE
   ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR}/PC/zlib ${COD2_SRC_DIR}
   ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR})
-target_compile_options(cod2 PRIVATE -w -O0 -gsource-map -flto ${COD2_WNO})
+target_compile_options(cod2 PRIVATE -sUSE_SDL=2 -w -flto ${COD2_WNO}
+  -fno-strict-aliasing -fwrapv
+  "$<$<NOT:$<CONFIG:Release>>:-gsource-map>")
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
   COMPILE_DEFINITIONS "COD2_GIT_HASH=\"${COD2_GIT_HASH}\"")
 
 set(WEB_LINK
   -flto -sUSE_SDL=2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=256MB -sSTACK_SIZE=5242880
-  -sFORCE_FILESYSTEM=1 -sASSERTIONS=1 -sEXIT_RUNTIME=0 -sERROR_ON_UNDEFINED_SYMBOLS=0
+  -sFORCE_FILESYSTEM=1 "$<$<NOT:$<CONFIG:Release>>:-sASSERTIONS=1>" -sEXIT_RUNTIME=0 -sERROR_ON_UNDEFINED_SYMBOLS=0
   -sEXPORTED_RUNTIME_METHODS=callMain,FS,ccall
   --shell-file ${COD2_SRC_DIR}/web/shell.html
-  -Wl,--allow-multiple-definition)
+  -Wl,--allow-multiple-definition
+  "$<$<NOT:$<CONFIG:Release>>:-g2>")
 if(COD2_WEB_WASMFS)
   target_compile_options(cod2 PRIVATE -DWEB_WASMFS -pthread)
   list(APPEND WEB_LINK -sWASMFS -pthread -sPTHREAD_POOL_SIZE=2
@@ -185,8 +190,14 @@ set_target_properties(cod2 PROPERTIES SUFFIX ".html"
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # the browser-side loader sits next to cod2.html (shell.html loads it as a sibling).
+set(WEB_ASSETS hosted_assets.js cod2_fs.js game_transport.js launcher.css carentan.webp)
+foreach(asset IN LISTS WEB_ASSETS)
+  configure_file("${COD2_SRC_DIR}/web/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
+endforeach()
+set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${COD2_SRC_DIR}/web/shell.html")
 add_custom_command(TARGET cod2 POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy ${COD2_SRC_DIR}/web/cod2_fs.js ${CMAKE_BINARY_DIR}/cod2_fs.js)
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:cod2>" "${CMAKE_BINARY_DIR}/index.html"
+  VERBATIM)
 
 # =============================================================================
 elseif(APPLE AND COD2_X64)
