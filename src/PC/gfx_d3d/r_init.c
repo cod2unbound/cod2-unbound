@@ -224,7 +224,7 @@ static inline void R_SafeRelease(void **objPtr)
     if (*objPtr) {
         do {
             void *obj = *objPtr;
-            ((ULONG (*)(void *))((*(void ***)obj)[2]))(obj);
+            ((ULONG (D3DVTCC *)(void *))((*(void ***)obj)[2]))(obj);
             *objPtr = NULL;
         } while (*(int *)&alwaysfails);
     }
@@ -1500,6 +1500,11 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             d3dpp[11] = 1;
 
             R_CreateDevice_impl(0, 0x40, d3dpp);
+#ifdef __EMSCRIPTEN__
+            extern const dvar_t *r_aaSamples;
+            extern void webgl2_set_samples(int, int, int);
+            webgl2_set_samples(r_aaSamples->current.integer, width, height);
+#endif
 
             vidConfig.width = width;
             vidConfig.height = height;

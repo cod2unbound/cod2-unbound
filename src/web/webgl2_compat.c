@@ -466,6 +466,74 @@ static CompatProgram *ensure_program(int sky)
     return program;
 }
 
+static GLuint multisample_target, multisample_color, multisample_depth;
+static int multisample_width, multisample_height;
+
+void webgl2_set_samples(int requested, int width, int height)
+{
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (multisample_target) {
+        glDeleteFramebuffers(1, &multisample_target);
+        glDeleteRenderbuffers(1, &multisample_color);
+        glDeleteRenderbuffers(1, &multisample_depth);
+        multisample_target = 0;
+    }
+    if (requested <= 1) return;
+    GLint limit;
+    glGetIntegerv(GL_MAX_SAMPLES, &limit);
+    int samples = requested < limit ? requested : limit;
+    if (samples < 2) return;
+
+    glGenFramebuffers(1, &multisample_target);
+    glBindFramebuffer(GL_FRAMEBUFFER, multisample_target);
+    glGenRenderbuffers(1, &multisample_color);
+    glBindRenderbuffer(GL_RENDERBUFFER, multisample_color);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, width, height);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, multisample_color);
+    glGenRenderbuffers(1, &multisample_depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, multisample_depth);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, width, height);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, multisample_depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        fprintf(stderr, "Could not allocate %dx MSAA at %dx%d; using the canvas framebuffer.\n", samples, width, height);
+        webgl2_set_samples(1, width, height);
+        return;
+    }
+    multisample_width = width;
+    multisample_height = height;
+}
+
+void webgl2_resolve_for_present(void)
+{
+    if (!multisample_target) return;
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    if (scissor) glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, multisample_target);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBlitFramebuffer(0, 0, multisample_width, multisample_height,
+                      0, 0, multisample_width, multisample_height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+}
+
+void webgl2_resume_after_present(void)
+{
+    if (multisample_target) glBindFramebuffer(GL_FRAMEBUFFER, multisample_target);
+}
+
+/* Both programs are shared by all retail maps. Link them while the loading
+ * screen is visible so the first world or sky draw can use them immediately. */
+int webgl2_prepare_programs(void)
+{
+    GLint previous;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &previous);
+    int surface = ensure_program(0)->linked;
+    int sky = ensure_program(1)->linked;
+    glUseProgram(previous);
+    return surface && sky;
+}
+
 static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int use_tex0, int use_tex1)
 {
     float mvp[16];

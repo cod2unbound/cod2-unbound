@@ -64,9 +64,9 @@ try {
   for (const first of [true, false]) {
     const testConfig = first ? [
       'seta r_mode 1024x768', 'seta r_rendererPreference ' + values.renderer,
-      'seta r_fullscreen 1', 'seta r_picmip_manual 1', 'seta r_picmip 2', 'seta r_gamma 1.5',
+      'seta r_aaSamples 4', 'seta r_fullscreen 1', 'seta r_picmip_manual 1', 'seta r_picmip 2', 'seta r_gamma 1.5',
       'writeconfig players/default/config_mp.cfg',
-    ] : ['writeconfig settingsprobe.cfg', 'wait 180', 'seta r_mode 1280x720', 'vid_restart'];
+    ] : ['writeconfig settingsprobe.cfg', 'wait 180', 'seta r_mode 1280x720', 'seta r_aaSamples 1', 'vid_restart'];
     await call('Page.navigate', {url:site.href});
     await until('folder selection', () => evaluate("document.querySelector('#pickBtn')?.disabled===false"));
     await evaluate(`{ const launchEngine = Module.callMain; Module.callMain = args => {
@@ -94,6 +94,9 @@ try {
       await until('profile config', () => evaluate("Module.FS.analyzePath('/cod2home/main/settingsprobe.cfg').exists"));
       assert.deepEqual(await evaluate('[canvas.width,canvas.height,canvas.clientWidth,canvas.clientHeight]'), [1024,768,960,720]);
       assert.equal(activeRenderer, values.renderer);
+      assert.equal(await evaluate("canvas.getContext('webgl2').getParameter(WebGL2RenderingContext.SAMPLES)"), 4);
+      const programs = await evaluate("document.querySelector('#gpuPrograms').textContent");
+      assert(programs.includes('surface linked') && programs.includes('sky linked'));
       assert(await evaluate(`Module.FS.readFile('/cod2home/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_picmip "2"')`));
       assert((await evaluate('canvas.style.filter')).includes('displayGamma'));
       assert(await evaluate("!document.querySelector('#enterFullscreen').hidden"));
@@ -101,6 +104,7 @@ try {
       await until('browser fullscreen', () => evaluate('!!document.fullscreenElement'));
       await evaluate('document.exitFullscreen()');
       await until('video restart', () => evaluate('canvas.width===1280 && canvas.height===720'));
+      assert.equal(await evaluate("canvas.getContext('webgl2').getParameter(WebGL2RenderingContext.SAMPLES)"), 0);
     }
   }
   console.log('Passed native high-DPI resolution, profile reload, renderer, textures, brightness, aspect ratio and video restart.');

@@ -171,7 +171,14 @@ try {
       Module.FS.writeFile('/cod2/main/demos/'+${JSON.stringify(demoName)},Uint8Array.from(atob(${JSON.stringify(demo.toString("base64"))}),c=>c.charCodeAt(0)));
       Module.FS.writeFile('/cod2/main/compare.cfg',${JSON.stringify(config)});
       const connect=args.indexOf('+connect');
-      return originalMain([...args.slice(0,connect<0?args.length:connect),'+set','r_gamma','1','+exec','compare.cfg']);
+      const replayArgs=args.slice(0,connect<0?args.length:connect);
+      const home=replayArgs.indexOf('fs_homepath');
+      if(home<0) throw Error('Replay requires a game home directory');
+      Module.FS.mkdirTree('/replayhome');
+      replayArgs[home+1]='/replayhome';
+      return originalMain([...replayArgs,'+set','r_mode','1920x1080','+set','r_picmip_manual','1',
+        '+set','r_picmip','0','+set','r_picmip_bump','0','+set','r_picmip_spec','0',
+        '+set','r_gamma','1','+exec','compare.cfg']);
     };
     document.querySelector('#sessionKey').value=${JSON.stringify(key)};
     document.querySelector('#keyForm button').click();`,

@@ -2888,6 +2888,10 @@ HRESULT CDirect3DDevice_Present(const CDirect3DDevice *_this, const RECT *pSourc
     if (g_showtexid) ViewSingleTexture(g_showtexid);
     if (g_ShowShadowCookies) ShowShadowCookies();
 #endif
+#ifdef __EMSCRIPTEN__
+    extern void webgl2_resolve_for_present(void);
+    webgl2_resolve_for_present();
+#endif
     R_CapturePendingScreenshotBeforePresent();
 #if COD2_APPLE_SDK
     MacTrace_EndFrame();
@@ -2903,6 +2907,10 @@ HRESULT CDirect3DDevice_Present(const CDirect3DDevice *_this, const RECT *pSourc
 #endif
         SDL_GL_SwapWindowDirect();
     }
+#ifdef __EMSCRIPTEN__
+    extern void webgl2_resume_after_present(void);
+    webgl2_resume_after_present();
+#endif
 #if defined(COD2_X64)
     CMemoryBuffer_Update();
     ++COpenGL_sFrameCount;

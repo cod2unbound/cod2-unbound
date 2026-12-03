@@ -1,6 +1,6 @@
 /* Original presets add archive flags to these five controls. CoD2x skips the
-   presets; preserve edited values without applying their hardware choices. */
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+   presets, as does the browser. Preserve edited values on both paths. */
+#if defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
 #define R_PRESET_ARCHIVE_FLAGS 0x2001
 #else
 #define R_PRESET_ARCHIVE_FLAGS 0x2000

@@ -710,7 +710,13 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
 #    ifdef __EMSCRIPTEN__
     SDL_SetWindowSize(sdl_gl_window, sdl_gl_width, sdl_gl_height);
 #    endif
+#    ifdef __EMSCRIPTEN__
+    /* The canvas and its shared program cache live through vid_restart. */
+    if (!sdl_gl_context)
+        sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
+#    else
     sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
+#    endif
     if (!sdl_gl_context)
         return (ContextRef)0;
 
@@ -740,6 +746,11 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
                     got_depth);
     }
 
+#    ifdef __EMSCRIPTEN__
+    extern int webgl2_prepare_programs(void);
+    if (!webgl2_prepare_programs())
+        return (ContextRef)0;
+#    endif
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     SDL_GL_SwapWindow(sdl_gl_window);
