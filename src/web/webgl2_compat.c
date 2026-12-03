@@ -90,7 +90,7 @@ typedef struct {
 typedef struct {
     GLuint vbo;
     GLuint ibo;
-    GLuint vao;
+    GLuint vao[2];
     GLenum matrix_mode;
     float texture_matrix[2][16];
     float view_origin[3];
@@ -449,10 +449,25 @@ static CompatProgram *ensure_program(int sky)
     program->alpha_func = glGetUniformLocation(program->name, "u_alpha_func");
     program->alpha_ref = glGetUniformLocation(program->name, "u_alpha_ref");
 
-    if (!gl2.vao) {
-        glGenVertexArrays(1, &gl2.vao);
+    if (!gl2.vao[0]) {
+        glGenVertexArrays(2, gl2.vao);
         glGenBuffers(1, &gl2.vbo);
         glGenBuffers(1, &gl2.ibo);
+        glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
+        for (int normals = 0; normals <= 1; ++normals) {
+            glBindVertexArray(gl2.vao[normals]);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, xyz));
+            glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, color));
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, tex0));
+            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, tex1));
+            if (normals)
+                glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, normal));
+            for (int i = 0; i < 4 + normals; ++i)
+                glEnableVertexAttribArray(i);
+        }
+        glBindVertexArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
     glUseProgram(program->name);
@@ -596,24 +611,9 @@ static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int us
     glUniform1i(program->alpha_func, gl2.alpha_func);
     glUniform1f(program->alpha_ref, gl2.alpha_ref);
 
-    glBindVertexArray(gl2.vao);
+    glBindVertexArray(gl2.vao[model_probe.normals != NULL]);
     glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vert_count * sizeof(WebGL2Vertex)), verts, GL_STREAM_DRAW);
-
-    glEnableVertexAttribArray(0);
-    glEnableVertexAttribArray(1);
-    glEnableVertexAttribArray(2);
-    glEnableVertexAttribArray(3);
-    if (model_probe.normals) {
-        glEnableVertexAttribArray(4);
-        glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, normal));
-    } else {
-        glDisableVertexAttribArray(4);
-    }
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, xyz));
-    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, color));
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, tex0));
-    glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, tex1));
 }
 
 static int component_size(GLenum type)
@@ -877,7 +877,6 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
     use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
     bind_compat_arrays(verts, (int)max_index + 1, use_tex0, use_tex1);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
     if (legacy_indices) {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
         glDrawElements(webgl_draw_mode(mode), legacy_count, GL_UNSIGNED_INT, 0);
@@ -886,6 +885,7 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         glDrawElements(webgl_draw_mode(mode), count, type, 0);
     }
 
+    glBindVertexArray(0);
     free(legacy_indices);
 }
 
@@ -916,7 +916,6 @@ WEBGL2_WEAK void webgl2_glDrawArrays(unsigned int mode, int first, int count)
     bind_compat_arrays(verts, count, use_tex0, use_tex1);
     legacy_indices = build_legacy_triangle_indices(mode, 0, count, GL_UNSIGNED_INT, NULL, &legacy_count);
     if (legacy_indices) {
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
         glDrawElements(webgl_draw_mode(mode), legacy_count, GL_UNSIGNED_INT, 0);
         free(legacy_indices);
@@ -924,6 +923,7 @@ WEBGL2_WEAK void webgl2_glDrawArrays(unsigned int mode, int first, int count)
         glDrawArrays(webgl_draw_mode(mode), 0, count);
     }
 
+    glBindVertexArray(0);
     free(verts);
 }
 
@@ -1090,13 +1090,13 @@ WEBGL2_WEAK void glEnd(void)
     bind_compat_arrays(gl2.immediate, gl2.immediate_count, use_tex0, use_tex1);
     legacy_indices = build_legacy_triangle_indices(gl2.begin_mode, 0, gl2.immediate_count, GL_UNSIGNED_INT, NULL, &legacy_count);
     if (legacy_indices) {
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
         glDrawElements(webgl_draw_mode(gl2.begin_mode), legacy_count, GL_UNSIGNED_INT, 0);
         free(legacy_indices);
     } else {
         glDrawArrays(webgl_draw_mode(gl2.begin_mode), 0, gl2.immediate_count);
     }
+    glBindVertexArray(0);
 }
 
 WEBGL2_WEAK void glVertex2f(float x, float y)
