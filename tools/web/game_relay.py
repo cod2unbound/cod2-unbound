@@ -1,21 +1,19 @@
-"""Forward each browser's game datagrams to one operator-selected CoD2 server."""
+"""Relay browser game packets and files for one operator-selected CoD2 server."""
 import argparse
 import asyncio
-import socket
 import re
-from urllib.parse import urlsplit
+import socket
 from contextlib import closing
+from urllib.parse import unquote, urlsplit
 
-from websockets.asyncio.server import serve
-from websockets.exceptions import ConnectionClosed
+from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 
 
 async def run(args):
+    local = args.bind == '127.0.0.1' and urlsplit(args.origin).hostname == '127.0.0.1'
     identity = None
     if args.local_cod2x_identity:
-        origin = urlsplit(args.origin)
-        if (args.bind != '127.0.0.1' or
-                origin.hostname != '127.0.0.1' or origin.scheme not in ('http', 'https')):
+        if not local or urlsplit(args.origin).scheme not in ('http', 'https'):
             raise ValueError('Local CoD2x identity requires a loopback browser origin and relay')
         helper = await asyncio.create_subprocess_exec(args.local_cod2x_identity, stdout=asyncio.subprocess.PIPE)
         output, _ = await helper.communicate()
@@ -23,57 +21,101 @@ async def run(args):
         if helper.returncode or not re.fullmatch(b'[0-9a-fA-F]{32}', identity):
             raise ValueError('The native client identity provider failed')
 
-    local = args.bind == '127.0.0.1' and urlsplit(args.origin).hostname == '127.0.0.1'
-    protocols = (['cod2x.local.v1'] if identity else []) + (['cod2.auth.v1'] if local else [])
+    base = urlsplit(args.download_base) if args.download_base else None
+    if base and (base.scheme not in ('http', 'https') or not base.hostname or base.username or
+                 base.password or base.query or base.fragment or not base.path.endswith('/')):
+        raise ValueError('The download base must be an HTTP(S) directory URL ending in /')
 
-    async def session(client):
-        authorize = local and client.request.path == "/authorize" and client.subprotocol == 'cod2.auth.v1'
-        destination = ('cod2master.activision.com', 20700) if authorize else (args.server, args.port)
-        if not authorize and (client.request.path != "/game" or client.subprotocol == "cod2.auth.v1"):
-            await client.close(1008, "Unknown game endpoint")
-            return
+    async def archive(request):
+        if request.headers.get('Origin') not in (args.origin, None):
+            raise web.HTTPForbidden()
+        url = urlsplit(request.query.get('url', ''))
+        if not base or (url.scheme, url.netloc) != (base.scheme, base.netloc) or url.query or url.fragment:
+            raise web.HTTPNotFound()
+        if not url.path.startswith(base.path):
+            raise web.HTTPNotFound()
+        name = unquote(url.path[len(base.path):]).lstrip('/')
+        if not re.fullmatch(r'[a-zA-Z0-9_./ -]+\.iwd', name, re.I) or any(
+                part in ('', '.', '..') for part in name.split('/')):
+            raise web.HTTPNotFound()
+        # Construct the URL from the operator's directory. Redirects require
+        # their own configured base and may never change the upstream host.
+        async with http.get(base.geturl() + name, allow_redirects=False) as upstream:
+            headers = {'Access-Control-Allow-Origin': args.origin, 'Content-Type': 'application/octet-stream'}
+            if upstream.status != 200:
+                return web.Response(status=404, headers=headers)
+            if upstream.content_length is not None:
+                headers['Content-Length'] = str(upstream.content_length)
+            response = web.StreamResponse(headers=headers)
+            await response.prepare(request)
+            async for chunk in upstream.content.iter_chunked(65536):
+                await response.write(chunk)
+            return response
+
+    async def session(request):
+        if request.headers.get('Origin') != args.origin:
+            raise web.HTTPForbidden()
+        authorize = request.path == '/authorize'
+        if authorize:
+            if not local:
+                raise web.HTTPForbidden()
+            protocols = ['cod2.auth.v1']
+        elif identity:
+            protocols = (['cod2x.local.files.v1'] if base else []) + ['cod2x.local.v1']
+        else:
+            protocols = (['cod2.files.v1'] if base else []) + ['cod2.game.v1']
+        client = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=65507)
+        if (authorize or identity) and not client.can_prepare(request).protocol:
+            raise web.HTTPBadRequest(text='Client subprotocol required')
+        await client.prepare(request)
         if identity and not authorize:
-            if client.subprotocol != 'cod2x.local.v1':
-                await client.close(1008, "CoD2x client required")
-                return
-            await client.send(identity.decode('ascii'))
+            await client.send_str(identity.decode('ascii'))
+        destination = ('cod2master.activision.com', 20700) if authorize else (args.server, args.port)
         loop = asyncio.get_running_loop()
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
             udp.setblocking(False)
             await loop.sock_connect(udp, destination)
 
             async def to_server():
-                async for data in client:
-                    if not isinstance(data, bytes):
-                        await client.close(1003, "Expected a binary game packet")
+                async for msg in client:
+                    if msg.type != WSMsgType.BINARY:
+                        await client.close(code=1003, message=b'Expected a binary game packet')
                         return
-                    if authorize and not data.startswith(b'\xff\xff\xff\xffgetKeyAuthorize '):
-                        await client.close(1008, "Unexpected authorization request")
+                    if authorize and not msg.data.startswith(b'\xff\xff\xff\xffgetKeyAuthorize '):
+                        await client.close(code=1008, message=b'Unexpected authorization request')
                         return
-                    await loop.sock_sendall(udp, data)
+                    await loop.sock_sendall(udp, msg.data)
 
             async def to_browser():
                 while True:
-                    data = await loop.sock_recv(udp, 65535)
-                    await client.send(data)
+                    await client.send_bytes(await loop.sock_recv(udp, 65535))
 
             tasks = [asyncio.create_task(to_server()), asyncio.create_task(to_browser())]
             try:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 for task in done:
                     task.result()
-            except (ConnectionClosed, ConnectionRefusedError):
+            except (ConnectionError, OSError):
                 pass
             finally:
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
+        return client
 
-    async with serve(session, args.bind, args.listen, origins=[args.origin],
-                     subprotocols=protocols or None,
-                     select_subprotocol=lambda _, offered: next((p for p in protocols if p in offered), None),
-                     max_size=65507, max_queue=32, compression=None):
-        await asyncio.Future()
+    app = web.Application()
+    app.router.add_get('/game', session)
+    app.router.add_get('/authorize', session)
+    app.router.add_get('/archive', archive)
+    runner = web.AppRunner(app, access_log=None)
+    async with ClientSession(timeout=ClientTimeout(total=None, sock_connect=10, sock_read=30),
+                             auto_decompress=False, headers={'Accept-Encoding': 'identity'}) as http:
+        await runner.setup()
+        try:
+            await web.TCPSite(runner, args.bind, args.listen).start()
+            await asyncio.Future()
+        finally:
+            await runner.cleanup()
 
 
 if __name__ == "__main__":
@@ -83,6 +125,7 @@ if __name__ == "__main__":
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--listen", type=int, default=28961)
     parser.add_argument("--origin", required=True, help="Exact origin of the browser client")
+    parser.add_argument("--download-base", help="Server's HTTP(S) IWD directory, including the trailing slash")
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",
                         help="Use the local player's native identity for the configured CoD2x server")
     asyncio.run(run(parser.parse_args()))

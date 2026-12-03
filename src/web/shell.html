@@ -41,7 +41,7 @@
         <label for="sessionKey">Multiplayer CD key</label>
         <div class="row"><input id="sessionKey" type="password" autocomplete="off" spellcheck="false" required aria-describedby="keyHint">
           <button type="submit">Join server</button></div>
-        <small id="keyHint">Enter the 20 characters from your game. The key stays in this tab for this session.</small>
+        <small id="keyHint">Enter the 20 characters from your game. Internet servers use the local relay for retail key authorization.</small>
       </form>
 
       <section class="status" aria-label="Startup progress">
@@ -663,6 +663,13 @@
       setGameMouseCapture,
       configureFullscreen,
       gameTransport: transport,
+      archiveProgress: function (path, percent) {
+        if (failed) return;
+        showBar(!!path);
+        if (!path) { fileLine.textContent = ''; return; }
+        setMsg('Downloading server files…');
+        setProgress(percent, 100, path.split('/').pop().replace(/\.tmp$/, '') + ' · ' + percent + '%');
+      },
       shaderResult: shaderResult,
       gpuProgramResult: function (name, linked) {
         const line = document.getElementById('gpuPrograms');

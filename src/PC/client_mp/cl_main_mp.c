@@ -2552,7 +2552,7 @@ Bool CL_ConnectionlessPacket(netadr_t from, msg_t *msg, int time)
     if (I_stricmp(cmd, (const char *)"disconnect") == 0) {
         if (conn->state && NET_CompareAdr(from, conn->netchan.remoteAddress) &&
             cls.realtime - conn->lastPacketTime > 2999) {
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
             if (!cls.wwwDlDisconnected)
                 Com_Error(1, (const char *)"EXE_SERVER_DISCONNECTED");
             CL_Disconnect();
@@ -2903,7 +2903,7 @@ Luserinfo:
 Ltail:
     CL_SetCGameTime();
     CL_SendCmd();
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     if (clc->state == CA_ACTIVE && cls.realtime - lastUpdateKeyAuthTime > 300000 &&
         (net_lanauthorize->current.enabled || !Sys_IsLANAddress(clc->serverAddress)))
         CL_RequestAuthorization();
@@ -3086,7 +3086,7 @@ void CL_Disconnect(void)
 
     conn->downloadName[0] = '\0';
     conn->downloadTempName[0] = '\0';
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     if (!cls.wwwDlDisconnected)
 #endif
     legacy->cl_downloadName[0] = 0;
@@ -3125,7 +3125,7 @@ void CL_Disconnect(void)
 
     memset(conn, 0, sizeof(*conn));
     conn->state = CA_DISCONNECTED;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     if (!cls.wwwDlDisconnected)
         CL_ClearStaticDownload();
 #endif
@@ -3493,7 +3493,7 @@ void CL_DownloadsComplete(void)
     char cmd[1024];
     int i;
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     if (cls.downloadRestart) {
         cls.downloadRestart = 0;
 #else
@@ -3501,7 +3501,7 @@ void CL_DownloadsComplete(void)
         clientConnections[0].downloadRestart = 0;
 #endif
         FS_Restart(clc->checksumFeed);
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
         if (!cls.wwwDlDisconnected)
             CL_AddReliableCommand_core((const char *)"donedl");
         CL_ClearStaticDownload();
@@ -3624,7 +3624,7 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
     conn = (clientConnection_t *)clc;
     I_strncpyz(conn->downloadName, localName, sizeof(conn->downloadName));
     Com_sprintf(conn->downloadTempName, sizeof(conn->downloadTempName), (const char *)"%s.tmp", localName);
-#if defined(COD2_X64) && (COD2_IS_PATCH_13 || COD2_FEATURE_WWW_DOWNLOAD)
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && (COD2_IS_PATCH_13 || COD2_FEATURE_WWW_DOWNLOAD)
     /* Mac 1.3 keeps these names in cls (CL_BeginDownload 0x14d668), where an
        HTTP redirect (CL_ParseWWWDownload) reads them. */
     I_strncpyz(cls.downloadName, localName, sizeof(cls.downloadName));
@@ -3655,7 +3655,7 @@ void CL_NextDownload(void)
     char *localName;
     char *next;
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     if (!cls.downloadList[0]) {
 #else
     if (!clientConnections[0].downloadList[0]) {
@@ -3664,7 +3664,7 @@ void CL_NextDownload(void)
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     remoteName = cls.downloadList;
 #else
     remoteName = clientConnections[0].downloadList;
@@ -3687,7 +3687,7 @@ void CL_NextDownload(void)
 
     CL_BeginDownload(localName, remoteName);
     conn = (clientConnection_t *)clc;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     cls.downloadRestart = 1;
     memmove(cls.downloadList, next, strlen(next) + 1);
 #else
@@ -3712,7 +3712,7 @@ void CL_InitDownloads(void)
     }
 #endif
     FS_ShiftStr((const char *)"ni]Zm^l", 7);
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     CL_ClearStaticDownload();
 #endif
 
@@ -3725,7 +3725,7 @@ void CL_InitDownloads(void)
     }
 
     conn = (clientConnection_t *)clc;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     if (!FS_CompareIwds(cls.downloadList, sizeof(cls.downloadList), 1)) {
 #else
     if (!FS_CompareIwds(conn->downloadList, sizeof(conn->downloadList), 1)) {
@@ -3734,7 +3734,7 @@ void CL_InitDownloads(void)
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     Com_Printf((const char *)"Need iwds: %s\n", cls.downloadList);
     if (!cls.downloadList[0]) {
 #else

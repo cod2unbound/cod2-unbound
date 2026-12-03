@@ -9,7 +9,19 @@ class CoD2GameTransport {
   async connect(url, acceptLocalIdentity) {
     this.close();
     const local = acceptLocalIdentity && location.hostname === '127.0.0.1' && url.hostname === '127.0.0.1';
-    const socket = new WebSocket(url, local ? ['cod2x.local.v1'] : []);
+    const protocols = local ? ['cod2x.local.files.v1', 'cod2x.local.v1'] : [];
+    try {
+      await this.open(url, [...protocols, 'cod2.files.v1', 'cod2.game.v1'], acceptLocalIdentity);
+    } catch (error) {
+      // The first generation of stock relays accepts only a bare WebSocket.
+      if (this.socket?.protocol) throw error;
+      this.close();
+      await this.open(url, [], acceptLocalIdentity);
+    }
+  }
+
+  async open(url, protocols, acceptLocalIdentity) {
+    const socket = new WebSocket(url, protocols);
     this.socket = socket;
     socket.binaryType = 'arraybuffer';
     socket.onmessage = event => {
@@ -21,7 +33,7 @@ class CoD2GameTransport {
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => socket.close(), 8000);
       socket.onopen = () => {
-        if (socket.protocol === 'cod2x.local.v1') {
+        if (socket.protocol === 'cod2x.local.v1' || socket.protocol === 'cod2x.local.files.v1') {
           const receivePackets = socket.onmessage;
           socket.onmessage = event => {
             if (typeof event.data !== 'string' || !acceptLocalIdentity(event.data)) {
@@ -47,6 +59,15 @@ class CoD2GameTransport {
         reject(new Error('Could not reach the game relay.'));
       };
     });
+  }
+
+  archiveURL(url) {
+    if (!this.socket?.protocol.endsWith('.files.v1')) return url;
+    const endpoint = new URL(this.socket.url);
+    endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
+    endpoint.pathname = '/archive';
+    endpoint.search = new URLSearchParams({ url });
+    return endpoint.href;
   }
 
   sendAuthorization(bytes) {

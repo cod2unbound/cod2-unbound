@@ -6,7 +6,7 @@ installation containing the multiplayer IWD archives.
 
 Browsers connect through a WebSocket relay. Each connection owns a UDP socket
 connected to the dedicated server selected by the operator. Install the Python
-`websockets` package (tested with 17.4) in a virtual environment. For a local
+`aiohttp` package in a virtual environment. For a local
 server listening on UDP port 28979 and a client served on port 18743, run
 
 ```sh
@@ -19,7 +19,10 @@ For an internet server, set `--server` and `--port` to its advertised UDP
 address and restart the relay. Run the relay on the player's machine and open
 the launcher on `127.0.0.1` for retail CD-key authorization. The local relay
 forwards authorization packets to `cod2master.activision.com:20700` through
-a separate WebSocket. The game server receives the normal game handshake. A remote
+a separate WebSocket. The game server receives the normal game handshake. For modded servers, pass
+`--download-base` with the server’s advertised HTTP(S) IWD directory and its
+trailing slash. The relay streams archives from that directory to browsers
+when the file host does not supply cross-origin headers. A remote
 HTTPS deployment needs a same-host WSS endpoint forwarding to the relay.
 
 For a provisioned host the player can press **Play multiplayer** on the first
@@ -49,7 +52,7 @@ cmake --build build/web/cod2x-release --parallel
 ```
 
 Open the host root to play. Add `?perf` to display submitted FPS and p95
-frame time. Stock 1.3 gameplay has been verified on a local native server.
+frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.
 The CoD2x build supports native identity on loopback with the helper below.
 
 ### Local CoD2x multiplayer on macOS
@@ -68,7 +71,8 @@ It transmits the native identity digest in memory before forwarding game
 datagrams. Keep the launcher origin and relay listener on loopback. The relay
 uses the one dedicated server supplied with `--server` and `--port`. For a LAN
 or internet match, use that server’s address there. Every player runs their
-own helper and relay. The verified match used the server on this Mac.
+own helper and relay. Public CoD2x 1.4.6.8 gameplay has been verified with
+zPAM and server-provided map archives.
 
 ### Compare the browser with a native Mac replay
 

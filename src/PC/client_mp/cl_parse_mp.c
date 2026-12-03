@@ -406,7 +406,7 @@ void CL_ParseDownload(msg_t *msg)
         CL_AddReliableCommand("stopdl");
         clc->downloadName[0] = 0;
         clc->downloadTempName[0] = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
         cls.downloadName[0] = 0;
         cls.downloadTempName[0] = 0;
 #endif
@@ -420,7 +420,7 @@ void CL_ParseDownload(msg_t *msg)
         CL_AddReliableCommand("stopdl");
         clc->downloadName[0] = 0;
         clc->downloadTempName[0] = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
         cls.downloadName[0] = 0;
         cls.downloadTempName[0] = 0;
 #endif
@@ -454,7 +454,7 @@ void CL_ParseDownload(msg_t *msg)
         FS_Write(data, size, ((clientConnection_t *)*clc_ptr)->download);
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Mac 1.3 0x1d5b27 updates UI progress before queuing nextdl. */
     ((LegacyHacks *)*download_ui_ptr)->cl_downloadCount += size;
 #endif
@@ -465,7 +465,7 @@ void CL_ParseDownload(msg_t *msg)
 
     clc->downloadCount += size;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* The connection retains the native UDP download counter. */
 #else
     *(int *)((*download_ui_ptr) + 0x14) = clc->downloadCount;
@@ -487,7 +487,7 @@ void CL_ParseDownload(msg_t *msg)
 
     clc->downloadName[0] = 0;
     clc->downloadTempName[0] = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     cls.downloadName[0] = 0;
     cls.downloadTempName[0] = 0;
 #endif
@@ -535,7 +535,7 @@ void CL_ParseWWWDownload(msg_t *msg)
         return;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* External redirects return before the UI update at Mac 0x1d58a1. */
 #else
     *(int *)((*download_ui_ptr) + 0x10) = cls.downloadSize;
@@ -550,7 +550,7 @@ void CL_ParseWWWDownload(msg_t *msg)
         return;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     ((LegacyHacks *)*download_ui_ptr)->cl_downloadSize = cls.downloadSize;
 #endif
     Com_DPrintf("Server redirected download: %s\n", cls.downloadName);
@@ -608,7 +608,7 @@ void CL_WWWDownload(void)
         char toOSPath[256];
 
         cls.download = 0;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* downloadName now holds the URL; Mac 1.3 (0x1625cc) installs the
            file under the local name saved by CL_ParseWWWDownload. */
         FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath);
@@ -625,7 +625,7 @@ void CL_WWWDownload(void)
 
         cls.downloadTempName[0] = '\0';
         cls.downloadName[0] = '\0';
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ((clientConnection_t *)*clc_ptr)->downloadName[0] = '\0';
         ((clientConnection_t *)*clc_ptr)->downloadTempName[0] = '\0';
 #endif
