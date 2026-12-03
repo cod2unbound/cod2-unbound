@@ -9,6 +9,7 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 
+extern const dvar_t *r_fullscreen;
 static void R_GetBrowserRenderSize(int *width, int *height)
 {
     extern const dvar_t *r_mode;
@@ -33,6 +34,12 @@ extern struct DxGlobals dx;
 extern struct r_global_permanent_t rgp;
 extern struct r_globals_t rg;
 extern refimport_t ri;
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE void cod2_web_exit_fullscreen(void)
+{
+    if (r_fullscreen) ri.Dvar_SetBool(r_fullscreen, 0);
+}
+#endif
 extern vidConfig_t vidConfig;
 extern const char *DXGetErrorDescription9A(HRESULT hr);
 extern void Material_FinishLoading(void);
@@ -1504,6 +1511,13 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             vidConfig.isFullscreen = 0;
 #endif
             vidConfig.aspectRatioWindow = (float)width / (float)height;
+#ifdef __EMSCRIPTEN__
+            extern const dvar_t *r_aspectRatio;
+            const float aspectRatios[] = {0, 4.0f / 3.0f, 16.0f / 10.0f, 16.0f / 9.0f};
+            int aspect = r_aspectRatio->current.integer;
+            if (aspect >= 1 && aspect <= 3) vidConfig.aspectRatioWindow = aspectRatios[aspect];
+            MAIN_THREAD_EM_ASM({ Module['configureFullscreen']?.(!!$0); }, r_fullscreen->current.enabled);
+#endif
             vidConfig.aspectRatioPixel = (float)height * vidConfig.aspectRatioWindow / (float)width;
 
         }

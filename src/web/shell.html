@@ -14,6 +14,7 @@
   </svg>
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
+  <button type="button" id="enterFullscreen" hidden>Enter fullscreen</button>
   <output id="frameMeter" hidden></output>
   <div id="overlay">
     <div id="panel">
@@ -98,8 +99,7 @@
 
     function buildArgs() {
       GAME_ARGS = ['+set', 'fs_basepath', FS_BASEPATH,
-                   '+set', 'fs_homepath', FS_HOMEPATH,
-                   '+set', 'r_fullscreen', '0'];
+                   '+set', 'fs_homepath', FS_HOMEPATH];
       if (window.Module) Module.arguments = GAME_ARGS;
     }
 
@@ -153,18 +153,9 @@
     // Pick mount roots + (MEMFS) persistent home, then build the launch args.
     // Must run once the runtime is up (Module._cod2_mount_opfs is then known).
     function configureFsBackend() {
-      if (isWorkerfsBuild()) {
-        // Zero-copy: read the iwds in place from disk. fs_homepath is a small
-        // OPFS-backed writable tree; assets are NOT copied anywhere.
-        FS_BASEPATH = '/cod2';
-        FS_HOMEPATH = '/cod2home';
-      } else if (isWasmfsBuild()) {
+      if (isWasmfsBuild()) {
         FS_BASEPATH = '/opfs/cod2';
         FS_HOMEPATH = '/opfs/home';
-      } else {
-        FS_BASEPATH = '/cod2';
-        FS_HOMEPATH = '/cod2home';
-        // Persist savegames/config across reloads via IDBFS (MEMFS has no disk).
       }
       buildArgs();
     }
@@ -414,8 +405,10 @@
         setMsg('Starting renderer and loading shaders…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const renderer = document.getElementById('renderer').value;
-        if (!FS.analyzePath(FS_HOMEPATH + '/main/players/active.txt').exists) {
-          GAME_ARGS.unshift('+set', 'r_mode', 'Native', '+set', 'r_picmip_manual', '1',
+        const hasProfile = [FS_HOMEPATH, FS_BASEPATH].some(root =>
+          FS.analyzePath(root + '/main/players/active.txt').exists);
+        if (!hasProfile) {
+          GAME_ARGS.unshift('+set', 'r_fullscreen', '0', '+set', 'r_mode', 'Native', '+set', 'r_picmip_manual', '1',
                             '+set', 'r_picmip', '0', '+set', 'r_picmip_bump', '0', '+set', 'r_picmip_spec', '0');
         }
         if (renderer) GAME_ARGS.unshift('+set', 'r_rendererPreference', renderer);
@@ -644,11 +637,31 @@
       if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
     }
 
+    const fullscreenButton = document.getElementById('enterFullscreen');
+    function configureFullscreen(wanted) {
+      fullscreenButton.hidden = !wanted || !document.fullscreenEnabled || !!document.fullscreenElement;
+      if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+    fullscreenButton.onclick = async () => {
+      try {
+        await document.documentElement.requestFullscreen();
+        fullscreenButton.hidden = true;
+        canvas.focus();
+      } catch {
+        fullscreenButton.textContent = 'Retry fullscreen';
+      }
+    };
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && Module._cod2_web_exit_fullscreen)
+        Module._cod2_web_exit_fullscreen();
+    });
+
     // ---- emscripten Module ---------------------------------------------
     window.Module = {
       noInitialRun: true,
       renderFrame: frameMeter(),
       setGameMouseCapture,
+      configureFullscreen,
       gameTransport: transport,
       shaderResult: shaderResult,
       gpuProgramResult: function (name, linked) {

@@ -93,3 +93,18 @@ For the upstream Linux CoD2x 1.4.6.8 server, pass its
 CoD2x launcher. The server extracts this file from its own release. Keep its
 original name and bytes so the browser uses the same menus and radar assets
 as the server. The renderer selector applies to stock and CoD2x alike.
+
+### Verify browser player settings
+
+Serve the build output on loopback without a hosted game-data manifest. With
+Chrome remote debugging enabled, run the following against an installation
+containing the multiplayer archives. The check opens a temporary browser
+profile, uses the folder input, saves settings through the game's config
+writer, reloads the page and applies a video restart. It also checks native
+device-pixel resolution, fullscreen entry and exit, and 4:3 presentation in a
+widescreen window. Run it against each build with the desired renderer.
+
+```sh
+node tools/web/check_player_settings.mjs --port 9222 --site http://127.0.0.1:18743/cod2.html \
+  --install /path/to/CoD2 --renderer dx9
+```

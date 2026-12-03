@@ -635,7 +635,11 @@ void R_RegisterDvars(void)
     r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 1, 0x2021);
 #endif
 #else
+#ifdef __EMSCRIPTEN__
+    r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 0, 0x2021);
+#else
     r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 1, 0x2040);
+#endif
 #endif
 
     r_monitor = ri.Dvar_RegisterInt("r_monitor", 0, 0, 8, 0x2021);
