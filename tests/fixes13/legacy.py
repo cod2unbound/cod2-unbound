@@ -48,11 +48,11 @@ def show_if_present(ref, path):
     return result.stdout if result.returncode == 0 else None
 
 
-def projections(sources, preserve_literals, wasm_sources=None):
-    for name, defines in guards.CONFIGURATIONS.items():
-        if name == 'linux-x86_64-port-on':
-            continue
-        target = wasm_sources if name == 'wasm' and wasm_sources is not None else sources
+def projections(sources, preserve_literals, configurations, wasm_sources=None):
+    for name, defines in configurations.items():
+        target = sources
+        if wasm_sources is not None and '__EMSCRIPTEN__=1' in defines:
+            target = wasm_sources
         for patch in (0, 1):
             definitions = defines + [f'COD2_IS_PATCH_13={patch}', 'COD2_PORT_DEBUG=1',
                 'COD2_DEBUG_ENV(name)=getenv(name)', 'COD2_DEBUG_ONLY(...)=__VA_ARGS__']
@@ -67,6 +67,10 @@ def main():
     args = parser.parse_args()
     upstream_mode = git('rev-parse', args.base + '^{commit}').strip() == UPSTREAM
     release_gate = args.base == 'main'
+    configurations = guards.CONFIGURATIONS.copy()
+    del configurations['linux-x86_64-port-on']
+    if release_gate:
+        configurations['wasm-cod2x'] = configurations['wasm'] + ['COD2_CODX=1']
     options = ['--no-renames', '--diff-filter=DM'] if upstream_mode else ['--diff-filter=M']
     paths = git('diff', *options, '--name-only', args.base, '--', 'src').splitlines()
     reviewed, listed, _ = read_catalog(ROOT / CATALOG) if upstream_mode or release_gate else (None, {}, {})
@@ -102,7 +106,7 @@ def main():
             wasm_sources = (old, new, wasm_record if upstream_mode else source,
                             wasm_record if release_gate else None)
         for name, patch, (before, after, original, recorded) in projections(
-                (old, new, source, approved), upstream_mode or release_gate, wasm_sources):
+                (old, new, source, approved), upstream_mode or release_gate, configurations, wasm_sources):
             if upstream_mode and original is not None and before != original:
                 if after == original:
                     intended[path] += 1
@@ -124,7 +128,7 @@ def main():
     for path, label in listed.items():
         if upstream_mode and not intended[path]:
             failures.append((path, 'stale entry', label))
-    print(f'{len(paths)} changed source files; 10 legacy configurations; {len(failures)} mismatches')
+    print(f'{len(paths)} changed source files; {2 * len(configurations)} legacy configurations; {len(failures)} mismatches')
     if restorations:
         print(f'{restorations} comparisons restore upstream source')
     for path, count in intended.items():
