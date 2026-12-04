@@ -83,7 +83,11 @@
         <div id="bar" role="progressbar" aria-label="Game files" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
         <div id="fileLine"></div>
         <div id="shaders" hidden></div>
-        <div id="gpuPrograms" hidden></div>
+        <div id="gpuPrograms" hidden>
+          <label for="gpuProgress">Surface and sky programs</label>
+          <progress id="gpuProgress" max="2" value="0"></progress>
+          <span id="gpuStatus"></span>
+        </div>
         <button id="retry" type="button" class="secondary" hidden>Restart client</button>
       </section>
     </div>
@@ -409,12 +413,31 @@
     window.addEventListener('error', event => {
       if (started && event.error) startupError(event.error.message);
     });
+    let failedStages = 0;
+    let latestStage = '';
+    let shaderFrame = 0;
     function shaderResult(name, profile, ok) {
-      shaderResults.set(profile + '/' + name, ok);
-      const failures = [...shaderResults.values()].filter(value => !value).length;
-      shaderLine.hidden = false;
-      shaderLine.textContent = 'Material stages · ' + (shaderResults.size - failures) + ' loaded · ' +
-        failures + ' failed · ' + name;
+      const key = profile + '/' + name;
+      if (shaderResults.get(key) === false) failedStages--;
+      shaderResults.set(key, ok);
+      if (!ok) failedStages++;
+      latestStage = name;
+      if (shaderFrame) return;
+      shaderFrame = requestAnimationFrame(() => {
+        shaderFrame = 0;
+        shaderLine.hidden = false;
+        shaderLine.textContent = 'Material stages · ' + (shaderResults.size - failedStages) +
+          ' loaded · ' + failedStages + ' failed · ' + latestStage;
+      });
+    }
+    const gpuResults = new Map();
+    function gpuProgramResult(name, linked) {
+      gpuResults.set(name, linked);
+      const linkedPrograms = [...gpuResults.values()].filter(Boolean).length;
+      const progress = document.getElementById('gpuProgress');
+      progress.value = linkedPrograms;
+      document.getElementById('gpuStatus').textContent = linkedPrograms + '/' + progress.max +
+        ' linked · ' + [...gpuResults].map(([program, ok]) => program + (ok ? '' : ' failed')).join(', ');
     }
     async function startGame() {
       if (started) return;
@@ -473,6 +496,7 @@
           GAME_ARGS.push('+set', 'dedicated', '0', '+set', 'g_gametype',
                          document.getElementById('hostGameType').value, '+map', document.getElementById('hostMap').value);
         }
+        document.getElementById('gpuPrograms').hidden = false;
         setMsg('Starting renderer and loading shaders…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const renderer = document.getElementById('renderer').value;
@@ -780,12 +804,7 @@
         setProgress(percent, 100, path.split('/').pop().replace(/\.tmp$/, '') + ' · ' + percent + '%');
       },
       shaderResult: shaderResult,
-      gpuProgramResult: function (name, linked) {
-        const line = document.getElementById('gpuPrograms');
-        line.hidden = false;
-        line.textContent += (line.textContent ? ' · ' : 'GPU programs · ') +
-                            name + (linked ? ' linked' : ' failed');
-      },
+      gpuProgramResult,
       startupError,
       loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
       clientState: function (state) {

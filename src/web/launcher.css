@@ -23,6 +23,7 @@ button:disabled { opacity: .48; cursor: wait; }
 #bar { display: none; height: 4px; background: #465041; margin: 12px 0 8px; }
 #barFill { height: 100%; background: #dfbb7e; width: 0; }
 #fileLine, #shaders, #gpuPrograms { font: .78rem/1.6 ui-monospace,monospace; color: #d3d8c8; overflow-wrap: anywhere; }
+#gpuProgress { vertical-align: middle; width: min(8rem, 24vw); height: .55rem; margin-inline: .5em; accent-color: #dfbb7e; }
 #pickFallback, [hidden] { display: none; }
 #retry { margin-top: 12px; }
 @media (max-height: 560px) { #panel { padding: 24px; } h1 { font-size: 3rem; } .sub { margin: 12px 0; } }
