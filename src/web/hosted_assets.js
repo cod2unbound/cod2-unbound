@@ -23,14 +23,62 @@ const HostedAssets = (() => {
 
   class ArchiveIntegrityError extends Error {}
 
-  // OPFS publishes the new file on close. A failed transfer leaves the prior
-  // file intact and never exposes a partially verified archive to the engine.
-  async function streamToDisk(file, response, handle, progress) {
+  // Some browsers retain a full temporary copy after a writable stream closes.
+  // Write into an unpublished sibling and move it into place after verification.
+  async function archiveWriter(disk, handle) {
+    const name = '.pending-' + handle.name;
+    const staged = await disk.getFileHandle(name, {create:true});
+    let worker, offset = 0, workerError;
+    function request(operation, payload = {}) {
+      return new Promise((resolve, reject) => {
+        worker.onerror = worker.onmessageerror = event => {
+          workerError = new Error(event.message || 'Archive worker failed.');
+          reject(workerError);
+        };
+        worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data);
+        if (workerError) reject(workerError);
+        else worker.postMessage({operation, ...payload});
+      });
+    }
+    async function abort() {
+      try { if (worker) await request('abort'); }
+      finally {
+        worker?.terminate();
+        await disk.removeEntry(name);
+      }
+    }
+    try {
+      worker = new Worker(new URL('../archive_writer.js', base));
+      const {unsupported} = await request('open', {directory:disk.name, name});
+      if (unsupported) {
+        await abort();
+        return handle.createWritable();
+      }
+    } catch (error) {
+      await abort().catch(() => {});
+      throw error;
+    }
+    return {
+      async write(bytes) {
+        await request('write', {bytes, offset});
+        offset += bytes.byteLength;
+      },
+      async close() {
+        await request('close');
+        await staged.move(disk, handle.name);
+        worker.terminate();
+      },
+      abort
+    };
+  }
+
+  // The verifier controls publication for both the staged and writable-stream paths.
+  async function streamToDisk(file, response, disk, handle, progress) {
     const reader = response.body.getReader();
     const block = new Uint8Array(256 * 1024);
     let used = 0, offset = 0, writer, hash;
     try {
-      writer = await handle.createWritable();
+      writer = disk ? await archiveWriter(disk, handle) : await handle.createWritable();
       hash = Module._cod2_archive_hash_begin();
       if (!hash) throw new Error('Insufficient memory to verify ' + file.path);
       async function flush() {
@@ -75,7 +123,7 @@ const HostedAssets = (() => {
     const cache = globalThis.caches && await caches.open('cod2-hosted-iwd-v1').catch(() => null);
     const total = files.reduce((sum, file) => sum + file.size, 0);
     let done = 0;
-    for (const file of files) {
+    async function loadFile(file, staging) {
       let handle;
       if (disk) {
         handle = await disk.getFileHandle(file.sha256, {create: true});
@@ -83,7 +131,7 @@ const HostedAssets = (() => {
           await mount(file);
           done += file.size;
           progress(done, total, file.path);
-          continue;
+          return;
         }
       }
       const url = new URL(file.sha256, base);
@@ -103,7 +151,7 @@ const HostedAssets = (() => {
       if (disk) {
         const report = offset => progress(done + offset, total, file.path);
         if (hit) {
-          try { await streamToDisk(file, hit, handle, report); }
+          try { await streamToDisk(file, hit, staging, handle, report); }
           catch (error) {
             if (!(error instanceof ArchiveIntegrityError)) throw error;
             hit = null;
@@ -112,12 +160,12 @@ const HostedAssets = (() => {
         if (!hit) {
           const response = await fetch(url, { cache: 'no-store' });
           if (!response.ok) throw new Error('Download failed for ' + file.path + ' (HTTP ' + response.status + ').');
-          await streamToDisk(file, response, handle, report);
+          await streamToDisk(file, response, staging, handle, report);
         }
         await mount(file);
         done += file.size;
         progress(done, total, file.path);
-        continue;
+        return;
       }
       let bytes;
       if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
@@ -146,6 +194,15 @@ const HostedAssets = (() => {
       await mount(file, bytes);
       done += bytes.length;
       progress(done, total, file.path);
+    }
+    for (const file of files) {
+      if (disk && typeof FileSystemFileHandle.prototype.move === 'function' && navigator.locks) {
+        // Check the cache under the same lock as publication. Competing tabs reuse
+        // the winner's file. A retry truncates a staging file left by a closed tab.
+        await navigator.locks.request(diskDirectory + '/' + file.sha256, () => loadFile(file, disk));
+      } else {
+        await loadFile(file, null);
+      }
     }
   }
 

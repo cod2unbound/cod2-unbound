@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Hosted archive verification</title>
-<!-- Serve this file beside hosted_assets.js and a WasmFS cod2.js build on a fresh isolated loopback origin. -->
+<!-- Serve this file beside archive_writer.js, hosted_assets.js and a WasmFS cod2.js build on a fresh isolated loopback origin. -->
 <canvas id="canvas" hidden></canvas>
 <pre id="result">Starting archive test</pre>
 <script src="hosted_assets.js"></script>
@@ -50,6 +50,22 @@ async function checkArchive() {
     require(hex(await crypto.subtle.digest('SHA-256', await stored.arrayBuffer())) === digest, 'Stored digest differs');
     await load();
     require(requests === 4 && mounts === 2, 'Unexpected download or mount count');
+    if (typeof handle.move === 'function' && navigator.locks) {
+      // Model a tab exiting mid-transfer. The next two importers share one fetch.
+      await disk.removeEntry(digest);
+      const pending = '.pending-' + digest;
+      const abandoned = await disk.getFileHandle(pending, {create:true});
+      const incomplete = await abandoned.createWritable();
+      await incomplete.truncate(bytes.length + 4096);
+      await incomplete.close();
+      await cache.delete(key);
+      await Promise.all([load(), load()]);
+      require(requests === 5 && mounts === 4, 'Concurrent imports did not share the verified archive');
+      const published = await (await disk.getFileHandle(digest)).getFile();
+      require(hex(await crypto.subtle.digest('SHA-256', await published.arrayBuffer())) === digest,
+              'Retry published stale staging bytes');
+      for await (const name of disk.keys()) require(name !== pending, 'Staging file survived publication');
+    }
     result.textContent = 'PASS hosted archive verification';
   } finally {
     globalThis.fetch = fetchOriginal;
