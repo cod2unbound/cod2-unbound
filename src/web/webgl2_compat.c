@@ -215,7 +215,7 @@ static CompatProgram regular_program, sky_program;
 
 static struct {
     unsigned maps[8];
-    float scale[2], sun[3], color[3], fog[4], fog_color[3];
+    float scale[2], sun[3], color[4], fog[4], fog_color[3];
 } world_material;
 
 static struct {
@@ -243,14 +243,17 @@ void webgl2_set_model_probe(const float *colors, float visibility, const float *
     memcpy(model_probe.matrix, matrix, sizeof(model_probe.matrix));
 }
 
-void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3], const float color[3], const float fog[4], const float fog_color[3])
+void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3],
+                              const float color[3], float specular_scale, const float fog[4],
+                              const float fog_color[3])
 {
     memcpy(world_material.fog, fog, sizeof(world_material.fog));
     memcpy(world_material.fog_color, fog_color, sizeof(world_material.fog_color));
     memcpy(world_material.maps, maps, sizeof(world_material.maps));
     memcpy(world_material.scale, scale, sizeof(world_material.scale));
     memcpy(world_material.sun, sun, sizeof(world_material.sun));
-    memcpy(world_material.color, color, sizeof(world_material.color));
+    memcpy(world_material.color, color, 3 * sizeof(float));
+    world_material.color[3] = specular_scale;
 }
 
 void webgl2_glGetIntegerv(GLenum name, GLint *value)
@@ -291,6 +294,7 @@ static CompatProgram *ensure_program(int sky)
         "uniform mat4 u_tex_matrix[2];\n"
         "uniform mat4 u_view;\n"
         "uniform vec4 u_fog; out highp float v_visibility;\n"
+        "uniform highp vec3 u_view_origin, u_sun; uniform bvec3 u_maps; out highp vec3 v_half_angle;\n"
         "out highp vec3 v_world;\n"
         "out vec4 v_color;\n"
         "out vec2 v_tex0;\n"
@@ -301,6 +305,7 @@ static CompatProgram *ensure_program(int sky)
         "  v_visibility = u_fog.x == 1.0 ? clamp((u_fog.z-dist)/max(u_fog.z-u_fog.y,0.001),0.0,1.0) :\n"
         "                 u_fog.x == 2.0 ? exp(-dist*u_fog.w) : 1.0;\n"
         "  v_world = u_probe ? (u_probe_matrix*vec4(a_pos,1.0)).xyz : a_pos;\n"
+        "  if (u_maps.y) v_half_angle = normalize(u_sun + normalize(u_view_origin - v_world));\n"
         "  v_probe_normal = mat3(u_probe_matrix)*a_normal;\n"
         "  v_color = a_color;\n"
         "  v_tex0 = (u_tex_matrix[0]*vec4(a_tex0,0.0,1.0)).xy;\n"
@@ -311,7 +316,7 @@ static CompatProgram *ensure_program(int sky)
         "precision highp float;\n"
         "in highp float v_visibility;\n"
         "in highp vec3 v_world;\n"
-        "uniform vec3 u_view_origin, u_sun, u_sun_color;\n"
+        "in highp vec3 v_half_angle; uniform vec3 u_sun; uniform vec4 u_sun_color;\n"
         "uniform bvec3 u_maps;\n"
         "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
         "uniform int u_multiply;\n"
@@ -362,12 +367,12 @@ static CompatProgram *ensure_program(int sky)
         "      vec3 N = normalize(cross(dFdx(v_world),dFdy(v_world)));\n"
         "      vec3 bump = surfaceNormal(N,uv);\n"
         "      vec3 L = u_sun * inversesqrt(max(dot(u_sun,u_sun),1e-20));\n"
-        "      c.rgb *= indirect + u_sun_color*visibility*max(dot(bump,L),0.0);\n"
+        "      c.rgb *= indirect + u_sun_color.rgb*visibility*max(dot(bump,L),0.0);\n"
         "      if (u_maps.y) {\n"
         "        vec4 mask = texture(u_specular,v_tex0);\n"
-        "        vec3 H = normalize(L+normalize(u_view_origin-v_world));\n"
+        "        vec3 H = normalize(v_half_angle);\n"
         "        float highlight = texture(u_gloss,clamp(vec2(mask.a,dot(bump,H)),0.0,1.0)).r;\n"
-        "        c.rgb += mix(0.3,1.0,visibility)*mask.rgb*highlight*u_sun_color;\n"
+        "        c.rgb += mix(0.3,1.0,visibility)*mask.rgb*highlight*u_sun_color.rgb*u_sun_color.a;\n"
         "      }\n"
         "    } else c.rgb *= bake.rgb*u_stage_scale.y;\n"
         "  }\n"
@@ -379,11 +384,11 @@ static CompatProgram *ensure_program(int sky)
         "    vec4 xy=vec4((1.0-q.x)*(1.0-q.y),q.x*(1.0-q.y),(1.0-q.x)*q.y,q.x*q.y);\n"
         "    vec4 lo=xy*(1.0-q.z), hi=xy*q.z;\n"
         "    vec3 indirect=vec3(dot(lo,u_probe_colors[0])+dot(hi,u_probe_colors[1]),dot(lo,u_probe_colors[2])+dot(hi,u_probe_colors[3]),dot(lo,u_probe_colors[4])+dot(hi,u_probe_colors[5]));\n"
-        "    c.rgb *= indirect + u_sun_color*u_probe_visibility*max(dot(n,u_sun),0.0);\n"
+        "    c.rgb *= indirect + u_sun_color.rgb*u_probe_visibility*max(dot(n,u_sun),0.0);\n"
         "    if (u_maps.y) {\n"
-        "      vec4 mask=texture(u_specular,v_tex0); vec3 H=normalize(u_sun+normalize(u_view_origin-v_world));\n"
+        "      vec4 mask=texture(u_specular,v_tex0); vec3 H=normalize(v_half_angle);\n"
         "      float gloss=texture(u_gloss,clamp(vec2(mask.a,dot(n,H)),0.0,1.0)).r;\n"
-        "      c.rgb += mix(0.3,1.0,u_probe_visibility)*u_sun_color*mask.rgb*gloss;\n"
+        "      c.rgb += mix(0.3,1.0,u_probe_visibility)*u_sun_color.rgb*mask.rgb*gloss*u_sun_color.a;\n"
         "    }\n"
         "  }\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
@@ -592,7 +597,7 @@ static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int us
         }
         if (model_probe.normals || use_tex1) {
             glUniform3fv(program->sun, 1, world_material.sun);
-            glUniform3fv(program->sun_color, 1, world_material.color);
+            glUniform4fv(program->sun_color, 1, world_material.color);
         }
         if (lit) {
             for (int i = 0; i < 8; ++i) {

@@ -1874,6 +1874,7 @@ static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, in
     extern r_global_permanent_t rgp;
     extern GfxBackEndData *backEndData;
     extern const dvar_t *r_fog;
+    extern const dvar_t *r_specularColorScale;
     unsigned maps[8] = {0};
     float fog[4] = {0}, fogColor[3] = {0};
     if (fogged && backEndData && r_fog && r_fog->current.enabled) {
@@ -1914,7 +1915,8 @@ static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, in
         }
         if (!(scale[0] > 0 && scale[1] > 0)) maps[2] = 0;
     }
-    webgl2_set_world_material(maps, scale, s_world.sunLight.position, s_world.sunLight.color, fog, fogColor);
+    webgl2_set_world_material(maps, scale, s_world.sunLight.position, s_world.sunLight.color,
+                              r_specularColorScale ? r_specularColorScale->current.value : 1.0f, fog, fogColor);
 }
 #endif
 

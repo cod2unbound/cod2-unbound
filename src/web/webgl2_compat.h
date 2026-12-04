@@ -6,7 +6,9 @@
 void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels);
 void webgl2_set_model_probe(const float *colors, float visibility, const float *matrix,
                             const void *normals, unsigned stride);
-void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3], const float color[3], const float fog[4], const float fog_color[3]);
+void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3],
+                              const float color[3], float specular_scale, const float fog[4],
+                              const float fog_color[3]);
 void glActiveTextureARB(unsigned int texture);
 void glAlphaFunc(unsigned int func, float ref);
 void glBindProgramARB(unsigned int target, unsigned int program);
