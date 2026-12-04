@@ -55,6 +55,10 @@
           <option value="ctf">Capture the Flag</option>
           <option value="hq">Headquarters</option>
         </select>
+        <div class="matchLimits">
+          <label>Time limit (minutes) <input id="hostTimeLimit" form="keyForm" type="number" min="0" max="1440" step="any" placeholder="Game setting"></label>
+          <label>Score limit <input id="hostScoreLimit" form="keyForm" type="number" min="0" max="2147483647" step="1" placeholder="Game setting"></label>
+        </div>
         <details id="rotationSettings">
           <summary>Map rotation</summary>
           <p>After the starting map, play these maps in order, then repeat the cycle.</p>
@@ -129,12 +133,15 @@
       rotationMaps.append(row);
       map.focus();
     };
+    const hostTimeLimit = document.getElementById('hostTimeLimit');
+    const hostScoreLimit = document.getElementById('hostScoreLimit');
     const joinServer = document.getElementById('joinServer');
     const joinSettings = document.getElementById('joinSettings');
     const linkedRelay = new URLSearchParams(location.search).get('relay');
     sessionMode.onchange = () => {
       const hosting = sessionMode.value === 'host';
       hostSettings.hidden = !hosting;
+      hostTimeLimit.disabled = hostScoreLimit.disabled = !hosting;
       joinSettings.hidden = hosting || !!linkedRelay || !joinServer.options.length;
     };
     if (new URLSearchParams(location.search).has('hostRelay')) sessionMode.value = 'host';
@@ -519,8 +526,12 @@
         }
         Module['stockHostAssets'] = hosting;
         if (hosting) {
-          GAME_ARGS.push('+set', 'dedicated', '0', '+set', 'g_gametype',
-                         document.getElementById('hostGameType').value);
+          const gameType = document.getElementById('hostGameType').value;
+          GAME_ARGS.push('+set', 'dedicated', '0', '+set', 'g_gametype', gameType);
+          for (const [setting, input] of [['timelimit', hostTimeLimit], ['scorelimit', hostScoreLimit]]) {
+            if (!input.validity.valid) throw new Error('Invalid host match limit.');
+            if (input.value !== '') GAME_ARGS.push('+set', 'scr_' + gameType + '_' + setting, String(input.valueAsNumber));
+          }
           const rotation = Array.from(rotationMaps.querySelectorAll('select'), map => 'map ' + map.value);
           if (rotation.length) {
             rotation.push('map ' + hostMap.value);
@@ -655,7 +666,7 @@
         play.hidden = false;
         setMsg('Ready to play');
         play.onclick = async () => {
-          if (busy) return;
+          if (busy || !hostTimeLimit.reportValidity() || !hostScoreLimit.reportValidity()) return;
           setBusy(true);
           play.disabled = true;
           try {

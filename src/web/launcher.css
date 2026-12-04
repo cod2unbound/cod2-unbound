@@ -44,3 +44,6 @@ button:disabled { opacity: .48; cursor: wait; }
 #rotationMaps:empty { display: none; }
 #rotationMaps select { margin: 4px 8px 4px 0; max-width: 100%; }
 #rotationMaps button { min-height: 36px; padding: 6px 12px; }
+
+.matchLimits { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
+.matchLimits input { width: 8rem; padding: 8px; border: 1px solid #899184; color: inherit; background: #19201b; font: inherit; }

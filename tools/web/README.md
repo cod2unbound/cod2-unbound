@@ -37,6 +37,7 @@ python tools/web/game_relay.py --host-port 28991 --server 127.0.0.1 --port 28991
 
 Open [the host launcher](http://127.0.0.1:18743/cod2.html?hostRelay=ws://127.0.0.1:18745/host),
 choose **Host stock game**, then select a starting map and game type.
+Set the time limit in minutes and the score limit for that game type, or leave either field empty to use the game setting. Zero disables that limit.
 Under **Map rotation**, use **Add map** for each subsequent map in play order.
 After the last map, the match returns to the starting map and the cycle repeats.
 Leave the list empty to use the game's own rotation configuration.
