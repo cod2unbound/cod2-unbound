@@ -50,7 +50,7 @@ function Invoke-KitControl($Window, [string]$Value, [switch]$Name, [switch]$Allo
 }
 
 function Wait-KitHome([IntPtr]$Window) {
-    Wait-KitCondition { Find-KitControl $Window 'LaunchButton' -AllowOffscreen } 45 'Home to open' | Out-Null
+    Wait-KitCondition { Find-KitControl $Window 'FindServerButton' -AllowOffscreen } 45 'Home to open' | Out-Null
 }
 
 function Open-KitGameMenu([IntPtr]$Window, [switch]$UseJump, [switch]$UseShortcut) {

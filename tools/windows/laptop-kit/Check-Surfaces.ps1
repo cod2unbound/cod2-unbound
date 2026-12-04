@@ -688,7 +688,7 @@ function Invoke-KitSetupConfigPictures {
                 $player = New-Folder (Join-Path $main 'players\KitProfile')
                 [IO.File]::WriteAllText((Join-Path $main 'players\active.txt'), 'KitProfile')
                 $config = if ($state -eq 'yours-refused') { '// no multiplayer settings' } else {
-                    'seta name "^3Sgt. ^7Morrow"', 'seta sensitivity "2.5"', 'bind x "+reload"'
+                    'seta name "^3Sgt. ^7Morrow"', 'seta sensitivity "2.5"', 'bind x "+reload"', 'seta r_mode "1280x720"'
                 }
                 [IO.File]::WriteAllText((Join-Path $player 'config_mp.cfg'), ($config -join "`n"))
             }
@@ -700,11 +700,11 @@ function Invoke-KitSetupConfigPictures {
             try {
                 $window = Get-KitLauncherWindow $run.Process
                 $controls = @('SetupConfigDefaults','SetupConfigCustom')
-                $controls += switch ($state) {
+                $controls += @(switch ($state) {
                     'yours-found' { 'SetupConfigUseProfile' }
-                    'yours-loaded' { 'SetupConfigReview' }
+                    'yours-loaded' { 'SetupConfigReady'; 'SetupConfigReview' }
                     'yours-refused' { 'SetupConfigRefused' }
-                }
+                })
                 [KitDesktop]::SizeSurfaceWindow($window,1440,900)
                 foreach ($id in $controls) {
                     Wait-KitCondition { Find-KitControl $window $id -AllowOffscreen } 12 $id | Out-Null

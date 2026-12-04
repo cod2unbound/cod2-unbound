@@ -104,8 +104,10 @@ public sealed partial class SetupPage
             string detail = draft.Accepted ? count == 1 ? "1 reviewed change goes into your Main loadout."
                 : $"{count} reviewed changes go into your Main loadout."
                 : "Review this config to choose what goes into your Main loadout.";
-            panel.Children.Add(Group(Row("doc", configFilename, detail, mono: true,
-                trailing: draft.Accepted ? Status(SetupStatus.Ready, "Ready") : null)));
+            var ready = draft.Accepted ? Status(SetupStatus.Ready, "Ready") : null;
+            if (ready is not null)
+                AutomationProperties.SetAutomationId(ready, "SetupConfigReady");
+            panel.Children.Add(Group(Row("doc", configFilename, detail, mono: true, trailing: ready)));
             if (draft.Accepted)
             {
                 int omitted = draft.Review.Rows.Count(row => !draft.Review.SelectedIds.Contains(row.Id) &&
