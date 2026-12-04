@@ -87,7 +87,7 @@ struct ConfigImportSession: Sendable {
     /// Preview is also the final revalidation step. No raw exec is emitted, and
     /// re-review of the assembled document catches omitted vstr definitions,
     /// target-provided unsafe values, and parser-boundary changes.
-    func preview() throws -> (document: ConfigDocument, metadata: ConfigStudioMetadata) {
+    func preview(setupName: String? = nil) throws -> (document: ConfigDocument, metadata: ConfigStudioMetadata) {
         guard receipt == nil else { throw ConfigImportSessionError.alreadyApplied }
         let selected = rows.filter { selectedIDs.contains($0.id) }
         guard !selected.isEmpty else { throw ConfigImportSessionError.emptySelection }
@@ -104,6 +104,11 @@ struct ConfigImportSession: Sendable {
             let start = bytes.count
             bytes.append(file.document.serialized().subdata(in: row.candidate.location.range))
             ranges.append((row, start..<bytes.count)); bytes.append(10)
+        }
+        if let setupName {
+            var name = ConfigDocument(data: Data(), dialect: dialect)
+            try name.setSetting(named: "name", value: setupName)
+            bytes.append(name.serialized())
         }
         guard bytes.count <= 65535 else { throw ConfigImportError.tooLarge }
         let document = ConfigDocument(data: bytes, dialect: dialect)
@@ -156,11 +161,11 @@ struct ConfigImportSession: Sendable {
         }
         let result = ConfigImportReceipt(profileID: id, historyEntry: entry); receipt = result; return result
     }
-    @MainActor mutating func apply(to studio: ConfigStudioSession) throws -> ConfigImportReceipt {
+    @MainActor mutating func apply(to studio: ConfigStudioSession, setupName: String? = nil) throws -> ConfigImportReceipt {
         guard receipt == nil else { throw ConfigImportSessionError.alreadyApplied }
         guard studio.configDialect == dialect else { throw ConfigImportSessionError.invalidBundle }
         if let baseline { guard try studio.readImportTarget(id: baseline.profile.id).version == baseline.version else { throw ConfigProfileError.conflict } }
-        let prepared = try preview()
+        let prepared = try preview(setupName: setupName)
         let id: String, name: String
         switch target {
         case .newLoadout(let newID, let displayName): id = newID; name = displayName

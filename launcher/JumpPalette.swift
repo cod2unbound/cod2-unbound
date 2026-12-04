@@ -46,7 +46,7 @@ struct JumpItem: Identifiable {
             let detail = [MapCatalog.displayName(server.map), players, server.ping > 0 ? "\(server.ping) ms" : nil].compactMap { $0 }.joined(separator: " · ")
             result.append(JumpItem(id: "server-" + server.address, section: .servers, title: QuakeColors.plain(server.name), detail: detail,
                                    symbol: "dot.radiowaves.left.and.right", serverAddress: server.address,
-                                   open: { model.showServer(server.address) }))
+                                   open: { model.connect(server, source: .list) }))
         }
         // Loadouts.
         for profile in model.studio.profiles where matches(profile.displayName, "loadout") && !query.isEmpty {
@@ -84,9 +84,8 @@ struct JumpItem: Identifiable {
         }
         add("Connect to Address…", "plus", "⌘L") { model.connectToAddress() }
         add("Refresh Server List", "arrow.clockwise", "⌘R", !model.refreshing) { model.navigate(to: .servers); model.refresh() }
-        let launchServer = model.page == .servers ? model.selected ?? model.lastServer : model.lastServer
-        add(launchServer.map { "Launch on \(QuakeColors.plain($0.name))" } ?? "Launch", "play.fill", "⌘↩") { model.launchFromMenu() }
-        add("Open Game Menu", "gamecontroller", "⇧⌘↩") { model.openGameMenu() }
+        add("Launch", "play.fill", "⌘↩") { model.launch() }
+        add("Rejoin Last Server", "arrow.uturn.backward", "⇧⌘↩", model.canRejoinLastServer) { model.rejoinLastServer() }
         add("Import Config…", "square.and.arrow.down", "⌘O", model.canImport) { model.importConfig() }
         add("Paste Config", "doc.on.clipboard", "⇧⌘V", model.canImport) { model.pasteConfig() }
         for page in LauncherPage.navigation { add(page.title, page.symbol, "⌘\(page.shortcut)") { model.navigate(to: page) } }
@@ -185,7 +184,7 @@ struct JumpToPalette: View {
                 if !item.detail.isEmpty { Text(item.detail).font(.system(size: 13)).foregroundStyle(palette.secondary).lineLimit(1) }
                 Spacer(minLength: 8)
                 if selected && item.serverAddress != nil {
-                    Text("Show in Servers ↩").font(.system(size: 12)).foregroundStyle(palette.secondary)
+                    Text("Join ↩").font(.system(size: 12)).foregroundStyle(palette.secondary)
                 } else if !item.keys.isEmpty {
                     Text(item.keys).font(.system(size: 12)).foregroundStyle(palette.tertiary)
                 }
@@ -198,7 +197,7 @@ struct JumpToPalette: View {
         .buttonStyle(.plain)
         .accessibilityLabel(item.detail.isEmpty ? item.title : "\(item.title), \(item.detail)")
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(item.serverAddress != nil ? "Return shows it in Servers." : "")
+        .accessibilityHint(item.serverAddress != nil ? "Return joins this server." : "")
     }
     private var footer: some View {
         HStack(spacing: 14) {

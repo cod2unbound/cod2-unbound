@@ -25,10 +25,10 @@ struct ConnectSheet: View {
     var body: some View {
         SheetScaffold(icon: .symbol("link"), title: "Connect to an address", message: "For a server that isn’t in the list, or one a friend sent you.",
                       actions: [.cancel { model.dismissSheet() },
-                                .primary("Launch", symbol: "play.fill", enabled: parsed != nil && passwordProblem == nil && model.canNavigate, launch)]) {
+                                .primary("Join", symbol: "play.fill", enabled: parsed != nil && passwordProblem == nil && model.canNavigate, join)]) {
             VStack(alignment: .leading, spacing: 8) {
                 LauncherTextField("Server address", text: $address, prompt: "203.0.113.24:28960", shape: .capsule, monospaced: true, invalid: invalid, autofocus: true)
-                    .onSubmit(launch)
+                    .onSubmit(join)
                 status.padding(.leading, 8)
             }
             LauncherTextField("Server password", text: $password, prompt: "Password, only if the server needs one", shape: .capsule, secure: true,
@@ -62,7 +62,7 @@ struct ConnectSheet: View {
             case .answered(let server):
                 StatusLabel(.ready, "\(QuakeColors.plain(server.name)) answered · \(MapCatalog.displayName(server.map)) · \(server.playerCount) of \(server.maxPlayers) players · \(server.ping) ms\(server.password ? " · needs a password" : "")")
             case .silent(let target):
-                Label("Nothing answered at \(target). Check the address and port. You can still launch; the game will try to connect.", systemImage: "exclamationmark.triangle")
+                Label("Nothing answered at \(target). Check the address and port. You can still join and the game will try to connect.", systemImage: "exclamationmark.triangle")
                     .font(.system(size: 12)).foregroundStyle(palette.caution).fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
             }
@@ -112,7 +112,7 @@ struct ConnectSheet: View {
         }
     }
 
-    private func launch() {
+    private func join() {
         guard let parsed, passwordProblem == nil, model.canNavigate else { return }
         let target: String
         if case .answered(let server) = lookup, (try? LaunchLink.canonicalAddress(server.address)) == parsed.address {
@@ -128,7 +128,7 @@ struct ConnectSheet: View {
     }
 }
 
-/// Launch on a locked server: the password (filled in when it was remembered), and whether to keep it
+/// Join a locked server: the password (filled in when it was remembered), and whether to keep it
 /// in this Mac's keychain.
 struct PasswordSheet: View {
     @ObservedObject var model: LauncherModel
@@ -148,20 +148,20 @@ struct PasswordSheet: View {
     private var problem: String? { ServerAddressInput.passwordProblem(password) }
     var body: some View {
         SheetScaffold(icon: .symbol("lock"), title: "“\(name)” needs a password", message: "The people who run the server hand it out.", width: 460,
-                      actions: [.cancel { model.dismissSheet() }, .primary("Launch", symbol: "play.fill", enabled: !password.isEmpty && problem == nil && model.canNavigate, launch)]) {
+                      actions: [.cancel { model.dismissSheet() }, .primary("Join", symbol: "play.fill", enabled: !password.isEmpty && problem == nil && model.canNavigate, join)]) {
             VStack(alignment: .leading, spacing: 10) {
                 LauncherTextField("Password for \(name)", text: $password, prompt: "Password", shape: .capsule, secure: true, invalid: problem != nil, autofocus: true)
-                    .onSubmit(launch)
+                    .onSubmit(join)
                 if let problem {
                     Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 12)).foregroundStyle(palette.negative)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Checkbox("Remember for this server, on this Mac only", isOn: $remember).padding(.leading, 6)
-                    .help(saved ? "Untick to forget the saved password when you launch" : "Keeps the password in your keychain on this Mac; it never syncs")
+                    .help(saved ? "Untick to forget the saved password when you join" : "Keeps the password in your keychain on this Mac; it never syncs")
             }
         }
     }
-    private func launch() {
+    private func join() {
         guard !password.isEmpty, problem == nil, model.canNavigate else { return }
         model.dismissSheet()
         if remember {
@@ -175,7 +175,7 @@ struct PasswordSheet: View {
     }
 }
 
-/// Launching on a server that runs the other game version: start that version for this match only.
+/// Joining a server that runs the other game version: start that version for this match only.
 struct SwitchVersionSheet: View {
     @ObservedObject var model: LauncherModel
     var request: EngineRequest
@@ -191,8 +191,8 @@ struct SwitchVersionSheet: View {
                         + (loadout.map { " Your \($0) loadout works on both." } ?? ""),
                       width: 480,
                       actions: [.cancel { model.dismissSheet() },
-                                .primary("Launch with \(target.versionName)", symbol: "play.fill", enabled: model.canNavigate) {
-                                    model.launchWithServerVersion(request, dontAskAgain: dontAsk)
+                                .primary("Join with \(target.versionName)", symbol: "play.fill", enabled: model.canNavigate) {
+                                    model.joinWithServerVersion(request, dontAskAgain: dontAsk)
                                 }]) {
             Checkbox("Don’t ask again; always use the version the server runs", isOn: $dontAsk).padding(.leading, 6)
                 .help("Settings › Advanced › Reset Warnings brings this question back")

@@ -152,10 +152,6 @@ enum ServerPasswords {
     // MARK: Lists
     /// The selected server, only while it's visible: the selection never points at a hidden server.
     var selected: GameServer? { visibleServers.first { $0.address == selectedServer } }
-    var lastServer: GameServer? {
-        guard let address = library.recent.first else { return nil }
-        return servers.first { $0.address == address } ?? library.cache.first { $0.address == address }
-    }
     var recentServers: [GameServer] { recent(limit: 12) }
     var favoriteServers: [GameServer] {
         library.favorites.sorted().compactMap { address in servers.first { $0.address == address } ?? library.cache.first { $0.address == address } }
@@ -405,10 +401,10 @@ enum ServerPasswords {
         let needed = ServerVersion.engine(server)
         return installedEngines.contains(needed) ? needed : normalEngine
     }
-    /// Launch on a server from the list, its details, a menu or Home. nil launches on the selected server.
-    func connect(_ server: GameServer? = nil) {
+    /// Join from the list, its details, a menu or Home. nil uses the selected server.
+    func connect(_ server: GameServer? = nil, source: UsageJoinSource? = nil) {
         guard let server = server ?? selected else { return }
-        join(server.address, source: page == .servers && serverScope == .favorites ? .favorite : .list)
+        join(server.address, source: source ?? (page == .servers && serverScope == .favorites ? .favorite : .list))
     }
     /// Every launch on a server comes here: a locked server asks for its password (filled in when it was
     /// remembered), then the game starts; the version check happens in `admit(_:)` on the way.
@@ -473,8 +469,8 @@ enum ServerPasswords {
         present(.switchVersion(EngineRequest(link: link)))
         return false
     }
-    /// The Switching game version sheet's Launch: start the server's version for this match.
-    func launchWithServerVersion(_ request: EngineRequest, dontAskAgain: Bool) {
+    /// The Switching game version sheet's Join: start the server's version for this match.
+    func joinWithServerVersion(_ request: EngineRequest, dontAskAgain: Bool) {
         dismissSheet()
         if dontAskAgain { alwaysUseServerVersion = true }
         guard let address = try? LaunchLink.canonicalAddress(request.link.address) else { return }
@@ -594,8 +590,8 @@ enum ServerPasswords {
             usageJoinSheetContext = (address, source)
         }
     }
-    /// Server › Launch on Selected Server.
-    func launchSelectedServer() { if let selected { connect(selected) } }
+    /// Server › Join Selected Server.
+    func joinSelectedServer() { connect() }
     /// Server › Add to Favorites (⌘D) for the selected server.
     func toggleFavoriteSelected() { if let selected { toggleFavorite(selected) } }
     /// Server › Copy Address (⇧⌘C) for the selected server.

@@ -78,6 +78,12 @@ import Foundation
         precondition(!plan.arguments.contains("password") && !plan.arguments.joined().contains("quit"))
         precondition(plan.link?.password == "p+quit ")
         precondition(plan.arguments.contains("\"/Game Data\""))
+        for engine in GameEngine.allCases {
+            let menu = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", engine: engine)
+            let join = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", link: injection, engine: engine)
+            precondition(menu.link == nil && menu.playsIntroFilms && !menu.arguments.contains("+connect"))
+            precondition(join.link?.address == injection.address && !join.playsIntroFilms && !join.arguments.contains("+connect"))
+        }
         // Each engine's own command line: the original runs 31 `+` commands, CoD2x 32 and refuses 1,024 bytes or more.
         precondition((try? EngineCommandLine.validate(Array(repeating: "+set x 1", count: 32), engine: .original)) == nil)
         precondition((try? EngineCommandLine.validate(Array(repeating: "+set x 1", count: 31), engine: .original)) != nil)
