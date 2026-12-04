@@ -104,6 +104,18 @@ emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -I. \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/volume-check/volume.html
 ```
 
+To compare all six generated faces of the light-grid, water and sun lighting
+cubes with the native upload data, run this asset-free check with Node.
+
+```sh
+mkdir -p build/web/cube-check
+emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -I. \
+  -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
+  tests/browser/lighting_cubes.c src/PC/universal/com_math.c src/PC/gfx_d3d/r_utils.c \
+  -o build/web/cube-check/cubes.js
+node build/web/cube-check/cubes.js
+```
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).

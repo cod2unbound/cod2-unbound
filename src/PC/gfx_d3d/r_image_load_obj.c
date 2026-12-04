@@ -22,7 +22,7 @@ extern void R_GenerateOutdoorImage(GfxImage *image);
 extern void Image_BuildSpecularityMap(float shift, byte *pic);
 
 extern GfxImage *Image_Alloc(const char *name, int category, int semantic, int imageTrack);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Mac 1.3 image-generator constants, distinct from the renderer's 4x4 matrix. */
 static vec3_t lightGridLookupMatrix[3] = {
     {0.816496551f, -0.408248276f, -0.408248276f},
@@ -449,7 +449,7 @@ static void Image_GetSunHalfAngleForVector(const vec_t *facePos, int ignored, by
     halfAngle[2] = sunDir[2] - dirFromEye[2];
     Vec3Normalize(halfAngle);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     pixel[0] = (byte)(int)floorf((halfAngle[2] * 0.5f + 0.5f) * 255.0f + 0.5f);
     pixel[1] = (byte)(int)floorf((halfAngle[1] * 0.5f + 0.5f) * 255.0f + 0.5f);
     pixel[2] = (byte)(int)floorf((halfAngle[0] * 0.5f + 0.5f) * 255.0f + 0.5f);
@@ -470,7 +470,7 @@ static void Image_GetWaterColorForVector(const vec_t *facePos, int packedColor, 
 
     Vec3NormalizeTo(facePos, dirFromEye);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     fresnel = FresnelTerm(1.0f, BM_I2F(0x3faa9fbe), dirFromEye[2]);
 #else
     fresnel = FresnelTerm(1.0f, BM_I2F(0x3faa9fbe), *(float *)&dirFromEye[1]);
@@ -478,7 +478,7 @@ static void Image_GetWaterColorForVector(const vec_t *facePos, int packedColor, 
 
     color = packedColor;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Windows 1.3 0x1001085a stores Fresnel in A8R8G8B8 alpha. */
     ((byte *)&color)[3] = (byte)(int)floorf(fresnel * 255.0f + 0.5f);
 #else
@@ -515,7 +515,7 @@ static void Image_GetLightGridWeightsForVector(const vec_t *facePos, int subMap,
     majorAxis = Vec3MajorAxis(transformedPos);
 
     {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         float majorVal = __builtin_fabsf(transformedPos[majorAxis]);
 #else
         float majorVal = transformedPos[majorAxis];
@@ -550,7 +550,7 @@ static void Image_GetLightGridWeightsForVector(const vec_t *facePos, int subMap,
         float oneMinusSu = 1.0f - su;
         float oneMinusSv = 1.0f - sv;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         float lower = oneMinusSv * sw;
         float upper = sw * sv;
         float blend_00 = lower * oneMinusSu;
@@ -1029,7 +1029,7 @@ GfxImage *Image_Load(const char *name, int semantic, int imageTrack)
         int waterColor;
         image = Image_Alloc(name, 1, (byte)semantic, imageTrack);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* Windows 1.3 0x10010870: B=77, G=64, R=51, A=255. */
         waterColor = (int)0xFF33404Du;
 #else
