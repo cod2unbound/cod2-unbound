@@ -20,11 +20,48 @@ const socket = new WebSocket(version.webSocketDebuggerUrl);
 await new Promise((ok, fail) => { socket.onopen = ok; socket.onerror = fail; });
 const pending = new Map();
 let next = 0, sessionId, contextId, targetId, failure, activeRenderer;
+let graphicsSession;
+const workerSessions = new Set();
+const probeResolve = `(() => {
+  if (typeof WebGL2RenderingContext === 'undefined') return;
+  const surface = typeof document === 'undefined' ? OffscreenCanvas.prototype : HTMLCanvasElement.prototype;
+  const getContext = surface.getContext;
+  surface.getContext = function (...args) {
+    const gl = getContext.apply(this, args);
+    if (args[0] === 'webgl2' && gl) {
+      globalThis.settingsGL = gl;
+      globalThis.settingsContextCreated('');
+    }
+    return gl;
+  };
+  const prototype = WebGL2RenderingContext.prototype;
+  const original = prototype.blitFramebuffer;
+  prototype.blitFramebuffer = function (...args) {
+    if (globalThis.settingsResolve) return original.apply(this, args);
+    this.getError();
+    original.apply(this, args);
+    globalThis.settingsResolve = {error:this.getError()};
+  };
+})()`;
 socket.onmessage = ({data}) => {
   const m = JSON.parse(data);
   if (m.id) {
     pending.get(m.id)?.(m);
     pending.delete(m.id);
+  } else if (m.method === 'Target.attachedToTarget' && m.sessionId === sessionId &&
+             m.params.targetInfo.type === 'worker') {
+    const worker = m.params.sessionId;
+    workerSessions.add(worker);
+    call('Runtime.enable', {}, worker)
+      .then(() => call('Runtime.addBinding', {name:'settingsContextCreated'}, worker))
+      .then(() => call('Runtime.evaluate', {expression:probeResolve}, worker))
+      .then(() => call('Runtime.runIfWaitingForDebugger', {}, worker))
+      .catch(error => { if (workerSessions.has(worker)) failure = error; });
+  } else if (m.method === 'Target.detachedFromTarget') {
+    workerSessions.delete(m.params.sessionId);
+  } else if (m.method === 'Runtime.bindingCalled' && m.params.name === 'settingsContextCreated' &&
+             (m.sessionId === sessionId || workerSessions.has(m.sessionId))) {
+    graphicsSession = m.sessionId;
   } else if (m.sessionId === sessionId) {
     if (m.method === 'Runtime.exceptionThrown') failure = Error('Game raised a browser exception');
     if (m.method === 'Runtime.consoleAPICalled') {
@@ -41,8 +78,8 @@ function call(method, params = {}, session = sessionId) {
     socket.send(JSON.stringify({id, method, params, sessionId: session ?? undefined}));
   });
 }
-async function evaluate(expression, userGesture = false) {
-  const reply = await call('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true, userGesture});
+async function evaluate(expression, userGesture = false, session = sessionId) {
+  const reply = await call('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true, userGesture}, session);
   if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description ?? 'Evaluation failed');
   return reply.result.value;
 }
@@ -63,14 +100,10 @@ try {
   ({sessionId} = await call('Target.attachToTarget', {targetId, flatten:true}));
   await call('Runtime.enable');
   await call('Page.enable');
-  await call('Page.addScriptToEvaluateOnNewDocument', {source: `
-    const originalBlit = WebGL2RenderingContext.prototype.blitFramebuffer;
-    WebGL2RenderingContext.prototype.blitFramebuffer = function (...args) {
-      if (window.resolveError !== undefined) return originalBlit.apply(this, args);
-      this.getError();
-      originalBlit.apply(this, args);
-      window.resolveError = this.getError();
-    };`});
+  await call('Runtime.addBinding', {name:'settingsContextCreated'});
+  await call('Page.addScriptToEvaluateOnNewDocument', {source:probeResolve});
+  await call('Target.setAutoAttach', {autoAttach:true, waitForDebuggerOnStart:true, flatten:true,
+    filter:[{type:'worker'}, {exclude:true}]});
   await call('Emulation.setDeviceMetricsOverride', {width:1280, height:720, deviceScaleFactor:2, mobile:false});
   for (const first of [true, false]) {
     const testConfig = first ? [
@@ -78,6 +111,7 @@ try {
       'seta r_aaSamples 4', 'seta r_fullscreen 1', 'seta r_picmip_manual 1', 'seta r_picmip 2', 'seta r_gamma 1.5',
       'writeconfig players/default/config_mp.cfg',
     ] : ['writeconfig settingsprobe.cfg', 'wait 180', 'seta r_mode 1280x720', 'seta r_aaSamples 1', 'vid_restart'];
+    graphicsSession = undefined;
     await call('Page.navigate', {url:site.href});
     await until('folder selection', () => evaluate("document.querySelector('#pickBtn')?.disabled===false"));
     await evaluate(`{ const launchEngine = Module.callMain; Module.callMain = args => {
@@ -93,6 +127,9 @@ try {
     const {root} = await call('DOM.getDocument');
     const {nodeId} = await call('DOM.querySelector', {nodeId:root.nodeId, selector:'#folderInput'});
     await call('DOM.setFileInputFiles', {nodeId, files:[install]});
+    await until('renderer context', () => graphicsSession !== undefined);
+    const dimensions = () => evaluate('[settingsGL.drawingBufferWidth, settingsGL.drawingBufferHeight]', false, graphicsSession);
+    const samples = () => evaluate('settingsGL.getParameter(settingsGL.SAMPLES)', false, graphicsSession);
     if (first) {
       await until('profile flush', () => evaluate(`new Promise(resolve => {
         if (!window.hasSettingsFile?.('players/default/config_mp.cfg')) return resolve(false);
@@ -110,14 +147,15 @@ try {
           };
         };
       })`));
-      assert.deepEqual(await evaluate('[canvas.width,canvas.height]'), [2560,1440]);
+      assert.deepEqual(await dimensions(), [2560,1440]);
     } else {
       await until('profile config', () => evaluate("window.hasSettingsFile?.('settingsprobe.cfg')"));
-      assert.deepEqual(await evaluate('[canvas.width,canvas.height,canvas.clientWidth,canvas.clientHeight]'), [1024,768,960,720]);
+      assert.deepEqual(await dimensions(), [1024,768]);
+      assert.deepEqual(await evaluate('[canvas.clientWidth, canvas.clientHeight]'), [960,720]);
       assert.equal(activeRenderer, values.renderer);
-      await until('first multisample resolve', () => evaluate('window.resolveError !== undefined'));
-      assert.equal(await evaluate('window.resolveError'), 0);
-      assert.equal(await evaluate("canvas.getContext('webgl2').getParameter(WebGL2RenderingContext.SAMPLES)"), 4);
+      await until('first multisample resolve', () => evaluate('!!globalThis.settingsResolve', false, graphicsSession));
+      assert.equal(await evaluate('settingsResolve.error', false, graphicsSession), 0);
+      assert.equal(await samples(), 4);
       assert.deepEqual(await evaluate("[gpuProgress.value, gpuProgress.max]"), [2, 2]);
       const programs = await evaluate("document.querySelector('#gpuStatus').textContent");
       assert(programs.includes('surface') && programs.includes('sky'));
@@ -127,8 +165,8 @@ try {
       await evaluate("document.querySelector('#enterFullscreen').click()", true);
       await until('browser fullscreen', () => evaluate('!!document.fullscreenElement'));
       await evaluate('document.exitFullscreen()');
-      await until('video restart', () => evaluate('canvas.width===1280 && canvas.height===720'));
-      assert.equal(await evaluate("canvas.getContext('webgl2').getParameter(WebGL2RenderingContext.SAMPLES)"), 0);
+      await until('video restart', async () => (await dimensions()).join('x') === '1280x720');
+      assert.equal(await samples(), 0);
     }
   }
   console.log('Passed native high-DPI resolution, profile reload, renderer, textures, brightness, aspect ratio and video restart.');

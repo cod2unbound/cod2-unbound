@@ -71,13 +71,12 @@
     const launchParams = new URLSearchParams(location.search);
     const setup = document.getElementById('setup');
     var canvas    = document.getElementById('canvas');
-    function fitCanvas() {
-      const aspect = canvas.width / Math.max(1, canvas.height);
+    function fitCanvas(width, height) {
+      const aspect = width / Math.max(1, height);
       canvas.style.setProperty('--canvas-width', (100 * aspect) + 'vh');
       canvas.style.setProperty('--canvas-height', (100 / aspect) + 'vw');
     }
-    new MutationObserver(fitCanvas).observe(canvas, {attributes: true, attributeFilter: ['width', 'height']});
-    fitCanvas();
+    fitCanvas(canvas.width, canvas.height);
     var overlay   = document.getElementById('overlay');
     var pickBtn   = document.getElementById('pickBtn');
     var resumeBtn = document.getElementById('resumeBtn');
@@ -797,6 +796,7 @@
       renderFrame: frameMeter(),
       setGameMouseCapture,
       configureFullscreen,
+      fitCanvas,
       gameTransport: transport,
       rememberPlayerKey(value) {
         playerKeys.save(value).then(() => { keyStatus.textContent = 'Key saved in this browser.'; },
