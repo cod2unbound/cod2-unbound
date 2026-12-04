@@ -2551,11 +2551,12 @@ static BM_NOINLINE void Com_StartHunkUsers(void)
 }
 
 #ifdef __EMSCRIPTEN__
-static int webConnectionEvent;
+#include <stdatomic.h>
+static atomic_int webConnectionEvent;
 
 EMSCRIPTEN_KEEPALIVE void cod2_web_connection_event(int leaving)
 {
-    webConnectionEvent = leaving ? 2 : 1;
+    atomic_fetch_or(&webConnectionEvent, leaving ? 2 : 1);
 }
 #endif
 
@@ -2568,11 +2569,10 @@ void Com_Frame(void)
         Com_Cod2xFrame();
 #endif
 #ifdef __EMSCRIPTEN__
-        if (webConnectionEvent) {
+        int event = atomic_exchange(&webConnectionEvent, 0);
+        if (event) {
             extern void CL_Disconnect(void);
-            int leaving = webConnectionEvent == 2;
-            webConnectionEvent = 0;
-            if (leaving)
+            if (event & 2)
                 CL_Disconnect();
             else
                 Com_Error(1, "EXE_SERVER_DISCONNECTED");

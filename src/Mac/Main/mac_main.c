@@ -40,6 +40,10 @@ char *Win_Cod2xStartup(char *arguments);
 #    include <SDL2/SDL.h>
 #    include <emscripten/emscripten.h>
 #    include <emscripten/threading.h>
+#    include <stdatomic.h>
+#    ifdef __EMSCRIPTEN_PTHREADS__
+#        include <emscripten/proxying.h>
+#    endif
 #endif
 
 extern struct WinVars_t g_wv;
@@ -393,7 +397,14 @@ void Web_PlayerKeyMenu(int open)
     MAIN_THREAD_EM_ASM({ Module['playerKeyMenu'](!!$0); }, open);
 }
 
-EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
+static atomic_int webFramesRunning;
+#ifdef __EMSCRIPTEN_PTHREADS__
+static em_proxying_queue *webFrameQueue;
+static pthread_t webFrameThread;
+static atomic_int webExtraFramePending;
+#endif
+
+static void WebGameFrame(void)
 {
     Com_Frame();
     extern const clientConnection_t *clc;
@@ -411,6 +422,37 @@ EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
         MAIN_THREAD_EM_ASM({ Module['clientState']?.($0); }, state);
     }
 }
+
+static void WebExtraFrame(void *unused)
+{
+    (void)unused;
+    if (atomic_load(&webFramesRunning))
+        WebGameFrame();
+#ifdef __EMSCRIPTEN_PTHREADS__
+    atomic_store(&webExtraFramePending, 0);
+#endif
+    MAIN_THREAD_EM_ASM({ Module['backgroundFrameComplete']?.(); });
+}
+
+/* Called by the page clock. The engine and GL context belong to the same
+ * thread that runs the normal animation frames. */
+EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
+{
+    if (!atomic_load(&webFramesRunning))
+        return;
+#ifdef __EMSCRIPTEN_PTHREADS__
+    if (webFrameQueue) {
+        if (!atomic_exchange(&webExtraFramePending, 1) &&
+            !emscripten_proxy_async(webFrameQueue, webFrameThread, WebExtraFrame, NULL)) {
+            atomic_store(&webExtraFramePending, 0);
+            EM_ASM({ Module['backgroundFrameComplete']?.(); });
+        }
+        return;
+    }
+#endif
+    WebExtraFrame(NULL);
+}
+
 #endif
 
 static void cr_atexit_diag(void)
@@ -671,7 +713,16 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     if (emscripten_is_main_browser_thread()) {
         EM_ASM({ Module['enableBackgroundHost']?.(); });
     }
-    emscripten_set_main_loop(Sys_WebFrame, 0, 1);
+#ifdef __EMSCRIPTEN_PTHREADS__
+    if (!emscripten_is_main_runtime_thread()) {
+        webFrameThread = pthread_self();
+        webFrameQueue = em_proxying_queue_create();
+        if (!webFrameQueue)
+            Sys_Error("Could not initialize the browser frame clock");
+    }
+#endif
+    atomic_store(&webFramesRunning, 1);
+    emscripten_set_main_loop(WebGameFrame, 0, 1);
     return 0;
 #else
 
@@ -704,6 +755,9 @@ void Sys_Quit(void)
 {
     int i;
     sysEvent_t *ev;
+#ifdef __EMSCRIPTEN__
+    atomic_store(&webFramesRunning, 0);
+#endif
 #if defined(__APPLE__) && defined(COD2_X64) && !defined(DEDICATED)
     if (!sys_exitCode) Sys_NormalExit();
 #endif

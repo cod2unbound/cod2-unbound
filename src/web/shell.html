@@ -709,7 +709,6 @@
         if (event.target !== backgroundClock) return;
         if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
         Module._Sys_WebFrame();
-        backgroundClock?.postMessage(null);
       };
       backgroundClock.postMessage(null);
     }
@@ -793,6 +792,7 @@
     window.Module = {
       noInitialRun: true,
       enableBackgroundHost,
+      backgroundFrameComplete() { backgroundClock?.postMessage(null); },
       localServerState,
       renderFrame: frameMeter(),
       setGameMouseCapture,
