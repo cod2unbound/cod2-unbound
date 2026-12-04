@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hosted archive verification</title>
+<!-- Serve this file beside hosted_assets.js and a WasmFS cod2.js build on a fresh isolated loopback origin. -->
+<canvas id="canvas" hidden></canvas>
+<pre id="result">Starting archive test</pre>
+<script src="hosted_assets.js"></script>
+<script>
+async function checkArchive() {
+  const result = document.getElementById('result');
+  const require = (condition, message) => { if (!condition) throw Error(message); };
+  const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+  const bytes = Uint8Array.from({ length: 1255753 }, (_, i) => i % 251);
+  const digest = hex(await crypto.subtle.digest('SHA-256', bytes));
+  const file = { path: 'main/fixture.iwd', size: bytes.length, sha256: digest };
+  const root = await navigator.storage.getDirectory();
+  const disk = await root.getDirectoryHandle(HostedAssets.diskDirectory, {create: true});
+  const handle = await disk.getFileHandle(digest, {create: true});
+  const cache = await caches.open('cod2-hosted-iwd-v1');
+  const key = new URL('/game-data/' + digest, document.baseURI);
+  const fetchOriginal = globalThis.fetch;
+  let payload, mounts = 0, requests = 0;
+  globalThis.fetch = (url, ...args) => {
+    if (!String(url).endsWith('/' + digest)) return fetchOriginal(url, ...args);
+    ++requests;
+    return Promise.resolve(new Response(payload));
+  };
+  const load = () => HostedAssets.load([file], (_, archive) => {
+    require(archive === undefined, 'Disk mount received a complete archive buffer');
+    ++mounts;
+  }, () => {}, true);
+  try {
+    await cache.delete(key);
+    const writer = await handle.createWritable();
+    await writer.write('prior');
+    await writer.close();
+    for (const [size, reason] of [[bytes.length, 'Checksum mismatch'], [bytes.length - 1, 'Incomplete download'],
+                                  [bytes.length + 1, 'Unexpected archive size']]) {
+      payload = new Uint8Array(size);
+      let message;
+      try { await load(); } catch (error) { message = error.message; }
+      require(message?.includes(reason) && mounts === 0, 'Expected ' + reason);
+      require(await (await handle.getFile()).text() === 'prior', 'Failed transfer replaced existing bytes');
+    }
+    await cache.put(key, new Response(new Uint8Array(bytes.length)));
+    payload = bytes;
+    await load();
+    const stored = await handle.getFile();
+    require(stored.size === bytes.length, 'Incorrect length after the final partial write');
+    require(hex(await crypto.subtle.digest('SHA-256', await stored.arrayBuffer())) === digest, 'Stored digest differs');
+    await load();
+    require(requests === 4 && mounts === 2, 'Unexpected download or mount count');
+    result.textContent = 'PASS hosted archive verification';
+  } finally {
+    globalThis.fetch = fetchOriginal;
+    await cache.delete(key);
+    await disk.removeEntry(digest);
+  }
+}
+var Module = {
+  canvas: document.getElementById('canvas'),
+  noInitialRun: true,
+  onRuntimeInitialized() {
+    checkArchive().catch(error => { document.getElementById('result').textContent = 'FAIL ' + error.message; });
+  }
+};
+</script>
+<script src="cod2.js"></script>

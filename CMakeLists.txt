@@ -181,6 +181,7 @@ set(WEB_LINK
   -Wl,--allow-multiple-definition
   "$<$<NOT:$<CONFIG:Release>>:-g2>")
 if(COD2_WEB_WASMFS)
+  target_sources(cod2 PRIVATE src/web/archive_hash.c tools/shadergen/sha256.c)
   target_compile_options(cod2 PRIVATE -DWEB_WASMFS -pthread)
   set(opfs_library "${COD2_SRC_DIR}/web/opfs_read.js")
   set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${opfs_library}")
