@@ -796,7 +796,7 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *chatText)
     if ((g_dedicated)->current.integer)
         Com_Printf("%s%s\n", name, text);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     for (j = 0; j < level.maxclients; ++j)
         G_SayTo(ent, &g_entities[j], mode, color, name, text);
 #else
