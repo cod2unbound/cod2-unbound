@@ -31,25 +31,23 @@
       });
     });
   }
-  function idbSet(key, value) {
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(value, key);
-        tx.oncomplete = function () { db.close(); resolve(); };
-        tx.onerror = function () { db.close(); reject(tx.error); };
+  async function idbWrite(update) {
+    const db = await openDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+        try {
+          update(tx.objectStore(IDB_STORE));
+        } catch (error) {
+          tx.abort();
+          reject(error);
+        }
       });
-    });
-  }
-  function idbDel(key) {
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE)['delete'](key);
-        tx.oncomplete = function () { db.close(); resolve(); };
-        tx.onerror = function () { db.close(); reject(tx.error); };
-      });
-    });
+    } finally {
+      db.close();
+    }
   }
 
   function hasFsAccess() { return typeof global.showDirectoryPicker === 'function'; }
@@ -81,8 +79,9 @@
   }
   async function opfsClearCache() {
     var root = await opfsRoot();
-    try { await root.removeEntry(OPFS_ROOT, { recursive: true }); } catch (e) {  }
-    await idbDel(KEY_CACHE_META);
+    try { await root.removeEntry(OPFS_ROOT, { recursive: true }); }
+    catch (error) { if (error.name !== 'NotFoundError') throw error; }
+    await idbWrite(store => store.delete(KEY_CACHE_META));
   }
 
   function isWantedFile(name) {
@@ -158,7 +157,21 @@
     return false;
   }
 
-  async function copyToOpfs(entries, onProgress) {
+  // Hash bounded slices so large mod archives do not need a full-size JS buffer.
+  // Fixed chunk boundaries make this key independent of stream scheduling.
+  async function objectKey(file) {
+    const chunkSize = 4 * 1024 * 1024;
+    const hashes = new Uint8Array(32 * Math.ceil(file.size / chunkSize));
+    for (let offset = 0; offset < file.size; offset += chunkSize) {
+      const chunk = await file.slice(offset, offset + chunkSize).arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', chunk);
+      hashes.set(new Uint8Array(digest), 32 * (offset / chunkSize));
+    }
+    const key = new Uint8Array(await crypto.subtle.digest('SHA-256', hashes));
+    return Array.from(key, byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function copyToOpfs(entries, onProgress, installHandle) {
     var root = await opfsRoot();
     var base = await opfsDir(root, OPFS_ROOT, true);
 
@@ -168,15 +181,15 @@
     var meta = { ready: false, files: [] };
     for (var j = 0; j < entries.length; j++) {
       var e = entries[j];
+      var storagePath = '.objects/' + await objectKey(e.file);
+      var fh;
       var skip = false;
-
       try {
-        var existing = await opfsFileHandle(base, e.rel, false);
-        var ef = await existing.getFile();
-        // Profile names and config values can change without changing file size.
-        // Refresh these small files from the selected install on every import.
-        skip = ef.size === e.size && !/\.(?:cfg|txt)$/i.test(e.rel);
-      } catch (err) {  }
+        fh = await opfsFileHandle(base, storagePath, false);
+        skip = (await fh.getFile()).size === e.size;
+      } catch (error) {
+        if (error.name !== 'NotFoundError') throw error;
+      }
 
       if (onProgress) onProgress({
         phase: skip ? 'skip' : 'copy', fileIndex: j + 1, fileCount: entries.length,
@@ -184,20 +197,24 @@
       });
 
       if (!skip) {
-        var fh = await opfsFileHandle(base, e.rel, true);
+        fh = await opfsFileHandle(base, storagePath, true);
         var writable = await fh.createWritable();
 
         await e.file.stream().pipeTo(writable);
       }
       bytesDone += e.size;
-      meta.files.push({ path: e.rel, size: e.size });
+      meta.files.push({ path: e.rel, size: e.size, storagePath: storagePath });
       if (onProgress) onProgress({
         phase: 'progress', fileIndex: j + 1, fileCount: entries.length,
         fileName: e.rel, bytesDone: bytesDone, bytesTotal: bytesTotal
       });
     }
     meta.ready = true;
-    await idbSet(KEY_CACHE_META, meta);
+    await idbWrite(store => {
+      store.put(meta, KEY_CACHE_META);
+      if (installHandle) store.put(installHandle, KEY_DIR_HANDLE);
+      else store.delete(KEY_DIR_HANDLE);
+    });
     if (typeof navigator.storage.persist === 'function') {
       try { await navigator.storage.persist(); } catch (e) {  }
     }
@@ -220,7 +237,7 @@
         '(no main/*.iwd found). Pick the folder that contains "main".');
     }
 
-    await idbSet(KEY_DIR_HANDLE, handle);
+    await idbWrite(store => store.put(handle, KEY_DIR_HANDLE));
     var files = entries.map(function (e) {
       return { path: e.rel, file: e.file, size: e.size };
     });
@@ -271,16 +288,22 @@
         throw new Error('That folder does not look like a CoD2 install ' +
           '(no main/*.iwd found). Pick the folder that contains "main".');
       }
-      await idbSet(KEY_DIR_HANDLE, handle);
-      var meta = await copyToOpfs(entries, onProgress);
+      var meta = await copyToOpfs(entries, onProgress, handle);
       if (onProgress) onProgress({ phase: 'done', fileCount: entries.length });
       return meta;
     },
 
-    readCached: opfsRead,
+    async readCached(file) {
+      // Older records use the original on-disk path.
+      const record = typeof file === 'string'
+        ? (await this.getCacheMeta())?.files.find(entry => entry.path === file)
+        : file;
+      if (!record) throw new DOMException('File is absent from the cached installation', 'NotFoundError');
+      return opfsRead(record.storagePath || record.path);
+    },
 
     clearCache: opfsClearCache,
-    forgetHandle() { return idbDel(KEY_DIR_HANDLE); }
+    forgetHandle() { return idbWrite(store => store.delete(KEY_DIR_HANDLE)); }
   };
 
   global.Cod2Fs = Cod2Fs;

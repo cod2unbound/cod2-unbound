@@ -307,7 +307,14 @@
     async function mountAssets(meta) {
       await setupHome();
       if (isWasmfsBuild()) {
+        FS_BASEPATH = '/install';
+        buildArgs();
         mkdirTree(FS_HOMEPATH);
+        for (const file of meta.files) {
+          const path = FS_BASEPATH + '/' + file.path;
+          mkdirTree(path.slice(0, path.lastIndexOf('/')));
+          FS.symlink('/opfs/' + Cod2Fs.OPFS_ROOT + '/' + (file.storagePath || file.path), path);
+        }
         return;
       }
       mkdirTree(FS_BASEPATH);
@@ -321,7 +328,7 @@
         var dst = FS_BASEPATH + '/' + rec.path;
         var slash = dst.lastIndexOf('/');
         if (slash >= 0) mkdirTree(dst.slice(0, slash));
-        var f = await Cod2Fs.readCached(rec.path);
+        var f = await Cod2Fs.readCached(rec);
         var buf = new Uint8Array(await f.arrayBuffer());
         FS.writeFile(dst, buf, { canOwn: true });
         done += rec.size;

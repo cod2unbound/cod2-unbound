@@ -33,7 +33,9 @@ The page never bundles game assets. On first run it shows a landing screen with
 2. **Caches assets into OPFS** (Origin Private File System) — the iwd archives
    plus loose `*.cfg` / localization / config files the engine reads off disk.
    OPFS is disk-backed and persistent, so the data survives reloads and is never
-   uploaded. A per-file freshness check (same size ⇒ skip) avoids re-copying.
+   uploaded. The importer hashes file contents in 4 MiB chunks and reuses
+   matching files. The selected installation becomes available after every
+   file has been stored. **Clear cache** frees space used by earlier imports.
    `navigator.storage.persist()` is requested so the cache is not evicted.
    Progress (per file and total MB) is shown.
 3. **Remembers the folder**: the `FileSystemDirectoryHandle` is stored in
@@ -42,7 +44,7 @@ The page never bundles game assets. On first run it shows a landing screen with
    **"Resume from …"** button calls `requestPermission`. If the disk handle is
    gone or permission is refused, the game boots straight from the OPFS cache
    (**"Play from cached assets"**). **Change folder** re-runs the picker;
-   **Clear cache** wipes OPFS + the saved handle.
+   **Clear cache** removes imported files and the saved folder handle.
 4. **Mounts the assets into the engine FS** and launches with
    `+set fs_basepath /cod2 +set fs_homepath /cod2home`, so `FS_Startup` finds
    `/cod2/main/*.iwd` and config/savegames persist under `/cod2home`.
@@ -120,8 +122,8 @@ only true zero-copy path.** The two below copy the assets:
   (`-sALLOW_MEMORY_GROWTH=1` covers it), so trim to the maps you need.
 
 * **`make web WASMFS=1` — WASMFS + OPFS backend.** The C filesystem is backed by
-  WASMFS and the OPFS tree is mounted directly at `/cod2`, so the engine reads
-  iwd bytes **on demand** from OPFS — the archives are never copied into RAM.
+  WASMFS. Imported files appear under their game paths at `/install`, linked
+  to disk-backed data under `/opfs/cod2`. The engine reads IWDs on demand.
   This is the preferred architecture for full installs. It adds `-sWASMFS`,
   `-DWEB_WASMFS` (activates `cod2_mount_opfs()` in
   `src/web/cod2_wasmfs_mount.c`),
@@ -159,7 +161,7 @@ only true zero-copy path.** The two below copy the assets:
 6. Use **Clear cache** to reset, and **Change folder** to point at a different
    install.
 7. (Optional) Verify the OPFS cache exists: DevTools → Application → Storage →
-   *Origin Private File System* should show `cod2/main/*.iwd`.
+   *Origin Private File System* should show imported files in `cod2/.objects/`.
 8. For the WASMFS on-demand variant: `make web WASMFS=1`, serve with COOP/COEP
    headers, and confirm it boots without copying the iwds into RAM.
 
@@ -193,7 +195,7 @@ This is the no-copy path. The page must be **cross-origin isolated** (COOP/COEP)
    permission is still `granted`, or via **"Resume from …"** (one click) if
    `prompt`. **No re-pick, no copy.**
 7. **Change folder** re-runs the picker and re-mounts. **Clear cache** forgets
-   the handle (and clears the OPFS `home/` profile).
+   the handle. Player profiles are stored separately under `home/`.
 
 ## Preloading (alternative)
 
