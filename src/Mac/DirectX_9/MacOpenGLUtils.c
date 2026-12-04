@@ -475,7 +475,7 @@ int MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(float *m, float ViewportWi
     float x;
     float y;
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     /* D3D9 samples integer pixel centers; GL samples at half-integers. */
     x = 1.0f;
     y = -1.0f;
