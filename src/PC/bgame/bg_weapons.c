@@ -36,7 +36,7 @@ extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern int BG_AnimScriptEvent(playerState_t *ps, scriptAnimEventTypes_t event, qboolean isContinue, qboolean force);
 extern void BG_UpdateConditionValue(int client, int condition, int value, qboolean checkConversion);
 extern void PM_SetProneMovementOverride(playerState_t *ps);
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
 extern Bool Mantle_IsWeaponInactive(playerState_t *ps);
 #else
 extern qboolean Mantle_IsWeaponInactive(playerState_t *ps);
@@ -1764,7 +1764,7 @@ static void PM_UpdateWeaponConditions(playerState_t *ps, WeaponDef *weapDef)
 
 static void PM_FinishWeaponChange(pmove_t *pm)
 {
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
     playerState_t *ps = pm->ps;
     int oldWeapon = ps->weapon;
     int newWeapon = pm->cmd.weapon;
@@ -1887,7 +1887,7 @@ static qboolean PM_ShouldChangeWeapon(pmove_t *pm)
 
 static void PM_CheckWeaponChange(pmove_t *pm)
 {
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
     playerState_t *ps = pm->ps;
     int state = ps->weaponstate;
     if (PM_WeaponStateIsBinoculars(state) || PM_WeaponStateIsOffhand(state))
