@@ -50,25 +50,21 @@ function Invoke-KitControl($Window, [string]$Value, [switch]$Name, [switch]$Allo
 }
 
 function Wait-KitHome([IntPtr]$Window) {
-    Wait-KitCondition {
-        (Find-KitControl $Window 'FindServerButton' -AllowOffscreen) -or
-            (Find-KitControl $Window 'LaunchButton' -AllowOffscreen) -or
-            (Find-KitControl $Window 'OpenGameMenuButton' -AllowOffscreen)
-    } 45 'Home to open' | Out-Null
+    Wait-KitCondition { Find-KitControl $Window 'LaunchButton' -AllowOffscreen } 45 'Home to open' | Out-Null
 }
 
-function Open-KitGameMenu([IntPtr]$Window, [switch]$UseJump) {
+function Open-KitGameMenu([IntPtr]$Window, [switch]$UseJump, [switch]$UseShortcut) {
     Wait-KitHome $Window
-    if (Find-KitControl $Window 'OpenGameMenuButton') {
-        Invoke-KitControl $Window 'OpenGameMenuButton'
-        'First-run OpenGameMenuButton' | Set-Content -LiteralPath (Join-Path $Results 'game-menu-route.txt')
-    } elseif ($UseJump) {
-        (Open-KitJump $Window 'open game menu' 'Open Game Menu').Invoke()
-        'Returning Home Jump to > Open Game Menu' | Set-Content -LiteralPath (Join-Path $Results 'game-menu-route.txt')
-    } else {
+    if ($UseJump) {
+        (Open-KitJump $Window 'launch' 'Launch').Invoke()
+        'Jump to > Launch' | Set-Content -LiteralPath (Join-Path $Results 'game-menu-route.txt')
+    } elseif ($UseShortcut) {
         Focus-KitWindow $Window
-        [KitDesktop]::Chord(17, 16, 13)
-        'Returning Home Ctrl+Shift+Enter' | Set-Content -LiteralPath (Join-Path $Results 'game-menu-route.txt')
+        [KitDesktop]::Chord(17, 13)
+        'Ctrl+Enter' | Set-Content -LiteralPath (Join-Path $Results 'game-menu-route.txt')
+    } else {
+        Invoke-KitControl $Window 'LaunchButton'
+        'Home Launch button' | Set-Content -LiteralPath (Join-Path $Results 'game-menu-route.txt')
     }
 }
 
@@ -139,7 +135,8 @@ function Complete-KitLauncherSetup([IntPtr]$Window, [string]$Evidence, [uint32]$
             }
             'personalize' {
                 Wait-KitCondition {
-                    Find-KitControl $Window 'How the game fills your screen' -Name -AllowOffscreen
+                    (Find-KitControl $Window 'SetupConfigDefaults' -AllowOffscreen) -and
+                        (Find-KitControl $Window 'SetupConfigCustom' -AllowOffscreen)
                 } 12 'personalization choices' | Out-Null
                 Focus-KitPictureWindow $Window $Owner
                 Save-KitWindow $Window (Join-Path $Evidence 'setup-personalize.png')
@@ -222,7 +219,8 @@ function Invoke-InstalledKitClient([string]$Edition, [string]$Renderer, [switch]
     $exe = Get-KitStartTarget
     Set-KitLauncherProfile $Edition $Renderer
     $useJump = $Edition -eq 'original' -and $Renderer -eq 'dx7'
-    if ($useJump -or ($Edition -eq 'cod2x' -and $Renderer -eq 'dx9')) {
+    $useShortcut = $Edition -eq 'cod2x' -and $Renderer -eq 'dx9'
+    if ($useJump -or $useShortcut) {
         [IO.File]::WriteAllText((Join-Path $LauncherHome 'launcher\launcher-library.json'),
             '{"recent":["127.0.0.1:9"]}')
     }
@@ -243,7 +241,7 @@ function Invoke-InstalledKitClient([string]$Edition, [string]$Renderer, [switch]
         Complete-KitLauncherSetup $launcher $Results $run.Process.Id
         $binary = Get-Binary $Edition -Root $InstallRoot
         $start = Get-Date
-        Open-KitGameMenu $launcher -UseJump:$useJump
+        Open-KitGameMenu $launcher -UseJump:$useJump -UseShortcut:$useShortcut
         $game = Wait-KitCondition {
             Get-Process -Name 'cod2_win32' -ErrorAction SilentlyContinue |
                 Where-Object { $_.Path -ieq $binary -and $_.StartTime -ge $start -and $_.SessionId -eq $run.Process.SessionId } |

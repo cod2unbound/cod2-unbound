@@ -296,6 +296,9 @@ $Steps = @(
         Invoke-KitSheetMenuKeys -Width 1100 -Height 700 -Surfaces 'acknowledgements'
     }
     Add-KitStep 'launcher-steam-room' 'Picture the rounded free-space warning in Setup' { Invoke-KitSteamRoomPicture }
+    Add-KitStep 'launcher-setup-config' 'Picture the config choices, found profile, reviewed name and unreadable config in Setup' {
+        Invoke-KitSetupConfigPictures
+    }
     Add-KitStep 'launcher-settings-tooltip' 'Find the Settings shortcut tooltip at both launcher sizes' { Invoke-KitSettingsTooltip }
     Add-KitStep 'launcher-bind-inputs' 'Capture keyboard and mouse binds, resolve a conflict and reopen the saved DPI' { Invoke-KitBindInputs }
     Add-KitStep 'launcher-bind-chain' 'Create, reopen and edit a multi-step bind' { Invoke-KitBindChain }

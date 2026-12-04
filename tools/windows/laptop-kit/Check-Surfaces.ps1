@@ -98,7 +98,7 @@ function Invoke-KitWindows10Startup {
                 }
                 $control = switch ($route) {
                     'setup' { 'SetupNext' }
-                    'first-home' { 'OpenGameMenuButton' }
+                    'first-home' { 'LaunchButton' }
                     'returning-home' { 'LaunchButton' }
                 }
                 [KitDesktop]::SizeSurfaceWindow($app, 1440, 900)
@@ -165,12 +165,13 @@ function Invoke-KitJumpPointer([ValidateRange(1,5)][int]$Rounds = 1, [switch]$St
                 } 15 'the Jump to status fixture'
                 $address = [IO.File]::ReadAllText((Join-Path $fixture.Folder 'server-address.txt'))
             }
-            [IO.File]::WriteAllText($library, (@{recent=@($address)} | ConvertTo-Json -Compress))
+            $locked = @{ address=$address; ping=0; players=@(); fields=@{ hostname=$address; protocol='118'; pswrd='1' } }
+            [IO.File]::WriteAllText($library, (@{recent=@($address); cache=@($locked)} | ConvertTo-Json -Depth 6 -Compress))
             $run = Start-KitProcess $exe '' $LauncherHome $launcherSettings
             $app = Get-KitLauncherWindow $run.Process
             Wait-KitHome $app
             [KitDesktop]::SizeSurfaceWindow($app, 1440, 900)
-            foreach ($case in ($cases + @{ Query=$address; Name=$address; Server=$true })) {
+            foreach ($case in ($cases + @{ Query=$address; Name=$address; Server=$true; Witness='ServerJoinPassword'; Close='Cancel' })) {
                 Focus-KitPictureWindow $app $run.Process.Id
                 $whilePressed = $null
                 if ($case.Server -and $StatusDuringPress) {
@@ -219,12 +220,12 @@ function Invoke-KitJumpPointer([ValidateRange(1,5)][int]$Rounds = 1, [switch]$St
                 Wait-KitCondition {
                     if (Find-KitControl $app 'JumpBox') { return }
                     if (-not $case.Server) { return Find-KitControl $app $case.Witness }
-                    $row = Get-KitSelectedServerRow $app
-                    $detail = Find-KitControl $app 'DetailAddress' -AllowOffscreen
+                    $password = Find-KitControl $app $case.Witness
+                    $join = Find-KitControl $app 'PrimaryButton'
                     $name = if ($StatusDuringPress) { 'Fixture 000' } else { $address }
-                    if ($row.Name -like "*$name*" -and $detail.Current.Name -like "*$address*") {
-                        "Selected: $($row.Name). Details: $($detail.Current.Name)." |
-                            Set-Content -LiteralPath (Join-Path $pictures 'server-selection.txt') -Encoding UTF8
+                    if ($password -and $password.Current.Name -like "Password for $name" -and $join.Current.Name -eq 'Join') {
+                        "Join asked for the password: $($password.Current.Name)." |
+                            Set-Content -LiteralPath (Join-Path $pictures 'server-join.txt') -Encoding UTF8
                         return $true
                     }
                 } 12 "the result of clicking $($case.Name)" {
@@ -289,7 +290,7 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
     Set-KitLauncherProfile 'original' 'dx9'
     if ($Page -eq 'home' -and $Variant -eq 'returning') {
         [IO.File]::WriteAllText((Join-Path $LauncherHome 'launcher\launcher-library.json'),
-            '{"recent":["127.0.0.1:9"]}')
+            '{"recent":["127.0.0.1:9"],"cache":[{"address":"127.0.0.1:9","ping":22,"players":[],"fields":{"hostname":"Kit Harbor Room","mapname":"mp_carentan","gametype":"dm","protocol":"118"}}]}')
     }
     if ($Page -eq 'hosting') {
         $settingsFile = Join-Path $LauncherHome 'launcher\launcher-settings.json'
@@ -330,7 +331,7 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
         switch ($Page) {
             'home' {
                 if ($Variant -eq 'first') {
-                    Save-KitSurface $app 'first-home' @('OpenGameMenuButton', 'FindServerButton') -PictureOwner $run.Process.Id
+                    Save-KitSurface $app 'first-home' @('LaunchButton', 'FindServerButton') -PictureOwner $run.Process.Id
                     $news = Wait-KitCondition {
                         foreach ($id in 'SeeAllNews', 'NewsChip') {
                             if (Find-KitControl $app $id) { return $id }
@@ -340,9 +341,9 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
                     Save-KitSurface $app 'news' @('CloseButton') -PictureOwner $run.Process.Id
                     Invoke-KitControl $app 'CloseButton'
                 } else {
-                    Save-KitSurface $app 'returning-home' @('LaunchButton') -PictureOwner $run.Process.Id
-                    Open-KitJump $app 'open game menu' 'Open Game Menu' | Out-Null
-                    Save-KitSurface $app 'game-menu-jump' @('JumpBox', 'JumpList') -PictureOwner $run.Process.Id
+                    Save-KitSurface $app 'returning-home' @('LaunchButton', 'FindServerButton') @('Join Kit Harbor Room') -PictureOwner $run.Process.Id
+                    Open-KitJump $app 'rejoin last server' 'Rejoin Last Server' | Out-Null
+                    Save-KitSurface $app 'rejoin-last-server-jump' @('JumpBox', 'JumpList') -PictureOwner $run.Process.Id
                     [KitDesktop]::Tap(27)
                     Wait-KitCondition { -not (Find-KitControl $app 'JumpBox') } 12 'Jump to to close' | Out-Null
                     Focus-KitPictureWindow $app $run.Process.Id
@@ -665,4 +666,54 @@ function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
     Wait-KitCondition { Find-KitControl $App 'Show in File Explorer' -Name } 12 'the Hosting export confirmation' | Out-Null
     "Row export canceled. Page export wrote $($files -join ', ') for Kit Export with password placeholders." |
         Set-Content -LiteralPath (Join-Path $Results 'hosting-export.txt') -Encoding UTF8
+}
+
+function Invoke-KitSetupConfigPictures {
+    Initialize-KitLauncherDesktop
+    $exe = Get-KitStartTarget
+    foreach ($appearance in 'dark','light') {
+        $pictures = New-Folder (Join-Path $Results $appearance)
+        foreach ($state in 'yours-config','yours-found','yours-loaded','yours-refused') {
+            $fixture = New-Folder (Join-Path $Private "$appearance-$state")
+            $LauncherHome = New-Folder (Join-Path $fixture 'launcher-home')
+            $launchPreferences = New-Folder (Join-Path $LauncherHome 'launcher')
+            [IO.File]::WriteAllText((Join-Path $launchPreferences 'launcher-settings.json'),
+                "{`"appearance`":`"$appearance`"}")
+            $setupRoot = New-Folder (Join-Path $fixture 'game-folders')
+            $main = New-Folder (Join-Path $setupRoot 'Steam\steamapps\common\Call of Duty 2\main')
+            foreach ($archive in 0..15) {
+                [IO.File]::WriteAllText((Join-Path $main ('iw_{0:D2}.iwd' -f $archive)), 'setup archive fixture')
+            }
+            if ($state -ne 'yours-config') {
+                $player = New-Folder (Join-Path $main 'players\KitProfile')
+                [IO.File]::WriteAllText((Join-Path $main 'players\active.txt'), 'KitProfile')
+                $config = if ($state -eq 'yours-refused') { '// no multiplayer settings' } else {
+                    'seta name "^3Sgt. ^7Morrow"', 'seta sensitivity "2.5"', 'bind x "+reload"'
+                }
+                [IO.File]::WriteAllText((Join-Path $player 'config_mp.cfg'), ($config -join "`n"))
+            }
+            $settings = Get-KitLauncherSettings
+            $settings.COD2_UNBOUND_TEST_SETUP_STATE = $state
+            $settings.COD2_UNBOUND_TEST_SETUP_ROOT = $setupRoot
+            $settings.COD2_UNBOUND_TEST_WINDOWS_CREDENTIALS = '0'
+            $run = Start-KitProcess $exe '' $LauncherHome $settings
+            try {
+                $window = Get-KitLauncherWindow $run.Process
+                $controls = @('SetupConfigDefaults','SetupConfigCustom')
+                $controls += switch ($state) {
+                    'yours-found' { 'SetupConfigUseProfile' }
+                    'yours-loaded' { 'SetupConfigReview' }
+                    'yours-refused' { 'SetupConfigRefused' }
+                }
+                [KitDesktop]::SizeSurfaceWindow($window,1440,900)
+                foreach ($id in $controls) {
+                    Wait-KitCondition { Find-KitControl $window $id -AllowOffscreen } 12 $id | Out-Null
+                }
+                Focus-KitPictureWindow $window $run.Process.Id
+                Save-KitWindow $window (Join-Path $pictures "$state.png")
+            } finally {
+                Stop-KitLauncher $run (New-Folder (Join-Path $pictures "$state-logs")) -RequireCleanExit
+            }
+        }
+    }
 }

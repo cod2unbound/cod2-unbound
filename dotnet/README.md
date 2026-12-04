@@ -50,6 +50,15 @@ The existing bundled settings and commands catalogue is embedded directly from
   [WinUI quickstart](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/create-your-first-winui3-app)
   [Windows App SDK package 2.7.0](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.0)
 
+## Windows launcher commands
+
+**Launch** on Home, **Ctrl+Enter**, and **Launch** in the taskbar menu open the
+game’s own menu. **Find a Server** opens Servers. Use **Join** for a particular
+server, or **Rejoin Last Server** (**Ctrl+Shift+Enter**) to join the most recent
+address. In Jump to, Enter joins the selected server result or opens the selected
+action. Developer startup arguments belong after `--` on the launcher command
+line and are passed to the game when you choose Launch.
+
 ## Swift reference fixtures
 
 Both suites read `tests/launcher/fixtures/core-parity/`. On macOS with Xcode,
