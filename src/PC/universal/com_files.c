@@ -28,6 +28,9 @@ extern const dvar_t *com_sv_running;
 extern int rand(void);
 #endif
 extern int unzOpenCurrentFile(unzFile file);
+#ifdef WEB_WASMFS
+extern void unzWebReleaseDirectory(unzFile file);
+#endif
 extern unzFile unzReOpen(const char *path, unzFile file);
 extern int unzReadCurrentFile(unzFile file, voidp buf, unsigned int len);
 extern int unzSetCurrentFileInfoPosition(unzFile file, long unsigned int pos);
@@ -1732,6 +1735,9 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
         unzGoToNextFile(uf);
     }
 
+#ifdef WEB_WASMFS
+    unzWebReleaseDirectory(uf);
+#endif
     iwd->checksum = Com_BlockChecksum(fs_headerLongs, fs_numHeaderLongs * sizeof(int));
     iwd->pure_checksum = Com_BlockChecksumKey(fs_headerLongs, fs_numHeaderLongs * sizeof(int), fs_checksumFeed);
     Z_FreeInternal(fs_headerLongs);

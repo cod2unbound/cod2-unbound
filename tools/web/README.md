@@ -70,6 +70,15 @@ emcmake cmake -S . -B build/web/cod2x-release -DCMAKE_BUILD_TYPE=Release -DCOD2_
 cmake --build build/web/cod2x-release --parallel
 ```
 
+For a full install on a memory-constrained machine, build with
+`-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
+or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).
+Serve the build with `Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp` over HTTPS or loopback HTTP.
+Selecting a game folder streams the archives to browser storage. The engine
+reads them from disk during play, and stores player files under its writable
+home directory.
+
 Open the host root to play. Add `?perf` to display submitted FPS and p95
 frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.
 The CoD2x build supports native identity on loopback with the helper below.
