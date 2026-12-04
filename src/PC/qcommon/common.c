@@ -180,7 +180,7 @@ static int Com_GetConfigureDvarNames(const char **text, char *dvarNames);
 static void Com_GetConfigureDvarValues(int dvarCount, const char **text, char *dvarValues);
 static void Com_SetConfigureDvars(int dvarCount, const char *dvarNames, const char *dvarValues);
 static void Com_WriteConfigToFile(const char *filename);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
 static void Com_WriteConfigOnChange(const char *filename)
 {
     extern const dvar_t *Dvar_FindVar(const char *);
@@ -2243,7 +2243,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
         if (Com_HasPlayerProfile()) {
             char path[64];
             Com_BuildPlayerProfilePath(path, 64, "config_mp.cfg");
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
             Com_WriteConfigOnChange(path);
 #else
             Com_WriteConfigToFile(path);
@@ -2961,7 +2961,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #else
     com_maxfps = Dvar_RegisterInt("com_maxfps", 85, 0, 1000, 0x1001);
 #endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
     Dvar_RegisterBool("com_writeConfig", 1, 0x1);
 #endif
     com_developer = Dvar_RegisterInt("developer", 0, 0, 2, 0x1000);

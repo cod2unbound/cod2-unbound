@@ -97,7 +97,7 @@ const profileSettings = new Map();
 if (values['large-cod2x-profile']) {
   for (let i = 0; i < 1350; ++i) profileSettings.set('qa_profile_' + i, String(7000 + i));
 }
-async function checkArchivedSettings(file) {
+async function checkArchivedSettings(file, expected = profileSettings) {
   if (!profileSettings.size) return;
   // Read only the generated QA variables. Other archived settings can be private.
   const entries = await evaluate(`Module.FS.readFile(settingsHome + '/main/' + ${JSON.stringify(file)},
@@ -105,8 +105,8 @@ async function checkArchivedSettings(file) {
       const match = /^seta (qa_profile_[0-9]+) "([0-9]+)"$/.exec(line.trimEnd());
       return match ? [[match[1], match[2]]] : [];
     })`);
-  assert.equal(entries.length, profileSettings.size);
-  assert.deepEqual(new Map(entries), profileSettings);
+  assert.equal(entries.length, expected.size);
+  assert.deepEqual(new Map(entries), expected);
 }
 try {
   if (!values['use-test-profile']) {
@@ -127,6 +127,8 @@ try {
       'seta r_aaSamples 4', 'seta r_fullscreen 1', 'seta r_picmip_manual 1', 'seta r_picmip 2', 'seta r_gamma 1.5',
       ...Array.from(profileSettings, ([name, value]) => 'seta ' + name + ' ' + value),
       'writeconfig players/default/config_mp.cfg',
+      ...(profileSettings.size ? ['wait 8', 'set com_writeConfig 0', 'wait 8',
+        'seta qa_profile_0 9999', 'wait 8', 'writeconfig manualprobe.cfg'] : []),
     ] : ['writeconfig settingsprobe.cfg', 'wait 180', 'seta r_mode 1280x720', 'seta r_aaSamples 1', 'vid_restart'];
     graphicsSession = undefined;
     await call('Page.navigate', {url:site.href});
@@ -164,6 +166,12 @@ try {
           };
         };
       })`));
+      if (profileSettings.size) {
+        await until('explicit save with autosave disabled', () => evaluate("window.hasSettingsFile?.('manualprobe.cfg')"));
+        const manualSettings = new Map(profileSettings);
+        manualSettings.set('qa_profile_0', '9999');
+        await checkArchivedSettings('manualprobe.cfg', manualSettings);
+      }
       await checkArchivedSettings('players/default/config_mp.cfg');
       assert.deepEqual(await dimensions(), [2560,1440]);
     } else {
