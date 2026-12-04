@@ -3267,7 +3267,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
     byte *cmd;
     const Material *spriteMaterial;
     char *t = (char *)&tess;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     GfxEntity entityStorage;
     byte *entity = (byte *)&entityStorage;
 #else
@@ -3276,7 +3276,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
 
     cmd = (byte *)execState->cmd;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (backEnd.projection2D)
 #else
     if (!backEnd.projection2D)
@@ -3301,7 +3301,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
     ((GfxEntity *)entity)->origin[1] = ((GfxCmdDrawSprite *)cmd)->pos[1];
     ((GfxEntity *)entity)->origin[2] = ((GfxCmdDrawSprite *)cmd)->pos[2];
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     ((GfxEntity *)entity)->customMaterial = ((GfxCmdDrawSprite *)cmd)->material;
 #else
     ((GfxEntity *)entity)->customMaterial = (MaterialHandle)((int)(uintptr_t)((GfxCmdDrawSprite *)cmd)->material);
