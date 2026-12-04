@@ -96,7 +96,8 @@ The final checks read RGB (64, 192, 0) from two lighting cubes,
 the center of the same volume probe. Two cached models in one indexed draw
 check that their packed vertex coordinates select different probes. Three more
 draws toggle a scaled detail texture on a tinted model and verify that the
-next pass restores the original pixel color.
+next pass restores the original pixel color. A sprite behind a known depth
+becomes visible only during its eye-offset pass and keeps the same screen edges.
 
 ```sh
 mkdir -p build/web/model-check

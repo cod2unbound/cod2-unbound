@@ -3392,15 +3392,19 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                                    colors || lighting.volume ? vertBase + normalOffset : NULL, stride,
                                    tangent, binormal, &lighting);
             enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
-            int fogged = !is2D && (!dev->alphaBlendEnable ||
-                (dev->srcBlend == D3DBLEND_ONE && dev->destBlend == D3DBLEND_ONE) ||
+            int additive = dev->alphaBlendEnable && dev->destBlend == D3DBLEND_ONE &&
+                           (dev->srcBlend == D3DBLEND_ONE || dev->srcBlend == D3DBLEND_SRCALPHA);
+            int fogged = !is2D && (!dev->alphaBlendEnable || additive ||
                 (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
-            /* DX9 lightmap passes use the D3D fog color chosen by RB_UpdateFogColor.
-             * Additive lighting fades to black instead of adding the scene fog again. */
+            /* The engine sets fog per pass. Additive effects fade to black so
+             * rendering their transparent borders does not add the fog twice. */
             int lightmapPass = !dx7 && batch->techType >= TECHNIQUE_LIGHTMAP &&
                                batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
+            /* The multiply shader reads scene fog in its color calculation. */
+            int usePassFog = lightmapPass || (additive && !webgl2_uses_multiply_fog());
             Web_SetWorldMaterial((usesLightmap && !dx7World) || colors || lighting.volume ? batch->material : NULL,
-                                 usesLightmap && !dx7World ? batch->lmapIndex : -1, fogged, lightmapPass ? &dev->fogColor : NULL);
+                                 usesLightmap && !dx7World ? batch->lmapIndex : -1, fogged,
+                                 usePassFog ? &dev->fogColor : NULL);
 #endif
             if (is2D || stride != 0x44) {
                 CDirect3DDevice_UpdateTextureIfNeeded(g_boundTextures[0]);

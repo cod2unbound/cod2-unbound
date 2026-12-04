@@ -225,7 +225,8 @@ typedef struct {
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
 } CompatProgram;
-static CompatProgram regular_program, sky_program;
+enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET };
+static CompatProgram surface_programs[3];
 
 static struct {
     unsigned maps[8];
@@ -239,12 +240,18 @@ static struct {
     float colors[24], visibility, matrix[16], ambient[4];
 } model_probe;
 
-static int multiply_pass, detail_pass;
+static int multiply_pass, detail_pass, eye_offset_pass;
 
-void webgl2_set_material_pass(int multiply, int detail)
+void webgl2_set_material_pass(int multiply, int detail, int eyeOffset)
 {
     multiply_pass = multiply;
     detail_pass = detail;
+    eye_offset_pass = eyeOffset;
+}
+
+int webgl2_uses_multiply_fog(void)
+{
+    return multiply_pass == 2;
 }
 
 void webgl2_set_model_probe(const float *colors, float visibility, int ambient, const float *matrix,
@@ -327,12 +334,13 @@ void webgl2_glGetIntegerv(GLenum name, GLint *value)
         glGetIntegerv(name, value);
 }
 
-static GLuint compile_shader(GLenum type, const char *src)
+static GLuint compile_shader(GLenum type, const char *src, const char *defines)
 {
     GLuint shader = glCreateShader(type);
     GLint ok = 0;
 
-    glShaderSource(shader, 1, &src, NULL);
+    const char *parts[] = {"#version 300 es\n", defines, src};
+    glShaderSource(shader, 3, parts, NULL);
     glCompileShader(shader);
     glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
     if (!ok) {
@@ -344,10 +352,9 @@ static GLuint compile_shader(GLenum type, const char *src)
     return shader;
 }
 
-static CompatProgram *ensure_program(int sky)
+static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 {
     static const char *vs =
-        "#version 300 es\n"
         "layout(location=0) in vec3 a_pos;\n"
         "uniform bool u_cached_probe; uniform highp vec3 u_volume_base; out highp vec3 v_volume_base, v_ambient_sun;\n"
         "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; uniform vec4 u_ambient_probe, u_sun_color; out vec3 v_probe_normal;\n"
@@ -367,6 +374,11 @@ static CompatProgram *ensure_program(int sky)
         "out vec2 v_tex1;\n"
         "void main() {\n"
         "  gl_Position = u_mvp * vec4(a_pos, 1.0);\n"
+        "#ifdef EYE_OFFSET\n"
+        "    float w = gl_Position.w;\n"
+        "    gl_Position.zw -= vec2(10.0);\n"
+        "    if (w != 0.0) gl_Position.xy *= gl_Position.w / w;\n"
+        "#endif\n"
         "  float dist = length((u_view*vec4(a_pos,1.0)).xyz);\n"
         "  v_visibility = u_fog.x == 1.0 ? clamp((u_fog.z-dist)/max(u_fog.z-u_fog.y,0.001),0.0,1.0) :\n"
         "                 u_fog.x == 2.0 ? exp(-dist*u_fog.w) : 1.0;\n"
@@ -384,7 +396,6 @@ static CompatProgram *ensure_program(int sky)
         "  v_tex1 = (u_tex_matrix[1]*vec4(a_tex1,0.0,1.0)).xy;\n"
         "}\n";
     static const char *fs =
-        "#version 300 es\n"
         "precision highp float;\n"
         "in highp float v_visibility;\n"
         "in highp vec3 v_world;\n"
@@ -496,14 +507,14 @@ static CompatProgram *ensure_program(int sky)
         "  else fragColor = vec4(mix(u_fog_color,c.rgb,v_visibility),c.a);\n"
         "}\n";
     static const char *sky_vs =
-        "#version 300 es\n"
         "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; uniform vec3 u_view_origin; out vec3 direction;"
         "void main(){ direction=a_pos-u_view_origin; gl_Position=u_mvp*vec4(a_pos,1.0); }";
     static const char *sky_fs =
-        "#version 300 es\nprecision mediump float;\n"
+        "precision mediump float;\n"
         "uniform samplerCube u_tex0; in vec3 direction; out vec4 fragColor;"
         "void main(){ fragColor=vec4(texture(u_tex0,direction).rgb,1.0); }";
-    CompatProgram *program = sky ? &sky_program : &regular_program;
+    int sky = kind == PROGRAM_SKY;
+    CompatProgram *program = &surface_programs[kind];
     GLuint vert;
     GLuint frag;
     GLint ok = 0;
@@ -512,15 +523,16 @@ static CompatProgram *ensure_program(int sky)
     if (program->name)
         return program;
 
-    vert = compile_shader(GL_VERTEX_SHADER, sky ? sky_vs : vs);
-    frag = compile_shader(GL_FRAGMENT_SHADER, sky ? sky_fs : fs);
+    vert = compile_shader(GL_VERTEX_SHADER, sky ? sky_vs : vs,
+                          kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" : "");
+    frag = compile_shader(GL_FRAGMENT_SHADER, sky ? sky_fs : fs, "");
     program->name = glCreateProgram();
     glAttachShader(program->name, vert);
     glAttachShader(program->name, frag);
     glLinkProgram(program->name);
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.($0 ? "sky" : "surface", !!$1); }, sky, ok);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects"][$0], !!$1); }, kind, ok);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -682,16 +694,16 @@ void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels)
     if (needs_resolve) webgl2_resume_after_present();
 }
 
-/* Both programs are shared by all retail maps. Link them while the loading
- * screen is visible so the first world or sky draw can use them immediately. */
+/* Link the shared programs during loading, before the first gameplay draw. */
 int webgl2_prepare_programs(void)
 {
     GLint previous;
     glGetIntegerv(GL_CURRENT_PROGRAM, &previous);
-    int surface = ensure_program(0)->linked;
-    int sky = ensure_program(1)->linked;
+    int surface = ensure_program(PROGRAM_SURFACE)->linked;
+    int sky = ensure_program(PROGRAM_SKY)->linked;
+    int effects = ensure_program(PROGRAM_EYE_OFFSET)->linked;
     glUseProgram(previous);
-    return surface && sky;
+    return surface && sky && effects;
 }
 
 static int model_frame_enabled(void)
@@ -704,7 +716,8 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     float mvp[16];
 
     int sky = gl2.cube_enabled[0] || (fragment_enabled && bound_fragment && arb_slots[bound_fragment].kind == WEB_ARB_SKY_FRAGMENT);
-    CompatProgram *program = ensure_program(sky);
+    enum SurfaceProgramKind kind = eye_offset_pass ? PROGRAM_EYE_OFFSET : PROGRAM_SURFACE;
+    CompatProgram *program = ensure_program(sky ? PROGRAM_SKY : kind);
 
     mat_mul(mvp, gl2.projection, gl2.modelview);
     glUseProgram(program->name);
@@ -1672,7 +1685,8 @@ WEBGL2_WEAK int glProgramStringARB(unsigned int target, unsigned int format, int
     arb_error = 0;
     if (!id || format != 0x8875 || !string || len <= 0) return 0;
     enum WebArbProgram kind = web_arb_identify(target, string, len);
-    CompatProgram *program = ensure_program(kind == WEB_ARB_SKY_VERTEX || kind == WEB_ARB_SKY_FRAGMENT);
+    CompatProgram *program = ensure_program(kind == WEB_ARB_SKY_VERTEX || kind == WEB_ARB_SKY_FRAGMENT
+                                           ? PROGRAM_SKY : PROGRAM_SURFACE);
     arb_slots[id].kind = kind;
     if (kind && program->linked) arb_error = -1;
     return 0;

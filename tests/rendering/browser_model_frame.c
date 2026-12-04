@@ -178,12 +178,36 @@ int main(void)
     webgl2_set_model_probe(zero, 1, 0, identity, normals, sizeof(normals[0]), NULL, NULL, NULL);
     for (int draw = 0; draw < 3; ++draw) {
         int detail = draw == 1;
-        webgl2_set_material_pass(0, detail);
+        webgl2_set_material_pass(0, detail, 0);
         webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
         glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lit);
         printf("model detail=%d: %u %u %u %u\n", detail, lit[0], lit[1], lit[2], lit[3]);
         if (glGetError() != GL_NO_ERROR || lit[0] != (detail ? 80 : 48) ||
             lit[1] != (detail ? 32 : 64) || lit[2] != 80 || lit[3] != 255)
+            return 1;
+    }
+    /* The eye-offset sprite moves ahead of the stored depth without growing
+       on screen. Both neighbors use the same material without the offset. */
+    const float sprite[4][3] = {{0}, {-.5f,-1,0}, {1.5f,-1,0}, {-.5f,1,0}};
+    const float projection[16] = {20,0,0,0, 0,20,0,0, 0,0,1,0, 0,0,10,20};
+    glVertexPointer(3, GL_FLOAT, 0, sprite);
+    glMatrixMode(0x1701); /* GL_PROJECTION */
+    glLoadMatrixf(projection);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glClearDepthf(.625f);
+    glClearColor(0,0,0,1);
+    for (int draw = 0; draw < 3; ++draw) {
+        int offset = draw == 1;
+        webgl2_set_material_pass(0, 0, offset);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+        GLubyte edge[4];
+        glReadPixels(8,3,1,1,GL_RGBA,GL_UNSIGNED_BYTE,lit);
+        glReadPixels(2,3,1,1,GL_RGBA,GL_UNSIGNED_BYTE,edge);
+        printf("sprite eye offset=%d: %u %u %u, outside %u\n", offset, lit[0], lit[1], lit[2], edge[0]);
+        if (glGetError() != GL_NO_ERROR || lit[0] != (offset ? 48 : 0) ||
+            lit[1] != (offset ? 64 : 0) || lit[2] != (offset ? 80 : 0) || edge[0])
             return 1;
     }
     puts("PASS model tangent frame");

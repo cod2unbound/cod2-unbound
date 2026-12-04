@@ -2188,17 +2188,26 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_SetViewMatrixForWDx7(0.0f);
 #endif
 #ifdef __EMSCRIPTEN__
-        extern void webgl2_set_material_pass(int multiply, int detail);
-        int multiplyPass = 0;
+        extern void webgl2_set_material_pass(int multiply, int detail, int eyeOffset);
+        int multiplyPass = 0, eyeOffset = 0;
         if (!isDx7) {
-            const MaterialShader *shader = ((MaterialPassDx9 *)pass)->pixelShader;
+            const MaterialPassDx9 *dx9Pass = (const MaterialPassDx9 *)pass;
+            const MaterialShader *vertex = dx9Pass->vertexShader;
+            const char *vertName = vertex ? vertex->name : NULL;
+            if (vertName && !strncmp(vertName, "vertcol_eyeofs", 14)) {
+                const char *suffix = vertName + 14;
+                if (!strncmp(suffix, "_lfog", 5) || !strncmp(suffix, "_efog", 5))
+                    suffix += 5;
+                eyeOffset = !*suffix || !strcmp(suffix, ".hlsl");
+            }
+            const MaterialShader *shader = dx9Pass->pixelShader;
             const char *name = shader ? shader->name : NULL;
             if (name && (!strcmp(name, "mul.hlsl") || !strcmp(name, "mul")))
                 multiplyPass = 1;
             else if (name && (!strcmp(name, "mul_pfog.hlsl") || !strcmp(name, "mul_pfog")))
                 multiplyPass = 2;
         }
-        webgl2_set_material_pass(multiplyPass, detailSampler);
+        webgl2_set_material_pass(multiplyPass, detailSampler, eyeOffset);
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 13; }
         if (!((r_backEndGlobals_t *)backEnd)->projection2D) {
@@ -2216,7 +2225,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_DrawIndexedPrim(args, args->primCount);
         }
 #ifdef __EMSCRIPTEN__
-        webgl2_set_material_pass(0, 0);
+        webgl2_set_material_pass(0, 0, 0);
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 15; }
 
