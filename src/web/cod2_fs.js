@@ -93,54 +93,67 @@
     return false;
   }
 
-  async function resolveInstallRoot(handle) {
+  // The engine searches each mod directory separately from main. A mod's
+  // top-level IWD identifies that directory in both folder-picker APIs.
+  function archiveDirectory(path) {
+    var parts = path.split('/');
+    return parts.length === 2 && /\.iwd$/i.test(parts[1]) ? parts[0] : null;
+  }
 
-    for await (var entry of handle.values()) {
-      if (entry.kind === 'directory' && entry.name.toLowerCase() === 'main') {
-        return handle;
-      }
+  function folderFiles(files) {
+    var entries = Array.from(files, file => ({
+      file: file,
+      path: file.webkitRelativePath.split('/').slice(1).join('/')
+    }));
+    var hasMain = entries.some(e => /^main\//i.test(e.path));
+    var directories = new Set(WANTED_DIRS);
+    for (var entry of entries) {
+      var mod = archiveDirectory(entry.path);
+      if (mod) directories.add(mod.toLowerCase());
     }
-
-    return null;
+    var selected = entries.filter(e => isWantedFile(e.file.name) &&
+      (!hasMain || !e.path.includes('/') || directories.has(e.path.split('/')[0].toLowerCase())))
+      .map(e => ({file: e.file, path: hasMain ? e.path.replace(/^main\//i, 'main/') : 'main/' + e.path}));
+    if (!selected.some(e => /^main\/[^/]+\.iwd$/i.test(e.path))) return [];
+    return selected;
   }
 
   async function scanInstall(pickedHandle) {
     var entries = [];
-    var installRoot = await resolveInstallRoot(pickedHandle);
-    var pairs;
-    if (installRoot) {
-      pairs = [{ dir: installRoot, prefix: '' }];
-    } else {
+    var children = [];
+    for await (var child of pickedHandle.values()) children.push(child);
+    var hasMain = children.some(e => e.kind === 'directory' && e.name.toLowerCase() === 'main');
 
-      pairs = [{ dir: pickedHandle, prefix: 'main' }];
-    }
-
-    async function walk(dirHandle, prefix, depth) {
-      for await (var entry of dirHandle.values()) {
-        var rel = prefix ? prefix + '/' + entry.name : entry.name;
-        if (entry.kind === 'file') {
-          if (isWantedFile(entry.name)) {
-            var f = await entry.getFile();
-            entries.push({ rel: rel, handle: entry, size: f.size, file: f });
-          }
+    async function walk(contents, prefix) {
+      for await (var entry of contents) {
+        var rel = prefix + entry.name;
+        if (entry.kind === 'file' && isWantedFile(entry.name)) {
+          var file = await entry.getFile();
+          entries.push({rel: rel, size: file.size, file: file});
         } else if (entry.kind === 'directory') {
-          var top = rel.split('/')[0].toLowerCase();
-
-          if (depth === 0 && WANTED_DIRS.indexOf(top) < 0) continue;
-          if (depth < 8) await walk(entry, rel, depth + 1);
+          if (hasMain && !prefix && !WANTED_DIRS.includes(entry.name.toLowerCase())) {
+            var isMod = false;
+            for await (var item of entry.values()) {
+              if (item.kind === 'file' && archiveDirectory(rel + '/' + item.name)) {
+                isMod = true;
+                break;
+              }
+            }
+            if (!isMod) continue;
+          }
+          if (hasMain && !prefix && rel.toLowerCase() === 'main') rel = 'main';
+          await walk(entry.values(), rel + '/');
         }
       }
     }
-    for (var i = 0; i < pairs.length; i++) {
-      await walk(pairs[i].dir, pairs[i].prefix, 0);
-    }
+    await walk(children, hasMain ? '' : 'main/');
     return entries;
   }
 
   function looksLikeInstall(entries) {
     for (var i = 0; i < entries.length; i++) {
       var r = entries[i].rel.toLowerCase();
-      if (r.indexOf('main/') === 0 && r.endsWith('.iwd')) return true;
+      if (/^main\/[^/]+\.iwd$/.test(r)) return true;
     }
     return false;
   }
@@ -160,7 +173,9 @@
       try {
         var existing = await opfsFileHandle(base, e.rel, false);
         var ef = await existing.getFile();
-        if (ef.size === e.size) skip = true;
+        // Profile names and config values can change without changing file size.
+        // Refresh these small files from the selected install on every import.
+        skip = ef.size === e.size && !/\.(?:cfg|txt)$/i.test(e.rel);
       } catch (err) {  }
 
       if (onProgress) onProgress({
@@ -224,6 +239,7 @@
     hasFsAccess: hasFsAccess,
     hasOpfs: hasOpfs,
 
+    folderFiles: folderFiles,
     enumerateInstall: enumerateInstall,
     opfsHomeDir: opfsHomeDir,
 

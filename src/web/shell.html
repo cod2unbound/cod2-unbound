@@ -535,22 +535,14 @@
         setBusy(true);
         await setupHome();
         mkdirTree(FS_BASEPATH); mkdirTree(FS_HOMEPATH);
-        // Keep only the wanted assets, mapped under main/ (strip the chosen
-        // root folder name, like the File System Access path does).
-        var wanted = files.filter(function (f) {
-          var rel = (f.webkitRelativePath || f.name).toLowerCase();
-          return /\.(iwd|cfg|dat|txt|menu|str|gsc|csc|arena|bik|roq)$/.test(rel);
-        });
+        var wanted = Cod2Fs.folderFiles(files);
         if (!wanted.length) { setMsg('No game assets found in that folder.', true); setBusy(false); return; }
         var total = 0, done = 0;
-        wanted.forEach(function (f) { total += f.size; });
+        wanted.forEach(function (entry) { total += entry.file.size; });
         showBar(true);
         for (var i = 0; i < wanted.length; i++) {
-          var f = wanted[i];
-          var parts = (f.webkitRelativePath || f.name).split('/');
-          if (parts.length > 1) parts.shift();           // strip chosen-root
-          var rel = parts.join('/');
-          if (rel.toLowerCase().indexOf('main/') !== 0 && /\.iwd$/i.test(rel)) rel = 'main/' + rel;
+          var f = wanted[i].file;
+          var rel = wanted[i].path;
           var dst = FS_BASEPATH + '/' + rel;
           var s = dst.lastIndexOf('/'); if (s >= 0) mkdirTree(dst.slice(0, s));
           FS.writeFile(dst, new Uint8Array(await f.arrayBuffer()), { canOwn: true });
