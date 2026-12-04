@@ -23,9 +23,11 @@ int Cod2x_TextEnabled(void);
 int Cod2x_TextCode(const char *p, char *code);
 int Cod2x_IsStyleCode(char code);
 int Cod2x_ConsoleCode(const char *text, int *color);
+#if defined(COD2_X64) || (defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX)
 /* con_printDoubleColors (CoD2x 1.4.6.8 drawing.cpp): 0 takes the colour codes out of the
    killfeed's text instead of colouring it. Always 1 for a later revision, which has none. */
 int Cod2x_PrintDoubleColors(void);
+#endif
 #if defined(COD2_X64)
 /* r_autopriority (Windows 1.3, kept by CoD2x 1.4.6.8 window.cpp): the game runs in the
    background while its window is not in front. */
