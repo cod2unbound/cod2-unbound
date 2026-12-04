@@ -37,6 +37,7 @@ char *Win_Cod2xStartup(char *arguments);
 #define COD2_WIN_CODX_CLIENT 0
 #endif
 #ifdef __EMSCRIPTEN__
+#    include <SDL2/SDL.h>
 #    include <emscripten/emscripten.h>
 #    include <emscripten/threading.h>
 #endif
@@ -107,9 +108,11 @@ extern void MSG_Init(msg_t *msg, byte *data, int length);
 extern qboolean NET_GetPacket(netadr_t *adr, msg_t *msg);
 extern void *Z_MallocInternal(int size);
 extern void Z_FreeInternal(void *ptr);
+#ifndef __EMSCRIPTEN__
 extern int SDL_HasClipboardText(void);
 extern char *SDL_GetClipboardText(void);
 extern void SDL_free(void *ptr);
+#endif
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern void Cbuf_ExecuteText(int exec_when, const char *text);
 extern void WinSleep(int msec);
@@ -740,6 +743,8 @@ void Sys_Quit(void)
     MacPreferences_Synchronize();
 #ifdef __EMSCRIPTEN__
     emscripten_cancel_main_loop();
+    /* Remove SDL's page listeners while the worker they target is alive. */
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
     if (!sys_exitCode)
         MAIN_THREAD_EM_ASM({ Module['gameQuit'](); });
 #endif
