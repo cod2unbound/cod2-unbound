@@ -17,6 +17,14 @@
 #define COD2_WINDOWS_NATIVE 0
 #endif
 
+/* Menu and input behaviour shared by the reconciled engine and wasm32.
+ * Layout, pointer conversion and platform APIs keep their own guards. */
+#if COD2_X64 || __EMSCRIPTEN__
+#define COD2_RECONCILED_UI 1
+#else
+#define COD2_RECONCILED_UI 0
+#endif
+
 /* Native builds use SDK declarations, never the i386 STABS copies. The name
  * predates the Linux and Windows ports, which take the same engine paths. */
 #if ((defined(__APPLE__) || defined(__linux__)) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE

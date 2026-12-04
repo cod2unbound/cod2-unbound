@@ -13,7 +13,7 @@
 #define SCRIPT_ITEM_SIZE 0x2a0
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED_UI
 #define UI_PULSE_DIVISOR 75
 #else
 #define UI_PULSE_DIVISOR 22
@@ -3030,7 +3030,7 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
                        (void *)font,
                        newColor[0], newColor[1], newColor[2], newColor[3]);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (g_editingField && (item->window.dynamicFlags[0] & 6) == 6) {
 #else
     if (g_editingField && (item->window.staticFlags & 6) == 6) {
@@ -3212,7 +3212,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
     int i;
 
     editFieldDef_t *editPtr = Item_GetEditFieldDef(item);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     /* Mac 1.3 (0x16a4dd): without maxPaintChars the limit is 0x7fffffff and the key
        names are still drawn. Stock bind items never set it. */
     maxChars = editPtr && editPtr->maxPaintChars ? editPtr->maxPaintChars : 0x7fffffff;
@@ -3584,7 +3584,7 @@ qboolean Item_SetFocus(displayContextDef_t *dc, itemDef_t *item, float x, float 
             float prx = (((rectDef_t*)(parent))->x), pry = (((rectDef_t*)(parent))->y);
             float prw = (((rectDef_t*)(parent))->w), prh = ((menuDef_t *)parent)->window.rect[0].h;
             float pcx = x, pcy = y;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             CalcScreenX(&pcx, 4);
             CalcScreenY(&pcy, 4);
 #else
@@ -3594,7 +3594,7 @@ qboolean Item_SetFocus(displayContextDef_t *dc, itemDef_t *item, float x, float 
             CalcScreenPlacement(&prx, &pry, &prw, &prh, (((rectDef_t*)(parent))->horzAlign), (((rectDef_t*)(parent))->vertAlign));
             if (pcx < prx || pcx > prx + prw || pcy < pry || pcy > pry + prh)
                 goto check_dvar;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             return 0;
 #endif
         }
@@ -4042,7 +4042,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
         viewmax = (int)((((rectDef_t*)(it))->w) / (((listBoxDef_s*)(listPtr))->elementWidth));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (key == 0x9c || key == 0xb9) {
 #else
         if (key == 0x9c) {
@@ -4063,7 +4063,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
             goto do_feeder_selection;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (key == 0x9d || key == 0xbb) {
 #else
         if (key == 0x9d) {
@@ -4092,7 +4092,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
         viewmax = (int)((((rectDef_t*)(it))->h) / (((listBoxDef_s*)(listPtr))->elementHeight));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (key == 0x9a || key == 0xb7 || key == 0xce) {
 #else
         if (key == 0x9a || key == 0xce) {
@@ -4113,7 +4113,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
             return 1;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (key == 0x9b || key == 0xbd || key == 0xcd) {
 #else
         if (key == 0x9b || key == 0xcd) {
@@ -4187,7 +4187,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
             {
                 int oldCursorPos = (((listBoxDef_s*)(listPtr))->cursorPos[0]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 if (oldCursorPos < UI_FeederCount(item->special))
 #else
                 if (oldCursorPos < UI_FeederCount((*(int *)&((itemDef_t *)it)->special)))
@@ -4198,7 +4198,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0xa5 || key == 0xb6) {
 #else
     if (key == 0xa5) {
@@ -4215,7 +4215,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
         goto do_feeder_selection;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0xa6 || key == 0xbc) {
 #else
     if (key == 0xa6) {
@@ -4237,7 +4237,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
         goto do_feeder_selection;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0xa4 || key == 0xb8) {
 #else
     if (key == 0xa4) {
@@ -4257,7 +4257,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
         goto do_feeder_selection;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0xa3 || key == 0xbe) {
 #else
     if (key == 0xa3) {
@@ -5218,19 +5218,19 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
 
         maxChars = editPtr->maxChars;
         if (maxChars == 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             goto post_character;
 #else
             return 1;
 #endif
         if (maxChars > ((itemDef_t *)it)->cursorPos[0])
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             goto post_character;
 #else
             return 1;
 #endif
         if (editPtr->maxCharsGotoNext == 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             goto post_character;
 #else
             return 1;
@@ -5242,7 +5242,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
                 ((1 << ((itemDef_s *)nextItem)->type) & 0x70210))
                 g_editItem = nextItem;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     post_character:
         if (key != 0x9b && key != 0xbd && key != 0x9a && key != 0xb7 && key != 0xbf)
             return 1;
@@ -5253,7 +5253,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
 
     switch (key) {
     case 0xa2:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xc1:
 #endif
         cursorPos = ((itemDef_t *)it)->cursorPos[0];
@@ -5264,14 +5264,14 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         return 1;
 
     case 0x9d:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xbb:
 #endif
         Item_SetCursorPos(item, Item_GetCursorPosOffset(item, buff, 1));
         goto scroll_update;
 
     case 0x9c:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xb9:
 #endif
         Item_SetCursorPos(item, Item_GetCursorPosOffset(item, buff, -1));
@@ -5292,7 +5292,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         return 1;
 
     case 0xa5:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xb6:
 #endif
         Item_SetCursorPos(item, 0);
@@ -5300,14 +5300,14 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         return 1;
 
     case 0xa6:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xbc:
 #endif
         Item_SetCursorPos(item, len);
         goto scroll_update;
 
     case 0xa1:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xc0:
 #endif
         Key_SetOverstrikeMode(Key_GetOverstrikeMode() == 0);
@@ -5315,7 +5315,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
 
     case 9:
     case 0x9b:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xbd:
 #endif
     {
@@ -5327,7 +5327,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         return 1;
 
     case 0x9a:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xb7:
 #endif
     {
@@ -5377,7 +5377,7 @@ void Menu_HandleKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean 
                     g_editingField = 0;
                     g_editItem = NULL;
                     Display_MouseMove(dc, NULL, ((displayContextDef_t *)d)->cursorx, (((displayContextDef_s*)(d))->cursory));
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                     goto resume_menu;
 #endif
                 }
@@ -5386,7 +5386,7 @@ void Menu_HandleKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean 
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 resume_menu:
 #endif
     if (!menu)
@@ -5472,7 +5472,7 @@ resume_menu:
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 9 || key == 0x9b || key == 0x9d || key == 0xbd || key == 0xcd) {
 #else
     if (key == 9 || key == 0x9b || key == 0x9d || key == 0x9c) {
@@ -5481,7 +5481,7 @@ resume_menu:
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0x9a || key == 0x9c || key == 0xb7 || key == 0xce) {
 #else
     if (key == 0x9a) {
