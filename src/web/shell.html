@@ -741,6 +741,10 @@
     let escapePressed = false;
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
     document.addEventListener('keydown', event => {
+      // SDL receives Tab, but the browser can move focus before the game handles it.
+      if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&
+          !event.altKey && !event.ctrlKey && !event.metaKey)
+        event.preventDefault();
       if (event.key === 'Escape') escapePressed = true;
     }, true);
     document.addEventListener('keyup', event => {

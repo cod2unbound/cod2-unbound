@@ -113,6 +113,39 @@ async function hostResponds(port) {
   }
 }
 
+async function verifyScoreboard() {
+  // The lower half of the 400×430 scoreboard panel is empty in a one-player match.
+  function panelBrightness(frame) {
+    let sum = 0;
+    for (let y=72; y<100; ++y) {
+      for (let x=96; x<160; ++x) {
+        const offset = (y*256+x)*4;
+        sum += frame[offset] + frame[offset+1] + frame[offset+2];
+      }
+    }
+    return sum / (28*64*3);
+  }
+  const inGame = () => evaluate('document.activeElement === Module.canvas && document.pointerLockElement === Module.canvas');
+  assert(await inGame(), 'Scoreboard check requires focused gameplay');
+  const before = panelBrightness(await capture());
+  const tab = {key:'Tab', code:'Tab', windowsVirtualKeyCode:9};
+  await call('Input.dispatchKeyEvent', {type:'keyDown', ...tab});
+  let held;
+  try {
+    await delay(1100);
+    assert(await inGame(), 'Tab moved focus away from gameplay');
+    held = panelBrightness(await capture());
+    assert(held < before * 0.65, 'Holding Tab did not draw the scoreboard panel');
+  } finally {
+    await call('Input.dispatchKeyEvent', {type:'keyUp', ...tab});
+  }
+  await delay(500);
+  assert(await inGame(), 'Releasing Tab lost game focus');
+  const released = panelBrightness(await capture());
+  assert(released > held + (before-held)*0.6, 'Releasing Tab did not restore the game view');
+  console.log('Tab displayed the scoreboard and returned to focused gameplay');
+}
+
 async function verifyPointerLock() {
   // Continue past server info, join the American team and select the first rifle on Beltot.
   await click(560,354);
@@ -125,6 +158,7 @@ async function verifyPointerLock() {
   const locked = () => evaluate('document.pointerLockElement === Module.canvas');
   await click(400,198);
   assert(await locked(), 'Gameplay click did not capture the mouse in the foreground browser');
+  await verifyScoreboard();
   await evaluate(`(() => {
     const probe = window.pointerProbe = {escapes: 0, wantsMouse: true};
     const escape = Module._cod2_web_escape;
