@@ -38,6 +38,7 @@ char *Win_Cod2xStartup(char *arguments);
 #endif
 #ifdef __EMSCRIPTEN__
 #    include <emscripten/emscripten.h>
+#    include <emscripten/threading.h>
 #endif
 
 extern struct WinVars_t g_wv;
@@ -384,7 +385,7 @@ void Sys_LoadingKeepAlive(void)
 static HINSTANCE g_hInstance;
 
 #ifdef __EMSCRIPTEN__
-static void Sys_WebFrame(void)
+EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
 {
     Com_Frame();
     extern const clientConnection_t *clc;
@@ -652,6 +653,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     Com_Printf("Working directory: %s\n", cwd);
 
 #ifdef __EMSCRIPTEN__
+    if (emscripten_is_main_browser_thread()) {
+        EM_ASM({ Module['enableBackgroundHost']?.(); });
+    }
     emscripten_set_main_loop(Sys_WebFrame, 0, 1);
     return 0;
 #else

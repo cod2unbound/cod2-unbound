@@ -689,6 +689,35 @@
       };
     }
 
+    function enableBackgroundHost() {
+      if (!transport.hosting) return;
+      let clock;
+      function stopClock() {
+        clock?.terminate();
+        clock = null;
+      }
+      function syncClock() {
+        if (!document.hidden || failed || transport.socket?.readyState !== WebSocket.OPEN) {
+          stopClock();
+          return;
+        }
+        if (clock) return;
+        clock = new Worker('host_clock.js');
+        clock.onmessage = event => {
+          if (event.target !== clock) return;
+          if (!document.hidden || failed || !transport.hosting) { stopClock(); return; }
+          Module._Sys_WebFrame();
+          clock?.postMessage(null);
+        };
+        clock.postMessage(null);
+      }
+      document.addEventListener('visibilitychange', syncClock);
+      window.addEventListener('pagehide', stopClock);
+      window.addEventListener('pageshow', syncClock);
+      transport.socket.addEventListener('close', stopClock, {once: true});
+      syncClock();
+    }
+
     let gameWantsMouse = false;
     canvas.addEventListener('pointerdown', event => {
       if (!event.isTrusted || !gameWantsMouse || document.pointerLockElement === canvas) return;
@@ -721,6 +750,7 @@
     // ---- emscripten Module ---------------------------------------------
     window.Module = {
       noInitialRun: true,
+      enableBackgroundHost,
       renderFrame: frameMeter(),
       setGameMouseCapture,
       configureFullscreen,

@@ -44,6 +44,12 @@ launcher’s host selection use this relay without a URL parameter.
 For a LAN match, set `--host-bind` to the relay machine's LAN address and
 use that address for joining players. Host control stays on loopback.
 
+On a LAN, a native client can use the console command
+`connect <relay-lan-ip>:<host-port>`. With the disk-backed build, a hidden
+hosting tab continues processing native players' packets at the stock server
+tick rate while the browser allows the page to run. Closing the host tab ends
+the match. Internet players need a reachable UDP port on the relay.
+
 For a provisioned host the player can press **Play multiplayer** on the first
 visit. Run this with Python 3.11 or newer, using an installation whose archives
 you are authorized to serve. For example, on the loopback test host:
