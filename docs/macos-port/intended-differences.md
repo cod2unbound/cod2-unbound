@@ -150,6 +150,10 @@ The main-based release check matches both revisions of each caller and checks th
 
 The browser uses the native client-info array, scoreboard column order and widths, team ping column, six border rectangles and expired-fade return. The original Mac 1.3 column table is at 0x36e6e0, the team ping placement at 0x1c5a0a and the expired-fade return at 0x1c76cb. A draw-call comparison on arm64 and wasm32 checked both editions, all 64 client slots and row widths of 374 and 382. The keyless Beltot match check holds and releases the scores binding and verifies the panel and return to gameplay.
 
+## Browser console viewport height
+
+The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -167,6 +171,15 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser console viewport height",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "2b5a56c08c324b0c55b024a3e4960bae2ba34cb9",
+      "dependencies": [],
+      "sources": [
+        "src/PC/client_mp/screen_placement_mp.c"
+      ]
+    },
     {
       "label": "Browser multiplayer scoreboard",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
