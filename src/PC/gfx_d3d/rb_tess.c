@@ -1516,7 +1516,7 @@ void RB_TessEntity(const GfxEntity *re)
 #endif
     case 4:
     {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* The screen-height sprite path below fills three components. */
         float worldRadius[3];
 #else
@@ -1528,7 +1528,7 @@ void RB_TessEntity(const GfxEntity *re)
 
             float screenHeight = ((GfxEntity *)ent)->radius[1];
             byte *backEnd = (byte *)imp_backEnd;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             const GfxViewParms *viewParms = ((r_backEndGlobals_t *)backEnd)->viewParms;
 #else
             int *viewParms = (int *)((int)((r_backEndGlobals_t *)backEnd)->viewParms);
@@ -1572,7 +1572,7 @@ void RB_TessEntity(const GfxEntity *re)
 
         if (((GfxEntity *)ent)->minScreenRadius > 0.0f) {
             byte *backEnd = (byte *)imp_backEnd;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             const GfxViewParms *viewParms = ((r_backEndGlobals_t *)backEnd)->viewParms;
 #else
             int *viewParms = (int *)((int)((r_backEndGlobals_t *)backEnd)->viewParms);
@@ -1593,12 +1593,12 @@ void RB_TessEntity(const GfxEntity *re)
                 float *viewOrg = ((r_backEndGlobals_t *)backEnd)->lodParms.origin;
                 float sx, sy;
                 float scale;
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
                 int *proj = viewParms;
 #endif
                 int k;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 vec3_t corner;
                 for (k = 0; k < 3; ++k) {
                     corner[k] = -worldRadius[0] * viewParms->axis[1][k] + viewParms->origin[k];
