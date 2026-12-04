@@ -16,6 +16,10 @@
 #    include <SDL2/SDL.h>
 #    ifdef __EMSCRIPTEN__
 #        include <GLES3/gl3.h>
+#        ifdef __EMSCRIPTEN_PTHREADS__
+#            include <emscripten/html5.h>
+#            include <emscripten/threading.h>
+#        endif
 #    elif defined(__APPLE__) && defined(COD2_X64)
 #        include <OpenGL/gl.h>
 #        include <OpenGL/glext.h>
@@ -539,8 +543,40 @@ int Linux_PollInputEvent(LinuxInputEvent *out)
 
 #    endif
 
+#    ifdef __EMSCRIPTEN_PTHREADS__
+/* SDL's EGL path creates the context on the page even when the canvas has
+ * transferred to the game worker. WebGL must create and use it on its owner. */
+static EMSCRIPTEN_WEBGL_CONTEXT_HANDLE worker_gl_context;
+
+static int CreateWorkerContext(int stencil)
+{
+    EmscriptenWebGLContextAttributes attrs;
+    emscripten_webgl_init_context_attributes(&attrs);
+    attrs.majorVersion = 2;
+    attrs.alpha = 0;
+    attrs.depth = 1;
+    attrs.stencil = stencil != 0;
+    attrs.antialias = 0;
+    EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
+    if (ctx <= 0)
+        return 0;
+    if (emscripten_webgl_make_context_current(ctx) != EMSCRIPTEN_RESULT_SUCCESS) {
+        emscripten_webgl_destroy_context(ctx);
+        return 0;
+    }
+    worker_gl_context = ctx;
+    return 1;
+}
+#    endif
+
 void SDL_GL_SwapWindowDirect(void)
 {
+#    ifdef __EMSCRIPTEN_PTHREADS__
+    if (worker_gl_context) {
+        glFlush();
+        return;
+    }
+#    endif
 #    if defined(__APPLE__) && defined(COD2_X64)
     if (sdl_gl_window)
         SDL_GL_SwapWindow(sdl_gl_window);
@@ -712,8 +748,16 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
 #    endif
 #    ifdef __EMSCRIPTEN__
     /* The canvas and its shared program cache live through vid_restart. */
-    if (!sdl_gl_context)
-        sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
+    if (!sdl_gl_context) {
+#        ifdef __EMSCRIPTEN_PTHREADS__
+        if (!emscripten_is_main_runtime_thread()) {
+            if (!CreateWorkerContext(inUseStencil))
+                return (ContextRef)0;
+            sdl_gl_context = (void *)(uintptr_t)worker_gl_context;
+        } else
+#        endif
+            sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
+    }
 #    else
     sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
 #    endif
@@ -723,9 +767,19 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
     {
         int got_depth = -1, got_stencil = -1, got_db = -1;
         const char *glver, *glrend;
-        SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &got_depth);
-        SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &got_stencil);
-        SDL_GL_GetAttribute(SDL_GL_DOUBLEBUFFER, &got_db);
+#    ifdef __EMSCRIPTEN_PTHREADS__
+        if (worker_gl_context) {
+            glGetIntegerv(GL_DEPTH_BITS, &got_depth);
+            glGetIntegerv(GL_STENCIL_BITS, &got_stencil);
+            got_db = 1;
+        } else {
+#    endif
+            SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &got_depth);
+            SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &got_stencil);
+            SDL_GL_GetAttribute(SDL_GL_DOUBLEBUFFER, &got_db);
+#    ifdef __EMSCRIPTEN_PTHREADS__
+        }
+#    endif
         extern void Com_Printf(const char *fmt, ...);
         /* glGetString returns a pointer; without a prototype it defaults to int
          * return -> the 8-byte pointer is truncated to 32 bits on x64. */
@@ -753,7 +807,11 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
 #    endif
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+#    ifdef __EMSCRIPTEN_PTHREADS__
+    SDL_GL_SwapWindowDirect();
+#    else
     SDL_GL_SwapWindow(sdl_gl_window);
+#    endif
 
 #    ifndef __EMSCRIPTEN__
 

@@ -181,13 +181,20 @@ set(WEB_LINK
   -Wl,--allow-multiple-definition
   "$<$<NOT:$<CONFIG:Release>>:-g2>")
 if(COD2_WEB_WASMFS)
+  option(COD2_WEB_WASMFS_GAME_WORKER "Run the WasmFS client on a game thread with a transferred canvas" OFF)
   target_sources(cod2 PRIVATE src/web/archive_hash.c tools/shadergen/sha256.c)
   target_compile_options(cod2 PRIVATE -DWEB_WASMFS -pthread)
   set(opfs_library "${COD2_SRC_DIR}/web/opfs_read.js")
   set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${opfs_library}")
   list(APPEND WEB_LINK --js-library "${opfs_library}"
-       -sWASMFS -pthread -sPTHREAD_POOL_SIZE=2
+       -sWASMFS -pthread
        -sEXPORTED_FUNCTIONS=_main,_cod2_mount_opfs)
+  if(COD2_WEB_WASMFS_GAME_WORKER)
+    list(APPEND WEB_LINK -sPTHREAD_POOL_SIZE=3 -sPROXY_TO_PTHREAD=1
+         -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas")
+  else()
+    list(APPEND WEB_LINK -sPTHREAD_POOL_SIZE=2)
+  endif()
 elseif(COD2_WEB_WORKERFS)
   target_compile_options(cod2 PRIVATE -pthread)
   list(APPEND WEB_LINK -pthread -sPTHREAD_POOL_SIZE=4 -sPROXY_TO_PTHREAD=1

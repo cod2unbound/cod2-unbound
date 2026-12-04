@@ -164,6 +164,26 @@
 
     var homeSyncTimer = 0;
     var homeReady;
+    let opfsHome;
+    let installHasActiveProfile = false;
+
+    async function hasActiveProfile() {
+      if (!opfsHome) {
+        return [FS_HOMEPATH, FS_BASEPATH].some(root =>
+          FS.analyzePath(root + '/main/players/active.txt').exists);
+      }
+      if (installHasActiveProfile) return true;
+      try {
+        const main = await opfsHome.getDirectoryHandle('main');
+        const players = await main.getDirectoryHandle('players');
+        await players.getFileHandle('active.txt');
+        return true;
+      } catch (error) {
+        if (error.name === 'NotFoundError') return false;
+        throw error;
+      }
+    }
+
     function setupHome() {
       if (!homeReady) homeReady = mountHome().catch(error => {
         homeReady = null;
@@ -181,6 +201,9 @@
         });
         delete Module['opfsMounted'];
         if (status !== 0) throw new Error('Could not mount browser storage (' + status + ').');
+        // A synchronous WasmFS call on the page can block Safari's OPFS worker.
+        const root = await navigator.storage.getDirectory();
+        opfsHome = await root.getDirectoryHandle('home', {create: true});
       } else if (isWorkerfsBuild()) {
         await setupWorkerfsHome();
       } else {
@@ -282,7 +305,7 @@
       if (isWasmfsBuild()) {
         FS_BASEPATH = '/install';
         buildArgs();
-        mkdirTree(FS_HOMEPATH);
+        installHasActiveProfile = meta.files.some(file => file.path === 'main/players/active.txt');
         for (const file of meta.files) {
           const path = FS_BASEPATH + '/' + file.path;
           mkdirTree(path.slice(0, path.lastIndexOf('/')));
@@ -420,9 +443,7 @@
         document.getElementById('gpuPrograms').hidden = false;
         setMsg('Starting renderer and loading shaders…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const hasProfile = [FS_HOMEPATH, FS_BASEPATH].some(root =>
-          FS.analyzePath(root + '/main/players/active.txt').exists);
-        if (!hasProfile) {
+        if (!await hasActiveProfile()) {
           GAME_ARGS.unshift('+set', 'r_fullscreen', '0', '+set', 'r_mode', 'Native', '+set', 'r_picmip_manual', '1',
                             '+set', 'r_picmip', '0', '+set', 'r_picmip_bump', '0', '+set', 'r_picmip_spec', '0');
         }
@@ -548,7 +569,7 @@
             buildArgs();
           }
           mkdirTree(FS_BASEPATH + '/main');
-          mkdirTree(FS_HOMEPATH);
+          if (!diskBacked) mkdirTree(FS_HOMEPATH);
           await HostedAssets.load(hosted.files, (file, bytes) => {
             const path = FS_BASEPATH + '/' + file.path;
             if (diskBacked) FS.symlink('/opfs/' + HostedAssets.diskDirectory + '/' + file.sha256, path);
