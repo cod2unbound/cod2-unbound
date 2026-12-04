@@ -49,8 +49,8 @@ int main(void)
             glActiveTexture(GL_TEXTURE0);
             webgl2_set_world_material(maps, zero, binormalLight, white, 1, zero, zero);
         }
-        webgl2_set_model_probe(zero, 1, identity, normals, sizeof(normals[0]),
-                               authored ? tangents : NULL, authored ? binormals : NULL);
+        webgl2_set_model_probe(zero, 1, 0, identity, normals, sizeof(normals[0]),
+                               authored ? tangents : NULL, authored ? binormals : NULL, NULL);
         glClearColor(1, 0, 1, 1);
         glClear(GL_COLOR_BUFFER_BIT);
         if (pass < 2)
@@ -64,6 +64,33 @@ int main(void)
             (authored ? pixel[0] < 178 || pixel[0] > 182 : pixel[0] > 2))
             return 1;
     }
+    /* Only the +Z faces contain light. Independent channels exercise both samplers. */
+    unsigned cubes[2];
+    glGenTextures(2, cubes);
+    for (int i = 0; i < 2; ++i) {
+        glActiveTexture(GL_TEXTURE10 + i);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, cubes[i]);
+        for (int face = 0; face < 6; ++face) {
+            GLubyte weight[4] = {0};
+            if (face == GL_TEXTURE_CUBE_MAP_POSITIVE_Z - GL_TEXTURE_CUBE_MAP_POSITIVE_X)
+                weight[i] = i ? 192 : 64;
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA, 1, 1, 0,
+                         GL_RGBA, GL_UNSIGNED_BYTE, weight);
+        }
+    }
+    glActiveTexture(GL_TEXTURE0);
+    float colors[24] = {0};
+    colors[0] = 1;   /* red, first cube, red channel */
+    colors[13] = 1;  /* green, second cube, green channel */
+    unsigned no_maps[8] = {0};
+    webgl2_set_world_material(no_maps, zero, sun, white, 1, zero, zero);
+    webgl2_set_model_probe(colors, 0, 0, identity, normals, sizeof(normals[0]), NULL, NULL, cubes);
+    webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+    GLubyte lit[4];
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lit);
+    printf("cube weights: %u %u %u\n", lit[0], lit[1], lit[2]);
+    if (glGetError() != GL_NO_ERROR || lit[0] != 64 || lit[1] != 192 || lit[2] != 0)
+        return 1;
     puts("PASS model tangent frame");
     return 0;
 }

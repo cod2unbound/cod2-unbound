@@ -3350,16 +3350,26 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             const GfxVertex *modelVertices = colors && stride == sizeof(GfxVertex) &&
                 normalOffset == offsetof(GfxVertex, normal) ? (const GfxVertex *)vertBase : NULL;
             int ambientProbe = 0;
+            unsigned weightCubes[2] = {0, 0};
             if (colors && batch->material && batch->material->techniqueSet) {
                 const MaterialTechnique *tech = batch->material->techniqueSet->techniques[batch->techType];
                 const MaterialShader *shader = tech && tech->passCount ? tech->passArray.dx9[0].vertexShader : NULL;
                 static const char family[] = "lprobe_sm_amb";
                 ambientProbe = shader && shader->name && !strncmp(shader->name, family, sizeof(family) - 1);
+                /* Dynamic lprobe pixel programs look up two color weights in world-normal space.
+                 * The sm and smc families address the static-model lighting volume. */
+                const MaterialShader *pixel = tech && tech->passCount == 1 ? tech->passArray.dx9[0].pixelShader : NULL;
+                if (probe && probe->viewCount == backEndState->viewCount && pixel && pixel->name &&
+                    !strncmp(pixel->name, "lprobe_", 7) && strncmp(pixel->name, "lprobe_sm", 9)) {
+                    extern r_global_permanent_t rgp;
+                    for (int i = 0; i < 2; ++i)
+                        weightCubes[i] = CDirect3DDevice_GetImageGLId(rgp.lightGridWeightsImage[i]);
+                }
             }
             webgl2_set_model_probe(colors, visibility, ambientProbe, webWorldMatrix,
                                    colors ? vertBase + normalOffset : NULL, stride,
                                    modelVertices ? modelVertices->tangent : NULL,
-                                   modelVertices ? modelVertices->binormal : NULL);
+                                   modelVertices ? modelVertices->binormal : NULL, weightCubes);
             enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
             int fogged = !is2D && (!dev->alphaBlendEnable ||
                 (dev->srcBlend == D3DBLEND_ONE && dev->destBlend == D3DBLEND_ONE) ||
@@ -3592,7 +3602,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 
 #ifdef __EMSCRIPTEN__
     webLitNormals = NULL;
-    webgl2_set_model_probe(NULL, 0, 0, NULL, NULL, 0, NULL, NULL);
+    webgl2_set_model_probe(NULL, 0, 0, NULL, NULL, 0, NULL, NULL, NULL);
 #endif
     return 0;
 #endif

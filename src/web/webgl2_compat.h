@@ -7,7 +7,8 @@ void webgl2_upload_surface(unsigned int target, int level, int internalFormat, i
                            int depth, unsigned int format, unsigned int type, const void *pixels, int allocate);
 void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels);
 void webgl2_set_model_probe(const float *colors, float visibility, int ambient, const float *matrix,
-                            const void *normals, unsigned stride, const void *tangents, const void *binormals);
+                            const void *normals, unsigned stride, const void *tangents, const void *binormals,
+                            const unsigned weight_cubes[2]);
 void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter, unsigned mag_filter, int anisotropy);
 void webgl2_forget_material_texture(unsigned texture);
 void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3],
