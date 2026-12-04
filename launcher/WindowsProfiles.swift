@@ -32,6 +32,20 @@ struct WindowsProfiles: Sendable {
     func discoverMountedVolumes(selectedFolders: [URL] = []) -> WindowsProfileDiscovery {
         discover(mountedVolumes: FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? [], selectedFolders: selectedFolders)
     }
+    /// Setup looks only in the validated install, within the folder the player chose.
+    func gameFolderProfile(dataFolder: URL, selectedFolder: URL) -> WindowsProfileCandidate? {
+        let root = selectedFolder.resolvingSymlinksInPath().standardizedFileURL
+        var scanner = Scanner(maximumEntries: max(0, maximumEntries))
+        scanner.players(dataFolder.appendingPathComponent("main/players"), allowedRoot: root)
+        return scanner.result.profiles.first { !$0.isBackup }
+    }
+    static func contains(_ url: URL, in resolvedFolder: URL) -> Bool {
+        let root = resolvedFolder.path
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        return path == root || path.hasPrefix(prefix)
+    }
+
     func discover(mountedVolumes: [URL], selectedFolders: [URL] = []) -> WindowsProfileDiscovery {
         var scanner = Scanner(maximumEntries: max(0, maximumEntries))
         let volumeLimit = max(0, maximumVolumes)
@@ -49,13 +63,7 @@ struct WindowsProfiles: Sendable {
             scanner.players(root, allowedRoot: root)
             scanner.profile(root, players: root.deletingLastPathComponent(), name: root.lastPathComponent, active: false, allowedRoot: root)
         }
-        let profiles = scanner.found.values.sorted {
-            if $0.isActive != $1.isActive { return $0.isActive }
-            if $0.isBackup != $1.isBackup { return !$0.isBackup }
-            let left = $0.profileName.lowercased(), right = $1.profileName.lowercased()
-            return left == right ? $0.configURL.path < $1.configURL.path : left < right
-        }
-        return .init(profiles: profiles, truncated: scanner.truncated, unreadableDirectories: scanner.unreadable)
+        return scanner.result
     }
 
     private struct Scanner {
@@ -67,11 +75,16 @@ struct WindowsProfiles: Sendable {
         var visitedProfiles = Set<URL>()
         var found: [URL: WindowsProfileCandidate] = [:]
 
-        func contained(_ url: URL, in root: URL) -> Bool {
-            let path = url.resolvingSymlinksInPath().standardizedFileURL.path
-            let prefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
-            return path == root.path || path.hasPrefix(prefix)
+        var result: WindowsProfileDiscovery {
+            let profiles = found.values.sorted {
+                if $0.isActive != $1.isActive { return $0.isActive }
+                if $0.isBackup != $1.isBackup { return !$0.isBackup }
+                let left = $0.profileName.lowercased(), right = $1.profileName.lowercased()
+                return left == right ? $0.configURL.path < $1.configURL.path : left < right
+            }
+            return .init(profiles: profiles, truncated: truncated, unreadableDirectories: unreadable)
         }
+
         func regular(_ url: URL) -> Bool {
             guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { return false }
             return values.isRegularFile == true && values.isSymbolicLink != true
@@ -99,7 +112,7 @@ struct WindowsProfiles: Sendable {
             return result.sorted { $0.lastPathComponent.lowercased() < $1.lastPathComponent.lowercased() }
         }
         mutating func players(_ url: URL, allowedRoot: URL) {
-            guard directory(url), contained(url, in: allowedRoot), visitedPlayers.insert(url).inserted else { return }
+            guard directory(url), WindowsProfiles.contains(url, in: allowedRoot), visitedPlayers.insert(url).inserted else { return }
             var active: String?
             let selection = url.appendingPathComponent("active.txt")
             if regular(selection), let handle = try? FileHandle(forReadingFrom: selection) {
@@ -109,23 +122,23 @@ struct WindowsProfiles: Sendable {
                     if !name.isEmpty, !name.contains("/"), !name.contains("\\"), !name.contains("..") { active = name }
                 }
             }
-            for child in entries(url) where directory(child) && contained(child, in: allowedRoot) {
+            for child in entries(url) where directory(child) && WindowsProfiles.contains(child, in: allowedRoot) {
                 profile(child, players: url, name: child.lastPathComponent, active: child.lastPathComponent == active, allowedRoot: allowedRoot)
             }
         }
         mutating func profile(_ url: URL, players: URL, name: String, active: Bool, allowedRoot: URL) {
-            guard directory(url), contained(url, in: allowedRoot), visitedProfiles.insert(url).inserted else { return }
+            guard directory(url), WindowsProfiles.contains(url, in: allowedRoot), visitedProfiles.insert(url).inserted else { return }
             configs(in: url, players: players, name: name, active: active, allowedRoot: allowedRoot, forceBackup: false)
             for folder in ["backup", "backups", "Raptr"] {
                 configs(in: url.appendingPathComponent(folder), players: players, name: name, active: active, allowedRoot: allowedRoot, forceBackup: true)
             }
         }
         mutating func configs(in url: URL, players: URL, name: String, active: Bool, allowedRoot: URL, forceBackup: Bool) {
-            guard contained(url, in: allowedRoot) else { return }
+            guard WindowsProfiles.contains(url, in: allowedRoot) else { return }
             for file in entries(url) {
                 let filename = file.lastPathComponent.lowercased()
                 guard filename.hasPrefix("config_mp"), filename.hasSuffix(".cfg") || filename.hasSuffix(".cfg.bak"),
-                      regular(file), contained(file, in: allowedRoot) else { continue }
+                      regular(file), WindowsProfiles.contains(file, in: allowedRoot) else { continue }
                 let canonical = file.standardizedFileURL
                 found[canonical] = .init(profileName: name, configURL: canonical, playersURL: players,
                                          isActive: active, isBackup: forceBackup || filename != "config_mp.cfg")

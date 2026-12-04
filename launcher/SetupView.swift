@@ -56,6 +56,15 @@ struct SetupView: View {
         .onChange(of: focus) { _, value in SecureKeyEntry.set(value == .key && !model.snapshot) }
         .onDisappear { SecureKeyEntry.set(false) }
         .onExitCommand { if model.canCancelSetup { model.cancelSetup() } }
+        .sheet(isPresented: $model.setupConfigReviewPresented) {
+            if let review = model.setupConfig.review {
+                ImportReviewSheet(review: review, studio: model.studio,
+                                  close: { model.setupConfigReviewPresented = false },
+                                  acceptForSetup: model.acceptSetupConfig)
+                    .environment(\.palette, palette.onSystemSheet)
+                    .environment(\.shapeAudit, nil)
+            }
+        }
         .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.22), value: model.step)
     }
     private func focusStep() {
@@ -86,7 +95,7 @@ struct SetupView: View {
             case .shaders: head(model.shaderBusy || model.shaderFailed ? "Building the original shaders" : "Original shaders are ready",
                                 "Lighting, sky and water as the game draws them on Windows, built on this Mac from your own game files.")
                 shaderPanel
-            case .yours: head("Make it yours", "Two things most players set first. Skip this and you start with the game’s defaults.")
+            case .yours: head("Make it yours", "Your own config if you have one, your name, and how the game fills your screen. Skip this and you start with the game’s defaults.")
                 yoursPanel
             case .crash: head("Send crash reports?", "If the game crashes or stops responding, CoD2 Unbound can send this project a report of what went wrong. It is how problems on Macs like yours get found and fixed. The choice is yours.")
                 crashPanel
@@ -359,6 +368,7 @@ struct SetupView: View {
     // MARK: Make it yours
     private var yoursPanel: some View {
         panel(spacing: 16, padding: 16) {
+            configChoices
             VStack(alignment: .leading, spacing: 8) {
                 Text("Name other players see").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary).padding(.leading, 6)
                 HStack(spacing: 12) {
@@ -367,7 +377,8 @@ struct SetupView: View {
                     }), prompt: "Unknown Soldier", shape: .capsule, invalid: model.setupNameError != nil, autofocus: true)
                         .onSubmit { model.nextSetup() }
                     HStack(spacing: 4) {
-                        Text("Shows as").foregroundStyle(palette.secondary)
+                        Text(model.setupConfig.importedName == model.setupName ? "From your config. Shows as" : "Shows as")
+                            .foregroundStyle(palette.secondary)
                         QuakeName(name: model.setupName.isEmpty ? "Unknown Soldier" : model.setupName).fontWeight(.semibold).lineLimit(1)
                     }
                     .font(.system(size: 12)).fixedSize()
@@ -379,11 +390,64 @@ struct SetupView: View {
                 Text("How the game fills your screen").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary).padding(.leading, 6)
                     .accessibilityAddTraits(.isHeader)
                 HStack(alignment: .top, spacing: 10) {
-                    ForEach(SetupDisplayMode.allCases) { mode in DisplayModeCrate(mode: mode, selected: model.setupDisplayMode == mode.rawValue) { model.setupDisplayMode = mode.rawValue } }
+                    ForEach(SetupDisplayMode.allCases) { mode in
+                        SetupChoiceCrate(title: mode.title, detail: mode.detail, selected: model.setupDisplayMode == mode.rawValue,
+                                         group: "How the game fills your screen", recommended: mode == .borderless) {
+                            model.setupDisplayMode = mode.rawValue
+                        }
+                    }
                 }
             }
-            note("Both can be changed any time: the name on your player card, the display in Settings.").padding(.leading, 6)
+            note("All three can be changed any time: the config in Configs, the name on your player card, the display in Settings.").padding(.leading, 6)
         }
+    }
+
+    private var configChoices: some View {
+        let config = model.setupConfig
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Your config").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary).padding(.leading, 6)
+                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .top, spacing: 10) {
+                SetupChoiceCrate(title: "The game’s defaults", detail: "Start as the game ships. Change anything later in Configs.",
+                                 selected: !config.custom, group: "Your config", choose: model.useSetupDefaults)
+                SetupChoiceCrate(title: "My own config", detail: "A .cfg file, or a player profile from a Windows install. You review it before anything is used.",
+                                 selected: config.custom, group: "Your config") {
+                    if !config.custom { model.pickSetupConfig() }
+                }
+            }
+            if config.reading {
+                ProgressView("Reading \(config.filename)…").controlSize(.small)
+            } else if let error = config.error {
+                Banner(.error, title: "Couldn’t read it",
+                       message: "\(error) You continue with the game’s defaults unless you choose another file.") {
+                    Button("Choose Another…", action: model.pickSetupConfig).glassAction().actionControlSize()
+                }
+            } else if config.review != nil {
+                group {
+                    row("doc.text", config.filename, self.configSummary(config), mono: true) {
+                        if config.accepted != nil { StatusLabel(.ready, "Ready") }
+                    }
+                }
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    Button("Review…", action: model.showSetupConfigReview).glassAction().actionControlSize()
+                    Button("Choose Another…", action: model.pickSetupConfig).glassAction().actionControlSize()
+                }
+            } else if let profile = model.setupSuggestedProfile {
+                group {
+                    row("person", "A player profile is in your game folder", "\(profile.profileName), from the install you chose. Nothing in it changes.", control: true) {
+                        Button("Use This Profile", action: model.useSuggestedSetupProfile).glassAction().actionControlSize()
+                    }
+                }
+            }
+        }
+        .task(id: model.dataPath) { if !model.snapshot { await model.scanSetupProfiles() } }
+    }
+
+    private func configSummary(_ config: SetupConfigDraft) -> String {
+        guard let accepted = config.accepted else { return "Review this config to choose what goes into your Main loadout." }
+        let count = accepted.selectedIDs.count
+        return count == 1 ? "1 reviewed change goes into your Main loadout." : "\(count) reviewed changes go into your Main loadout."
     }
 
     // MARK: Ready
@@ -426,21 +490,24 @@ struct SetupView: View {
     }
 }
 
-/// One of the three display choices on Make it yours: a card that is a radio button.
-private struct DisplayModeCrate: View {
-    var mode: SetupDisplayMode
+/// A choice card on Make it yours.
+private struct SetupChoiceCrate: View {
+    var title: String
+    var detail: String
     var selected: Bool
+    var group: String
+    var recommended = false
     var choose: () -> Void
     @Environment(\.palette) private var palette
     var body: some View {
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(mode.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.heading).fixedSize()
+                    Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.heading).fixedSize()
                     Spacer(minLength: 0)
-                    if mode == .borderless { Badge("Recommended", tone: .accent) }
+                    if recommended { Badge("Recommended", tone: .accent) }
                 }
-                Text(mode.detail).font(.system(size: 11)).foregroundStyle(palette.secondary).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(.system(size: 11)).foregroundStyle(palette.secondary).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 14).padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
@@ -449,10 +516,10 @@ private struct DisplayModeCrate: View {
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
-        .shapeAudit(.container, .rounded(16), "display choice")
-        .accessibilityLabel("\(mode.title)\(mode == .borderless ? ", recommended" : ""). \(mode.detail)")
+        .shapeAudit(.container, .rounded(16), "setup choice")
+        .accessibilityLabel("\(title)\(recommended ? ", recommended" : ""). \(detail)")
         .accessibilityAddTraits(selected ? [.isSelected] : [])
-        .accessibilityHint("How the game fills your screen")
+        .accessibilityHint(group)
     }
 }
 

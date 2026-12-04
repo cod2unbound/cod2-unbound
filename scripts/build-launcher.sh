@@ -48,6 +48,10 @@ elif [[ ${2:-} == --server-refresh-test ]]; then
     sources+=("${views[@]}" "$root/tests/launcher/ServerRefreshTests.swift")
     swift_flags+=(-Onone -whole-module-optimization)
     name=LauncherServerRefreshTests
+elif [[ ${2:-} == --launch-setup-test ]]; then
+    sources+=("${views[@]}" "$root/tests/launcher/LaunchSetupTests.swift")
+    swift_flags+=(-Onone -whole-module-optimization)
+    name=LauncherFlowTests
 elif [[ ${2:-} == --steam-download-test ]]; then
     sources+=("${views[@]}" "$root/tests/launcher/SteamDownloadTests.swift" "$root/tests/launcher/SteamQRFixture.swift")
     swift_flags+=(-Onone -whole-module-optimization -parse-as-library)

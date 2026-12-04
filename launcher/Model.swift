@@ -206,6 +206,10 @@ struct MediaEntry: Identifiable {
     @Published var setupName = ""
     @Published var setupDisplayMode = ""
     @Published var setupNameError: String?
+    @Published var setupConfig = SetupConfigDraft()
+    @Published var setupConfigReviewPresented = false
+    @Published var setupSuggestedProfile: WindowsProfileCandidate?
+    var setupChosenGameFolder: URL?
     /// Setup › Game data: how many of the 16 archives the refused folder holds.
     @Published var dataArchivesFound = 0
     /// Setup › Shaders: the build failed (approximate shaders), and how long a finished build took.

@@ -9,7 +9,7 @@ extension Snapshots {
     static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-error", "setup-data-unfinished",
                                "setup-steam-unfinished", "setup-steam", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
                                "setup-steam-checking", "setup-steam-stopped", "setup-steam-stopped-details", "setup-steam-sign-in-failed", "setup-steam-done", "setup-key", "setup-key-ok", "setup-key-bad",
-                               "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-crash", "setup-usage",
+                               "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused", "setup-crash", "setup-usage",
                                "setup-ready", "setup-ready-reports", "setup-ready-approximate", "setup-ready-link", "setup-again", "setup-again-data"]
     /// Every ship-shell screen: setup, the player card (HomePlayer), Jump to… (HomeJump), the sidebar
     /// without favourites, the status toasts, the quit alert and The game couldn't start.
@@ -466,7 +466,10 @@ extension Snapshots {
         "setup-key-stored": ["Replace…", "Verified"],
         "setup-shaders": ["Building shaders"],
         "setup-shaders-failed": ["Try Again", "Choose Mac Copy…"],
-        "setup-yours": ["In-game name", "Skip for Now"],
+        "setup-yours": ["Your config", "The game’s defaults", "My own config", "In-game name", "Skip for Now"],
+        "setup-yours-found": ["A player profile is in your game folder", "Use This Profile", "In-game name"],
+        "setup-yours-loaded": ["config_mp.cfg", "Review…", "Choose Another…", "From your config. Shows as"],
+        "setup-yours-refused": ["Couldn’t read it", "Choose Another…"],
         "setup-ready": ["Find a Server", "Open CoD2 Unbound"],
         "setup-again": ["Cancel", "Back", "Replace…"],
         "home-loadout-player-card": ["In-game name", "Replace…", "Loadout for your next game", "Done", "Add colours…"],
