@@ -182,9 +182,18 @@ the known upstream build failures.
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
     {
+      "label": "Browser moving platforms and looped effect dispatch",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "f019fbed435d141ae3ed043c7ae3b86ca36e7470",
+      "dependencies": [],
+      "sources": [
+        "src/PC/cgame_mp/cg_ents_mp.c"
+      ]
+    },
+    {
       "label": "Browser player prediction",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "637a9204510b9b284104b2d31184586b1f10c7a9",
+      "reviewed": "f019fbed435d141ae3ed043c7ae3b86ca36e7470",
       "dependencies": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ],
