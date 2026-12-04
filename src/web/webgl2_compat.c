@@ -217,7 +217,7 @@ static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
     GLint directional, fog, fog_color, view, multiply;
-    GLint probe, model_frame, probe_colors, probe_matrix, probe_visibility;
+    GLint probe, ambient_probe, model_frame, probe_colors, probe_matrix, probe_visibility;
     GLint maps, detail_scale, sun, sun_color;
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
@@ -232,7 +232,7 @@ static struct {
 static struct {
     const unsigned char *normals, *tangents, *binormals;
     unsigned stride;
-    float colors[24], visibility, matrix[16];
+    float colors[24], visibility, matrix[16], ambient[4];
 } model_probe;
 
 static int multiply_pass;
@@ -242,7 +242,7 @@ void webgl2_set_multiply_pass(int mode)
     multiply_pass = mode;
 }
 
-void webgl2_set_model_probe(const float *colors, float visibility, const float *matrix,
+void webgl2_set_model_probe(const float *colors, float visibility, int ambient, const float *matrix,
                             const void *normals, unsigned stride, const void *tangents, const void *binormals)
 {
     model_probe.normals = colors ? normals : NULL;
@@ -250,6 +250,15 @@ void webgl2_set_model_probe(const float *colors, float visibility, const float *
     model_probe.binormals = binormals;
     if (!model_probe.normals)
         return;
+    model_probe.ambient[3] = ambient ? visibility : -1.0f;
+    if (ambient) {
+        for (int c = 0; c < 3; ++c) {
+            float sum = 0.0f;
+            for (int corner = 0; corner < 8; ++corner)
+                sum += colors[c * 8 + corner];
+            model_probe.ambient[c] = sum * 0.125f;
+        }
+    }
     model_probe.stride = stride;
     model_probe.visibility = visibility;
     memcpy(model_probe.colors, colors, sizeof(model_probe.colors));
@@ -332,7 +341,7 @@ static CompatProgram *ensure_program(int sky)
     static const char *vs =
         "#version 300 es\n"
         "layout(location=0) in vec3 a_pos;\n"
-        "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; out vec3 v_probe_normal;\n"
+        "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; uniform vec4 u_ambient_probe, u_sun_color; out vec3 v_probe_normal;\n"
         "layout(location=5) in vec3 a_tangent; layout(location=6) in vec3 a_binormal;\n"
         "uniform bool u_model_frame; out vec3 v_tangent, v_binormal;\n"
         "layout(location=1) in vec4 a_color;\n"
@@ -360,6 +369,8 @@ static CompatProgram *ensure_program(int sky)
         "    v_binormal = mat3(u_probe_matrix)*a_binormal;\n"
         "  }\n"
         "  v_color = a_color;\n"
+        "  if (u_probe && u_ambient_probe.a >= 0.0)\n"
+        "    v_color.rgb = a_color.rgb*u_ambient_probe.rgb + clamp(a_color.rgb*u_sun_color.rgb,0.0,1.0)*u_ambient_probe.a;\n"
         "  v_tex0 = (u_tex_matrix[0]*vec4(a_tex0,0.0,1.0)).xy;\n"
         "  v_tex1 = (u_tex_matrix[1]*vec4(a_tex1,0.0,1.0)).xy;\n"
         "}\n";
@@ -371,7 +382,7 @@ static CompatProgram *ensure_program(int sky)
         "in highp vec3 v_half_angle; uniform vec3 u_sun; uniform vec4 u_sun_color;\n"
         "uniform bvec3 u_maps;\n"
         "uniform bool u_model_frame; in vec3 v_tangent, v_binormal;\n"
-        "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
+        "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_ambient_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
         "uniform int u_multiply;\n"
         "uniform bool u_directional;\n"
         "uniform vec3 u_fog_color;\n"
@@ -429,7 +440,7 @@ static CompatProgram *ensure_program(int sky)
         "      }\n"
         "    } else c.rgb *= bake.rgb*u_stage_scale.y;\n"
         "  }\n"
-        "  if (u_probe) {\n"
+        "  if (u_probe && u_ambient_probe.a < 0.0) {\n"
         "    vec3 n=normalize(v_probe_normal);\n"
         "    if (u_maps.x) {\n"
         "      vec2 uv=texture(u_normal,v_tex0).ag;\n"
@@ -491,6 +502,7 @@ static CompatProgram *ensure_program(int sky)
     program->view = glGetUniformLocation(program->name, "u_view");
     program->fog = glGetUniformLocation(program->name, "u_fog");
     program->fog_color = glGetUniformLocation(program->name, "u_fog_color");
+    program->ambient_probe = glGetUniformLocation(program->name, "u_ambient_probe");
     program->probe = glGetUniformLocation(program->name, "u_probe");
     program->model_frame = glGetUniformLocation(program->name, "u_model_frame");
     program->probe_colors = glGetUniformLocation(program->name, "u_probe_colors[0]");
@@ -670,6 +682,7 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         glUniform1i(program->model_frame, model_frame);
         glUniform1i(program->probe, model_probe.normals != NULL);
         if (model_probe.normals) {
+            glUniform4fv(program->ambient_probe, 1, model_probe.ambient);
             glUniform4fv(program->probe_colors, 6, model_probe.colors);
             glUniformMatrix4fv(program->probe_matrix, 1, GL_FALSE, model_probe.matrix);
             glUniform1f(program->probe_visibility, model_probe.visibility);

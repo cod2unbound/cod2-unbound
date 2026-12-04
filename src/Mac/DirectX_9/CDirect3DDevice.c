@@ -3328,7 +3328,14 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             }
             const GfxVertex *modelVertices = colors && stride == sizeof(GfxVertex) &&
                 normalOffset == offsetof(GfxVertex, normal) ? (const GfxVertex *)vertBase : NULL;
-            webgl2_set_model_probe(colors, visibility, webWorldMatrix,
+            int ambientProbe = 0;
+            if (colors && batch->material && batch->material->techniqueSet) {
+                const MaterialTechnique *tech = batch->material->techniqueSet->techniques[batch->techType];
+                const MaterialShader *shader = tech && tech->passCount ? tech->passArray.dx9[0].vertexShader : NULL;
+                static const char family[] = "lprobe_sm_amb";
+                ambientProbe = shader && shader->name && !strncmp(shader->name, family, sizeof(family) - 1);
+            }
+            webgl2_set_model_probe(colors, visibility, ambientProbe, webWorldMatrix,
                                    colors ? vertBase + normalOffset : NULL, stride,
                                    modelVertices ? modelVertices->tangent : NULL,
                                    modelVertices ? modelVertices->binormal : NULL);
@@ -3560,7 +3567,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 
 #ifdef __EMSCRIPTEN__
     webLitNormals = NULL;
-    webgl2_set_model_probe(NULL, 0, NULL, NULL, 0, NULL, NULL);
+    webgl2_set_model_probe(NULL, 0, 0, NULL, NULL, 0, NULL, NULL);
 #endif
     return 0;
 #endif

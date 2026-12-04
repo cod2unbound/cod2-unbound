@@ -4,7 +4,7 @@
 #ifdef __EMSCRIPTEN__
 
 void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels);
-void webgl2_set_model_probe(const float *colors, float visibility, const float *matrix,
+void webgl2_set_model_probe(const float *colors, float visibility, int ambient, const float *matrix,
                             const void *normals, unsigned stride, const void *tangents, const void *binormals);
 void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter, unsigned mag_filter, int anisotropy);
 void webgl2_forget_material_texture(unsigned texture);
