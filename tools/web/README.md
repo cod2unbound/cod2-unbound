@@ -77,7 +77,9 @@ Serve the build with `Cross-Origin-Opener-Policy: same-origin` and
 `Cross-Origin-Embedder-Policy: require-corp` over HTTPS or loopback HTTP.
 Selecting a game folder streams the archives to browser storage. The engine
 reads them from disk during play, and stores player files under its writable
-home directory.
+home directory. Hosted installations store each verified archive once on disk.
+The stock and CoD2x launchers share those archives on the same origin and
+load the files listed in their respective manifests.
 
 Open the host root to play. Add `?perf` to display submitted FPS and p95
 frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.

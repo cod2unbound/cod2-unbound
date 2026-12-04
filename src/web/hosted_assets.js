@@ -17,11 +17,27 @@ const HostedAssets = (() => {
     return data;
   }
 
-  async function load(files, mount, progress) {
+  // The disk build exposes verified blobs under these immutable names. Each
+  // launch links only the archives in its own manifest into the game directory.
+  const diskDirectory = 'hosted-iwd-v1';
+
+  async function load(files, mount, progress, diskBacked = false) {
+    const disk = diskBacked && await (await navigator.storage.getDirectory())
+      .getDirectoryHandle(diskDirectory, {create: true});
     const cache = globalThis.caches && await caches.open('cod2-hosted-iwd-v1').catch(() => null);
     const total = files.reduce((sum, file) => sum + file.size, 0);
     let done = 0;
     for (const file of files) {
+      let handle;
+      if (disk) {
+        handle = await disk.getFileHandle(file.sha256, {create: true});
+        if ((await handle.getFile()).size === file.size) {
+          await mount(file);
+          done += file.size;
+          progress(done, total, file.path);
+          continue;
+        }
+      }
       const url = new URL(file.sha256, base);
       // Stock and CoD2x launchers on the same origin share the verified bytes.
       // Keep the root launcher's existing keys and read nested legacy entries.
@@ -58,7 +74,17 @@ const HostedAssets = (() => {
         const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
         if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') !== file.sha256)
           throw new Error('Checksum mismatch for ' + file.path);
-        if (cache) await cache.put(key, new Response(bytes)).catch(() => {});
+        if (cache && !disk) await cache.put(key, new Response(bytes)).catch(() => {});
+      }
+      if (disk) {
+        const writer = await handle.createWritable();
+        try {
+          await writer.write(bytes);
+          await writer.close();
+        } catch (error) {
+          await writer.abort().catch(() => {});
+          throw error;
+        }
       }
       await mount(file, bytes);
       done += bytes.length;
@@ -66,5 +92,5 @@ const HostedAssets = (() => {
     }
   }
 
-  return { manifest, load };
+  return { manifest, load, diskDirectory };
 })();

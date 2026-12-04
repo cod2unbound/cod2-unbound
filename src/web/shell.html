@@ -581,10 +581,18 @@
             setMsg('Preparing multiplayer archives…');
             showBar(true);
             await setupHome();
+            const diskBacked = isWasmfsBuild();
+            if (diskBacked) {
+              FS_BASEPATH = '/hosted';
+              buildArgs();
+            }
             mkdirTree(FS_BASEPATH + '/main');
             mkdirTree(FS_HOMEPATH);
-            await HostedAssets.load(hosted.files, (file, bytes) =>
-              FS.writeFile(FS_BASEPATH + '/' + file.path, bytes, { canOwn: true }), setProgress);
+            await HostedAssets.load(hosted.files, (file, bytes) => {
+              const path = FS_BASEPATH + '/' + file.path;
+              if (diskBacked) FS.symlink('/opfs/' + HostedAssets.diskDirectory + '/' + file.sha256, path);
+              else FS.writeFile(path, bytes, {canOwn: true});
+            }, setProgress, diskBacked);
             showBar(false);
             await startGame();
           } catch (error) {
