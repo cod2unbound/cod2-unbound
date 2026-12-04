@@ -144,7 +144,7 @@ static void __attribute_regparm__(3) Image_LoadBitmap(GfxImage *image, const Gfx
                     byte *dst = expandedData;
                     const byte *src = srcPtr;
                     for (p = 0; p < mipPixels; p++) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         /* IWI RGB bytes are BGR; the native X8R8G8B8 upload is BGRA. */
                         dst[0] = src[0];
                         dst[1] = src[1];
