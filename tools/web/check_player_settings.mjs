@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 const {values} = parseArgs({options: {
   site: {type: 'string'}, port: {type: 'string'}, install: {type: 'string'},
   renderer: {type: 'string', default: 'dx7'},
+  'large-cod2x-profile': {type: 'boolean', default: false},
   'use-test-profile': {type: 'boolean', default: false},
 }});
 const site = new URL(values.site);
@@ -92,6 +93,21 @@ async function until(description, predicate) {
   } while (Date.now() < end);
   throw Error('Timed out waiting for ' + description);
 }
+const profileSettings = new Map();
+if (values['large-cod2x-profile']) {
+  for (let i = 0; i < 1350; ++i) profileSettings.set('qa_profile_' + i, String(7000 + i));
+}
+async function checkArchivedSettings(file) {
+  if (!profileSettings.size) return;
+  // Read only the generated QA variables. Other archived settings can be private.
+  const entries = await evaluate(`Module.FS.readFile(settingsHome + '/main/' + ${JSON.stringify(file)},
+    {encoding:'utf8'}).split('\\n').flatMap(line => {
+      const match = /^seta (qa_profile_[0-9]+) "([0-9]+)"$/.exec(line.trimEnd());
+      return match ? [[match[1], match[2]]] : [];
+    })`);
+  assert.equal(entries.length, profileSettings.size);
+  assert.deepEqual(new Map(entries), profileSettings);
+}
 try {
   if (!values['use-test-profile']) {
     ({browserContextId: contextId} = await call('Target.createBrowserContext', {disposeOnDetach: true}));
@@ -109,6 +125,7 @@ try {
     const testConfig = first ? [
       'seta r_mode 1024x768', 'seta r_rendererPreference ' + values.renderer,
       'seta r_aaSamples 4', 'seta r_fullscreen 1', 'seta r_picmip_manual 1', 'seta r_picmip 2', 'seta r_gamma 1.5',
+      ...Array.from(profileSettings, ([name, value]) => 'seta ' + name + ' ' + value),
       'writeconfig players/default/config_mp.cfg',
     ] : ['writeconfig settingsprobe.cfg', 'wait 180', 'seta r_mode 1280x720', 'seta r_aaSamples 1', 'vid_restart'];
     graphicsSession = undefined;
@@ -147,9 +164,11 @@ try {
           };
         };
       })`));
+      await checkArchivedSettings('players/default/config_mp.cfg');
       assert.deepEqual(await dimensions(), [2560,1440]);
     } else {
       await until('profile config', () => evaluate("window.hasSettingsFile?.('settingsprobe.cfg')"));
+      await checkArchivedSettings('settingsprobe.cfg');
       assert.deepEqual(await dimensions(), [1024,768]);
       assert.deepEqual(await evaluate('[canvas.clientWidth, canvas.clientHeight]'), [960,720]);
       assert.equal(activeRenderer, values.renderer);
@@ -169,6 +188,7 @@ try {
       assert.equal(await samples(), 0);
     }
   }
+  if (profileSettings.size) console.log('Verified all 1350 archived settings before and after the game restarted.');
   console.log('Passed native high-DPI resolution, profile reload, renderer, textures, brightness, aspect ratio and video restart.');
 } finally {
   if (contextId) await call('Target.disposeBrowserContext', {browserContextId:contextId}, null).catch(() => {});
