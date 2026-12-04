@@ -50,6 +50,13 @@ enum {
 #define AUDIO_PLAYING 4
 #define AUDIO_STOPPED 8
 #define STREAM_FRAMES 32768
+/* The browser decodes the complete track at open time. Other targets fill a
+ * fixed-size ring from a decoder thread as the mixer advances. */
+#ifdef __EMSCRIPTEN__
+#define STREAM_BUFFER_FRAMES(stream) ((stream)->length)
+#else
+#define STREAM_BUFFER_FRAMES(stream) STREAM_FRAMES
+#endif
 #define STREAM_READ_BYTES (64u * 1024u)
 
 typedef struct MacAudioStream MacAudioStream;
@@ -603,7 +610,7 @@ static int DownsampleFrame(MacAudioSample *sample, double step, float *left, flo
             uint64_t limit = sample->loops ? (uint64_t)stream->length * sample->loops : UINT64_MAX;
             if (frame >= 0 && (uint64_t)frame >= stream->first && (uint64_t)frame < limit) {
                 if ((uint64_t)frame >= stream->end) return 0;
-                size_t at = ((uint64_t)frame % STREAM_FRAMES) * stream->channels;
+                size_t at = ((uint64_t)frame % STREAM_BUFFER_FRAMES(stream)) * stream->channels;
                 value[0] = stream->ring[at];
                 value[1] = stream->channels == 2 ? stream->ring[at + 1] : value[0];
             }
@@ -1492,8 +1499,8 @@ static int StreamFrame(MacAudioSample *sample, float *left, float *right)
     if (sample->loops && next >= (uint64_t)stream->length * sample->loops) next = current;
     if (current < stream->first || next >= stream->end) return 0;
     float fraction = (float)(sample->cursor - current);
-    size_t a = (current % STREAM_FRAMES) * stream->channels;
-    size_t b = (next % STREAM_FRAMES) * stream->channels;
+    size_t a = (current % STREAM_BUFFER_FRAMES(stream)) * stream->channels;
+    size_t b = (next % STREAM_BUFFER_FRAMES(stream)) * stream->channels;
     *left = stream->ring[a] + (stream->ring[b] - stream->ring[a]) * fraction;
     *right = stream->channels == 2 ? stream->ring[a + 1] + (stream->ring[b + 1] - stream->ring[a + 1]) * fraction : *left;
     return 1;
@@ -1565,8 +1572,15 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
         error = kAudioFileUnsupportedDataFormatError;
         if (used == stream->bytes && DecodeFile(encoded, used, &stream->decoded, &length, &stream->channels, &stream_rate) && length) {
             stream->length = length;
+#ifdef __EMSCRIPTEN__
+            stream->ring = stream->decoded;
+            stream->decoded = NULL;
+            stream->end = UINT64_MAX;
+            error = noErr;
+#else
             stream->ring = malloc(STREAM_FRAMES * stream->channels * sizeof(float));
             error = stream->ring ? noErr : -ENOMEM;
+#endif
         }
         free(encoded);
     }
@@ -1589,16 +1603,8 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
     sample->source_bytes = stream->bytes;
     sample->format = stream->channels == 2 ? 3 : 1;
     sample->prepared = 1;
-#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
-    /* DecodeFile already produced interleaved PCM. The single-threaded SDL
-     * callback can consume it directly, using the ordinary sample loop. */
-    sample->pcm[0] = stream->decoded;
-    stream->decoded = NULL;
-    sample->stream = NULL;
     pthread_mutex_unlock(&audio_mutex);
-    DisposeStream(stream);
-#else
-    pthread_mutex_unlock(&audio_mutex);
+#ifndef __EMSCRIPTEN__
     int result = pthread_create(&stream->thread, NULL, StreamWorker, stream);
     if (result) { AudioError("Stream worker", result); AIL_release_sample_handle(handle); return NULL; }
     stream->started = 1;
@@ -1634,11 +1640,13 @@ void AIL_set_stream_ms_position(void *stream, int ms)
     if (sample) {
         int rate = sample->stream_rate ? sample->stream_rate : sample->rate;
         sample->cursor = fmax(0, (double)ms * rate / 1000.0);
+#ifndef __EMSCRIPTEN__
         if (sample->stream) {
             sample->stream->first = sample->stream->end = (uint64_t)sample->cursor;
             ++sample->stream->serial;
             pthread_cond_signal(&sample->stream->wake);
         }
+#endif
     }
     pthread_mutex_unlock(&audio_mutex);
 }
@@ -1666,7 +1674,7 @@ void AIL_stream_info(void *handle, int *datarate, int *format, int *length, int 
     if (format) *format = sample ? sample->format : 0;
     if (datarate) *datarate = sample ? sample->rate * sample->channels * 2 : 0;
     if (length) *length = sample ? (int)sample->source_bytes : 0;
-    if (memory) *memory = sample ? (int)((sample->stream ? STREAM_FRAMES : sample->frames[0]) * sample->channels * sizeof(float)) : 0;
+    if (memory) *memory = sample ? (int)((sample->stream ? STREAM_BUFFER_FRAMES(sample->stream) : sample->frames[0]) * sample->channels * sizeof(float)) : 0;
     pthread_mutex_unlock(&audio_mutex);
 }
 
