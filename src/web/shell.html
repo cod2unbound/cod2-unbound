@@ -56,8 +56,16 @@
           <option value="hq">Headquarters</option>
         </select>
         <div class="matchLimits">
-          <label>Time limit (minutes) <input id="hostTimeLimit" form="keyForm" type="number" min="0" max="1440" step="any" placeholder="Game setting"></label>
-          <label>Score limit <input id="hostScoreLimit" form="keyForm" type="number" min="0" max="2147483647" step="1" placeholder="Game setting"></label>
+          <label>Time limit (minutes) <input id="hostTimeLimit" data-match-setting="timelimit" form="keyForm" type="number" min="0" max="1440" step="any" placeholder="Game setting"></label>
+          <label>Score limit <input id="hostScoreLimit" data-match-setting="scorelimit" form="keyForm" type="number" min="0" max="2147483647" step="1" placeholder="Game setting"></label>
+        </div>
+        <div id="sdSettings" hidden>
+          <div class="matchLimits">
+            <label>Round limit <input data-match-setting="roundlimit" form="keyForm" type="number" min="0" max="2147483647" step="1" placeholder="Game setting"></label>
+            <label>Round length (minutes) <input data-match-setting="roundlength" form="keyForm" type="number" min="0" max="10" step="any" placeholder="Game setting"></label>
+            <label>Grace period (seconds) <input data-match-setting="graceperiod" form="keyForm" type="number" min="0" max="60" step="any" placeholder="Game setting"></label>
+            <label>Bomb timer (seconds) <input data-match-setting="bombtimer" form="keyForm" type="number" min="30" max="120" step="1" placeholder="Game setting"></label>
+          </div>
         </div>
         <details id="rotationSettings">
           <summary>Map rotation</summary>
@@ -133,17 +141,20 @@
       rotationMaps.append(row);
       map.focus();
     };
-    const hostTimeLimit = document.getElementById('hostTimeLimit');
-    const hostScoreLimit = document.getElementById('hostScoreLimit');
+    const hostGameType = document.getElementById('hostGameType');
+    const sdSettings = document.getElementById('sdSettings');
+    const matchSettings = [...hostSettings.querySelectorAll('[data-match-setting]')];
     const joinServer = document.getElementById('joinServer');
     const joinSettings = document.getElementById('joinSettings');
     const linkedRelay = new URLSearchParams(location.search).get('relay');
     sessionMode.onchange = () => {
       const hosting = sessionMode.value === 'host';
       hostSettings.hidden = !hosting;
-      hostTimeLimit.disabled = hostScoreLimit.disabled = !hosting;
+      sdSettings.hidden = !hosting || hostGameType.value !== 'sd';
+      for (const input of matchSettings) input.disabled = !hosting || (sdSettings.hidden && sdSettings.contains(input));
       joinSettings.hidden = hosting || !!linkedRelay || !joinServer.options.length;
     };
+    hostGameType.onchange = sessionMode.onchange;
     if (new URLSearchParams(location.search).has('hostRelay')) sessionMode.value = 'host';
     sessionMode.onchange();
     var canvas    = document.getElementById('canvas');
@@ -526,11 +537,12 @@
         }
         Module['stockHostAssets'] = hosting;
         if (hosting) {
-          const gameType = document.getElementById('hostGameType').value;
+          const gameType = hostGameType.value;
           GAME_ARGS.push('+set', 'dedicated', '0', '+set', 'g_gametype', gameType);
-          for (const [setting, input] of [['timelimit', hostTimeLimit], ['scorelimit', hostScoreLimit]]) {
+          for (const input of matchSettings) {
+            if (input.disabled || input.value === '') continue;
             if (!input.validity.valid) throw new Error('Invalid host match limit.');
-            if (input.value !== '') GAME_ARGS.push('+set', 'scr_' + gameType + '_' + setting, String(input.valueAsNumber));
+            GAME_ARGS.push('+set', 'scr_' + gameType + '_' + input.dataset.matchSetting, String(input.valueAsNumber));
           }
           const rotation = Array.from(rotationMaps.querySelectorAll('select'), map => 'map ' + map.value);
           if (rotation.length) {
@@ -666,7 +678,7 @@
         play.hidden = false;
         setMsg('Ready to play');
         play.onclick = async () => {
-          if (busy || !hostTimeLimit.reportValidity() || !hostScoreLimit.reportValidity()) return;
+          if (busy || !matchSettings.every(input => input.reportValidity())) return;
           setBusy(true);
           play.disabled = true;
           try {
