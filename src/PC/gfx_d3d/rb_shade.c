@@ -2331,8 +2331,8 @@ void RB_EndSurface(void)
 
     {
         uintptr_t ts = (uintptr_t)material->techniqueSet;   /* was unsigned int -> truncated ptr on x64 */
-#if COD2_WIN32_D3D9
-        /* With d3d9.dll loaded, Windows can place the material heap below 128 MB. */
+#if COD2_WIN32_D3D9 || defined(__EMSCRIPTEN__)
+        /* Windows and Wasm can allocate valid technique sets below 128 MiB. */
         if (!ts) {
 #else
         if (!ts || ts < 0x08000000u) {
