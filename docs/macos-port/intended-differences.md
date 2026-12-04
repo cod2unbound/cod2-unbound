@@ -19,6 +19,7 @@ inspection. The compiler controls establish which objects change.
 | Lightmap array bounds | `CDirect3DDevice.c`, `CDirect3DDevice_DrawIndexedPrimitive` | Checks the lightmap index against 31 before indexing the world's array, independently of its length. | Checks the actual lightmap count before reading a material's lightmap. | The array access uses the same world and index as the revised check. |
 | Console enum completion | `cl_console_mp.c`, `ConDrawInput_DetailedDvarMatch` | Reads the enumeration branch of a dvar's domain for a two-argument completion even when the dvar has a different type. | Restricts the enumeration lookup to enum dvars. Other settings can be queried without interpreting their numeric limits as a string table. | The caller passes `domain.enumeration.strings` and `stringCount` to the completion routine. |
 | Character cleanup declaration | `msg_mp.c`, `MSG_ReadString` | Declares the parameter of `I_CleanChar` as `int`. | Uses the same `char` argument type on both sides of the call when reading a message string. | The definition in `q_shared.c` takes `char`. |
+| Retail key editor registration | `cl_ui_mp.c`, `CLUI_GetCDKey` | Declares the flags argument to `Dvar_RegisterString` as an unsigned int. | Uses the unsigned short accepted by the registry. Opening the key editor succeeds in the stock browser client. | The otherwise identical release trapped on opening this menu. GCC 14.2 produced identical stripped Linux i386 objects before and after the declaration change. |
 | Offhand setting registration | `offhandweapons_mp.c`, `Dvar_RegisterFloat` declaration | Declares the flags parameter as `int`. | Uses the same flags type as the registration function when initializing the offhand HUD. | The definition in `dvar.c` takes `unsigned short`. |
 | Script source declarations | `scr_animtree.c` and `scr_main.c`, `Scr_AddSourceBuffer` | Both callers declare a byte-pointer result, a writable byte-pointer third argument and an integer archive flag. | Uses the parser's character-pointer result, constant code position and single-byte archive flag when loading scripts and animation trees. | The definition in `scr_parser.c` specifies all three types. |
 | Weapon accuracy parser declaration | `bg_weapons_load_obj.c`, `G_ParseWeaponAccurayGraphs` | The weapon loader declares an integer result for a function returning `Bool`. | Tests the parser result with the declared return type when loading weapon definitions. | The implementation in `g_weapon_load_obj.c` returns `Bool`. |
@@ -150,7 +151,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "cb3e8e2ad57fb0b149cb4bf5aa1955bee40dce2f",
+  "reviewed": "a06c0f8e506ea4c6691d5ab51d8b232a9a2bf544",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "entries": [
     {"id": "Effect attachment orientation", "source": "src/PC/EffectsCore/FxPrimitives.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxPrimitives.c.o"]},
@@ -160,6 +161,7 @@ the known upstream build failures.
     {"id": "HUD setting registration", "source": "src/PC/cgame_mp/cg_newDraw_mp.c"},
     {"id": "Offhand setting registration", "source": "src/PC/cgame_mp/offhandweapons_mp.c"},
     {"id": "Console completion and thread query", "source": "src/PC/client_mp/cl_console_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/client_mp/cl_console_mp.c.o"]},
+    {"id": "Retail key editor registration", "source": "src/PC/client_mp/cl_ui_mp.c"},
     {"id": "Screen text and thread query", "source": "src/PC/client_mp/cl_scrn_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/client_mp/cl_scrn_mp.c.o"]},
     {"id": "Client script field callbacks", "source": "src/PC/game_mp/g_client_fields_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_client_fields_mp.c.o"]},
     {"id": "Player script method results", "source": "src/PC/game_mp/g_client_script_cmd_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_client_script_cmd_mp.c.o"]},
