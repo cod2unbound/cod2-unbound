@@ -131,6 +131,8 @@ Keep the same map, IWD inventory, server config, and server binary hashes.
 
 Stock 1.3 and CoD2x 1.4.6.8 both use base protocol **118**. The released
 CoD2x server checks the extension revision separately in `protocol_cod2x`.
+Its `getinfo` reply advertises **118** and its `getstatus` reply advertises
+**120**. Stock reports **118** in both replies.
 Verify the edition from the server’s startup banner. The released `SV_DirectConnect`
 requires a 32-character `cl_hwid2`. A rejected unmodified opencod2 client is an
 expected blocker until WS4 implements the handshake; LAN mode does not remove
