@@ -3498,7 +3498,7 @@ void Scr_PlayLoopedFX(void)
         cullDist = 0.0f;
 
     Scr_GetVector(2, pos);
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     repeat = (int)__builtin_rintf(Scr_GetFloat(1) * 1000.0f);
 #else
     repeat = (int)floorf(Scr_GetFloat(1) * 1000.0f + 0.5f);
@@ -4446,7 +4446,7 @@ void GScr_ShellShock(scr_entref_t entref)
         return;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     duration = (int)__builtin_rintf(Scr_GetFloat(1) * 1000.0f);
 #else
     duration = (int)floorf(Scr_GetFloat(1) * 1000.0f + 0.5f);
