@@ -935,7 +935,7 @@ static const D3DVERTEXELEMENT9 *CDirect3DDevice_FindVertexElement(
     CDirect3DVertexDeclarationImpl *declaration;
     UINT32 i;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (g_currentFVF) {
         static D3DVERTEXELEMENT9 element;
         UINT offset = 0;
@@ -4581,6 +4581,9 @@ HRESULT CDirect3DDevice_SetVertexDeclaration(const CDirect3DDevice *_this, IDire
     return 0;
 #else
     (void)_this;
+#if __EMSCRIPTEN__
+    g_currentFVF = 0;
+#endif
     g_activeVertexDeclaration = pDecl;
     return 0;
 #endif
@@ -4631,6 +4634,11 @@ HRESULT CDirect3DDevice_SetFVF(const CDirect3DDevice *_this, DWORD FVF)
     CDirect3DDevice_mNeedsRasterizationValidation = 1;
 #else
     (void)_this;
+#endif
+#if __EMSCRIPTEN__
+    /* Selecting a fixed-function format also unbinds the declaration.
+     * RB_ReleaseVertexDecl uses SetFVF(0) before releasing its storage. */
+    g_activeVertexDeclaration = NULL;
 #endif
     g_currentFVF = FVF;
     return 0;
