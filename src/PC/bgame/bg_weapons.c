@@ -1683,7 +1683,7 @@ static qboolean PM_UpdateOffhandCook(pmove_t *pm, pml_t *pml)
 
 static qboolean PM_UpdateWeaponTimers(pmove_t *pm, pml_t *pml)
 {
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
     playerState_t *ps = pm->ps;
     WeaponDef *weapDef = bg_weaponDefs[ps->weapon];
 

@@ -487,7 +487,7 @@ static float PM_CmdScale_Walk(const pmove_t *pm, const usercmd_t *cmd)
 
 static void PM_DropTimers(playerState_t *ps, int msec)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (ps->pm_time) {
         if (msec >= ps->pm_time) {
             ps->pm_flags &= ~0x80600;
