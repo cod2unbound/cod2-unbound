@@ -114,34 +114,37 @@ async function hostResponds(port) {
 }
 
 async function verifyScoreboard() {
-  // The lower half of the 400×430 scoreboard panel is empty in a one-player match.
-  function panelBrightness(frame) {
-    let sum = 0;
-    for (let y=72; y<100; ++y) {
-      for (let x=96; x<160; ++x) {
-        const offset = (y*256+x)*4;
-        sum += frame[offset] + frame[offset+1] + frame[offset+2];
+  // Compare just inside and outside both sides of the panel, away from the gun and muzzle smoke.
+  function panelContrast(frame) {
+    function strip(x) {
+      let sum = 0;
+      for (let y=53; y<95; ++y) {
+        for (let col=x; col<x+5; ++col) {
+          const offset = (y*256+col)*4;
+          sum += frame[offset] + frame[offset+1] + frame[offset+2];
+        }
       }
+      return sum;
     }
-    return sum / (28*64*3);
+    return (strip(81)+strip(170)) / Math.max(1, strip(68)+strip(182));
   }
   const inGame = () => evaluate('document.activeElement === Module.canvas && document.pointerLockElement === Module.canvas');
   assert(await inGame(), 'Scoreboard check requires focused gameplay');
-  const before = panelBrightness(await capture());
+  const before = panelContrast(await capture());
   const tab = {key:'Tab', code:'Tab', windowsVirtualKeyCode:9};
   await call('Input.dispatchKeyEvent', {type:'keyDown', ...tab});
   let held;
   try {
     await delay(1100);
     assert(await inGame(), 'Tab moved focus away from gameplay');
-    held = panelBrightness(await capture());
+    held = panelContrast(await capture());
     assert(held < before * 0.65, 'Holding Tab did not draw the scoreboard panel');
   } finally {
     await call('Input.dispatchKeyEvent', {type:'keyUp', ...tab});
   }
   await delay(500);
   assert(await inGame(), 'Releasing Tab lost game focus');
-  const released = panelBrightness(await capture());
+  const released = panelContrast(await capture());
   assert(released > held + (before-held)*0.6, 'Releasing Tab did not restore the game view');
   console.log('Tab displayed the scoreboard and returned to focused gameplay');
 }
