@@ -6,14 +6,38 @@ map loader and directory size fixes. The `mp_burgundy` load failure (issue 164)
 added the thread locals fix. The input hardening of issues 214, 215 and 216
 added eighteen files. The parser storage fix (issue 91) affects the same file
 as the Mach-O alias. The web download fix (issue 40) affects a file the input
-hardening already lists. Fifty-two catalogued files differ in all ten include-free
-configurations, bringing the total to 520. Player effects come from source
+hardening already lists. The earlier review catalogued 52 files in ten include-free configurations.
+The browser port review adds 32-bit native source and object controls. Its
+WebAssembly comparisons retain the earlier pin pending a separate review. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
 ## Shared fixes
 
 | Entry | Source and functions | Upstream | CoD2 Unbound and player impact | Evidence |
 | --- | --- | --- | --- | --- |
+| Effect flag terminator | `FxTemplate.c`, `PrimitiveTemplate_ParseFlags` | Allocates `strlen(line)` bytes for a token subsequently read with `%s`. A single flag spanning the line needs one more byte for the terminator. | Reserves the terminator on every target. | The allocation size and the string conversion in the same function establish the off-by-one. |
+| Lightmap array bounds | `CDirect3DDevice.c`, `CDirect3DDevice_DrawIndexedPrimitive` | Checks the lightmap index against 31 before indexing the world's array, independently of its length. | Checks the actual lightmap count before reading a material's lightmap. | The array access uses the same world and index as the revised check. |
+| Console enum completion | `cl_console_mp.c`, `ConDrawInput_DetailedDvarMatch` | Reads the enumeration branch of a dvar's domain for a two-argument completion even when the dvar has a different type. | Restricts the enumeration lookup to enum dvars. Other settings can be queried without interpreting their numeric limits as a string table. | The caller passes `domain.enumeration.strings` and `stringCount` to the completion routine. |
+| Character cleanup declaration | `msg_mp.c`, `MSG_ReadString` | Declares the parameter of `I_CleanChar` as `int`. | Uses the same `char` argument type on both sides of the call when reading a message string. | The definition in `q_shared.c` takes `char`. |
+| Offhand setting registration | `offhandweapons_mp.c`, `Dvar_RegisterFloat` declaration | Declares the flags parameter as `int`. | Uses the same flags type as the registration function when initializing the offhand HUD. | The definition in `dvar.c` takes `unsigned short`. |
+| Script source declarations | `scr_animtree.c` and `scr_main.c`, `Scr_AddSourceBuffer` | Both callers declare a byte-pointer result, a writable byte-pointer third argument and an integer archive flag. | Uses the parser's character-pointer result, constant code position and single-byte archive flag when loading scripts and animation trees. | The definition in `scr_parser.c` specifies all three types. |
+| Weapon accuracy parser declaration | `bg_weapons_load_obj.c`, `G_ParseWeaponAccurayGraphs` | The weapon loader declares an integer result for a function returning `Bool`. | Tests the parser result with the declared return type when loading weapon definitions. | The implementation in `g_weapon_load_obj.c` returns `Bool`. |
+| Effect attachment orientation | `FxPrimitives.c`, `FX_GetBoneOrientation` callers | Reads a Boolean result as an integer and casts the attachment record to an integer pointer. | Passes the attachment record with its declared type and uses the Boolean result when an effect loses its attachment. | `FxUtil.c` defines the function with a constant `FxBoltInfo` pointer and a `Bool` result. |
+| Static model flags | `r_bsp_load_obj.c`, `XModelGetFlags` declaration | The map loader expects an integer result. | Reads the unsigned byte of flags returned by the model helper. | The definition in `xmodel_utils.c` and the declaration in `xanim_funcs.h` agree. |
+| Model control tags | `g_misc_mp.c`, `DObjSetControlTagAngles` declaration | Supplies a short tag identifier and declares a void result. | Uses the same tag width, object type and result type as the animation helper. | The definition in `dobj.c` and the declaration in `xanim_funcs.h` agree. |
+| Quit-on-error result | `common.c`, `QuitOnError` declaration | Reads an engine Boolean as a `qboolean`. | Reads the declared result when deciding whether to quit after an engine error. | The definition in `assertive.c` returns `Bool`. |
+| Settings registration and iteration | `cg_main_mp.c`, `cg_newDraw_mp.c` and `dvar_cmds.c` | Callers redeclare registration flags as integers. The command layer also widens the domain type and Boolean setter argument, and casts an unprototyped visitor for each call. | Uses the declared widths when registering HUD settings or handling console commands. The visitor takes the setting name directly. | The definitions in `dvar.c` and the call on `dvar->name` in `Dvar_ForEach` establish the types. |
+| Renderer text callbacks | `com_math.h` and `cl_scrn_mp.c`, `DrawText` and `DrawConsoleText` | The renderer export table and screen call sites use void-returning function types on 32-bit builds. | Matches the integer-returning renderer functions when drawing text during demo recording or drawing the console. | Compare the export table assignments in `GetRefAPI` with the screen callback declarations. |
+| Model iteration callbacks | `r_model.c`, `R_ReleaseModel` and `R_OptimizeModel` | Goes through a union-valued callback parameter while the enumerator passes an asset pointer. | Receives the asset pointer directly and validates the model before releasing or optimizing it. | `DB_EnumXAssets` accepts `XAssetEnum`, a callback taking two pointers. `XModelBad` takes a model pointer. |
+| Server animation object creation | `g_main_mp.c`, `G_CreateDObj` | Reads a result from a function that creates a server object and returns void. | Calls the creation function and supplies the wrapper's own result. | The definition in `dobj_management.c` returns void. |
+| Script system initialization | `scr_funcs.h` and `scr_vm.c`, `Scr_InitSystem` | Declares and defines a zero-argument initializer where game startup passes the system index. | Accepts the argument used by startup and retains the existing shared initialization steps. | The game calls `Scr_InitSystem(1)` in `g_main_mp.c`. |
+| Queued game message opcode | `g_client_script_cmd_mp.c` and `g_scr_main_mp.c`, player and global print commands | Holds the result of `va` as the opcode across message construction, which can reuse formatting buffers. | Keeps the two fixed opcodes in string literals until the complete message is formatted. | Both print routes call `Scr_MakeGameMessage_core`, which constructs the message before its final `va` call. |
+| BSP tree declaration | `r_bsp_load_obj.c`, `R_FinishLoadingAabbTrees_r` | On legacy builds the forward declaration takes a byte pointer while the definition takes a tree pointer. GCC rejects the translation unit. | Uses the tree pointer for both and shares the wrapper across targets. | GCC 14.2 rejected the 32-bit Linux object before this change and produced an ELF i386 object after it. |
+| Main thread query | `cl_console_mp.c` and `cl_scrn_mp.c`, `Sys_IsMainThread` | Reads an integer result where the thread helper returns a byte. | Tests the declared Boolean result before drawing on the main thread. | `win_threads.c` defines the return type as `Bool`. |
+| Graphics object cleanup and state changes | `r_init.c`, `r_material.c`, `r_material_load_obj.c`, `r_staticmodelcache.c`, `r_xsurface_optimize.c` and `rb_shade.c` | Several virtual calls use void or integer signatures for methods returning a reference count or status. Vertex buffer lock failure and model teardown duplicate the release call. | Uses the Direct3D reference-count result and calling convention for release, and the status result for buffer unlock and render state calls. Surface cleanup uses the same typed vertex buffer helper as other callers. | The Release methods in the Direct3D implementation return `ULONG`. The buffer wrapper declares Unlock as `HRESULT`. |
+| Server snapshot client indexing | `sv_snapshot_mp.c`, archive and snapshot client lookups | Steps through clients in fixed increments of 495372 bytes, while `SV_Startup` allocates the array using the compiled client type. | Selects the intended client after slot zero in both patches. Cached-client indexing also uses its record type. | A GCC 14.2 ILP32 build measured client sizes of 495380 bytes for patch 1.0 and 725092 for patch 1.3. Cached clients were 9992 bytes in both. |
+| Server initialization and allocation | `sv_init_mp.c`, `SV_Startup`, `SV_ChangeMaxClients` and `SV_SpawnServer` | Reads the dedicated flag relative to the import slot. Declares the persistence query as returning a pointer and gives the connection helper a narrower script identifier. | Reads the setting through its dvar and matches the game functions' signatures. Entity and client snapshot allocations use their element sizes. | The game defines `G_GetSavePersist` with an integer result and `ClientConnect` with an integer script identifier. Both ILP32 patches measured snapshot elements of 240 and 92 bytes respectively. |
+| Script field and builtin callbacks | `g_client_fields_mp.c`, `g_client_script_cmd_mp.c`, `g_scr_main_mp.c`, `g_funcs.h` and `scr_vm.c` | Several script callbacks fabricate a C return value or forward a value from a void stack-writing helper. | Returns script values on the VM stack and uses a void callback at dispatch. The entity-method path supplies its entity reference and the field access path supplies the client and field. | `VM_CandidateCompleteCall` consumes the VM state after dispatch. The field table invokes void setters and getters. |
 | Query allocation | [`CDirect3DDevice.c`](../../src/Mac/DirectX_9/CDirect3DDevice.c), `CDirect3DDevice_CreateQuery`, `Q_Release` | If allocation fails, query initialization writes through a null pointer. | Returns `E_OUTOFMEMORY` before initializing the query. A player avoids a crash on this failure path. The release braces and omitted unused `Type` cast also differ in source. | The Linux i386 object matches upstream after stripping debug and reversing only the allocation check. This control retains the braces and cast changes. |
 | Clipboard byte | [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), `Field_PasteClipboard` | A clipboard byte such as `0xe9` reaches `Field_CharEvent` as a negative value on signed-char targets and is rejected as a control character. | Converts the byte to `unsigned char`. Extended characters in the game's encoding survive paste. | Reversing the cast alone reproduces the stripped upstream Linux i386 object. |
 | Screenshot queue | [`r_screenshot.c`](../../src/PC/gfx_d3d/r_screenshot.c), `R_ScreenshotCommand`, `R_HasPendingScreenshot`, `R_CapturePendingScreenshotBeforePresent` | One pending slot holds the filename and delay. A second request overwrites the first and resets its delay. | Holds requests in a queue with their own filename and delay. Closely spaced requests can each produce a screenshot. | Reversing the queue alone reproduces the stripped upstream Linux i386 object. |
@@ -126,8 +150,38 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
+  "reviewed": "cb3e8e2ad57fb0b149cb4bf5aa1955bee40dce2f",
+  "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "entries": [
+    {"id": "Effect attachment orientation", "source": "src/PC/EffectsCore/FxPrimitives.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxPrimitives.c.o"]},
+    {"id": "Effect flag terminator", "source": "src/PC/EffectsCore/FxTemplate.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxTemplate.c.o"]},
+    {"id": "Weapon parser result", "source": "src/PC/bgame/bg_weapons_load_obj.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/bgame/bg_weapons_load_obj.c.o"]},
+    {"id": "Client setting registration", "source": "src/PC/cgame_mp/cg_main_mp.c"},
+    {"id": "HUD setting registration", "source": "src/PC/cgame_mp/cg_newDraw_mp.c"},
+    {"id": "Offhand setting registration", "source": "src/PC/cgame_mp/offhandweapons_mp.c"},
+    {"id": "Console completion and thread query", "source": "src/PC/client_mp/cl_console_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/client_mp/cl_console_mp.c.o"]},
+    {"id": "Screen text and thread query", "source": "src/PC/client_mp/cl_scrn_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/client_mp/cl_scrn_mp.c.o"]},
+    {"id": "Client script field callbacks", "source": "src/PC/game_mp/g_client_fields_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_client_fields_mp.c.o"]},
+    {"id": "Player script method results", "source": "src/PC/game_mp/g_client_script_cmd_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_client_script_cmd_mp.c.o"]},
+    {"id": "Model control tags", "source": "src/PC/game_mp/g_misc_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_misc_mp.c.o"]},
+    {"id": "Script builtin results", "source": "src/PC/game_mp/g_scr_main_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_scr_main_mp.c.o"]},
+    {"id": "Map tree and model flags declarations", "source": "src/PC/gfx_d3d/r_bsp_load_obj.c"},
+    {"id": "Graphics device release", "source": "src/PC/gfx_d3d/r_init.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_init.c.o"]},
+    {"id": "Material resource release", "source": "src/PC/gfx_d3d/r_material.c"},
+    {"id": "Shader constant table release", "source": "src/PC/gfx_d3d/r_material_load_obj.c"},
+    {"id": "Model enumeration callback", "source": "src/PC/gfx_d3d/r_model.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_model.c.o"]},
+    {"id": "Static buffer unlock", "source": "src/PC/gfx_d3d/r_staticmodelcache.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_staticmodelcache.c.o"]},
+    {"id": "Surface buffer release", "source": "src/PC/gfx_d3d/r_xsurface_optimize.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_xsurface_optimize.c.o"]},
+    {"id": "Engine error predicate", "source": "src/PC/qcommon/common.c", "objects": ["CMakeFiles/cod2_linux.dir/src/PC/qcommon/common.c.o", "CMakeFiles/cod2_lnxded.dir/src/PC/qcommon/common.c.o"]},
+    {"id": "Console setting types", "source": "src/PC/qcommon/dvar_cmds.c"},
+    {"id": "Message character cleanup", "source": "src/PC/qcommon/msg_mp.c"},
+    {"id": "Script source loading", "source": "src/PC/script/scr_main.c"},
+    {"id": "Server initialization types", "source": "src/PC/server_mp/sv_init_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/server_mp/sv_init_mp.c.o"]},
+    {"id": "Snapshot client record stride", "source": "src/PC/server_mp/sv_snapshot_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/server_mp/sv_snapshot_mp.c.o"]},
+    {"id": "Game script callback declarations", "source": "src/headers/PC/game_mp/g_funcs.h"},
+    {"id": "Script initializer declaration", "source": "src/headers/PC/script/scr_funcs.h"},
+    {"id": "Renderer text export types", "source": "src/headers/PC/universal/com_math.h"},
+
     {
       "id": "Query allocation",
       "source": "src/Mac/DirectX_9/CDirect3DDevice.c",

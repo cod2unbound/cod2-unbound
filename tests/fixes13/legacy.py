@@ -48,16 +48,17 @@ def show_if_present(ref, path):
     return result.stdout if result.returncode == 0 else None
 
 
-def projections(sources, preserve_literals):
+def projections(sources, preserve_literals, wasm_sources=None):
     for name, defines in guards.CONFIGURATIONS.items():
         if name == 'linux-x86_64-port-on':
             continue
+        target = wasm_sources if name == 'wasm' and wasm_sources is not None else sources
         for patch in (0, 1):
             definitions = defines + [f'COD2_IS_PATCH_13={patch}', 'COD2_PORT_DEBUG=1',
                 'COD2_DEBUG_ENV(name)=getenv(name)', 'COD2_DEBUG_ONLY(...)=__VA_ARGS__']
             bodies = {source: guards.body(source, definitions, preserve_literals=preserve_literals)
-                      for source in dict.fromkeys(sources) if source is not None}
-            yield name, patch, [bodies.get(source) for source in sources]
+                      for source in dict.fromkeys(target) if source is not None}
+            yield name, patch, [bodies.get(source) for source in target]
 
 
 def main():
@@ -69,6 +70,7 @@ def main():
     options = ['--no-renames', '--diff-filter=DM'] if upstream_mode else ['--diff-filter=M']
     paths = git('diff', *options, '--name-only', args.base, '--', 'src').splitlines()
     reviewed, listed, _ = read_catalog(ROOT / CATALOG) if upstream_mode or release_gate else (None, {}, {})
+    wasm_reviewed = read_catalog(ROOT / CATALOG, wasm=True)[0] if reviewed else None
     failures = []
     intended = Counter()
     restorations = 0
@@ -92,8 +94,15 @@ def main():
         elif release_gate:
             source = show_if_present(UPSTREAM, path)
         approved = git('show', f'{reviewed}:{path}') if release_gate and path in listed else None
+        # A non-web review must not approve changed WebAssembly code merely
+        # because both targets happen to use the same translation unit.
+        wasm_sources = None
+        if path in listed and wasm_reviewed != reviewed:
+            wasm_record = git('show', f'{wasm_reviewed}:{path}')
+            wasm_sources = (old, new, wasm_record if upstream_mode else source,
+                            wasm_record if release_gate else None)
         for name, patch, (before, after, original, recorded) in projections(
-                (old, new, source, approved), upstream_mode or release_gate):
+                (old, new, source, approved), upstream_mode or release_gate, wasm_sources):
             if upstream_mode and original is not None and before != original:
                 if after == original:
                     intended[path] += 1
