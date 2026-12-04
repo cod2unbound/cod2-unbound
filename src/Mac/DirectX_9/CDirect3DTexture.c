@@ -422,6 +422,9 @@ void ZN16CDirect3DTextureD1Ev(void *_this)
     }
 
     if (tex->texIDStorage) {
+#ifdef __EMSCRIPTEN__
+        webgl2_forget_material_texture(tex->texIDStorage);
+#endif
         glDeleteTextures(1, &tex->texIDStorage);
         tex->texIDStorage = 0;
     }

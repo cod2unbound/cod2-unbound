@@ -64,7 +64,7 @@ try {
     ws.onerror = reject;
   });
   let sequence = 0,
-    finished = false,
+    timedemoSummary,
     correctRenderer = false,
     failure;
   const calls = new Map();
@@ -87,7 +87,8 @@ try {
         )
       )
         correctRenderer = true;
-      if (/\b\d+ frames, [\d.]+ seconds: [\d.]+ fps/.test(msg)) finished = true;
+      const timing = msg.match(/\b\d+ frames, [\d.]+ seconds: [\d.]+ fps/);
+      if (timing) timedemoSummary = timing[0];
     }
   };
   const call = (method, params = {}) =>
@@ -185,7 +186,7 @@ try {
   );
   await until(
     async () =>
-      finished &&
+      timedemoSummary &&
       (await evaluate("Object.keys(replayShots).length")) === shots.length,
     180,
     "replay completion",
@@ -203,7 +204,7 @@ try {
   console.log(
     values.renderer,
     demoName,
-    shots.length + " frames captured at 1920×1080",
+    shots.length + " frames captured at 1920×1080 · " + timedemoSummary,
   );
 } finally {
   ws.close();

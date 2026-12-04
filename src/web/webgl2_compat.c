@@ -95,6 +95,7 @@ typedef struct {
     GLuint material_samplers[64];
     int material_anisotropy[64];
     GLuint bound_material_samplers[3];
+    GLuint bound_material_textures[8];
     GLenum matrix_mode;
     float texture_matrix[2][16];
     float view_origin[3];
@@ -268,6 +269,15 @@ void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter
     if (gl2.bound_material_samplers[stage] != sampler) {
         glBindSampler(2 + stage, sampler);
         gl2.bound_material_samplers[stage] = sampler;
+    }
+}
+
+void webgl2_forget_material_texture(unsigned texture)
+{
+    /* Deleting a bound GL texture restores the zero binding on every unit. */
+    for (int i = 0; i < 8; ++i) {
+        if (gl2.bound_material_textures[i] == texture)
+            gl2.bound_material_textures[i] = 0;
     }
 }
 
@@ -638,8 +648,11 @@ static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int us
         }
         if (lit) {
             for (int i = 0; i < 8; ++i) {
+                if (gl2.bound_material_textures[i] == maps[i])
+                    continue;
                 glActiveTexture(GL_TEXTURE2 + i);
                 glBindTexture(GL_TEXTURE_2D, maps[i]);
+                gl2.bound_material_textures[i] = maps[i];
             }
             glActiveTexture(GL_TEXTURE0);
             glUniform2fv(program->detail_scale, 1, world_material.scale);
@@ -1044,6 +1057,9 @@ WEBGL2_WEAK void glActiveTextureARB(unsigned int texture)
     gl2_init_state();
     if (texture >= GL_TEXTURE0 && texture <= GL_TEXTURE1)
         gl2.active_tex_unit = (int)(texture - GL_TEXTURE0);
+    /* Legacy texture setup may bind on a compatibility shader unit. */
+    if (texture >= GL_TEXTURE2 && texture <= GL_TEXTURE9)
+        gl2.bound_material_textures[texture - GL_TEXTURE2] = (GLuint)-1;
     glActiveTexture(texture);
 }
 
