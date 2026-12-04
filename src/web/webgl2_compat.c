@@ -3,6 +3,7 @@
 #include <GLES3/gl3.h>
 #include <emscripten.h>
 #include "arb_program.h"
+#include "s3tc_decode.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1394,16 +1395,68 @@ WEBGL2_WEAK int glBlendFuncSeparateEXT(unsigned int srcRGB, unsigned int dstRGB,
     glBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha);
     return 0;
 }
-WEBGL2_WEAK int glCompressedTexImage2DARB(unsigned int target, int level, unsigned int internalformat, int width, int height, int border, int imageSize, const void *data)
+/* Keep the result with the WebGL context, including across video restarts. */
+EM_JS(int, Web_HasS3TC, (), {
+    if (GLctx.cod2HasS3TC === undefined)
+        GLctx.cod2HasS3TC = !!GLctx.getExtension('WEBGL_compressed_texture_s3tc');
+    return GLctx.cod2HasS3TC;
+});
+
+static int Web_NeedsS3TCDecode(GLenum format)
 {
-    glCompressedTexImage2D(target, level, internalformat, width, height, border, imageSize, data);
+    return format >= WEB_BC1_RGB && format <= WEB_BC3 && !Web_HasS3TC();
+}
+
+WEBGL2_WEAK int glCompressedTexImage2DARB(GLenum target, int level, GLenum format, int width, int height, int border, int size, const void *data)
+{
+    if (Web_NeedsS3TCDecode(format)) {
+        void *pixels = Web_DecodeS3TC(format, width, height, 1, size, data);
+        if (pixels || !data)
+            glTexImage2D(target, level, GL_RGBA, width, height, border, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        free(pixels);
+    } else {
+        glCompressedTexImage2D(target, level, format, width, height, border, size, data);
+    }
     return 0;
 }
-WEBGL2_WEAK int glCompressedTexImage3DARB(unsigned int target, int level, unsigned int internalformat, int width, int height, int depth, int border, int imageSize, const void *data)
+
+void Web_CompressedTexSubImage2D(GLenum target, int level, int x, int y, int width, int height, GLenum format, int size, const void *data)
 {
-    glCompressedTexImage3D(target, level, internalformat, width, height, depth, border, imageSize, data);
+    if (Web_NeedsS3TCDecode(format)) {
+        void *pixels = Web_DecodeS3TC(format, width, height, 1, size, data);
+        if (pixels)
+            glTexSubImage2D(target, level, x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        free(pixels);
+    } else {
+        glCompressedTexSubImage2D(target, level, x, y, width, height, format, size, data);
+    }
+}
+
+WEBGL2_WEAK int glCompressedTexImage3DARB(GLenum target, int level, GLenum format, int width, int height, int depth, int border, int size, const void *data)
+{
+    if (Web_NeedsS3TCDecode(format)) {
+        void *pixels = Web_DecodeS3TC(format, width, height, depth, size, data);
+        if (pixels || !data)
+            glTexImage3D(target, level, GL_RGBA, width, height, depth, border, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        free(pixels);
+    } else {
+        glCompressedTexImage3D(target, level, format, width, height, depth, border, size, data);
+    }
     return 0;
 }
+
+void Web_CompressedTexSubImage3D(GLenum target, int level, int x, int y, int z, int width, int height, int depth, GLenum format, int size, const void *data)
+{
+    if (Web_NeedsS3TCDecode(format)) {
+        void *pixels = Web_DecodeS3TC(format, width, height, depth, size, data);
+        if (pixels)
+            glTexSubImage3D(target, level, x, y, z, width, height, depth, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        free(pixels);
+    } else {
+        glCompressedTexSubImage3D(target, level, x, y, z, width, height, depth, format, size, data);
+    }
+}
+
 WEBGL2_WEAK int glVertexAttribPointerARB(unsigned int index, int size, unsigned int type, unsigned char normalized, int stride, const void *pointer)
 {
     glVertexAttribPointer(index, size, type, normalized, stride, pointer);
