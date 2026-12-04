@@ -9,6 +9,7 @@ void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels);
 struct WebModelLightingTextures {
     unsigned weight_cubes[2];
     unsigned volume;
+    const unsigned short *vertex_base;
     float base[3], scale[3];
 };
 

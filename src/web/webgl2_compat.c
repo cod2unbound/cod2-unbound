@@ -219,7 +219,7 @@ static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
     GLint directional, fog, fog_color, view, multiply;
-    GLint volume_probe, volume_base, volume_scale;
+    GLint cached_probe, volume_probe, volume_base, volume_scale;
     GLint cube_probe, probe, ambient_probe, model_frame, probe_colors, probe_matrix, probe_visibility;
     GLint maps, detail_scale, sun, sun_color;
     GLint texture_matrix, stage_scale, view_origin;
@@ -250,13 +250,14 @@ void webgl2_set_model_probe(const float *colors, float visibility, int ambient, 
                             const void *normals, unsigned stride, const void *tangents, const void *binormals,
                             const struct WebModelLightingTextures *lighting)
 {
-    model_probe.normals = colors ? normals : NULL;
+    model_probe.normals = colors || (lighting && lighting->volume) ? normals : NULL;
     model_probe.tangents = tangents;
     model_probe.binormals = binormals;
     if (!model_probe.normals)
         return;
+    model_probe.lighting = lighting ? *lighting : (struct WebModelLightingTextures){0};
     model_probe.ambient[3] = ambient ? visibility : -1.0f;
-    if (ambient) {
+    if (ambient && colors && !model_probe.lighting.volume) {
         for (int c = 0; c < 3; ++c) {
             float sum = 0.0f;
             for (int corner = 0; corner < 8; ++corner)
@@ -264,10 +265,10 @@ void webgl2_set_model_probe(const float *colors, float visibility, int ambient, 
             model_probe.ambient[c] = sum * 0.125f;
         }
     }
-    model_probe.lighting = lighting ? *lighting : (struct WebModelLightingTextures){0};
     model_probe.stride = stride;
     model_probe.visibility = visibility;
-    memcpy(model_probe.colors, colors, sizeof(model_probe.colors));
+    if (colors && !model_probe.lighting.volume)
+        memcpy(model_probe.colors, colors, sizeof(model_probe.colors));
     memcpy(model_probe.matrix, matrix, sizeof(model_probe.matrix));
 }
 
@@ -347,7 +348,7 @@ static CompatProgram *ensure_program(int sky)
     static const char *vs =
         "#version 300 es\n"
         "layout(location=0) in vec3 a_pos;\n"
-        "uniform bool u_volume_probe; uniform highp sampler3D u_volume; uniform highp vec3 u_volume_base;\n"
+        "uniform bool u_cached_probe; uniform highp vec3 u_volume_base; out highp vec3 v_volume_base, v_ambient_sun;\n"
         "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; uniform vec4 u_ambient_probe, u_sun_color; out vec3 v_probe_normal;\n"
         "layout(location=5) in vec3 a_tangent; layout(location=6) in vec3 a_binormal;\n"
         "uniform bool u_model_frame; out vec3 v_tangent, v_binormal;\n"
@@ -376,10 +377,8 @@ static CompatProgram *ensure_program(int sky)
         "    v_binormal = mat3(u_probe_matrix)*a_binormal;\n"
         "  }\n"
         "  v_color = a_color;\n"
-        "  if (u_probe && u_ambient_probe.a >= 0.0) {\n"
-        "    vec4 lighting=u_volume_probe ? textureLod(u_volume,u_volume_base,0.0) : u_ambient_probe;\n"
-        "    v_color.rgb = a_color.rgb*lighting.rgb + clamp(a_color.rgb*u_sun_color.rgb,0.0,1.0)*lighting.a;\n"
-        "  }\n"
+        "  v_volume_base=u_cached_probe ? vec3(a_tex1*(1.0/32768.0),0.5) : u_volume_base;\n"
+        "  v_ambient_sun=clamp(a_color.rgb*u_sun_color.rgb,0.0,1.0);\n"
         "  v_tex0 = (u_tex_matrix[0]*vec4(a_tex0,0.0,1.0)).xy;\n"
         "  v_tex1 = (u_tex_matrix[1]*vec4(a_tex1,0.0,1.0)).xy;\n"
         "}\n";
@@ -391,7 +390,7 @@ static CompatProgram *ensure_program(int sky)
         "in highp vec3 v_half_angle; uniform vec3 u_sun; uniform vec4 u_sun_color;\n"
         "uniform bvec3 u_maps;\n"
         "uniform bool u_model_frame; in vec3 v_tangent, v_binormal;\n"
-        "uniform bool u_volume_probe; uniform highp sampler3D u_volume; uniform highp vec3 u_volume_base, u_volume_scale;\n"
+        "uniform bool u_volume_probe; uniform highp sampler3D u_volume; uniform highp vec3 u_volume_scale; in highp vec3 v_volume_base, v_ambient_sun;\n"
         "uniform bool u_cube_probe; uniform samplerCube u_weight0, u_weight1;\n"
         "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_ambient_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
         "uniform int u_multiply;\n"
@@ -430,6 +429,10 @@ static CompatProgram *ensure_program(int sky)
         "}\n"
         "void main() {\n"
         "  vec4 c = v_color;\n"
+        "  if (u_probe && u_ambient_probe.a >= 0.0) {\n"
+        "    vec4 lighting=u_volume_probe ? texture(u_volume,v_volume_base) : u_ambient_probe;\n"
+        "    c.rgb=c.rgb*lighting.rgb + v_ambient_sun*lighting.a;\n"
+        "  }\n"
         "  if (u_use_tex0 != 0) { c *= texture(u_tex0, v_tex0); c.rgb = min(vec3(1), c.rgb*u_stage_scale.x); }\n"
         "  if (u_use_tex1 != 0) {\n"
         "    vec4 bake = texture(u_tex1, v_tex1);\n"
@@ -462,7 +465,7 @@ static CompatProgram *ensure_program(int sky)
         "    float visibility=u_probe_visibility; vec3 indirect;\n"
         "    if (u_volume_probe) {\n"
         "      float major=max(max(abs(d.x),abs(d.y)),max(abs(d.z),1e-8));\n"
-        "      vec4 lighting=texture(u_volume,u_volume_base+u_volume_scale*d/major);\n"
+        "      vec4 lighting=texture(u_volume,v_volume_base+u_volume_scale*d/major);\n"
         "      indirect=lighting.rgb; visibility=lighting.a;\n"
         "    } else {\n"
         "      vec4 lo, hi;\n"
@@ -524,6 +527,7 @@ static CompatProgram *ensure_program(int sky)
     program->fog = glGetUniformLocation(program->name, "u_fog");
     program->fog_color = glGetUniformLocation(program->name, "u_fog_color");
     program->ambient_probe = glGetUniformLocation(program->name, "u_ambient_probe");
+    program->cached_probe = glGetUniformLocation(program->name, "u_cached_probe");
     program->volume_probe = glGetUniformLocation(program->name, "u_volume_probe");
     program->volume_base = glGetUniformLocation(program->name, "u_volume_base");
     program->volume_scale = glGetUniformLocation(program->name, "u_volume_scale");
@@ -715,6 +719,7 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         glUniform1i(program->probe, model_probe.normals != NULL);
         int volume_probe = model_probe.normals && model_probe.lighting.volume;
         glUniform1i(program->volume_probe, volume_probe);
+        glUniform1i(program->cached_probe, volume_probe && model_probe.lighting.vertex_base);
         if (volume_probe) {
             glActiveTexture(GL_TEXTURE12);
             glBindTexture(GL_TEXTURE_3D, model_probe.lighting.volume);
@@ -733,9 +738,11 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         }
         if (model_probe.normals) {
             glUniform4fv(program->ambient_probe, 1, model_probe.ambient);
-            glUniform4fv(program->probe_colors, 6, model_probe.colors);
             glUniformMatrix4fv(program->probe_matrix, 1, GL_FALSE, model_probe.matrix);
-            glUniform1f(program->probe_visibility, model_probe.visibility);
+            if (!volume_probe) {
+                glUniform4fv(program->probe_colors, 6, model_probe.colors);
+                glUniform1f(program->probe_visibility, model_probe.visibility);
+            }
         }
         if (model_probe.normals || use_tex1) {
             glUniform3fv(program->sun, 1, world_material.sun);
@@ -864,6 +871,14 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
             if (gl2.texcoord_array[i].size > 1)
                 tex[1] = read_component(base + component_size(gl2.texcoord_array[i].type), gl2.texcoord_array[i].type, 0);
         }
+    }
+    /* Cached DX9 models use the second coordinate pair for their packed atlas center. */
+    if (model_probe.normals && model_probe.lighting.vertex_base) {
+        const unsigned char *base = (const unsigned char *)model_probe.lighting.vertex_base;
+        unsigned short coords[2];
+        memcpy(coords, base + index * model_probe.stride, sizeof(coords));
+        dst->tex1[0] = coords[0];
+        dst->tex1[1] = coords[1];
     }
 }
 

@@ -93,7 +93,8 @@ To check DX9 model lighting without game data, build the WebGL pixel test
 and serve its output directory over HTTP. Open `model.html` in the browser.
 The final checks read RGB (64, 192, 0) from two lighting cubes,
 (176, 192, 208) from a directional volume lookup, and (64, 80, 96) from
-the center of the same volume probe.
+the center of the same volume probe. Two cached models in one indexed draw
+check that their packed vertex coordinates select different probes.
 
 ```sh
 mkdir -p build/web/model-check
@@ -114,6 +115,18 @@ emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -I. \
   src/Mac/DirectX_9/CDirect3DDevice.c src/Mac/DirectX_9/MacOpenGLUtils.c \
   src/PC/gfx_d3d/r_image_load_common.c src/web/webgl2_compat.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/volume-check/volume.html
+```
+
+To check the static-model atlas generator, run the renderer fixture with Node.
+It verifies eight BGRA texels, the untouched part of the atlas, and the model's
+lookup coordinates. It uses the same expected bytes as the native renderer test.
+
+```sh
+mkdir -p build/web/model-check
+emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -I. \
+  -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration \
+  tests/lp64/renderer/static_lighting.c -sENVIRONMENT=node -o build/web/model-check/atlas.js
+node build/web/model-check/atlas.js
 ```
 
 To compare all six generated faces of the light-grid, water and sun lighting

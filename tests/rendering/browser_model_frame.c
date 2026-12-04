@@ -120,6 +120,35 @@ int main(void)
         if (glGetError() != GL_NO_ERROR || lit[0] != red || lit[1] != red + 16 || lit[2] != red + 32)
             return 1;
     }
+    /* Two cached triangles use different probes in one indexed batch. Index 0 is padding. */
+    struct CachedVertex { float normal[3]; unsigned short base[2]; } cached[7] = {0};
+    const float triangles[7][3] = {{0}, {-1,-1,0}, {0,-1,0}, {-0.5f,1,0},
+                                   {0,-1,0}, {1,-1,0}, {0.5f,1,0}};
+    const unsigned short batch[] = {4,5,6,1,2,3};
+    for (int i = 1; i < 7; ++i) {
+        cached[i].normal[2] = 1;
+        cached[i].base[0] = i <= 3 ? 8192 : 24576;
+        cached[i].base[1] = 16384;
+    }
+    glDisableClientState(0x8078);
+    glVertexPointer(3, GL_FLOAT, 0, triangles);
+    rigid.vertex_base = cached[0].base;
+    for (int ambient = 0; ambient < 2; ++ambient) {
+        webgl2_set_model_probe(NULL, 0, ambient, identity, cached[0].normal, sizeof(cached[0]),
+                               NULL, NULL, &rigid);
+        glClearColor(1, 0, 1, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        webgl2_glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, batch);
+        GLubyte left[4], right[4];
+        glReadPixels(4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, left);
+        glReadPixels(12, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, right);
+        printf("cached ambient=%d: %u %u %u / %u %u %u\n", ambient, left[0], left[1], left[2],
+               right[0], right[1], right[2]);
+        int red = ambient ? 64 : 176;
+        if (glGetError() != GL_NO_ERROR || left[0] || left[1] || left[2] ||
+            right[0] != red || right[1] != red + 16 || right[2] != red + 32)
+            return 1;
+    }
     puts("PASS model tangent frame");
     return 0;
 }

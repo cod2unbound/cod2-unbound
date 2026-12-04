@@ -3349,9 +3349,13 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             }
             const GfxVertex *modelVertices = colors && stride == sizeof(GfxVertex) &&
                 normalOffset == offsetof(GfxVertex, normal) ? (const GfxVertex *)vertBase : NULL;
+            const GfxSModelCachedVertex *cached = !dx7 && !is2D && !usesLightmap &&
+                (void *)dev->streams[0] == (void *)dx.smodelCacheVb &&
+                stride == sizeof(GfxSModelCachedVertex) && normalOffset == offsetof(GfxSModelCachedVertex, normal) ?
+                (const GfxSModelCachedVertex *)vertBase : NULL;
             int ambientProbe = 0;
             struct WebModelLightingTextures lighting = {0};
-            if (colors && batch->material && batch->material->techniqueSet) {
+            if ((colors || cached) && batch->material && batch->material->techniqueSet) {
                 const MaterialTechnique *tech = batch->material->techniqueSet->techniques[batch->techType];
                 const MaterialShader *shader = tech && tech->passCount ? tech->passArray.dx9[0].vertexShader : NULL;
                 static const char family[] = "lprobe_sm_amb";
@@ -3359,7 +3363,13 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                 /* Dynamic lprobe pixel programs look up two color weights in world-normal space.
                  * The sm and smc families address the static-model lighting volume. */
                 const MaterialShader *pixel = tech && tech->passCount == 1 ? tech->passArray.dx9[0].pixelShader : NULL;
-                if (probe && probe->viewCount == backEndState->viewCount && pixel && pixel->name &&
+                if (cached && pixel && pixel->name && !strncmp(pixel->name, "lprobe_smc", 10) &&
+                    (pixel->name[10] == '_' || pixel->name[10] == '.')) {
+                    lighting.volume = CDirect3DDevice_GetImageGLId(s_world.smodelLightingImage);
+                    lighting.vertex_base = cached->baseLightingCoords;
+                    memcpy(lighting.scale, s_world.smodelLightingLookupScale, sizeof(lighting.scale));
+                    ambientProbe = shader && shader->name && !strncmp(shader->name, "lprobe_smc_amb", 14);
+                } else if (probe && probe->viewCount == backEndState->viewCount && pixel && pixel->name &&
                     !strncmp(pixel->name, "lprobe_", 7) && strncmp(pixel->name, "lprobe_sm", 9)) {
                     extern r_global_permanent_t rgp;
                     for (int i = 0; i < 2; ++i)
@@ -3372,10 +3382,15 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                     memcpy(lighting.scale, s_world.smodelLightingLookupScale, sizeof(lighting.scale));
                 }
             }
+            const float *tangent = modelVertices ? modelVertices->tangent : NULL;
+            const float *binormal = modelVertices ? modelVertices->binormal : NULL;
+            if (cached) {
+                tangent = cached->tangent;
+                binormal = cached->binormal;
+            }
             webgl2_set_model_probe(colors, visibility, ambientProbe, webWorldMatrix,
-                                   colors ? vertBase + normalOffset : NULL, stride,
-                                   modelVertices ? modelVertices->tangent : NULL,
-                                   modelVertices ? modelVertices->binormal : NULL, &lighting);
+                                   colors || lighting.volume ? vertBase + normalOffset : NULL, stride,
+                                   tangent, binormal, &lighting);
             enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
             int fogged = !is2D && (!dev->alphaBlendEnable ||
                 (dev->srcBlend == D3DBLEND_ONE && dev->destBlend == D3DBLEND_ONE) ||
@@ -3384,7 +3399,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
              * Additive lighting fades to black instead of adding the scene fog again. */
             int lightmapPass = !dx7 && batch->techType >= TECHNIQUE_LIGHTMAP &&
                                batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
-            Web_SetWorldMaterial((usesLightmap && !dx7World) || colors ? batch->material : NULL,
+            Web_SetWorldMaterial((usesLightmap && !dx7World) || colors || lighting.volume ? batch->material : NULL,
                                  usesLightmap && !dx7World ? batch->lmapIndex : -1, fogged, lightmapPass ? &dev->fogColor : NULL);
 #endif
             if (is2D || stride != 0x44) {
@@ -3578,27 +3593,14 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         extern void glDrawElements(unsigned int, int, unsigned int, const void *);
 #ifdef __EMSCRIPTEN__
         extern const dvar_t *r_rendererInUse;
-        extern void *imp_tess;
-        extern int Web_UsesCachedAmbientLighting(const Material *);
-        int ambient = 0;
-        if (!r_rendererInUse || r_rendererInUse->current.integer != 2) {
-            const materialCommands_t *batch = (const materialCommands_t *)imp_tess;
-            ambient = (void *)dev->streams[0] == (void *)dx.smodelCacheVb &&
-                      batch->techType >= TECHNIQUE_LIGHTPROBE_SMODEL_CACHED &&
-                      batch->techType <= TECHNIQUE_LIGHTPROBE_SMODEL_CACHED_FOG_EXP &&
-                      Web_UsesCachedAmbientLighting(batch->material);
-            glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, ambient ? 2 : 1);
-        }
+        if (!r_rendererInUse || r_rendererInUse->current.integer != 2)
+            glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
 #endif
         indexCount = primCount * 3;
 
         glDrawElements(0x0004 , indexCount,
                        0x1403 ,
                        ibData + startIndex * 2);
-#ifdef __EMSCRIPTEN__
-        if (ambient)
-            glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
-#endif
     }
 
     glDisableClientState(0x8074);

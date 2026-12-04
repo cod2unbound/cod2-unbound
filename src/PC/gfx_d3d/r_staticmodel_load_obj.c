@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include <stdlib.h>
 #endif
 #include "common_types.h"
@@ -11,7 +11,7 @@ extern refimport_t ri;
 #include "bytematch.h"
 #include <float.h>
 
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
 extern void qsort(void *base, unsigned int nmemb, unsigned int size, int (*compar)(const void *, const void *));
 #endif
 
@@ -92,7 +92,7 @@ void R_PrepareStaticModelLightingCache(GfxWorld *world, int smodelCount)
 {
     int rendererType = r_rendererInUse->current.integer;
 
-    /* WebGL shades cached model vertices using the same eight probe corners. */
+    /* Browser material fallbacks also consume the CPU probe tables in DX9. */
 #ifndef __EMSCRIPTEN__
     if (rendererType == 2)
 #endif
@@ -598,8 +598,8 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
                 else if (bi <= 0)
                     bi = 0;
 
-#if defined(COD2_X64)
-                /* Native A8R8G8B8 uploads consume BGRA bytes. */
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+                /* A8R8G8B8 is BGRA in little-endian upload memory. */
                 texel[0] = (byte)bi;
                 texel[1] = gByte;
                 texel[2] = rByte;
