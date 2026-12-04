@@ -5,7 +5,13 @@ import {createSocket} from 'node:dgram';
 import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
-const {values} = parseArgs({options: {'host-port': {type: 'string'}, 'check-key-storage': {type:'boolean'}, site: {type: 'string'}, port: {type: 'string'}, edition: {type:'string', default:'stock'}}});
+const {values} = parseArgs({options: {
+  'host-port': {type: 'string'},
+  'check-key-storage': {type: 'boolean'},
+  'check-pointer-lock': {type: 'boolean'},
+  site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
+}});
+assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
 const site = new URL(values.site);
@@ -103,6 +109,52 @@ async function hostResponds(port) {
   }
 }
 
+async function verifyPointerLock() {
+  // Continue past server info, join the American team and select the first rifle on Beltot.
+  await click(560,354);
+  await delay(6000);
+  await click(226,99);
+  await delay(6000);
+  await click(240,118);
+  await delay(9000);
+
+  const locked = () => evaluate('document.pointerLockElement === Module.canvas');
+  await click(400,198);
+  assert(await locked(), 'Gameplay click did not capture the mouse in the foreground browser');
+  await evaluate(`(() => {
+    const probe = window.pointerProbe = {escapes: 0, wantsMouse: true};
+    const escape = Module._cod2_web_escape;
+    const capture = Module.setGameMouseCapture;
+    Module._cod2_web_escape = (...args) => { probe.escapes++; return escape(...args); };
+    Module.setGameMouseCapture = wanted => { probe.wantsMouse = wanted; return capture(wanted); };
+    probe.restore = () => {
+      Module._cod2_web_escape = escape;
+      Module.setGameMouseCapture = capture;
+      delete window.pointerProbe;
+    };
+  })()`);
+  async function waitForGameCapture(wanted) {
+    for (let i=0; i<50; ++i) {
+      if (await evaluate('window.pointerProbe.wantsMouse') === wanted) return;
+      await delay(100);
+    }
+    throw Error(wanted ? 'Escape did not resume gameplay' : 'Lock loss did not open the game menu');
+  }
+  try {
+    await evaluate('document.exitPointerLock()');
+    await waitForGameCapture(false);
+    assert.equal(await locked(), false);
+    await key('Escape','Escape',27);
+    await waitForGameCapture(true);
+    await click(400,198);
+    assert(await locked(), 'Mouse did not recapture after a single Escape resumed play');
+    assert.equal(await evaluate('window.pointerProbe.escapes'), 1, 'Lock loss must send one game Escape');
+  } finally {
+    await evaluate('window.pointerProbe.restore()');
+  }
+  console.log('Pointer lock acquired, released with one game Escape, resumed and recaptured');
+}
+
 async function verifyHosting(port) {
   assert(Number.isInteger(port) && port > 0 && port <= 65535);
   assert.equal(await hostResponds(port), false, 'Test host port is occupied');
@@ -130,6 +182,7 @@ async function verifyHosting(port) {
     await delay(250);
   }
   console.log('Host returned a UDP status and its local client reached active gameplay');
+  if (values['check-pointer-lock']) await verifyPointerLock();
   await key('`','Backquote',192);
   for (const c of '/disconnect')
     await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
@@ -143,6 +196,7 @@ async function verifyHosting(port) {
 try {
   await new Promise((resolve,reject) => { socket.onopen=resolve; socket.onerror=reject; });
   await call('Runtime.enable');
+  if (values['check-pointer-lock']) await call('Page.bringToFront');
   await call('Emulation.setDeviceMetricsOverride', {width:1280,height:634,deviceScaleFactor:1,mobile:false});
   await call('Page.navigate',{url:site.href});
   const deadline=Date.now()+180000;

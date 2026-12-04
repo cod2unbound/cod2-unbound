@@ -130,6 +130,10 @@ On a site provisioned with a host relay, add `--host-port <udp-port>` to test
 starting and disconnecting a server from the in-game menu. Use the relay's
 configured UDP port and a fresh browser profile.
 
+Add `--check-pointer-lock` to that run in a foreground browser with the default
+Beltot match settings. The check joins a team, captures the mouse, releases it,
+and verifies that one Escape resumes play and the next click recaptures it.
+
 ### Compare the browser with a native Mac replay
 
 Use the same multiplayer demo and camera configuration for both clients.
