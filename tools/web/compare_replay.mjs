@@ -24,14 +24,13 @@ if (
     "config",
     "renderer",
     "output",
-    "preferences",
   ].every((k) => values[k])
 )
   throw Error(
-    "Supply --site --port --demo --config --renderer --output --preferences",
+    "Supply --site --port --demo --config --renderer --output",
   );
 const site = new URL(values.site);
-site.searchParams.set("setup", "1");
+for (const parameter of ["setup", "relay", "hostRelay"]) site.searchParams.delete(parameter);
 if (
   !["127.0.0.1", "localhost", "[::1]"].includes(site.hostname) ||
   !["http:", "https:"].includes(site.protocol)
@@ -40,15 +39,12 @@ if (
 if (!["dx7", "dx9"].includes(values.renderer)) throw Error("Select dx7 or dx9");
 const debug = new URL("http://127.0.0.1");
 debug.port = values.port;
-const [demo, config, prefs] = await Promise.all([
+const [demo, config] = await Promise.all([
   fs.readFile(values.demo),
   fs.readFile(values.config, "utf8"),
-  fs.readFile(values.preferences, "utf8"),
 ]);
 const demoName = basename(values.demo);
-const key = prefs.match(/^codkey=([a-z0-9]{20})$/im)?.[1];
-if (!key || !/^[\w-]+\.dm_1$/.test(demoName))
-  throw Error("Expected a local multiplayer key and .dm_1 replay");
+if (!/^[\w-]+\.dm_1$/.test(demoName)) throw Error("Expected a .dm_1 replay");
 const shots = [...config.matchAll(/^\s*screenshot\s+(\w+)\s*$/gm)].map(
   (m) => m[1],
 );
@@ -151,40 +147,31 @@ try {
         replayShots[queued]=document.querySelector('canvas').toDataURL();queued=null;
       }
       original.apply(this,args);
-    };`,
+    };
+    Object.defineProperty(window, 'Module', {configurable:true, set(module) {
+      Object.defineProperty(window, 'Module', {value:module, writable:true, configurable:true});
+      const initialize=module.onRuntimeInitialized;
+      module.onRuntimeInitialized=function(...initArgs) {
+        const originalMain=module.callMain;
+        module.callMain=args=>{
+          Module.FS.mkdirTree('/replayhome/main/demos');
+          Module.FS.writeFile('/replayhome/main/demos/'+${JSON.stringify(demoName)},Uint8Array.from(atob(${JSON.stringify(demo.toString("base64"))}),c=>c.charCodeAt(0)));
+          Module.FS.writeFile('/replayhome/main/compare.cfg',${JSON.stringify(config)});
+          if (args.includes('+connect')) throw Error('Offline replay attempted to connect');
+          const replayArgs=[...args];
+          const home=replayArgs.indexOf('fs_homepath');
+          if(home<0) throw Error('Replay requires a game home directory');
+          replayArgs[home+1]='/replayhome';
+          return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode','1920x1080','+set','r_picmip_manual','1',
+            '+set','r_picmip','0','+set','r_picmip_bump','0','+set','r_picmip_spec','0',
+            '+set','r_gamma','1','+exec','compare.cfg']);
+        };
+        return initialize.apply(this, initArgs);
+      };
+    }});
+    `,
   });
   await call("Page.navigate", { url: site.href });
-  await until(
-    () => evaluate("document.querySelector('#hostPlay')?.hidden===false"),
-    60,
-    "hosted files",
-  );
-  await evaluate("document.querySelector('#hostPlay').click()");
-  await until(
-    () => evaluate("document.querySelector('#keyForm')?.hidden===false"),
-    900,
-    "archive preparation",
-  );
-  await evaluate(
-    `document.querySelector('#renderer').value=${JSON.stringify(values.renderer)};
-    const originalMain=Module.callMain;
-    Module.callMain=args=>{
-      Module.FS.mkdirTree('/replayhome/main/demos');
-      Module.FS.writeFile('/replayhome/main/demos/'+${JSON.stringify(demoName)},Uint8Array.from(atob(${JSON.stringify(demo.toString("base64"))}),c=>c.charCodeAt(0)));
-      Module.FS.writeFile('/replayhome/main/compare.cfg',${JSON.stringify(config)});
-      const connect=args.indexOf('+connect');
-      const replayArgs=args.slice(0,connect<0?args.length:connect);
-      const home=replayArgs.indexOf('fs_homepath');
-      if(home<0) throw Error('Replay requires a game home directory');
-      replayArgs[home+1]='/replayhome';
-      return originalMain([...replayArgs,'+set','r_mode','1920x1080','+set','r_picmip_manual','1',
-        '+set','r_picmip','0','+set','r_picmip_bump','0','+set','r_picmip_spec','0',
-        '+set','r_gamma','1','+exec','compare.cfg']);
-    };
-    document.querySelector('#sessionKey').value=${JSON.stringify(key)};
-    document.querySelector('#keyForm button').click();`,
-    true,
-  );
   await until(
     async () =>
       timedemoSummary &&

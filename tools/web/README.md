@@ -151,15 +151,35 @@ python3 tools/macos-port/extract_shaders.py --verify /dev/null "$COD2_MAC_SHADER
 A native log reporting `Using generic shaders` invalidates that run as a DX9
 visual reference, even if the renderer initialization reports Direct3D 9.
 
+Run the menu, profile and replay checks together with `tools/web/check_browser.py`.
+Stage both editions under a private site root as `stock/` and `cod2x/`, each
+with its local test manifest and archives. Stage the same binaries without a
+manifest under `stock-picker/` and `cod2x-picker/`. Supply an archive-only
+game install to the folder picker.
+
+```sh
+python3 tools/web/check_browser.py --root /path/to/private-sites \
+  --install /path/to/test-install --browser /path/to/chrome \
+  --demo /path/to/vis_toujane.dm_1 --config /path/to/play.cfg \
+  --output /path/to/new-receipts --build "$tested_revision"
+```
+
+The kit serves only on loopback and uses a fresh browser profile for each
+step. The output directory must be new. Each step records pass, fail or skip,
+the checker log when run, and the hashes of the game binaries. A nonzero
+exit means at least one check failed or could not run. Replay success means
+the renderer completed the requested captures. Compare those frames with
+their matching native references before drawing a visual parity conclusion.
+
 Start Chrome with remote debugging on loopback using a dedicated test profile.
 The capture tool opens a fresh tab, waits for the selected renderer and the
 timedemo to finish, and saves each named camera frame as a 1920 × 1080 PNG.
-Pass the test profile's DevTools port and the Mac multiplayer preferences file.
+The replay starts offline and needs no player key.
 
 ```sh
 node tools/web/compare_replay.mjs --site http://127.0.0.1:18747/ --port 9222 \
   --renderer dx9 --demo /path/to/vis_toujane.dm_1 --config /path/to/play.cfg \
-  --preferences "$HOME/.cod2/preferences" --output /tmp/browser-toujane-dx9
+  --output /tmp/browser-toujane-dx9
 ```
 
 Repeat with `--renderer dx7` and a separate output directory. In ImageMagick,
