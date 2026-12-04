@@ -3303,8 +3303,11 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             webWorldMatrix = (const float *)RB_GetActiveWorldMatrix();
             const float *colors = NULL;
             float visibility = 0;
+            /* Blended model layers can use the same light probe as opaque surfaces. */
+            int usesModelProbe = batch->techType >= TECHNIQUE_LIGHTPROBE_NOT_CACHED_FIRST &&
+                                 batch->techType <= TECHNIQUE_LIGHTPROBE_NOT_CACHED_LAST;
             if (!dx7 && !is2D && !usesLightmap && normalOffset >= 0 &&
-                (stride == 0x40 || stride == 0x24) && !dev->alphaBlendEnable &&
+                (stride == 0x40 || stride == 0x24) && (!dev->alphaBlendEnable || usesModelProbe) &&
                 (void *)dev->streams[0] != (void *)dx.smodelCacheVb) {
                 if (probe && probe->viewCount == backEndState->viewCount) {
                     colors = probe->colorForDir[0];
