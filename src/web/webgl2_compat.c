@@ -88,9 +88,15 @@ typedef struct {
 } WebGL2Vertex;
 
 typedef struct {
+    WebGL2Vertex vertex;
+    float tangent[3];
+    float binormal[3];
+} WebGL2ModelVertex;
+
+typedef struct {
     GLuint vbo;
     GLuint ibo;
-    GLuint vao[2];
+    GLuint vao[3];
     GLuint lookup_sampler;
     GLuint material_samplers[64];
     int material_anisotropy[64];
@@ -211,7 +217,7 @@ static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
     GLint directional, fog, fog_color, view, multiply;
-    GLint probe, probe_colors, probe_matrix, probe_visibility;
+    GLint probe, model_frame, probe_colors, probe_matrix, probe_visibility;
     GLint maps, detail_scale, sun, sun_color;
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
@@ -224,7 +230,7 @@ static struct {
 } world_material;
 
 static struct {
-    const unsigned char *normals;
+    const unsigned char *normals, *tangents, *binormals;
     unsigned stride;
     float colors[24], visibility, matrix[16];
 } model_probe;
@@ -237,9 +243,11 @@ void webgl2_set_multiply_pass(int mode)
 }
 
 void webgl2_set_model_probe(const float *colors, float visibility, const float *matrix,
-                            const void *normals, unsigned stride)
+                            const void *normals, unsigned stride, const void *tangents, const void *binormals)
 {
     model_probe.normals = colors ? normals : NULL;
+    model_probe.tangents = tangents;
+    model_probe.binormals = binormals;
     if (!model_probe.normals)
         return;
     model_probe.stride = stride;
@@ -325,6 +333,8 @@ static CompatProgram *ensure_program(int sky)
         "#version 300 es\n"
         "layout(location=0) in vec3 a_pos;\n"
         "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; out vec3 v_probe_normal;\n"
+        "layout(location=5) in vec3 a_tangent; layout(location=6) in vec3 a_binormal;\n"
+        "uniform bool u_model_frame; out vec3 v_tangent, v_binormal;\n"
         "layout(location=1) in vec4 a_color;\n"
         "layout(location=2) in vec2 a_tex0;\n"
         "layout(location=3) in vec2 a_tex1;\n"
@@ -345,6 +355,10 @@ static CompatProgram *ensure_program(int sky)
         "  v_world = u_probe ? (u_probe_matrix*vec4(a_pos,1.0)).xyz : a_pos;\n"
         "  if (u_maps.y) v_half_angle = normalize(u_sun + normalize(u_view_origin - v_world));\n"
         "  v_probe_normal = mat3(u_probe_matrix)*a_normal;\n"
+        "  if (u_model_frame) {\n"
+        "    v_tangent = mat3(u_probe_matrix)*a_tangent;\n"
+        "    v_binormal = mat3(u_probe_matrix)*a_binormal;\n"
+        "  }\n"
         "  v_color = a_color;\n"
         "  v_tex0 = (u_tex_matrix[0]*vec4(a_tex0,0.0,1.0)).xy;\n"
         "  v_tex1 = (u_tex_matrix[1]*vec4(a_tex1,0.0,1.0)).xy;\n"
@@ -356,6 +370,7 @@ static CompatProgram *ensure_program(int sky)
         "in highp vec3 v_world;\n"
         "in highp vec3 v_half_angle; uniform vec3 u_sun; uniform vec4 u_sun_color;\n"
         "uniform bvec3 u_maps;\n"
+        "uniform bool u_model_frame; in vec3 v_tangent, v_binormal;\n"
         "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
         "uniform int u_multiply;\n"
         "uniform bool u_directional;\n"
@@ -416,7 +431,11 @@ static CompatProgram *ensure_program(int sky)
         "  }\n"
         "  if (u_probe) {\n"
         "    vec3 n=normalize(v_probe_normal);\n"
-        "    if (u_maps.x) n=surfaceNormal(n,texture(u_normal,v_tex0).ag);\n"
+        "    if (u_maps.x) {\n"
+        "      vec2 uv=texture(u_normal,v_tex0).ag;\n"
+        "      vec2 slope=2.0*uv-1.0;\n"
+        "      n=u_model_frame ? normalize(v_probe_normal+slope.x*v_tangent+slope.y*v_binormal) : surfaceNormal(n,uv);\n"
+        "    }\n"
         "    vec3 d=mat3(0.81649658,-0.40824829,-0.40824829,0.0,0.70710678,-0.70710678,0.57735027,0.57735027,0.57735027)*n;\n"
         "    vec3 q=smoothstep(vec3(0),vec3(1),0.5+0.5*d/max(max(abs(d.x),abs(d.y)),max(abs(d.z),1e-8)));\n"
         "    vec4 xy=vec4((1.0-q.x)*(1.0-q.y),q.x*(1.0-q.y),(1.0-q.x)*q.y,q.x*q.y);\n"
@@ -473,6 +492,7 @@ static CompatProgram *ensure_program(int sky)
     program->fog = glGetUniformLocation(program->name, "u_fog");
     program->fog_color = glGetUniformLocation(program->name, "u_fog_color");
     program->probe = glGetUniformLocation(program->name, "u_probe");
+    program->model_frame = glGetUniformLocation(program->name, "u_model_frame");
     program->probe_colors = glGetUniformLocation(program->name, "u_probe_colors[0]");
     program->probe_matrix = glGetUniformLocation(program->name, "u_probe_matrix");
     program->probe_visibility = glGetUniformLocation(program->name, "u_probe_visibility");
@@ -502,20 +522,26 @@ static CompatProgram *ensure_program(int sky)
         glSamplerParameteri(gl2.lookup_sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glBindSampler(8, gl2.lookup_sampler);
         glBindSampler(9, gl2.lookup_sampler);
-        glGenVertexArrays(2, gl2.vao);
+        glGenVertexArrays(3, gl2.vao);
         glGenBuffers(1, &gl2.vbo);
         glGenBuffers(1, &gl2.ibo);
         glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
-        for (int normals = 0; normals <= 1; ++normals) {
-            glBindVertexArray(gl2.vao[normals]);
+        for (int layout = 0; layout < 3; ++layout) {
+            GLsizei stride = layout == 2 ? sizeof(WebGL2ModelVertex) : sizeof(WebGL2Vertex);
+            glBindVertexArray(gl2.vao[layout]);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, xyz));
-            glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, color));
-            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, tex0));
-            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, tex1));
-            if (normals)
-                glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, sizeof(WebGL2Vertex), (void *)offsetof(WebGL2Vertex, normal));
-            for (int i = 0; i < 4 + normals; ++i)
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, xyz));
+            glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, color));
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, tex0));
+            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, tex1));
+            if (layout >= 1)
+                glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, normal));
+            if (layout == 2) {
+                glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2ModelVertex, tangent));
+                glVertexAttribPointer(6, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2ModelVertex, binormal));
+            }
+            int attributes = layout == 2 ? 7 : 4 + layout;
+            for (int i = 0; i < attributes; ++i)
                 glEnableVertexAttribArray(i);
         }
         glBindVertexArray(0);
@@ -613,7 +639,12 @@ int webgl2_prepare_programs(void)
     return surface && sky;
 }
 
-static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int use_tex0, int use_tex1)
+static int model_frame_enabled(void)
+{
+    return model_probe.normals && model_probe.tangents && model_probe.binormals && world_material.maps[0];
+}
+
+static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, int use_tex1, int model_frame)
 {
     float mvp[16];
 
@@ -636,6 +667,7 @@ static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int us
         glUniformMatrix4fv(program->view, 1, GL_FALSE, gl2.modelview);
         glUniform4fv(program->fog, 1, world_material.fog);
         glUniform3fv(program->fog_color, 1, world_material.fog_color);
+        glUniform1i(program->model_frame, model_frame);
         glUniform1i(program->probe, model_probe.normals != NULL);
         if (model_probe.normals) {
             glUniform4fv(program->probe_colors, 6, model_probe.colors);
@@ -666,9 +698,9 @@ static void bind_compat_arrays(const WebGL2Vertex *verts, int vert_count, int us
     glUniform1i(program->alpha_func, gl2.alpha_func);
     glUniform1f(program->alpha_ref, gl2.alpha_ref);
 
-    glBindVertexArray(gl2.vao[model_probe.normals != NULL]);
+    glBindVertexArray(gl2.vao[model_frame ? 2 : (model_probe.normals != NULL)]);
     glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vert_count * sizeof(WebGL2Vertex)), verts, GL_STREAM_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vert_count * (model_frame ? sizeof(WebGL2ModelVertex) : sizeof(WebGL2Vertex))), verts, GL_STREAM_DRAW);
 }
 
 static int component_size(GLenum type)
@@ -769,6 +801,23 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
             if (gl2.texcoord_array[i].size > 1)
                 tex[1] = read_component(base + component_size(gl2.texcoord_array[i].type), gl2.texcoord_array[i].type, 0);
         }
+    }
+}
+
+static void fill_draw_vertices(void *buffer, unsigned first, size_t count, int model_frame)
+{
+    if (model_frame) {
+        WebGL2ModelVertex *vertices = buffer;
+        for (size_t i = 0; i < count; ++i) {
+            size_t offset = (first + i) * model_probe.stride;
+            fill_vertex_from_arrays(&vertices[i].vertex, first + i);
+            memcpy(vertices[i].tangent, model_probe.tangents + offset, sizeof(vertices[i].tangent));
+            memcpy(vertices[i].binormal, model_probe.binormals + offset, sizeof(vertices[i].binormal));
+        }
+    } else {
+        WebGL2Vertex *vertices = buffer;
+        for (size_t i = 0; i < count; ++i)
+            fill_vertex_from_arrays(&vertices[i], first + i);
     }
 }
 
@@ -892,7 +941,7 @@ static GLenum webgl_draw_mode(GLenum mode)
 
 WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned int type, const void *indices)
 {
-    static WebGL2Vertex *verts;
+    static void *verts;
     static size_t capacity;
     static uint16_t *rebased_indices;
     static size_t index_capacity;
@@ -941,22 +990,23 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         return;
 
     size_t needed = max_index - min_index + 1;
-    if (needed > capacity) {
+    int model_frame = model_frame_enabled();
+    size_t bytes = needed * (model_frame ? sizeof(WebGL2ModelVertex) : sizeof(WebGL2Vertex));
+    if (bytes > capacity) {
         size_t next = capacity ? capacity * 2 : 256;
-        if (next < needed) next = needed;
-        WebGL2Vertex *storage = realloc(verts, next * sizeof(*verts));
+        if (next < bytes) next = bytes;
+        void *storage = realloc(verts, next);
         if (!storage) return;
         verts = storage;
         capacity = next;
     }
     legacy_indices = build_legacy_triangle_indices(mode, 0, count, type, indices, &legacy_count);
     if ((mode == GL_QUADS || mode == GL_QUAD_STRIP) && !legacy_indices) return;
-    for (i = 0; i < (int)needed; ++i)
-        fill_vertex_from_arrays(&verts[i], min_index + (unsigned int)i);
+    fill_draw_vertices(verts, min_index, needed, model_frame);
 
     use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
     use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
-    bind_compat_arrays(verts, (int)needed, use_tex0, use_tex1);
+    bind_compat_arrays(verts, (int)needed, use_tex0, use_tex1, model_frame);
     if (legacy_indices) {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
         glDrawElements(webgl_draw_mode(mode), legacy_count, GL_UNSIGNED_INT, 0);
@@ -971,9 +1021,8 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
 
 WEBGL2_WEAK void webgl2_glDrawArrays(unsigned int mode, int first, int count)
 {
-    WebGL2Vertex *verts;
+    void *verts;
     uint32_t *legacy_indices;
-    int i;
     int legacy_count = 0;
     int use_tex0;
     int use_tex1;
@@ -984,16 +1033,16 @@ WEBGL2_WEAK void webgl2_glDrawArrays(unsigned int mode, int first, int count)
         return;
     }
 
-    verts = (WebGL2Vertex *)malloc((size_t)count * sizeof(WebGL2Vertex));
+    int model_frame = model_frame_enabled();
+    verts = malloc((size_t)count * (model_frame ? sizeof(WebGL2ModelVertex) : sizeof(WebGL2Vertex)));
     if (!verts)
         return;
 
-    for (i = 0; i < count; i++)
-        fill_vertex_from_arrays(&verts[i], (unsigned int)(first + i));
+    fill_draw_vertices(verts, first, count, model_frame);
 
     use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
     use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
-    bind_compat_arrays(verts, count, use_tex0, use_tex1);
+    bind_compat_arrays(verts, count, use_tex0, use_tex1, model_frame);
     legacy_indices = build_legacy_triangle_indices(mode, 0, count, GL_UNSIGNED_INT, NULL, &legacy_count);
     if (legacy_indices) {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
@@ -1170,7 +1219,7 @@ WEBGL2_WEAK void glEnd(void)
 
     use_tex0 = gl2.texture_2d_enabled[0];
     use_tex1 = gl2.texture_2d_enabled[1];
-    bind_compat_arrays(gl2.immediate, gl2.immediate_count, use_tex0, use_tex1);
+    bind_compat_arrays(gl2.immediate, gl2.immediate_count, use_tex0, use_tex1, 0);
     legacy_indices = build_legacy_triangle_indices(gl2.begin_mode, 0, gl2.immediate_count, GL_UNSIGNED_INT, NULL, &legacy_count);
     if (legacy_indices) {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);

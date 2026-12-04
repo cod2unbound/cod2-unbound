@@ -1,0 +1,69 @@
+/* Compile with webgl2_compat.c and run on a 16x16 WebGL 2 canvas. */
+#include <GLES3/gl3.h>
+#include <emscripten/html5.h>
+#include <stdio.h>
+#include "webgl2_compat.h"
+
+int main(void)
+{
+    EmscriptenWebGLContextAttributes attrs;
+    emscripten_webgl_init_context_attributes(&attrs);
+    attrs.majorVersion = 2;
+    attrs.antialias = 0;
+    EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
+    if (ctx <= 0 || emscripten_webgl_make_context_current(ctx) != EMSCRIPTEN_RESULT_SUCCESS)
+        return 1;
+
+    /* Vertex zero is padding: an indexed draw rebases indices 1 through 3. */
+    const float positions[4][3] = {{0}, {-1,-1,0}, {3,-1,0}, {-1,3,0}};
+    const float texcoords[4][2] = {{0}, {0,0}, {2,0}, {0,2}};
+    const float normals[4][3] = {{0}, {0,0,1}, {0,0,1}, {0,0,1}};
+    const float tangents[4][3] = {{0}, {0,1,0}, {0,1,0}, {0,1,0}};
+    const float binormals[4][3] = {{0}, {-1,0,0}, {-1,0,0}, {-1,0,0}};
+    const unsigned short indices[] = {1,2,3};
+    const float identity[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    const float sun[] = {0,1,0}, white[] = {1,1,1}, zero[24] = {0};
+    const GLubyte sample[] = {0,128,0,255};
+    GLuint maps[8] = {0};
+    glGenTextures(1, maps);
+    glBindTexture(GL_TEXTURE_2D, maps[0]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, sample);
+    glViewport(0,0,16,16);
+    glEnableClientState(0x8074); /* GL_VERTEX_ARRAY */
+    glEnableClientState(0x8078); /* GL_TEXTURE_COORD_ARRAY */
+    glVertexPointer(3,GL_FLOAT,0,positions);
+    glTexCoordPointer(2,GL_FLOAT,0,texcoords);
+    webgl2_set_world_material(maps,zero,sun,white,1,zero,zero);
+
+    /* The UV gradient points along +X. The mesh rotates its tangent to +Y
+       and binormal to -X. Both draws must source the frame from vertex 1. */
+    for (int pass = 0; pass < 5; ++pass) {
+        const int authored = pass != 0 && pass != 3;
+        if (pass == 4) {
+            const GLubyte binormalSample[] = {0, 255, 0, 128};
+            const float binormalLight[] = {-1, 0, 0};
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, maps[0]);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, binormalSample);
+            glActiveTexture(GL_TEXTURE0);
+            webgl2_set_world_material(maps, zero, binormalLight, white, 1, zero, zero);
+        }
+        webgl2_set_model_probe(zero, 1, identity, normals, sizeof(normals[0]),
+                               authored ? tangents : NULL, authored ? binormals : NULL);
+        glClearColor(1, 0, 1, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (pass < 2)
+            webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+        else
+            webgl2_glDrawArrays(GL_TRIANGLES, 1, 3);
+        GLubyte pixel[4];
+        glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        printf("pass %d: %u %u %u\n", pass, pixel[0], pixel[1], pixel[2]);
+        if (glGetError() != GL_NO_ERROR || pixel[0] != pixel[1] || pixel[1] != pixel[2] ||
+            (authored ? pixel[0] < 178 || pixel[0] > 182 : pixel[0] > 2))
+            return 1;
+    }
+    puts("PASS model tangent frame");
+    return 0;
+}

@@ -3323,8 +3323,12 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                     }
                 }
             }
+            const GfxVertex *modelVertices = colors && stride == sizeof(GfxVertex) &&
+                normalOffset == offsetof(GfxVertex, normal) ? (const GfxVertex *)vertBase : NULL;
             webgl2_set_model_probe(colors, visibility, webWorldMatrix,
-                                   colors ? vertBase + normalOffset : NULL, stride);
+                                   colors ? vertBase + normalOffset : NULL, stride,
+                                   modelVertices ? modelVertices->tangent : NULL,
+                                   modelVertices ? modelVertices->binormal : NULL);
             enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
             int fogged = !is2D && (!dev->alphaBlendEnable ||
                 (dev->srcBlend == D3DBLEND_ONE && dev->destBlend == D3DBLEND_ONE) ||
@@ -3540,7 +3544,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 
 #ifdef __EMSCRIPTEN__
     webLitNormals = NULL;
-    webgl2_set_model_probe(NULL, 0, NULL, NULL, 0);
+    webgl2_set_model_probe(NULL, 0, NULL, NULL, 0, NULL, NULL);
 #endif
     return 0;
 #endif
