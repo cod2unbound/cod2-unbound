@@ -841,7 +841,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     float lerp, oneMinusLerp;
     float fDistMin, fDistMax;
     float savedVolume, attenuation;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     float dist;
 #endif
 
@@ -860,7 +860,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     delta[1] = orgVec[1] - listenerOrigin[1];
     delta[2] = orgVec[2] - listenerOrigin[2];
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Mac 1.3 SND_UpdateStreamChannel (0x56be0): pan from the listener's
        axis[1] and distance attenuation from Vec3Normalize's length. */
     dist = Vec3Normalize(delta);
@@ -880,7 +880,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     fDistMax = oneMinusLerp * pAlias0->fDistMax + lerp * pAlias1->fDistMax;
 
     savedVolume = *volume;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     attenuation = SND_Attenuate(pAlias0->volumeFalloffCurve, dist, fDistMin, fDistMax);
 #else
     attenuation = SND_Attenuate(pAlias0->volumeFalloffCurve, savedVolume, fDistMin, fDistMax);
@@ -1525,7 +1525,7 @@ got_handle:
 
     milesGlob.handle_stream[streamIdx] = (HSTREAM)(handle);
 
-    #if COD2_APPLE_SDK
+    #if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         AIL_stream_info(handle, NULL, &filetype, NULL, NULL);
 #else
         AIL_stream_info(handle, &filetype, NULL, NULL, NULL);
@@ -1628,7 +1628,7 @@ got_handle:
 
     if (SND_IsAliasChannel3D(channel)) {
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* The helper indexes chaninfo: Mac 1.3 SND_StartAliasStreamOnChannel
            (0x57c52) spatializes the channel, not its stream slot (index - 0x20). */
         MSS_SpatializeStreamImpl(index, &volume, &pan);
