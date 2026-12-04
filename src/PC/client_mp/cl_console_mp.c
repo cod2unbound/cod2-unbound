@@ -2528,8 +2528,8 @@ static void CL_WriteDeathMessageIcon(const char *iconShader, float iconWidth, fl
 }
 #endif
 
-#if defined(COD2_X64)
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
 /* CoD2x text.cpp killfeed icons. A mod's obituary() can send the weapon and up to
    four more icons (shader config strings); CG_Obituary hands them over just before
    the line is printed. */
@@ -2599,7 +2599,7 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
     if (!con.initialized)
         Con_OneTimeInit();
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     duration = (int)__builtin_rintf(con_gamemessagetime->current.value * 1000.0f);
 #else
     duration = (int)floorf(con_gamemessagetime->current.value * 1000.0f + 0.5f);
@@ -2618,13 +2618,17 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
         CL_WriteDeathMessageText(" ", defaultColor);
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     {
         /* CoD2x text.cpp: lines keep at most 78 cells; with a mod's icons the weapon icon,
            then the extra ones while there is room for the victim behind them. The victim
            wraps by its length without codes, or when the line would pass cg_gameMessageWidth. */
         extern const dvar_t *cg_gameMessageWidth;
+#if defined(COD2_X64)
         int limit = initialLinewidth > 78 && Cod2x_TextEnabled() ? 78 : initialLinewidth, i;
+#else
+        int limit = initialLinewidth, i;
+#endif
         char cleanVictim[256];
         CL_Cod2xKillfeedIcon(iconShader, iconWidth, iconHeight, iconColor, (unsigned char)horzFlipIcon);
         for (i = 0; cod2xKillfeedExtended && i < 4; ++i) {
@@ -2637,9 +2641,11 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
         }
         CL_WriteDeathMessageText(" ", defaultColor);
         CL_AddConsoleInfoColor(0x0a, victimColor);
+#if defined(COD2_X64)
         if (Cod2x_TextEnabled())
             SV_Cod2xStripTextCodes(victimName ? victimName : "", cleanVictim, sizeof(cleanVictim));
         else
+#endif
             I_strncpyz(cleanVictim, victimName ? victimName : "", sizeof(cleanVictim));
         if ((int)strlen(cleanVictim) + con.lineOffset + 3 >= limit ||
             (cg_gameMessageWidth &&
