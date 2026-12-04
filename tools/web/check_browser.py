@@ -96,7 +96,8 @@ def main():
                 else:
                     script = "compare_replay.mjs"
                     required += [opts.demo, opts.config]
-                    args += ["--renderer", renderer, "--demo", opts.demo, "--config", opts.config, "--output", folder]
+                    args += ["--renderer", renderer, "--demo", opts.demo, "--config", opts.config, "--output", folder,
+                             "--timeout", opts.timeout]
                 if check != "settings":
                     required.append(opts.root / site / "game-data/manifest.json")
                 missing = [str(p) for p in required if not p.is_file()]

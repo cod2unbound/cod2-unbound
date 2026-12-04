@@ -5,6 +5,33 @@ import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 
+// Read the frame captured by the engine before presentation. The page canvas
+// can already display a later frame when a worker's console message arrives.
+function readReplayFrame(name) {
+  const bytes = Module.FS.readFile("/replayhome/main/screenshots/" + name + ".tga");
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = header.getUint16(12, true);
+  const height = header.getUint16(14, true);
+  if (width !== 1920 || height !== 1080 || bytes[0] !== 0 || bytes[1] !== 0 ||
+      bytes[2] !== 2 || bytes[16] !== 24 || bytes[17] !== 32 ||
+      bytes.length !== 18 + width * height * 3)
+    throw Error("Unexpected engine screenshot format for " + name);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(width, height);
+  for (let src = 18, dst = 0; src < bytes.length; src += 3, dst += 4) {
+    image.data[dst] = bytes[src + 2];
+    image.data[dst + 1] = bytes[src + 1];
+    image.data[dst + 2] = bytes[src];
+    image.data[dst + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
 const { values } = parseArgs({
   options: {
     site: { type: "string" },
@@ -14,6 +41,7 @@ const { values } = parseArgs({
     renderer: { type: "string" },
     output: { type: "string" },
     preferences: { type: "string" },
+    timeout: { type: "string", default: "600" },
   },
 });
 if (
@@ -29,6 +57,9 @@ if (
   throw Error(
     "Supply --site --port --demo --config --renderer --output",
   );
+const timeoutSeconds = Number(values.timeout);
+if (!Number.isSafeInteger(timeoutSeconds) || timeoutSeconds <= 0)
+  throw Error("Expected a positive timeout in seconds");
 const site = new URL(values.site);
 for (const parameter of ["setup", "relay", "hostRelay"]) site.searchParams.delete(parameter);
 if (
@@ -65,6 +96,7 @@ try {
     correctRenderer = false,
     failure;
   const calls = new Map();
+  const written = new Set();
   ws.onmessage = (event) => {
     const m = JSON.parse(event.data);
     if (m.id) {
@@ -84,6 +116,8 @@ try {
         )
       )
         correctRenderer = true;
+      const screenshot = msg.match(/^Wrote screenshots\/(\w+)\.tga\s*$/);
+      if (screenshot && shots.includes(screenshot[1])) written.add(screenshot[1]);
       const timing = msg.match(/\b\d+ frames, [\d.]+ seconds: [\d.]+ fps/);
       if (timing) timedemoSummary = timing[0];
     }
@@ -137,17 +171,6 @@ try {
   });
   await call("Page.addScriptToEvaluateOnNewDocument", {
     source: `
-    window.replayShots=Object.create(null);
-    const original=console.log;let queued;
-    console.log=function(...args){
-      const line=String(args[0]);
-      const name=line.match(/queued 'screenshots\\/(\\w+)\\.tga'/);
-      if(name)queued=name[1];
-      if(queued && line.includes('Wrote screenshots')){
-        replayShots[queued]=document.querySelector('canvas').toDataURL();queued=null;
-      }
-      original.apply(this,args);
-    };
     Object.defineProperty(window, 'Module', {configurable:true, set(module) {
       Object.defineProperty(window, 'Module', {value:module, writable:true, configurable:true});
       const initialize=module.onRuntimeInitialized;
@@ -176,10 +199,9 @@ try {
   await until(() => evaluate("window.replayStarted === true"), 900, "offline archive preparation");
   const saved = new Set();
   await until(async () => {
-    const ready = await evaluate("Object.keys(replayShots)");
-    for (const shot of ready) {
-      if (!shots.includes(shot) || saved.has(shot)) continue;
-      const data = await evaluate("replayShots[" + JSON.stringify(shot) + "]");
+    for (const shot of written) {
+      if (saved.has(shot)) continue;
+      const data = await evaluate("(" + readReplayFrame.toString() + ")(" + JSON.stringify(shot) + ")");
       if (!data?.startsWith("data:image/png;base64,"))
         throw Error("Missing frame " + shot);
       await fs.writeFile(join(values.output, shot + ".png"), Buffer.from(data.split(",")[1], "base64"));
@@ -187,7 +209,7 @@ try {
       console.log("Captured " + shot);
     }
     return timedemoSummary && saved.size === shots.length;
-  }, 180, "replay completion");
+  }, timeoutSeconds, "replay completion");
   if (!correctRenderer) throw Error("Requested renderer did not start");
   console.log(
     values.renderer,

@@ -166,9 +166,10 @@ the renderer completed the requested captures. Compare those frames with
 their matching native references before drawing a visual parity conclusion.
 
 Start Chrome with remote debugging on loopback using a dedicated test profile.
-The capture tool opens a fresh tab, waits for the selected renderer and the
-timedemo to finish, and saves each named camera frame as a 1920 × 1080 PNG.
-The replay starts offline and needs no player key.
+The capture tool opens a fresh tab and converts each named 1920 × 1080 TGA
+written by the renderer into a PNG. It checks the active renderer and waits
+for the timedemo to finish. Use `--timeout SECONDS` to set the replay deadline
+(default 600 seconds). The replay starts offline and needs no player key.
 
 ```sh
 node tools/web/compare_replay.mjs --site http://127.0.0.1:18747/ --port 9222 \
