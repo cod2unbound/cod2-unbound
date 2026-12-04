@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 const {values} = parseArgs({options: {
   site: {type: 'string'}, port: {type: 'string'}, install: {type: 'string'},
   renderer: {type: 'string', default: 'dx7'},
+  'use-test-profile': {type: 'boolean', default: false},
 }});
 const site = new URL(values.site);
 assert(['localhost', '127.0.0.1', '[::1]'].includes(site.hostname));
@@ -18,7 +19,7 @@ const version = await (await fetch(new URL('/json/version', debug))).json();
 const socket = new WebSocket(version.webSocketDebuggerUrl);
 await new Promise((ok, fail) => { socket.onopen = ok; socket.onerror = fail; });
 const pending = new Map();
-let next = 0, sessionId, contextId, failure, activeRenderer;
+let next = 0, sessionId, contextId, targetId, failure, activeRenderer;
 socket.onmessage = ({data}) => {
   const m = JSON.parse(data);
   if (m.id) {
@@ -55,8 +56,10 @@ async function until(description, predicate) {
   throw Error('Timed out waiting for ' + description);
 }
 try {
-  ({browserContextId: contextId} = await call('Target.createBrowserContext', {disposeOnDetach: true}));
-  const {targetId} = await call('Target.createTarget', {url:'about:blank', browserContextId: contextId});
+  if (!values['use-test-profile']) {
+    ({browserContextId: contextId} = await call('Target.createBrowserContext', {disposeOnDetach: true}));
+  }
+  ({targetId} = await call('Target.createTarget', {url:'about:blank', browserContextId: contextId}));
   ({sessionId} = await call('Target.attachToTarget', {targetId, flatten:true}));
   await call('Runtime.enable');
   await call('Page.enable');
@@ -78,7 +81,13 @@ try {
     await call('Page.navigate', {url:site.href});
     await until('folder selection', () => evaluate("document.querySelector('#pickBtn')?.disabled===false"));
     await evaluate(`{ const launchEngine = Module.callMain; Module.callMain = args => {
-      Module.FS.writeFile('/cod2/main/settingstest.cfg', ${JSON.stringify(testConfig.join('\n') + '\n')});
+      const gamePath = name => args[args.indexOf(name) + 1];
+      window.settingsHome = gamePath('fs_homepath');
+      window.hasSettingsFile = name => {
+        try { Module.FS.stat(settingsHome + '/main/' + name); return true; }
+        catch (error) { if (error.name === 'ErrnoError') return false; throw error; }
+      };
+      Module.FS.writeFile(gamePath('fs_basepath') + '/main/settingstest.cfg', ${JSON.stringify(testConfig.join('\n') + '\n')});
       return launchEngine([...args, '+exec', 'settingstest.cfg']);
     }; }`);
     const {root} = await call('DOM.getDocument');
@@ -86,11 +95,15 @@ try {
     await call('DOM.setFileInputFiles', {nodeId, files:[install]});
     if (first) {
       await until('profile flush', () => evaluate(`new Promise(resolve => {
-        if (!Module.FS.analyzePath('/cod2home/main/players/default/config_mp.cfg').exists) return resolve(false);
-        const request = indexedDB.open('/cod2home');
+        if (!window.hasSettingsFile?.('players/default/config_mp.cfg')) return resolve(false);
+        const filename = settingsHome + '/main/players/default/config_mp.cfg';
+        if (Module._cod2_mount_opfs) {
+          return resolve(Module.FS.readFile(filename, {encoding:'utf8'}).includes('seta r_mode "1024x768"'));
+        }
+        const request = indexedDB.open(settingsHome);
         request.onsuccess = () => {
           const db = request.result;
-          const file = db.transaction('FILE_DATA').objectStore('FILE_DATA').get('/cod2home/main/players/default/config_mp.cfg');
+          const file = db.transaction('FILE_DATA').objectStore('FILE_DATA').get(filename);
           file.onsuccess = () => {
             db.close();
             resolve(new TextDecoder().decode(file.result?.contents).includes('seta r_mode "1024x768"'));
@@ -99,7 +112,7 @@ try {
       })`));
       assert.deepEqual(await evaluate('[canvas.width,canvas.height]'), [2560,1440]);
     } else {
-      await until('profile config', () => evaluate("Module.FS.analyzePath('/cod2home/main/settingsprobe.cfg').exists"));
+      await until('profile config', () => evaluate("window.hasSettingsFile?.('settingsprobe.cfg')"));
       assert.deepEqual(await evaluate('[canvas.width,canvas.height,canvas.clientWidth,canvas.clientHeight]'), [1024,768,960,720]);
       assert.equal(activeRenderer, values.renderer);
       await until('first multisample resolve', () => evaluate('window.resolveError !== undefined'));
@@ -107,7 +120,7 @@ try {
       assert.equal(await evaluate("canvas.getContext('webgl2').getParameter(WebGL2RenderingContext.SAMPLES)"), 4);
       const programs = await evaluate("document.querySelector('#gpuPrograms').textContent");
       assert(programs.includes('surface linked') && programs.includes('sky linked'));
-      assert(await evaluate(`Module.FS.readFile('/cod2home/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_picmip "2"')`));
+      assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_picmip "2"')`));
       assert((await evaluate('canvas.style.filter')).includes('displayGamma'));
       assert(await evaluate("!document.querySelector('#enterFullscreen').hidden"));
       await evaluate("document.querySelector('#enterFullscreen').click()", true);
@@ -120,5 +133,6 @@ try {
   console.log('Passed native high-DPI resolution, profile reload, renderer, textures, brightness, aspect ratio and video restart.');
 } finally {
   if (contextId) await call('Target.disposeBrowserContext', {browserContextId:contextId}, null).catch(() => {});
+  else if (targetId) await call('Target.closeTarget', {targetId}, null).catch(() => {});
   socket.close();
 }
