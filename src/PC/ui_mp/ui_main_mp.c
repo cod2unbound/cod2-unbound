@@ -3630,7 +3630,7 @@ void UI_Refresh(void)
 #if defined(COD2_X64)
     if (COD2_NATIVE_TRACE_ENABLED() && fileTraceCount < 40) {
 #else
-    if (fileTraceCount < 40) {
+    if (fileTraceCount < 40 && COD2_DEBUG_ENV("MTRACE")) {
 #endif
         FILE *f = fopen("x64_ui_trace.txt", fileTraceCount ? "a" : "w");
         if (f) {
@@ -3654,16 +3654,11 @@ void UI_Refresh(void)
 #if defined(COD2_X64)
     if (COD2_NATIVE_TRACE_ENABLED() && refreshTraceCount < 80 && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
 #else
-    if (refreshTraceCount < 80 && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
+    if (refreshTraceCount < 80 && COD2_DEBUG_ENV("MTRACE") && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
 #endif
         int i;
-#if defined(COD2_X64)
-        if (COD2_NATIVE_TRACE_ENABLED())
-#else
-        if (COD2_DEBUG_ENV("MTRACE"))
-#endif
-            Com_Printf("[menu-trace] UI_Refresh active=%d menuCount=%d openCount=%d",
-                       uiInfo->currentMenuType, uiInfo->uiDC.menuCount, uiInfo->uiDC.openMenuCount);
+        Com_Printf("[menu-trace] UI_Refresh active=%d menuCount=%d openCount=%d",
+                   uiInfo->currentMenuType, uiInfo->uiDC.menuCount, uiInfo->uiDC.openMenuCount);
         for (i = 0; i < uiInfo->uiDC.openMenuCount && i < 16; ++i) {
             menuDef_t *menu = uiInfo->uiDC.menuStack[i];
             Com_Printf(" stack[%d]=%s", i, menu && menu->window.name ? menu->window.name : "<null>");

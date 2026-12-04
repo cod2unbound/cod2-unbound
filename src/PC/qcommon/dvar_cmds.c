@@ -42,13 +42,13 @@ extern const char *Dvar_DisplayableResetValue(const dvar_t *dvar);
 extern const char *Dvar_DisplayableLatchedValue(const dvar_t *dvar);
 extern Bool Dvar_HasLatchedValue(const dvar_t *dvar);
 extern const char *Dvar_IndexStringToEnumString(const dvar_t *dvar, const char *indexString);
-extern void Dvar_PrintDomain(int type, DvarLimits domain);
+extern void Dvar_PrintDomain(unsigned char type, DvarLimits domain);
 extern void Dvar_SetFloatFromSource(const dvar_t *dvar, float value, DvarSetSource source);
 extern void Dvar_SetIntFromSource(const dvar_t *dvar, int value, DvarSetSource source);
-extern void Dvar_SetBoolFromSource(const dvar_t *dvar, int value, DvarSetSource source);
-extern const dvar_t *Dvar_RegisterBool(const char *name, Bool value, int flags);
-extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
-extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
+extern void Dvar_SetBoolFromSource(const dvar_t *dvar, unsigned char value, DvarSetSource source);
+extern const dvar_t *Dvar_RegisterBool(const char *name, Bool value, unsigned short flags);
+extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned short flags);
+extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, unsigned short flags);
 
 static char info1[1024];
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
@@ -58,7 +58,7 @@ static char info2[8193];
 static char info2[8192];
 #endif
 
-void Dvar_ForEach(void (*callback)());
+void Dvar_ForEach(void (*callback)(const char *));
 static void Dvar_GetCombinedString(void);
 qboolean Dvar_Command(void);
 static Bool Dvar_ToggleInternal(void);
@@ -83,14 +83,14 @@ char *Dvar_InfoString(int bit);
 char *Dvar_InfoString_Big(int bit);
 void Dvar_AddCommands(void);
 
-void Dvar_ForEach(void (*callback)())
+void Dvar_ForEach(void (*callback)(const char *))
 {
     dvar_t *dvar;
     dvar = (dvar_t *)(sortedDvars);
     if (!dvar)
         return;
     do {
-        ((void (*)(const char *))callback)(dvar->name);
+        callback(dvar->name);
         dvar = *(dvar_t **)&dvar->next;
     } while (dvar);
 }

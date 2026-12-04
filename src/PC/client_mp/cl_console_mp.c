@@ -2,6 +2,9 @@
 #include <stdlib.h>
 #endif
 #include "common_types.h"
+#if defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
+#include "PC/qcommon/cod2x.h"
+#endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_features.h"
@@ -88,7 +91,7 @@ extern qboolean Language_IsAsian(void);
 extern unsigned int SEH_ReadCharFromString(const char **text, qboolean *trailingPunctuation);
 #endif
 extern const char *getBuildNumber(void);
-extern int Sys_IsMainThread(void);
+extern Bool Sys_IsMainThread(void);
 extern int Sys_Milliseconds(void);
 extern void Com_StripExtension(const char *in, char *out);
 #ifndef _WIN32
@@ -2160,7 +2163,7 @@ static void ConDrawInput_DetailedDvarMatch(const char *str)
         ConDrawInput_NextLine();
     }
 
-    if (Cmd_Argc() == 2)
+    if (dvar->type == 6 && Cmd_Argc() == 2)
         ConDrawInput_AutoCompleteArg(dvar->domain.enumeration.strings, dvar->domain.enumeration.stringCount);
 #endif
 }
@@ -2282,7 +2285,7 @@ static BM_NOINLINE void Con_DrawInput(void)
     if (!Sys_IsMainThread())
         return;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
     prompt = va("%s: %s> ", "CoD2x MP", COD2X_RELEASE);
 #else
     prompt = va("%s: %s> ", "CoD2 MP", COD2_VERSION_SHORT);
