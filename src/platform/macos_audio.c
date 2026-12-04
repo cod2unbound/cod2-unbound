@@ -8,6 +8,10 @@
 /* Windows has the same mixer. SDL plays it and reads WAV; minimp3 reads MP3. */
 #ifdef __EMSCRIPTEN__
 #include <SDL2/SDL.h>
+#ifdef __EMSCRIPTEN_PTHREADS__
+#include <emscripten/proxying.h>
+#include <emscripten/threading.h>
+#endif
 #else
 #include <SDL.h>
 #endif
@@ -847,8 +851,34 @@ int AIL_startup(int flags)
     return 1;
 }
 
+#ifdef __EMSCRIPTEN_PTHREADS__
+typedef struct {
+    int frequency, bits, channels, flags;
+    void *result;
+} WebAudioOpenRequest;
+
+static void OpenWebAudioOnPage(void *data)
+{
+    WebAudioOpenRequest *request = data;
+    request->result = AIL_open_digital_driver(request->frequency, request->bits, request->channels, request->flags);
+}
+#endif
+
 void *AIL_open_digital_driver(int frequency, int bits, int channels, int flags)
 {
+#ifdef __EMSCRIPTEN_PTHREADS__
+    /* SDL creates its AudioContext on the page and reads its sample rate on
+     * the calling thread. Run device creation on that same page thread. */
+    if (!emscripten_is_main_runtime_thread()) {
+        WebAudioOpenRequest request = { frequency, bits, channels, flags, NULL };
+        em_proxying_queue *queue = em_proxying_queue_create();
+        if (!queue || !emscripten_proxy_sync(queue, emscripten_main_runtime_thread_id(), OpenWebAudioOnPage, &request))
+            snprintf(last_error, sizeof(last_error), "Could not dispatch Web Audio initialization");
+        if (queue)
+            em_proxying_queue_destroy(queue);
+        return request.result;
+    }
+#endif
     (void)flags;
     if (frequency < 1000 || frequency > 384000 || (bits != 8 && bits != 16 && bits != 32) || channels < 1 || channels > 2) {
         AudioError("Invalid digital driver format", kAudio_ParamError);
