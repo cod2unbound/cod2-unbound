@@ -65,11 +65,11 @@ int main(void)
             return 1;
     }
     /* Only the +Z faces contain light. Independent channels exercise both samplers. */
-    unsigned cubes[2];
-    glGenTextures(2, cubes);
+    struct WebModelLightingTextures lighting = {0};
+    glGenTextures(2, lighting.weight_cubes);
     for (int i = 0; i < 2; ++i) {
         glActiveTexture(GL_TEXTURE10 + i);
-        glBindTexture(GL_TEXTURE_CUBE_MAP, cubes[i]);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, lighting.weight_cubes[i]);
         for (int face = 0; face < 6; ++face) {
             GLubyte weight[4] = {0};
             if (face == GL_TEXTURE_CUBE_MAP_POSITIVE_Z - GL_TEXTURE_CUBE_MAP_POSITIVE_X)
@@ -84,13 +84,42 @@ int main(void)
     colors[13] = 1;  /* green, second cube, green channel */
     unsigned no_maps[8] = {0};
     webgl2_set_world_material(no_maps, zero, sun, white, 1, zero, zero);
-    webgl2_set_model_probe(colors, 0, 0, identity, normals, sizeof(normals[0]), NULL, NULL, cubes);
+    webgl2_set_model_probe(colors, 0, 0, identity, normals, sizeof(normals[0]), NULL, NULL, &lighting);
     webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
     GLubyte lit[4];
     glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lit);
     printf("cube weights: %u %u %u\n", lit[0], lit[1], lit[2]);
     if (glGetError() != GL_NO_ERROR || lit[0] != 64 || lit[1] != 192 || lit[2] != 0)
         return 1;
+    /* Two probes share an atlas. +Z rotates towards the upper corner on all three axes. */
+    GLubyte atlas[2][2][4][4] = {0};
+    for (int z = 0; z < 2; ++z) {
+        for (int y = 0; y < 2; ++y) {
+            for (int x = 2; x < 4; ++x) {
+                int extra = (z && y && x == 3) ? 64 : 0;
+                for (int c = 0; c < 4; ++c)
+                    atlas[z][y][x][c] = (c == 3 ? 32 : 16 * (1 + c)) + extra;
+            }
+        }
+    }
+    struct WebModelLightingTextures rigid = {.base = {0.75f, 0.5f, 0.5f},
+                                              .scale = {0.125f, 0.25f, 0.25f}};
+    glGenTextures(1, &rigid.volume);
+    glActiveTexture(GL_TEXTURE12);
+    glBindTexture(GL_TEXTURE_3D, rigid.volume);
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 4, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, atlas);
+    glActiveTexture(GL_TEXTURE0);
+    const float overhead[] = {0, 0, 1};
+    webgl2_set_world_material(no_maps, zero, overhead, white, 1, zero, zero);
+    for (int ambient = 0; ambient < 2; ++ambient) {
+        webgl2_set_model_probe(zero, 0, ambient, identity, normals, sizeof(normals[0]), NULL, NULL, &rigid);
+        webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+        glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lit);
+        printf("volume ambient=%d: %u %u %u\n", ambient, lit[0], lit[1], lit[2]);
+        int red = ambient ? 64 : 176;
+        if (glGetError() != GL_NO_ERROR || lit[0] != red || lit[1] != red + 16 || lit[2] != red + 32)
+            return 1;
+    }
     puts("PASS model tangent frame");
     return 0;
 }

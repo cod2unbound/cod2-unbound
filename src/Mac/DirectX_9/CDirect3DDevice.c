@@ -3350,7 +3350,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             const GfxVertex *modelVertices = colors && stride == sizeof(GfxVertex) &&
                 normalOffset == offsetof(GfxVertex, normal) ? (const GfxVertex *)vertBase : NULL;
             int ambientProbe = 0;
-            unsigned weightCubes[2] = {0, 0};
+            struct WebModelLightingTextures lighting = {0};
             if (colors && batch->material && batch->material->techniqueSet) {
                 const MaterialTechnique *tech = batch->material->techniqueSet->techniques[batch->techType];
                 const MaterialShader *shader = tech && tech->passCount ? tech->passArray.dx9[0].vertexShader : NULL;
@@ -3363,13 +3363,19 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                     !strncmp(pixel->name, "lprobe_", 7) && strncmp(pixel->name, "lprobe_sm", 9)) {
                     extern r_global_permanent_t rgp;
                     for (int i = 0; i < 2; ++i)
-                        weightCubes[i] = CDirect3DDevice_GetImageGLId(rgp.lightGridWeightsImage[i]);
+                        lighting.weight_cubes[i] = CDirect3DDevice_GetImageGLId(rgp.lightGridWeightsImage[i]);
+                } else if (pixel && pixel->name && !strncmp(pixel->name, "lprobe_sm", 9) &&
+                           (pixel->name[9] == '_' || pixel->name[9] == '.') &&
+                           backEndState->currentEntity && backEndState->currentEntity->reType == 2) {
+                    lighting.volume = CDirect3DDevice_GetImageGLId(s_world.smodelLightingImage);
+                    memcpy(lighting.base, backEndState->currentEntity->lighting.baseCoords, sizeof(lighting.base));
+                    memcpy(lighting.scale, s_world.smodelLightingLookupScale, sizeof(lighting.scale));
                 }
             }
             webgl2_set_model_probe(colors, visibility, ambientProbe, webWorldMatrix,
                                    colors ? vertBase + normalOffset : NULL, stride,
                                    modelVertices ? modelVertices->tangent : NULL,
-                                   modelVertices ? modelVertices->binormal : NULL, weightCubes);
+                                   modelVertices ? modelVertices->binormal : NULL, &lighting);
             enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
             int fogged = !is2D && (!dev->alphaBlendEnable ||
                 (dev->srcBlend == D3DBLEND_ONE && dev->destBlend == D3DBLEND_ONE) ||

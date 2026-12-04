@@ -3,6 +3,7 @@
 #include <GLES3/gl3.h>
 #include <emscripten.h>
 #include "arb_program.h"
+#include "webgl2_compat.h"
 #include "s3tc_decode.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -218,6 +219,7 @@ static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
     GLint directional, fog, fog_color, view, multiply;
+    GLint volume_probe, volume_base, volume_scale;
     GLint cube_probe, probe, ambient_probe, model_frame, probe_colors, probe_matrix, probe_visibility;
     GLint maps, detail_scale, sun, sun_color;
     GLint texture_matrix, stage_scale, view_origin;
@@ -232,7 +234,8 @@ static struct {
 
 static struct {
     const unsigned char *normals, *tangents, *binormals;
-    unsigned stride, weight_cubes[2];
+    unsigned stride;
+    struct WebModelLightingTextures lighting;
     float colors[24], visibility, matrix[16], ambient[4];
 } model_probe;
 
@@ -245,7 +248,7 @@ void webgl2_set_multiply_pass(int mode)
 
 void webgl2_set_model_probe(const float *colors, float visibility, int ambient, const float *matrix,
                             const void *normals, unsigned stride, const void *tangents, const void *binormals,
-                            const unsigned weight_cubes[2])
+                            const struct WebModelLightingTextures *lighting)
 {
     model_probe.normals = colors ? normals : NULL;
     model_probe.tangents = tangents;
@@ -261,8 +264,7 @@ void webgl2_set_model_probe(const float *colors, float visibility, int ambient, 
             model_probe.ambient[c] = sum * 0.125f;
         }
     }
-    model_probe.weight_cubes[0] = weight_cubes ? weight_cubes[0] : 0;
-    model_probe.weight_cubes[1] = weight_cubes ? weight_cubes[1] : 0;
+    model_probe.lighting = lighting ? *lighting : (struct WebModelLightingTextures){0};
     model_probe.stride = stride;
     model_probe.visibility = visibility;
     memcpy(model_probe.colors, colors, sizeof(model_probe.colors));
@@ -345,6 +347,7 @@ static CompatProgram *ensure_program(int sky)
     static const char *vs =
         "#version 300 es\n"
         "layout(location=0) in vec3 a_pos;\n"
+        "uniform bool u_volume_probe; uniform highp sampler3D u_volume; uniform highp vec3 u_volume_base;\n"
         "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; uniform vec4 u_ambient_probe, u_sun_color; out vec3 v_probe_normal;\n"
         "layout(location=5) in vec3 a_tangent; layout(location=6) in vec3 a_binormal;\n"
         "uniform bool u_model_frame; out vec3 v_tangent, v_binormal;\n"
@@ -373,8 +376,10 @@ static CompatProgram *ensure_program(int sky)
         "    v_binormal = mat3(u_probe_matrix)*a_binormal;\n"
         "  }\n"
         "  v_color = a_color;\n"
-        "  if (u_probe && u_ambient_probe.a >= 0.0)\n"
-        "    v_color.rgb = a_color.rgb*u_ambient_probe.rgb + clamp(a_color.rgb*u_sun_color.rgb,0.0,1.0)*u_ambient_probe.a;\n"
+        "  if (u_probe && u_ambient_probe.a >= 0.0) {\n"
+        "    vec4 lighting=u_volume_probe ? textureLod(u_volume,u_volume_base,0.0) : u_ambient_probe;\n"
+        "    v_color.rgb = a_color.rgb*lighting.rgb + clamp(a_color.rgb*u_sun_color.rgb,0.0,1.0)*lighting.a;\n"
+        "  }\n"
         "  v_tex0 = (u_tex_matrix[0]*vec4(a_tex0,0.0,1.0)).xy;\n"
         "  v_tex1 = (u_tex_matrix[1]*vec4(a_tex1,0.0,1.0)).xy;\n"
         "}\n";
@@ -386,6 +391,7 @@ static CompatProgram *ensure_program(int sky)
         "in highp vec3 v_half_angle; uniform vec3 u_sun; uniform vec4 u_sun_color;\n"
         "uniform bvec3 u_maps;\n"
         "uniform bool u_model_frame; in vec3 v_tangent, v_binormal;\n"
+        "uniform bool u_volume_probe; uniform highp sampler3D u_volume; uniform highp vec3 u_volume_base, u_volume_scale;\n"
         "uniform bool u_cube_probe; uniform samplerCube u_weight0, u_weight1;\n"
         "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_ambient_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
         "uniform int u_multiply;\n"
@@ -452,19 +458,26 @@ static CompatProgram *ensure_program(int sky)
         "      vec2 slope=2.0*uv-1.0;\n"
         "      n=u_model_frame ? normalize(v_probe_normal+slope.x*v_tangent+slope.y*v_binormal) : surfaceNormal(n,uv);\n"
         "    }\n"
-        "    vec4 lo, hi;\n"
-        "    if (u_cube_probe) { lo=texture(u_weight0,n); hi=texture(u_weight1,n); } else {\n"
-        "      vec3 d=mat3(0.81649658,-0.40824829,-0.40824829,0.0,0.70710678,-0.70710678,0.57735027,0.57735027,0.57735027)*n;\n"
-        "      vec3 q=smoothstep(vec3(0),vec3(1),0.5+0.5*d/max(max(abs(d.x),abs(d.y)),max(abs(d.z),1e-8)));\n"
-        "      vec4 xy=vec4((1.0-q.x)*(1.0-q.y),q.x*(1.0-q.y),(1.0-q.x)*q.y,q.x*q.y);\n"
-        "      lo=xy*(1.0-q.z); hi=xy*q.z;\n"
+        "    vec3 d=mat3(0.81649658,-0.40824829,-0.40824829,0.0,0.70710678,-0.70710678,0.57735027,0.57735027,0.57735027)*n;\n"
+        "    float visibility=u_probe_visibility; vec3 indirect;\n"
+        "    if (u_volume_probe) {\n"
+        "      float major=max(max(abs(d.x),abs(d.y)),max(abs(d.z),1e-8));\n"
+        "      vec4 lighting=texture(u_volume,u_volume_base+u_volume_scale*d/major);\n"
+        "      indirect=lighting.rgb; visibility=lighting.a;\n"
+        "    } else {\n"
+        "      vec4 lo, hi;\n"
+        "      if (u_cube_probe) { lo=texture(u_weight0,n); hi=texture(u_weight1,n); } else {\n"
+        "        vec3 q=smoothstep(vec3(0),vec3(1),0.5+0.5*d/max(max(abs(d.x),abs(d.y)),max(abs(d.z),1e-8)));\n"
+        "        vec4 xy=vec4((1.0-q.x)*(1.0-q.y),q.x*(1.0-q.y),(1.0-q.x)*q.y,q.x*q.y);\n"
+        "        lo=xy*(1.0-q.z); hi=xy*q.z;\n"
+        "      }\n"
+        "      indirect=vec3(dot(lo,u_probe_colors[0])+dot(hi,u_probe_colors[1]),dot(lo,u_probe_colors[2])+dot(hi,u_probe_colors[3]),dot(lo,u_probe_colors[4])+dot(hi,u_probe_colors[5]));\n"
         "    }\n"
-        "    vec3 indirect=vec3(dot(lo,u_probe_colors[0])+dot(hi,u_probe_colors[1]),dot(lo,u_probe_colors[2])+dot(hi,u_probe_colors[3]),dot(lo,u_probe_colors[4])+dot(hi,u_probe_colors[5]));\n"
-        "    c.rgb *= indirect + u_sun_color.rgb*u_probe_visibility*max(dot(n,u_sun),0.0);\n"
+        "    c.rgb *= indirect + u_sun_color.rgb*visibility*max(dot(n,u_sun),0.0);\n"
         "    if (u_maps.y) {\n"
         "      vec4 mask=texture(u_specular,v_tex0); vec3 H=normalize(v_half_angle);\n"
         "      float gloss=texture(u_gloss,clamp(vec2(mask.a,dot(n,H)),0.0,1.0)).r;\n"
-        "      c.rgb += mix(0.3,1.0,u_probe_visibility)*u_sun_color.rgb*mask.rgb*gloss*u_sun_color.a;\n"
+        "      c.rgb += mix(0.3,1.0,visibility)*u_sun_color.rgb*mask.rgb*gloss*u_sun_color.a;\n"
         "    }\n"
         "  }\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
@@ -511,6 +524,9 @@ static CompatProgram *ensure_program(int sky)
     program->fog = glGetUniformLocation(program->name, "u_fog");
     program->fog_color = glGetUniformLocation(program->name, "u_fog_color");
     program->ambient_probe = glGetUniformLocation(program->name, "u_ambient_probe");
+    program->volume_probe = glGetUniformLocation(program->name, "u_volume_probe");
+    program->volume_base = glGetUniformLocation(program->name, "u_volume_base");
+    program->volume_scale = glGetUniformLocation(program->name, "u_volume_scale");
     program->cube_probe = glGetUniformLocation(program->name, "u_cube_probe");
     program->probe = glGetUniformLocation(program->name, "u_probe");
     program->model_frame = glGetUniformLocation(program->name, "u_model_frame");
@@ -544,6 +560,7 @@ static CompatProgram *ensure_program(int sky)
         glSamplerParameteri(gl2.lookup_sampler, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
         glBindSampler(10, gl2.lookup_sampler);
         glBindSampler(11, gl2.lookup_sampler);
+        glBindSampler(12, gl2.lookup_sampler);
         glBindSampler(8, gl2.lookup_sampler);
         glBindSampler(9, gl2.lookup_sampler);
         glGenVertexArrays(3, gl2.vao);
@@ -577,6 +594,7 @@ static CompatProgram *ensure_program(int sky)
     glUniform1i(glGetUniformLocation(program->name, "u_tex1"), 1);
     glUniform1i(glGetUniformLocation(program->name, "u_normal"), 2);
     glUniform1i(glGetUniformLocation(program->name, "u_specular"), 3);
+    glUniform1i(glGetUniformLocation(program->name, "u_volume"), 12);
     glUniform1i(glGetUniformLocation(program->name, "u_weight0"), 10);
     glUniform1i(glGetUniformLocation(program->name, "u_weight1"), 11);
     glUniform1i(glGetUniformLocation(program->name, "u_detail"), 4);
@@ -695,12 +713,21 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         glUniform3fv(program->fog_color, 1, world_material.fog_color);
         glUniform1i(program->model_frame, model_frame);
         glUniform1i(program->probe, model_probe.normals != NULL);
-        int cube_probe = model_probe.normals && model_probe.weight_cubes[0] && model_probe.weight_cubes[1];
+        int volume_probe = model_probe.normals && model_probe.lighting.volume;
+        glUniform1i(program->volume_probe, volume_probe);
+        if (volume_probe) {
+            glActiveTexture(GL_TEXTURE12);
+            glBindTexture(GL_TEXTURE_3D, model_probe.lighting.volume);
+            glActiveTexture(GL_TEXTURE0);
+            glUniform3fv(program->volume_base, 1, model_probe.lighting.base);
+            glUniform3fv(program->volume_scale, 1, model_probe.lighting.scale);
+        }
+        int cube_probe = model_probe.normals && model_probe.lighting.weight_cubes[0] && model_probe.lighting.weight_cubes[1];
         glUniform1i(program->cube_probe, cube_probe);
         if (cube_probe) {
             for (int i = 0; i < 2; ++i) {
                 glActiveTexture(GL_TEXTURE10 + i);
-                glBindTexture(GL_TEXTURE_CUBE_MAP, model_probe.weight_cubes[i]);
+                glBindTexture(GL_TEXTURE_CUBE_MAP, model_probe.lighting.weight_cubes[i]);
             }
             glActiveTexture(GL_TEXTURE0);
         }

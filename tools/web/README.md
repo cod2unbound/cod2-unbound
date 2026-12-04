@@ -89,6 +89,18 @@ Emscripten environment and filesystem used to configure the builds:
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
 ```
 
+To check DX9 model lighting without game data, build the WebGL pixel test
+and serve its output directory over HTTP. Open `model.html` in the browser.
+The final checks read RGB (64, 192, 0) from two lighting cubes,
+(176, 192, 208) from a directional volume lookup, and (64, 80, 96) from
+the center of the same volume probe.
+
+```sh
+mkdir -p build/web/model-check
+emcc -O2 -flto -Isrc/web tests/rendering/browser_model_frame.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
+```
+
 To check 3D texture uploads without game assets, build the WebGL2 readback
 test with the active Emscripten SDK. Serve the resulting directory over HTTP
 and open `volume.html`. The test reads two slices and a mip level from seven
