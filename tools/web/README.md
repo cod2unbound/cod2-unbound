@@ -81,6 +81,14 @@ emcmake cmake -S . -B build/web/cod2x-release -DCMAKE_BUILD_TYPE=Release -DCOD2_
 cmake --build build/web/cod2x-release --parallel
 ```
 
+Configure both builds with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` to check the
+compiled menu input and edition-specific chat paths. Run the check in the same
+Emscripten environment and filesystem used to configure the builds:
+
+```sh
+python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
+```
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).
