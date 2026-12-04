@@ -3530,14 +3530,27 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         extern void glDrawElements(unsigned int, int, unsigned int, const void *);
 #ifdef __EMSCRIPTEN__
         extern const dvar_t *r_rendererInUse;
-        if (!r_rendererInUse || r_rendererInUse->current.integer != 2)
-            glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
+        extern void *imp_tess;
+        extern int Web_UsesCachedAmbientLighting(const Material *);
+        int ambient = 0;
+        if (!r_rendererInUse || r_rendererInUse->current.integer != 2) {
+            const materialCommands_t *batch = (const materialCommands_t *)imp_tess;
+            ambient = (void *)dev->streams[0] == (void *)dx.smodelCacheVb &&
+                      batch->techType >= TECHNIQUE_LIGHTPROBE_SMODEL_CACHED &&
+                      batch->techType <= TECHNIQUE_LIGHTPROBE_SMODEL_CACHED_FOG_EXP &&
+                      Web_UsesCachedAmbientLighting(batch->material);
+            glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, ambient ? 2 : 1);
+        }
 #endif
         indexCount = primCount * 3;
 
         glDrawElements(0x0004 , indexCount,
                        0x1403 ,
                        ibData + startIndex * 2);
+#ifdef __EMSCRIPTEN__
+        if (ambient)
+            glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
+#endif
     }
 
     glDisableClientState(0x8074);

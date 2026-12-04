@@ -713,12 +713,37 @@ extern int XSurfaceGetBoneOffset(const XSurface *surf);
 extern float floorf(float x);
 
 #ifdef __EMSCRIPTEN__
+/* The ambient cached-model shader samples the probe center without a normal. */
+int Web_UsesCachedAmbientLighting(const Material *material)
+{
+    if (!material || !material->techniqueSet)
+        return 0;
+    const MaterialTechnique *tech = material->techniqueSet->techniques[TECHNIQUE_LIGHTPROBE_SMODEL_CACHED];
+    if (!tech || !tech->passCount)
+        return 0;
+    const MaterialShader *shader = tech->passArray.dx9[0].vertexShader;
+    static const char family[] = "lprobe_smc_amb";
+    return shader && shader->name && !strncmp(shader->name, family, sizeof(family) - 1);
+}
+
 /* Sample the model's 2x2x2 DX9 light probe at its world-space normal.
  * The retail lightprobe_sm shader rotates into probe space and projects onto
  * the cube. Each color channel contains the same eight trilinear corners. */
 static void Web_LightCachedVertex(const GfxWorld *world, int model, const float normal[3],
-                                  const byte source[4], byte argb[4])
+                                  const byte source[4], byte argb[4], const float *ambientLight)
 {
+    if (ambientLight) {
+        argb[0] = source[3];
+        for (int c = 0; c < 3; ++c) {
+            /* The primary and secondary shader colors each contribute up to one.
+             * Pack their sum at half scale and restore it after sampling the texture. */
+            float primary = source[2 - c] * ambientLight[c];
+            float secondary = fminf(255.0f, source[2 - c] * world->sunLight.color[c]);
+            float value = 0.5f * (primary + secondary * ambientLight[3]);
+            argb[3 - c] = (byte)fminf(255, fmaxf(0, value + 0.5f));
+        }
+        return;
+    }
     extern const float lightGridLookupMatrix[4][4];
     float coord[3];
     for (int axis = 0; axis < 3; ++axis)
@@ -888,6 +913,17 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
         if (vertCount > 0) {
             byte *src = pSrc;
             byte *dst = pSrc;
+#if defined(__EMSCRIPTEN__)
+            float ambientLight[4] = {0};
+            int ambient = Web_UsesCachedAmbientLighting(skinCmd->material);
+            if (ambient) {
+                const vec4_t *probe = rgp.world->smodelLightingColorTable[smodelIndex];
+                for (int c = 0; c < 3; ++c)
+                    for (int corner = 0; corner < 8; ++corner)
+                        ambientLight[c] += 0.125f * probe[2 * c + corner / 4][corner % 4];
+                ambientLight[3] = rgp.world->smodelLightingSunVisTable[smodelIndex];
+            }
+#endif
 
             for (i = 0; i < vertCount; i++) {
                 float *srcPos = (float *)(skinVerts + i * 0x40 + 0x30);
@@ -910,7 +946,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
                     byte *dstColor = dst + i * 0x40 + 0x18;
 #if defined(__EMSCRIPTEN__)
                     Web_LightCachedVertex(rgp.world, smodelIndex, (const float *)(dst + i * 0x40 + 0xc),
-                                          srcColor, dstColor);
+                                          srcColor, dstColor, ambient ? ambientLight : NULL);
 #elif COD2_WIN32_D3D9
                     /* Model colours are blue first, which is what Direct3D reads. */
                     memcpy(dstColor, srcColor, 4);
