@@ -1504,8 +1504,8 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             extern const dvar_t *r_aaSamples;
             extern void webgl2_set_samples(int, int, int);
             webgl2_set_samples(r_aaSamples->current.integer, width, height);
-            dx.maxAnisotropy = MAIN_THREAD_EM_ASM_INT({
-                const gl = Module.canvas.getContext('webgl2');
+            dx.maxAnisotropy = EM_ASM_INT({
+                const gl = GLctx;
                 const ext = gl.getExtension('EXT_texture_filter_anisotropic');
                 return ext ? gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
             });
