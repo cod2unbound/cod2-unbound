@@ -56,8 +56,7 @@ The existing bundled settings and commands catalogue is embedded directly from
 game’s own menu. **Find a Server** opens Servers. Use **Join** for a particular
 server, or **Rejoin Last Server** (**Ctrl+Shift+Enter**) to join the most recent
 address. In Jump to, Enter joins the selected server result or opens the selected
-action. Developer startup arguments belong after `--` on the launcher command
-line and are passed to the game when you choose Launch.
+action.
 
 ## Swift reference fixtures
 

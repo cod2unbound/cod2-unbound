@@ -57,7 +57,7 @@ Coverage is 117 rows, with 49 ported, 0 planned, 4 partly ported, 48 UI and 16 A
 | ConfigsHomeView.swift | UI | Loadout and Player Setups entry actions |
 | ConfigsView.swift | UI | Studio container and navigation |
 | Core.swift · names and server packets | Ported | `QuakeColors`, `WireParser`, `GameServer`, `ServerPlayer` |
-| Core.swift · connect link and engine arguments | Ported | `LauncherArguments` splits explicit engine arguments after `--`. `GameLaunchPlan` and `WindowsLaunchPlan` build menu starts and explicit joins for both editions, with `LaunchLink`, `ConfigStudioLaunch` and `ConfigConnectionLaunch` supplying connection context only to Join. |
+| Core.swift · connect link and engine arguments | Ported | `GameLaunchPlan` and `WindowsLaunchPlan` build menu starts and explicit joins for both editions, with `LaunchLink`, `ConfigStudioLaunch` and `ConfigConnectionLaunch` supplying connection context only to Join. |
 | Core.swift · demo aliasing | Ported | `MediaName` and `MediaLibrary.PrepareDemoAsync` normalize playback names and use compare-or-publish for collisions. Windows also refuses reserved device components and alternate streams. |
 | Core.swift · edition, discovery and renderer | Ported | `GameEdition`, `GameCapabilities`, `IGameDiscovery`, `GameBinary`, `WindowsRenderMode` |
 | Core.swift · Mac bundles and Metal | Apple-only | Installer inventory supplies Windows edition/role paths. Native Windows Direct3D 9 or DirectX 7 selection |
@@ -147,7 +147,7 @@ Coverage is 117 rows, with 49 ported, 0 planned, 4 partly ported, 48 UI and 16 A
 | Model.swift | Verified client identities, setup state, launch request, Studio reservation and recent crash files | Running/attached result, quit state, last exit outcome and report path | Launch, attach, return to game, connect to running client, quit or reconcile |
 | ModelLibrary.swift | Private media listings, recent joins, match stream and update dispatches | Sortable media rows, dates, map hint, replay alias, match and news facts | Reload, select, play recording, ask native adapter to rename/recycle/reveal and restore |
 | ModelServers.swift | Master/status query adapter, cache, favorites and recents, filters, selected endpoint and password | Display rows, refresh counts, admission or edition prompt, saved join choices | Refresh, stop, favorite, forget, enter password, confirm or cancel edition and join |
-| Model.swift · Launch and Rejoin | Engine settings, forwarded options, recent addresses | Menu launch plan or explicit server-join request | Launch, Join, Rejoin Last Server |
+| Model.swift · Launch and Rejoin | Engine settings, recent addresses | Menu launch plan or explicit server-join request | Launch, Join, Rejoin Last Server |
 | ModelSettings.swift | Stored and working settings, configured release source, clock, live engine and hosting state | Save/reset result, available release, notes, failure stage or install refusal | Edit, reset, flush, check, install, cancel, retry |
 | ModelSetup.swift | Discovered or selected normalized game root, stored key presence, secure key entry, privacy service availability, personalization commit | Current step, archive survey and data problem, key state and stored suffix, cancel eligibility | Choose root, continue, replace/keep/skip key, save or skip personalization, answer consent, go back, cancel, finish |
 | ModelShell.swift | Running game and hosted-server flags, sequential confirmation answers | Game or server prompt, pending shutdown, or exit | Quit Launcher Only, Quit Both, stop hosted servers, cancel quit |
@@ -177,6 +177,8 @@ Jump to exposes the Windows equivalents of the File and Server menu commands.
 The taskbar menu lists **Rejoin Last Server** when there is history, since a
 Windows taskbar task has no disabled state. Setup uses the native single-file
 and folder pickers from the same **My own config** choice.
+
+Windows rejects game arguments on the launcher command line so extra arguments from a link or file activation cannot reach the game.
 
 `ConfigCatalog.json`, `ConfigRulesets.json` and `ConfigOptimizer.json` are shared
 embedded resources. The existing `server joined` event covers explicit server
