@@ -3,6 +3,8 @@
 
 #ifdef __EMSCRIPTEN__
 
+void webgl2_upload_surface(unsigned int target, int level, int internalFormat, int width, int height,
+                           int depth, unsigned int format, unsigned int type, const void *pixels, int allocate);
 void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels);
 void webgl2_set_model_probe(const float *colors, float visibility, int ambient, const float *matrix,
                             const void *normals, unsigned stride, const void *tangents, const void *binormals);

@@ -6,44 +6,6 @@
 #include "imports.h"
 #include <stdlib.h>
 #include <string.h>
-#ifdef __EMSCRIPTEN__
-/* WebGL2 accepts RGBA bytes for these D3D9 surfaces. The CPU backing
- * remains in its original BGRA layout for subsequent LockRect calls. */
-static void WebUploadSurface(unsigned int target, int level, int internalFormat,
-                             int width, int height, unsigned int format,
-                             unsigned int type, const void *pixels, int allocate)
-{
-    unsigned char *converted = NULL;
-    if (format == 0x80e1 && (type == 0x1401 || type == 0x8367)) {
-        if (width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / 4 / (size_t)height)
-            return;
-        size_t size = (size_t)width * height * 4;
-        if (pixels) {
-            converted = malloc(size);
-            if (!converted) return;
-            const unsigned char *source = pixels;
-            for (size_t i = 0; i < size; i += 4) {
-                converted[i] = source[i + 2];
-                converted[i + 1] = source[i + 1];
-                converted[i + 2] = source[i];
-                converted[i + 3] = source[i + 3];
-            }
-        }
-        pixels = converted;
-        format = 0x1908;
-        type = 0x1401;
-    }
-    if (format == 0x1909) { /* D3DFMT_L8: single-channel lookup/visibility */
-        internalFormat = 0x8229; /* GL_R8 */
-        format = 0x1903; /* GL_RED */
-    }
-    if (allocate)
-        glTexImage2D(target, level, internalFormat, width, height, 0, format, type, pixels);
-    else
-        glTexSubImage2D(target, level, 0, 0, width, height, format, type, pixels);
-    free(converted);
-}
-#endif
 
 #if defined(COD2_X64)
 #include "lp64_gl_state.h"
@@ -588,7 +550,7 @@ void CDirect3DSurface_CreateOpenGLSurfaceObject(const CDirect3DSurface *_this)
             FRAME_ACTIVITY_BEGIN(activityStart);
 #endif
 #ifdef __EMSCRIPTEN__
-        WebUploadSurface(target, surface->level, surface->openGLInternalFormat, w, h,
+        webgl2_upload_surface(target, surface->level, surface->openGLInternalFormat, w, h, 1,
                          surface->openGLFormat, surface->openGLElementType, surface->surfaceMemory, 1);
 #else
         glTexImage2D(target, surface->level,
@@ -660,7 +622,7 @@ void CDirect3DSurface_UpdateOpenGLSurfaceObject(const CDirect3DSurface *_this, i
                                   w, h, surface->openGLInternalFormat, dataSize, surface->surfaceMemory);
     } else {
 #ifdef __EMSCRIPTEN__
-        WebUploadSurface(target, surface->level, 0, w, h,
+        webgl2_upload_surface(target, surface->level, 0, w, h, 1,
                          surface->openGLFormat, surface->openGLElementType, surface->surfaceMemory, 0);
 #else
         glTexSubImage2D(target, surface->level, 0, 0,

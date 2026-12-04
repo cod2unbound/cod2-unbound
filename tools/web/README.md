@@ -89,6 +89,21 @@ Emscripten environment and filesystem used to configure the builds:
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
 ```
 
+To check 3D texture uploads without game assets, build the WebGL2 readback
+test with the active Emscripten SDK. Serve the resulting directory over HTTP
+and open `volume.html`. The test reads two slices and a mip level from seven
+D3D texture formats. The page title reports whether every format passed.
+
+```sh
+mkdir -p build/web/volume-check
+emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -I. \
+  -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
+  tests/browser/volume_upload.c src/Mac/DirectX_9/CDirect3DVolumeTexture.c \
+  src/Mac/DirectX_9/CDirect3DDevice.c src/Mac/DirectX_9/MacOpenGLUtils.c \
+  src/PC/gfx_d3d/r_image_load_common.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/volume-check/volume.html
+```
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).

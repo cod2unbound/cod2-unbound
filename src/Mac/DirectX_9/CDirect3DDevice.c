@@ -30,8 +30,11 @@ typedef void (*fnptr_t)(void);
 extern fnptr_t vtbl_CDirect3DDevice[];
 extern void *vtbl_CDirect3DTexture[];
 extern void *vtbl_CDirect3DCubeTexture[];
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 extern void *vtbl_CDirect3DVolumeTexture[];
+#endif
+#if defined(__EMSCRIPTEN__) && !defined(GL_TEXTURE_3D)
+#define GL_TEXTURE_3D 0x806f
 #endif
 extern void R_CapturePendingScreenshotBeforePresent(void);
 
@@ -1175,7 +1178,7 @@ static int CDirect3DDevice_IsRealTexture(IDirect3DBaseTexture9 *texture)
     if (!texture || (uintptr_t)texture < 0x10000u)
         return 0;
     vt = *(void ***)texture;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     if (vt == vtbl_CDirect3DVolumeTexture) return 1;
 #endif
     return vt == (void **)vtbl_CDirect3DTexture || vt == (void **)vtbl_CDirect3DCubeTexture;
@@ -1185,6 +1188,11 @@ static unsigned int CDirect3DDevice_GetTextureGLId(IDirect3DBaseTexture9 *textur
 {
     if (!CDirect3DDevice_IsRealTexture(texture))
         return 0;
+#ifdef __EMSCRIPTEN__
+    extern GLuint CDirect3DVolumeTexture_GetGLName(const void *texture);
+    if (*(void ***)texture == vtbl_CDirect3DVolumeTexture)
+        return CDirect3DVolumeTexture_GetGLName(texture);
+#endif
     /* CDirect3DTexture.texIDStorage: 3 ptrs (2 vtbl + mpTexID) + 16 int fields(64B) +
        2 ptrs (surfaces,pixelData) => 5*sizeof(void*)+64. x86=0x54, x64=0x68.
        CDirect3DCubeTexture has the same layout up to this field. */
@@ -1208,7 +1216,7 @@ static GLenum CDirect3DDevice_GetTextureTarget(IDirect3DBaseTexture9 *texture)
 {
     if (!CDirect3DDevice_IsRealTexture(texture))
         return 0x0DE1;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     if (*(void ***)texture == vtbl_CDirect3DVolumeTexture)
         return GL_TEXTURE_3D;
 #endif
@@ -1219,6 +1227,10 @@ static GLenum CDirect3DDevice_GetTextureTarget(IDirect3DBaseTexture9 *texture)
 
 static GLenum CDirect3DDevice_GetImageTextureTarget(const GfxImage *image)
 {
+#ifdef __EMSCRIPTEN__
+    if (image && image->mapType == 4)
+        return GL_TEXTURE_3D;
+#endif
     if (image && image->mapType == 5)
         return GL_TEXTURE_CUBE_MAP;
     return 0x0DE1;
@@ -1226,6 +1238,12 @@ static GLenum CDirect3DDevice_GetImageTextureTarget(const GfxImage *image)
 
 static void CDirect3DDevice_BindTextureTarget(GLenum target, unsigned int texID)
 {
+#ifdef __EMSCRIPTEN__
+    if (target == GL_TEXTURE_3D) {
+        glBindTexture(target, texID);
+        return;
+    }
+#endif
     if (target == GL_TEXTURE_CUBE_MAP) {
         glDisable(0x0DE1);
         glEnable(GL_TEXTURE_CUBE_MAP);

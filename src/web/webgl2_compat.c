@@ -1395,6 +1395,62 @@ WEBGL2_WEAK int glBlendFuncSeparateEXT(unsigned int srcRGB, unsigned int dstRGB,
     glBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha);
     return 0;
 }
+/* Keep D3D lock memory in its original layout. Convert staging bytes only
+ * when the WebGL target cannot represent the original pixel format. */
+void webgl2_upload_surface(unsigned int target, int level, int internalFormat,
+                           int width, int height, int depth, unsigned int format,
+                           unsigned int type, const void *pixels, int allocate)
+{
+    unsigned char *converted = NULL;
+    int bgra = format == GL_BGRA && (type == GL_UNSIGNED_BYTE || type == 0x8367);
+    int legacyVolume = target == GL_TEXTURE_3D && type == GL_UNSIGNED_BYTE &&
+                       (format == GL_LUMINANCE || format == GL_LUMINANCE_ALPHA || format == GL_ALPHA);
+    if (bgra || legacyVolume) {
+        if (width <= 0 || height <= 0 || depth <= 0 ||
+            (size_t)width > SIZE_MAX / 4 / (size_t)height / (size_t)depth)
+            return;
+        size_t count = (size_t)width * height * depth;
+        if (pixels) {
+            converted = malloc(count * 4);
+            if (!converted) return;
+            const unsigned char *source = pixels;
+            if (bgra) {
+                for (size_t i = 0; i < count * 4; i += 4) {
+                    converted[i] = source[i + 2];
+                    converted[i + 1] = source[i + 1];
+                    converted[i + 2] = source[i];
+                    converted[i + 3] = source[i + 3];
+                }
+            } else {
+                for (size_t i = 0; i < count; ++i) {
+                    unsigned char l = format == GL_ALPHA ? 0 : *source++;
+                    unsigned char a = format == GL_LUMINANCE ? 255 : *source++;
+                    unsigned char *out = converted + 4*i;
+                    out[0] = out[1] = out[2] = l;
+                    out[3] = a;
+                }
+            }
+        }
+        pixels = converted;
+        if (legacyVolume) internalFormat = GL_RGBA;
+        format = GL_RGBA;
+        type = GL_UNSIGNED_BYTE;
+    } else if (format == GL_LUMINANCE) { /* Single-channel 2D lookup/visibility. */
+        internalFormat = GL_R8;
+        format = GL_RED;
+    }
+    if (target == GL_TEXTURE_3D) {
+        if (allocate)
+            glTexImage3D(target, level, internalFormat, width, height, depth, 0, format, type, pixels);
+        else
+            glTexSubImage3D(target, level, 0, 0, 0, width, height, depth, format, type, pixels);
+    } else if (allocate)
+        glTexImage2D(target, level, internalFormat, width, height, 0, format, type, pixels);
+    else
+        glTexSubImage2D(target, level, 0, 0, width, height, format, type, pixels);
+    free(converted);
+}
+
 /* Keep the result with the WebGL context, including across video restarts. */
 EM_JS(int, Web_HasS3TC, (), {
     if (GLctx.cod2HasS3TC === undefined)
@@ -1402,14 +1458,15 @@ EM_JS(int, Web_HasS3TC, (), {
     return GLctx.cod2HasS3TC;
 });
 
-static int Web_NeedsS3TCDecode(GLenum format)
+static int Web_NeedsS3TCDecode(GLenum target, GLenum format)
 {
-    return format >= WEB_BC1_RGB && format <= WEB_BC3 && !Web_HasS3TC();
+    return format >= WEB_BC1_RGB && format <= WEB_BC3 &&
+           (target == GL_TEXTURE_3D || !Web_HasS3TC());
 }
 
 WEBGL2_WEAK int glCompressedTexImage2DARB(GLenum target, int level, GLenum format, int width, int height, int border, int size, const void *data)
 {
-    if (Web_NeedsS3TCDecode(format)) {
+    if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, 1, size, data);
         if (pixels || !data)
             glTexImage2D(target, level, GL_RGBA, width, height, border, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
@@ -1422,7 +1479,7 @@ WEBGL2_WEAK int glCompressedTexImage2DARB(GLenum target, int level, GLenum forma
 
 void Web_CompressedTexSubImage2D(GLenum target, int level, int x, int y, int width, int height, GLenum format, int size, const void *data)
 {
-    if (Web_NeedsS3TCDecode(format)) {
+    if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, 1, size, data);
         if (pixels)
             glTexSubImage2D(target, level, x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
@@ -1434,7 +1491,7 @@ void Web_CompressedTexSubImage2D(GLenum target, int level, int x, int y, int wid
 
 WEBGL2_WEAK int glCompressedTexImage3DARB(GLenum target, int level, GLenum format, int width, int height, int depth, int border, int size, const void *data)
 {
-    if (Web_NeedsS3TCDecode(format)) {
+    if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, depth, size, data);
         if (pixels || !data)
             glTexImage3D(target, level, GL_RGBA, width, height, depth, border, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
@@ -1447,7 +1504,7 @@ WEBGL2_WEAK int glCompressedTexImage3DARB(GLenum target, int level, GLenum forma
 
 void Web_CompressedTexSubImage3D(GLenum target, int level, int x, int y, int z, int width, int height, int depth, GLenum format, int size, const void *data)
 {
-    if (Web_NeedsS3TCDecode(format)) {
+    if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, depth, size, data);
         if (pixels)
             glTexSubImage3D(target, level, x, y, z, width, height, depth, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
