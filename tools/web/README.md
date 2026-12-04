@@ -13,8 +13,8 @@ server listening on UDP port 28979 and a client served on port 18743, run
 python tools/web/game_relay.py --server 127.0.0.1 --port 28979 --listen 18745 --origin http://127.0.0.1:18743
 ```
 
-Open [the multiplayer launcher](http://127.0.0.1:18743/cod2.html?relay=ws://127.0.0.1:18745/game).
-Enter the multiplayer key in the launcher. It is held in memory for the session.
+Open the local client at `http://127.0.0.1:18743/cod2.html`. Once the assets
+and renderer are ready, the engine opens its multiplayer main menu.
 For an internet server, set `--server` and `--port` to its advertised UDP
 address and restart the relay. Run the relay on the player's machine and open
 the launcher on `127.0.0.1` for retail CD-key authorization. The local relay
@@ -35,18 +35,10 @@ browser and a joining browser on the same machine, run
 python tools/web/game_relay.py --host-port 28991 --server 127.0.0.1 --port 28991 --listen 18745 --origin http://127.0.0.1:18743
 ```
 
-Open [the host launcher](http://127.0.0.1:18743/cod2.html?hostRelay=ws://127.0.0.1:18745/host),
-choose **Host stock game**, then select a starting map and game type.
-Set the time limit in minutes and the score limit for that game type, or leave either field empty to use the game setting. Zero disables that limit.
-Search and Destroy also supports a round limit, round length, grace period, and bomb timer. The stock script raises the round length to the grace period if needed.
-Under **Map rotation**, use **Add map** for each subsequent map in play order.
-After the last map, the match returns to the starting map and the cycle repeats.
-Leave the list empty to use the game's own rotation configuration.
-Press **Play multiplayer** and keep the host tab open.
-Native players connect to the relay's UDP port. Browser players choose
-**Join server** with a game relay targeting that same UDP address.
-Set `--host-relay ws://127.0.0.1:18745/host` when provisioning to make the
-game's **Start New Server** menu and the launcher's host selection use this relay.
+Use `--host-relay ws://127.0.0.1:18745/host` when provisioning, or open
+`cod2.html?hostRelay=ws://127.0.0.1:18745/host`. Choose **Start New Server**
+in the game, set the match rules there and start the match. Native peers
+connect to the relay’s UDP port.
 Disconnecting from a game hosted through the in-game menu releases the UDP port.
 For a LAN match, set `--host-bind` to the relay machine's LAN address and
 use that address for joining players. Host control stays on loopback.
@@ -63,11 +55,6 @@ you are authorized to serve. For example, on the loopback test host:
 ```sh
 python3 tools/web/provision_host.py "/path/to/CoD2" build/web/release --relay ws://127.0.0.1:18745/game
 ```
-
-To offer a server picker, pass one `--server "Server name" ws://host:port/game`
-per join relay. Start each relay with the upstream address for that server.
-The first entry is selected by default unless `--relay` specifies another.
-A direct link with `?relay=...` selects its own endpoint.
 
 Serve the resulting directory over HTTPS or loopback HTTP. Open `cod2.html`
 on the origin allowed by the relay. The provisioner writes a manifest and
@@ -98,7 +85,7 @@ home directory. Hosted installations store each verified archive once on disk.
 The stock and CoD2x launchers share those archives on the same origin and
 load the files listed in their respective manifests.
 
-Open the host root for the in-game menu. Use `?setup` for the configured relay join and host controls. Add `?perf` to display submitted FPS and p95
+Open the host root for the in-game menu. Add `?perf` to display submitted FPS and p95
 frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.
 The CoD2x build supports native identity on loopback with the helper below.
 Both renderer modes apply the archived CoD2x `r_filmTweak*` controls to the

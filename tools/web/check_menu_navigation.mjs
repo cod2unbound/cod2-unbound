@@ -132,6 +132,10 @@ try {
     if (Date.now()>deadline) throw Error('Multiplayer menu startup timed out');
     await delay(200);
   }
+  assert(await evaluate("!document.querySelector('#sessionMode, #joinServer, #hostSettings, #keyForm')"),
+         'The loading page contains a second multiplayer setup menu');
+  assert(await evaluate("!Module.arguments.includes('+connect') && !Module.arguments.includes('+map')"),
+         'Default startup bypassed the retail main menu');
   await delay(1500);
   const main=await capture();
   await key('`','Backquote',192);
