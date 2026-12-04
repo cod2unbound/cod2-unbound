@@ -182,6 +182,18 @@ the known upstream build failures.
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
     {
+      "label": "Browser CoD2x HUD settings and chat placeholder handling",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "695c4d1c9a9d4cc1e2be03f6b86a5504cd759812",
+      "dependencies": [
+        "src/PC/qcommon/cod2x.h"
+      ],
+      "sources": [
+        "src/PC/qcommon/cod2x_features.c",
+        "src/PC/qcommon/cod2x_features.h"
+      ]
+    },
+    {
       "label": "Browser multiplayer event dispatch",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
       "reviewed": "7fea90ff2a20e7f10953d7031e98a7474f7d3d22",
