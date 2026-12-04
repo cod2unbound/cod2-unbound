@@ -106,13 +106,30 @@ async function hostResponds(port) {
 async function verifyHosting(port) {
   assert(Number.isInteger(port) && port > 0 && port <= 65535);
   assert.equal(await hostResponds(port), false, 'Test host port is occupied');
+  await evaluate(`(() => {
+    const clientState = Module.clientState;
+    window.testHostActive = false;
+    Module.clientState = state => {
+      window.testHostActive = state === 8;
+      return clientState(state);
+    };
+  })()`);
+  const main = await capture();
   await click(480,190);
+  await verifyScreen('Start New Server before hosting',main,false);
   await click(600,350);
   const deadline = Date.now()+60000;
   while (!await hostResponds(port)) {
     if (Date.now()>deadline) throw Error('Start New Server did not open the UDP port');
     await delay(200);
   }
+  console.log('Browser host returned a UDP status response');
+  const mapDeadline = Date.now()+180000;
+  while (!await evaluate('window.testHostActive')) {
+    if (Date.now()>mapDeadline) throw Error('Host answered UDP, but the local client did not reach active gameplay within 180 seconds');
+    await delay(250);
+  }
+  console.log('Host returned a UDP status and its local client reached active gameplay');
   await key('`','Backquote',192);
   for (const c of '/disconnect')
     await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
