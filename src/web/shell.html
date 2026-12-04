@@ -163,13 +163,7 @@
 
     // ---- emscripten FS helpers (legacy MEMFS path) ----------------------
     function mkdirTree(path) {
-      var parts = path.split('/').filter(Boolean);
-      var cur = '';
-      for (var i = 0; i < parts.length; i++) {
-        cur += '/' + parts[i];
-        try { FS.mkdir(cur); }
-        catch (e) { if (!FS.analyzePath(cur).exists) throw e; }
-      }
+      FS.mkdirTree(path);
     }
 
     function isWasmfsBuild() {
@@ -207,8 +201,13 @@
 
     async function mountHome() {
       if (isWasmfsBuild()) {
-        if (Module.ccall('cod2_mount_opfs', 'number', [], []) !== 0)
-          throw new Error('Could not mount browser storage.');
+        const status = await new Promise(resolve => {
+          Module['opfsMounted'] = resolve;
+          const error = Module._cod2_mount_opfs();
+          if (error) resolve(error);
+        });
+        delete Module['opfsMounted'];
+        if (status !== 0) throw new Error('Could not mount browser storage (' + status + ').');
       } else if (isWorkerfsBuild()) {
         await setupWorkerfsHome();
       } else {
@@ -307,7 +306,10 @@
     // MEMFS   -> stream each cached file from OPFS into MEMFS once.
     async function mountAssets(meta) {
       await setupHome();
-      if (isWasmfsBuild()) return;
+      if (isWasmfsBuild()) {
+        mkdirTree(FS_HOMEPATH);
+        return;
+      }
       mkdirTree(FS_BASEPATH);
       mkdirTree(FS_HOMEPATH);
       var files = meta.files;
@@ -525,18 +527,19 @@
       })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
     });
 
-    // Fallback <input webkitdirectory> path (non-Chromium): copies the picked
-    // files into OPFS via a synthetic handle-like adapter is overkill; for the
-    // fallback we just stream the selected files straight into MEMFS and boot.
     folderIn.addEventListener('change', function () {
       var files = Array.prototype.slice.call(folderIn.files || []);
       if (!files.length) return;
       (async function () {
         setBusy(true);
-        await setupHome();
-        mkdirTree(FS_BASEPATH); mkdirTree(FS_HOMEPATH);
         var wanted = Cod2Fs.folderFiles(files);
         if (!wanted.length) { setMsg('No game assets found in that folder.', true); setBusy(false); return; }
+        if (isWasmfsBuild()) {
+          await bootFromCache(await Cod2Fs.cacheFolderFiles(wanted, onProgress));
+          return;
+        }
+        await setupHome();
+        mkdirTree(FS_BASEPATH); mkdirTree(FS_HOMEPATH);
         var total = 0, done = 0;
         wanted.forEach(function (entry) { total += entry.file.size; });
         showBar(true);

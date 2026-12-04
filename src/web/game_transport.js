@@ -133,6 +133,10 @@ class CoD2GameTransport {
   send(bytes, authorize = false) {
     if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 262144) return false;
     if (this.hosting) return false;
+    // A threaded Wasm heap is shared. WebSocket.send only accepts ordinary
+    // ArrayBuffer views, so copy just this datagram before handing it off.
+    if (typeof SharedArrayBuffer !== 'undefined' && bytes.buffer instanceof SharedArrayBuffer)
+      bytes = bytes.slice();
     if (authorize) return this.sendAuthorization(bytes);
     this.socket.send(bytes);
     return true;

@@ -240,6 +240,9 @@
     hasOpfs: hasOpfs,
 
     folderFiles: folderFiles,
+    cacheFolderFiles(files, onProgress) {
+      return copyToOpfs(files.map(e => ({rel: e.path, file: e.file, size: e.file.size})), onProgress);
+    },
     enumerateInstall: enumerateInstall,
     opfsHomeDir: opfsHomeDir,
 
