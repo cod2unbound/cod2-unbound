@@ -182,6 +182,15 @@ the known upstream build failures.
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
     {
+      "label": "Browser multiplayer event dispatch",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "7fea90ff2a20e7f10953d7031e98a7474f7d3d22",
+      "dependencies": [],
+      "sources": [
+        "src/PC/cgame_mp/cg_event_mp.c"
+      ]
+    },
+    {
       "label": "Browser moving platforms and looped effect dispatch",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
       "reviewed": "f019fbed435d141ae3ed043c7ae3b86ca36e7470",
