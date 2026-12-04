@@ -18,6 +18,7 @@
   <output id="frameMeter" hidden></output>
   <div id="overlay">
     <div id="panel">
+      <div id="setup" hidden>
       <div class="edition">Multiplayer</div>
       <h1>CoD2 <span>Unbound</span></h1>
       <p class="sub">Choose your Call of Duty 2 installation to load multiplayer from your own game files.</p>
@@ -96,6 +97,7 @@
         <small id="keyHint">Enter the 20 characters from your game. Internet servers use the local relay for retail key authorization.</small>
       </form>
 
+      </div>
       <section class="status" aria-label="Startup progress">
         <div id="msg" role="status">Loading runtime&hellip;</div>
         <div id="bar" role="progressbar" aria-label="Game files" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
@@ -146,7 +148,11 @@
     const matchSettings = [...hostSettings.querySelectorAll('[data-match-setting]')];
     const joinServer = document.getElementById('joinServer');
     const joinSettings = document.getElementById('joinSettings');
-    const linkedRelay = new URLSearchParams(location.search).get('relay');
+    const launchParams = new URLSearchParams(location.search);
+    const linkedRelay = launchParams.get('relay');
+    const sessionSetup = launchParams.has('setup') || !!linkedRelay || launchParams.has('hostRelay');
+    const setup = document.getElementById('setup');
+    setup.hidden = !sessionSetup;
     sessionMode.onchange = () => {
       const hosting = sessionMode.value === 'host';
       hostSettings.hidden = !hosting;
@@ -491,11 +497,11 @@
       showBar(false);
       fileLine.textContent = '';
       try {
-        const hosting = sessionMode.value === 'host';
+        const hosting = sessionSetup && sessionMode.value === 'host';
         sessionMode.disabled = true;
         const params = new URLSearchParams(location.search);
-        const relay = (hosting && params.get('hostRelay')) || params.get('relay') ||
-                      (hosting ? hostedHostRelay : joinServer.value) || hostedRelay;
+        const relay = sessionSetup && ((hosting && params.get('hostRelay')) || params.get('relay') ||
+                      (hosting ? hostedHostRelay : joinServer.value) || hostedRelay);
         if (relay) {
           const endpoint = new URL(relay, location.href);
           if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
@@ -562,6 +568,7 @@
           GAME_ARGS.unshift('+set', 'r_fullscreen', '0', '+set', 'r_mode', 'Native', '+set', 'r_picmip_manual', '1',
                             '+set', 'r_picmip', '0', '+set', 'r_picmip_bump', '0', '+set', 'r_picmip_spec', '0');
         }
+        if (!sessionSetup) GAME_ARGS.push('+set', 'com_introPlayed', '1');
         if (renderer) GAME_ARGS.unshift('+set', 'r_rendererPreference', renderer);
         FS.chdir(FS_BASEPATH);
         Module.callMain(GAME_ARGS);
@@ -675,9 +682,7 @@
         const play = document.getElementById('hostPlay');
         document.querySelector('.sub').textContent = 'Join a multiplayer match. Game files download on your first visit.';
         pickBtn.hidden = true;
-        play.hidden = false;
-        setMsg('Ready to play');
-        play.onclick = async () => {
+        async function launchHosted() {
           if (busy || !matchSettings.every(input => input.reportValidity())) return;
           setBusy(true);
           play.disabled = true;
@@ -702,8 +707,19 @@
           } catch (error) {
             startupError(error.message || String(error));
           }
-        };
+        }
+        if (sessionSetup) {
+          play.hidden = false;
+          setMsg('Ready to play');
+          play.onclick = launchHosted;
+        } else {
+          await launchHosted();
+        }
         return;
+      }
+      setup.hidden = false;
+      if (!sessionSetup) {
+        for (const element of setup.querySelectorAll('label[for=sessionMode], #sessionMode, #joinSettings, label[for=renderer], #renderer')) element.hidden = true;
       }
       setBusy(false);
       pickBtn.disabled = false;

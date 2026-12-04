@@ -8,6 +8,7 @@
 #undef __m128
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#include "platform/macos_input_policy.h"
 #endif
 #if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
 #include "imports.h"
@@ -453,6 +454,12 @@ int SDL_PumpInputEvents(void)
                 CL_MouseEventAbsolute(x, y, 0, 0);
 #endif
             }
+#elif defined(__EMSCRIPTEN__)
+            SDL_Window *window = SDL_GetWindowFromID(ev.motion.windowID);
+            int width = 0, height = 0, x, y;
+            if (window) SDL_GetWindowSize(window, &width, &height);
+            MacInput_RenderToUI(ev.motion.x, ev.motion.y, width, height, &x, &y);
+            CL_MouseEventAbsolute(x, y, ev.motion.xrel, ev.motion.yrel);
 #else
             CL_MouseEventAbsolute(ev.motion.x, ev.motion.y,
                                   ev.motion.xrel, ev.motion.yrel);

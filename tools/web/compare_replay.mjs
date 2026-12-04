@@ -31,6 +31,7 @@ if (
     "Supply --site --port --demo --config --renderer --output --preferences",
   );
 const site = new URL(values.site);
+site.searchParams.set("setup", "1");
 if (
   !["127.0.0.1", "localhost", "[::1]"].includes(site.hostname) ||
   !["http:", "https:"].includes(site.protocol)

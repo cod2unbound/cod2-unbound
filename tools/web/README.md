@@ -56,8 +56,7 @@ hosting tab continues processing native players' packets at the stock server
 tick rate while the browser allows the page to run. Closing the host tab ends
 the match. Internet players need a reachable UDP port on the relay.
 
-For a provisioned host the player can press **Play multiplayer** on the first
-visit. Run this with Python 3.11 or newer, using an installation whose archives
+A provisioned site loads its archives and opens the game’s multiplayer main menu on the first visit. Run this with Python 3.11 or newer, using an installation whose archives
 you are authorized to serve. For example, on the loopback test host:
 
 ```sh
@@ -98,7 +97,7 @@ home directory. Hosted installations store each verified archive once on disk.
 The stock and CoD2x launchers share those archives on the same origin and
 load the files listed in their respective manifests.
 
-Open the host root to play. Add `?perf` to display submitted FPS and p95
+Open the host root for the in-game menu. Use `?setup` for the configured relay join and host controls. Add `?perf` to display submitted FPS and p95
 frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.
 The CoD2x build supports native identity on loopback with the helper below.
 Both renderer modes apply the archived CoD2x `r_filmTweak*` controls to the
