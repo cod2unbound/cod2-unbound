@@ -168,7 +168,11 @@ class CoD2GameTransport {
       };
       socket.onclose = () => {
         clearTimeout(timeout);
-        if (socket === this.socket) { this.routeReady = false; this.incoming.length = 0; }
+        if (socket === this.socket) {
+          this.routeReady = false;
+          this.incoming.length = 0;
+          this.onDisconnect?.();
+        }
         reject(new Error('The game relay disconnected.'));
       };
       socket.onerror = () => {
@@ -190,7 +194,9 @@ class CoD2GameTransport {
 
   sendAuthorization(bytes) {
     const url = new URL(this.socket.url);
-    if (location.hostname !== '127.0.0.1' || url.hostname !== '127.0.0.1') return false;
+    const local = location.hostname === '127.0.0.1' && url.hostname === '127.0.0.1';
+    if (!local && (location.protocol !== 'https:' || url.protocol !== 'wss:' || location.hostname !== url.hostname))
+      return false;
     if (this.authSocket?.readyState === WebSocket.OPEN) {
       this.authSocket.send(bytes);
       return true;

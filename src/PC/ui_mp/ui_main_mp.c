@@ -3613,6 +3613,9 @@ static void UI_REGPARM1 UI_BuildServerStatus(int force)
     UI_BuildServerStatus_impl(force);
 }
 
+#ifdef __EMSCRIPTEN__
+extern void Web_PlayerKeyMenu(int open);
+#endif
 void UI_Refresh(void)
 {
     int netSource;
@@ -3620,6 +3623,15 @@ void UI_Refresh(void)
     static int refreshTraceCount;
     static int fileTraceCount;
 
+#ifdef __EMSCRIPTEN__
+    static int lastKeyMenu;
+    menuDef_t *focused = Menu_GetFocused(&uiInfo->uiDC);
+    int keyMenu = focused && focused->window.name && !I_stricmp(focused->window.name, "cdkey_menu");
+    if (lastKeyMenu != keyMenu) {
+        lastKeyMenu = keyMenu;
+        Web_PlayerKeyMenu(keyMenu);
+    }
+#endif
     if (Menu_Count(&uiInfo->uiDC) <= 0)
         return;
 

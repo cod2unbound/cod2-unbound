@@ -172,6 +172,9 @@ void Com_ShutdownEvents(void);
 static void Com_Error_f(void);
 static void Com_Crash_f(void);
 void Com_WriteCDKey(void);
+#ifdef __EMSCRIPTEN__
+int cod2_set_session_key(const char *key);
+#endif
 static int Com_GpuStringCompare(const char *wild, const char *s);
 static int Com_GetConfigureDvarNames(const char **text, char *dvarNames);
 static void Com_GetConfigureDvarValues(int dvarCount, const char **text, char *dvarValues);
@@ -693,7 +696,13 @@ void Com_WriteCDKey(void)
     memcpy(regkey, cl_cdkey, 16);
     memcpy(regkey + 16, cl_cdkeychecksum, 4);
     regkey[20] = '\0';
+#ifdef __EMSCRIPTEN__
+    cod2_set_session_key(regkey);
+    MAIN_THREAD_EM_ASM({ Module['rememberPlayerKey'](UTF8ToString($0)); }, regkey);
+    memset(regkey, 0, sizeof(regkey));
+#else
     MacPreferences_PutString("codkey", regkey);
+#endif
 }
 #endif
 
@@ -1537,6 +1546,18 @@ void Com_CheckSetRecommended(void)
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
 #ifdef __EMSCRIPTEN__
 static char webSessionKey[21];
+
+EMSCRIPTEN_KEEPALIVE void cod2_forget_player_key(void)
+{
+    memset(webSessionKey, 0, sizeof(webSessionKey));
+    memset(cl_cdkey, ' ', 16);
+    cl_cdkey[16] = 0;
+    memset(cl_cdkeychecksum, 0, sizeof(cl_cdkeychecksum));
+    extern void Dvar_SetStringByName(const char *, const char *);
+    const char *fields[] = {"cdkey1", "cdkey2", "cdkey3", "cdkey4", "cdkey5"};
+    for (unsigned i = 0; i < 5; ++i)
+        Dvar_SetStringByName(fields[i], "");
+}
 
 EMSCRIPTEN_KEEPALIVE int cod2_set_session_key(const char *key)
 {
@@ -2529,6 +2550,15 @@ static BM_NOINLINE void Com_StartHunkUsers(void)
     }
 }
 
+#ifdef __EMSCRIPTEN__
+static int webConnectionEvent;
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_connection_event(int leaving)
+{
+    webConnectionEvent = leaving ? 2 : 1;
+}
+#endif
+
 void Com_Frame(void)
 {
     jmp_buf *abortframe = (jmp_buf *)Sys_GetValue(2);
@@ -2536,6 +2566,17 @@ void Com_Frame(void)
     if (!setjmp(*abortframe)) {
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
         Com_Cod2xFrame();
+#endif
+#ifdef __EMSCRIPTEN__
+        if (webConnectionEvent) {
+            extern void CL_Disconnect(void);
+            int leaving = webConnectionEvent == 2;
+            webConnectionEvent = 0;
+            if (leaving)
+                CL_Disconnect();
+            else
+                Com_Error(1, "EXE_SERVER_DISCONNECTED");
+        }
 #endif
         Com_Frame_Try_Block_Function();
         com_frameNumber++;
@@ -3010,7 +3051,11 @@ void Com_Init_Try_Block_Function(char *commandLine)
     FxMem_Init();
     Sys_Init();
 
+#ifdef __EMSCRIPTEN__
+    Netchan_Init(EM_ASM_INT({ return crypto.getRandomValues(new Uint16Array(1))[0]; }));
+#else
     Netchan_Init(Com_Milliseconds() & 0xffff);
+#endif
 
     Scr_Init();
     {

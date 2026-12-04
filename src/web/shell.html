@@ -15,6 +15,12 @@
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
   <button type="button" id="enterFullscreen" hidden>Enter fullscreen</button>
+  <a id="openGameLink" target="_blank" rel="noopener noreferrer" hidden>Open game link</a>
+  <aside id="keyPrivacy" hidden>
+    <p id="keyRecipients"></p>
+    <button id="forgetPlayerKey" type="button">Forget my key</button>
+    <output id="keyStorageStatus" aria-live="polite"></output>
+  </aside>
   <output id="hostError" hidden></output>
   <output id="frameMeter" hidden></output>
   <div id="overlay">
@@ -55,6 +61,7 @@
 
   <!-- Asset loader library (picker + OPFS cache + IndexedDB handle memory). -->
   <script src="hosted_assets.js"></script>
+  <script src="player_key.js"></script>
   <script src="game_transport.js"></script>
   <script src="cod2_fs.js"></script>
   <script>
@@ -352,6 +359,18 @@
     const shaderLine = document.getElementById('shaders');
     const transport = new CoD2GameTransport();
     let failed = false;
+    const playerKeys = new PlayerKeyStore();
+    const keyStatus = document.getElementById('keyStorageStatus');
+    document.getElementById('forgetPlayerKey').onclick = async () => {
+      Module._cod2_forget_player_key();
+      try {
+        await playerKeys.forget();
+        keyStatus.textContent = 'Saved key removed.';
+      } catch {
+        keyStatus.textContent = 'Could not remove the saved key from browser storage.';
+      }
+      canvas.focus();
+    };
 
     function startupError(reason) {
       if (failed) return;
@@ -409,6 +428,10 @@
         }
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
         FS.chdir(FS_BASEPATH);
+        try {
+          const savedKey = await playerKeys.load();
+          if (savedKey) Module.ccall('cod2_set_session_key', 'number', ['string'], [savedKey]);
+        } catch { keyStatus.textContent = 'The saved key could not be loaded.'; }
         Module.callMain(GAME_ARGS);
       } catch (error) {
         if (error !== 'unwind') {
@@ -646,39 +669,43 @@
       }
     }
 
-    function enableBackgroundHost() {
-      if (!transport.hosting) return;
-      let clock;
-      function stopClock() {
-        clock?.terminate();
-        clock = null;
-      }
-      function syncClock() {
-        if (!document.hidden || failed || transport.socket?.readyState !== WebSocket.OPEN) {
-          stopClock();
-          return;
-        }
-        if (clock) return;
-        clock = new Worker('host_clock.js');
-        clock.onmessage = event => {
-          if (event.target !== clock) return;
-          if (!document.hidden || failed || !transport.hosting) { stopClock(); return; }
-          Module._Sys_WebFrame();
-          clock?.postMessage(null);
-        };
-        clock.postMessage(null);
-      }
-      const listeners = new AbortController();
-      const options = {signal: listeners.signal};
-      document.addEventListener('visibilitychange', syncClock, options);
-      window.addEventListener('pagehide', stopClock, options);
-      window.addEventListener('pageshow', syncClock, options);
-      transport.socket.addEventListener('close', () => {
-        listeners.abort();
-        stopClock();
-      }, {once: true});
-      syncClock();
+    let connectionState = 0;
+    let backgroundClock;
+    function stopBackgroundClock() {
+      backgroundClock?.terminate();
+      backgroundClock = null;
     }
+    function needsBackgroundClock() {
+      return document.hidden && !failed && transport.socket?.readyState === WebSocket.OPEN &&
+        (transport.hosting || connectionState >= 3);
+    }
+    function enableBackgroundHost() {
+      if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
+      if (backgroundClock) return;
+      backgroundClock = new Worker('host_clock.js');
+      backgroundClock.onmessage = event => {
+        if (event.target !== backgroundClock) return;
+        if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
+        Module._Sys_WebFrame();
+        backgroundClock?.postMessage(null);
+      };
+      backgroundClock.postMessage(null);
+    }
+    document.addEventListener('visibilitychange', enableBackgroundHost);
+    window.addEventListener('pageshow', enableBackgroundHost);
+    window.addEventListener('pagehide', () => {
+      stopBackgroundClock();
+      if (!failed && connectionState >= 3 && transport.socket?.readyState === WebSocket.OPEN) {
+        Module._cod2_web_connection_event(1);
+        Module._Sys_WebFrame();
+      }
+      transport.close();
+    });
+    transport.onDisconnect = () => {
+      stopBackgroundClock();
+      if (!failed && connectionState >= 3 && !transport.hosting)
+        Module._cod2_web_connection_event(0);
+    };
 
     let gameWantsMouse = false;
     canvas.addEventListener('pointerdown', event => {
@@ -690,6 +717,35 @@
       if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
     }
 
+    let hadPointerLock = false;
+    let escapePressed = false;
+    function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') escapePressed = true;
+    }, true);
+    document.addEventListener('keyup', event => {
+      if (event.key === 'Escape') escapePressed = false;
+    }, true);
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === canvas;
+      if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && acceptsGameInput())
+        Module._cod2_web_escape();
+      hadPointerLock = locked;
+    });
+    function clearGameKeys() {
+      escapePressed = false;
+      if (acceptsGameInput()) Module._cod2_web_input_blur();
+    }
+    window.addEventListener('blur', clearGameKeys);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearGameKeys(); });
+    document.addEventListener('paste', event => {
+      if (!acceptsGameInput() || document.activeElement !== canvas) return;
+      const line = event.clipboardData?.getData('text/plain')?.split(/[\r\n\t]/, 1)[0];
+      if (!line) return;
+      event.preventDefault();
+      for (const c of line.slice(0, 255)) Module._cod2_web_paste_char(c.codePointAt(0));
+    });
+
     const fullscreenButton = document.getElementById('enterFullscreen');
     function configureFullscreen(wanted) {
       fullscreenButton.hidden = !wanted || !document.fullscreenEnabled || !!document.fullscreenElement;
@@ -698,6 +754,7 @@
     fullscreenButton.onclick = async () => {
       try {
         await document.documentElement.requestFullscreen();
+        await navigator.keyboard?.lock?.(['Escape']).catch(() => {});
         fullscreenButton.hidden = true;
         canvas.focus();
       } catch {
@@ -705,6 +762,7 @@
       }
     };
     document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) navigator.keyboard?.unlock?.();
       if (!document.fullscreenElement && Module._cod2_web_exit_fullscreen)
         Module._cod2_web_exit_fullscreen();
     });
@@ -718,6 +776,43 @@
       setGameMouseCapture,
       configureFullscreen,
       gameTransport: transport,
+      rememberPlayerKey(value) {
+        playerKeys.save(value).then(() => { keyStatus.textContent = 'Key saved in this browser.'; },
+          () => { keyStatus.textContent = 'The key is available for this session only.'; });
+      },
+      playerKeyMenu(open) {
+        document.getElementById('keyPrivacy').hidden = !open;
+        if (!open) return;
+        const relay = transport.routeURL;
+        const recipients = relay ?
+          'Multiplayer authorization sends your key through ' + relay.host + ' to cod2master.activision.com over UDP. The game server receives a key digest.' :
+          'No multiplayer relay is configured.';
+        document.getElementById('keyRecipients').textContent =
+          'This browser stores your key encrypted. ' + recipients;
+      },
+      openGameURL(text) {
+        let url;
+        try { url = new URL(text); } catch { return; }
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return;
+        const link = document.getElementById('openGameLink');
+        link.href = url.href;
+        link.textContent = 'Open ' + url.hostname;
+        link.onclick = () => { link.hidden = true; };
+        if (navigator.userActivation?.isActive) link.click();
+        else link.hidden = false;
+      },
+      gameQuit() {
+        failed = true;
+        stopBackgroundClock();
+        transport.close();
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        canvas.style.display = 'none';
+        overlay.style.display = 'grid';
+        showBar(false);
+        setMsg('Game closed.');
+        document.getElementById('retry').hidden = false;
+      },
       archiveProgress: function (path, percent) {
         if (failed) return;
         showBar(!!path);
@@ -730,8 +825,10 @@
       startupError,
       loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
       clientState: function (state) {
+        connectionState = state;
+        enableBackgroundHost();
         if (failed) return;
-        if (transport.socket && state < 8) {
+        if (transport.socket && state >= 3 && state < 8) {
           if (state === 3) setMsg('Waiting for server challenge…');
           if (state === 4) setMsg('Requesting a server slot…');
           if (state === 5) setMsg('Receiving game state…');

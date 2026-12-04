@@ -284,7 +284,7 @@ void Sys_Print(const char *msg)
 #if !defined(__APPLE__) || !defined(COD2_X64) || defined(DEDICATED)
 char *Sys_GetClipboardData(void)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Every caller releases this result through Z_FreeInternal. */
     char *text = (char *)Z_MallocInternal(1);
     if (text)
@@ -385,6 +385,11 @@ void Sys_LoadingKeepAlive(void)
 static HINSTANCE g_hInstance;
 
 #ifdef __EMSCRIPTEN__
+void Web_PlayerKeyMenu(int open)
+{
+    MAIN_THREAD_EM_ASM({ Module['playerKeyMenu'](!!$0); }, open);
+}
+
 EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
 {
     Com_Frame();
@@ -733,6 +738,11 @@ void Sys_Quit(void)
     }
 
     MacPreferences_Synchronize();
+#ifdef __EMSCRIPTEN__
+    emscripten_cancel_main_loop();
+    if (!sys_exitCode)
+        MAIN_THREAD_EM_ASM({ Module['gameQuit'](); });
+#endif
     exit(sys_exitCode);
 }
 

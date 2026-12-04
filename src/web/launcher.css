@@ -48,3 +48,8 @@ button:disabled { opacity: .48; cursor: wait; }
 
 .matchLimits { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
 .matchLimits input { width: 8rem; padding: 8px; border: 1px solid #899184; color: inherit; background: #19201b; font: inherit; }
+
+#openGameLink { position: fixed; top: 1rem; left: 1rem; z-index: 4; background: #171913; color: white; padding: .5rem 1rem; }
+
+#keyPrivacy { position: fixed; bottom: 0; left: 0; right: 0; z-index: 4; background: #171913; color: white; padding: .3rem .8rem; font-size: .85rem; }
+#keyPrivacy p { margin: 0; }

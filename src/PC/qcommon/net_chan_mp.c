@@ -652,6 +652,11 @@ Bool NET_OutOfBandPrint(netsrc_t sock, netadr_t adr, const char *data)
     string[3] = 0xff;
 
     if (showpackets->current.enabled) {
+#ifdef __EMSCRIPTEN__
+        if (!strncmp(data, "getKeyAuthorize ", 16))
+            Com_DPrintf("OOB Print: getKeyAuthorize\n");
+        else
+#endif
         Com_DPrintf("OOB Print: %s\n", data);
     }
 

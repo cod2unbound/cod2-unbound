@@ -10,7 +10,6 @@ from urllib.parse import unquote, urlsplit
 
 from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 
-
 from server_directory import OOB, ServerDirectory
 
 
@@ -19,6 +18,27 @@ def endpoint(value):
     if not sep or not host or not port.isdecimal() or not 1 <= int(port) <= 65535:
         raise argparse.ArgumentTypeError('Expected an IPv4 hostname or address followed by :port')
     return host, int(port)
+
+
+class GamePacketBudget:
+    def __init__(self):
+        self.start = self.packets = self.size = self.queries = 0
+
+    def accepts(self, data, now):
+        if not 0 < len(data) <= 2048:
+            return False
+        if now - self.start >= 1:
+            self.start = now
+            self.packets = self.size = self.queries = 0
+        self.packets += 1
+        self.size += len(data)
+        if self.packets > 400 or self.size > 256 * 1024:
+            return False
+        if not data.startswith(OOB):
+            return True
+        self.queries += 1
+        command = re.split(br'[\x00-\x20]', data[4:32], 1)[0].lower()
+        return self.queries <= 32 and command in (b'getinfo', b'getstatus', b'getchallenge', b'connect')
 
 
 async def run(args):
@@ -42,7 +62,24 @@ async def run(args):
     if args.server:
         seeds.append((args.server, args.port))
     directory = ServerDirectory(seeds, args.master)
+    if args.forward_authorization and not local and urlsplit(args.origin).scheme != 'https':
+        raise ValueError('Shared authorization forwarding requires an HTTPS client origin')
     connections = {}
+
+    @web.middleware
+    async def limit_sockets(request, handler):
+        if request.path not in ('/route', '/game', '/authorize', '/host'):
+            return await handler(request)
+        peer = request.remote
+        if sum(connections.values()) >= 128 or connections.get(peer, 0) >= 8:
+            raise web.HTTPTooManyRequests()
+        connections[peer] = connections.get(peer, 0) + 1
+        try:
+            return await handler(request)
+        finally:
+            connections[peer] -= 1
+            if connections[peer] == 0:
+                del connections[peer]
 
     async def servers(request):
         if request.headers.get('Origin') not in (None, args.origin):
@@ -54,9 +91,6 @@ async def run(args):
     async def route(request):
         if request.headers.get('Origin') != args.origin:
             raise web.HTTPForbidden()
-        peer = request.remote
-        if sum(connections.values()) >= 128 or connections.get(peer, 0) >= 8:
-            raise web.HTTPTooManyRequests()
         protocols = ['cod2.route.files.v1'] if base else []
         protocols.append('cod2.route.v1')
         if identity:
@@ -64,62 +98,43 @@ async def run(args):
         ws = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=2054, heartbeat=20)
         if not ws.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Addressed game transport required')
-        connections[peer] = connections.get(peer, 0) + 1
         loop = asyncio.get_running_loop()
-        try:
-            await ws.prepare(request)
-            if identity:
-                await ws.send_str(identity.decode('ascii'))
-            await directory.refresh()
-            with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
-                udp.bind(('0.0.0.0', 0))
-                udp.setblocking(False)
-                contacted = set()
+        await ws.prepare(request)
+        if identity:
+            await ws.send_str(identity.decode('ascii'))
+        await directory.refresh()
+        with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
+            udp.bind(('0.0.0.0', 0))
+            udp.setblocking(False)
+            contacted = set()
 
-                async def receive():
-                    while True:
-                        data, sender = await loop.sock_recvfrom(udp, 65535)
-                        if sender in contacted and 0 < len(data) <= 2048:
-                            await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
+            async def receive():
+                while True:
+                    data, sender = await loop.sock_recvfrom(udp, 65535)
+                    if sender in contacted and 0 < len(data) <= 2048:
+                        await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
 
-                async def transmit():
-                    start = loop.time()
-                    packets = size = queries = 0
-                    async for msg in ws:
-                        if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 2054:
-                            return
-                        addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
-                        data = msg.data[6:]
-                        if addr not in directory.servers:
-                            continue
-                        if loop.time() - start >= 1:
-                            start = loop.time()
-                            packets = size = queries = 0
-                        packets += 1
-                        size += len(data)
-                        if data.startswith(OOB):
-                            queries += 1
-                            command = re.split(br'[\x00-\x20]', data[4:32], 1)[0].lower()
-                            if command not in (b'getinfo', b'getstatus', b'getchallenge', b'connect'):
-                                continue
-                        if packets > 400 or size > 256 * 1024 or (data.startswith(OOB) and queries > 32):
-                            continue
-                        contacted.add(addr)
-                        await loop.sock_sendto(udp, data, addr)
+            async def transmit():
+                budget = GamePacketBudget()
+                async for msg in ws:
+                    if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 2054:
+                        return
+                    addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
+                    data = msg.data[6:]
+                    if addr not in directory.servers or not budget.accepts(data, loop.time()):
+                        continue
+                    contacted.add(addr)
+                    await loop.sock_sendto(udp, data, addr)
 
-                tasks = [asyncio.create_task(receive()), asyncio.create_task(transmit())]
-                try:
-                    done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-                    for task in done:
-                        task.result()
-                finally:
-                    for task in tasks:
-                        task.cancel()
-                    await asyncio.gather(*tasks, return_exceptions=True)
-        finally:
-            connections[peer] -= 1
-            if connections[peer] == 0:
-                del connections[peer]
+            tasks = [asyncio.create_task(receive()), asyncio.create_task(transmit())]
+            try:
+                done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    task.result()
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
         return ws
 
     async def archive(request):
@@ -209,14 +224,14 @@ async def run(args):
             raise web.HTTPForbidden()
         authorize = request.path == '/authorize'
         if authorize:
-            if not local:
+            if not (local or args.forward_authorization):
                 raise web.HTTPForbidden()
             protocols = ['cod2.auth.v1']
         elif identity:
             protocols = (['cod2x.local.files.v1'] if base else []) + ['cod2x.local.v1']
         else:
             protocols = (['cod2.files.v1'] if base else []) + ['cod2.game.v1']
-        client = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=65507)
+        client = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=256 if authorize else 2048)
         if (authorize or identity) and not client.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Client subprotocol required')
         await client.prepare(request)
@@ -229,6 +244,8 @@ async def run(args):
             await loop.sock_connect(udp, destination)
 
             async def to_server():
+                next_authorization = 0
+                budget = GamePacketBudget()
                 async for msg in client:
                     if msg.type != WSMsgType.BINARY:
                         await client.close(code=1003, message=b'Expected a binary game packet')
@@ -236,6 +253,12 @@ async def run(args):
                     if authorize and not msg.data.startswith(b'\xff\xff\xff\xffgetKeyAuthorize '):
                         await client.close(code=1008, message=b'Unexpected authorization request')
                         return
+                    if authorize:
+                        if loop.time() < next_authorization:
+                            continue
+                        next_authorization = loop.time() + 1
+                    elif not budget.accepts(msg.data, loop.time()):
+                        continue
                     await loop.sock_sendall(udp, msg.data)
 
             async def to_browser():
@@ -255,7 +278,7 @@ async def run(args):
                 await asyncio.gather(*tasks, return_exceptions=True)
         return client
 
-    app = web.Application()
+    app = web.Application(middlewares=[limit_sockets])
     app.router.add_get('/servers', servers)
     app.router.add_get('/route', route)
     if args.host_port is not None:
@@ -289,6 +312,8 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=28960)
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--listen", type=int, default=28961)
+    parser.add_argument("--forward-authorization", action="store_true",
+                        help="Forward the retail key exchange for the approved HTTPS client origin")
     parser.add_argument("--origin", required=True, help="Exact origin of the browser client")
     parser.add_argument("--download-base", help="Server's HTTP(S) IWD directory, including the trailing slash")
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",

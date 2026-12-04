@@ -1,10 +1,11 @@
 // Click through the retail menu on a provisioned site using an isolated Chrome profile.
 import assert from 'node:assert/strict';
+import {checkKeyStorage} from './check_key_storage.mjs';
 import {createSocket} from 'node:dgram';
 import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
-const {values} = parseArgs({options: {'host-port': {type: 'string'}, site: {type: 'string'}, port: {type: 'string'}, edition: {type:'string', default:'stock'}}});
+const {values} = parseArgs({options: {'host-port': {type: 'string'}, 'check-key-storage': {type:'boolean'}, site: {type: 'string'}, port: {type: 'string'}, edition: {type:'string', default:'stock'}}});
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
 const site = new URL(values.site);
@@ -26,11 +27,11 @@ socket.onmessage = ({data}) => {
   }
   pending.get(event.id)?.(event);
 };
-function call(method, params = {}) {
+function call(method, params = {}, timeoutMs = 60000) {
   if (exception) throw exception;
   const id = ++sequence;
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => { pending.delete(id); reject(Error(method + ' timed out')); }, 60000);
+    const timeout = setTimeout(() => { pending.delete(id); reject(Error(method + ' timed out')); }, timeoutMs);
     pending.set(id, event => {
       clearTimeout(timeout);
       pending.delete(id);
@@ -39,8 +40,8 @@ function call(method, params = {}) {
     socket.send(JSON.stringify({id, method, params}));
   });
 }
-async function evaluate(expression) {
-  const reply = await call('Runtime.evaluate', {expression, awaitPromise:true, returnByValue:true});
+async function evaluate(expression, timeoutMs) {
+  const reply = await call('Runtime.evaluate', {expression, awaitPromise:true, returnByValue:true}, timeoutMs);
   if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description);
   return reply.result.value;
 }
@@ -140,7 +141,12 @@ try {
   const main=await capture();
   await key('`','Backquote',192);
   await verifyScreen('Console',main,false);
-  for (const c of 'shortversion') await key(c,'Key'+c.toUpperCase(),c.toUpperCase().charCodeAt(0),c);
+  await evaluate(`(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'shortversion\\nquit');
+    document.getElementById('canvas').focus();
+    document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  })()`);
   await key('Enter','Enter',13,'\r');
   for (let i=0; i<30 && !reportedVersion && !exception; ++i) await delay(100);
   if (exception) throw exception;
@@ -160,6 +166,25 @@ try {
   }
   await click(490,240);
   await verifyScreen('Multiplayer Options',main,false);
+  if (values['check-key-storage']) {
+    await click(280,278);
+    for (let i=0; i<30 && !await evaluate("!document.getElementById('keyPrivacy').hidden"); ++i)
+      await delay(100);
+    assert(await evaluate("!document.getElementById('keyPrivacy').hidden"));
+    await evaluate(`(async () => {
+      const vault = new PlayerKeyStore();
+      if (await vault.load()) throw Error('A fresh profile is required for the key-menu test');
+      await vault.save('menu-forget!invalid');
+      document.getElementById('forgetPlayerKey').click();
+    })()`);
+    for (let i=0; i<30 && !await evaluate("document.getElementById('keyStorageStatus').textContent === 'Saved key removed.'"); ++i)
+      await delay(100);
+    assert.equal(await evaluate('new PlayerKeyStore().load()'), '');
+    await key('Escape','Escape',27);
+    await delay(300);
+    assert(await evaluate("document.getElementById('keyPrivacy').hidden"));
+    console.log('Retail key menu disclosed the relay and removed its stored test marker');
+  }
   await click(480,264);
   const options=await verifyScreen('Options',main,false);
   for (const [label,y] of [['Look',123],['Move',136],['Shoot',148],['Interact',160],
@@ -172,10 +197,24 @@ try {
     await verifyScreen('Reopen Options',main,false);
     console.log(label+' returned to main');
   }
+  if (values['check-key-storage']) {
+    assert(await evaluate('(' + checkKeyStorage.toString() + ')()', 600000));
+    console.log('Encrypted test marker round-tripped, persisted storage scanned, and key forgotten');
+  }
   if (values['host-port']) {
     await click(466,300);
     await verifyScreen('Options return before hosting',main,true);
     await verifyHosting(Number(values['host-port']));
+  } else {
+    await click(466,300);
+    await verifyScreen('Options return before Quit',main,true);
+    await click(470,314);
+    await verifyScreen('Quit confirmation',main,false);
+    await click(404,179);
+    for (let i=0; i<80 && !await evaluate("document.getElementById('msg').textContent === 'Game closed.'"); ++i)
+      await delay(150);
+    assert(await evaluate("document.getElementById('msg').textContent === 'Game closed.' && !document.getElementById('retry').hidden"));
+    console.log('Confirmed retail Quit and restart control');
   }
 } finally {
   socket.close();

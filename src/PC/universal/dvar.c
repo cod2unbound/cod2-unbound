@@ -855,18 +855,36 @@ const char *__attribute_regparm__(2) Dvar_ValueToString(const dvar_t *dvar, Dvar
     return Dvar_ValueToString_impl(dvar, value);
 }
 
+#ifdef __EMSCRIPTEN__
+static int Dvar_IsPlayerKeyField(const char *name)
+{
+    extern int I_strnicmp(const char *, const char *, int);
+    return !I_stricmp(name, "cl_cdkey") ||
+        (!I_strnicmp(name, "cdkey", 5) && name[5] >= '1' && name[5] <= '5' && !name[6]);
+}
+#endif
+
 const char *Dvar_DisplayableValue(const dvar_t *dvar)
 {
+#ifdef __EMSCRIPTEN__
+    if (Dvar_IsPlayerKeyField(dvar->name)) return "";
+#endif
     return Dvar_ValueToString_impl(dvar, dvar->current);
 }
 
 const char *Dvar_DisplayableResetValue(const dvar_t *dvar)
 {
+#ifdef __EMSCRIPTEN__
+    if (Dvar_IsPlayerKeyField(dvar->name)) return "";
+#endif
     return Dvar_ValueToString_impl(dvar, dvar->reset);
 }
 
 const char *Dvar_DisplayableLatchedValue(const dvar_t *dvar)
 {
+#ifdef __EMSCRIPTEN__
+    if (Dvar_IsPlayerKeyField(dvar->name)) return "";
+#endif
     return Dvar_ValueToString_impl(dvar, dvar->latched);
 }
 
@@ -1617,6 +1635,9 @@ static void __attribute_regparm__(3) Dvar_SetVariant(
         return;
     }
 
+#ifdef __EMSCRIPTEN__
+    if (!Dvar_IsPlayerKeyField(dvar->name))
+#endif
     Com_PrintMessage(
         CON_CHANNEL_LOGFILEONLY,
         va("      dvar set %s %s\n", dvar->name, Dvar_ValueToString_impl(dvar, value)));

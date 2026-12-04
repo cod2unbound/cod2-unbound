@@ -14,10 +14,19 @@ python tools/web/game_relay.py --server 127.0.0.1 --port 28979 --listen 18745 --
 
 Open `http://127.0.0.1:18743/cod2.html?relay=ws://127.0.0.1:18745/route`, or configure the relay URL in the hosted manifest. Once the assets
 and renderer are ready, the engine opens its multiplayer main menu.
-Use **Join Game**, choose **Internet**, then **Refresh List**. Repeat `--list-server HOST:PORT` to include additional servers. Use `--master HOST:PORT` to discover public IPv4 servers from an operator-selected UDP master. Run the relay on the player's machine and open
-the launcher on `127.0.0.1` for retail CD-key authorization. The local relay
-forwards authorization packets to `cod2master.activision.com:20700` through
-a separate WebSocket. The game server receives the normal game handshake. For modded servers, pass
+Use **Join Game**, choose **Internet**, then **Refresh List**. Repeat
+`--list-server HOST:PORT` to include additional servers. Use `--master HOST:PORT`
+to discover public IPv4 servers from an operator-selected UDP master.
+
+Enter the player’s own key in **Multiplayer Options → Enter Key Code**. The browser
+stores it with AES-GCM and a non-extractable IndexedDB key. The same menu has
+**Forget my key**. Authorization sends the key through the configured relay to
+the retail authorization service. The game server receives a digest. A local
+relay supports the exchange on loopback. A shared operator can opt in with
+`--forward-authorization` behind a same-host WSS endpoint and an HTTPS client
+origin. The relay forwards the UDP exchange to `cod2master.activision.com:20700`.
+
+For modded servers, pass
 `--download-base` with the server’s advertised HTTP(S) IWD directory and its
 trailing slash. The relay streams archives from that directory to browsers
 when the file host does not supply cross-origin headers. A remote

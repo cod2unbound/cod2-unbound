@@ -88,7 +88,7 @@ def main():
                 args = ["--site", f"http://127.0.0.1:{server.server_port}/{site}/cod2.html"]
                 if check == "menu":
                     script = "check_menu_navigation.mjs"
-                    args += ["--edition", edition]
+                    args += ["--edition", edition, "--check-key-storage"]
                 elif check == "settings":
                     script = "check_player_settings.mjs"
                     required.append(opts.install / "main/iw_00.iwd")

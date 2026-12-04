@@ -46,6 +46,26 @@ typedef struct LinuxInputEvent {
 
 extern int Linux_PollInputEvent(LinuxInputEvent *event);
 
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE void cod2_web_input_blur(void)
+{
+    extern void Key_ClearStates(void);
+    Key_ClearStates();
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_escape(void)
+{
+    Sys_QueEvent(0, SE_KEY, 27, 1, 0, NULL);
+    Sys_QueEvent(0, SE_KEY, 27, 0, 0, NULL);
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_paste_char(int character)
+{
+    if (character >= 32 && character <= 255 && character != 127)
+        Sys_QueEvent(0, SE_CHAR, character, 0, 0, NULL);
+}
+#endif
+
 #define K_BACKSPACE  0x7f
 #define K_COMMAND    0x96
 #define K_CAPSLOCK   0x97
@@ -89,20 +109,7 @@ extern int Linux_PollInputEvent(LinuxInputEvent *event);
 #endif
 
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
-#include "platform/macos_rawmouse.h"
-#include "platform/macos_input_policy.h"
-#include "platform/macos_text.h"
-extern const dvar_t *loc_language;
-#include "platform/macos_display.h"
-extern dvar_t *in_rawmouse;
-extern dvar_t *in_mouse;
-extern void CL_MouseEvent(int dx, int dy);
-static int mac_relative;
-static int mac_use_raw;
-static float mac_wheel_remainder;
-
-#if COD2_WINDOWS_NATIVE && defined(COD2_X64)
+#if (COD2_WINDOWS_NATIVE && defined(COD2_X64)) || defined(__EMSCRIPTEN__)
 /* The Windows build reads typed text as code points; the Mac goes through MacText_EncodeUTF8. */
 static unsigned int MacInput_DecodeUTF8(const unsigned char **cursor)
 {
@@ -119,6 +126,21 @@ static unsigned int MacInput_DecodeUTF8(const unsigned char **cursor)
     return value;
 }
 #endif
+
+#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#include "platform/macos_rawmouse.h"
+#include "platform/macos_input_policy.h"
+#include "platform/macos_text.h"
+extern const dvar_t *loc_language;
+#include "platform/macos_display.h"
+extern dvar_t *in_rawmouse;
+extern dvar_t *in_mouse;
+extern void CL_MouseEvent(int dx, int dy);
+static int mac_relative;
+static int mac_use_raw;
+static float mac_wheel_remainder;
+
+
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "platform/cod2x_native_mouse.h"
 #include "platform/macos_system.h"
@@ -492,7 +514,16 @@ int SDL_PumpInputEvents(void)
             break;
         }
         case SDL_MOUSEWHEEL: {
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#ifdef __EMSCRIPTEN__
+            /* SDL already accumulates fractional motion in its integer wheel ticks. */
+            int delta = ev.wheel.y;
+            int key = delta > 0 ? 0xce : 0xcd;
+            for (int i = 0; i < abs(delta) && i < 80; ++i) {
+                Sys_QueEvent(0, SE_KEY, key, 1, 0, NULL);
+                Sys_QueEvent(0, SE_KEY, key, 0, 0, NULL);
+                ++inputEventCount;
+            }
+#elif (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
             /* Cocoa already applies the user's scrolling direction, as Carbon
              * did. Undoing FLIPPED discards natural scrolling. */
             float motion = ev.wheel.preciseY != 0.0f ? ev.wheel.preciseY : (float)ev.wheel.y;
@@ -579,9 +610,12 @@ int SDL_PumpInputEvents(void)
                     free(bytes);
                 }
             }
-#elif COD2_WINDOWS_NATIVE && defined(COD2_X64)
+#elif (COD2_WINDOWS_NATIVE && defined(COD2_X64)) || defined(__EMSCRIPTEN__)
             for (const unsigned char *p = (const unsigned char *)ev.text.text; *p;) {
                 unsigned int character = MacInput_DecodeUTF8(&p);
+#ifdef __EMSCRIPTEN__
+                if (character > 255) continue;
+#endif
                 if (character >= 0x20 && character != 0x7f) {
                     Sys_QueEvent(0, SE_CHAR, (int)character, 0, 0, NULL);
                     ++inputEventCount;

@@ -1,5 +1,8 @@
 #include "common_types.h"
 #include "imports.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 #if !defined(__EMSCRIPTEN__) && defined(COD2_ENABLE_NULL_CALL_RECOVERY)
 #include <signal.h>
@@ -148,7 +151,11 @@ int UpdateSystemActivity(int activity)
 
 void Sys_OpenURL(const char *url, int activate)
 {
-#if defined(__APPLE__) && defined(COD2_X64)
+#ifdef __EMSCRIPTEN__
+    (void)activate;
+    if (url && *url)
+        EM_ASM({ Module['openGameURL'](UTF8ToString($0)); }, url);
+#elif defined(__APPLE__) && defined(COD2_X64)
     extern int MacLaunch_OpenURL(const char *text);
     extern void Cbuf_ExecuteText(int exec_when, const char *text);
     if (MacLaunch_OpenURL(url) && activate)
