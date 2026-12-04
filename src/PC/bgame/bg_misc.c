@@ -1186,7 +1186,7 @@ void BG_EvaluateTrajectory(const trajectory_t *tr, int atTime, vec_t *result)
         return;
 
     default: {
-#if defined(COD2_X64) && !COD2_PORT_DEBUG
+#if __EMSCRIPTEN__ || (defined(COD2_X64) && !COD2_PORT_DEBUG)
         Com_Error(ERR_DROP, "\x15" "BG_EvaluateTrajectory: unknown trType: %i", tr->trType);
         return;
 #else
