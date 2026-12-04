@@ -3,6 +3,7 @@ import socket
 import struct
 import sys
 import unittest
+from unittest.mock import AsyncMock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'web'))
@@ -44,3 +45,15 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
                                                   ('8.8.8.8', 118), ('8.8.8.8', 120)})
         finally:
             transport.close()
+
+    async def test_full_directory_keeps_configured_server_reachable(self):
+        seed = ('127.0.0.1', 28960)
+        discovered = {('1.1.1.1', port) for port in range(1, 20001)}
+        directory = ServerDirectory([seed], [('127.0.0.1', 27950)])
+        directory.query = AsyncMock(return_value=discovered | {seed})
+
+        await directory.refresh()
+
+        self.assertTrue(seed in directory.servers, "Configured server missing from full directory")
+        self.assertEqual(len(directory.servers), 20000)
+        self.assertEqual(directory.servers - {seed}, discovered - {('1.1.1.1', 20000)})

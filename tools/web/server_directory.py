@@ -7,6 +7,7 @@ from contextlib import closing
 
 OOB = b'\xff' * 4
 RESPONSE = OOB + b'getserversResponse'
+MAX_SERVERS = 20000
 
 
 def parse_servers(packet):
@@ -62,9 +63,13 @@ class ServerDirectory:
             replies = await asyncio.gather(*(self.query(master, protocol)
                                              for master in self.masters for protocol in (118, 120)),
                                            return_exceptions=True)
-            current = {s for s in seed_results if isinstance(s, tuple)}
+            # Reserve slots for configured endpoints before filling from the masters.
+            seeds = dict.fromkeys(s for s in seed_results if isinstance(s, tuple))
+            current = set(list(seeds)[:MAX_SERVERS])
+            discovered = set()
             for result in replies:
                 if isinstance(result, set):
-                    current.update(sorted(result)[:20000])
-            self.servers = set(sorted(current)[:20000])
+                    discovered.update(sorted(result - current)[:MAX_SERVERS - len(current)])
+            current.update(sorted(discovered)[:MAX_SERVERS - len(current)])
+            self.servers = current
             self.next_refresh = now + 15
