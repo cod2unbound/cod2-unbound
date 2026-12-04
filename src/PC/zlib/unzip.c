@@ -474,35 +474,39 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
 
     s = (unz_s *)file;
 
-    FILE *stream = s->file;
+#if WEB_WASMFS
+    FILE *directoryStream = s->file;
     uLong offset = s->pos_in_central_dir + s->byte_before_the_zipfile;
-#ifdef WEB_WASMFS
     WebIndexedArchive *index = (WebIndexedArchive *)file;
     if (index->directory) {
-        stream = index->directory;
+        directoryStream = index->directory;
         offset = s->pos_in_central_dir - s->offset_central_dir;
     }
+#define UNZ_DIRECTORY_STREAM directoryStream
+    if (FS_FileSeek(directoryStream, offset, 0) != 0)
+#else
+#define UNZ_DIRECTORY_STREAM s->file
+    if (FS_FileSeek(s->file, s->pos_in_central_dir + s->byte_before_the_zipfile, 0) != 0)
 #endif
-    if (FS_FileSeek(stream, offset, 0) != 0)
         err = UNZ_ERRNO;
 
     /* check the magic */
     if (err == UNZ_OK) {
-        if (unzlocal_ReadLong(stream, &uMagic) != UNZ_OK)
+        if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &uMagic) != UNZ_OK)
             err = UNZ_ERRNO;
         else if (uMagic != 0x02014b50)
             err = UNZ_BADZIPFILE;
     }
 
-    if (unzlocal_ReadShort(stream, &file_info.version) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.version) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(stream, &file_info.version_needed) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.version_needed) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(stream, &file_info.flag) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.flag) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(stream, &file_info.compression_method) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.compression_method) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(stream, &file_info.dosDate) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.dosDate) != UNZ_OK)
         err = UNZ_ERRNO;
 
     {
@@ -515,25 +519,25 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
         file_info.tmu_date.tm_sec = (file_info.dosDate & 0x1f) * 2;
     }
 
-    if (unzlocal_ReadLong(stream, &file_info.crc) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.crc) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(stream, &file_info.compressed_size) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.compressed_size) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(stream, &file_info.uncompressed_size) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.uncompressed_size) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(stream, &file_info.size_filename) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.size_filename) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(stream, &file_info.size_file_extra) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.size_file_extra) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(stream, &file_info.size_file_comment) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.size_file_comment) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(stream, &file_info.disk_num_start) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.disk_num_start) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(stream, &file_info.internal_fa) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.internal_fa) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(stream, &file_info.external_fa) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.external_fa) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(stream, &file_info_internal.offset_curfile) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info_internal.offset_curfile) != UNZ_OK)
         err = UNZ_ERRNO;
 
     lSeek += file_info.size_filename;
@@ -548,7 +552,7 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
         }
 
         if ((file_info.size_filename > 0) && (fileNameBufferSize > 0))
-            if (FS_FileRead(szFileName, uSizeRead, 1, stream) != 1)
+            if (FS_FileRead(szFileName, uSizeRead, 1, UNZ_DIRECTORY_STREAM) != 1)
                 err = UNZ_ERRNO;
         lSeek -= uSizeRead;
     }
@@ -561,13 +565,13 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
             uSizeRead = extraFieldBufferSize;
 
         if (lSeek != 0) {
-            if (FS_FileSeek(stream, lSeek, 1) == 0)
+            if (FS_FileSeek(UNZ_DIRECTORY_STREAM, lSeek, 1) == 0)
                 lSeek = 0;
             else
                 err = UNZ_ERRNO;
         }
         if ((file_info.size_file_extra > 0) && (extraFieldBufferSize > 0))
-            if (FS_FileRead(extraField, uSizeRead, 1, stream) != 1)
+            if (FS_FileRead(extraField, uSizeRead, 1, UNZ_DIRECTORY_STREAM) != 1)
                 err = UNZ_ERRNO;
         lSeek += file_info.size_file_extra - uSizeRead;
     } else {
@@ -584,19 +588,20 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
         }
 
         if (lSeek != 0) {
-            if (FS_FileSeek(stream, lSeek, 1) == 0)
+            if (FS_FileSeek(UNZ_DIRECTORY_STREAM, lSeek, 1) == 0)
                 lSeek = 0;
             else
                 err = UNZ_ERRNO;
         }
         if ((file_info.size_file_comment > 0) && (commentBufferSize > 0))
-            if (FS_FileRead(szComment, uSizeRead, 1, stream) != 1)
+            if (FS_FileRead(szComment, uSizeRead, 1, UNZ_DIRECTORY_STREAM) != 1)
                 err = UNZ_ERRNO;
         lSeek += file_info.size_file_comment - uSizeRead;
     } else {
         lSeek += file_info.size_file_comment;
     }
 
+#undef UNZ_DIRECTORY_STREAM
     if ((err == UNZ_OK) && (pfile_info != NULL))
         *pfile_info = file_info;
 

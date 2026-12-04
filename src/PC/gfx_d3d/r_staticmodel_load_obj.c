@@ -99,8 +99,12 @@ void R_PrepareStaticModelLightingCache(GfxWorld *world, int smodelCount)
     {
         world->smodelLightingColorTable = (vec4_t(*)[6])ri.Hunk_AllocInternal(smodelCount * 3 * 32);
         world->smodelLightingSunVisTable = (float *)ri.Hunk_AllocInternal(smodelCount * 4);
+#if __EMSCRIPTEN__
     }
     if (rendererType != 2) {
+#else
+    } else {
+#endif
         int width;
         int size;
 
@@ -551,9 +555,11 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
     {
         memcpy(world->smodelLightingColorTable + idx, colorForDir, 96);
         world->smodelLightingSunVisTable[idx] = sunVisibility;
+#if __EMSCRIPTEN__
+        if (r_rendererInUse->current.integer == 2)
+#endif
+            return;
     }
-    if (r_rendererInUse->current.integer == 2)
-        return;
 
     x0 = 2 * (idx % ((int *)&smodelLoadGlob)[0]);
     y0 = 2 * (idx / ((int *)&smodelLoadGlob)[0]);

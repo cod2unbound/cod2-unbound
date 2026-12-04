@@ -3103,11 +3103,11 @@ void CL_Disconnect(void)
 
     SCR_StopCinematic();
 
-    if (conn->state > CA_CHALLENGING
-#ifdef __EMSCRIPTEN__
-        && !wasPlayingDemo
+#if __EMSCRIPTEN__
+    if (conn->state > CA_CHALLENGING && !wasPlayingDemo) {
+#else
+    if (conn->state > CA_CHALLENGING) {
 #endif
-    ) {
         sequence = conn->reliableSequence;
         if (sequence - conn->reliableAcknowledge - 128 <= 0) {
             conn->reliableSequence = sequence + 1;

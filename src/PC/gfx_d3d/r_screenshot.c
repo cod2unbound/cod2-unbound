@@ -1105,20 +1105,6 @@ static void R_CaptureScreenshotNow(GfxScreenshotType type, const char *filename,
     }
 }
 
-static void R_QueueScreenshot(GfxScreenshotType type, const char *filename, int silent)
-{
-    PendingScreenshot *request = ri.Z_MallocInternal(sizeof(*request));
-    if (!request) return;
-    request->next = NULL;
-    request->type = type;
-    request->silent = silent;
-    request->delayFrames = 2;
-    I_strncpyz(request->filename, filename ? filename : "", sizeof(request->filename));
-    if (pendingScreenshotTail) pendingScreenshotTail->next = request;
-    else pendingScreenshotHead = request;
-    pendingScreenshotTail = request;
-}
-
 void R_CapturePendingScreenshotBeforePresent(void)
 {
     /* Age every request independently. cl_avidemo submits on every frame, so
@@ -1129,10 +1115,12 @@ void R_CapturePendingScreenshotBeforePresent(void)
         PendingScreenshot *request = pendingScreenshotHead;
         pendingScreenshotHead = request->next;
         if (!pendingScreenshotHead) pendingScreenshotTail = NULL;
-        if (request->filename[0])
-            R_CaptureScreenshotNow(request->type, request->filename, request->silent);
-        else
+#if __EMSCRIPTEN__
+        if (!request->filename[0])
             R_LevelShot();
+        else
+#endif
+            R_CaptureScreenshotNow(request->type, request->filename, request->silent);
         ri.Z_FreeInternal(request);
     }
 }
@@ -1171,12 +1159,14 @@ void R_ScreenshotCommand(GfxScreenshotType type)
 
     arg = ri.Cmd_Argv(1);
     if (strcmp(arg, "levelshot") == 0) {
-#ifdef __EMSCRIPTEN__
-        R_QueueScreenshot(type, NULL, 0);
+#if __EMSCRIPTEN__
+        filename[0] = '\0';
+        silent = 0;
+        goto queue_screenshot;
 #else
         R_LevelShot();
-#endif
         return;
+#endif
     }
 
     arg = ri.Cmd_Argv(1);
@@ -1229,7 +1219,19 @@ void R_ScreenshotCommand(GfxScreenshotType type)
         lastNumber++;
     }
 
-    R_QueueScreenshot(type, filename, silent);
+#if __EMSCRIPTEN__
+queue_screenshot:;
+#endif
+    PendingScreenshot *request = ri.Z_MallocInternal(sizeof(*request));
+    if (!request) return;
+    request->next = NULL;
+    request->type = type;
+    request->silent = silent;
+    request->delayFrames = 2;
+    I_strncpyz(request->filename, filename, sizeof(request->filename));
+    if (pendingScreenshotTail) pendingScreenshotTail->next = request;
+    else pendingScreenshotHead = request;
+    pendingScreenshotTail = request;
 #if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
 #endif
