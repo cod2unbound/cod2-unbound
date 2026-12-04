@@ -436,7 +436,7 @@ struct SetupView: View {
             } else if let profile = model.setupSuggestedProfile {
                 group {
                     row("person", "A player profile is in your game folder", "\(profile.profileName), from the install you chose. Nothing in it changes.", control: true) {
-                        Button("Use This Profile", action: model.useSuggestedSetupProfile).glassAction().actionControlSize()
+                        Button("Use This Profile", action: model.useSuggestedSetupProfile).glassAction().controlSize(.large)
                     }
                 }
             }
