@@ -55,6 +55,12 @@
           <option value="ctf">Capture the Flag</option>
           <option value="hq">Headquarters</option>
         </select>
+        <details id="rotationSettings">
+          <summary>Map rotation</summary>
+          <p>After the starting map, play these maps in order, then repeat the cycle.</p>
+          <ol id="rotationMaps"></ol>
+          <button type="button" class="secondary" id="addRotationMap">Add map</button>
+        </details>
       </div>
       <label for="renderer">Renderer</label>
       <select id="renderer"><option value="">Player profile</option><option value="dx9">DirectX 9</option><option value="dx7">DirectX 7</option></select>
@@ -103,6 +109,26 @@
 
     const sessionMode = document.getElementById('sessionMode');
     const hostSettings = document.getElementById('hostSettings');
+    const hostMap = document.getElementById('hostMap');
+    const rotationMaps = document.getElementById('rotationMaps');
+    document.getElementById('addRotationMap').onclick = () => {
+      const row = document.createElement('li');
+      const map = document.createElement('select');
+      map.setAttribute('aria-label', 'Map in rotation');
+      for (const option of hostMap.options) map.add(new Option(option.text, option.value));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'secondary';
+      remove.textContent = 'Remove';
+      remove.onclick = () => {
+        const next = row.nextElementSibling || row.previousElementSibling;
+        row.remove();
+        (next?.querySelector('select') || document.getElementById('addRotationMap')).focus();
+      };
+      row.append(map, remove);
+      rotationMaps.append(row);
+      map.focus();
+    };
     const joinServer = document.getElementById('joinServer');
     const joinSettings = document.getElementById('joinSettings');
     const linkedRelay = new URLSearchParams(location.search).get('relay');
@@ -494,7 +520,14 @@
         Module['stockHostAssets'] = hosting;
         if (hosting) {
           GAME_ARGS.push('+set', 'dedicated', '0', '+set', 'g_gametype',
-                         document.getElementById('hostGameType').value, '+map', document.getElementById('hostMap').value);
+                         document.getElementById('hostGameType').value);
+          const rotation = Array.from(rotationMaps.querySelectorAll('select'), map => 'map ' + map.value);
+          if (rotation.length) {
+            rotation.push('map ' + hostMap.value);
+            const cycle = rotation.join(' ');
+            GAME_ARGS.push('+set', 'sv_mapRotation', cycle, '+set', 'sv_mapRotationCurrent', cycle);
+          }
+          GAME_ARGS.push('+map', hostMap.value);
         }
         document.getElementById('gpuPrograms').hidden = false;
         setMsg('Starting renderer and loading shaders…');

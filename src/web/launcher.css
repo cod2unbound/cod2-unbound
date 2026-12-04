@@ -36,3 +36,11 @@ button:disabled { opacity: .48; cursor: wait; }
 #panel select { margin: 0 0 16px 8px; padding: 8px 26px 8px 10px; font: inherit; color: #e7e8df; background: #202820; border: 1px solid #899184; }
 
 #enterFullscreen { position: fixed; right: 1rem; top: 1rem; z-index: 3; }
+
+#rotationSettings { margin-bottom: 16px; }
+#rotationSettings summary { cursor: pointer; }
+#rotationSettings p { color: #e3e5da; margin-block: 8px; }
+#rotationMaps { padding-inline-start: 2rem; }
+#rotationMaps:empty { display: none; }
+#rotationMaps select { margin: 4px 8px 4px 0; max-width: 100%; }
+#rotationMaps button { min-height: 36px; padding: 6px 12px; }

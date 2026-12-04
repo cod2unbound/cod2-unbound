@@ -36,7 +36,11 @@ python tools/web/game_relay.py --host-port 28991 --server 127.0.0.1 --port 28991
 ```
 
 Open [the host launcher](http://127.0.0.1:18743/cod2.html?hostRelay=ws://127.0.0.1:18745/host),
-choose **Host stock game**, select a map and game type, then press **Play multiplayer**. Keep that tab open.
+choose **Host stock game**, then select a starting map and game type.
+Under **Map rotation**, use **Add map** for each subsequent map in play order.
+After the last map, the match returns to the starting map and the cycle repeats.
+Leave the list empty to use the game's own rotation configuration.
+Press **Play multiplayer** and keep the host tab open.
 Native players connect to the relay's UDP port. Browser players choose
 **Join server** with a game relay targeting that same UDP address.
 Set `--host-relay ws://127.0.0.1:18745/host` when provisioning to make the
