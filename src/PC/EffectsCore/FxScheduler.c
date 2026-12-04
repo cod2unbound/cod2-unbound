@@ -345,7 +345,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
     int rangeCheck;
     float culldist;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     helper = *(FxHelper **)imp_theFxHelper;
 #else
     helper = *(FxHelper **)&imp_theFxHelper;
@@ -550,6 +550,9 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 
 #if defined(COD2_X64)
                 sfx->mScheduledNext = ((FxScheduler *)_this)->mScheduledHead;
+                ((FxScheduler *)_this)->mScheduledHead = sfx;
+#elif defined(__EMSCRIPTEN__)
+                sfx->mScheduledNext = (int)(uintptr_t)((FxScheduler *)_this)->mScheduledHead;
                 ((FxScheduler *)_this)->mScheduledHead = sfx;
 #else
                 sfx->mScheduledNext = ((FxScheduler *)_this)->mScheduledCount;

@@ -23,10 +23,14 @@ extern Bool g_rendererExists;
 #if defined(COD2_X64)
 #define FX_OFFSET(type, field, legacy) offsetof(type, field)
 #define FX_OBJECT_SIZE(type, legacy) sizeof(type)
-#define FX_ORIGIN_ARG(origin) origin,
 #else
 #define FX_OFFSET(type, field, legacy) legacy
 #define FX_OBJECT_SIZE(type, legacy) legacy
+#endif
+
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#define FX_ORIGIN_ARG(origin) origin,
+#else
 #define FX_ORIGIN_ARG(origin)
 #endif
 
@@ -158,7 +162,7 @@ void FX_CalcOrigin2(const PrimitiveTemplate *primTemp, vec_t *org, vec_t *org2, 
 Bool FX_GetBoneOrientation(const FxBoltInfo *bolt, orientation_t *orient);
 void FX_AddScheduledEffects(const vec_t *start, const vec_t *end);
 float FX_GetServerVisibility(const vec_t *start, const vec_t *end);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax);
 #else
 static void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, vec3_t *ax);
@@ -609,14 +613,14 @@ extern void Vec3Cross(const vec_t *a, const vec_t *b, vec_t *out);
 extern void MakeNormalVectors(const vec_t *forward, vec_t *right, vec_t *up);
 extern void AxisTransformVector(vec3_t *axes, const vec_t x, const vec_t y, const vec_t z, vec_t *out);
 extern void OrientationPosFromWorldPos(const orientation_t *or_, const vec_t *pos, vec_t *out);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax)
 #else
 static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
 #endif
 {
     byte *primTemp = *(byte **)(prim + FX_OFFSET(EffectPrimitive, primTemp, 4));
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
     const vec_t *origin = (const vec_t *)((byte *)prim + 4);
 #endif
 
@@ -640,7 +644,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
         AxisTransformVector(ax, x, y, z, org);
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     org[0] += origin[0];
     org[1] += origin[1];
     org[2] += origin[2];
@@ -764,7 +768,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static inline __attribute__((always_inline)) void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax)
 #else
 static inline __attribute__((always_inline)) void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, vec3_t *ax)
@@ -2046,7 +2050,7 @@ void FX_UpdateAllNonBolt(void)
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void FX_FreeNewlyRemovedEffects(Effect **list, int *activeCount,
                                       int first, const int *initialCount)
 {
@@ -2103,13 +2107,13 @@ void FX_DrawScheduledEffects(void)
 
     FX_AddScheduledEffects(NULL, NULL);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     i = privateEffectActiveCountNonBolt;
 #endif
     count = effectActiveCountNonBolt;
     privateEffectActiveCountNonBolt = count;
     initialEffectActiveCountNonBolt = count;
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
     i = 0;
 #endif
     while (i < count) {
@@ -2140,7 +2144,7 @@ void FX_DrawScheduledEffects(void)
         }
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     FX_FreeNewlyRemovedEffects(effectListNonBolt, &effectActiveCountNonBolt,
                               privateEffectActiveCountNonBolt, &initialEffectActiveCountNonBolt);
     i = privateEffectActiveCountBolt;
@@ -2148,7 +2152,7 @@ void FX_DrawScheduledEffects(void)
     count = effectActiveCountBolt;
     privateEffectActiveCountBolt = count;
     initialEffectActiveCountBolt = count;
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
     i = 0;
 #endif
     while (i < count) {
@@ -2178,7 +2182,7 @@ void FX_DrawScheduledEffects(void)
             count = privateEffectActiveCountBolt;
         }
     }
-#if COD2_X64
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     FX_FreeNewlyRemovedEffects(effectListBolt, &effectActiveCountBolt,
                               privateEffectActiveCountBolt, &initialEffectActiveCountBolt);
     FX_DrawAll();

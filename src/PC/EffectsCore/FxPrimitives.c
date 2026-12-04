@@ -99,7 +99,7 @@ void Flash_Init(const Flash *_this);
 unsigned char Flash_TypeID(const Flash *_this);
 static void GLOBAL__I__ZN11FxBoltFrame12g_mFrameListE(void);
 void Particle_AddVisibility(const Particle *_this);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void FxNative_UpdateParticleAppearance(Particle *particle, Bool stopOnZero);
 static void FxNative_UpdateParticleRotation(Particle *particle);
 static void FxNative_UpdateParticleSubimage(Particle *particle);
@@ -969,7 +969,7 @@ void Particle_SetAxis(const Particle *_this, vec3_t *ax)
 }
 
 extern float floorf(float x);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* i386 conversion uses INT_MIN for invalid input; the following clamp wraps. */
 static int FxNative_FloatToInt(float value)
 {
@@ -3053,7 +3053,7 @@ Bool Cloud_Update(const Cloud *_this)
 #endif
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern int FxHelper_GetMaterialSubimageCount(const FxHelper *, MaterialHandle);
 
 static float FxNative_SampleChannel(FxChannelInstance *channel,
@@ -3311,7 +3311,7 @@ Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud
         (((Effect *)(self))->mRefEnt.origin[2]) = PART_ANCHOR_Z(self);
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     FxNative_UpdateParticleAppearance((Particle *)_this, 1);
 #else
     float radius;

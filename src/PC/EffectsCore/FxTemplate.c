@@ -734,7 +734,7 @@ void PrimitiveTemplate_Init(const PrimitiveTemplate *_this)
     t->spawnFrustumCullRadius = 0.0f;
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void PrimitiveTemplate_ParseCurve(const PrimitiveTemplate *_this, GPValue *pairs, FxChannelId channel, int dimensions)
 {
     GPValue *list = GPV_LIST(pairs);
@@ -1271,7 +1271,7 @@ static void PrimitiveTemplate_ParseChannelFlags(FxChannelBackwardCompatible *cha
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 Bool PrimitiveTemplate_ParseChannel(const PrimitiveTemplate *_this, BackCompatibleParameters *backCompatibleParameters, GPGroup *grp, FxChannelId channelId, const PrimitiveTemplate *_this_4, const char *val, const PrimitiveTemplate *_this_6, const char *val_7, const PrimitiveTemplate *_this_8, const char *val_9, const PrimitiveTemplate *_this_10, const char *val_11)
 {
     (void)_this_4; (void)val; (void)_this_6; (void)val_7;
@@ -1419,7 +1419,7 @@ Bool PrimitiveTemplate_ParseChannel(const PrimitiveTemplate *_this, BackCompatib
 }
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static int PrimitiveTemplate_ChannelForName(const char *name)
 {
     static const char *const names[FXCHAN_COUNT] = {
