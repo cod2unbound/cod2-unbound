@@ -426,18 +426,19 @@ extension ConfigImportPresentation {
     }
 
     /// Reads and reviews the source off the main thread; a new loadout is the default destination.
+    @discardableResult
     func start(adapter: ConfigImportCatalogAdapter, platform: ConfigImportPlatform, origin: ConfigOrigin?,
-               load: @escaping @Sendable () async throws -> ConfigImportBundle) {
+               target: ConfigImportTarget? = nil, load: @escaping @Sendable () async throws -> ConfigImportBundle) -> Task<Void, Never> {
         let dialect = studio.dialect, name = displayName
         let newID = ConfigStudioModel.identifier(for: name, existing: studio.profiles.map(\.id))
         newLoadoutID = newID
-        task = Task { [weak self] in
+        let task = Task { [weak self] in
             do {
                 let bundle = try await load()
                 let built = try await Task.detached(priority: .userInitiated) { () throws -> ConfigImportSession in
                     var session = try ConfigImportSession(bundle: bundle, dialect: dialect, catalog: adapter, displayName: name,
                                                           platform: platform, origin: origin)
-                    session.setTarget(.newLoadout(id: newID, displayName: name))
+                    session.setTarget(target ?? .newLoadout(id: newID, displayName: name))
                     return session
                 }.value
                 guard let self, !Task.isCancelled else { return }
@@ -445,9 +446,11 @@ extension ConfigImportPresentation {
                 self.phase = .ready
             } catch is CancellationError {
             } catch {
-                self?.fail(Self.message(for: error))
+                if !Task.isCancelled { self?.fail(Self.message(for: error)) }
             }
         }
+        self.task = task
+        return task
     }
     func fail(_ message: String) { phase = .failed(message); onFailure() }
     func cancel() { task?.cancel(); task = nil }
