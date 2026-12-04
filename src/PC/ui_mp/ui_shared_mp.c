@@ -13,7 +13,7 @@
 #define SCRIPT_ITEM_SIZE 0x2a0
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #define UI_PULSE_DIVISOR 75
 #else
 #define UI_PULSE_DIVISOR 22
@@ -2667,7 +2667,7 @@ void Item_TextColor(displayContextDef_t *dc, itemDef_t *item, vec4_t *newColor)
         int pulseTime = curTime;
         if (pulseTime < 0)
             pulseTime += 255;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (pulseTime & 0x100) {
 #else
         if (!(pulseTime & 0x100)) {
@@ -6169,7 +6169,7 @@ void Menus_HandleOOBClick(displayContextDef_t *dc, menuDef_t *menu, int key, qbo
                 continue;
 
             int itemType = (((itemDef_s*)(item))->type);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (itemType == 0 && ((itemDef_t *)item)->text) {
 #else
             if (itemType != 0 && ((itemDef_t *)item)->text) {
@@ -6224,7 +6224,7 @@ count_visible:;
             visCount++;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     {
         if (visCount == 0)
 #else
@@ -6261,7 +6261,7 @@ count_visible:;
                     CIN_StopCinematic(-((itemDef_t *)item)->window.ownerDraw);
             }
         }
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
     } else {
         UI_Pause(0);
 #endif

@@ -3074,7 +3074,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
 
             {
                 int realTime = uiInfo->uiDC.realTime;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 float phase = (float)(realTime / 75);
 #else
                 float phase = (float)(realTime % 1000);

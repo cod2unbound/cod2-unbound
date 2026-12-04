@@ -2984,9 +2984,11 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #endif
 
     {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
         /* CoD2x's version text, without its author's name in the build field. */
         char *s = va("%s %s build %s %s", "CoD2 MP", COD2X_RELEASE, __DATE__ " " __TIME__, COD2X_PLATFORM);
+#elif defined(__EMSCRIPTEN__)
+        char *s = va("CoD2 MP %s build %s WebAssembly", COD2_VERSION_SHORT, getBuildNumber());
 #elif defined(__APPLE__) && defined(COD2_X64)
         /* The Apple-silicon build names its own platform; servers and status queries see this text. */
         char *s = va("%s %s build %s %s", "CoD2 MP", COD2_VERSION_SHORT, getBuildNumber(), "macOS-arm64");
@@ -2998,7 +3000,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
         version = Dvar_RegisterString("version", "", 0x1040);
         Dvar_SetString(version, s);
     }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     shortversion = Dvar_RegisterString("shortversion", COD2X_RELEASE, 0x1044);
 #else
     shortversion = Dvar_RegisterString("shortversion", COD2_VERSION_SHORT, 0x1044);

@@ -22,7 +22,9 @@
 #define COD2X_VERSION "opencod2-cod2x-1.4.6"
 #endif
 /* The platform named in CoD2x reports and version banners. */
-#if defined(__APPLE__)
+#if defined(__EMSCRIPTEN__)
+#define COD2X_PLATFORM "WebAssembly"
+#elif defined(__APPLE__)
 #define COD2X_PLATFORM "macOS-arm64"
 #elif defined(_WIN64)
 #define COD2X_PLATFORM "win-x86_64"

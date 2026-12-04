@@ -567,7 +567,7 @@ void Con_AutoCompleteFromList(const char **strings, int stringCount, const char 
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* The console is laid out in pixels (16 to a row), which is unreadable on a
  * 4K or 6K picture. Above 1080 lines it is laid out as if the picture were 1080
  * lines high and drawn enlarged, so it covers the same share of the screen. */
@@ -728,6 +728,8 @@ static BM_NOINLINE void Con_DrawOuputWindow(void)
 #else
     version = va("Build %s %s", getBuildNumber(), "macOS arm64");
 #endif
+#elif defined(__EMSCRIPTEN__)
+    version = va("Build %s WebAssembly", getBuildNumber());
 #elif defined(COD2_X64)
     version = va("Build %s %s", getBuildNumber(), COD2_BUILD_PLATFORM);
 #else
@@ -817,6 +819,8 @@ static BM_NOINLINE void Con_DrawOuputWindow(void)
 #else
     version = va("Build %s %s", getBuildNumber(), "macOS arm64");
 #endif
+#elif defined(__EMSCRIPTEN__)
+    version = va("Build %s WebAssembly", getBuildNumber());
 #elif defined(COD2_X64)
     version = va("Build %s %s", getBuildNumber(), COD2_BUILD_PLATFORM);
 #else
@@ -1408,7 +1412,7 @@ static void Con_CheckResize(void)
     CalcScreenX(&con.screenMax[0], 3);
     CalcScreenY(&con.screenMax[1], 3);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     {
         float pixelScale = Con_PixelScale();
 
@@ -2354,13 +2358,13 @@ void Con_DrawConsole(void)
     Con_CheckResize();
     if (!((*(clientActive_t **)imp_cl)->keyCatchers & 1))
         return;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     R_SetCmd2DScale(Con_PixelScale());
 #endif
     if (con.outputVisible)
         Con_DrawOuputWindow();
     Con_DrawInput();
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     R_SetCmd2DScale(1.0f);
 #endif
 }

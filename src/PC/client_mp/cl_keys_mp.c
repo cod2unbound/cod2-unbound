@@ -1637,7 +1637,7 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     bypassUi = 0;
     if (keyCatchers & 8) {
         qboolean bypassMouseInput = CL_DvarEnabledFromImport(imp_cl_bypassMouseInput);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         qboolean uiWantsKey = bypassMouseInput ? UI_checkKeyExec(key) : 1;
 #else
         qboolean uiWantsKey = UI_checkKeyExec(key);

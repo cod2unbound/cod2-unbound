@@ -13,7 +13,7 @@ float GetVirtualHeightFromRealHeight(float height);
 void CalcScreenX(float *x, int horzAlign);
 void CalcScreenY(float *y, int vertAlign);
 void CalcSplitScreenTextOffset(FontHandle font, float *y);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 float ScrPlace_RealViewportHeight(void)
 {
     return SP->realViewportSize[1];

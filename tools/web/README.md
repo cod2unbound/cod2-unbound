@@ -123,6 +123,14 @@ or internet match, use that server’s address there. Every player runs their
 own helper and relay. Public CoD2x 1.4.6.8 gameplay has been verified with
 zPAM and server-provided map archives.
 
+### Verify in-game menu navigation
+
+With an isolated Chrome profile listening on a loopback DevTools port, run the following against each provisioned site. Pass `--edition cod2x` for the CoD2x build. The check clicks the retail menu, visits the settings screens, and compares captured game frames when returning to the main menu. Browser exceptions and blank screens fail the run.
+
+```sh
+node tools/web/check_menu_navigation.mjs --port 9222 --site http://127.0.0.1:18747/
+```
+
 ### Compare the browser with a native Mac replay
 
 Use the same multiplayer demo and camera configuration for both clients.
