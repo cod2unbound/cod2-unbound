@@ -1308,7 +1308,7 @@ succeed:
 fail:
     success = 0;
 cleanup:
-    ((unsigned int (D3DVTCC *)(void *))((*(void ***)constants)[2]))(constants);   /* was (int**)[2] -- truncated vtable ptr on x64 */
+    ((ULONG (D3DVTCC *)(void *))((*(void ***)constants)[2]))(constants);   /* was (int**)[2] -- truncated vtable ptr on x64 */
     return success;
 }
 
@@ -1946,7 +1946,7 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
         if (messages) {
             void **msgVtable = *(void ***)messages;
             typedef const char *(D3DVTCC * GetBufPtrFn)(void *);
-            typedef int(D3DVTCC * ReleaseFn)(void *);
+            typedef ULONG(D3DVTCC * ReleaseFn)(void *);
             const char *msgText = ((GetBufPtrFn)msgVtable[3])(messages);
             Com_Printf("compiler message(s) for %s:\n%s\n", path, msgText);
             ((ReleaseFn)msgVtable[2])(messages);
@@ -1969,7 +1969,7 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
             void **blobVtable = *(void ***)shaderBlob;
             typedef int(D3DVTCC * GetSizeFn)(void *);
             typedef void *(D3DVTCC * GetPtrFn)(void *);
-            typedef int(D3DVTCC * ReleaseFn)(void *);
+            typedef ULONG(D3DVTCC * ReleaseFn)(void *);
             shaderSize = ((GetSizeFn)blobVtable[4])(shaderBlob);
             shaderDataPtr = (byte *)((GetPtrFn)blobVtable[3])(shaderBlob);
 

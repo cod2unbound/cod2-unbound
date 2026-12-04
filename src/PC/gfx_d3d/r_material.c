@@ -397,7 +397,7 @@ void Material_ReleaseAll(void)
                 do {
                     void *obj = *pObj;
                     void **vtable = *(void ***)obj;
-                    ((unsigned int (*)(void *))vtable[2])(obj);
+                    ((ULONG (D3DVTCC *)(void *))vtable[2])(obj);
                     *pObj = NULL;
                 } while (*(int *)&alwaysfails);
             }
@@ -409,7 +409,7 @@ void Material_ReleaseAll(void)
         if (shader) {
             void *obj = *(void **)&((MaterialShader *)shader)->u;
             void **vtable = *(void ***)obj;
-            ((unsigned int (*)(void *))vtable[2])(obj);
+            ((ULONG (D3DVTCC *)(void *))vtable[2])(obj);
         }
     }
 }
@@ -711,7 +711,7 @@ void Material_Shutdown(void)
                 do {
                     void *obj = *pObj;
                     void **vtable = *(void ***)obj;
-                    ((unsigned int (*)(void *))vtable[2])(obj);
+                    ((ULONG (D3DVTCC *)(void *))vtable[2])(obj);
                     *pObj = NULL;
                 } while (*(int *)&alwaysfails);
             }
@@ -725,7 +725,7 @@ void Material_Shutdown(void)
         if (shader) {
             void *obj = *(void **)&((MaterialShader *)shader)->u;
             void **vtable = *(void ***)obj;
-            ((unsigned int (*)(void *))vtable[2])(obj);
+            ((ULONG (D3DVTCC *)(void *))vtable[2])(obj);
         }
     }
 #endif

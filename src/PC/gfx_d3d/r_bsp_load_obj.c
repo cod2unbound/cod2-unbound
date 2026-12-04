@@ -49,11 +49,7 @@ typedef struct dcell_ondisk_s {
     int reflectionProbeCount;
 } dcell_ondisk_t;
 
-#if COD2_APPLE_SDK || defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static int R_FinishLoadingAabbTrees_r(GfxAabbTree *tree, int totalTreesUsed);
-#else
-static int R_FinishLoadingAabbTrees_r(byte *tree, int totalTreesUsed);
-#endif
 const char *R_ParseSunLight(SunLightParseParams *params, const char *text);
 void R_InterpretSunLightParseParamsIntoLights(SunLightParseParams *sunParse, GfxLight *sunLight);
 #ifndef __EMSCRIPTEN__
@@ -202,20 +198,10 @@ static int R_FinishLoadingAabbTrees_r_impl(GfxAabbTree *tree, int totalTreesUsed
     return totalTreesUsed;
 }
 
-#ifdef __EMSCRIPTEN__
-
 static int R_FinishLoadingAabbTrees_r(GfxAabbTree *tree, int totalTreesUsed)
 {
     return R_FinishLoadingAabbTrees_r_impl(tree, totalTreesUsed);
 }
-#else
-
-static int R_FinishLoadingAabbTrees_r(GfxAabbTree *tree, int totalTreesUsed)
-{
-    return R_FinishLoadingAabbTrees_r_impl(tree, totalTreesUsed);
-}
-
-#endif
 
 const char *R_ParseSunLight(SunLightParseParams *params, const char *text)
 {
