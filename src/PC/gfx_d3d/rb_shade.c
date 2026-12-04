@@ -1351,7 +1351,7 @@ static const float *RB_GetCodeMatrix(int source, int firstRow)
 #endif
 
 #if defined(COD2_X64) || defined(__EMSCRIPTEN__)
-static GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState)
+GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState)
 {
     GfxImage *image;
 

@@ -1867,7 +1867,8 @@ static unsigned int CDirect3DDevice_GetImageGLId(GfxImage *image)
 }
 
 #ifdef __EMSCRIPTEN__
-/* Match cod2-wasm WebMaterials_Select against the original IWD material. */
+extern GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState);
+
 static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, int fogged)
 {
     extern GfxWorld s_world;
@@ -1901,7 +1902,8 @@ static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, in
             else if (tex->semantic == 4) stage = 1;
             else if (tex->semantic == 2 && tex->name && !strcmp(tex->name, "detailMap")) stage = 2;
             else continue;
-            maps[stage] = CDirect3DDevice_GetImageGLId(tex->u.image);
+            byte samplerState;
+            maps[stage] = CDirect3DDevice_GetImageGLId(RB_PrepareMaterialTexture(tex, &samplerState));
         }
         if (maps[1])
             maps[7] = CDirect3DDevice_GetImageGLId(rgp.specularityImage);
