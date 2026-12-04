@@ -1,7 +1,5 @@
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
-#endif
 #include "imports.h"
 #include "bytematch.h"
 #include "headers/PC/cgame_mp/cg_local.h"
@@ -183,7 +181,7 @@ COD2_ASSERT_FIELD(WeaponDef,     weapSlot,       0x80);
 COD2_ASSERT_FIELD(WeaponDef,     overlayReticle, 0x278);
 COD2_ASSERT_FIELD(WeaponDef,     bWideListIcon,  0x344);
 COD2_ASSERT_FIELD(playerState_t, fWeaponPosFrac, 0xdc);
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
 
 extern const dvar_t *cg_hudCompassMinRange;
 extern const dvar_t *cg_hudCompassMaxRange;
@@ -2082,7 +2080,7 @@ static inline __attribute__((always_inline)) void CG_DrawPlayerCompassFriendlies
 }
 #endif
 
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
 static void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec_t *color)
 {
     const playerState_t *ps;
@@ -2282,6 +2280,8 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     case CG_PLAYER_COMPASS:
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
         CG_Cod2xRadarDraw();
+#endif
+#if COD2X_HUD_CONTROLS
         if (!Cod2x_DrawCompass())
             break;
         Cod2x_CompassOffset(&rect.x, &rect.y);
@@ -2289,7 +2289,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         CG_DrawPlayerCompass(&rect, material, color);
         break;
     case CG_PLAYER_COMPASS_BACK:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
         if (!Cod2x_DrawCompass())
             break;
         Cod2x_CompassOffset(&rect.x, &rect.y);
@@ -2297,8 +2297,8 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         CG_DrawPlayerCompassBack(&rect, material, color);
         break;
     case CG_PLAYER_COMPASS_POINTERS:
-#if defined(COD2_X64) && COD2_X64
-#if defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2X_HUD_CONTROLS
         if (!Cod2x_DrawCompass())
             break;
         Cod2x_CompassOffset(&rect.x, &rect.y);
@@ -2309,7 +2309,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
 #endif
         break;
     case CG_PLAYER_COMPASS_FRIENDS:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
         if (!Cod2x_DrawCompass())
             break;
         Cod2x_CompassOffset(&rect.x, &rect.y);

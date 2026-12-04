@@ -1,8 +1,60 @@
 #include "cod2_feature_config.h"
+#include "cod2x_features.h"
+#if COD2X_HUD_CONTROLS
+#include "common_types.h"
+extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
+extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsigned short);
+static const dvar_t *drawSpectatedName, *drawCompass, *compassOffsetX, *compassOffsetY;
+static const dvar_t *messageOffsetX, *messageOffsetY, *messageScale;
+
+void Cod2x_InitHudControls(void)
+{
+    drawSpectatedName = Dvar_RegisterBool("cg_drawSpectatedPlayerName", 1, 0x1000);
+    drawCompass = Dvar_RegisterBool("cg_drawCompass", 1, 0x1000);
+    compassOffsetX = Dvar_RegisterFloat("cg_hudCompassOffsetX", 0, -640, 640, 0x1000);
+    compassOffsetY = Dvar_RegisterFloat("cg_hudCompassOffsetY", 0, -480, 480, 0x1000);
+    /* CoD2x text.cpp: position and size of the game messages and killfeed, in 640x480 units. */
+    messageOffsetX = Dvar_RegisterFloat("cg_gameMessageOffsetX", 0, -640, 640, 0x1001);
+    messageOffsetY = Dvar_RegisterFloat("cg_gameMessageOffsetY", 0, -480, 480, 0x1001);
+    messageScale = Dvar_RegisterFloat("cg_gameMessageScale", 1, .5f, 3, 0x1001);
+}
+
+/* The line height is whole (it also picks the font); the scale corrects the rest. */
+void Cod2x_GameMessageLayout(int *x, int *y, int *charHeight, float *scale)
+{
+    float height = 12.0f * (messageScale ? messageScale->current.value : 1.0f);
+    *charHeight = (int)(height + 0.5f);
+    if (*charHeight < 1)
+        *charHeight = 1;
+    *scale = height / (float)*charHeight;
+    if (messageOffsetX)
+        *x += (int)floorf(messageOffsetX->current.value + 0.5f);
+    if (messageOffsetY)
+        *y += (int)floorf(messageOffsetY->current.value + 0.5f);
+}
+
+int Cod2x_DrawSpectatedName(void)
+{
+    return !drawSpectatedName || drawSpectatedName->current.enabled;
+}
+
+int Cod2x_DrawCompass(void)
+{
+    return !drawCompass || drawCompass->current.enabled;
+}
+
+void Cod2x_CompassOffset(float *x, float *y)
+{
+    if (compassOffsetX)
+        *x += compassOffsetX->current.value;
+    if (compassOffsetY)
+        *y += compassOffsetY->current.value;
+}
+#endif
+
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "common_types.h"
 #include "cod2x.h"
-#include "cod2x_features.h"
 #include "cod2x_http.h"
 #include "cod2x_json.h"
 #include "cod2x_pose.h"
@@ -49,11 +101,10 @@ extern void Com_Error(int, const char *, ...);
 extern char *Info_ValueForKey(const char *, const char *);
 
 static const dvar_t *thirdPersonMode, *debugBullets;
-static const dvar_t *drawSpectatedName, *drawCompass, *compassOffsetX, *compassOffsetY;
 /* The CoD2x release whose client behaviour this implements. */
 #define COD2X_APP_VERSION COD2X_RELEASE
 
-static const dvar_t *hideServerIp, *messageOffsetX, *messageOffsetY, *messageScale;
+static const dvar_t *hideServerIp;
 static int ipHidden;
 static int playingDemo, lastClientState = -1;
 /* The update prompt's dvars (the CoD2x update check below). */
@@ -249,18 +300,11 @@ void Cod2x_FeaturesInit(void)
     /* CoD2x cgame.cpp:65 and drawing.cpp:270-279 describe these controls. */
     thirdPersonMode = Dvar_RegisterInt("cg_thirdPersonMode", 0, 0, 1, 0x1080);
     debugBullets = Dvar_RegisterBool("cg_debugBullets", 0, 0x1080);
-    drawSpectatedName = Dvar_RegisterBool("cg_drawSpectatedPlayerName", 1, 0x1000);
-    drawCompass = Dvar_RegisterBool("cg_drawCompass", 1, 0x1000);
-    compassOffsetX = Dvar_RegisterFloat("cg_hudCompassOffsetX", 0, -640, 640, 0x1000);
-    compassOffsetY = Dvar_RegisterFloat("cg_hudCompassOffsetY", 0, -480, 480, 0x1000);
+    Cod2x_InitHudControls();
     /* Sent to servers; set by the match service's "match login" (cod2x_match.c). */
     Dvar_RegisterString("match_login", "", 0x12);
     /* CoD2x cgame.cpp: hides IP addresses on screen, for streaming. */
     hideServerIp = Dvar_RegisterBool("cl_hideServerIp", 0, 0x1001);
-    /* CoD2x text.cpp: position and size of the game messages and killfeed, in 640x480 units. */
-    messageOffsetX = Dvar_RegisterFloat("cg_gameMessageOffsetX", 0, -640, 640, 0x1001);
-    messageOffsetY = Dvar_RegisterFloat("cg_gameMessageOffsetY", 0, -480, 480, 0x1001);
-    messageScale = Dvar_RegisterFloat("cg_gameMessageScale", 1, .5f, 3, 0x1001);
     Cmd_AddCommand("increase", Cod2x_IncreaseDecrease_f);
     Cmd_AddCommand("decrease", Cod2x_IncreaseDecrease_f);
     Cmd_AddCommand("fs_processedList", Cod2x_ProcessedList_f);
@@ -719,20 +763,6 @@ const short *Cod2x_HideIpCells(const short *cells, int count, short *buffer, int
     return buffer;
 }
 
-/* The line height is whole (it also picks the font); the scale corrects the rest. */
-void Cod2x_GameMessageLayout(int *x, int *y, int *charHeight, float *scale)
-{
-    float height = 12.0f * (messageScale ? messageScale->current.value : 1.0f);
-    *charHeight = (int)(height + 0.5f);
-    if (*charHeight < 1)
-        *charHeight = 1;
-    *scale = height / (float)*charHeight;
-    if (messageOffsetX)
-        *x += (int)floorf(messageOffsetX->current.value + 0.5f);
-    if (messageOffsetY)
-        *y += (int)floorf(messageOffsetY->current.value + 0.5f);
-}
-
 int Cod2x_FeaturesDemo(void)
 {
     return playingDemo;
@@ -753,24 +783,6 @@ int Cod2x_DebugBullets(void)
 {
     const dvar_t *cheats = Dvar_FindVar("sv_cheats");
     return debugBullets && debugBullets->current.enabled && cheats && cheats->current.enabled;
-}
-
-int Cod2x_DrawSpectatedName(void)
-{
-    return !drawSpectatedName || drawSpectatedName->current.enabled;
-}
-
-int Cod2x_DrawCompass(void)
-{
-    return !drawCompass || drawCompass->current.enabled;
-}
-
-void Cod2x_CompassOffset(float *x, float *y)
-{
-    if (compassOffsetX)
-        *x += compassOffsetX->current.value;
-    if (compassOffsetY)
-        *y += compassOffsetY->current.value;
 }
 
 /* Archive installation belongs to the launcher. The engine must not modify

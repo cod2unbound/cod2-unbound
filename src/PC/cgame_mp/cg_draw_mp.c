@@ -1,8 +1,8 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "cg_cod2x_spectator.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include <stdlib.h>
 extern void Com_Printf(const char *, ...);
 #endif
@@ -1048,7 +1048,7 @@ unsigned int CG_ShakeCamera(void)
 
 qboolean CG_DrawFollow(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
     if (!Cod2x_DrawSpectatedName())
         return 0;
 #endif
@@ -1059,8 +1059,8 @@ qboolean CG_DrawFollow(void)
     float scale;
     int textWidth;
 
-#if defined(COD2_X64)
-    if (!(cg->nextSnap->ps.pm_flags & 0x400000)) {
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+    if (!cg->nextSnap || !(cg->nextSnap->ps.pm_flags & 0x400000)) {
 #else
     if (!(cg->snap->ps.pm_flags & 0x400000)) {
 #endif
@@ -1071,7 +1071,7 @@ qboolean CG_DrawFollow(void)
         return 0;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     clientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
 #else
     clientInfo = &((clientInfo_t *)&((cg_t *)cg)->bgs.clientinfo[0].infoValid)[cg->snap->ps.clientNum];
@@ -1301,7 +1301,7 @@ void CG_DrawActive(void)
     CG_TileClear();
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 unsigned int CG_DrawChatMessages(void)
 {
     FontHandle font;
@@ -1385,7 +1385,7 @@ unsigned int CG_DrawChatMessages(void)
 
         y = (float)(hudChatY - (cgs->teamChatPos - i) * 10);
         textWidth = UI_TextWidth(msg, 0, font, 5.0f / 24.0f);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
         UI_DrawHandlePic(0.0f, y, (float)(textWidth + 24), 10.0f, 1, 1, color, cgs->media.teamStatusBar);
 #else
         UI_DrawHandlePic(0.0f, y, (float)(textWidth + 24), 10.0f, 1, 1, color, cgs->media.whiteMaterial);
@@ -2644,7 +2644,7 @@ unsigned int CG_Draw2D(void)
             }
             alpha = fade[3];
         }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
         {
             /* CoD2x text.cpp CG_DrawGameMessages: cg_gameMessageOffsetX/Y and cg_gameMessageScale. */
             extern void Con_DrawNotifyScaled(int xPos, int yPos, int charHeight, float alpha, float scale,

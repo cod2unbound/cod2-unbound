@@ -1,6 +1,9 @@
 #if defined(COD2_CODX) && COD2_CODX
 #include "common_types.h"
 #include "cod2x.h"
+#ifdef __EMSCRIPTEN__
+#include "cod2x_features.h"
+#endif
 #if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
 #include "cod2x_features.h"
 #include "cod2x_policy.h"
@@ -186,6 +189,8 @@ void Cod2x_Init(void)
     cod2x_identity = Dvar_RegisterString("cl_hwid2", cod2x_hwid, 0x12);
 #if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
     Cod2x_FeaturesInit();
+#elif defined(__EMSCRIPTEN__)
+    Cod2x_InitHudControls();
 #endif
 #if defined(COD2_X64) && COD2_X64
     /* Sends what an earlier crash left for CoD2x (CoD2x exception_init). */

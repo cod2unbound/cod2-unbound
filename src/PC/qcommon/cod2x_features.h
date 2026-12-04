@@ -5,6 +5,11 @@
 #include <stddef.h>
 #include <math.h>
 
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#define COD2X_HUD_CONTROLS 1
+void Cod2x_InitHudControls(void);
+#endif
+
 void Cod2x_FeaturesInit(void);
 void Cod2x_FeaturesFrame(int active, int demo);
 void Cod2x_FeaturesClientState(int state);
