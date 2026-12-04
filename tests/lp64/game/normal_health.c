@@ -1,6 +1,7 @@
 /* Exercise the multiplayer script builtins with client and map entities. */
 #include "common_types.h"
 #include <assert.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -23,7 +24,12 @@ void Com_Printf(const char *fmt, ...)
 const char *va(const char *fmt, ...)
 {
     assert(strcmp(fmt, "%c \"%i\"") == 0);
-    return "I \"0\"";
+    static char command[32];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(command, sizeof(command), fmt, args);
+    va_end(args);
+    return command;
 }
 void SV_GameSendServerCommand(int number, svscmd_type type, const char *text)
 {
