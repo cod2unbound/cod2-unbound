@@ -10,6 +10,8 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using static CoD2Unbound.Windows.Views.PagePresentation;
 
+using static CoD2Unbound.Windows.Views.ImportReviewDialog;
+
 namespace CoD2Unbound.Windows.Views;
 
 public sealed partial class ConfigsPage

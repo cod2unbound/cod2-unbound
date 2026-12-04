@@ -174,7 +174,27 @@ public sealed partial class ConfigImportSession
         }
     }
 
-    public async ValueTask<ConfigImportReceipt> ApplyAsync(IConfigImportStore store, CancellationToken cancellationToken = default)
+    internal string? PreviewSelectedPlayerName()
+    {
+        lock (gate)
+        {
+            CheckMutable();
+            var preview = Prepare();
+            bool selectedName = rows.Any(row => SelectedIds.Contains(row.Id) &&
+                ConfigImportScript.Assignment(row.Candidate.Command, files[row.Candidate.Location.File].Document,
+                    catalog, static _ => false) is { Name: "name" });
+            return selectedName ? preview.Document.EffectiveSetting("name") : null;
+        }
+    }
+
+    public ValueTask<ConfigImportReceipt> ApplyAsync(IConfigImportStore store, CancellationToken cancellationToken = default) =>
+        ApplyAsync(store, null, cancellationToken);
+
+    internal ValueTask<ConfigImportReceipt> ApplySetupAsync(IConfigImportStore store, string? name) =>
+        ApplyAsync(store, name, default);
+
+    private async ValueTask<ConfigImportReceipt> ApplyAsync(IConfigImportStore store, string? setupName,
+        CancellationToken cancellationToken)
     {
         ConfigImportWrite write;
         lock (gate)
@@ -184,6 +204,8 @@ public sealed partial class ConfigImportSession
             if (store.Dialect != Dialect)
                 throw new ConfigImportSessionException(ConfigImportSessionFailure.InvalidBundle);
             var prepared = Prepare();
+            if (setupName is not null)
+                prepared = prepared with { Document = ApplySetupName(prepared, setupName) };
             string profileId = Target switch
             {
                 ConfigImportTarget.NewLoadout created => created.Id,
@@ -206,6 +228,23 @@ public sealed partial class ConfigImportSession
             lock (gate)
                 applying = false;
         }
+    }
+
+    private ConfigDocument ApplySetupName(ConfigImportPreview prepared, string name)
+    {
+        if (SetupPlayer.NameProblem(name) is { } problem)
+            throw new ArgumentException(problem, nameof(name));
+        string value = name.Length == 0 ? SetupPlayer.Unknown : name;
+        if (prepared.Document.EffectiveSetting("name") == value)
+            return prepared.Document;
+        var document = prepared.Document.SetSetting("name", value);
+        if (document.Serialized.Length > 65_535 ||
+            !ReviewDocument(document, "composed.cfg").Any(candidate =>
+                candidate.Importable && candidate.Classification != ConfigImportClassification.Blocked &&
+                LockedNames(candidate, Baseline).IsEmpty &&
+                ConfigImportScript.Assignment(candidate.Command, document, catalog, static _ => false) is { Name: "name" }))
+            throw new ConfigImportSessionException(ConfigImportSessionFailure.UnsafeComposition);
+        return document;
     }
 
     private void CheckMutable()

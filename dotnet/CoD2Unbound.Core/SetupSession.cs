@@ -40,6 +40,7 @@ public sealed class SetupSession
     public bool CanCancel => canCancel;
     public string? PendingKeyTail => KeyTail(pendingKey);
     public SetupPersonalization? Personalization { get; private set; }
+    public SetupConfigDraft? ReviewedConfig { get; private set; }
     public bool? CrashChoice { get; private set; }
     public bool? UsageChoice { get; private set; }
 
@@ -162,16 +163,24 @@ public sealed class SetupSession
         return true;
     }
 
-    public bool ReviewPersonalization(SetupPersonalization? choice)
+    public bool ReviewPersonalization(SetupPersonalization? choice, SetupConfigDraft? config = null)
     {
         if (Step != SetupStep.Personalize)
             return false;
         if (choice is { } edit && (edit.Display is not ("borderless" or "exclusive" or "windowed") ||
             edit.Name is { } name && SetupPlayer.NameProblem(name) is not null))
             return false;
+        if (config is not null && (choice is null || !config.Accepted))
+            return false;
         Personalization = choice;
+        ReviewedConfig = config;
         return PersonalizationSaved();
     }
+
+    public ValueTask ApplyReviewedConfigAsync(ConfigProfileStore store) =>
+        Step == SetupStep.Ready && ReviewedConfig is { } config
+            ? config.ApplyAsync(store, Personalization?.Name)
+            : ValueTask.CompletedTask;
 
     public void ReviewPrivacy(bool send)
     {
@@ -245,6 +254,7 @@ public sealed class SetupSession
         {
             pendingKey = null;
             Personalization = null;
+            ReviewedConfig = null;
             CrashChoice = UsageChoice = null;
             HasStoredKey = originallyHadKey;
             confirmedData = originalData;

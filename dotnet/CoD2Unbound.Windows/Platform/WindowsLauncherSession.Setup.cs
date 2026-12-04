@@ -45,7 +45,6 @@ internal sealed partial class WindowsLauncherSession
         priorSetup = null;
         await FinishSetupAsync();
         installedProfiles = null;
-        await FindInstalledProfilesAsync(null, default);
         return true;
     }
 
@@ -53,7 +52,7 @@ internal sealed partial class WindowsLauncherSession
     {
         if (Setup.Personalization is { } edit)
         {
-            if (edit.Name is { } name)
+            if (Setup.ReviewedConfig is null && edit.Name is { } name)
                 await SaveNameUnderLaunchLeaseAsync(name, id: null);
             if (edit.Display != Settings.Working.Fullscreen)
                 await UpdateSettingsAsync(Settings.Working with { Fullscreen = edit.Display });
@@ -62,7 +61,16 @@ internal sealed partial class WindowsLauncherSession
             await SetCrashAsync(crash);
         if (Setup.UsageChoice is { } usage)
             await SetUsageAsync(usage, UsageSource.Setup);
+        if (Setup.ReviewedConfig is not null)
+        {
+            await using var lease = await WindowsGameSessionHost.OpenLeaseAsync(HomePath, "main/players/.studio.lock", default);
+            RequireStopped();
+            await Setup.ApplyReviewedConfigAsync(SetupProfileStore(lease));
+        }
     }
+
+    internal ConfigProfileStore SetupProfileStore(FileStream? lease = null) =>
+        new(new WindowsConfigProfiles(HomePath, 0, lease), PlayerDialect, () => ClientIsRunning);
 
     internal ValueTask<string?> ReadRawPlayerNameAsync() =>
         ConfigProfileStore.ReadPlayerNameAsync(gameFolder, PlayerDialect, preserveColors: true);

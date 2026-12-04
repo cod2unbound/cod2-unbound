@@ -28,6 +28,7 @@ internal sealed class PlayerNameEditor : UserControl
     private readonly bool setup;
     private readonly TextBox input = new() { PlaceholderText = SetupPlayer.Unknown };
     private readonly TextBlock preview = new() { TextWrapping = TextWrapping.Wrap };
+    private TextBlock? setupPreviewLabel;
     private readonly TextBlock problem = Caption("");
     private int cursor;
     private int length;
@@ -50,6 +51,14 @@ internal sealed class PlayerNameEditor : UserControl
     internal event Action? Submitted;
 
     internal void FocusInput() => input.Focus(FocusState.Programmatic);
+    internal void ShowConfigOrigin(bool imported)
+    {
+        string title = imported ? "From your config. Shows as" : "Shows as";
+        if (setupPreviewLabel is not null)
+            setupPreviewLabel.Text = title;
+        AutomationProperties.SetName(preview, title);
+    }
+
     internal void OpenColours() => openColours?.Invoke();
     private Action? openColours;
 
@@ -145,6 +154,7 @@ internal sealed class PlayerNameEditor : UserControl
             preview.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
             preview.VerticalAlignment = VerticalAlignment.Center;
             var showsAs = new TextBlock { Text = "Shows as", Style = StyleFor("SetupDetail"), VerticalAlignment = VerticalAlignment.Center };
+            setupPreviewLabel = showsAs;
             AutomationProperties.SetAccessibilityView(showsAs, AccessibilityView.Raw);
             toggle.VerticalAlignment = VerticalAlignment.Center;
             problem.Foreground = ThemeBrush("negative", ActualTheme, shell.IsHighContrast);

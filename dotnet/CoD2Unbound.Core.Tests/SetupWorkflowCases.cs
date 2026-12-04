@@ -42,6 +42,86 @@ internal static partial class Program
                 WindowsProfiles.Find(files, [root], [], maximumEntries: 0).Truncated);
         });
 
+        Check("Setup offers only a primary profile inside the chosen game folder", () =>
+        {
+            const string chosen = "volume/Games/Call of Duty 2";
+            var files = new ProfileTree(chosen + "/main/players");
+            Equal("Tessa", WindowsProfiles.FindSetupProfile(files, chosen)?.Name);
+            Equal(null, WindowsProfiles.FindSetupProfile(files, "volume"));
+            Sequence(new[] { chosen + "/main/players/active.txt" }, files.ReadPaths);
+        });
+
+        Check("Setup stages a reviewed config, keeps blocked values out and applies an edited name at Ready", () =>
+        {
+            var platform = new MemoryPlatform("home");
+            var files = new FixtureProfileFiles();
+            var store = new ConfigProfileStore(files, ConfigDialect.Stock);
+            var setup = new SetupSession(new ArchiveChoices(), platform, new TestSecrets(),
+                "old", true, step: SetupStep.Personalize, deferWrites: true);
+            store.Create("Other", "Other", new ConfigDocument("seta name \"Other player\""u8, ConfigDialect.Stock));
+            store.Select("Other", null);
+            var draft = SetupConfigDraft.Create(SetupConfigReview("""
+                seta name "^2Player"
+                seta sensitivity "2.5"
+                seta password "ignored"
+                """), store)!;
+            Equal(false, setup.ReviewPersonalization(new(null, "windowed"), draft));
+            var name = draft.Review.Rows.Single(row => row.Title == "Set name");
+            Equal(false, draft.Review.SelectedIds.Contains(name.Id));
+            draft.Review.Select(name.Id, true);
+            Equal("^2Player", draft.Accept("Before"));
+            Equal("Before", draft.RestoreName("^2Player"));
+            Equal("Edited", draft.RestoreName("Edited"));
+            Equal(true, setup.ReviewPersonalization(new("Edited", "windowed"), draft));
+            Equal(1, store.List().Length);
+            Equal(true, setup.ContinueAsync(applyReview: () => setup.ApplyReviewedConfigAsync(store)).AsTask().GetAwaiter().GetResult());
+            var main = store.Read("Main");
+            Equal("Edited", main.Document.EffectiveSetting("name"));
+            Equal("2.5", main.Document.EffectiveSetting("sensitivity"));
+            Equal(null, main.Document.EffectiveSetting("password"));
+            Equal("Other", store.ActiveSelection().ProfileId);
+            Equal(1, store.History("Main").Length);
+        });
+
+        Check("Setup keeps Main's locked values and activates Main when there is no active loadout", () =>
+        {
+            var files = new FixtureProfileFiles();
+            var store = new ConfigProfileStore(files, ConfigDialect.Stock);
+            store.Create("Main", "Main", new ConfigDocument("seta sensitivity 4"u8, ConfigDialect.Stock),
+                new("Main") { Locks = System.Collections.Immutable.ImmutableHashSet.Create("sensitivity") });
+            var setup = new SetupSession(new ArchiveChoices(), new MemoryPlatform("home"), new TestSecrets(),
+                "old", true, step: SetupStep.Personalize, deferWrites: true);
+            var draft = SetupConfigDraft.Create(SetupConfigReview("seta sensitivity 2.5\nbind x +reload"), store)!;
+            Equal(false, draft.Review.Rows.Single(row => row.Title == "Set sensitivity").CanSelect);
+            Equal("", draft.Accept(""));
+            Equal(true, setup.ReviewPersonalization(new(null, "windowed"), draft));
+            Equal(true, setup.ContinueAsync(applyReview: async () =>
+            {
+                await setup.ApplyReviewedConfigAsync(store);
+                await setup.ApplyReviewedConfigAsync(store);
+            }).AsTask().GetAwaiter().GetResult());
+            Equal("4", store.Read("Main").Document.EffectiveSetting("sensitivity"));
+            Equal("+reload", store.Read("Main").Document.EffectiveBind("x"));
+            Equal("Main", store.ActiveSelection().ProfileId);
+            Equal(2, store.History("Main").Length);
+        });
+
+        Check("Setup refuses a config with only blocked lines and Skip discards an accepted review", () =>
+        {
+            var files = new FixtureProfileFiles();
+            var store = new ConfigProfileStore(files, ConfigDialect.Stock);
+            var setup = new SetupSession(new ArchiveChoices(), new MemoryPlatform("home"), new TestSecrets(),
+                "old", true, step: SetupStep.Personalize, deferWrites: true);
+            Equal(null, SetupConfigDraft.Create(SetupConfigReview("seta password Secret"), store));
+            var draft = SetupConfigDraft.Create(SetupConfigReview("seta sensitivity 2.5"), store)!;
+            Equal("Before", draft.Accept("Before"));
+            Equal(true, setup.ReviewPersonalization(new(null, "windowed"), draft));
+            Equal(true, setup.Back());
+            Equal(true, setup.ReviewPersonalization(null));
+            Equal(true, setup.ContinueAsync(applyReview: () => setup.ApplyReviewedConfigAsync(store)).AsTask().GetAwaiter().GetResult());
+            Equal(0, store.List().Length);
+        });
+
         Check("Setup validates again on confirmation and rolls back only unconfirmed choices", () =>
         {
             var files = new ArchiveChoices();
@@ -329,6 +409,7 @@ internal static partial class Program
 
     private sealed class ProfileTree(string players) : IWindowsProfileFiles
     {
+        internal List<string> ReadPaths { get; } = [];
         private readonly string[] paths = [
             "Tessa/config_mp.cfg", "taylor/backup/config_mp.cfg", "taylor/config_mp.cfg",
             "Tessa/Raptr/config_mp-old.cfg.bak", "Tessa/ignored.cfg", "taylor/other/config_mp.cfg",
@@ -341,7 +422,18 @@ internal static partial class Program
         public IEnumerable<string> EnumerateNames(string root, string path) => paths
             .Select(file => players + "/" + file).Where(file => file.StartsWith(path + "/", StringComparison.Ordinal))
             .Select(file => file[(path.Length + 1)..].Split('/')[0]).Distinct(StringComparer.Ordinal);
-        public byte[]? ReadPrefix(string root, string path, int maximumBytes) =>
-            path == players + "/active.txt" ? "Tessa\n"u8.ToArray() : null;
+        public byte[]? ReadPrefix(string root, string path, int maximumBytes)
+        {
+            ReadPaths.Add(path);
+            return path == players + "/active.txt" ? "Tessa\n"u8.ToArray() : null;
+        }
+    }
+
+    private static ConfigImportSession SetupConfigReview(string text)
+    {
+        var catalog = new ConfigImportCatalogAdapter(ConfigCatalog.LoadBundled());
+        var bundle = new ConfigImportBundle(new(ConfigImportSourceKind.Paste), "setup.cfg",
+            [new("setup.cfg", new ConfigDocument(Encoding.UTF8.GetBytes(text), ConfigDialect.Stock))], []);
+        return new(bundle, ConfigDialect.Stock, catalog, "Main", ConfigImportPlatform.Windows, ConfigImportPlatform.Windows);
     }
 }

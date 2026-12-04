@@ -6,6 +6,8 @@ using Microsoft.UI.Xaml.Data;
 using Microsoft.Windows.Storage.Pickers;
 using static CoD2Unbound.Windows.Views.PagePresentation;
 
+using static CoD2Unbound.Windows.Views.ImportReviewDialog;
+
 namespace CoD2Unbound.Windows.Views;
 
 public sealed partial class ConfigsPage

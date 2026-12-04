@@ -26,8 +26,6 @@ public sealed partial class ConfigsPage
     private const string LinkProblem =
         "Use an https:// link, a GitHub file or gist, or http://localhost for a server on this PC. Links with passwords in them aren't accepted.";
 
-    private sealed record ImportSource(string Label, string Detail, string Icon, string? Credit = null, string? Scope = null);
-
     internal async Task PickConfigAsync()
     {
         if (!CanEdit)

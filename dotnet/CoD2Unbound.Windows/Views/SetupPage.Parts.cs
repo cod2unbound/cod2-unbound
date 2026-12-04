@@ -26,7 +26,7 @@ public sealed partial class SetupPage
         ["share"] = "Share", ["person"] = "Person", ["check"] = "CheckCircle",
         ["download"] = "ArrowDownload", ["shield"] = "ShieldCheckmark",
         ["key"] = "ShieldLock", ["warning"] = "Warning", ["info"] = "Info",
-        ["off"] = "Subtract", ["sync"] = "ArrowSync", ["people"] = "People"
+        ["off"] = "Subtract", ["sync"] = "ArrowSync", ["people"] = "People", ["doc"] = "Document"
     };
 
     internal const double PanelWidth = 660, NarrowPanelWidth = 600;
