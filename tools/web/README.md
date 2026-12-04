@@ -107,7 +107,7 @@ emcc -O2 -flto -Isrc/web tests/rendering/browser_model_frame.c src/web/webgl2_co
 
 To check 3D texture uploads without game assets, build the WebGL2 readback
 test with the active Emscripten SDK. Serve the resulting directory over HTTP
-and open `volume.html`. The test reads two slices and a mip level from seven
+and open `volume.html`. The test reads two slices and a mip level from nine
 D3D texture formats. The page title reports whether every format passed.
 
 ```sh

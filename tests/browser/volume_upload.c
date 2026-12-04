@@ -66,9 +66,16 @@ static int CheckFormat(D3DFORMAT format)
                 rgba[0] = z ? 0 : 255; rgba[1] = z ? 255 : 0; rgba[2] = 0; rgba[3] = 255;
             } else {
                 for (int i = 0; i < size*size; ++i) {
-                    if (format == D3DFMT_A8R8G8B8) {
-                        *dst++ = 201; *dst++ = 99; *dst++ = value; *dst++ = 177;
-                        rgba[0] = value; rgba[1] = 99; rgba[2] = 201; rgba[3] = 177;
+                    if (format == D3DFMT_R5G6B5) {
+                        unsigned packed = level ? 0x001f : z ? 0x07e0 : 0xf800;
+                        *dst++ = packed & 255; *dst++ = packed >> 8;
+                        rgba[0] = packed == 0xf800 ? 255 : 0;
+                        rgba[1] = packed == 0x07e0 ? 255 : 0;
+                        rgba[2] = packed == 0x001f ? 255 : 0;
+                        rgba[3] = 255;
+                    } else if (format == D3DFMT_A8R8G8B8 || format == D3DFMT_X8R8G8B8) {
+                        *dst++ = 201; *dst++ = 99; *dst++ = value; *dst++ = format == D3DFMT_X8R8G8B8 ? 255 : 177;
+                        rgba[0] = value; rgba[1] = 99; rgba[2] = 201; rgba[3] = format == D3DFMT_X8R8G8B8 ? 255 : 177;
                     } else {
                         if (format != D3DFMT_A8) *dst++ = value;
                         if (format != D3DFMT_L8) *dst++ = 210-value;
@@ -90,7 +97,7 @@ static int CheckFormat(D3DFORMAT format)
 int main(void)
 {
     const D3DFORMAT formats[] = {D3DFMT_A8R8G8B8,D3DFMT_L8,D3DFMT_A8,D3DFMT_A8L8,
-                                 D3DFMT_DXT1,D3DFMT_DXT3,D3DFMT_DXT5};
+                                 D3DFMT_DXT1,D3DFMT_DXT3,D3DFMT_DXT5,D3DFMT_X8R8G8B8,D3DFMT_R5G6B5};
     int deviceVtable = 1;
     dx.device = (void *)&deviceVtable;
     CreateContext();
