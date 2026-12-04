@@ -21,6 +21,9 @@ debug.port = values.port;
 const tab = await (await fetch(new URL('/json/new?about:blank', debug), {method:'PUT'})).json();
 const socket = new WebSocket(tab.webSocketDebuggerUrl);
 let sequence = 0, exception, reportedVersion;
+const chatMessage = 'Browser chat &&1 check';
+const expectedChat = values.edition === 'cod2x' ? 'Browser chat ^7&^7&^71 check' : chatMessage;
+let receivedChat = false;
 const pending = new Map();
 socket.onmessage = ({data}) => {
   const event = JSON.parse(data);
@@ -30,6 +33,7 @@ socket.onmessage = ({data}) => {
     const line = String(event.params.args[0]?.value);
     const match = line.match(/"shortversion" is: "([\d.]+)\^7"/);
     if (match) reportedVersion = match[1];
+    if (line.endsWith(': ^7' + expectedChat)) receivedChat = true;
   }
   pending.get(event.id)?.(event);
 };
@@ -155,6 +159,15 @@ async function verifyPointerLock() {
   console.log('Pointer lock acquired, released with one game Escape, resumed and recaptured');
 }
 
+async function paste(text) {
+  await evaluate(`(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', ${JSON.stringify(text)});
+    document.getElementById('canvas').focus();
+    document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  })()`);
+}
+
 async function verifyHosting(port) {
   assert(Number.isInteger(port) && port > 0 && port <= 65535);
   assert.equal(await hostResponds(port), false, 'Test host port is occupied');
@@ -183,7 +196,16 @@ async function verifyHosting(port) {
   }
   console.log('Host returned a UDP status and its local client reached active gameplay');
   if (values['check-pointer-lock']) await verifyPointerLock();
+  const gameView = await capture();
   await key('`','Backquote',192);
+  await verifyScreen('Console during local game',gameView,false);
+  await paste(chatMessage);
+  await delay(250);
+  await key('Enter','Enter',13,'\r');
+  for (let i=0; i<50 && !receivedChat && !exception; ++i) await delay(100);
+  if (exception) throw exception;
+  assert(receivedChat, 'Local client did not receive the expected player chat text');
+  console.log('Local player received chat with the expected placeholder handling');
   for (const c of '/disconnect')
     await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
   await key('Enter','Enter',13,'\r');
@@ -212,12 +234,7 @@ try {
   const main=await capture();
   await key('`','Backquote',192);
   await verifyScreen('Console',main,false);
-  await evaluate(`(() => {
-    const data = new DataTransfer();
-    data.setData('text/plain', 'shortversion\\nquit');
-    document.getElementById('canvas').focus();
-    document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
-  })()`);
+  await paste('shortversion\nquit');
   await key('Enter','Enter',13,'\r');
   for (let i=0; i<30 && !reportedVersion && !exception; ++i) await delay(100);
   if (exception) throw exception;

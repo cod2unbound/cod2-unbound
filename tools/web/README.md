@@ -127,7 +127,8 @@ node tools/web/check_menu_navigation.mjs --port 9222 --site http://127.0.0.1:187
 ```
 
 On a site provisioned with a host relay, add `--host-port <udp-port>` to test
-starting and disconnecting a server from the in-game menu. Use the relay's
+starting a server from the in-game menu, receiving player chat containing a literal
+`&&1`, and disconnecting. Use the relay's
 configured UDP port and a fresh browser profile.
 
 Add `--check-pointer-lock` to that run in a foreground browser with the default

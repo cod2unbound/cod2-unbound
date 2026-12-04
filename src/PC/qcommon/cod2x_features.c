@@ -582,6 +582,11 @@ int Cod2x_ConsoleCode(const char *text, int *color)
     return length;
 }
 
+#endif
+
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#include <string.h>
+
 /* "&&1" in a chat message's arguments is written "^7&^7&^7", so a name like
    "&&1foo" is not read as the placeholder for the name. Returns whether it changed. */
 int Cod2x_EscapeChatPlaceholder(const char *text, char *out, size_t size)
@@ -605,7 +610,9 @@ int Cod2x_EscapeChatPlaceholder(const char *text, char *out, size_t size)
     out[length] = '\0';
     return changed;
 }
+#endif
 
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 /* Vanilla double colours ("^^11Name") drawn as the colour they stand for ("^1Name"). */
 const char *Cod2x_ResolveDoubleColors(const char *text, char *buffer, size_t size)
 {
