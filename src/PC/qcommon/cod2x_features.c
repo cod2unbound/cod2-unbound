@@ -7,8 +7,21 @@ extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsig
 static const dvar_t *drawSpectatedName, *drawCompass, *compassOffsetX, *compassOffsetY;
 static const dvar_t *messageOffsetX, *messageOffsetY, *messageScale;
 
+#ifdef __EMSCRIPTEN__
+#include "cod2x.h"
+static const dvar_t *printDoubleColors;
+
+int Cod2x_PrintDoubleColors(void)
+{
+    return COD2X_REVISION >= 7 || !printDoubleColors || printDoubleColors->current.enabled;
+}
+#endif
+
 void Cod2x_InitHudControls(void)
 {
+#ifdef __EMSCRIPTEN__
+    printDoubleColors = Dvar_RegisterBool("con_printDoubleColors", 1, 0x1000);
+#endif
     drawSpectatedName = Dvar_RegisterBool("cg_drawSpectatedPlayerName", 1, 0x1000);
     drawCompass = Dvar_RegisterBool("cg_drawCompass", 1, 0x1000);
     compassOffsetX = Dvar_RegisterFloat("cg_hudCompassOffsetX", 0, -640, 640, 0x1000);

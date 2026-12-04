@@ -4,6 +4,7 @@
 #include "common_types.h"
 #if defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
+#include "PC/qcommon/cod2x_features.h"
 #endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
@@ -2464,16 +2465,20 @@ static const char *CL_SkipConsoleColorCode(const char *text)
 
 static void CL_WriteDeathMessageText(const char *text, int color)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     int ch, currentColor = color < 0 ? 7 : color;
+#if defined(COD2_X64)
     char clean[256];
+#endif
     if (!text)
         return;
+#if defined(COD2_X64)
     /* CoD2x text.cpp: names in the team colour lose every code, doubles and CoD2x codes too. */
     if (color >= 0 && Cod2x_TextEnabled()) {
         SV_Cod2xStripTextCodes(text, clean, sizeof(clean));
         text = clean;
     }
+#endif
     while (con.lineOffset < con.linewidth &&
            (ch = Cod2x_NextConsoleChar(&text, color, Cod2x_PrintDoubleColors(), &currentColor)) >= 0)
         CL_WriteConsoleEncodedByte(currentColor, ch);
