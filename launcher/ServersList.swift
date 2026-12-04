@@ -62,19 +62,36 @@ struct ServerRowMenu: View {
     @ObservedObject var model: LauncherModel
     var server: GameServer
     var body: some View {
-        Button("Launch") { model.connect(server) }.disabled(!model.canNavigate)
-        Menu("Launch with Loadout") {
-            ForEach(model.studio.profiles) { profile in
-                Button(profile.isActive ? "\(profile.displayName) (in use)" : profile.displayName) { model.join(server.address, loadout: profile.id) }
-            }
-        }
-        .disabled(!model.canNavigate || model.studio.profiles.isEmpty)
+        ServerJoinCommands(model: model, server: server)
         Divider()
         Button(model.isFavorite(server.address) ? "Remove from Favorites" : "Add to Favorites") { model.toggleFavorite(server) }
         Button("Copy Address") { model.copyServer(server) }
         Button("Copy Join Link") { model.copyJoinLink(server) }
         Divider()
         Button("Refresh This Server") { model.refreshServer(server) }.disabled(model.snapshot)
+    }
+}
+
+struct ServerJoinCommands: View {
+    @ObservedObject var model: LauncherModel
+    @ObservedObject var studio: ConfigStudioModel
+    var server: GameServer
+    var source: UsageJoinSource?
+
+    init(model: LauncherModel, server: GameServer, source: UsageJoinSource? = nil) {
+        self.model = model; self.studio = model.studio; self.server = server; self.source = source
+    }
+
+    var body: some View {
+        Button("Join") { model.connect(server, source: source) }.disabled(!model.canNavigate)
+        Menu("Join with Loadout") {
+            ForEach(studio.profiles) { profile in
+                Button(profile.isActive ? "\(profile.displayName) (in use)" : profile.displayName) {
+                    model.join(server.address, loadout: profile.id, source: source)
+                }
+            }
+        }
+        .disabled(!model.canNavigate || studio.profiles.isEmpty)
     }
 }
 
@@ -187,7 +204,7 @@ struct ServerRow: View {
         .accessibilityLabel("\(QuakeColors.plain(server.name)), \(MapCatalog.displayName(server.map)), \(GameModes.long(server.gametype)), \(ServerVersion.label(server))\(server.mod.isEmpty ? "" : ", \(server.mod)"), \(server.playerCount) of \(server.maxPlayers) players, \(server.ping) milliseconds\(server.password ? ", needs a password" : "")\(favorite ? ", favorite" : "")")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { select() }
-        .accessibilityAction(named: "Launch", launch)
+        .accessibilityAction(named: "Join", launch)
         .accessibilityAction(named: favorite ? "Remove from Favorites" : "Add to Favorites", toggleFavorite)
     }
 

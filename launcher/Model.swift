@@ -230,6 +230,7 @@ struct MediaEntry: Identifiable {
     @Published var launchProblem: LaunchProblem?
     /// The recording a failed launch was starting, so the sheet's Try Again plays it again.
     var failedDemo: URL?
+    var failedMenuLaunch = false
 
     // MARK: - ship-settings state (settings saving, CoD2x files, updates)
     @Published var settingsSaveError: String?
@@ -596,14 +597,6 @@ struct MediaEntry: Identifiable {
     }
 
     // MARK: Menu commands every unit can call (Menus board; ship-shell builds the menus)
-    /// File › Open Game Menu (⇧⌘↩): the game's own menu, without joining a server.
-    // MARK: - ship-integrate
-    func openGameMenu() {
-        pendingLink = nil; fastPlay = false
-        try? serverConnection.select(address: nil)
-        matchEngine = nil; followEngine()
-        play()
-    }
     /// File › Show Game Data in Finder.
     func showGameDataInFinder() {
         guard !dataPath.isEmpty else { return }
@@ -659,11 +652,18 @@ struct MediaEntry: Identifiable {
     }
 
     // MARK: Launching
-    /// Home's Launch: rejoin the last server, or open the game's menu when there is none.
+    /// Home, File and Dock Launch (⌘↩) open the game's own menu.
     func launch() {
-        guard !onboard else { return }
-        if let address = library.recent.first { join(address, source: .list) }
-        else { openGameMenu() }
+        guard canNavigate else { return }
+        jumpPresented = false
+        play(atMenu: true)
+    }
+    var canRejoinLastServer: Bool { canNavigate && !library.recent.isEmpty }
+    /// File and Dock › Rejoin Last Server (⇧⌘↩). History can contain an address without a cached row.
+    func rejoinLastServer() {
+        guard canRejoinLastServer, let address = library.recent.first else { return }
+        jumpPresented = false
+        join(address, source: .list)
     }
     func openLink(_ url: String) {
         do { try openLink(LaunchLink(url)) }
@@ -754,7 +754,13 @@ struct MediaEntry: Identifiable {
         do { try configStudio?.reconcileGames(pids) } catch { notice = error.localizedDescription }
         if wasRunning && !gameRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
     }
-    func play(demo: URL? = nil) {
+    func play(demo: URL? = nil, atMenu: Bool = false) {
+        if atMenu {
+            guard !gameRunning else { return }
+            pendingLink = nil; fastPlay = false
+            try? serverConnection.select(address: nil)
+            matchEngine = nil; followEngine()
+        }
         if let demo {
             guard !gameRunning else { mediaError = true; mediaMessage = "Close the game before playing a recording."; return }
             guard mediaFileExists(demo) else { return }
@@ -763,7 +769,7 @@ struct MediaEntry: Identifiable {
         guard !snapshot, !gameRunning else { return }
         refreshDisplay()
         flushSettings()
-        if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo) }; return }
+        if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, atMenu: atMenu) }; return }
         if attachExistingGame() {
             if demo != nil { mediaError = true; mediaMessage = "Close the game before playing a recording." }
             if let link = pendingLink { pendingLink = nil; do { try openLink(link) } catch { notice = error.localizedDescription } }
@@ -806,12 +812,13 @@ struct MediaEntry: Identifiable {
                     } else if !serverConnection.overrides.isEmpty { throw ConfigReadyCheckError.staleReview }
                 }
             }
-            let configLaunch = try configStudio?.prepareLaunch(settings: settings, forwarded: forwardedArguments,
+            let forwarded = atMenu ? [] : forwardedArguments
+            let configLaunch = try configStudio?.prepareLaunch(settings: settings, forwarded: forwarded,
                 connectionProfileID: connectionProfileID, connection: connectionLaunch,
                 connectionExpectedVersion: connectionExpectedVersion, connectionChainBytes: connectionChainBytes)
             let loadout = ConfigDocument.launchLoadout(home: home, profileID: configLaunch?.profileID)
             let plan = try GameLaunchPlan(settings: settings, dataPath: dataPath, homePath: home.path, link: pendingLink,
-                demo: demo?.deletingPathExtension().lastPathComponent, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
+                demo: demo?.deletingPathExtension().lastPathComponent, forwarded: forwarded, configStudio: configLaunch, connection: connectionLaunch,
                 loadout: { loadout?.effectiveSetting(named: $0) }, metal: renderer == .metal, engine: gameEngine)
             let process = Process(); process.executableURL = executable; process.arguments = plan.arguments
             process.currentDirectoryURL = home
@@ -859,7 +866,7 @@ struct MediaEntry: Identifiable {
             sessionLog?.finish(); sessionLog = nil
             // ship-shell: the Game Couldn't Start sheet says why and offers the fix (ModelShell.swift).
             do { try configStudio?.cancelLaunch() } catch { notice = error.localizedDescription }
-            launchFailed(error, demo: demo)
+            launchFailed(error, demo: demo, atMenu: atMenu)
         }
     }
     /// Gives the game keyboard and mouse focus. Since macOS 14 an app can only take focus when
