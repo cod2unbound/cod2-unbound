@@ -39,7 +39,7 @@ const HostedAssets = (() => {
         }
       }
       const url = new URL(file.sha256, base);
-      // Stock and CoD2x launchers on the same origin share the verified bytes.
+      // Launchers on the same origin share the verified bytes.
       // Keep the root launcher's existing keys and read nested legacy entries.
       const key = new URL('/game-data/' + file.sha256, base);
       let hit = cache && await cache.match(key);

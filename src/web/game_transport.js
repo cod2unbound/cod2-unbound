@@ -8,8 +8,12 @@ class CoD2GameTransport {
 
   async connect(url, acceptLocalIdentity) {
     this.close();
+    // export-begin: codx
     const local = acceptLocalIdentity && location.hostname === '127.0.0.1' && url.hostname === '127.0.0.1';
     const protocols = local ? ['cod2x.local.files.v1', 'cod2x.local.v1'] : [];
+    // export-else
+    //| const protocols = [];
+    // export-end
     try {
       await this.open(url, [...protocols, 'cod2.files.v1', 'cod2.game.v1'], acceptLocalIdentity);
     } catch (error) {
@@ -65,6 +69,7 @@ class CoD2GameTransport {
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => socket.close(), 8000);
       socket.onopen = () => {
+        // export-begin: codx
         if (socket.protocol === 'cod2x.local.v1' || socket.protocol === 'cod2x.local.files.v1') {
           const receivePackets = socket.onmessage;
           socket.onmessage = event => {
@@ -76,7 +81,9 @@ class CoD2GameTransport {
             clearTimeout(timeout);
             resolve();
           };
-        } else {
+        } else
+        // export-end
+        {
           clearTimeout(timeout);
           resolve();
         }
