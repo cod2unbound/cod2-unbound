@@ -4256,7 +4256,7 @@ void ScrCmd_SetNormalHealth(scr_entref_t entref)
         normalHealth = 1.0f;
 
     if (ent->client) {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         newHealth = (int)__builtin_rintf((float)ent->client->sess.maxHealth * normalHealth);
 #else
         newHealth = (int)floorf((float)ent->client->sess.maxHealth * normalHealth + 0.5f);
