@@ -24,6 +24,10 @@
 
       <label for="sessionMode">Session</label>
       <select id="sessionMode"><option value="join">Join server</option><option value="host">Host stock game</option></select>
+      <div id="joinSettings" hidden>
+        <label for="joinServer">Server</label>
+        <select id="joinServer"></select>
+      </div>
       <div id="hostSettings" hidden>
         <label for="hostMap">Map</label>
         <select id="hostMap">
@@ -95,7 +99,14 @@
 
     const sessionMode = document.getElementById('sessionMode');
     const hostSettings = document.getElementById('hostSettings');
-    sessionMode.onchange = () => { hostSettings.hidden = sessionMode.value !== 'host'; };
+    const joinServer = document.getElementById('joinServer');
+    const joinSettings = document.getElementById('joinSettings');
+    const linkedRelay = new URLSearchParams(location.search).get('relay');
+    sessionMode.onchange = () => {
+      const hosting = sessionMode.value === 'host';
+      hostSettings.hidden = !hosting;
+      joinSettings.hidden = hosting || !!linkedRelay || !joinServer.options.length;
+    };
     if (new URLSearchParams(location.search).has('hostRelay')) sessionMode.value = 'host';
     sessionMode.onchange();
     var canvas    = document.getElementById('canvas');
@@ -417,7 +428,7 @@
         sessionMode.disabled = true;
         const params = new URLSearchParams(location.search);
         const relay = (hosting && params.get('hostRelay')) || params.get('relay') ||
-                      (hosting && hostedHostRelay) || hostedRelay;
+                      (hosting ? hostedHostRelay : joinServer.value) || hostedRelay;
         if (relay) {
           const endpoint = new URL(relay, location.href);
           if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
@@ -575,6 +586,12 @@
       if (hosted) {
         hostedRelay = hosted.relay;
         hostedHostRelay = hosted.hostRelay;
+        for (const server of hosted.servers || []) {
+          joinServer.add(new Option(server.name, server.relay));
+        }
+        if (hostedRelay && Array.from(joinServer.options).some(option => option.value === hostedRelay))
+          joinServer.value = hostedRelay;
+        sessionMode.onchange();
         const play = document.getElementById('hostPlay');
         document.querySelector('.sub').textContent = 'Join a multiplayer match. Game files download on your first visit.';
         pickBtn.hidden = true;

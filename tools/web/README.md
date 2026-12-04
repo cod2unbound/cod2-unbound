@@ -58,6 +58,11 @@ you are authorized to serve. For example, on the loopback test host:
 python3 tools/web/provision_host.py "/Users/stix/Games/CoD2" build/web/release --relay ws://127.0.0.1:18745/game
 ```
 
+To offer a server picker, pass one `--server "Server name" ws://host:port/game`
+per join relay. Start each relay with the upstream address for that server.
+The first entry is selected by default unless `--relay` specifies another.
+A direct link with `?relay=...` selects its own endpoint.
+
 Serve the resulting directory over HTTPS or loopback HTTP. Open `cod2.html`
 on the origin allowed by the relay. The provisioner writes a manifest and
 content-addressed copies of stock IWDs under `game-data/`. Original filenames
