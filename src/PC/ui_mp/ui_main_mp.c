@@ -5938,7 +5938,10 @@ static void UI_BuildServerDisplayList(qboolean force)
         continue;
 
     reject:
-        LAN_MarkServerDirty((ui_netSource)->current.integer, i, 0);
+        /* A new favorite has no server info yet. The ping scheduler uses the
+           dirty flag to decide which entries still need a query. */
+        if (netSource != 2 || ping >= 0)
+            LAN_MarkServerDirty(netSource, i, 0);
     }
 
     sharedUiInfo.serverStatus.refreshtime = uiInfo->uiDC.realTime;
