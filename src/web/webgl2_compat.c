@@ -92,6 +92,9 @@ typedef struct {
     GLuint ibo;
     GLuint vao[2];
     GLuint lookup_sampler;
+    GLuint material_samplers[64];
+    int material_anisotropy[64];
+    GLuint bound_material_samplers[3];
     GLenum matrix_mode;
     float texture_matrix[2][16];
     float view_origin[3];
@@ -242,6 +245,30 @@ void webgl2_set_model_probe(const float *colors, float visibility, const float *
     model_probe.visibility = visibility;
     memcpy(model_probe.colors, colors, sizeof(model_probe.colors));
     memcpy(model_probe.matrix, matrix, sizeof(model_probe.matrix));
+}
+
+void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter, unsigned mag_filter, int anisotropy)
+{
+    /* Units 2–4 sample normal, specular and detail images. A sampler object
+     * keeps two materials sharing an image independent of each other's filters. */
+    unsigned key = state & 0x3f;
+    GLuint sampler = gl2.material_samplers[key];
+    if (!sampler) {
+        glGenSamplers(1, &sampler);
+        gl2.material_samplers[key] = sampler;
+        glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, min_filter);
+        glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, mag_filter);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, (key & 0x10) ? GL_CLAMP_TO_EDGE : GL_REPEAT);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, (key & 0x20) ? GL_CLAMP_TO_EDGE : GL_REPEAT);
+    }
+    if (anisotropy > 0 && gl2.material_anisotropy[key] != anisotropy) {
+        glSamplerParameteri(sampler, 0x84fe /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, anisotropy);
+        gl2.material_anisotropy[key] = anisotropy;
+    }
+    if (gl2.bound_material_samplers[stage] != sampler) {
+        glBindSampler(2 + stage, sampler);
+        gl2.bound_material_samplers[stage] = sampler;
+    }
 }
 
 void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3],

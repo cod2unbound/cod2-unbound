@@ -1876,6 +1876,8 @@ static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, in
     extern GfxBackEndData *backEndData;
     extern const dvar_t *r_fog;
     extern const dvar_t *r_specularColorScale;
+    extern r_backEndGlobals_t backEnd;
+    extern DxGlobals dx;
     unsigned maps[8] = {0};
     float fog[4] = {0}, fogColor[3] = {0};
     if (fogged && backEndData && r_fog && r_fog->current.enabled) {
@@ -1904,6 +1906,17 @@ static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, in
             else continue;
             byte samplerState;
             maps[stage] = CDirect3DDevice_GetImageGLId(RB_PrepareMaterialTexture(tex, &samplerState));
+            if (maps[stage]) {
+                if (!(samplerState & 0x0f))
+                    samplerState |= backEnd.defaultSamplerState;
+                DWORD filter = samplerState & 3;
+                DWORD mipFilter = (samplerState >> 2) & 3;
+                int samples = dx.maxAnisotropy > 1 ? 1 : 0;
+                if (filter == D3DTEXF_ANISOTROPIC && dx.anisotropy > 1)
+                    samples = dx.anisotropy;
+                webgl2_bind_material_sampler(stage, samplerState, CDirect3DDevice_MapTextureMinFilter(filter, mipFilter),
+                                             CDirect3DDevice_MapTextureMagFilter(filter), samples);
+            }
         }
         if (maps[1])
             maps[7] = CDirect3DDevice_GetImageGLId(rgp.specularityImage);
