@@ -947,7 +947,9 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
             if (tok[0] == '}')
                 break;
 
+#if COD2_APPLE_SDK || __EMSCRIPTEN__
             int isMaterialColor = strcmp(tok, "materialColor") == 0;
+#endif
             dest = Material_FallbackSamplerDest(tok);
             if (!Com_MatchToken(text, "=", 1))
                 goto fail;
