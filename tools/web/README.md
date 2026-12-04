@@ -46,7 +46,8 @@ Press **Play multiplayer** and keep the host tab open.
 Native players connect to the relay's UDP port. Browser players choose
 **Join server** with a game relay targeting that same UDP address.
 Set `--host-relay ws://127.0.0.1:18745/host` when provisioning to make the
-launcher’s host selection use this relay without a URL parameter.
+game's **Start New Server** menu and the launcher's host selection use this relay.
+Disconnecting from a game hosted through the in-game menu releases the UDP port.
 For a LAN match, set `--host-bind` to the relay machine's LAN address and
 use that address for joining players. Host control stays on loopback.
 
@@ -131,9 +132,25 @@ With an isolated Chrome profile listening on a loopback DevTools port, run the f
 node tools/web/check_menu_navigation.mjs --port 9222 --site http://127.0.0.1:18747/
 ```
 
+On a site provisioned with a host relay, add `--host-port <udp-port>` to test
+starting and disconnecting a server from the in-game menu. Use the relay's
+configured UDP port and a fresh browser profile.
+
 ### Compare the browser with a native Mac replay
 
 Use the same multiplayer demo and camera configuration for both clients.
+The Mac launcher supplies the original shader cache to the game. When running
+the Mac game helper directly, verify the installed cache and pass it to the
+helper in its environment before recording the DX9 reference.
+
+```sh
+export COD2_MAC_SHADER_CACHE="$HOME/Library/Application Support/CoD2 Unbound/shaders"
+python3 tools/macos-port/extract_shaders.py --verify /dev/null "$COD2_MAC_SHADER_CACHE"
+```
+
+A native log reporting `Using generic shaders` invalidates that run as a DX9
+visual reference, even if the renderer initialization reports Direct3D 9.
+
 Start Chrome with remote debugging on loopback using a dedicated test profile.
 The capture tool opens a fresh tab, waits for the selected renderer and the
 timedemo to finish, and saves each named camera frame as a 1920 × 1080 PNG.

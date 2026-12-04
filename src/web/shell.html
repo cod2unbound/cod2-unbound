@@ -15,6 +15,7 @@
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
   <button type="button" id="enterFullscreen" hidden>Enter fullscreen</button>
+  <output id="hostError" hidden></output>
   <output id="frameMeter" hidden></output>
   <div id="overlay">
     <div id="panel">
@@ -802,6 +803,32 @@
       };
     }
 
+    let hostGeneration = 0;
+    async function localServerState(running) {
+      if (sessionSetup || !hostedHostRelay) return;
+      const generation = ++hostGeneration;
+      const notice = document.getElementById('hostError');
+      notice.hidden = true;
+      if (!running) {
+        transport.close();
+        return;
+      }
+      try {
+        await transport.host(new URL(hostedHostRelay, location.href));
+        if (generation !== hostGeneration) return;
+        enableBackgroundHost();
+        transport.socket.addEventListener('close', () => {
+          if (generation !== hostGeneration) return;
+          notice.textContent = 'The hosting relay disconnected.';
+          notice.hidden = false;
+        }, {once: true});
+      } catch (error) {
+        if (generation !== hostGeneration) return;
+        notice.textContent = 'Could not open the multiplayer port. ' + error.message;
+        notice.hidden = false;
+      }
+    }
+
     function enableBackgroundHost() {
       if (!transport.hosting) return;
       let clock;
@@ -824,10 +851,15 @@
         };
         clock.postMessage(null);
       }
-      document.addEventListener('visibilitychange', syncClock);
-      window.addEventListener('pagehide', stopClock);
-      window.addEventListener('pageshow', syncClock);
-      transport.socket.addEventListener('close', stopClock, {once: true});
+      const listeners = new AbortController();
+      const options = {signal: listeners.signal};
+      document.addEventListener('visibilitychange', syncClock, options);
+      window.addEventListener('pagehide', stopClock, options);
+      window.addEventListener('pageshow', syncClock, options);
+      transport.socket.addEventListener('close', () => {
+        listeners.abort();
+        stopClock();
+      }, {once: true});
       syncClock();
     }
 
@@ -864,6 +896,7 @@
     window.Module = {
       noInitialRun: true,
       enableBackgroundHost,
+      localServerState,
       renderFrame: frameMeter(),
       setGameMouseCapture,
       configureFullscreen,

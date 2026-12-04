@@ -24,8 +24,9 @@ class CoD2GameTransport {
     this.close();
     if (location.hostname !== '127.0.0.1' || url.hostname !== '127.0.0.1')
       throw new Error('Hosting requires a relay on this computer.');
-    await this.open(url, ['cod2.host.v1']);
-    if (this.socket.protocol !== 'cod2.host.v1') {
+    const socket = await this.open(url, ['cod2.host.v1']);
+    if (socket !== this.socket) throw new Error('Hosting was interrupted.');
+    if (socket.protocol !== 'cod2.host.v1') {
       this.close();
       throw new Error('This relay does not support hosting.');
     }
@@ -90,6 +91,7 @@ class CoD2GameTransport {
         reject(new Error('Could not reach the game relay.'));
       };
     });
+    return socket;
   }
 
   archiveURL(url) {

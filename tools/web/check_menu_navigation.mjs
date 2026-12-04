@@ -1,9 +1,10 @@
 // Click through the retail menu on a provisioned site using an isolated Chrome profile.
 import assert from 'node:assert/strict';
+import {createSocket} from 'node:dgram';
 import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
-const {values} = parseArgs({options: {site: {type: 'string'}, port: {type: 'string'}, edition: {type:'string', default:'stock'}}});
+const {values} = parseArgs({options: {'host-port': {type: 'string'}, site: {type: 'string'}, port: {type: 'string'}, edition: {type:'string', default:'stock'}}});
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
 const site = new URL(values.site);
@@ -84,6 +85,43 @@ async function verifyScreen(label, baseline, same) {
   }
   throw Error(label + ' failed, mean pixel difference ' + diff.toFixed(2));
 }
+async function hostResponds(port) {
+  const udp = createSocket('udp4');
+  try {
+    return await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => resolve(false), 350);
+      udp.once('error', error => { clearTimeout(timeout); reject(error); });
+      udp.once('message', data => {
+        clearTimeout(timeout);
+        resolve(data.subarray(4).toString().startsWith('statusResponse'));
+      });
+      udp.send(Buffer.concat([Buffer.alloc(4, 255), Buffer.from('getstatus menu\n')]), port, '127.0.0.1');
+    });
+  } finally {
+    udp.close();
+  }
+}
+
+async function verifyHosting(port) {
+  assert(Number.isInteger(port) && port > 0 && port <= 65535);
+  assert.equal(await hostResponds(port), false, 'Test host port is occupied');
+  await click(480,190);
+  await click(600,350);
+  const deadline = Date.now()+60000;
+  while (!await hostResponds(port)) {
+    if (Date.now()>deadline) throw Error('Start New Server did not open the UDP port');
+    await delay(200);
+  }
+  await key('`','Backquote',192);
+  for (const c of '/disconnect')
+    await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
+  await key('Enter','Enter',13,'\r');
+  for (let i=0; i<50 && !await evaluate('Module.gameTransport.socket===null'); ++i) await delay(100);
+  assert(await evaluate('Module.gameTransport.socket===null'), 'Disconnect kept the relay open');
+  assert.equal(await hostResponds(port), false, 'UDP server still answers after disconnect');
+  console.log('Start New Server accepted UDP queries and disconnect released the port');
+}
+
 try {
   await new Promise((resolve,reject) => { socket.onopen=resolve; socket.onerror=reject; });
   await call('Runtime.enable');
@@ -129,6 +167,11 @@ try {
     await click(480,264);
     await verifyScreen('Reopen Options',main,false);
     console.log(label+' returned to main');
+  }
+  if (values['host-port']) {
+    await click(466,300);
+    await verifyScreen('Options return before hosting',main,true);
+    await verifyHosting(Number(values['host-port']));
   }
 } finally {
   socket.close();

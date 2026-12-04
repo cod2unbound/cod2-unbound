@@ -389,6 +389,13 @@ EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
 {
     Com_Frame();
     extern const clientConnection_t *clc;
+    extern const dvar_t *com_sv_running;
+    static int wasHosting;
+    int hosting = com_sv_running && com_sv_running->current.enabled;
+    if (hosting != wasHosting) {
+        wasHosting = hosting;
+        MAIN_THREAD_EM_ASM({ Module['localServerState']?.(!!$0); }, hosting);
+    }
     static int lastState = -1;
     int state = clc ? (int)clc->state : CA_DISCONNECTED;
     if (lastState != state) {
