@@ -61,7 +61,7 @@ A provisioned site loads its archives and opens the game’s multiplayer main me
 you are authorized to serve. For example, on the loopback test host:
 
 ```sh
-python3 tools/web/provision_host.py "/Users/stix/Games/CoD2" build/web/release --relay ws://127.0.0.1:18745/game
+python3 tools/web/provision_host.py "/path/to/CoD2" build/web/release --relay ws://127.0.0.1:18745/game
 ```
 
 To offer a server picker, pass one `--server "Server name" ws://host:port/game`
