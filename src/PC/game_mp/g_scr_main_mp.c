@@ -1861,7 +1861,7 @@ static void GScr_GetAnimDeltaTimes(float *startTime, float *endTime)
 
 static inline __attribute__((always_inline)) int GScr_SecondsToMilliseconds(float seconds)
 {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     return (int)__builtin_rintf(seconds * 1000.0f);
 #else
     return (int)floorf(seconds * 1000.0f + 0.5f);
