@@ -56,7 +56,7 @@ extern void CG_CheckOpenWaitingScriptMenu(void);
 extern void ByteToDir(int dirByte, float *dir);
 extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up);
 extern void FX_PlayEffect(EffectTemplate *effect, const vec_t *origin, const vec_t *forward);
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || defined(__EMSCRIPTEN__)
 extern void FX_PlayOrientedEffect(EffectTemplate *effect, const vec_t *origin, const vec_t *forward, const vec_t *up);
 #endif
 extern void FX_PlayEntityEffect(EffectTemplate *fx, const vec_t *org, vec3_t *axis, const FxBoltInfo *bolt);
@@ -1727,7 +1727,7 @@ void CG_EntityEvent(centity_t *cent, int event)
                 return;
             }
 
-#if COD2_X64
+#if COD2_X64 || defined(__EMSCRIPTEN__)
             EffectTemplate *effect = cgs->fxs[fxIndex];
 #else
             EffectTemplate *effect = *(EffectTemplate **)((char *)cgs + CGS_FX_DEATHFX + fxIdx * 4);
@@ -1735,7 +1735,7 @@ void CG_EntityEvent(centity_t *cent, int event)
 
             AngleVectors(angles, forward, 0, up);
 
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || defined(__EMSCRIPTEN__)
             FX_PlayOrientedEffect(effect, position, forward, up);
 #else
             FX_PlayEffect(effect, position, forward);
