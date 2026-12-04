@@ -816,13 +816,12 @@ struct MediaEntry: Identifiable {
                     } else if !serverConnection.overrides.isEmpty { throw ConfigReadyCheckError.staleReview }
                 }
             }
-            let forwarded = atMenu ? [] : forwardedArguments
-            let configLaunch = try configStudio?.prepareLaunch(settings: settings, forwarded: forwarded,
+            let configLaunch = try configStudio?.prepareLaunch(settings: settings, forwarded: forwardedArguments,
                 connectionProfileID: connectionProfileID, connection: connectionLaunch,
                 connectionExpectedVersion: connectionExpectedVersion, connectionChainBytes: connectionChainBytes)
             let loadout = ConfigDocument.launchLoadout(home: home, profileID: configLaunch?.profileID)
             let plan = try GameLaunchPlan(settings: settings, dataPath: dataPath, homePath: home.path, link: pendingLink,
-                demo: demo?.deletingPathExtension().lastPathComponent, forwarded: forwarded, configStudio: configLaunch, connection: connectionLaunch,
+                demo: demo?.deletingPathExtension().lastPathComponent, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
                 loadout: { loadout?.effectiveSetting(named: $0) }, metal: renderer == .metal, engine: gameEngine)
             let process = Process(); process.executableURL = executable; process.arguments = plan.arguments
             process.currentDirectoryURL = home
