@@ -1443,6 +1443,9 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
     for (passIndex = 0; passIndex < passCount; passIndex++) {
         byte *pass;
+#ifdef __EMSCRIPTEN__
+        int detailSampler = 0;
+#endif
         int stateBits[2];
 
         if (isDx7) {
@@ -2160,6 +2163,10 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                         }
 
                         if (image) {
+#ifdef __EMSCRIPTEN__
+                            if (!strcmp(textureName, "detailMap"))
+                                detailSampler = 1;
+#endif
                             COD2_DEBUG_ONLY(RB_X64TraceSampler("material", ((materialCommands_t *)RB_TessBase())->material,
                                                type, destSampler, textureName, -1, (GfxImage *)image, samplerState);)
                             RB_SetSampler(destSampler, samplerState, (GfxImage *)(image));
@@ -2181,7 +2188,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_SetViewMatrixForWDx7(0.0f);
 #endif
 #ifdef __EMSCRIPTEN__
-        extern void webgl2_set_multiply_pass(int mode);
+        extern void webgl2_set_material_pass(int multiply, int detail);
         int multiplyPass = 0;
         if (!isDx7) {
             const MaterialShader *shader = ((MaterialPassDx9 *)pass)->pixelShader;
@@ -2191,7 +2198,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             else if (name && (!strcmp(name, "mul_pfog.hlsl") || !strcmp(name, "mul_pfog")))
                 multiplyPass = 2;
         }
-        webgl2_set_multiply_pass(multiplyPass);
+        webgl2_set_material_pass(multiplyPass, detailSampler);
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 13; }
         if (!((r_backEndGlobals_t *)backEnd)->projection2D) {
@@ -2209,7 +2216,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_DrawIndexedPrim(args, args->primCount);
         }
 #ifdef __EMSCRIPTEN__
-        webgl2_set_multiply_pass(0);
+        webgl2_set_material_pass(0, 0);
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 15; }
 

@@ -239,11 +239,12 @@ static struct {
     float colors[24], visibility, matrix[16], ambient[4];
 } model_probe;
 
-static int multiply_pass;
+static int multiply_pass, detail_pass;
 
-void webgl2_set_multiply_pass(int mode)
+void webgl2_set_material_pass(int multiply, int detail)
 {
-    multiply_pass = mode;
+    multiply_pass = multiply;
+    detail_pass = detail;
 }
 
 void webgl2_set_model_probe(const float *colors, float visibility, int ambient, const float *matrix,
@@ -433,10 +434,16 @@ static CompatProgram *ensure_program(int sky)
         "    vec4 lighting=u_volume_probe ? texture(u_volume,v_volume_base) : u_ambient_probe;\n"
         "    c.rgb=c.rgb*lighting.rgb + v_ambient_sun*lighting.a;\n"
         "  }\n"
-        "  if (u_use_tex0 != 0) { c *= texture(u_tex0, v_tex0); c.rgb = min(vec3(1), c.rgb*u_stage_scale.x); }\n"
+        "  if (u_use_tex0 != 0) {\n"
+        "    vec4 diffuse=texture(u_tex0,v_tex0);\n"
+        "    if (u_probe && u_maps.z) {\n"
+        "      diffuse.rgb += texture(u_detail,v_tex0*u_detail_scale).rgb-0.5;\n"
+        "      c *= diffuse;\n"
+        "    } else { c *= diffuse; c.rgb=min(vec3(1),c.rgb*u_stage_scale.x); }\n"
+        "  }\n"
         "  if (u_use_tex1 != 0) {\n"
         "    vec4 bake = texture(u_tex1, v_tex1);\n"
-        "    if (u_maps.z) c.rgb += texture(u_detail, v_tex0 * u_detail_scale).rgb - 0.5;\n"
+        "    if (!u_probe && u_maps.z) c.rgb += texture(u_detail, v_tex0 * u_detail_scale).rgb - 0.5;\n"
         "    if (u_directional) {\n"
         "      vec2 uv = u_maps.x ? texture(u_normal,v_tex0).ag : vec2(0.5);\n"
         "      vec4 weights = texture(u_weights,uv);\n"
@@ -709,7 +716,8 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     if (!sky) {
         const unsigned *maps = world_material.maps;
         int lit = use_tex1 || model_probe.normals != NULL;
-        glUniform3i(program->maps, lit && maps[0], lit && maps[1] && maps[7], use_tex1 && maps[2]);
+        int model_detail = detail_pass && model_probe.normals && model_probe.ambient[3] < 0.0f;
+        glUniform3i(program->maps, lit && maps[0], lit && maps[1] && maps[7], maps[2] && (use_tex1 || model_detail));
         glUniform1i(program->multiply, multiply_pass);
         glUniform1i(program->directional, use_tex1 && maps[3] && maps[4] && maps[5] && maps[6]);
         glUniformMatrix4fv(program->view, 1, GL_FALSE, gl2.modelview);

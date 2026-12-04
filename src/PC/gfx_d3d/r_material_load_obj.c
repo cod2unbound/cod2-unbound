@@ -863,6 +863,11 @@ static int Material_FallbackSamplerDest(const char *name)
         return 0;
     }
 
+#ifdef __EMSCRIPTEN__
+    /* Keep the technique's detail binding when the compatibility shader has no CTAB. */
+    if (strcmp(name, "detailMapSampler") == 0)
+        return 4; /* u_detail in the WebGL surface program */
+#endif
     return -1;
 }
 

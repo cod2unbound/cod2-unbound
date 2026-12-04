@@ -149,6 +149,43 @@ int main(void)
             right[0] != red || right[1] != red + 16 || right[2] != red + 32)
             return 1;
     }
+    /* Both passes share the material texture table. Only the detail pass reads
+       the second texel at scaled U=0.6 and modulates it with the vertex color. */
+    GLuint baseTexture, detailMaps[8] = {0};
+    const GLubyte baseSample[] = {96,128,160,255};
+    const GLubyte detailSamples[] = {0,0,0,0, 192,64,128,0};
+    const float detailScale[] = {2,1};
+    const float uvs[4][2] = {{0}, {.3f,0}, {.3f,0}, {.3f,0}};
+    glGenTextures(1, &detailMaps[2]);
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D, detailMaps[2]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, detailSamples);
+    glGenTextures(1, &baseTexture);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, baseTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, baseSample);
+    webgl2_glEnable(GL_TEXTURE_2D);
+    glEnableClientState(0x8078);
+    glTexCoordPointer(2, GL_FLOAT, 0, uvs);
+    glVertexPointer(3, GL_FLOAT, 0, positions);
+    const float tint[4][4] = {{0},{.5f,.5f,.5f,1},{.5f,.5f,.5f,1},{.5f,.5f,.5f,1}};
+    glColorPointer(4, GL_FLOAT, 0, tint);
+    glEnableClientState(0x8076);
+    webgl2_set_world_material(detailMaps, detailScale, overhead, white, 1, zero, zero);
+    webgl2_set_model_probe(zero, 1, 0, identity, normals, sizeof(normals[0]), NULL, NULL, NULL);
+    for (int draw = 0; draw < 3; ++draw) {
+        int detail = draw == 1;
+        webgl2_set_material_pass(0, detail);
+        webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+        glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lit);
+        printf("model detail=%d: %u %u %u %u\n", detail, lit[0], lit[1], lit[2], lit[3]);
+        if (glGetError() != GL_NO_ERROR || lit[0] != (detail ? 80 : 48) ||
+            lit[1] != (detail ? 32 : 64) || lit[2] != 80 || lit[3] != 255)
+            return 1;
+    }
     puts("PASS model tangent frame");
     return 0;
 }

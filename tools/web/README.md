@@ -94,7 +94,9 @@ and serve its output directory over HTTP. Open `model.html` in the browser.
 The final checks read RGB (64, 192, 0) from two lighting cubes,
 (176, 192, 208) from a directional volume lookup, and (64, 80, 96) from
 the center of the same volume probe. Two cached models in one indexed draw
-check that their packed vertex coordinates select different probes.
+check that their packed vertex coordinates select different probes. Three more
+draws toggle a scaled detail texture on a tinted model and verify that the
+next pass restores the original pixel color.
 
 ```sh
 mkdir -p build/web/model-check
