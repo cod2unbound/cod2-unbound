@@ -129,8 +129,9 @@ command. First establish that Windows joins, spawns, moves, fires, changes
 team, survives a map restart, and completes a round. Repeat with the Mac.
 Keep the same map, IWD inventory, server config, and server binary hashes.
 
-CoD2x uses protocol **120**, while stock 1.3 uses **118**. In
-`~/Projects/cod2-native-refs/CoD2x/src/shared/server.cpp`, `SV_DirectConnect`
+Stock 1.3 and CoD2x 1.4.6.8 both use base protocol **118**. The released
+CoD2x server checks the extension revision separately in `protocol_cod2x`.
+Verify the edition from the server’s startup banner. The released `SV_DirectConnect`
 requires a 32-character `cl_hwid2`. A rejected unmodified opencod2 client is an
 expected blocker until WS4 implements the handshake; LAN mode does not remove
 this check. A timeout, invalid-HWID response, IWD mismatch, and post-connect
