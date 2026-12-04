@@ -296,8 +296,9 @@ EM_JS(int, Web_ReadDatagram, (byte *out, int capacity, byte *ip, unsigned short 
                 HEAPU8.set(packet.peer.subarray(0, 4), ip);
                 HEAPU8.set(packet.peer.subarray(4, 6), port);
             } else {
-                HEAPU8.set([192, 0, 2, packet.authorize ? 2 : 1], ip);
-                const sourcePort = packet.authorize ? 20700 : 28960;
+                if (!packet.authorize) continue;
+                HEAPU8.set([192, 0, 2, 2], ip);
+                const sourcePort = 20700;
                 HEAPU8[port] = sourcePort >> 8;
                 HEAPU8[port + 1] = sourcePort & 255;
             }
@@ -313,11 +314,11 @@ EM_JS(int, Web_SendDatagram, (const void *data, int length, int authorize), {
 
 EM_JS(int, Web_SendPeerDatagram, (const void *data, int length, const byte *ip, const unsigned short *port), {
     var transport = Module['gameTransport'];
-    if (!transport?.hosting) return 0;
+    if (!transport) return 0;
     var address = new Uint8Array(6);
     address.set(HEAPU8.subarray(ip, ip + 4));
     address.set(HEAPU8.subarray(port, port + 2), 4);
-    return transport.sendToPeer(HEAPU8.subarray(data, data + length), address) ? 1 : 0;
+    return transport.sendAddressed(HEAPU8.subarray(data, data + length), address) ? 1 : 0;
 });
 #endif
 
@@ -428,11 +429,8 @@ void Sys_SendPacket(int length, const void *data, netadr_t to)
 #endif
 {
 #ifdef __EMSCRIPTEN__
-    static const byte gameIP[4] = {192, 0, 2, 1};
     static const byte authorizeIP[4] = {192, 0, 2, 2};
     if (to.type != NA_IP || length <= 0 || length > 65507) return 0;
-    if (to.port == htons(28960) && !memcmp(to.ip, gameIP, sizeof(gameIP)))
-        return Web_SendDatagram(data, length, 0);
     if (to.port == htons(20700) && !memcmp(to.ip, authorizeIP, sizeof(authorizeIP)))
         return Web_SendDatagram(data, length, 1);
     return Web_SendPeerDatagram(data, length, to.ip, &to.port);

@@ -2124,7 +2124,6 @@ static void UI_StartServerRefresh(qboolean full)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
 static void UI_InsertServerAtPosition(int serverIndex, int position)
 {
     int numServers = sharedUiInfo.serverStatus.numDisplayServers;
@@ -2146,7 +2145,6 @@ static void UI_InsertServerAtPosition(int serverIndex, int position)
 
     displayServers[position] = serverIndex;
 }
-#endif
 
 #ifndef __EMSCRIPTEN__
 static void UI_RemoveDuplicateFromFavorites(int serverIndex)
@@ -2173,10 +2171,9 @@ static void UI_RemoveDuplicateFromFavorites(int serverIndex)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
 static void UI_BinaryInsertServer(int serverIndex)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     /* Mac 0x15257d-0x152711 keeps the tested midpoint as the next base. */
     int remaining = sharedUiInfo.serverStatus.numDisplayServers;
     int offset = 0;
@@ -2242,7 +2239,6 @@ static void UI_BinaryInsertServer(int serverIndex)
     UI_InsertServerAtPosition(serverIndex, position);
 #endif
 }
-#endif
 
 #ifndef __EMSCRIPTEN__
 static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
@@ -5770,28 +5766,6 @@ static int UI_ServersQsortCompare(const void *arg1, const void *arg2)
         s1, s2);
 }
 
-static void UI_InsertServerAtPosition(int serverIndex, int position)
-{
-    int numServers = sharedUiInfo.serverStatus.numDisplayServers;
-    int *displayServers = sharedUiInfo.serverStatus.displayServers;
-    int *selectedServer = &sharedUiInfo.serverStatus.currentServer;
-    int j;
-
-    if (position < 0 || numServers < position)
-        return;
-
-    if (*selectedServer >= position && numServers != 0)
-        *selectedServer += 1;
-
-    numServers++;
-    sharedUiInfo.serverStatus.numDisplayServers = numServers;
-
-    for (j = numServers - 1; j > position; j--)
-        displayServers[j] = displayServers[j - 1];
-
-    displayServers[position] = serverIndex;
-}
-
 static void UI_RemoveDuplicateFromFavorites(int serverIndex)
 {
     int numServers = sharedUiInfo.serverStatus.numDisplayServers;
@@ -5815,46 +5789,6 @@ static void UI_RemoveDuplicateFromFavorites(int serverIndex)
         displayServers[j] = displayServers[j + 1];
 }
 
-static void UI_BinaryInsertServer(int serverIndex)
-{
-    int numDisplay = sharedUiInfo.serverStatus.numDisplayServers;
-    int *displayServers = sharedUiInfo.serverStatus.displayServers;
-    int lo = 0;
-    int hi = numDisplay;
-    int position = 0;
-    int lastCmp = 0;
-    int source = (ui_netSource)->current.integer;
-    int sortKey = sharedUiInfo.serverStatus.sortKey;
-    int sortDir = sharedUiInfo.serverStatus.sortDir;
-
-    while (hi > 0) {
-        int mid = hi / 2;
-        int testIdx = lo + mid;
-        int cmp = LAN_CompareServers(source, sortKey, sortDir, serverIndex, displayServers[testIdx]);
-
-        lastCmp = cmp;
-        if (cmp == 0) {
-            UI_InsertServerAtPosition(serverIndex, testIdx);
-            return;
-        }
-        if (cmp > 0) {
-            hi -= mid;
-            position = testIdx + 1;
-            lo = position;
-            hi--;
-        } else {
-            hi -= mid;
-        }
-    }
-
-    if (lastCmp >= 0)
-        position = lo + 1;
-    else
-        position = lo;
-
-    UI_InsertServerAtPosition(serverIndex, position);
-}
-
 static void UI_BuildServerDisplayList(qboolean force)
 {
     char info_buf[0x400];
@@ -5865,6 +5799,9 @@ static void UI_BuildServerDisplayList(qboolean force)
         if (uiInfo->uiDC.realTime <= sharedUiInfo.serverStatus.nextDisplayRefresh)
             return;
     }
+
+    if (force == 2 && COD2_IS_PATCH_13)
+        force = 0;
 
     clients = 0;
 

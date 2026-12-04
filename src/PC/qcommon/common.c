@@ -1788,7 +1788,8 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     SEH_UpdateLanguageInfo();
     strcpy(szUnlocedMsg, com_errorMessage);
 #ifdef __EMSCRIPTEN__
-    MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, szUnlocedMsg);
+    if (!com_fullyInitialized)
+        MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, szUnlocedMsg);
 #endif
 
     if (errorcode == 3) {

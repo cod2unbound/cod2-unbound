@@ -86,6 +86,7 @@
     var runtimeReady = false;
     var busy = false;
     var started = false;
+    let gameRelay = launchParams.get('relay');
     let hostedHostRelay = launchParams.get('hostRelay');
 
     // Mount roots differ by FS backend:
@@ -507,6 +508,9 @@
       runtimeReady = true;
       configureFsBackend();
       const hosted = await HostedAssets.manifest();
+      gameRelay ||= hosted?.relay;
+      transport.configure(gameRelay, Module._cod2_set_local_identity &&
+        (value => Module.ccall('cod2_set_local_identity', 'number', ['string'], [value])));
       if (hosted) {
         hostedHostRelay ||= hosted.hostRelay;
         pickBtn.hidden = true;

@@ -4,8 +4,7 @@ Serve the Emscripten output directory on localhost. The launcher, JavaScript,
 Wasm, stylesheet and map image must come from the same build. Choose a licensed
 installation containing the multiplayer IWD archives.
 
-Browsers connect through a WebSocket relay. Each connection owns a UDP socket
-connected to the dedicated server selected by the operator. Install the Python
+Browsers connect through a WebSocket relay. The relay lists approved UDP endpoints and forwards each packet to the address selected by the game. Install the Python
 `aiohttp` package in a virtual environment. For a local
 server listening on UDP port 28979 and a client served on port 18743, run
 
@@ -13,10 +12,9 @@ server listening on UDP port 28979 and a client served on port 18743, run
 python tools/web/game_relay.py --server 127.0.0.1 --port 28979 --listen 18745 --origin http://127.0.0.1:18743
 ```
 
-Open the local client at `http://127.0.0.1:18743/cod2.html`. Once the assets
+Open `http://127.0.0.1:18743/cod2.html?relay=ws://127.0.0.1:18745/route`, or configure the relay URL in the hosted manifest. Once the assets
 and renderer are ready, the engine opens its multiplayer main menu.
-For an internet server, set `--server` and `--port` to its advertised UDP
-address and restart the relay. Run the relay on the player's machine and open
+Use **Join Game**, choose **Internet**, then **Refresh List**. Repeat `--list-server HOST:PORT` to include additional servers. Use `--master HOST:PORT` to discover public IPv4 servers from an operator-selected UDP master. Run the relay on the player's machine and open
 the launcher on `127.0.0.1` for retail CD-key authorization. The local relay
 forwards authorization packets to `cod2master.activision.com:20700` through
 a separate WebSocket. The game server receives the normal game handshake. For modded servers, pass

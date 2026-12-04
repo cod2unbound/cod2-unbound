@@ -1,9 +1,87 @@
-/* One WebSocket frame carries one UDP datagram. The relay selects the server. */
+/* Addressed game and host frames carry the IPv4 address, network-order port and UDP payload. */
 class CoD2GameTransport {
   constructor() {
     this.socket = null;
     this.authSocket = null;
     this.incoming = [];
+  }
+
+  configure(endpoint, acceptIdentity) {
+    if (!endpoint) return;
+    const url = new URL(endpoint, location.href);
+    if (url.protocol === 'http:') url.protocol = 'ws:';
+    if (url.protocol === 'https:') url.protocol = 'wss:';
+    if (!['ws:', 'wss:'].includes(url.protocol) || url.hostname !== location.hostname ||
+        url.username || url.password) throw Error('Invalid game relay endpoint');
+    this.routeURL = new URL('/route', url);
+    this.acceptIdentity = acceptIdentity;
+  }
+
+  async refreshServers(begin, add, end) {
+    const generation = this.directoryGeneration = (this.directoryGeneration || 0) + 1;
+    try {
+      if (!this.routeURL) throw Error('No game relay configured');
+      const url = new URL('/servers', this.routeURL);
+      url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+      const [response] = await Promise.all([
+        fetch(url, {cache:'no-store', signal:AbortSignal.timeout(8000)}), this.ensureRoute()
+      ]);
+      if (!response.ok) throw Error('Server list unavailable');
+      const rows = await response.json();
+      if (!Array.isArray(rows) || rows.length > 20000) throw Error('Invalid server list');
+      if (generation !== this.directoryGeneration) return;
+      begin();
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length !== 2) continue;
+        const [ip, port] = row;
+        const octets = typeof ip === 'string' ? ip.split('.') : [];
+        if (octets.length === 4 && octets.every(n => /^\d{1,3}$/.test(n) && Number(n) <= 255) &&
+            Number.isInteger(port) && port > 0 && port <= 65535) add(...octets.map(Number), port);
+      }
+      end(1);
+    } catch (error) {
+      if (generation === this.directoryGeneration) end(0);
+    }
+  }
+
+  sendAddressed(bytes, address) {
+    if (this.hosting) return this.sendToPeer(bytes, address);
+    if (!this.routeURL || !bytes.length || bytes.length > 2048) return false;
+    const packet = new Uint8Array(6 + bytes.length);
+    packet.set(address);
+    packet.set(bytes, 6);
+    if (this.routeReady && this.socket?.readyState === WebSocket.OPEN) {
+      if (this.socket.bufferedAmount > 8192) return false;
+      this.socket.send(packet);
+      return true;
+    }
+    this.ensureRoute().catch(() => {});
+    if (this.pendingRoute.length >= 32) return false;
+    this.pendingRoute.push(packet);
+    return true;
+  }
+
+  ensureRoute() {
+    if (this.routeReady && this.socket?.readyState === WebSocket.OPEN) return Promise.resolve();
+    if (!this.openingRoute) {
+      const protocols = ['cod2.route.files.v1', 'cod2.route.v1'];
+      // export-begin: codx
+      if (this.acceptIdentity && location.hostname === '127.0.0.1' && this.routeURL.hostname === '127.0.0.1')
+        protocols.unshift('cod2x.local.route.files.v1', 'cod2x.local.route.v1');
+      // export-end
+      this.pendingRoute = [];
+      const opening = this.open(this.routeURL, protocols, this.acceptIdentity);
+      this.openingRoute = opening;
+      opening.then(socket => {
+        if (this.openingRoute !== opening || socket !== this.socket) return;
+        if (!protocols.includes(socket.protocol)) { this.close(); return; }
+        this.routeReady = true;
+        for (const p of this.pendingRoute) socket.send(p);
+      }).catch(() => {}).finally(() => {
+        if (this.openingRoute === opening) { this.openingRoute = null; this.pendingRoute = []; }
+      });
+    }
+    return this.openingRoute;
   }
 
   async connect(url, acceptLocalIdentity) {
@@ -57,7 +135,7 @@ class CoD2GameTransport {
     socket.onmessage = event => {
       if (socket !== this.socket || !(event.data instanceof ArrayBuffer)) return;
       let packet = new Uint8Array(event.data);
-      if (this.hosting) {
+      if (this.hosting || socket.protocol.includes('.route.')) {
         if (packet.length < 7 || packet.length > 65513) return;
         const payload = packet.subarray(6);
         payload.peer = packet.subarray(0, 6);
@@ -70,7 +148,7 @@ class CoD2GameTransport {
       const timeout = setTimeout(() => socket.close(), 8000);
       socket.onopen = () => {
         // export-begin: codx
-        if (socket.protocol === 'cod2x.local.v1' || socket.protocol === 'cod2x.local.files.v1') {
+        if (socket.protocol.startsWith('cod2x.local.')) {
           const receivePackets = socket.onmessage;
           socket.onmessage = event => {
             if (typeof event.data !== 'string' || !acceptLocalIdentity(event.data)) {
@@ -90,7 +168,7 @@ class CoD2GameTransport {
       };
       socket.onclose = () => {
         clearTimeout(timeout);
-        if (socket === this.socket) this.incoming.length = 0;
+        if (socket === this.socket) { this.routeReady = false; this.incoming.length = 0; }
         reject(new Error('The game relay disconnected.'));
       };
       socket.onerror = () => {
@@ -152,6 +230,10 @@ class CoD2GameTransport {
   }
 
   close() {
+    this.directoryGeneration = (this.directoryGeneration || 0) + 1;
+    this.routeReady = false;
+    this.openingRoute = null;
+    this.pendingRoute = [];
     if (this.authSocket) this.authSocket.close();
     this.authSocket = null;
     if (this.socket) this.socket.close();

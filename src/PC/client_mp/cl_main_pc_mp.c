@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include <stdlib.h>
 #endif
 #if defined(COD2_CODX) && COD2_CODX
@@ -36,7 +36,7 @@ extern serverStatusRequest_t cl_serverStatusList[16];
 static Bool s_playerMute[64];
 extern int NET_CompareAdrSigned(netadr_t *a, netadr_t *b);
 extern qboolean NET_CompareAdr(netadr_t a, netadr_t b);
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
 extern void qsort(void *base, unsigned int nmemb, unsigned int size, int (*compar)(const void *, const void *));
 #endif
 extern int atoi(const char *nptr);
@@ -661,6 +661,40 @@ static void CL_Cod2xGlobalServers(void)
 }
 #endif
 
+#if __EMSCRIPTEN__
+#include <emscripten.h>
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_directory_begin(void)
+{
+    cls.numglobalservers = 0;
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_directory_add(int a, int b, int c, int d, int port)
+{
+    if (cls.numglobalservers < 0 || cls.numglobalservers >= (int)(sizeof(cls.globalServers) / sizeof(cls.globalServers[0])))
+        return;
+    serverInfo_t *server = &cls.globalServers[cls.numglobalservers++];
+    memset(server, 0, sizeof(*server));
+    server->adr.type = NA_IP;
+    server->adr.ip[0] = a;
+    server->adr.ip[1] = b;
+    server->adr.ip[2] = c;
+    server->adr.ip[3] = d;
+    server->adr.port = (unsigned short)((port >> 8) | (port << 8));
+    server->ping = -1;
+    server->dirty = 1;
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_directory_end(int success)
+{
+    cls.waitglobalserverresponse = 0;
+    if (success)
+        CL_SortGlobalServers();
+    else
+        Com_Printf("Multiplayer server list unavailable.\n");
+}
+#endif
+
 void CL_GlobalServers_f(void)
 {
     netadr_t to;
@@ -669,6 +703,15 @@ void CL_GlobalServers_f(void)
     int i;
     int count;
 
+#if __EMSCRIPTEN__
+    cls.waitglobalserverresponse = 1;
+    cls.pingUpdateSource = 1;
+    EM_ASM({
+        Module['gameTransport'].refreshServers(Module._cod2_web_directory_begin,
+            Module._cod2_web_directory_add, Module._cod2_web_directory_end);
+    });
+    return;
+#endif
 #if defined(COD2_CODX) && COD2_CODX
     CL_Cod2xGlobalServers();
     return;

@@ -1,4 +1,4 @@
-"""Relay browser game packets and files for one operator-selected CoD2 server."""
+"""Relay browser game packets to operator-approved multiplayer servers."""
 import argparse
 import asyncio
 import errno
@@ -9,6 +9,16 @@ from contextlib import closing
 from urllib.parse import unquote, urlsplit
 
 from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
+
+
+from server_directory import OOB, ServerDirectory
+
+
+def endpoint(value):
+    host, sep, port = value.rpartition(':')
+    if not sep or not host or not port.isdecimal() or not 1 <= int(port) <= 65535:
+        raise argparse.ArgumentTypeError('Expected an IPv4 hostname or address followed by :port')
+    return host, int(port)
 
 
 async def run(args):
@@ -27,6 +37,90 @@ async def run(args):
     if base and (base.scheme not in ('http', 'https') or not base.hostname or base.username or
                  base.password or base.query or base.fragment or not base.path.endswith('/')):
         raise ValueError('The download base must be an HTTP(S) directory URL ending in /')
+
+    seeds = list(args.list_server)
+    if args.server:
+        seeds.append((args.server, args.port))
+    directory = ServerDirectory(seeds, args.master)
+    connections = {}
+
+    async def servers(request):
+        if request.headers.get('Origin') not in (None, args.origin):
+            raise web.HTTPForbidden()
+        await directory.refresh()
+        return web.json_response(sorted(directory.servers), headers={
+            'Access-Control-Allow-Origin': args.origin, 'Cache-Control': 'no-store'})
+
+    async def route(request):
+        if request.headers.get('Origin') != args.origin:
+            raise web.HTTPForbidden()
+        peer = request.remote
+        if sum(connections.values()) >= 128 or connections.get(peer, 0) >= 8:
+            raise web.HTTPTooManyRequests()
+        protocols = ['cod2.route.files.v1'] if base else []
+        protocols.append('cod2.route.v1')
+        if identity:
+            protocols.insert(0, 'cod2x.local.route.files.v1' if base else 'cod2x.local.route.v1')
+        ws = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=2054, heartbeat=20)
+        if not ws.can_prepare(request).protocol:
+            raise web.HTTPBadRequest(text='Addressed game transport required')
+        connections[peer] = connections.get(peer, 0) + 1
+        loop = asyncio.get_running_loop()
+        try:
+            await ws.prepare(request)
+            if identity:
+                await ws.send_str(identity.decode('ascii'))
+            await directory.refresh()
+            with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
+                udp.bind(('0.0.0.0', 0))
+                udp.setblocking(False)
+                contacted = set()
+
+                async def receive():
+                    while True:
+                        data, sender = await loop.sock_recvfrom(udp, 65535)
+                        if sender in contacted and 0 < len(data) <= 2048:
+                            await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
+
+                async def transmit():
+                    start = loop.time()
+                    packets = size = queries = 0
+                    async for msg in ws:
+                        if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 2054:
+                            return
+                        addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
+                        data = msg.data[6:]
+                        if addr not in directory.servers:
+                            continue
+                        if loop.time() - start >= 1:
+                            start = loop.time()
+                            packets = size = queries = 0
+                        packets += 1
+                        size += len(data)
+                        if data.startswith(OOB):
+                            queries += 1
+                            command = re.split(br'[\x00-\x20]', data[4:32], 1)[0].lower()
+                            if command not in (b'getinfo', b'getstatus', b'getchallenge', b'connect'):
+                                continue
+                        if packets > 400 or size > 256 * 1024 or (data.startswith(OOB) and queries > 32):
+                            continue
+                        contacted.add(addr)
+                        await loop.sock_sendto(udp, data, addr)
+
+                tasks = [asyncio.create_task(receive()), asyncio.create_task(transmit())]
+                try:
+                    done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                    for task in done:
+                        task.result()
+                finally:
+                    for task in tasks:
+                        task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
+        finally:
+            connections[peer] -= 1
+            if connections[peer] == 0:
+                del connections[peer]
+        return ws
 
     async def archive(request):
         if request.headers.get('Origin') not in (args.origin, None):
@@ -162,6 +256,8 @@ async def run(args):
         return client
 
     app = web.Application()
+    app.router.add_get('/servers', servers)
+    app.router.add_get('/route', route)
     if args.host_port is not None:
         if not local:
             raise ValueError('Hosting requires a loopback browser origin and control relay')
@@ -184,6 +280,10 @@ async def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server")
+    parser.add_argument("--list-server", type=endpoint, action="append", default=[], metavar="HOST:PORT",
+                        help="Include an operator-approved game server (repeatable)")
+    parser.add_argument("--master", type=endpoint, action="append", default=[], metavar="HOST:PORT",
+                        help="Discover public servers from a trusted UDP game master (repeatable)")
     parser.add_argument("--host-port", type=int, help="UDP port for native peers joining the browser host")
     parser.add_argument("--host-bind", default="127.0.0.1", help="Game UDP listen address")
     parser.add_argument("--port", type=int, default=28960)
@@ -194,6 +294,6 @@ if __name__ == "__main__":
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",
                         help="Use the local player's native identity for the configured CoD2x server")
     args = parser.parse_args()
-    if not args.server and args.host_port is None:
+    if not (args.server or args.list_server or args.master) and args.host_port is None:
         parser.error("select an upstream --server or a browser --host-port")
     asyncio.run(run(args))
