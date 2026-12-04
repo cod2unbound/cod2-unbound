@@ -118,8 +118,9 @@ try {
       await until('first multisample resolve', () => evaluate('window.resolveError !== undefined'));
       assert.equal(await evaluate('window.resolveError'), 0);
       assert.equal(await evaluate("canvas.getContext('webgl2').getParameter(WebGL2RenderingContext.SAMPLES)"), 4);
-      const programs = await evaluate("document.querySelector('#gpuPrograms').textContent");
-      assert(programs.includes('surface linked') && programs.includes('sky linked'));
+      assert.deepEqual(await evaluate("[gpuProgress.value, gpuProgress.max]"), [2, 2]);
+      const programs = await evaluate("document.querySelector('#gpuStatus').textContent");
+      assert(programs.includes('surface') && programs.includes('sky'));
       assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_picmip "2"')`));
       assert((await evaluate('canvas.style.filter')).includes('displayGamma'));
       assert(await evaluate("!document.querySelector('#enterFullscreen').hidden"));
