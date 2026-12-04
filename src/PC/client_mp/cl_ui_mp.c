@@ -28,7 +28,7 @@ extern qboolean UI_SetActiveMenu(int menu);
 extern char *Key_KeynumToString(int keynum, int translate);
 extern char *Key_GetBinding(int keynum);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
-extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, unsigned int flags);
+extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, unsigned short flags);
 extern void Com_WriteCDKey(void);
 extern void Com_PumpMessageLoop(void);
 extern void Info_SetValueForKey(char *s, const char *key, const char *value);
