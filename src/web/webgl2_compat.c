@@ -91,6 +91,7 @@ typedef struct {
     GLuint vbo;
     GLuint ibo;
     GLuint vao[2];
+    GLuint lookup_sampler;
     GLenum matrix_mode;
     float texture_matrix[2][16];
     float view_origin[3];
@@ -455,6 +456,15 @@ static CompatProgram *ensure_program(int sky)
     program->alpha_ref = glGetUniformLocation(program->name, "u_alpha_ref");
 
     if (!gl2.vao[0]) {
+        /* Lightmap weights and gloss use native sampler state 0x32:
+         * linear filtering, no mipmaps, and clamp on both texture axes. */
+        glGenSamplers(1, &gl2.lookup_sampler);
+        glSamplerParameteri(gl2.lookup_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glSamplerParameteri(gl2.lookup_sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glSamplerParameteri(gl2.lookup_sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(gl2.lookup_sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindSampler(8, gl2.lookup_sampler);
+        glBindSampler(9, gl2.lookup_sampler);
         glGenVertexArrays(2, gl2.vao);
         glGenBuffers(1, &gl2.vbo);
         glGenBuffers(1, &gl2.ibo);
