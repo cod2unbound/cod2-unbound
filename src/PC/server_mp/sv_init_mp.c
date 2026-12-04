@@ -218,8 +218,9 @@ extern int G_GetSavePersist(void);
 extern char *ClientConnect(int clientNum, int scriptPersId);
 extern int __mh_execute_header;
 
-#if defined(COD2_X64)
-/* The retail Mach header symbol has value 0x1000: this is a dvar flag, not an address. */
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+/* Retail uses the absolute symbol value for DVAR_CHANGEABLE_RESET. The
+ * WebAssembly linker assigns an ordinary data address to its stand-in. */
 #define SV_RESET_FLAGS 0x1000
 #else
 #define SV_RESET_FLAGS (int)&__mh_execute_header
