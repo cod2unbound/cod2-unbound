@@ -182,7 +182,10 @@ set(WEB_LINK
   "$<$<NOT:$<CONFIG:Release>>:-g2>")
 if(COD2_WEB_WASMFS)
   target_compile_options(cod2 PRIVATE -DWEB_WASMFS -pthread)
-  list(APPEND WEB_LINK -sWASMFS -pthread -sPTHREAD_POOL_SIZE=2
+  set(opfs_library "${COD2_SRC_DIR}/web/opfs_read.js")
+  set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${opfs_library}")
+  list(APPEND WEB_LINK --js-library "${opfs_library}"
+       -sWASMFS -pthread -sPTHREAD_POOL_SIZE=2
        -sEXPORTED_FUNCTIONS=_main,_cod2_mount_opfs)
 elseif(COD2_WEB_WORKERFS)
   target_compile_options(cod2 PRIVATE -pthread)
