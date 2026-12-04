@@ -160,6 +160,10 @@ The browser uses the native movement and weapon timers. Movement updates the mov
 
 Weapon changes use the native selection and completion rules, including the mantle predicate's return type. In each edition, 29,440 direct state transitions on arm64 and wasm32 produced the same selected weapon, state, timers, animation, spread, event and animation callbacks. The comparison covers mantle suppression, ordinary and alternate weapon requests, active action timers, unchanged weapons and unavailable slots.
 
+## Browser player prediction
+
+Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -177,6 +181,17 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser player prediction",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "637a9204510b9b284104b2d31184586b1f10c7a9",
+      "dependencies": [
+        "src/PC/cgame_mp/cg_ents_mp.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_predict_mp.c"
+      ]
+    },
     {
       "label": "Browser movement and weapon state",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
