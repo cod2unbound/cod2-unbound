@@ -69,7 +69,7 @@ public sealed partial class HomePage
         RenderRecentState(model.LaunchProblem);
     }
 
-    /// A recent server: art, name, map · mode · version, when it was played and Launch. The row shows the
+    /// A recent server: art, name, map · mode · version, when it was played and Join. The row shows the
     /// server in Servers; a server never seen in a list is plain text.
     private ListViewItem RecentRow(GameServer server)
     {
@@ -79,7 +79,7 @@ public sealed partial class HomePage
         string?[] parts = [map is null ? null : MapCatalog.DisplayName(map), server.GameType == "—" ? null : GameModes.Long(server.GameType),
             listed ? server.IsCod2x ? "CoD2x" : "Original 1.3" : null];
         string subtitle = parts.Any(part => part is not null) ? string.Join(" · ", parts.OfType<string>()) : "Joined by address";
-        string? played = model.Played(server.Address, includeTime: false);
+        string? played = model.Played(server.Address);
 
         var content = Columns(12, new GridLength(64), new GridLength(1, GridUnitType.Star), GridLength.Auto);
         var art = previews.Tile(server.Map, 64, 48);
@@ -103,28 +103,28 @@ public sealed partial class HomePage
         string spoken = $"{name}, {subtitle}" + (played is null ? "" : $", played {played.ToLowerInvariant()}");
         var row = new Grid { Tag = server };
         row.Children.Add(content);
-        // Launch sits as far from the row's end as from its top and bottom (art 48 + 2 × 7).
-        var launch = new Button
+        // Join sits as far from the row's end as from its top and bottom (art 48 + 2 × 7).
+        var join = new Button
         {
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6,
-                Children = { Fluent("Play", 11, filled: true), new TextBlock { Text = "Launch" } } },
+                Children = { Fluent("Play", 11, filled: true), new TextBlock { Text = "Join" } } },
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center
         };
-        ((FontIcon)((StackPanel)launch.Content).Children[0]).VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetName(launch, $"Launch {name}");
-        ToolTipService.SetToolTip(launch, $"Launch and join {name}");
-        launch.Click += async (_, _) => await LaunchAsync(server.Address);
-        recentButtons.Add(launch);
-        row.Children.Add(launch);
+        ((FontIcon)((StackPanel)join.Content).Children[0]).VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(join, $"Join {name}");
+        ToolTipService.SetToolTip(join, $"Join {name}");
+        join.Click += async (_, _) => await JoinRecentAsync(server.Address);
+        recentButtons.Add(join);
+        row.Children.Add(join);
         if (LargeText)
         {
             row.RowDefinitions.Add(new() { Height = GridLength.Auto });
             row.RowDefinitions.Add(new() { Height = GridLength.Auto });
             row.RowSpacing = 6;
-            Grid.SetRow(launch, 1);
+            Grid.SetRow(join, 1);
         }
         else
-            launch.SizeChanged += (_, args) => content.Margin = new Thickness(0, 0, args.NewSize.Width + 12, 0);
+            join.SizeChanged += (_, args) => content.Margin = new Thickness(0, 0, args.NewSize.Width + 12, 0);
 
         var item = new ListViewItem { Content = row, Tag = server, Style = LocalStyle("RecentItem"), ContextFlyout = RecentMenu(server) };
         AutomationProperties.SetName(item, spoken);
@@ -135,7 +135,7 @@ public sealed partial class HomePage
     private MenuFlyout RecentMenu(GameServer server)
     {
         var menu = new MenuFlyout();
-        Add("Launch", () => LaunchAsync(server.Address));
+        Add("Join", () => JoinRecentAsync(server.Address));
         Add("Show in Servers", () => shell.OpenServersAsync(ServerScope.All, server.Address));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add("Copy Address", () =>

@@ -7,16 +7,16 @@ public sealed record TaskbarEntry(string Title, string Arguments);
 
 public static class TaskbarJumpList
 {
-    private const string LaunchLast = "--launch-last-server";
-    private const string OpenMenu = "--open-game-menu";
+    private const string Launch = "--open-game-menu";
+    private const string Rejoin = "--launch-last-server";
     private const string Connect = "--connect-to-address";
     private const string JoinRecent = "--join-recent=";
 
-    public static ImmutableArray<TaskbarEntry> Tasks { get; } =
+    public static ImmutableArray<TaskbarEntry> Tasks(bool hasHistory) =>
     [
-        new("Launch on last server", LaunchLast),
-        new("Open game menu", OpenMenu),
-        new("Connect to an address…", Connect)
+        new("Launch", Launch),
+        .. hasHistory ? new[] { new TaskbarEntry("Rejoin Last Server", Rejoin) } : [],
+        new("Connect to Address…", Connect)
     ];
 
     public static ImmutableArray<TaskbarEntry> Recent(IEnumerable<GameServer> servers, IEnumerable<string> removedArguments)
@@ -37,11 +37,11 @@ public static class TaskbarJumpList
 
     public static TaskbarActivation? Parse(string argument) => argument switch
     {
-        LaunchLast => new(ShellCommand.Launch),
-        OpenMenu => new(ShellCommand.OpenGameMenu),
+        Launch => new(ShellCommand.Launch),
+        Rejoin => new(ShellCommand.RejoinLastServer),
         Connect => new(ShellCommand.Connect),
         _ when argument.StartsWith(JoinRecent, StringComparison.Ordinal) && !argument.Any(char.IsWhiteSpace) &&
-            ServerBrowser.TryAddress(argument[JoinRecent.Length..]) is { } address => new(ShellCommand.Launch, address),
+            ServerBrowser.TryAddress(argument[JoinRecent.Length..]) is { } address => new(ShellCommand.JoinRecentServer, address),
         _ => null
     };
 }

@@ -145,7 +145,7 @@ public sealed partial class ConnectDialog : ContentDialog
             Observation = result;
             if (result is null)
             {
-                ShowAnswer($"Nothing answered at {address}. Check the address and port. You can still launch; the game will try to connect.",
+                ShowAnswer($"Nothing answered at {address}. Check the address and port. You can still press Join. The game will try to connect.",
                     "AddressBrush");
                 return;
             }

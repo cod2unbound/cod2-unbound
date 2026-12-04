@@ -74,8 +74,6 @@ public sealed partial class ServersPage : Page
     {
         if (scope is { } target)
             Scopes.SelectedItem = Scopes.Items[(int)target];
-        if (address is not null)
-            revealedJumpAddress = null;
         Render(address);
         if (ShowsServerBrowser && refreshOnOpen && refreshing is null &&
             session.Browser.ShouldRefreshOnOpen(session.Settings.Working.RefreshServersOnOpen, session.Library))
@@ -90,8 +88,6 @@ public sealed partial class ServersPage : Page
         var focusedRow = RowFrom(focus);
         var next = model.Visible(shownRefresh?.Servers).DistinctBy(server => server.Address)
             .Select(server => new ServerRow(server, model.IsFavorite(server.Address))).ToArray();
-        if (revealedJumpAddress is { } revealed && !next.Any(row => row.Server.Address == revealed))
-            next = [new ServerRow(session.ServerForAddress(revealed), model.IsFavorite(revealed)), .. next];
         var updated = new List<ServerRow>();
         renderingRows = true;
         rows.Reconcile(next, row => row.Server.Address, (row, incoming) =>
@@ -180,7 +176,6 @@ public sealed partial class ServersPage : Page
             });
             return;
         }
-        revealedJumpAddress = null;
         model.Scope = (ServerScope)index;
         UpdateRefreshDisplay();
     }
@@ -406,7 +401,6 @@ public sealed partial class ServersPage : Page
     {
         if (!ready)
             return;
-        revealedJumpAddress = null;
         model.Search = SearchBox.Text;
         UpdateClearFilters();
         Render();

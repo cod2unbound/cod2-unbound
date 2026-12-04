@@ -22,7 +22,7 @@ internal sealed class ServerPasswordDialog : ContentDialog
         DefaultStyleKey = typeof(ContentDialog);
         Title = $"“{serverName}” needs a password";
         this.WithSymbol("FluentLock", "The people who run the server hand it out.");
-        PrimaryButtonText = "Launch";
+        PrimaryButtonText = "Join";
         CloseButtonText = "Cancel";
         DefaultButton = ContentDialogButton.Primary;
         password = new PasswordBox
@@ -31,6 +31,7 @@ internal sealed class ServerPasswordDialog : ContentDialog
             Password = supplied ?? saved ?? "", PlaceholderText = "Password"
         };
         AutomationProperties.SetName(password, $"Password for {serverName}");
+        AutomationProperties.SetAutomationId(password, "ServerJoinPassword");
         remember = new CheckBox { Content = "Remember for this server, on this PC only", IsChecked = true };
         note = Caption("");
         validation = new TextBlock { Style = StyleFor("NegativeText"), TextWrapping = TextWrapping.Wrap };
@@ -58,8 +59,8 @@ internal sealed class ServerPasswordDialog : ContentDialog
         validation.Text = problem ?? "";
         note.Text = (hadSavedPassword, Remember) switch
         {
-            (true, true) => "Saved on this PC. Untick to forget it when you launch.",
-            (true, false) => "The saved password is forgotten when you launch.",
+            (true, true) => "Saved on this PC. Untick to forget it when you join.",
+            (true, false) => "The saved password is forgotten when you join.",
             (false, true) => "Kept in Windows Credential Manager on this PC; it never syncs.",
             _ => ""
         };

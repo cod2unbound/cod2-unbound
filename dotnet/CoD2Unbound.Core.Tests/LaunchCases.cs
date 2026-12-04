@@ -88,6 +88,28 @@ internal static partial class Program
             });
 
         foreach (var edition in Enum.GetValues<GameEdition>())
+        {
+            Check($"Windows {edition} menu launch forwards startup options without a join", () =>
+            {
+                var binary = new GameBinary(edition, EngineRole.Client, BinaryPath);
+                var args = LauncherArguments.FromCommandLine(["--", "+set", "cg_drawHUD", "0"]);
+                Equal(0, args.Activations.Length);
+                var request = new ClientLaunchRequest(edition, new(), WindowsData, WindowsHome)
+                {
+                    Forwarded = args.Engine
+                };
+                var plan = WindowsLaunchPlan.Client(request, binary, WorkingDirectory);
+                int forwardedStart = plan.Start.EngineArguments.IndexOf("cg_drawHUD") - 1;
+                Equal(true, forwardedStart >= 0);
+                Sequence(request.Forwarded, plan.Start.EngineArguments.Skip(forwardedStart).Take(request.Forwarded.Length));
+                Equal(null, plan.Start.EnvironmentChanges[WindowsLaunchPlan.ServerJoinVariable]);
+                Equal(false, plan.Start.EngineArguments.Contains("+connect"));
+                var join = WindowsLaunchPlan.Client(request with { Link = LaunchLink.Direct("localhost", "") }, binary, WorkingDirectory);
+                Sequence(new[] { "+connect", "localhost" }, join.Start.EngineArguments.TakeLast(2));
+            });
+        }
+
+        foreach (var edition in Enum.GetValues<GameEdition>())
             foreach (var renderer in Enum.GetValues<WindowsRenderMode>())
             {
                 Check($"Windows {edition} {renderer} join", () =>

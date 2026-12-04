@@ -12,7 +12,7 @@ namespace CoD2Unbound.Windows;
 
 // Jump to… (Ctrl+K), the Mac's JumpPalette: one field over the window that finds servers already in memory
 // (never a network request), loadouts, every Settings pane and row by its visible name, and the commands the
-// Mac keeps in its menu bar. Up and Down move, Enter opens, Ctrl+Enter launches on a selected server, Escape
+// Mac keeps in its menu bar. Up and Down move, Enter opens, Enter joins a selected server, Escape
 // or a click outside closes. On a loadout in Configs it searches that loadout's settings instead.
 public sealed partial class MainWindow
 {
@@ -28,7 +28,7 @@ public sealed partial class MainWindow
     private ListViewItem[] jumpRows = [];
     private readonly HashSet<uint> jumpResultPresses = [];
     private bool? jumpPendingSelection;
-    private (JumpTarget Target, bool Launch)? jumpAfterBusy;
+    private JumpTarget? jumpAfterBusy;
 
     private void InitializeJumpTo()
     {
@@ -49,7 +49,7 @@ public sealed partial class MainWindow
             }
         };
         Root.SizeChanged += (_, _) => PlaceJumpTo();
-        foreach (var (keys, words) in new[] { (new[] { "↑", "↓" }, "to move"), (["Enter"], "to open"), (["Ctrl+Enter"], "to launch on a server") })
+        foreach (var (keys, words) in new[] { (new[] { "↑", "↓" }, "to move"), (["Enter"], "to open or join") })
         {
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             foreach (string key in keys)
@@ -289,13 +289,13 @@ public sealed partial class MainWindow
             AutomationProperties.SetPositionInSet(element, position);
             AutomationProperties.SetSizeOfSet(element, count);
             if (target.Group == JumpGroup.Servers)
-                AutomationProperties.SetHelpText(element, "Enter shows it in Servers. Ctrl+Enter launches on it.");
+                AutomationProperties.SetHelpText(element, "Enter joins this server.");
         }
         action.Click += async (_, _) =>
         {
             StartupTrace.Mark($"jump click group={target.Group} open={jumpOpen} busy={busy}");
             if (jumpOpen && JumpIndexOf(row) >= 0)
-                await OpenJumpTargetAsync(target, launch: false);
+                await OpenJumpTargetAsync(target);
         };
         if (target.Group == JumpGroup.Actions)
             AutomationProperties.SetAutomationId(row, $"JumpCommand{target.Id}");
@@ -349,13 +349,13 @@ public sealed partial class MainWindow
             PaintJumpRow(item, selected: true);
     }
 
-    // The board's selected server row offers its launch key; other rows show their shortcut.
+    // The board's selected server row offers its join key; other rows show their shortcut.
     private void PaintJumpRow(ListViewItem row, bool selected)
     {
         if (row.Tag is not (JumpTarget target, TextBlock hint) || row.Content is not Button action)
             return;
         bool server = target.Group == JumpGroup.Servers;
-        hint.Text = server ? (selected ? "Launch Ctrl+Enter" : "") : target.Keys;
+        hint.Text = server ? (selected ? "Join Enter" : "") : target.Keys;
         if (IsHighContrast)
         {
             hint.ClearValue(TextBlock.ForegroundProperty);
@@ -383,14 +383,19 @@ public sealed partial class MainWindow
                 break;
             case VirtualKey.Enter:
                 args.Handled = true;
-                if (jumpResults.ElementAtOrDefault(JumpIndexOf(JumpList.SelectedItem)) is { } target)
-                    await OpenJumpTargetAsync(target, launch: ControlKeyDown());
+                if (KeyDown(VirtualKey.Control))
+                {
+                    CloseJumpTo(restoreFocus: true);
+                    await RunShellCommandAsync(KeyDown(VirtualKey.Shift) ? ShellCommand.RejoinLastServer : ShellCommand.Launch);
+                }
+                else if (jumpResults.ElementAtOrDefault(JumpIndexOf(JumpList.SelectedItem)) is { } target)
+                    await OpenJumpTargetAsync(target);
                 break;
         }
     }
 
-    private static bool ControlKeyDown() =>
-        (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control) &
+    private static bool KeyDown(VirtualKey key) =>
+        (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key) &
          global::Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
 
     private IEnumerable<JumpTarget> AppJumpTargets()
@@ -410,7 +415,7 @@ public sealed partial class MainWindow
             yield return action;
     }
 
-    private async Task OpenJumpTargetAsync(JumpTarget target, bool launch)
+    private async Task OpenJumpTargetAsync(JumpTarget target)
     {
         CloseJumpTo(restoreFocus: true);
         if (closing)
@@ -418,7 +423,7 @@ public sealed partial class MainWindow
         if (busy)
         {
             StartupTrace.Mark($"jump activation deferred group={target.Group}");
-            jumpAfterBusy = (target, launch);
+            jumpAfterBusy = target;
             return;
         }
         StartupTrace.Mark($"jump activation started group={target.Group}");
@@ -436,12 +441,8 @@ public sealed partial class MainWindow
         {
             switch (target.Group)
             {
-                case JumpGroup.Servers when launch && CanRunShellCommand(ShellCommand.Launch):
-                    await LaunchFromShellAsync(useServer: true, recentAddress: target.Id);
-                    break;
                 case JumpGroup.Servers:
-                    await NavigateAsync(LauncherPlace.Servers, ServerScope.All, target.Id, refreshServers: false);
-                    ((ServersPage)ContentFrame.Content).RevealJumpServer(target.Id);
+                    await JoinFromShellAsync(target.Id);
                     break;
                 case JumpGroup.Loadouts:
                     await WithConfigsAsync(configs => { configs.OpenJumpLoadout(target.Id); return Task.CompletedTask; });
@@ -464,7 +465,7 @@ public sealed partial class MainWindow
                 if (!busy && !closing && jumpAfterBusy is { } pending)
                 {
                     jumpAfterBusy = null;
-                    await OpenJumpTargetAsync(pending.Target, pending.Launch);
+                    await OpenJumpTargetAsync(pending);
                 }
             });
     }

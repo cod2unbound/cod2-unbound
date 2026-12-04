@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using CoD2Unbound.Core;
 using CoD2Unbound.Windows.Platform;
@@ -11,19 +12,22 @@ namespace CoD2Unbound.Windows;
 public sealed partial class MainWindow
 {
     private readonly Queue<string> activations = new();
+    private ImmutableArray<string> forwardedEngineArguments = [];
     private bool initialized;
     private string? activeNotification;
 
-    internal void ReceiveActivation(string[] arguments, bool bringForward)
+    internal void ReceiveActivation(LauncherArguments launch, bool bringForward)
     {
         if (closing)
             return;
         if (bringForward)
         {
-            StartupTrace.Mark($"main activation requested reason=external arguments={arguments.Length}");
+            StartupTrace.Mark($"main activation requested reason=external arguments={launch.Activations.Length}");
             BringMainWindowForward();
         }
-        foreach (string argument in arguments)
+        if (!launch.Engine.IsDefault)
+            forwardedEngineArguments = launch.Engine;
+        foreach (string argument in launch.Activations)
             if (!argument.StartsWith(WindowsUpdateNotifications.ActivationPrefix, StringComparison.Ordinal) ||
                 (activeNotification != argument && !activations.Contains(argument)))
                 activations.Enqueue(argument);
@@ -70,10 +74,15 @@ public sealed partial class MainWindow
     {
         if (TaskbarJumpList.Parse(input) is { } task)
         {
-            if (task.Command == ShellCommand.Connect)
-                await ConnectFromShellAsync();
-            else
-                await LaunchFromShellAsync(task.Command == ShellCommand.Launch, task.Address);
+            switch (task.Command)
+            {
+                case ShellCommand.Connect: await ConnectFromShellAsync(); break;
+                case ShellCommand.Launch: await LaunchFromShellAsync(); break;
+                case ShellCommand.RejoinLastServer when !session.Game.State.Running && LastServerAddress is { } last:
+                    await JoinFromShellAsync(last);
+                    break;
+                case ShellCommand.JoinRecentServer when task.Address is { } address: await JoinFromShellAsync(address); break;
+            }
             return;
         }
 

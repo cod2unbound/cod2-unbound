@@ -97,7 +97,8 @@ internal static partial class Program
         Check("Shortcut help and routing share the command and chord list", () =>
         {
             Equal("Ctrl+R or F5", LauncherShortcuts.Keys(ShellCommand.RefreshServers));
-            Equal("Ctrl+Shift+Enter", LauncherShortcuts.Keys(ShellCommand.OpenGameMenu));
+            Equal("Ctrl+Shift+Enter", LauncherShortcuts.Keys(ShellCommand.RejoinLastServer));
+            Equal("Rejoin Last Server", LauncherShortcuts.All.Single(shortcut => shortcut.Keys == "Ctrl+Shift+Enter").Title);
             Equal("Ctrl+C", LauncherShortcuts.Keys(ShellCommand.CopyFile));
             Equal("Ctrl+Shift+C", LauncherShortcuts.Keys(ShellCommand.CopyAddress));
             var chords = LauncherShortcuts.All.SelectMany(item => item.Chords).ToArray();
@@ -111,9 +112,13 @@ internal static partial class Program
                 ["--join-recent=127.0.0.1:28961"]);
             Equal(5, entries.Length);
             Equal("Night sessions", entries[0].Title);
-            Equal(new TaskbarActivation(ShellCommand.Launch, "127.0.0.1:28962"), TaskbarJumpList.Parse(entries[0].Arguments));
-            Sequence(new[] { ShellCommand.Launch, ShellCommand.OpenGameMenu, ShellCommand.Connect },
-                TaskbarJumpList.Tasks.Select(task => TaskbarJumpList.Parse(task.Arguments)!.Command));
+            Sequence(new[] { "Launch", "Rejoin Last Server", "Connect to Address…" },
+                TaskbarJumpList.Tasks(hasHistory: true).Select(task => task.Title));
+            Equal(new TaskbarActivation(ShellCommand.JoinRecentServer, "127.0.0.1:28962"), TaskbarJumpList.Parse(entries[0].Arguments));
+            Sequence(new[] { ShellCommand.Launch, ShellCommand.RejoinLastServer, ShellCommand.Connect },
+                TaskbarJumpList.Tasks(hasHistory: true).Select(task => TaskbarJumpList.Parse(task.Arguments)!.Command));
+            Sequence(new[] { "Launch", "Connect to Address…" }, TaskbarJumpList.Tasks(hasHistory: false).Select(task => task.Title));
+            Equal(new TaskbarActivation(ShellCommand.RejoinLastServer), TaskbarJumpList.Parse("--launch-last-server"));
             Equal(null, TaskbarJumpList.Parse("--join-recent=127.0.0.1 password secret"));
         });
         Check("Jump to lists running game actions and disables close while a close is pending", () =>

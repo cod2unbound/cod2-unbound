@@ -9,7 +9,7 @@ using static CoD2Unbound.Windows.Views.PagePresentation;
 
 namespace CoD2Unbound.Windows.Views;
 
-/// The hero (HomeHero on the Mac): the eyebrow, the map in the stencil face, where and when, the pair of
+/// The hero shows the launcher title or the current game, the pair of
 /// buttons and their hint; and the toast for a game that closed unexpectedly.
 public sealed partial class HomePage
 {
@@ -23,9 +23,8 @@ public sealed partial class HomePage
     private GameExit? dismissedExit;
     private string? crashReport;
 
-    private GameServer? HeroServer(GameSessionState game) => game.Running
-        ? game.Activity?.ServerAddress is { } address ? session.ServerForAddress(address) : null
-        : model.LastServer;
+    private GameServer? HeroServer(GameSessionState game) => game.Running && game.Activity?.ServerAddress is { } address
+        ? session.ServerForAddress(address) : null;
 
     private static string? KnownMap(GameServer? server) =>
         server is null || server.Map == "Unknown" ? null : MapCatalog.Key(server.Map);
@@ -35,7 +34,7 @@ public sealed partial class HomePage
         game = HomeFixture.Observe(game, session.Library.Recent.FirstOrDefault());
         var server = HeroServer(game);
         string? map = KnownMap(server);
-        string lead = game.Running ? "In the field now" : server is null ? "Ready to play" : "Last played";
+        string lead = game.Running ? "In the field now" : model.LastServer is null ? "Ready to play" : "Welcome back";
         HeroLead.Text = (map is not null && MapCatalog.Region(map) is { } region ? lead + " · " + region : lead).ToUpperInvariant();
         HeroTitle.Text = (map is null ? "CoD2 Unbound" : MapCatalog.DisplayName(map)).ToUpperInvariant();
         AutomationProperties.SetName(HeroTitle, map is null ? "CoD2 Unbound" : MapCatalog.DisplayName(map));
@@ -44,11 +43,15 @@ public sealed partial class HomePage
         RenderExit(game);
         Arrange();
         // A server joined by address with no match summary has no known map: the backdrop keeps the scene.
-        string? artMap = map ?? KnownMap(model.LastServer);
+        string? artMap = game.Running ? map ?? KnownMap(model.LastServer) :
+            session.Setup.DataPath.Length > 0 ? "mp_toujane" : null;
         if (artMap == artworkMap)
             return;
         artworkMap = artMap;
-        if (artMap is not null && await model.ReadArtAsync(artMap) is { } art)
+        var art = artMap is null ? null : await model.ReadArtAsync(artMap);
+        if (artMap != artworkMap)
+            return;
+        if (art is not null)
             ApplyArtwork(art);
         else if (HeroArt.Source is WriteableBitmap)
         {
@@ -58,18 +61,21 @@ public sealed partial class HomePage
         }
     }
 
-    /// The server in its own colours, its mode and when: "Played yesterday at 21:14", or how long the game
-    /// has been running. Nothing played yet: the first-run sentence instead.
+    /// An idle introduction, or the running game and its elapsed time.
     private void RenderHeroDetail(GameSessionState game)
     {
         HeroMeta.Children.Clear();
         playingTime = null;
         var server = HeroServer(game);
-        bool first = !game.Running && server is null;
-        HeroMeta.Visibility = IsVisible(!first);
-        HeroDetail.Visibility = IsVisible(first);
-        if (first)
+        HeroMeta.Visibility = IsVisible(game.Running);
+        HeroDetail.Visibility = IsVisible(!game.Running);
+        if (!game.Running)
+        {
+            HeroDetail.Text = model.LastServer is null
+                ? "You’re set up. Launch opens the game at its own menu. Or pick a server here first."
+                : "Launch opens the game at its own menu: join, host or change your options.";
             return;
+        }
         if (server is not null)
         {
             var name = MetaText();
@@ -77,18 +83,13 @@ public sealed partial class HomePage
             AddMeta(name);
             if (server.GameType != "—")
                 AddMeta(MetaText(GameModes.Long(server.GameType)));
-            if (!game.Running && model.Played(server.Address, includeTime: true) is { } played)
-                AddMeta(MetaText("Played " + played));
         }
         else if (game.Activity?.DemoName is { } demo)
             AddMeta(MetaText("Demo: " + demo));
-        if (game.Running)
-        {
-            playingTime = MetaText();
-            AddMeta(playingTime);
-            nextPlayingUpdate = default;
-            RefreshPlayingTime(game, DateTimeOffset.UtcNow);
-        }
+        playingTime = MetaText();
+        AddMeta(playingTime);
+        nextPlayingUpdate = default;
+        RefreshPlayingTime(game, DateTimeOffset.UtcNow);
         AutomationProperties.SetName(HeroMeta, string.Join(", ", HeroMeta.Children.OfType<TextBlock>().Select(text => text.Text)));
     }
 
@@ -121,26 +122,19 @@ public sealed partial class HomePage
         nextPlayingUpdate = now.AddSeconds(30);
     }
 
-    internal string StartupLayout => LaunchButton.Visibility == Visibility.Visible ? "Returning" :
-        OpenGameMenuButton.Visibility == Visibility.Visible ? "First" : "GameRunning";
+    internal string StartupLayout => model.Game.Running ? "GameRunning" : model.LastServer is null ? "First" : "Returning";
 
-    /// Launch and Find a Server for a returning player; Find a Server and Open Game Menu before the first
-    /// game; Return to Game and Close Game while it runs. The hint beside them says the key.
+    /// Launch and Find a Server while idle. Return to Game and Close Game while playing.
     internal void RenderGameControls(GameSessionState game)
     {
         game = HomeFixture.Observe(game, session.Library.Recent.FirstOrDefault());
         string? reason = model.LaunchProblem;
-        var last = model.LastServer;
-        bool running = game.Running, returning = !running && last is not null, first = !running && last is null;
-        LaunchButton.Visibility = IsVisible(returning);
+        bool running = game.Running;
+        LaunchButton.Visibility = IsVisible(!running);
         FindServerButton.Visibility = IsVisible(!running);
-        FindServerButton.Style = first ? StyleFor("AccentButtonStyle") : null;
-        OpenGameMenuButton.Visibility = IsVisible(first);
         ReturnGameButton.Visibility = CloseGameButton.Visibility = IsVisible(running);
-        LaunchButton.IsEnabled = OpenGameMenuButton.IsEnabled = reason is null || running;
+        LaunchButton.IsEnabled = reason is null;
         FindServerButton.IsEnabled = !running;
-        if (last is not null)
-            AutomationProperties.SetName(LaunchButton, "Launch on " + QuakeColors.Plain(last.Name));
         CloseGameButton.IsEnabled = !game.Quitting;
         CloseGameLabel.Text = game.Quitting ? "Closing…" : "Close Game";
         AutomationProperties.SetName(CloseGameButton, game.Quitting ? "Closing…" : "Close game");
@@ -148,14 +142,11 @@ public sealed partial class HomePage
         AutomationProperties.SetHelpText(CloseGameButton, CloseGameHint);
         AutomationProperties.SetHelpText(ReturnGameButton, running ? PlayingHint : "");
 
-        LaunchHint.Text = running ? PlayingHint : first ? "Ctrl+Shift+Enter" : "Ctrl+Enter launches and rejoins this server";
-        AutomationProperties.SetName(LaunchHint, running ? PlayingHint : first ? "Control Shift Enter opens the game menu" :
-            "Control Enter launches and rejoins this server");
+        LaunchHint.Text = running ? PlayingHint : "Ctrl+Enter";
+        AutomationProperties.SetName(LaunchHint, running ? PlayingHint : "Control Enter launches to the game menu");
         LaunchHint.Visibility = IsVisible(running || reason is null);
         AutomationProperties.SetHelpText(LaunchButton, reason ?? "");
-        AutomationProperties.SetHelpText(OpenGameMenuButton, reason ?? "");
         ToolTipService.SetToolTip(LaunchButton, reason);
-        ToolTipService.SetToolTip(OpenGameMenuButton, reason);
         RenderChips();
         RenderRecentState(reason);
     }
@@ -213,17 +204,13 @@ public sealed partial class HomePage
 
     // MARK: Actions
 
-    private async void OnLaunch(object sender, RoutedEventArgs args) => await LaunchAsync(model.LastServer?.Address);
+    private async void OnLaunch(object sender, RoutedEventArgs args) => await shell.LaunchFromHomeAsync();
 
-    private Task LaunchAsync(string? address) => shell.RunAsync(async () =>
+    private Task JoinRecentAsync(string address) => shell.RunAsync(async () =>
     {
         if (!model.CanLaunch)
             return;
-        string? status = null;
-        if (address is { } target)
-            status = await shell.JoinServerAsync(new(target, null), UsageJoin.List, lookupUnknown: true);
-        else
-            await shell.RunGameStartAsync(model.Settings.Engine, model.LaunchAsync);
+        string? status = await shell.JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
         session.Setup.ChooseData(session.Setup.DataPath);
         if (model.Game.Running)
             await RenderPlayHistoryAsync();
@@ -234,8 +221,6 @@ public sealed partial class HomePage
     });
 
     private async void OnFindServer(object sender, RoutedEventArgs args) => await shell.OpenServersAsync(ServerScope.All);
-
-    private async void OnOpenGameMenu(object sender, RoutedEventArgs args) => await LaunchAsync(null);
 
     private void OnReturnGame(object sender, RoutedEventArgs args) => shell.ReturnToGame();
 
