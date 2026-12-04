@@ -16,7 +16,7 @@ static centity_t *cg_triggerEntities[256];
 extern int CM_PointContents(const vec_t *point, unsigned int model);
 extern int CM_TransformedPointContents(const vec_t *point, unsigned int model, const vec_t *origin, const vec_t *angles);
 extern int CM_ContentsOfModel(unsigned int model);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern int CM_BoxTrace(trace_t *, const vec_t *, const vec_t *, const vec_t *, const vec_t *, clipHandle_t, int);
 #else
 extern void CM_BoxTrace(trace_t *results, const vec_t *start, const vec_t *end, const vec_t *mins, const vec_t *maxs, unsigned int model, int brushmask);
@@ -193,7 +193,7 @@ void CG_PredictPlayerState(void)
     snapshot_t *nextSnap;
     int cmdNum, oldest;
     usercmd_t curCmd;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     qboolean moved = 0;
 #else
     qboolean moved;
@@ -294,7 +294,7 @@ void CG_PredictPlayerState(void)
             CG_AdjustPositionForMover(
                 ps->origin,
                 ps->groundEntityNum,
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 cg->physicsTime,
                 cg->oldTime,
 #else
@@ -345,7 +345,7 @@ void CG_PredictPlayerState(void)
                     int cg_time_val = cg->time;
                     int errorTime = cg->predictedErrorTime;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     t = (errorDecayVal - (float)(cg_time_val - errorTime)) / errorDecayVal;
 #else
                     t = 1.0f - (float)(cg_time_val - errorTime) / errorDecayVal;
@@ -484,7 +484,7 @@ cleanup:
                     cg->adsViewErrorDone = 1;
 
                     size = flrand(weapDef->adsViewErrorMin, weapDef->adsViewErrorMax);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     angle = (float)((double)(randomf() * 2.0f) * 3.14159265358979323846);
 #else
                     angle = randomf() * 2.0f * 3.14159265358979323846f;
@@ -497,7 +497,7 @@ cleanup:
                     *kickPitch = AngleNormalize360(*kickPitch + cosAngle * size);
                 }
             }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         } else {
             cg->adsViewErrorDone = 0;
 #endif

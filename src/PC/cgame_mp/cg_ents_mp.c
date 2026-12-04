@@ -460,7 +460,7 @@ void CG_AdjustPositionForMover(const vec_t *in, int moverNum, int fromTime, int 
     }
 
     cent = &(*(centity_t **)imp_cg_entities)[moverNum];
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (cent->nextState.eType != 6) {
 #else
     if (cent->currentState.eType != 6) {
@@ -476,7 +476,7 @@ void CG_AdjustPositionForMover(const vec_t *in, int moverNum, int fromTime, int 
     BG_EvaluateTrajectory(&cent->currentState.pos, toTime, origin);
     BG_EvaluateTrajectory(&cent->currentState.apos, toTime, angles);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     out[0] = (origin[0] - oldOrigin[0]) + in[0];
     out[1] = (origin[1] - oldOrigin[1]) + in[1];
     out[2] = (origin[2] - oldOrigin[2]) + in[2];

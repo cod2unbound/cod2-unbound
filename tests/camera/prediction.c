@@ -17,6 +17,7 @@ const dvar_t **dvar_errorDecay = &disabled_ptr;
 static snapshot_t snapshot;
 static playerState_t saved_state;
 static WeaponDef weapon;
+static int trace_count;
 static int zoom, commands_available, move_count, transition_count, publication_count;
 
 void LargeLocal_LargeLocal(void *ll, int size) { (void)ll; assert(size == sizeof(saved_state)); }
@@ -66,7 +67,11 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es, int a, in
     es->eFlags = 0x40;
 }
 void PM_UpdateViewAngles(playerState_t *ps, float time, usercmd_t *cmd, int mask)
-{ (void)ps; (void)time; (void)cmd; (void)mask; assert(0); }
+{
+    assert(ps == &cg->predictedPlayerState && time == 0.0f && mask == 0);
+    assert(cmd->serverTime == 1000);
+    ps->viewangles[1] = 123.0f;
+}
 const float LerpAngle(const float from, const float to, const float frac)
 { return from + (to - from) * frac; }
 qboolean BG_PlayerTouchesItem(playerState_t *ps, entityState_t *item, int time)
@@ -77,7 +82,13 @@ void BG_AddPredictableEventToPlayerstate(int event, int param, playerState_t *ps
 { (void)event; (void)param; (void)ps; assert(0); }
 int CM_BoxTrace(trace_t *trace, const vec_t *start, const vec_t *end,
                 const vec_t *mins, const vec_t *maxs, clipHandle_t model, int mask)
-{ (void)trace; (void)start; (void)end; (void)mins; (void)maxs; (void)model; (void)mask; assert(0); return 0; }
+{
+    assert(trace && start == cg->predictedPlayerState.origin && end == start);
+    assert(mins == cg_pmove[0].mins && maxs == cg_pmove[0].maxs);
+    assert(model == 7 && mask == -1);
+    ++trace_count;
+    return 0;
+}
 void Com_Printf(const char *format, ...) { (void)format; }
 
 static void near(float actual, float expected)
@@ -171,6 +182,48 @@ static void ads(const char *which)
     near(cg->offsetAngles[1], 8.0f);
 }
 
+static void mover_error_decay(void)
+{
+    static dvar_t decay;
+    static const dvar_t *decay_ptr = &decay;
+    setup();
+    dvar_errorDecay = &decay_ptr;
+    decay.current.value = 125.0f;
+    cg->predictedErrorTime = cg->time - 124;
+    cg->predictedError[0] = 1000.0f;
+    cg->predictedPlayerState.origin[0] = 107.0f;
+    CG_PredictPlayerState();
+    /* One millisecond of decay remains. The mover contributes two units. */
+    assert(cg->predictedError[0] == 10.0f);
+}
+
+static void trigger_trace(void)
+{
+    setup();
+    cg_numTriggerEntities = 1;
+    cg_triggerEntities[0] = &entities[1];
+    entities[1].nextState.solid = 0xffffff;
+    entities[1].nextState.index.brushmodel = 7;
+    CG_PredictPlayerState();
+    assert(trace_count == 1 && move_count == 1);
+}
+
+static void interpolated_angles(int grab)
+{
+    static snapshot_t next;
+    setup();
+    next = snapshot;
+    next.serverTime += 50;
+    next.ps.origin[0] = 140.0f;
+    snapshot.ps.viewangles[1] = 10.0f;
+    next.ps.viewangles[1] = 30.0f;
+    cg->nextSnap = &next;
+    cg->frameInterpolation = 0.25f;
+    CG_InterpolatePlayerState(grab);
+    near(cg->predictedPlayerState.origin[0], 110.0f);
+    near(cg->predictedPlayerState.viewangles[1], grab ? 123.0f : 15.0f);
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -179,6 +232,10 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "no-command")) no_movement(0, 0);
     else if (!strcmp(argv[1], "acknowledged-ahead")) no_movement(0, 1);
     else if (!strcmp(argv[1], "missing-command")) no_movement(1, 0);
+    else if (!strcmp(argv[1], "mover-error-decay")) mover_error_decay();
+    else if (!strcmp(argv[1], "trigger-trace")) trigger_trace();
+    else if (!strcmp(argv[1], "command-angles")) interpolated_angles(1);
+    else if (!strcmp(argv[1], "snapshot-angles")) interpolated_angles(0);
     else ads(argv[1]);
     puts("prediction case passed");
     return 0;

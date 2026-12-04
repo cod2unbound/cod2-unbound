@@ -41,7 +41,7 @@ subprocess.run([*flags, '-UNDEBUG', '-I' + str(a.output), '-ftrivial-auto-var-in
                 '-o', str(exe)], check=True, cwd=ROOT)
 failed = []
 for case in ['mover', 'no-mover', 'no-command', 'acknowledged-ahead', 'missing-command', 'zoom',
-             'ads-reset', 'ads-reentry', 'ads-flag', 'ads-zero-max']:
+             'ads-reset', 'ads-reentry', 'ads-flag', 'ads-zero-max', 'command-angles', 'snapshot-angles', 'trigger-trace', 'mover-error-decay']:
     result = subprocess.run([str(exe), case], capture_output=True, text=True,
                             env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0', 'UBSAN_OPTIONS': 'halt_on_error=1'})
     (a.output / (case + '.log')).write_text(result.stdout + result.stderr)
