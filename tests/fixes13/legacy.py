@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools' / directory) for directory in ('macos-port', 'ci')]
 import check_legacy_guards as guards
-from upstream_differences import CATALOG, UPSTREAM, read_catalog
+from upstream_differences import CATALOG, UPSTREAM, catalog_data, read_catalog
 
 BOUNDARY = re.compile(guards.QUOTED + r'|[;{}]')
 
@@ -48,6 +48,38 @@ def show_if_present(ref, path):
     return result.stdout if result.returncode == 0 else None
 
 
+def matches_review(ref, path, *, base=None):
+    if not re.fullmatch(r'[0-9a-f]{40}', ref):
+        raise ValueError(f'invalid review commit: {ref}')
+    if not re.fullmatch(r'src/[\w./-]+', path) or '..' in Path(path).parts:
+        raise ValueError(f'invalid review path: {path}')
+
+    def blob(revision):
+        return subprocess.check_output(['git', 'cat-file', 'blob', f'{revision}:{path}'], cwd=ROOT)
+
+    reviewed = blob(ref)
+    if base is not None:
+        return reviewed == blob(base)
+    current = ROOT / path
+    return current.is_file() and not current.is_symlink() and reviewed == current.read_bytes()
+
+
+def reviewed_browser_sources(base):
+    approved = {}
+    for review in catalog_data(ROOT / CATALOG).get('wasm_source_reviews', []):
+        ref = review['reviewed']
+        changed = [path for path in review['dependencies'] if not matches_review(ref, path)]
+        if changed:
+            print(f"Browser review '{review['label']}' has changed dependencies: {', '.join(changed)}")
+            continue
+        for path in review['sources']:
+            if matches_review(review['base'], path, base=base) and matches_review(ref, path):
+                if path in approved:
+                    raise ValueError(f'duplicate browser review for {path}')
+                approved[path] = review['label']
+    return approved
+
+
 def projections(sources, preserve_literals, configurations, wasm_sources=None):
     for name, defines in configurations.items():
         target = sources
@@ -75,6 +107,8 @@ def main():
     paths = git('diff', *options, '--name-only', args.base, '--', 'src').splitlines()
     reviewed, listed, _ = read_catalog(ROOT / CATALOG) if upstream_mode or release_gate else (None, {}, {})
     wasm_reviewed = read_catalog(ROOT / CATALOG, wasm=True)[0] if reviewed else None
+    browser_approved = reviewed_browser_sources(args.base) if release_gate else {}
+    browser_intended = Counter()
     failures = []
     intended = Counter()
     restorations = 0
@@ -124,6 +158,9 @@ def main():
             if release_gate and after == recorded:
                 intended[path] += 1
                 continue
+            if path in browser_approved and name in ('wasm', 'wasm-cod2x'):
+                browser_intended[path] += 1
+                continue
             failures.append((path, name, patch))
     for path, label in listed.items():
         if upstream_mode and not intended[path]:
@@ -135,6 +172,8 @@ def main():
         print(f'intended {listed[path]}: {path} ({count} comparisons)')
     if intended:
         print(f'{sum(intended.values())} intended comparisons across {len(intended)} files')
+    for path, count in sorted(browser_intended.items()):
+        print(f'intended {browser_approved[path]}: {path} ({count} browser comparisons)')
     for failure in failures:
         print(*failure)
     return bool(failures)

@@ -8,11 +8,15 @@ UPSTREAM = '410342a82da1b2e8286c290274aeb0f1731a6859'
 CATALOG = Path('docs/macos-port/intended-differences.md')
 
 
-def read_catalog(path, *, wasm=False):
+def catalog_data(path):
     blocks = re.findall(r'^\`\`\`json\n(.*?)^\`\`\`$', path.read_text(), re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f'{path}: expected one JSON catalog')
-    catalog = json.loads(blocks[0])
+    return json.loads(blocks[0])
+
+
+def read_catalog(path, *, wasm=False):
+    catalog = catalog_data(path)
     if catalog['upstream'] != UPSTREAM or not re.fullmatch(r'[0-9a-f]{40}', catalog['reviewed']):
         raise ValueError(f'{path}: invalid upstream or reviewed commit')
     wasm_reviewed = catalog.get('wasm_reviewed', catalog['reviewed'])

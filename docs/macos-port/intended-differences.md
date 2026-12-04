@@ -8,7 +8,7 @@ added eighteen files. The parser storage fix (issue 91) affects the same file
 as the Mach-O alias. The web download fix (issue 40) affects a file the input
 hardening already lists. The earlier review catalogued 52 files in ten include-free configurations.
 The browser port review adds 32-bit native source and object controls. Its
-WebAssembly comparisons retain the earlier pin pending a separate review. Player effects come from source
+WebAssembly comparisons retain the earlier pin. The release check records subsequent browser reviews per source below. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
 ## Shared fixes
@@ -138,6 +138,14 @@ integer union member directly stored bits from the string pointer as the
 checksum. A saved zero or a checksum from an Original session now survives a
 CoD2x start unchanged. CoD2x continues to skip the recommended settings table.
 
+## Browser function declarations
+
+Nine callers now include `web/dvar_register.h` on WebAssembly. Their local declarations used different Boolean, flag, or return types from the registry. In stock and CoD2x, for both patch settings, removing those local declarations from the old preprocessed sources reproduced the new bodies exactly. Clang targeting wasm32 checked the shared declarations against the signatures of the definitions in `dvar.c` and `link_stubs.c`.
+
+Five additional files correct a single declaration each. Offhand settings and the retail key editor use the registry's unsigned short flags. Message decoding passes a `char` to `I_CleanChar`. Animation tree loading uses the parser's `Scr_AddSourceBuffer` signature, and the script VM header declares the integer argument to `Scr_InitSystem`. In all four browser projections the compiler accepted each revised declaration alongside the active definition and rejected the previous declaration. The rest of each caller or header matched its base revision.
+
+The main-based release check matches both revisions of each caller and checks the shared header against the reviewed revision. Each source review applies only to the named browser files. The catalog below lists the paths and revisions.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -154,6 +162,40 @@ the known upstream build failures.
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
+  "wasm_source_reviews": [
+    {
+      "label": "Browser dvar declarations",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "0f73da4acfeb86162eba362bc586823e1eb83e25",
+      "dependencies": [
+        "src/web/dvar_register.h"
+      ],
+      "sources": [
+        "src/Mac/Main/mac_input.c",
+        "src/PC/bgame/bg_jump.c",
+        "src/PC/bgame/bg_mantle.c",
+        "src/PC/client_mp/cl_input.c",
+        "src/PC/gfx_d3d/r_sky.c",
+        "src/PC/server_mp/sv_ccmds_mp.c",
+        "src/PC/server_mp/sv_game_mp.c",
+        "src/PC/stringed/stringed_hooks.c",
+        "src/PC/universal/com_memory.c"
+      ]
+    },
+    {
+      "label": "Browser function declarations",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "0f73da4acfeb86162eba362bc586823e1eb83e25",
+      "dependencies": [],
+      "sources": [
+        "src/PC/cgame_mp/offhandweapons_mp.c",
+        "src/PC/client_mp/cl_ui_mp.c",
+        "src/PC/qcommon/msg_mp.c",
+        "src/PC/script/scr_animtree.c",
+        "src/headers/PC/script/scr_funcs.h"
+      ]
+    }
+  ],
   "entries": [
     {"id": "Effect attachment orientation", "source": "src/PC/EffectsCore/FxPrimitives.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxPrimitives.c.o"]},
     {"id": "Effect flag terminator", "source": "src/PC/EffectsCore/FxTemplate.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxTemplate.c.o"]},
