@@ -1869,7 +1869,7 @@ static unsigned int CDirect3DDevice_GetImageGLId(GfxImage *image)
 #ifdef __EMSCRIPTEN__
 extern GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState);
 
-static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, int fogged)
+static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, int fogged, const DWORD *passFogColor)
 {
     extern GfxWorld s_world;
     extern r_global_permanent_t rgp;
@@ -1887,7 +1887,10 @@ static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, in
             fog[1] = settings->fogStart;
             fog[2] = settings->fogEnd;
             fog[3] = settings->density;
-            for (int i = 0; i < 3; ++i) fogColor[i] = settings->color.array[2-i] / 255.0f;
+            for (int i = 0; i < 3; ++i) {
+                unsigned value = passFogColor ? (*passFogColor >> (16 - 8 * i)) & 255 : settings->color.array[2-i];
+                fogColor[i] = value / 255.0f;
+            }
         }
     }
     if (lightmapIndex >= 0 && lightmapIndex < s_world.lightmapCount && s_world.lightmaps) {
@@ -3343,8 +3346,12 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             int fogged = !is2D && (!dev->alphaBlendEnable ||
                 (dev->srcBlend == D3DBLEND_ONE && dev->destBlend == D3DBLEND_ONE) ||
                 (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
+            /* DX9 lightmap passes use the D3D fog color chosen by RB_UpdateFogColor.
+             * Additive lighting fades to black instead of adding the scene fog again. */
+            int lightmapPass = !dx7 && batch->techType >= TECHNIQUE_LIGHTMAP &&
+                               batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
             Web_SetWorldMaterial((usesLightmap && !dx7World) || colors ? batch->material : NULL,
-                                 usesLightmap && !dx7World ? batch->lmapIndex : -1, fogged);
+                                 usesLightmap && !dx7World ? batch->lmapIndex : -1, fogged, lightmapPass ? &dev->fogColor : NULL);
 #endif
             if (is2D || stride != 0x44) {
                 CDirect3DDevice_UpdateTextureIfNeeded(g_boundTextures[0]);
