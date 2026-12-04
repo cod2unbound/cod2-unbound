@@ -162,6 +162,7 @@ try {
           const home=replayArgs.indexOf('fs_homepath');
           if(home<0) throw Error('Replay requires a game home directory');
           replayArgs[home+1]='/replayhome';
+          window.replayStarted = true;
           return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode','1920x1080','+set','r_picmip_manual','1',
             '+set','r_picmip','0','+set','r_picmip_bump','0','+set','r_picmip_spec','0',
             '+set','r_gamma','1','+exec','compare.cfg']);
@@ -172,23 +173,22 @@ try {
     `,
   });
   await call("Page.navigate", { url: site.href });
-  await until(
-    async () =>
-      timedemoSummary &&
-      (await evaluate("Object.keys(replayShots).length")) === shots.length,
-    180,
-    "replay completion",
-  );
+  await until(() => evaluate("window.replayStarted === true"), 900, "offline archive preparation");
+  const saved = new Set();
+  await until(async () => {
+    const ready = await evaluate("Object.keys(replayShots)");
+    for (const shot of ready) {
+      if (!shots.includes(shot) || saved.has(shot)) continue;
+      const data = await evaluate("replayShots[" + JSON.stringify(shot) + "]");
+      if (!data?.startsWith("data:image/png;base64,"))
+        throw Error("Missing frame " + shot);
+      await fs.writeFile(join(values.output, shot + ".png"), Buffer.from(data.split(",")[1], "base64"));
+      saved.add(shot);
+      console.log("Captured " + shot);
+    }
+    return timedemoSummary && saved.size === shots.length;
+  }, 180, "replay completion");
   if (!correctRenderer) throw Error("Requested renderer did not start");
-  for (const shot of shots) {
-    const data = await evaluate("replayShots[" + JSON.stringify(shot) + "]");
-    if (!data?.startsWith("data:image/png;base64,"))
-      throw Error("Missing frame " + shot);
-    await fs.writeFile(
-      join(values.output, shot + ".png"),
-      Buffer.from(data.split(",")[1], "base64"),
-    );
-  }
   console.log(
     values.renderer,
     demoName,
