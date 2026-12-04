@@ -6,6 +6,53 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-04
+
+Launch opens the game's menu, and setup asks for your config.
+
+### For players
+
+- **Launch opens the game at its own menu.** The Launch button on Home, ⌘↩,
+  File › Launch and the Dock menu no longer rejoin the last server. Joining a
+  named server is called **Join** everywhere, and **Rejoin Last Server**
+  (⇧⌘↩) takes the place of Open Game Menu.
+- **Setup asks for your config.** "Make it yours" offers the game's defaults
+  or your own config: a `.cfg` file or a player profile, including one found
+  in the game folder you chose. You review it before anything is used, and
+  your name is filled in from it.
+- Configs shows when a loadout you shared is listed in Player Setups and opens
+  it there. Player Setups show the same mouse distance on cards, in a setup's
+  details, in comparisons and in the import review.
+- The server list keeps its rows on screen while it refreshes.
+- Original 1.3 keeps the graphics choices from setup on a new profile's first
+  start, instead of replacing them with its recommended settings.
+- A CoD2x window as large as the display turns borderless on Retina displays.
+- The game holds long text and file names from servers, players, menus, sounds
+  and maps inside their limits, and a script fix stops a canceled wait from
+  reusing old local variables.
+- macOS says why the app asks for Local Network access. Settings › Privacy
+  explains when setup contacts Steam and how its sign-in works. The room a
+  Steam download needs is shown as a rounded estimate.
+- Keyboard focus rings follow the shape of their buttons, and the usage
+  question starts on its main button.
+- Usage data, if you send it: Launch no longer counts as joining a server.
+  "See what's sent" says a join comes from a list or recent history, a
+  favorite, a link or a typed address.
+
+### For hosts
+
+- With `sv_wwwDownload` on and `sv_wwwDlDisconnected 0`, a player who is
+  downloading when the map changes or restarts finishes joining instead of
+  waiting on the connecting screen.
+- The scoreboard a server sends carries whole player rows only, as many as
+  fit in one message.
+
+### For releases
+
+- The shipped launcher no longer contains the sample screens used for its
+  design captures.
+- The release check reports package components it does not expect.
+
 ## [0.4.4] - 2026-11-29
 
 Stricter game input checks and more private LAN hosting.

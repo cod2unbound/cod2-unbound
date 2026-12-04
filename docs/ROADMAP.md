@@ -84,6 +84,12 @@ game files are ready. See the [0.4.4 release notes](../CHANGELOG.md#044---2026-1
 the [0.4.4 verification](macos-port/release-0.4.4-verification.md) says what was
 tested for it.
 
+0.4.5 makes Launch open the game at its own menu, calls joining a server Join
+everywhere, and lets setup bring in your own config. See the
+[0.4.5 release notes](../CHANGELOG.md#045---2026-12-04); the
+[0.4.5 verification](macos-port/release-0.4.5-verification.md) says what was
+tested for it.
+
 ## 0.3.7 — One look across the launcher (released 0.3.7)
 
 - **Every screen follows one set of design rules**: the same titles, labels,
