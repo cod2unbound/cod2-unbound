@@ -154,6 +154,12 @@ The browser uses the native client-info array, scoreboard column order and width
 
 The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1.
 
+## Browser multiplayer movement and weapon state
+
+The browser uses the native movement and weapon timers. Movement updates the movement and animation clocks, and the weapon step owns the firing cooldown and delayed actions. In each edition, 8,832 timer cases on arm64 and wasm32 checked 23 weapon states across the expiry boundary, including semiautomatic trigger holds and release. Earlier keyless matches also verified semiautomatic fire and reload.
+
+Weapon changes use the native selection and completion rules, including the mantle predicate's return type. In each edition, 29,440 direct state transitions on arm64 and wasm32 produced the same selected weapon, state, timers, animation, spread, event and animation callbacks. The comparison covers mantle suppression, ordinary and alternate weapon requests, active action timers, unchanged weapons and unavailable slots.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -171,6 +177,16 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser movement and weapon state",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "22920cffab591a08476ab19260a389856a6663ae",
+      "dependencies": [],
+      "sources": [
+        "src/PC/bgame/bg_pmove.c",
+        "src/PC/bgame/bg_weapons.c"
+      ]
+    },
     {
       "label": "Browser console viewport height",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
