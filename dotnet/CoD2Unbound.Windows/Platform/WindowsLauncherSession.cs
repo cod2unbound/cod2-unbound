@@ -288,18 +288,13 @@ internal sealed partial class WindowsLauncherSession
     internal bool HasClient(GameEdition edition) =>
         inventory.Installed.Any(binary => binary is { Role: EngineRole.Client } && binary.Edition == edition);
 
-    internal Task<GameStartState> LaunchMenuAsync(ImmutableArray<string> forwarded) => LaunchAsync(forwarded: forwarded);
-
     internal async Task<GameStartState> LaunchAsync(LaunchLink? link = null, GameEdition? edition = null, string? demo = null,
-        ServerLaunchLoadout? serverLoadout = null, ImmutableArray<string> forwarded = default)
+        ServerLaunchLoadout? serverLoadout = null)
     {
         if (SetupUpdating)
             throw new IOException("Wait for the launcher update to finish before opening the game.");
         var settings = Settings.Working;
-        var request = new ClientLaunchRequest(edition ?? settings.Engine, settings, Setup.DataPath, HomePath)
-        {
-            Link = link, Demo = demo, ServerLoadout = serverLoadout, Forwarded = forwarded.IsDefault ? [] : forwarded
-        };
+        var request = new ClientLaunchRequest(edition ?? settings.Engine, settings, Setup.DataPath, HomePath) { Link = link, Demo = demo, ServerLoadout = serverLoadout };
         var usage = Reports.Usage;
         var installAtLaunch = usage.InstallNumber;
         GameStartState start;

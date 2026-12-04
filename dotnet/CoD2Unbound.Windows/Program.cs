@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
-using CoD2Unbound.Core;
 using CoD2Unbound.Windows.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -40,7 +39,7 @@ internal static class Program
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         var current = AppInstance.GetCurrent();
-        var pending = new ConcurrentQueue<LauncherArguments>();
+        var pending = new ConcurrentQueue<string[]>();
         Action? schedule = null;
 
         // Subscribe before making the key discoverable, including during XAML startup.
@@ -55,7 +54,7 @@ internal static class Program
             if (!owner.IsCurrent)
                 return Redirect(owner, current.GetActivatedEventArgs());
 
-            using var notifications = new WindowsUpdateNotifications(arguments => Enqueue(new(arguments)));
+            using var notifications = new WindowsUpdateNotifications(Enqueue);
             var initial = current.GetActivatedEventArgs();
 
             StartupTrace.Mark("AppLifecycle registration");
@@ -84,7 +83,7 @@ internal static class Program
 
         void Redirected(object? sender, AppActivationArguments activation) => Enqueue(ReadArguments(activation));
 
-        void Enqueue(LauncherArguments arguments)
+        void Enqueue(string[] arguments)
         {
             pending.Enqueue(arguments);
             Volatile.Read(ref schedule)?.Invoke();
@@ -104,26 +103,21 @@ internal static class Program
         return 0;
     }
 
-    private static LauncherArguments ReadArguments(AppActivationArguments activation)
+    private static string[] ReadArguments(AppActivationArguments activation)
     {
         string[] arguments = ReadActivation(activation);
-        var launch = activation.Data is ILaunchActivatedEventArgs
-            ? LauncherArguments.FromCommandLine(arguments)
-            : new LauncherArguments(arguments);
-        if (activation.Data is ILaunchActivatedEventArgs && launch.Activations.Length > 1)
-            return launch with { Activations = [""] };
 #if UPDATE_FIXTURES
         // The Fixture has its own Windows protocol registrations. The shared
         // activation parser still receives the standard game/setup URI.
-        if (launch.Activations is [var link])
+        if (arguments is [var link])
             foreach (string scheme in new[] { "cod2", "cod2x", "cod2unbound" })
             {
                 string prefix = scheme + "-test://";
                 if (link.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    return launch with { Activations = [scheme + "://" + link[prefix.Length..]] };
+                    return [scheme + "://" + link[prefix.Length..]];
             }
 #endif
-        return launch;
+        return arguments;
     }
 
     private static string[] ReadActivation(AppActivationArguments activation) => activation.Data switch
@@ -143,12 +137,8 @@ internal static class Program
             return [];
         try
         {
-            if (count < 2)
-                return [];
-            var arguments = new string[count - 1];
-            for (int i = 1; i < count; i++)
-                arguments[i - 1] = Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * IntPtr.Size)) ?? "";
-            return arguments is ["----AppNotificationActivated:"] ? [] : arguments;
+            return WindowsCommandLineActivation.ReadArguments(count,
+                index => Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, index * IntPtr.Size)) ?? "");
         }
         finally { _ = LocalFree(argv); }
     }

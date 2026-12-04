@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using CoD2Unbound.Core;
 using CoD2Unbound.Windows.Platform;
@@ -12,22 +11,19 @@ namespace CoD2Unbound.Windows;
 public sealed partial class MainWindow
 {
     private readonly Queue<string> activations = new();
-    private ImmutableArray<string> forwardedEngineArguments = [];
     private bool initialized;
     private string? activeNotification;
 
-    internal void ReceiveActivation(LauncherArguments launch, bool bringForward)
+    internal void ReceiveActivation(string[] arguments, bool bringForward)
     {
         if (closing)
             return;
         if (bringForward)
         {
-            StartupTrace.Mark($"main activation requested reason=external arguments={launch.Activations.Length}");
+            StartupTrace.Mark($"main activation requested reason=external arguments={arguments.Length}");
             BringMainWindowForward();
         }
-        if (!launch.Engine.IsDefault)
-            forwardedEngineArguments = launch.Engine;
-        foreach (string argument in launch.Activations)
+        foreach (string argument in arguments)
             if (!argument.StartsWith(WindowsUpdateNotifications.ActivationPrefix, StringComparison.Ordinal) ||
                 (activeNotification != argument && !activations.Contains(argument)))
                 activations.Enqueue(argument);

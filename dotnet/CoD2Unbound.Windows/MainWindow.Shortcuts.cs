@@ -364,7 +364,7 @@ public sealed partial class MainWindow
         if (session.Game.State.Running)
             ShowShellNotice("Call of Duty 2 is already running.", InfoBarSeverity.Informational);
         else
-            await RunGameStartAsync(session.Settings.Working.Engine, () => session.LaunchMenuAsync(forwardedEngineArguments));
+            await RunGameStartAsync(session.Settings.Working.Engine, () => session.LaunchAsync());
         if (ContentFrame.Content is HomePage home)
             await home.RefreshPlayHistoryAsync();
     }
