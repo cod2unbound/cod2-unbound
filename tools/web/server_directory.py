@@ -8,6 +8,7 @@ from contextlib import closing
 OOB = b'\xff' * 4
 RESPONSE = OOB + b'getserversResponse'
 MAX_SERVERS = 20000
+MASTER_GRACE_SECONDS = 60
 
 
 def parse_servers(packet):
@@ -33,12 +34,14 @@ class ServerDirectory:
         self.seeds = seeds
         self.masters = masters
         self.servers = set()
+        self.master_replies = {}
         self.lock = asyncio.Lock()
         self.next_refresh = 0
 
     async def query(self, master, protocol):
         loop = asyncio.get_running_loop()
         found = set()
+        received_reply = False
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
             udp.setblocking(False)
             await loop.sock_connect(udp, master)
@@ -49,9 +52,14 @@ class ServerDirectory:
                     packet = await asyncio.wait_for(loop.sock_recv(udp, 65535), deadline - loop.time())
                 except asyncio.TimeoutError:
                     break
+                if not packet.startswith(RESPONSE) or packet.find(b'\\', len(RESPONSE)) < 0:
+                    continue
+                received_reply = True
                 found.update(parse_servers(packet))
                 if packet.rstrip(b'\0').endswith(b'\\EOT'):
                     break
+        if not received_reply:
+            raise TimeoutError("No master directory reply")
         return found
 
     async def refresh(self):
@@ -60,16 +68,24 @@ class ServerDirectory:
             if now < self.next_refresh:
                 return
             seed_results = await asyncio.gather(*(ipv4(*s) for s in self.seeds), return_exceptions=True)
-            replies = await asyncio.gather(*(self.query(master, protocol)
-                                             for master in self.masters for protocol in (118, 120)),
+            queries = [(master, protocol) for master in self.masters for protocol in (118, 120)]
+            replies = await asyncio.gather(*(self.query(*query) for query in queries),
                                            return_exceptions=True)
             # Reserve slots for configured endpoints before filling from the masters.
             seeds = dict.fromkeys(s for s in seed_results if isinstance(s, tuple))
             current = set(list(seeds)[:MAX_SERVERS])
             discovered = set()
-            for result in replies:
+            for query, result in zip(queries, replies):
                 if isinstance(result, set):
-                    discovered.update(sorted(result - current)[:MAX_SERVERS - len(current)])
+                    self.master_replies[query] = now, set(sorted(result)[:MAX_SERVERS])
+                cached = self.master_replies.get(query)
+                if cached is None:
+                    continue
+                timestamp, endpoints = cached
+                if now - timestamp >= MASTER_GRACE_SECONDS:
+                    del self.master_replies[query]
+                    continue
+                discovered.update(endpoints - current)
             current.update(sorted(discovered)[:MAX_SERVERS - len(current)])
             self.servers = current
             self.next_refresh = now + 15

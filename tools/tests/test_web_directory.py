@@ -57,3 +57,21 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(seed in directory.servers, "Configured server missing from full directory")
         self.assertEqual(len(directory.servers), 20000)
         self.assertEqual(directory.servers - {seed}, discovered - {('1.1.1.1', 20000)})
+
+    async def test_unavailable_master_keeps_recent_servers_until_recovery_or_expiry(self):
+        master = ('127.0.0.1', 27950)
+        first = ('8.8.8.8', 28960)
+        second = ('1.1.1.1', 28961)
+        directory = ServerDirectory([], [master])
+        directory.query = AsyncMock(side_effect=[
+            {first}, {second}, TimeoutError(), set(), TimeoutError(), OSError(),
+        ])
+        await directory.refresh()
+        self.assertEqual(directory.servers, {first, second})
+        directory.next_refresh = 0
+        await directory.refresh()
+        self.assertEqual(directory.servers, {first})
+        directory.next_refresh = 0
+        with unittest.mock.patch('server_directory.MASTER_GRACE_SECONDS', 0):
+            await directory.refresh()
+        self.assertEqual(directory.servers, set())
