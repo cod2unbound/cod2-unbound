@@ -550,6 +550,7 @@
     // ---- On runtime ready: try to resume silently -----------------------
     async function afterRuntime() {
       runtimeReady = true;
+      transport.onPacket = Module._cod2_web_packet_ready;
       configureFsBackend();
       const hosted = await HostedAssets.manifest();
       gameRelay ||= hosted?.relay;

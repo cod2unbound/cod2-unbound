@@ -2787,6 +2787,10 @@ extern void *imp_sv_paused;
 
 void CL_Frame(int msec)
 {
+#ifdef __EMSCRIPTEN__
+    extern void CL_WebPollDirectory(void);
+    CL_WebPollDirectory();
+#endif
 
     clientConnection_t *clc_p = &clientConnections[0];
     clientActive_t *cl_p;

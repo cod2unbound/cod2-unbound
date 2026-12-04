@@ -17,8 +17,9 @@ class CoD2GameTransport {
     this.acceptIdentity = acceptIdentity;
   }
 
-  async refreshServers(begin, add, end) {
+  async refreshServers(ready) {
     const generation = this.directoryGeneration = (this.directoryGeneration || 0) + 1;
+    this.directoryReply = undefined;
     try {
       if (!this.routeURL) throw Error('No game relay configured');
       const url = new URL('/servers', this.routeURL);
@@ -30,18 +31,20 @@ class CoD2GameTransport {
       const rows = await response.json();
       if (!Array.isArray(rows) || rows.length > 20000) throw Error('Invalid server list');
       if (generation !== this.directoryGeneration) return;
-      begin();
+      const addresses = [];
       for (const row of rows) {
         if (!Array.isArray(row) || row.length !== 2) continue;
         const [ip, port] = row;
         const octets = typeof ip === 'string' ? ip.split('.') : [];
         if (octets.length === 4 && octets.every(n => /^\d{1,3}$/.test(n) && Number(n) <= 255) &&
-            Number.isInteger(port) && port > 0 && port <= 65535) add(...octets.map(Number), port);
+            Number.isInteger(port) && port > 0 && port <= 65535) addresses.push(...octets.map(Number), port >> 8, port & 255);
       }
-      end(1);
+      this.directoryReply = Uint8Array.from(addresses);
     } catch (error) {
-      if (generation === this.directoryGeneration) end(0);
+      if (generation !== this.directoryGeneration) return;
+      this.directoryReply = null;
     }
+    ready();
   }
 
   sendAddressed(bytes, address) {
@@ -143,6 +146,7 @@ class CoD2GameTransport {
       } else if (packet.length > 65507) return;
       if (this.incoming.length >= 128) this.incoming.shift();
       this.incoming.push(packet);
+      this.onPacket?.();
     };
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => socket.close(), 8000);
@@ -217,6 +221,7 @@ class CoD2GameTransport {
           const bytes = new Uint8Array(event.data);
           bytes.authorize = true;
           this.incoming.push(bytes);
+          this.onPacket?.();
         }
       };
     }
@@ -236,6 +241,7 @@ class CoD2GameTransport {
   }
 
   close() {
+    this.directoryReply = undefined;
     this.directoryGeneration = (this.directoryGeneration || 0) + 1;
     this.routeReady = false;
     this.openingRoute = null;

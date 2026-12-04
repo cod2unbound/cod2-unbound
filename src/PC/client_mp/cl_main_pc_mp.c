@@ -664,34 +664,51 @@ static void CL_Cod2xGlobalServers(void)
 #if __EMSCRIPTEN__
 #include <emscripten.h>
 
-EMSCRIPTEN_KEEPALIVE void cod2_web_directory_begin(void)
+#include <stdatomic.h>
+
+static atomic_int webDirectoryReady;
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_directory_ready(void)
 {
-    cls.numglobalservers = 0;
+    atomic_store(&webDirectoryReady, 1);
 }
 
-EMSCRIPTEN_KEEPALIVE void cod2_web_directory_add(int a, int b, int c, int d, int port)
+/* The page owns the WebSocket and fetch. Only the game thread updates cls. */
+void CL_WebPollDirectory(void)
 {
-    if (cls.numglobalservers < 0 || cls.numglobalservers >= (int)(sizeof(cls.globalServers) / sizeof(cls.globalServers[0])))
+    if (!atomic_load(&webDirectoryReady))
         return;
-    serverInfo_t *server = &cls.globalServers[cls.numglobalservers++];
-    memset(server, 0, sizeof(*server));
-    server->adr.type = NA_IP;
-    server->adr.ip[0] = a;
-    server->adr.ip[1] = b;
-    server->adr.ip[2] = c;
-    server->adr.ip[3] = d;
-    server->adr.port = (unsigned short)((port >> 8) | (port << 8));
-    server->ping = -1;
-    server->dirty = 1;
-}
-
-EMSCRIPTEN_KEEPALIVE void cod2_web_directory_end(int success)
-{
-    cls.waitglobalserverresponse = 0;
-    if (success)
-        CL_SortGlobalServers();
-    else
-        Com_Printf("Multiplayer server list unavailable.\n");
+    atomic_store(&webDirectoryReady, 0);
+    size_t capacity = sizeof(cls.globalServers) / sizeof(cls.globalServers[0]) * 6;
+    byte *addresses = malloc(capacity);
+    int bytes = addresses ? MAIN_THREAD_EM_ASM_INT({
+        const transport = Module['gameTransport'];
+        const result = transport.directoryReply;
+        if (result === undefined) return -2;
+        transport.directoryReply = undefined;
+        if (result === null || result.length > $1) return -1;
+        HEAPU8.set(result, $0);
+        return result.length;
+    }, addresses, capacity) : -1;
+    if (bytes != -2) {
+        cls.waitglobalserverresponse = 0;
+        if (bytes < 0) {
+            Com_Printf("Multiplayer server list unavailable.\n");
+        } else {
+            cls.numglobalservers = 0;
+            for (int i = 0; i < bytes; i += 6) {
+                serverInfo_t *server = &cls.globalServers[cls.numglobalservers++];
+                memset(server, 0, sizeof(*server));
+                server->adr.type = NA_IP;
+                memcpy(server->adr.ip, addresses + i, 4);
+                memcpy(&server->adr.port, addresses + i + 4, 2);
+                server->ping = -1;
+                server->dirty = 1;
+            }
+            CL_SortGlobalServers();
+        }
+    }
+    free(addresses);
 }
 #endif
 
@@ -706,9 +723,8 @@ void CL_GlobalServers_f(void)
 #if __EMSCRIPTEN__
     cls.waitglobalserverresponse = 1;
     cls.pingUpdateSource = 1;
-    EM_ASM({
-        Module['gameTransport'].refreshServers(Module._cod2_web_directory_begin,
-            Module._cod2_web_directory_add, Module._cod2_web_directory_end);
+    MAIN_THREAD_EM_ASM({
+        Module['gameTransport'].refreshServers(Module._cod2_web_directory_ready);
     });
     return;
 #endif
