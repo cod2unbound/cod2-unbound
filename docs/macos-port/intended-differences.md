@@ -192,7 +192,9 @@ The map stores vertex colors in BGRA order. The Mac GL and browser renderers upl
 
 The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
 
-## Browser memory detection for recommended settings
+## Browser GPU and memory detection for recommended settings
+
+The retail table reads the WebGL renderer description before creating the game window. On the same Mac, Chrome and Edge identified the Apple M6, Firefox returned a generalized Apple M1 description and Safari returned “Apple GPU.” A controlled GeForce FX 5900 description selected the retail DX7, 800×600, four-sample row in both browser editions. A masked renderer selected the wildcard row. A worker check in all four browsers verified bounded output, the unknown-GPU fallback, and the engine’s existing SIMD capability return value.
 
 The browser supplies the device memory estimate in MiB to the retail configuration table. When a worker has no estimate, the size of the currently allocated WebAssembly heap supplies a lower bound. On the test Mac, Chrome and Edge workers returned 16384 MiB. Firefox and Safari workers returned the 64 MiB allocated by the test. All four also handled controlled 256 MiB and 8192 MiB estimates. In the full Chrome game, a retail reset selected the 512 MB row and 44 kHz audio in stock and CoD2x, matching native audio on the same machine.
 
@@ -308,15 +310,14 @@ the known upstream build failures.
       "sources": ["src/Mac/Tools/MacWin32.c"]
     },
     {
-      "label": "Browser memory detection for recommended settings",
+      "label": "Browser GPU and memory detection for recommended settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f653a53949d63b8c8bd71e34d1bb2a05b6723868",
+      "reviewed": "26f670376eadaa50dbf86d288fd843cfb796807d",
       "dependencies": [
-        "src/Mac/Main/mac_configure.c",
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
       ],
-      "sources": ["src/Mac/Tools/MacFeatures.c"]
+      "sources": ["src/Mac/Main/mac_configure.c", "src/Mac/Tools/MacFeatures.c"]
     },
     {
       "label": "Browser server brush and entity collision",
