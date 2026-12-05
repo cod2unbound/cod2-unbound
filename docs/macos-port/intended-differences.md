@@ -224,6 +224,8 @@ The browser shares the native viewport-height getter used for console sizing. Se
 
 The browser uses the native movement and weapon timers. Movement updates the movement and animation clocks, and the weapon step owns the firing cooldown and delayed actions. In each edition, 8,832 timer cases on arm64 and wasm32 checked 23 weapon states across the expiry boundary, including semiautomatic trigger holds and release. Earlier keyless matches also verified semiautomatic fire and reload.
 
+Browser movement uses the native stride cycle and surface event rules. Each wasm32 edition passed 98,304 combinations of stance, speed, frame duration and starting cycle, and emitted three footsteps over 333 movement steps at 3 ms. In real Farmhouse replays the stock browser and Mac reported matching asphalt and grass footsteps, and CoD2x reported matching dirt footsteps. Previously, a browser host recorded a zero stride cycle even at 189.5 units per second.
+
 Weapon changes use the native selection and completion rules, including the mantle predicate's return type. In each edition, 29,440 direct state transitions on arm64 and wasm32 produced the same selected weapon, state, timers, animation, spread, event and animation callbacks. The comparison covers mantle suppression, ordinary and alternate weapon requests, active action timers, unchanged weapons and unavailable slots.
 
 ## Browser player prediction
@@ -547,7 +549,7 @@ the known upstream build failures.
     {
       "label": "Browser movement and weapon state",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "22920cffab591a08476ab19260a389856a6663ae",
+      "reviewed": "b5cc957058d5b297925759cca4017a1df30938e0",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_pmove.c",
