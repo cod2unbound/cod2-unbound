@@ -206,7 +206,7 @@ The browser CoD2x renderer applies the shared film settings before the HUD. The 
 
 ## Browser CoD2x profile and archive selection
 
-CoD2x reads and saves the active multiplayer profile in main when a mod is active. The browser uses the native tokenizer for server archive names. During a demo, listing the movie directory preserves its name so the filesystem can find the player's movie packs. Loose demo files still resolve under main. The arm64 and wasm32 policy tests cover the active and inactive profile, quoted archive names, version-dependent stock files and server-list clearing. The full browser client read a config contained only in a movie archive during playback. The same console command reported the file missing before playback and after disconnect.
+CoD2x reads and saves the active multiplayer profile in main when a mod is active. The browser uses the native tokenizer for server archive names. During a demo, listing the movie directory preserves its name so the filesystem can find the player's movie packs. Loose demo files still resolve under main. The arm64 and wasm32 policy tests cover the active and inactive profile, quoted archive names, version-dependent stock files and server-list clearing. The full browser client read a config contained only in a movie archive during playback. The same console command reported the file missing before playback and after disconnect. This archive check also passed with native CoD2x playback settings enabled in Chrome. Natural demo completion restored the prior developer value, and an ordinary listen match restored its own cheat restrictions. Movie archive visibility in the immediate nextdemo callback is tracked separately in #695.
 
 ## Browser DX7 light-grid lookup and directional lighting
 
@@ -384,7 +384,7 @@ the known upstream build failures.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "d0ef8f8e80f6600b961842da5e8b41a1c52d1ec8",
+      "reviewed": "6d97fce0f6db935eb43c0a97d9a489052884093a",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
