@@ -146,6 +146,8 @@ Five additional files correct a single declaration each. Offhand settings and th
 
 The wasm32 compiler checked both renderer text export types against the definitions in `r_font.c` and verified pointer slots 71 and 74 used by `GetRefAPI`. It also checked the screen draw callback types against those exports and compiled the screen caller alongside the actual main-thread query definition. In both editions and patch settings the old export header failed both type checks. The old screen caller failed both callback checks and conflicted with the main-thread query definition.
 
+The recording indicator uses completed kilobytes and the edition’s font scale. For ten file positions from zero through the maximum signed 32-bit file position, the browser painter submitted the same label and scale as the arm64 painter in both editions. The CoD2x scale of 0.2 matches the released 1.4.6.8 patch.
+
 The main-based release check matches both revisions of each caller and checks the shared header against the reviewed revision. Each source review applies only to the named browser files. The catalog below lists the paths and revisions.
 
 ## Browser multiplayer scoreboard
@@ -184,9 +186,9 @@ the known upstream build failures.
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
     {
-      "label": "Browser screen text callback types and renderer export slots",
+      "label": "Browser screen text callbacks, renderer export slots and recording label",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "9453781cf329bb8a9cc79513e3abdf92d7722839",
+      "reviewed": "680fe1b1a161572e0f2f42ca5c99f250eba1d3f5",
       "dependencies": [
         "src/PC/gfx_d3d/r_font.c",
         "src/PC/gfx_d3d/r_init.c",
