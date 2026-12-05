@@ -2188,6 +2188,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_SetViewMatrixForWDx7(0.0f);
 #endif
 #ifdef __EMSCRIPTEN__
+        extern void webgl2_set_gaussian_pass(int count, const float *taps);
         extern void webgl2_set_material_pass(int multiply, int detail, int eyeOffset);
         int multiplyPass = 0, eyeOffset = 0;
         if (!isDx7) {
@@ -2202,6 +2203,12 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
             const MaterialShader *shader = dx9Pass->pixelShader;
             const char *name = shader ? shader->name : NULL;
+            static const char filterPrefix[] = "filter_symmetric_";
+            if (name && !strncmp(name, filterPrefix, sizeof(filterPrefix) - 1)) {
+                const char *suffix = name + sizeof(filterPrefix) - 1;
+                if (*suffix >= '1' && *suffix <= '8' && (!suffix[1] || !strcmp(suffix + 1, ".hlsl")))
+                    webgl2_set_gaussian_pass(*suffix - '0', backEnd->codeConsts[35]);
+            }
             if (name && (!strcmp(name, "mul.hlsl") || !strcmp(name, "mul")))
                 multiplyPass = 1;
             else if (name && (!strcmp(name, "mul_pfog.hlsl") || !strcmp(name, "mul_pfog")))
@@ -2225,6 +2232,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_DrawIndexedPrim(args, args->primCount);
         }
 #ifdef __EMSCRIPTEN__
+        webgl2_set_gaussian_pass(0, NULL);
         webgl2_set_material_pass(0, 0, 0);
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 15; }

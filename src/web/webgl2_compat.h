@@ -21,6 +21,7 @@ void webgl2_set_model_probe(const float *colors, float visibility, int ambient, 
                             const struct WebModelLightingTextures *lighting);
 void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter, unsigned mag_filter, int anisotropy);
 void webgl2_forget_material_texture(unsigned texture);
+void webgl2_set_gaussian_pass(int count, const float *taps);
 void webgl2_set_material_pass(int multiply, int detail, int eyeOffset);
 int webgl2_uses_multiply_fog(void);
 void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3],

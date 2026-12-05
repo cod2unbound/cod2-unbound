@@ -218,6 +218,7 @@ static GLuint bound_vertex, bound_fragment;
 static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
+    GLint tap_count, taps;
     GLint directional, fog, fog_color, view, multiply;
     GLint cached_probe, volume_probe, volume_base, volume_scale;
     GLint cube_probe, probe, ambient_probe, model_frame, probe_colors, probe_matrix, probe_visibility;
@@ -225,8 +226,8 @@ typedef struct {
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
 } CompatProgram;
-enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET };
-static CompatProgram surface_programs[3];
+enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_COUNT };
+static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
     unsigned maps[8];
@@ -241,6 +242,16 @@ static struct {
 } model_probe;
 
 static int multiply_pass, detail_pass, eye_offset_pass;
+
+/* Valid until the current material pass finishes submitting its geometry. */
+static const float *gaussian_taps;
+static int gaussian_count;
+
+void webgl2_set_gaussian_pass(int count, const float *taps)
+{
+    gaussian_count = count;
+    gaussian_taps = taps;
+}
 
 void webgl2_set_material_pass(int multiply, int detail, int eyeOffset)
 {
@@ -513,6 +524,21 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "precision mediump float;\n"
         "uniform samplerCube u_tex0; in vec3 direction; out vec4 fragColor;"
         "void main(){ fragColor=vec4(texture(u_tex0,direction).rgb,1.0); }";
+    static const char *gaussian_vs =
+        "layout(location=0) in vec3 a_pos; layout(location=2) in vec2 a_tex0;\n"
+        "uniform mat4 u_mvp; out vec2 v_tex0;\n"
+        "void main() { gl_Position = u_mvp * vec4(a_pos, 1.0); v_tex0 = a_tex0; }\n";
+    static const char *gaussian_fs =
+        "precision highp float; in vec2 v_tex0; out vec4 fragColor;\n"
+        "uniform sampler2D u_tex0; uniform int u_tap_count; uniform vec4 u_taps[8];\n"
+        "void main() {\n"
+        "  vec4 sum = vec4(0.0);\n"
+        "  for (int i = 0; i < u_tap_count; ++i) {\n"
+        "    vec4 tap = u_taps[i];\n"
+        "    sum += tap.w * (texture(u_tex0, v_tex0 + tap.xy) + texture(u_tex0, v_tex0 - tap.xy));\n"
+        "  }\n"
+        "  fragColor = sum;\n"
+        "}\n";
     int sky = kind == PROGRAM_SKY;
     CompatProgram *program = &surface_programs[kind];
     GLuint vert;
@@ -523,16 +549,22 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     if (program->name)
         return program;
 
-    vert = compile_shader(GL_VERTEX_SHADER, sky ? sky_vs : vs,
+    const char *vertex_source = sky ? sky_vs : vs;
+    const char *fragment_source = sky ? sky_fs : fs;
+    if (kind == PROGRAM_GAUSSIAN) {
+        vertex_source = gaussian_vs;
+        fragment_source = gaussian_fs;
+    }
+    vert = compile_shader(GL_VERTEX_SHADER, vertex_source,
                           kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" : "");
-    frag = compile_shader(GL_FRAGMENT_SHADER, sky ? sky_fs : fs, "");
+    frag = compile_shader(GL_FRAGMENT_SHADER, fragment_source, "");
     program->name = glCreateProgram();
     glAttachShader(program->name, vert);
     glAttachShader(program->name, frag);
     glLinkProgram(program->name);
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects"][$0], !!$1); }, kind, ok);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter"][$0], !!$1); }, kind, ok);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -542,6 +574,8 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glDeleteShader(vert);
     glDeleteShader(frag);
 
+    program->taps = glGetUniformLocation(program->name, "u_taps[0]");
+    program->tap_count = glGetUniformLocation(program->name, "u_tap_count");
     program->view = glGetUniformLocation(program->name, "u_view");
     program->fog = glGetUniformLocation(program->name, "u_fog");
     program->fog_color = glGetUniformLocation(program->name, "u_fog_color");
@@ -780,8 +814,9 @@ int webgl2_prepare_programs(void)
     int surface = ensure_program(PROGRAM_SURFACE)->linked;
     int sky = ensure_program(PROGRAM_SKY)->linked;
     int effects = ensure_program(PROGRAM_EYE_OFFSET)->linked;
+    int gaussian = ensure_program(PROGRAM_GAUSSIAN)->linked;
     glUseProgram(previous);
-    return surface && sky && effects;
+    return surface && sky && effects && gaussian;
 }
 
 static int model_frame_enabled(void)
@@ -795,7 +830,7 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
 
     int sky = gl2.cube_enabled[0] || (fragment_enabled && bound_fragment && arb_slots[bound_fragment].kind == WEB_ARB_SKY_FRAGMENT);
     enum SurfaceProgramKind kind = eye_offset_pass ? PROGRAM_EYE_OFFSET : PROGRAM_SURFACE;
-    CompatProgram *program = ensure_program(sky ? PROGRAM_SKY : kind);
+    CompatProgram *program = ensure_program(gaussian_count ? PROGRAM_GAUSSIAN : sky ? PROGRAM_SKY : kind);
 
     mat_mul(mvp, gl2.projection, gl2.modelview);
     glUseProgram(program->name);
@@ -804,7 +839,10 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
-    if (!sky) {
+    if (gaussian_count) {
+        glUniform1i(program->tap_count, gaussian_count);
+        glUniform4fv(program->taps, gaussian_count, gaussian_taps);
+    } else if (!sky) {
         const unsigned *maps = world_material.maps;
         int lit = use_tex1 || model_probe.normals != NULL;
         int model_detail = detail_pass && model_probe.normals && model_probe.ambient[3] < 0.0f;
