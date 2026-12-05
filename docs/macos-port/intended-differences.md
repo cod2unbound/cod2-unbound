@@ -162,6 +162,10 @@ The browser allocates separate full-size images for the post-sun and saved-scree
 
 WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
 
+## Browser offhand HUD opacity
+
+The grenade name, icon and count use the alpha returned by the HUD fade function. The earlier Wasm draws initialized only the RGB components. In an 800×600 CoD2x Farmhouse replay, the grenade HUD crop's mean absolute RGB error against the Mac capture fell from 4.233 to 0.799 on a 0–255 scale. Both editions completed the replay in Chrome. The offhand dvar declaration retains the reviewed unsigned-short flags parameter.
+
 ## Browser console viewport height
 
 The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1.
@@ -331,12 +335,22 @@ the known upstream build failures.
       ]
     },
     {
+      "label": "Browser offhand HUD opacity",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "e364c9c70c4a0ee55cfcbe43dbcd32f5ee7ddb66",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/cgame_mp/cg_newDraw_mp.c",
+        "src/PC/universal/dvar.c"
+      ],
+      "sources": ["src/PC/cgame_mp/offhandweapons_mp.c"]
+    },
+    {
       "label": "Browser function declarations",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
       "reviewed": "0f73da4acfeb86162eba362bc586823e1eb83e25",
       "dependencies": [],
       "sources": [
-        "src/PC/cgame_mp/offhandweapons_mp.c",
         "src/PC/client_mp/cl_ui_mp.c",
         "src/PC/qcommon/msg_mp.c",
         "src/PC/script/scr_animtree.c",
