@@ -125,6 +125,7 @@ try {
     const testConfig = first ? [
       'seta r_mode 1024x768', 'seta r_rendererPreference ' + values.renderer,
       'seta r_aaSamples 4', 'seta r_fullscreen 1', 'seta r_picmip_manual 1', 'seta r_picmip 2', 'seta r_gamma 1.5',
+      'set r_zFeather 0', // Ordinary set must retain the renderer's archive flag.
       ...Array.from(profileSettings, ([name, value]) => 'seta ' + name + ' ' + value),
       'writeconfig players/default/config_mp.cfg',
       ...(profileSettings.size ? ['wait 8', 'set com_writeConfig 0', 'wait 8',
@@ -187,6 +188,7 @@ try {
       const programs = await evaluate("document.querySelector('#gpuStatus').textContent");
       assert(['surface', 'sky', 'eye-offset effects', 'Gaussian filter', 'glow setup', 'bloom', 'sky bleed'].every(name => programs.includes(name)));
       assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_picmip "2"')`));
+      assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_zFeather "0"')`));
       assert((await evaluate('canvas.style.filter')).includes('displayGamma'));
       assert(await evaluate("!document.querySelector('#enterFullscreen').hidden"));
       await evaluate("document.querySelector('#enterFullscreen').click()", true);
