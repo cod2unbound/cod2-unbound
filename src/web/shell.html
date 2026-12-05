@@ -664,8 +664,10 @@
       };
     }
 
+    let localServerRunning = false;
     let hostGeneration = 0;
     async function localServerState(running) {
+      localServerRunning = running;
       if (!hostedHostRelay) return;
       const generation = ++hostGeneration;
       const notice = document.getElementById('hostError');
@@ -723,7 +725,8 @@
     });
     transport.onDisconnect = () => {
       stopBackgroundClock();
-      if (!failed && connectionState >= 3 && !transport.hosting)
+      // A listen server and its local player communicate through engine loopback.
+      if (!failed && connectionState >= 3 && !localServerRunning)
         Module._cod2_web_connection_event(0);
     };
 
