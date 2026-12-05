@@ -263,7 +263,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
+      "reviewed": "13fb2e309881dae9968d649a1c02038be3f306c8",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
