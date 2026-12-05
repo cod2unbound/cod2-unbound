@@ -281,7 +281,17 @@ async function verifyHosting(port) {
   for (let i=0; i<50 && !await evaluate('Module.gameTransport.socket===null'); ++i) await delay(100);
   assert(await evaluate('Module.gameTransport.socket===null'), 'Disconnect kept the relay open');
   assert.equal(await hostResponds(port), false, 'UDP server still answers after disconnect');
-  console.log('Start New Server accepted UDP queries and disconnect released the port');
+  // The retail disconnect command leaves its console over the disconnect notice.
+  await delay(700);
+  await key('`','Backquote',192);
+  await verifyScreen('Disconnect notice',main,false);
+  await click(400,248);
+  await verifyScreen('Main menu after disconnect',main,true);
+  await click(480,264);
+  await verifyScreen('Options after disconnect',main,false);
+  await click(466,300);
+  await verifyScreen('Options Back after disconnect',main,true);
+  console.log('Disconnect released the UDP port and restored the interactive main menu');
 }
 
 try {
