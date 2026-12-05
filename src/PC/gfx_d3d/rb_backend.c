@@ -5254,7 +5254,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                 float virtualWidth = GetVirtualWidthFromRealWidth(3.0f);
                 D3DCOLOR blurColor = 0xffffffff;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 if (totalBlur < virtualWidth) {
                     int alpha = (int)floorf(totalBlur / virtualWidth * 255.0f + 0.5f);
                     blurColor = (blurColor & 0xffffff00) | (alpha & 0xff);
