@@ -6905,7 +6905,7 @@ static int VM_CandidateThreadSuspendReturn(const char **pos, unsigned int *local
                                            unsigned int *threadCount);
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static int VM_CandidateThreadReturn(const char *volatile *pos, volatile unsigned int *localId,
                                     volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                     VariableValue *volatile *startTop, unsigned int *resultLocalId,
@@ -6993,7 +6993,7 @@ static int VM_CandidateHandleReturn(const char **pos, unsigned int *localId,
     scrVmPub.function_frame--;
 
     if (parentLocalId == 0) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* The i386 VM leaves the result above the thread frame sentinel. */
         (*top)[1] = returnValue;
         return VM_CandidateThreadReturn(pos, localId, localVarCount, top,
