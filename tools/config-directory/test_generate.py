@@ -66,6 +66,22 @@ class GeneratorTests(unittest.TestCase):
             self.run_generator(False)
         self.assertFalse((self.root / "index.json").exists())
 
+    def test_sensitivity_fact_is_the_configs_own(self):
+        folder, metadata = self.fixture()
+        def entry(fact, config):
+            (folder / "config.cfg").write_bytes(config)
+            (folder / "entry.json").write_text(json.dumps(dict(metadata, facts=dict(sensitivity=fact))))
+        # The config's number written shorter is the same number; the last assignment is the one that counts.
+        for fact, config in [("2.38", b'seta sensitivity "2.380952"\n'), ("5.83333", b'seta sensitivity "5.833331337"\n'),
+                             ("2.1", b'seta sensitivity "2.5"\nbind w "+forward"\nSETA Sensitivity "2.1"\n'), ("3", b'sensitivity 3\n')]:
+            entry(fact, config)
+            self.run_generator()
+        # A different number, a fact with no assignment behind it, and a fact that is not a number are refused.
+        for fact, config in [("2.5", b'seta sensitivity "2.1"\n'), ("2.5", b'seta sensitivity "2.380952"\n'),
+                             ("2.5", b'bind w "+forward"\n'), ("fast", b'seta sensitivity "2.5"\n')]:
+            entry(fact, config)
+            self.run_generator(False)
+
     def test_forbidden_content_never_published(self):
         folder, _ = self.fixture()
         (folder / "config.cfg").write_bytes(b'seta password "synthetic-secret"\n')
