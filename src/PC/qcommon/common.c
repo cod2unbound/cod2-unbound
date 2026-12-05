@@ -778,7 +778,7 @@ static int Com_GetConfigureDvarNames(const char **text, char *dvarNames)
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void Com_GetConfigureDvarValues(int dvarCount, const char **text, char *dvarValues)
 {
     extern const char *Com_ParseOnLine(const char **text);
@@ -878,7 +878,7 @@ static void Com_SetConfigureDvars(int dvarCount, const char *dvarNames, const ch
     for (dvarIndex = 0; dvarIndex < dvarCount; dvarIndex++) {
         const char *name = dvarNames + dvarIndex * 0x20;
         const char *value = dvarValues + dvarIndex * 0x20;
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
         if (strncmp(name, "r_aaSamples", 12) == 0)
             Dvar_SetFromStringByNameFromSource(name, "1", 1);
         else
@@ -1098,7 +1098,7 @@ char Com_GetDecimalDelimiter(void)
     return '.';
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 void Com_SetRecommended(qboolean restart)
 {
     extern void Sys_GetInfo(void *info);
@@ -1113,7 +1113,11 @@ void Com_SetRecommended(qboolean restart)
     extern void Com_EndParseSession(void);
     extern void Sys_ArchiveInfo(int checksum);
     extern void Cbuf_AddText(const char *text);
+#ifdef __EMSCRIPTEN__
+    extern Bool Dvar_AnyLatchedValues(void);
+#else
     extern qboolean Dvar_AnyLatchedValues(void);
+#endif
     SysInfo info;
     void *csv;
     const char *text;
@@ -1258,11 +1262,7 @@ void Com_SetRecommended(qboolean restart)
     extern int atoi(const char *s);
     extern void Cbuf_AddText(const char *text);
     extern void Cbuf_Execute(void);
-#ifdef __EMSCRIPTEN__
-    extern Bool Dvar_AnyLatchedValues(void);
-#else
     extern qboolean Dvar_AnyLatchedValues(void);
-#endif
 
     SysInfo info;
     void *csv = 0;
@@ -1526,7 +1526,7 @@ void Com_CheckSetRecommended(void)
             if (filesize > 0) {
                 int i;
                 for (i = 0; i < filesize; i++) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     checksum = (int)((unsigned int)(int)((signed char *)csv)[i] +
                                      (unsigned int)checksum * 31337u);
 #else
