@@ -330,7 +330,7 @@ void FX_CalcOrigin2(const PrimitiveTemplate *primTemp, vec_t *org, vec_t *org2, 
         if (flags & 0x10) {
             void *effect = MediaHandles_GetEffect((const MediaHandles *)(pt + FX_OFFSET(PrimitiveTemplate, mImpactFxHandles, 0x70)));
             vec_t *traceNormal = (vec_t *)(trace + 4);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             extern void MakeNormalVectors(const vec_t *, vec_t *, vec_t *);
             vec3_t impactAxis[3];
             memcpy(impactAxis[0], traceNormal, sizeof(vec3_t));
