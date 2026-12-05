@@ -23,6 +23,8 @@ void webgl2_set_model_probe(const float *colors, float visibility, int ambient, 
 void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter, unsigned mag_filter, int anisotropy);
 void webgl2_forget_material_texture(unsigned texture);
 int webgl2_glow_uses_second_sampler(void);
+void webgl2_set_feather_pass(unsigned depth, unsigned diffuse, float scale,
+                             unsigned outdoor, const float *matrix, float outdoor_scale, int fogged);
 void webgl2_set_material_shaders(const char *vertex, const char *shader, const float (*constants)[4]);
 void webgl2_set_gaussian_pass(int count, const float *taps);
 void webgl2_set_material_pass(int multiply, int detail, int eyeOffset, int opaqueLighting);

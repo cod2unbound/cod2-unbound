@@ -1908,6 +1908,11 @@ static unsigned int CDirect3DDevice_GetImageGLId(GfxImage *image)
 }
 
 #ifdef __EMSCRIPTEN__
+unsigned Web_GetImageTexture(GfxImage *image)
+{
+    return CDirect3DDevice_GetImageGLId(image);
+}
+
 extern GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState);
 
 static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, int dx7, int fogged, const DWORD *passFogColor)

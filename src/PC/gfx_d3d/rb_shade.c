@@ -2216,6 +2216,32 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                 }
             }
             webgl2_set_material_shaders(vertName, name, backEnd->codeConsts);
+            if (name && !strncmp(name, "zfeather", 8)) {
+                extern unsigned Web_GetImageTexture(GfxImage *image);
+                extern void webgl2_set_feather_pass(unsigned depth, unsigned diffuse, float scale,
+                    unsigned outdoor, const float *matrix, float outdoorScale, int fogged);
+                const Material *particle = ((materialCommands_t *)RB_TessBase())->material;
+                unsigned diffuse = 0, outdoor = 0;
+                float scale = 0.0f;
+                const float *matrix = NULL;
+                for (int i = 0; i < particle->constantCount; ++i)
+                    if (!strcmp(particle->constants[i].name, "featherParms"))
+                        scale = particle->constants[i].literal[0];
+                for (int i = 0; i < particle->textureCount; ++i) {
+                    const MaterialTextureDef *texture = &particle->textures[i];
+                    if (!strcmp(texture->name, "colorMap")) {
+                        byte state;
+                        diffuse = Web_GetImageTexture(RB_PrepareMaterialTexture(texture, &state));
+                        break;
+                    }
+                }
+                if (!strncmp(name + 8, "_outdoor", 8) && rgp.world) {
+                    outdoor = Web_GetImageTexture(rgp.world->outdoorImage);
+                    matrix = RB_GetCodeMatrix_impl(0xEC, 0);
+                }
+                webgl2_set_feather_pass(Web_GetImageTexture(dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image),
+                    diffuse, scale, outdoor, matrix, backEnd->codeConsts[50][0], strstr(name, "fog") != NULL);
+            }
             static const char filterPrefix[] = "filter_symmetric_";
             if (name && !strncmp(name, filterPrefix, sizeof(filterPrefix) - 1)) {
                 const char *suffix = name + sizeof(filterPrefix) - 1;

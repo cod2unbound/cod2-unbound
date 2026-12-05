@@ -98,6 +98,57 @@ static void check_target_switches(GLuint texture, int samples)
     printf("nearest depth and target switching passed at %dx AA\n", samples);
 }
 
+static void check_particle(GLuint depth, GLuint diffuse, GLuint outdoor, float surface_z,
+                           float vertex_w, unsigned expected_alpha)
+{
+    float pixels[16 * 16];
+    for (int i = 0; i < 16 * 16; ++i) pixels[i] = surface_z;
+    glBindTexture(GL_TEXTURE_2D, depth);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 16, 16, GL_RED, GL_FLOAT, pixels);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    const float matrix[16] = {0,0,0,0, 0,0,0,0, 0,0,0,0, 0.5f,0.5f,0.75f,1};
+    webgl2_set_feather_pass(depth, diffuse, 0.5f, outdoor, matrix, 2, 0);
+    glBegin(GL_TRIANGLES);
+    glVertex3f(-vertex_w, -vertex_w, -vertex_w);
+    glVertex3f(3 * vertex_w, -vertex_w, -vertex_w);
+    glVertex3f(-vertex_w, 3 * vertex_w, -vertex_w);
+    glEnd();
+    unsigned char rgba[4];
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    printf("particle depth %.2f surface %.2f alpha %u expected %u\n",
+           vertex_w / 2, surface_z, rgba[3], expected_alpha);
+    assert(rgba[0] == 255 && rgba[1] == 128 && rgba[2] == 64 && rgba[3] == expected_alpha);
+    assert(glGetError() == GL_NO_ERROR);
+}
+
+static void check_particles(GLuint depth, const float projection[16])
+{
+    GLuint textures[3];
+    glGenTextures(3, textures);
+    glBindTexture(GL_TEXTURE_2D, textures[0]);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 16, 16);
+    const unsigned char color[] = {255,128,64,200}, height[] = {128,0,0,255};
+    for (int i = 1; i < 3; ++i) {
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 1);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                        i == 1 ? color : height);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+    assert(webgl2_set_filter_texture(textures[0]));
+    glLoadMatrixf(projection);
+    glColor4f(1,1,1,1);
+    check_particle(depth, textures[1], 0, 2, 4, 0);
+    check_particle(depth, textures[1], 0, 3, 4, 100);
+    check_particle(depth, textures[1], 0, 1, 4, 100);
+    check_particle(depth, textures[1], 0, 8, 4, 200);
+    check_particle(depth, textures[1], 0, 8, 1, 50);
+    check_particle(depth, textures[1], textures[2], 8, 4, 99);
+    webgl2_set_material_shaders(NULL, NULL, NULL);
+    webgl2_set_filter_texture(0);
+    glDeleteTextures(3, textures);
+}
+
 int main(void)
 {
     EmscriptenWebGLContextAttributes attrs;
@@ -143,6 +194,7 @@ int main(void)
     check_target_switches(texture, 1);
     check_target_switches(texture, 4);
     webgl2_set_samples(1, 16, 16, 0);
+    check_particles(texture, projection);
     glDeleteTextures(1, &texture);
     puts("scene depth and cutout coverage passed");
     return 0;

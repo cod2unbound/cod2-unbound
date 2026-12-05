@@ -99,7 +99,7 @@ typedef struct {
     GLuint vbo;
     GLuint ibo;
     GLuint vao[3];
-    GLuint lookup_sampler;
+    GLuint depth_sampler, lookup_sampler;
     GLuint material_samplers[64];
     int material_anisotropy[64];
     GLuint bound_material_samplers[3];
@@ -218,7 +218,7 @@ static GLuint bound_vertex, bound_fragment;
 static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
-    GLint depth_mode, depth_scroll, tap_count, taps, glow_params, near_plane, sample_step;
+    GLint feather, outdoor_matrix, depth_mode, depth_scroll, tap_count, taps, glow_params, near_plane, sample_step;
     GLint directional, fog, fog_color, view, multiply, opaque_lighting;
     GLint cached_probe, volume_probe, volume_base, volume_scale;
     GLint cube_probe, probe, ambient_probe, model_frame, probe_colors, probe_matrix, probe_visibility;
@@ -226,7 +226,7 @@ typedef struct {
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
 } CompatProgram;
-enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_COUNT };
+enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -251,6 +251,26 @@ static enum SurfaceProgramKind pixel_program;
 enum FloatDepthMode { DEPTH_OPAQUE, DEPTH_CLEAR, DEPTH_CUTOUT };
 static enum FloatDepthMode depth_mode;
 static float depth_scroll;
+
+static struct {
+    GLuint depth, diffuse, outdoor;
+    float scale, outdoor_scale;
+    const float *matrix;
+    int fogged;
+} particle_feather;
+
+void webgl2_set_feather_pass(unsigned depth, unsigned diffuse, float scale,
+    unsigned outdoor, const float *matrix, float outdoor_scale, int fogged)
+{
+    particle_feather.depth = depth;
+    particle_feather.diffuse = diffuse;
+    particle_feather.scale = scale;
+    particle_feather.outdoor = outdoor;
+    particle_feather.matrix = matrix;
+    particle_feather.outdoor_scale = outdoor_scale;
+    particle_feather.fogged = fogged;
+    pixel_program = PROGRAM_FEATHER;
+}
 
 static int shader_named(const char *name, const char *base)
 {
@@ -585,6 +605,24 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "in vec2 v_uv; in float v_alpha; uniform sampler2D u_tex0;\n"
         "void main() { if (u_depth_mode == 2 && texture(u_tex0,v_uv).a * v_alpha < 128.0/255.0) discard;"
         " fragColor = vec4(u_depth_mode == 1 ? 524288.0 * 1.732 : v_depth); }\n";
+    static const char *feather_vs =
+        "layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_color; layout(location=2) in vec2 a_tex0;\n"
+        "uniform mat4 u_mvp, u_view, u_outdoor_matrix; uniform vec4 u_feather, u_fog;\n"
+        "out vec2 v_uv; out vec4 v_color; out vec3 v_outdoor; out highp float v_depth, v_visibility;\n"
+        "void main() { gl_Position=u_mvp*vec4(a_pos,1.0); v_uv=a_tex0; v_color=a_color;\n"
+        " v_depth=0.5*(gl_Position.z+gl_Position.w)*u_feather.x; v_color.a*=clamp(v_depth,0.0,1.0);\n"
+        " v_outdoor=(u_outdoor_matrix*vec4(a_pos,1.0)).xyz; float d=length((u_view*vec4(a_pos,1.0)).xyz);\n"
+        " v_visibility=u_fog.x==1.0 ? clamp((u_fog.z-d)/max(u_fog.z-u_fog.y,0.001),0.0,1.0)"
+        " : u_fog.x==2.0 ? exp(-d*u_fog.w) : 1.0; }\n";
+    static const char *feather_fs =
+        "precision highp float; in vec2 v_uv; in vec4 v_color; in vec3 v_outdoor; in highp float v_depth, v_visibility;\n"
+        "uniform highp sampler2D u_scene_depth; uniform sampler2D u_particle_color, u_outdoor;"
+        " uniform vec4 u_feather; uniform vec3 u_fog_color; out vec4 fragColor;\n"
+        "void main() { vec4 c=v_color*texture(u_particle_color,v_uv);"
+        " float depth=texelFetch(u_scene_depth,ivec2(gl_FragCoord.xy),0).r;\n"
+        " c.a*=clamp(abs(depth*u_feather.x-v_depth),0.0,1.0);"
+        " if(u_feather.z!=0.0) c.a*=clamp((v_outdoor.z-texture(u_outdoor,v_outdoor.xy).r)*u_feather.y,0.0,1.0);\n"
+        " fragColor=vec4(mix(u_fog_color,c.rgb,v_visibility),c.a); }\n";
     static const char *sky_vs =
         "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; uniform vec3 u_view_origin; out vec3 direction;"
         "void main(){ direction=a_pos-u_view_origin; gl_Position=u_mvp*vec4(a_pos,1.0); }";
@@ -652,7 +690,10 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 
     const char *vertex_source = sky ? sky_vs : vs;
     const char *fragment_source = sky ? sky_fs : fs;
-    if (kind == PROGRAM_FLOAT_Z) {
+    if (kind == PROGRAM_FEATHER) {
+        vertex_source = feather_vs;
+        fragment_source = feather_fs;
+    } else if (kind == PROGRAM_FLOAT_Z) {
         vertex_source = float_z_vs;
         fragment_source = float_z_fs;
     } else if (kind >= PROGRAM_GAUSSIAN) {
@@ -669,7 +710,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glLinkProgram(program->name);
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth"][$0], !!$1); }, kind, ok);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles"][$0], !!$1); }, kind, ok);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -679,6 +720,8 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glDeleteShader(vert);
     glDeleteShader(frag);
 
+    program->feather = glGetUniformLocation(program->name, "u_feather");
+    program->outdoor_matrix = glGetUniformLocation(program->name, "u_outdoor_matrix");
     program->depth_mode = glGetUniformLocation(program->name, "u_depth_mode");
     program->depth_scroll = glGetUniformLocation(program->name, "u_depth_scroll");
     program->glow_params = glGetUniformLocation(program->name, "u_glow");
@@ -720,6 +763,10 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     if (!gl2.vao[0]) {
         /* Lightmap weights and gloss use native sampler state 0x32:
          * linear filtering, no mipmaps, and clamp on both texture axes. */
+        glGenSamplers(1, &gl2.depth_sampler);
+        glSamplerParameteri(gl2.depth_sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glSamplerParameteri(gl2.depth_sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glBindSampler(13, gl2.depth_sampler);
         glGenSamplers(1, &gl2.lookup_sampler);
         glSamplerParameteri(gl2.lookup_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glSamplerParameteri(gl2.lookup_sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -758,6 +805,9 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     }
 
     glUseProgram(program->name);
+    glUniform1i(glGetUniformLocation(program->name, "u_scene_depth"), 13);
+    glUniform1i(glGetUniformLocation(program->name, "u_outdoor"), 14);
+    glUniform1i(glGetUniformLocation(program->name, "u_particle_color"), 15);
     glUniform1i(glGetUniformLocation(program->name, "u_tex0"), 0);
     glUniform1i(glGetUniformLocation(program->name, "u_tex1"), 1);
     glUniform1i(glGetUniformLocation(program->name, "u_normal"), 2);
@@ -1069,7 +1119,26 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
-    if (pixel_program == PROGRAM_FLOAT_Z) {
+    if (pixel_program == PROGRAM_FEATHER) {
+        glActiveTexture(GL_TEXTURE13);
+        glBindTexture(GL_TEXTURE_2D, particle_feather.depth);
+        glActiveTexture(GL_TEXTURE14);
+        glBindTexture(GL_TEXTURE_2D, particle_feather.outdoor);
+        glBindSampler(14, gl2.lookup_sampler);
+        glActiveTexture(GL_TEXTURE15);
+        glBindTexture(GL_TEXTURE_2D, particle_feather.diffuse);
+        glActiveTexture(GL_TEXTURE0);
+        glUniform4f(program->feather, particle_feather.scale, particle_feather.outdoor_scale,
+            particle_feather.outdoor != 0, 0);
+        if (particle_feather.matrix)
+            glUniformMatrix4fv(program->outdoor_matrix, 1, GL_FALSE, particle_feather.matrix);
+        glUniformMatrix4fv(program->view, 1, GL_FALSE, gl2.modelview);
+        if (particle_feather.fogged)
+            glUniform4fv(program->fog, 1, world_material.fog);
+        else
+            glUniform4f(program->fog, 0, 0, 0, 0);
+        glUniform3fv(program->fog_color, 1, world_material.fog_color);
+    } else if (pixel_program == PROGRAM_FLOAT_Z) {
         glUniform1i(program->depth_mode, depth_mode);
         glUniform1f(program->depth_scroll, depth_scroll);
     } else if (pixel_program) {

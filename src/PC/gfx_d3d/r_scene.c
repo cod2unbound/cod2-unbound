@@ -756,10 +756,12 @@ extern void R_AddCmdSetViewport(int x, int y, int w, int h);
 extern void Com_Printf(const char *fmt, ...);
 #if defined(COD2_X64)
 extern const dvar_t *sc_enable;
-extern const dvar_t *r_zFeather;
 extern void R_GenerateShadowCookies(const GfxViewParms *view, const GfxViewParms *camera, ShadowCookieList *list);
 extern void R_DrawShadowCookies(int viewIndex, const GfxViewParms *view, ShadowCookieList *list);
 
+#endif
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+extern const dvar_t *r_zFeather;
 int R_UseZFeather(void)
 {
     return r_rendererInUse->current.integer != 2 && r_zFeather->current.enabled &&
@@ -1018,7 +1020,10 @@ void R_RenderScene(const refdef_t *refdef)
             R_AddClearCommandsForFrameBuffer(0);
             R_AddCmdDrawSurfs(drawSurfStart, drawSurfCount, (MaterialTechniqueType)0x21);
         } else {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#ifdef __EMSCRIPTEN__
+            const int dynamicShadowType = 0;
+#endif
             /* Windows 10024e80: float depth replaces the receiver-only prepass.
              * Both targets share its single-sample depth/stencil surface. */
             int feather = R_UseZFeather();
@@ -1061,9 +1066,11 @@ void R_RenderScene(const refdef_t *refdef)
                 R_EndDrawGroupLoop(0, viewIndex);
                 R_EndDrawGroupSection(0);
             }
+#if defined(COD2_X64)
             if (dynamicShadowType) {
                 R_DrawShadowCookies(viewIndex, viewParms, &shadowCookies);
             }
+#endif
 #endif
             if (!R_BeginDrawGroupSection(2)) {
                 R_AddCmdSetRenderTarget((GfxRenderTargetId)0);
@@ -1117,7 +1124,7 @@ void R_RenderScene(const refdef_t *refdef)
                 }
             }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             R_AddCmdDrawSurfs(drawSurfStart, drawSurfCount,
                 feather ? TECHNIQUE_EMISSIVE_FEATHERED : TECHNIQUE_EMISSIVE);
 #else
