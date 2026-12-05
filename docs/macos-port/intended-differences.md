@@ -196,6 +196,12 @@ The browser uses the Mac GL half-texel offset for screen sampling and projection
 
 The browser supplies the device memory estimate in MiB to the retail configuration table. When a worker has no estimate, the size of the currently allocated WebAssembly heap supplies a lower bound. On the test Mac, Chrome and Edge workers returned 16384 MiB. Firefox and Safari workers returned the 64 MiB allocated by the test. All four also handled controlled 256 MiB and 8192 MiB estimates. In the full Chrome game, a retail reset selected the 512 MB row and 44 kHz audio in stock and CoD2x, matching native audio on the same machine.
 
+Stock initializes recommended settings on first launch and preserves custom settings when upgrading an existing browser profile. With an outdated checksum or changed hardware, accepting the Chrome confirmation selected 640×480 and declining preserved 1024×768. CoD2x records hardware at startup and preserves the profile's existing checksum and graphics preferences.
+
+## Browser automatic texture detail
+
+The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB texture budget the DX7 renderer selected full detail for all three maps. DX9 selected full detail for color and normal maps and one mip level lower for specular maps. With each edition and renderer, the automatic and corresponding manual settings produced byte-identical 800×600 Farmhouse captures. The Mac reported a 1024 MB texture budget on the same machine. Issue #762 tracks the browser budget.
+
 ## Browser display modes and archived graphics settings
 
 Fresh browser profiles start windowed at native resolution with manual texture quality enabled. Stock and CoD2x saved all five preset-managed settings, four texture settings, resolution and window mode across separate Chrome processes. Both rendered at the selected 1024×768 after restart. A separate dimension-selection test covered all eighteen fixed modes and native device-pixel sizing. In-game soft-particle rendering remains tracked in #614.
@@ -292,9 +298,19 @@ the known upstream build failures.
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
     {
+      "label": "Browser confirmation of recommended settings changes",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "f653a53949d63b8c8bd71e34d1bb2a05b6723868",
+      "dependencies": [
+        "src/Mac/Main/mac_main.c",
+        "src/PC/qcommon/common.c"
+      ],
+      "sources": ["src/Mac/Tools/MacWin32.c"]
+    },
+    {
       "label": "Browser memory detection for recommended settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "0da00b15ca52fcf29498da1fda1113f1c3376349",
+      "reviewed": "f653a53949d63b8c8bd71e34d1bb2a05b6723868",
       "dependencies": [
         "src/Mac/Main/mac_configure.c",
         "src/Mac/Main/mac_main.c",
@@ -591,19 +607,21 @@ the known upstream build failures.
       ]
     },
     {
-      "label": "Browser DX9 float-depth program image",
+      "label": "Browser program images and automatic texture detail",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "39b0c10f8051a279c9b64d89724f0dcf52006304",
+      "reviewed": "f653a53949d63b8c8bd71e34d1bb2a05b6723868",
       "dependencies": [
         "src/PC/gfx_d3d/r_rendertarget.c",
-        "src/headers/common_types.h"
+        "src/PC/gfx_d3d/r_texturemem.c",
+        "src/headers/common_types.h",
+        "tests/rendering/browser_texture_tiers.c"
       ],
       "sources": ["src/PC/gfx_d3d/r_image.c"]
     },
     {
       "label": "Browser post-sun and saved-screen image ownership",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
+      "reviewed": "f653a53949d63b8c8bd71e34d1bb2a05b6723868",
       "dependencies": [
         "src/PC/gfx_d3d/r_image.c",
         "src/headers/common_types.h"
