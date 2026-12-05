@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 GATE = ROOT / "tools/release-content.py"
 sys.path.insert(0, str(ROOT / "tools"))
-from release_components import report_components
+from release_components import disk_image_components, report_components
 
 
 class PackageComponentTests(unittest.TestCase):
@@ -30,6 +30,32 @@ class PackageComponentTests(unittest.TestCase):
             self.assertIn("1 unexpected, 1 missing", output.getvalue())
             self.assertIn("Unexpected component: 'unplanned.dll'", output.getvalue())
             self.assertIn("Missing component: 'licenses/SDL2.txt'", output.getvalue())
+
+    def test_a_stapled_disk_image_has_nothing_unexpected(self):
+        from contextlib import redirect_stdout
+
+        manifest = {"app": "Sample.app", "files": ["Contents/Info.plist", "Contents/MacOS/Sample"]}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in ("Applications", ".DS_Store", ".VolumeIcon.icns", ".background.tiff",
+                         "Sample.app/Contents/Info.plist", "Sample.app/Contents/MacOS/Sample",
+                         "Sample.app/Contents/CodeResources"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).touch()
+            expected, optional = disk_image_components(manifest)
+            output = io.StringIO()
+            with redirect_stdout(output):
+                report_components(root, expected, optional=optional)
+            self.assertIn("7 found, 0 unexpected, 0 missing", output.getvalue())
+            (root / "Sample.app/Contents/CodeResources").unlink()
+            (root / ".background.tiff").unlink()
+            (root / "Sample.app/Contents/Resources").mkdir()
+            (root / "Sample.app/Contents/Resources/CodeResources").touch()
+            output = io.StringIO()
+            with redirect_stdout(output):
+                report_components(root, expected, optional=optional)
+            self.assertIn("6 found, 1 unexpected, 0 missing", output.getvalue())
+            self.assertIn("Unexpected component: 'Sample.app/Contents/Resources/CodeResources'", output.getvalue())
 
 
 class ReleaseContentTests(unittest.TestCase):
