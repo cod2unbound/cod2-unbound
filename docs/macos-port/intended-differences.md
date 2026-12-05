@@ -396,7 +396,7 @@ the known upstream build failures.
     {
       "label": "Browser DX9 outdoor height map",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "2bacaa44fd51f34aadd1ffe8804350263878daa9",
+      "reviewed": "6efa094590ed94a4289d4afbce35741a9e47af44",
       "dependencies": [
         "src/PC/gfx_d3d/rb_shade.c",
         "src/PC/universal/com_math.c",
