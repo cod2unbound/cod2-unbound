@@ -2297,7 +2297,7 @@ static void PM_REGPARM2_ABI PM_Footsteps(pmove_t *pm, pml_t *pml)
 #endif
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static int PM_CrashLandFloatToInt(float value)
 {
     /* CVTTSS2SI returns integer-indefinite for unordered/out-of-range input. */
@@ -2472,19 +2472,19 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
 
     if (ps->groundEntityNum == ENTITYNUM_NONE) {
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* Inlined PM_CrashLand; Windows 1.3 uses single-precision x87 operations. */
         float vz = pml->previous_velocity[2];
         float grav = (float)ps->gravity;
         float acc = -grav;
         float halfg = acc * 0.5f;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         float disc = vz * vz - ((pml->previous_origin[2] - ps->origin[2]) * halfg) * 4.0f;
 #else
         float disc = vz * vz + (pml->previous_origin[2] - ps->origin[2]) * (halfg * -4.0f);
 #endif
         if (!(disc < 0.0f)) {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
             float t = (-vz - sqrtf(disc)) / (halfg + halfg);
 #else
             float t = (float)((-(double)vz - sqrt((double)disc)) / (double)(halfg + halfg));
@@ -2508,7 +2508,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
                 }
             }
             if (!(fallHeight <= 12.0f)) {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
                 viewDip = PM_CrashLandFloatToInt(((fallHeight - 12.0f) * 0.03846153989434242f + 1.0f) * 4.0f);
 #else
                 viewDip = PM_CrashLandFloatToInt((fallHeight - 12.0f) / 26.0f * 4.0f + 4.0f);
@@ -2521,7 +2521,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
                 if (damage <= 99 && !(pml->groundTrace.surfaceFlags & 2)) {
                     int stun = damage * 35 + 500;
                     if (stun > 2000) stun = 2000;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
                     scale = stun <= 500 ? 0.5f : (stun >= 1500 ? 0.2f : 0.5f - ((float)stun - 500.0f) * 0.001f * 0.3f);
 #else
                     scale = stun <= 500 ? 0.5f : (stun >= 1500 ? 0.2f : ((float)stun - 500.0f) / 1000.0f * -0.3f + 0.5f);
