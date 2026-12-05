@@ -89,7 +89,7 @@ void CG_DrawOffHandName(rectDef_s *rect, struct Font_s *font, float scale, vec_t
     time = (int)floorf(hud->current.value * 1000.0f + 0.5f);
 #endif
     fade = CG_FadeHudMenu( (const dvar_t *)((void *)hud), cg->offhandFadeTime, time);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     drawColor[3] = fade;
 #endif
 
@@ -222,7 +222,7 @@ void CG_DrawOffHandIcon(rectDef_s *rect, float scale, vec_t *color, MaterialHand
     time = (int)floorf(hud->current.value * 1000.0f + 0.5f);
 #endif
     fade = CG_FadeHudMenu( (const dvar_t *)((void *)hud), cg->offhandFadeTime, time);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     drawColor[3] = fade;
 #endif
 
@@ -375,7 +375,7 @@ void CG_DrawOffHandAmmo(rectDef_s *rect, struct Font_s *font, float scale, vec_t
     time = (int)floorf(hud->current.value * 1000.0f + 0.5f);
 #endif
     fade = CG_FadeHudMenu( (const dvar_t *)((void *)hud), cg->offhandFadeTime, time);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     drawColor[3] = fade;
 #endif
 

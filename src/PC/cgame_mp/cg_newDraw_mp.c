@@ -1587,7 +1587,7 @@ static inline __attribute__((always_inline)) float CG_WeaponSelectFadeAlpha(cons
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 static void CG_DrawPlayerWeaponName(const rectDef_t *rect, struct Font_s *font, float scale, vec_t *color, int textStyle)
 {
     vec_t drawColor[4];
@@ -1654,7 +1654,7 @@ static void CG_DrawPlayerWeaponName(const rectDef_t *rect, struct Font_s *font, 
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 static void CG_DrawPlayerWeaponNameBack(const rectDef_t *rect, struct Font_s *font, float scale, vec_t *color, MaterialHandle material)
 {
     vec_t drawColor[4];
