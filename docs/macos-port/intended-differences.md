@@ -194,7 +194,7 @@ The browser uses the Mac perpendicular basis, angle conversion and component sum
 
 ## Browser visibility-plane caches
 
-A plane marked `0xff` still needs testing. The browser now uses the Mac comparison in the frustum, occluder and bounding-box traversal paths and skips a plane accepted at a smaller ancestor level. The previous comparison admitted an outside box at the root and submitted a hedge over the Farmhouse sky in dense fog. Both WebAssembly editions pass the native plane-cache and traversal fixture. In a 240×60 region of that sky opening, the root-mean-square RGB difference from the matching Mac capture fell from 105.53 to 3.78 levels in stock and from 105.66 to 0.023 in CoD2x.
+A plane marked `0xff` still needs testing. The browser now uses the Mac comparison in the frustum, occluder and bounding-box traversal paths and skips a plane accepted at a smaller ancestor level. The previous comparison admitted an outside box at the root and submitted a hedge over the Farmhouse sky in dense fog. Both WebAssembly editions pass the native plane-cache and traversal fixture. In a 240×60 region of that sky opening, the root-mean-square RGB difference from the matching Mac capture fell from 105.66 to 0.023 levels in both editions with glow enabled on both clients.
 
 ## Browser DX9 outdoor height map
 
