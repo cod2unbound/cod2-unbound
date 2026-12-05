@@ -164,7 +164,7 @@ WebGL allocates color targets at their requested dimensions, so each pass sample
 
 ## Browser multiplayer loading stages
 
-The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and eight of eight GPU programs linked, including scene depth.
+The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and nine of nine GPU programs linked, including scene depth and soft particles.
 
 ## Browser host chat recipients and status replies
 
@@ -180,7 +180,11 @@ Fresh browser profiles start windowed at native resolution with manual texture q
 
 ## Browser DX9 float-depth program image
 
-The browser reserves program image 12 for the full-size DX9 float-depth target. The image list uses the expanded table length. A wasm32 allocation check in each edition registered distinct raw and float-depth images under their expected names. The scene depth shader reproduces the retail far clear, interpolated D3D clip-space depth and alpha-tested coverage, including scrolling textures. R32F readbacks passed on Chrome, Edge, Firefox and Safari on the Mac. The scene prepass and particle draws remain tracked in #614.
+The browser reserves program image 12 for the full-size DX9 float-depth target. The image list uses the expanded table length. A wasm32 allocation check in each edition registered distinct raw and float-depth images under their expected names. The scene depth shader reproduces the retail far clear, interpolated D3D clip-space depth and alpha-tested coverage, including scrolling textures. R32F readbacks passed on Chrome, Edge, Firefox and Safari on the Mac. Both browser editions rendered the Farmhouse depth prepass into an 800×600 float target and bound that depth texture for feathered smoke draws. Issue #614 tracks the remaining visual comparison.
+
+## Browser DX9 outdoor height map
+
+The browser uses the Mac map dimensions of 512×512 and encodes the height from a downward collision trace. The wasm32 fixture checks every texel in both editions, including hits at fractions 0, 0.25, 0.5 and 1, which give height bytes 255, 191, 127 and 0. It also checks the matrix that maps world coordinates into the height texture.
 
 ## Browser CoD2x film controls
 
@@ -232,7 +236,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
+      "reviewed": "39b0c10f8051a279c9b64d89724f0dcf52006304",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -338,9 +342,22 @@ the known upstream build failures.
       "sources": ["src/PC/gfx_d3d/rb_imagefilter.c"]
     },
     {
+      "label": "Browser DX9 outdoor height map",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "39b0c10f8051a279c9b64d89724f0dcf52006304",
+      "dependencies": [
+        "src/PC/gfx_d3d/rb_shade.c",
+        "src/PC/universal/com_math.c",
+        "src/headers/common_types.h"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_outdoor.c"
+      ]
+    },
+    {
       "label": "Browser DX9 float-depth program image",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
+      "reviewed": "39b0c10f8051a279c9b64d89724f0dcf52006304",
       "dependencies": [
         "src/PC/gfx_d3d/r_rendertarget.c",
         "src/headers/common_types.h"
