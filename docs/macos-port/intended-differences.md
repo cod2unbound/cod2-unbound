@@ -164,7 +164,7 @@ WebGL allocates color targets at their requested dimensions, so each pass sample
 
 ## Browser multiplayer loading stages
 
-The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and seven of seven GPU programs linked.
+The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and eight of eight GPU programs linked, including scene depth.
 
 ## Browser host chat recipients and status replies
 
@@ -177,6 +177,10 @@ The browser uses the Mac GL half-texel offset for screen sampling and projection
 ## Browser display modes and archived graphics settings
 
 Fresh browser profiles start windowed at native resolution with manual texture quality enabled. Stock and CoD2x saved all five preset-managed settings, four texture settings, resolution and window mode across separate Chrome processes. Both rendered at the selected 1024×768 after restart. A separate dimension-selection test covered all eighteen fixed modes and native device-pixel sizing. In-game soft-particle rendering remains tracked in #614.
+
+## Browser DX9 float-depth program image
+
+The browser reserves program image 12 for the full-size DX9 float-depth target. The image list uses the expanded table length. A wasm32 allocation check in each edition registered distinct raw and float-depth images under their expected names. The scene depth shader reproduces the retail far clear, interpolated D3D clip-space depth and alpha-tested coverage, including scrolling textures. R32F readbacks passed on Chrome, Edge, Firefox and Safari on the Mac. The scene prepass and particle draws remain tracked in #614.
 
 ## Browser CoD2x film controls
 
@@ -228,7 +232,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "28ae450e05ceccb3d6a0f1829aa0c383823b8eaa",
+      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -255,7 +259,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "ef3bcd02a4322d132e443ba5997384a3e00b72fa",
+      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -268,7 +272,7 @@ the known upstream build failures.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "ef3bcd02a4322d132e443ba5997384a3e00b72fa",
+      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -282,7 +286,7 @@ the known upstream build failures.
     {
       "label": "Browser CoD2x film controls",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "28ae450e05ceccb3d6a0f1829aa0c383823b8eaa",
+      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -314,7 +318,7 @@ the known upstream build failures.
     {
       "label": "Browser DX7 light-grid lookup and directional lighting",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "35a80d54d7c1251c55f0531586607dcc42cfa2eb",
+      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/gfx_d3d/r_bsp.c",
@@ -334,9 +338,19 @@ the known upstream build failures.
       "sources": ["src/PC/gfx_d3d/rb_imagefilter.c"]
     },
     {
+      "label": "Browser DX9 float-depth program image",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
+      "dependencies": [
+        "src/PC/gfx_d3d/r_rendertarget.c",
+        "src/headers/common_types.h"
+      ],
+      "sources": ["src/PC/gfx_d3d/r_image.c"]
+    },
+    {
       "label": "Browser post-sun and saved-screen image ownership",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "eb061c3df5c2549d506627fa69f1ffaf8bdd0ca0",
+      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
       "dependencies": [
         "src/PC/gfx_d3d/r_image.c",
         "src/headers/common_types.h"
