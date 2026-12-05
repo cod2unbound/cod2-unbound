@@ -5107,14 +5107,14 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         *(int *)&backEnd.codeConsts[32][3] = bloomDesat;
 
         {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             float glowRadii[2] = { 0.0f, 0.0f };
 #else
             int glowRadii[2] = { 0, 0 };
 #endif
             int p;
             for (p = 0; p < 2; p++) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 float intensity = ((const dvar_t **)imp_r_glowBloomIntensity)[p]->current.value;
                 if (intensity > 0.0f ||
                     (((r_global_permanent_t *)rgp)->world && ((r_global_permanent_t *)rgp)->world->skyImage &&
@@ -5127,7 +5127,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
             }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             backEnd.glowIndexFirst = 0;
             if (glowRadii[1] != 0.0f && (glowRadii[0] == 0.0f || glowRadii[0] > glowRadii[1])) {
                 float radius = glowRadii[0];
@@ -5180,7 +5180,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
             float sh = (float)dxState.renderTargetHeight;
 
             for (pass = 0; pass < glowCount; pass++) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 float skyBleed = ((r_global_permanent_t *)rgp)->world && ((r_global_permanent_t *)rgp)->world->skyImage
                     ? ((const dvar_t **)imp_r_glowSkyBleedIntensity)[glowIndex]->current.value : 0.0f;
                 int bloomIntensity = ((const dvar_t **)imp_r_glowBloomIntensity)[glowIndex]->current.integer;
@@ -5190,7 +5190,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
                 const Material *glowMaterial;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 if (skyBleed != 0.0f)
 #else
                 if (skyBleed > 0.0f)
@@ -5204,7 +5204,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                 backEnd.codeConsts[33][2] = 0.0f;
                 *(int *)&backEnd.codeConsts[33][3] = bloomIntensity;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 backEnd.currentFeedbackImage = backEnd.glowImage[pass];
 #else
                 backEnd.currentFeedbackImage = backEnd.glowImage[glowIndex];
