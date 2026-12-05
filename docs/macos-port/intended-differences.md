@@ -355,7 +355,7 @@ the known upstream build failures.
     {
       "label": "Browser host scripted HUD fields",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f7f81ea48c08f182e381ce41b26df4d94f5b29d9",
+      "reviewed": "074bd2aae6234072e7b6a7c542a6f38093b8fd35",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/script/scr_vm.c",
