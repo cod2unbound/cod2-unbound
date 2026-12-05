@@ -274,6 +274,10 @@ The host uses the native player event numbers for firing, melee, offhand use and
 
 The browser host reads the registered game setting and uses the independent CoD2x random stream for the eight-impact pattern and its fallback. In fresh Farmhouse matches, changing the setting reproduced the corresponding eight native impact locations in each mode. A seven-impact test asset reproduced all seven native locations. Stock and CoD2x each passed 135 deterministic game-code cases covering dispatch, endpoints, damage and stream selection.
 
+## Browser JPEG capture and texture decoding
+
+The browser renderer uses the linked jpeg-6 library's types for encoding and decoding. In both multiplayer editions, the retail screenshot command produced a decodable 800×600 JPEG within a mean RGB difference of 1.62 levels out of 255 of the same-frame TGA. The release codec objects also passed an RGB-to-RGBA round trip, a decoded-size limit and a bounded-output check.
+
 ## Browser player prediction
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates.
@@ -704,9 +708,23 @@ the known upstream build failures.
       ]
     },
     {
+      "label": "Browser JPEG capture and texture decoding",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "255e7b796400488844bb97cd427b68923d997ab0",
+      "dependencies": [
+        "src/win32/win_jpeg.h",
+        "src/PC/jpeg-6/jpeglib.h",
+        "src/PC/gfx_d3d/r_screenshot.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_jpeg.c",
+        "src/win32/win_jpeg.c"
+      ]
+    },
+    {
       "label": "Browser player prediction",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "6bdca89bd4a70b7235e9010271e3c988554eb238",
+      "reviewed": "255e7b796400488844bb97cd427b68923d997ab0",
       "dependencies": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ],
