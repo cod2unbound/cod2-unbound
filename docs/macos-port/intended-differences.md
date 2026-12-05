@@ -144,6 +144,8 @@ Nine callers now include `web/dvar_register.h` on WebAssembly. Their local decla
 
 Five additional files correct a single declaration each. Offhand settings and the retail key editor use the registry's unsigned short flags. Message decoding passes a `char` to `I_CleanChar`. Animation tree loading uses the parser's `Scr_AddSourceBuffer` signature, and the script VM header declares the integer argument to `Scr_InitSystem`. In all four browser projections the compiler accepted each revised declaration alongside the active definition and rejected the previous declaration. The rest of each caller or header matched its base revision.
 
+The wasm32 compiler checked both renderer text export types against the definitions in `r_font.c` and verified pointer slots 71 and 74 used by `GetRefAPI`. It also checked the screen draw callback types against those exports and compiled the screen caller alongside the actual main-thread query definition. In both editions and patch settings the old export header failed both type checks. The old screen caller failed both callback checks and conflicted with the main-thread query definition.
+
 The main-based release check matches both revisions of each caller and checks the shared header against the reviewed revision. Each source review applies only to the named browser files. The catalog below lists the paths and revisions.
 
 ## Browser multiplayer scoreboard
@@ -181,6 +183,21 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser screen text callback types and renderer export slots",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "9453781cf329bb8a9cc79513e3abdf92d7722839",
+      "dependencies": [
+        "src/PC/gfx_d3d/r_font.c",
+        "src/PC/gfx_d3d/r_init.c",
+        "src/PC/win32/win_threads.c",
+        "src/headers/PC/universal/com_math.h"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_scrn_mp.c",
+        "src/headers/PC/universal/com_math.h"
+      ]
+    },
     {
       "label": "Browser font drawing uses the typed command submission call",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",

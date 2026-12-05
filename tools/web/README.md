@@ -105,6 +105,19 @@ emcc -O2 -flto -Isrc/web tests/rendering/browser_model_frame.c src/web/webgl2_co
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
 ```
 
+To check the console's version string and scrollback, run the two production
+screen painters through a wasm32 renderer export table. The test verifies the
+font, text length, position, color and callback count for each painter.
+
+```sh
+mkdir -p build/web/console-check
+emcc -O1 -Isrc -Isrc/headers -Wno-error=int-conversion \
+  -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration \
+  tests/browser/console_exports.c src/PC/client_mp/cl_scrn_mp.c \
+  -sENVIRONMENT=node -o build/web/console-check/calls.js
+node build/web/console-check/calls.js
+```
+
 To check 3D texture uploads without game assets, build the WebGL2 readback
 test with the active Emscripten SDK. Serve the resulting directory over HTTP
 and open `volume.html`. The test reads two slices and a mip level from nine
