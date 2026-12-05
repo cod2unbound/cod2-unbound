@@ -75,6 +75,11 @@ if args.verify_production:
 source_path = 'src/PC/client_mp/cl_main_mp.c'
 source = (subprocess.check_output(['git', 'show', args.lifecycle_baseline + ':' + source_path], cwd=ROOT).decode()
           if args.lifecycle_baseline else (ROOT / source_path).read_text())
+# The native and browser disconnect conditions open the same block in separate branches.
+native = subprocess.run(['unifdef', '-U__EMSCRIPTEN__'], input=source, text=True, capture_output=True)
+if native.returncode not in (0, 1):
+    raise RuntimeError(native.stderr)
+source = native.stdout
 def function(name, text=source):
     match = re.search(r'^[^\n;{}]+\b' + re.escape(name) + r'\([^;{]*?\)\s*\{', text, re.M)
     assert match, name
@@ -106,7 +111,7 @@ if selected('startup-privacy'):
     startup += re.search(r'^void \*__DefaultRuneLocale;', compat, re.M)[0] + '\n'
     native_constructor = compat.replace('init_rune_locale(void)\n#endif', 'init_rune_locale(void)')
     startup += function('___maskrune', compat) + function('init_rune_locale', native_constructor)
-    startup += '#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX\n'
+    startup += split[0].splitlines()[0] + '\n'
     startup += re.search(r'^static const char \*com_cod2xCommandLine;', common, re.M)[0] + '\n'
     startup += re.search(r'^static char com_cod2xCommandLineCopy\[[^\n]+', common, re.M)[0] + '\n'
     startup += function('Com_Cod2xParseCommandLine', common) + '#endif\n'

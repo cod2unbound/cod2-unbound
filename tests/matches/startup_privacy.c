@@ -22,9 +22,16 @@ int main(int argc, char **argv)
 {
     assert(argc == 3);
     int enabled = strcmp(argv[1], "off") != 0;
-    char commandLine[64] = "";
-    if (strcmp(argv[1], "default"))
-        snprintf(commandLine, sizeof(commandLine), "+set cl_matchSummaries %d", enabled);
+    char commandLine[1024] = "";
+    if (strcmp(argv[1], "default")) {
+#if defined(COD2_CODX) && COD2_CODX
+        /* The opt-out must still apply when it is the last of 32 CoD2x commands. */
+        for (int i = 0; i < 31; ++i)
+            strcat(commandLine, "+set qa_padding 0 ");
+#endif
+        size_t used = strlen(commandLine);
+        snprintf(commandLine + used, sizeof(commandLine) - used, "+set cl_matchSummaries %d", enabled);
+    }
     home.current.string = argv[2];
     frameCap.current.integer = 333;
     legacy.cl_running = 1;
