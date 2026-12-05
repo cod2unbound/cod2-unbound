@@ -1258,7 +1258,11 @@ void Com_SetRecommended(qboolean restart)
     extern int atoi(const char *s);
     extern void Cbuf_AddText(const char *text);
     extern void Cbuf_Execute(void);
+#ifdef __EMSCRIPTEN__
+    extern Bool Dvar_AnyLatchedValues(void);
+#else
     extern qboolean Dvar_AnyLatchedValues(void);
+#endif
 
     SysInfo info;
     void *csv = 0;
