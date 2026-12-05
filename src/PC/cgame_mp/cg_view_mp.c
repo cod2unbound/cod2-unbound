@@ -103,8 +103,6 @@ extern DObjAnimMat *DObjGetRotTransArray(const struct DObj_s *obj);
 extern void ConvertQuatToMat(const DObjAnimMat *mat, float axis[3][3]);
 extern void MatrixMultiply43(const float (*in1)[3], const float (*in2)[3], float (*out)[3]);
 extern void AxisToAngles(vec3_t *axis, vec_t *angles);
-#endif
-#if defined(COD2_X64)
 extern qboolean CG_DObjGetWorldTagPos(const centity_t *cent, struct DObj_s *obj, unsigned int tagName, vec_t *pos);
 extern float crandom(void);
 extern void Com_Error(errorParm_t code, const char *fmt, ...);
@@ -575,7 +573,7 @@ static void CG_CalcViewValues(void)
         }
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (ps->eFlags & 0x300) {
         centity_t *cent = &cg_entities[ps->viewlocked_entNum];
         struct DObj_s *obj = Com_GetClientDObj(cent->nextState.number, cent->localClientNum);
