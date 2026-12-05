@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include <assert.h>
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -40,6 +41,38 @@ void Com_Printf(const char *fmt, ...)
     abort();
 }
 
+extern Bool PrimitiveTemplate_ParseVelocity(const PrimitiveTemplate *, const char *);
+extern Bool PrimitiveTemplate_ParseAcceleration(const PrimitiveTemplate *, const char *);
+
+static void checkMotionRange(int acceleration)
+{
+    PrimitiveTemplate prim = {0};
+    prim.mLife.mMin = 1000;
+    prim.mLife.mMax = 2000;
+    const char *range = "4 -8 2 -4 0 6";
+    const float lower[] = {-4, -8, 2};
+    const float upper[] = {4, 0, 6};
+    int first = acceleration ? FXCHAN_VELOCITY2_X : FXCHAN_VELOCITY_X;
+    float duration = acceleration ? 2.0f : 1.0f;
+    float scale = 16.0f * duration;
+    if (acceleration)
+        assert(PrimitiveTemplate_ParseAcceleration(&prim, range));
+    else
+        assert(PrimitiveTemplate_ParseVelocity(&prim, range));
+    assert(prim.mAttributeFlags == (acceleration ? 0x100000 : 0x80000));
+    for (int i = 0; i < 6; ++i) {
+        const FxChannel *channel = &prim.mFxChannels[first + i];
+        const FxCurve *curve = channel->curve;
+        float value = (i < 3 ? lower[i] : upper[i - 3]) * duration / scale;
+        assert(curve && curve->dimensionCount == 1 && curve->keyCount == 2);
+        assert(curve->keys[0] == 0 && curve->keys[2] == 1);
+        assert(curve->keys[1] == (acceleration ? 0 : value) && fabsf(curve->keys[3] - value) < 1e-6f);
+        assert(channel->scaleRange.mMin == (i < 3 ? scale : 1));
+        assert(channel->scaleRange.mMax == channel->scaleRange.mMin);
+        free((void *)curve);
+    }
+}
+
 int main(void)
 {
     PrimitiveTemplate prim = {0};
@@ -68,5 +101,7 @@ int main(void)
     assert(master->keys[1] == .25f && master->keys[3] == .75f);
     assert(prim.mFxChannels[FXCHAN_SIZE].scaleRange.mMin == 128 && prim.mFxChannels[FXCHAN_SIZE].scaleRange.mMax == 128);
     free((void *)master);
-    puts("FX channels: production RGB dimensions, scalar curves and single/range scales pass");
+    checkMotionRange(0);
+    checkMotionRange(1);
+    puts("FX channels: motion ranges, production RGB dimensions, scalar curves and single/range scales pass");
 }
