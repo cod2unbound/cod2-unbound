@@ -618,10 +618,17 @@ void CL_WWWDownload(void)
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';
 
+#ifdef __EMSCRIPTEN__
+        if (!DL_InstallArchive(cls.downloadTempName, toOSPath)) st = DL_STATUS_FAILED;
+    }
+
+    if (st == DL_STATUS_DONE) {
+#else
         if (rename(cls.downloadTempName, toOSPath) != 0) {
             FS_CopyFile(cls.downloadTempName, toOSPath);
             remove(cls.downloadTempName);
         }
+#endif
 
         cls.downloadTempName[0] = '\0';
         cls.downloadName[0] = '\0';

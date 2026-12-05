@@ -13,6 +13,10 @@ typedef enum {
 
 #if COD2_FEATURE_WWW_DOWNLOAD
 
+#ifdef __EMSCRIPTEN__
+int        DL_InstallArchive(const char *source, const char *destination);
+#endif
+
 void       DL_InitDownload(void);
 
 int        DL_BeginDownload(const char *localName, const char *remoteUrl, int checksum);

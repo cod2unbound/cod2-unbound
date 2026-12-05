@@ -117,6 +117,18 @@ emcc -O2 -flto -Isrc/web tests/rendering/browser_filter_targets.c src/web/webgl2
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
 ```
 
+To check multiplayer archive installation, run the Wasm fixture. It exercises
+rename and copy, verifies existing file contents and checks that a failed
+install keeps the staged archive available to the client.
+
+```sh
+mkdir -p build/web/archive-check
+emcc -O2 -Isrc -Isrc/headers -DCOD2_FEATURE_WWW_DOWNLOAD=1 \
+  tests/browser/archive_install.c src/web/web_download.c -Wl,--wrap=rename \
+  -sENVIRONMENT=node -o build/web/archive-check/install.js
+node build/web/archive-check/install.js
+```
+
 To check the console's version string and scrollback, run the two production
 screen painters through a wasm32 renderer export table. The test verifies the
 font, text length, position, color and callback count for each painter.
