@@ -192,6 +192,10 @@ The map stores vertex colors in BGRA order. The Mac GL and browser renderers upl
 
 The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
 
+## Browser memory detection for recommended settings
+
+The browser supplies the device memory estimate in MiB to the retail configuration table. When a worker has no estimate, the size of the currently allocated WebAssembly heap supplies a lower bound. On the test Mac, Chrome and Edge workers returned 16384 MiB. Firefox and Safari workers returned the 64 MiB allocated by the test. All four also handled controlled 256 MiB and 8192 MiB estimates. In the full Chrome game, a retail reset selected the 512 MB row and 44 kHz audio in stock and CoD2x, matching native audio on the same machine.
+
 ## Browser display modes and archived graphics settings
 
 Fresh browser profiles start windowed at native resolution with manual texture quality enabled. Stock and CoD2x saved all five preset-managed settings, four texture settings, resolution and window mode across separate Chrome processes. Both rendered at the selected 1024×768 after restart. A separate dimension-selection test covered all eighteen fixed modes and native device-pixel sizing. In-game soft-particle rendering remains tracked in #614.
@@ -287,6 +291,17 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser memory detection for recommended settings",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "0da00b15ca52fcf29498da1fda1113f1c3376349",
+      "dependencies": [
+        "src/Mac/Main/mac_configure.c",
+        "src/Mac/Main/mac_main.c",
+        "src/PC/qcommon/common.c"
+      ],
+      "sources": ["src/Mac/Tools/MacFeatures.c"]
+    },
     {
       "label": "Browser server brush and entity collision",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
