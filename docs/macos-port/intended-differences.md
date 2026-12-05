@@ -158,6 +158,10 @@ The browser uses the native client-info array, scoreboard column order and width
 
 The browser allocates separate full-size images for the post-sun and saved-screen captures and releases each at renderer shutdown. The previous build shared both with the dynamic shadow image. In a Farmhouse replay, red, green and blue writes to the three textures read back as blue in all three. Both revised editions retained the three colors and restarted from 800×600 to 1024×768 before playing the demo. The renderer fixture checks independence and release counts across two initializations.
 
+## Browser Gaussian and glow filters
+
+WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
+
 ## Browser console viewport height
 
 The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1.
@@ -189,6 +193,16 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser Gaussian and glow pass construction",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "44433eb8286e77e16c2b7fc8213175cdde5e1c8e",
+      "dependencies": [
+        "tests/lp64/renderer/imagefilter.c",
+        "src/PC/gfx_d3d/r_rendertarget.c"
+      ],
+      "sources": ["src/PC/gfx_d3d/rb_imagefilter.c"]
+    },
     {
       "label": "Browser post-sun and saved-screen image ownership",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
