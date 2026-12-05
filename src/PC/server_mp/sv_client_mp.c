@@ -2003,6 +2003,14 @@ void SV_NextDownload_f(client_t *cl)
 void SV_BeginDownload_f(client_t *cl)
 {
     SV_CloseDownload(cl);
+#if COD2_IS_PATCH_13
+    /* A client asks for a file only when it is not fetching one from the web
+       redirect: any earlier web download is over. The original kept the client
+       marked as downloading from the web, and then never answered the request,
+       after a map change in the middle of a web download. */
+    cl->downloadingWWW = 0;
+    cl->clientDownloadingWWW = 0;
+#endif
     I_strncpyz(cl->downloadName, SV_Cmd_Argv(1), sizeof(cl->downloadName));
 }
 
@@ -2134,7 +2142,16 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
     serverId = *(int *)imp_sv_serverId_value;
     SV_ExecDbg("", cl->serverId, serverId, cl->state);
 
+#if COD2_IS_PATCH_13
+    /* A client fetching a file from the web redirect is downloading too: its
+       commands ("wwwdl done", then "donedl") are read even after a map restart,
+       as a server download's are. The original read them only for a server
+       download, so a map restart during a web download left the client waiting
+       for a reply that never came. */
+    if (cl->serverId != serverId && !cl->downloadName[0] && !cl->clientDownloadingWWW) {
+#else
     if (cl->serverId != serverId && !cl->downloadName[0]) {
+#endif
         if ((cl->serverId & 0xf0) == (serverId & 0xf0)) {
             if (cl->state != 3) {
                 return;

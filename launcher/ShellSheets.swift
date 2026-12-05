@@ -9,7 +9,7 @@ struct KeyboardShortcutsSheet: View {
     @Environment(\.palette) private var palette
     /// The board's sixteen, then the rest of the menu bar's shortcuts, in reading order (left column first).
     static let items: [(name: String, keys: [String])] = [
-        ("Launch", ["⌘", "↩"]), ("Open game menu", ["⇧", "⌘", "↩"]),
+        ("Launch", ["⌘", "↩"]), ("Rejoin Last Server", ["⇧", "⌘", "↩"]),
         ("Home", ["⌘", "1"]), ("Servers", ["⌘", "2"]),
         ("Library", ["⌘", "3"]), ("Configs", ["⌘", "4"]),
         ("Settings", ["⌘", ","]), ("Jump to…", ["⌘", "K"]),

@@ -342,6 +342,28 @@ typedef struct VM_LocalVarArchive_s {
 static VM_LocalVarArchive vmLocalVarArchives[VM_LOCAL_ARCHIVE_SLOTS];
 static unsigned int vmLocalVarArchiveNext;
 
+static VM_LocalVarArchive *VM_FindLocalVarArchive(unsigned int localId)
+{
+    for (unsigned int i = 0; i < VM_LOCAL_ARCHIVE_SLOTS; i++) {
+        if (vmLocalVarArchives[i].localId == localId)
+            return &vmLocalVarArchives[i];
+    }
+    return NULL;
+}
+
+static void VM_InvalidateLocalVarArchive(unsigned int localId)
+{
+#if !COD2_X64
+    /* A discarded or trimmed stack will never restore its original locals. */
+    VM_LocalVarArchive *archive = VM_FindLocalVarArchive(localId);
+
+    if (archive)
+        archive->localId = 0;
+#else
+    (void)localId;
+#endif
+}
+
 void Scr_ClearErrorMessage(void);
 void Scr_Settings(int developer, int developer_script, int abort_on_error);
 void Scr_Shutdown(void);
@@ -612,14 +634,7 @@ static VariableStackBuffer *__attribute_regparm__(3)
     scrVmPub.localVars -= localVarCount;
 #else
     {
-        VM_LocalVarArchive *archive = NULL;
-
-        for (i = 0; i < (int)VM_LOCAL_ARCHIVE_SLOTS; i++) {
-            if (vmLocalVarArchives[i].localId == localId) {
-                archive = &vmLocalVarArchives[i];
-                break;
-            }
-        }
+        VM_LocalVarArchive *archive = VM_FindLocalVarArchive(localId);
 
         if (!archive) {
             archive = &vmLocalVarArchives[vmLocalVarArchiveNext++ % VM_LOCAL_ARCHIVE_SLOTS];
@@ -682,6 +697,8 @@ static void __attribute_regparm__(3)
     byte *buf = (byte *)stackValue->buf + size * VM_STACKBUF_VALUE_SIZE;
     unsigned int count = 0;
 
+    VM_InvalidateLocalVarArchive(localId);
+
     while (count != size) {
         VariableUnion u;
         int type;
@@ -742,6 +759,8 @@ static void __attribute_regparm__(3)
     unsigned int size = stackValue->size;
     byte *buf = (byte *)stackValue->buf + size * VM_STACKBUF_VALUE_SIZE;
     unsigned int count = 0;
+
+    VM_InvalidateLocalVarArchive(localId);
 
     while (count != size) {
         VariableUnion u;
@@ -1056,6 +1075,11 @@ void Scr_Init(void)
 
     SL_Init();
     Var_Init();
+#if !COD2_X64
+    /* Var_Init resets the ID allocator, including after an aborted script VM. */
+    memset(vmLocalVarArchives, 0, sizeof(vmLocalVarArchives));
+    vmLocalVarArchiveNext = 0;
+#endif
 
     scrVmPub.maxstack = &scrVmPub.stack[2047];
     scrVmPub.top = scrVmPub.stack;
@@ -9349,24 +9373,17 @@ static unsigned int VM_RestoreLocalVarsFromSibling(unsigned int localId)
 
 static unsigned int VM_RestoreArchivedLocalVars(VariableStackBuffer *stackValue)
 {
-    unsigned int i;
+    VM_LocalVarArchive *archive = VM_FindLocalVarArchive(stackValue->localId);
+    if (archive) {
+        unsigned int count = archive->count;
 
-    for (i = 0; i < VM_LOCAL_ARCHIVE_SLOTS; i++) {
-        VM_LocalVarArchive *archive = &vmLocalVarArchives[i];
-
-        if (archive->localId == stackValue->localId) {
-            unsigned int count = archive->count;
-            unsigned int varIndex;
-
-            for (varIndex = 0; varIndex < count; varIndex++) {
-                ++scrVmPub.localVars;
-                *scrVmPub.localVars = archive->vars[varIndex];
-            }
-
-            archive->localId = 0;
-            archive->count = 0;
-            return count;
+        for (unsigned int i = 0; i < count; i++) {
+            ++scrVmPub.localVars;
+            *scrVmPub.localVars = archive->vars[i];
         }
+
+        archive->localId = 0;
+        return count;
     }
 
     return VM_RestoreLocalVarsFromSibling(stackValue->localId);

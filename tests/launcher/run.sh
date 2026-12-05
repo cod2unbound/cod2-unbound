@@ -9,6 +9,7 @@ mkdir -p "$out"
 
 python3 "$root/tests/launcher/network.py"
 sh "$root/tests/launcher/server_refresh.sh"
+sh "$root/tests/launcher/launch_setup.sh"
 sh "$root/tests/launcher/artwork.sh"
 COD2_MATCH_TEST_OUTPUT="${COD2_MATCH_TEST_OUTPUT:-$out/matches.noindex}" sh "$root/tests/launcher/match_summaries.sh"
 sh "$root/tests/launcher/config_document.sh"

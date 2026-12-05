@@ -194,7 +194,7 @@ private struct FavoriteRow: View {
         .accessibilityLabel("Favorite server \(name)" + (count.map { _ in ", \(server.playerCount) of \(server.maxPlayers) players" } ?? ""))
         .accessibilityHint("Shows it in Servers")
         .contextMenu {
-            Button("Launch") { model.connect(server) }.disabled(!model.canNavigate)
+            ServerJoinCommands(model: model, server: server, source: .favorite)
             Button("Show in Servers") { model.showServer(server.address) }.disabled(!model.canNavigate)
             Divider()
             Button("Copy Address") { model.copyServer(server) }

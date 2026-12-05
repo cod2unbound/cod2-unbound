@@ -88,9 +88,12 @@ Gatekeeper does not block it.
 ## First run and playing
 
 Open **CoD2 Unbound.app** to use Home, Servers, Library and Configs (⌘1–⌘4).
-Setup walks through your game data, CD key, shaders, name and display mode,
-asks whether to send crash reports, then shows a Ready summary. It finds a
-game folder, lets you choose or drop one, or downloads your copy from Steam
+Setup walks through your game data, CD key, shaders, config, name and display
+mode, then shows a Ready summary. It also asks about crash reports and usage
+data when those options are available. Under
+**Make it yours**, start with the game’s defaults or review a `.cfg` file or
+player profile. The changes you accept go into Main when you finish setup.
+Setup finds a game folder, lets you choose or drop one, or downloads your copy from Steam
 with a QR code you scan in the Steam app. A CD key can be skipped; servers
 need one. A verified key is stored in
 `~/.cod2/preferences`. Never share that file or your key.
@@ -100,8 +103,8 @@ can choose a Steam Mac copy or continue with approximate shaders. Configs,
 logs, demos, screenshots and the shader cache live in
 `~/Library/Application Support/CoD2 Unbound`.
 
-**Launch** (⌘↩) rejoins the last server, or the selected server when Servers
-is showing one. **Open Game Menu** (⇧⌘↩) opens the multiplayer menu. Servers
+**Launch** (⌘↩) opens the game at its multiplayer menu. Choose **Join** beside
+a server or use **Rejoin Last Server** (⇧⌘↩) from the File menu or Dock. Servers
 has All, Favorites and Recent views, saved filters, and **Connect to Address…**
 (⌘L). A server using the other game version asks to switch for that match;
 your default version stays in Settings. While playing, the launcher keeps its
@@ -309,8 +312,11 @@ all of it before you post.
 - Whether macOS Game Mode turns on for the game has not been confirmed, and
   restoring the display after it sleeps in exclusive full screen has not been
   retested.
-- Some rendering and mod edge cases remain. A server restart during an HTTP
-  download can stall it; reconnecting recovered in the tested case.
+- Some rendering and mod edge cases remain. A map change or map restart during
+  an HTTP download can leave the download waiting on a server that does not run
+  this project's dedicated server, and a `fast_restart` during a download from
+  the game server itself (no web redirect) can do so on any server;
+  reconnecting recovers.
 - This engine inherits security-sensitive networking, file parsing and memory
   behavior from an old reconstruction. It is not hardened. Use trusted content
   and servers; see [SECURITY.md](SECURITY.md).

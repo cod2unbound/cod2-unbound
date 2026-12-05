@@ -104,17 +104,9 @@ enum PlayerNameRules {
     }
 
     // MARK: Launch and its failures
-    /// File › Launch (⌘↩): the selection shown in Servers, otherwise the last server.
-    func launchFromMenu() {
-        jumpPresented = false
-        if page == .servers, let selected { connect(selected); return }
-        launch()
-    }
-    /// The menu item's name for what ⌘↩ does now.
-    var launchMenuTitle: String { "Launch" }
     /// A launch that failed before the game started: the sheet says why and offers the fix.
-    func launchFailed(_ error: Error, demo: URL? = nil) {
-        failedDemo = demo
+    func launchFailed(_ error: Error, demo: URL? = nil, atMenu: Bool = false) {
+        failedDemo = demo; failedMenuLaunch = atMenu
         let problem: LaunchProblem
         if !dataPath.isEmpty, LauncherFindData(dataPath) == nil { problem = .dataMissing(dataPath) }
         else if !FileManager.default.isExecutableFile(atPath: chosenEngine.executable(in: gameBundle).path) { problem = .helperMissing }
@@ -126,17 +118,17 @@ enum PlayerNameRules {
     }
     /// The Game Couldn't Start sheet's default action.
     func fixLaunchProblem() {
-        let problem = launchProblem, demo = failedDemo
-        dismissSheet(); launchProblem = nil; failedDemo = nil
+        let problem = launchProblem, demo = failedDemo, atMenu = failedMenuLaunch
+        dismissSheet(); launchProblem = nil; failedDemo = nil; failedMenuLaunch = false
         switch problem {
-        case .dataMissing: chooseGameFolderAndLaunch()
+        case .dataMissing: chooseGameFolderAndLaunch(atMenu: atMenu)
         case .helperMissing: NSWorkspace.shared.open(AppUpdate.releases)
         // Try Again repeats what failed: the recording, when one was starting, not the game's menu.
-        case .other, nil: play(demo: demo)
+        case .other, nil: play(demo: demo, atMenu: atMenu)
         }
     }
     /// Choose Folder… from the sheet: a valid folder is remembered and the game starts; a wrong one says what's missing.
-    func chooseGameFolderAndLaunch() {
+    func chooseGameFolderAndLaunch(atMenu: Bool = false) {
         guard let window = launcherWindow ?? NSApp.keyWindow else { return }
         let panel = makeSetupPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.treatsFilePackagesAsDirectories = true
@@ -156,7 +148,7 @@ enum PlayerNameRules {
             self.dataPath = valid; self.confirmedDataPath = valid
             do { try self.rememberData() } catch { self.notice = error.localizedDescription; return }
             self.loadArtwork()
-            self.play()
+            self.play(atMenu: atMenu)
         }
         // The sheet is closing; wait for it before attaching the panel.
         Task { try? await Task.sleep(for: .milliseconds(350)); panel.beginSheetModal(for: window, completionHandler: present) }
@@ -250,12 +242,12 @@ enum PlayerNameRules {
         if !recent.isEmpty {
             menu.addItem(NSMenuItem.sectionHeader(title: "Recent servers"))
             for server in recent {
-                menu.addItem(target.item(QuakeColors.plain(server.name), enabled: canNavigate) { [weak self] in self?.connect(server) })
+                menu.addItem(target.item(QuakeColors.plain(server.name), enabled: canNavigate) { [weak self] in self?.connect(server, source: .list) })
             }
             menu.addItem(.separator())
         }
-        menu.addItem(target.item("Launch on Last Server", enabled: canNavigate && lastServer != nil) { [weak self] in self?.launch() })
-        menu.addItem(target.item("Open Game Menu", enabled: canNavigate) { [weak self] in self?.openGameMenu() })
+        menu.addItem(target.item("Launch", enabled: canNavigate) { [weak self] in self?.launch() })
+        menu.addItem(target.item("Rejoin Last Server", enabled: canRejoinLastServer) { [weak self] in self?.rejoinLastServer() })
         menu.addItem(target.item("Connect to Address…", enabled: !onboard) { [weak self] in self?.showMainWindow(); self?.connectToAddress() })
         return menu
     }
