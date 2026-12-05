@@ -810,7 +810,7 @@ void CG_Player(centity_t *cent)
 #endif
     CG_AddCEntityToScene((const GfxEntity *)body, obj, cent);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (es->eFlags & 0x20000)
 #else
     if (es->eFlags & 0x2)
