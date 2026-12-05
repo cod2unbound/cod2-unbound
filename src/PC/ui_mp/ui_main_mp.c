@@ -4879,7 +4879,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
         UI_DrawText(UI_SafeTranslateString(xferText), 64, font, 24.0f, yXfer, 0, 0, scale, ltGrey, 3);
 
         if (downloadSize > 0)
+#if defined(__EMSCRIPTEN__)
+            text = va("%s (%lld%%)", downloadName, (long long)downloadCount * 100 / downloadSize);
+#else
             text = va("%s (%d%%)", downloadName, downloadCount * 100 / downloadSize);
+#endif
         else
             text = downloadName;
 
