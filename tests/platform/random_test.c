@@ -36,6 +36,18 @@ static void CheckCrt(void)
         Com_CrtSrand(crtVectors[i].seed);
         for (int j = 0; j < 16; ++j) assert(crandom() == crtVectors[i].draws[j] / 16384.0f - 1.0f);
     }
+#if defined(__EMSCRIPTEN__)
+    for (unsigned int i = 0; i < sizeof(crtVectors)/sizeof(crtVectors[0]); ++i) {
+        unsigned int seed = crtVectors[i].seed;
+        srand(seed);
+        int expectedLibcDraw = rand();
+        srand(seed + 1u);
+        Com_CrtSrand(seed + 1u);
+        Com_WebSeedRandom(seed);
+        assert(rand() == expectedLibcDraw);
+        assert(Com_CrtRand() == crtVectors[i].draws[0]);
+    }
+#endif
     Com_CrtSrand(1);
     Rand_Init(17);
     (void)irand(0, 1000);

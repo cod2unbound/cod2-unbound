@@ -304,6 +304,18 @@ the known upstream build failures.
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
     {
+      "label": "Browser executable and library random seed initialization",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "7ed48db87227cc0c0f35705a64878a14014abcb8",
+      "dependencies": [
+        "src/PC/universal/com_math.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/server_mp/sv_init_mp.c",
+        "src/PC/game_mp/g_main_mp.c"
+      ],
+      "sources": ["src/headers/com_random.h", "src/PC/universal/com_random.c"]
+    },
+    {
       "label": "Browser confirmation of recommended settings changes",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
       "reviewed": "40ac67b271270ca6fd2afa0b1a457c01680ce8bd",
