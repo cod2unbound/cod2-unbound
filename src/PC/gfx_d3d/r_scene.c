@@ -747,7 +747,7 @@ extern void R_AddCmdApplyEarlyPostEffects(void);
 extern void R_AddCmdApplyLatePostEffects(float blurRadius);
 extern int R_GetPointLightPartitions(const GfxDrawSurf *drawSurfs, int drawSurfCount, PointLightPartition *partitions, int maxPartitions);
 extern void R_AddCmdLightProperties(int lightIndex, const GfxLight *light);
-#if COD2_X64
+#if COD2_X64 || defined(__EMSCRIPTEN__)
 extern void R_AddCmdDrawFullScreenColoredQuad(float s0, float t0, float s1, float t1, const vec_t *color, MaterialHandle material);
 #else
 extern void R_AddCmdDrawFullScreenColoredQuad(float x, float y, float w, float h, const void *material, const float *color);
@@ -1107,7 +1107,7 @@ void R_RenderScene(const refdef_t *refdef)
                     GfxDrawSurf *pDrawSurfs = &scene.drawSurfs[part->firstDrawSurf];
                     int pDrawSurfCount = part->drawSurfCount;
                     void *world = rgp_p->world;
-#if COD2_X64
+#if COD2_X64 || defined(__EMSCRIPTEN__)
                     R_AddCmdDrawFullScreenColoredQuad(0, 0, 1.0f, 1.0f, (const vec_t *)imp_colorWhite, rgp_p->clearAlphaStencilMaterial);
 #else
                     R_AddCmdDrawFullScreenColoredQuad(0, 0, 1.0f, 1.0f, ((r_global_permanent_t *)rgp_p)->clearAlphaStencilMaterial, (const float *)imp_colorWhite);
