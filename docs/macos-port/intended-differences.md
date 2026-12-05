@@ -192,6 +192,10 @@ The browser reserves program image 12 for the full-size DX9 float-depth target. 
 
 The browser uses the Mac perpendicular basis, angle conversion and component summation in `RotatePointAroundVector`. The previous basis reversed the direction of rotation. Of 240 rotated points, 134 differed from the Mac by more than 0.000003 units in each browser edition. The corrected stock and CoD2x results each matched within 0.000001 units. In the Farmhouse grenade-smoke replay the previously mirrored cylinder positions matched the Mac within 0.001 units across all fully captured samples.
 
+## Browser visibility-plane caches
+
+A plane marked `0xff` still needs testing. The browser now uses the Mac comparison in the frustum, occluder and bounding-box traversal paths and skips a plane accepted at a smaller ancestor level. The previous comparison admitted an outside box at the root and submitted a hedge over the Farmhouse sky in dense fog. Both WebAssembly editions pass the native plane-cache and traversal fixture. In a 240×60 region of that sky opening, the root-mean-square RGB difference from the matching Mac capture fell from 105.53 to 3.78 levels in stock and from 105.66 to 0.023 in CoD2x.
+
 ## Browser DX9 outdoor height map
 
 The browser uses the Mac map dimensions of 512×512 and encodes the height from a downward collision trace. The wasm32 fixture checks every texel in both editions, including hits at fractions 0, 0.25, 0.5 and 1, which give height bytes 255, 191, 127 and 0. It also checks the matrix that maps world coordinates into the height texture.
@@ -391,6 +395,18 @@ the known upstream build failures.
       ],
       "sources": [
         "src/PC/universal/com_math.c"
+      ]
+    },
+    {
+      "label": "Browser visibility-plane caches",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "a21553af24dd6121d9e58e5ec2b41e539c838404",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/gfx_d3d/r_scene.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_dpvs.c"
       ]
     },
     {
