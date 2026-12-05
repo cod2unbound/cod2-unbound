@@ -1,0 +1,96 @@
+/* Run on a 16x16 WebGL 2 canvas. Exercise both canvas and MSAA rendering. */
+#include <GLES3/gl3.h>
+#include <emscripten/html5.h>
+#include <assert.h>
+#include <stdio.h>
+#include "webgl2_compat.h"
+
+extern void webgl2_set_samples(int requested, int width, int height);
+
+static int binding(GLenum name)
+{
+    GLint value;
+    glGetIntegerv(name, &value);
+    return value;
+}
+
+static void check_pixel(unsigned red, unsigned green, unsigned blue)
+{
+    GLubyte pixel[4];
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    assert(pixel[0] == red && pixel[1] == green && pixel[2] == blue);
+}
+
+static void check_filters(int requested)
+{
+    GLuint texture[4], read;
+    webgl2_set_samples(requested, 16, 16);
+    GLint scene = binding(GL_DRAW_FRAMEBUFFER_BINDING);
+    GLint samples = binding(GL_SAMPLES);
+    assert(requested == 1 ? samples == 0 : samples > 1);
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glGenTextures(4, texture);
+    for (int i = 0; i < 4; ++i) {
+        glBindTexture(GL_TEXTURE_2D, texture[i]);
+        if (i < 3)
+            glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 16, 16);
+    }
+    glGenFramebuffers(1, &read);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture[2], 0);
+    assert(glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+
+    /* An image without level storage must leave both original bindings intact. */
+    assert(!webgl2_set_filter_texture(texture[3]));
+    assert(binding(GL_READ_FRAMEBUFFER_BINDING) == (GLint)read);
+    assert(binding(GL_DRAW_FRAMEBUFFER_BINDING) == scene);
+    assert(webgl2_set_filter_texture(texture[0]));
+    glClearColor(1, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    assert(!webgl2_set_filter_texture(texture[3]));
+    check_pixel(255, 0, 0);
+    assert(webgl2_set_filter_texture(texture[1]));
+    glClearColor(0, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    assert(webgl2_set_filter_texture(texture[0]));
+    check_pixel(255, 0, 0);
+    assert(webgl2_set_filter_texture(texture[1]));
+    check_pixel(0, 255, 0);
+    assert(webgl2_set_filter_texture(0));
+    assert(binding(GL_READ_FRAMEBUFFER_BINDING) == (GLint)read);
+    assert(binding(GL_DRAW_FRAMEBUFFER_BINDING) == scene);
+
+    /* A scene copy reads the game's backbuffer even with a separate read
+     * binding. It must ignore and then restore the caller's scissor. */
+    glScissor(0, 0, 1, 1);
+    glEnable(GL_SCISSOR_TEST);
+    assert(webgl2_copy_backbuffer(texture[2], 0, 16, 16, 16, 16, 1));
+    assert(glIsEnabled(GL_SCISSOR_TEST));
+    assert(binding(GL_READ_FRAMEBUFFER_BINDING) == (GLint)read);
+    assert(binding(GL_DRAW_FRAMEBUFFER_BINDING) == scene);
+    check_pixel(0, 0, 255);
+    assert(glGetError() == GL_NO_ERROR);
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, scene);
+    glDeleteFramebuffers(1, &read);
+    glDeleteTextures(4, texture);
+    printf("filter targets and scene copy passed with %d samples\n", samples);
+}
+
+int main(void)
+{
+    assert(emscripten_set_canvas_element_size("#canvas", 16, 16) == EMSCRIPTEN_RESULT_SUCCESS);
+    EmscriptenWebGLContextAttributes attrs;
+    emscripten_webgl_init_context_attributes(&attrs);
+    attrs.majorVersion = 2;
+    attrs.alpha = 0;
+    attrs.antialias = 0;
+    EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
+    assert(ctx > 0 && emscripten_webgl_make_context_current(ctx) == EMSCRIPTEN_RESULT_SUCCESS);
+    check_filters(1);
+    check_filters(4);
+    webgl2_set_samples(1, 16, 16);
+    return 0;
+}

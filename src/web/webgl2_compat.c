@@ -629,9 +629,52 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 static GLuint multisample_target, multisample_color, multisample_depth;
 static int multisample_width, multisample_height;
 static GLuint scene_copy_framebuffer;
+static GLuint filter_framebuffer;
+static GLint filter_previous_read, filter_previous_draw;
+static GLuint filter_texture;
+
+/* Image-filter passes draw full-screen color with depth and stencil disabled. */
+int webgl2_set_filter_texture(unsigned texture)
+{
+    if (!texture) {
+        if (filter_texture) {
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, filter_framebuffer);
+            glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, filter_previous_read);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, filter_previous_draw);
+            filter_texture = 0;
+        }
+        return 1;
+    }
+
+    if (!filter_framebuffer) glGenFramebuffers(1, &filter_framebuffer);
+    if (!filter_framebuffer) return 0;
+    if (!filter_texture) {
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &filter_previous_read);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &filter_previous_draw);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, filter_framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, filter_texture, 0);
+        if (!filter_texture) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, filter_previous_read);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, filter_previous_draw);
+        }
+        return 0;
+    }
+    filter_texture = texture;
+    return 1;
+}
+
 
 void webgl2_set_samples(int requested, int width, int height)
 {
+    webgl2_set_filter_texture(0);
+    if (filter_framebuffer) {
+        glDeleteFramebuffers(1, &filter_framebuffer);
+        filter_framebuffer = 0;
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (scene_copy_framebuffer) {
         glDeleteFramebuffers(1, &scene_copy_framebuffer);

@@ -105,6 +105,18 @@ emcc -O2 -flto -Isrc/web tests/rendering/browser_model_frame.c src/web/webgl2_co
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
 ```
 
+To check the image-filter targets, build the readback fixture and open the
+generated page over HTTP. It writes distinct colors to two textures, switches
+back to the scene and checks a backbuffer copy with a separate read binding
+and scissor enabled. It repeats with four requested MSAA samples and reports
+the effective sample count.
+
+```sh
+mkdir -p build/web/filter-check
+emcc -O2 -flto -Isrc/web tests/rendering/browser_filter_targets.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
+```
+
 To check the console's version string and scrollback, run the two production
 screen painters through a wasm32 renderer export table. The test verifies the
 font, text length, position, color and callback count for each painter.

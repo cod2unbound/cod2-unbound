@@ -1323,6 +1323,10 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     int samplerIndex;
 #if defined(COD2_X64)
     GfxRenderTargetId oldTargetId = dxState.renderTargetId;
+#elif defined(__EMSCRIPTEN__)
+    int filterTarget = newTargetId >= R_RENDERTARGET_BLURRED_SCREEN && newTargetId <= R_RENDERTARGET_PINGPONG_1;
+    int wasFilterTarget = dxState.renderTargetId >= R_RENDERTARGET_BLURRED_SCREEN &&
+                          dxState.renderTargetId <= R_RENDERTARGET_PINGPONG_1;
 #endif
 
     if (dxState.renderTargetId == newTargetId) {
@@ -1331,6 +1335,20 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
 
 #if defined(COD2_X64)
     R_LOG("\n========== RB_SetRenderTarget( %i ) ==========\n\n", newTargetId);
+#endif
+
+#ifdef __EMSCRIPTEN__
+    if (filterTarget || wasFilterTarget) {
+        extern int CDirect3DSurface_GetGLBlitInfo(const void *, unsigned *, unsigned *, unsigned *);
+        extern void R_Error(errorParm_t level, const char *format, ...);
+        unsigned texture = 0;
+        dx = (DxGlobals *)imp_dx;
+        if ((filterTarget && !CDirect3DSurface_GetGLBlitInfo(dx->renderTargets[newTargetId].colorSurface, &texture, NULL, NULL)) ||
+            !webgl2_set_filter_texture(texture)) {
+            R_Error(ERR_DROP, "Could not bind WebGL image filter target %d", newTargetId);
+            return;
+        }
+    }
 #endif
 
     g_InhibitCopy = (newTargetId == R_RENDERTARGET_SHADOWCOOKIE && dxState.renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS);
@@ -1350,8 +1368,8 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     RB_SetRenderTargetSurfaceDx7(renderTarget->colorSurface);
     dxState.renderTargetSurface = renderTarget->colorSurface;
 
-#if !COD2_WIN32_D3D9
-    /* The OpenGL layer keeps these targets in the frame buffer's attachments. */
+#if !COD2_WIN32_D3D9 && !defined(__EMSCRIPTEN__)
+    /* The desktop OpenGL layer keeps these targets in the frame buffer's attachments. */
     switch (newTargetId) {
     case R_RENDERTARGET_FRAME_BUFFER:
         glDrawBuffer(0x405);
@@ -1388,6 +1406,10 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     dxState.viewport.Height = renderTarget->height;
     dxState.viewport.MinZ = 0.0f;
     dxState.viewport.MaxZ = 1.0f;
+#ifdef __EMSCRIPTEN__
+    if (filterTarget || wasFilterTarget)
+        RB_SetViewportDx7(&dxState.viewport);
+#endif
 
     if (dxState.depthStencilSurface != renderTarget->depthStencilSurface
 #if defined(COD2_X64)
