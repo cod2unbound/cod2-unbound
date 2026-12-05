@@ -5874,7 +5874,10 @@ static void UI_BuildServerDisplayList(qboolean force)
 
         LAN_GetServerInfo((ui_netSource)->current.integer, i, info_buf, 0x400);
         clients = atoi(Info_ValueForKey(info_buf, "clients"));
-        sharedUiInfo.serverStatus.numPlayersOnServers += clients;
+        /* Favorites can retain their previous population while awaiting a
+         * reply. Count it once, when this refresh gets a measured ping. */
+        if (ping > 0)
+            sharedUiInfo.serverStatus.numPlayersOnServers += clients;
 
         if (I_strnicmp(Info_ValueForKey(info_buf, "addr"), "000.000.000.000", 15) == 0)
             goto reject;
