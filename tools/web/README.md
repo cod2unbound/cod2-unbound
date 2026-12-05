@@ -271,8 +271,9 @@ the renderer completed the requested captures. Compare those frames with
 their matching native references before drawing a visual parity conclusion.
 
 Start Chrome with remote debugging on loopback using a dedicated test profile.
-The capture tool opens a fresh tab and converts each named 1920 × 1080 TGA
-written by the renderer into a PNG. Each PNG has a matching `.settings.json`
+The capture tool opens a fresh tab and converts each named engine TGA into a PNG.
+Use `--resolution WIDTHxHEIGHT` to match the native reference. The default is
+1920x1080. The runner checks each image against the requested dimensions. Each PNG has a matching `.settings.json`
 with the graphics dvar values queried just before that frame. Compare these
 values with the native console capture after profile autoconfiguration.
 The runner checks the active renderer and waits

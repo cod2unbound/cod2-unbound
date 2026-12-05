@@ -7,12 +7,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 // Read the frame captured by the engine before presentation. The page canvas
 // can already display a later frame when a worker's console message arrives.
-function readReplayFrame(name) {
+function readReplayFrame(name, expectedWidth, expectedHeight) {
   const bytes = Module.FS.readFile("/replayhome/main/screenshots/" + name + ".tga");
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = header.getUint16(12, true);
   const height = header.getUint16(14, true);
-  if (width !== 1920 || height !== 1080 || bytes[0] !== 0 || bytes[1] !== 0 ||
+  if (width !== expectedWidth || height !== expectedHeight || bytes[0] !== 0 || bytes[1] !== 0 ||
       bytes[2] !== 2 || bytes[16] !== 24 || bytes[17] !== 32 ||
       bytes.length !== 18 + width * height * 3)
     throw Error("Unexpected engine screenshot format for " + name);
@@ -39,6 +39,7 @@ const { values } = parseArgs({
     demo: { type: "string" },
     config: { type: "string" },
     renderer: { type: "string" },
+    resolution: { type: "string", default: "1920x1080" },
     output: { type: "string" },
     preferences: { type: "string" },
     timeout: { type: "string", default: "600" },
@@ -68,6 +69,11 @@ if (
 )
   throw Error("The local replay site must be on loopback");
 if (!["dx7", "dx9"].includes(values.renderer)) throw Error("Select dx7 or dx9");
+const mode = /^([1-9]\d{0,4})x([1-9]\d{0,4})$/.exec(values.resolution);
+if (!mode || Number(mode[1]) > 65535 || Number(mode[2]) > 65535)
+  throw Error("Expected a resolution in WIDTHxHEIGHT format within the TGA dimension range");
+const width = Number(mode[1]);
+const height = Number(mode[2]);
 const debug = new URL("http://127.0.0.1");
 debug.port = values.port;
 const [demo, config] = await Promise.all([
@@ -187,8 +193,8 @@ try {
   await call("Page.bringToFront");
   await call("Emulation.setFocusEmulationEnabled", { enabled: true });
   await call("Emulation.setDeviceMetricsOverride", {
-    width: 1920,
-    height: 1080,
+    width,
+    height,
     deviceScaleFactor: 1,
     mobile: false,
   });
@@ -209,7 +215,7 @@ try {
           if(home<0) throw Error('Replay requires a game home directory');
           replayArgs[home+1]='/replayhome';
           window.replayStarted = true;
-          return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode','1920x1080','+set','r_picmip_manual','1',
+          return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode',${JSON.stringify(values.resolution)},'+set','r_picmip_manual','1',
             '+set','r_picmip','0','+set','r_picmip_bump','0','+set','r_picmip_spec','0',
             '+set','r_gamma','1','+exec','compare.cfg']);
         };
@@ -229,7 +235,7 @@ try {
       if (missing.length) throw Error("Missing graphics settings for " + shot + ": " + missing.join(", "));
       if (captured.get("r_rendererInUse") !== values.renderer)
         throw Error("Unexpected active renderer at " + shot);
-      const data = await evaluate("(" + readReplayFrame.toString() + ")(" + JSON.stringify(shot) + ")");
+      const data = await evaluate("(" + readReplayFrame.toString() + ")(" + [JSON.stringify(shot), width, height].join(",") + ")");
       if (!data?.startsWith("data:image/png;base64,"))
         throw Error("Missing frame " + shot);
       await fs.writeFile(join(values.output, shot + ".png"), Buffer.from(data.split(",")[1], "base64"));
@@ -243,7 +249,7 @@ try {
   console.log(
     values.renderer,
     demoName,
-    shots.length + " frames captured at 1920×1080 · " + timedemoSummary,
+    shots.length + " frames captured at " + values.resolution + " · " + timedemoSummary,
   );
 } finally {
   ws.close();
