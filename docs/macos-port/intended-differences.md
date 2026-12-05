@@ -230,6 +230,10 @@ Weapon changes use the native selection and completion rules, including the mant
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates.
 
+## Browser voice settings
+
+Stock registers its four archived mixer settings when sound starts. With a fresh Chrome profile, clicking the retail Record Level slider selected 0, 65535 and an intermediate value of 32638.3. The same profile restored the intermediate value after restarting the browser client. CoD2x follows its native early return before registration. Browser microphone capture and playback remain open in issue 272.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -247,6 +251,18 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser voice settings",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "383723a4cf8606eb320d46626eb5a628121aa719",
+      "dependencies": [
+        "src/PC/snd.c",
+        "src/web/dvar_register.h"
+      ],
+      "sources": [
+        "src/PC/win32/win_voice.c"
+      ]
+    },
     {
       "label": "Browser scripted HUD drawing",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
