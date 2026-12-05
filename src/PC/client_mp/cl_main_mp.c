@@ -14,6 +14,7 @@
 #include "common_types.h"
 #ifdef __EMSCRIPTEN__
 #include "web/dvar_register.h"
+extern const dvar_t *Dvar_FindVar(const char *name);
 #endif
 #if COD2_APPLE_SDK
 #include "PC/universal/windows_number.h"
@@ -37,11 +38,14 @@ extern char fs_gamedir[256];
 extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
 extern qboolean FS_WriteFile(const char *qpath, const void *buffer, int size);
 static const dvar_t *cod2x_demoName, *cod2x_demoURL, *cod2x_demoTimeout;
-static int cod2x_stoppingRecord, cod2x_demoPlayback, cod2x_savedDeveloper;
+static int cod2x_stoppingRecord;
 static int cod2x_quitAfterUpload, cod2x_checkUploads, cod2x_demoClientState = -1;
 static void Cod2x_DemoClientFrame(void);
-static void Cod2x_DemoPlayback(int playing);
 static void Cod2x_DemoClientDisconnect(void);
+#endif
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+static int cod2x_demoPlayback, cod2x_savedDeveloper;
+static void Cod2x_DemoPlayback(int playing);
 #endif
 extern LegacyHacks *legacyHacks;
 extern int com_frameTime;
@@ -555,7 +559,7 @@ void CL_ShutdownDemo(void)
 {
     clientConnection_t *conn;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoPlayback(0);
 #endif
     if (!clientConnections[0].demofile)
@@ -3073,6 +3077,8 @@ void CL_Disconnect(void)
 
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoClientDisconnect();
+#elif defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
+    Cod2x_DemoPlayback(0);
 #endif
     if (!legacy->cl_running)
         return;
@@ -3407,7 +3413,7 @@ void CL_PlayDemo_f(void)
 
     conn->state = CA_CONNECTED;
     conn->demoplaying = 1;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoPlayback(1);
 #endif
     conn->isTimeDemo = I_stricmp(Cmd_Argv(0), (const char *)"timedemo") == 0;
@@ -3753,7 +3759,7 @@ void CL_InitDownloads(void)
     CL_NextDownload();
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
 static void Cod2x_DemoPlayback(int playing)
 {
     /* CoD2x enables cheats and developer 2 when playback starts and puts back
@@ -3774,6 +3780,9 @@ static void Cod2x_DemoPlayback(int playing)
     cod2x_demoPlayback = playing;
 }
 
+#endif
+
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 static void Cod2x_DemoClearAutoDvars(void)
 {
     if (cod2x_demoName) {
