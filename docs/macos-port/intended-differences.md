@@ -176,6 +176,10 @@ The browser forwards each nonempty engine loading string to the page on the main
 
 Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1. The same game command source queues a fast restart for restart votes and clears voting flags across all configured slots. In two consecutive votes with slot 1 vacant, both higher-numbered clients could vote once each in stock and CoD2x.
 
+## Browser arena game modes
+
+The browser reads the retail arena field `gametype` used by the native port. In the retail Create Server menu, both browser editions showed a Deathmatch-only test map when Deathmatch was selected and hid it for the other four modes. Sixteen map filtering cases per edition covered retained selections, fallback to the first visible map and an empty list.
+
 ## Browser CoD2x map-change callbacks
 
 The browser CoD2x server uses the same map-change callback declarations as native CoD2x. In keyless local matches, the two hosts agreed on the source, flags, player count, veto or allow result and number of game initializations for fast restart, map restart, map, map rotation and shutdown. A mod with no callback restarted normally. The stock browser builds omit the four declarations with either patch setting.
@@ -434,6 +438,13 @@ the known upstream build failures.
       "sources": [
         "src/PC/gfx_d3d/r_dvars.c"
       ]
+    },
+    {
+      "label": "Browser arena game modes",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "a7b46d00f17e19d4270501c37d1133f44167d0a4",
+      "dependencies": ["src/PC/ui_mp/ui_main_mp.c"],
+      "sources": ["src/PC/ui_mp/ui_gameinfo_mp.c"]
     },
     {
       "label": "Browser CoD2x map-change callbacks",
