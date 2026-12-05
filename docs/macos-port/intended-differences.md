@@ -188,6 +188,10 @@ Fresh browser profiles start windowed at native resolution with manual texture q
 
 The browser reserves program image 12 for the full-size DX9 float-depth target. The image list uses the expanded table length. A wasm32 allocation check in each edition registered distinct raw and float-depth images under their expected names. The scene depth shader reproduces the retail far clear, interpolated D3D clip-space depth and alpha-tested coverage, including scrolling textures. R32F readbacks passed on Chrome, Edge, Firefox and Safari on the Mac. Both browser editions rendered the Farmhouse depth prepass into an 800×600 float target and bound that depth texture for feathered smoke draws. Issue #614 tracks the remaining visual comparison.
 
+## Browser rotation around an axis
+
+The browser uses the Mac perpendicular basis, angle conversion and component summation in `RotatePointAroundVector`. The previous basis reversed the direction of rotation. Of 240 rotated points, 134 differed from the Mac by more than 0.000003 units in each browser edition. The corrected stock and CoD2x results each matched within 0.000001 units. In the Farmhouse grenade-smoke replay the previously mirrored cylinder positions matched the Mac within 0.001 units across all fully captured samples.
+
 ## Browser DX9 outdoor height map
 
 The browser uses the Mac map dimensions of 512×512 and encodes the height from a downward collision trace. The wasm32 fixture checks every texel in both editions, including hits at fractions 0, 0.25, 0.5 and 1, which give height bytes 255, 191, 127 and 0. It also checks the matrix that maps world coordinates into the height texture.
@@ -377,9 +381,22 @@ the known upstream build failures.
       "sources": ["src/PC/gfx_d3d/rb_imagefilter.c"]
     },
     {
+      "label": "Browser rotation around an axis",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "2bacaa44fd51f34aadd1ffe8804350263878daa9",
+      "dependencies": [
+        "src/PC/EffectsCore/FxUtil.c",
+        "src/PC/EffectsCore/FxScheduler.c",
+        "src/headers/common_types.h"
+      ],
+      "sources": [
+        "src/PC/universal/com_math.c"
+      ]
+    },
+    {
       "label": "Browser DX9 outdoor height map",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "39b0c10f8051a279c9b64d89724f0dcf52006304",
+      "reviewed": "2bacaa44fd51f34aadd1ffe8804350263878daa9",
       "dependencies": [
         "src/PC/gfx_d3d/rb_shade.c",
         "src/PC/universal/com_math.c",
