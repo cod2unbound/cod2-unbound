@@ -549,7 +549,7 @@ the known upstream build failures.
     {
       "label": "Browser movement and weapon state",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "b5cc957058d5b297925759cca4017a1df30938e0",
+      "reviewed": "c0b1405f1fb23f246c8cdc298fc759d949d1233a",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_pmove.c",
