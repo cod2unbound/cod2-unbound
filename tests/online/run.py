@@ -25,7 +25,7 @@ suites = [
     ('ui_server_insert', 'src/PC/ui_mp/ui_main_mp.c', ['UI_InsertServerAtPosition', 'UI_BinaryInsertServer']),
     ('ui_text_color', 'src/PC/ui_mp/ui_shared_mp.c', ['Item_TextColor']),
     ('setviewpos', 'src/PC/game_mp/g_cmds_mp.c', ['Cmd_SetViewpos_f']),
-    ('callvote', 'src/PC/game_mp/g_cmds_mp.c', ['Cmd_CallVote_f']),
+    ('callvote', 'src/PC/game_mp/g_cmds_mp.c', ['Cmd_CallVote_f', 'Cmd_Vote_f']),
     ('infostring', 'src/PC/universal/q_shared.c', ['Info_RemoveKey', 'Info_RemoveKey_Big']),
     ('pure_iwds', 'src/PC/qcommon/files.c', ['FS_PureServerSetLoadedIwds']),
     ('timeout', 'src/PC/client_mp/cl_main_mp.c', ['CL_Frame']),

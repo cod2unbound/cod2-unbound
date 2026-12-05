@@ -31,6 +31,7 @@ void SV_GameSendServerCommand(int index, int type, const char *text) {}
 void SV_SetConfigstring(int index, const char *value) {}
 void Cbuf_ExecuteText(int when, const char *text) { assert(!"no vote is pending"); }
 void Scr_VoteCalled(gentity_t *ent, const char *a, const char *b, const char *c) { assert(!"old voting is on"); }
+void Scr_PlayerVote(gentity_t *ent, char *option) { assert(!"old voting is on"); }
 /* Map, gametype and kick votes are not exercised. */
 void I_strncpyz(char *dest, const char *src, int destsize) { assert(0); }
 char *I_CleanStr(char *string) { assert(0); return string; }
@@ -50,13 +51,26 @@ int main(void)
         clients[i].ps.eFlags = 0x100000;
     }
     clients[0].sess.cs.team = TEAM_ALLIES;
-    /* Linux 1.3 g_cmds_mp.cpp and Mac 0x1a5a0c clear EF_VOTED for every slot
-       up to level.maxclients, not only the connected-client count. */
-    Cmd_CallVote_f(&g_entities[0]);
-    assert(level.voteYes == 1 && level.voteNo == 0 && level.voteTime == 30000);
-    assert(clients[0].ps.eFlags & 0x100000);
-    for (int i = 1; i < 4; ++i)
-        assert(!(clients[i].ps.eFlags & 0x100000));
-    puts("online: callvote clears the voted flag on every client slot and marks the caller");
+    clients[3].sess.cs.team = TEAM_ALLIES;
+    for (int round = 0; round < 2; ++round) {
+        level.voteTime = 0;
+        level.time = round * 60000;
+        args[1] = "map_restart";
+        Cmd_CallVote_f(&g_entities[0]);
+        assert(strcmp(level.voteString, "fast_restart") == 0);
+        assert(level.voteYes == 1 && level.voteNo == 0);
+        assert(level.voteTime == level.time + 30000);
+        assert(clients[0].ps.eFlags & 0x100000);
+        for (int i = 1; i < 4; ++i)
+            assert(!(clients[i].ps.eFlags & 0x100000));
+
+        args[1] = "yes";
+        Cmd_Vote_f(&g_entities[3]);
+        assert(clients[3].ps.eFlags & 0x100000);
+        assert(level.voteYes == 2 && level.voteNo == 0);
+        Cmd_Vote_f(&g_entities[3]);
+        assert(level.voteYes == 2 && level.voteNo == 0);
+    }
+    puts("online: a player in a higher slot can vote once in each restart vote");
     return 0;
 }

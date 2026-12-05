@@ -500,7 +500,7 @@ void Cmd_CallVote_f(gentity_t *ent)
         Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString),
                     "GAME_VOTE_GAMETYPE\x14%s", Scr_GetGameTypeNameForScript(arg2));
     } else if (!I_stricmp(arg1, "map_restart")) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         Com_sprintf(lvl->voteString, sizeof(lvl->voteString), "fast_restart");
         Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString), "GAME_VOTE_MAPRESTART");
 #else
