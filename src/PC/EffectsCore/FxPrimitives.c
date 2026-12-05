@@ -1799,7 +1799,7 @@ void Particle_CalcVelocityValue(const Particle *_this, float normTime, vec_t *ou
         vz = EvalCurve1( (byte *)(((char *)self + offsetof(Particle, velocityZChannelInstance.curveIterator.master))), normTime) * *(float *)(((char *)self + offsetof(Particle, velocityZChannelInstance.curveIterator.master)) + FX_SCALE_OFFSET);
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     vec3_t value = {vx, vy, vz};
     if (((Particle *)self)->base.mFlags & 0x200000) {
         if (or_)
@@ -1828,7 +1828,7 @@ void Particle_CalcVelocity2Value(const Particle *_this, float normTime, vec_t *o
     byte *self = (byte *)_this;
     float vx, vy, vz;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (((Particle *)self)->base.mFlags & 0x100000) {
 #else
     if (*(byte *)(self + FX_FLAG_OFFSET(2, 0xaa)) & 8) {
@@ -1853,7 +1853,7 @@ void Particle_CalcVelocity2Value(const Particle *_this, float normTime, vec_t *o
         vz = EvalCurve1( (byte *)(((char *)self + offsetof(Particle, velocity2ZChannelInstance.curveIterator.master))), normTime) * *(float *)(((char *)self + offsetof(Particle, velocity2ZChannelInstance.curveIterator.master)) + FX_SCALE_OFFSET);
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     vec3_t value = {vx, vy, vz};
     if (((Particle *)self)->base.mFlags & 0x400000) {
         if (or_)
