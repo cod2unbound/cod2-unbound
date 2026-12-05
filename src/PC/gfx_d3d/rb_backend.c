@@ -5211,7 +5211,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
 
                 {
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || defined(__EMSCRIPTEN__)
                     float pw = sw;
                     float ph = sh;
 #else
@@ -5285,7 +5285,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                         const Material *blurMaterial = ((r_global_permanent_t *)rgp)->feedbackBlendMaterial;
                         float sw = (float)dxState.renderTargetWidth;
                         float sh = (float)dxState.renderTargetHeight;
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || defined(__EMSCRIPTEN__)
                         float pw = sw;
                         float ph = sh;
 #else

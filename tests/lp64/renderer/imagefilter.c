@@ -11,7 +11,7 @@ _Alignas(DxGlobals) unsigned char dx[sizeof(DxGlobals)];
 _Alignas(r_global_permanent_t) unsigned char rgp[sizeof(r_global_permanent_t)];
 _Alignas(r_backEndGlobals_t) unsigned char backEnd[sizeof(r_backEndGlobals_t)];
 _Alignas(vidConfig_t) unsigned char vidConfig[sizeof(vidConfig_t)];
-Bool g_LastGlowFilter;
+CXX_BOOL g_LastGlowFilter;
 
 #define BACKEND (*(r_backEndGlobals_t *)backEnd)
 #define TARGETS (((DxGlobals *)dx)->renderTargets)
@@ -157,7 +157,7 @@ static void CheckGlowAspect(void)
     assert(BACKEND.glowImage[0] == &images[R_RENDERTARGET_GLOW_0]);
     assert(draws[0].material == &materials[8]);
     /* Native render-target storage is exactly 512x384, with no POT padding. */
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     assert(draws[0].uv[2] == 1 && draws[0].uv[3] == 1);
 #else
     assert(draws[0].uv[2] == 1 && draws[0].uv[3] == 0.75f);
