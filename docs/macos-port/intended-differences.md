@@ -198,7 +198,7 @@ the known upstream build failures.
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
       "reviewed": "44433eb8286e77e16c2b7fc8213175cdde5e1c8e",
       "dependencies": [
-        "tests/lp64/renderer/imagefilter.c",
+        "src/headers/cod2_defs.h",
         "src/PC/gfx_d3d/r_rendertarget.c"
       ],
       "sources": ["src/PC/gfx_d3d/rb_imagefilter.c"]
