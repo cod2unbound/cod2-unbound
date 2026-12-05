@@ -38,7 +38,8 @@ paths = {name: f'src/PC/cgame_mp/cg_{name}_mp.c' for name in ['players', 'ents']
 for name, path in paths.items():
     content = subprocess.check_output(['git', 'show', a.baseline + ':' + path], cwd=ROOT) if a.baseline else (ROOT / path).read_bytes()
     (out / (name + '_source.h')).write_bytes(content)
-san = ['-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+player_dir = (ROOT / paths['players']).parent
+san = ['-I' + str(player_dir), '-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
        '-fno-omit-frame-pointer', '-ffunction-sections', '-fdata-sections']
 objects = []
 for name, path, source, extra in [

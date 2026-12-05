@@ -38,6 +38,10 @@ void BG_PlayerAnimation(const DObj *obj, entityState_t *es, clientInfo_t *ci)
 { assert(obj == &object && ci == expected_ci); ++goals; Call('G'); }
 void BG_UpdatePlayerDObj(DObj *obj, entityState_t *es, clientInfo_t *ci, int flag)
 { assert(obj == &object && ci == expected_ci && flag == 0); Call('D'); }
+#if COD2X_SPECTATOR
+void CG_Cod2xTagPlayer(GfxEntity *body, const DObj *obj, const centity_t *cent)
+{ assert(body && obj == &object && cent == &entities[2]); Call('T'); }
+#endif
 void CG_AddCEntityToScene(const GfxEntity *body, const DObj *obj, const centity_t *cent)
 { assert(obj == &object); ++scenes; Call('S'); }
 void CG_AddPlayerWeapon(GfxEntity *body, playerState_t *ps, centity_t *cent, qboolean flag)
@@ -77,7 +81,11 @@ static void TestBody(int corpse)
     if (corpse) CG_Corpse(cent); else CG_Player(cent);
     assert(updates == 1 && goals == 1 && scenes == 1);
     assert(fabsf(elapsed - 0.02f) < 0.000001f);
+#if COD2X_SPECTATOR
+    assert(strcmp(calls, corpse ? "UDGS" : "UNGTSW") == 0);
+#else
     assert(strcmp(calls, corpse ? "UDGS" : "UNGSW") == 0);
+#endif
     if (!corpse) assert(expected_ci->leftHandGun == 1 && expected_ci->dobjDirty == 1);
 }
 
