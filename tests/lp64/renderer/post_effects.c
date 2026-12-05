@@ -110,11 +110,7 @@ int main(int argc, char **argv)
     assert(copies == 1 && draws == 1 && backEnd.currentFeedbackImage == &image);
     assert(exec.cmd == (const byte *)&command + sizeof(command));
     if (!strcmp(argv[1], "native-extent")) {
-#if defined(__EMSCRIPTEN__)
-        assert(uv[0] == 0 && uv[1] == 1 && uv[2] == 1 && uv[3] == 0);
-#else
         assert(uv[0] == 0 && uv[1] == 0 && uv[2] == 1 && uv[3] == 1);
-#endif
     } else if (!strcmp(argv[1], "below-threshold")) {
         assert(filteredRadius == 3 && drawnColor == 0xffffff80);
     } else {

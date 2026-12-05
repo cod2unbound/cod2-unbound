@@ -5294,7 +5294,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
 
                         RB_DrawStretchPic(blurMaterial, 0, 0, sw, sh,
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                                           0, 0, sw / pw, sh / ph, blurColor, (GfxPrimStatsTarget)10);
 #else
                                           0, sh / ph, sw / pw, 0, blurColor, (GfxPrimStatsTarget)10);
