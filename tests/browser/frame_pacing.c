@@ -1,0 +1,41 @@
+#include "../../src/web/frame_clock.h"
+#include <assert.h>
+#include <stdlib.h>
+
+static void check_cadence(int refresh, int cap)
+{
+    WebFrameClock clock = {0};
+    int count = 0;
+    int last = -1;
+    for (int tick = 0; tick < refresh * 10; ++tick) {
+        /* A stable display clock with varying worker callback latency. */
+        const double jitter[] = {0.8, 0.1, 1.4, 0.4, 0.9};
+        double now = 1000.0 + tick * (1000.0 / refresh) + jitter[tick % 5];
+        if (!Web_FrameDue(&clock, cap, now)) continue;
+        if (cap && cap <= refresh && refresh % cap == 0 && last >= 0)
+            assert(tick - last == refresh / cap);
+        last = tick;
+        ++count;
+    }
+    int expected = (cap > 0 && cap < refresh ? cap : refresh) * 10;
+    assert(abs(count - expected) <= 1);
+}
+
+int main(void)
+{
+    const int displays[] = {30, 50, 60, 90, 120, 144, 165, 240};
+    const int caps[] = {0, 20, 24, 30, 40, 60, 75, 120, 125, 144, 200};
+    for (unsigned i = 0; i < sizeof(displays) / sizeof(*displays); ++i)
+        for (unsigned j = 0; j < sizeof(caps) / sizeof(*caps); ++j)
+            check_cadence(displays[i], caps[j]);
+
+    WebFrameClock clock = {0};
+    assert(Web_FrameDue(&clock, 30, 1000.0));
+    assert(!Web_FrameDue(&clock, 30, 1016.0));
+    assert(Web_FrameDue(&clock, 0, 1018.0));
+    assert(Web_FrameDue(&clock, 24, 1020.0));
+    assert(Web_FrameDue(&clock, 24, 3000.0));
+    assert(!Web_FrameDue(&clock, 24, 3001.0));
+    assert(Web_FrameDue(&clock, 24, 500.0));
+    return 0;
+}

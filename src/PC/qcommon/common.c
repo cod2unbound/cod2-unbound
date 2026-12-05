@@ -10,6 +10,7 @@
 #include "common_types.h"
 #ifdef __EMSCRIPTEN__
 #include "web/dvar_register.h"
+#include "web/frame_clock.h"
 #include <emscripten/emscripten.h>
 #endif
 #include "imports.h"
@@ -2285,8 +2286,8 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #ifdef __EMSCRIPTEN__
     /* requestAnimationFrame already schedules the browser thread. Preserve a
      * lower requested cap across callbacks without blocking input or audio. */
-    static double nextFrameTime;
-    static int lastCap;
+    static WebFrameClock browserClock;
+    double now = Sys_WebFrameTime();
     int cap = com_maxfps->current.integer;
 #if defined(COD2_CODX) && COD2_CODX
     cap = Cod2x_FrameFPS(cap);
@@ -2294,21 +2295,11 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
     com_frameTime = Com_EventLoop();
     rawMsec = com_frameTime - com_lastFrameTime;
     if (rawMsec < 0) {
-        nextFrameTime = 0;
+        browserClock.cap = 0;
         com_lastFrameTime = com_frameTime;
         return;
     }
-    if (rawMsec == 0) return;
-    if (cap > 0) {
-        double interval = 1000.0 / cap;
-        if (cap != lastCap || com_frameTime - nextFrameTime >= interval)
-            nextFrameTime = com_frameTime;
-        lastCap = cap;
-        if (com_frameTime < nextFrameTime) return;
-        nextFrameTime += interval;
-    } else {
-        lastCap = 0;
-    }
+    if (rawMsec == 0 || !Web_FrameDue(&browserClock, cap, now)) return;
 #else
 #if defined(COD2_CODX) && COD2_CODX
     if (Cod2x_FrameFPS(com_maxfps->current.integer) > 0 && !com_dedicated->current.integer) {

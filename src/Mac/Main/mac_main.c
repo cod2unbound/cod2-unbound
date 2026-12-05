@@ -40,6 +40,7 @@ char *Win_Cod2xStartup(char *arguments);
 #    include <SDL2/SDL.h>
 #    include <emscripten/emscripten.h>
 #    include <emscripten/threading.h>
+#    include <emscripten/html5.h>
 #    include <stdatomic.h>
 #    ifdef __EMSCRIPTEN_PTHREADS__
 #        include <emscripten/proxying.h>
@@ -398,6 +399,16 @@ void Web_PlayerKeyMenu(int open)
 }
 
 static atomic_int webFramesRunning;
+static double webAnimationTime = -1.0;
+
+double Sys_WebFrameTime(void)
+{
+    /* Background and timer-fallback frames use the same time origin as rAF. */
+    return webAnimationTime >= 0.0 ? webAnimationTime : EM_ASM_DOUBLE({
+        return performance.now();
+    });
+}
+
 #ifdef __EMSCRIPTEN_PTHREADS__
 static em_proxying_queue *webFrameQueue;
 static pthread_t webFrameThread;
@@ -407,6 +418,7 @@ static atomic_int webExtraFramePending;
 static void WebGameFrame(void)
 {
     Com_Frame();
+    webAnimationTime = -1.0;
     extern const clientConnection_t *clc;
     extern const dvar_t *com_sv_running;
     static int wasHosting;
@@ -423,11 +435,23 @@ static void WebGameFrame(void)
     }
 }
 
+static bool WebSampleDisplayTime(double timestamp, void *unused)
+{
+    (void)unused;
+    if (!atomic_load(&webFramesRunning)) return false;
+    webAnimationTime = timestamp;
+    return true;
+}
+
 static void WebExtraFrame(void *unused)
 {
     (void)unused;
-    if (atomic_load(&webFramesRunning))
+    if (atomic_load(&webFramesRunning)) {
+        double displayTime = webAnimationTime;
+        webAnimationTime = -1.0;
         WebGameFrame();
+        webAnimationTime = displayTime;
+    }
 #ifdef __EMSCRIPTEN_PTHREADS__
     atomic_store(&webExtraFramePending, 0);
 #endif
@@ -722,6 +746,10 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     }
 #endif
     atomic_store(&webFramesRunning, 1);
+    /* Emscripten's main loop runs its GL housekeeping but does not pass
+     * the animation timestamp to WebGameFrame. Sample that same refresh first. */
+    if (EM_ASM_INT({ return typeof requestAnimationFrame === 'function'; }))
+        emscripten_request_animation_frame_loop(WebSampleDisplayTime, NULL);
     emscripten_set_main_loop(WebGameFrame, 0, 1);
     return 0;
 #else
