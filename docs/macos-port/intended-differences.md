@@ -174,7 +174,7 @@ The browser forwards each nonempty engine loading string to the page on the main
 
 ## Browser host chat recipients and status replies
 
-Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1.
+Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1. The same game command source queues a fast restart for restart votes and clears voting flags across all configured slots. In two consecutive votes with slot 1 vacant, both higher-numbered clients could vote once each in stock and CoD2x.
 
 ## Browser pixel centers and R32F texture mapping
 
@@ -355,7 +355,7 @@ the known upstream build failures.
     {
       "label": "Browser host scripted HUD fields",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "074bd2aae6234072e7b6a7c542a6f38093b8fd35",
+      "reviewed": "614743ba53c887a0f2571e031775c82781b68633",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/script/scr_vm.c",
@@ -381,7 +381,7 @@ the known upstream build failures.
     {
       "label": "Browser host chat recipients and status replies",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "e7c49575683a9d5d985f7dc03311e5aafa5361db",
+      "reviewed": "614743ba53c887a0f2571e031775c82781b68633",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
