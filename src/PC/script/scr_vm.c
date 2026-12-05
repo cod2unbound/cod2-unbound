@@ -1725,7 +1725,7 @@ static int VM_NotifyWaittillMatches(VariableStackBuffer *stackValue, VariableVal
         }
 
         --current;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (current->type == 8) {
             return 0;
         }

@@ -544,7 +544,7 @@ yy_find_action:
         yylval.pos = p;
         g_sourcePos = p;
         g_out_pos = p + yyleng;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         static const int tmap[] = { 0x146, 0x147, 0x148, 0x149, 0x14a, 0x14b, 0x14c, 0x14d, 0x14e };
 #else
         static const int tmap[] = { 0x148, 0x147, 0x146, 0x149, 0x14a, 0x14b, 0x14c, 0x14d, 0x14e };

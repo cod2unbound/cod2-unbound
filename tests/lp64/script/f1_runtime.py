@@ -30,7 +30,7 @@ objects = sorted(a.output.glob('scr_*.o'))
 exe = a.output / 'f1_runtime'
 subprocess.run([cmd[0], '-arch', 'arm64', '-fsanitize=address,undefined', '-Wl,-dead_strip', str(obj), *map(str, objects), '-o', str(exe)], check=True)
 failed = False
-for case in a.cases or ['sentinel', 'self-endon', 'switch-packed', 'generic-error', 'too-many-params', 'negative-wait', 'inc-type', 'waittill-type', 'notify-type', 'endon-type', 'switch-range', 'external-overflow', 'function-pointer-type', 'notify-wait', 'match-wait', 'thread-churn', 'endon-churn', 'call-churn', 'nested-wait-churn', 'nested-thread-churn']:
+for case in a.cases or ['sentinel', 'self-endon', 'switch-packed', 'generic-error', 'too-many-params', 'negative-wait', 'inc-type', 'waittill-type', 'notify-type', 'endon-type', 'switch-range', 'external-overflow', 'function-pointer-type', 'notify-wait', 'notify-order', 'match-wait', 'thread-churn', 'endon-churn', 'call-churn', 'nested-wait-churn', 'nested-thread-churn']:
     try:
         result = subprocess.run([str(exe), case], capture_output=True, text=True, timeout=10)
         text = result.stdout + result.stderr
