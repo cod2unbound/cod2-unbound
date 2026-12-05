@@ -272,7 +272,10 @@ their matching native references before drawing a visual parity conclusion.
 
 Start Chrome with remote debugging on loopback using a dedicated test profile.
 The capture tool opens a fresh tab and converts each named 1920 × 1080 TGA
-written by the renderer into a PNG. It checks the active renderer and waits
+written by the renderer into a PNG. Each PNG has a matching `.settings.json`
+with the graphics dvar values queried just before that frame. Compare these
+values with the native console capture after profile autoconfiguration.
+The runner checks the active renderer and waits
 for the timedemo to finish. Use `--timeout SECONDS` to set the replay deadline
 (default 600 seconds). The replay starts offline and needs no player key.
 

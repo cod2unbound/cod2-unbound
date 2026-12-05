@@ -76,9 +76,18 @@ const [demo, config] = await Promise.all([
 ]);
 const demoName = basename(values.demo);
 if (!/^[\w-]+\.dm_1$/.test(demoName)) throw Error("Expected a .dm_1 replay");
-const shots = [...config.matchAll(/^\s*screenshot\s+(\w+)\s*$/gm)].map(
-  (m) => m[1],
-);
+// Query the live dvars immediately before each screenshot. A new profile can
+// run hardware autoconfiguration after the launcher supplies its arguments.
+const graphicsDvars = [
+  "r_rendererInUse", "r_mode", "r_aaSamples", "r_picmip_manual", "r_picmip",
+  "r_picmip_bump", "r_picmip_spec", "r_normalMap", "r_specularMap",
+  "r_gamma", "r_glow", "r_zFeather",
+];
+const shots = [];
+const captureConfig = config.replace(/^\s*screenshot\s+(\w+)\s*$/gm, (command, shot) => {
+  shots.push(shot);
+  return ["set qa_replayShot " + shot, "qa_replayShot", ...graphicsDvars, command].join("\n");
+});
 if (!shots.length || new Set(shots).size !== shots.length)
   throw Error("Expected uniquely named screenshot commands");
 await fs.mkdir(values.output, { recursive: true });
@@ -97,6 +106,8 @@ try {
     failure;
   const calls = new Map();
   const written = new Set();
+  const settings = new Map();
+  let querying;
   ws.onmessage = (event) => {
     const m = JSON.parse(event.data);
     if (m.id) {
@@ -116,6 +127,18 @@ try {
         )
       )
         correctRenderer = true;
+      const line = msg.replace(/\^[0-9]/g, "").trim();
+      const marker = /^"qa_replayShot" is: "(\w+)"/i.exec(line);
+      if (marker && shots.includes(marker[1])) {
+        querying = new Map();
+        settings.set(marker[1], querying);
+      } else if (querying) {
+        const dvar = /^"(\w+)" is: "([^"]*)"/.exec(line);
+        if (dvar && graphicsDvars.includes(dvar[1])) {
+          querying.set(dvar[1], dvar[2]);
+          if (querying.size === graphicsDvars.length) querying = undefined;
+        }
+      }
       const screenshot = msg.match(/^Wrote screenshots\/(\w+)\.tga\s*$/);
       if (screenshot && shots.includes(screenshot[1])) written.add(screenshot[1]);
       const timing = msg.match(/\b\d+ frames, [\d.]+ seconds: [\d.]+ fps/);
@@ -179,7 +202,7 @@ try {
         module.callMain=args=>{
           Module.FS.mkdirTree('/replayhome/main/demos');
           Module.FS.writeFile('/replayhome/main/demos/'+${JSON.stringify(demoName)},Uint8Array.from(atob(${JSON.stringify(demo.toString("base64"))}),c=>c.charCodeAt(0)));
-          Module.FS.writeFile('/replayhome/main/compare.cfg',${JSON.stringify(config)});
+          Module.FS.writeFile('/replayhome/main/compare.cfg',${JSON.stringify(captureConfig)});
           if (args.includes('+connect')) throw Error('Offline replay attempted to connect');
           const replayArgs=[...args];
           const home=replayArgs.indexOf('fs_homepath');
@@ -201,10 +224,16 @@ try {
   await until(async () => {
     for (const shot of written) {
       if (saved.has(shot)) continue;
+      const captured = settings.get(shot);
+      const missing = graphicsDvars.filter(name => !captured?.has(name));
+      if (missing.length) throw Error("Missing graphics settings for " + shot + ": " + missing.join(", "));
+      if (captured.get("r_rendererInUse") !== values.renderer)
+        throw Error("Unexpected active renderer at " + shot);
       const data = await evaluate("(" + readReplayFrame.toString() + ")(" + JSON.stringify(shot) + ")");
       if (!data?.startsWith("data:image/png;base64,"))
         throw Error("Missing frame " + shot);
       await fs.writeFile(join(values.output, shot + ".png"), Buffer.from(data.split(",")[1], "base64"));
+      await fs.writeFile(join(values.output, shot + ".settings.json"), JSON.stringify(Object.fromEntries(captured), null, 2) + "\n");
       saved.add(shot);
       console.log("Captured " + shot);
     }
