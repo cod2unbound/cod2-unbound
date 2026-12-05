@@ -3620,12 +3620,22 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         extern const dvar_t *r_rendererInUse;
         if (!r_rendererInUse || r_rendererInUse->current.integer != 2)
             glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
+        /* Match the native front-face convention for D3DCULL_CW and CCW. */
+        int cullFaces = !is2D && (dev->cullMode == 2 || dev->cullMode == 3);
+        if (cullFaces) {
+            glFrontFace(dev->cullMode == 2 ? 0x0901 : 0x0900);
+            glEnable(0x0B44);
+        }
 #endif
         indexCount = primCount * 3;
 
         glDrawElements(0x0004 , indexCount,
                        0x1403 ,
                        ibData + startIndex * 2);
+#ifdef __EMSCRIPTEN__
+        if (cullFaces)
+            glDisable(0x0B44);
+#endif
     }
 
     glDisableClientState(0x8074);
