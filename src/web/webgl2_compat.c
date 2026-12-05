@@ -219,14 +219,14 @@ static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
     GLint feather, outdoor_matrix, depth_mode, depth_scroll, tap_count, taps, glow_params, near_plane, sample_step;
-    GLint directional, fog, fog_color, view, multiply, opaque_lighting;
+    GLint debug_weights, directional, fog, fog_color, view, multiply, opaque_lighting;
     GLint cached_probe, volume_probe, volume_base, volume_scale;
     GLint cube_probe, probe, ambient_probe, tangent_frame, probe_colors, probe_matrix, probe_visibility;
     GLint maps, detail_scale, sun, sun_color;
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
 } CompatProgram;
-enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_COUNT };
+enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_DEBUG_NORMALS, PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -283,13 +283,17 @@ static int shader_named(const char *name, const char *base)
     return name && !strncmp(name, base, length) &&
         (!name[length] || !strcmp(name + length, ".hlsl"));
 }
-static const float (*glow_constants)[4];
+static const float (*material_constants)[4];
 
 void webgl2_set_material_shaders(const char *vertex, const char *shader, const float (*constants)[4])
 {
     pixel_program = PROGRAM_SURFACE;
-    glow_constants = constants;
+    material_constants = constants;
     if (!shader) return;
+    if (shader_named(shader, "debug_normals") && constants) {
+        pixel_program = PROGRAM_DEBUG_NORMALS;
+        return;
+    }
     if (!strncmp(shader, "floatz_", 7)) {
         const char *name = shader + 7;
         depth_scroll = 0.0f;
@@ -626,6 +630,14 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "void main() { gl_Position = " COMPAT_POSITION ";"
         " v_uv = a_tex0 - vec2(0.0, u_depth_scroll); v_alpha = a_color.a;"
         " v_depth = 0.5 * (gl_Position.z + gl_Position.w); }\n";
+    static const char *debug_normals_fs =
+        "precision highp float; in vec2 v_tex0; in vec3 v_probe_normal, v_tangent, v_binormal;\n"
+        "uniform highp sampler2D u_normal; uniform bvec3 u_maps; uniform vec4 u_debug_weights; out vec4 fragColor;\n"
+        "void main() { vec2 slope = u_maps.x ? texture(u_normal, v_tex0).ag * 2.0 - 1.0 : vec2(0.0);\n"
+        "  vec3 bump = normalize(v_probe_normal + slope.x*v_tangent + slope.y*v_binormal);\n"
+        "  vec3 axis = u_debug_weights.x*v_tangent + u_debug_weights.y*v_binormal"
+        " + u_debug_weights.z*v_probe_normal + u_debug_weights.w*bump;\n"
+        "  fragColor = vec4(axis*0.5 + 0.5, 1.0); }\n";
     static const char *float_z_fs =
         "precision highp float; in highp float v_depth; uniform int u_depth_mode; out vec4 fragColor;\n"
         "in vec2 v_uv; in float v_alpha; uniform sampler2D u_tex0;\n"
@@ -718,7 +730,9 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 
     const char *vertex_source = sky ? sky_vs : vs;
     const char *fragment_source = sky ? sky_fs : fs;
-    if (kind == PROGRAM_FEATHER) {
+    if (kind == PROGRAM_DEBUG_NORMALS) {
+        fragment_source = debug_normals_fs;
+    } else if (kind == PROGRAM_FEATHER) {
         vertex_source = feather_vs;
         fragment_source = feather_fs;
     } else if (kind == PROGRAM_FLOAT_Z) {
@@ -738,7 +752,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glLinkProgram(program->name);
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles"][$0], !!$1); }, kind, ok);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals"][$0], !!$1); }, kind, ok);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -748,6 +762,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glDeleteShader(vert);
     glDeleteShader(frag);
 
+    program->debug_weights = glGetUniformLocation(program->name, "u_debug_weights");
     program->feather = glGetUniformLocation(program->name, "u_feather");
     program->outdoor_matrix = glGetUniformLocation(program->name, "u_outdoor_matrix");
     program->depth_mode = glGetUniformLocation(program->name, "u_depth_mode");
@@ -1128,6 +1143,7 @@ static int tangent_frame_enabled(void)
 {
     if (!vertex_frame.normals || !vertex_frame.tangents || !vertex_frame.binormals)
         return 0;
+    if (pixel_program == PROGRAM_DEBUG_NORMALS) return 1;
     if (model_probe.active)
         return world_material.maps[0] != 0;
     /* Only directional lightmaps consume the world vertex frame. */
@@ -1153,7 +1169,19 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
-    if (pixel_program == PROGRAM_FEATHER) {
+    if (pixel_program == PROGRAM_DEBUG_NORMALS) {
+        GLuint normal = world_material.maps[0];
+        if (gl2.bound_material_textures[0] != normal) {
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, normal);
+            gl2.bound_material_textures[0] = normal;
+            glActiveTexture(GL_TEXTURE0);
+        }
+        glUniform3i(program->maps, normal != 0, 0, 0);
+        glUniform4fv(program->debug_weights, 1, material_constants[26]);
+        glUniform1i(program->tangent_frame, tangent_frame);
+        glUniformMatrix4fv(program->probe_matrix, 1, GL_FALSE, vertex_frame.matrix);
+    } else if (pixel_program == PROGRAM_FEATHER) {
         glActiveTexture(GL_TEXTURE13);
         glBindTexture(GL_TEXTURE_2D, particle_feather.depth);
         glActiveTexture(GL_TEXTURE14);
@@ -1177,12 +1205,12 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         glUniform1f(program->depth_scroll, depth_scroll);
     } else if (pixel_program) {
         if (pixel_program == PROGRAM_GLOW_SETUP) {
-            glUniform4fv(program->glow_params, 1, glow_constants[32]);
-            glUniform2fv(program->sample_step, 1, glow_constants[43]+2);
+            glUniform4fv(program->glow_params, 1, material_constants[32]);
+            glUniform2fv(program->sample_step, 1, material_constants[43]+2);
         } else {
-            glUniform4fv(program->glow_params, 1, glow_constants[33]);
+            glUniform4fv(program->glow_params, 1, material_constants[33]);
             if (pixel_program == PROGRAM_GLOW_SKY)
-                glUniform4fv(program->near_plane, 3, glow_constants[15]);
+                glUniform4fv(program->near_plane, 3, material_constants[15]);
         }
     } else if (gaussian_count) {
         glUniform1i(program->tap_count, gaussian_count);
