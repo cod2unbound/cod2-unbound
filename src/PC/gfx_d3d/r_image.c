@@ -37,7 +37,7 @@ static int imageGlobals[2064];
 #define IG_SCALAR(i)   (imageGlobals[i])
 #define IG_CLEARHASH() memset(imageGlobals, 0, 0x2000)
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static GfxImage g_imageProgs[13];
 #else
 static GfxImage g_imageProgs[12];
@@ -76,7 +76,7 @@ const char *g_imageProgNames[] = {
     "$resolved_scene",
     "$savedscreen",
     "$raw",
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     "$floatz",
 #else
     NULL,
@@ -914,7 +914,11 @@ void R_ImageList_f(void)
 
     if (listAllImages) {
         int count;
+#ifdef __EMSCRIPTEN__
+        for (j = 0; j < (int)(sizeof(g_imageProgs) / sizeof(*g_imageProgs)); j++) {
+#else
         for (j = 0; j < 12; j++) {
+#endif
             count = imageListBuf.count;
             if ((unsigned int)count > 0x7ff)
                 break;
