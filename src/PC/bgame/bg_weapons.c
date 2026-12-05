@@ -3360,21 +3360,21 @@ static void BG_AddWeaponMovementAngles(weaponState_t *ws, vec_t *angles, const W
     int i;
 
     if (ps->eFlags & 8) {
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
         move = weapDef->vProneRot;
 #else
         move = weapDef->vProneMove;
 #endif
         minSpeed = weapDef->fProneRotMinSpeed;
     } else if (ps->eFlags & 4) {
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
         move = weapDef->vDuckedRot;
 #else
         move = weapDef->vDuckedMove;
 #endif
         minSpeed = weapDef->fDuckedRotMinSpeed;
     } else {
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
         move = weapDef->vStandRot;
 #else
         move = weapDef->vStandMove;
@@ -3408,7 +3408,7 @@ static void BG_AddWeaponMovementAngles(weaponState_t *ws, vec_t *angles, const W
         target[2] = move[2] * frac;
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
     if (ps->fWeaponPosFrac != 0.0f) {
         float scale = 1.0f - ps->fWeaponPosFrac;
         target[0] *= scale;
