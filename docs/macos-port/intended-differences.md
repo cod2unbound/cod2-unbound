@@ -240,6 +240,12 @@ The browser reads the usable content bit, sorts the full candidate list before r
 
 The browser server updates damage eligibility independently of mounted activity. It copies the session viewmodel into player state, chooses dead movement from the attachment, clears the loop sound and takes the animation direction from the entity angles. Stock and CoD2x each passed all 12 player end-frame cases, including preservation of damage feedback and the event sequence. The live mounted test also verified that ordinary player frames preserve interaction with the MG42.
 
+The host uses the native player event numbers for firing, melee, offhand use and binocular notifications. Rechambering produces no second shot. Landing damage scales with maximum health. Both editions passed the event, fall, and wrapped-queue cases. In a Farmhouse match, each host emitted one grenade and the same binocular enter and exit notifications as the Mac.
+
+## Browser CoD2x shotgun spread
+
+The browser host reads the registered game setting and uses the independent CoD2x random stream for the eight-impact pattern and its fallback. In fresh Farmhouse matches, changing the setting reproduced the corresponding eight native impact locations in each mode. A seven-impact test asset reproduced all seven native locations. Stock and CoD2x each passed 135 deterministic game-code cases covering dispatch, endpoints, damage and stream selection.
+
 ## Browser player prediction
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates.
@@ -301,12 +307,28 @@ the known upstream build failures.
       ]
     },
     {
+      "label": "Browser CoD2x shotgun spread",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "75757bc8d6904745a836b8a39d69ad0d2e2cf098",
+      "dependencies": [
+        "src/PC/game_mp/g_main_mp.c",
+        "src/PC/game_mp/g_active_mp.c",
+        "src/PC/universal/com_random.c",
+        "src/headers/com_random.h"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_weapon_mp.c"
+      ]
+    },
+    {
       "label": "Browser player end-frame state",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "82a7df19fae64c37ab0f71dffdf3c54bede4d0cb",
+      "reviewed": "75757bc8d6904745a836b8a39d69ad0d2e2cf098",
       "dependencies": [
         "src/headers/common_types.h",
-        "src/PC/game_mp/player_use_mp.c"
+        "src/PC/game_mp/player_use_mp.c",
+        "src/PC/bgame/bg_misc.c",
+        "src/PC/bgame/bg_weapons.c"
       ],
       "sources": [
         "src/PC/game_mp/g_active_mp.c"
@@ -381,7 +403,7 @@ the known upstream build failures.
     {
       "label": "Browser host chat recipients and status replies",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "d8b5c0293c611771f0c48b4499dd3ffc2ab6642e",
+      "reviewed": "75757bc8d6904745a836b8a39d69ad0d2e2cf098",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
