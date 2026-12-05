@@ -12,17 +12,25 @@ static int pending;
 static char download_path[1024];
 static dlStatus_t download_status = DL_STATUS_IDLE;
 
-EM_JS(int, Web_ArchiveURL, (const char *url, char *out, int capacity), {
-    var original = UTF8ToString(url);
-    var resolved = Module['gameTransport']?.archiveURL?.(original) || original;
-    if (lengthBytesUTF8(resolved) >= capacity) return 0;
-    stringToUTF8(resolved, out, capacity);
-    return 1;
-});
+/* The network connection and loading UI belong to the page. The game
+ * calls the downloader on its pthread. Keep both hooks on the page thread. */
+static int Web_ArchiveURL(const char *url, char *out, int capacity)
+{
+    return MAIN_THREAD_EM_ASM_INT({
+        var original = UTF8ToString($0);
+        var resolved = Module['gameTransport']?.archiveURL?.(original) || original;
+        if (lengthBytesUTF8(resolved) >= $2) return 0;
+        stringToUTF8(resolved, $1, $2);
+        return 1;
+    }, url, out, capacity);
+}
 
-EM_JS(void, Web_ArchiveProgress, (const char *name, int percent), {
-    Module['archiveProgress']?.(name ? UTF8ToString(name) : '', percent);
-});
+static void Web_ArchiveProgress(const char *name, int percent)
+{
+    MAIN_THREAD_EM_ASM({
+        Module['archiveProgress']?.($0 ? UTF8ToString($0) : '', $1);
+    }, name, percent);
+}
 
 static void completed(unsigned handle, void *unused, const char *path)
 {
