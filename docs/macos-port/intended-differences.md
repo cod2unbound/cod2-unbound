@@ -162,6 +162,10 @@ The browser allocates separate full-size images for the post-sun and saved-scree
 
 WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
 
+## Browser DX7 light-grid lookup and directional lighting
+
+The browser reads the native unsigned grid keys and uses the preceding grid point when a lookup falls between entries. The light fitter uses the typed ambient material flag, reserves space for the sun light and derives the other lights from eight native basis directions. The original Wasm projection failed a grid sample between two points. The later projection with an empty direction table returned no diffuse component for a directional sample. An arm64 and wasm32 fixture checked exact points, samples before, between and after them, the ambient-only material, a one-light budget and all eight directional samples. Both browser editions produced the native direction and intensity values. In the 800×600 stock Farmhouse replay, the rifle and crate crops improved from 4.798 and 5.186 to 0.153 and 0.118 mean absolute RGB error against Mac. In the 1920×1080 Toujane replay, both editions improved the early Webley cylinder from 4.563 to 0.396.
+
 ## Browser offhand HUD opacity
 
 The grenade name, icon and count use the alpha returned by the HUD fade function. The earlier Wasm draws initialized only the RGB components. In an 800×600 CoD2x Farmhouse replay, the grenade HUD crop's mean absolute RGB error against the Mac capture fell from 4.233 to 0.799 on a 0–255 scale. Both editions completed the replay in Chrome. The offhand dvar declaration retains the reviewed unsigned-short flags parameter.
@@ -197,6 +201,18 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser DX7 light-grid lookup and directional lighting",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "35a80d54d7c1251c55f0531586607dcc42cfa2eb",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/gfx_d3d/r_bsp.c",
+        "src/PC/gfx_d3d/r_staticmodelcache.c",
+        "src/PC/gfx_d3d/rb_shade.c"
+      ],
+      "sources": ["src/PC/gfx_d3d/rb_light.c"]
+    },
     {
       "label": "Browser Gaussian and glow pass construction",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
