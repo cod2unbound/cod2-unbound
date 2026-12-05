@@ -893,13 +893,11 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     /* Prediction traces use the interpolated transforms of solid entities. */
     for (int i = 0; i < cg->nextSnap->numEntities; ++i) {
         int number = cg->nextSnap->entities[i].number;
-#if defined(COD2_X64)
         struct DObj_s *obj = Com_GetClientDObj(number, 0);
         if (obj != 0) {
             CG_DObjUpdateInfo(obj);
             CG_ProcessClientNoteTracks(number);
         }
-#endif
         centity_t *cent = &cg_entities[number];
         if (cent->nextState.eType <= 9)
             CG_CalcEntityLerpPositions(cent);
