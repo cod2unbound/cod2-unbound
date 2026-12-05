@@ -170,9 +170,13 @@ The browser forwards each nonempty engine loading string to the page on the main
 
 Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1.
 
-## Browser pixel centers and screen-texture coordinates
+## Browser pixel centers and R32F texture mapping
 
-The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609.
+The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
+
+## Browser display modes and archived graphics settings
+
+Fresh browser profiles start windowed at native resolution with manual texture quality enabled. Stock and CoD2x saved all five preset-managed settings, four texture settings, resolution and window mode across separate Chrome processes. Both rendered at the selected 1024×768 after restart. A separate dimension-selection test covered all eighteen fixed modes and native device-pixel sizing. In-game soft-particle rendering remains tracked in #614.
 
 ## Browser CoD2x film controls
 
@@ -249,9 +253,22 @@ the known upstream build failures.
       ]
     },
     {
-      "label": "Browser pixel centers and screen-texture coordinates",
+      "label": "Browser display modes and archived graphics settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "28ae450e05ceccb3d6a0f1829aa0c383823b8eaa",
+      "reviewed": "ef3bcd02a4322d132e443ba5997384a3e00b72fa",
+      "dependencies": [
+        "src/PC/gfx_d3d/r_init.c",
+        "src/web/shell.html",
+        "src/PC/qcommon/dvar_cmds.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_dvars.c"
+      ]
+    },
+    {
+      "label": "Browser pixel centers and R32F texture mapping",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "ef3bcd02a4322d132e443ba5997384a3e00b72fa",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
