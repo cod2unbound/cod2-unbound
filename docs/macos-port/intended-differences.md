@@ -430,7 +430,7 @@ the known upstream build failures.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "d81d7354d6e54a1298a21d98d4adc44260a22931",
+      "reviewed": "cbde817abc903b0e47d63d1df67e5d2372867571",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -444,7 +444,7 @@ the known upstream build failures.
     {
       "label": "Browser CoD2x film controls",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "d81d7354d6e54a1298a21d98d4adc44260a22931",
+      "reviewed": "cbde817abc903b0e47d63d1df67e5d2372867571",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -476,7 +476,7 @@ the known upstream build failures.
     {
       "label": "Browser DX7 light-grid lookup and directional lighting",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f7f61ff6c5863521df1dd2325d61c6c897f67bac",
+      "reviewed": "cbde817abc903b0e47d63d1df67e5d2372867571",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/gfx_d3d/r_bsp.c",
@@ -523,7 +523,7 @@ the known upstream build failures.
     {
       "label": "Browser DX9 outdoor height map",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "d8b5c0293c611771f0c48b4499dd3ffc2ab6642e",
+      "reviewed": "cbde817abc903b0e47d63d1df67e5d2372867571",
       "dependencies": [
         "src/PC/gfx_d3d/rb_shade.c",
         "src/PC/universal/com_math.c",
