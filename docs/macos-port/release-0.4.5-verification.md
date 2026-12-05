@@ -1,14 +1,15 @@
 # CoD2 Unbound 0.4.5 verification
 
-Recorded on 4 December 2026, on the same Mac as 0.4.4: a Mac mini (Apple M6,
-macOS 27, the macOS 27 SDK) with one 5K display. GitHub Actions were still
-switched off, so the checks below were run on that Mac.
+Recorded on 4 December 2026, the day before the release, on the same Mac as
+0.4.4: a Mac mini (Apple M6, macOS 27, the macOS 27 SDK) with one 5K display.
+GitHub Actions were still switched off, so the checks below were run on that
+Mac.
 
 0.4.5 changes the launcher and the engines. In the launcher, Launch opens the
 game at its own menu, joining a server is called Join, and setup asks for
 your config. In the engines, three faults are fixed and more text and file
 names are held inside their limits. The
-[release notes](../../CHANGELOG.md#045---2026-12-04) list every change.
+[release notes](../../CHANGELOG.md#045---2026-12-05) list every change.
 
 ## What was run
 

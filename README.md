@@ -358,7 +358,7 @@ new performance claims for every release. Verified development results include:
 - 0.4.4 checks game input more strictly and keeps LAN-only dedicated servers
   off public services. [What's new in 0.4.4](CHANGELOG.md#044---2026-11-29)
 - 0.4.5 makes Launch open the game's own menu and lets setup bring in your
-  own config. [What's new in 0.4.5](CHANGELOG.md#045---2026-12-04)
+  own config. [What's new in 0.4.5](CHANGELOG.md#045---2026-12-05)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.
   [What was tested for 0.4.0](docs/macos-port/release-0.4.0-verification.md)
 - 0.3.7 gives every launcher screen one look and changes nothing in the game.

@@ -6,7 +6,7 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
-## [0.4.5] - 2026-12-04
+## [0.4.5] - 2026-12-05
 
 Launch opens the game's menu, and setup asks for your config.
 
