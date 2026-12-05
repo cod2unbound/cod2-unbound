@@ -1968,7 +1968,7 @@ unsigned int CG_DrawCrosshair(void)
     return 0;
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern const dvar_t *cg_hudDamageIconWidth, *cg_hudDamageIconHeight, *cg_hudDamageIconOffset;
 extern const dvar_t *cg_hudDamageIconInScope, *cg_hudGrenadeIconInScope;
 extern const dvar_t *cg_hudGrenadeIconMaxRange, *cg_hudGrenadeIconMaxHeight;
@@ -2220,20 +2220,17 @@ unsigned int CG_Draw2D(void)
     if (!drawHudMenus)
         return 0;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     CG_DrawDamageWarnings();
     CG_DrawGrenadeWarnings();
+#endif
 
     if (!drewScoreboard) {
         CG_DrawSpectatorMessage();
-#else
-    if (!drewScoreboard) {
-        CG_DrawSpectatorMessage();
-#endif
         CG_DrawFollow();
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (cgs->voteTime != 0) {
         char yesKey[256];
         char noKey[256];
@@ -2258,11 +2255,7 @@ unsigned int CG_Draw2D(void)
         UI_DrawText(va("%s(%i):%s", UI_SafeTranslateString("CGAME_VOTE"), secs, cgs->voteString),
                     0x7fffffff, font, 8.0f, 200.0f, 0, 0, 5.0f / 24.0f, colorYellow, 3);
 
-#if defined(COD2_X64)
         if (cg->nextSnap->ps.eFlags & 0x100000) {
-#else
-        if (cg->nextSnap->ps.eFlags & 0x10) {
-#endif
             UI_DrawText(va("%s:%i, %s:%i", UI_SafeTranslateString("CGAME_YES"), cgs->voteYes,
                            UI_SafeTranslateString("CGAME_NO"), cgs->voteNo),
                         0x7fffffff, font, 8.0f, 210.0f, 0, 0, 5.0f / 24.0f, colorYellow, 3);
