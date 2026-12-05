@@ -3207,7 +3207,7 @@ void CL_Disconnect_f(void)
     SCR_StopCinematic();
     prevState = ((clientConnection_t *)clc)->state;
     CL_Disconnect();
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     if (prevState >= CA_CONNECTED) {
         const dvar_t *game = Dvar_FindVar("fs_game");
         if (game)
