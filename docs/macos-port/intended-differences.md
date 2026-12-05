@@ -381,7 +381,7 @@ the known upstream build failures.
     {
       "label": "Browser host chat recipients and status replies",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "614743ba53c887a0f2571e031775c82781b68633",
+      "reviewed": "d8b5c0293c611771f0c48b4499dd3ffc2ab6642e",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
@@ -439,7 +439,7 @@ the known upstream build failures.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "6d97fce0f6db935eb43c0a97d9a489052884093a",
+      "reviewed": "d8b5c0293c611771f0c48b4499dd3ffc2ab6642e",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
@@ -501,7 +501,7 @@ the known upstream build failures.
     {
       "label": "Browser DX9 outdoor height map",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "6efa094590ed94a4289d4afbce35741a9e47af44",
+      "reviewed": "d8b5c0293c611771f0c48b4499dd3ffc2ab6642e",
       "dependencies": [
         "src/PC/gfx_d3d/rb_shade.c",
         "src/PC/universal/com_math.c",
