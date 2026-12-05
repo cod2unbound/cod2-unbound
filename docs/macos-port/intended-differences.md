@@ -613,8 +613,7 @@ the known upstream build failures.
       "dependencies": [
         "src/PC/gfx_d3d/r_rendertarget.c",
         "src/PC/gfx_d3d/r_texturemem.c",
-        "src/headers/common_types.h",
-        "tests/rendering/browser_texture_tiers.c"
+        "src/headers/common_types.h"
       ],
       "sources": ["src/PC/gfx_d3d/r_image.c"]
     },
