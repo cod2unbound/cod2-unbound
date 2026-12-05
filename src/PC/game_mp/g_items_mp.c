@@ -707,7 +707,7 @@ void G_RunItem(gentity_t *ent)
         SV_LinkEntity(ent);
         G_RunThink(ent);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (ent->r.inuse && tr.fraction < 0.01f) {
 #else
         if (ent->active && tr.fraction < 0.01f) {
