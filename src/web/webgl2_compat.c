@@ -450,9 +450,14 @@ static GLuint compile_shader(GLenum type, const char *src, const char *defines)
     return shader;
 }
 
+/* Keep the native position instruction order. Reassociation can move
+ * interpolated texture coordinates across the retail foliage alpha cutoff. */
+#define COMPAT_POSITION "(((a_pos.x*u_mvp[0] + a_pos.y*u_mvp[1]) + a_pos.z*u_mvp[2]) + u_mvp[3])"
+
 static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 {
     static const char *vs =
+        "invariant gl_Position;\n"
         "layout(location=0) in vec3 a_pos;\n"
         "uniform bool u_cached_probe; uniform highp vec3 u_volume_base; out highp vec3 v_volume_base, v_ambient_sun;\n"
         "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; uniform vec4 u_ambient_probe, u_sun_color; out vec3 v_probe_normal;\n"
@@ -471,7 +476,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "out vec2 v_tex0;\n"
         "out vec2 v_tex1;\n"
         "void main() {\n"
-        "  gl_Position = u_mvp * vec4(a_pos, 1.0);\n"
+        "  gl_Position = " COMPAT_POSITION ";\n"
         "#ifdef EYE_OFFSET\n"
         "    float w = gl_Position.w;\n"
         "    gl_Position.zw -= vec2(10.0);\n"
@@ -614,10 +619,11 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     /* The retail prepass stores D3D clip-space Z before the perspective divide.
      * Undo the projection's D3D-to-GL depth conversion at each vertex. */
     static const char *float_z_vs =
+        "invariant gl_Position;\n"
         "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; out highp float v_depth;\n"
         "layout(location=1) in vec4 a_color; layout(location=2) in vec2 a_tex0; uniform float u_depth_scroll;"
         "out vec2 v_uv; out float v_alpha;\n"
-        "void main() { gl_Position = u_mvp * vec4(a_pos, 1.0);"
+        "void main() { gl_Position = " COMPAT_POSITION ";"
         " v_uv = a_tex0 - vec2(0.0, u_depth_scroll); v_alpha = a_color.a;"
         " v_depth = 0.5 * (gl_Position.z + gl_Position.w); }\n";
     static const char *float_z_fs =
@@ -644,16 +650,18 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         " if(u_feather.z!=0.0) c.a*=clamp((v_outdoor.z-texture(u_outdoor,v_outdoor.xy).r)*u_feather.y,0.0,1.0);\n"
         " fragColor=vec4(mix(u_fog_color,c.rgb,v_visibility),c.a); }\n";
     static const char *sky_vs =
+        "invariant gl_Position;\n"
         "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; uniform vec3 u_view_origin; out vec3 direction;"
-        "void main(){ direction=a_pos-u_view_origin; gl_Position=u_mvp*vec4(a_pos,1.0); }";
+        "void main(){ direction=a_pos-u_view_origin; gl_Position=" COMPAT_POSITION "; }";
     static const char *sky_fs =
         "precision mediump float;\n"
         "uniform samplerCube u_tex0; in vec3 direction; out vec4 fragColor;"
         "void main(){ fragColor=vec4(texture(u_tex0,direction).rgb,0.0); }";
     static const char *gaussian_vs =
+        "invariant gl_Position;\n"
         "layout(location=0) in vec3 a_pos; layout(location=2) in vec2 a_tex0;\n"
         "uniform mat4 u_mvp; out vec2 v_tex0;\n"
-        "void main() { gl_Position = u_mvp * vec4(a_pos, 1.0); v_tex0 = a_tex0; }\n";
+        "void main() { gl_Position = " COMPAT_POSITION "; v_tex0 = a_tex0; }\n";
     static const char *gaussian_fs =
         "precision highp float; in vec2 v_tex0; out vec4 fragColor;\n"
         "uniform sampler2D u_tex0; uniform int u_tap_count; uniform vec4 u_taps[8];\n"
