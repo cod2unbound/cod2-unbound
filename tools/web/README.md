@@ -247,8 +247,13 @@ export COD2_MAC_SHADER_CACHE="$HOME/Library/Application Support/CoD2 Unbound/sha
 python3 tools/macos-port/extract_shaders.py --verify /dev/null "$COD2_MAC_SHADER_CACHE"
 ```
 
-A native log reporting `Using generic shaders` invalidates that run as a DX9
-visual reference, even if the renderer initialization reports Direct3D 9.
+For each native DX9 capture, keep the verifier exit code and the SHA-256 of
+the verified cache manifest with the helper command, its
+`COD2_MAC_SHADER_CACHE` value, the demo and camera config hashes, and the
+console log. Check that the log selects Direct3D 9 and names the screenshots
+from this run. A generic-shader warning or an invalid cache entry disqualifies
+the capture. The matched 1080p Webley control changed more than two million
+pixels when the same helper ran the same camera with generic shaders.
 
 Run the menu, profile and replay checks together with `tools/web/check_browser.py`.
 Stage both editions under a private site root as `stock/` and `cod2x/`, each
