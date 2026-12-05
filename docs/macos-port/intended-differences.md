@@ -182,6 +182,13 @@ the known upstream build failures.
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
     {
+      "label": "Browser font drawing uses the typed command submission call",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "7b962ef9b0ba75b935434316dbf92183d32b7f5f",
+      "dependencies": ["src/PC/qcommon/cod2x.h"],
+      "sources": ["src/PC/gfx_d3d/r_font.c"]
+    },
+    {
       "label": "Browser volume image mip and slice upload dispatch",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
       "reviewed": "38c1324834d1344cc99aa8fc8a08e034f26b79c5",

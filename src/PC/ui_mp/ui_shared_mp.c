@@ -1363,7 +1363,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *co
 
     y = (((itemDef_s*)(it))->textaligny);
     buff[0] = '\0';
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     lineHeight = (float)(height + (height > 15 ? 4 : 1));
 #else
     lineHeight = (float)(height + 5);
@@ -1397,7 +1397,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *co
         if (ch == '\n' || ch == '\0')
             shouldBreak = 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (ch == ' ' && textWidth > iTargetLineWidth)
 #else
         if (ch == ' ' && textWidth >= iTargetLineWidth)
@@ -1419,7 +1419,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *co
                 if (alignment == 1) {
                     newTextRect[0] = (((itemDef_s*)(it))->textalignx) - (float)(newLineWidth / 2);
                 } else if (alignment == 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                     newTextRect[0] = item->textalignx - (float)newLineWidth;
 #else
                     newTextRect[0] = (((itemDef_s*)(it))->textalignx) + (((rectDef_t*)(textRect))->w) - (float)newLineWidth;

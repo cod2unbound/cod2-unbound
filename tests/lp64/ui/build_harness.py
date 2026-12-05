@@ -38,3 +38,9 @@ subprocess.run([str(exe)], cwd=out, check=True)
 exe = out / 'listpaint'
 subprocess.run([*flags, str(ROOT / 'tests/lp64/ui/listpaint_test.c'), '-o', str(exe)], cwd=ROOT, check=True)
 subprocess.run([str(exe)], cwd=out, check=True)
+
+wrapped = out / 'autowrap.c'
+wrapped.write_text('#include "autowrap_test.c"\n' + function('Item_Text_AutoWrapped_Paint'))
+exe = out / 'autowrap'
+subprocess.run([*flags, '-I' + str(ROOT / 'tests/lp64/ui'), str(wrapped), '-o', str(exe)], cwd=ROOT, check=True)
+subprocess.run([str(exe)], cwd=out, check=True)
