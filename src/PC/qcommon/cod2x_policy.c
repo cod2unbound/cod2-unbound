@@ -175,7 +175,7 @@ const char *Cod2x_ConfigGame(const char *game, const char *qpath)
         (equaln(qpath, "players/", 8) && n >= 14 && equal(qpath + n - 14, "/config_mp.cfg")))
 #endif
         return "main";
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
     /* An empty qpath lists the archive directory itself. */
     if (!n)
         return game;
