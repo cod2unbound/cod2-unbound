@@ -1004,7 +1004,7 @@ Bool PrimitiveTemplate_ParseRotationDelta(const PrimitiveTemplate *_this, const 
     return 1;
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 Bool PrimitiveTemplate_ParseVelocity(const PrimitiveTemplate *_this, const char *val)
 {
     float lo[3], hi[3], bounds[3];
@@ -1104,7 +1104,7 @@ Bool PrimitiveTemplate_ParseVelocity(const PrimitiveTemplate *_this, const char 
 }
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 Bool PrimitiveTemplate_ParseAcceleration(const PrimitiveTemplate *_this, const char *val)
 {
     float lo[3], hi[3], bounds[3];
