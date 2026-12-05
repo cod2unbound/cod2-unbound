@@ -664,7 +664,7 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
     }
 
     case 21:
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         *image = ((DxGlobals *)dx)->renderTargets[R_RENDERTARGET_FLOAT_Z].image;
 #if COD2_MAC_D3D9
         {

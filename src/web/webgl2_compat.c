@@ -826,6 +826,13 @@ int webgl2_set_filter_texture(unsigned texture)
     return bind_target_texture(texture, 0);
 }
 
+int webgl2_supports_float_target(void)
+{
+    return MAIN_THREAD_EM_ASM_INT({
+        return !!GLctx.getExtension('EXT_color_buffer_float');
+    });
+}
+
 int webgl2_set_float_z_texture(unsigned texture, int width, int height)
 {
     if (!texture || width <= 0 || height <= 0) return 0;

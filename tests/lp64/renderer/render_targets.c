@@ -20,6 +20,10 @@ vidConfig_t vidConfig;
 refimport_t ri;
 Bool g_NoTextureID;
 static dvar_t feather, renderer;
+#ifdef __EMSCRIPTEN__
+static int hasFloatTarget;
+int webgl2_supports_float_target(void) { return hasFloatTarget; }
+#endif
 const dvar_t *r_zFeather = &feather, *r_rendererInUse = &renderer;
 int alwaysfails;
 void *imp_g_NoTextureID = &g_NoTextureID;
@@ -138,11 +142,15 @@ int main(int argc, char **argv)
     assert((void *)dx.device == &device && !dx.singleSampleDepthStencilSurface);
     assert(imageReleases == 11 && releases == 21);
 #ifdef __EMSCRIPTEN__
+    feather.current.enabled = 1;
     R_InitRenderTargets();
+    assert(!dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image);
     CheckIndependent(R_RENDERTARGET_SAVED_SCREEN, R_RENDERTARGET_RESOLVED_POST_SUN);
     R_ShutdownRenderTargets();
     assert(imageReleases == 22 && releases == 42);
-#else
+    hasFloatTarget = 1;
+#endif
+    int previousImages = imageReleases, previousSurfaces = releases;
     feather.current.enabled = 1;
     R_InitRenderTargets();
     assert(dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image == &images[12]);
@@ -150,7 +158,6 @@ int main(int argc, char **argv)
            dx.renderTargets[R_RENDERTARGET_DYNAMICSHADOWS].depthStencilSurface);
     assert(dx.renderTargets[R_RENDERTARGET_FLOAT_Z].width == 1280);
     R_ShutdownRenderTargets();
-    assert(imageReleases == 23 && releases == 44);
-#endif
+    assert(imageReleases == previousImages + 12 && releases == previousSurfaces + 23);
     puts("render targets: independent saved/post-sun storage, dimensions and shutdown clearing passed");
 }
