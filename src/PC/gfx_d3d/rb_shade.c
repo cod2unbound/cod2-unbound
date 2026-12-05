@@ -2239,8 +2239,10 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                     outdoor = Web_GetImageTexture(rgp.world->outdoorImage);
                     matrix = RB_GetCodeMatrix_impl(0xEC, 0);
                 }
+                /* A plain zfeather pixel shader also consumes the fog factor from a fogged vertex shader. */
+                int fogged = strstr(name, "fog") != NULL || (vertName && strstr(vertName, "fog"));
                 webgl2_set_feather_pass(Web_GetImageTexture(dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image),
-                    diffuse, scale, outdoor, matrix, backEnd->codeConsts[50][0], strstr(name, "fog") != NULL);
+                    diffuse, scale, outdoor, matrix, backEnd->codeConsts[50][0], fogged);
             }
             static const char filterPrefix[] = "filter_symmetric_";
             if (name && !strncmp(name, filterPrefix, sizeof(filterPrefix) - 1)) {
