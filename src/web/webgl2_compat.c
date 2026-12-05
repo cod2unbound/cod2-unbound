@@ -828,7 +828,7 @@ int webgl2_set_filter_texture(unsigned texture)
 
 int webgl2_supports_float_target(void)
 {
-    return MAIN_THREAD_EM_ASM_INT({
+    return EM_ASM_INT({
         return !!GLctx.getExtension('EXT_color_buffer_float');
     });
 }
