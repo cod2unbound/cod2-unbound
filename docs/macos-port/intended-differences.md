@@ -429,7 +429,7 @@ the known upstream build failures.
     {
       "label": "Browser scripted HUD drawing",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5af881af362cf759b042b1954a07ead3fcf46560",
+      "reviewed": "d67ea970b0a86a47b2f659daa572aceb550df9ad",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/universal/win_sort.h",
