@@ -3423,6 +3423,11 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             webgl2_set_model_probe(colors, visibility, ambientProbe, webWorldMatrix,
                                    colors || lighting.volume ? vertBase + normalOffset : NULL, stride,
                                    tangent, binormal, &lighting);
+            if (!dx7 && usesLightmap && stride == sizeof(GfxWorldVertex) && webWorldMatrix &&
+                normalOffset == offsetof(GfxWorldVertex, normal)) {
+                const GfxWorldVertex *vertex = (const GfxWorldVertex *)vertBase;
+                webgl2_set_world_frame(vertex->normal, vertex->tangent, vertex->binormal, stride, webWorldMatrix);
+            }
             enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
             int additive = dev->alphaBlendEnable && dev->destBlend == D3DBLEND_ONE &&
                            (dev->srcBlend == D3DBLEND_ONE || dev->srcBlend == D3DBLEND_SRCALPHA);

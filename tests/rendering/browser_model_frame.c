@@ -64,6 +64,45 @@ int main(void)
             (authored ? pixel[0] < 178 || pixel[0] > 182 : pixel[0] > 2))
             return 1;
     }
+    /* The BSP foliage normal points towards the sun even though its triangles
+       face the camera. A flat normal map must still use that authored normal. */
+    GLuint worldMaps[8] = {0};
+    glGenTextures(4, &worldMaps[3]);
+    for (int i = 3; i <= 6; ++i) {
+        const GLubyte sample[] = {i == 5 ? 255 : 0, 0, 0, 0};
+        glActiveTexture(GL_TEXTURE2 + i);
+        glBindTexture(GL_TEXTURE_2D, worldMaps[i]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, sample);
+    }
+    glActiveTextureARB(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, worldMaps[3]);
+    webgl2_glEnable(GL_TEXTURE_2D);
+    glClientActiveTextureARB(GL_TEXTURE1);
+    glEnableClientState(0x8078);
+    glTexCoordPointer(2, GL_FLOAT, 0, texcoords);
+    glClientActiveTextureARB(GL_TEXTURE0);
+    glActiveTextureARB(GL_TEXTURE0);
+    webgl2_set_world_material(worldMaps, zero, sun, white, 1, zero, zero);
+    for (int draw = 0; draw < 3; ++draw) {
+        webgl2_set_model_probe(NULL, 0, 0, NULL, NULL, 0, NULL, NULL, NULL);
+        if (draw == 1)
+            webgl2_set_world_frame(tangents[0], binormals[0], normals[0], sizeof(normals[0]), identity);
+        webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+        GLubyte pixel[4];
+        glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        printf("world frame %d: %u %u %u\n", draw, pixel[0], pixel[1], pixel[2]);
+        int expected = draw == 1 ? 255 : 0;
+        if (glGetError() != GL_NO_ERROR || pixel[0] != expected || pixel[1] != expected || pixel[2] != expected)
+            return 1;
+    }
+    glActiveTextureARB(GL_TEXTURE1);
+    webgl2_glDisable(GL_TEXTURE_2D);
+    glClientActiveTextureARB(GL_TEXTURE1);
+    glDisableClientState(0x8078);
+    glClientActiveTextureARB(GL_TEXTURE0);
+    glActiveTextureARB(GL_TEXTURE0);
+
     /* Only the +Z faces contain light. Independent channels exercise both samplers. */
     struct WebModelLightingTextures lighting = {0};
     glGenTextures(2, lighting.weight_cubes);

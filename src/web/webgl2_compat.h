@@ -20,6 +20,8 @@ struct WebModelLightingTextures {
 void webgl2_set_model_probe(const float *colors, float visibility, int ambient, const float *matrix,
                             const void *normals, unsigned stride, const void *tangents, const void *binormals,
                             const struct WebModelLightingTextures *lighting);
+void webgl2_set_world_frame(const float *normal, const float *tangent, const float *binormal,
+                            unsigned stride, const float *matrix);
 void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter, unsigned mag_filter, int anisotropy);
 void webgl2_forget_material_texture(unsigned texture);
 int webgl2_glow_uses_second_sampler(void);
