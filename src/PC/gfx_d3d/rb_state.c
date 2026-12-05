@@ -1863,7 +1863,7 @@ void RB_SetWorldMatrixForEntity(const GfxEntity *re)
     RB_FinalizeWorldMatrixChange(activeMatrices, re->scale);
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Windows 1.3 table at 0x1019087c: depth uses the scene viewport;
  * all three ping-pong targets use their full extent. */
 const GfxViewportBehavior s_viewportBehaviorForRenderTarget[13] = {
