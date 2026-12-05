@@ -292,7 +292,7 @@ int MacOpenGLUtils_GetDeclarationInfo(GLint *VSize, GLenum *VType, UINT32 *Compo
 
 int MacOpenGLUtils_GetSubPixelOffset(float *XOffset, float *YOffset)
 {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     /* Screen shaders retain D3D clip coordinates. Match its half-texel
      * lookup, with Y reversed for the bottom-up OpenGL render texture. */
     *XOffset = 0.5f;
