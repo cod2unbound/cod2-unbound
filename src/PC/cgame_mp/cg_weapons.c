@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "PC/qcommon/port_debug.h"
@@ -1021,7 +1021,7 @@ void CG_SpawnTracer(vec_t *pstart, vec_t *pend)
     time = cg->time;
     tracerDelay = cg->frametime;
     if (tracerDelay)
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         time -= (Com_CrtRand() % tracerDelay) / 2;
 #else
         time -= (rand() % tracerDelay) / 2;
@@ -1142,7 +1142,7 @@ void CG_BulletHitClientEvent(int sourceEntityNum, vec_t *position, int surfType,
 
     snap = cg->nextSnap;
     if (!((snap->ps.pm_flags & 0xc00000) && snap->ps.clientNum == sourceEntityNum)) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         int randInt = Com_CrtRand();
 #else
         int randInt = rand();
@@ -1156,7 +1156,7 @@ void CG_BulletHitClientEvent(int sourceEntityNum, vec_t *position, int surfType,
             randValue = (float)randInt;
         }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if ((COM_CRT_RAND_MAX + 1.0f) * tracerChance > randValue)
 #else
         if (2147483648.0f * tracerChance > randValue)
@@ -1712,7 +1712,7 @@ void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_
 
     snap = cg->nextSnap;
     if (!((snap->ps.pm_flags & 0xc00000) && snap->ps.clientNum == sourceEntityNum)) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         int randInt = Com_CrtRand();
 #else
         int randInt = rand();
@@ -1726,7 +1726,7 @@ void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_
             randValue = (float)randInt;
         }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if ((COM_CRT_RAND_MAX + 1.0f) * tracerChance > randValue)
 #else
         if (2147483648.0f * tracerChance > randValue)

@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "PC/qcommon/port_debug.h"
@@ -673,6 +673,8 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     randomSeed = Sys_DiffSeed(randomSeed);
 #if defined(COD2_X64)
     Com_CrtSrand(randomSeed);
+#elif defined(__EMSCRIPTEN__)
+    Com_WebSeedRandom(randomSeed);
 #else
     srand(randomSeed);
 #endif
@@ -791,6 +793,8 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     }
 #if defined(COD2_X64)
     Com_CrtSrand(randomSeed);
+#elif defined(__EMSCRIPTEN__)
+    Com_WebSeedRandom(randomSeed);
 #else
     srand(randomSeed);
 #endif

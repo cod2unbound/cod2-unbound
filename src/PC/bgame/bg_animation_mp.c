@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "common_types.h"
@@ -2399,7 +2399,7 @@ int BG_AnimScriptEvent(playerState_t *ps, scriptAnimEventTypes_t event, qboolean
     if (numCommands == 0)
         return -1;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     randIdx = Com_CrtRand() % numCommands;
 #else
     randIdx = rand() % numCommands;
@@ -2468,7 +2468,7 @@ int BG_AnimScriptAnimation(playerState_t *ps, aistateEnum_t state, scriptAnimMov
 #if defined(COD2_X64)
             return BG_ExecuteCommand(ps, &scriptItem->commands[ps->clientNum % scriptItem->numCommands], 0, isContinue, 0) != -1;
 #else
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             return BG_ExecuteCommand(ps, &scriptItem->commands[Com_CrtRand() % scriptItem->numCommands], 0, isContinue, 0) != -1;
 #else
             return BG_ExecuteCommand(ps, &scriptItem->commands[rand() % scriptItem->numCommands], 0, isContinue, 0) != -1;

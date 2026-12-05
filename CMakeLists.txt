@@ -80,8 +80,10 @@ if(NOT COD2_X64)
 # export-end
     src/PC/gfx_d3d/rb_fxlayer.c
     src/PC/gfx_d3d/rb_scenetarget.c
-    src/PC/universal/com_random.c
     PROPERTIES HEADER_FILE_ONLY TRUE)
+  if(NOT EMSCRIPTEN)
+    set_source_files_properties(src/PC/universal/com_random.c PROPERTIES HEADER_FILE_ONLY TRUE)
+  endif()
 endif()
 
 # export-begin: codx

@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #if defined(COD2_X64) && !defined(DEDICATED)
@@ -1242,6 +1242,8 @@ void CL_InitOnceForAllClients(void)
 {
 #if defined(COD2_X64)
     Com_CrtSrand(Sys_MillisecondsRaw());
+#elif defined(__EMSCRIPTEN__)
+    Com_WebSeedRandom(Sys_MillisecondsRaw());
 #else
     srand(Sys_MillisecondsRaw());
 #endif

@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "common_types.h"
@@ -144,7 +144,7 @@ const qboolean VecNCompareCustomEpsilon(const vec_t *v0, const vec_t *v1, vec_t 
 
 float randomf(void)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     return (float)Com_CrtRand() * (1.0f / (COM_CRT_RAND_MAX + 1.0f));
 #else
     return (float)rand() * 4.656612873077393e-10f;
@@ -1288,7 +1288,7 @@ float DiffTrackAngle(float tgt, float cur, float rate, float deltaTime, float f,
 
 static inline __attribute__((always_inline)) float crandom_core(void)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     return ((float)Com_CrtRand() * (1.0f / (COM_CRT_RAND_MAX + 1.0f))) * 2.0f - 1.0f;
 #else
     return ((float)rand() * 4.656612873077393e-10f) * 2.0f - 1.0f;
