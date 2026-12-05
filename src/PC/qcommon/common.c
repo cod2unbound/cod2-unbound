@@ -2777,7 +2777,7 @@ static void Com_Freeze_f(void)
     }
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
 static const char *com_cod2xCommandLine;
 static char com_cod2xCommandLineCopy[1024];
 
@@ -2909,7 +2909,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
     com_pushedEventsHead = 0;
     com_pushedEventsTail = 0;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
     (void)p;
     Com_Cod2xParseCommandLine(commandLine);
 #else
@@ -3036,7 +3036,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
     Cmd_AddCommand("quit", Com_Quit_f);
     Cmd_AddCommand("writeconfig", Com_WriteConfig_f);
     Cmd_AddCommand("writedefaults", Com_WriteDefaults_f);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
     Cmd_AddCommand("cmdLine", Com_Cod2xCommandLine_f);
 #endif
 

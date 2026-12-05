@@ -208,7 +208,12 @@ int main(int argc, char **argv)
     if (qosError)
         fprintf(stderr, "CoD2-native main thread QoS failed: %d\n", qosError);
 #endif
+#if defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
+    /* cmdLine remains available in the console after the browser event loop takes over. */
+    static char cmdLine[4096];
+#else
     char cmdLine[4096];
+#endif
     int i;
     int offset;
 
