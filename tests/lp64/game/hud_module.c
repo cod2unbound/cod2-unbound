@@ -2,7 +2,6 @@
 #include "common_types.h"
 #include "imports.h"
 #include <assert.h>
-#include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,8 +28,6 @@ static const char *hudStrings[5];
 static game_hudelem_t *addedHud;
 static char outputString[2048];
 static float outputFloat, outputVector[3];
-static int expectedError, errorKind, errorIndex;
-static jmp_buf errorJump;
 
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 float Scr_GetFloat(unsigned int index) { assert(index < 5); return floats[index]; }
@@ -66,12 +63,18 @@ void Com_Printf(const char *format, ...)
     va_list args; va_start(args, format);
     vsnprintf(outputString, sizeof(outputString), format, args); va_end(args);
 }
+int Com_sprintf(char *dest, int size, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(dest, size, format, args);
+    va_end(args);
+    return length;
+}
 static void Error(int kind, int index, const char *message)
 {
-    assert(expectedError);
-    errorKind = kind; errorIndex = index;
-    snprintf(outputString, sizeof(outputString), "%s", message);
-    longjmp(errorJump, 1);
+    fprintf(stderr, "Unexpected HUD script error %d, parameter %d: %s\n", kind, index, message);
+    abort();
 }
 void Scr_Error(const char *s) { Error(1, -1, s); }
 void Scr_ObjectError(const char *s) { Error(2, -1, s); }
@@ -85,7 +88,7 @@ static void Reset(void)
     memset(floats, 0, sizeof(floats)); memset(ints, 0, sizeof(ints));
     memset(hudStrings, 0, sizeof(hudStrings));
     level.time = 1000; entity.client = &client; entity.s.number = 3;
-    addedHud = NULL; freed = expectedError = errorKind = 0;
+    addedHud = NULL; freed = 0;
     paramCount = 1; hudStrings[0] = "label";
     g_hudelems[0].elem.type = HE_TYPE_TEXT;
     g_hudelems[0].elem.color.rgba = -1;
@@ -161,6 +164,54 @@ static void ReuseMove(void)
         assert(h->team == (mode == 2 ? TEAM_ALLIES : TEAM_FREE) && h->archived == 1);
     }
 }
+static void ColorFields(void)
+{
+    Reset();
+    vectorValue[0] = 2.5f / 255.0f;
+    vectorValue[1] = 3.5f / 255.0f;
+    vectorValue[2] = 4.5f / 255.0f;
+    floats[0] = 2.5f / 255.0f;
+    Scr_SetHudElemField(0, 9);
+    Scr_SetHudElemField(0, 10);
+    const hudelem_t *elem = &g_hudelems[0].elem;
+    assert(elem->color.r == 2 && elem->color.g == 4 && elem->color.b == 4);
+    assert(elem->color.a == 2);
+    Scr_GetHudElemField(0, 9);
+    Scr_GetHudElemField(0, 10);
+    assert(outputFloat == 2 * (1.0f / 255.0f));
+    assert(outputVector[0] == outputFloat);
+    assert(outputVector[1] == 4 * (1.0f / 255.0f));
+    assert(outputVector[2] == outputVector[1]);
+}
+static void AnimationDuration(void)
+{
+    Reset();
+    for (int i = 0; i < 2; ++i) {
+        floats[0] = (2.5f + i) / 1000.0f;
+        int expected = i ? 4 : 2;
+        paramCount = 1;
+        Command("fadeovertime");
+        Command("moveovertime");
+        paramCount = 3;
+        Command("scaleovertime");
+        const hudelem_t *elem = &g_hudelems[0].elem;
+        assert(elem->fadeTime == expected);
+        assert(elem->moveTime == expected);
+        assert(elem->scaleTime == expected);
+    }
+}
+static void TimerDuration(void)
+{
+    Reset();
+    level.time = 0;
+    floats[0] = 0.00225f;
+    Command("settimerup");
+    assert(g_hudelems[0].elem.time == 3);
+    /* CVTTSS2SI returns its integer-indefinite value above the signed range. */
+    floats[0] = 2147483.75f;
+    Command("settimerup");
+    assert(g_hudelems[0].elem.time == (-2147483647 - 1));
+}
 static void Controls(void)
 {
     Reset(); floats[0] = 7.5f; Command("setvalue");
@@ -182,6 +233,9 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "clock-value")) TypeValue("setclock");
     else if (!strcmp(argv[1], "reset-move")) ResetMove();
     else if (!strcmp(argv[1], "reuse-move")) ReuseMove();
+    else if (!strcmp(argv[1], "colors")) ColorFields();
+    else if (!strcmp(argv[1], "duration")) AnimationDuration();
+    else if (!strcmp(argv[1], "timer-duration")) TimerDuration();
     else if (!strcmp(argv[1], "controls")) Controls();
     else abort();
     printf("HUD %s: pass\n", argv[1]);

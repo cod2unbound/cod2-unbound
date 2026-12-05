@@ -65,7 +65,7 @@ static const BuiltinMethodDef methods[] __attribute__((used)) = {
     { "destroy", (BuiltinMethod)HECmd_Destroy, 0 },
 };
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 extern void Scr_AddFloat(float);
 #else
 extern unsigned int Scr_AddFloat(float value);
@@ -80,7 +80,7 @@ extern const char *Scr_GetIString(unsigned int index);
 extern unsigned int Scr_GetConstString(unsigned int index);
 extern int G_LocalizedStringIndex(const char *str);
 extern void Scr_AddHudElem(game_hudelem_t *hud);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 extern void Scr_AddVector(const float *);
 #else
 extern unsigned int Scr_AddVector(vec_t *vec);
@@ -172,7 +172,7 @@ void GScr_NewTeamHudElem(void);
 
 extern const char *Scr_GetString(unsigned int index);
 extern int I_stricmp(const char *s1, const char *s2);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 extern void Scr_AddString(const char *);
 #else
 extern unsigned int Scr_AddString(const char *s);
@@ -198,7 +198,7 @@ static void HudElem_SetEnumString_impl(game_hudelem_t *hud_base, const game_hude
 
             mask = f->mask;
             shift = f->shift;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             unsigned int bits = (unsigned int)*value;
             bits &= ~((unsigned int)mask << shift);
             bits |= (unsigned int)nameIndex << shift;
@@ -360,7 +360,7 @@ BuiltinMethod HudElem_GetMethod(const char **pName)
 {
     int i;
     for (i = 0; i < (int)ARRAY_COUNT(methods); i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (strcmp(*pName, methods[i].actionString) == 0) {
 #else
         if (I_stricmp(*pName, methods[i].actionString) == 0) {
@@ -439,7 +439,7 @@ static byte HudElem_ColorFloatToByte(float value)
     if (!(value > 0.0f))
         return 0;
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     return (byte)(int)__builtin_rintf(value * 255.0f);
 #else
     return (byte)(int)floorf(value * 255.0f + 0.5f);
@@ -648,7 +648,7 @@ static void HECmd_SetShader(scr_entref_t entref)
     hud->elem.height = height;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 static int HECmd_MillisecondsFromSecondsCeiled(float seconds)
 {
     float value = ceilf(seconds * 1000.0f);
@@ -670,7 +670,7 @@ static void HECmd_SetTimer_Internal(scr_entref_t entref, he_type_t type, const c
     if (Scr_GetNumParam() != 1)
         Scr_Error(va((const char *)"USAGE: <hudelem> %s(time_in_seconds);\n", cmdName));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     time = HECmd_MillisecondsFromSecondsCeiled(Scr_GetFloat(0));
 #else
     time = (int)ceilf(Scr_GetFloat(0) * 1000.0f);
@@ -695,13 +695,13 @@ static game_hudelem_t *HECmd_GetHudElem(scr_entref_t entref)
 
 static void HudElem_ResetDefaults(game_hudelem_t *hud)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     /* Mac leaves movement timing intact when resetting or reusing an element. */
     int moveStartTime = hud->elem.moveStartTime;
     int moveTime = hud->elem.moveTime;
 #endif
     memset(&hud->elem, 0, sizeof(hud->elem));
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     hud->elem.moveStartTime = moveStartTime;
     hud->elem.moveTime = moveTime;
 #endif
@@ -726,7 +726,7 @@ static void HECmd_ClearTimingFieldsForValue(hudelem_t *elem)
     elem->fromAlignScreen = 0;
     elem->time = 0;
     elem->duration = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     elem->value = 0.0f;
 #endif
     elem->text = 0;
@@ -734,7 +734,7 @@ static void HECmd_ClearTimingFieldsForValue(hudelem_t *elem)
 
 static int HECmd_MillisecondsFromSecondsRounded(float seconds)
 {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     return (int)__builtin_rintf(seconds * 1000.0f);
 #else
     return (int)floorf(seconds * 1000.0f + 0.5f);
@@ -787,7 +787,7 @@ static void HECmd_SetClock_Internal(scr_entref_t entref, he_type_t type, const c
     if (paramCount != 3 && paramCount != 5)
         Scr_Error(va((const char *)"USAGE: <hudelem> %s(time_in_seconds, total_clock_time_in_seconds, shadername[, width, height]);\n", cmdName));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     time = HECmd_MillisecondsFromSecondsCeiled(Scr_GetFloat(0));
 #else
     time = (int)ceilf(Scr_GetFloat(0) * 1000.0f);
@@ -795,7 +795,7 @@ static void HECmd_SetClock_Internal(scr_entref_t entref, he_type_t type, const c
     if (time <= 0 && type != HE_TYPE_CLOCK_UP)
         Scr_ParamError(0, va((const char *)"time %g should be > 0", (double)((float)time * 0.001f)));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     duration = HECmd_MillisecondsFromSecondsCeiled(Scr_GetFloat(1));
 #else
     duration = (int)ceilf(Scr_GetFloat(1) * 1000.0f);
