@@ -835,7 +835,7 @@ void CG_Corpse(centity_t *cent)
 
     clientNum = cent->nextState.number;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     ci = (byte *)&cgs->corpseinfo[clientNum - 64];
 #else
     ci = (byte *)((char *)cgs - 0x6bec + clientNum * CI_STRIDE);

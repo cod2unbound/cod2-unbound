@@ -89,7 +89,7 @@ COD2_ASSERT_FIELD(cg_t, rumbleScale, 0x2c5a0);
 
 static clientInfo_t *CG_CorpseInfoForEntityNum(int entNum)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     return &cgs->corpseinfo[entNum - 64];
 #else
     return (clientInfo_t *)((byte *)cgs + CG_CORPSEINFO_BASE_ADJUST + entNum * sizeof(clientInfo_t));
