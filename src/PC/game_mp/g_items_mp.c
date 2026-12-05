@@ -1007,7 +1007,7 @@ gentity_t *Drop_Weapon(gentity_t *pEnt, int iWeaponIndex, unsigned int tag)
         }
 
         vAngles[2] += 90.0f;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         G_SetAngle(pDrop, pEnt->r.currentAngles);
 #else
         G_SetAngle(pDrop, vAngles);
@@ -1015,7 +1015,7 @@ gentity_t *Drop_Weapon(gentity_t *pEnt, int iWeaponIndex, unsigned int tag)
 
         pDrop->s.apos.trType = TR_LINEAR;
         pDrop->s.apos.trTime = level.time;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* Windows 51f293 stores the first draw in Y, the second in X, then Z. */
         float randomY = crandom();
         float randomX = crandom();
