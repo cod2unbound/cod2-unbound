@@ -628,10 +628,15 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 
 static GLuint multisample_target, multisample_color, multisample_depth;
 static int multisample_width, multisample_height;
+static GLuint scene_copy_framebuffer;
 
 void webgl2_set_samples(int requested, int width, int height)
 {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (scene_copy_framebuffer) {
+        glDeleteFramebuffers(1, &scene_copy_framebuffer);
+        scene_copy_framebuffer = 0;
+    }
     if (multisample_target) {
         glDeleteFramebuffers(1, &multisample_target);
         glDeleteRenderbuffers(1, &multisample_color);
@@ -682,6 +687,36 @@ void webgl2_resolve_for_present(void)
 void webgl2_resume_after_present(void)
 {
     if (multisample_target) glBindFramebuffer(GL_FRAMEBUFFER, multisample_target);
+}
+
+/* StretchRect receives top-to-bottom D3D surfaces. A full GPU-to-GPU
+ * copy retains the framebuffer row order for the post-processing pass. */
+int webgl2_copy_backbuffer(unsigned texture, int level,
+                           int srcWidth, int srcHeight, int width, int height, int linear)
+{
+    if (!scene_copy_framebuffer) glGenFramebuffers(1, &scene_copy_framebuffer);
+    if (!scene_copy_framebuffer) return 0;
+    GLint draw, read;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    if (scissor) glDisable(GL_SCISSOR_TEST);
+
+    /* Resolve into the matching canvas format before scaling or converting
+     * an MSAA scene into the destination texture's color format. */
+    if (multisample_target) webgl2_resolve_for_present();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, scene_copy_framebuffer);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, level);
+    int complete = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (complete)
+        glBlitFramebuffer(0, 0, srcWidth, srcHeight, 0, 0, width, height,
+                          GL_COLOR_BUFFER_BIT, linear ? GL_LINEAR : GL_NEAREST);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, level);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+    return complete;
 }
 
 void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels)

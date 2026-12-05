@@ -5253,6 +5253,13 @@ HRESULT CDirect3DDevice_StretchRect(const CDirect3DDevice *_this, IDirect3DSurfa
 #if defined(COD2_X64)
     return DeviceTargets_Stretch((DeviceImpl *)_this, pSourceSurface, pSourceRect, pDestSurface, pDestRect, Filter);
 #else
+#ifdef __EMSCRIPTEN__
+    if (pSourceSurface == ((DeviceImpl *)_this)->backBuffer && pDestSurface != pSourceSurface &&
+        !pSourceRect && !pDestRect) {
+        extern HRESULT CDirect3DSurface_CopyBackBuffer(const void *, void *, int);
+        return CDirect3DSurface_CopyBackBuffer(pSourceSurface, pDestSurface, Filter == D3DTEXF_LINEAR);
+    }
+#endif
 
 #if defined(COD2_X64)
     /* Mac 1.3 copies the backbuffer into the destination texture without
