@@ -8,6 +8,7 @@ const {values} = parseArgs({options: {
   site: {type: 'string'}, port: {type: 'string'}, install: {type: 'string'},
   renderer: {type: 'string', default: 'dx7'},
   'large-cod2x-profile': {type: 'boolean', default: false},
+  'profile-contention': {type: 'boolean', default: false},
   'use-test-profile': {type: 'boolean', default: false},
 }});
 const site = new URL(values.site);
@@ -108,12 +109,10 @@ async function checkArchivedSettings(file, expected = profileSettings) {
   assert.equal(entries.length, expected.size);
   assert.deepEqual(new Map(entries), expected);
 }
-try {
-  if (!values['use-test-profile']) {
-    ({browserContextId: contextId} = await call('Target.createBrowserContext', {disposeOnDetach: true}));
-  }
-  ({targetId} = await call('Target.createTarget', {url:'about:blank', browserContextId: contextId}));
-  ({sessionId} = await call('Target.attachToTarget', {targetId, flatten:true}));
+let ownerTab;
+async function createGameTab() {
+  ({targetId} = await call('Target.createTarget', {url:'about:blank', browserContextId: contextId}, null));
+  ({sessionId} = await call('Target.attachToTarget', {targetId, flatten:true}, null));
   await call('Runtime.enable');
   await call('Page.enable');
   await call('Runtime.addBinding', {name:'settingsContextCreated'});
@@ -121,6 +120,12 @@ try {
   await call('Target.setAutoAttach', {autoAttach:true, waitForDebuggerOnStart:true, flatten:true,
     filter:[{type:'worker'}, {exclude:true}]});
   await call('Emulation.setDeviceMetricsOverride', {width:1280, height:720, deviceScaleFactor:2, mobile:false});
+}
+try {
+  if (!values['use-test-profile']) {
+    ({browserContextId: contextId} = await call('Target.createBrowserContext', {disposeOnDetach: true}));
+  }
+  await createGameTab();
   for (const first of [true, false]) {
     const testConfig = first ? [
       'seta r_mode 1024x768', 'seta r_rendererPreference ' + values.renderer,
@@ -131,6 +136,11 @@ try {
       ...(profileSettings.size ? ['wait 8', 'set com_writeConfig 0', 'wait 8',
         'seta qa_profile_0 9999', 'wait 8', 'writeconfig manualprobe.cfg'] : []),
     ] : ['writeconfig settingsprobe.cfg', 'wait 180', 'seta r_mode 1280x720', 'seta r_aaSamples 1', 'vid_restart'];
+    if (!first && values['profile-contention']) {
+      testConfig.unshift('seta snd_volume 0.375');
+      ownerTab = targetId;
+      await createGameTab();
+    }
     graphicsSession = undefined;
     await call('Page.navigate', {url:site.href});
     await until('folder selection', () => evaluate("document.querySelector('#pickBtn')?.disabled===false"));
@@ -147,6 +157,14 @@ try {
     const {root} = await call('DOM.getDocument');
     const {nodeId} = await call('DOM.querySelector', {nodeId:root.nodeId, selector:'#folderInput'});
     await call('DOM.setFileInputFiles', {nodeId, files:[install]});
+    if (ownerTab) {
+      await until('shared profile ownership', () => evaluate(`navigator.locks.query().then(({held, pending}) =>
+        held.some(lock => lock.name === 'cod2-player-home') &&
+        pending.some(lock => lock.name === 'cod2-player-home'))`));
+      assert.equal(await evaluate('typeof settingsHome'), 'undefined');
+      await call('Target.closeTarget', {targetId:ownerTab}, null);
+      ownerTab = undefined;
+    }
     await until('renderer context', () => graphicsSession !== undefined);
     const dimensions = () => evaluate('[settingsGL.drawingBufferWidth, settingsGL.drawingBufferHeight]', false, graphicsSession);
     const samples = () => evaluate('settingsGL.getParameter(settingsGL.SAMPLES)', false, graphicsSession);
@@ -189,6 +207,10 @@ try {
       assert(['surface', 'sky', 'eye-offset effects', 'Gaussian filter', 'glow setup', 'bloom', 'sky bleed', 'scene depth', 'soft particles', 'debug normals'].every(name => programs.includes(name)));
       assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_picmip "2"')`));
       assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_zFeather "0"')`));
+      if (values['profile-contention']) {
+        assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta snd_volume "0.375"')`));
+        console.log('Second tab acquired the shared profile after the first closed and saved its own volume setting.');
+      }
       assert((await evaluate('canvas.style.filter')).includes('displayGamma'));
       assert(await evaluate("!document.querySelector('#enterFullscreen').hidden"));
       await evaluate("document.querySelector('#enterFullscreen').click()", true);
@@ -202,6 +224,10 @@ try {
   console.log('Passed native high-DPI resolution, profile reload, renderer, textures, brightness, aspect ratio and video restart.');
 } finally {
   if (contextId) await call('Target.disposeBrowserContext', {browserContextId:contextId}, null).catch(() => {});
-  else if (targetId) await call('Target.closeTarget', {targetId}, null).catch(() => {});
+  else {
+    for (const id of [ownerTab, targetId].filter(Boolean)) {
+      await call('Target.closeTarget', {targetId:id}, null).catch(() => {});
+    }
+  }
   socket.close();
 }

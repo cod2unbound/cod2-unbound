@@ -184,11 +184,32 @@
     }
 
     function setupHome() {
-      if (!homeReady) homeReady = mountHome().catch(error => {
+      if (!homeReady) homeReady = acquireHome().catch(error => {
         homeReady = null;
         throw error;
       });
       return homeReady;
+    }
+
+    function acquireHome() {
+      if (isWorkerfsBuild() && !isWasmfsBuild() && !Cod2Fs.hasOpfs()) return mountHome();
+      if (!navigator.locks) {
+        return Promise.reject(new Error('This browser needs Web Locks to protect saved player profiles.'));
+      }
+      return new Promise((resolve, reject) => {
+        const notice = setTimeout(() => setMsg('Waiting for the other game tab to close…'), 500);
+        // All profiles share active.txt. Keep ownership through the final game writes.
+        navigator.locks.request('cod2-player-home', async () => {
+          clearTimeout(notice);
+          await mountHome();
+          resolve();
+          // The browser releases this lock when it destroys the document.
+          await new Promise(() => {});
+        }).catch(error => {
+          clearTimeout(notice);
+          reject(error);
+        });
+      });
     }
 
     async function mountHome() {
