@@ -3543,10 +3543,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                                    CDirect3DDevice_MapBlendFunc(dev->destBlendAlpha));
         } else
 #endif
-        {
             glBlendFunc(CDirect3DDevice_MapBlendFunc(dev->srcBlend),
                         CDirect3DDevice_MapBlendFunc(dev->destBlend));
-        }
     } else {
         glDisable(0x0BE2);
     }

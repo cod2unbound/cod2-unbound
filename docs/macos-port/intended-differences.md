@@ -216,7 +216,7 @@ the known upstream build failures.
     {
       "label": "Browser screen text callbacks, renderer export slots and recording label",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "680fe1b1a161572e0f2f42ca5c99f250eba1d3f5",
+      "reviewed": "535c81ce06951349c2b18e61c350a76c79d27bb9",
       "dependencies": [
         "src/PC/gfx_d3d/r_font.c",
         "src/PC/gfx_d3d/r_init.c",
