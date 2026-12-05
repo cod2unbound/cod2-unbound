@@ -162,6 +162,10 @@ The browser allocates separate full-size images for the post-sun and saved-scree
 
 WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
 
+## Browser host chat recipients and status replies
+
+Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1.
+
 ## Browser pixel centers and screen-texture coordinates
 
 The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609.
@@ -213,6 +217,20 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser host chat recipients and status replies",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "e7c49575683a9d5d985f7dc03311e5aafa5361db",
+      "dependencies": [
+        "src/PC/game_mp/g_main_mp.c",
+        "src/PC/qcommon/files.c",
+        "src/PC/server_mp/sv_game_mp.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_cmds_mp.c",
+        "src/PC/server_mp/sv_main_mp.c"
+      ]
+    },
     {
       "label": "Browser pixel centers and screen-texture coordinates",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
