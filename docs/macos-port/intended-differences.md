@@ -250,7 +250,7 @@ the known upstream build failures.
     {
       "label": "Browser scripted HUD drawing",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "40887d66f504b525b8238005fcbe71de61a1d1e2",
+      "reviewed": "f7f61ff6c5863521df1dd2325d61c6c897f67bac",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/universal/win_sort.h",
@@ -365,7 +365,7 @@ the known upstream build failures.
     {
       "label": "Browser DX7 light-grid lookup and directional lighting",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
+      "reviewed": "f7f61ff6c5863521df1dd2325d61c6c897f67bac",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/gfx_d3d/r_bsp.c",
@@ -377,7 +377,7 @@ the known upstream build failures.
     {
       "label": "Browser Gaussian and glow pass construction",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "44433eb8286e77e16c2b7fc8213175cdde5e1c8e",
+      "reviewed": "f7f61ff6c5863521df1dd2325d61c6c897f67bac",
       "dependencies": [
         "src/headers/cod2_defs.h",
         "src/PC/gfx_d3d/r_rendertarget.c"
