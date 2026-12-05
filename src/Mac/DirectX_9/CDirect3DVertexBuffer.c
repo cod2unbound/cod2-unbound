@@ -334,6 +334,12 @@ void CDirect3DVertexBuffer_CDirect3DVertexBuffer(const CDirect3DVertexBuffer *_t
             vb->staticCache = cache;
         }
     }
+#elif defined(__EMSCRIPTEN__)
+    /* R_LockSkinnedCache requires a 16-byte-aligned base for each frame. */
+    void *data = NULL;
+    if (posix_memalign(&data, 16, Length) == 0 && data)
+        memset(data, 0, Length);
+    vb->data = data;
 #else
     vb->data = (byte *)calloc(1, Length);
 #endif
