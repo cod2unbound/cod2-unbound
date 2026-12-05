@@ -1910,12 +1910,13 @@ static unsigned int CDirect3DDevice_GetImageGLId(GfxImage *image)
 #ifdef __EMSCRIPTEN__
 extern GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState);
 
-static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, int fogged, const DWORD *passFogColor)
+static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, int dx7, int fogged, const DWORD *passFogColor)
 {
     extern GfxWorld s_world;
     extern r_global_permanent_t rgp;
     extern GfxBackEndData *backEndData;
     extern const dvar_t *r_fog;
+    extern const dvar_t *r_zfar;
     extern const dvar_t *r_specularColorScale;
     extern r_backEndGlobals_t backEnd;
     extern DxGlobals dx;
@@ -1924,9 +1925,11 @@ static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, in
     if (fogged && backEndData && r_fog && r_fog->current.enabled) {
         const GfxFog *settings = &backEndData->fogSettings;
         if (settings->registered) {
-            fog[0] = settings->techniqueOffset;
+            /* Negative modes select DX7 fixed-function eye depth in the vertex shader. */
+            fog[0] = (float)settings->techniqueOffset * (dx7 ? -1.0f : 1.0f);
             fog[1] = settings->fogStart;
-            fog[2] = settings->fogEnd;
+            /* RB_SetIteratorFog uses the far override for its linear fog end. */
+            fog[2] = r_zfar && r_zfar->current.value != 0.0f ? r_zfar->current.value : settings->fogEnd;
             fog[3] = settings->density;
             for (int i = 0; i < 3; ++i) {
                 unsigned value = passFogColor ? (*passFogColor >> (16 - 8 * i)) & 255 : settings->color.array[2-i];
@@ -3432,7 +3435,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                 usePassFog = lightmapPass || (additive && !webgl2_uses_multiply_fog());
             }
             Web_SetWorldMaterial((usesLightmap && !dx7World) || colors || lighting.volume ? batch->material : NULL,
-                                 usesLightmap && !dx7World ? batch->lmapIndex : -1, fogged,
+                                 usesLightmap && !dx7World ? batch->lmapIndex : -1, dx7, fogged,
                                  usePassFog ? &dev->fogColor : NULL);
 #endif
             if (is2D || stride != 0x44) {
