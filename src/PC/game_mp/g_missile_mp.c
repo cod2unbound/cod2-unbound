@@ -42,7 +42,7 @@ enum {
     GMISSILE_ENTITYNUM_WORLD = 0x3fe,
     GMISSILE_FL_GUIDED = 0x10000,
     GMISSILE_FL_TURRET = 0x20000,
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     GMISSILE_EF_BOUNCE = 0x1000000,
     GMISSILE_FL_GRENADE_PASS = 0x8000,
 #endif
@@ -512,7 +512,7 @@ static qboolean G_BounceMissile(gentity_t *ent, trace_t *trace)
         (_ENT(ent)->s.groundEntityNum) = trace->entityNum;
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (ent->s.eFlags & GMISSILE_EF_BOUNCE) {
 #else
     if ((_ENT(ent)->s.eFlags) & 0x10000) {
@@ -744,13 +744,13 @@ after_trace:
 
     VectorCopy(endpos, (_ENT(ent)->r.currentOrigin));
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (ent->s.eFlags & GMISSILE_EF_BOUNCE) {
 #else
     if ((_ENT(ent)->s.eFlags) & 0x10000) {
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (fraction == 1.0f || (fraction < 1.0f && tr.normal[2] > 0.7f)) {
 #else
         if (fraction != 1.0f || (fraction == 1.0f && tr.normal[2] > 0.7f)) {
@@ -779,7 +779,7 @@ after_trace:
 
                 LerpPosition((_ENT(ent)->r.currentOrigin), origin, fraction, endpos);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 ent->s.pos.trBase[2] += endpos[2] + 1.5f - ent->r.currentOrigin[2];
 #else
                 ((ent)->s.origin2[0]) += endpos[2] + 1.5f - ((ent)->r.currentOrigin[2]);
@@ -883,20 +883,20 @@ after_trace:
 
         (_ENT(ent)->s.surfType) = (tr.surfaceFlags & 0x1F00000) >> 20;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         {
 #else
         if ((_ENT(other)->takedamage) || ((_ENT(ent)->s.eFlags) & 0x10000)) {
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (other->takedamage ? !ent->damage : (ent->s.eFlags & GMISSILE_EF_BOUNCE)) {
 #else
             if (!(_ENT(other)->takedamage)) {
 #endif
 
                 gclient_t *otherClient = (_ENT(other)->client);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 if (other->takedamage && otherClient) {
 #else
                 if (otherClient) {
