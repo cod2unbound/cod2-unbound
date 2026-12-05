@@ -5,7 +5,14 @@
 #include <stdio.h>
 #include "webgl2_compat.h"
 
-extern void webgl2_set_samples(int requested, int width, int height);
+extern void webgl2_resolve_for_present(void);
+extern void webgl2_resume_after_present(void);
+extern void webgl2_set_samples(int requested, int width, int height, int scene_alpha);
+
+extern int glBlendFuncSeparateEXT(unsigned srcRGB, unsigned dstRGB, unsigned srcAlpha, unsigned dstAlpha);
+extern void glBegin(unsigned mode);
+extern void glVertex2f(float x, float y);
+extern void glEnd(void);
 
 static int binding(GLenum name)
 {
@@ -21,15 +28,41 @@ static void check_pixel(unsigned red, unsigned green, unsigned blue)
     assert(pixel[0] == red && pixel[1] == green && pixel[2] == blue);
 }
 
-static void check_filters(int requested)
+static void check_filters(int requested, int sceneAlpha)
 {
     GLuint texture[4], read;
-    webgl2_set_samples(requested, 16, 16);
+    webgl2_set_samples(requested, 16, 16, sceneAlpha);
     GLint scene = binding(GL_DRAW_FRAMEBUFFER_BINDING);
     GLint samples = binding(GL_SAMPLES);
     assert(requested == 1 ? samples == 0 : samples > 1);
-    glClearColor(0, 0, 1, 1);
+    glClearColor(0, 0, 1, 0.25f);
     glClear(GL_COLOR_BUFFER_BIT);
+
+    if (sceneAlpha) {
+        /* Replace RGB with red while preserving destination alpha. */
+        glEnable(GL_BLEND);
+        glBlendFuncSeparateEXT(GL_ONE, GL_ZERO, GL_ZERO, GL_ONE);
+        glColor4f(1, 0, 0, 0.75f);
+        glBegin(GL_TRIANGLES);
+        glVertex2f(-1, -1);
+        glVertex2f(3, -1);
+        glVertex2f(-1, 3);
+        glEnd();
+        GLubyte blended[4];
+        webgl2_read_pixels_rgba(8, 8, 1, 1, blended);
+        assert(blended[0] == 255 && !blended[1] && !blended[2] && blended[3] == 64);
+        glDisable(GL_BLEND);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    GLubyte pixel[4];
+    webgl2_read_pixels_rgba(8, 8, 1, 1, pixel);
+    assert(pixel[2] == 255 && pixel[3] == (sceneAlpha ? 64 : 255));
+    webgl2_resolve_for_present();
+    assert(binding(GL_DRAW_FRAMEBUFFER_BINDING) == 0);
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    assert(pixel[2] == 255 && pixel[3] == 255);
+    webgl2_resume_after_present();
+    assert(binding(GL_DRAW_FRAMEBUFFER_BINDING) == scene);
 
     glGenTextures(4, texture);
     for (int i = 0; i < 4; ++i) {
@@ -71,6 +104,9 @@ static void check_filters(int requested)
     assert(binding(GL_READ_FRAMEBUFFER_BINDING) == (GLint)read);
     assert(binding(GL_DRAW_FRAMEBUFFER_BINDING) == scene);
     check_pixel(0, 0, 255);
+    GLubyte copied[4];
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, copied);
+    assert(copied[3] == (sceneAlpha ? 64 : 255));
     assert(glGetError() == GL_NO_ERROR);
     glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, scene);
@@ -89,8 +125,10 @@ int main(void)
     attrs.antialias = 0;
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
     assert(ctx > 0 && emscripten_webgl_make_context_current(ctx) == EMSCRIPTEN_RESULT_SUCCESS);
-    check_filters(1);
-    check_filters(4);
-    webgl2_set_samples(1, 16, 16);
+    check_filters(1, 0);
+    check_filters(4, 0);
+    check_filters(1, 1);
+    check_filters(4, 1);
+    webgl2_set_samples(1, 16, 16, 0);
     return 0;
 }

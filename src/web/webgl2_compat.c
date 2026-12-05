@@ -660,8 +660,10 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     return program;
 }
 
-static GLuint multisample_target, multisample_color, multisample_depth;
-static int multisample_width, multisample_height;
+static GLuint scene_target, scene_color, scene_depth;
+static int scene_width, scene_height;
+static GLuint resolved_target, resolved_color;
+static int scene_samples;
 static GLuint scene_copy_framebuffer;
 static GLuint filter_framebuffer;
 static GLint filter_previous_read, filter_previous_draw;
@@ -702,7 +704,7 @@ int webgl2_set_filter_texture(unsigned texture)
 }
 
 
-void webgl2_set_samples(int requested, int width, int height)
+void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
 {
     webgl2_set_filter_texture(0);
     if (filter_framebuffer) {
@@ -714,56 +716,92 @@ void webgl2_set_samples(int requested, int width, int height)
         glDeleteFramebuffers(1, &scene_copy_framebuffer);
         scene_copy_framebuffer = 0;
     }
-    if (multisample_target) {
-        glDeleteFramebuffers(1, &multisample_target);
-        glDeleteRenderbuffers(1, &multisample_color);
-        glDeleteRenderbuffers(1, &multisample_depth);
-        multisample_target = 0;
+    if (scene_target) {
+        glDeleteFramebuffers(1, &scene_target);
+        glDeleteRenderbuffers(1, &scene_color);
+        glDeleteRenderbuffers(1, &scene_depth);
+        scene_target = 0;
     }
-    if (requested <= 1) return;
-    GLint limit;
+    if (resolved_target) {
+        glDeleteFramebuffers(1, &resolved_target);
+        glDeleteRenderbuffers(1, &resolved_color);
+        resolved_target = 0;
+    }
+    scene_samples = 0;
+    if (width <= 0 || height <= 0 || (!scene_alpha && requested <= 1)) return;
+
+    GLint limit, alpha_bits;
     glGetIntegerv(GL_MAX_SAMPLES, &limit);
     int samples = requested < limit ? requested : limit;
-    if (samples < 2) return;
-
-    GLint alpha_bits;
+    if (samples < 2) samples = 0;
     glGetIntegerv(GL_ALPHA_BITS, &alpha_bits);
-    glGenFramebuffers(1, &multisample_target);
-    glBindFramebuffer(GL_FRAMEBUFFER, multisample_target);
-    glGenRenderbuffers(1, &multisample_color);
-    glBindRenderbuffer(GL_RENDERBUFFER, multisample_color);
-    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, alpha_bits ? GL_RGBA8 : GL_RGB8, width, height);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, multisample_color);
-    glGenRenderbuffers(1, &multisample_depth);
-    glBindRenderbuffer(GL_RENDERBUFFER, multisample_depth);
+    if (!scene_alpha && !samples) return;
+
+    /* WebGL requires a matching format and size for an MSAA resolve. Keep
+     * the DX9 resolve in RGBA until the final copy to the opaque canvas. */
+    if (scene_alpha && samples) {
+        glGenFramebuffers(1, &resolved_target);
+        glBindFramebuffer(GL_FRAMEBUFFER, resolved_target);
+        glGenRenderbuffers(1, &resolved_color);
+        glBindRenderbuffer(GL_RENDERBUFFER, resolved_color);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, resolved_color);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            webgl2_set_samples(1, width, height, scene_alpha);
+            return;
+        }
+    }
+    glGenFramebuffers(1, &scene_target);
+    glBindFramebuffer(GL_FRAMEBUFFER, scene_target);
+    glGenRenderbuffers(1, &scene_color);
+    glBindRenderbuffer(GL_RENDERBUFFER, scene_color);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, (scene_alpha || alpha_bits) ? GL_RGBA8 : GL_RGB8, width, height);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, scene_color);
+    glGenRenderbuffers(1, &scene_depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, scene_depth);
     glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, width, height);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, multisample_depth);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, scene_depth);
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        fprintf(stderr, "Could not allocate %dx MSAA at %dx%d; using the canvas framebuffer.\n", samples, width, height);
-        webgl2_set_samples(1, width, height);
+        fprintf(stderr, "Could not allocate the scene framebuffer at %dx%d (%d samples).\n", width, height, samples);
+        webgl2_set_samples(1, width, height, samples && scene_alpha);
         return;
     }
-    multisample_width = width;
-    multisample_height = height;
+    scene_samples = samples;
+    scene_width = width;
+    scene_height = height;
+}
+
+/* Caller disables scissoring during the resolve. */
+static GLuint resolved_scene(void)
+{
+    if (!scene_samples) return scene_target;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, scene_target);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolved_target);
+    glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, scene_width, scene_height,
+                      GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    return resolved_target;
 }
 
 void webgl2_resolve_for_present(void)
 {
-    if (!multisample_target) return;
+    if (!scene_target) return;
     GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
     if (scissor) glDisable(GL_SCISSOR_TEST);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, multisample_target);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-    glBlitFramebuffer(0, 0, multisample_width, multisample_height,
-                      0, 0, multisample_width, multisample_height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    GLuint source = resolved_scene();
+    if (source) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, scene_width, scene_height,
+                          GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     if (scissor) glEnable(GL_SCISSOR_TEST);
 }
 
 void webgl2_resume_after_present(void)
 {
-    if (multisample_target) glBindFramebuffer(GL_FRAMEBUFFER, multisample_target);
+    if (scene_target) glBindFramebuffer(GL_FRAMEBUFFER, scene_target);
 }
 
 /* StretchRect receives top-to-bottom D3D surfaces. A full GPU-to-GPU
@@ -779,10 +817,8 @@ int webgl2_copy_backbuffer(unsigned texture, int level,
     GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
     if (scissor) glDisable(GL_SCISSOR_TEST);
 
-    /* Resolve into the matching canvas format before scaling or converting
-     * an MSAA scene into the destination texture's color format. */
-    if (multisample_target) webgl2_resolve_for_present();
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    GLuint source = resolved_scene();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, scene_copy_framebuffer);
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, level);
     int complete = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
@@ -800,10 +836,20 @@ void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels)
 {
     GLint read_target = 0;
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_target);
-    int needs_resolve = multisample_target && (GLuint)read_target == multisample_target;
-    if (needs_resolve) webgl2_resolve_for_present();
+    if (!scene_samples || (GLuint)read_target != scene_target) {
+        glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        return;
+    }
+    GLint draw;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    if (scissor) glDisable(GL_SCISSOR_TEST);
+    GLuint source = resolved_scene();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
     glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-    if (needs_resolve) webgl2_resume_after_present();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read_target);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
 }
 
 /* Link the shared programs during loading, before the first gameplay draw. */

@@ -1502,8 +1502,8 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             R_CreateDevice_impl(0, 0x40, d3dpp);
 #ifdef __EMSCRIPTEN__
             extern const dvar_t *r_aaSamples;
-            extern void webgl2_set_samples(int, int, int);
-            webgl2_set_samples(r_aaSamples->current.integer, width, height);
+            extern void webgl2_set_samples(int, int, int, int);
+            webgl2_set_samples(r_aaSamples->current.integer, width, height, renderer != 2);
             dx.maxAnisotropy = EM_ASM_INT({
                 const gl = GLctx;
                 const ext = gl.getExtension('EXT_texture_filter_anisotropic');
