@@ -151,6 +151,7 @@ list(FILTER WEB_C EXCLUDE REGEX "^src/stubs/(link_stubs|missing_c_syms)\\.c$")
 # the Linux platform layer + bundled zlib + web glue are added explicitly.
 list(REMOVE_ITEM WEB_C src/Mac/Tools/MacMSS.c src/PC/qcommon/dl_main.c)
 list(APPEND WEB_C
+  src/win32/win_jpeg.c
   src/platform/macos_audio.c
   src/unix/linux_common.c src/unix/linux_input.c src/unix/linux_net.c src/unix/sysdiff_statehash.c
   src/PC/zlib/adler32.c src/PC/zlib/infblock.c src/PC/zlib/infcodes.c src/PC/zlib/inffast.c
