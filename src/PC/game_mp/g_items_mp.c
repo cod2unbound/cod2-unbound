@@ -416,7 +416,7 @@ void G_RunCorpseMove(gentity_t *ent)
 {
     corpseInfo_t *corpseInfo;
     trace_t tr;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     vec3_t rot;
 #else
     vec_t rot[2];
@@ -487,7 +487,7 @@ void G_RunCorpseMove(gentity_t *ent)
     SV_LinkEntity(ent);
     G_RunThink(ent);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (!ent->r.inuse) {
 #else
     if (!ent->active) {
