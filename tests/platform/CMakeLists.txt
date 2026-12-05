@@ -45,7 +45,7 @@ add_executable(macos_audio_test audio_test.c "${PORT_ROOT}/src/platform/macos_au
 add_executable(macos_script_notify_test script_notify_test.c)
 target_link_options(macos_script_notify_test PRIVATE -Wl,-dead_strip)
 add_test(NAME script_notify COMMAND macos_script_notify_test)
-add_executable(macos_fx_call_test fx_call_test.c "${PORT_ROOT}/src/PC/universal/com_math.c"
+add_executable(macos_fx_call_test fx_call_test.c "${PORT_ROOT}/src/PC/EffectsCore/FxPrimitives.c" "${PORT_ROOT}/src/PC/universal/com_math.c"
   "${PORT_ROOT}/src/PC/qcommon/port_debug.c")
 target_link_options(macos_fx_call_test PRIVATE -Wl,-dead_strip)
 add_test(NAME fx_call COMMAND macos_fx_call_test)

@@ -1093,12 +1093,12 @@ const FxBoltFramePtr FxBoltFrame_Acquire(const FxBoltInfo *bolt)
 }
 
 extern float flrand(float min, float max);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern void FxScheduler_PlayEffect(const FxScheduler *, const EffectTemplate *, const vec_t *, MediaHandles *(*)[4], const FxBoltInfo *);
 #else
 extern void FxScheduler_PlayEffect(void *scheduler, void *fx, float *origin, float *dir);
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void FxNative_PlayEffectWithNormal(void *scheduler, void *effect,
                                          const vec_t *origin, const vec_t *normal)
 {
@@ -1157,7 +1157,7 @@ void Particle_Die(const Particle *_this)
 
     scheduler = *(void **)imp_theFxScheduler;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     FxNative_PlayEffectWithNormal(scheduler, ((Particle *)p)->base.emitEffect, ((Particle *)p)->base.origin, norm);
 #else
     FxScheduler_PlayEffect(scheduler, (*(void **)&((Particle *)p)->base.emitEffect), (float *)(p + FX_OFFSET(Effect, origin, 4)), norm);
@@ -1915,7 +1915,7 @@ void Particle_GetTotalVelocity(const Particle *_this, float normTime, vec_t *out
 
 void Emitter_UpdateEmitFx(const Emitter *_this, vec_t *bindVelocity, const orientation_t *or_)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     extern void MakeNormalVectors(const vec_t *, vec_t *, vec_t *);
     extern float crandom(void);
     Emitter *emitter = (Emitter *)_this;
@@ -2291,7 +2291,7 @@ Bool Particle_UpdateOrigin(const Particle *_this, const orientation_t *or_)
                 endpos[1] = start_pt[1] + (end_pt[1] - start_pt[1]) * fraction;
                 endpos[2] = start_pt[2] + (end_pt[2] - start_pt[2]) * fraction;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 FxNative_PlayEffectWithNormal(*(void **)imp_theFxScheduler, ((Effect *)self)->deathEffect, endpos, (vec_t *)(trace + 0x04));
 #else
                 FxScheduler_PlayEffect(*(void **)imp_theFxScheduler, (*(void **)&((Effect *)self)->deathEffect), endpos, (vec_t *)(trace + 0x04));
