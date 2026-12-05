@@ -3418,14 +3418,19 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
             int additive = dev->alphaBlendEnable && dev->destBlend == D3DBLEND_ONE &&
                            (dev->srcBlend == D3DBLEND_ONE || dev->srcBlend == D3DBLEND_SRCALPHA);
-            int fogged = !is2D && (!dev->alphaBlendEnable || additive ||
-                (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
-            /* The engine sets fog per pass. Additive effects fade to black so
-             * rendering their transparent borders does not add the fog twice. */
-            int lightmapPass = !dx7 && batch->techType >= TECHNIQUE_LIGHTMAP &&
-                               batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
-            /* The multiply shader reads scene fog in its color calculation. */
-            int usePassFog = lightmapPass || (additive && !webgl2_uses_multiply_fog());
+            int fogged, usePassFog;
+            if (dx7) {
+                /* RB_SetupPassDx7 applies the material fog bit and its fog-to-black choice. */
+                fogged = !is2D && dev->fogEnable;
+                usePassFog = 1;
+            } else {
+                fogged = !is2D && (!dev->alphaBlendEnable || additive ||
+                    (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
+                int lightmapPass = batch->techType >= TECHNIQUE_LIGHTMAP &&
+                                   batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
+                /* The DX9 multiply shader reads scene fog in its color calculation. */
+                usePassFog = lightmapPass || (additive && !webgl2_uses_multiply_fog());
+            }
             Web_SetWorldMaterial((usesLightmap && !dx7World) || colors || lighting.volume ? batch->material : NULL,
                                  usesLightmap && !dx7World ? batch->lmapIndex : -1, fogged,
                                  usePassFog ? &dev->fogColor : NULL);
