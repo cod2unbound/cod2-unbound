@@ -1258,7 +1258,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
         if (!((char *)codeMatrix)[offsetof(GfxCodeMatrix, valid) + 0]) {
             const float *worldMat = RB_GetCodeMatrix_impl(0xBC, 0);
             const float *viewProj = RB_GetCodeMatrix_impl(0xC1, 0);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             const vec4_t *outdoorMatrix = rgp.world->outdoorLookupMatrix;
             float awayBias = r_outdoorAwayBias->current.value;
 #else
@@ -1269,7 +1269,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
 
             biasVec[0] = 0.0f;
             biasVec[1] = 0.0f;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             biasVec[2] = -awayBias;
 #else
             biasVec[2] = -*(float *)&awayBias;
@@ -1277,21 +1277,21 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
             biasVec[3] = 0.0f;
 
             MatrixTransformVector44((float *)(biasVec), (vec4_t *)(viewProj), (float *)(biasWorld));
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             biasWorld[2] = downBias + biasWorld[2];
 #else
             biasWorld[1] += downBias;
 #endif
 
             MatrixTransformVector44((float *)(biasWorld),
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                                     outdoorMatrix, (float *)(biasResult));
 #else
                                     (vec4_t *)((char *)(*(void **)&((r_global_permanent_t *)rgp)->world) + 0x1c0), (float *)(biasResult));
 #endif
 
             MatrixMultiply44((vec4_t *)(worldMat),
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                              outdoorMatrix, (vec4_t *)(codeMatrix));
 #else
                              (vec4_t *)((char *)(*(void **)&((r_global_permanent_t *)rgp)->world) + 0x1c0), (vec4_t *)(codeMatrix));
