@@ -175,6 +175,11 @@ const char *Cod2x_ConfigGame(const char *game, const char *qpath)
         (equaln(qpath, "players/", 8) && n >= 14 && equal(qpath + n - 14, "/config_mp.cfg")))
 #endif
         return "main";
+#ifdef __EMSCRIPTEN__
+    /* An empty qpath lists the archive directory itself. */
+    if (!n)
+        return game;
+#endif
     if (game && equal(game, "movie") && !(n >= 4 && equal(qpath + n - 4, ".iwd")))
         return "main";
     return game;

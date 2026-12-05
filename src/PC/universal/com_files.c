@@ -2723,6 +2723,12 @@ void FS_Startup(const char *gameName)
 #if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     if (clc && clc->demoplaying) {
         FS_AddGameDirectoryAllLanguages(fs_basepath->current.string, "movie");
+#ifdef __EMSCRIPTEN__
+        /* Browser-installed movie packs live beside the player's persistent main folder. */
+        path = fs_homepath->current.string;
+        if (*path && I_stricmp(path, fs_basepath->current.string))
+            FS_AddGameDirectoryAllLanguages(path, "movie");
+#endif
         I_strncpyz(fs_gamedir, fs_gameDirVar->current.string[0] ? fs_gameDirVar->current.string : "main", sizeof(fs_gamedir));
     }
     Cod2x_IwdDirty(1);
