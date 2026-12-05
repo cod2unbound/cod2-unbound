@@ -1121,7 +1121,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
     case 0xCC:
         codeMatrix = ((char *)am + offsetof(GfxCodeMatrices, viewProjection));
         if (!((char *)codeMatrix)[offsetof(GfxCodeMatrix, valid) + 0]) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             MatrixMultiply44((vec4_t *)((char *)am + offsetof(GfxCodeMatrices, view)),
                              (vec4_t *)((char *)am + offsetof(GfxCodeMatrices, projection)),
                              (vec4_t *)codeMatrix);
