@@ -605,7 +605,7 @@ static void CG_CalcViewValues(void)
     {
         viewState_t viewState;
         float viewAnglesResult[3];
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         float bobMax = bg_bobMax->current.value;
 #else
         float bobMax = (float)bg_bobMax->current.integer;
@@ -647,7 +647,7 @@ static void CG_CalcViewValues(void)
         {
             float hbob = BG_GetHorizontalBobFactor(ps, bobCycle, speed, bobMax);
             float forward[3], right[3], up[3];
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             AngleVectors(cg->refdefViewAngles, NULL, right, NULL);
             cg->refdef.vieworg[0] += hbob * right[0];
             cg->refdef.vieworg[1] += hbob * right[1];
