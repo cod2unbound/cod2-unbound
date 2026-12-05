@@ -542,7 +542,7 @@ void CG_EntityEffects(centity_t *cent)
     int constantLight;
 
     if (loopSound) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (cent->nextState.solid == 0x00FFFFFF) {
 #else
         if (cent->nextState.constantLight == 0x00FFFFFF) {
@@ -563,7 +563,7 @@ void CG_EntityEffects(centity_t *cent)
     if (constantLight) {
         CL_AddLightToScene(cent->lerpOrigin,
                            (float)((unsigned int)constantLight >> 24) * 4.0f,
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                            (float)(constantLight & 0xff) / 255.0f,
                            (float)((constantLight >> 8) & 0xff) / 255.0f,
                            (float)((constantLight >> 16) & 0xff) / 255.0f);
