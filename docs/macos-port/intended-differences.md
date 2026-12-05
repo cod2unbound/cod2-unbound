@@ -176,6 +176,10 @@ The browser forwards each nonempty engine loading string to the page on the main
 
 Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1. The same game command source queues a fast restart for restart votes and clears voting flags across all configured slots. In two consecutive votes with slot 1 vacant, both higher-numbered clients could vote once each in stock and CoD2x.
 
+## Browser world vertex colors
+
+The map stores vertex colors in BGRA order. The Mac GL and browser renderers upload those colors in RGBA order. A byte comparison on arm64 and both WebAssembly editions checked the 68-byte DX9 layout and the compact 32-byte DX7 layout with 0, 1 and 257 vertices. Both layouts preserved alpha, the other uploaded fields and the original map data.
+
 ## Browser pixel centers and R32F texture mapping
 
 The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
@@ -390,7 +394,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "8bc7e0465a5cc3a738c55f0784ebb1b14f581ad0",
+      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -417,7 +421,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "13fb2e309881dae9968d649a1c02038be3f306c8",
+      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -428,9 +432,19 @@ the known upstream build failures.
       ]
     },
     {
+      "label": "Browser world vertex colors",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
+      "dependencies": [
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/headers/common_types.h"
+      ],
+      "sources": ["src/PC/gfx_d3d/r_bsp.c"]
+    },
+    {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "cbde817abc903b0e47d63d1df67e5d2372867571",
+      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -444,7 +458,7 @@ the known upstream build failures.
     {
       "label": "Browser CoD2x film controls",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "cbde817abc903b0e47d63d1df67e5d2372867571",
+      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -476,7 +490,7 @@ the known upstream build failures.
     {
       "label": "Browser DX7 light-grid lookup and directional lighting",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "cbde817abc903b0e47d63d1df67e5d2372867571",
+      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/gfx_d3d/r_bsp.c",
@@ -523,7 +537,7 @@ the known upstream build failures.
     {
       "label": "Browser DX9 outdoor height map",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "cbde817abc903b0e47d63d1df67e5d2372867571",
+      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
       "dependencies": [
         "src/PC/gfx_d3d/rb_shade.c",
         "src/PC/universal/com_math.c",
