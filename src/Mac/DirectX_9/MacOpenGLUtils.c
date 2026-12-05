@@ -139,7 +139,7 @@ UINT32 MacOpenGLUtils_GetFormatSizeInBits(const D3DFORMAT *f)
     case D3DFMT_D24X8:
     case D3DFMT_D24X4S4:
     case D3DFMT_INDEX32:
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     case D3DFMT_R32F:
 #endif
         return 32;
@@ -333,7 +333,7 @@ int MacOpenGLUtils_GetOpenGLTextureType(bool *CreateOpenGLResources, GLenum *Ope
         OpenGLElementType = &tmpElement;
 
     switch (mFormat) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     case D3DFMT_R32F:
         *OpenGLInternalFormat = 0x822E; /* GL_R32F */
         *OpenGLFormat = 0x1903; /* GL_RED */
