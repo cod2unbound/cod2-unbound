@@ -408,7 +408,7 @@ static float PM_CmdScale(const playerState_t *ps, const usercmd_t *cmd)
     return scale;
 #endif
 }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern void Com_DPrintf(const char *fmt, ...);
 extern bgs_t *bgs;
 extern WeaponDef *BG_GetWeaponDef(int weaponIndex);
@@ -456,6 +456,9 @@ static float PM_StanceScale(const pmove_t *pm)
     return stance == 1 ? 0.15f : (stance == 2 ? 0.65f : 1.0f);
 }
 
+#endif
+
+#if defined(COD2_X64)
 static float PM_CmdScale_Walk(const pmove_t *pm, const usercmd_t *cmd)
 {
     const playerState_t *ps = pm->ps;
@@ -2070,7 +2073,7 @@ void PM_UpdatePronePitch(pmove_t *pm, pml_t *pml)
 
 void PM_FootstepEvent(pmove_t *pm, pml_t *pml, int iOldBobCycle, int iNewBobCycle, qboolean bFootStep)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     playerState_t *ps = pm->ps;
     if (!(((byte)(iOldBobCycle + 64) ^ (byte)(iNewBobCycle + 64)) & 128) || !bFootStep)
         return;
@@ -2112,11 +2115,12 @@ void PM_FootstepEvent(pmove_t *pm, pml_t *pml, int iOldBobCycle, int iNewBobCycl
     (void)bFootStep;
 #endif
 }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void PM_AdvanceBob(pmove_t *pm, pml_t *pml, float bobmove, qboolean footstep)
 {
     int old = pm->ps->bobCycle;
     pm->ps->bobCycle = (int)((float)old + (float)pml->msec * bobmove) & 255;
+#if defined(COD2_X64)
     if (COD2_NATIVE_TRACE_ENABLED()) {
         const WeaponDef *weapon = pm->ps->weapon ? BG_GetWeaponDef(pm->ps->weapon) : NULL;
         Com_Printf("[move] handler=%d time=%d msec=%d xyspeed=%.6f bob=%d->%d rate=%.9f origin=%.6f,%.6f,%.6f lean=%.6f flags=%x weapon=%d weaponScale=%.6f stance=%d cmd=%d,%d buttons=%x ground=%d\n",
@@ -2124,6 +2128,7 @@ static void PM_AdvanceBob(pmove_t *pm, pml_t *pml, float bobmove, qboolean foots
                    (double)pm->ps->origin[0], (double)pm->ps->origin[1], (double)pm->ps->origin[2], (double)pm->ps->leanf, pm->ps->pm_flags, pm->ps->weapon,
                    (double)(weapon ? weapon->fMoveSpeedScale : 1.0f), pm->ps->viewHeightTarget, pm->cmd.forwardmove, pm->cmd.rightmove, pm->cmd.buttons, pm->ps->groundEntityNum);
     }
+#endif
     PM_FootstepEvent(pm, pml, old, pm->ps->bobCycle, footstep);
 }
 
@@ -2143,7 +2148,7 @@ static scriptAnimMoveTypes_t PM_FlinchAnimation(int yaw)
 
 static void PM_REGPARM2_ABI PM_Footsteps(pmove_t *pm, pml_t *pml)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     playerState_t *ps = pm->ps;
     if (ps->pm_type > 5)
         return;
