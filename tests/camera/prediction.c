@@ -224,6 +224,54 @@ static void interpolated_angles(int grab)
     near(cg->predictedPlayerState.viewangles[1], grab ? 123.0f : 15.0f);
 }
 
+static int temp_contents, box_calls;
+
+int CM_ContentsOfModel(unsigned int model) { (void)model; assert(0); return 0; }
+float CM_RadiusOfModel(unsigned int model) { (void)model; assert(0); return 0; }
+
+clipHandle_t CM_TempBoxModel(const vec_t *mins, const vec_t *maxs, int contents)
+{
+    assert(mins[0] == -15 && maxs[0] == 15);
+    ++box_calls;
+    temp_contents = contents;
+    return 17;
+}
+
+int CM_TransformedBoxTraceExternal(trace_t *hit, const vec_t *start, const vec_t *end,
+                                   const vec_t *mins, const vec_t *maxs, clipHandle_t model,
+                                   int mask, const vec_t *origin, const vec_t *angles)
+{
+    assert(model == 17);
+    memset(hit, 0, sizeof(*hit));
+    hit->fraction = (temp_contents & mask) ? 0.25f : 1.0f;
+    return 0;
+}
+
+static void entity_contents(void)
+{
+    const vec3_t start = {-20, 0, 0}, end = {20, 0, 0};
+    const vec3_t mins = {-1, -1, -1}, maxs = {1, 1, 1};
+    centity_t *target = &entities[7];
+    target->nextState.number = 7;
+    target->nextState.solid = 16 | (4 << 8) | (64 << 16);
+    cg_numSolidEntities = 1;
+    cg_solidEntities[0] = target;
+    for (int type = 0; type <= 1; ++type) {
+        target->nextState.eType = type;
+        int expected = type ? 0x02000000 : 1;
+        for (int capsule = 0; capsule <= 1; ++capsule) {
+            trace_t hit = {0};
+            hit.fraction = 1.0f;
+            box_calls = 0;
+            CG_ClipMoveToEntities(start, mins, maxs, end, 0, 0x100, capsule, &hit);
+            assert(box_calls == 0 && hit.fraction == 1);
+            CG_ClipMoveToEntities(start, mins, maxs, end, 0, expected, capsule, &hit);
+            assert(box_calls == 1 && temp_contents == expected);
+            assert(hit.entityNum == 7 && hit.fraction == 0.25f);
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -233,6 +281,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "acknowledged-ahead")) no_movement(0, 1);
     else if (!strcmp(argv[1], "missing-command")) no_movement(1, 0);
     else if (!strcmp(argv[1], "mover-error-decay")) mover_error_decay();
+    else if (!strcmp(argv[1], "entity-contents")) entity_contents();
     else if (!strcmp(argv[1], "trigger-trace")) trigger_trace();
     else if (!strcmp(argv[1], "command-angles")) interpolated_angles(1);
     else if (!strcmp(argv[1], "snapshot-angles")) interpolated_angles(0);

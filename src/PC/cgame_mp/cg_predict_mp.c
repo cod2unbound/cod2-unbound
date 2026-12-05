@@ -623,7 +623,7 @@ void CG_ClipMoveToEntities(const vec_t *start, const vec_t *mins, const vec_t *m
             if (cent->lerpOrigin[2] + bmaxs[2] <= bounds[0][2])
                 continue;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             cmodel = CM_TempBoxModel(bmins, bmaxs, contentFlags);
 #else
             cmodel = CM_TempBoxModel(bmins, bmaxs, capsule);
