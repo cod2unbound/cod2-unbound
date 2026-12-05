@@ -1221,7 +1221,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         box_brush->contents = -1;
 
         cmLocal->box_model.leaf.leafBrushNode = -1;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         /* The temporary model must enter broadphase for every content mask.
          * Mac reference initializes the aggregate brush mask to -1. */
         cmLocal->box_model.leaf.brushContents = -1;
