@@ -43,16 +43,31 @@ static int NET_CompareAdrSigned(netadr_t *a, netadr_t *b) { return memcmp(a, b, 
 
 int main(void)
 {
-    state.numglobalservers = 1;
-    state.numfavoriteservers = 128;
+    const int globalCapacity = sizeof(state.globalServers) / sizeof(state.globalServers[0]);
+    const int favoriteCapacity = sizeof(state.favoriteServers) / sizeof(state.favoriteServers[0]);
+    state.numglobalservers = globalCapacity;
+    state.numfavoriteservers = favoriteCapacity;
+    for (int i = 0; i < globalCapacity; ++i)
+        state.globalServers[i].adr.port = i + 1;
     strcpy(state.globalServers[0].hostName, "Internet server");
-    strcpy(state.favoriteServers[127].hostName, "Last favorite");
+    strcpy(state.globalServers[globalCapacity - 1].hostName, "Last Internet server");
+    strcpy(state.favoriteServers[favoriteCapacity - 1].hostName, "Last favorite");
     LAN_SaveServersToCache();
     memset(&state, 0, sizeof(state));
     LAN_LoadCachedServers();
-    assert(state.numglobalservers == 1 && state.numfavoriteservers == 128);
+    assert(state.numglobalservers == globalCapacity && state.numfavoriteservers == favoriteCapacity);
     assert(!strcmp(state.globalServers[0].hostName, "Internet server"));
-    assert(!strcmp(state.favoriteServers[127].hostName, "Last favorite"));
+    assert(!strcmp(state.globalServers[globalCapacity - 1].hostName, "Last Internet server"));
+    assert(!strcmp(state.favoriteServers[favoriteCapacity - 1].hostName, "Last favorite"));
+
+    /* A complete payload with an out-of-range count must still be rejected. */
+    const int invalid[][2] = {{globalCapacity + 1, favoriteCapacity}, {globalCapacity, favoriteCapacity + 1}};
+    for (int i = 0; i < 2; ++i) {
+        assert(fseek(cache, sizeof(int), SEEK_SET) == 0);
+        assert(fwrite(invalid[i], sizeof(int), 2, cache) == 2);
+        LAN_LoadCachedServers();
+        assert(state.numglobalservers == 0 && state.numfavoriteservers == 0);
+    }
     fclose(cache);
 
 #if !defined(COD2_X64)

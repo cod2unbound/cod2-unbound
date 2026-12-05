@@ -218,6 +218,15 @@ try {
       await evaluate('document.exitFullscreen()');
       await until('video restart', async () => (await dimensions()).join('x') === '1280x720');
       assert.equal(await samples(), 0);
+      for (const [width, height, deviceScaleFactor] of [[900, 1200, 1.5], [1440, 800, 1]]) {
+        await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor, mobile:false});
+        await until('display metrics change', () => evaluate(
+          `innerWidth === ${width} && innerHeight === ${height} && devicePixelRatio === ${deviceScaleFactor}`));
+        assert.deepEqual(await dimensions(), [1280,720]);
+        const scale = Math.min(width / 1280, height / 720);
+        assert.deepEqual(await evaluate('[canvas.clientWidth, canvas.clientHeight]'),
+          [Math.round(1280 * scale), Math.round(720 * scale)]);
+      }
     }
   }
   if (profileSettings.size) console.log('Verified all 1350 archived settings before and after the game restarted.');
