@@ -276,7 +276,7 @@ The browser host reads the registered game setting and uses the independent CoD2
 
 ## Browser mover collision masks
 
-Browser hosts trace with the pushed entity's collision mask and apply the native corpse exclusion bit. Both editions passed the push, missile-owner, mask and jitter cases. In a Farmhouse listen match both kept the player grounded as a floor brush rotated two degrees, matching the native player yaw. The seven-unit horizontal displacement difference remains tracked in issue 771.
+Browser hosts trace with the pushed entity's collision mask and apply the native corpse exclusion bit. Both editions passed the push, missile-owner, mask and jitter cases. In a Farmhouse listen match both kept the player grounded as a floor brush rotated two degrees, matching the native player yaw. The seven-unit horizontal displacement difference remains tracked in issue 771. During the same rotation test the stock release emitted 26 mover diagnostic lines before the logging change. Both releases now emit zero, and debug builds retain the trace.
 
 ## Browser JPEG capture and texture decoding
 
@@ -714,7 +714,7 @@ the known upstream build failures.
     {
       "label": "Browser mover collision masks",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "648d33593ef397cbdb5b5936c6fa0394e5c2bc82",
+      "reviewed": "73293e095ff7cbfed8dca3e2ad6b685ca7fd825b",
       "dependencies": [],
       "sources": [
         "src/PC/game_mp/g_mover_mp.c"
