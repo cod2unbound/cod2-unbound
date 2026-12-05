@@ -25,13 +25,14 @@ const dvar_t *sv_allowAnonymous = &settings[6], *sv_disableClientConsole = &sett
 const dvar_t *com_dedicated = &settings[8];
 const dvar_t *rcon_password = &settings[9];
 const dvar_t *sv_minPing = &settings[12], *sv_maxPing = &settings[13];
-const dvar_t *sv_voice = &settings[16];
+const dvar_t *sv_voice = &settings[16], *sv_punkbuster = &settings[17];
 void *imp_net_lanauthorize = &pointers[10], *imp_sv_reconnectlimit = &pointers[11];
 void *imp_sv_minPing = &pointers[12], *imp_sv_maxPing = &pointers[13];
 void *imp_sv_privatePassword = &pointers[14], *imp_sv_privateClients = &pointers[3];
 void *imp_sv_kickBanTime = &pointers[15], *imp_com_dedicated = &pointers[8];
 static int numIwds;
 static const char *gameDirectory = "";
+static const char *referencedIwd = "";
 void *imp_fs_numServerIwds = &numIwds;
 qboolean gameInitialized;
 
@@ -62,7 +63,12 @@ int I_stricmp(const char *a, const char *b);
 void I_strncpyz(char *a, const char *b, int n);
 Bool Dvar_GetBool(const char *name) { (void)name; return 0; }
 int Dvar_GetInt(const char *name) { (void)name; return 0; }
-const char *Dvar_GetString(const char *name) { return !strcmp(name, "fs_game") ? gameDirectory : ""; }
+const char *Dvar_GetString(const char *name)
+{
+    if (!strcmp(name, "fs_game")) return gameDirectory;
+    if (!strcmp(name, "sv_referencedIwdNames")) return referencedIwd;
+    return "";
+}
 const dvar_t *Dvar_RegisterString(const char *n, const char *v, int f) { (void)n; (void)v; (void)f; static dvar_t d; d.current.string=""; return &d; }
 const char *Dvar_InfoString(int bit) { (void)bit; return "\\protocol\\118\\hostname\\fixture"; }
 int SV_IsBannedGuid(int guid) { return banned && guid == -2033168971; }
@@ -73,8 +79,11 @@ char *ClientConnect(int n, int id) { (void)n; (void)id; ++connects; return NULL;
 void SV_FreeClient(client_t *cl) { (void)cl; }
 void SV_FreeClientScriptId(client_t *cl) { (void)cl; }
 void SV_Heartbeat_f(void) {}
-void SV_Cmd_TokenizeString(const char *s) { (void)s; }
-qboolean FS_iwIwd(char *s, char *base) { (void)s; (void)base; return 1; }
+void SV_Cmd_TokenizeString(const char *s)
+{
+    if (s == referencedIwd) { argv[0] = s; argc = 1; }
+}
+qboolean FS_iwIwd(char *s, char *base) { return !strcmp(base, "main") && !strcmp(s, "main/iw_00"); }
 playerState_t *SV_GameClientNum(int n) { (void)n; return NULL; }
 int G_GetClientScore(int n) { assert(gameInitialized && n >= 0 && n < 2); return n ? -7 : 12; }
 void LargeLocal_LargeLocal(const LargeLocal *l, int s) { (void)l; (void)s; }
@@ -101,7 +110,7 @@ static void reset(void)
     settings[1].current.string="fixture"; settings[2].current.string="mp_fixture";
     settings[4].current.string="dm"; settings[14].current.string="";
     settings[9].current.string=""; settings[15].current.value=10;
-    gameInitialized=0; gameDirectory="";
+    gameInitialized=0; gameDirectory=""; referencedIwd="";
     packet[0]=0; argc=0; connects=0; banned=0; cracked=0;
 }
 
@@ -268,26 +277,34 @@ static void discovery(void)
 
 static void status_roster(void)
 {
+    const netadr_t local = { .type = NA_LOOPBACK };
     reset();
     clients[1].state = 4;
     clients[1].ping = 19;
     strcpy(clients[1].name, "Guest");
-    SVC_Status(remote);
+    SVC_Status(local);
     Verify(strstr(packet, "\n0 19 \"Guest\"\n") != NULL, "score before game initialization");
     gameInitialized = 1;
     clients[0].state = 4;
     clients[0].ping = 8;
     strcpy(clients[0].name, "Host");
     settings[5].current.enabled = 1;
-    SVC_Status(remote);
+    SVC_Status(local);
     Verify(strstr(packet, "\n12 8 \"Host\"\n-7 19 \"Guest\"\n") != NULL, "signed scores by client slot");
     Verify(strstr(packet, "\\mod\\0\n") != NULL, "pure base game status");
+    referencedIwd = "main/iw_00";
+    SVC_Status(local);
+    Verify(strstr(packet, "\\mod\\0\n") != NULL, "pure stock archive status");
+    referencedIwd = "main/custom_map";
+    SVC_Status(local);
+    Verify(strstr(packet, "\\mod\\1\n") != NULL, "pure custom archive status");
+    referencedIwd = "";
     gameDirectory = "testmod";
-    SVC_Status(remote);
+    SVC_Status(local);
     Verify(strstr(packet, "\\mod\\1\n") != NULL, "custom game directory status");
     gameDirectory = "";
     settings[5].current.enabled = 0;
-    SVC_Status(remote);
+    SVC_Status(local);
     Verify(strstr(packet, "\\mod\\1\n") != NULL, "impure server status");
 }
 
@@ -326,14 +343,13 @@ int main(void)
     connect_case(0,118,0,"",remote,1,123);
 #if defined(COD2_CODX) && COD2_CODX
     connect_case(COD2X_REVISION,118,0,"",remote,0,0);
-    connect_case(COD2X_REVISION,118,5,hwid,remote,0,0);
+    connect_case(COD2X_REVISION,118,COD2X_REVISION-1,hwid,remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"short",remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"0123456789abcdef0123456789abcde",remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"0123456789abcdef0123456789abcdef0",remote,0,0);
     connect_case(COD2X_REVISION,120,COD2X_REVISION,hwid,remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,hwid,remote,1,-2033168971);
     connect_case(COD2X_REVISION,118,COD2X_REVISION+1,hwid,remote,1,-2033168971);
-    connect_case(COD2X_REVISION,118,6,hwid,remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",remote,1,1032264773);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"00000000000000000000000000000000",remote,1,-255302587);
     /* Independent FNV-1a zero vector: 28 'a' bytes, then 7c a6 75 82. */
@@ -347,7 +363,7 @@ int main(void)
     reject_case(117,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour version is 1.2\nYou need version 1.3 and CoD2x\n");
     reject_case(120,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour CoD2 version is unknown\n");
     reject_case(118,0,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nDownload CoD2x at:\nhttp://cod2x.me/\n");
-    reject_case(118,6,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nUpdate CoD2x to version " COD2X_RELEASE " or above\n");
+    reject_case(118,COD2X_REVISION-1,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nUpdate CoD2x to version " COD2X_RELEASE " or above\n");
     reject_case(118,COD2X_REVISION,"short","error\n\x15You have invalid HWID2");
     /* A server run as the released 1.4.6.8 (sv_cod2xRevision 6) takes its players and newer ones,
        refuses older ones, and names 1.4.6.8 in every refusal. */
