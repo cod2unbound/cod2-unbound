@@ -228,6 +228,18 @@ Browser movement uses the native stride cycle and surface event rules. Each wasm
 
 Weapon changes use the native selection and completion rules, including the mantle predicate's return type. In each edition, 29,440 direct state transitions on arm64 and wasm32 produced the same selected weapon, state, timers, animation, spread, event and animation callbacks. The comparison covers mantle suppression, ordinary and alternate weapon requests, active action timers, unchanged weapons and unavailable slots.
 
+## Browser server brush and entity collision
+
+On Farmhouse the deathmatch upper floor is inline brush model 13. Browser physics and bullet traces originally missed it and hit the basement at Z −127.875. Both browser editions now register the inline model in the entity state, retain dynamic boxes in the collision sectors and use one-based sector links. Their bounds checks use opposite signs for the two planes of each axis. Both hit the same floor as the Mac at Z 262.125. The collision checks cover 2,007 box traces per edition and sector insertion, query and unlink for player zero and the highest entity index.
+
+## Browser multiplayer use selection
+
+The browser reads the usable content bit, sorts the full candidate list before removing ineligible items and applies the native team and player restrictions to use hints. Both editions passed the use-list fixture and nine team/user combinations. On the Farmhouse upper floor the use key mounted the MG42, the attack button fired it and the second use dismounted. The camera matched the native mounted position and yaw.
+
+## Browser player end-frame state
+
+The browser server updates damage eligibility independently of mounted activity. It copies the session viewmodel into player state, chooses dead movement from the attachment, clears the loop sound and takes the animation direction from the entity angles. Stock and CoD2x each passed all 12 player end-frame cases, including preservation of damage feedback and the event sequence. The live mounted test also verified that ordinary player frames preserve interaction with the MG42.
+
 ## Browser player prediction
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates.
@@ -257,6 +269,49 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser server brush and entity collision",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "82a7df19fae64c37ab0f71dffdf3c54bede4d0cb",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/qcommon/cm_trace.c",
+        "src/PC/server_mp/sv_world_mp.c",
+        "src/PC/server_mp/sv_game_mp.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_spawn_mp.c",
+        "src/PC/qcommon/cm_load_obj.c",
+        "src/PC/qcommon/cm_tracebox.c",
+        "src/PC/qcommon/cm_world.c"
+      ]
+    },
+    {
+      "label": "Browser multiplayer use selection",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "82a7df19fae64c37ab0f71dffdf3c54bede4d0cb",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/game_mp/g_utils_mp.c",
+        "src/PC/game_mp/g_misc_mp.c",
+        "src/PC/qcommon/cm_world.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/player_use_mp.c"
+      ]
+    },
+    {
+      "label": "Browser player end-frame state",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "82a7df19fae64c37ab0f71dffdf3c54bede4d0cb",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/game_mp/player_use_mp.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_active_mp.c"
+      ]
+    },
     {
       "label": "Browser menu field declarations",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
