@@ -284,6 +284,12 @@ The browser server includes the entity translation when converting a bone's poin
 
 The browser advances each snapshot model before prediction and processes its animation notes once. The player and corpse render paths use the updated model. Snapshot resets use the eight initialized corpse slots and the native clone flag. Arm64 and Wasm checks cover the timing, held-weapon flag and corpse slot boundaries in both editions. Matched Farmhouse demo frames show the same character pose on Mac and Chrome.
 
+## Browser graphics device and texture memory
+
+Device creation records the requested framebuffer dimensions and creates the browser GL context before initializing the device. Both multiplayer editions started in DX9, switched through the retail console to DX7, and hosted a match from the menu on hardware and software WebGL. DX9 draws use the program identifier stored in the vertex shader.
+
+The display adapter supplies video memory in bytes. Wasm checks in both editions verified the program identifier and the texture memory calculation with equal, constrained and unknown video memory. The equal-budget case returned 256 MiB.
+
 ## Browser skinned vertices and sprite projection
 
 Skinned model colors arrive in BGRA order. The browser converts them to the dynamic tessellation buffer's input format when it draws a model outside the vertex cache. In a Farmhouse replay, cached and uncached uniforms retain the same color in stock and CoD2x on DX7 and DX9. Both browser vertex cache slots receive 16-byte-aligned buffers, as required by the engine's lock routine. Alternating draws use both slots.
@@ -737,6 +743,17 @@ the known upstream build failures.
       "sources": [
         "src/PC/game_mp/g_items_mp.c",
         "src/PC/game_mp/g_utils_mp.c"
+      ]
+    },
+    {
+      "label": "Browser graphics device and texture memory",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "a8617fbf147b304242d34f4a93702acf324eb353",
+      "dependencies": [],
+      "sources": [
+        "src/Mac/DirectX_9/CDirect3D.c",
+        "src/Mac/DirectX_9/CDirect3DVertexShader.c",
+        "src/PC/gfx_d3d/r_texturemem.c"
       ]
     },
     {
