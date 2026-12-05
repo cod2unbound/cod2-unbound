@@ -162,6 +162,10 @@ The browser allocates separate full-size images for the post-sun and saved-scree
 
 WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
 
+## Browser multiplayer loading stages
+
+The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and seven of seven GPU programs linked.
+
 ## Browser host chat recipients and status replies
 
 Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1.
@@ -217,6 +221,19 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser multiplayer loading stages",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "28ae450e05ceccb3d6a0f1829aa0c383823b8eaa",
+      "dependencies": [
+        "src/PC/cgame_mp/cg_main_mp.c",
+        "src/PC/cgame_mp/cg_registergraphics_new.c",
+        "src/web/shell.html"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_info_mp.c"
+      ]
+    },
     {
       "label": "Browser host chat recipients and status replies",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
