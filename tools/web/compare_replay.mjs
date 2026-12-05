@@ -90,7 +90,7 @@ const graphicsDvars = [
   "r_gamma", "r_glow", "r_zFeather",
 ];
 const shots = [];
-const captureConfig = config.replace(/^\s*screenshot\s+(\w+)\s*$/gm, (command, shot) => {
+const captureConfig = "set qa_replayCaptureTime 1\n" + config.replace(/^\s*screenshot\s+(\w+)\s*$/gm, (command, shot) => {
   shots.push(shot);
   return ["set qa_replayShot " + shot, "qa_replayShot", ...graphicsDvars, command].join("\n");
 });
@@ -112,6 +112,7 @@ try {
     failure;
   const calls = new Map();
   const written = new Set();
+  const sceneTimes = new Map();
   const settings = new Map();
   let querying;
   ws.onmessage = (event) => {
@@ -145,6 +146,8 @@ try {
           if (querying.size === graphicsDvars.length) querying = undefined;
         }
       }
+      const capture = /^\[replay-capture\] screenshots\/(\w+)\.tga sceneTime=(-?\d+)$/.exec(line);
+      if (capture && shots.includes(capture[1])) sceneTimes.set(capture[1], Number(capture[2]));
       const screenshot = msg.match(/^Wrote screenshots\/(\w+)\.tga\s*$/);
       if (screenshot && shots.includes(screenshot[1])) written.add(screenshot[1]);
       const timing = msg.match(/\b\d+ frames, [\d.]+ seconds: [\d.]+ fps/);
@@ -235,11 +238,12 @@ try {
       if (missing.length) throw Error("Missing graphics settings for " + shot + ": " + missing.join(", "));
       if (captured.get("r_rendererInUse") !== values.renderer)
         throw Error("Unexpected active renderer at " + shot);
+      if (!sceneTimes.has(shot)) throw Error("Missing rendered scene time for " + shot);
       const data = await evaluate("(" + readReplayFrame.toString() + ")(" + [JSON.stringify(shot), width, height].join(",") + ")");
       if (!data?.startsWith("data:image/png;base64,"))
         throw Error("Missing frame " + shot);
       await fs.writeFile(join(values.output, shot + ".png"), Buffer.from(data.split(",")[1], "base64"));
-      await fs.writeFile(join(values.output, shot + ".settings.json"), JSON.stringify(Object.fromEntries(captured), null, 2) + "\n");
+      await fs.writeFile(join(values.output, shot + ".settings.json"), JSON.stringify({ ...Object.fromEntries(captured), sceneTimeMs: sceneTimes.get(shot) }, null, 2) + "\n");
       saved.add(shot);
       console.log("Captured " + shot);
     }

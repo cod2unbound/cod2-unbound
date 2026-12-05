@@ -1116,6 +1116,11 @@ void R_CapturePendingScreenshotBeforePresent(void)
         pendingScreenshotHead = request->next;
         if (!pendingScreenshotHead) pendingScreenshotTail = NULL;
 #if __EMSCRIPTEN__
+        if (ri.Dvar_GetBool("qa_replayCaptureTime")) {
+            extern r_backEndGlobals_t backEnd;
+            ri.Printf(0, "[replay-capture] %s sceneTime=%d\n",
+                      request->filename, backEnd.sceneDef.time);
+        }
         if (!request->filename[0])
             R_LevelShot();
         else
