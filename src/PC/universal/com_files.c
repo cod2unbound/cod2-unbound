@@ -1764,7 +1764,7 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
     iwdfile[strlen(iwdfile) - 1] = '\0';
 
     iwdfiles = Sys_ListFiles(iwdfile, "iwd", NULL, &numfiles, 0);
-#if defined(COD2_X64) && COD2_X64 && !(defined(COD2_CODX) && COD2_CODX)
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && !(defined(COD2_CODX) && COD2_CODX)
     /* Both engines can share game data; the stock engine must not load the
        CoD2x menu and assets supplied by the other engine. Keep excluded names
        at the end so Sys_FreeFileList still owns every allocation. */
