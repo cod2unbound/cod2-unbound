@@ -3,10 +3,8 @@
 #include "headers/PC/cgame_mp/cg_local.h"
 #include <stdlib.h>
 #include <string.h>
-#if COD2_APPLE_SDK
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 #include "PC/universal/win_sort.h"
-#endif
 #endif
 
 extern float floorf(float x);
@@ -55,7 +53,7 @@ static int cg_time(void)
 
 static char *cg_snap(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     return (char *)cg->nextSnap;
 #else
     return (char *)cg->snap;
@@ -182,7 +180,7 @@ static const char *CG_FormatTimerString(const hudelem_t *elem, int isTenths)
     int hours, minutes, seconds, tenths;
 
     switch (elem->type) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case HE_TYPE_TIMER_DOWN:
         msec = elem->time - serverTime + 999;
         break;
@@ -260,7 +258,7 @@ static float CG_GetWidth(const hudelem_t *elem, float fontHeight)
         int elapsed = serverTime - elem->scaleStartTime;
         if (scaleTime > elapsed) {
             float toWidth = CG_GetDimValue(elem->fromWidth, fontHeight);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             float lerp = (1.0f / (float)scaleTime) * (float)elapsed;
 #else
             float lerp = (float)elapsed / (float)scaleTime;
@@ -281,7 +279,7 @@ static float CG_GetHeight(const hudelem_t *elem, float fontHeight)
         int elapsed = serverTime - elem->scaleStartTime;
         if (scaleTime > elapsed) {
             float toHeight = CG_GetDimValue(elem->fromHeight, fontHeight);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             float lerp = (1.0f / (float)scaleTime) * (float)elapsed;
 #else
             float lerp = (float)elapsed / (float)scaleTime;
@@ -323,7 +321,7 @@ static void CG_DrawHudElemString(const char *text, const hudelem_t *elem, cg_hud
         else if (yAlign == 2)
             toY = toY - negHeight;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         yPos = (fromY - toY) * moveLerp + fromY;
 #else
         yPos = (toY - fromY) * moveLerp + fromY;
@@ -338,19 +336,19 @@ static void CG_DrawHudElemString(const char *text, const hudelem_t *elem, cg_hud
     float dummyX = 0.0f;
     float dummyY = 0.0f;
     int alignScreen = elem->alignScreen;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     CalcScreenPlacement(&dummyX, &dummyY, &scaleX, &scaleY, (alignScreen >> 3) & 7, alignScreen & 7);
 #else
     CalcScreenPlacement(&dummyX, &dummyY, &scaleX, &scaleY, alignScreen & 7, (alignScreen >> 3) & 7);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     dummyX = 0.0f;
     dummyY = 0.0f;
 #endif
     float dx = 0.0f;
     float dy = cghe->fontHeight;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     CalcScreenPlacement(&dummyX, &dummyY, &dx, &dy, (alignScreen >> 3) & 7, alignScreen & 7);
 #else
     CalcScreenPlacement(&dummyX, &dummyY, &dx, &dy, alignScreen & 7, (alignScreen >> 3) & 7);
@@ -359,7 +357,7 @@ static void CG_DrawHudElemString(const char *text, const hudelem_t *elem, cg_hud
     CL_DrawTextPhysical(text, 0x7fffffff, cghe->font, cghe->x, yPos + dy, scaleX, scaleY, cghe->color, 3);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 static void CG_GetHudElemInfo(const hudelem_t *elem, cg_hudelem_t *cghe, char *hudElemString)
 {
     const char *strResult;
@@ -418,7 +416,7 @@ static void CG_GetHudElemInfo(const hudelem_t *elem, cg_hudelem_t *cghe, char *h
     }
     case HE_TYPE_PLAYERNAME: {
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         int idx = (int)(__builtin_rintf(elem->value));
 #else
         int idx = (int)(floorf(elem->value + 0.5f));
@@ -585,7 +583,7 @@ static void CG_GetHudElemInfo(const hudelem_t *elem, cg_hudelem_t *cghe, char *h
         }
 
         if (moveLerp == 1.0f) {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
             /* Windows 1.3 rounds here with fistp(x + 2^-30) (0x4dd1ab). Direct3D
              * leaves the FPU in single precision, where the bias is lost, so an
              * exact half goes to the even pixel: an element at 22.5 is drawn at
@@ -984,7 +982,7 @@ void CG_Draw2dHudElems(qboolean foreground)
 
     byte *ps = (byte *)cg_snap() + 0x0C;
     elemCount = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     current = (hudelem_t *)(ps + 0x1728);
     archival = (hudelem_t *)(ps + 0x7a8);
 #else
@@ -1008,12 +1006,8 @@ void CG_Draw2dHudElems(qboolean foreground)
         }
     }
 
-#if COD2_APPLE_SDK
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     Com_SortLikeWindows(elems, elemCount, sizeof(*elems), (int (*)(const void *, const void *))compare_hudelems);
-#else
-    qsort(elems, elemCount, sizeof(void *), (int (*)(const void *, const void *))compare_hudelems);
-#endif
 #else
     qsort(elems, elemCount, sizeof(void *), (int (*)(const void *, const void *))compare_hudelems);
 #endif
@@ -1040,7 +1034,7 @@ void CG_Draw2dHudElems(qboolean foreground)
             cghe.x += cghe.labelWidth;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if ((unsigned int)elem->type <= 12) {
 #else
         if (elem->type <= 12) {
@@ -1081,7 +1075,7 @@ void CG_Draw2dHudElems(qboolean foreground)
                         toY += negHeight * -0.5f;
                     else if (yAlign == 2)
                         toY -= negHeight;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                     yPos = (fromY - toY) * moveLerp + fromY;
 #else
                     yPos = (toY - fromY) * moveLerp + fromY;
@@ -1091,7 +1085,7 @@ void CG_Draw2dHudElems(qboolean foreground)
                 float dummyX = 0.0f;
                 float dummyY = 0.0f;
                 int alignScreen = elem->alignScreen;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 CalcScreenPlacement(&dummyX, &dummyY, &width, &height, (alignScreen >> 3) & 7, alignScreen & 7);
 #else
                 CalcScreenPlacement(&dummyX, &dummyY, &width, &height, alignScreen & 7, (alignScreen >> 3) & 7);
@@ -1105,7 +1099,7 @@ void CG_Draw2dHudElems(qboolean foreground)
                     continue;
 
                 void *faceMaterial = CL_RegisterMaterialNoMip(materialName, 7);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 I_strncat(materialName, 64, "needle");
 #else
                 I_strncat(materialName, 64, "_hand");
@@ -1123,7 +1117,7 @@ void CG_Draw2dHudElems(qboolean foreground)
                     if (msec >= 0)
                         timeVal = (float)msec;
                     break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 case HE_TYPE_CLOCK_DOWN:
                     msec = elem->time - serverTime;
 #else
@@ -1177,7 +1171,7 @@ void CG_Draw2dHudElems(qboolean foreground)
                         toY += negHeight * -0.5f;
                     else if (yAlign == 2)
                         toY -= negHeight;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                     yPos2 = (fromY - toY) * moveLerp2 + fromY;
 #else
                     yPos2 = (toY - fromY) * moveLerp2 + fromY;
@@ -1187,7 +1181,7 @@ void CG_Draw2dHudElems(qboolean foreground)
                 float dummyY2 = 0.0f;
                 float dummyW = 0.0f;
                 int alignScreen2 = elem->alignScreen;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 CalcScreenPlacement(&dummyY2, &dummyW, &width, &height, (alignScreen2 >> 3) & 7, alignScreen2 & 7);
 #else
                 CalcScreenPlacement(&dummyY2, &dummyW, &width, &height, alignScreen2 & 7, (alignScreen2 >> 3) & 7);
@@ -1218,7 +1212,7 @@ void CG_Draw3dHudElems(void)
 
     byte *ps = (byte *)cg_snap() + 0x0C;
     elemCount = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     current = (hudelem_t *)(ps + 0x1728);
     archival = (hudelem_t *)(ps + 0x7a8);
 #else
@@ -1242,12 +1236,8 @@ void CG_Draw3dHudElems(void)
         }
     }
 
-#if COD2_APPLE_SDK
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     Com_SortLikeWindows(elems, elemCount, sizeof(*elems), (int (*)(const void *, const void *))compare_hudelems);
-#else
-    qsort(elems, elemCount, sizeof(void *), (int (*)(const void *, const void *))compare_hudelems);
-#endif
 #else
     qsort(elems, elemCount, sizeof(void *), (int (*)(const void *, const void *))compare_hudelems);
 #endif
@@ -1303,7 +1293,7 @@ void CG_Draw3dHudElems(void)
         rgbaColor[0] = 0xFF;
         rgbaColor[1] = 0xFF;
         rgbaColor[2] = 0xFF;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         rgbaColor[3] = (byte)(int)(__builtin_rintf(alpha * 255.0f));
 #else
         rgbaColor[3] = (byte)(int)(floorf(alpha * 255.0f + 0.5f));
