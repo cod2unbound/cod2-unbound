@@ -34,7 +34,9 @@ static void check_filters(int requested, int sceneAlpha)
     webgl2_set_samples(requested, 16, 16, sceneAlpha);
     GLint scene = binding(GL_DRAW_FRAMEBUFFER_BINDING);
     GLint samples = binding(GL_SAMPLES);
-    assert(requested == 1 ? samples == 0 : samples > 1);
+    assert(samples <= requested);
+    if (requested == 1) assert(samples == 0);
+    if (requested == 4) assert(samples > 1);
     glClearColor(0, 0, 1, 0.25f);
     glClear(GL_COLOR_BUFFER_BIT);
 
@@ -128,6 +130,7 @@ int main(void)
     check_filters(1, 0);
     check_filters(4, 0);
     check_filters(1, 1);
+    check_filters(3, 1);
     check_filters(4, 1);
     webgl2_set_samples(1, 16, 16, 0);
     return 0;

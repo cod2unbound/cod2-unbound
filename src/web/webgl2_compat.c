@@ -791,11 +791,24 @@ void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
     scene_samples = 0;
     if (width <= 0 || height <= 0 || (!scene_alpha && requested <= 1)) return;
 
-    GLint limit, alpha_bits;
-    glGetIntegerv(GL_MAX_SAMPLES, &limit);
-    int samples = requested < limit ? requested : limit;
-    if (samples < 2) samples = 0;
+    GLint alpha_bits;
     glGetIntegerv(GL_ALPHA_BITS, &alpha_bits);
+    GLenum color_format = (scene_alpha || alpha_bits) ? GL_RGBA8 : GL_RGB8;
+    /* GL may round up a request. D3D tries lower supported counts, and
+     * color and depth must have the same count for a complete framebuffer. */
+    int samples = 0;
+    if (requested > 1) {
+        samples = EM_ASM_INT({
+            const color = GLctx.getInternalformatParameter(GLctx.RENDERBUFFER, $1, GLctx.SAMPLES);
+            const depth = GLctx.getInternalformatParameter(GLctx.RENDERBUFFER, GLctx.DEPTH24_STENCIL8, GLctx.SAMPLES);
+            let best = 0;
+            for (const count of color) {
+                if (count > best && count > 1 && count <= $0 && !(count & (count - 1)) && depth.includes(count))
+                    best = count;
+            }
+            return best;
+        }, requested, color_format);
+    }
     if (!scene_alpha && !samples) return;
 
     /* WebGL requires a matching format and size for an MSAA resolve. Keep
@@ -816,7 +829,7 @@ void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
     glBindFramebuffer(GL_FRAMEBUFFER, scene_target);
     glGenRenderbuffers(1, &scene_color);
     glBindRenderbuffer(GL_RENDERBUFFER, scene_color);
-    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, (scene_alpha || alpha_bits) ? GL_RGBA8 : GL_RGB8, width, height);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, color_format, width, height);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, scene_color);
     glGenRenderbuffers(1, &scene_depth);
     glBindRenderbuffer(GL_RENDERBUFFER, scene_depth);
