@@ -202,7 +202,7 @@ The browser uses the Mac map dimensions of 512×512 and encodes the height from 
 
 ## Browser CoD2x film controls
 
-The browser CoD2x renderer applies the shared film settings before the HUD. The program and its scene copy use WebGL 2. Carentan replay comparisons cover both renderer modes with film off, grayscale, channel tint and sky-only grading. A same-size RGB8 to RGBA8 switch in the multisample pass originally retained the old RGB8 copy, producing a stale frame. The regression test changes the scene format twice and reads back both the graded color and the original destination alpha. Chrome, Edge, Firefox and Safari passed all three 4× MSAA cases.
+The browser CoD2x renderer applies the shared film settings before the HUD. The program and its scene copy use WebGL 2. Carentan replay comparisons cover both renderer modes with film off, grayscale, channel tint and sky-only grading. A same-size RGB8 to RGBA8 switch in the multisample pass originally retained the old RGB8 copy, producing a stale frame. The regression test changes the scene format twice and reads back both the graded color and the original destination alpha. Chrome, Edge, Firefox and Safari passed all three 4× MSAA cases. Each browser also preserved the graded color and alpha after switching from a float depth texture back to the multisampled scene.
 
 ## Browser CoD2x profile and archive selection
 
@@ -230,6 +230,10 @@ Weapon changes use the native selection and completion rules, including the mant
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates.
 
+## Browser menu field declarations
+
+The browser uses the Mac parser's edit-field initialization order. The real Deathmatch settings menu declares the score-limit dvar before the numeric field type. Both browser editions accepted the first four digits of a five-digit entry. A test menu declared a 20–220 slider range before its type, and both editions preserved the endpoints during mouse input. The stock retail Record Level slider declares its type first.
+
 ## Browser voice settings
 
 Stock registers its four archived mixer settings when sound starts. With a fresh Chrome profile, clicking the retail Record Level slider selected 0, 65535 and an intermediate value of 32638.3. The same profile restored the intermediate value after restarting the browser client. CoD2x follows its native early return before registration. Browser microphone capture and playback remain open in issue 272.
@@ -251,6 +255,18 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser menu field declarations",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "581fb6167bab893cd582578d7437ad9583bb71f3",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/ui_mp/ui_shared_mp.c"
+      ],
+      "sources": [
+        "src/PC/ui/ui_shared_obj.c"
+      ]
+    },
     {
       "label": "Browser voice settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
@@ -335,7 +351,7 @@ the known upstream build failures.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
+      "reviewed": "581fb6167bab893cd582578d7437ad9583bb71f3",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -349,7 +365,7 @@ the known upstream build failures.
     {
       "label": "Browser CoD2x film controls",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5af5fee0515f71bc2fd013d215dbbf5531c1948f",
+      "reviewed": "581fb6167bab893cd582578d7437ad9583bb71f3",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
