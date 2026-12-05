@@ -1502,7 +1502,7 @@ void Com_CheckSetRecommended(void)
 
     int needSet;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     /* CoD2x never applies recommended settings (it removes both calls,
        src/mss32/hook.cpp:344-346). The machine values are still recorded:
        nothing else sets them, and with the memory size left at 0 the
@@ -3008,7 +3008,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
     /* The Linux 1.3 server has neither: it does not configure graphics. */
     com_recommendedSet = Dvar_RegisterBool("com_recommendedSet", 0, 0x1001);
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) || (defined(COD2_CODX) && COD2_CODX)
     Com_CheckSetRecommended();
 #endif
 #endif
