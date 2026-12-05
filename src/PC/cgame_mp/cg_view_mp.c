@@ -95,7 +95,7 @@ extern void AddLeanToPosition(vec_t *position, const float fViewYaw, const float
 extern unsigned int CG_ShakeCamera(void);
 extern void CG_PerturbCamera(void);
 extern void AnglesToAxis(const vec_t *angles, vec3_t *axis);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern scr_const_t scr_const;
 extern weaponInfo_t cg_weaponsArray[];
 extern int DObjGetBoneIndex(const DObj *obj, unsigned int boneName);
@@ -103,6 +103,8 @@ extern DObjAnimMat *DObjGetRotTransArray(const struct DObj_s *obj);
 extern void ConvertQuatToMat(const DObjAnimMat *mat, float axis[3][3]);
 extern void MatrixMultiply43(const float (*in1)[3], const float (*in2)[3], float (*out)[3]);
 extern void AxisToAngles(vec3_t *axis, vec_t *angles);
+#endif
+#if defined(COD2_X64)
 extern qboolean CG_DObjGetWorldTagPos(const centity_t *cent, struct DObj_s *obj, unsigned int tagName, vec_t *pos);
 extern float crandom(void);
 extern void Com_Error(errorParm_t code, const char *fmt, ...);
@@ -734,7 +736,7 @@ post_lean:
         }
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     {
         int weaponIndex = BG_GetViewmodelWeaponIndex(ps);
         if (weaponIndex > 0) {
