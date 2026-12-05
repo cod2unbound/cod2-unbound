@@ -889,20 +889,24 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
         cg->renderingThirdPerson = 0;
     }
 
-#if defined(COD2_X64)
-    /* Mac 1.3 prepares snapshot animation and positions before recoil/input. */
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+    /* Prediction traces use the interpolated transforms of solid entities. */
     for (int i = 0; i < cg->nextSnap->numEntities; ++i) {
         int number = cg->nextSnap->entities[i].number;
+#if defined(COD2_X64)
         struct DObj_s *obj = Com_GetClientDObj(number, 0);
         if (obj != 0) {
             CG_DObjUpdateInfo(obj);
             CG_ProcessClientNoteTracks(number);
         }
+#endif
         centity_t *cent = &cg_entities[number];
         if (cent->nextState.eType <= 9)
             CG_CalcEntityLerpPositions(cent);
     }
+#endif
 
+#if defined(COD2_X64)
     if ((cg->nextSnap->ps.pm_flags & 0x800000) != 0) {
         int weapon = BG_GetViewmodelWeaponIndex(&cg->predictedPlayerState);
         WeaponDef *def = BG_GetWeaponDef(weapon);
