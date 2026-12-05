@@ -78,6 +78,8 @@ int Sys_SystemMemoryMB(void)
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 
+EM_JS_DEPS(gpu_description, "$stringToUTF8");
+
 /* Retail selects its GPU configuration before the game creates its GL context. */
 EM_JS(void, Sys_DetectVideoCard, (int descLimit, char *description), {
     if (descLimit <= 0) return;
