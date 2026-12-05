@@ -24,5 +24,15 @@ int main(void)
         float y = GetRealHeightFromVirtualHeight(18.0f);
         assert((int)__builtin_rintf(y) == cases[i].row);
     }
+    /* Non-square pixels also exercise the retail horizontal operation order. */
+    client.vidConfig.width = 640;
+    client.vidConfig.height = 480;
+    client.vidConfig.aspectRatioPixel = 0.9f;
+    SetScreenScaling(0.9f, 0.93f, 0, 0, 640, 480);
+    assert(SP->virtualViewableMin[0] == 0x1.ccccdp4f);
+    assert(SP->virtualViewableMax[0] == 0x1.119996p9f);
+    float x = 26.5f, y = 18.0f, width = 132.25f, height = 41.25f;
+    CalcScreenPlacement(&x, &y, &width, &height, 0, 0);
+    assert(x == -0x1.871d28p2f && width == 0x1.25e392p7f);
     return 0;
 }

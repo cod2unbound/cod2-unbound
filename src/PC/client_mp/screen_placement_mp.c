@@ -47,7 +47,7 @@ void CalcScreenX(float *x, int horzAlign)
 {
     switch (horzAlign) {
     default:
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         *x = *x * SP->scaleVirtualToReal[0] + SP->virtualScreenOffsetX + SP->subScreenLeft;
 #else
         *x = *x * SP->scaleVirtualToReal[0] + SP->subScreenLeft + SP->virtualScreenOffsetX;
@@ -122,7 +122,7 @@ void SetScreenScaling(float safeAreaRatioHorizontal, float safeAreaRatioVertical
     SP->realViewportSize[1] = fViewportHeight;
 
     byte *cls = cls_ptr_195ecac;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     /* Windows 1.3 (0x44bb70): every intermediate uses single precision.
      * Reordering these operations can move text across a pixel boundary. */
     float adjustedRealWidth = (fViewportHeight / ((clientStatic_t *)cls)->vidConfig.aspectRatioPixel) * (4.0f / 3.0f);
@@ -131,7 +131,7 @@ void SetScreenScaling(float safeAreaRatioHorizontal, float safeAreaRatioVertical
     float adjustedRealWidth = fViewportHeight * (4.0f / 3.0f) / (((clientStatic_t *)(cls))->vidConfig.aspectRatioPixel);
 #endif
     float horzAspectPixelDiff = fViewportWidth - adjustedRealWidth;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     float horzAspectScale = inverseAdjustedRealWidth * fViewportWidth;
 #else
     float horzAspectScale = fViewportWidth / adjustedRealWidth;
@@ -163,13 +163,13 @@ void SetScreenScaling(float safeAreaRatioHorizontal, float safeAreaRatioVertical
     SP->realViewableMax[0] = clampedRight - fViewportX;
     SP->realViewableMax[1] = clampedBottom - fViewportY;
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     SP->virtualViewableMin[0] = (640.0f / fViewportWidth) * SP->realViewableMin[0] * horzAspectScale;
 #else
     SP->virtualViewableMin[0] = horzAspectScale * SP->realViewableMin[0] * (640.0f / fViewportWidth);
 #endif
     SP->virtualViewableMin[1] = SP->realViewableMin[1] * (480.0f / fViewportHeight);
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     SP->virtualViewableMax[0] = (640.0f / fViewportWidth) * SP->realViewableMax[0] * horzAspectScale;
 #else
     SP->virtualViewableMax[0] = horzAspectScale * SP->realViewableMax[0] * (640.0f / fViewportWidth);
@@ -182,21 +182,21 @@ void SetScreenScaling(float safeAreaRatioHorizontal, float safeAreaRatioVertical
     float scaleY = fViewportHeight / 480.0f;
 #endif
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     SP->scaleVirtualToReal[0] = adjustedRealWidth * (1.0f / 640.0f);
 #else
     SP->scaleVirtualToReal[0] = adjustedRealWidth / 640.0f;
 #endif
     SP->scaleVirtualToReal[1] = scaleY;
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     SP->scaleVirtualToFull[0] = fViewportWidth * (1.0f / 640.0f);
 #else
     SP->scaleVirtualToFull[0] = fViewportWidth / 640.0f;
 #endif
     SP->scaleVirtualToFull[1] = scaleY;
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     SP->scaleRealToVirtual[0] = inverseAdjustedRealWidth * 640.0f;
 #else
     SP->scaleRealToVirtual[0] = 640.0f / adjustedRealWidth;
@@ -211,7 +211,7 @@ void CalcScreenPlacement(float *x, float *y, float *w, float *h, int horzAlign, 
 {
     switch (horzAlign) {
     default:
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         *x = *x * SP->scaleVirtualToReal[0] + SP->virtualScreenOffsetX + SP->subScreenLeft;
 #else
         *x = *x * SP->scaleVirtualToReal[0] + SP->subScreenLeft + SP->virtualScreenOffsetX;
