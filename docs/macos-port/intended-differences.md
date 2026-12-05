@@ -284,7 +284,7 @@ The browser renderer uses the linked jpeg-6 library's types for encoding and dec
 
 ## Browser player prediction
 
-Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates.
+Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates. Temporary player and solid box models retain their entity contents across both capsule argument values. Tests exercise matching and excluded masks. In live games both editions stopped against another player and moved forward after the path cleared. Issue 779 tracks a one-unit difference in the displayed contact position.
 
 ## Browser menu field declarations
 
@@ -737,7 +737,7 @@ the known upstream build failures.
     {
       "label": "Browser player prediction",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "255e7b796400488844bb97cd427b68923d997ab0",
+      "reviewed": "e80baf79185bf603a2bb5fc6b26f79614a0d605d",
       "dependencies": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ],
