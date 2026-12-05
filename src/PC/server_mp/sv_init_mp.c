@@ -268,7 +268,7 @@ void SV_Shutdown(char *finalmsg);
 void SV_Startup(void);
 void SV_ChangeMaxClients(void);
 void SV_SpawnServer(const char *server);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_stop_gametype.h"
 void Com_DPrintf(const char *fmt, ...);
 #endif
@@ -657,7 +657,7 @@ void SV_Shutdown(char *finalmsg)
 
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xBeforeMapChange(1, "shutdown");
 #endif
     Com_Printf("----- Server Shutdown -----\n");

@@ -18,12 +18,14 @@ static scr_const_t * const scr_const_g = &scr_const;
 extern BuiltinMethod Player_GetMethod(const char **pName);
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 extern BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type);
+#endif
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
 extern void Scr_AddExecThread(scr_func_t handle, unsigned int paramcount);
 extern int Scr_IsSystemActive(int inst);
 extern scrVmPub_t scrVmPub;
 extern void RemoveRefToValue(int type, VariableUnion value);
 static scr_func_t cod2xStopGameType;
-#if defined(DEBUG) && DEBUG
+#if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
 static scr_func_t cod2xTestStart, cod2xTestStartReturn, cod2xTestStartUndefined;
 static scr_func_t cod2xTestConnect, cod2xTestConnectReturn;
 static scr_func_t cod2xTestMatchStart, cod2xTestMatchConnect, cod2xTestMatchStop;
@@ -688,7 +690,7 @@ void Scr_LoadLevel(void)
     }
     return;
 }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
 static qboolean cod2xAllowOneMapChange;
 
 void GScr_Cod2xAllowOneMapChange(void)
@@ -729,7 +731,7 @@ qboolean GScr_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
         return 0;
     }
     cod2xAllowOneMapChange = 0;
-#if defined(DEBUG) && DEBUG
+#if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     if (cod2xTestMatchStop && Scr_IsSystemActive(1)) {
         Scr_AddString(source);
         Scr_AddBool(shutdown);
@@ -745,9 +747,9 @@ qboolean GScr_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
 void GScr_FreeScripts(void)
 {
     int classnum;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     cod2xStopGameType = 0;
-#if defined(DEBUG) && DEBUG
+#if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     cod2xTestStart = cod2xTestStartReturn = cod2xTestStartUndefined = 0;
     cod2xTestConnect = cod2xTestConnectReturn = 0;
     cod2xTestMatchStart = cod2xTestMatchConnect = cod2xTestMatchStop = 0;
@@ -4786,8 +4788,8 @@ void GScr_LoadGameTypeScript(void)
     g_scr_data.gametype.playerdisconnect = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerDisconnect", 1);
     g_scr_data.gametype.playerdamage = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerDamage", 1);
     g_scr_data.gametype.playerkilled = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerKilled", 1);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-#if defined(DEBUG) && DEBUG
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     cod2xTestStart = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType", 1);
     cod2xTestStartReturn = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType2", 1);
     cod2xTestStartUndefined = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType3", 1);

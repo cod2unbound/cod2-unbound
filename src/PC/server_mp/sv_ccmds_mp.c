@@ -1,7 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_stop_gametype.h"
 /* Set once StopGameType was asked this server frame, even when it blocked. */
 static qboolean cod2xMapChangeAsked;
@@ -84,7 +84,7 @@ static dvar_t *SV_ImportedDvar(void *importedDvar)
 {
     return *(dvar_t **)importedDvar;
 }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
 
 /* A change nested in one already asked about this frame (map_rotate running
    map) goes ahead, as does any change while no server runs. */
@@ -97,6 +97,7 @@ qboolean SV_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
        are among those the shutdown waits for. */
     if (!GScr_Cod2xBeforeMapChange(shutdown, source))
         return 0;
+#if defined(COD2_X64) && COD2_X64
     {
         extern void GScr_Cod2xNetBeforeMapChange(int shutdown);
         extern void GScr_Cod2xDropCallbacks(void);
@@ -107,6 +108,7 @@ qboolean SV_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
         if (shutdown)
             GScr_Cod2xDropCallbacks();
     }
+#endif
     return 1;
 }
 
@@ -346,7 +348,7 @@ static void __attribute_regparm__(1) SV_MapRestart(qboolean fast_restart)
 
 static void SV_MapRestart_f(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "map_restart"))
         return;
 #endif
@@ -355,7 +357,7 @@ static void SV_MapRestart_f(void)
 
 static void SV_FastRestart_f(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "fast_restart"))
         return;
 #endif
@@ -697,7 +699,7 @@ static void SV_Map_f(void)
     }
 
     isDevmap = I_stricmp(SV_Cmd_Argv(0), "devmap");
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     /* Asked where CoD2x asks, as the server starts the map. */
     if (!SV_Cod2xBeforeMapChange(0, "map"))
         return;
@@ -811,7 +813,7 @@ static void SV_MapRotate_f(void)
     dvar_t *mapRotation = SV_ImportedDvar(imp_sv_mapRotation);
     dvar_t *mapRotationCurrent = SV_ImportedDvar(imp_sv_mapRotationCurrent);
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "map_rotate"))
         return;
 
