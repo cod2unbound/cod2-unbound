@@ -96,6 +96,21 @@ async function verifyScreen(label, baseline, same) {
   }
   throw Error(label + ' failed, mean pixel difference ' + diff.toFixed(2));
 }
+async function verifySettingsNavigation(main, exit) {
+  await click(480,264);
+  const options = await verifyScreen('Options',main,false);
+  for (const [label,y] of [['Look',123],['Move',136],['Shoot',148],['Interact',160],
+                           ['Graphics',215],['Sound',227],['Voice Chat',240],['Game Options',252]]) {
+    await click(483,y);
+    await verifyScreen(label,options,false);
+    if (exit === 'Escape') await key('Escape','Escape',27);
+    else await click(466,300);
+    await verifyScreen(label+' '+exit,main,true);
+    console.log(label+' returned to main using '+exit);
+    await click(480,264);
+    await verifyScreen('Reopen Options',main,false);
+  }
+}
 async function hostResponds(port) {
   const udp = createSocket('udp4');
   try {
@@ -190,6 +205,23 @@ async function verifyPointerLock() {
     await click(400,198);
     assert(await locked(), 'Mouse did not recapture after a single Escape resumed play');
     assert.equal(await evaluate('window.pointerProbe.escapes'), 1, 'Lock loss must send one game Escape');
+
+    await evaluate('document.exitPointerLock()');
+    await waitForGameCapture(false);
+    const pauseMenu = await capture();
+    await click(220,354);
+    const inMatchMain = await verifyScreen('Main Menu during a match',pauseMenu,false);
+    for (const exit of ['Back','Escape']) {
+      await verifySettingsNavigation(inMatchMain,exit);
+      await click(466,300);
+      await verifyScreen('Close Options during a match',inMatchMain,true);
+    }
+    await click(480,165);
+    await waitForGameCapture(true);
+    await click(400,198);
+    assert(await locked(), 'Back to Game did not restore mouse capture');
+    assert(await evaluate('window.testHostActive'), 'Menu navigation disconnected the local player');
+    console.log('In-match settings navigation and Back to Game restored focused gameplay');
   } finally {
     await evaluate('window.pointerProbe.restore()');
   }
@@ -310,18 +342,7 @@ try {
     assert(await evaluate("document.getElementById('keyPrivacy').hidden"));
     console.log('Retail key menu disclosed the relay and removed its stored test marker');
   }
-  await click(480,264);
-  const options=await verifyScreen('Options',main,false);
-  for (const [label,y] of [['Look',123],['Move',136],['Shoot',148],['Interact',160],
-                            ['Graphics',215],['Sound',227],['Voice Chat',240],['Game Options',252]]) {
-    await click(483,y);
-    await verifyScreen(label,options,false);
-    await click(466,300);
-    await verifyScreen(label+' return',main,true);
-    await click(480,264);
-    await verifyScreen('Reopen Options',main,false);
-    console.log(label+' returned to main');
-  }
+  await verifySettingsNavigation(main, 'Back');
   if (values['check-key-storage']) {
     assert(await evaluate('(' + checkKeyStorage.toString() + ')()', 600000));
     console.log('Encrypted test marker round-tripped, persisted storage scanned, and key forgotten');
