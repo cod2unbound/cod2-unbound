@@ -176,6 +176,10 @@ The browser forwards each nonempty engine loading string to the page on the main
 
 Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1. The same game command source queues a fast restart for restart votes and clears voting flags across all configured slots. In two consecutive votes with slot 1 vacant, both higher-numbered clients could vote once each in stock and CoD2x.
 
+## Browser CoD2x map-change callbacks
+
+The browser CoD2x server uses the same map-change callback declarations as native CoD2x. In keyless local matches, the two hosts agreed on the source, flags, player count, veto or allow result and number of game initializations for fast restart, map restart, map, map rotation and shutdown. A mod with no callback restarted normally. The stock browser builds omit the four declarations with either patch setting.
+
 ## Browser world vertex colors
 
 The map stores vertex colors in BGRA order. The Mac GL and browser renderers upload those colors in RGBA order. A byte comparison on arm64 and both WebAssembly editions checked the 68-byte DX9 layout and the compact 32-byte DX7 layout with 0, 1 and 257 vertices. Both layouts preserved alpha, the other uploaded fields and the original map data.
@@ -430,6 +434,19 @@ the known upstream build failures.
       "sources": [
         "src/PC/gfx_d3d/r_dvars.c"
       ]
+    },
+    {
+      "label": "Browser CoD2x map-change callbacks",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "9edf215b6bbbb49fbad3561516d82e358197baaa",
+      "dependencies": [
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/server_mp/cod2x_match.c",
+        "src/PC/server_mp/sv_ccmds_mp.c",
+        "src/PC/server_mp/sv_init_mp.c",
+        "src/PC/server_mp/sv_main_mp.c"
+      ],
+      "sources": ["src/PC/server_mp/cod2x_stop_gametype.h"]
     },
     {
       "label": "Browser world vertex colors",
