@@ -3281,11 +3281,11 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 #ifdef __EMSCRIPTEN__
                     /* The per-view camera is populated before BSP submission. */
                     memcpy(view, &viewParms->viewMatrix, sizeof(view));
-                    memcpy(proj, &viewParms->projectionMatrix, sizeof(proj));
 #else
                     memcpy(view, &activeMatrices->view.matrix[0], sizeof(view));
-                    memcpy(proj, &activeMatrices->projection.matrix[0], sizeof(proj));
 #endif
+                    /* The active projection includes the viewmodel near-plane override. */
+                    memcpy(proj, &activeMatrices->projection.matrix[0], sizeof(proj));
                 } else {
                     D3DMATRIX *activeWorld = RB_GetActiveWorldMatrix();
                     CDirect3DDevice_LoadIdentityMatrix(world);
