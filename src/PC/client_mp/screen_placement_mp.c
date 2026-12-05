@@ -176,7 +176,7 @@ void SetScreenScaling(float safeAreaRatioHorizontal, float safeAreaRatioVertical
 #endif
     SP->virtualViewableMax[1] = SP->realViewableMax[1] * (480.0f / fViewportHeight);
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     float scaleY = fViewportHeight * (1.0f / 480.0f);
 #else
     float scaleY = fViewportHeight / 480.0f;
