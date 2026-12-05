@@ -295,7 +295,7 @@ void R_ShutdownRenderTargets(void)
 
     for (renderTargetId = 0; renderTargetId <= 12; renderTargetId++) {
 
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
         if (renderTargetId == 1 || renderTargetId == 7) {
             continue;
         }
@@ -327,7 +327,7 @@ void R_ShutdownRenderTargets(void)
     }
 
     dxPtr = DX();
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     memset(((DxGlobals *)dxPtr)->renderTargets, 0, sizeof(((DxGlobals *)dxPtr)->renderTargets));
 #else
     memset(((char *)dxPtr + offsetof(DxGlobals, renderTargets[0].image)), 0, 0x104);
@@ -471,7 +471,7 @@ void R_InitRenderTargets(void)
     R_InitFullscreenRenderTargetImage(0, 0, backBufferFormat, RENDERTARGET_USAGE_RENDER,
                                       &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_DYNAMICSHADOWS]);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     R_InitFullscreenRenderTargetImage(8, 0, backBufferFormat, RENDERTARGET_USAGE_TEXTURE,
                                       &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_RESOLVED_POST_SUN]);
 #else
@@ -490,7 +490,7 @@ void R_InitRenderTargets(void)
     R_InitFullscreenRenderTargetImage(9, 0, backBufferFormat, RENDERTARGET_USAGE_TEXTURE,
                                       &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_RESOLVED_SCENE]);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     R_InitFullscreenRenderTargetImage(10, 0, backBufferFormat, RENDERTARGET_USAGE_TEXTURE,
                                       &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_SAVED_SCREEN]);
 #else
