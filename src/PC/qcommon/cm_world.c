@@ -792,7 +792,7 @@ void CM_ClipMoveToEntities(moveclip_t *clip, trace_t *trace)
 static unsigned short CM_WorldEntityIndex(const svEntity_t *ent)
 {
     server_t *sv = (server_t *)imp_sv;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Zero terminates sector lists; stored entity indices are one-based. */
     return (unsigned short)(ent - sv->svEntities + 1);
 #else
@@ -802,7 +802,7 @@ static unsigned short CM_WorldEntityIndex(const svEntity_t *ent)
 
 static svEntity_t *CM_WorldEntityForIndex(unsigned short entIndex)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     return &sv.svEntities[(unsigned int)entIndex - 1];
 #else
     return &sv.svEntities[(unsigned int)entIndex];

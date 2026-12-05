@@ -21,7 +21,7 @@ qboolean CM_TraceBox(const TraceExtents *extents, const vec_t *mins, const vec_t
     float tmin, tmax, t1, t2, invD;
     int i, pass;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Mac 0xbb415..0xbb4ca clips min/max planes with opposite signs.
      * An exit before fraction still overlaps when entry precedes it. */
     tmin = 0.0f;

@@ -554,7 +554,7 @@ static void __attribute_regparm__(3) G_ParseEntityField(const char *key, const c
             }
             case F_MODEL:
                 if (*value == '*') {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     ent->s.index.brushmodel = (unsigned short)atoi(value + 1);
 #else
                     ent->model = (byte)(unsigned short)atoi(value + 1);
