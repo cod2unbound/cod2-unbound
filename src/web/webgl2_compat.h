@@ -8,6 +8,7 @@ void webgl2_upload_surface(unsigned int target, int level, int internalFormat, i
 int webgl2_copy_backbuffer(unsigned texture, int level,
                            int srcWidth, int srcHeight, int width, int height, int linear);
 int webgl2_set_filter_texture(unsigned texture);
+int webgl2_set_float_z_texture(unsigned texture, int width, int height);
 void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels);
 struct WebModelLightingTextures {
     unsigned weight_cubes[2];

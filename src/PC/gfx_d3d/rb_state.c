@@ -1324,6 +1324,8 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
 #if defined(COD2_X64)
     GfxRenderTargetId oldTargetId = dxState.renderTargetId;
 #elif defined(__EMSCRIPTEN__)
+    int floatDepth = newTargetId == R_RENDERTARGET_FLOAT_Z;
+    int wasFloatDepth = dxState.renderTargetId == R_RENDERTARGET_FLOAT_Z;
     int filterTarget = newTargetId >= R_RENDERTARGET_BLURRED_SCREEN && newTargetId <= R_RENDERTARGET_PINGPONG_1;
     int wasFilterTarget = dxState.renderTargetId >= R_RENDERTARGET_BLURRED_SCREEN &&
                           dxState.renderTargetId <= R_RENDERTARGET_PINGPONG_1;
@@ -1338,14 +1340,16 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
 #endif
 
 #ifdef __EMSCRIPTEN__
-    if (filterTarget || wasFilterTarget) {
+    if (floatDepth || wasFloatDepth || filterTarget || wasFilterTarget) {
         extern int CDirect3DSurface_GetGLBlitInfo(const void *, unsigned *, unsigned *, unsigned *);
         extern void R_Error(errorParm_t level, const char *format, ...);
         unsigned texture = 0;
         dx = (DxGlobals *)imp_dx;
-        if ((filterTarget && !CDirect3DSurface_GetGLBlitInfo(dx->renderTargets[newTargetId].colorSurface, &texture, NULL, NULL)) ||
-            !webgl2_set_filter_texture(texture)) {
-            R_Error(ERR_DROP, "Could not bind WebGL image filter target %d", newTargetId);
+        renderTarget = &dx->renderTargets[newTargetId];
+        if (((floatDepth || filterTarget) && !CDirect3DSurface_GetGLBlitInfo(renderTarget->colorSurface, &texture, NULL, NULL)) ||
+            !(floatDepth ? webgl2_set_float_z_texture(texture, renderTarget->width, renderTarget->height) :
+                           webgl2_set_filter_texture(texture))) {
+            R_Error(ERR_DROP, "Could not bind WebGL render target %d", newTargetId);
             return;
         }
     }
@@ -1407,7 +1411,7 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     dxState.viewport.MinZ = 0.0f;
     dxState.viewport.MaxZ = 1.0f;
 #ifdef __EMSCRIPTEN__
-    if (filterTarget || wasFilterTarget)
+    if (floatDepth || wasFloatDepth || filterTarget || wasFilterTarget)
         RB_SetViewportDx7(&dxState.viewport);
 #endif
 

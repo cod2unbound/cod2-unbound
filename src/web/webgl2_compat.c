@@ -778,18 +778,21 @@ static int scene_samples;
 static GLuint scene_copy_framebuffer;
 static GLuint filter_framebuffer;
 static GLint filter_previous_read, filter_previous_draw;
-static GLuint filter_texture;
+static GLuint filter_texture, attached_depth;
+static GLuint float_z_depth;
+static int float_z_width, float_z_height;
 
-/* Image-filter passes draw full-screen color with depth and stencil disabled. */
-int webgl2_set_filter_texture(unsigned texture)
+static int bind_target_texture(GLuint texture, GLuint depth)
 {
     if (!texture) {
         if (filter_texture) {
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, filter_framebuffer);
             glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, filter_previous_read);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, filter_previous_draw);
             filter_texture = 0;
+            attached_depth = 0;
         }
         return 1;
     }
@@ -802,7 +805,9 @@ int webgl2_set_filter_texture(unsigned texture)
     }
     glBindFramebuffer(GL_FRAMEBUFFER, filter_framebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, attached_depth);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, filter_texture, 0);
         if (!filter_texture) {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, filter_previous_read);
@@ -810,14 +815,53 @@ int webgl2_set_filter_texture(unsigned texture)
         }
         return 0;
     }
+    attached_depth = depth;
     filter_texture = texture;
     return 1;
 }
 
 
+int webgl2_set_filter_texture(unsigned texture)
+{
+    return bind_target_texture(texture, 0);
+}
+
+int webgl2_set_float_z_texture(unsigned texture, int width, int height)
+{
+    if (!texture || width <= 0 || height <= 0) return 0;
+    /* Share depth with the single-sample DX9 scene. A multisampled or canvas
+     * depth attachment cannot be paired with the single-sample R32F image. */
+    if (scene_target && !scene_samples && width == scene_width && height == scene_height)
+        return bind_target_texture(texture, scene_depth);
+    if (float_z_depth && width == float_z_width && height == float_z_height)
+        return bind_target_texture(texture, float_z_depth);
+
+    GLint previous;
+    GLuint depth = 0;
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &previous);
+    glGenRenderbuffers(1, &depth);
+    if (!depth) return 0;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
+    glBindRenderbuffer(GL_RENDERBUFFER, previous);
+    if (!bind_target_texture(texture, depth)) {
+        glDeleteRenderbuffers(1, &depth);
+        return 0;
+    }
+    glDeleteRenderbuffers(1, &float_z_depth);
+    float_z_depth = depth;
+    float_z_width = width;
+    float_z_height = height;
+    return 1;
+}
+
 void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
 {
     webgl2_set_filter_texture(0);
+    if (float_z_depth) {
+        glDeleteRenderbuffers(1, &float_z_depth);
+        float_z_depth = 0;
+    }
     if (filter_framebuffer) {
         glDeleteFramebuffers(1, &filter_framebuffer);
         filter_framebuffer = 0;

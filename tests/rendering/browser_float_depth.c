@@ -29,6 +29,75 @@ static void check_triangle(const char *vertex, const char *shader, const float (
     assert(glGetError() == GL_NO_ERROR);
 }
 
+extern void webgl2_set_samples(int requested, int width, int height, int scene_alpha);
+
+static GLuint draw_depth_attachment(void)
+{
+    GLint name;
+    glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &name);
+    if (name == GL_NONE) return 0;
+    assert(name == GL_RENDERBUFFER);
+    glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &name);
+    return (GLuint)name;
+}
+
+static void check_target_switches(GLuint texture, int samples)
+{
+    webgl2_set_samples(samples, 16, 16, 1);
+    GLint scene, bound, actual_samples;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &scene);
+    glGetIntegerv(GL_SAMPLES, &actual_samples);
+    assert(scene && actual_samples == (samples == 1 ? 0 : samples));
+    GLuint scene_depth = draw_depth_attachment();
+    assert(scene_depth);
+
+    GLuint read, missing;
+    glGenFramebuffers(1, &read);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glGenTextures(1, &missing);
+    glBindTexture(GL_TEXTURE_2D, missing);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    assert(webgl2_set_float_z_texture(texture, 16, 16));
+    GLuint depth = draw_depth_attachment();
+    assert(depth && ((depth == scene_depth) == (samples == 1)));
+    assert(!webgl2_set_float_z_texture(missing, 16, 16));
+    assert(draw_depth_attachment() == depth);
+
+    glLoadIdentity();
+    glClearDepthf(1);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    webgl2_set_material_shaders(NULL, "floatz_build", NULL);
+    for (int i = 0; i < 3; ++i) {
+        float z = i == 1 ? -0.5f : 0.5f;
+        glBegin(GL_TRIANGLES);
+        glVertex3f(-1, -1, z);
+        glVertex3f(3, -1, z);
+        glVertex3f(-1, 3, z);
+        glEnd();
+    }
+    float pixel[4];
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+    assert(pixel[0] == 0.25f);
+    glDisable(GL_DEPTH_TEST);
+    assert(webgl2_set_filter_texture(texture));
+    assert(!draw_depth_attachment());
+    assert(webgl2_set_float_z_texture(texture, 16, 16));
+    assert(draw_depth_attachment() == depth);
+    assert(webgl2_set_filter_texture(0));
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &bound);
+    assert(bound == scene);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &bound);
+    assert(bound == (GLint)read);
+    assert(glGetError() == GL_NO_ERROR);
+    glDeleteFramebuffers(1, &read);
+    glDeleteTextures(1, &missing);
+    printf("nearest depth and target switching passed at %dx AA\n", samples);
+}
+
 int main(void)
 {
     EmscriptenWebGLContextAttributes attrs;
@@ -71,6 +140,9 @@ int main(void)
     glDeleteTextures(1, &mask);
     webgl2_set_material_shaders(NULL, NULL, NULL);
     webgl2_set_filter_texture(0);
+    check_target_switches(texture, 1);
+    check_target_switches(texture, 4);
+    webgl2_set_samples(1, 16, 16, 0);
     glDeleteTextures(1, &texture);
     puts("scene depth and cutout coverage passed");
     return 0;
