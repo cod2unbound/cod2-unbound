@@ -2596,7 +2596,7 @@ qboolean UI_OwnerDrawHandleKey(int ownerDraw, int flags, float *special, int key
         }
         return 0;
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
     case 0xf5:
 #else
     case 0xf4:
