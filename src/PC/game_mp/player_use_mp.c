@@ -262,7 +262,7 @@ static int BM_REGPARM(0) Player_GetUseList(gentity_t *ent, useList_t *useList)
             continue;
 
         if ((((gentity_t *)(hitEnt))->s.eType) != 3) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             /* Mac reference tests byte +2 of r.contents, not r.svFlags. */
             if (!(hitEnt->r.contents & 0x200000))
 #else
@@ -331,7 +331,7 @@ static int BM_REGPARM(0) Player_GetUseList(gentity_t *ent, useList_t *useList)
 
 sort_and_validate:
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     qsort(useList, useCount, sizeof(useList_t), compare_use);
 #else
     qsort(useList, useCount - ignoredFullItems, sizeof(useList_t), compare_use);
@@ -477,7 +477,7 @@ void Player_UpdateCursorHints(gentity_t *ent)
                 hintType = 0;
                 hintString = -1;
             } else {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 /* Linux 1.3 player_use_mp.cpp: usable by its own team or with no
                    team, then the single-user filter. The hint comes from
                    s.hintType (dmgFlags) and s.hintString (scale), the fields
