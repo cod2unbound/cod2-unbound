@@ -4867,7 +4867,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                     float shadowX = glyphX + shadowOffset;
                     RB_DrawStretchPic(material, shadowX, shadowY, w, h,
                                       glyph->s0, glyph->t0, glyph->s1, glyph->t1, newBlack.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK
+#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
                     RB_DrawStretchPic(material, shadowX + 0.25f, shadowY + 0.25f, w, h,
                                       glyph->s0, glyph->t0, glyph->s1, glyph->t1, newBlack.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -4904,7 +4904,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
             RB_DrawStretchPic(material, glyphX, glyphY, w, h,
                               glyph->s0, glyph->t0, glyph->s1, glyph->t1, newColor.packed, (GfxPrimStatsTarget)8);
             savedGlyphX2 = glyphX + 0.25f;
-#if !COD2_APPLE_SDK
+#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
             RB_DrawStretchPic(material, savedGlyphX2, glyphY + 0.25f, w, h,
                               glyph->s0, glyph->t0, glyph->s1, glyph->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -4922,7 +4922,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                 float cy = yPos + (float)(signed char)cg->y0 * yScale;
                 RB_DrawStretchPic(material, glyphX, cy, cw, ch_,
                                   cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK
+#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
                 RB_DrawStretchPic(material, savedGlyphX2, cy + 0.25f, cw, ch_,
                                   cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -4946,7 +4946,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
             float cy = yPos + (float)(signed char)cg->y0 * yScale;
             RB_DrawStretchPic(material, cursorX, cy, cw, ch_,
                               cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK
+#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
             RB_DrawStretchPic(material, cursorX + 0.25f, cy + 0.25f, cw, ch_,
                               cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
