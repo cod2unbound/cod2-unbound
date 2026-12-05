@@ -593,7 +593,7 @@ the known upstream build failures.
     {
       "label": "Browser player prediction",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f019fbed435d141ae3ed043c7ae3b86ca36e7470",
+      "reviewed": "6bdca89bd4a70b7235e9010271e3c988554eb238",
       "dependencies": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ],
