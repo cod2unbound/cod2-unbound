@@ -523,7 +523,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     static const char *sky_fs =
         "precision mediump float;\n"
         "uniform samplerCube u_tex0; in vec3 direction; out vec4 fragColor;"
-        "void main(){ fragColor=vec4(texture(u_tex0,direction).rgb,1.0); }";
+        "void main(){ fragColor=vec4(texture(u_tex0,direction).rgb,0.0); }";
     static const char *gaussian_vs =
         "layout(location=0) in vec3 a_pos; layout(location=2) in vec2 a_tex0;\n"
         "uniform mat4 u_mvp; out vec2 v_tex0;\n"
