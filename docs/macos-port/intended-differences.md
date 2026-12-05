@@ -162,6 +162,10 @@ The browser allocates separate full-size images for the post-sun and saved-scree
 
 WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
 
+## Browser CoD2x film controls
+
+The browser CoD2x renderer applies the shared film settings before the HUD. The program and its scene copy use WebGL 2. Carentan replay comparisons cover both renderer modes with film off, grayscale, channel tint and sky-only grading. A same-size RGB8 to RGBA8 switch in the multisample pass originally retained the old RGB8 copy, producing a stale frame. The regression test changes the scene format twice and reads back both the graded color and the original destination alpha. Chrome, Edge, Firefox and Safari passed all three 4× MSAA cases.
+
 ## Browser CoD2x profile and archive selection
 
 CoD2x reads and saves the active multiplayer profile in main when a mod is active. The browser uses the native tokenizer for server archive names. During a demo, listing the movie directory preserves its name so the filesystem can find the player's movie packs. Loose demo files still resolve under main. The arm64 and wasm32 policy tests cover the active and inactive profile, quoted archive names, version-dependent stock files and server-list clearing. The full browser client read a config contained only in a movie archive during playback. The same console command reported the file missing before playback and after disconnect.
@@ -205,6 +209,23 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser CoD2x film controls",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "0a6cfbca08f7c0068a8aac7e8a9346b377a90668",
+      "dependencies": [
+        "src/PC/gfx_d3d/r_cod2x_film.c",
+        "src/PC/gfx_d3d/r_init.c",
+        "src/PC/gfx_d3d/r_rendercmds.c",
+        "src/PC/gfx_d3d/rb_backend.c",
+        "src/platform/cod2x_film_gl.h",
+        "src/web/cod2x_film.c",
+        "src/web/webgl2_compat.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_cod2x_film.h"
+      ]
+    },
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
