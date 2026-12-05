@@ -240,7 +240,7 @@ The grenade name, icon and count use the alpha returned by the HUD fade function
 
 ## Browser console viewport height
 
-The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1.
+The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1. The browser follows the retail single-precision operation order for screen placement, including the reciprocal multiply used by Windows 1.3 to scale the height. All ten placement values matched the Mac across 384 viewport and alignment cases. At 800×600 the timer matched all 211 bright pixels in both editions and renderers.
 
 ## Browser multiplayer movement and weapon state
 
@@ -404,7 +404,7 @@ the known upstream build failures.
     {
       "label": "Browser scripted HUD drawing",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "1286e61906f1e8a9c3f4975d36517b2b4059b4ea",
+      "reviewed": "4abacfc71d44c2cd83ff5042720ade645d9753eb",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/universal/win_sort.h",
@@ -710,7 +710,7 @@ the known upstream build failures.
     {
       "label": "Browser console viewport height",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "2b5a56c08c324b0c55b024a3e4960bae2ba34cb9",
+      "reviewed": "4abacfc71d44c2cd83ff5042720ade645d9753eb",
       "dependencies": [],
       "sources": [
         "src/PC/client_mp/screen_placement_mp.c"
