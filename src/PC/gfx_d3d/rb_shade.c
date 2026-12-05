@@ -1409,7 +1409,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
         technique = (byte *)((MaterialTechniqueSet *)material->techniqueSet)->techniques[techType];
     }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (techType == 0x21) {
 #else
     if (vertDeclType == 0x21) {
@@ -1423,7 +1423,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
     {
         byte *g_special = (byte *)imp_g_special;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         *g_special = vertDeclType == 3;
 #else
         *g_special = (args == (const GfxDrawPrimArgs *)3) ? 1 : 0;
