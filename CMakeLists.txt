@@ -157,7 +157,8 @@ list(APPEND WEB_C
 
 # export-begin: codx
 if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
-  set_source_files_properties(src/PC/gfx_d3d/r_cod2x_film.c src/PC/qcommon/cod2x_features.c PROPERTIES HEADER_FILE_ONLY FALSE)
+  set_source_files_properties(src/PC/gfx_d3d/r_cod2x_film.c src/PC/qcommon/cod2x_features.c
+    src/PC/qcommon/cod2x_policy.c PROPERTIES HEADER_FILE_ONLY FALSE)
   list(APPEND WEB_C src/web/cod2x_film.c)
 endif()
 # export-end

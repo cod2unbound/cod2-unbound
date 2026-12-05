@@ -10,9 +10,11 @@
 #endif
 #include "imports.h"
 #include "PC/qcommon/com_fileaccess.h"
+#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#include "../qcommon/cod2x_policy.h"
+#endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
-#include "../qcommon/cod2x_policy.h"
 #include "../server_mp/cod2x_server.h"
 extern int Dvar_GetInt(const char *dvarName);
 #ifndef DEDICATED
@@ -900,7 +902,7 @@ static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, c
     qboolean sawSlash;
 
     useGame = (game && game[0]) ? game : fs_gamedir;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     useGame = Cod2x_ConfigGame(useGame, qpath);
 #endif
     lenBase = strlen(base);
@@ -2017,7 +2019,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
         return -1;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     if (!strcmp(Cod2x_ConfigGame("", sanitizedName), "main"))
         fsOnly = 1;
 #endif
@@ -2028,7 +2030,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
                 continue;
             }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
             if (search->pack && strcmp(Cod2x_ConfigGame("", sanitizedName), "main")) {
 #else
             if (search->pack) {

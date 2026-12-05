@@ -164,7 +164,7 @@ int Cod2x_IwdAllowed(const char *folder, const char *file, const char *const *fi
 const char *Cod2x_ConfigGame(const char *game, const char *qpath)
 {
     size_t n = strlen(qpath);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     extern const char *Dvar_GetString(const char *name);
     const char *profile = Dvar_GetString("com_playerProfile");
     char activeConfig[256];
