@@ -8,6 +8,7 @@ static struct {
     GLuint program, image, copy;
     GLint adjustment, shadow, highlight;
     int width, height;
+    GLenum format;
 } film;
 
 void Cod2xFilm_GLRelease(void)
@@ -94,15 +95,17 @@ const char *Cod2xFilm_GLApply(const Cod2xFilmPass *pass)
     if (!film.image) glGenTextures(1, &film.image);
     if (!film.copy) glGenFramebuffers(1, &film.copy);
     glBindTexture(GL_TEXTURE_2D, film.image);
-    if (film.width != pass->targetWidth || film.height != pass->targetHeight) {
-        glGetIntegerv(GL_ALPHA_BITS, &alphaBits);
-        GLenum format = alphaBits ? GL_RGBA : GL_RGB;
+    glGetIntegerv(GL_ALPHA_BITS, &alphaBits);
+    GLenum format = alphaBits ? GL_RGBA : GL_RGB;
+    /* A multisample blit requires matching formats even at the same resolution. */
+    if (film.width != pass->targetWidth || film.height != pass->targetHeight || film.format != format) {
         glTexImage2D(GL_TEXTURE_2D, 0, alphaBits ? GL_RGBA8 : GL_RGB8,
                      pass->targetWidth, pass->targetHeight, 0, format, GL_UNSIGNED_BYTE, NULL);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         film.width = pass->targetWidth;
         film.height = pass->targetHeight;
+        film.format = format;
     }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, film.copy);
