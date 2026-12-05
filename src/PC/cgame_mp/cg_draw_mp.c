@@ -49,9 +49,11 @@ extern const dvar_t *cg_subtitlePosX;
 extern const dvar_t *cg_subtitlePosY;
 extern const dvar_t *cg_subtitles;
 extern const dvar_t *cg_synchronousClients;
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+extern weaponInfo_t cg_weaponsArray[];
+#endif
 #if defined(COD2_X64) && COD2_X64
 extern const dvar_t *cg_descriptiveText;
-extern weaponInfo_t cg_weaponsArray[];
 extern void Com_Printf(const char *, ...);
 #endif
 
@@ -1122,7 +1124,7 @@ void CG_DrawBoldGameMessages(void)
 
 void CG_DrawTurretCrossHair(void)
 {
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
     const WeaponDef *weaponDef;
     MaterialHandle material;
     int weaponIndex;

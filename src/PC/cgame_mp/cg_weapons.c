@@ -825,13 +825,13 @@ void CG_RegisterWeapon(int weaponNum)
 
     if (weapDef->szHudIcon[0]) {
         weapInfo->hHudIcon = (MaterialHandle)CL_RegisterMaterial(weapDef->szHudIcon, 7);
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         cgs->media.hintMaterials[weaponNum + 4] = weapInfo->hHudIcon;
 #else
         cgs->media.hintMaterials[weaponNum + 2] = weapInfo->hHudIcon;
 #endif
     } else {
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         cgs->media.hintMaterials[weaponNum + 4] = cgs->media.hintMaterials[2];
 #else
         cgs->media.hintMaterials[weaponNum + 2] = cgs->media.hintMaterials[0];
