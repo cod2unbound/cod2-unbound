@@ -825,7 +825,7 @@ void CG_ScriptMover(centity_t *cent)
     AnglesToAxis(cent->lerpAngles, ent.axis);
     ent.renderFxFlags = 0x40;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (s1->solid == 0x00FFFFFF) {
 #else
     if (s1->constantLight == 0x00FFFFFF) {
