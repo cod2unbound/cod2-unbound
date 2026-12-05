@@ -59,7 +59,11 @@ extern void CG_InitMarkPolys(void);
 extern void FX_FreeActive(void);
 extern void SND_StopSounds(snd_stopsounds_arg_t mode);
 extern void CG_StartAmbient(void);
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern void Dvar_SetBool(void *dvar, int value);
+#endif
 extern void CL_SetADS(int value);
 extern void CL_CloseAllMenus(void);
 extern void CG_ScoresUp_f(void);
