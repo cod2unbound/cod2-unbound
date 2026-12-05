@@ -5,6 +5,9 @@
 #include "imports.h"
 #if COD2_APPLE_SDK
 #include "platform/macos_system.h"
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#include <emscripten/heap.h>
 #endif
 
 SInt16 MacFeatures_GetSystemVersion(void)
@@ -59,6 +62,13 @@ UInt32 MacFeatures_GetMemorySizeInMB(void)
 {
 #if COD2_APPLE_SDK
     return (UInt32)(MacSystem_MemoryBytes() >> 20);
+#elif defined(__EMSCRIPTEN__)
+    int estimatedMB = EM_ASM_INT({
+        const gib = typeof navigator === 'undefined' ? 0 : navigator['deviceMemory'];
+        return Number.isFinite(gib) && gib > 0 ? Math.round(gib * 1024) : 0;
+    });
+    /* With no device estimate, the current linear memory is a known lower bound. */
+    return estimatedMB > 0 ? (UInt32)estimatedMB : (UInt32)(emscripten_get_heap_size() >> 20);
 #else
     FILE *f = fopen("/proc/meminfo", "r");
     char line[256];
