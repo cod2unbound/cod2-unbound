@@ -697,7 +697,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
         }
     } else if (flags & 4) {
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         float height = FxRange_GetVal((const FxRange *)(((char *)primTemp + offsetof(PrimitiveTemplate, mHeight))));
         float rndHeight = flrand(-0.5f, 0.5f);
 #else
@@ -708,7 +708,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
 
         vec3_t pt;
         float *axf = (float *)ax;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         float axialOffset = rndHeight * height;
         pt[0] = axf[3] * width + axf[0] * axialOffset;
         pt[1] = axf[4] * width + axf[1] * axialOffset;
@@ -799,7 +799,7 @@ static void FX_InitParticle_impl(byte *prim, Effect *particle, vec_t *newOrigin,
     if (flags & 0x40000)
         (((Particle *)(particle))->blendWeight[4]) = flrand(0.0f, 1.0f);
     if (flags & 0x80000) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         float z = flrand(0, 1);
         float y = flrand(0, 1);
         float x = flrand(0, 1);
@@ -809,7 +809,7 @@ static void FX_InitParticle_impl(byte *prim, Effect *particle, vec_t *newOrigin,
 #endif
     }
     if (flags & 0x100000) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         float z = flrand(0, 1);
         float y = flrand(0, 1);
         float x = flrand(0, 1);
