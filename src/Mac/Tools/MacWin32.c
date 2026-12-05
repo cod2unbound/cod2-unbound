@@ -13,6 +13,9 @@
 
 #include "common_types.h"
 #include "imports.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include "stubs/gcc40_compat.h"
 #if COD2_APPLE_SDK
 #include "platform/macos_system.h"
@@ -154,8 +157,19 @@ int MessageBoxA(void *hWnd, LPCSTR lpText, LPCSTR lpCaption, UINT uType)
 
         return 1;
     } else if (messageType == 4) {
-
+#ifdef __EMSCRIPTEN__
+        /* Browser builds can start without the loose localization.txt file. */
+        const char *body = lpText ? lpText : "";
+        if (!strcmp(body, "WIN_CONFIGURE_UPDATED_BODY"))
+            body = "The recommended settings have changed. Apply them to this profile?";
+        else if (!strcmp(body, "WIN_COMPUTER_CHANGE_BODY"))
+            body = "Your hardware configuration has changed. Apply the recommended settings to this profile?";
+        return MAIN_THREAD_EM_ASM_INT({
+            return globalThis.confirm(UTF8ToString($0)) ? 6 : 7;
+        }, body);
+#else
         return 6;
+#endif
     }
     return 1;
 #endif

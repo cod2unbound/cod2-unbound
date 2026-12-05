@@ -139,7 +139,7 @@ extern Bool Com_HasPlayerProfile(void);
 #else
 extern qboolean Com_HasPlayerProfile(void);
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern int Com_BuildPlayerProfilePath(char *, int, const char *, ...);
 #else
 extern void Com_BuildPlayerProfilePath(char *buf, int bufsize, const char *suffix);
@@ -1514,6 +1514,17 @@ void Com_CheckSetRecommended(void)
         Sys_ArchiveInfo(Dvar_GetInt("sys_configSum"));
     }
     return;
+#elif defined(__EMSCRIPTEN__)
+    /* Older browser releases saved player settings without running detection. */
+    if (!com_recommendedSet->current.enabled && Com_HasPlayerProfile()) {
+        char profilePath[64];
+        if (Com_BuildPlayerProfilePath(profilePath, sizeof(profilePath), "config_mp.cfg") < sizeof(profilePath)
+            && FS_ReadFile(profilePath, NULL) > 0) {
+            extern void Sys_ArchiveInfo(int checksum);
+            Sys_ArchiveInfo(0);
+            Dvar_SetBool(com_recommendedSet, 1);
+        }
+    }
 #endif
     if (com_recommendedSet->current.enabled) {
         void *csv;
@@ -3008,9 +3019,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
     /* The Linux 1.3 server has neither: it does not configure graphics. */
     com_recommendedSet = Dvar_RegisterBool("com_recommendedSet", 0, 0x1001);
-#if !defined(__EMSCRIPTEN__) || (defined(COD2_CODX) && COD2_CODX)
     Com_CheckSetRecommended();
-#endif
 #endif
     Com_StartupVariable(NULL);
 #if !defined(COD2_X64)
