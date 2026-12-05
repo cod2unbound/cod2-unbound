@@ -464,7 +464,8 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "  float dist = u_fog.x < 0.0 ? abs(eye.z) : length(eye);\n"
         "  float range = u_fog.z-u_fog.y;\n"
         "  if (u_fog.x == -1.0) v_visibility = range == 0.0 ? 1.0 : clamp((u_fog.z-dist)/range,0.0,1.0);\n"
-        "  else if (u_fog.x == 1.0) v_visibility = clamp((u_fog.z-dist)/max(range,0.001),0.0,1.0);\n"
+        /* DX9 linear fog programs export an unsaturated coordinate for interpolation. */
+        "  else if (u_fog.x == 1.0) v_visibility = (u_fog.z-dist)/max(range,0.001);\n"
         "  else v_visibility = abs(u_fog.x) == 2.0 ? exp(-dist*u_fog.w) : 1.0;\n"
         "  v_world = u_probe ? (u_probe_matrix*vec4(a_pos,1.0)).xyz : a_pos;\n"
         "  if (u_maps.y) v_half_angle = normalize(u_sun + normalize(u_view_origin - v_world));\n"
@@ -587,9 +588,10 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "  }\n"
         "  if (u_opaque_lighting) c.a = 1.0;\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
+        "  float fogVisibility = clamp(v_visibility,0.0,1.0);\n"
         "  if (u_multiply==1) fragColor=vec4(mix(vec3(1.0),c.rgb,v_color.a),1.0);\n"
-        "  else if (u_multiply==2) fragColor=vec4((1.0-c.rgb)*v_color.a*u_fog_color*(1.0-v_visibility),1.0);\n"
-        "  else fragColor = vec4(mix(u_fog_color,c.rgb,v_visibility),c.a);\n"
+        "  else if (u_multiply==2) fragColor=vec4((1.0-c.rgb)*v_color.a*u_fog_color*(1.0-fogVisibility),1.0);\n"
+        "  else fragColor = vec4(mix(u_fog_color,c.rgb,fogVisibility),c.a);\n"
         "}\n";
     /* The retail prepass stores D3D clip-space Z before the perspective divide.
      * Undo the projection's D3D-to-GL depth conversion at each vertex. */

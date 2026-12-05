@@ -48,6 +48,22 @@ int main(void)
             return 1;
         }
     }
-    puts("DX7 depth and DX9 radial fog matched all 8 reference pixels");
+    /* The two bottom vertices are beyond the DX9 fog end. At (8.5, 8.5)
+     * their signed coordinates interpolate with the top vertex to 1.24/255.
+     * Clamping the bottom vertices first gives 22.58/255 instead. */
+    const float crossing[][3] = {{-1,-1,0}, {1,-1,0}, {0,1,0}};
+    const float linearFog[4] = {1, 0, 1.2f, 0};
+    glVertexPointer(3, GL_FLOAT, 0, crossing);
+    glColor4f(1, 1, 1, 1);
+    webgl2_set_world_material(maps, zero, zero, zero, 1, linearFog, zero);
+    glClear(GL_COLOR_BUFFER_BIT);
+    webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+    unsigned char pixel[4];
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    if (glGetError() || pixel[0] != 1 || pixel[1] != 1 || pixel[2] != 1) {
+        printf("crossing the DX9 fog end returned %u %u %u\n", pixel[0], pixel[1], pixel[2]);
+        return 1;
+    }
+    puts("DX7 depth and DX9 radial fog matched all 9 reference pixels");
     return 0;
 }
