@@ -9,7 +9,7 @@ extern GfxBackEndData *backEndData;
 
 extern float floorf(float x);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Mac 1.3 table at 0x32b2c0. */
 static const vec3_t gridBasisDirs[8] = {
     { 0.0f, 0.0f, -1.0f },
