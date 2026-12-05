@@ -170,7 +170,7 @@ Browser hosts use the native script field conversions, method lookup, type chang
 
 ## Browser multiplayer loading stages
 
-The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and nine of nine GPU programs linked, including scene depth and soft particles.
+The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and ten of ten GPU programs linked, including scene depth, soft particles and the debug normal display.
 
 ## Browser host chat recipients and status replies
 
@@ -402,7 +402,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
+      "reviewed": "b23a2f4c5b024a15f09457745ffaaa76fcd1dbc5",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -429,7 +429,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
+      "reviewed": "b23a2f4c5b024a15f09457745ffaaa76fcd1dbc5",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
