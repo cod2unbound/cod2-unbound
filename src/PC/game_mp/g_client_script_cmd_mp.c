@@ -554,7 +554,7 @@ void PlayerCmd_SetWeaponSlotWeapon(scr_entref_t entref)
     slot = PlayerCmd_GetWeaponSlotParam(0);
     weaponName = Scr_GetString(1);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (I_stricmp(weaponName, "none")) {
 #else
     if (weaponName[0]) {
