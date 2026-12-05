@@ -308,7 +308,7 @@ extern int R_AvailableTextureMemory(void);
 
 void R_SetPicmip(void)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     unsigned int texMemInMegs = (unsigned int)R_AvailableTextureMemory();
     unsigned int sysMemInMegs = (unsigned int)ri.Dvar_GetInt("sys_sysMB");
 
@@ -321,7 +321,7 @@ void R_SetPicmip(void)
         int dx7 = r_rendererInUse->current.integer == 2;
         int minPicmip = 0;
         int changed = 0;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         int picmip, picmipBump, picmipSpec;
 
         ri.Printf(0, dx7 ? "Texture detail is set automatically for DirectX 7.\n"
