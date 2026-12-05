@@ -1357,7 +1357,7 @@ void ClientEndFrame(gentity_t *ent)
     }
 
     ent->r.svFlags = (ent->r.svFlags | 2) & 0xfe;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Mac reference writes takedamage (i386 +0x161), not turret activity. */
     ent->takedamage = 1;
 #else
@@ -1366,7 +1366,7 @@ void ClientEndFrame(gentity_t *ent)
 
     client->ps.pm_flags |= 0x00800000;
     client->ps.pm_flags &= 0xfcffffff;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     client->ps.viewmodelIndex = client->sess.viewmodelIndex;
 #else
     client->ps.damageCount = client->sess.viewmodelIndex;
@@ -1384,13 +1384,13 @@ void ClientEndFrame(gentity_t *ent)
     } else if (client->ufo) {
         client->ps.pm_type = 3;
     } else if (client->sess.sessionState == SESS_STATE_DEAD) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         client->ps.pm_type = ent->tagInfo ? 7 : 6;
 #else
         client->ps.pm_type = (ent->count == 1) ? 6 : 7;
 #endif
         ent->r.svFlags = (ent->r.svFlags | 1) & 0xfd;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         ent->takedamage = 0;
 #else
         ent->active = 0;
@@ -1434,7 +1434,7 @@ void ClientEndFrame(gentity_t *ent)
     }
 
     client->ps.stats[0] = ent->health;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     ent->s.loopSound = 0;
 #else
     ent->s.eventSequence = 0;
@@ -1473,7 +1473,7 @@ void ClientEndFrame(gentity_t *ent)
     ent->handler = (ent->health <= 0) ? 11 : 9;
 
     ci = G_ClientInfoForEntity(ent);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     ci->lerpMoveDir = ent->s.angles2[1];
 #else
     ci->lerpMoveDir = (float)ent->s.eventParm;
