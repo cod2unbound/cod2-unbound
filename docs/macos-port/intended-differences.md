@@ -192,6 +192,10 @@ The map stores vertex colors in BGRA order. The Mac GL and browser renderers upl
 
 The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
 
+## Browser frame pacing
+
+The browser pumps input and network events on every animation callback. A capped frame uses the display timestamp to choose the refresh nearest its deadline. The hidden-tab host clock and browsers without worker animation frames use the monotonic timer. In eight stock and CoD2x Chrome runs at 30 FPS on a 60 Hz display, each of 432 measured frame intervals spanned two refreshes. The uncapped stock run rendered every refresh, and the 24 FPS run alternated two and three refreshes. Both editions answered UDP status queries while hidden and resumed the retail console on returning to the foreground.
+
 ## Browser GPU and memory detection for recommended settings
 
 The retail table reads the WebGL renderer description before creating the game window. On the same Mac, Chrome and Edge identified the Apple M6, Firefox returned a generalized Apple M1 description and Safari returned “Apple GPU.” A controlled GeForce FX 5900 description selected the retail DX7, 800×600, four-sample row in both browser editions. A masked renderer selected the wildcard row. A worker check in all four browsers verified bounded output, the unknown-GPU fallback, and the engine’s existing SIMD capability return value.
@@ -302,7 +306,7 @@ the known upstream build failures.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f653a53949d63b8c8bd71e34d1bb2a05b6723868",
+      "reviewed": "40ac67b271270ca6fd2afa0b1a457c01680ce8bd",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -312,7 +316,7 @@ the known upstream build failures.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "26f670376eadaa50dbf86d288fd843cfb796807d",
+      "reviewed": "40ac67b271270ca6fd2afa0b1a457c01680ce8bd",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
