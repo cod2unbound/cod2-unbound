@@ -665,7 +665,7 @@ void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin)
     origin[1] += horzBob * vRight[1];
     origin[2] += horzBob * vRight[2];
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     AddLeanToPosition(origin, client->ps.viewangles[1], client->ps.leanf, 16.0f, 20.0f);
 #else
     AddLeanToPosition(origin, client->ps.viewangles[1], client->ps.leanf, 20.0f, 16.0f);
