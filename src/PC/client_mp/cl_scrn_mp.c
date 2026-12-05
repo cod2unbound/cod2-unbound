@@ -431,7 +431,7 @@ static void SCR_UpdateFrame(void)
             clc = *(clientConnection_t **)clc_ptr_195ee8c;
             if (clc->demorecording) {
                 int pos = FS_FTell(clc->demofile);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 int posKB = pos / 1024;
 #else
                 int posKB = (pos + 0x3ff) >> 10;
@@ -447,9 +447,9 @@ static void SCR_UpdateFrame(void)
                 re = re_ptr_195eca8;
                 cls = cls_ptr_195ecac;
                 FontHandle font = (((clientStatic_t *)(cls))->consoleFont);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
                 float fontH = RE_FUNC(re, 0x110, re_font_height_func)(font, 0.2f);
-#elif defined(COD2_X64)
+#elif defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 float fontH = RE_FUNC(re, 0x110, re_font_height_func)(font, 1.0f / 3.0f);
 #else
                 float fontH = RE_FUNC(re, 0x110, re_font_height_func)(font, 0.333333f);

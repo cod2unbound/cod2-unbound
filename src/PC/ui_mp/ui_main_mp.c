@@ -4798,7 +4798,7 @@ static void UI_DrawCenteredText(const char *text, FontHandle font, float scale, 
     UI_DrawText(text, 0x7fffffff, font, x, y, 0, 0, scale, color, style);
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void UI_DrawCenteredTextAt(const char *text, FontHandle font, float scale, float centerPoint, float y, const vec_t *color, int style)
 {
     float actualScale = CL_NormalizedTextScale(font, scale);
@@ -4814,14 +4814,14 @@ static void UI_ReadableSize_wrap(char *buf, int bufsize, int value)
 
 static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, float yStart, FontHandle font, float scale)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     scale = 0.35f;
 #endif
     LegacyHacks *legacyBase = legacyHacks;
     int downloadSize = legacyBase->cl_downloadSize;
     int downloadCount = legacyBase->cl_downloadCount;
     int downloadTime = legacyBase->cl_downloadTime;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     int transferStarted = downloadCount > 0xfff && downloadTime != 0;
 #endif
     vec_t color[4];
@@ -4865,7 +4865,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
 
     {
         float yDl = yStart + 210.0f;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
         float yEta = yStart + 230.0f;
         float yXfer = yStart + 250.0f;
 #else
@@ -4940,7 +4940,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                     int hours = timeleft / 3600;
                     int remainder = timeleft - hours * 3600;
                     int minutes = remainder / 60;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     const char *minutesText = UI_SafeTranslateString("EXE_MINUTES");
                     const char *hoursText = UI_SafeTranslateString("EXE_HOURS");
                     Com_sprintf(dlTimeBuf, 64, "%d %s %d %s", hours, hoursText, minutes, minutesText);
@@ -4952,7 +4952,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
 
                     int minutes = timeleft / 60;
                     int secs = timeleft - minutes * 60;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     const char *secondsText = UI_SafeTranslateString("EXE_SECONDS");
                     const char *minutesText = UI_SafeTranslateString("EXE_MINUTES");
                     Com_sprintf(dlTimeBuf, 64, "%d %s %d %s", minutes, minutesText, secs, secondsText);
@@ -4971,7 +4971,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                     const char *copiedStr = UI_SafeTranslateString("EXE_COPIED");
                     const char *ofStr = UI_SafeTranslateString("EXE_OF");
                     text = va("(%s %s %s %s)", dlSizeBuf, ofStr, totalSizeBuf, copiedStr);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                     UI_DrawCenteredTextAt(text, font, scale, centerPoint, yStart + 320.0f, ltGrey, 6);
 #else
                     UI_DrawCenteredText(text, font, scale, yStart + 320.0f, ltGrey, 6);
@@ -4982,13 +4982,13 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
 
         estimating:
             text = UI_SafeTranslateString("EXE_ESTIMATING");
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             UI_DrawCenteredTextAt(text, font, scale, centerPoint, yEta, ltGrey, 6);
 #else
             UI_DrawCenteredText(text, font, scale, yEta, ltGrey, 6);
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             if (!transferStarted || downloadSize != 0) {
 #else
             if (downloadSize != 0) {
@@ -5002,7 +5002,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                 const char *copiedStr = UI_SafeTranslateString("EXE_COPIED");
                 text = va("(%s %s)", dlSizeBuf, copiedStr);
             }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             UI_DrawCenteredTextAt(text, font, scale, centerPoint, yStart + (transferStarted ? 320.0f : 340.0f), ltGrey, 6);
 #else
             UI_DrawCenteredText(text, font, scale, yStart + 320.0f, ltGrey, 6);
