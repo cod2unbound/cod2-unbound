@@ -5,8 +5,12 @@
 
 int g_voice_initialized = 0x0;
 
+#ifdef __EMSCRIPTEN__
+#include "web/dvar_register.h"
+#else
 extern const dvar_t *Dvar_RegisterBool(const char *name, int defaultValue, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, int flags);
+#endif
 extern int Record_Init(int callInit, const void *handle);
 #if defined(COD2_X64)
 extern int Sound_Init(const unsigned char *);
@@ -114,7 +118,7 @@ Bool Voice_Init(void)
     int i;
     int level;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     /* CoD2x turns voice chat off: its client returns at once from the Windows
        function that opens and levels the microphone (0x4b8dd0), so voice is never
        set up, and it drops incoming voice (CL_ConnectionlessPacket). */
@@ -125,6 +129,11 @@ Bool Voice_Init(void)
     winvoice_mic_reclevel = Dvar_RegisterFloat("winvoice_mic_reclevel", 65535.0f, 0.0f, 65535.0f, 0x1001);
     winvoice_save_voice = Dvar_RegisterBool("winvoice_save_voice", 0, 0x1001);
     winvoice_mic_scaler = Dvar_RegisterFloat("winvoice_mic_scaler", 1.0f, 0.25f, 2.0f, 0x1001);
+
+#ifdef __EMSCRIPTEN__
+    /* Stock menus use the mixer settings even without a native capture device. */
+    return 0;
+#endif
 
 #if defined(COD2_X64)
     /* Mac 1.3 GOT slot 0x1acd9fd names g_current_bandwidth_setting. */

@@ -81,7 +81,7 @@ const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min
 Bool SND_InitDriver(void);
 int Sys_Milliseconds(void);
 void Cmd_AddCommand(const char *cmdName, void (*function)(void));
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 Bool Voice_Init(void);
 #else
 void Voice_Init(void);
@@ -1132,10 +1132,7 @@ void SND_Init(void)
     Com_Printf("------- Sound Initialized -------\n");
 #endif
 
-#ifndef __EMSCRIPTEN__
-    /* The desktop capture backend opens a native microphone device. */
     Voice_Init();
-#endif
 }
 
 static __attribute_regparm__(3) int SND_PlaySoundAlias_Internal(const snd_alias_t *pAlias0, const snd_alias_t *pAlias1, float lerp, int entnum, const vec_t *org, int *pChannel, int timeshift, int treatAsMaster, snd_alias_system_t system)
