@@ -2188,9 +2188,10 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_SetViewMatrixForWDx7(0.0f);
 #endif
 #ifdef __EMSCRIPTEN__
+        extern void webgl2_set_glow_pass(const char *shader, const float (*constants)[4]);
         extern void webgl2_set_gaussian_pass(int count, const float *taps);
-        extern void webgl2_set_material_pass(int multiply, int detail, int eyeOffset);
-        int multiplyPass = 0, eyeOffset = 0;
+        extern void webgl2_set_material_pass(int multiply, int detail, int eyeOffset, int opaqueLighting);
+        int multiplyPass = 0, eyeOffset = 0, opaqueLighting = 0;
         if (!isDx7) {
             const MaterialPassDx9 *dx9Pass = (const MaterialPassDx9 *)pass;
             const MaterialShader *vertex = dx9Pass->vertexShader;
@@ -2203,6 +2204,18 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
             const MaterialShader *shader = dx9Pass->pixelShader;
             const char *name = shader ? shader->name : NULL;
+            if (name && (!strncmp(name, "lmap", 4) || !strncmp(name, "lprobe", 6))) {
+                /* The _a variants preserve diffuse alpha. Opaque lighting writes full coverage. */
+                const char *suffix = name + (name[1] == 'm' ? 4 : 6);
+                opaqueLighting = *suffix == '.' || *suffix == '_' || !*suffix;
+                while (*suffix == '_') {
+                    const char *token = ++suffix;
+                    suffix += strcspn(token, "_.");
+                    if (suffix - token == 1 && *token == 'a')
+                        opaqueLighting = 0;
+                }
+            }
+            webgl2_set_glow_pass(name, backEnd->codeConsts);
             static const char filterPrefix[] = "filter_symmetric_";
             if (name && !strncmp(name, filterPrefix, sizeof(filterPrefix) - 1)) {
                 const char *suffix = name + sizeof(filterPrefix) - 1;
@@ -2214,7 +2227,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             else if (name && (!strcmp(name, "mul_pfog.hlsl") || !strcmp(name, "mul_pfog")))
                 multiplyPass = 2;
         }
-        webgl2_set_material_pass(multiplyPass, detailSampler, eyeOffset);
+        webgl2_set_material_pass(multiplyPass, detailSampler, eyeOffset, opaqueLighting);
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 13; }
         if (!((r_backEndGlobals_t *)backEnd)->projection2D) {
@@ -2232,8 +2245,9 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_DrawIndexedPrim(args, args->primCount);
         }
 #ifdef __EMSCRIPTEN__
+        webgl2_set_glow_pass(NULL, NULL);
         webgl2_set_gaussian_pass(0, NULL);
-        webgl2_set_material_pass(0, 0, 0);
+        webgl2_set_material_pass(0, 0, 0, 0);
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 15; }
 

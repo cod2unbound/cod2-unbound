@@ -1883,7 +1883,7 @@ static void RB_BeginViewCmd(GfxRenderCommandExecState *execState)
 
     twoInvProjDist = invProjDist * 2.0f;
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     /* Windows sky rays span the exact-size screen texture's UV range. */
     pixelScaleW = 1.0f;
 #else
@@ -1896,7 +1896,7 @@ static void RB_BeginViewCmd(GfxRenderCommandExecState *execState)
     backEnd.codeConsts[16][2] = scale * invVPMatrix[2];
     backEnd.codeConsts[16][3] = 0.0f;
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
     pixelScaleH = 1.0f;
 #else
     pow2H = (float)nextPow2((unsigned int)backEnd.height);
@@ -5219,7 +5219,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                     float ph = (float)nextPow2((unsigned int)dxState.renderTargetHeight);
 #endif
                     RB_DrawStretchPic(glowMaterial, 0, 0, sw, sh,
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                                       0, 0, sw / pw, sh / ph, 0xffffffff, (GfxPrimStatsTarget)10);
 #else
                                       0, sh / ph, sw / pw, 0, 0xffffffff, (GfxPrimStatsTarget)10);

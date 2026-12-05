@@ -3520,10 +3520,33 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         }
     }
 
+#ifdef __EMSCRIPTEN__
+    if (webgl2_glow_uses_second_sampler()) {
+        IDirect3DBaseTexture9 *texture = g_boundTextures[1];
+        GLenum target = CDirect3DDevice_GetTextureTarget(texture);
+        glActiveTextureARB(GL_TEXTURE1_ARB);
+        CDirect3DDevice_UpdateTextureIfNeeded(texture);
+        CDirect3DDevice_BindTextureTarget(target, CDirect3DDevice_GetTextureGLId(texture));
+        CDirect3DDevice_ApplySamplerState(1, target);
+        glActiveTextureARB(GL_TEXTURE0_ARB);
+    }
+#endif
+
     if (dev->alphaBlendEnable) {
         glEnable(0x0BE2);
-        glBlendFunc(CDirect3DDevice_MapBlendFunc(dev->srcBlend),
-                    CDirect3DDevice_MapBlendFunc(dev->destBlend));
+#ifdef __EMSCRIPTEN__
+        if (dev->separateAlphaBlendEnable) {
+            extern int glBlendFuncSeparateEXT(unsigned, unsigned, unsigned, unsigned);
+            glBlendFuncSeparateEXT(CDirect3DDevice_MapBlendFunc(dev->srcBlend),
+                                   CDirect3DDevice_MapBlendFunc(dev->destBlend),
+                                   CDirect3DDevice_MapBlendFunc(dev->srcBlendAlpha),
+                                   CDirect3DDevice_MapBlendFunc(dev->destBlendAlpha));
+        } else
+#endif
+        {
+            glBlendFunc(CDirect3DDevice_MapBlendFunc(dev->srcBlend),
+                        CDirect3DDevice_MapBlendFunc(dev->destBlend));
+        }
     } else {
         glDisable(0x0BE2);
     }

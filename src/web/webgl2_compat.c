@@ -218,15 +218,15 @@ static GLuint bound_vertex, bound_fragment;
 static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
-    GLint tap_count, taps;
-    GLint directional, fog, fog_color, view, multiply;
+    GLint tap_count, taps, glow_params, near_plane, sample_step;
+    GLint directional, fog, fog_color, view, multiply, opaque_lighting;
     GLint cached_probe, volume_probe, volume_base, volume_scale;
     GLint cube_probe, probe, ambient_probe, model_frame, probe_colors, probe_matrix, probe_visibility;
     GLint maps, detail_scale, sun, sun_color;
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
 } CompatProgram;
-enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_COUNT };
+enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -241,11 +241,32 @@ static struct {
     float colors[24], visibility, matrix[16], ambient[4];
 } model_probe;
 
-static int multiply_pass, detail_pass, eye_offset_pass;
+static int multiply_pass, detail_pass, eye_offset_pass, opaque_lighting_pass;
 
 /* Valid until the current material pass finishes submitting its geometry. */
 static const float *gaussian_taps;
 static int gaussian_count;
+
+static enum SurfaceProgramKind glow_program;
+static const float (*glow_constants)[4];
+
+void webgl2_set_glow_pass(const char *shader, const float (*constants)[4])
+{
+    glow_program = PROGRAM_SURFACE;
+    glow_constants = constants;
+    if (!shader || strncmp(shader, "glow_", 5)) return;
+    const char *name = shader + 5;
+    size_t len = strcspn(name, ".");
+    if (name[len] && strcmp(name + len, ".hlsl")) return;
+    if (len == 5 && !strncmp(name, "setup", len)) glow_program = PROGRAM_GLOW_SETUP;
+    else if (len == 11 && !strncmp(name, "apply_bloom", len)) glow_program = PROGRAM_GLOW_BLOOM;
+    else if (len == 15 && !strncmp(name, "apply_sky_bleed", len)) glow_program = PROGRAM_GLOW_SKY;
+}
+
+int webgl2_glow_uses_second_sampler(void)
+{
+    return glow_program == PROGRAM_GLOW_SETUP || glow_program == PROGRAM_GLOW_SKY;
+}
 
 void webgl2_set_gaussian_pass(int count, const float *taps)
 {
@@ -253,11 +274,12 @@ void webgl2_set_gaussian_pass(int count, const float *taps)
     gaussian_taps = taps;
 }
 
-void webgl2_set_material_pass(int multiply, int detail, int eyeOffset)
+void webgl2_set_material_pass(int multiply, int detail, int eyeOffset, int opaqueLighting)
 {
     multiply_pass = multiply;
     detail_pass = detail;
     eye_offset_pass = eyeOffset;
+    opaque_lighting_pass = opaqueLighting;
 }
 
 int webgl2_uses_multiply_fog(void)
@@ -416,7 +438,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "uniform bool u_volume_probe; uniform highp sampler3D u_volume; uniform highp vec3 u_volume_scale; in highp vec3 v_volume_base, v_ambient_sun;\n"
         "uniform bool u_cube_probe; uniform samplerCube u_weight0, u_weight1;\n"
         "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_ambient_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
-        "uniform int u_multiply;\n"
+        "uniform int u_multiply; uniform bool u_opaque_lighting;\n"
         "uniform bool u_directional;\n"
         "uniform vec3 u_fog_color;\n"
         "uniform sampler2D u_coeff_g, u_coeff_b, u_visibility, u_weights, u_gloss;\n"
@@ -512,6 +534,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "      c.rgb += mix(0.3,1.0,visibility)*u_sun_color.rgb*mask.rgb*gloss*u_sun_color.a;\n"
         "    }\n"
         "  }\n"
+        "  if (u_opaque_lighting) c.a = 1.0;\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
         "  if (u_multiply==1) fragColor=vec4(mix(vec3(1.0),c.rgb,v_color.a),1.0);\n"
         "  else if (u_multiply==2) fragColor=vec4((1.0-c.rgb)*v_color.a*u_fog_color*(1.0-v_visibility),1.0);\n"
@@ -539,6 +562,39 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "  }\n"
         "  fragColor = sum;\n"
         "}\n";
+    static const char *glow_setup_fs =
+        "precision highp float; in vec2 v_tex0; out vec4 fragColor;\n"
+        "uniform sampler2D u_tex0, u_tex1; uniform vec4 u_glow; uniform vec2 u_step;\n"
+        "const vec3 luma = vec3(.299, .587, .114);\n"
+        "vec4 bright(vec2 uv) {\n"
+        "  vec4 scene = texture(u_tex0, uv);\n"
+        "  float coverage = clamp(4.0 * max(scene.a, texture(u_tex1, uv).a), 0.0, 1.0);\n"
+        "  vec3 rgb = dot(scene.rgb, luma) >= u_glow.x ? 1.0 + (scene.rgb - 1.0) * u_glow.y : vec3(0);\n"
+        "  return vec4(rgb * coverage, 1.0 - coverage);\n"
+        "}\n"
+        "void main() {\n"
+        "  vec2 d = 0.5 * u_step;\n"
+        "  vec4 c = 0.25 * (bright(v_tex0-d) + bright(v_tex0+vec2(-d.x,d.y)) +\n"
+        "                   bright(v_tex0+d) + bright(v_tex0+vec2(d.x,-d.y)));\n"
+        "  fragColor = vec4(mix(c.rgb, vec3(dot(c.rgb,luma)), u_glow.w), c.a);\n"
+        "}\n";
+    static const char *glow_apply_fs =
+        "precision highp float; in vec2 v_tex0; out vec4 fragColor;\n"
+        "uniform sampler2D u_tex0; uniform vec4 u_glow;\n"
+        "#ifdef SKY_BLEED\n"
+        "uniform samplerCube u_tex1; uniform vec4 u_plane[3];\n"
+        "#endif\n"
+        "void main() {\n"
+        "  vec4 glow = texture(u_tex0, v_tex0);\n"
+        "  vec3 rgb = glow.rgb * u_glow.w;\n"
+        "#ifdef SKY_BLEED\n"
+        "  vec3 ray = u_plane[0].xyz + (v_tex0.x-.5)*u_plane[1].xyz + (v_tex0.y-.5)*u_plane[2].xyz;\n"
+        "  float sky = clamp(glow.a*2.0,0.0,1.0) * u_glow.x;\n"
+        "  fragColor = vec4(rgb + texture(u_tex1,ray).rgb*sky, sky);\n"
+        "#else\n"
+        "  fragColor = vec4(rgb, glow.a);\n"
+        "#endif\n"
+        "}\n";
     int sky = kind == PROGRAM_SKY;
     CompatProgram *program = &surface_programs[kind];
     GLuint vert;
@@ -551,20 +607,21 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 
     const char *vertex_source = sky ? sky_vs : vs;
     const char *fragment_source = sky ? sky_fs : fs;
-    if (kind == PROGRAM_GAUSSIAN) {
+    if (kind >= PROGRAM_GAUSSIAN) {
         vertex_source = gaussian_vs;
-        fragment_source = gaussian_fs;
+        fragment_source = kind == PROGRAM_GAUSSIAN ? gaussian_fs :
+                          kind == PROGRAM_GLOW_SETUP ? glow_setup_fs : glow_apply_fs;
     }
     vert = compile_shader(GL_VERTEX_SHADER, vertex_source,
                           kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" : "");
-    frag = compile_shader(GL_FRAGMENT_SHADER, fragment_source, "");
+    frag = compile_shader(GL_FRAGMENT_SHADER, fragment_source, kind == PROGRAM_GLOW_SKY ? "#define SKY_BLEED\n" : "");
     program->name = glCreateProgram();
     glAttachShader(program->name, vert);
     glAttachShader(program->name, frag);
     glLinkProgram(program->name);
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter"][$0], !!$1); }, kind, ok);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed"][$0], !!$1); }, kind, ok);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -574,6 +631,9 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glDeleteShader(vert);
     glDeleteShader(frag);
 
+    program->glow_params = glGetUniformLocation(program->name, "u_glow");
+    program->near_plane = glGetUniformLocation(program->name, "u_plane[0]");
+    program->sample_step = glGetUniformLocation(program->name, "u_step");
     program->taps = glGetUniformLocation(program->name, "u_taps[0]");
     program->tap_count = glGetUniformLocation(program->name, "u_tap_count");
     program->view = glGetUniformLocation(program->name, "u_view");
@@ -590,6 +650,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     program->probe_colors = glGetUniformLocation(program->name, "u_probe_colors[0]");
     program->probe_matrix = glGetUniformLocation(program->name, "u_probe_matrix");
     program->probe_visibility = glGetUniformLocation(program->name, "u_probe_visibility");
+    program->opaque_lighting = glGetUniformLocation(program->name, "u_opaque_lighting");
     program->multiply = glGetUniformLocation(program->name, "u_multiply");
     program->directional = glGetUniformLocation(program->name, "u_directional");
     program->maps = glGetUniformLocation(program->name, "u_maps");
@@ -772,6 +833,13 @@ void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
     scene_height = height;
 }
 
+int webgl2_scene_has_alpha(void)
+{
+    GLint bits = 0;
+    glGetIntegerv(GL_ALPHA_BITS, &bits);
+    return scene_target && bits >= 8;
+}
+
 /* Caller disables scissoring during the resolve. */
 static GLuint resolved_scene(void)
 {
@@ -857,12 +925,11 @@ int webgl2_prepare_programs(void)
 {
     GLint previous;
     glGetIntegerv(GL_CURRENT_PROGRAM, &previous);
-    int surface = ensure_program(PROGRAM_SURFACE)->linked;
-    int sky = ensure_program(PROGRAM_SKY)->linked;
-    int effects = ensure_program(PROGRAM_EYE_OFFSET)->linked;
-    int gaussian = ensure_program(PROGRAM_GAUSSIAN)->linked;
+    int ready = 1;
+    for (int kind = PROGRAM_SURFACE; kind < PROGRAM_COUNT; ++kind)
+        if (!ensure_program(kind)->linked) ready = 0;
     glUseProgram(previous);
-    return surface && sky && effects && gaussian;
+    return ready;
 }
 
 static int model_frame_enabled(void)
@@ -876,7 +943,10 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
 
     int sky = gl2.cube_enabled[0] || (fragment_enabled && bound_fragment && arb_slots[bound_fragment].kind == WEB_ARB_SKY_FRAGMENT);
     enum SurfaceProgramKind kind = eye_offset_pass ? PROGRAM_EYE_OFFSET : PROGRAM_SURFACE;
-    CompatProgram *program = ensure_program(gaussian_count ? PROGRAM_GAUSSIAN : sky ? PROGRAM_SKY : kind);
+    if (sky) kind = PROGRAM_SKY;
+    if (gaussian_count) kind = PROGRAM_GAUSSIAN;
+    if (glow_program) kind = glow_program;
+    CompatProgram *program = ensure_program(kind);
 
     mat_mul(mvp, gl2.projection, gl2.modelview);
     glUseProgram(program->name);
@@ -885,7 +955,16 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
-    if (gaussian_count) {
+    if (glow_program) {
+        if (glow_program == PROGRAM_GLOW_SETUP) {
+            glUniform4fv(program->glow_params, 1, glow_constants[32]);
+            glUniform2fv(program->sample_step, 1, glow_constants[43]+2);
+        } else {
+            glUniform4fv(program->glow_params, 1, glow_constants[33]);
+            if (glow_program == PROGRAM_GLOW_SKY)
+                glUniform4fv(program->near_plane, 3, glow_constants[15]);
+        }
+    } else if (gaussian_count) {
         glUniform1i(program->tap_count, gaussian_count);
         glUniform4fv(program->taps, gaussian_count, gaussian_taps);
     } else if (!sky) {
@@ -893,6 +972,7 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         int lit = use_tex1 || model_probe.normals != NULL;
         int model_detail = detail_pass && model_probe.normals && model_probe.ambient[3] < 0.0f;
         glUniform3i(program->maps, lit && maps[0], lit && maps[1] && maps[7], maps[2] && (use_tex1 || model_detail));
+        glUniform1i(program->opaque_lighting, opaque_lighting_pass);
         glUniform1i(program->multiply, multiply_pass);
         glUniform1i(program->directional, use_tex1 && maps[3] && maps[4] && maps[5] && maps[6]);
         glUniformMatrix4fv(program->view, 1, GL_FALSE, gl2.modelview);

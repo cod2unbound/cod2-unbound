@@ -1503,7 +1503,9 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
 #ifdef __EMSCRIPTEN__
             extern const dvar_t *r_aaSamples;
             extern void webgl2_set_samples(int, int, int, int);
+            extern int webgl2_scene_has_alpha(void);
             webgl2_set_samples(r_aaSamples->current.integer, width, height, renderer != 2);
+            dx.hasSeparateAlphaBlend = renderer != 2 && webgl2_scene_has_alpha();
             dx.maxAnisotropy = EM_ASM_INT({
                 const gl = GLctx;
                 const ext = gl.getExtension('EXT_texture_filter_anisotropic');

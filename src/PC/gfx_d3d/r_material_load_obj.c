@@ -864,6 +864,8 @@ static int Material_FallbackSamplerDest(const char *name)
     }
 
 #ifdef __EMSCRIPTEN__
+    if (strcmp(name, "colorMapPostSunSampler") == 0 || strcmp(name, "skySampler") == 0)
+        return 1; /* secondary texture in the glow programs */
     /* Keep the technique's detail binding when the compatibility shader has no CTAB. */
     if (strcmp(name, "detailMapSampler") == 0)
         return 4; /* u_detail in the WebGL surface program */
@@ -989,6 +991,12 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
                     goto fail;
                 }
                 arg.dest = (unsigned short)dest;
+#ifdef __EMSCRIPTEN__
+                if (arg.type == 3 && arg.u.codeSampler == 0xE)
+                    *techFlags |= 1;
+                if (arg.type == 3 && arg.u.codeSampler == 0xF)
+                    *techFlags |= 2;
+#endif
                 fallbackArgs[fallbackCount++] = arg;
             }
         }

@@ -178,7 +178,7 @@ int main(void)
     webgl2_set_model_probe(zero, 1, 0, identity, normals, sizeof(normals[0]), NULL, NULL, NULL);
     for (int draw = 0; draw < 3; ++draw) {
         int detail = draw == 1;
-        webgl2_set_material_pass(0, detail, 0);
+        webgl2_set_material_pass(0, detail, 0, 0);
         webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
         glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lit);
         printf("model detail=%d: %u %u %u %u\n", detail, lit[0], lit[1], lit[2], lit[3]);
@@ -199,7 +199,7 @@ int main(void)
     glClearColor(0,0,0,1);
     for (int draw = 0; draw < 3; ++draw) {
         int offset = draw == 1;
-        webgl2_set_material_pass(0, 0, offset);
+        webgl2_set_material_pass(0, 0, offset, 0);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
         GLubyte edge[4];
