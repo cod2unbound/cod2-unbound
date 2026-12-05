@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "PC/qcommon/port_debug.h"
 #endif
 #include "common_types.h"
@@ -389,6 +389,7 @@ void G_MoverTeam(gentity_t *ent)
 
     pushed_p = pushed;
 
+#if !defined(__EMSCRIPTEN__) || COD2_PORT_DEBUG
 #if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
 #endif
@@ -398,6 +399,7 @@ void G_MoverTeam(gentity_t *ent)
                  SL_ConvertToString((unsigned int)_ENT(ent)->classname)); }
 #if defined(COD2_X64)
       )
+#endif
 #endif
     BG_EvaluateTrajectory((&_ENT(ent)->s.pos), LEVEL_TIME, origin);
     BG_EvaluateTrajectory((&_ENT(ent)->s.apos), LEVEL_TIME, angles);
