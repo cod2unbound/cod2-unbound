@@ -3797,7 +3797,7 @@ void UI_RunMenuScript(const char **args)
                              sharedUiInfo.gameTypes[(ui_netGameType)->current.integer].gameType);
         {
             int mapIdx = (ui_currentNetMap)->current.integer;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             const char *mapName = sharedUiInfo.mapList[mapIdx].mapLoadName;
 #else
             int offset = mapIdx * 41 + mapIdx;
@@ -3975,7 +3975,7 @@ void UI_RunMenuScript(const char **args)
 
     if (I_stricmp(name, "voteTypeMap") == 0) {
         int mapIdx = (ui_currentNetMap)->current.integer;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         const char *mapName = sharedUiInfo.mapList[mapIdx].mapLoadName;
 #else
         int offset = mapIdx * 41 + mapIdx;
@@ -3991,7 +3991,7 @@ void UI_RunMenuScript(const char **args)
         if (mapIdx < 0 || mapIdx >= sharedUiInfo.mapCount)
             return;
         {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             const char *mapName = sharedUiInfo.mapList[mapIdx].mapLoadName;
 #else
             int offset = mapIdx * 41 + mapIdx;
