@@ -274,6 +274,12 @@ The host uses the native player event numbers for firing, melee, offhand use and
 
 The browser host reads the registered game setting and uses the independent CoD2x random stream for the eight-impact pattern and its fallback. In fresh Farmhouse matches, changing the setting reproduced the corresponding eight native impact locations in each mode. A seven-impact test asset reproduced all seven native locations. Stock and CoD2x each passed 135 deterministic game-code cases covering dispatch, endpoints, damage and stream selection.
 
+## Browser server item movement and attachment points
+
+After an entity runs its think callback, the host checks whether a dropped item or corpse still exists before settling it. The corpse landing transform uses all three rotation components. Tagged weapon drops inherit their owner's angles and use the native random draw order for spin. Stock and CoD2x passed the live and freed entity cases and the deterministic drop checks on arm64 and Wasm.
+
+The browser server includes the entity translation when converting a bone's point or matrix to world coordinates. Both calls returned the same expected position for a rotated bone on a translated entity. In Farmhouse the tagged M1 landed within 0.63 game units of the corresponding Mac observations, down from more than 43 units. Both editions also mounted and released the MG42 after the matrix change.
+
 ## Browser player and corpse animation
 
 The browser advances each snapshot model before prediction and processes its animation notes once. The player and corpse render paths use the updated model. Snapshot resets use the eight initialized corpse slots and the native clone flag. Arm64 and Wasm checks cover the timing, held-weapon flag and corpse slot boundaries in both editions. Matched Farmhouse demo frames show the same character pose on Mac and Chrome. The stock uniform color difference is tracked separately.
@@ -367,7 +373,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer use selection",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "82a7df19fae64c37ab0f71dffdf3c54bede4d0cb",
+      "reviewed": "41c0fd5d92ca0c9a767e3b18e58edc532aa03da8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/game_mp/g_utils_mp.c",
@@ -713,6 +719,18 @@ the known upstream build failures.
       "dependencies": [],
       "sources": [
         "src/PC/cgame_mp/cg_ents_mp.c"
+      ]
+    },
+    {
+      "label": "Browser server item movement and attachment points",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "41c0fd5d92ca0c9a767e3b18e58edc532aa03da8",
+      "dependencies": [
+        "src/PC/universal/com_math.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_items_mp.c",
+        "src/PC/game_mp/g_utils_mp.c"
       ]
     },
     {
