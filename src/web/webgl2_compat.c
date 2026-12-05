@@ -218,7 +218,7 @@ static GLuint bound_vertex, bound_fragment;
 static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
-    GLint tap_count, taps, glow_params, near_plane, sample_step;
+    GLint depth_mode, depth_scroll, tap_count, taps, glow_params, near_plane, sample_step;
     GLint directional, fog, fog_color, view, multiply, opaque_lighting;
     GLint cached_probe, volume_probe, volume_base, volume_scale;
     GLint cube_probe, probe, ambient_probe, model_frame, probe_colors, probe_matrix, probe_visibility;
@@ -226,7 +226,7 @@ typedef struct {
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
 } CompatProgram;
-enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_COUNT };
+enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -247,25 +247,53 @@ static int multiply_pass, detail_pass, eye_offset_pass, opaque_lighting_pass;
 static const float *gaussian_taps;
 static int gaussian_count;
 
-static enum SurfaceProgramKind glow_program;
+static enum SurfaceProgramKind pixel_program;
+enum FloatDepthMode { DEPTH_OPAQUE, DEPTH_CLEAR, DEPTH_CUTOUT };
+static enum FloatDepthMode depth_mode;
+static float depth_scroll;
+
+static int shader_named(const char *name, const char *base)
+{
+    size_t length = strlen(base);
+    return name && !strncmp(name, base, length) &&
+        (!name[length] || !strcmp(name + length, ".hlsl"));
+}
 static const float (*glow_constants)[4];
 
-void webgl2_set_glow_pass(const char *shader, const float (*constants)[4])
+void webgl2_set_material_shaders(const char *vertex, const char *shader, const float (*constants)[4])
 {
-    glow_program = PROGRAM_SURFACE;
+    pixel_program = PROGRAM_SURFACE;
     glow_constants = constants;
-    if (!shader || strncmp(shader, "glow_", 5)) return;
+    if (!shader) return;
+    if (!strncmp(shader, "floatz_", 7)) {
+        const char *name = shader + 7;
+        depth_scroll = 0.0f;
+        if (shader_named(name, "clear")) {
+            depth_mode = DEPTH_CLEAR;
+        } else if (shader_named(name, "build")) {
+            depth_mode = DEPTH_OPAQUE;
+        } else if (shader_named(name, "build_atest")) {
+            depth_mode = DEPTH_CUTOUT;
+            if (constants && shader_named(vertex, "floatz_build_atest_scroll"))
+                depth_scroll = constants[2][2];
+        } else {
+            return;
+        }
+        pixel_program = PROGRAM_FLOAT_Z;
+        return;
+    }
+    if (strncmp(shader, "glow_", 5)) return;
     const char *name = shader + 5;
     size_t len = strcspn(name, ".");
     if (name[len] && strcmp(name + len, ".hlsl")) return;
-    if (len == 5 && !strncmp(name, "setup", len)) glow_program = PROGRAM_GLOW_SETUP;
-    else if (len == 11 && !strncmp(name, "apply_bloom", len)) glow_program = PROGRAM_GLOW_BLOOM;
-    else if (len == 15 && !strncmp(name, "apply_sky_bleed", len)) glow_program = PROGRAM_GLOW_SKY;
+    if (len == 5 && !strncmp(name, "setup", len)) pixel_program = PROGRAM_GLOW_SETUP;
+    else if (len == 11 && !strncmp(name, "apply_bloom", len)) pixel_program = PROGRAM_GLOW_BLOOM;
+    else if (len == 15 && !strncmp(name, "apply_sky_bleed", len)) pixel_program = PROGRAM_GLOW_SKY;
 }
 
 int webgl2_glow_uses_second_sampler(void)
 {
-    return glow_program == PROGRAM_GLOW_SETUP || glow_program == PROGRAM_GLOW_SKY;
+    return pixel_program == PROGRAM_GLOW_SETUP || pixel_program == PROGRAM_GLOW_SKY;
 }
 
 void webgl2_set_gaussian_pass(int count, const float *taps)
@@ -543,6 +571,20 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "  else if (u_multiply==2) fragColor=vec4((1.0-c.rgb)*v_color.a*u_fog_color*(1.0-v_visibility),1.0);\n"
         "  else fragColor = vec4(mix(u_fog_color,c.rgb,v_visibility),c.a);\n"
         "}\n";
+    /* The retail prepass stores D3D clip-space Z before the perspective divide.
+     * Undo the projection's D3D-to-GL depth conversion at each vertex. */
+    static const char *float_z_vs =
+        "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; out highp float v_depth;\n"
+        "layout(location=1) in vec4 a_color; layout(location=2) in vec2 a_tex0; uniform float u_depth_scroll;"
+        "out vec2 v_uv; out float v_alpha;\n"
+        "void main() { gl_Position = u_mvp * vec4(a_pos, 1.0);"
+        " v_uv = a_tex0 - vec2(0.0, u_depth_scroll); v_alpha = a_color.a;"
+        " v_depth = 0.5 * (gl_Position.z + gl_Position.w); }\n";
+    static const char *float_z_fs =
+        "precision highp float; in highp float v_depth; uniform int u_depth_mode; out vec4 fragColor;\n"
+        "in vec2 v_uv; in float v_alpha; uniform sampler2D u_tex0;\n"
+        "void main() { if (u_depth_mode == 2 && texture(u_tex0,v_uv).a * v_alpha < 128.0/255.0) discard;"
+        " fragColor = vec4(u_depth_mode == 1 ? 524288.0 * 1.732 : v_depth); }\n";
     static const char *sky_vs =
         "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; uniform vec3 u_view_origin; out vec3 direction;"
         "void main(){ direction=a_pos-u_view_origin; gl_Position=u_mvp*vec4(a_pos,1.0); }";
@@ -610,7 +652,10 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 
     const char *vertex_source = sky ? sky_vs : vs;
     const char *fragment_source = sky ? sky_fs : fs;
-    if (kind >= PROGRAM_GAUSSIAN) {
+    if (kind == PROGRAM_FLOAT_Z) {
+        vertex_source = float_z_vs;
+        fragment_source = float_z_fs;
+    } else if (kind >= PROGRAM_GAUSSIAN) {
         vertex_source = gaussian_vs;
         fragment_source = kind == PROGRAM_GAUSSIAN ? gaussian_fs :
                           kind == PROGRAM_GLOW_SETUP ? glow_setup_fs : glow_apply_fs;
@@ -624,7 +669,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glLinkProgram(program->name);
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed"][$0], !!$1); }, kind, ok);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth"][$0], !!$1); }, kind, ok);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -634,6 +679,8 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glDeleteShader(vert);
     glDeleteShader(frag);
 
+    program->depth_mode = glGetUniformLocation(program->name, "u_depth_mode");
+    program->depth_scroll = glGetUniformLocation(program->name, "u_depth_scroll");
     program->glow_params = glGetUniformLocation(program->name, "u_glow");
     program->near_plane = glGetUniformLocation(program->name, "u_plane[0]");
     program->sample_step = glGetUniformLocation(program->name, "u_step");
@@ -961,7 +1008,7 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     enum SurfaceProgramKind kind = eye_offset_pass ? PROGRAM_EYE_OFFSET : PROGRAM_SURFACE;
     if (sky) kind = PROGRAM_SKY;
     if (gaussian_count) kind = PROGRAM_GAUSSIAN;
-    if (glow_program) kind = glow_program;
+    if (pixel_program) kind = pixel_program;
     CompatProgram *program = ensure_program(kind);
 
     mat_mul(mvp, gl2.projection, gl2.modelview);
@@ -971,13 +1018,16 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
-    if (glow_program) {
-        if (glow_program == PROGRAM_GLOW_SETUP) {
+    if (pixel_program == PROGRAM_FLOAT_Z) {
+        glUniform1i(program->depth_mode, depth_mode);
+        glUniform1f(program->depth_scroll, depth_scroll);
+    } else if (pixel_program) {
+        if (pixel_program == PROGRAM_GLOW_SETUP) {
             glUniform4fv(program->glow_params, 1, glow_constants[32]);
             glUniform2fv(program->sample_step, 1, glow_constants[43]+2);
         } else {
             glUniform4fv(program->glow_params, 1, glow_constants[33]);
-            if (glow_program == PROGRAM_GLOW_SKY)
+            if (pixel_program == PROGRAM_GLOW_SKY)
                 glUniform4fv(program->near_plane, 3, glow_constants[15]);
         }
     } else if (gaussian_count) {

@@ -13,7 +13,7 @@ extern void glVertex2f(float x, float y);
 
 static void draw(const char *shader, const float (*constants)[4], const int expected[4])
 {
-    webgl2_set_glow_pass(shader, constants);
+    webgl2_set_material_shaders(NULL, shader, constants);
     glBegin(GL_TRIANGLES);
     glTexCoord2f(0, 0);
     glVertex2f(-1, -1);
@@ -31,7 +31,7 @@ static void draw(const char *shader, const float (*constants)[4], const int expe
         }
     }
     assert(glGetError() == GL_NO_ERROR);
-    webgl2_set_glow_pass(NULL, NULL);
+    webgl2_set_material_shaders(NULL, NULL, NULL);
 }
 
 static void bind_texture(GLenum target, GLuint id)

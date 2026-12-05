@@ -184,9 +184,9 @@ try {
       await until('first multisample resolve', () => evaluate('!!globalThis.settingsResolve', false, graphicsSession));
       assert.equal(await evaluate('settingsResolve.error', false, graphicsSession), 0);
       assert.equal(await samples(), 4);
-      assert.deepEqual(await evaluate("[gpuProgress.value, gpuProgress.max]"), [7, 7]);
+      assert.deepEqual(await evaluate("[gpuProgress.value, gpuProgress.max]"), [8, 8]);
       const programs = await evaluate("document.querySelector('#gpuStatus').textContent");
-      assert(['surface', 'sky', 'eye-offset effects', 'Gaussian filter', 'glow setup', 'bloom', 'sky bleed'].every(name => programs.includes(name)));
+      assert(['surface', 'sky', 'eye-offset effects', 'Gaussian filter', 'glow setup', 'bloom', 'sky bleed', 'scene depth'].every(name => programs.includes(name)));
       assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_picmip "2"')`));
       assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_zFeather "0"')`));
       assert((await evaluate('canvas.style.filter')).includes('displayGamma'));

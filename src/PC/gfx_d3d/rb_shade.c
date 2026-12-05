@@ -2188,7 +2188,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_SetViewMatrixForWDx7(0.0f);
 #endif
 #ifdef __EMSCRIPTEN__
-        extern void webgl2_set_glow_pass(const char *shader, const float (*constants)[4]);
+        extern void webgl2_set_material_shaders(const char *vertex, const char *shader, const float (*constants)[4]);
         extern void webgl2_set_gaussian_pass(int count, const float *taps);
         extern void webgl2_set_material_pass(int multiply, int detail, int eyeOffset, int opaqueLighting);
         int multiplyPass = 0, eyeOffset = 0, opaqueLighting = 0;
@@ -2215,7 +2215,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                         opaqueLighting = 0;
                 }
             }
-            webgl2_set_glow_pass(name, backEnd->codeConsts);
+            webgl2_set_material_shaders(vertName, name, backEnd->codeConsts);
             static const char filterPrefix[] = "filter_symmetric_";
             if (name && !strncmp(name, filterPrefix, sizeof(filterPrefix) - 1)) {
                 const char *suffix = name + sizeof(filterPrefix) - 1;
@@ -2245,7 +2245,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             RB_DrawIndexedPrim(args, args->primCount);
         }
 #ifdef __EMSCRIPTEN__
-        webgl2_set_glow_pass(NULL, NULL);
+        webgl2_set_material_shaders(NULL, NULL, NULL);
         webgl2_set_gaussian_pass(0, NULL);
         webgl2_set_material_pass(0, 0, 0, 0);
 #endif
