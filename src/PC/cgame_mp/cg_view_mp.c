@@ -906,7 +906,7 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     }
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if ((cg->nextSnap->ps.pm_flags & 0x800000) != 0) {
         int weapon = BG_GetViewmodelWeaponIndex(&cg->predictedPlayerState);
         WeaponDef *def = BG_GetWeaponDef(weapon);
@@ -948,7 +948,7 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     cg->kickAngles[0] = 0;
     cg->kickAngles[1] = 0;
     cg->kickAngles[2] = 0;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     }
 #endif
 
