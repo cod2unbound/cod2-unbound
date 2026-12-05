@@ -1362,7 +1362,7 @@ int G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tagName, vec_t *pos)
 {
     DObjAnimMat_s *mat;
     int boneIndex;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     vec3_t ent_axis[4]; /* row 3 is the origin, as in G_DObjGetWorldTagMatrix */
 #else
     vec3_t ent_axis[3];
@@ -1380,7 +1380,7 @@ int G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tagName, vec_t *pos)
     }
 
     AnglesToAxis((_ENT(ent)->r.currentAngles), ent_axis);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     VectorCopy((_ENT(ent)->r.currentOrigin), ent_axis[3]);
 #else
     VectorCopy((_ENT(ent)->r.currentOrigin), origin);
