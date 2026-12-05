@@ -234,7 +234,7 @@ the known upstream build failures.
     {
       "label": "Browser pixel centers and screen-texture coordinates",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "5354829ae138f5e9433d2d78914471808df55994",
+      "reviewed": "28ae450e05ceccb3d6a0f1829aa0c383823b8eaa",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -248,7 +248,7 @@ the known upstream build failures.
     {
       "label": "Browser CoD2x film controls",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "0a6cfbca08f7c0068a8aac7e8a9346b377a90668",
+      "reviewed": "28ae450e05ceccb3d6a0f1829aa0c383823b8eaa",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
