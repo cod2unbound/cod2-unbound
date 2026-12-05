@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #endif
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
 #include "PC/universal/win_sort.h"
 #endif
 #if defined(COD2_X64)
@@ -966,7 +966,7 @@ void FX_DrawAll(void)
             float dist = Vec3DistanceSq(effectClusters[i].origin, theFxHelper->mCamera.vieworg);
             *(float *)(sortedClusters + i * 8 + 4) = dist;
         }
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         Com_SortLikeWindows(sortedClusters, effectClusterCount, 8, CompareSortedClusters);
 #else
         qsort(sortedClusters, effectClusterCount, 8, CompareSortedClusters);
@@ -978,7 +978,7 @@ void FX_DrawAll(void)
             sortOrder[cid] = i;
         }
         clusterSort = sortOrder;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         Com_SortLikeWindows(visibleEffectsNonBolt, effectCount, sizeof(visibleEffectsNonBolt[0]), CompareSortedEffects);
 #elif defined(COD2_X64)
         qsort(visibleEffectsNonBolt, effectCount, sizeof(visibleEffectsNonBolt[0]), CompareSortedEffects);
