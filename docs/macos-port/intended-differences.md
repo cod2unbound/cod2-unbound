@@ -274,6 +274,10 @@ The host uses the native player event numbers for firing, melee, offhand use and
 
 The browser host reads the registered game setting and uses the independent CoD2x random stream for the eight-impact pattern and its fallback. In fresh Farmhouse matches, changing the setting reproduced the corresponding eight native impact locations in each mode. A seven-impact test asset reproduced all seven native locations. Stock and CoD2x each passed 135 deterministic game-code cases covering dispatch, endpoints, damage and stream selection.
 
+## Browser mover collision masks
+
+Browser hosts trace with the pushed entity's collision mask and apply the native corpse exclusion bit. Both editions passed the push, missile-owner, mask and jitter cases. In a Farmhouse listen match both kept the player grounded as a floor brush rotated two degrees, matching the native player yaw. The seven-unit horizontal displacement difference remains tracked in issue 771.
+
 ## Browser JPEG capture and texture decoding
 
 The browser renderer uses the linked jpeg-6 library's types for encoding and decoding. In both multiplayer editions, the retail screenshot command produced a decodable 800×600 JPEG within a mean RGB difference of 1.62 levels out of 255 of the same-frame TGA. The release codec objects also passed an RGB-to-RGBA round trip, a decoded-size limit and a bounded-output check.
@@ -705,6 +709,15 @@ the known upstream build failures.
       "dependencies": [],
       "sources": [
         "src/PC/cgame_mp/cg_ents_mp.c"
+      ]
+    },
+    {
+      "label": "Browser mover collision masks",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "648d33593ef397cbdb5b5936c6fa0394e5c2bc82",
+      "dependencies": [],
+      "sources": [
+        "src/PC/game_mp/g_mover_mp.c"
       ]
     },
     {
