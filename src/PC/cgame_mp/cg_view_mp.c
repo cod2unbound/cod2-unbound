@@ -610,7 +610,7 @@ static void CG_CalcViewValues(void)
 #endif
 
         viewState.ps = ps;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         viewState.damageTime = cg->damageTime ? cg->damageTime - ps->deltaTime : 0;
         viewState.time = cg->time - ps->deltaTime;
 #else
