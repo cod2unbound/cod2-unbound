@@ -274,6 +274,10 @@ The host uses the native player event numbers for firing, melee, offhand use and
 
 The browser host reads the registered game setting and uses the independent CoD2x random stream for the eight-impact pattern and its fallback. In fresh Farmhouse matches, changing the setting reproduced the corresponding eight native impact locations in each mode. A seven-impact test asset reproduced all seven native locations. Stock and CoD2x each passed 135 deterministic game-code cases covering dispatch, endpoints, damage and stream selection.
 
+## Browser player and corpse animation
+
+The browser advances each snapshot model before prediction and processes its animation notes once. The player and corpse render paths use the updated model. Snapshot resets use the eight initialized corpse slots and the native clone flag. Arm64 and Wasm checks cover the timing, held-weapon flag and corpse slot boundaries in both editions. Matched Farmhouse demo frames show the same character pose on Mac and Chrome. The stock uniform color difference is tracked separately.
+
 ## Browser mover collision masks
 
 Browser hosts trace with the pushed entity's collision mask and apply the native corpse exclusion bit. Both editions passed the push, missile-owner, mask and jitter cases. In a Farmhouse listen match both kept the player grounded as a floor brush rotated two degrees, matching the native player yaw. The seven-unit horizontal displacement difference remains tracked in issue 771. During the same rotation test the stock release emitted 26 mover diagnostic lines before the logging change. Both releases now emit zero, and debug builds retain the trace.
@@ -429,7 +433,7 @@ the known upstream build failures.
     {
       "label": "Browser scripted HUD drawing",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "d67ea970b0a86a47b2f659daa572aceb550df9ad",
+      "reviewed": "7a0ce0258774933ec8666a16fcbdfd797e61e43e",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/universal/win_sort.h",
@@ -709,6 +713,19 @@ the known upstream build failures.
       "dependencies": [],
       "sources": [
         "src/PC/cgame_mp/cg_ents_mp.c"
+      ]
+    },
+    {
+      "label": "Browser player and corpse animation",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "7a0ce0258774933ec8666a16fcbdfd797e61e43e",
+      "dependencies": [
+        "src/PC/cgame_mp/cg_view_mp.c",
+        "src/PC/cgame_mp/cg_ents_mp.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_players_mp.c",
+        "src/PC/cgame_mp/cg_snapshot_mp.c"
       ]
     },
     {
