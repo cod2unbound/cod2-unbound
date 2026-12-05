@@ -1207,6 +1207,22 @@ void RB_TessStaticModelCached(const surfaceType_t *surfType)
     Com_Memcpy(dest, src, triIndexCount * 2);
 }
 
+#ifdef __EMSCRIPTEN__
+/* The skinned cache submits model BGRA directly. The dynamic tessellation
+ * buffer expects ARGB and reverses the bytes when it uploads each vertex. */
+static inline void RB_CopySkinnedVertices(byte *dst, const byte *src, int count,
+                                          unsigned stride, unsigned colorOffset)
+{
+    for (int i = 0; i < count; ++i, dst += stride, src += stride) {
+        unsigned int color;
+        memcpy(&color, src + colorOffset, sizeof(color));
+        color = __builtin_bswap32(color);
+        memcpy(dst, src, stride);
+        memcpy(dst + colorOffset, &color, sizeof(color));
+    }
+}
+#endif
+
 void RB_TessXModelSkinned(const surfaceType_t *surfType)
 {
     GfxModelSkinnedSurface *skinSurf = (GfxModelSkinnedSurface *)surfType;
@@ -1309,10 +1325,22 @@ void RB_TessXModelSkinned(const surfaceType_t *surfType)
 
         if (r_rendererInUse->current.integer == 2) {
 
+#ifdef __EMSCRIPTEN__
+            RB_CopySkinnedVertices((byte *)tess + vertBase * sizeof(GfxVertexDx7),
+                                  skinSurf->skinnedVert.variant, vertexCount,
+                                  sizeof(GfxVertexDx7), offsetof(GfxVertexDx7, color));
+#else
             Com_Memcpy(tess + vertBase * 36, (void *)skinSurf->skinnedVert.variant, vertexCount * 36);
+#endif
         } else {
 
+#ifdef __EMSCRIPTEN__
+            RB_CopySkinnedVertices((byte *)tess + vertBase * sizeof(GfxVertex),
+                                  skinSurf->skinnedVert.variant, vertexCount,
+                                  sizeof(GfxVertex), offsetof(GfxVertex, color));
+#else
             Com_Memcpy(tess + vertBase * 64, (void *)skinSurf->skinnedVert.variant, vertexCount * 64);
+#endif
         }
 
         tess = RB_TessBase();
