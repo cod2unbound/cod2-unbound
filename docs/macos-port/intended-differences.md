@@ -234,7 +234,7 @@ the known upstream build failures.
     {
       "label": "Browser pixel centers and screen-texture coordinates",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "eba0d8271fdaf653a91c11e1f459095362cb727e",
+      "reviewed": "5354829ae138f5e9433d2d78914471808df55994",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
