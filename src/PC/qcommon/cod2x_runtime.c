@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include "cod2x.h"
 #ifdef __EMSCRIPTEN__
+#include "cod2x_policy.h"
 #include "cod2x_features.h"
 #endif
 #if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
@@ -191,6 +192,7 @@ void Cod2x_Init(void)
     Cod2x_FeaturesInit();
 #elif defined(__EMSCRIPTEN__)
     Cod2x_InitHudControls();
+    Cod2x_RegisterProcessedList();
 #endif
 #if defined(COD2_X64) && COD2_X64
     /* Sends what an earlier crash left for CoD2x (CoD2x exception_init). */
@@ -323,7 +325,7 @@ void Cod2x_Disconnect(void)
     if (cod2x_competitive)
         Dvar_SetBool(cod2x_competitive, 0);
     Cod2x_Frame(0, 0);
-#if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && !defined(DEDICATED)
     Cod2x_IwdSystemInfo("");
 #endif
 #if defined(COD2_X64) && COD2_X64

@@ -12,10 +12,10 @@
 #include "PC/qcommon/com_fileaccess.h"
 #if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x_policy.h"
-#endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
+#if defined(COD2_X64) && COD2_X64
 #include "../server_mp/cod2x_server.h"
+#endif
 extern int Dvar_GetInt(const char *dvarName);
 #ifndef DEDICATED
 #include "../qcommon/cod2x_features.h"
@@ -450,7 +450,7 @@ Bool FS_RegisterDvars(void)
 {
     const char *homePath;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     /* CoD2x src/shared/iwd.cpp: each file-system start begins a new fs_processedList log. */
     Cod2x_IwdLogRotate();
 #endif
@@ -1790,7 +1790,7 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
         numfiles = SV_Cod2xZpamFilterIwds(iwdfile, iwdfiles, numfiles);
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     {
         Cod2xIwdSelection selection = {COD2X_REVISION, 1, 0, 0, 0,
             fs_gameDirVar->current.string, Cod2x_IwdNames()};
@@ -2720,7 +2720,7 @@ void FS_Startup(const char *gameName)
     Com_ReadCDKey();
 #endif
     FS_AddCommands();
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     if (clc && clc->demoplaying) {
         FS_AddGameDirectoryAllLanguages(fs_basepath->current.string, "movie");
         I_strncpyz(fs_gamedir, fs_gameDirVar->current.string[0] ? fs_gameDirVar->current.string : "main", sizeof(fs_gamedir));
@@ -2793,7 +2793,7 @@ qboolean FS_ConditionalRestart(int checksumFeed)
     if (sv_running->current.enabled)
         return 0;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_IwdDirty(0)) {
         FS_Restart(checksumFeed);
         return 1;

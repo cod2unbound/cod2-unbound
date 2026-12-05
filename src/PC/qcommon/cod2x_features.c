@@ -91,11 +91,7 @@ void Cod2x_CompassOffset(float *x, float *y)
 #include <unistd.h>
 #endif
 
-#if defined(_WIN32)
-#define COD2X_IWD_SEPARATOR "\\"
-#else
-#define COD2X_IWD_SEPARATOR "/"
-#endif
+
 
 extern const dvar_t *Dvar_RegisterInt(const char *, int, int, int, unsigned short);
 extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
@@ -203,6 +199,23 @@ static void Cod2x_AutoAffinity(void)
 }
 #endif
 
+#endif
+
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#include "cod2x_policy.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+extern void Com_Printf(const char *, ...);
+extern void Cmd_AddCommand(const char *, void (*)(void));
+
+#if defined(_WIN32)
+#define COD2X_IWD_SEPARATOR "\\"
+#else
+#define COD2X_IWD_SEPARATOR "/"
+#endif
+
 /* ---- fs_processedList (CoD2x src/shared/iwd.cpp) ------------------------- */
 typedef struct {
     char *text;
@@ -301,6 +314,13 @@ static void Cod2x_ProcessedList_f(void)
     Com_Printf("------------------------------------------------------\n");
 }
 
+void Cod2x_RegisterProcessedList(void)
+{
+    Cmd_AddCommand("fs_processedList", Cod2x_ProcessedList_f);
+}
+#endif
+
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 void Cod2x_FeaturesInit(void)
 {
 #ifndef DEDICATED
@@ -320,7 +340,7 @@ void Cod2x_FeaturesInit(void)
     hideServerIp = Dvar_RegisterBool("cl_hideServerIp", 0, 0x1001);
     Cmd_AddCommand("increase", Cod2x_IncreaseDecrease_f);
     Cmd_AddCommand("decrease", Cod2x_IncreaseDecrease_f);
-    Cmd_AddCommand("fs_processedList", Cod2x_ProcessedList_f);
+    Cod2x_RegisterProcessedList();
     Dvar_RegisterBool("com_autoaffinity", 1, 0x1001);
     Cod2x_AutoAffinity();
     /* CoD2x 1.4.6.8 drawing.cpp. */

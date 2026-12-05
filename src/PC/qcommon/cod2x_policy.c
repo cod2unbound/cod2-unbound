@@ -184,7 +184,7 @@ const char *Cod2x_ConfigGame(const char *game, const char *qpath)
    URLs retain // after a colon; comments retain their ordinary meaning. */
 int Cod2x_Tokenize(const char *p, int limit, char **argv, char *out, size_t capacity)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
     const char *input = p;
     int argc = 0;
     size_t used = 0;

@@ -4,9 +4,9 @@
 #endif
 #if defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
-#if defined(COD2_X64) && COD2_X64
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__))
 #include "../qcommon/cod2x_policy.h"
-#if !defined(DEDICATED)
+#if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
 #include "../qcommon/cod2x_features.h"
 #endif
 #endif
@@ -156,7 +156,7 @@ void CL_SystemInfoChanged(void)
     Dvar_SetFromStringByName("g_cod2x", Info_ValueForKey(systemInfo, "g_cod2x"));
     Dvar_SetFromStringByName("g_competitive", Info_ValueForKey(systemInfo, "g_competitive"));
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__))
     Cod2x_IwdSystemInfo(Info_ValueForKey(systemInfo, "sv_iwdNames"));
 #endif
 #endif
