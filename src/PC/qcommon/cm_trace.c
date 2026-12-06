@@ -6,7 +6,7 @@
 
 extern void *Sys_GetValue(int key);
 cmodel_t *CM_ClipHandleToModel(clipHandle_t handle);
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
 static void __attribute_regparm__(3) CM_TestInLeafBrushNode_r(traceWork_t *tw, byte *node, trace_t *trace);
 #endif
 #if defined(COD2_X64)
@@ -233,7 +233,7 @@ static void CM_SetTraceMaterial(trace_t *trace, int materialNum, int contents)
     }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* The brush clipper is inlined in Mac 0x632fc..0x637a2. Axial planes use
  * cached reciprocals; sloped planes use capsule support and delayed division. */
 static void CM_TraceThroughBrush(const traceWork_t *tw, cbrush_t *brush, trace_t *trace)
@@ -725,7 +725,7 @@ static int CM_TraceThroughTree(const traceWork_t *tw, int num,
     CM_TraceLeaf(tw, &cm.leafs[-1 - num], trace);
     return 0;
 }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 
 extern const vec_t Vec3NormalizeTo(const vec_t *v, vec_t *out);
 
@@ -843,6 +843,9 @@ static void CM_TestTempCapsulePosition(const traceWork_t *tw, const cmodel_t *mo
     }
 }
 
+#endif
+
+#if defined(COD2_X64)
 /* The reference stores the start separation normal, and backs the quadratic
  * contact up by separation length * 0.125 / projection (Mac 0x63cec..0x63d14). */
 static int CM_TraceTempSphere(const traceWork_t *tw, const vec_t *start, const vec_t *end,
@@ -969,7 +972,7 @@ static int __attribute_regparm__(3) CM_Trace(trace_t *results, const vec_t *star
     cmodel_t *cmodel;
 
     CM_InitTraceWork(&tw, start, end, mins, maxs, brushmask);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 
     if (start[0] == end[0] && start[1] == end[1] && start[2] == end[2]) {
         tw.isPoint = 0;
