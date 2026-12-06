@@ -9,7 +9,7 @@ cmodel_t *CM_ClipHandleToModel(clipHandle_t handle);
 #if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
 static void __attribute_regparm__(3) CM_TestInLeafBrushNode_r(traceWork_t *tw, byte *node, trace_t *trace);
 #endif
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static int CM_SightTraceThroughBrush(const traceWork_t *tw, cbrush_t *brush);
 static int CM_SightTraceThroughLeafBrushNode_r(const traceWork_t *tw, cLeafBrushNode_t *node, const vec_t *p1, const vec_t *p2);
 static int CM_SightTraceThroughLeaf(const traceWork_t *tw, cLeaf_t *leaf, trace_t *trace);
@@ -27,11 +27,11 @@ static int CM_SightTraceThroughLeaf(trace_t *trace);
 static int CM_TraceThroughLeafBrushNode_r(const vec_t *p2, trace_t *trace);
 static int CM_SightTraceThroughTree(const traceWork_t *tw, const vec_t *p2, trace_t *trace);
 #endif
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
 static Bool CM_TraceThroughLeafBrushNode(void);
 #endif
 static qboolean CM_TraceSphereThroughSphere(const vec_t *vStationary, trace_t *trace);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static qboolean CM_SightTraceSphereThroughSphere(const traceWork_t *tw, const vec_t *start, const vec_t *end, const vec_t *center, float radius, trace_t *trace);
 #else
 static qboolean CM_SightTraceSphereThroughSphere(const vec_t *vStationary, trace_t *trace);
@@ -66,7 +66,7 @@ extern void CM_CalcTraceEntents(TraceExtents *extents);
 extern int CM_BoxLeafnums(const vec_t *mins, const vec_t *maxs, int *list, int listsize, int *lastLeaf);
 extern short int CM_MeshTestInLeaf(const traceWork_t *tw, cLeaf_t *leaf, trace_t *trace);
 extern void CM_TraceThroughAabbTree(const traceWork_t *tw, CollisionAabbTree *aabbTree, trace_t *trace);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 extern void CM_SightTraceThroughAabbTree(const traceWork_t *tw, CollisionAabbTree *aabbTree, trace_t *trace);
 extern qboolean CM_TraceBox(const TraceExtents *extents, const vec_t *mins, const vec_t *maxs, float fraction);
 #endif
@@ -198,7 +198,7 @@ static CM_FORCEINLINE void CM_InitTraceWork(traceWork_t *tw, const vec_t *start,
             tw->bounds[0][axis] = endAxis - expand;
             tw->bounds[1][axis] = startAxis + expand;
         }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (axis == 2) {
             /* Mac subtracts/adds the axial segment before the sphere radius. */
             tw->bounds[0][axis] = (CM_MinFloat(startAxis, endAxis) - tw->offsetZ) - radius;
@@ -214,7 +214,7 @@ static CM_FORCEINLINE void CM_InitTraceWork(traceWork_t *tw, const vec_t *start,
     tw->radiusOffset[0] = radius;
     tw->radiusOffset[1] = radius;
     tw->radiusOffset[2] = CM_AbsFloat(tw->size[2]);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     tw->radiusOffset[2] = tw->radius + tw->offsetZ;
     tw->axialCullOnly = tw->size[0] * tw->size[1] * tw->size[2] * 16.0f * tw->deltaLen >
         (tw->bounds[1][2] - tw->bounds[0][2]) *
@@ -282,7 +282,7 @@ static void CM_TraceThroughBrush(const traceWork_t *tw, cbrush_t *brush, trace_t
     for (i = 0; i < brush->numsides; i++) {
         const cbrushside_t *side = &brush->sides[i];
         const cplane_t *plane = side->plane;
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
         /* Windows 1.3 CM_TraceThroughBrush preserves these sum orders. */
         float dist = (CM_AbsFloat(tw->offsetZ * plane->normal[2]) + plane->dist) + tw->radius;
         float d1 = ((tw->extents.start[2] * plane->normal[2] + plane->normal[0] * tw->extents.start[0]) + tw->extents.start[1] * plane->normal[1]) - dist;
@@ -465,7 +465,7 @@ static void CM_TraceThroughBrush(const traceWork_t *tw, cbrush_t *brush, trace_t
 }
 #endif
 
-#if !defined(COD2_X64)
+#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
 static void CM_TraceLeafBrushNode_r(const traceWork_t *tw, cLeafBrushNode_t *node,
                                     trace_t *trace, int depth)
 {
@@ -526,7 +526,7 @@ static void CM_TraceLeafTerrain(const traceWork_t *tw, cLeaf_t *leaf, trace_t *t
 
 static void CM_TraceLeaf(const traceWork_t *tw, cLeaf_t *leaf, trace_t *trace)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     if (trace->fraction == 0.0f)
         return;
     if ((leaf->brushContents & tw->contents) && CM_TraceThroughLeafBrushNode(tw, leaf, trace))
@@ -550,7 +550,7 @@ static const float cm_parallelEps = 4.76837158e-07f;/* 0x35000000 (2^-21) */
 #define CM_SPLIT_EPS   cm_splitZero
 #define CM_PARALLEL_EP cm_parallelEps
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 static void CM_TraceThroughLeafBrushNode_r(const traceWork_t *tw, cLeafBrushNode_t *node,
                                            const vec_t *p1_in, const vec_t *p2, trace_t *trace)
 {
@@ -664,7 +664,7 @@ static int CM_TraceThroughTree(const traceWork_t *tw, int num,
             offset = tw->isPoint ? CM_AXIAL_EPS : CM_DIAG_OFFSET;
         }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (!(offset > (d2 - d1 < CM_SPLIT_EPS ? d2 : d1))) {
 #else
         if ((d2 - d1 < CM_SPLIT_EPS ? d2 : d1) >= offset) {
@@ -672,7 +672,7 @@ static int CM_TraceThroughTree(const traceWork_t *tw, int num,
             num = node->children[0];
             continue;
         }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (!((d1 - d2 < CM_SPLIT_EPS ? d2 : d1) > -offset)) {
 #else
         if ((d1 - d2 < CM_SPLIT_EPS ? d2 : d1) <= -offset) {
@@ -681,7 +681,7 @@ static int CM_TraceThroughTree(const traceWork_t *tw, int num,
             continue;
         }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (!(trace->fraction > p1[3]))
 #else
         if (trace->fraction < p1[3])
@@ -691,7 +691,7 @@ static int CM_TraceThroughTree(const traceWork_t *tw, int num,
         spread = d2 - d1;
         aspread = fabsf(spread);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         if (!(aspread > CM_PARALLEL_EP)) {
 #else
         if (aspread <= CM_PARALLEL_EP) {
@@ -845,7 +845,7 @@ static void CM_TestTempCapsulePosition(const traceWork_t *tw, const cmodel_t *mo
 
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* The reference stores the start separation normal, and backs the quadratic
  * contact up by separation length * 0.125 / projection (Mac 0x63cec..0x63d14). */
 static int CM_TraceTempSphere(const traceWork_t *tw, const vec_t *start, const vec_t *end,
@@ -1003,7 +1003,7 @@ static int __attribute_regparm__(3) CM_Trace(trace_t *results, const vec_t *star
 #endif
 
     if (model == CM_TEMP_BOX_MODEL) {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         CM_TraceTempCapsule(&tw, CM_ModelForHandle(model), results);
 #else
         CM_TraceThroughBrush(&tw, CM_BoxBrush(), results);
@@ -1027,7 +1027,7 @@ static int __attribute_regparm__(3) CM_Trace(trace_t *results, const vec_t *star
             p2[i] = tw.extents.end[i];
         }
         p1[3] = 0.0f;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
         p2[3] = results->fraction;
 #else
         p2[3] = 1.0f;
@@ -1097,7 +1097,7 @@ int CM_BoxTrace(trace_t *results, const vec_t *start, const vec_t *end,
 extern const vec_t Vec3Normalize(vec_t *v);
 extern const vec_t Vec3NormalizeTo(const vec_t *v, vec_t *out);
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Sight brushes clip an unshifted interval and return a stable brush hint.
  * Capsule support and endpoint comparisons follow Mac 0x628fe..0x62b97. */
 static int CM_SightTraceThroughBrush(const traceWork_t *tw, cbrush_t *brush)
@@ -1510,7 +1510,7 @@ int CM_BoxSightTrace(int oldHitNum, const vec_t *start, const vec_t *end,
     traceWork_t tw;
     trace_t trace;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     cmodel_t *cmodel;
     float volume;
     int hit;

@@ -445,7 +445,7 @@ static void CM_MESH_REGPARM3_SSE_ABI CM_TraceCapsuleThroughTriangle(const traceW
                     if (s_adj + t_adj > 1.0f)
                         return;
                 }
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 trace->normal[0] = triangle->plane[0];
                 trace->normal[1] = triangle->plane[1];
                 trace->normal[2] = triangle->plane[2];
@@ -501,7 +501,7 @@ edge_trace_tests: {
                         trace->fraction = 0;
                         if (tw->radius * tw->radius > deltaLenSq)
                             trace->startsolid = 1;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         return;
 #else
                         continue;
@@ -608,7 +608,7 @@ edge_trace_tests: {
                         trace->fraction = 0;
                         if (tw->radius * tw->radius > perpDistSq)
                             trace->startsolid = 1;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         return;
 #else
                         continue;
