@@ -2284,14 +2284,13 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #endif
 #endif
 #ifdef __EMSCRIPTEN__
-    /* requestAnimationFrame already schedules the browser thread. Preserve a
-     * lower requested cap across callbacks without blocking input or audio. */
+    /* Pace the requested cap without blocking browser input or audio. */
     static WebFrameClock browserClock;
-    double now = Sys_WebFrameTime();
     int cap = com_maxfps->current.integer;
 #if defined(COD2_CODX) && COD2_CODX
     cap = Cod2x_FrameFPS(cap);
 #endif
+    double now = Sys_WebFrameTime(cap);
     com_frameTime = Com_EventLoop();
     rawMsec = com_frameTime - com_lastFrameTime;
     if (rawMsec < 0) {

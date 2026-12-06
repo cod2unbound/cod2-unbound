@@ -393,6 +393,8 @@ void Sys_LoadingKeepAlive(void)
 static HINSTANCE g_hInstance;
 
 #ifdef __EMSCRIPTEN__
+#include "web/frame_clock.h"
+
 void Web_PlayerKeyMenu(int open)
 {
     MAIN_THREAD_EM_ASM({ Module['playerKeyMenu'](!!$0); }, open);
@@ -401,10 +403,35 @@ void Web_PlayerKeyMenu(int open)
 static atomic_int webFramesRunning;
 static double webAnimationTime = -1.0;
 
-double Sys_WebFrameTime(void)
+static atomic_int webPageHidden;
+static int webTimerInterval = -1;
+static WebRefreshClock webRefresh;
+
+
+EMSCRIPTEN_KEEPALIVE void Sys_WebSetPageHidden(int hidden)
 {
-    /* Background and timer-fallback frames use the same time origin as rAF. */
-    return webAnimationTime >= 0.0 ? webAnimationTime : EM_ASM_DOUBLE({
+    atomic_store(&webPageHidden, hidden);
+}
+
+double Sys_WebFrameTime(int frameCap)
+{
+    extern const dvar_t *r_swapInterval;
+    int interval = -1;
+    /* Keep capped frames on the display clock when it can meet the requested
+     * rate. Timers introduce visible jitter at e.g. 30 FPS on a 60 Hz screen. */
+    int exceedsRefresh = Web_ExceedsRefresh(&webRefresh, frameCap);
+    if (exceedsRefresh && r_swapInterval && !r_swapInterval->current.enabled &&
+        !atomic_load(&webPageHidden)) {
+        interval = frameCap > 0 ? 1000 / frameCap : 1;
+        if (interval < 1) interval = 1;
+    }
+    if (interval != webTimerInterval) {
+        int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
+                                  : emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval);
+        if (!result) webTimerInterval = interval;
+    }
+    /* A timer-driven frame can fall between display refreshes. */
+    return webTimerInterval < 0 && webAnimationTime >= 0.0 ? webAnimationTime : EM_ASM_DOUBLE({
         return performance.now();
     });
 }
@@ -439,6 +466,7 @@ static bool WebSampleDisplayTime(double timestamp, void *unused)
 {
     (void)unused;
     if (!atomic_load(&webFramesRunning)) return false;
+    Web_SampleRefresh(&webRefresh, timestamp);
     webAnimationTime = timestamp;
     return true;
 }
@@ -750,6 +778,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
      * the animation timestamp to WebGameFrame. Sample that same refresh first. */
     if (EM_ASM_INT({ return typeof requestAnimationFrame === 'function'; }))
         emscripten_request_animation_frame_loop(WebSampleDisplayTime, NULL);
+    else
+        webRefresh.interval = -1.0;
     emscripten_set_main_loop(WebGameFrame, 0, 1);
     return 0;
 #else

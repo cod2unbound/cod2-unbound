@@ -21,8 +21,32 @@ static void check_cadence(int refresh, int cap)
     assert(abs(count - expected) <= 1);
 }
 
+static void check_display_changes(void)
+{
+    WebRefreshClock clock = {0};
+    double time = 0.0;
+    assert(Web_ExceedsRefresh(&clock, 0));
+    assert(!Web_ExceedsRefresh(&clock, 85));
+    const double rates[] = {59.94, 144.0, 30.0};
+    const int caps[] = {60, 144, 30};
+    for (unsigned i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i) {
+        for (int tick = 0; tick < 8; ++tick) {
+            time += 1000.0 / rates[i];
+            Web_SampleRefresh(&clock, time);
+        }
+        assert(!Web_ExceedsRefresh(&clock, caps[i]));
+        assert(Web_ExceedsRefresh(&clock, caps[i] + 10));
+        time += 1000.0;
+        Web_SampleRefresh(&clock, time);
+        assert(!Web_ExceedsRefresh(&clock, caps[i]));
+    }
+    clock.interval = -1.0;
+    assert(Web_ExceedsRefresh(&clock, 30));
+}
+
 int main(void)
 {
+    check_display_changes();
     const int displays[] = {30, 50, 60, 90, 120, 144, 165, 240};
     const int caps[] = {0, 20, 24, 30, 40, 60, 75, 120, 125, 144, 200};
     for (unsigned i = 0; i < sizeof(displays) / sizeof(*displays); ++i)

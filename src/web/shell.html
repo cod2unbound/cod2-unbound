@@ -734,7 +734,6 @@
       };
       backgroundClock.postMessage(null);
     }
-    document.addEventListener('visibilitychange', enableBackgroundHost);
     window.addEventListener('pageshow', enableBackgroundHost);
     window.addEventListener('pagehide', () => {
       stopBackgroundClock();
@@ -894,6 +893,12 @@
       print: function (t) { console.log(t); },
       printErr: function (t) { console.error(t); },
       onRuntimeInitialized: function () {
+        const updateVisibility = () => {
+          Module._Sys_WebSetPageHidden(document.hidden ? 1 : 0);
+          enableBackgroundHost();
+        };
+        document.addEventListener('visibilitychange', updateVisibility);
+        updateVisibility();
         afterRuntime().catch(function (err) {
           console.warn(err); setMsg((err && err.message) || String(err), true);
           runtimeReady = true; pickBtn.disabled = false;

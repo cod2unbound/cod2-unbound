@@ -1,7 +1,38 @@
 #ifndef COD2_WEB_FRAME_CLOCK_H
 #define COD2_WEB_FRAME_CLOCK_H
 
-double Sys_WebFrameTime(void);
+typedef struct {
+    double previous, candidate, interval;
+    unsigned samples;
+} WebRefreshClock;
+
+/* Accept a new display rate after six consistent animation timestamps.
+ * A single missed refresh or a background pause must not change the rate. */
+static inline void Web_SampleRefresh(WebRefreshClock *clock, double timestamp)
+{
+    double delta = timestamp - clock->previous;
+    clock->previous = timestamp;
+    if (delta <= 0.0 || delta >= 100.0) {
+        clock->samples = 0;
+        clock->candidate = 0.0;
+    } else if (delta < clock->candidate * 0.95 || delta > clock->candidate * 1.05) {
+        clock->candidate = delta;
+        clock->samples = 1;
+    } else {
+        clock->candidate += (delta - clock->candidate) * 0.25;
+        if (clock->samples < 6) ++clock->samples;
+        if (clock->samples == 6) clock->interval = clock->candidate;
+    }
+}
+
+static inline int Web_ExceedsRefresh(const WebRefreshClock *clock, int cap)
+{
+    /* Negative means this worker has no animation callback. Allow a 2%
+     * margin for nominal rates such as 60 FPS on a 59.94 Hz display. */
+    return cap <= 0 || clock->interval < 0.0 || cap * clock->interval > 1020.0;
+}
+
+double Sys_WebFrameTime(int frameCap);
 
 typedef struct {
     double previousCallback;
