@@ -348,7 +348,7 @@ the known upstream build failures.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "40ac67b271270ca6fd2afa0b1a457c01680ce8bd",
+      "reviewed": "a4536047b85fe2e24f496d0339e047e864c5fd88",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -358,7 +358,7 @@ the known upstream build failures.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "40ac67b271270ca6fd2afa0b1a457c01680ce8bd",
+      "reviewed": "a4536047b85fe2e24f496d0339e047e864c5fd88",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -480,7 +480,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "b23a2f4c5b024a15f09457745ffaaa76fcd1dbc5",
+      "reviewed": "a4536047b85fe2e24f496d0339e047e864c5fd88",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -507,7 +507,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "b23a2f4c5b024a15f09457745ffaaa76fcd1dbc5",
+      "reviewed": "a4536047b85fe2e24f496d0339e047e864c5fd88",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -520,7 +520,7 @@ the known upstream build failures.
     {
       "label": "Browser arena game modes",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "a7b46d00f17e19d4270501c37d1133f44167d0a4",
+      "reviewed": "a4536047b85fe2e24f496d0339e047e864c5fd88",
       "dependencies": ["src/PC/ui_mp/ui_main_mp.c"],
       "sources": ["src/PC/ui_mp/ui_gameinfo_mp.c"]
     },
