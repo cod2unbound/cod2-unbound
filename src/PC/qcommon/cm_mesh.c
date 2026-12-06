@@ -151,7 +151,7 @@ static void CM_MESH_REGPARM3_ABI CM_PositionTestCapsuleInTriangle(const traceWor
                         float ex = startX - edge->origin[0];
                         float ey = startY - edge->origin[1];
                         float ez = startZ - edge->origin[2];
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         float edgeAxisX = edge->axis[2][0];
                         float edgeAxisY = edge->axis[2][1];
                         float edgeAxisZ = edge->axis[2][2];
@@ -570,7 +570,7 @@ edge_trace_tests: {
                 float dirA = tw->delta[0] * edgeAx0 + tw->delta[1] * edgeAx1 + tw->delta[2] * edgeAx2;
                 float dirB = tw->delta[0] * edgeBx0 + tw->delta[1] * edgeBx1 + tw->delta[2] * edgeBx2;
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                 /* Mac 0x66f0f..0x66f27: motion projected onto the separation. */
                 float cross = projA * dirA + projB * dirB;
 #else
@@ -585,7 +585,7 @@ edge_trace_tests: {
 
                     if (0.0f >= perpDiscrim) {
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                         float edgeProj = ex * edge->axis[2][0] + ey * edge->axis[2][1] + ez * edge->axis[2][2];
 #else
                         float edgeProj = ex * edgeAx0 + ey * edgeAx1 + ez * edgeAx2;
@@ -633,7 +633,7 @@ edge_trace_tests: {
                                 float hitEx = tw->delta[0] * t_hit + ex;
                                 float hitEy = tw->delta[1] * t_hit + ey;
                                 float hitEz = tw->delta[2] * t_hit + ez;
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
                                 float hitProj = hitEx * edge->axis[2][0] + hitEy * edge->axis[2][1] + hitEz * edge->axis[2][2];
 #else
                                 float hitProj = hitEx * edgeAx0 + hitEy * edgeAx1 + hitEz * edgeAx2;
@@ -667,7 +667,7 @@ edge_trace_tests: {
 }
 }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 /* Inlined by Mac CM_TraceThroughAabbTree_r, 0x67824..0x67c9c. The
  * quadratic at an endpoint uses full deltaLenSq, including vertical motion. */
 static void CM_TraceCapsuleThroughBorder(const traceWork_t *tw, const CollisionBorder *border, trace_t *trace)
@@ -824,7 +824,7 @@ static void CM_MESH_REGPARM3_ABI CM_TraceThroughAabbTree_r(const traceWork_t *tw
                 return;
             }
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
             for (i = 0; i < partition->triCount; i++) {
                 const CollisionTriangle *tri = &partition->tris[i];
                 CM_TraceCapsuleThroughTriangle(tw, tri, trace, tw->offsetZ);
