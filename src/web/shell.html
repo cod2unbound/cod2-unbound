@@ -214,6 +214,13 @@
 
     async function mountHome() {
       if (isWasmfsBuild()) {
+        // Surface a storage denial before the WasmFS worker starts its mount.
+        let root;
+        try {
+          root = await navigator.storage.getDirectory();
+        } catch (error) {
+          throw new Error('Could not open browser storage for game files and profiles. ' + error.message);
+        }
         const status = await new Promise(resolve => {
           Module['opfsMounted'] = resolve;
           const error = Module._cod2_mount_opfs();
@@ -222,7 +229,6 @@
         delete Module['opfsMounted'];
         if (status !== 0) throw new Error('Could not mount browser storage (' + status + ').');
         // A synchronous WasmFS call on the page can block Safari's OPFS worker.
-        const root = await navigator.storage.getDirectory();
         opfsHome = await root.getDirectoryHandle('home', {create: true});
       } else if (isWorkerfsBuild()) {
         await setupWorkerfsHome();
