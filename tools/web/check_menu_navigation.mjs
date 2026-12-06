@@ -8,6 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 const {values} = parseArgs({options: {
   'host-port': {type: 'string'},
   'check-key-storage': {type: 'boolean'},
+  'check-bindings': {type: 'boolean'},
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
 }});
@@ -96,6 +97,40 @@ async function verifyScreen(label, baseline, same) {
   }
   throw Error(label + ' failed, mean pixel difference ' + diff.toFixed(2));
 }
+async function verifyReloadBindings() {
+  async function savedKeys() {
+    return evaluate(`(async () => {
+      let dir = await navigator.storage.getDirectory();
+      for (const part of ['home','main','players']) dir = await dir.getDirectoryHandle(part);
+      const active = await (await (await dir.getFileHandle('active.txt')).getFile()).text();
+      dir = await dir.getDirectoryHandle(active.trim());
+      const cfg = await (await (await dir.getFileHandle('config_mp.cfg')).getFile()).text();
+      return cfg.split('\\n').flatMap(line => {
+        const match = /^bind (\\S+) "[+]reload"$/i.exec(line.trim());
+        return match ? [match[1].toUpperCase()] : [];
+      }).sort();
+    })()`);
+  }
+  async function assign(name, code, number, expected) {
+    await click(345,153);
+    await key(name,code,number);
+    let actual;
+    for (let attempt=0; attempt<30; ++attempt) {
+      await delay(100);
+      if (exception) throw exception;
+      actual = await savedKeys();
+      if (JSON.stringify(actual) === JSON.stringify(expected)) return;
+    }
+    assert.deepEqual(actual,expected,'Reload Weapon bindings after '+name);
+  }
+  assert.deepEqual(await savedKeys(),['R'],'Binding check requires a fresh retail profile');
+  await assign('F7','F7',118,['F7','R']);
+  await assign('Escape','Escape',27,['F7','R']);
+  await assign('F9','F9',120,['F9']);
+  await assign('Backspace','Backspace',8,[]);
+  await assign('r','KeyR',82,['R']);
+  console.log('Retail Shoot menu assigned, cancelled, replaced, cleared and restored Reload Weapon');
+}
 async function verifySettingsNavigation(main, exit) {
   await click(480,264);
   const options = await verifyScreen('Options',main,false);
@@ -103,6 +138,7 @@ async function verifySettingsNavigation(main, exit) {
                            ['Graphics',215],['Sound',227],['Voice Chat',240],['Game Options',252]]) {
     await click(483,y);
     await verifyScreen(label,options,false);
+    if (values['check-bindings'] && label === 'Shoot' && exit === 'Back') await verifyReloadBindings();
     if (exit === 'Escape') await key('Escape','Escape',27);
     else await click(466,300);
     await verifyScreen(label+' '+exit,main,true);

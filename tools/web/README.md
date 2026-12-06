@@ -222,6 +222,9 @@ zPAM and server-provided map archives.
 
 With an isolated Chrome profile listening on a loopback DevTools port, run the following against each provisioned site. Pass `--edition cod2x` for the CoD2x build. The check clicks the retail menu, visits the settings screens, and compares captured game frames when returning to the main menu. Browser exceptions and blank screens fail the run.
 
+Use `--check-bindings` with a fresh player profile to exercise Reload Weapon in the Shoot menu. The check assigns a second key, cancels an edit, replaces the full pair, clears the binding and restores R. It reads the saved profile after each edit.
+
+
 ```sh
 node tools/web/check_menu_navigation.mjs --port 9222 --site http://127.0.0.1:18747/
 ```

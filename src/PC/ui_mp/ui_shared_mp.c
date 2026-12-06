@@ -782,7 +782,7 @@ void Controls_SetConfig(qboolean restart)
                 Key_SetBinding(key2, g_bindings[i].command);
         }
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     Cbuf_ExecuteText(2, "in_restart\n");
 #else
     Cbuf_ExecuteText(2, "bindingsave\n");
@@ -4544,7 +4544,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (bindIdx >= 0) {
         bind_t *binding = &g_bindings[bindIdx];
         if (key == -1) {
