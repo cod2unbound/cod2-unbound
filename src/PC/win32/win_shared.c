@@ -65,12 +65,12 @@ void Sys_WaitUntilMilliseconds(unsigned int target)
 }
 #endif
 
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include <math.h>
 #endif
 void Sys_SnapVector(float *v)
 {
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
     /* Windows 0x467f80 (fistp) and Linux (rint) round to nearest; Mac 0xaed28 truncates.
      * Follow Windows so movement and prediction match what most players run. */
     v[0] = (float)rint(v[0]);
