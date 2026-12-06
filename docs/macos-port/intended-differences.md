@@ -791,7 +791,7 @@ the known upstream build failures.
     {
       "label": "Browser JPEG capture and texture decoding",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "255e7b796400488844bb97cd427b68923d997ab0",
+      "reviewed": "1f9a535c70fc47266c8dd60c6a83bf6977add789",
       "dependencies": [
         "src/win32/win_jpeg.h",
         "src/PC/jpeg-6/jpeglib.h",
