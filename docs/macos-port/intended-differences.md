@@ -540,7 +540,7 @@ the known upstream build failures.
     {
       "label": "Browser world vertex colors",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
+      "reviewed": "a4abba81028d38f48bafa8a017ce24743757ee65",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/headers/common_types.h"
@@ -550,7 +550,7 @@ the known upstream build failures.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
+      "reviewed": "a4abba81028d38f48bafa8a017ce24743757ee65",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
