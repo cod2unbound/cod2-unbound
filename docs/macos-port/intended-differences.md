@@ -487,7 +487,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "a4536047b85fe2e24f496d0339e047e864c5fd88",
+      "reviewed": "271640f5e94124c69c9ddcc5c2fb19f55839795b",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -514,7 +514,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "a4536047b85fe2e24f496d0339e047e864c5fd88",
+      "reviewed": "271640f5e94124c69c9ddcc5c2fb19f55839795b",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
