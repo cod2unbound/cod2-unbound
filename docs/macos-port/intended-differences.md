@@ -438,7 +438,7 @@ the known upstream build failures.
     {
       "label": "Browser menu field declarations",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "581fb6167bab893cd582578d7437ad9583bb71f3",
+      "reviewed": "8b8939c470558ef98abc0d0103fa4fc679bda302",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/ui_mp/ui_shared_mp.c"
