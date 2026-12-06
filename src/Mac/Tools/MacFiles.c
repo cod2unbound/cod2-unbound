@@ -10,7 +10,7 @@ typedef struct {
 #include "imports.h"
 #endif
 #include <unistd.h>
-#if defined(__linux__) && defined(COD2_X64)
+#if (defined(__linux__) && defined(COD2_X64)) || defined(__EMSCRIPTEN__)
 #include <ftw.h>
 #include <stdio.h>
 #include <sys/stat.h>
@@ -19,7 +19,7 @@ typedef struct {
 void MacFiles_CleanPath(const char *inPath, char *outPath, int inForHFS);
 #if defined(__APPLE__) && defined(COD2_X64)
 static void RemoveDirectoryContents(const FSRef *directory, MacRemoveDirectoryInfo *info);
-#elif !(defined(__linux__) && defined(COD2_X64)) && !COD2_WINDOWS_NATIVE
+#elif !(defined(__linux__) && defined(COD2_X64)) && !COD2_WINDOWS_NATIVE && !defined(__EMSCRIPTEN__)
 static void RemoveDirectoryContents(void);
 #endif
 OSStatus MacFiles_RemoveDirectoryA(const char *inPath);
@@ -86,7 +86,7 @@ static void RemoveDirectoryContents(const FSRef *directory, MacRemoveDirectoryIn
         info->status = noErr;
     FSCloseIterator(iterator);
 }
-#elif defined(__linux__) && defined(COD2_X64)
+#elif (defined(__linux__) && defined(COD2_X64)) || defined(__EMSCRIPTEN__)
 static int RemoveDirectoryEntry(const char *path, const struct stat *status, int type, struct FTW *walk)
 {
     (void)status;
@@ -144,15 +144,19 @@ OSStatus MacFiles_RemoveDirectoryA(const char *inPath)
         FSDeleteObject(&directory);
     /* Mac 0x8b68-0x8b7a returns the saved initial success even if deletion fails. */
     return status;
-#elif defined(__linux__) && defined(COD2_X64)
+#elif (defined(__linux__) && defined(COD2_X64)) || defined(__EMSCRIPTEN__)
     struct stat status;
     if (stat(inPath, &status) != 0)
         return -43; /* fnfErr, as FSPathMakeRef reports. */
     if (!S_ISDIR(status.st_mode))
         return -50; /* paramErr */
+#ifdef __EMSCRIPTEN__
+    return nftw(inPath, RemoveDirectoryEntry, 16, FTW_DEPTH | FTW_PHYS);
+#else
     /* Like the Mac path, the result reports only that the directory was found. */
     nftw(inPath, RemoveDirectoryEntry, 16, FTW_DEPTH | FTW_PHYS);
     return 0;
+#endif
 #elif COD2_WINDOWS_NATIVE
     struct stat status;
     if (stat(inPath, &status) != 0)
