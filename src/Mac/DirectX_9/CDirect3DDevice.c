@@ -3749,7 +3749,13 @@ static void CDirect3DDevice_ApplyDepthBias(void)
     if (g_depthBias != 0.0f || g_slopeScaleDepthBias != 0.0f) {
         glEnable(0x8037 );
 
+#if defined(__EMSCRIPTEN__)
+        /* Direct3D clip depth occupies half the WebGL window depth range. */
+        ((void (*)(float, float))glPolygonOffset)(g_slopeScaleDepthBias * g_scale1,
+                                                  g_depthBias * g_scale2 * 0.5f);
+#else
         ((void (*)(float, float))glPolygonOffset)(g_slopeScaleDepthBias, g_depthBias * 16777216.0f);
+#endif
     } else {
         glDisable(0x8037 );
     }
