@@ -258,6 +258,8 @@ Weapon changes use the native selection and completion rules, including the mant
 
 ## Browser server brush and entity collision
 
+Both browser editions use the native map brush partitions, capsule contact calculations and sight hit identifiers. Across all 15 retail multiplayer maps, each edition matched its native build on 1.8 million complete collision results. The comparison covered point and capsule sweeps, point and capsule sight, point contents and stationary contacts. In a Farmhouse listen match the player stayed on the rotating brush at all 18 sampled positions and settled at the native height after leaving it. The sector tests also checked the child split axis and propagation of positive and negative entity sight identifiers.
+
 On Farmhouse the deathmatch upper floor is inline brush model 13. Browser physics and bullet traces originally missed it and hit the basement at Z −127.875. Both browser editions now register the inline model in the entity state, retain dynamic boxes in the collision sectors and use one-based sector links. Their bounds checks use opposite signs for the two planes of each axis. Both hit the same floor as the Mac at Z 262.125. The collision checks cover 2,007 box traces per edition and sector insertion, query and unlink for player zero and the highest entity index.
 
 ## Browser multiplayer use selection
@@ -368,16 +370,21 @@ the known upstream build failures.
     {
       "label": "Browser server brush and entity collision",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "82a7df19fae64c37ab0f71dffdf3c54bede4d0cb",
+      "reviewed": "992d97144883c6c42db36147fe242dab7d3ce166",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/qcommon/cm_trace.c",
+        "src/PC/qcommon/cm_mesh.c",
+        "src/PC/qcommon/cm_test.c",
         "src/PC/server_mp/sv_world_mp.c",
         "src/PC/server_mp/sv_game_mp.c"
       ],
       "sources": [
         "src/PC/game_mp/g_spawn_mp.c",
         "src/PC/qcommon/cm_load_obj.c",
+        "src/PC/qcommon/cm_mesh.c",
+        "src/PC/qcommon/cm_test.c",
+        "src/PC/qcommon/cm_trace.c",
         "src/PC/qcommon/cm_tracebox.c",
         "src/PC/qcommon/cm_world.c"
       ]
@@ -385,7 +392,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer use selection",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "41c0fd5d92ca0c9a767e3b18e58edc532aa03da8",
+      "reviewed": "992d97144883c6c42db36147fe242dab7d3ce166",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/game_mp/g_utils_mp.c",
