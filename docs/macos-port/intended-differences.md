@@ -314,6 +314,10 @@ The browser renderer uses the linked jpeg-6 library's types for encoding and dec
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates. Temporary player and solid box models retain their entity contents across both capsule argument values. Tests exercise matching and excluded masks. In live games both editions stopped against another player and moved forward after the path cleared. Issue 779 tracks a one-unit difference in the displayed contact position.
 
+## Browser player profile storage
+
+The browser builds and removes player profiles under the writable game home. The profile code uses the engine's declared dvar argument types. On a confirmed deletion the browser walks the selected directory depth first and reports filesystem errors to the menu. Both retail browser editions created two profiles, saved different graphics and control settings, and restored them after switching. Cancel preserved the inactive profile. Confirming deletion removed its nested files, and deleting the active profile left the other profile available after restart. Both installed Mac editions produced the same directory contents after restarting.
+
 ## Browser menu field declarations
 
 The browser uses the Mac parser's edit-field initialization order. The real Deathmatch settings menu declares the score-limit dvar before the numeric field type. Both browser editions accepted the first four digits of a five-digit entry. A test menu declared a 20–220 slider range before its type, and both editions preserved the endpoints during mouse input. The stock retail Record Level slider declares its type first.
@@ -339,6 +343,19 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser player profile storage",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "ab11908d3da17e148d9560de5ef74fc3062b63ba",
+      "dependencies": [
+        "src/web/dvar_register.h",
+        "src/Mac/Main/mac_common.c"
+      ],
+      "sources": [
+        "src/Mac/Tools/MacFiles.c",
+        "src/PC/qcommon/com_playerprofile.c"
+      ]
+    },
     {
       "label": "Browser executable and library random seed initialization",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
