@@ -244,6 +244,10 @@ The browser reads the native unsigned grid keys and uses the preceding grid poin
 
 The grenade name, icon and count use the alpha returned by the HUD fade function. The earlier Wasm draws initialized only the RGB components. In an 800×600 CoD2x Farmhouse replay, the grenade HUD crop's mean absolute RGB error against the Mac capture fell from 4.233 to 0.799 on a 0–255 scale. Both editions completed the replay in Chrome. The offhand dvar declaration retains the reviewed unsigned-short flags parameter.
 
+## Browser console toggle and menu keyboard input
+
+The browser reads the physical Shift key when handling backtick. Shift with an open console toggles expanded output and keeps the prompt active. Stock and CoD2x each passed all eight combinations of Shift, a backtick binding and an open or closed console. In both renderer modes the retail output window and its scrollbar appeared and disappeared on successive Shift–backtick presses. The release compiler also selects the retail keyboard handler for menu input in both editions.
+
 ## Browser console viewport height
 
 The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1. The browser follows the retail single-precision operation order for screen placement, including the reciprocal multiply used by Windows 1.3 to scale the height. All ten placement values matched the Mac across 384 viewport and alignment cases. At 800×600 the timer matched all 211 bright pixels in both editions and renderers.
@@ -829,6 +833,17 @@ the known upstream build failures.
         "src/PC/bgame/bg_pmove.c",
         "src/PC/bgame/bg_weapons.c"
       ]
+    },
+    {
+      "label": "Browser console toggle and menu keyboard input",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "271640f5e94124c69c9ddcc5c2fb19f55839795b",
+      "dependencies": [
+        "src/unix/linux_input.c",
+        "src/PC/client_mp/cl_console_mp.c",
+        "src/web/shell.html"
+      ],
+      "sources": ["src/PC/client_mp/cl_keys_mp.c"]
     },
     {
       "label": "Browser console viewport height",
