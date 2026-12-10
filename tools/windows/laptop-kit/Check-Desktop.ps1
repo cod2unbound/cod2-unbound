@@ -184,11 +184,17 @@ function Save-KitForegroundTimeout([string]$Reason, [uint32]$LauncherId = 0) {
 
 function Focus-KitWindow([IntPtr]$Window) {
     $offlineArmRehearsal = Test-KitOfflineArmRehearsal
+    $owner = [KitDesktop]::WindowPid($Window)
+    $target = Get-Process -Id $owner -ErrorAction SilentlyContinue
+    $ownedCaption = $target -and $target.Path -and
+        ($Kit, $InstallRoot, $KitProfile | Where-Object {
+            $_ -and $target.Path.StartsWith("$($_.TrimEnd('\'))\", [StringComparison]::OrdinalIgnoreCase)
+        }) -and (Split-Path $target.Path -Leaf) -in 'cod2_win32.exe','CoD2Unbound.Windows.exe'
     Wait-KitCondition {
         [KitDesktop]::TryFocus($Window) -or
-            ($offlineArmRehearsal -and [KitDesktop]::TryFocusGameFromShellDesktop($Window))
+            ($offlineArmRehearsal -and [KitDesktop]::TryFocusGameFromShellDesktop($Window)) -or
+            ($ownedCaption -and [KitDesktop]::TryFocusCaptionFromShell($Window, $owner))
     } 8 'the test window to take focus' -OnTimeout {
-        $owner = [KitDesktop]::WindowPid($Window)
         $launchers = Get-Process -Name 'CoD2Unbound.Windows' -ErrorAction SilentlyContinue
         $launcherId = if ($owner -in $launchers.Id) { $owner } else { 0 }
         Save-KitForegroundTimeout 'Test window focus' $launcherId
