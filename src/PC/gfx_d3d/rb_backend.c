@@ -4650,7 +4650,7 @@ static void RB_BlendSavedScreenCmd(GfxRenderCommandExecState *execState)
 #endif
     }
 
-#if COD2_MAC_D3D9
+#if COD2_MAC_D3D9 || COD2_WIN32_D3D9
     /* The OpenGL path's copy of the screen is stored bottom row first, which is what the
      * flipped coordinates below undo. The Direct3D copy (StretchRect, RB_SaveScreenCmd)
      * keeps the top row first, and drawn flipped the saved screen hung upside down over
