@@ -1,6 +1,7 @@
 #include "Mac/Metal/shim_dispatch.h"
 #include "common_types.h"
 #include "imports.h"
+#include "cod2_host.h"
 #include <stdlib.h>
 #include <string.h>
 typedef void (*fnptr_t)(void);
@@ -334,12 +335,8 @@ void CDirect3DVertexBuffer_CDirect3DVertexBuffer(const CDirect3DVertexBuffer *_t
             vb->staticCache = cache;
         }
     }
-#elif defined(__EMSCRIPTEN__)
-    /* R_LockSkinnedCache requires a 16-byte-aligned base for each frame. */
-    void *data = NULL;
-    if (posix_memalign(&data, 16, Length) == 0 && data)
-        memset(data, 0, Length);
-    vb->data = data;
+#elif COD2_HOSTED
+    vb->data = Host_AlignedZeroAlloc(Length);
 #else
     vb->data = (byte *)calloc(1, Length);
 #endif

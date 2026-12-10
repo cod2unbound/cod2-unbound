@@ -31,6 +31,16 @@
 #define COD2_RECONCILED 0
 #endif
 
+/* COD2_HOSTED: the engine runs inside a host's event loop and APIs: the
+ * browser build. Files outside the host layer's own folder (src/web) test it
+ * only at seams, where a whole function or one call is handed to the host
+ * layer; cod2_host.h declares those functions. */
+#if __EMSCRIPTEN__
+#define COD2_HOSTED 1
+#else
+#define COD2_HOSTED 0
+#endif
+
 /* Menu and input behaviour shared by the reconciled engine and wasm32.
  * Layout, pointer conversion and platform APIs keep their own guards. */
 #define COD2_RECONCILED_UI COD2_RECONCILED

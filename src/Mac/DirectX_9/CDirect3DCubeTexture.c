@@ -4,9 +4,6 @@
 #endif
 #include "common_types.h"
 #include "imports.h"
-#if defined(__EMSCRIPTEN__) && !defined(GL_TEXTURE_MAX_LEVEL)
-#define GL_TEXTURE_MAX_LEVEL 0x813D
-#endif
 #include <stdlib.h>
 #include <string.h>
 typedef void (*fnptr_t)(void);

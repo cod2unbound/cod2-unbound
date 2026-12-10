@@ -1,9 +1,6 @@
 #include "Mac/Metal/shim_dispatch.h"
 #include "common_types.h"
 #include "imports.h"
-#if defined(__EMSCRIPTEN__) && !defined(GL_TEXTURE_MAX_LEVEL)
-#define GL_TEXTURE_MAX_LEVEL 0x813D
-#endif
 #include <stdlib.h>
 #include <string.h>
 typedef void (*fnptr_t)(void);
@@ -422,8 +419,8 @@ void ZN16CDirect3DTextureD1Ev(void *_this)
     }
 
     if (tex->texIDStorage) {
-#ifdef __EMSCRIPTEN__
-        webgl2_forget_material_texture(tex->texIDStorage);
+#if COD2_HOSTED
+        Host_ForgetTexture(tex->texIDStorage);
 #endif
         glDeleteTextures(1, &tex->texIDStorage);
         tex->texIDStorage = 0;

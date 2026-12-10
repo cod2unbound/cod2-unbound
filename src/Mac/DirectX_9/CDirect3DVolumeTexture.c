@@ -316,8 +316,8 @@ void CDirect3DVolume_CreateOpenGLSurfaceObject(const void *_this)
         {
             FRAME_ACTIVITY_BEGIN(activityStart);
 #endif
-#ifdef __EMSCRIPTEN__
-        webgl2_upload_surface(GL_TEXTURE_3D, vol->level, vol->glInternalFormat, w, h, d,
+#if COD2_HOSTED
+        Host_UploadTexture(GL_TEXTURE_3D, vol->level, vol->glInternalFormat, w, h, d,
                               vol->glFormat, vol->glType, vol->volumeMemory, 1);
 #else
         glTexImage3D(GL_TEXTURE_3D, vol->level,
@@ -380,8 +380,8 @@ void CDirect3DVolume_UpdateOpenGLSurfaceObject(const void *_this, int bRecreate)
         glCompressedTexSubImage3D(GL_TEXTURE_3D, vol->level, 0, 0, 0,
                                   w, h, d, vol->glInternalFormat, dataSize, vol->volumeMemory);
     } else {
-#ifdef __EMSCRIPTEN__
-        webgl2_upload_surface(GL_TEXTURE_3D, vol->level, vol->glInternalFormat, w, h, d,
+#if COD2_HOSTED
+        Host_UploadTexture(GL_TEXTURE_3D, vol->level, vol->glInternalFormat, w, h, d,
                               vol->glFormat, vol->glType, vol->volumeMemory, 0);
 #else
         glTexSubImage3D(GL_TEXTURE_3D, vol->level, 0, 0, 0,
@@ -972,9 +972,7 @@ void CDirect3DVolumeTexture_CDirect3DVolumeTexture(const CDirect3DVolumeTexture 
     glGetIntegerv(GL_TEXTURE_BINDING_3D, &prevTex);
     glBindTexture(GL_TEXTURE_3D, tex->texIDStorage);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-#if defined(__EMSCRIPTEN__)
-    glTexParameteri(GL_TEXTURE_3D, 0x813d /* GL_TEXTURE_MAX_LEVEL */, tex->levelCount - 1);
-#elif COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, tex->levelCount - 1);
 #endif
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

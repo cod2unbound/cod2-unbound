@@ -566,8 +566,8 @@ void CDirect3DSurface_CreateOpenGLSurfaceObject(const CDirect3DSurface *_this)
         {
             FRAME_ACTIVITY_BEGIN(activityStart);
 #endif
-#ifdef __EMSCRIPTEN__
-        webgl2_upload_surface(target, surface->level, surface->openGLInternalFormat, w, h, 1,
+#if COD2_HOSTED
+        Host_UploadTexture(target, surface->level, surface->openGLInternalFormat, w, h, 1,
                          surface->openGLFormat, surface->openGLElementType, surface->surfaceMemory, 1);
 #else
         glTexImage2D(target, surface->level,
@@ -638,8 +638,8 @@ void CDirect3DSurface_UpdateOpenGLSurfaceObject(const CDirect3DSurface *_this, i
         glCompressedTexSubImage2D(target, surface->level, 0, 0,
                                   w, h, surface->openGLInternalFormat, dataSize, surface->surfaceMemory);
     } else {
-#ifdef __EMSCRIPTEN__
-        webgl2_upload_surface(target, surface->level, 0, w, h, 1,
+#if COD2_HOSTED
+        Host_UploadTexture(target, surface->level, 0, w, h, 1,
                          surface->openGLFormat, surface->openGLElementType, surface->surfaceMemory, 0);
 #else
         glTexSubImage2D(target, surface->level, 0, 0,

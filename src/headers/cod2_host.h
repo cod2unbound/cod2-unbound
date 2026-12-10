@@ -1,0 +1,30 @@
+#ifndef COD2_HOST_H
+#define COD2_HOST_H
+
+/* The host layer of a COD2_HOSTED build (see cod2_platform.h). The browser
+ * build defines these in src/web; no other build declares or calls them.
+ * Engine files call them only inside COD2_HOSTED seams. */
+#if COD2_HOSTED
+#include <stddef.h>
+
+/* MessageBoxA's Yes/No question: 6 for Yes, 7 for No. */
+int Host_AskYesNo(const char *text);
+/* Physical memory as the host reports it, in MB. */
+unsigned int Host_MemorySizeInMB(void);
+/* A zeroed block aligned for the engine's SIMD-sized vertex copies. */
+void *Host_AlignedZeroAlloc(size_t size);
+/* The Direct3D 9 device's texture uploads and deletions. The browser maps
+ * these names onto its WebGL2 layer in src/web/webgl2_compat.h:
+ *   Host_UploadTexture(target, level, internalFormat, width, height, depth,
+ *                      format, type, pixels, allocate)
+ *   Host_ForgetTexture(name)   before a texture name is deleted */
+
+/* The frame loop (src/web/host_main_loop.c): Sys_Error's text for the page,
+ * the loop WinMain hands over to, and the two halves of Sys_Quit. */
+void Host_StartupError(const char *text);
+void Host_RunMainLoop(void);
+void Host_StopFrames(void);
+void Host_Quit(int exitCode);
+#endif
+
+#endif

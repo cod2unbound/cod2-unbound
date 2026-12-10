@@ -1,0 +1,171 @@
+/* The browser's frame loop. WinMain (src/Mac/Main/mac_main.c) hands over to
+ * Host_RunMainLoop instead of running its own loop; the page's clock calls
+ * Sys_WebFrame while the tab is hidden. */
+#include "common_types.h"
+#include "imports.h"
+#include "cod2_host.h"
+#include <SDL2/SDL.h>
+#include <emscripten/emscripten.h>
+#include <emscripten/threading.h>
+#include <emscripten/html5.h>
+#include <stdatomic.h>
+#include <stdbool.h>
+#ifdef __EMSCRIPTEN_PTHREADS__
+#include <emscripten/proxying.h>
+#endif
+#include "web/frame_clock.h"
+
+extern void Com_Frame(void);
+extern void Sys_Error(const char *error, ...);
+
+void Web_PlayerKeyMenu(int open)
+{
+    MAIN_THREAD_EM_ASM({ Module['playerKeyMenu'](!!$0); }, open);
+}
+
+static atomic_int webFramesRunning;
+static double webAnimationTime = -1.0;
+
+static atomic_int webPageHidden;
+static int webTimerInterval = -1;
+static WebRefreshClock webRefresh;
+
+
+EMSCRIPTEN_KEEPALIVE void Sys_WebSetPageHidden(int hidden)
+{
+    atomic_store(&webPageHidden, hidden);
+}
+
+double Sys_WebFrameTime(int frameCap)
+{
+    extern const dvar_t *r_swapInterval;
+    int interval = -1;
+    /* Keep capped frames on the display clock when it can meet the requested
+     * rate. Timers introduce visible jitter at e.g. 30 FPS on a 60 Hz screen. */
+    int exceedsRefresh = Web_ExceedsRefresh(&webRefresh, frameCap);
+    if (exceedsRefresh && r_swapInterval && !r_swapInterval->current.enabled &&
+        !atomic_load(&webPageHidden)) {
+        interval = frameCap > 0 ? 1000 / frameCap : 1;
+        if (interval < 1) interval = 1;
+    }
+    if (interval != webTimerInterval) {
+        int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
+                                  : emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval);
+        if (!result) webTimerInterval = interval;
+    }
+    /* A timer-driven frame can fall between display refreshes. */
+    return webTimerInterval < 0 && webAnimationTime >= 0.0 ? webAnimationTime : EM_ASM_DOUBLE({
+        return performance.now();
+    });
+}
+
+#ifdef __EMSCRIPTEN_PTHREADS__
+static em_proxying_queue *webFrameQueue;
+static pthread_t webFrameThread;
+static atomic_int webExtraFramePending;
+#endif
+
+static void WebGameFrame(void)
+{
+    Com_Frame();
+    webAnimationTime = -1.0;
+    extern const clientConnection_t *clc;
+    extern const dvar_t *com_sv_running;
+    static int wasHosting;
+    int hosting = com_sv_running && com_sv_running->current.enabled;
+    if (hosting != wasHosting) {
+        wasHosting = hosting;
+        MAIN_THREAD_EM_ASM({ Module['localServerState']?.(!!$0); }, hosting);
+    }
+    static int lastState = -1;
+    int state = clc ? (int)clc->state : CA_DISCONNECTED;
+    if (lastState != state) {
+        lastState = state;
+        MAIN_THREAD_EM_ASM({ Module['clientState']?.($0); }, state);
+    }
+}
+
+static bool WebSampleDisplayTime(double timestamp, void *unused)
+{
+    (void)unused;
+    if (!atomic_load(&webFramesRunning)) return false;
+    Web_SampleRefresh(&webRefresh, timestamp);
+    webAnimationTime = timestamp;
+    return true;
+}
+
+static void WebExtraFrame(void *unused)
+{
+    (void)unused;
+    if (atomic_load(&webFramesRunning)) {
+        double displayTime = webAnimationTime;
+        webAnimationTime = -1.0;
+        WebGameFrame();
+        webAnimationTime = displayTime;
+    }
+#ifdef __EMSCRIPTEN_PTHREADS__
+    atomic_store(&webExtraFramePending, 0);
+#endif
+    MAIN_THREAD_EM_ASM({ Module['backgroundFrameComplete']?.(); });
+}
+
+/* Called by the page clock. The engine and GL context belong to the same
+ * thread that runs the normal animation frames. */
+EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
+{
+    if (!atomic_load(&webFramesRunning))
+        return;
+#ifdef __EMSCRIPTEN_PTHREADS__
+    if (webFrameQueue) {
+        if (!atomic_exchange(&webExtraFramePending, 1) &&
+            !emscripten_proxy_async(webFrameQueue, webFrameThread, WebExtraFrame, NULL)) {
+            atomic_store(&webExtraFramePending, 0);
+            EM_ASM({ Module['backgroundFrameComplete']?.(); });
+        }
+        return;
+    }
+#endif
+    WebExtraFrame(NULL);
+}
+
+void Host_StartupError(const char *text)
+{
+    MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, text);
+}
+
+void Host_RunMainLoop(void)
+{
+    if (emscripten_is_main_browser_thread()) {
+        EM_ASM({ Module['enableBackgroundHost']?.(); });
+    }
+#ifdef __EMSCRIPTEN_PTHREADS__
+    if (!emscripten_is_main_runtime_thread()) {
+        webFrameThread = pthread_self();
+        webFrameQueue = em_proxying_queue_create();
+        if (!webFrameQueue)
+            Sys_Error("Could not initialize the browser frame clock");
+    }
+#endif
+    atomic_store(&webFramesRunning, 1);
+    /* Emscripten's main loop runs its GL housekeeping but does not pass
+     * the animation timestamp to WebGameFrame. Sample that same refresh first. */
+    if (EM_ASM_INT({ return typeof requestAnimationFrame === 'function'; }))
+        emscripten_request_animation_frame_loop(WebSampleDisplayTime, NULL);
+    else
+        webRefresh.interval = -1.0;
+    emscripten_set_main_loop(WebGameFrame, 0, 1);
+}
+
+void Host_StopFrames(void)
+{
+    atomic_store(&webFramesRunning, 0);
+}
+
+void Host_Quit(int exitCode)
+{
+    emscripten_cancel_main_loop();
+    /* Remove SDL's page listeners while the worker they target is alive. */
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
+    if (!exitCode)
+        MAIN_THREAD_EM_ASM({ Module['gameQuit'](); });
+}
