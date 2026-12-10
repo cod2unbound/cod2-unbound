@@ -125,7 +125,7 @@ struct Dispatch: Codable, Equatable, Sendable {
     /// A place in the app that a news entry opens instead of a link (NewsFeed.places).
     var open: String? = nil
     static let bundled = [
-        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.4.7", summary: "Join used to open the game and leave it at the menu. In 0.4.7, Join and server links connect in Original 1.3. If you choose approximate shaders, the game window now says so in its title.",
+        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.4.7", summary: "Join now connects in Original 1.3, even with the game open. Open server links with the game closed. Approximate shaders are marked in the window title.",
                  link: "https://github.com/cod2unbound/cod2-unbound/releases"),
         Dispatch(stamp: "AHEAD", title: "What’s next", summary: "CoD2 Unbound for Windows comes next, then Linux. These are plans, not promises.",
                  link: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"),
