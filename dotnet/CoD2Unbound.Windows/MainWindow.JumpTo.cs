@@ -383,12 +383,7 @@ public sealed partial class MainWindow
                 break;
             case VirtualKey.Enter:
                 args.Handled = true;
-                if (KeyDown(VirtualKey.Control))
-                {
-                    CloseJumpTo(restoreFocus: true);
-                    await RunShellCommandAsync(KeyDown(VirtualKey.Shift) ? ShellCommand.RejoinLastServer : ShellCommand.Launch);
-                }
-                else if (jumpResults.ElementAtOrDefault(JumpIndexOf(JumpList.SelectedItem)) is { } target)
+                if (!KeyDown(VirtualKey.Control) && jumpResults.ElementAtOrDefault(JumpIndexOf(JumpList.SelectedItem)) is { } target)
                     await OpenJumpTargetAsync(target);
                 break;
         }

@@ -19,22 +19,28 @@ public sealed partial class MainWindow
         Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         foreach (var shortcut in LauncherShortcuts.All.Where(item => HasShellAccelerator(item.Command)))
             AddShellAccelerators(Root, shortcut);
-        Root.GotFocus += OnHomeButtonFocused;
+        Root.PreviewKeyDown += OnLaunchShortcutKeyDown;
+        JumpPanel.PreviewKeyDown += OnLaunchShortcutKeyDown;
     }
 
-    private void OnHomeButtonFocused(object sender, RoutedEventArgs args)
+    private async void OnLaunchShortcutKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (ContentFrame.Content is not HomePage || args.OriginalSource is not Button button)
+        // Give the shell first refusal before the focused control uses Enter.
+        if (args.Key != VirtualKey.Enter || !KeyDown(VirtualKey.Control) || KeyDown(VirtualKey.Menu))
             return;
 
-        // A dismissed sheet restores focus to its opener. WinUI checks accelerators
-        // on the focused button before the button can consume Enter as a click.
-        button.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-        foreach (var shortcut in LauncherShortcuts.All.Where(item => item.Command is ShellCommand.Launch or ShellCommand.RejoinLastServer))
-            AddShellAccelerators(button, shortcut, scopeToOwner: true);
+        args.Handled = true;
+        if (args.KeyStatus.WasKeyDown)
+            return;
+
+        var command = KeyDown(VirtualKey.Shift) ? ShellCommand.RejoinLastServer : ShellCommand.Launch;
+        if (jumpOpen)
+            CloseJumpTo(restoreFocus: true);
+        if (!DeferHomeShortcut(command))
+            await RunShellCommandAsync(command);
     }
 
-    private void AddShellAccelerators(UIElement owner, LauncherShortcut shortcut, bool scopeToOwner = false)
+    private void AddShellAccelerators(UIElement owner, LauncherShortcut shortcut)
     {
         foreach (string chord in shortcut.Chords)
         {
@@ -51,12 +57,7 @@ public sealed partial class MainWindow
                 modifiers |= VirtualKeyModifiers.Control;
             if (chord.Contains("Shift+", StringComparison.Ordinal))
                 modifiers |= VirtualKeyModifiers.Shift;
-            if (scopeToOwner && owner.KeyboardAccelerators.Any(item => item.Key == key && item.Modifiers == modifiers))
-                continue;
-
             var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
-            if (scopeToOwner)
-                accelerator.ScopeOwner = owner;
             accelerator.Invoked += async (sender, args) =>
             {
                 if (shortcut.Command == ShellCommand.FullScreen)
@@ -65,7 +66,7 @@ public sealed partial class MainWindow
                     args.Handled = FocusPageSearch();
                 else if (ShortcutPage(shortcut.Command) is null && DeferHomeShortcut(shortcut.Command))
                     args.Handled = true;
-                else if (scopeToOwner || CanRunShellCommand(shortcut.Command))
+                else if (CanRunShellCommand(shortcut.Command))
                 {
                     args.Handled = true;
                     await RunShellCommandAsync(shortcut.Command);
@@ -116,7 +117,7 @@ public sealed partial class MainWindow
     }
 
     private static bool HasShellAccelerator(ShellCommand command) => command is
-        ShellCommand.Launch or ShellCommand.RejoinLastServer or ShellCommand.Home or ShellCommand.Servers or
+        ShellCommand.Home or ShellCommand.Servers or
         ShellCommand.Library or ShellCommand.Configs or ShellCommand.Settings or ShellCommand.Jump or ShellCommand.Find or
         ShellCommand.RefreshServers or ShellCommand.Connect or ShellCommand.Favorite or ShellCommand.CopyAddress or
         ShellCommand.FilterServers or ShellCommand.Import or ShellCommand.Paste or ShellCommand.NewLoadout or
