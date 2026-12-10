@@ -1726,7 +1726,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     extern void Cbuf_Init(void);
     extern qboolean UI_SetActiveMenu(int menu);
     extern void CL_ConsoleFixPosition(void);
-    extern qboolean QuitOnError(void);
+    extern Bool QuitOnError(void);
     extern void I_strncpyz(char *dest, const char *src, int destsize);
     extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int flag);
 
