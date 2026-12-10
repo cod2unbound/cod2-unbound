@@ -665,11 +665,6 @@ static void UI_BuildServerDisplayList(qboolean force)
         if ((ui_browserFriendlyfire)->current.integer >= 0 &&
             atoi(Info_ValueForKey(info_buf, "ff")) != (ui_browserFriendlyfire)->current.integer)
             goto reject;
-#if defined(COD2_X64)
-        if (ui_browserShowPunkBuster->current.integer >= 0 &&
-            atoi(Info_ValueForKey(info_buf, "punkbuster")) != ui_browserShowPunkBuster->current.integer)
-            goto reject;
-#endif
         if ((ui_browserKillcam)->current.integer >= 0 &&
             atoi(Info_ValueForKey(info_buf, "kc")) != (ui_browserKillcam)->current.integer)
             goto reject;
@@ -685,11 +680,7 @@ static void UI_BuildServerDisplayList(qboolean force)
         }
 
         if (ui_serverFilterType > 0) {
-#if defined(COD2_X64)
-            const char *filterBaseName = serverFilters[ui_serverFilterType].basedir;
-#else
             const char *filterBaseName = *(const char **)((byte *)serverFilters + ui_serverFilterType * 8 + 4);
-#endif
             if (I_stricmp(Info_ValueForKey(info_buf, "game"), filterBaseName) != 0)
                 goto reject;
         }
@@ -1010,15 +1001,8 @@ void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float
     CalcSplitScreenTextOffset(font, &y);
     CalcScreenPlacement(&x, &y, &xScale, &yScale, horzAlign, vertAlign);
 
-#if COD2_APPLE_SDK
-    /* Windows 1.3 rounds with fistp(x + 2^-30) in Direct3D's single-precision
-     * FPU mode (0x5322ee, 0x53238e): an exact half goes to the even pixel. */
-    x = __builtin_rintf(x);
-    y = __builtin_rintf(y);
-#else
     x = (float)(int)floorf(x + 0.5f);
     y = (float)(int)floorf(y + 0.5f);
-#endif
 
     CL_DrawTextPhysical(text, maxChars, font, x, y, xScale, yScale, color, style);
 }

@@ -15,7 +15,9 @@ and its lines move, unchanged, to src/web/seams/<file stem>/<NN>.inc, which
 only the browser build has on its include path. The fragment is compiled in
 the same place as before, so it keeps its access to the file's statics and
 locals. A short branch that names nothing of the browser's (three code lines
-or fewer) only has its condition renamed. A block testing a browser feature
+or fewer) only has its condition renamed. Inside a fragment, tests of the
+native builds' names (COD2_X64, __APPLE__, _WIN32 and the like), which the
+browser never defines, are decided and their dead branches dropped. A block testing a browser feature
 (`#ifdef __EMSCRIPTEN_PTHREADS__`) moves whole, its test included. `#ifndef __EMSCRIPTEN__` becomes
 `#if !COD2_HOSTED` and keeps its lines: those are the other builds' code.
 
@@ -37,6 +39,25 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/export"))
+import conditionals  # noqa: E402
+
+# Never defined in the browser build: a fragment's tests of them are decided.
+NATIVE_UNDEFINED = frozenset({"__APPLE__", "_WIN32", "_WIN64", "__linux__", "_MSC_VER", "COD2_X64",
+                              "COD2_MAC_D3D9", "COD2_WIN32_D3D9", "MAC_METAL_NATIVE"})
+
+
+# Defined as 0 in the browser build (cod2_platform.h, CMake): a value test is decided,
+# a presence test is not, so a fragment may only test their value.
+NATIVE_ZERO = frozenset({"COD2_APPLE_SDK", "COD2_WINDOWS_NATIVE"})
+PRESENCE = re.compile(r"(?:\bdefined\s*\(?\s*|#\s*ifn?def\s+)(" + "|".join(sorted(NATIVE_ZERO)) + r")\b")
+
+
+def native_free(text):
+    """A fragment only the browser compiles keeps none of the native builds' branches."""
+    if PRESENCE.search(text):
+        raise SystemExit(f"a browser fragment tests whether {PRESENCE.search(text).group(1)} is defined")
+    return conditionals.strip(text, NATIVE_UNDEFINED | NATIVE_ZERO)
 SEAMS = ROOT / "src/web/seams"
 FILES = [
     "src/Mac/DirectX_9/CDirect3DDevice.c",
@@ -147,8 +168,8 @@ def rewrite(relative, text, existing):
         lines[start:end] = replacement
         if fragment:
             name, body = fragment
-            fragments.append((name, f"/* Included by {relative} in the browser build (COD2_HOSTED). */\n"
-                              + "\n".join(body) + "\n"))
+            fragments.append((name, native_free(f"/* Included by {relative} in the browser build (COD2_HOSTED). */\n"
+                                                + "\n".join(body) + "\n")))
     return "\n".join(lines), fragments
 
 
@@ -165,6 +186,13 @@ def main():
                  and re.search(r"__EMSCRIPTEN__", (ROOT / p).read_text(encoding="latin1"))]
         args.files = list(args.files) + sorted(extra)
     changed = False
+    for fragment in sorted(SEAMS.glob("*/*.inc")):
+        text = fragment.read_text(encoding="latin1")
+        if native_free(text) != text:
+            changed = True
+            print(f"{fragment.relative_to(ROOT)}: native branches removed")
+            if not args.check:
+                fragment.write_text(native_free(text), encoding="latin1")
     for relative in args.files:
         path = ROOT / relative
         text = path.read_text(encoding="latin1")
