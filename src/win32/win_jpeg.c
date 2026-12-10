@@ -184,12 +184,21 @@ int WinJpeg_Decode(const unsigned char *data, size_t size, int maxDimension, voi
     while (cinfo.output_scanline < cinfo.output_height) {
         JSAMPROW line = row;
         jpeg_read_scanlines(&cinfo, &line, 1);
-        /* Widen RGB to RGBA in place, from the right. */
+        /* Widen from the right so the output can share the input row. */
         for (long long x = w - 1; x >= 0; --x) {
+#if COD2_WIN32_D3D9
+            /* D3DFMT_A8R8G8B8 stores blue first. Save it before it can be overwritten. */
+            unsigned char blue = row[x * 3 + 2];
+            row[x * 4 + 3] = 0xff;
+            row[x * 4 + 2] = row[x * 3];
+            row[x * 4 + 1] = row[x * 3 + 1];
+            row[x * 4] = blue;
+#else
             row[x * 4 + 3] = 0xff;
             row[x * 4 + 2] = row[x * 3 + 2];
             row[x * 4 + 1] = row[x * 3 + 1];
             row[x * 4 + 0] = row[x * 3 + 0];
+#endif
         }
         row += w * 4;
     }
