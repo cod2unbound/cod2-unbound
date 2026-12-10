@@ -6,6 +6,10 @@
 #include <stdio.h>
 #if !defined(COD2_ENGINE_ONLY)
 #include "cod2x_native_setup.h"
+#include "macos_shader_choice.h"
+#include <libproc.h>
+#include <stdlib.h>
+#include <unistd.h>
 #endif
 
 extern void Cbuf_AddText(const char *text);
@@ -29,7 +33,11 @@ static char pendingURL[512];
 static Cod2xURLHandler *urlHandler;
 #endif
 
+#if !defined(COD2_ENGINE_ONLY)
+static int Cod2xNativeApp_BundleArguments(char *buffer, int capacity)
+#else
 int Cod2xNativeApp_Arguments(char *buffer, int capacity)
+#endif
 {
     id arguments = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CoD2LaunchArguments"];
     if (![arguments isKindOfClass:NSString.class])
@@ -43,6 +51,58 @@ int Cod2xNativeApp_Arguments(char *buffer, int capacity)
     int length = snprintf(buffer, capacity, "%s", [arguments UTF8String]);
     return length >= 0 && length < capacity ? length : -1;
 }
+#if !defined(COD2_ENGINE_ONLY)
+
+#if !COD2_MAC_D3D9
+/* The launcher of the app this game belongs to started it: the game is
+ * <app>/Contents/Helpers/CoD2 Game.app and its parent process is
+ * <app>/Contents/MacOS/CoD2Launcher. The launcher names a shader cache for
+ * every start except in its approximate mode, so that mode needs no other
+ * sign. A tool that starts the game directly is never this. */
+static BOOL Cod2xNativeApp_StartedByLauncher(void)
+{
+    char parent[PROC_PIDPATHINFO_MAXSIZE];
+    pid_t parentID = getppid();
+    if (parentID <= 1 || proc_pidpath(parentID, parent, sizeof(parent)) <= 0)
+        return NO;
+    NSString *game = NSBundle.mainBundle.bundlePath.stringByResolvingSymlinksInPath;
+    NSString *helpers = game.stringByDeletingLastPathComponent;
+    if (![game.lastPathComponent isEqualToString:@"CoD2 Game.app"] || ![helpers.lastPathComponent isEqualToString:@"Helpers"])
+        return NO;
+    NSString *launcher = [helpers.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"MacOS/CoD2Launcher"];
+    return [[NSString stringWithUTF8String:parent].stringByResolvingSymlinksInPath
+        isEqualToString:launcher.stringByResolvingSymlinksInPath];
+}
+
+/* "+set dedicated 1" (or 2) on the command line: a server with no window, which draws nothing. */
+static BOOL Cod2xNativeApp_Dedicated(void)
+{
+    NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
+    NSCharacterSet *quotes = [NSCharacterSet characterSetWithCharactersInString:@"\""];
+    for (NSUInteger i = 1; i + 2 < arguments.count; ++i)
+        if ([arguments[i] caseInsensitiveCompare:@"+set"] == NSOrderedSame &&
+            [arguments[i + 1] caseInsensitiveCompare:@"dedicated"] == NSOrderedSame &&
+            [[arguments[i + 2] stringByTrimmingCharactersInSet:quotes] intValue] != 0)
+            return YES;
+    return NO;
+}
+#endif
+
+int Cod2xNativeApp_Arguments(char *buffer, int capacity)
+{
+    int length = Cod2xNativeApp_BundleArguments(buffer, capacity);
+#if !COD2_MAC_D3D9
+    /* After the app's setup, which names the cache or records the player's choice.
+     * The Metal engines compile the game's own HLSL and have no approximate shaders. */
+    if (length >= 0 && !Cod2xNativeApp_Dedicated() && !MacShaderChoice_Allowed(Cod2xNativeApp_StartedByLauncher())) {
+        fputs(MAC_SHADER_REFUSAL, stderr);
+        fflush(stderr);
+        exit(MAC_SHADER_REFUSED_STATUS);
+    }
+#endif
+    return length;
+}
+#endif
 
 int Cod2xNativeURL_Queue(const char *url)
 {
