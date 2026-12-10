@@ -8,13 +8,22 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [0.4.7] - 2026-12-10
 
-If you choose approximate shaders, the game window now says so in its title.
+Join now connects in Original 1.3 on Mac.
+
+### For players
+
+- **Join works in Original 1.3 again.** Since 0.3.0, Join could open the game
+  and leave it at the menu. Join and server links now connect when the game
+  is closed or already open, including to servers that ask for a password.
+- If you choose approximate shaders, the game window now says so in its title.
 
 ### Technical
 
 - The Mac OpenGL client stops before opening a window if no shader cache is
   named and approximate shaders have not been chosen. The startup message
   explains how to set either option.
+- Opening the packaged game helper by itself now shows an alert to open
+  CoD2 Unbound when the shader check refuses the start.
 - Mac test tools use a shared helper that selects prepared shaders by default,
   checks the game log and records the shader choice alongside the results.
 - Four Windows declarations now use the Boolean return type their functions
