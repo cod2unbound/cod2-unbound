@@ -138,8 +138,9 @@ def main():
     if args.base:
         old = subprocess.run(["git", "show", f"{args.base}:{ALLOWANCE.relative_to(ROOT).as_posix()}"],
                              cwd=ROOT, capture_output=True, text=True)
-        before = read_allowance(old.stdout) if old.returncode == 0 else {}
-        for path, may in allowed.items():
+        # A revision from before the allowance existed has nothing to compare against.
+        before = read_allowance(old.stdout) if old.returncode == 0 else None
+        for path, may in (allowed.items() if before is not None else ()):
             if may > before.get(path, 0):
                 failures.append(f"{path}: allowance raised from {before.get(path, 0)} to {may} since {args.base}")
     if args.update:
