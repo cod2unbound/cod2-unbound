@@ -39,13 +39,17 @@ NATIVE_ONLY = {"COD2_X64", "COD2_APPLE_SDK", "COD2_WINDOWS_NATIVE", "__APPLE__",
 # (defined, undefined) for each view; value macros the platform header sets to 0 count as undefined.
 VIEWS = {
     "mac": ({"COD2_X64", "__APPLE__", "COD2_APPLE_SDK", "COD2_RECONCILED_UI", "COD2_RECONCILED", "COD2_SYSTEM_SDK"},
-            BROWSER_SYMBOLS | {"_WIN32", "_WIN64", "COD2_WINDOWS_NATIVE", "__linux__", "COD2_WIN32_D3D9", "_MSC_VER"}),
+            BROWSER_SYMBOLS | {"_WIN32", "_WIN64", "COD2_WINDOWS_NATIVE", "__linux__", "COD2_WIN32_D3D9", "_MSC_VER",
+                               "COD2_HOSTED"}),
     "windows": ({"COD2_X64", "_WIN32", "COD2_WINDOWS_NATIVE", "COD2_APPLE_SDK", "COD2_RECONCILED_UI", "COD2_RECONCILED", "COD2_SYSTEM_SDK"},
-                BROWSER_SYMBOLS | {"__APPLE__", "__linux__", "COD2_MAC_D3D9", "MAC_METAL_NATIVE", "_MSC_VER"}),
-    "browser": ({"__EMSCRIPTEN__", "__wasm__", "__wasm32__", "WEB_BUILD", "COD2_RECONCILED_UI", "COD2_RECONCILED", "COD2_SYSTEM_SDK"},
+                BROWSER_SYMBOLS | {"__APPLE__", "__linux__", "COD2_MAC_D3D9", "MAC_METAL_NATIVE", "_MSC_VER",
+                                   "COD2_HOSTED"}),
+    "browser": ({"__EMSCRIPTEN__", "__wasm__", "__wasm32__", "WEB_BUILD", "COD2_RECONCILED_UI", "COD2_RECONCILED", "COD2_SYSTEM_SDK",
+                 "COD2_HOSTED"},
                 NATIVE_ONLY),
     # The original i386 build: neither the reconciled engine nor the browser.
-    "legacy": (set(), NATIVE_ONLY | BROWSER_SYMBOLS | {"COD2_RECONCILED_UI", "COD2_RECONCILED", "COD2_SYSTEM_SDK"}),
+    "legacy": (set(), NATIVE_ONLY | BROWSER_SYMBOLS | {"COD2_RECONCILED_UI", "COD2_RECONCILED", "COD2_SYSTEM_SDK",
+                                                       "COD2_HOSTED"}),
 }
 TAG = re.compile(r"^\x01(\d+)\x02")
 

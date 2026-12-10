@@ -101,7 +101,7 @@ becomes visible only during its eye-offset pass and keeps the same screen edges.
 
 ```sh
 mkdir -p build/web/model-check
-emcc -O2 -flto -Isrc/web tests/rendering/browser_model_frame.c src/web/webgl2_compat.c \
+emcc -O2 -flto -Isrc/web tests/browser/browser_model_frame.c src/web/webgl2_compat.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
 ```
 
@@ -113,7 +113,7 @@ the effective sample count.
 
 ```sh
 mkdir -p build/web/filter-check
-emcc -O2 -flto -Isrc/web tests/rendering/browser_filter_targets.c src/web/webgl2_compat.c \
+emcc -O2 -flto -Isrc/web tests/browser/browser_filter_targets.c src/web/webgl2_compat.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
 ```
 
