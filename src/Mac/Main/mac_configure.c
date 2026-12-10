@@ -88,7 +88,11 @@ void Sys_DetectVideoCard(int descLimit, char *description)
 
 #endif
 
+#if COD2_HOSTED
 Bool Sys_SupportsSSE(void)
+#else
+bool Sys_SupportsSSE(void)
+#endif
 {
 #ifdef BYTE_MATCH_DARWIN
     extern Boolean MacFeatures_HasGestaltAttribute(OSType inSelector, UInt32 inAttribute);
