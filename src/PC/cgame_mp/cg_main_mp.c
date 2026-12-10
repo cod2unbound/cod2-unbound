@@ -1,5 +1,5 @@
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #endif
 #include "imports.h"
@@ -1016,7 +1016,7 @@ static inline __attribute__((always_inline)) void CG_ResetLegacyHackLoadingFlags
 
 static inline __attribute__((always_inline)) void CG_RegisterDvars(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
     CG_Cod2xRadarInit();
 #endif
     cg_drawGun = Dvar_RegisterBool_mac("cg_drawGun", 1, 0x1080);

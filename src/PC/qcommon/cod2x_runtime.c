@@ -55,6 +55,13 @@ int Cod2x_GameVersion(void)
     return cod2x_game ? cod2x_game->current.integer : 0;
 }
 
+#ifdef __EMSCRIPTEN__
+int Cod2x_FeaturesDemo(void)
+{
+    return cod2x_demo;
+}
+#endif
+
 int Cod2x_Competitive(void)
 {
     return cod2x_playing && !cod2x_demo &&
@@ -191,6 +198,7 @@ void Cod2x_Init(void)
 #if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
     Cod2x_FeaturesInit();
 #elif defined(__EMSCRIPTEN__)
+    CG_Cod2xRadarInit();
     Cod2x_InitHudControls();
     Cod2x_RegisterProcessedList();
 #endif

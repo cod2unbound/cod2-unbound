@@ -1,5 +1,5 @@
 #include "cod2_feature_config.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
 #include "common_types.h"
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "PC/qcommon/cod2x_features.h"

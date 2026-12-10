@@ -13,6 +13,9 @@
 #endif
 #include "common_types.h"
 #ifdef __EMSCRIPTEN__
+#if defined(COD2_CODX) && COD2_CODX
+#include "../qcommon/cod2x_features.h"
+#endif
 #include "web/dvar_register.h"
 extern const dvar_t *Dvar_FindVar(const char *name);
 #endif
@@ -2810,6 +2813,9 @@ void CL_Frame(int msec)
 
 #if defined(COD2_CODX) && COD2_CODX && !defined(COD2_X64)
     Cod2x_Frame(clc_p->state >= CA_PRIMED, clc_p->demoplaying);
+#ifdef __EMSCRIPTEN__
+    CG_Cod2xRadarFrame();
+#endif
 #endif
 #if defined(COD2_X64)
     Voice_GetLocalVoiceData(&clients[0].voicePackets[clients[0].voicePacketCount]);
