@@ -16,20 +16,20 @@ extension Snapshots {
     static let serversAccessibilityScreens = ["servers", "servers-filters", "servers-connect", "servers-password", "servers-version", "servers-remove-favorite"]
     static let serversLabels: [String: [String]] = [
         "servers": ["Which servers", "Search servers, maps or mods", "Filters", "Connect to Address…", "Refresh server list", "Sorted by ping",
-                    "Launch on Northern Lights | Public", "Copy address", "Remove from favorites", "Roster, 18 of 24 players"],
+                    "Join Northern Lights | Public", "Copy address", "Remove from favorites", "Roster, 18 of 24 players"],
         "servers-filters": ["Filters, 2 on", "Game version", "Game mode", "Ping", "Hide empty servers", "Hide full servers",
                             "Hide servers that need a password", "Reset"],
-        "servers-connect": ["Connect to an address", "Server address", "Server password", "Add to Favorites", "Recent addresses", "Launch", "Cancel"],
+        "servers-connect": ["Connect to an address", "Server address", "Server password", "Add to Favorites", "Recent addresses", "Join", "Cancel"],
         "servers-connect-error": ["Use a host name or IP address"],
-        "servers-password": ["“Night Sessions” needs a password", "Password for Night Sessions", "Remember for this server, on this Mac only", "Launch"],
-        "servers-version": ["“Sunday Rifles · EU” runs Original 1.3", "Don’t ask again; always use the version the server runs", "Launch with Original 1.3"],
+        "servers-password": ["“Night Sessions” needs a password", "Password for Night Sessions", "Remember for this server, on this Mac only", "Join"],
+        "servers-version": ["“Sunday Rifles · EU” runs Original 1.3", "Don’t ask again; always use the version the server runs", "Join with Original 1.3"],
         "servers-remove-favorite": ["Remove “Desert Fox SD” from Favorites?", "Remove", "Cancel"],
         "servers-refreshing": ["Stop refreshing", "86 of 212 answered"],
         "servers-refreshing-empty": ["Stop refreshing", "FINDING SERVERS"],
         "servers-never": ["NO CONTACT YET", "Refresh Server List", "Not refreshed yet"],
         "servers-filtered": ["NO MATCH", "Clear Search and Filters", "Filters, 2 on"],
         "servers-no-reply": ["Problem: The master servers didn’t answer", "Try Again"],
-        "servers-favorites": ["Launch on Northern Lights | Public"],
+        "servers-favorites": ["Join Northern Lights | Public"],
         "servers-favorites-empty": ["NO FAVORITES YET", "Show All Servers"],
         "servers-hosting": ["HOST YOUR OWN SERVER", "New Server", "Write a server.cfg…", "Which servers"],
         "servers-hosting-new": ["New server, Not saved yet", "Server name", "Game version", "Who can join", "Password to join", "Admin password", "Rules",
@@ -45,7 +45,7 @@ extension Snapshots {
         "servers-hosting-full": ["Friday Night Rifles, Running · 12 of 12 · Toujane", "All 12 Players…"],
         "servers-hosting-players": ["Players on Friday Night Rifles", "Remove Third Sample 12 from the server", "Done"],
         "servers-hosting-export": ["Include zPAM match settings", "Include passwords", "Export…"],
-        "servers-recent": ["Launch on Northern Lights | Public"],
+        "servers-recent": ["Join Northern Lights | Public"],
         "servers-inspector-empty": ["Select a server to see its map, rules and who’s playing."],
     ]
 }
@@ -132,33 +132,31 @@ extension Snapshots {
         review.join(locked.address)
         guard case .password(let address)? = review.sheet, address == locked.address else { print("FAIL: a locked server did not ask for its password"); return false }
         review.dismissSheet()
-        // MARK: - ship-integrate
         review.library.recent = [locked.address]
         review.page = .home
         review.launch()
-        guard case .password(let address)? = review.sheet, address == locked.address else {
-            print("FAIL: Home Launch bypassed the last server's password prompt"); return false
+        guard review.sheet == nil, review.pendingLink == nil else {
+            print("FAIL: Launch tried to join the last server"); return false
         }
-        review.dismissSheet()
-        review.launchFromMenu()
+        review.rejoinLastServer()
         guard case .password(let address)? = review.sheet, address == locked.address else {
-            print("FAIL: File Launch bypassed the last server's password prompt"); return false
+            print("FAIL: Rejoin Last Server bypassed the last server's password prompt"); return false
         }
         review.dismissSheet()
         let original = review.servers.first { !ServerFacts($0).isCoD2x && !$0.password }!
         let originalLink = try LaunchLink.direct(original.address)
         review.page = .servers; review.selectedServer = original.address
-        review.launchFromMenu()
+        review.joinSelectedServer()
         guard review.pendingLink?.address == original.address, review.sheet == nil else {
-            print("FAIL: File Launch did not prefer the visible Servers selection"); return false
+            print("FAIL: Join Selected Server did not use the visible Servers selection"); return false
         }
         review.matchEngine = (original.address, .original)
         review.fastPlay = true
-        review.openGameMenu()
+        review.launch()
         guard review.pendingLink == nil, !review.fastPlay, review.serverConnection.address == nil, review.matchEngine == nil else {
-            print("FAIL: Open Game Menu kept a pending server connection or one-match game version"); return false
+            print("FAIL: Launch kept a pending server connection or one-match game version"); return false
         }
-        print("PASS: Home and File Launch ask for the last server's password; the Servers selection wins; Open Game Menu clears a pending join")
+        print("PASS: Rejoin asks for the last server's password, Join uses the Servers selection, and Launch clears a pending join")
         guard !review.admit(originalLink), case .switchVersion? = review.sheet, review.matchEngine == nil else {
             print("FAIL: launching on an Original 1.3 server did not ask to switch versions"); return false
         }
@@ -204,7 +202,7 @@ extension Snapshots {
         let main = try store.read(id: "Main").version, active = review.studio.activeProfile?.id
         let check = ServerReadyCheckModel()
         check.useLoadout("Scrim", model: review, address: server.address)
-        guard review.serverConnection.profileID == "Scrim", ReadyCheckCard.launchTitle(review, server) == "Launch with Scrim",
+        guard review.serverConnection.profileID == "Scrim", ReadyCheckCard.joinTitle(review, server) == "Join with Scrim",
               try store.read(id: "Main").version == main, review.studio.activeProfile?.id == active else {
             print("FAIL: Use “Scrim” did not choose it for this game only"); return false
         }

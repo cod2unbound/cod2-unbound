@@ -25,7 +25,7 @@ does the rest. A Windows 1.3 install's folder works as it is.
 
 ## Status
 
-Version `0.4.4` is playable on original 1.3 and CoD2x 1.4 servers, with a
+Version `0.4.5` is playable on original 1.3 and CoD2x 1.4 servers, with a
 native launcher, server browser and Config Studio. Movement, firing, grenades, mounted
 turrets, HTTP mod downloads and round restarts have been tested, and every
 menu is opened by an automated sweep. The picture is compared with the
@@ -53,7 +53,7 @@ have it installed nowhere, setup can download it for you. See
 ### Prebuilt app
 
 1. Open [GitHub Releases](https://github.com/cod2unbound/cod2-unbound/releases).
-2. Download `CoD2-Unbound-0.4.4-macos-arm64.dmg`. To check it first, download
+2. Download `CoD2-Unbound-0.4.5-macos-arm64.dmg`. To check it first, download
    `SHA256SUMS` into the same folder and run:
 
    ```sh
@@ -88,9 +88,12 @@ Gatekeeper does not block it.
 ## First run and playing
 
 Open **CoD2 Unbound.app** to use Home, Servers, Library and Configs (⌘1–⌘4).
-Setup walks through your game data, CD key, shaders, name and display mode,
-asks whether to send crash reports, then shows a Ready summary. It finds a
-game folder, lets you choose or drop one, or downloads your copy from Steam
+Setup walks through your game data, CD key, shaders, config, name and display
+mode, then shows a Ready summary. It also asks about crash reports and usage
+data when those options are available. Under
+**Make it yours**, start with the game’s defaults or review a `.cfg` file or
+player profile. The changes you accept go into Main when you finish setup.
+Setup finds a game folder, lets you choose or drop one, or downloads your copy from Steam
 with a QR code you scan in the Steam app. A CD key can be skipped; servers
 need one. A verified key is stored in
 `~/.cod2/preferences`. Never share that file or your key.
@@ -100,8 +103,8 @@ can choose a Steam Mac copy or continue with approximate shaders. Configs,
 logs, demos, screenshots and the shader cache live in
 `~/Library/Application Support/CoD2 Unbound`.
 
-**Launch** (⌘↩) rejoins the last server, or the selected server when Servers
-is showing one. **Open Game Menu** (⇧⌘↩) opens the multiplayer menu. Servers
+**Launch** (⌘↩) opens the game at its multiplayer menu. Choose **Join** beside
+a server or use **Rejoin Last Server** (⇧⌘↩) from the File menu or Dock. Servers
 has All, Favorites and Recent views, saved filters, and **Connect to Address…**
 (⌘L). A server using the other game version asks to switch for that match;
 your default version stays in Settings. While playing, the launcher keeps its
@@ -354,6 +357,8 @@ new performance claims for every release. Verified development results include:
   [What was tested for 0.4.3](docs/macos-port/release-0.4.3-verification.md)
 - 0.4.4 checks game input more strictly and keeps LAN-only dedicated servers
   off public services. [What's new in 0.4.4](CHANGELOG.md#044---2026-11-29)
+- 0.4.5 makes Launch open the game's own menu and lets setup bring in your
+  own config. [What's new in 0.4.5](CHANGELOG.md#045---2026-12-05)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.
   [What was tested for 0.4.0](docs/macos-port/release-0.4.0-verification.md)
 - 0.3.7 gives every launcher screen one look and changes nothing in the game.

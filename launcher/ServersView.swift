@@ -111,7 +111,7 @@ struct ServersEmptyState: View {
                 model.serverScope = .all
             }
         } else if model.serverScope == .recent && model.library.recent.isEmpty {
-            EmptyState("Nothing played yet", message: "Servers you launch on appear here, ready to rejoin.", actionTitle: "Show All Servers", prominent: false) {
+            EmptyState("Nothing played yet", message: "Servers you join appear here, ready to rejoin.", actionTitle: "Show All Servers", prominent: false) {
                 model.serverScope = .all
             }
         } else if model.scopedServers.isEmpty {

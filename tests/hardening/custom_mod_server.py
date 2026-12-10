@@ -780,10 +780,16 @@ def normalise(text, out):
     text = text.replace(str(out), '<RUN>')
     for build in sorted({str(Path(p).parent) for p in re.findall(r'/[^\s"\']+/cod2_macos(?:_ded)?', text)}, key=len, reverse=True):
         text = text.replace(build, '<BUILD>')
+    # export-begin: app
+    graphics_api = r'Metal|GL_|OpenGL'
+    # export-else
+    #| graphics_api = r'GL_|OpenGL'
+    # export-end
     lines = []
     for line in text.splitlines():
         if re.search(r'frame time|fps|Hunk_|hunk usage|took \d|Time to|realtime|milliseconds|bytes in|'
-                     r'Metal|GL_|OpenGL|renderer|GPU|display|window|monitor|pixel format|driver|Auto-Updater', line, re.I):
+                     + graphics_api +
+                     r'|renderer|GPU|display|window|monitor|pixel format|driver|Auto-Updater', line, re.I):
             continue
         for pattern, replacement in NORMAL:
             line = pattern.sub(replacement, line)
