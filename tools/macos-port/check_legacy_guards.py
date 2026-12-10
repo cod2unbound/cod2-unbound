@@ -20,10 +20,18 @@ CONFIGURATIONS = {
 QUOTED = r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""
 
 
+def paths(defines):
+    """The engine-path names src/headers/cod2_platform.h derives, for one configuration."""
+    reconciled = int('COD2_X64=1' in defines or '__EMSCRIPTEN__=1' in defines)
+    system_sdk = int('__EMSCRIPTEN__=1' in defines)  # COD2_APPLE_SDK is 0 here
+    return [f'-DCOD2_RECONCILED={reconciled}', f'-DCOD2_RECONCILED_UI={reconciled}',
+            f'-DCOD2_SYSTEM_SDK={system_sdk}']
+
+
 def body(source, defines, *, preserve_literals=False):
     source = re.sub(r'^\s*#\s*(?:include|import)\b[^\n]*', '', source, flags=re.M)
     result = subprocess.run(
-        ['clang', '-E', '-P', '-x', 'c', '-undef', '-DCOD2_APPLE_SDK=0',
+        ['clang', '-E', '-P', '-x', 'c', '-undef', '-DCOD2_APPLE_SDK=0', *paths(defines),
          '-DCOD2_FEATURE_MODERN_LIBS=0',  # cod2_feature_config.h default
          '-D__LINE__=1', '-D__DATE__="Jan  1 2000"', '-D__TIME__="00:00:00"',
          '-DSDL_VERSION_ATLEAST(x,y,z)=1', '-Wno-builtin-macro-redefined',
