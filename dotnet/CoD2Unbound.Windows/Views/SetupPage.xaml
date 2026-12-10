@@ -5,7 +5,7 @@
         <KeyboardAccelerator Key="Enter" Invoked="OnDefaultAction" />
         <KeyboardAccelerator Key="Escape" Invoked="OnCancelAction" />
     </Page.KeyboardAccelerators>
-    <Grid x:Name="SetupFrame" SizeChanged="OnFrameSizeChanged">
+    <Grid x:Name="SetupFrame" RowDefinitions="*,Auto" SizeChanged="OnFrameSizeChanged">
         <ScrollViewer x:Name="SetupScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       AutomationProperties.Name="Setup">
             <Grid x:Name="SetupStage" Padding="24,0,24,0">
@@ -21,7 +21,7 @@
                 </StackPanel>
             </Grid>
         </ScrollViewer>
-        <Border x:Name="SetupBar" Style="{StaticResource GroupCard}" MaxWidth="860" MinHeight="56"
+        <Border x:Name="SetupBar" Grid.Row="1" Style="{StaticResource GroupCard}" MaxWidth="860" MinHeight="56"
                 VerticalAlignment="Bottom" Margin="24,0,24,20" Padding="12,8">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
                 <Button x:Name="SetupBack" Content="Back" Click="OnSetupBack" AccessKey="B" VerticalAlignment="Center" />
