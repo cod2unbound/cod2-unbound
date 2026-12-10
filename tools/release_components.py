@@ -19,3 +19,19 @@ def report_components(root, expected, *, optional=(), label=None):
     for kind, paths in (("Unexpected", unexpected), ("Missing", missing)):
         for path in paths:
             print(f"{kind} component: {path!r}", flush=True)
+
+
+def disk_image_components(manifest):
+    """Return the files a release disk image must hold and those it may hold."""
+    app = manifest["app"]
+    expected = {"Applications", ".DS_Store", ".VolumeIcon.icns"}
+    expected |= {f"{app}/{item}" for item in manifest["files"]}
+    optional = {
+        # The window picture, as each disk image builder stores it.
+        ".background.tiff", ".background/background.png", ".background/background@2x.png",
+        # hdiutil may leave filesystem metadata.
+        ".fseventsd/no_log",
+        # The notarization ticket, present once the app has been stapled.
+        f"{app}/Contents/CodeResources",
+    }
+    return expected, optional

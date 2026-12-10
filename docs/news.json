@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-05",
+      "title": "Launch opens the game\u2019s menu",
+      "summary": "In 0.4.5 Launch always opens the game at its own menu, servers say Join, and setup can bring in your own config.",
+      "open": "updates"
+    },
+    {
       "date": "2026-11-29",
       "title": "Safer game input and private LAN hosting",
       "summary": "0.4.4 checks game input more strictly, keeps LAN-only servers off public services and hides passwords in config check previews.",
