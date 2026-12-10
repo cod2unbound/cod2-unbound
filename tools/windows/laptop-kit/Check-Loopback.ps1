@@ -515,8 +515,10 @@ function Invoke-KitSecondServer([IntPtr]$App, $Game, [int]$FirstPort, [int]$Seco
 
     Focus-KitWindow $App
     Invoke-KitControl $App 'JoinButton'
-    Wait-KitCondition { Find-KitControl $App 'Saved on this PC. Untick to forget it when you launch.' -Name } 15 'the remembered password' | Out-Null
-    Save-KitWindow $App (Join-Path $Results 'server-password-saved.png')
+    try {
+        # Since issue 418 the dialog says "when you join" (ServerPasswordDialog.cs).
+        Wait-KitCondition { Find-KitControl $App 'Saved on this PC. Untick to forget it when you join.' -Name } 15 'the remembered password' | Out-Null
+    } finally { Save-KitWindow $App (Join-Path $Results 'server-password-saved.png') }
     Invoke-KitControl $App 'Cancel' -Name
     Wait-KitCondition { -not (Find-KitControl $App 'Password for Kit-Password' -Name) } 15 'the password dialog to close' | Out-Null
     $ready = $false
