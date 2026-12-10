@@ -163,7 +163,7 @@ lookup coordinates. It uses the same expected bytes as the native renderer test.
 
 ```sh
 mkdir -p build/web/model-check
-emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -I. \
+emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams -I. \
   -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration \
   tests/lp64/renderer/static_lighting.c -sENVIRONMENT=node -o build/web/model-check/atlas.js
 node build/web/model-check/atlas.js
@@ -174,7 +174,7 @@ cubes with the native upload data, run this asset-free check with Node.
 
 ```sh
 mkdir -p build/web/cube-check
-emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -I. \
+emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams -I. \
   -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
   tests/browser/lighting_cubes.c src/PC/universal/com_math.c src/PC/gfx_d3d/r_utils.c \
   -o build/web/cube-check/cubes.js
