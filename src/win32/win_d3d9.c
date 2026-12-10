@@ -104,6 +104,7 @@ void Win_D3D9_PresentParameters(const int *words, void *window, void *out)
 
 _Static_assert(sizeof(D3DPRESENT_PARAMETERS) <= 16 * sizeof(void *), "r_init.c reserves 16 pointers");
 
+#if COD2_WIN32_D3D9
 static D3DGAMMARAMP originalGammaRamp;
 static D3DGAMMARAMP requestedGammaRamp;
 static int originalGammaSaved;
@@ -196,6 +197,7 @@ void Win_D3D9_RestoreGammaRamp(void *deviceObject)
     gammaRequested = 0;
     gammaFocused = 0;
 }
+#endif
 
 /* Shaders. The Windows game compiles the HLSL in materials/shaders with
  * D3DXCompileShader as each material loads. d3dx9 is not part of Windows, so
