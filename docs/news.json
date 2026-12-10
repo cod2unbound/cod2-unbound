@@ -2,6 +2,12 @@
   "items": [
     {
       "date": "2026-12-10",
+      "title": "The title shows when you use approximate shaders",
+      "summary": "In 0.4.7, if you choose approximate shaders, the game window now says so in its title.",
+      "open": "updates"
+    },
+    {
+      "date": "2026-12-10",
       "title": "A full server list is kept",
       "summary": "In 0.4.6 a saved server list that was full, favorites included, comes back the next time the game starts.",
       "open": "updates"

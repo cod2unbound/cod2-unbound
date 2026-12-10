@@ -96,6 +96,10 @@ engine fixes that change nothing in play. See the
 [0.4.6 verification](macos-port/release-0.4.6-verification.md) says what was
 tested for it.
 
+0.4.7 labels the game window when approximate shaders are in use. See the
+[0.4.7 release notes](../CHANGELOG.md#047---2026-12-10) and the
+[0.4.7 verification](macos-port/release-0.4.7-verification.md).
+
 ## 0.3.7 — One look across the launcher (released 0.3.7)
 
 - **Every screen follows one set of design rules**: the same titles, labels,

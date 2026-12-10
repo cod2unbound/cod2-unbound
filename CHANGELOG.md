@@ -6,6 +6,20 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-10
+
+If you choose approximate shaders, the game window now says so in its title.
+
+### Technical
+
+- The Mac OpenGL client stops before opening a window if no shader cache is
+  named and approximate shaders have not been chosen. The startup message
+  explains how to set either option.
+- Mac test tools use a shared helper that selects prepared shaders by default,
+  checks the game log and records the shader choice alongside the results.
+- Four Windows declarations now use the Boolean return type their functions
+  define.
+
 ## [0.4.6] - 2026-12-10
 
 A full saved server list comes back.
@@ -1263,7 +1277,8 @@ built from your own game files.
 Evidence and historical qualifications are preserved in the
 [workstream reports](docs/macos-port/README.md).
 
-[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.6...HEAD
+[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.7...HEAD
+[0.4.7]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.3...v0.4.4
