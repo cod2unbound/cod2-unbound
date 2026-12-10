@@ -41,6 +41,9 @@ function Invoke-KitControl($Window, [string]$Value, [switch]$Name, [switch]$Allo
     if ($Value -match '^(?:Use key from disc install|UseDiscKey|ImportInstall|Import.*(?:install|disc|retail)|From your Call of Duty 2 install)') {
         throw [ArgumentException]::new('Retail action is forbidden during kit automation.')
     }
+    if ($Value -match '^(?:Set Up Again|SetUpAgain)(?:\u2026|\.\.\.)?$') {
+        Assert-KitLauncherPictureData $LauncherHome
+    }
     $action = Wait-KitCondition {
         foreach ($control in Get-KitControls $Window $Value -Name:$Name -AllowOffscreen:$AllowOffscreen) {
             foreach ($pattern in [Windows.Automation.InvokePattern]::Pattern, [Windows.Automation.SelectionItemPattern]::Pattern) {

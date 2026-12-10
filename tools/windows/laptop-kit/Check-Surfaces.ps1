@@ -37,6 +37,7 @@ function Focus-KitPictureWindow([IntPtr]$Window, [uint32]$Owner) {
 }
 
 function Save-KitSurface([IntPtr]$Window, [string]$Name, [string[]]$Controls, [string[]]$Names = @(), [uint32]$PictureOwner = 0) {
+    Assert-KitLauncherPictureData $LauncherHome
     foreach ($control in $Controls) {
         Wait-KitCondition { Find-KitControl $Window $control -AllowOffscreen } 12 $control | Out-Null
     }

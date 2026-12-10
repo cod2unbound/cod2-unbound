@@ -1,4 +1,5 @@
 function Save-LauncherPicture($Process, [string]$Evidence, [string]$Name) {
+    Assert-KitLauncherPictureData $LauncherHome
     $Process.Refresh()
     if ($Process.HasExited -or $Process.MainWindowHandle -eq [IntPtr]::Zero) {
         throw 'The launcher window is no longer open.'

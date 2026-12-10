@@ -81,6 +81,15 @@ try {
     } catch {
         if ($_.Exception.Message -notlike 'Kit Setup and launcher pictures require a made-up game folder*') { throw }
     }
+    & {
+        $LauncherHome = $pictureHome
+        try {
+            Invoke-KitControl ([IntPtr]::Zero) 'Set Up Again' -Name
+            throw 'Set Up Again accepted a game folder the kit did not make.'
+        } catch {
+            if ($_.Exception.Message -notlike 'Kit Setup and launcher pictures require a made-up game folder*') { throw }
+        }
+    }
     $setupRoot = Initialize-KitLauncherPictureData $pictureHome 'yours-found'
     Assert-KitLauncherPictureData $pictureHome $setupRoot
     try {
