@@ -24,6 +24,48 @@ internal static partial class Program
             Equal(true, contradictory.MergeInfo(info).QueryConflicts.Contains("protocol"));
         });
 
+        Check("A fresh competitive CoD2x reply with no rate cap can flag a saved rules mismatch", () =>
+        {
+            var status = WireParser.Status([.. WireParser.Marker,
+                .. "statusResponse\n\\protocol\\120\\shortversion\\1.4.6.8\\mod\\0\\g_competitive\\1\\sv_maxRate\\0\n"u8],
+                "127.0.0.1:28960", 8, clock.GetUtcNow());
+            var info = WireParser.Status([.. WireParser.Marker, .. "infoResponse\n\\protocol\\118\\mod\\0\\clients\\0"u8],
+                status.Address, 8, clock.GetUtcNow());
+            var server = status.MergeInfo(info);
+            const ConfigCatalogMode mode = ConfigCatalogMode.Cod2x;
+            const string kitProfile = """
+                bind F10 "screenshotJpeg kit-extra"
+                bind F11 "screenshotJpeg kit-menu"
+                bind F12 "screenshotJpeg kit-toujane"
+                seta name "Kit Player"
+                seta com_maxfps "333"
+                """;
+            var uncheckedProfile = Profile(kitProfile);
+            var unknown = check.Evaluate(server, uncheckedProfile, mode);
+            Equal(ConfigReadyStatus.Unknown, unknown.Status);
+            Sequence(new[] { "cl_mouseaccel", "m_filter", "r_picmip", "r_picmip_manual" },
+                unknown.Details.Where(detail => detail.Status == ConfigRuleStatus.Unknown && !detail.ServerOwned)
+                    .Select(detail => detail.Setting));
+
+            var profile = Profile(kitProfile + "\n" + """
+                seta cl_mouseAccel "0"
+                seta m_filter "0"
+                seta r_picmip "1"
+                seta r_picmip_manual "1"
+                """);
+            var report = check.Evaluate(server, profile, mode);
+            Equal(ConfigReadyStatus.NeedsChanges, report.Status);
+            Equal("250", report.Fixes["com_maxfps"]);
+            Equal(ConfigReadyStatus.Unknown, check.Evaluate(
+                server with { Fields = server.Fields.Remove("g_competitive") }, profile, mode).Status);
+
+            static ConfigProfileRead Profile(string config)
+            {
+                var bytes = ImportBytes(config);
+                return new(new("kit", "Kit", true), new(bytes.AsSpan(), ConfigDialect.Cod2x), new("Kit"), new(bytes, null));
+            }
+        });
+
         Check("clearing recent servers and timestamps survives a source-generated round trip", () =>
         {
             const string address = "localhost:28960";
