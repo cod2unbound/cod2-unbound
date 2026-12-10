@@ -17,11 +17,18 @@ data=$(cd "$data" && pwd)
 [[ $COD2_WINDOWS_PACKAGE_IMAGE =~ ^sha256:[0-9a-f]{64}$ ]]
 output="${COD2_WINDOWS_RELEASE_OUTPUT:-$root/output/r05/package}"
 mkdir -p "$output"
+signing=()
+if [[ "$(cat "$package/work/signing-mode" 2>/dev/null)" == production ]]; then
+    # The expected publisher comes from the private signing settings file.
+    settings="${COD2_WINDOWS_SIGNING_SETTINGS:-$HOME/.config/cod2-unbound/windows-signing.json}"
+    python3 -B "$root/tools/windows/package/production.py" check --settings "$settings"
+    signing=(--mount "type=bind,source=$(cd "$(dirname "$settings")" && pwd)/$(basename "$settings"),target=/signing/settings.json,readonly")
+fi
 run=$(mktemp -d "$output/check-XXXXXXXX")
 echo "Package checks in $run"
 exec docker run --rm --init --pull=never --platform linux/amd64 --network none \
     --label cod2.windows.check=package-proof \
     -v "$root:/src:ro" -v "$package:/release:ro" -v "$previous:/previous:ro" \
-    -v "$data:/data:ro" -v "$run:/out" \
+    -v "$data:/data:ro" -v "$run:/out" ${signing[@]+"${signing[@]}"} \
     "$COD2_WINDOWS_PACKAGE_IMAGE" xvfb-run -a python3 -B /src/tools/windows/package/check_package.py \
     /release/artifacts /release/work "/previous/$(basename "$2")" /out

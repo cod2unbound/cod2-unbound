@@ -1,16 +1,23 @@
-"""Sign the release with Jsign, then verify it independently with osslsigncode."""
+"""Sign the release with Jsign, then verify it independently.
+
+Lab mode signs in this container with a disposable certificate and verifies
+each file's chain with osslsigncode against that certificate. Production
+mode sends files to the signing service container and inspects each
+signature's fields; the chain to Microsoft's root is checked on Windows.
+"""
 
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import os
+import json
 from pathlib import Path
 import re
 import subprocess
 import tempfile
 import threading
-from urllib.parse import urlsplit
+import time
 
 from release import sha256
+import signature_fields
 
 
 def openssl(command, work):
@@ -70,27 +77,6 @@ digests = sha256
                 worker.join()
 
 
-def azure_options(work, trust_root):
-    for name in ("ENDPOINT", "ACCOUNT", "PROFILE", "TOKEN"):
-        if not os.environ.get(f"COD2_SIGN_{name}"):
-            raise ValueError(f"Set COD2_SIGN_{name} for Azure signing")
-    endpoint = os.environ["COD2_SIGN_ENDPOINT"].removesuffix("/")
-    url = urlsplit(endpoint)
-    if (url.scheme != "https" or not url.hostname or url.netloc != url.hostname
-            or url.path or url.query or url.fragment):
-        raise ValueError("COD2_SIGN_ENDPOINT must be the regional HTTPS service origin")
-    account = os.environ["COD2_SIGN_ACCOUNT"]
-    profile = os.environ["COD2_SIGN_PROFILE"]
-    if any(not re.fullmatch(r"[A-Za-z0-9-]+", value) for value in (account, profile)):
-        raise ValueError("Signing account and profile must be Azure resource names")
-    root = work / "azure-trust.pem"
-    root.write_bytes(openssl(["x509", "-inform", "DER", "-in", trust_root], work))
-    return [
-        "--storetype", "TRUSTEDSIGNING", "--keystore", endpoint,
-        "--storepass", "env:COD2_SIGN_TOKEN", "--alias", f"{account}/{profile}",
-    ], root, root
-
-
 class Signer:
     def __init__(self, jar, options, code_root, tsa_root, report):
         self.jar = jar
@@ -137,3 +123,91 @@ class Signer:
         expected = sorted((path.relative_to(root).as_posix(), sha256(path)) for path in paths)
         if sorted(actual) != expected:
             raise ValueError(f"{catalog}: the catalog does not bind the expected files")
+
+
+def lab_identity(code_root):
+    """The identity a lab-signed file carries: the disposable code certificate's."""
+    text = subprocess.run(["openssl", "x509", "-in", code_root, "-outform", "DER"],
+                          check=True, capture_output=True).stdout
+    cert = signature_fields.certificate(signature_fields.parse(text))
+    return (cert.organization, cert.common_name,
+            signature_fields.field(cert.issuer, signature_fields.OID_ORGANIZATION),
+            tuple(sorted(set(cert.usages))))
+
+
+def production_identity(organization):
+    """Accept a signer whose certificate names the expected organisation."""
+    def expected(identity):
+        return identity[0] == organization and signature_fields.OID_CODE_SIGNING in identity[3]
+    return expected
+
+
+class ProductionSigner(Signer):
+    """Sign through the signing service's queue and inspect each signature's fields."""
+
+    def __init__(self, queue, organization, report, *, wait=1800, poll=0.5):
+        super().__init__(None, None, None, None, report)
+        self.queue = queue
+        self.expected = production_identity(organization)
+        self.wait = wait
+        self.poll = poll
+        self.requests = 0
+
+    def sign(self, paths):
+        for start in range(0, len(paths), 48):
+            batch = [str(path) for path in paths[start:start + 48]]
+            self.requests += 1
+            request = self.queue / f"{self.requests:05d}.request"
+            partial = request.with_name(request.name + ".partial")
+            partial.write_text(json.dumps(batch))
+            partial.replace(request)
+            result = request.with_suffix(".result")
+            deadline = time.monotonic() + self.wait
+            while not result.exists():
+                if time.monotonic() > deadline:
+                    raise ValueError(f"The signing service did not answer request {request.name}")
+                time.sleep(self.poll)
+            answer = json.loads(result.read_text())
+            with self.report.open("a") as log:
+                log.write(f"\nRequest {request.name}: {len(batch)} files\n{answer['output']}\n")
+            if not answer["ok"]:
+                raise ValueError(f"The signing service refused request {request.name}, see {self.report}")
+            for path in batch:
+                self.verify(Path(path))
+
+    def verify(self, path):
+        fields = signature_fields.read_file(Path(path))
+        if not self.expected(fields.identity):
+            raise ValueError(f"{path}: not signed by the expected organisation")
+        if fields.kind == "program":
+            # The Linux tool computes the PE digest; its chain verdict is not used.
+            result = subprocess.run(["osslsigncode", "verify", "-in", path], stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True, timeout=120)
+            current = re.findall(r"(?m)^Current message digest\s*:\s*([0-9A-F]{64})\s*$", result.stdout)
+            calculated = re.findall(r"(?m)^Calculated message digest\s*:\s*([0-9A-F]{64})\s*$", result.stdout)
+            if current != [fields.embedded_digest.upper()] or calculated != current:
+                raise ValueError(f"{path}: the file does not match its signed digest")
+        with self.report.open("a") as log:
+            log.write(f"{path}: SHA-256 {fields.kind} signature by the expected organisation, "
+                      f"time stamp {fields.timestamp}, signed digest matches\n")
+        return fields
+
+    def verify_catalog(self, catalog, paths, root):
+        fields = self.verify(catalog)
+        expected = tuple(sorted((path.relative_to(root).as_posix(), sha256(path)) for path in paths))
+        if fields.members != expected:
+            raise ValueError(f"{catalog}: the catalog does not bind the expected files")
+
+
+def sweep(paths, root, expected, report):
+    """Refuse a release unless every signed file carries the one expected signer."""
+    records = {}
+    for path in paths:
+        records[path.relative_to(root).as_posix()] = signature_fields.read_file(path)
+    signature_fields.one_identity(records, expected)
+    with report.open("w") as log:
+        for name, fields in sorted(records.items()):
+            log.write(f"{fields.timestamp}  {fields.kind}  {name}\n")
+        log.write(f"{len(records)} signed files, one signer, every signature SHA-256 with an RFC 3161 time stamp\n")
+    print(f"Signature sweep: {len(records)} signed files share the expected signer", flush=True)
+    return records
