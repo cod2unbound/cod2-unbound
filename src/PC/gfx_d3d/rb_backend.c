@@ -799,6 +799,10 @@ static void RB_ReturnCmd(GfxRenderCommandExecState *execState)
 
 void RB_SetGammaRamp(const GfxGammaRamp *gammaTable)
 {
+#if COD2_WIN32_D3D9
+    extern void Win_D3D9_SetGammaRamp(void *deviceObject, const unsigned short *entries);
+    Win_D3D9_SetGammaRamp(dx.device, gammaTable->entries);
+#else
     unsigned short d3dGammaRamp[256 * 3];
     int i;
     byte *dx;
@@ -815,6 +819,7 @@ void RB_SetGammaRamp(const GfxGammaRamp *gammaTable)
     dev = ((DxGlobals *)dx)->device;
     vt = *(void ***)dev;
     ((void(D3DVTCC *)(void *, int, int, void *))vt[0x54 / 4])(dev, ((DxGlobals *)dx)->targetWindowIndex, 0, d3dGammaRamp);
+#endif
 }
 
 static void RB_TouchAllImagesCmd(GfxRenderCommandExecState *execState)

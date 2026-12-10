@@ -104,6 +104,39 @@ void Win_D3D9_PresentParameters(const int *words, void *window, void *out)
 
 _Static_assert(sizeof(D3DPRESENT_PARAMETERS) <= 16 * sizeof(void *), "r_init.c reserves 16 pointers");
 
+static D3DGAMMARAMP originalGammaRamp;
+static int originalGammaSaved;
+
+void Win_D3D9_SetGammaRamp(void *deviceObject, const unsigned short *entries)
+{
+    IDirect3DDevice9 *device = deviceObject;
+    D3DGAMMARAMP ramp;
+
+    if (!originalGammaSaved) {
+        memset(&originalGammaRamp, 0, sizeof(originalGammaRamp));
+        IDirect3DDevice9_GetGammaRamp(device, 0, &originalGammaRamp);
+        if (originalGammaRamp.red[255] <= originalGammaRamp.red[0] ||
+            originalGammaRamp.green[255] <= originalGammaRamp.green[0] ||
+            originalGammaRamp.blue[255] <= originalGammaRamp.blue[0])
+            return;
+        originalGammaSaved = 1;
+    }
+
+    memcpy(ramp.red, entries, sizeof(ramp.red));
+    memcpy(ramp.green, entries, sizeof(ramp.green));
+    memcpy(ramp.blue, entries, sizeof(ramp.blue));
+    IDirect3DDevice9_SetGammaRamp(device, 0, D3DSGR_NO_CALIBRATION, &ramp);
+}
+
+void Win_D3D9_RestoreGammaRamp(void *deviceObject)
+{
+    IDirect3DDevice9 *device = deviceObject;
+
+    if (device && originalGammaSaved)
+        IDirect3DDevice9_SetGammaRamp(device, 0, D3DSGR_NO_CALIBRATION, &originalGammaRamp);
+    originalGammaSaved = 0;
+}
+
 /* Shaders. The Windows game compiles the HLSL in materials/shaders with
  * D3DXCompileShader as each material loads. d3dx9 is not part of Windows, so
  * this uses the compiler that is, d3dcompiler_47. It takes the same source,
