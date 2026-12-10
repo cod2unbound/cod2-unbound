@@ -768,7 +768,7 @@ public sealed partial class ConfigsPage
         {
             if (newOnly)
                 model.CatalogueEvent(UsageKind.SetupTried, entry.Id);
-            await ShowImportReviewAsync(entry.Player, new("Player Setups", "", "PeopleCommunity", entry.Credit,
+            await ShowImportReviewAsync(entry.Player, new("Player Setups", "", ImportSourceIcon.PeopleCommunity, entry.Credit,
                 "Verified catalogue file"), async token =>
             {
                 var review = await model.Discover.ReviewAsync(entry.Id, model.Dialect, active: null, cancellationToken: token);

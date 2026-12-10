@@ -135,7 +135,7 @@ public sealed partial class ConfigsPage
         string path = profile.ConfigPath.Replace('/', '\\');
         string filename = Path.GetFileName(path);
         return ReviewInputAsync(() => new ConfigImportInput.Folder(new Uri(Path.GetDirectoryName(path)!), filename),
-            profile.Name, new("Windows profile", $"{profile.Name}/{filename}", "Desktop",
+            profile.Name, new("Windows profile", $"{profile.Name}/{filename}", ImportSourceIcon.Desktop,
                 Scope: "Selected profile folder"));
     }
 }

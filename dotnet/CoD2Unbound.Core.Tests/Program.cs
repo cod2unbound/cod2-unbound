@@ -23,6 +23,7 @@ internal static partial class Program
         DirectoryCases();
         ImportCases();
         ImportSessionCases();
+        WindowsImportIconCases();
         ProfileCases();
         ProfileLifecycleCases();
         ShareCases();

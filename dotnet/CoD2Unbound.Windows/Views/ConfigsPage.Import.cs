@@ -47,7 +47,7 @@ public sealed partial class ConfigsPage
         if (ConfigImportLoader.IsCredentialFile(Path.GetFileName(path)))
             throw new IOException("Choose a multiplayer config file.");
         return ReviewInputAsync(() => new ConfigImportInput.File(new Uri(path)),
-            ConfigImportLoader.SuggestedName(path), new("File", Path.GetFileName(path), "Document", Scope: "Selected file and its folder"));
+            ConfigImportLoader.SuggestedName(path), new("File", Path.GetFileName(path), ImportSourceIcon.Document, Scope: "Selected file and its folder"));
     }
 
     internal async Task PasteConfigAsync()
@@ -71,7 +71,7 @@ public sealed partial class ConfigsPage
             throw new ConfigImportException(ConfigImportFailure.TooLarge);
         var bytes = ConfigDocument.Encode(text);
         return dropped ? new ConfigImportInput.Drop([.. bytes]) : new ConfigImportInput.Paste([.. bytes]);
-    }, dropped ? "Dropped config" : "Pasted config", new(dropped ? "Dropped text" : "Pasted text", "", "Document",
+    }, dropped ? "Dropped config" : "Pasted config", new(dropped ? "Dropped text" : "Pasted text", "", ImportSourceIcon.Document,
         Scope: "Text only"));
 
     private async Task PickLinkAsync(bool localhost)
@@ -114,7 +114,7 @@ public sealed partial class ConfigsPage
         var url = new Uri(link.Text.Trim());
         await ReviewInputAsync(() => new ConfigImportInput.Remote(url),
             ConfigImportLoader.SuggestedName(Uri.UnescapeDataString(url.Segments.LastOrDefault() ?? "").TrimEnd('/')),
-            new("Link", url.GetLeftPart(UriPartial.Path), "ArrowDownload", Scope: "Linked file and its source folder"));
+            new("Link", url.GetLeftPart(UriPartial.Path), ImportSourceIcon.ArrowDownload, Scope: "Linked file and its source folder"));
         void Validate()
         {
             bool empty = string.IsNullOrWhiteSpace(link.Text);

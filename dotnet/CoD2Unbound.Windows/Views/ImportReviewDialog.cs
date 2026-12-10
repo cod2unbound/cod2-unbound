@@ -7,7 +7,7 @@ using static CoD2Unbound.Windows.Views.PagePresentation;
 
 namespace CoD2Unbound.Windows.Views;
 
-internal sealed record ImportSource(string Label, string Detail, string Icon, string? Credit = null, string? Scope = null);
+internal sealed record ImportSource(string Label, string Detail, ImportSourceIcon Icon, string? Credit = null, string? Scope = null);
 internal sealed record ImportReviewDestinations(string NewId, IReadOnlyList<ConfigProfile> Profiles,
     Func<string, ConfigProfileRead> Read, Action<ContentDialog, Action> TrackGameState);
 
@@ -77,21 +77,27 @@ internal static class ImportReviewDialog
                 recordError();
                 Phase("Couldn't read it", "The config took too long to read.");
             }
-            catch (Exception error) when (ImportProblem(error))
+            catch (Exception error)
             {
                 if (!cancellation.IsCancellationRequested)
                 {
                     recordError();
-                    Phase("Couldn't read it", error.Message);
+                    Phase("Couldn't read it", ImportProblem(error) ? error.Message : "The config review could not be opened.");
                 }
             }
         }
 
         void Phase(string title, string reason)
         {
+            resize = null;
+            validate = null;
             progress.Children.Clear();
             progress.Children.Add(ReviewHeading(title));
             progress.Children.Add(Body(reason));
+            modal.Content = progress;
+            modal.PrimaryButtonText = "";
+            modal.CloseButtonText = "Close";
+            modal.DefaultButton = ContentDialogButton.Close;
         }
 
         void BuildReview(ConfigImportSession review)
@@ -116,7 +122,7 @@ internal static class ImportReviewDialog
                 provenance.Children.Add(Caption(scope));
             var attribution = Columns(12, GridLength.Auto, new GridLength(1, GridUnitType.Star));
             Put(attribution, 0, new Border { Style = StyleFor("FieldCard"), Padding = new Thickness(8),
-                VerticalAlignment = VerticalAlignment.Top, Child = Fluent(source.Icon, 24) });
+                VerticalAlignment = VerticalAlignment.Top, Child = Fluent(source.Icon.ToString(), 24) });
             Put(attribution, 1, provenance);
             header.Children.Add(attribution);
 
