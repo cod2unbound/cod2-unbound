@@ -43,6 +43,7 @@ public sealed partial class SettingsWindow : Window
         Page.PaneChanged += OnPaneChanged;
         Page.ContentResized += FitToPane;
         SettingsFrame.Content = Page;
+        SettingsRoot.PreviewKeyDown += shell.OnLaunchShortcutKeyDown;
         OnPaneChanged(Page.PaneTitle);
         foreach (var (key, shift) in new[] { (VirtualKey.Tab, false), (VirtualKey.Tab, true) })
         {

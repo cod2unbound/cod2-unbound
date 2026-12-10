@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         JumpPanel.PreviewKeyDown += OnLaunchShortcutKeyDown;
     }
 
-    private async void OnLaunchShortcutKeyDown(object sender, KeyRoutedEventArgs args)
+    internal async void OnLaunchShortcutKeyDown(object sender, KeyRoutedEventArgs args)
     {
         // Give the shell first refusal before the focused control uses Enter.
         if (args.Key != VirtualKey.Enter || !KeyDown(VirtualKey.Control) || KeyDown(VirtualKey.Menu))
@@ -36,8 +36,13 @@ public sealed partial class MainWindow
         var command = KeyDown(VirtualKey.Shift) ? ShellCommand.RejoinLastServer : ShellCommand.Launch;
         if (jumpOpen)
             CloseJumpTo(restoreFocus: true);
-        if (!DeferHomeShortcut(command))
-            await RunShellCommandAsync(command);
+        if (DeferHomeShortcut(command) || !CanRunShellCommand(command))
+            return;
+
+        // Settings has its own XamlRoot. Bring the shell forward for launch or join questions.
+        if (sender is UIElement { XamlRoot: { } sourceRoot } && sourceRoot != DialogRoot)
+            Activate();
+        await RunShellCommandAsync(command);
     }
 
     private void AddShellAccelerators(UIElement owner, LauncherShortcut shortcut)
