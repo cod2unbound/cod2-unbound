@@ -3,40 +3,20 @@
 
 extern const char *va(const char *fmt, ...);
 extern void Scr_Error(const char *msg);
-extern unsigned short Scr_GetConstString(int index);
+extern unsigned int Scr_GetConstString(unsigned int index);
 extern const char *SL_ConvertToString(int stringId);
-#if defined(COD2_X64)
 extern void Scr_AddConstString(unsigned int);
-#else
-extern unsigned int Scr_AddConstString(int stringId);
-#endif
 extern int Scr_GetInt(int index);
 extern const char *Scr_GetString(int index);
 extern float Scr_GetFloat(int index);
-#if defined(COD2_X64)
 extern void Scr_AddFloat(float);
-#else
-extern unsigned int Scr_AddFloat(float value);
-#endif
-#if defined(COD2_X64)
 extern void Scr_AddInt(int);
-#else
-extern unsigned int Scr_AddInt(int value);
-#endif
-#if defined(COD2_X64)
 extern void Scr_AddString(const char *);
-#else
-extern unsigned int Scr_AddString(const char *str);
-#endif
 extern void Scr_AddClassField(int classnum, const char *name, unsigned int offset);
 extern void Scr_SetGenericField(gclient_t *client, int type, int offset);
 extern void Scr_GetGenericField(gclient_t *client, int type, int offset);
 extern void ClientUserinfoChanged(int clientNum);
-#if defined(COD2_X64)
 extern void CalculateRanks(void);
-#else
-extern int CalculateRanks(void);
-#endif
 extern int GScr_GetStatusIconIndex(const char *name);
 extern int GScr_GetHeadIconIndex(const char *name);
 extern void SV_GetConfigstring(int index, char *buf, int bufSize);
@@ -48,23 +28,23 @@ extern scr_const_t scr_const;
 #define SCR_CONST() (&scr_const)   /* was an imp_ deref; use the real object like cgame does */
 
 static void ClientScr_ReadOnly(gclient_t *pSelf, const client_fields_s *pField);
-static int ClientScr_SetSessionTeam(gclient_t *pSelf, const client_fields_s *pField);
-static unsigned int ClientScr_GetSessionTeam(gclient_t *pSelf, const client_fields_s *pField);
+static void ClientScr_SetSessionTeam(gclient_t *pSelf, const client_fields_s *pField);
+static void ClientScr_GetSessionTeam(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_SetSessionState(gclient_t *pSelf, const client_fields_s *pField);
-static unsigned int ClientScr_GetSessionState(gclient_t *pSelf, const client_fields_s *pField);
+static void ClientScr_GetSessionState(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_SetMaxHealth(gclient_t *pSelf, const client_fields_s *pField);
-static int ClientScr_SetScore(gclient_t *pSelf, const client_fields_s *pField);
+static void ClientScr_SetScore(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_SetSpectatorClient(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_SetStatusIcon(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_GetStatusIcon(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_SetHeadIcon(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_GetHeadIcon(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_SetHeadIconTeam(gclient_t *pSelf, const client_fields_s *pField);
-static unsigned int ClientScr_GetHeadIconTeam(gclient_t *pSelf, const client_fields_s *pField);
+static void ClientScr_GetHeadIconTeam(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_SetArchiveTime(gclient_t *pSelf, const client_fields_s *pField);
-static unsigned int ClientScr_GetArchiveTime(gclient_t *pSelf, const client_fields_s *pField);
+static void ClientScr_GetArchiveTime(gclient_t *pSelf, const client_fields_s *pField);
 static void ClientScr_SetPSOffsetTime(gclient_t *pSelf, const client_fields_s *pField);
-static unsigned int ClientScr_GetPSOffsetTime(gclient_t *pSelf, const client_fields_s *pField);
+static void ClientScr_GetPSOffsetTime(gclient_t *pSelf, const client_fields_s *pField);
 void GScr_AddFieldsForClient(void);
 void Scr_SetClientField(gclient_t *client, int offset);
 void Scr_GetClientField(gclient_t *client, int offset);
@@ -105,7 +85,7 @@ static void ClientScr_ReadOnly(gclient_t *pSelf, const client_fields_s *pField)
     Scr_Error(va("player field %s is read-only", pField->name));
 }
 
-static int ClientScr_SetSessionTeam(gclient_t *pSelf, const client_fields_s *pField)
+static void ClientScr_SetSessionTeam(gclient_t *pSelf, const client_fields_s *pField)
 {
     gclient_s *client = (gclient_s *)pSelf;
     unsigned short str = Scr_GetConstString(0);
@@ -124,45 +104,27 @@ static int ClientScr_SetSessionTeam(gclient_t *pSelf, const client_fields_s *pFi
     }
 
     ClientUserinfoChanged(ClientNum(client));
-#if defined(COD2_X64)
-    return (CalculateRanks(), 0);
-#else
-    return CalculateRanks();
-#endif
+    CalculateRanks();
 }
 
-static unsigned int ClientScr_GetSessionTeam(gclient_t *pSelf, const client_fields_s *pField)
+static void ClientScr_GetSessionTeam(gclient_t *pSelf, const client_fields_s *pField)
 {
     gclient_s *client = (gclient_s *)pSelf;
     int team = client->sess.cs.team;
 
     switch (team) {
     case 1:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(SCR_CONST()->axis), 0);
-#else
-        return Scr_AddConstString(SCR_CONST()->axis);
-#endif
+        Scr_AddConstString(SCR_CONST()->axis);
+        return;
     case 2:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(SCR_CONST()->allies), 0);
-#else
-        return Scr_AddConstString(SCR_CONST()->allies);
-#endif
+        Scr_AddConstString(SCR_CONST()->allies);
+        return;
     case 3:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(SCR_CONST()->spectator), 0);
-#else
-        return Scr_AddConstString(SCR_CONST()->spectator);
-#endif
+        Scr_AddConstString(SCR_CONST()->spectator);
+        return;
     case 0:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(SCR_CONST()->none), 0);
-#else
-        return Scr_AddConstString(SCR_CONST()->none);
-#endif
-    default:
-        return team;
+        Scr_AddConstString(SCR_CONST()->none);
+        return;
     }
 }
 
@@ -186,38 +148,24 @@ static void ClientScr_SetSessionState(gclient_t *pSelf, const client_fields_s *p
     }
 }
 
-static unsigned int ClientScr_GetSessionState(gclient_t *pSelf, const client_fields_s *pField)
+static void ClientScr_GetSessionState(gclient_t *pSelf, const client_fields_s *pField)
 {
     gclient_s *client = (gclient_s *)pSelf;
     int state = client->sess.sessionState;
 
     switch (state) {
     case 0:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(SCR_CONST()->playing), 0);
-#else
-        return Scr_AddConstString(SCR_CONST()->playing);
-#endif
+        Scr_AddConstString(SCR_CONST()->playing);
+        return;
     case 1:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(SCR_CONST()->dead), 0);
-#else
-        return Scr_AddConstString(SCR_CONST()->dead);
-#endif
+        Scr_AddConstString(SCR_CONST()->dead);
+        return;
     case 2:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(SCR_CONST()->spectator), 0);
-#else
-        return Scr_AddConstString(SCR_CONST()->spectator);
-#endif
+        Scr_AddConstString(SCR_CONST()->spectator);
+        return;
     case 3:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(SCR_CONST()->intermission), 0);
-#else
-        return Scr_AddConstString(SCR_CONST()->intermission);
-#endif
-    default:
-        return state;
+        Scr_AddConstString(SCR_CONST()->intermission);
+        return;
     }
 }
 
@@ -247,15 +195,11 @@ static void ClientScr_SetMaxHealth(gclient_t *pSelf, const client_fields_s *pFie
     }
 }
 
-static int ClientScr_SetScore(gclient_t *pSelf, const client_fields_s *pField)
+static void ClientScr_SetScore(gclient_t *pSelf, const client_fields_s *pField)
 {
     gclient_s *client = (gclient_s *)pSelf;
     client->sess.score = Scr_GetInt(0);
-#if defined(COD2_X64)
-    return (CalculateRanks(), 0);
-#else
-    return CalculateRanks();
-#endif
+    CalculateRanks();
 }
 
 static void ClientScr_SetSpectatorClient(gclient_t *pSelf, const client_fields_s *pField)
@@ -340,7 +284,7 @@ static void ClientScr_SetHeadIconTeam(gclient_t *pSelf, const client_fields_s *p
     }
 }
 
-static unsigned int ClientScr_GetHeadIconTeam(gclient_t *pSelf, const client_fields_s *pField)
+static void ClientScr_GetHeadIconTeam(gclient_t *pSelf, const client_fields_s *pField)
 {
     int clientNum = ClientNum(pSelf);
     gentity_s *ent = &G_Entities()[clientNum];
@@ -349,29 +293,17 @@ static unsigned int ClientScr_GetHeadIconTeam(gclient_t *pSelf, const client_fie
 
     switch (team) {
     case 2:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(sc->allies), 0);
-#else
-        return Scr_AddConstString(sc->allies);
-#endif
+        Scr_AddConstString(sc->allies);
+        return;
     case 3:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(sc->spectator), 0);
-#else
-        return Scr_AddConstString(sc->spectator);
-#endif
+        Scr_AddConstString(sc->spectator);
+        return;
     case 1:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(sc->axis), 0);
-#else
-        return Scr_AddConstString(sc->axis);
-#endif
+        Scr_AddConstString(sc->axis);
+        return;
     default:
-#if defined(COD2_X64)
-        return (Scr_AddConstString(sc->none), 0);
-#else
-        return Scr_AddConstString(sc->none);
-#endif
+        Scr_AddConstString(sc->none);
+        return;
     }
 }
 
@@ -381,14 +313,10 @@ static void ClientScr_SetArchiveTime(gclient_t *pSelf, const client_fields_s *pF
     client->sess.archiveTime = (int)(Scr_GetFloat(0) * 1000.0f);
 }
 
-static unsigned int ClientScr_GetArchiveTime(gclient_t *pSelf, const client_fields_s *pField)
+static void ClientScr_GetArchiveTime(gclient_t *pSelf, const client_fields_s *pField)
 {
     gclient_s *client = (gclient_s *)pSelf;
-#if defined(COD2_X64)
-    return (Scr_AddFloat((float)client->sess.archiveTime * 0.001f), 0);
-#else
-    return Scr_AddFloat((float)client->sess.archiveTime * 0.001f);
-#endif
+    Scr_AddFloat((float)client->sess.archiveTime * 0.001f);
 }
 
 static void ClientScr_SetPSOffsetTime(gclient_t *pSelf, const client_fields_s *pField)
@@ -397,14 +325,10 @@ static void ClientScr_SetPSOffsetTime(gclient_t *pSelf, const client_fields_s *p
     client->sess.psOffsetTime = Scr_GetInt(0);
 }
 
-static unsigned int ClientScr_GetPSOffsetTime(gclient_t *pSelf, const client_fields_s *pField)
+static void ClientScr_GetPSOffsetTime(gclient_t *pSelf, const client_fields_s *pField)
 {
     gclient_s *client = (gclient_s *)pSelf;
-#if defined(COD2_X64)
-    return (Scr_AddInt(client->sess.archiveTime), 0);
-#else
-    return Scr_AddInt(client->sess.archiveTime);
-#endif
+    Scr_AddInt(client->sess.archiveTime);
 }
 
 void GScr_AddFieldsForClient(void)
