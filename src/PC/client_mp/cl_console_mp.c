@@ -84,7 +84,7 @@ extern qboolean Language_IsAsian(void);
 extern unsigned int SEH_ReadCharFromString(const char **text, qboolean *trailingPunctuation);
 #endif
 extern const char *getBuildNumber(void);
-extern int Sys_IsMainThread(void);
+extern Bool Sys_IsMainThread(void);
 extern int Sys_Milliseconds(void);
 extern void Com_StripExtension(const char *in, char *out);
 #ifndef _WIN32
