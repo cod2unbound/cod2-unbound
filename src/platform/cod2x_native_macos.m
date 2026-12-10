@@ -14,7 +14,7 @@
 
 extern void Cbuf_AddText(const char *text);
 extern void Dvar_SetStringByName(const char *name, const char *value);
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
 static char pendingURL[512];
 
 @interface Cod2xURLHandler : NSObject
@@ -25,7 +25,9 @@ static char pendingURL[512];
 {
     (void)reply;
     NSString *url = [event paramDescriptorForKeyword:keyDirectObject].stringValue;
-    if (!Cod2xNativeURL_Queue(url.UTF8String))
+    const char *text = url.UTF8String;
+    if (!text || strlen(text) != [url lengthOfBytesUsingEncoding:NSUTF8StringEncoding] ||
+        !Cod2xNativeURL_Queue(text))
         fprintf(stderr, "CoD2 Unbound: rejected launch link; only connect and password are accepted.\n");
 }
 @end
@@ -106,10 +108,15 @@ int Cod2xNativeApp_Arguments(char *buffer, int capacity)
 
 int Cod2xNativeURL_Queue(const char *url)
 {
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     Cod2xURL parsed;
     char commands[sizeof(pendingURL)];
-    if (!Cod2x_ParseURL(url, &parsed) || !Cod2x_URLCommands(&parsed, commands, sizeof(commands)))
+#if defined(COD2_CODX) && COD2_CODX
+    int valid = Cod2x_ParseURL(url, &parsed);
+#else
+    int valid = Cod2x_ParseLauncherURL(url, &parsed);
+#endif
+    if (!valid || !Cod2x_URLCommands(&parsed, commands, sizeof(commands)))
         return 0;
     memcpy(pendingURL, commands, strlen(commands) + 1);
     return 1;
@@ -121,7 +128,7 @@ int Cod2xNativeURL_Queue(const char *url)
 
 void Cod2xNativeURL_Install(void)
 {
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     if (!urlHandler) urlHandler = [[Cod2xURLHandler alloc] init];
     [NSAppleEventManager.sharedAppleEventManager setEventHandler:urlHandler andSelector:@selector(openURL:reply:)
         forEventClass:kInternetEventClass andEventID:kAEGetURL];
@@ -139,7 +146,7 @@ void Cod2xNativeURL_SetupPaths(void)
 
 void Cod2xNativeURL_Shutdown(void)
 {
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     [NSAppleEventManager.sharedAppleEventManager removeEventHandlerForEventClass:kInternetEventClass andEventID:kAEGetURL];
     urlHandler = nil;
     memset(pendingURL, 0, sizeof(pendingURL));
@@ -148,7 +155,7 @@ void Cod2xNativeURL_Shutdown(void)
 
 void Cod2xNativeURL_Frame(void)
 {
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     if (pendingURL[0]) {
         Cbuf_AddText(pendingURL);
         memset(pendingURL, 0, sizeof(pendingURL));

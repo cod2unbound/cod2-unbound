@@ -1,4 +1,4 @@
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_X64) && COD2_X64 && ((defined(COD2_CODX) && COD2_CODX) || (defined(COD2_MAC_APP_URL) && !defined(COD2_ENGINE_ONLY)))
 #include "cod2x_url.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -67,7 +67,7 @@ static int ReadToken(char **cursor, char *token, size_t capacity)
     return length != 0 || quoted;
 }
 
-int Cod2x_ParseURL(const char *url, Cod2xURL *parsed)
+static int ParseURL(const char *url, Cod2xURL *parsed, int allowLegacyCommands)
 {
     char decoded[1024];
     char *cursor;
@@ -104,7 +104,7 @@ int Cod2x_ParseURL(const char *url, Cod2xURL *parsed)
         if (!*cursor) break;
         if (!ReadToken(&cursor, command, sizeof(command)) || !ReadToken(&cursor, value, sizeof(value)))
             return 0;
-        name = command + (command[0] == '+');
+        name = command + (allowLegacyCommands && command[0] == '+');
         if (!strcmp(name, "connect")) {
             if (connected || !SafeAddress(value)) return 0;
             strcpy(result.address, value);
@@ -121,6 +121,20 @@ int Cod2x_ParseURL(const char *url, Cod2xURL *parsed)
     *parsed = result;
     return 1;
 }
+
+#if defined(COD2_CODX) && COD2_CODX
+int Cod2x_ParseURL(const char *url, Cod2xURL *parsed)
+{
+    return ParseURL(url, parsed, 1);
+}
+#endif
+
+#if defined(COD2_MAC_APP_URL) && !defined(COD2_ENGINE_ONLY)
+int Cod2x_ParseLauncherURL(const char *url, Cod2xURL *parsed)
+{
+    return ParseURL(url, parsed, 0);
+}
+#endif
 
 int Cod2x_URLCommands(const Cod2xURL *parsed, char *commands, size_t capacity)
 {

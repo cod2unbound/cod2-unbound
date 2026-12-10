@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Real-engine hand-offs through LaunchServices Play, Launch and cold URLs."""
+"""Real-engine hand-offs through LaunchServices Play, Launch and cold/warm URLs."""
 import argparse
+from itertools import product
 import json
 import os
 from pathlib import Path
 import re
 import signal
 import shutil
+import socket
 import subprocess
 import time
 import plistlib
@@ -15,6 +17,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/macos'))
 from bench_state import snapshot
+from game_window import APPROXIMATE_LINES, REFUSAL_LINE
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -58,12 +61,11 @@ subprocess.run(['taskpolicy', '-b', 'nice', '-n', '19', 'swiftc', str(ROOT / 'te
 unregister = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
 results = []
 try:
-    for cycle in range(a.cycles):
-        for route in ('play', 'launch', 'url'):
-            subprocess.run(['pgrep', '-xl', 'cod2_macos'], check=False)
-            if subprocess.run(['pgrep', '-x', 'cod2_macos'], capture_output=True).returncode != 1:
+    for cycle, edition in product(range(a.cycles), ('original', 'cod2x')):
+        for route in ('url', 'url-warm', 'play', 'launch'):
+            if subprocess.run(['pgrep', '-x', 'cod2_macos(_stock)?(_metal)?'], capture_output=True).returncode != 1:
                 raise RuntimeError('A game is already running; no process was changed')
-            case = out / f'{route}-{cycle}'
+            case = out / f'{edition}-{route}-{cycle}'
             case.mkdir()
             before = snapshot(case, 'before')
             if before['screen_locked'] is not False:
@@ -73,6 +75,13 @@ try:
             log, cursor = case / 'console.log', case / 'cursor.json'
             # The launcher keeps the game's output in a private session log in its home, not on its console.
             apphome = home / 'Library/Application Support/CoD2 Unbound'
+            apphome.mkdir(parents=True)
+            (apphome / 'launcher-settings.json').write_text(json.dumps({
+                'engine': edition, 'renderer': 'openGL', 'usageConsent': 'no',
+                'crashReportsAsked': True, 'checkUpdatesAutomatically': False,
+            }))
+            engines = app / 'Contents/Helpers/CoD2 Game.app/Contents/MacOS'
+            executable = engines / ('cod2_macos_stock' if edition == 'original' else 'cod2_macos')
             def game_log():
                 return ''.join(path.read_text(errors='replace') for path in sorted((apphome / 'logs').glob('game-*.log')))
             def joined():
@@ -89,7 +98,7 @@ try:
             forwarded = ['--', '+set', 'r_fullscreen', '1', '+set', 'r_borderless', '1',
                          '+set', 'r_mode', '1280x720', '+set', 'developer', '1',
                          '+set', 'com_introPlayed', '1', '+set', 'net_port', '29936']
-            writer, launcher_pid, child = None, None, None
+            writer, launcher_pid, child, listener = None, None, None, None
             log.touch()
             def owns_launcher(pid):
                 try:
@@ -105,21 +114,34 @@ try:
                 return matches[0] if matches else None
             def owns_child(pid):
                 try:
-                    command = subprocess.check_output(['ps', '-p', str(pid), '-o', 'args='], text=True)
+                    command = subprocess.check_output(['ps', '-ww', '-p', str(pid), '-o', 'args='], text=True)
+                    binary = subprocess.check_output(['ps', '-ww', '-p', str(pid), '-o', 'comm='], text=True).strip()
                     status = subprocess.check_output(['ps', '-p', str(pid), '-o', 'stat='], text=True).strip()
                 except subprocess.CalledProcessError:
                     return False
                 if status.startswith('Z'): return False
-                if str(home) not in command or str(app / 'Contents/Helpers/CoD2 Game.app/Contents/MacOS/cod2_macos') not in command:
+                if str(home) not in command or Path(binary).parent != engines:
                     raise RuntimeError('Refusing to stop a PID without this launch\'s helper and private home')
                 return True
             try:
-                def wait_for(predicate, seconds=45):
+                def wait_for(predicate, seconds=45, what='startup'):
                     deadline = time.monotonic() + seconds
                     while not predicate():
                         if time.monotonic() > deadline:
-                            raise RuntimeError(f'Timed out or launcher exited; inspect {log}')
+                            raise RuntimeError(f'Timed out waiting for {what}; inspect {log}')
                         time.sleep(.1)
+                # The engine sends getchallenge when it actually runs connect. A passive
+                # loopback listener distinguishes receipt in the game from launcher history.
+                listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                listener.bind(('127.0.0.1', 0))
+                listener.setblocking(False)
+                address = f'127.0.0.1:{listener.getsockname()[1]}'
+                def connection_requested():
+                    try:
+                        return listener.recv(4096).startswith(b'\xff\xff\xff\xffgetchallenge')
+                    except BlockingIOError:
+                        return False
+                link = 'cod2x://connect/' + address
                 fifo = case / 'stdin.fifo'
                 os.mkfifo(fifo)
                 writer = os.fdopen(os.open(fifo, os.O_RDWR | os.O_NONBLOCK), 'w', buffering=1)
@@ -131,8 +153,8 @@ try:
                             'DYLD_INSERT_LIBRARIES', 'COD2X_TEST_SERVICE_URL',
                             'COD2X_TEST_UPDATER_ADDRESS', 'COD2X_TEST_UPDATER_URL'):
                     if key in environment: command += ['--env', key + '=' + environment[key]]
-                if route == 'url': command.append('cod2x://connect/127.0.0.1:29937')
-                command += ['--args', *(['--play'] if route == 'play' else []), *forwarded]
+                if route == 'url': command.append(link)
+                command += ['--args', *(['--play'] if route in ('play', 'url-warm') else []), *forwarded]
                 subprocess.run(command, check=True, timeout=22)
                 wait_for(find_launcher, 10)
                 launcher_pid = find_launcher()
@@ -140,9 +162,30 @@ try:
                 child = int(re.search(r'game started \(pid (\d+)\)', log.read_text(errors='replace'))[1])
                 launcher_pid = int(subprocess.check_output(['ps', '-p', str(child), '-o', 'ppid='], text=True))
                 assert owns_launcher(launcher_pid), 'Game parent is not this test launcher'
+                child_executable = subprocess.check_output(['ps', '-ww', '-p', str(child), '-o', 'comm='], text=True).strip()
+                assert child_executable == str(executable), child_executable
+                startup = game_log() + log.read_text(errors='replace')
+                cache = apphome / 'shaders/manifest.json'
+                assert cache.is_file() and not any(line in startup for line in (*APPROXIMATE_LINES, REFUSAL_LINE))
+                verified = [line for line in startup.splitlines() if 'shader/constant files with SHA-256' in line]
+                assert verified, 'The launcher did not log shader cache verification'
+                (case / 'shaders.txt').write_text('shaders=original (OpenGL cache)\n' + '\n'.join(verified) + '\n')
+                if route == 'url-warm':
+                    assert not connection_requested(), 'The menu started with a server'
+                    subprocess.run(['open', '-a', str(app), link], check=True, timeout=22)
+                if route.startswith('url'):
+                    wait_for(connection_requested, 12, 'the engine to send getchallenge on loopback')
+                    wait_for(lambda: address in joined(), 10, 'the launcher to record the Join')
+                    print(f'PASS: {edition} {route}, engine requested a connection on loopback', flush=True)
+                else:
+                    assert not connection_requested() and address not in joined(), 'Launch must not join a server'
                 def state(pid):
                     return json.loads(subprocess.check_output([str(state_tool), str(pid)], text=True))
-                wait_for(lambda: state(child)['active'] and cursor.exists(), 10)
+                def focused():
+                    value = state(child)
+                    (case / 'game-state.json').write_text(json.dumps(value, indent=2))
+                    return value['active'] and cursor.exists()
+                wait_for(focused, 10, 'game focus and cursor capture')
                 game_state = state(child)
                 assert game_state['windows'], 'Active game has no visible window'
                 assert json.loads(cursor.read_text()) == dict(system_cursor_hidden=True, relative_mouse=True)
@@ -151,12 +194,7 @@ try:
                 # Launch (and --play) starts the game at its own menu with no server address; Join, here a
                 # cod2x:// link, carries one, handed over as an Apple event rather than on the command line.
                 game_arguments = subprocess.check_output(['ps', '-ww', '-p', str(child), '-o', 'args='], text=True)
-                assert '+connect' not in game_arguments and '127.0.0.1:2993' not in game_arguments, game_arguments
-                # The launcher records a server in its library once it has handed the game the address.
-                if route == 'url':
-                    wait_for(lambda: '127.0.0.1:29937' in joined(), 10)
-                else:
-                    assert '127.0.0.1:29937' not in joined() + log.read_text(errors='replace'), 'Launch must not join a server'
+                assert '+connect' not in game_arguments and address not in game_arguments, game_arguments
                 subprocess.run(['screencapture', '-x', '-C', str(case / 'game.png')], check=True)
                 writer.write('quit\n')
                 writer.flush()
@@ -166,13 +204,13 @@ try:
                     (case / 'return-state.json').write_text(json.dumps(value, indent=2))
                     return value['active'] and bool(value['windows'])
                 wait_for(return_state, 10)
-                result = dict(route=route, cycle=cycle, game=game_state, launcher=state(launcher_pid),
+                result = dict(edition=edition, route=route, cycle=cycle, game=game_state, launcher=state(launcher_pid),
                               system_cursor_hidden=True, relative_mouse=True, game_exit=0,
                               machine_state=dict(before=before, after=snapshot(case, 'after')))
                 assert result['machine_state']['after']['screen_locked'] is False
                 results.append(result)
                 (out / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
-                print('PASS:', route, cycle, 'game focus, captured single cursor, launcher return', flush=True)
+                print('PASS:', edition, route, cycle, 'game focus, captured single cursor, launcher return', flush=True)
             finally:
                 # Only PIDs from this launch's child record or its process group
                 # are owned. Leave existing installed launchers untouched.
@@ -198,6 +236,7 @@ try:
                     try: os.kill(launcher_pid, signal.SIGTERM)
                     except ProcessLookupError: pass
                 if writer: writer.close()
+                if listener: listener.close()
 finally:
     for bundle in (app, app / 'Contents/Helpers/CoD2 Game.app'):
         subprocess.run([unregister, '-u', str(bundle)], check=False)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # The three real-app launcher tests, in order: lifecycle.py and cold_url.py
 # (a launcher app with a stand-in game) and real_handoff.py (the built app
-# with its real engine and your game files). They put a launcher, and in the
+# with both real engines and your game files). They put a launcher, and in the
 # last one a full-screen game, on the screen for a short time, so they are a
 # release step and not part of run.sh. Run them with nothing else on the
 # screen and no game running.
@@ -40,7 +40,7 @@ case "$output/" in "$root"/*) printf 'Give a folder outside the checkout.\n' >&2
 # shellcheck source=tools/cod2x/standin_env.sh
 . "$root/tools/cod2x/standin_env.sh"
 export COD2_LAUNCHER_TEST_OUTPUT="$output" COD2_LAUNCHER_BINARY="$app/Contents/MacOS/CoD2Launcher"
-if pgrep -x cod2_macos >/dev/null; then printf 'A game is running; close it first.\n' >&2; exit 1; fi
+if pgrep -x 'cod2_macos(_stock)?(_metal)?' >/dev/null; then printf 'A game is running; close it first.\n' >&2; exit 1; fi
 printf '== lifecycle.py\n'
 python3 "$root/tests/launcher/lifecycle.py"
 printf '== cold_url.py\n'

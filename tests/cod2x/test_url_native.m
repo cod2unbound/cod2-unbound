@@ -38,9 +38,13 @@ int main(void)
             assert(!gamePath[0]); /* Explicit prepared launch paths win. */
         }
         Cod2xNativeURL_Install();
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
 #if defined(COD2_CODX) && COD2_CODX
         assert(Cod2xNativeURL_Queue("cod2x://%2Bconnect%20localhost/"));
-        assert(!Cod2xNativeURL_Queue("cod2x://%2Bquit/"));
+#else
+        assert(!Cod2xNativeURL_Queue("cod2x://%2Bconnect%20localhost/"));
+        assert(Cod2xNativeURL_Queue("cod2x://connect/localhost"));
+#endif
         Cod2xNativeURL_Frame();
         assert(queueCount == 1 && !strcmp(queued, "connect localhost\n"));
         Cod2xNativeURL_Frame();
@@ -48,11 +52,12 @@ int main(void)
         NSObject *handler = [[NSClassFromString(@"Cod2xURLHandler") alloc] init];
         NSAppleEventDescriptor *event = [NSAppleEventDescriptor appleEventWithEventClass:kInternetEventClass
             eventID:kAEGetURL targetDescriptor:nil returnID:kAutoGenerateReturnID transactionID:kAnyTransactionID];
-        [event setParamDescriptor:[NSAppleEventDescriptor descriptorWithString:@"cod2x://%2Bconnect%20localhost:28960%20%2Bpassword%20pivo/"]
+        [event setParamDescriptor:[NSAppleEventDescriptor descriptorWithString:@"cod2x://connect%20localhost%3A28960%20password%20%22two%20words%22"]
             forKeyword:keyDirectObject];
         [handler openURL:event reply:nil];
+        assert(queueCount == 1);
         Cod2xNativeURL_Frame();
-        assert(queueCount == 2 && !strcmp(queued, "password \"pivo\"\nconnect localhost:28960\n"));
+        assert(queueCount == 2 && !strcmp(queued, "password \"two words\"\nconnect localhost:28960\n"));
 #else
         assert(!Cod2xNativeURL_Queue("cod2x://%2Bconnect%20localhost/"));
         Cod2xNativeURL_Frame();
