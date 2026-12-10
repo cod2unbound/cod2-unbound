@@ -168,9 +168,11 @@ endif()
 # export-end
 add_executable(cod2 ${WEB_C} ${WEB_GEN_C})
 target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H)
+# src/web/seams: the browser's blocks of shared files, which include them at
+# their COD2_HOSTED seams (tools/web/move_host_blocks.py).
 target_include_directories(cod2 PRIVATE
   ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR}/PC/zlib ${COD2_SRC_DIR}
-  ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR})
+  ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR} ${COD2_SRC_DIR}/web/seams)
 target_compile_options(cod2 PRIVATE -sUSE_SDL=2 -w -flto ${COD2_WNO}
   -fno-strict-aliasing -fwrapv
   "$<$<NOT:$<CONFIG:Release>>:-gsource-map>")

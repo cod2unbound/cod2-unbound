@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWANCE = ROOT / "tools/ci/web-separation-allowance.txt"
 SOURCE = (".c", ".h", ".inc", ".m", ".mm", ".cpp", ".cc", ".hpp", ".swift", ".cs", ".xaml")
-BROWSER_SOURCE = (".c", ".h", ".js", ".mjs", ".html", ".css")
+BROWSER_SOURCE = (".c", ".h", ".inc", ".js", ".mjs", ".html", ".css")
 BROWSER_NAME = re.compile(
     r"__EMSCRIPTEN\w*|__wasm\w*|\bWEB_[A-Z]\w*|\bEM_(?:ASM|JS)\w*|\bemscripten_\w+|\bEMSCRIPTEN_\w+"
     r"|\bwebgl2_\w+|\bWeb_[A-Z]\w*|[\"<]web/")

@@ -253,21 +253,8 @@ int CDirect3DSurface_GetGLBlitInfo(const void *surf, unsigned int *texId, unsign
     return 1;
 }
 
-#ifdef __EMSCRIPTEN__
-HRESULT CDirect3DSurface_CopyBackBuffer(const void *source, void *destination, int linear)
-{
-    const CDirect3DSurfaceImpl *back = source;
-    CDirect3DSurfaceImpl *surface = destination;
-    unsigned texture;
-    if (!back || !surface || surface->surfaceType != TEXTURE_SURFACE ||
-        !CDirect3DSurface_GetGLBlitInfo(surface, &texture, NULL, NULL))
-        return (HRESULT)0x8876086c;
-    if (!webgl2_copy_backbuffer(texture, surface->level, back->width, back->height,
-                                surface->width, surface->height, linear))
-        return (HRESULT)0x8876086c;
-    surface->isDirty = 0;
-    return 0;
-}
+#if COD2_HOSTED
+#include "CDirect3DSurface/01.inc"
 #endif
 
 ULONG CDirect3DSurface_AddRef(const CDirect3DSurface *_this);

@@ -3,12 +3,6 @@
 # at zero. Mac and Windows files are listed first: their entries are what is
 # left to move to src/web (see the check's description for the rules).
 
-59 src/Mac/DirectX_9/CDirect3DDevice.c
-2 src/Mac/DirectX_9/CDirect3DSurface.c
-11 src/Mac/DirectX_9/D3DXShader.c
-12 src/platform/macos_audio.c
-1 src/platform/macos_audio.h
-1 src/win32/win_jpeg.c
 36 CMakeLists.txt
 1 src/PC/EffectsCore/FxScheduler.c
 2 src/PC/bgame/bg_animation_mp.c

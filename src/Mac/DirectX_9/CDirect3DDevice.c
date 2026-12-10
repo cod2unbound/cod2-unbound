@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #include <math.h>
 #endif
 #if COD2_APPLE_SDK
@@ -32,9 +32,6 @@ extern void *vtbl_CDirect3DTexture[];
 extern void *vtbl_CDirect3DCubeTexture[];
 #if COD2_SYSTEM_SDK
 extern void *vtbl_CDirect3DVolumeTexture[];
-#endif
-#if defined(__EMSCRIPTEN__) && !defined(GL_TEXTURE_3D)
-#define GL_TEXTURE_3D 0x806f
 #endif
 extern void R_CapturePendingScreenshotBeforePresent(void);
 
@@ -987,56 +984,8 @@ static const D3DVERTEXELEMENT9 *CDirect3DDevice_FindVertexElement(
     return NULL;
 }
 
-#ifdef __EMSCRIPTEN__
-static D3DLIGHT9 webLights[8];
-static int webLightEnabled[8];
-static const byte *webLitNormals;
-static const float *webWorldMatrix;
-static float webNormalMatrix[3][3];
-static DWORD webNormalizeNormals;
-
-extern void Vec3Cross(const float *, const float *, float *);
-
-/* Row-vector normals use the inverse transpose of the world's linear part. */
-static void Web_SetDx7NormalMatrix(const float *world)
-{
-    Vec3Cross(world + 4, world + 8, webNormalMatrix[0]);
-    Vec3Cross(world + 8, world, webNormalMatrix[1]);
-    Vec3Cross(world, world + 4, webNormalMatrix[2]);
-    float det = world[0] * webNormalMatrix[0][0] + world[1] * webNormalMatrix[0][1] +
-                world[2] * webNormalMatrix[0][2];
-    float scale = det ? 1.0f / det : 0.0f;
-    for (int row = 0; row < 3; ++row)
-        for (int col = 0; col < 3; ++col)
-            webNormalMatrix[row][col] *= scale;
-}
-
-/* DX7 gridLighting supplies half-intensity ambient and directional lights.
- * The authored texture stage restores their brightness with MODULATE2X. */
-static void Web_LightDx7Color(byte color[4], const float normal[3])
-{
-    float n[3], rgb[3] = {0};
-    for (int c = 0; c < 3; ++c)
-        n[c] = normal[0] * webNormalMatrix[0][c] + normal[1] * webNormalMatrix[1][c] +
-               normal[2] * webNormalMatrix[2][c];
-    if (webNormalizeNormals) {
-        float length = sqrtf(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]);
-        if (length > 0.0f)
-            for (int c = 0; c < 3; ++c)
-                n[c] /= length;
-    }
-    for (int i = 0; i < 8; ++i) {
-        if (!webLightEnabled[i]) continue;
-        const D3DLIGHT9 *light = &webLights[i];
-        float dot = -(n[0]*light->Direction.x + n[1]*light->Direction.y + n[2]*light->Direction.z);
-        float diffuse = fmaxf(0, dot);
-        rgb[0] += light->Ambient.r + diffuse * light->Diffuse.r;
-        rgb[1] += light->Ambient.g + diffuse * light->Diffuse.g;
-        rgb[2] += light->Ambient.b + diffuse * light->Diffuse.b;
-    }
-    for (int c = 0; c < 3; ++c)
-        color[c] = (byte)fminf(255, fmaxf(0, color[c] * rgb[c] + 0.5f));
-}
+#if COD2_HOSTED
+#include "CDirect3DDevice/01.inc"
 #endif
 
 #if COD2_RECONCILED
@@ -1057,8 +1006,8 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
 #if COD2_RECONCILED
     /* Callers already accept the original interleaved RGBA array on NULL. */
     if (byteOrder == COLOR_BYTES_RGBA
-#ifdef __EMSCRIPTEN__
-        && !webLitNormals
+#if COD2_HOSTED
+#include "CDirect3DDevice/02.inc"
 #endif
     )
         return NULL;
@@ -1112,9 +1061,8 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
             dst[3] = src[3];
             break;
         }
-#ifdef __EMSCRIPTEN__
-        if (webLitNormals)
-            Web_LightDx7Color(dst, (const float *)(webLitNormals + i * stride));
+#if COD2_HOSTED
+#include "CDirect3DDevice/03.inc"
 #endif
     }
 
@@ -1211,7 +1159,7 @@ static unsigned int CDirect3DDevice_GetTextureGLId(IDirect3DBaseTexture9 *textur
 {
     if (!CDirect3DDevice_IsRealTexture(texture))
         return 0;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     extern GLuint CDirect3DVolumeTexture_GetGLName(const void *texture);
     if (*(void ***)texture == vtbl_CDirect3DVolumeTexture)
         return CDirect3DVolumeTexture_GetGLName(texture);
@@ -1250,7 +1198,7 @@ static GLenum CDirect3DDevice_GetTextureTarget(IDirect3DBaseTexture9 *texture)
 
 static GLenum CDirect3DDevice_GetImageTextureTarget(const GfxImage *image)
 {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     if (image && image->mapType == 4)
         return GL_TEXTURE_3D;
 #endif
@@ -1261,11 +1209,8 @@ static GLenum CDirect3DDevice_GetImageTextureTarget(const GfxImage *image)
 
 static void CDirect3DDevice_BindTextureTarget(GLenum target, unsigned int texID)
 {
-#ifdef __EMSCRIPTEN__
-    if (target == GL_TEXTURE_3D) {
-        glBindTexture(target, texID);
-        return;
-    }
+#if COD2_HOSTED
+#include "CDirect3DDevice/04.inc"
 #endif
     if (target == GL_TEXTURE_CUBE_MAP) {
         glDisable(0x0DE1);
@@ -1654,13 +1599,8 @@ static void CDirect3DDevice_ApplySamplerState(UINT sampler, GLenum target)
                     CDirect3DDevice_MapTextureMinFilter(minFilter, mipFilter));
     glTexParameteri(target, 0x2800 ,
                     CDirect3DDevice_MapTextureMagFilter(magFilter));
-#ifdef __EMSCRIPTEN__
-    extern DxGlobals dx;
-    if (dx.maxAnisotropy > 1) {
-        int filtered = minFilter == D3DTEXF_ANISOTROPIC || magFilter == D3DTEXF_ANISOTROPIC;
-        int samples = filtered ? (int)g_samplerState[sampler][D3DSAMP_MAXANISOTROPY] : 1;
-        glTexParameteri(target, 0x84fe /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, samples);
-    }
+#if COD2_HOSTED
+#include "CDirect3DDevice/05.inc"
 #endif
 }
 
@@ -1722,12 +1662,8 @@ static GfxImage *CDirect3DDevice_SelectMaterialColorImage(const Material *materi
     if (!material || !material->textures || !material->textureCount)
         return NULL;
 
-#if defined(__EMSCRIPTEN__)
-    for (textureIndex = 0; textureIndex < material->textureCount; ++textureIndex) {
-        const MaterialTextureDef *texture = &material->textures[textureIndex];
-        if (texture->semantic == 2 && texture->name && !strcmp(texture->name, "colorMap") && texture->u.image)
-            return texture->u.image;
-    }
+#if COD2_HOSTED
+#include "CDirect3DDevice/06.inc"
 #endif
     fallback = NULL;
     for (textureIndex = 0; textureIndex < material->textureCount; ++textureIndex) {
@@ -1907,84 +1843,8 @@ static unsigned int CDirect3DDevice_GetImageGLId(GfxImage *image)
     return CDirect3DDevice_GetTextureGLId(texture);
 }
 
-#ifdef __EMSCRIPTEN__
-unsigned Web_GetImageTexture(GfxImage *image)
-{
-    return CDirect3DDevice_GetImageGLId(image);
-}
-
-extern GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState);
-
-static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, int dx7, int fogged, const DWORD *passFogColor)
-{
-    extern GfxWorld s_world;
-    extern r_global_permanent_t rgp;
-    extern GfxBackEndData *backEndData;
-    extern const dvar_t *r_fog;
-    extern const dvar_t *r_zfar;
-    extern const dvar_t *r_specularColorScale;
-    extern r_backEndGlobals_t backEnd;
-    extern DxGlobals dx;
-    unsigned maps[8] = {0};
-    float fog[4] = {0}, fogColor[3] = {0};
-    if (fogged && backEndData && r_fog && r_fog->current.enabled) {
-        const GfxFog *settings = &backEndData->fogSettings;
-        if (settings->registered) {
-            /* Negative modes select DX7 fixed-function eye depth in the vertex shader. */
-            fog[0] = (float)settings->techniqueOffset * (dx7 ? -1.0f : 1.0f);
-            fog[1] = settings->fogStart;
-            /* RB_SetIteratorFog uses the far override for its linear fog end. */
-            fog[2] = r_zfar && r_zfar->current.value != 0.0f ? r_zfar->current.value : settings->fogEnd;
-            fog[3] = settings->density;
-            for (int i = 0; i < 3; ++i) {
-                unsigned value = passFogColor ? (*passFogColor >> (16 - 8 * i)) & 255 : settings->color.array[2-i];
-                fogColor[i] = value / 255.0f;
-            }
-        }
-    }
-    if (lightmapIndex >= 0 && lightmapIndex < s_world.lightmapCount && s_world.lightmaps) {
-        for (int i = 1; i < 4; ++i)
-            maps[i+2] = CDirect3DDevice_GetImageGLId(s_world.lightmaps[lightmapIndex][i]);
-        maps[6] = CDirect3DDevice_GetImageGLId(rgp.lightmapWeightsImage);
-    }
-    float scale[2] = {0};
-    if (material) {
-        for (int i = 0; i < material->textureCount; ++i) {
-            const MaterialTextureDef *tex = &material->textures[i];
-            int stage;
-            if (tex->semantic == 3) stage = 0;
-            else if (tex->semantic == 4) stage = 1;
-            else if (tex->semantic == 2 && tex->name && !strcmp(tex->name, "detailMap")) stage = 2;
-            else continue;
-            byte samplerState;
-            maps[stage] = CDirect3DDevice_GetImageGLId(RB_PrepareMaterialTexture(tex, &samplerState));
-            if (maps[stage]) {
-                if (!(samplerState & 0x0f))
-                    samplerState |= backEnd.defaultSamplerState;
-                DWORD filter = samplerState & 3;
-                DWORD mipFilter = (samplerState >> 2) & 3;
-                int samples = dx.maxAnisotropy > 1 ? 1 : 0;
-                if (filter == D3DTEXF_ANISOTROPIC && dx.anisotropy > 1)
-                    samples = dx.anisotropy;
-                webgl2_bind_material_sampler(stage, samplerState, CDirect3DDevice_MapTextureMinFilter(filter, mipFilter),
-                                             CDirect3DDevice_MapTextureMagFilter(filter), samples);
-            }
-        }
-        if (maps[1])
-            maps[7] = CDirect3DDevice_GetImageGLId(rgp.specularityImage);
-        for (int i = 0; maps[2] && i < material->constantCount; ++i) {
-            const MaterialConstantDef *constant = &material->constants[i];
-            if (constant->name && !strcmp(constant->name, "detailScale")) {
-                scale[0] = constant->literal[0];
-                scale[1] = constant->literal[1];
-                break;
-            }
-        }
-        if (!(scale[0] > 0 && scale[1] > 0)) maps[2] = 0;
-    }
-    webgl2_set_world_material(maps, scale, s_world.sunLight.position, s_world.sunLight.color,
-                              r_specularColorScale ? r_specularColorScale->current.value : 1.0f, fog, fogColor);
-}
+#if COD2_HOSTED
+#include "CDirect3DDevice/07.inc"
 #endif
 
 ULONG CDirect3DDevice_AddRef(const CDirect3DDevice *_this)
@@ -2965,9 +2825,8 @@ HRESULT CDirect3DDevice_Present(const CDirect3DDevice *_this, const RECT *pSourc
     if (g_showtexid) ViewSingleTexture(g_showtexid);
     if (g_ShowShadowCookies) ShowShadowCookies();
 #endif
-#ifdef __EMSCRIPTEN__
-    extern void webgl2_resolve_for_present(void);
-    webgl2_resolve_for_present();
+#if COD2_HOSTED
+#include "CDirect3DDevice/08.inc"
 #endif
     R_CapturePendingScreenshotBeforePresent();
 #if COD2_APPLE_SDK
@@ -2984,9 +2843,8 @@ HRESULT CDirect3DDevice_Present(const CDirect3DDevice *_this, const RECT *pSourc
 #endif
         SDL_GL_SwapWindowDirect();
     }
-#ifdef __EMSCRIPTEN__
-    extern void webgl2_resume_after_present(void);
-    webgl2_resume_after_present();
+#if COD2_HOSTED
+#include "CDirect3DDevice/09.inc"
 #endif
 #if defined(COD2_X64)
     CMemoryBuffer_Update();
@@ -3089,11 +2947,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     backEndState = (r_backEndGlobals_t *)imp_backEnd;
     is2D = backEndState && backEndState->projection2D;
     usesLightmap = !is2D && stride == 0x44;
-#ifdef __EMSCRIPTEN__
-    extern GfxWorld s_world;
-    extern DxGlobals dx;
-    int dx7World = !is2D && stride == 0x20 && (void *)dev->streams[0] == (void *)s_world.vd.worldVb;
-    usesLightmap |= dx7World;
+#if COD2_HOSTED
+#include "CDirect3DDevice/10.inc"
 #endif
     stage0Target = 0x0DE1;
 
@@ -3114,18 +2969,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                    : stride == 0x24 ? 0x0c
                                     : -1;
 
-#ifdef __EMSCRIPTEN__
-    if (stride == 0x18)
-        texOffset = 0x10;
-    if (stride == 0x40 && (void *)dev->streams[0] == (void *)dx.smodelCacheVb) {
-        colorOffset = 0x18;
-        texOffset = 0x1c;
-        normalOffset = 0x0c;
-    }
-    if (dx7World) {
-        texOffset = 0x10;
-        lightmapOffset = 0x18;
-    }
+#if COD2_HOSTED
+#include "CDirect3DDevice/11.inc"
 #endif
     element = CDirect3DDevice_FindVertexElement(0, 0, 0);
     if (!element)
@@ -3150,14 +2995,14 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 #if defined(COD2_X64)
     colorByteOrder = MacShader_ColorByteOrder(stride, colorOffset, positionComponents);
 #else
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     if (stride == 0x18 && (void *)dev->streams[0] == (void *)dx.smodelCacheVb)
         colorByteOrder = COLOR_BYTES_BGRA;
     else
 #endif
     if (stride == 0x44 || stride == 0x20 || stride == 0x18)
         colorByteOrder = COLOR_BYTES_RGBA;
-#if defined(__EMSCRIPTEN__)
+#if COD2_HOSTED
     else if (stride == 0x40 && colorOffset == 0x18)
         colorByteOrder = COLOR_BYTES_RGBA;
 #endif
@@ -3202,7 +3047,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 #endif
 #if defined(COD2_X64)
             int useProg = vsId && dev->pixelShader && CDirect3DDevice_UsePrograms();
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
             int useProg = vsId && dev->pixelShader;
 #else
             int useProg = vsId && dev->pixelShader && getenv("D3D_PROG");
@@ -3267,9 +3112,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                                    ? ((float)dev->viewportW / (float)dev->viewportH)
                                    : (640.0f / 480.0f);
 
-#ifdef __EMSCRIPTEN__
-                extern void webgl2_set_view_origin(const float origin[3]);
-                webgl2_set_view_origin(viewParms->origin);
+#if COD2_HOSTED
+#include "CDirect3DDevice/12.inc"
 #endif
                 (void)aspect;
                 if (backEndState && backEndState->codeMatrixStackLevel >= 0 &&
@@ -3278,7 +3122,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                 }
                 if (activeMatrices) {
                     memcpy(world, &activeMatrices->world.matrix[0], sizeof(world));
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
                     /* The per-view camera is populated before BSP submission. */
                     memcpy(view, &viewParms->viewMatrix, sizeof(view));
 #else
@@ -3343,113 +3187,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             unsigned int glTexID;
             GfxImage *materialImage = NULL;
 
-#ifdef __EMSCRIPTEN__
-            extern void *imp_tess;
-            const materialCommands_t *batch = (const materialCommands_t *)imp_tess;
-            const GfxEntityLighting *probe = backEndState->currentEntityLighting;
-            extern const dvar_t *r_rendererInUse;
-            extern struct DxState dxState;
-            int dx7 = r_rendererInUse && r_rendererInUse->current.integer == 2;
-            webLitNormals = dx7 && dxState.gridLighting && !is2D && normalOffset >= 0 ?
-                            vertBase + normalOffset : NULL;
-            webWorldMatrix = (const float *)RB_GetActiveWorldMatrix();
-            if (webLitNormals) Web_SetDx7NormalMatrix(webWorldMatrix);
-            const float *colors = NULL;
-            float visibility = 0;
-            /* Blended model layers can use the same light probe as opaque surfaces. */
-            int usesModelProbe = batch->techType >= TECHNIQUE_LIGHTPROBE_NOT_CACHED_FIRST &&
-                                 batch->techType <= TECHNIQUE_LIGHTPROBE_NOT_CACHED_LAST;
-            if (!dx7 && !is2D && !usesLightmap && normalOffset >= 0 &&
-                (stride == 0x40 || stride == 0x24) && (!dev->alphaBlendEnable || usesModelProbe) &&
-                (void *)dev->streams[0] != (void *)dx.smodelCacheVb) {
-                if (probe && probe->viewCount == backEndState->viewCount) {
-                    colors = probe->colorForDir[0];
-                    visibility = probe->sunVisibility;
-                } else if (backEndState->currentEntity && backEndState->currentEntity->reType == 2 &&
-                           s_world.smodelLightingColorTable && s_world.smodelLightingLookupScale[0] > 0 &&
-                           s_world.smodelLightingLookupScale[1] > 0) {
-                    /* A rigid static model addresses its two-texel probe by its atlas center. */
-                    const float *uv = backEndState->currentEntity->lighting.baseCoords;
-                    int width = (int)(0.25f / s_world.smodelLightingLookupScale[0] + 0.5f);
-                    int height = (int)(0.25f / s_world.smodelLightingLookupScale[1] + 0.5f);
-                    int model = (int)(uv[1] * height) * width + (int)(uv[0] * width);
-                    if (model >= 0 && model < s_world.smodelCount) {
-                        colors = s_world.smodelLightingColorTable[model][0];
-                        visibility = s_world.smodelLightingSunVisTable[model];
-                    }
-                }
-            }
-            int debugNormals = !dx7 && batch->techType == TECHNIQUE_DEBUG_BUMPMAP;
-            const GfxVertex *modelVertices = (colors || debugNormals) && stride == sizeof(GfxVertex) &&
-                normalOffset == offsetof(GfxVertex, normal) ? (const GfxVertex *)vertBase : NULL;
-            const GfxSModelCachedVertex *cached = !dx7 && !is2D && !usesLightmap &&
-                (void *)dev->streams[0] == (void *)dx.smodelCacheVb &&
-                stride == sizeof(GfxSModelCachedVertex) && normalOffset == offsetof(GfxSModelCachedVertex, normal) ?
-                (const GfxSModelCachedVertex *)vertBase : NULL;
-            int ambientProbe = 0;
-            struct WebModelLightingTextures lighting = {0};
-            if ((colors || cached) && batch->material && batch->material->techniqueSet) {
-                const MaterialTechnique *tech = batch->material->techniqueSet->techniques[batch->techType];
-                const MaterialShader *shader = tech && tech->passCount ? tech->passArray.dx9[0].vertexShader : NULL;
-                static const char family[] = "lprobe_sm_amb";
-                ambientProbe = shader && shader->name && !strncmp(shader->name, family, sizeof(family) - 1);
-                /* Dynamic lprobe pixel programs look up two color weights in world-normal space.
-                 * The sm and smc families address the static-model lighting volume. */
-                const MaterialShader *pixel = tech && tech->passCount == 1 ? tech->passArray.dx9[0].pixelShader : NULL;
-                if (cached && pixel && pixel->name && !strncmp(pixel->name, "lprobe_smc", 10) &&
-                    (pixel->name[10] == '_' || pixel->name[10] == '.')) {
-                    lighting.volume = CDirect3DDevice_GetImageGLId(s_world.smodelLightingImage);
-                    lighting.vertex_base = cached->baseLightingCoords;
-                    memcpy(lighting.scale, s_world.smodelLightingLookupScale, sizeof(lighting.scale));
-                    ambientProbe = shader && shader->name && !strncmp(shader->name, "lprobe_smc_amb", 14);
-                } else if (probe && probe->viewCount == backEndState->viewCount && pixel && pixel->name &&
-                    !strncmp(pixel->name, "lprobe_", 7) && strncmp(pixel->name, "lprobe_sm", 9)) {
-                    extern r_global_permanent_t rgp;
-                    for (int i = 0; i < 2; ++i)
-                        lighting.weight_cubes[i] = CDirect3DDevice_GetImageGLId(rgp.lightGridWeightsImage[i]);
-                } else if (pixel && pixel->name && !strncmp(pixel->name, "lprobe_sm", 9) &&
-                           (pixel->name[9] == '_' || pixel->name[9] == '.') &&
-                           backEndState->currentEntity && backEndState->currentEntity->reType == 2) {
-                    lighting.volume = CDirect3DDevice_GetImageGLId(s_world.smodelLightingImage);
-                    memcpy(lighting.base, backEndState->currentEntity->lighting.baseCoords, sizeof(lighting.base));
-                    memcpy(lighting.scale, s_world.smodelLightingLookupScale, sizeof(lighting.scale));
-                }
-            }
-            const float *tangent = modelVertices ? modelVertices->tangent : NULL;
-            const float *binormal = modelVertices ? modelVertices->binormal : NULL;
-            if (cached) {
-                tangent = cached->tangent;
-                binormal = cached->binormal;
-            }
-            webgl2_set_model_probe(colors, visibility, ambientProbe, webWorldMatrix,
-                                   colors || lighting.volume ? vertBase + normalOffset : NULL, stride,
-                                   tangent, binormal, &lighting);
-            if (!dx7 && usesLightmap && stride == sizeof(GfxWorldVertex) && webWorldMatrix &&
-                normalOffset == offsetof(GfxWorldVertex, normal)) {
-                const GfxWorldVertex *vertex = (const GfxWorldVertex *)vertBase;
-                webgl2_set_world_frame(vertex->normal, vertex->tangent, vertex->binormal, stride, webWorldMatrix);
-            }
-            if (debugNormals && tangent && binormal && webWorldMatrix)
-                webgl2_set_world_frame((const float *)(vertBase + normalOffset), tangent, binormal, stride, webWorldMatrix);
-            enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
-            int additive = dev->alphaBlendEnable && dev->destBlend == D3DBLEND_ONE &&
-                           (dev->srcBlend == D3DBLEND_ONE || dev->srcBlend == D3DBLEND_SRCALPHA);
-            int fogged, usePassFog;
-            if (dx7) {
-                /* RB_SetupPassDx7 applies the material fog bit and its fog-to-black choice. */
-                fogged = !is2D && dev->fogEnable;
-                usePassFog = 1;
-            } else {
-                fogged = !is2D && (!dev->alphaBlendEnable || additive ||
-                    (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
-                int lightmapPass = batch->techType >= TECHNIQUE_LIGHTMAP &&
-                                   batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
-                /* The DX9 multiply shader reads scene fog in its color calculation. */
-                usePassFog = lightmapPass || (additive && !webgl2_uses_multiply_fog());
-            }
-            Web_SetWorldMaterial(debugNormals || (usesLightmap && !dx7World) || colors || lighting.volume ? batch->material : NULL,
-                                 usesLightmap && !dx7World ? batch->lmapIndex : -1, dx7, fogged,
-                                 usePassFog ? &dev->fogColor : NULL);
+#if COD2_HOSTED
+#include "CDirect3DDevice/13.inc"
 #endif
             if (is2D || stride != 0x44) {
                 CDirect3DDevice_UpdateTextureIfNeeded(g_boundTextures[0]);
@@ -3501,7 +3240,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                         const materialCommands_t *tess = (const materialCommands_t *)imp_tess;
                         int lmapIndex = tess->lmapIndex;
                         int lmapAllowed = !dev->alphaBlendEnable || dev->destBlend == 6;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
                         lmapAllowed |= batch->techType >= TECHNIQUE_LIGHTMAP && batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
 #endif
                         CDirect3DDevice_DisableExtraTextureUnits();
@@ -3544,7 +3283,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                                     glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND0_ALPHA, 0x0302 );
                                     glTexEnvi(GL_TEXTURE_ENV, 0x0D1C , 1);
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
                                     if (!dx7World)
 #endif
                                     glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE,
@@ -3565,28 +3304,14 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         }
     }
 
-#ifdef __EMSCRIPTEN__
-    if (webgl2_glow_uses_second_sampler()) {
-        IDirect3DBaseTexture9 *texture = g_boundTextures[1];
-        GLenum target = CDirect3DDevice_GetTextureTarget(texture);
-        glActiveTextureARB(GL_TEXTURE1_ARB);
-        CDirect3DDevice_UpdateTextureIfNeeded(texture);
-        CDirect3DDevice_BindTextureTarget(target, CDirect3DDevice_GetTextureGLId(texture));
-        CDirect3DDevice_ApplySamplerState(1, target);
-        glActiveTextureARB(GL_TEXTURE0_ARB);
-    }
+#if COD2_HOSTED
+#include "CDirect3DDevice/14.inc"
 #endif
 
     if (dev->alphaBlendEnable) {
         glEnable(0x0BE2);
-#ifdef __EMSCRIPTEN__
-        if (dev->separateAlphaBlendEnable) {
-            extern int glBlendFuncSeparateEXT(unsigned, unsigned, unsigned, unsigned);
-            glBlendFuncSeparateEXT(CDirect3DDevice_MapBlendFunc(dev->srcBlend),
-                                   CDirect3DDevice_MapBlendFunc(dev->destBlend),
-                                   CDirect3DDevice_MapBlendFunc(dev->srcBlendAlpha),
-                                   CDirect3DDevice_MapBlendFunc(dev->destBlendAlpha));
-        } else
+#if COD2_HOSTED
+#include "CDirect3DDevice/15.inc"
 #endif
             glBlendFunc(CDirect3DDevice_MapBlendFunc(dev->srcBlend),
                         CDirect3DDevice_MapBlendFunc(dev->destBlend));
@@ -3661,23 +3386,15 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 
     {
         extern void glDrawElements(unsigned int, int, unsigned int, const void *);
-#ifdef __EMSCRIPTEN__
-        extern const dvar_t *r_rendererInUse;
-        if (!r_rendererInUse || r_rendererInUse->current.integer != 2)
-            glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
-        /* Match the native front-face convention for D3DCULL_CW and CCW. */
-        int cullFaces = !is2D && (dev->cullMode == 2 || dev->cullMode == 3);
-        if (cullFaces) {
-            glFrontFace(dev->cullMode == 2 ? 0x0901 : 0x0900);
-            glEnable(0x0B44);
-        }
+#if COD2_HOSTED
+#include "CDirect3DDevice/16.inc"
 #endif
         indexCount = primCount * 3;
 
         glDrawElements(0x0004 , indexCount,
                        0x1403 ,
                        ibData + startIndex * 2);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         if (cullFaces)
             glDisable(0x0B44);
 #endif
@@ -3688,9 +3405,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     glDisableClientState(0x8078);
     CDirect3DDevice_DisableExtraTextureUnits();
 
-#ifdef __EMSCRIPTEN__
-    webLitNormals = NULL;
-    webgl2_set_model_probe(NULL, 0, 0, NULL, NULL, 0, NULL, NULL, NULL);
+#if COD2_HOSTED
+#include "CDirect3DDevice/17.inc"
 #endif
     return 0;
 #endif
@@ -3749,7 +3465,7 @@ static void CDirect3DDevice_ApplyDepthBias(void)
     if (g_depthBias != 0.0f || g_slopeScaleDepthBias != 0.0f) {
         glEnable(0x8037 );
 
-#if defined(__EMSCRIPTEN__)
+#if COD2_HOSTED
         /* Direct3D clip depth occupies half the WebGL window depth range. */
         ((void (*)(float, float))glPolygonOffset)(g_slopeScaleDepthBias * g_scale1,
                                                   g_depthBias * g_scale2 * 0.5f);
@@ -3862,10 +3578,8 @@ HRESULT COD2_FORCE_ALIGN_ARG_POINTER CDirect3DDevice_SetRenderState(const CDirec
     case D3DRS_ALPHABLENDENABLE:
         dev->alphaBlendEnable = (unsigned char)Value;
         break;
-#ifdef __EMSCRIPTEN__
-    case D3DRS_NORMALIZENORMALS:
-        webNormalizeNormals = Value;
-        break;
+#if COD2_HOSTED
+#include "CDirect3DDevice/18.inc"
 #endif
     case D3DRS_FOGENABLE:
         dev->fogEnable = Value;
@@ -3971,10 +3685,8 @@ HRESULT CDirect3DDevice_GetRenderState(const CDirect3DDevice *_this, D3DRENDERST
         *pValue = dev->alphaBlendEnable;
 #endif
         break;
-#ifdef __EMSCRIPTEN__
-    case D3DRS_NORMALIZENORMALS:
-        *pValue = webNormalizeNormals;
-        break;
+#if COD2_HOSTED
+#include "CDirect3DDevice/19.inc"
 #endif
     case D3DRS_FOGENABLE:
         *pValue = dev->fogEnable;
@@ -4530,8 +4242,8 @@ HRESULT CDirect3DDevice_SetLight(const CDirect3DDevice *_this, DWORD Index, cons
         COpenGL_SetLight((const COpenGL *)CDirect3DDevice_GL(), Index, light);
     return 0;
 #else
-#ifdef __EMSCRIPTEN__
-    if (Index < 8 && pLight) webLights[Index] = *pLight;
+#if COD2_HOSTED
+#include "CDirect3DDevice/20.inc"
 #endif
 
     (void)_this;
@@ -4578,8 +4290,8 @@ HRESULT CDirect3DDevice_LightEnable(const CDirect3DDevice *_this, DWORD Index, B
     }
     return 0;
 #else
-#ifdef __EMSCRIPTEN__
-    if (Index < 8) webLightEnabled[Index] = !!Enable;
+#if COD2_HOSTED
+#include "CDirect3DDevice/21.inc"
 #endif
 
     (void)_this;
@@ -4743,7 +4455,7 @@ HRESULT CDirect3DDevice_SetVertexDeclaration(const CDirect3DDevice *_this, IDire
     return 0;
 #else
     (void)_this;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
     g_currentFVF = 0;
 #endif
     g_activeVertexDeclaration = pDecl;
@@ -4797,7 +4509,7 @@ HRESULT CDirect3DDevice_SetFVF(const CDirect3DDevice *_this, DWORD FVF)
 #else
     (void)_this;
 #endif
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
     /* Selecting a fixed-function format also unbinds the declaration.
      * RB_ReleaseVertexDecl uses SetFVF(0) before releasing its storage. */
     g_activeVertexDeclaration = NULL;
@@ -5345,12 +5057,8 @@ HRESULT CDirect3DDevice_StretchRect(const CDirect3DDevice *_this, IDirect3DSurfa
 #if defined(COD2_X64)
     return DeviceTargets_Stretch((DeviceImpl *)_this, pSourceSurface, pSourceRect, pDestSurface, pDestRect, Filter);
 #else
-#ifdef __EMSCRIPTEN__
-    if (pSourceSurface == ((DeviceImpl *)_this)->backBuffer && pDestSurface != pSourceSurface &&
-        !pSourceRect && !pDestRect) {
-        extern HRESULT CDirect3DSurface_CopyBackBuffer(const void *, void *, int);
-        return CDirect3DSurface_CopyBackBuffer(pSourceSurface, pDestSurface, Filter == D3DTEXF_LINEAR);
-    }
+#if COD2_HOSTED
+#include "CDirect3DDevice/22.inc"
 #endif
 
 #if defined(COD2_X64)
@@ -6526,8 +6234,8 @@ void CDirect3DDevice_Init(void *device)
     MacDisplay_GetVideoMemoryInfo(&videoMemory, &textureMemory);
     dev->videoMemory = (UINT32)videoMemory;
     dev->textureMemory = (UINT32)textureMemory;
-#ifdef __EMSCRIPTEN__
-    webNormalizeNormals = 1; /* COpenGL initializes GL_NORMALIZE enabled. */
+#if COD2_HOSTED
+#include "CDirect3DDevice/23.inc"
 #endif
 #if defined(COD2_X64)
     memset(dev->streams, 0, sizeof(dev->streams));
@@ -6615,11 +6323,8 @@ void CDirect3DDevice_Init(void *device)
     dev->viewportW = renderWidth;
     dev->viewportH = renderHeight;
     glViewport(0, 0, renderWidth, renderHeight);
-#elif defined(__EMSCRIPTEN__)
-    extern int sdl_gl_width, sdl_gl_height;
-    dev->viewportW = sdl_gl_width;
-    dev->viewportH = sdl_gl_height;
-    glViewport(0, 0, sdl_gl_width, sdl_gl_height);
+#elif COD2_HOSTED
+#include "CDirect3DDevice/24.inc"
 #else
     glViewport(0, 0, 640, 480);
 #endif

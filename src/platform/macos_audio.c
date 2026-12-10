@@ -1,17 +1,13 @@
 #include "macos_audio.h"
 
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || defined(__EMSCRIPTEN__)
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || COD2_HOSTED
 #if defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #else
 /* Windows has the same mixer. SDL plays it and reads WAV; minimp3 reads MP3. */
-#ifdef __EMSCRIPTEN__
-#include <SDL2/SDL.h>
-#ifdef __EMSCRIPTEN_PTHREADS__
-#include <emscripten/proxying.h>
-#include <emscripten/threading.h>
-#endif
+#if COD2_HOSTED
+#include "macos_audio/01.inc"
 #else
 #include <SDL.h>
 #endif
@@ -52,7 +48,7 @@ enum {
 #define STREAM_FRAMES 32768
 /* The browser decodes the complete track at open time. Other targets fill a
  * fixed-size ring from a decoder thread as the mixer advances. */
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #define STREAM_BUFFER_FRAMES(stream) ((stream)->length)
 #else
 #define STREAM_BUFFER_FRAMES(stream) STREAM_FRAMES
@@ -858,33 +854,14 @@ int AIL_startup(int flags)
     return 1;
 }
 
-#ifdef __EMSCRIPTEN_PTHREADS__
-typedef struct {
-    int frequency, bits, channels, flags;
-    void *result;
-} WebAudioOpenRequest;
-
-static void OpenWebAudioOnPage(void *data)
-{
-    WebAudioOpenRequest *request = data;
-    request->result = AIL_open_digital_driver(request->frequency, request->bits, request->channels, request->flags);
-}
+#if COD2_HOSTED
+#include "macos_audio/02.inc"
 #endif
 
 void *AIL_open_digital_driver(int frequency, int bits, int channels, int flags)
 {
-#ifdef __EMSCRIPTEN_PTHREADS__
-    /* SDL creates its AudioContext on the page and reads its sample rate on
-     * the calling thread. Run device creation on that same page thread. */
-    if (!emscripten_is_main_runtime_thread()) {
-        WebAudioOpenRequest request = { frequency, bits, channels, flags, NULL };
-        em_proxying_queue *queue = em_proxying_queue_create();
-        if (!queue || !emscripten_proxy_sync(queue, emscripten_main_runtime_thread_id(), OpenWebAudioOnPage, &request))
-            snprintf(last_error, sizeof(last_error), "Could not dispatch Web Audio initialization");
-        if (queue)
-            em_proxying_queue_destroy(queue);
-        return request.result;
-    }
+#if COD2_HOSTED
+#include "macos_audio/03.inc"
 #endif
     (void)flags;
     if (frequency < 1000 || frequency > 384000 || (bits != 8 && bits != 16 && bits != 32) || channels < 1 || channels > 2) {
@@ -1572,11 +1549,8 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
         error = kAudioFileUnsupportedDataFormatError;
         if (used == stream->bytes && DecodeFile(encoded, used, &stream->decoded, &length, &stream->channels, &stream_rate) && length) {
             stream->length = length;
-#ifdef __EMSCRIPTEN__
-            stream->ring = stream->decoded;
-            stream->decoded = NULL;
-            stream->end = UINT64_MAX;
-            error = noErr;
+#if COD2_HOSTED
+#include "macos_audio/04.inc"
 #else
             stream->ring = malloc(STREAM_FRAMES * stream->channels * sizeof(float));
             error = stream->ring ? noErr : -ENOMEM;
@@ -1604,7 +1578,7 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
     sample->format = stream->channels == 2 ? 3 : 1;
     sample->prepared = 1;
     pthread_mutex_unlock(&audio_mutex);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
     int result = pthread_create(&stream->thread, NULL, StreamWorker, stream);
     if (result) { AudioError("Stream worker", result); AIL_release_sample_handle(handle); return NULL; }
     stream->started = 1;
@@ -1640,7 +1614,7 @@ void AIL_set_stream_ms_position(void *stream, int ms)
     if (sample) {
         int rate = sample->stream_rate ? sample->stream_rate : sample->rate;
         sample->cursor = fmax(0, (double)ms * rate / 1000.0);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
         if (sample->stream) {
             sample->stream->first = sample->stream->end = (uint64_t)sample->cursor;
             ++sample->stream->serial;
