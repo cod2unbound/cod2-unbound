@@ -16,7 +16,7 @@ extern const char *Com_Parse(const char **data_p);
 extern void Com_EndParseSession(void);
 extern void *Hunk_AllocLowInternal(int size);
 extern void *Hunk_AllocLowAlignInternal(int size, int align);
-extern qboolean G_ParseWeaponAccurayGraphs(WeaponDef *weapDef);
+extern Bool G_ParseWeaponAccurayGraphs(WeaponDef *weapDef);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern void Com_Printf(const char *fmt, ...);
 extern qboolean Info_Validate(const char *s);
