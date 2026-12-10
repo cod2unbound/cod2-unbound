@@ -105,47 +105,88 @@ and the Windows declaration changes. [0.4.7 release notes](../../CHANGELOG.md#04
   event. The pre-release launcher previously passed a cold Original 1.3
   Join to the game on the command line.
 
-## Limits
+## Final game binaries
 
-The launcher capture suite, public multiplayer and a live update download
-were outside this verification run. The interactive shader question was
-observed with both choices visible and left unanswered. The first
-candidate's checks did not cover config import or updater relaunch.
+The window checks used the signed Join candidate built from `5b2232bf`.
+Each successful join below put the named player into active play on
+Toujane. The dedicated server logged the transition to `CS_ACTIVE`, and
+the client logged the map load and `CL_InitCGame`. Each run used a private
+home and a loopback server with two bots.
 
-## Join candidate
+| Edition and renderer | Results |
+| --- | --- |
+| Original 1.3, OpenGL with the prepared cache | Home Join with the game closed and at its menu, a confirmed cold `cod2://` link, a passworded join and an unattended warm link all reached Toujane. The warm interactive link opened a disabled confirmation. Seventeen rejected links and the legacy CoD2x syntax left the game at its menu. All eight cases passed the evidence check after a targeted rerun of the legacy syntax case. |
+| CoD2x, OpenGL with the prepared cache | Home Join with the game closed and at its menu, a confirmed cold `cod2://` link, a passworded join, an unattended warm link and the legacy CoD2x syntax all reached Toujane. The warm interactive link opened a disabled confirmation. |
+| Original 1.3 and CoD2x, Metal with original shaders compiled in process | In each edition, Home Join with the game closed and at its menu, a confirmed cold `cod2://` link and a passworded join reached Toujane. The logs identified the Metal backend and contained no approximate-shader diagnostic. |
 
-The revised app was built from `5b2232bf` and signed. Its app audit found 41
-components, zero unexpected and zero missing. The first candidate remains
-the only notarized package.
-
-- **Original 1.3 on OpenGL.** Home Join with the game closed, Home Join
-  with the game at its menu, a cold `cod2://` link and a passworded join
-  reached Toujane. The local servers logged the test player and each
-  client logged map load and game initialization. The app verified the
-  original shader cache in each run. A handoff through the launcher's
-  unattended warm-link path reached Toujane with the same cache.
-- **Warm `cod2://` blocker.** The interactive link reached Connect to an
-  Address. Its Join button was disabled while the game was running. The
-  confirmation and its action both require the launcher to be navigable,
-  which excludes a running game. Completing that route requires a
-  launcher change. The release was held at the signed app stage.
-- **Invalid inputs.** The native parser and queue checks passed with
-  sanitizers. The live Original 1.3 game stayed at its menu after the 17
-  existing rejected-link fixtures and the legacy CoD2x syntax case. Its
-  session log redacted 17 and one post-menu lines respectively, and the
-  server received no client.
-- **Terminal and unattended helper.** The bare Original 1.3 binary on a
-  terminal and the packaged helper in noninteractive mode each printed the
-  shader refusal and returned status 78 before graphics initialization.
+- **Warm interactive link.** Both editions showed Connect to Address with
+  Join unavailable while the game was running. The sheet's button and
+  action both require `model.canNavigate`, which is false while a game is
+  running. Issue 839 tracks the launcher change. Home Join still works.
+  The Servers row action also calls the shared join path, but it was
+  reviewed in code only. Navigation to Servers is disabled during play.
+- **Standalone helper.** The photographed alert read “Open CoD2 Unbound
+  to play” and “This is the game program that CoD2 Unbound starts. It
+  cannot start by itself.” It had one OK button. The shader guard logged
+  its refusal before renderer initialization, and the test ended the
+  helper. The bare Original 1.3 binary on a terminal and the helper in
+  noninteractive mode printed the refusal and returned 78.
+- **Packaged launcher tests.** Lifecycle and cold URL passed. The first
+  real-engine hand-off received an Original 1.3 connection request on
+  loopback and saw the game become frontmost, then timed out waiting for
+  the cursor record. The Original 1.3 test executable still carried its
+  hardened release signature. After signing that executable ad hoc in
+  the test copy, one complete `real_app.sh` cycle passed all eight real
+  routes. Each edition passed cold and unattended warm URL delivery,
+  Play, and the Launch menu action, with the original OpenGL cache,
+  correct cursor capture and return to the launcher. Cold and warm URL
+  cases each sent a real connection request on loopback.
 - **Headless checks.** The launcher core tests, 81 tools tests, 11
   game-window tests, 11 hardening fixtures and all 54 map loads passed.
-  Both editions finished a two-bot match and rotated to Carentan. A
-  600-step Original 1.3 replay against 0.4.6 matched the state hashes,
-  players and entities byte for byte. The plain source export passed
-  its neutrality and drift checks. The archived catalogue matched 673
-  Original 1.3 settings and 851 CoD2x settings.
+  The native URL parser and queue tests passed with sanitizers. Both
+  editions finished a two-bot match and rotated to Carentan. A 600-step
+  Original 1.3 replay against 0.4.6 matched the state hashes, players and
+  entities byte for byte.
+- **Source export and build boundaries.** The 1,507-file plain export
+  matched the export before the Join change with zero differences.
+  `cod2x_url.c` and its header are excluded. The 1,627-file CoD2x export
+  passed its drift check. The archived catalogue matched 673 Original
+  1.3 and 851 CoD2x settings, and all 34 catalogue tests passed. Both
+  packaged Original 1.3 clients contain the launcher URL parser. Neither
+  dedicated binary has the parser or command builder symbols. Build-file
+  review confirmed the Original 1.3 source is enabled only in the Mac app
+  block and adds no source to Linux, MinGW or MSVC builds.
 
-The final Metal client checks, the final CoD2x Join matrix, the standalone
-alert capture and the updated real-app suite were pending when the release
-was held. The first candidate's CoD2x and Metal results apply to that
-candidate.
+## Final package
+
+The launcher was rebuilt from `5d200f32` for the corrected What's New
+text. Its core tests passed, and the new summary and version 0.4.7 are
+embedded in the launcher. The final package's nested game bundle is
+byte-for-byte identical to the signed stage used for the live checks.
+
+Apple accepted the app and disk image submissions
+(`9d223656-2b6c-4c91-b040-815c534de47a` and
+`f9701e25-c69a-4d20-92f8-84bf8b38f664`). Both tickets validated. The
+apps extracted from the update ZIP and mounted disk image passed strict
+deep signature verification, Gatekeeper and the launcher bundle audit.
+The ZIP contains the stapled app.
+
+| Artifact | Found | Unexpected | Missing |
+| --- | ---: | ---: | ---: |
+| App before stapling | 41 | 0 | 0 |
+| Update ZIP | 42 | 0 | 0 |
+| Disk image | 47 | 0 | 0 |
+
+The release-content gate passed on the 89 files in the ZIP and disk
+image. Both artifacts matched `SHA256SUMS` before and after the
+package was moved into the release distribution directory.
+
+## Limits
+
+The final window checks used the launcher from before the release-copy
+edit. The first candidate supplied the deliberate approximate-shader,
+setup question, fullscreen, demo and release smoke checks listed above.
+The interactive shader question was left unanswered. The launcher
+capture suite, a visual replay comparison, config import, updater
+relaunch, a live update download and public multiplayer were outside
+the verification run.
