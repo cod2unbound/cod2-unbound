@@ -148,6 +148,24 @@ class ScrubTests(unittest.TestCase):
         self.assertNotIn(other, production.scrub(f"token {other}", SETTINGS))
 
 
+class PublisherRuleTests(unittest.TestCase):
+    def rule(self, organization, usages):
+        signer = SimpleNamespace(organization=organization, usages=usages)
+        with mock.patch.object(signature_fields, "read_file", lambda path: SimpleNamespace(signer=signer)):
+            return production.publisher_rule(SETTINGS, "Setup.exe")
+
+    def test_the_profile_usage_and_the_public_trust_root_make_the_rule(self):
+        profile = "1.3.6.1.4.1.311.97.123.456.789"
+        rule = self.rule("Sample Publisher Ltd", ("1.3.6.1.4.1.311.97.1.0", "1.3.6.1.5.5.7.3.3", profile))
+        self.assertEqual(rule, f"{production.PUBLIC_TRUST_ROOT_SHA256}={profile}")
+
+    def test_shared_or_missing_usages_and_other_signers_are_refused(self):
+        with self.assertRaisesRegex(production.Refused, "found 0"):
+            self.rule("Sample Publisher Ltd", ("1.3.6.1.4.1.311.97.1.0", "1.3.6.1.5.5.7.3.3"))
+        with self.assertRaisesRegex(production.Refused, "not signed by the expected"):
+            self.rule(None, ("1.3.6.1.4.1.311.97.123.456.789",))
+
+
 class ModeSwitchTests(unittest.TestCase):
     def release(self, *args, **env):
         return subprocess.run(["bash", ROOT / "tools/windows/release.sh", *args],

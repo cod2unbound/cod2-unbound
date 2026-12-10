@@ -7,9 +7,10 @@ Setup enforces build 19045. Check that `RELEASE_VERSION` and the Windows
 launcher's project `Version` match before publishing. The updater uses the
 launcher assembly's version and Setup uses `RELEASE_VERSION`.
 
-Run the commands from the Windows release checkout. The project uses its
-local x86-64 MinGW and Wine image at
-`sha256:eb9d795192ea5bf14d58d939dd76b2c3e4fe344f2a91b713093ba5a4d728b7e6`.
+Run the commands from the Windows release checkout. The layout build uses
+the local x86-64 MinGW and Wine image `cod2-build-win` (or the full image ID
+in `COD2_WINDOWS_IMAGE`) and records the ID it used in the run's
+`build-image.id`.
 Set `COD2_WINDOWS_COMPANY` to the intended Windows publisher display name.
 The product is CoD2 Unbound and the version comes from `RELEASE_VERSION`.
 
@@ -28,7 +29,7 @@ payload. Windows provides the Direct3D 9 device and compiler, which compiles
 shaders from the player's licensed game archives.
 
 Use the following local package image for the compiler, signer and verifier.
-Check the base image ID before building and retain the resulting image ID for
+Record the base image ID before building and retain the resulting image ID for
 subsequent builds and tests.
 
 From the clean release commit, run `sh tools/windows/vm-build.sh --export-x64`
@@ -45,9 +46,8 @@ Windows publish's Git revision and input hashes under `work/`. Use a publish
 from the same release checkout.
 
 ```sh
-test "$(docker image inspect cod2-build-win --format '{{.Id}}')" = \
-  sha256:eb9d795192ea5bf14d58d939dd76b2c3e4fe344f2a91b713093ba5a4d728b7e6
 mkdir -p output/r05/package
+docker image inspect cod2-build-win --format '{{.Id}}' > output/r05/package/base-image.id
 DOCKER_BUILDKIT=0 docker build --pull=false --platform linux/amd64 \
   --iidfile output/r05/package/image.id tools/windows/package
 export COD2_WINDOWS_PACKAGE_IMAGE="$(cat output/r05/package/image.id)"

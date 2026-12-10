@@ -3,6 +3,9 @@
   production.py check --settings FILE        the settings file is complete
   production.py preflight --settings FILE    and the checkout is clean and a token can be had
   production.py token --settings FILE        print a fresh token (for the release script only)
+  production.py rule --settings FILE --signed SIGNED_FILE --out RULES_FILE
+                                             write the launcher's publisher rule, read from a
+                                             production-signed file, to a private rules file
 
 The private signing settings file is a small JSON object kept outside the
 checkout. Its values are account and company details: no message here
@@ -22,6 +25,12 @@ from urllib.parse import urlsplit
 KEYS = ("endpoint", "account", "profile", "timestamp_url", "token_resource",
         "expected_signer_organization")
 TOKEN = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+# Microsoft Identity Verification Root Certificate Authority 2020: the root of
+# the cloud signing service's public-trust chain (SHA-256 of the certificate).
+# Linux stores lack it; verify-publishers.ps1 confirms it on Windows.
+PUBLIC_TRUST_ROOT_SHA256 = "5367f20c7ade0e2bca790915056d086b720c33c1fa2a2661acf787e3292e1270"
+# Usages every public-trust leaf carries; a publisher rule must not use them.
+SHARED_USAGES = {"1.3.6.1.5.5.7.3.3", "1.3.6.1.4.1.311.97.1.0"}
 HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+")
 
 
@@ -109,9 +118,29 @@ def scrub(text, settings, *secrets):
     return TOKEN.sub(lambda match: "<private>" if len(match[0]) > 80 else match[0], text)
 
 
+def publisher_rule(settings, signed):
+    """ROOT_SHA256=PROFILE_OID for UpdatePublisherRules, from one production-signed file."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import signature_fields
+    try:
+        fields = signature_fields.read_file(Path(signed))
+    except (OSError, signature_fields.SignatureError):
+        raise Refused("the signed file has no readable signature") from None
+    if fields.signer.organization != settings["expected_signer_organization"]:
+        raise Refused("the signed file is not signed by the expected organisation")
+    candidates = [usage for usage in fields.signer.usages if usage not in SHARED_USAGES
+                  and re.fullmatch(r"(?:1\.3\.6\.1\.4\.1|2\.25)(?:\.(?:0|[1-9][0-9]*)){2,}", usage)
+                  and usage.count(".") + 1 >= 9]
+    if len(candidates) != 1:
+        raise Refused(f"expected one certificate-profile usage in the signer, found {len(candidates)}")
+    return f"{PUBLIC_TRUST_ROOT_SHA256}={candidates[0]}"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("check", "preflight", "token"))
+    parser.add_argument("command", choices=("check", "preflight", "token", "rule"))
+    parser.add_argument("--signed", type=Path)
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
     parser.add_argument("--az", default="az")
@@ -124,6 +153,14 @@ def main(argv=None):
             clean_tree(args.root)
             token(settings, args.az)
             print("Production signing can start: settings read, clean release commit, token available.")
+        elif args.command == "rule":
+            if not args.signed or not args.out:
+                raise Refused("rule needs --signed and --out")
+            rule = publisher_rule(settings, args.signed)
+            args.out.touch(mode=0o600)
+            args.out.write_text(rule + "\n")
+            oid = rule.split("=", 1)[1]
+            print(f"Wrote the publisher rule ({oid.count('.') + 1}-arc profile usage) to {args.out}")
         else:
             sys.stdout.write(token(settings, args.az) + "\n")
     except Refused as error:

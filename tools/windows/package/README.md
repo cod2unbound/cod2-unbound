@@ -69,6 +69,23 @@ settings file. The chain to Microsoft's root is not judged here: Linux
 certificate stores do not carry that root. Windows judges it (`signtool
 verify /pa`, `verify-publishers.ps1`, the launcher's updater).
 
+## The launcher's publisher rule
+
+A production Setup needs a Public launcher whose updater trusts the
+publisher: published with `UpdatePublisherRules=<ROOT_SHA256>=<PROFILE_OID>`
+(`tools/windows/vm-build.sh --export-x64 --publisher-rules "$(cat RULES_FILE)"`).
+The profile usage is in every production signature, so read it from any
+production-signed file into a private rules file outside the checkout:
+
+```sh
+python3 tools/windows/package/production.py rule \
+  --settings ~/.config/cod2-unbound/windows-signing.json \
+  --signed /path/to/production-signed.exe --out ~/.config/cod2-unbound/windows-publisher-rules.txt
+```
+
+The root is Microsoft's public-trust root, written in `production.py`;
+`verify-publishers.ps1` checks the rule against Setup on Windows.
+
 ## One signer per release
 
 At the end of either mode every signed file of the release is read again

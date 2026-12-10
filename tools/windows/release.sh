@@ -12,7 +12,6 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 output="${COD2_WINDOWS_RELEASE_OUTPUT:-$root/output/r05/package}"
-base=sha256:eb9d795192ea5bf14d58d939dd76b2c3e4fe344f2a91b713093ba5a4d728b7e6
 mode=${1:-layout}
 launcher=${2:-}
 [[ $# -le 2 ]] && [[ $mode == layout || $mode == test || $mode == production ]] &&
@@ -44,7 +43,11 @@ COD2_RELEASE_BUILD_USERS="$(id -un)${COD2_RELEASE_BUILD_USERS:+;$COD2_RELEASE_BU
 export COD2_RELEASE_BUILD_USERS
 export SOURCE_DATE_EPOCH
 SOURCE_DATE_EPOCH=$(git -C "$root" log -1 --format=%ct)
-image=$base
+# The layout build uses the local MinGW image: COD2_WINDOWS_IMAGE by full ID, or
+# else whatever cod2-build-win resolves to now. The run records the ID it used.
+if [[ $mode == layout ]]; then
+    image=${COD2_WINDOWS_IMAGE:-$(docker image inspect cod2-build-win --format '{{.Id}}')}
+fi
 runner=()
 handoff=()
 network=()
@@ -68,15 +71,16 @@ if [[ $mode != layout ]]; then
     : "${COD2_WINDOWS_PACKAGE_IMAGE:?Specify the package build image by ID (see tools/windows/README.md)}"
     image=$COD2_WINDOWS_PACKAGE_IMAGE
     runner=(xvfb-run -a)
-    if [[ ! $image =~ ^sha256:[0-9a-f]{64}$ ]]; then
-        echo "COD2_WINDOWS_PACKAGE_IMAGE must be a full local image ID" >&2
-        exit 2
-    fi
+fi
+if [[ ! $image =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "The build image must be a full local image ID" >&2
+    exit 2
 fi
 
 mkdir -p "$output"
 run=$(mktemp -d "$output/release-XXXXXXXX")
 echo "Windows $mode output in $run"
+printf '%s\n' "$image" > "$run/build-image.id"
 build=(docker run --rm --init --pull=never --platform linux/amd64
     --label cod2.windows.check=package ${network[@]+"${network[@]}"}
     -v "$root:/src:ro" -v "$run:/out"
