@@ -9,7 +9,13 @@ disassembling (or, for LLVM bitcode, by printing the IR of) both sides with
 --explain, a command with {} for the file, and naming the functions whose
 text changed. Programs are compared byte for byte after the platform's
 build-time stamps are cleared (the PE header's date and checksum); there is
-no stamp in Mach-O or wasm output.
+no stamp in Mach-O or wasm output. Mach-O and PE programs are disassembled
+too. With --objdump, an object whose code is the same is checked section by
+section; one that differs only in debug sections (DWARF, unwind tables of
+PE) is counted apart and does not fail the comparison. For wasm, whose
+program keeps no function names, every function of every object is also
+compared wherever it is defined, so code moved between files is told apart
+from code that changed.
 
 Exit status 0 when every object and program is the same, 1 otherwise.
 """
@@ -63,14 +69,66 @@ def explain(command, path, kind):
             functions.setdefault(current, [])
             continue
         if kind == "wasm":
-            if line.startswith(("; ModuleID", "source_filename")):
+            # A function ends at its closing brace; comments (inferred attributes) are skipped.
+            if line.startswith(("; ModuleID", "source_filename", ";")):
+                continue
+            if line == "}":
+                functions.setdefault(current, []).append(line)
+                current = "(file)"
                 continue
             line = re.sub(r"!\d+", "!N", line)
+            line = re.sub(r"#\d+", "#N", line)
+            # Private constants are numbered per file (@.str.12, @__const.f.x.3).
+            line = re.sub(r"(@\.?[\w.]*?)\.\d+\b", r"\1.N", line)
         else:
             line = re.sub(r"^\s*[0-9a-f]+:\s*", "", line)
             line = re.sub(r"\b0x[0-9a-f]+\b|\b[0-9a-f]{6,}\b", "ADDR", line)
         functions.setdefault(current, []).append(line)
     return functions
+
+
+DEBUG_SECTION = re.compile(r"debug|DWARF|__apple_|\.pdata|\.xdata", re.I)
+
+
+def sections(path, objdump):
+    """The object's non-debug section contents and relocations, as objdump prints them."""
+    out = {}
+    for flags in ("-s", "-r"):
+        text = subprocess.run([objdump, flags, str(path)], capture_output=True, text=True,
+                              errors="replace").stdout
+        current = None
+        for line in text.splitlines():
+            head = re.match(r"^(?:Contents of section|RELOCATION RECORDS FOR) \[?([^\]:]+)\]?:", line)
+            if head:
+                current = None if DEBUG_SECTION.search(head.group(1)) else f"{flags} {head.group(1)}"
+                if current:
+                    out[current] = []
+                continue
+            if current:
+                out[current].append(line)
+    return out
+
+
+def by_function(args, left, right):
+    """Every function of every object, wherever it is defined: a moved function is the same."""
+    def gather(files):
+        functions = {}
+        for name, path in files.items():
+            if name.endswith(OBJECT_SUFFIXES):
+                for function, body in explain(args.explain, path, args.kind).items():
+                    if function != "(file)":
+                        functions.setdefault(function, []).append(tuple(body))
+        return {f: sorted(bodies) for f, bodies in functions.items()}
+    old, new = gather(left), gather(right)
+    added = sorted(new.keys() - old.keys())
+    removed = sorted(old.keys() - new.keys())
+    changed = sorted(f for f in old.keys() & new.keys() if old[f] != new[f])
+    out = [f"BY FUNCTION: {len(old.keys() & new.keys()) - len(changed)} functions the same wherever they are "
+           f"defined, {len(changed)} changed, {len(added)} added, {len(removed)} removed"]
+    for title, names in (("changed", changed), ("added", added), ("removed", removed)):
+        if names:
+            out.append(f"  {title}: {', '.join(names)}")
+    return out
 
 
 def snapshot(root):
@@ -89,10 +147,11 @@ def main():
     parser.add_argument("head", type=Path)
     parser.add_argument("--explain", help="command printing an object's code, {} for the file")
     parser.add_argument("--details", type=Path, help="write one diff per differing object here")
+    parser.add_argument("--objdump", help="objdump for section contents, to tell debug-only differences apart")
     args = parser.parse_args()
 
     left, right = snapshot(args.base), snapshot(args.head)
-    same = changed = 0
+    same = changed = debug_only = 0
     lines = []
     for name in sorted(left.keys() | right.keys()):
         if name not in left or name not in right:
@@ -106,12 +165,22 @@ def main():
             same += 1
             continue
         changed += 1
-        if not name.endswith(OBJECT_SUFFIXES) or not args.explain:
+        if not args.explain or not name.endswith(OBJECT_SUFFIXES) and args.kind == "wasm":
             lines.append(f"DIFFERS: {name} ({len(a)} -> {len(b)} bytes)")
             continue
         old, new = explain(args.explain, left[name], args.kind), explain(args.explain, right[name], args.kind)
         functions = sorted(f for f in old.keys() | new.keys() if old.get(f) != new.get(f))
         if not functions:
+            if args.objdump:
+                a_sections, b_sections = sections(left[name], args.objdump), sections(right[name], args.objdump)
+                differing = sorted(k for k in a_sections.keys() | b_sections.keys()
+                                   if a_sections.get(k) != b_sections.get(k))
+                if not differing:
+                    debug_only += 1
+                    lines.append(f"DEBUG INFO ONLY: {name}: same code and data, only debug information differs")
+                    continue
+                lines.append(f"DIFFERS: {name}: same code, other sections differ: {', '.join(differing[:8])}")
+                continue
             lines.append(f"DIFFERS: {name}: same code, other bytes differ")
             continue
         lines.append(f"DIFFERS: {name}: {len(functions)} functions: {', '.join(functions[:12])}"
@@ -123,10 +192,13 @@ def main():
                 out += difflib.unified_diff(old.get(function, []), new.get(function, []),
                                             f"base:{function}", f"head:{function}", lineterm="", n=2)
             (args.details / (name.replace("/", "__") + ".diff")).write_text("\n".join(out) + "\n")
-    print(f"{same} files identical, {changed} differ ({args.base} -> {args.head})")
+    if args.kind == "wasm" and args.explain:
+        lines += by_function(args, left, right)
+    print(f"{same} files identical, {changed - debug_only} differ, {debug_only} differ in debug information only"
+          f" ({args.base} -> {args.head})")
     for line in lines:
         print(line)
-    return 1 if changed else 0
+    return 1 if changed - debug_only else 0
 
 
 if __name__ == "__main__":

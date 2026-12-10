@@ -147,7 +147,7 @@ run_mac() {
         local result=$OUT/mac-$config.txt status=0
         python3 "$ROOT/tools/web/compare_programs.py" --kind macho \
             "$OUT/mac/snap/$NATIVE_BASE/$config" "$OUT/mac/snap/$HEAD_REV/$config" \
-            --explain 'objdump -d --no-show-raw-insn --no-leading-addr {}' \
+            --explain 'objdump -d --no-show-raw-insn --no-leading-addr {}' --objdump objdump \
             --details "$OUT/mac-$config.details" > "$result" || status=$?
         record "mac $config" $status "$result"
     done
@@ -191,7 +191,8 @@ run_windows() {
         local result=$OUT/windows-$config.txt status=0
         /bin/cp -f "$ROOT/tools/web/compare_programs.py" "$OUT/win/compare_programs.py"
         win_docker "python3 /w/compare_programs.py --kind pe /w/snap/$NATIVE_BASE/$config /w/snap/$HEAD_REV/$config \
-            --explain 'x86_64-w64-mingw32-objdump -d --no-show-raw-insn {}' --details /w/details-$config" \
+            --explain 'x86_64-w64-mingw32-objdump -d --no-show-raw-insn {}' --objdump x86_64-w64-mingw32-objdump \
+            --details /w/details-$config" \
             > "$result" || status=$?
         record "windows $config" $status "$result"
     done
@@ -199,8 +200,12 @@ run_windows() {
 
 # --- Browser ------------------------------------------------------------------------------------
 web_docker() {
-    docker run --rm --network none --cpus 4 -v "$OUT/web:/w" -e EM_CACHE=/w/emcache \
-        -e EMCC_LOCAL_PORTS=sdl2=/w/fake-sdl2 -e EMCC_CORES=4 emscripten/emsdk:4.0.16 sh -ec "$1"
+    # The image's configuration names its own cache folder, which EM_CACHE does
+    # not override, so the prepared cache is mounted in its place.
+    local cache=()
+    [ -f "$OUT/web/emcache/.complete" ] && cache=(-v "$OUT/web/emcache:/emsdk/upstream/emscripten/cache")
+    docker run --rm --network none --cpus 4 -v "$OUT/web:/w" ${cache[@]+"${cache[@]}"} \
+        -e EMCC_CORES=4 emscripten/emsdk:4.0.16 sh -ec "$1"
 }
 
 web_cache() {
@@ -219,6 +224,10 @@ web_cache() {
         mkdir -p /w/emcache/sysroot/include/SDL2 && cp /w/fake-sdl2/include/*.h /w/emcache/sysroot/include/SDL2/
         for d in /w/emcache/sysroot/lib/wasm32-emscripten /w/emcache/sysroot/lib/wasm32-emscripten/lto; do
             mkdir -p $d; for n in libSDL2.a libSDL2-mt.a; do emar rcs $d/$n; done; done
+        # Mark the SDL2 port as fetched, so emcc neither downloads nor rebuilds it.
+        version=$(sed -n "s/^VERSION = .\(.*\).$/\1/p" /emsdk/upstream/emscripten/tools/ports/sdl2.py)
+        mkdir -p /w/emcache/ports/sdl2
+        echo "https://github.com/libsdl-org/SDL/archive/release-$version.zip" > /w/emcache/ports/sdl2/.emscripten_url
         touch /w/emcache/.complete'
 }
 
@@ -246,7 +255,8 @@ run_browser() {
         local result=$OUT/browser-$config.txt status=0
         /bin/cp -f "$ROOT/tools/web/compare_programs.py" "$OUT/web/compare_programs.py"
         web_docker "python3 /w/compare_programs.py --kind wasm /w/snap/$BROWSER_BASE/$config /w/snap/$HEAD_REV/$config \
-            --explain '/emsdk/upstream/bin/llvm-dis -o - {}' --details /w/details-$config" \
+            --explain '/emsdk/upstream/bin/clang --target=wasm32-unknown-emscripten -x ir -S -emit-llvm \
+                -Xclang -disable-llvm-passes -o - {}' --details /w/details-$config" \
             > "$result" || status=$?
         record "browser $config" $status "$result"
     done
