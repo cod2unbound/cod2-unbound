@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Compare two snapshots of one build configuration: every object and every program.
+
+    compare_programs.py --kind macho|pe|wasm BASE_DIR HEAD_DIR [--explain CMD] [--details DIR]
+
+A snapshot holds the build's objects under their build-relative paths and the
+linked programs at its top level. Objects that differ are explained by
+disassembling (or, for LLVM bitcode, by printing the IR of) both sides with
+--explain, a command with {} for the file, and naming the functions whose
+text changed. Programs are compared byte for byte after the platform's
+build-time stamps are cleared (the PE header's date and checksum); there is
+no stamp in Mach-O or wasm output.
+
+Exit status 0 when every object and program is the same, 1 otherwise.
+"""
+import argparse
+import difflib
+import hashlib
+import re
+import shlex
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+OBJECT_SUFFIXES = (".o", ".obj")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def pe_normalised(data):
+    """Clear TimeDateStamp and CheckSum, which the MinGW linker sets on every link."""
+    if data[:2] != b"MZ":
+        return data
+    data = bytearray(data)
+    header = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[header:header + 4] != b"PE\0\0":
+        return bytes(data)
+    struct.pack_into("<I", data, header + 8, 0)
+    optional = header + 24
+    struct.pack_into("<I", data, optional + 64, 0)
+    return bytes(data)
+
+
+LABEL = {
+    "macho": re.compile(r"^(?:[0-9a-f]+ )?<?(_?[A-Za-z_][\w.$]*)>?:$"),
+    "pe": re.compile(r"^[0-9a-f]+ <([^>]+)>:$"),
+    "wasm": re.compile(r"^define [^@]*@\"?([^\"(]+)\"?\("),
+}
+
+
+def explain(command, path, kind):
+    """Return {function: [lines]} for one object, with addresses removed."""
+    args = [part.replace("{}", str(path)) for part in shlex.split(command)]
+    text = subprocess.run(args, capture_output=True, text=True, errors="replace").stdout
+    functions, current = {}, "(file)"
+    for line in text.splitlines():
+        match = LABEL[kind].match(line.strip())
+        if match:
+            current = match.group(1)
+            functions.setdefault(current, [])
+            continue
+        if kind == "wasm":
+            if line.startswith(("; ModuleID", "source_filename")):
+                continue
+            line = re.sub(r"!\d+", "!N", line)
+        else:
+            line = re.sub(r"^\s*[0-9a-f]+:\s*", "", line)
+            line = re.sub(r"\b0x[0-9a-f]+\b|\b[0-9a-f]{6,}\b", "ADDR", line)
+        functions.setdefault(current, []).append(line)
+    return functions
+
+
+def snapshot(root):
+    root = Path(root)
+    files = {}
+    for path in root.rglob("*"):
+        if path.is_file() and not path.name.startswith("."):
+            files[path.relative_to(root).as_posix()] = path
+    return files
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--kind", choices=("macho", "pe", "wasm"), required=True)
+    parser.add_argument("base", type=Path)
+    parser.add_argument("head", type=Path)
+    parser.add_argument("--explain", help="command printing an object's code, {} for the file")
+    parser.add_argument("--details", type=Path, help="write one diff per differing object here")
+    args = parser.parse_args()
+
+    left, right = snapshot(args.base), snapshot(args.head)
+    same = changed = 0
+    lines = []
+    for name in sorted(left.keys() | right.keys()):
+        if name not in left or name not in right:
+            lines.append(f"ONLY IN {'HEAD' if name in right else 'BASE'}: {name}")
+            changed += 1
+            continue
+        a, b = left[name].read_bytes(), right[name].read_bytes()
+        if args.kind == "pe":
+            a, b = pe_normalised(a), pe_normalised(b)
+        if a == b:
+            same += 1
+            continue
+        changed += 1
+        if not name.endswith(OBJECT_SUFFIXES) or not args.explain:
+            lines.append(f"DIFFERS: {name} ({len(a)} -> {len(b)} bytes)")
+            continue
+        old, new = explain(args.explain, left[name], args.kind), explain(args.explain, right[name], args.kind)
+        functions = sorted(f for f in old.keys() | new.keys() if old.get(f) != new.get(f))
+        if not functions:
+            lines.append(f"DIFFERS: {name}: same code, other bytes differ")
+            continue
+        lines.append(f"DIFFERS: {name}: {len(functions)} functions: {', '.join(functions[:12])}"
+                     + (" ..." if len(functions) > 12 else ""))
+        if args.details:
+            args.details.mkdir(parents=True, exist_ok=True)
+            out = []
+            for function in functions:
+                out += difflib.unified_diff(old.get(function, []), new.get(function, []),
+                                            f"base:{function}", f"head:{function}", lineterm="", n=2)
+            (args.details / (name.replace("/", "__") + ".diff")).write_text("\n".join(out) + "\n")
+    print(f"{same} files identical, {changed} differ ({args.base} -> {args.head})")
+    for line in lines:
+        print(line)
+    return 1 if changed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
