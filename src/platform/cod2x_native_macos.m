@@ -56,22 +56,29 @@ int Cod2xNativeApp_Arguments(char *buffer, int capacity)
 #if !defined(COD2_ENGINE_ONLY)
 
 #if !COD2_MAC_D3D9
-/* The launcher of the app this game belongs to started it: the game is
- * <app>/Contents/Helpers/CoD2 Game.app and its parent process is
- * <app>/Contents/MacOS/CoD2Launcher. The launcher names a shader cache for
- * every start except in its approximate mode, so that mode needs no other
- * sign. A tool that starts the game directly is never this. */
+static NSString *Cod2xNativeApp_PackagedLauncher(void)
+{
+    NSString *game = NSBundle.mainBundle.bundlePath.stringByResolvingSymlinksInPath;
+    NSString *helpers = game.stringByDeletingLastPathComponent;
+    NSString *contents = helpers.stringByDeletingLastPathComponent;
+    if (![game.lastPathComponent isEqualToString:@"CoD2 Game.app"] ||
+        ![helpers.lastPathComponent isEqualToString:@"Helpers"] ||
+        ![contents.lastPathComponent isEqualToString:@"Contents"] ||
+        ![contents.stringByDeletingLastPathComponent.pathExtension isEqualToString:@"app"])
+        return nil;
+    return [contents stringByAppendingPathComponent:@"MacOS/CoD2Launcher"];
+}
+
+/* The launcher names a shader cache for every start except in approximate mode. */
 static BOOL Cod2xNativeApp_StartedByLauncher(void)
 {
+    NSString *launcher = Cod2xNativeApp_PackagedLauncher();
+    if (!launcher)
+        return NO;
     char parent[PROC_PIDPATHINFO_MAXSIZE];
     pid_t parentID = getppid();
     if (parentID <= 1 || proc_pidpath(parentID, parent, sizeof(parent)) <= 0)
         return NO;
-    NSString *game = NSBundle.mainBundle.bundlePath.stringByResolvingSymlinksInPath;
-    NSString *helpers = game.stringByDeletingLastPathComponent;
-    if (![game.lastPathComponent isEqualToString:@"CoD2 Game.app"] || ![helpers.lastPathComponent isEqualToString:@"Helpers"])
-        return NO;
-    NSString *launcher = [helpers.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"MacOS/CoD2Launcher"];
     return [[NSString stringWithUTF8String:parent].stringByResolvingSymlinksInPath
         isEqualToString:launcher.stringByResolvingSymlinksInPath];
 }
@@ -99,6 +106,11 @@ int Cod2xNativeApp_Arguments(char *buffer, int capacity)
     if (length >= 0 && !Cod2xNativeApp_Dedicated() && !MacShaderChoice_Allowed(Cod2xNativeApp_StartedByLauncher())) {
         fputs(MAC_SHADER_REFUSAL, stderr);
         fflush(stderr);
+        NSString *launcher = Cod2xNativeApp_PackagedLauncher();
+        if (!Cod2xNoninteractive() && !isatty(STDERR_FILENO) && launcher &&
+            [NSFileManager.defaultManager isExecutableFileAtPath:launcher])
+            Cod2xSetupAlert(@"Open CoD2 Unbound to play",
+                @"This is the game program that CoD2 Unbound starts. It cannot start by itself.");
         exit(MAC_SHADER_REFUSED_STATUS);
     }
 #endif
