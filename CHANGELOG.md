@@ -6,6 +6,30 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-10
+
+A full saved server list comes back.
+
+### For players
+
+- **A full server list is kept.** When the game's saved list of servers was
+  full (128 favorites, or 20,000 servers from the internet list), the next
+  start threw the whole list away, favorites included, and it began empty.
+  It now comes back as it was saved. A list saved by an earlier version loads
+  as before, and a list file that was cut short still starts an empty list.
+
+### Technical
+
+- A material that hands the colour-mixer shader its weights as a constant is
+  read correctly: the constant's name was compared after the next word of the
+  file had taken its place. No stock material is affected, and the picture is
+  the same in every compared view; only custom materials can differ.
+- The spectator "following" banner checks that the next game update has
+  arrived before reading it. The game never draws the banner without one, so
+  nothing changes on screen.
+- Script functions and effect bone lookups are declared as they are defined.
+  Nothing changes in play: a recorded match replays the same.
+
 ## [0.4.5] - 2026-12-05
 
 Launch opens the game's menu, and setup asks for your config.
@@ -1239,7 +1263,9 @@ built from your own game files.
 Evidence and historical qualifications are preserved in the
 [workstream reports](docs/macos-port/README.md).
 
-[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.6...HEAD
+[0.4.6]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.5...v0.4.6
+[0.4.5]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.2...v0.4.3
 [0.4.1]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.0...v0.4.1

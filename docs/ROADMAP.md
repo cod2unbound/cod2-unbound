@@ -90,6 +90,12 @@ everywhere, and lets setup bring in your own config. See the
 [0.4.5 verification](macos-port/release-0.4.5-verification.md) says what was
 tested for it.
 
+0.4.6 keeps a full saved server list, favorites included, and carries three
+engine fixes that change nothing in play. See the
+[0.4.6 release notes](../CHANGELOG.md#046---2026-12-10); the
+[0.4.6 verification](macos-port/release-0.4.6-verification.md) says what was
+tested for it.
+
 ## 0.3.7 — One look across the launcher (released 0.3.7)
 
 - **Every screen follows one set of design rules**: the same titles, labels,

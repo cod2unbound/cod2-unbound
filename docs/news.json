@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-10",
+      "title": "A full server list is kept",
+      "summary": "In 0.4.6 a saved server list that was full, favorites included, comes back the next time the game starts.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-05",
       "title": "Launch opens the game\u2019s menu",
       "summary": "In 0.4.5 Launch always opens the game at its own menu, servers say Join, and setup can bring in your own config.",
