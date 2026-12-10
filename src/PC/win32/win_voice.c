@@ -5,8 +5,8 @@
 
 int g_voice_initialized = 0x0;
 
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "win_voice/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterBool(const char *name, int defaultValue, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, int flags);
@@ -130,7 +130,7 @@ Bool Voice_Init(void)
     winvoice_save_voice = Dvar_RegisterBool("winvoice_save_voice", 0, 0x1001);
     winvoice_mic_scaler = Dvar_RegisterFloat("winvoice_mic_scaler", 1.0f, 0.25f, 2.0f, 0x1001);
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     /* Stock menus use the mixer settings even without a native capture device. */
     return 0;
 #endif

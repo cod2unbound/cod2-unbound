@@ -371,7 +371,7 @@ void Scr_Abort(void);
 void Scr_SetLoading(int bLoading);
 unsigned int Scr_GetNumScriptThreads(void);
 void Scr_ResetTimeout(void);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 static void __attribute_regparm__(3) VM_CancelNotifyInternal(unsigned int notifyListOwnerId, unsigned int startLocalId, unsigned int notifyListId, unsigned int notifyNameListId, unsigned int stringValue);
 #else
 static void __attribute_regparm__(3) VM_CancelNotifyInternal(unsigned int notifyListOwnerId, unsigned int startLocalId, unsigned int notifyListId, unsigned int notifyNameListId, unsigned int stringValue);

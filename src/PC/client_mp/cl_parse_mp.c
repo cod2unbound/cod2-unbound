@@ -618,7 +618,7 @@ void CL_WWWDownload(void)
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         if (!DL_InstallArchive(cls.downloadTempName, toOSPath)) st = DL_STATUS_FAILED;
     }
 

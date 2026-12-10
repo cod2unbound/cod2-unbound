@@ -1874,7 +1874,7 @@ static void XAnimCalcAccumulateFullQuatLocal(DObjAnimMat *mat, const XAnimPartQu
 
 #if !defined(COD2_X64)
         if ((unsigned)quat->size > 4096u ||
-#if defined(__EMSCRIPTEN__)
+#if COD2_HOSTED
                 !frames ||
 #elif defined(COD2_X64)
             COD2_POINTER_LOOKS_TRUNCATED(frames) ||
@@ -1918,7 +1918,7 @@ static void XAnimCalcAccumulateSimpleQuatLocal(DObjAnimMat *mat, const XAnimPart
 
 #if !defined(COD2_X64)
         if ((unsigned)quat->size > 4096u ||
-#if defined(__EMSCRIPTEN__)
+#if COD2_HOSTED
                 !frames ||
 #elif defined(COD2_X64)
             COD2_POINTER_LOOKS_TRUNCATED(frames) ||
@@ -1963,7 +1963,7 @@ static void XAnimCalcAccumulateTransLocal(DObjAnimMat *mat, const XAnimPartTrans
                x64-correct, so the corruption is post-load (anim tree/DObj bone path).
                Skip this bone's trans accumulation to avoid dereferencing bad data. */
             if ((unsigned)trans->size > 4096u ||
-#if defined(__EMSCRIPTEN__)
+#if COD2_HOSTED
                 !frames ||
 #elif defined(COD2_X64)
                 COD2_POINTER_LOOKS_TRUNCATED(frames) ||

@@ -1,6 +1,6 @@
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "com_playerprofile/01.inc"
 #endif
 #include "imports.h"
 #include <stdarg.h>
@@ -23,7 +23,7 @@ extern void Cbuf_AddText(const char *text);
 extern void Dvar_ResetDvars(unsigned int filter, DvarSetSource setSource);
 extern Bool Dvar_AnyLatchedValues(void);
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, unsigned int flags);
 #endif

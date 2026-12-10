@@ -45,8 +45,8 @@ extern void CM_ModelBounds(unsigned int model, vec_t *mins, vec_t *maxs);
 extern void SV_LinkEntity(gentity_t *ent);
 extern qboolean ConsoleCommand(void);
 extern qboolean NET_IsLocalAddress(netadr_t addr);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "sv_game_mp/01.inc"
 #else
 extern dvar_t *Dvar_RegisterString(const char *dvarName, const char *defaultValue, int flags);
 #endif

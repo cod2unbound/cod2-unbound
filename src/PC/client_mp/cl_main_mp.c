@@ -12,12 +12,8 @@
 #include "../qcommon/cod2x.h"
 #endif
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
-#if defined(COD2_CODX) && COD2_CODX
-#include "../qcommon/cod2x_features.h"
-#endif
-#include "web/dvar_register.h"
-extern const dvar_t *Dvar_FindVar(const char *name);
+#if COD2_HOSTED
+#include "cl_main_mp/01.inc"
 #endif
 #if COD2_APPLE_SDK
 #include "PC/universal/windows_number.h"
@@ -69,7 +65,7 @@ extern const dvar_t *sv_disableClientConsole;
 extern const dvar_t *sv_paused;
 extern const dvar_t *sv_voice;
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterBool(const char *dvarName, unsigned char value, unsigned short flags);
 #endif
 extern int CM_BoxSightTrace(int oldHitNum, const vec_t *start, const vec_t *end,
@@ -136,7 +132,7 @@ extern qboolean CL_ShutdownUI(void);
 extern void CL_ShutdownUI(void);
 #endif
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
@@ -193,7 +189,7 @@ extern void Cbuf_ExecuteText(int, const char *);
 extern void Com_DPrintf(const char *fmt, ...);
 extern void Com_PrintMessage(int, const char *);
 extern void Com_Restart(void);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int defaultValue, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int min, int max, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, int flags);
@@ -1245,7 +1241,7 @@ void CL_InitOnceForAllClients(void)
 {
 #if defined(COD2_X64)
     Com_CrtSrand(Sys_MillisecondsRaw());
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     Com_WebSeedRandom(Sys_MillisecondsRaw());
 #else
     srand(Sys_MillisecondsRaw());
@@ -2796,7 +2792,7 @@ extern void *imp_sv_paused;
 
 void CL_Frame(int msec)
 {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     extern void CL_WebPollDirectory(void);
     CL_WebPollDirectory();
 #endif
@@ -2813,7 +2809,7 @@ void CL_Frame(int msec)
 
 #if defined(COD2_CODX) && COD2_CODX && !defined(COD2_X64)
     Cod2x_Frame(clc_p->state >= CA_PRIMED, clc_p->demoplaying);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     CG_Cod2xRadarFrame();
 #endif
 #endif
@@ -3034,39 +3030,8 @@ void CL_Snd_Restart_f(void)
     Z_FreeInternal(savedBuf);
 }
 
-#ifdef __EMSCRIPTEN__
-/* An offline replay can control its camera independently of a live server.
- * Restore the viewer's original settings when leaving the demo. */
-static struct {
-    const char *name;
-    int saved;
-} demoCamera[] = {{"cg_draw2D", -1}, {"cg_drawGun", -1}, {"cg_thirdPerson", -1}};
-
-int CL_AllowDemoCameraSetting(const dvar_t *dvar)
-{
-    if (!clientConnections[0].demoplaying)
-        return 0;
-    for (unsigned i = 0; i < sizeof(demoCamera) / sizeof(demoCamera[0]); ++i) {
-        if (!strcmp(demoCamera[i].name, dvar->name)) {
-            if (demoCamera[i].saved < 0)
-                demoCamera[i].saved = dvar->current.enabled;
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static void CL_RestoreDemoCamera(void)
-{
-    for (unsigned i = 0; i < sizeof(demoCamera) / sizeof(demoCamera[0]); ++i) {
-        if (demoCamera[i].saved >= 0) {
-            const dvar_t *var = Dvar_FindVar(demoCamera[i].name);
-            if (var)
-                Dvar_SetBool(var, demoCamera[i].saved);
-            demoCamera[i].saved = -1;
-        }
-    }
-}
+#if COD2_HOSTED
+#include "cl_main_mp/02.inc"
 #endif
 
 void CL_Disconnect(void)
@@ -3076,7 +3041,7 @@ void CL_Disconnect(void)
     clientActive_t *active = (clientActive_t *)cl;
     connstate_t oldState;
     int sequence;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     int wasPlayingDemo = conn->demoplaying;
 #endif
 #if defined(COD2_CODX) && COD2_CODX
@@ -3110,7 +3075,7 @@ void CL_Disconnect(void)
     legacy->cl_downloadName[0] = 0;
 
     if (conn->demofile) {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         CL_RestoreDemoCamera();
 #endif
         FS_FCloseFile(conn->demofile);
@@ -3121,7 +3086,7 @@ void CL_Disconnect(void)
 
     SCR_StopCinematic();
 
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
     if (conn->state > CA_CHALLENGING && !wasPlayingDemo) {
 #else
     if (conn->state > CA_CHALLENGING) {

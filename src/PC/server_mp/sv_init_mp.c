@@ -146,8 +146,8 @@ extern char *Com_Parse(const char **data_p);
 extern void ReplaceStringInternal(const char **dest, const char *src);
 extern char *CopyStringInternal(const char *in);
 extern void SV_SendServerCommand(client_t *client, svscmd_type type, const char *fmt, ...);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "sv_init_mp/01.inc"
 #else
 extern dvar_t *Dvar_RegisterString(const char *dvarName, const char *defaultValue, int flags);
 extern dvar_t *Dvar_RegisterInt(const char *dvarName, int defaultValue, int min, int max, int flags);
@@ -155,7 +155,7 @@ extern dvar_t *Dvar_RegisterBool(const char *dvarName, qboolean defaultValue, in
 extern dvar_t *Dvar_RegisterFloat(const char *dvarName, float defaultValue, float min, float max, int flags);
 #endif
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern void Dvar_SetBool(dvar_t *dvar, int value);
 #endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
@@ -1029,7 +1029,7 @@ void SV_SpawnServer(const char *server)
 
 #if defined(COD2_X64)
     Com_CrtSrand(Sys_MillisecondsRaw());
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     Com_WebSeedRandom(Sys_MillisecondsRaw());
 #else
     srand(Sys_MillisecondsRaw());

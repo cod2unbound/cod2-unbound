@@ -1021,7 +1021,7 @@ void R_RenderScene(const refdef_t *refdef)
             R_AddCmdDrawSurfs(drawSurfStart, drawSurfCount, (MaterialTechniqueType)0x21);
         } else {
 #if COD2_RECONCILED
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
             const int dynamicShadowType = 0;
 #endif
             /* Windows 10024e80: float depth replaces the receiver-only prepass.

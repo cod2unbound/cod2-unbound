@@ -107,7 +107,7 @@ static void __attribute_regparm__(3) Image_LoadBitmap(GfxImage *image, const Gfx
 
     if (format == 0x16) {
         int pixelCount = image->width * image->height;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         if (image->mapType == 4)
             pixelCount *= image->depth;
 #endif
@@ -137,11 +137,8 @@ static void __attribute_regparm__(3) Image_LoadBitmap(GfxImage *image, const Gfx
             if (mipH < 1)
                 mipH = 1;
             mipPixels = mipW * mipH;
-#ifdef __EMSCRIPTEN__
-            if (image->mapType == 4) {
-                int depth = fileHeader->dimensions[2] >> mipLevel;
-                mipPixels *= depth > 0 ? depth : 1;
-            }
+#if COD2_HOSTED
+#include "r_image_load_obj/01.inc"
 #endif
             mipDataSize = mipPixels * bytesPerPixel;
 
@@ -224,11 +221,8 @@ static void __attribute_regparm__(3) Image_LoadDxtc(GfxImage *image, const GfxIm
         blocksW = (mipW + 3) >> 2;
         blocksH = (mipH + 3) >> 2;
         mipDataSize = blocksW * blocksH * bytesPerBlock;
-#ifdef __EMSCRIPTEN__
-        if (image->mapType == 4) {
-            int depth = fileHeader->dimensions[2] >> mipLevel;
-            mipDataSize *= depth > 0 ? depth : 1;
-        }
+#if COD2_HOSTED
+#include "r_image_load_obj/02.inc"
 #endif
 
         for (face = 0; face < faceCount; face++) {
@@ -576,38 +570,8 @@ extern void FS_FreeFile(void *buf);
 extern void Com_Printf(const char *fmt, ...);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
-#ifdef __EMSCRIPTEN__
-/* Volume uploads consume all depth slices. Check their file extent and the
- * expanded staging size before entering loaders with signed byte counts. */
-static Bool Image_ValidVolumeFile(const GfxImageFileHeader *header, int payloadBytes)
-{
-    static const byte unitBytes[] = { 0, 4, 3, 2, 1, 1, 0, 0, 0, 0, 0, 8, 16, 16 };
-    unsigned format = header->format;
-    int width = header->dimensions[0], height = header->dimensions[1], depth = header->dimensions[2];
-    if (width <= 0 || height <= 0 || depth <= 0 || (header->flags & 4) || format >= sizeof(unitBytes) || !unitBytes[format])
-        return 0;
-    uint64_t remaining = payloadBytes;
-    int level = (header->flags & 2) ? 0 : Image_ComputeMipCount(width, height, depth);
-    for (; level >= 0; --level) {
-        unsigned w = width >> level, h = height >> level, d = depth >> level;
-        if (!w) w = 1;
-        if (!h) h = 1;
-        if (!d) d = 1;
-        uint64_t size;
-        if (format >= 11) {
-            size = (uint64_t)((w+3)/4) * ((h+3)/4) * d * unitBytes[format];
-        } else {
-            uint64_t pixels = (uint64_t)w * h * d;
-            if (format == 2 && pixels > 0x7fffffff / 4)
-                return 0;
-            size = pixels * unitBytes[format];
-        }
-        if (size > remaining)
-            return 0;
-        remaining -= size;
-    }
-    return 1;
-}
+#if COD2_HOSTED
+#include "r_image_load_obj/03.inc"
 #endif
 
 Bool Image_LoadFromFile(GfxImage *image)
@@ -663,13 +627,8 @@ Bool Image_LoadFromFile(GfxImage *image)
         return 0;
     }
 
-#ifdef __EMSCRIPTEN__
-    if ((fileData[5] & 8) &&
-        !Image_ValidVolumeFile((const GfxImageFileHeader *)fileData, fileLen - sizeof(GfxImageFileHeader))) {
-        Com_Printf("^1ERROR: invalid or unsupported volume image '%s'\n", filepath);
-        FS_FreeFile(imageFile);
-        return 0;
-    }
+#if COD2_HOSTED
+#include "r_image_load_obj/04.inc"
 #endif
 #if defined(COD2_X64)
     if (fileData[4] >= 6 && fileData[4] <= 10) {

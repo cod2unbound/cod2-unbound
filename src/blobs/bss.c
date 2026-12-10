@@ -1381,7 +1381,7 @@ const dvar_t *g_ScoresBanner_Axis;
 const dvar_t *g_ScoresBanner_Allies;
 const dvar_t *g_smoothClients;
 const dvar_t *g_banIPs;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 
 extern int g_banIPs_dvar __attribute__((alias("g_banIPs")));
 #elif defined(_MSC_VER)

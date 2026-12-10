@@ -551,7 +551,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 #if defined(COD2_X64)
                 sfx->mScheduledNext = ((FxScheduler *)_this)->mScheduledHead;
                 ((FxScheduler *)_this)->mScheduledHead = sfx;
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
                 sfx->mScheduledNext = (int)(uintptr_t)((FxScheduler *)_this)->mScheduledHead;
                 ((FxScheduler *)_this)->mScheduledHead = sfx;
 #else

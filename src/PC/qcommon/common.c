@@ -8,10 +8,8 @@
 #include "cod2x.h"
 #endif
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
-#include "web/frame_clock.h"
-#include <emscripten/emscripten.h>
+#if COD2_HOSTED
+#include "common/01.inc"
 #endif
 #include "imports.h"
 #include "bytematch.h"
@@ -135,7 +133,7 @@ extern void StatMon_Warning(int type, int timeout, const char *msg);
 extern void Sys_ShowConsole(int visLevel, qboolean quitOnClose);
 extern void Sys_NormalExit(void);
 extern void SV_AddDedicatedCommands(void);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 extern Bool Com_HasPlayerProfile(void);
 #else
 extern qboolean Com_HasPlayerProfile(void);
@@ -146,7 +144,7 @@ extern int Com_BuildPlayerProfilePath(char *, int, const char *, ...);
 extern void Com_BuildPlayerProfilePath(char *buf, int bufsize, const char *suffix);
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
 #endif
 extern int Sys_Milliseconds(void);
@@ -173,7 +171,7 @@ void Com_ShutdownEvents(void);
 static void Com_Error_f(void);
 static void Com_Crash_f(void);
 void Com_WriteCDKey(void);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 int cod2_set_session_key(const char *key);
 #endif
 static int Com_GpuStringCompare(const char *wild, const char *s);
@@ -395,7 +393,7 @@ void Com_DPrintf(const char *fmt, ...)
 
 static void Com_SetErrorMessage(const char *errMsg)
 {
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
     extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
 #endif
     extern void Dvar_SetString(const dvar_t *dvar, const char *value);
@@ -697,7 +695,7 @@ void Com_WriteCDKey(void)
     memcpy(regkey, cl_cdkey, 16);
     memcpy(regkey + 16, cl_cdkeychecksum, 4);
     regkey[20] = '\0';
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     cod2_set_session_key(regkey);
     MAIN_THREAD_EM_ASM({ Module['rememberPlayerKey'](UTF8ToString($0)); }, regkey);
     memset(regkey, 0, sizeof(regkey));
@@ -909,7 +907,7 @@ const char *Com_Cod2xErrorMessage(void)
 }
 
 #endif
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 static void Com_WriteConfigContents(int f)
 {
 #else
@@ -931,14 +929,8 @@ static void Com_WriteConfigToFile(const char *filename)
     ;
 #endif
     Dvar_WriteVariables(f);
-#ifdef __EMSCRIPTEN__
-}
-
-static void Com_WriteConfigToFile(const char *filename)
-{
-    extern qboolean FS_WriteConfigAtomically(const char *, void (*)(int));
-    if (!FS_WriteConfigAtomically(filename, Com_WriteConfigContents))
-        Com_Printf("Couldn't write %s.\n", filename);
+#if COD2_HOSTED
+#include "common/02.inc"
 #else
     FS_FCloseFile(f);
 #endif
@@ -1114,7 +1106,7 @@ void Com_SetRecommended(qboolean restart)
     extern void Com_EndParseSession(void);
     extern void Sys_ArchiveInfo(int checksum);
     extern void Cbuf_AddText(const char *text);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     extern Bool Dvar_AnyLatchedValues(void);
 #else
     extern qboolean Dvar_AnyLatchedValues(void);
@@ -1492,7 +1484,7 @@ void Com_CheckSetRecommended(void)
 {
     extern int FS_ReadFile(const char *path, void **buffer);
     extern void FS_FreeFile(void *buffer);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     extern Bool Sys_HasConfigureChecksumChanged(int checksum);
     extern Bool Sys_HasInfoChanged(void);
 #else
@@ -1515,17 +1507,8 @@ void Com_CheckSetRecommended(void)
         Sys_ArchiveInfo(Dvar_GetInt("sys_configSum"));
     }
     return;
-#elif defined(__EMSCRIPTEN__)
-    /* Older browser releases saved player settings without running detection. */
-    if (!com_recommendedSet->current.enabled && Com_HasPlayerProfile()) {
-        char profilePath[64];
-        if (Com_BuildPlayerProfilePath(profilePath, sizeof(profilePath), "config_mp.cfg") < sizeof(profilePath)
-            && FS_ReadFile(profilePath, NULL) > 0) {
-            extern void Sys_ArchiveInfo(int checksum);
-            Sys_ArchiveInfo(0);
-            Dvar_SetBool(com_recommendedSet, 1);
-        }
-    }
+#elif COD2_HOSTED
+#include "common/03.inc"
 #endif
     if (com_recommendedSet->current.enabled) {
         void *csv;
@@ -1575,29 +1558,8 @@ void Com_CheckSetRecommended(void)
 }
 
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
-#ifdef __EMSCRIPTEN__
-static char webSessionKey[21];
-
-EMSCRIPTEN_KEEPALIVE void cod2_forget_player_key(void)
-{
-    memset(webSessionKey, 0, sizeof(webSessionKey));
-    memset(cl_cdkey, ' ', 16);
-    cl_cdkey[16] = 0;
-    memset(cl_cdkeychecksum, 0, sizeof(cl_cdkeychecksum));
-    extern void Dvar_SetStringByName(const char *, const char *);
-    const char *fields[] = {"cdkey1", "cdkey2", "cdkey3", "cdkey4", "cdkey5"};
-    for (unsigned i = 0; i < 5; ++i)
-        Dvar_SetStringByName(fields[i], "");
-}
-
-EMSCRIPTEN_KEEPALIVE int cod2_set_session_key(const char *key)
-{
-    extern qboolean CL_CDKeyValidate(const char *, const char *);
-    if (strlen(key) != 20 || !CL_CDKeyValidate(key, key + 16))
-        return 0;
-    memcpy(webSessionKey, key, sizeof(webSessionKey));
-    return 1;
-}
+#if COD2_HOSTED
+#include "common/04.inc"
 #endif
 void Com_ReadCDKey(void)
 {
@@ -1609,9 +1571,8 @@ void Com_ReadCDKey(void)
     extern qboolean CL_CDKeyValidate(const char *key, const char *checksum);
     char regkey[21];
 
-#ifdef __EMSCRIPTEN__
-    if (webSessionKey[0]) {
-        memcpy(regkey, webSessionKey, sizeof(regkey));
+#if COD2_HOSTED
+#include "common/05.inc"
 #elif defined(COD2_X64) && COD2_WINDOWS_NATIVE
     extern int Win_ReadRegistryCDKey(char *key, int size);
 
@@ -1839,7 +1800,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     FS_PureServerSetLoadedIwds("", "");
     SEH_UpdateLanguageInfo();
     strcpy(szUnlocedMsg, com_errorMessage);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     if (!com_fullyInitialized)
         MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, szUnlocedMsg);
 #endif
@@ -2283,22 +2244,8 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
     matchFrameCap = Cod2x_FrameFPS(matchFrameCap);
 #endif
 #endif
-#ifdef __EMSCRIPTEN__
-    /* Pace the requested cap without blocking browser input or audio. */
-    static WebFrameClock browserClock;
-    int cap = com_maxfps->current.integer;
-#if defined(COD2_CODX) && COD2_CODX
-    cap = Cod2x_FrameFPS(cap);
-#endif
-    double now = Sys_WebFrameTime(cap);
-    com_frameTime = Com_EventLoop();
-    rawMsec = com_frameTime - com_lastFrameTime;
-    if (rawMsec < 0) {
-        browserClock.cap = 0;
-        com_lastFrameTime = com_frameTime;
-        return;
-    }
-    if (rawMsec == 0 || !Web_FrameDue(&browserClock, cap, now)) return;
+#if COD2_HOSTED
+#include "common/06.inc"
 #else
 #if defined(COD2_CODX) && COD2_CODX
     if (Cod2x_FrameFPS(com_maxfps->current.integer) > 0 && !com_dedicated->current.integer) {
@@ -2570,14 +2517,8 @@ static BM_NOINLINE void Com_StartHunkUsers(void)
     }
 }
 
-#ifdef __EMSCRIPTEN__
-#include <stdatomic.h>
-static atomic_int webConnectionEvent;
-
-EMSCRIPTEN_KEEPALIVE void cod2_web_connection_event(int leaving)
-{
-    atomic_fetch_or(&webConnectionEvent, leaving ? 2 : 1);
-}
+#if COD2_HOSTED
+#include "common/07.inc"
 #endif
 
 void Com_Frame(void)
@@ -2588,15 +2529,8 @@ void Com_Frame(void)
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
         Com_Cod2xFrame();
 #endif
-#ifdef __EMSCRIPTEN__
-        int event = atomic_exchange(&webConnectionEvent, 0);
-        if (event) {
-            extern void CL_Disconnect(void);
-            if (event & 2)
-                CL_Disconnect();
-            else
-                Com_Error(1, "EXE_SERVER_DISCONNECTED");
-        }
+#if COD2_HOSTED
+#include "common/08.inc"
 #endif
         Com_Frame_Try_Block_Function();
         com_frameNumber++;
@@ -2858,14 +2792,14 @@ void Com_Init_Try_Block_Function(char *commandLine)
     extern void Cmd_Init(void);
     extern void CL_InitKeyCommands(void);
     extern void FS_InitFilesystem(void);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
     extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
     extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
     extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
 #endif
     extern void Dvar_SetString(const dvar_t *dvar, const char *value);
     extern void Dvar_SetInt(const dvar_t *dvar, int value);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
     extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif
     extern void Com_InitPlayerProfiles(void);
@@ -2961,7 +2895,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
         }
     }
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     com_maxfps = Dvar_RegisterInt("com_maxfps", 0, 0, 1000, 0x1001);
 #else
     com_maxfps = Dvar_RegisterInt("com_maxfps", 85, 0, 1000, 0x1001);
@@ -3047,7 +2981,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         /* CoD2x's version text, without its author's name in the build field. */
         char *s = va("%s %s build %s %s", "CoD2 MP", COD2X_RELEASE, __DATE__ " " __TIME__, COD2X_PLATFORM);
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
         char *s = va("CoD2 MP %s build %s WebAssembly", COD2_VERSION_SHORT, getBuildNumber());
 #elif defined(__APPLE__) && defined(COD2_X64)
         /* The Apple-silicon build names its own platform; servers and status queries see this text. */
@@ -3069,8 +3003,8 @@ void Com_Init_Try_Block_Function(char *commandLine)
     FxMem_Init();
     Sys_Init();
 
-#ifdef __EMSCRIPTEN__
-    Netchan_Init(EM_ASM_INT({ return crypto.getRandomValues(new Uint16Array(1))[0]; }));
+#if COD2_HOSTED
+#include "common/09.inc"
 #else
     Netchan_Init(Com_Milliseconds() & 0xffff);
 #endif

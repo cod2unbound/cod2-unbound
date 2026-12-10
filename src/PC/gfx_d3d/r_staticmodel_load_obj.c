@@ -93,13 +93,13 @@ void R_PrepareStaticModelLightingCache(GfxWorld *world, int smodelCount)
     int rendererType = r_rendererInUse->current.integer;
 
     /* Browser material fallbacks also consume the CPU probe tables in DX9. */
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
     if (rendererType == 2)
 #endif
     {
         world->smodelLightingColorTable = (vec4_t(*)[6])ri.Hunk_AllocInternal(smodelCount * 3 * 32);
         world->smodelLightingSunVisTable = (float *)ri.Hunk_AllocInternal(smodelCount * 4);
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
     }
     if (rendererType != 2) {
 #else
@@ -549,13 +549,13 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
     float fbase;
     int z, y, x, c;
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
     if (r_rendererInUse->current.integer == 2)
 #endif
     {
         memcpy(world->smodelLightingColorTable + idx, colorForDir, 96);
         world->smodelLightingSunVisTable[idx] = sunVisibility;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
         if (r_rendererInUse->current.integer == 2)
 #endif
             return;

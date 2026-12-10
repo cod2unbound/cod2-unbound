@@ -87,11 +87,11 @@ void RB_BeginSurface(const Material *material, MaterialTechniqueType techType, i
 int RB_SetIndexData(const r_index_t *indices, int indexCount);
 void RB_DrawIndexedPrim(const GfxDrawPrimArgs *args, int primCount);
 static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samplerState);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_GetTextureFromCode(int codeTexture, void **image, byte *samplerState);
 #endif
 static void RB_SetEntityHwLightsDx7_impl(vec4_t *colorForDir, float sunVisibility);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_SetEntityHwLightsDx7(vec4_t *colorForDir, float sunVisibility);
 #endif
 void RB_CreateDynamicBuffers(void);
@@ -701,12 +701,8 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
     }
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_GetTextureFromCode(int codeTexture, void **image, byte *samplerState)
-{
-    RB_GetTextureFromCode_impl(codeTexture, image, samplerState);
-}
+#if COD2_HOSTED
+#include "rb_shade/01.inc"
 #else
 
 static void RB_GetTextureFromCode(int codeTexture, void **image, byte *samplerState)
@@ -761,12 +757,8 @@ static void RB_SetEntityHwLightsDx7_impl(vec4_t *colorForDir, float sunVisibilit
     }
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_SetEntityHwLightsDx7(vec4_t *colorForDir, float sunVisibility)
-{
-    RB_SetEntityHwLightsDx7_impl(colorForDir, sunVisibility);
-}
+#if COD2_HOSTED
+#include "rb_shade/02.inc"
 #else
 
 static void RB_SetEntityHwLightsDx7(vec4_t *colorForDir, float sunVisibility)
@@ -871,12 +863,8 @@ static void RB_SetupLighting_impl(void)
     }
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_SetupLighting(void)
-{
-    RB_SetupLighting_impl();
-}
+#if COD2_HOSTED
+#include "rb_shade/03.inc"
 #else
 
 static BM_NOINLINE void RB_SetupLighting(void)
@@ -1335,12 +1323,8 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
     return (float *)(codeMatrix + (firstRow + matrixIndex * 4) * 16);
 }
 
-#ifdef __EMSCRIPTEN__
-
-static const float *RB_GetCodeMatrix(int source, int firstRow)
-{
-    return RB_GetCodeMatrix_impl(source, firstRow);
-}
+#if COD2_HOSTED
+#include "rb_shade/04.inc"
 #else
 
 static const float *RB_GetCodeMatrix(int source, int firstRow)
@@ -1443,7 +1427,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
     for (passIndex = 0; passIndex < passCount; passIndex++) {
         byte *pass;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         int detailSampler = 0;
 #endif
         int stateBits[2];
@@ -2163,7 +2147,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                         }
 
                         if (image) {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
                             if (!strcmp(textureName, "detailMap"))
                                 detailSampler = 1;
 #endif
@@ -2187,75 +2171,8 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
         if (isDx7 && ((MaterialPassDx7 *)pass)->projectToInfinity)
             RB_SetViewMatrixForWDx7(0.0f);
 #endif
-#ifdef __EMSCRIPTEN__
-        extern void webgl2_set_material_shaders(const char *vertex, const char *shader, const float (*constants)[4]);
-        extern void webgl2_set_gaussian_pass(int count, const float *taps);
-        extern void webgl2_set_material_pass(int multiply, int detail, int eyeOffset, int opaqueLighting);
-        int multiplyPass = 0, eyeOffset = 0, opaqueLighting = 0;
-        if (!isDx7) {
-            const MaterialPassDx9 *dx9Pass = (const MaterialPassDx9 *)pass;
-            const MaterialShader *vertex = dx9Pass->vertexShader;
-            const char *vertName = vertex ? vertex->name : NULL;
-            if (vertName && !strncmp(vertName, "vertcol_eyeofs", 14)) {
-                const char *suffix = vertName + 14;
-                if (!strncmp(suffix, "_lfog", 5) || !strncmp(suffix, "_efog", 5))
-                    suffix += 5;
-                eyeOffset = !*suffix || !strcmp(suffix, ".hlsl");
-            }
-            const MaterialShader *shader = dx9Pass->pixelShader;
-            const char *name = shader ? shader->name : NULL;
-            if (name && (!strncmp(name, "lmap", 4) || !strncmp(name, "lprobe", 6))) {
-                /* The _a variants preserve diffuse alpha. Opaque lighting writes full coverage. */
-                const char *suffix = name + (name[1] == 'm' ? 4 : 6);
-                opaqueLighting = *suffix == '.' || *suffix == '_' || !*suffix;
-                while (*suffix == '_') {
-                    const char *token = ++suffix;
-                    suffix += strcspn(token, "_.");
-                    if (suffix - token == 1 && *token == 'a')
-                        opaqueLighting = 0;
-                }
-            }
-            webgl2_set_material_shaders(vertName, name, backEnd->codeConsts);
-            if (name && !strncmp(name, "zfeather", 8)) {
-                extern unsigned Web_GetImageTexture(GfxImage *image);
-                extern void webgl2_set_feather_pass(unsigned depth, unsigned diffuse, float scale,
-                    unsigned outdoor, const float *matrix, float outdoorScale, int fogged);
-                const Material *particle = ((materialCommands_t *)RB_TessBase())->material;
-                unsigned diffuse = 0, outdoor = 0;
-                float scale = 0.0f;
-                const float *matrix = NULL;
-                for (int i = 0; i < particle->constantCount; ++i)
-                    if (!strcmp(particle->constants[i].name, "featherParms"))
-                        scale = particle->constants[i].literal[0];
-                for (int i = 0; i < particle->textureCount; ++i) {
-                    const MaterialTextureDef *texture = &particle->textures[i];
-                    if (!strcmp(texture->name, "colorMap")) {
-                        byte state;
-                        diffuse = Web_GetImageTexture(RB_PrepareMaterialTexture(texture, &state));
-                        break;
-                    }
-                }
-                if (!strncmp(name + 8, "_outdoor", 8) && rgp.world) {
-                    outdoor = Web_GetImageTexture(rgp.world->outdoorImage);
-                    matrix = RB_GetCodeMatrix_impl(0xEC, 0);
-                }
-                /* A plain zfeather pixel shader also consumes the fog factor from a fogged vertex shader. */
-                int fogged = strstr(name, "fog") != NULL || (vertName && strstr(vertName, "fog"));
-                webgl2_set_feather_pass(Web_GetImageTexture(dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image),
-                    diffuse, scale, outdoor, matrix, backEnd->codeConsts[50][0], fogged);
-            }
-            static const char filterPrefix[] = "filter_symmetric_";
-            if (name && !strncmp(name, filterPrefix, sizeof(filterPrefix) - 1)) {
-                const char *suffix = name + sizeof(filterPrefix) - 1;
-                if (*suffix >= '1' && *suffix <= '8' && (!suffix[1] || !strcmp(suffix + 1, ".hlsl")))
-                    webgl2_set_gaussian_pass(*suffix - '0', backEnd->codeConsts[35]);
-            }
-            if (name && (!strcmp(name, "mul.hlsl") || !strcmp(name, "mul")))
-                multiplyPass = 1;
-            else if (name && (!strcmp(name, "mul_pfog.hlsl") || !strcmp(name, "mul_pfog")))
-                multiplyPass = 2;
-        }
-        webgl2_set_material_pass(multiplyPass, detailSampler, eyeOffset, opaqueLighting);
+#if COD2_HOSTED
+#include "rb_shade/05.inc"
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 13; }
         if (!((r_backEndGlobals_t *)backEnd)->projection2D) {
@@ -2272,10 +2189,8 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             { extern volatile int g_rigid_step; g_rigid_step = 14; }
             RB_DrawIndexedPrim(args, args->primCount);
         }
-#ifdef __EMSCRIPTEN__
-        webgl2_set_material_shaders(NULL, NULL, NULL);
-        webgl2_set_gaussian_pass(0, NULL);
-        webgl2_set_material_pass(0, 0, 0, 0);
+#if COD2_HOSTED
+#include "rb_shade/06.inc"
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 15; }
 

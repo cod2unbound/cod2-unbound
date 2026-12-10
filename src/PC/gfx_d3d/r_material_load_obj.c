@@ -863,12 +863,8 @@ static int Material_FallbackSamplerDest(const char *name)
         return 0;
     }
 
-#ifdef __EMSCRIPTEN__
-    if (strcmp(name, "colorMapPostSunSampler") == 0 || strcmp(name, "skySampler") == 0)
-        return 1; /* secondary texture in the glow programs */
-    /* Keep the technique's detail binding when the compatibility shader has no CTAB. */
-    if (strcmp(name, "detailMapSampler") == 0)
-        return 4; /* u_detail in the WebGL surface program */
+#if COD2_HOSTED
+#include "r_material_load_obj/01.inc"
 #endif
     return -1;
 }
@@ -991,7 +987,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
                     goto fail;
                 }
                 arg.dest = (unsigned short)dest;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
                 if (arg.type == 3 && arg.u.codeSampler == 0xE)
                     *techFlags |= 1;
                 if (arg.type == 3 && arg.u.codeSampler == 0xF)
@@ -1761,13 +1757,8 @@ extern HRESULT D3DXCompileShader(const char *src, int srcLen, const void *define
                                  const char *entry, const char *target, int flags, void **shader, void **messages, void **constants);
 extern const char *R_ErrorDescription(HRESULT hr);
 
-#ifdef __EMSCRIPTEN__
-#include <emscripten.h>
-static void Web_ReportShader(const char *name, const char *profile, int loaded)
-{
-    MAIN_THREAD_EM_ASM({ Module['shaderResult']?.(UTF8ToString($0), UTF8ToString($1), !!$2); },
-                       name, profile, loaded);
-}
+#if COD2_HOSTED
+#include "r_material_load_obj/02.inc"
 #endif
 
 static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Material_LoadPassShader_impl(const char **text, int shaderType)
@@ -1852,8 +1843,8 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
     }
 
     if (!entry) {
-#ifdef __EMSCRIPTEN__
-        Web_ReportShader(filename, target, 0);
+#if COD2_HOSTED
+#include "r_material_load_obj/03.inc"
 #endif
         Com_ScriptWarning("Shader '%s' wasn't preloaded\n", path);
         return NULL;
@@ -2037,8 +2028,8 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
     if (mtlShader) {
         Material_SetShader(filename, (MaterialShaderType)shaderType, version, mtlShader);
     }
-#ifdef __EMSCRIPTEN__
-    Web_ReportShader(filename, target, mtlShader != NULL);
+#if COD2_HOSTED
+#include "r_material_load_obj/04.inc"
 #endif
     return mtlShader;
 }

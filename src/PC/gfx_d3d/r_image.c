@@ -914,7 +914,7 @@ void R_ImageList_f(void)
 
     if (listAllImages) {
         int count;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         for (j = 0; j < (int)(sizeof(g_imageProgs) / sizeof(*g_imageProgs)); j++) {
 #else
         for (j = 0; j < 12; j++) {

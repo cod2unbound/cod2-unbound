@@ -6,8 +6,8 @@
 #include "PC/gfx_d3d/r_log.h"
 #endif
 #include "imports.h"
-#ifdef __EMSCRIPTEN__
-#include "web/webgl2_compat.h"
+#if COD2_HOSTED
+#include "r_screenshot/01.inc"
 #endif
 #include <stdlib.h>
 #include <string.h>
@@ -178,15 +178,8 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
         return 0;
     }
 
-#ifdef __EMSCRIPTEN__
-    /* WebGL exposes the current framebuffer directly. GL_FRONT and the
-     * fixed-function attribute stack are desktop OpenGL only. */
-    R_ClearGLErrors();
-    glGetIntegerv(0x0BA2, viewport);
-    ScreenWidth = viewport[2];
-    ScreenHeight = viewport[3];
-    webgl2_read_pixels_rgba(0, ScreenHeight - height, width, height, tempBuffer);
-    readErr = glGetError();
+#if COD2_HOSTED
+#include "r_screenshot/02.inc"
 #else
     R_ClearGLErrors();
 
@@ -683,7 +676,7 @@ void R_LevelShot(void)
         buffer[12] = 128;
         buffer[14] = 128;
         buffer[16] = 24;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         buffer[17] = 32; /* The first row in the readback is the top of the image. */
 #endif
 
@@ -1115,15 +1108,8 @@ void R_CapturePendingScreenshotBeforePresent(void)
         PendingScreenshot *request = pendingScreenshotHead;
         pendingScreenshotHead = request->next;
         if (!pendingScreenshotHead) pendingScreenshotTail = NULL;
-#if __EMSCRIPTEN__
-        if (ri.Dvar_GetBool("qa_replayCaptureTime")) {
-            extern r_backEndGlobals_t backEnd;
-            ri.Printf(0, "[replay-capture] %s sceneTime=%d\n",
-                      request->filename, backEnd.sceneDef.time);
-        }
-        if (!request->filename[0])
-            R_LevelShot();
-        else
+#if COD2_HOSTED
+#include "r_screenshot/03.inc"
 #endif
             R_CaptureScreenshotNow(request->type, request->filename, request->silent);
         ri.Z_FreeInternal(request);
@@ -1164,7 +1150,7 @@ void R_ScreenshotCommand(GfxScreenshotType type)
 
     arg = ri.Cmd_Argv(1);
     if (strcmp(arg, "levelshot") == 0) {
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
         filename[0] = '\0';
         silent = 0;
         goto queue_screenshot;
@@ -1224,7 +1210,7 @@ void R_ScreenshotCommand(GfxScreenshotType type)
         lastNumber++;
     }
 
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
 queue_screenshot:;
 #endif
     PendingScreenshot *request = ri.Z_MallocInternal(sizeof(*request));

@@ -56,8 +56,8 @@ extern void Cmd_TokenizeString(const char *text);
 extern void Dvar_ForEach(void (*callback)(const char *));
 extern void Cmd_ForEach(void (*callback)(const char *));
 extern void Cmd_AddCommand(const char *name, void (*function)(void));
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "cl_console_mp/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterVec4(const char *name, float x, float y, float z, float w, float min, float max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, unsigned int flags);
@@ -729,7 +729,7 @@ static BM_NOINLINE void Con_DrawOuputWindow(void)
 #else
     version = va("Build %s %s", getBuildNumber(), "macOS arm64");
 #endif
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     version = va("Build %s WebAssembly", getBuildNumber());
 #elif defined(COD2_X64)
     version = va("Build %s %s", getBuildNumber(), COD2_BUILD_PLATFORM);
@@ -820,7 +820,7 @@ static BM_NOINLINE void Con_DrawOuputWindow(void)
 #else
     version = va("Build %s %s", getBuildNumber(), "macOS arm64");
 #endif
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     version = va("Build %s WebAssembly", getBuildNumber());
 #elif defined(COD2_X64)
     version = va("Build %s %s", getBuildNumber(), COD2_BUILD_PLATFORM);

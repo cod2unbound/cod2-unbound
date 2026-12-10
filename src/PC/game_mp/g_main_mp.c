@@ -552,8 +552,8 @@ void DBG_PrintFreeVars(const char *label)
 }
 
 static void G_RegisterDvars_impl(void);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "g_main_mp/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *def, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int def, int min, int max, int flags);
@@ -615,7 +615,7 @@ extern void DeathmatchScoreboardMessage(gentity_t *ent);
 #if !COD2_RECONCILED
 extern const char *SL_ConvertToString(unsigned short index);
 #endif
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif
 extern void SaveRegisteredWeapons(void);
@@ -675,7 +675,7 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     randomSeed = Sys_DiffSeed(randomSeed);
 #if defined(COD2_X64)
     Com_CrtSrand(randomSeed);
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     Com_WebSeedRandom(randomSeed);
 #else
     srand(randomSeed);
@@ -795,7 +795,7 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     }
 #if defined(COD2_X64)
     Com_CrtSrand(randomSeed);
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     Com_WebSeedRandom(randomSeed);
 #else
     srand(randomSeed);
@@ -1025,8 +1025,8 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     return;
 }
 #endif
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "g_main_mp/02.inc"
 #else
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *def, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int def, int min, int max, int flags);
@@ -1085,7 +1085,7 @@ extern void DeathmatchScoreboardMessage(gentity_t *ent);
 #if !COD2_RECONCILED
 extern const char *SL_ConvertToString(unsigned short index);
 #endif
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif
 extern void SaveRegisteredWeapons(void);

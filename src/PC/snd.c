@@ -71,8 +71,8 @@ int Cmd_Argc(void);
 char *Cmd_Argv(int arg);
 int atoi(const char *str);
 double atof(const char *str);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "snd/01.inc"
 #else
 const dvar_t *Dvar_RegisterBool(const char *name, int defaultValue, unsigned int flags);
 const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int min, int max, unsigned int flags);

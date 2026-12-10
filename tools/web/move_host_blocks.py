@@ -22,12 +22,17 @@ or fewer) only has its condition renamed. A block testing a browser feature
 Other builds see no change except the condition's name, which they evaluate
 to 0 as before; tools/web/check_platforms_unchanged.sh proves that.
 
+With --shared it also treats every shared engine .c file with a browser
+block; blocks above the file's first include of the platform header stay,
+since COD2_HOSTED is not defined there.
+
 The script is idempotent: a moved branch is a COD2_HOSTED seam and is left
 alone, so it can run again after merging new browser blocks, which get the
 next free fragment number. --check exits 1 if it would change anything.
 """
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -83,15 +88,29 @@ def blocks(lines):
             yield branches, index
 
 
+PLATFORM = re.compile(r'^#\s*include\s*"(?:[\w./]*/)?(?:common_types|cod2_platform|cod2_types|cod2_defs|cod2_fwd)\.h"')
+
+
+def first_platform_line(relative, lines):
+    """COD2_HOSTED is defined from here on; a file in FILES includes it before its first block."""
+    if relative in FILES:
+        return 0
+    for index, line in enumerate(lines):
+        if PLATFORM.match(line):
+            return index + 1
+    return len(lines)
+
+
 def rewrite(relative, text, existing):
     lines = text.split("\n")
+    visible = first_platform_line(relative, lines)
     stem = Path(relative).stem
     number = max(existing, default=0)
     edits = []  # (start, end, replacement lines, fragment)
     taken = []
     for branches, close in sorted(blocks(lines), key=lambda item: item[0][0][0]):
         start = branches[0][0]
-        if any(a < start < b for a, b in taken):
+        if start < visible or any(a < start < b for a, b in taken):
             continue
         bounds = [b[0] for b in branches] + [close]
         word, expr = branches[0][1], strip_comment(branches[0][2])
@@ -137,7 +156,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("files", nargs="*", default=FILES)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--shared", action="store_true",
+                        help="also every shared engine .c file (src, outside src/web) with a browser block")
     args = parser.parse_args()
+    if args.shared:
+        tracked = subprocess.run(["git", "ls-files", "src/*.c"], cwd=ROOT, capture_output=True, text=True).stdout
+        extra = [p for p in tracked.split() if not p.startswith("src/web/") and p not in args.files
+                 and re.search(r"__EMSCRIPTEN__", (ROOT / p).read_text(encoding="latin1"))]
+        args.files = list(args.files) + sorted(extra)
     changed = False
     for relative in args.files:
         path = ROOT / relative

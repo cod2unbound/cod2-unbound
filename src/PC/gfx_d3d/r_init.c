@@ -6,25 +6,8 @@
 #include "r_cod2x_film.h"
 #include <stdio.h>
 #include <stdarg.h>
-#ifdef __EMSCRIPTEN__
-#include <emscripten.h>
-
-extern const dvar_t *r_fullscreen;
-static void R_GetBrowserRenderSize(int *width, int *height)
-{
-    extern const dvar_t *r_mode;
-    int index = r_mode ? r_mode->current.integer : 0;
-    if (index > 0 && index < r_mode->domain.enumeration.stringCount &&
-        sscanf(r_mode->domain.enumeration.strings[index], "%dx%d", width, height) == 2)
-        return;
-    MAIN_THREAD_EM_ASM({
-        var w = Math.max(1, window.innerWidth);
-        var h = Math.max(1, window.innerHeight);
-        var scale = window.devicePixelRatio || 1;
-        HEAP32[$0 >> 2] = Math.max(1, Math.round(w * scale));
-        HEAP32[$1 >> 2] = Math.max(1, Math.round(h * scale));
-    }, width, height);
-}
+#if COD2_HOSTED
+#include "r_init/01.inc"
 #endif
 
 extern int alwaysfails;
@@ -34,11 +17,8 @@ extern struct DxGlobals dx;
 extern struct r_global_permanent_t rgp;
 extern struct r_globals_t rg;
 extern refimport_t ri;
-#ifdef __EMSCRIPTEN__
-EMSCRIPTEN_KEEPALIVE void cod2_web_exit_fullscreen(void)
-{
-    if (r_fullscreen) ri.Dvar_SetBool(r_fullscreen, 0);
-}
+#if COD2_HOSTED
+#include "r_init/02.inc"
 #endif
 extern vidConfig_t vidConfig;
 extern const char *DXGetErrorDescription9A(HRESULT hr);
@@ -426,12 +406,8 @@ static void R_TrackStatistics(trStatistics_t *stats)
     rg.stats = stats;
 }
 
-#ifdef __EMSCRIPTEN__
-static void R_WebDuplicateFont(FontHandle font, const char *name)
-{
-    extern int R_DuplicateFont(FontHandle, const char *);
-    R_DuplicateFont(font, name);
-}
+#if COD2_HOSTED
+#include "r_init/03.inc"
 #endif
 
 refexport_t *GetRefAPI(int apiVersion, refimport_t *rimp)
@@ -549,7 +525,7 @@ refexport_t *GetRefAPI(int apiVersion, refimport_t *rimp)
     RE(308, imp_R_DObjReplaceMaterial);
     RE(312, imp_R_ParseSunLight);
     RE(316, imp_Material_Duplicate);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     re.DuplicateFont = R_WebDuplicateFont;
 #else
     RE(320, imp_R_DuplicateFont);
@@ -766,19 +742,8 @@ void R_SetColorMappings(void)
             gammaRamp[i] = (unsigned short)(int)floorf((float)pow((double)(i / 255.0f), (double)invGamma) * 65535.0f + 0.5f);
     }
 
-#ifdef __EMSCRIPTEN__
-    MAIN_THREAD_EM_ASM({
-        const canvas = Module.canvas;
-        if ($1) {
-            canvas.style.removeProperty('filter');
-            return;
-        }
-        const start = $0 >>> 1;
-        const values = Array.from(HEAPU16.subarray(start, start + 256), x => x / 65535).join(' ');
-        for (const channel of document.querySelectorAll('#displayGamma feComponentTransfer > *'))
-            channel.setAttribute('tableValues', values);
-        canvas.style.filter = 'url(#displayGamma)';
-    }, gammaRamp, invGamma == 1.0f || (*(const dvar_t **)imp_r_ignoreHwGamma)->current.enabled);
+#if COD2_HOSTED
+#include "r_init/04.inc"
 #else
     RB_SetGammaRamp( (const GfxGammaRamp *)(gammaRamp));
 #endif
@@ -1473,12 +1438,8 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             int d3dpp[14];
             int width = 640, height = 480;
 
-#if defined(__EMSCRIPTEN__)
-            extern const dvar_t *r_rendererPreference;
-            int renderer = r_rendererPreference->current.integer == 2 ? 2 : 1;
-            ri.Dvar_SetInt(r_rendererInUse, renderer);
-            ri_printf(0, "Using Direct3D %d code path in WebGL 2.\n", renderer == 2 ? 7 : 9);
-            R_GetBrowserRenderSize(&width, &height);
+#if COD2_HOSTED
+#include "r_init/05.inc"
 #elif COD2_APPLE_SDK
             extern const dvar_t *r_mode;
             if (r_mode && r_mode->current.integer >= 0 && r_mode->current.integer < r_mode->domain.enumeration.stringCount)
@@ -1500,19 +1461,8 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             d3dpp[11] = 1;
 
             R_CreateDevice_impl(0, 0x40, d3dpp);
-#ifdef __EMSCRIPTEN__
-            extern const dvar_t *r_aaSamples;
-            extern void webgl2_set_samples(int, int, int, int);
-            extern int webgl2_scene_has_alpha(void);
-            webgl2_set_samples(r_aaSamples->current.integer, width, height, renderer != 2);
-            dx.hasSeparateAlphaBlend = renderer != 2 && webgl2_scene_has_alpha();
-            dx.maxAnisotropy = EM_ASM_INT({
-                const gl = GLctx;
-                const ext = gl.getExtension('EXT_texture_filter_anisotropic');
-                return ext ? gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
-            });
-            /* WebGL 2 provides at least the 16 fragment samplers exposed by D3D9. */
-            vidConfig.maxTextureMaps = 16;
+#if COD2_HOSTED
+#include "r_init/06.inc"
 #endif
 
             vidConfig.width = width;
@@ -1525,17 +1475,8 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             vidConfig.isFullscreen = 0;
 #endif
             vidConfig.aspectRatioWindow = (float)width / (float)height;
-#ifdef __EMSCRIPTEN__
-            extern const dvar_t *r_aspectRatio;
-            const float aspectRatios[] = {0, 4.0f / 3.0f, 16.0f / 10.0f, 16.0f / 9.0f};
-            int aspect = r_aspectRatio->current.integer;
-            if (aspect >= 1 && aspect <= 3) vidConfig.aspectRatioWindow = aspectRatios[aspect];
-            /* The transferred canvas owns the framebuffer. Its DOM placeholder
-             * can still expose the initial dimensions when the menu appears. */
-            MAIN_THREAD_EM_ASM({
-                Module['fitCanvas']?.($1, $2);
-                Module['configureFullscreen']?.(!!$0);
-            }, r_fullscreen->current.enabled, width, height);
+#if COD2_HOSTED
+#include "r_init/07.inc"
 #endif
             vidConfig.aspectRatioPixel = (float)height * vidConfig.aspectRatioWindow / (float)width;
 

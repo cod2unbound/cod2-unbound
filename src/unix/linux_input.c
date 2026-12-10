@@ -6,7 +6,7 @@
 #define __m128 __m128_cod2
 #include "common_types.h"
 #undef __m128
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #include <emscripten.h>
 #include "platform/macos_input_policy.h"
 #endif
@@ -46,24 +46,8 @@ typedef struct LinuxInputEvent {
 
 extern int Linux_PollInputEvent(LinuxInputEvent *event);
 
-#ifdef __EMSCRIPTEN__
-EMSCRIPTEN_KEEPALIVE void cod2_web_input_blur(void)
-{
-    extern void Key_ClearStates(void);
-    Key_ClearStates();
-}
-
-EMSCRIPTEN_KEEPALIVE void cod2_web_escape(void)
-{
-    Sys_QueEvent(0, SE_KEY, 27, 1, 0, NULL);
-    Sys_QueEvent(0, SE_KEY, 27, 0, 0, NULL);
-}
-
-EMSCRIPTEN_KEEPALIVE void cod2_web_paste_char(int character)
-{
-    if (character >= 32 && character <= 255 && character != 127)
-        Sys_QueEvent(0, SE_CHAR, character, 0, 0, NULL);
-}
+#if COD2_HOSTED
+#include "linux_input/01.inc"
 #endif
 
 #define K_BACKSPACE  0x7f
@@ -476,12 +460,8 @@ int SDL_PumpInputEvents(void)
                 CL_MouseEventAbsolute(x, y, 0, 0);
 #endif
             }
-#elif defined(__EMSCRIPTEN__)
-            SDL_Window *window = SDL_GetWindowFromID(ev.motion.windowID);
-            int width = 0, height = 0, x, y;
-            if (window) SDL_GetWindowSize(window, &width, &height);
-            MacInput_RenderToUI(ev.motion.x, ev.motion.y, width, height, &x, &y);
-            CL_MouseEventAbsolute(x, y, ev.motion.xrel, ev.motion.yrel);
+#elif COD2_HOSTED
+#include "linux_input/02.inc"
 #else
             CL_MouseEventAbsolute(ev.motion.x, ev.motion.y,
                                   ev.motion.xrel, ev.motion.yrel);
@@ -514,15 +494,8 @@ int SDL_PumpInputEvents(void)
             break;
         }
         case SDL_MOUSEWHEEL: {
-#ifdef __EMSCRIPTEN__
-            /* SDL already accumulates fractional motion in its integer wheel ticks. */
-            int delta = ev.wheel.y;
-            int key = delta > 0 ? 0xce : 0xcd;
-            for (int i = 0; i < abs(delta) && i < 80; ++i) {
-                Sys_QueEvent(0, SE_KEY, key, 1, 0, NULL);
-                Sys_QueEvent(0, SE_KEY, key, 0, 0, NULL);
-                ++inputEventCount;
-            }
+#if COD2_HOSTED
+#include "linux_input/03.inc"
 #elif (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
             /* Cocoa already applies the user's scrolling direction, as Carbon
              * did. Undoing FLIPPED discards natural scrolling. */
@@ -613,7 +586,7 @@ int SDL_PumpInputEvents(void)
 #elif (COD2_WINDOWS_NATIVE && defined(COD2_X64)) || defined(__EMSCRIPTEN__)
             for (const unsigned char *p = (const unsigned char *)ev.text.text; *p;) {
                 unsigned int character = MacInput_DecodeUTF8(&p);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
                 if (character > 255) continue;
 #endif
                 if (character >= 0x20 && character != 0x7f) {
@@ -737,7 +710,7 @@ void IN_Frame(void)
         static int grabbed = -1;
         int wantGrab = (cl && keyCatchers == 0) ? 1 : 0;
         if (wantGrab != grabbed) {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
             MAIN_THREAD_EM_ASM({ Module['setGameMouseCapture']?.(!!$0); }, wantGrab);
 #else
             if (sdl_gl_window)
@@ -748,12 +721,8 @@ void IN_Frame(void)
         }
     }
 
-#ifdef __EMSCRIPTEN__
-    /* SDL delivers browser input. The second queue below belongs to X11. */
-    SDL_PumpInputEvents();
-#if COD2_FEATURE_GAMEPAD
-    CL_Gamepad_Frame();
-#endif
+#if COD2_HOSTED
+#include "linux_input/04.inc"
 #else
     if (SDL_PumpInputEvents() > 0) {
         suppressNativeInputFrames = 12;

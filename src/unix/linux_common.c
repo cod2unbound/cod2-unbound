@@ -1,6 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #include <emscripten.h>
 #endif
 
@@ -151,10 +151,8 @@ int UpdateSystemActivity(int activity)
 
 void Sys_OpenURL(const char *url, int activate)
 {
-#ifdef __EMSCRIPTEN__
-    (void)activate;
-    if (url && *url)
-        EM_ASM({ Module['openGameURL'](UTF8ToString($0)); }, url);
+#if COD2_HOSTED
+#include "linux_common/01.inc"
 #elif defined(__APPLE__) && defined(COD2_X64)
     extern int MacLaunch_OpenURL(const char *text);
     extern void Cbuf_ExecuteText(int exec_when, const char *text);

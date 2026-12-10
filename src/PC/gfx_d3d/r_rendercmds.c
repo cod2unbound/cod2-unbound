@@ -1,6 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #include <emscripten.h>
 #endif
 
@@ -803,12 +803,8 @@ static void R_EndFrame_impl(void)
     }
 #endif
     data->frameCount = ++rg.frameCountInternal;
-#ifdef __EMSCRIPTEN__
-    static int measure = -1;
-    if (measure < 0)
-        measure = MAIN_THREAD_EM_ASM_INT({ return typeof Module['renderFrame'] === 'function'; });
-    if (measure)
-        MAIN_THREAD_EM_ASM({ Module['renderFrame'](); });
+#if COD2_HOSTED
+#include "r_rendercmds/01.inc"
 #endif
 
     R_UnlockSkinnedCache();

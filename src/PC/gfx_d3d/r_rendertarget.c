@@ -10,8 +10,8 @@ extern Bool g_NoTextureID;
 #include "imports.h"
 extern vidConfig_t vidConfig;
 extern DxGlobals dx;
-#ifdef __EMSCRIPTEN__
-extern int webgl2_supports_float_target(void);
+#if COD2_HOSTED
+#include "r_rendertarget/01.inc"
 #endif
 #if COD2_RECONCILED
 extern const dvar_t *r_zFeather;
@@ -555,8 +555,8 @@ void R_InitRenderTargets(void)
 #if COD2_RECONCILED
     /* Windows 1.3 10023163: full-size R32F, sharing single-sample depth. */
     if (r_rendererInUse->current.integer != 2 && r_zFeather->current.enabled
-#ifdef __EMSCRIPTEN__
-        && webgl2_supports_float_target()
+#if COD2_HOSTED
+#include "r_rendertarget/02.inc"
 #endif
     )
         R_InitFullscreenRenderTargetImage(12, 0, D3DFMT_R32F, RENDERTARGET_USAGE_RENDER,

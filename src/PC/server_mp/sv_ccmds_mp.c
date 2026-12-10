@@ -16,7 +16,7 @@ extern const dvar_t *com_sv_running;
 extern const dvar_t *sv_maxclients;
 extern const dvar_t *com_dedicated;
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #    include <stdlib.h>
 #endif
 
@@ -50,8 +50,8 @@ extern void FS_ConvertPath(char *s);
 extern const char *va(const char *fmt, ...);
 extern unsigned char Com_HasPlayerProfile(void);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "sv_ccmds_mp/01.inc"
 #else
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif

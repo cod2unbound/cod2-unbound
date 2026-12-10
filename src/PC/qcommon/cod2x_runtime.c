@@ -1,7 +1,7 @@
 #if defined(COD2_CODX) && COD2_CODX
 #include "common_types.h"
 #include "cod2x.h"
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #include "cod2x_policy.h"
 #include "cod2x_features.h"
 #endif
@@ -55,11 +55,8 @@ int Cod2x_GameVersion(void)
     return cod2x_game ? cod2x_game->current.integer : 0;
 }
 
-#ifdef __EMSCRIPTEN__
-int Cod2x_FeaturesDemo(void)
-{
-    return cod2x_demo;
-}
+#if COD2_HOSTED
+#include "cod2x_runtime/01.inc"
 #endif
 
 int Cod2x_Competitive(void)
@@ -197,7 +194,7 @@ void Cod2x_Init(void)
     cod2x_identity = Dvar_RegisterString("cl_hwid2", cod2x_hwid, 0x12);
 #if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
     Cod2x_FeaturesInit();
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     CG_Cod2xRadarInit();
     Cod2x_InitHudControls();
     Cod2x_RegisterProcessedList();

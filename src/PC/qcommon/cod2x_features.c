@@ -7,14 +7,8 @@ extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsig
 static const dvar_t *drawSpectatedName, *drawCompass, *compassOffsetX, *compassOffsetY;
 static const dvar_t *messageOffsetX, *messageOffsetY, *messageScale;
 
-#ifdef __EMSCRIPTEN__
-#include "cod2x.h"
-static const dvar_t *printDoubleColors;
-
-int Cod2x_PrintDoubleColors(void)
-{
-    return COD2X_REVISION >= 7 || !printDoubleColors || printDoubleColors->current.enabled;
-}
+#if COD2_HOSTED
+#include "cod2x_features/01.inc"
 #endif
 
 void Cod2x_InitCompassControls(void)
@@ -36,7 +30,7 @@ void Cod2x_InitMessageControls(void)
 /* The browser build registers these from cod2x_runtime.c, without Cod2x_FeaturesInit. */
 void Cod2x_InitHudControls(void)
 {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     printDoubleColors = Dvar_RegisterBool("con_printDoubleColors", 1, 0x1000);
 #endif
     Cod2x_InitCompassControls();

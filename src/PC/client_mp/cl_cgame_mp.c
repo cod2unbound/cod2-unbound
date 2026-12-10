@@ -100,7 +100,7 @@ extern void CalcScreenPlacement(float *x, float *y, float *w, float *h, int horz
 extern void SetScreenScaling(float scaleX, float scaleY, int x, int y, int w, int h);
 extern void StatMon_Warning(int type, int threshold, const char *msg);
 extern const char *va(const char *fmt, ...);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 extern int ColorIndex(int c);
 #else
 extern unsigned char ColorIndex(unsigned char c);

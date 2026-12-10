@@ -1,6 +1,6 @@
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "stringed_hooks/01.inc"
 #endif
 #if COD2_APPLE_SDK
 #define COD2_IMAGE_CONSTANT_4096 4096
@@ -65,7 +65,7 @@ extern void SE_ShutDown(void);
 extern STRINGED_NOINLINE const char *SE_GetString(const char *pszReference);
 extern const char *SE_LoadLanguage(int forceEnglish);
 extern qboolean FS_LanguageHasAssets(int iLanguage);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterBool(const char *name, qboolean value, unsigned int flags);
 #endif

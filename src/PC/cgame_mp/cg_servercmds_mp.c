@@ -59,8 +59,8 @@ extern void CG_InitMarkPolys(void);
 extern void FX_FreeActive(void);
 extern void SND_StopSounds(snd_stopsounds_arg_t mode);
 extern void CG_StartAmbient(void);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "cg_servercmds_mp/01.inc"
 #else
 extern void Dvar_SetBool(void *dvar, int value);
 #endif

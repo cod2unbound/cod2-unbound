@@ -41,7 +41,7 @@ extern void G_EntUnlink(gentity_t *ent);
 extern void G_SetOrigin(gentity_t *ent, const vec_t *origin);
 extern void G_SetClientContents(gentity_t *ent);
 extern void G_ClientStopUsingTurret(gentity_t *ent);
-#if defined(__EMSCRIPTEN__)
+#if COD2_HOSTED
 extern int G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tag, vec_t *origin);
 #else
 extern int G_DObjGetWorldTagPos(gentity_t *ent, unsigned short tag, vec_t *origin);
