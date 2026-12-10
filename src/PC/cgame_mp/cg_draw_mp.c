@@ -1060,7 +1060,7 @@ qboolean CG_DrawFollow(void)
     int textWidth;
 
 #if defined(COD2_X64)
-    if (!(cg->nextSnap->ps.pm_flags & 0x400000)) {
+    if (!cg->nextSnap || !(cg->nextSnap->ps.pm_flags & 0x400000)) {
 #else
     if (!(cg->snap->ps.pm_flags & 0x400000)) {
 #endif
