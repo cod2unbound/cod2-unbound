@@ -126,6 +126,9 @@ function Initialize-KitLauncherPictureData([string]$HomePath, [string]$State = '
                         throw 'Expected an ordinary stock game archive.'
                     }
                     Copy-Item -LiteralPath $archive.FullName -Destination $main
+                    # A copy keeps the source's read-only mark, which would stop cleanup deleting the cache.
+                    $copy = Join-Path $main $archive.Name
+                    [IO.File]::SetAttributes($copy, [IO.File]::GetAttributes($copy) -band -bnot [IO.FileAttributes]::ReadOnly)
                 }
                 [void](Get-DataRoot $folder)
             } else {
