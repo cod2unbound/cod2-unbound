@@ -506,6 +506,15 @@ public static class KitDesktop {
         }
     }
 
+    public static bool TryFocusCaptionFromShell(IntPtr window, uint owner)
+    {
+        IntPtr foreground = GetForegroundWindow();
+        if (!ProcessIds(new[] { "ShellExperienceHost" }).Contains(WindowPid(foreground))) return false;
+        const int caption = 0x00C00000;
+        if ((GetWindowLong(window, -16) & caption) != caption) return false;
+        return TryFocusPictureWindow(window, owner, null);
+    }
+
     public static IntPtr[] NotificationBannerCandidates()
     {
         // Follow the desktop z-order, as for the overlap probe. The Windows 10

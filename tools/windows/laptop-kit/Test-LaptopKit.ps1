@@ -70,6 +70,34 @@ try {
     $KitProfile = $root
     $KitScratchRoot = $root
     . (Join-Path $PSScriptRoot 'Laptop-Steps.ps1')
+    $pictureHome = New-Folder (Join-Path $root 'picture-home')
+    $pictureSettings = New-Folder (Join-Path $pictureHome 'launcher')
+    $dataPathFile = Join-Path $pictureSettings 'data-path.txt'
+    $outsideFixture = New-Folder (Join-Path $root 'other-install')
+    [IO.File]::WriteAllText($dataPathFile, $outsideFixture)
+    try {
+        Assert-KitLauncherPictureData $pictureHome
+        throw 'Setup or picture accepted a game folder the kit did not make.'
+    } catch {
+        if ($_.Exception.Message -notlike 'Kit Setup and launcher pictures require a made-up game folder*') { throw }
+    }
+    & {
+        $LauncherHome = $pictureHome
+        try {
+            Invoke-KitControl ([IntPtr]::Zero) 'Set Up Again' -Name
+            throw 'Set Up Again accepted a game folder the kit did not make.'
+        } catch {
+            if ($_.Exception.Message -notlike 'Kit Setup and launcher pictures require a made-up game folder*') { throw }
+        }
+    }
+    $setupRoot = Initialize-KitLauncherPictureData $pictureHome 'yours-found'
+    Assert-KitLauncherPictureData $pictureHome $setupRoot
+    try {
+        Assert-KitLauncherPictureData $pictureHome $outsideFixture
+        throw 'Setup accepted a preview root the kit did not make.'
+    } catch {
+        if ($_.Exception.Message -notlike 'Kit Setup and launcher pictures require a made-up game folder*') { throw }
+    }
     if (@($Steps.Id | Sort-Object -Unique).Count -ne $Steps.Count) { throw 'Laptop step IDs must be unique.' }
     foreach ($edition in 'original','cod2x') {
         foreach ($renderer in 'dx9','dx7') {

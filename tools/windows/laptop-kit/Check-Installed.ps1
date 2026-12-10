@@ -41,6 +41,9 @@ function Invoke-KitControl($Window, [string]$Value, [switch]$Name, [switch]$Allo
     if ($Value -match '^(?:Use key from disc install|UseDiscKey|ImportInstall|Import.*(?:install|disc|retail)|From your Call of Duty 2 install)') {
         throw [ArgumentException]::new('Retail action is forbidden during kit automation.')
     }
+    if ($Value -match '^(?:Set Up Again|SetUpAgain)(?:\u2026|\.\.\.)?$') {
+        Assert-KitLauncherPictureData $LauncherHome
+    }
     $action = Wait-KitCondition {
         foreach ($control in Get-KitControls $Window $Value -Name:$Name -AllowOffscreen:$AllowOffscreen) {
             foreach ($pattern in [Windows.Automation.InvokePattern]::Pattern, [Windows.Automation.SelectionItemPattern]::Pattern) {
@@ -115,6 +118,7 @@ function Open-KitSettings([IntPtr]$Window) {
 function Complete-KitLauncherSetup([IntPtr]$Window, [string]$Evidence, [uint32]$Owner, [switch]$SkipKey) {
     $complete = Join-Path $LauncherHome 'launcher\.launcher-setup-complete'
     if (Test-Path -LiteralPath $complete) { return }
+    Assert-KitLauncherPictureData $LauncherHome
     foreach ($step in 'welcome','game-data','key','personalize','crash','usage','ready') {
         switch ($step) {
             'key' {
@@ -142,7 +146,7 @@ function Complete-KitLauncherSetup([IntPtr]$Window, [string]$Evidence, [uint32]$
                         (Find-KitControl $Window 'SetupConfigCustom' -AllowOffscreen)
                 } 12 'personalization choices' | Out-Null
                 Focus-KitPictureWindow $Window $Owner
-                Save-KitWindow $Window (Join-Path $Evidence 'setup-personalize.png')
+                Save-KitWindow $Window (Join-Path $Evidence 'setup-personalize-fixture.png')
                 Invoke-KitControl $Window 'SetupAlternate'
             }
             { $_ -in 'usage','crash' } {
@@ -163,9 +167,16 @@ function Complete-KitLauncherSetup([IntPtr]$Window, [string]$Evidence, [uint32]$
     Wait-KitCondition { Test-Path -LiteralPath $complete } 15 'setup completion' | Out-Null
 }
 
-function Set-KitLauncherProfile([string]$Edition, [string]$Renderer, [string]$Display = 'windowed', [string]$Resolution = '800x600') {
+function Set-KitLauncherProfile([string]$Edition, [string]$Renderer, [string]$Display = 'windowed',
+    [string]$Resolution = '800x600', [switch]$GameArchives, [switch]$UseGamePath) {
     $settings = New-Folder (Join-Path $LauncherHome 'launcher')
-    [IO.File]::WriteAllText((Join-Path $settings 'data-path.txt'), $GamePath)
+    if ($UseGamePath) {
+        Stop-KitIfNoGame
+        Stop-KitIfMissing (Join-Path $settings '.launcher-setup-complete') 'Finish fixture Setup before using licensed game data.'
+        [IO.File]::WriteAllText((Join-Path $settings 'data-path.txt'), $GamePath)
+    } else {
+        [void](Initialize-KitLauncherPictureData $LauncherHome -GameArchives:$GameArchives)
+    }
     [IO.File]::WriteAllText((Join-Path $KitProfile 'empty-releases.json'), '[]')
     $mode = if ($Renderer -eq 'dx7') { 'DirectX7' } else { 'Direct3D9' }
     @{
@@ -220,7 +231,7 @@ function Invoke-InstalledKitClient([string]$Edition, [string]$Renderer, [switch]
     Initialize-KitDesktop
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
     $exe = Get-KitStartTarget
-    Set-KitLauncherProfile $Edition $Renderer
+    Set-KitLauncherProfile $Edition $Renderer -UseGamePath
     $useJump = $Edition -eq 'original' -and $Renderer -eq 'dx7'
     $useShortcut = $Edition -eq 'cod2x' -and $Renderer -eq 'dx9'
     if ($useJump -or $useShortcut) {
@@ -266,7 +277,8 @@ function Invoke-InstalledKitClient([string]$Edition, [string]$Renderer, [switch]
         $adapterLog = Join-Path $Results 'boot-console.txt'
         if (-not (Test-Path -LiteralPath $adapterLog)) { $adapterLog = $console }
         Save-KitFrameTrace $trace $Results $adapterLog
-        Stop-KitLauncher $run $Results
+        try { Stop-KitLauncher $run $Results }
+        finally { [void](Initialize-KitLauncherPictureData $LauncherHome) }
         [void](Save-KitFirewall 'after-installed-client')
     }
 }
@@ -288,7 +300,7 @@ function Invoke-KitFirstResolution {
     $exe = Get-KitStartTarget
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     $initialResolution = '800x600'
-    Set-KitLauncherProfile 'original' 'dx9' 'windowed' $initialResolution
+    Set-KitLauncherProfile 'original' 'dx9' 'windowed' $initialResolution -GameArchives
     $receipt = Join-Path $Results 'first-resolution.txt'
     $run = Start-KitProcess $exe '' $LauncherHome (Get-KitLauncherSettings)
     $game = $null
@@ -400,7 +412,7 @@ function Invoke-KitFaults([ValidateSet('original','cod2x')][string]$Edition = 'o
     Initialize-KitDesktop
     Wait-KitCondition { [KitDesktop]::QuietDesktop(2500) } 30 'a quiet desktop for the freeze check' | Out-Null
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-    Set-KitLauncherProfile $Edition 'dx9'
+    Set-KitLauncherProfile $Edition 'dx9' -GameArchives
     $settingsPath = Join-Path $LauncherHome 'launcher\launcher-settings.json'
     $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
     $settings | Add-Member -NotePropertyName sendCrashReports -NotePropertyValue $true -Force

@@ -81,7 +81,7 @@ function Invoke-KitOpenDemo([string]$Edition) {
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Initialize-KitDesktop
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-    Set-KitLauncherProfile $Edition 'dx9'
+    Set-KitLauncherProfile $Edition 'dx9' -GameArchives
     $console = Join-Path $LauncherHome 'main\console_mp.log'
     if (Test-Path -LiteralPath $console) { Remove-Item -LiteralPath $console }
     $trace = New-KitFrameTrace $Results
@@ -131,7 +131,7 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Initialize-KitDesktop
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-    Set-KitLauncherProfile $Edition 'dx9'
+    Set-KitLauncherProfile $Edition 'dx9' -GameArchives
     $console = Join-Path $LauncherHome 'main\console_mp.log'
     if (Test-Path -LiteralPath $console) { Remove-Item -LiteralPath $console }
     $demoName = "kit-match-$Edition"
