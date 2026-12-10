@@ -56,11 +56,16 @@ public sealed partial class SetupPage
         var custom = Choice("My own config", "A .cfg file, or a player profile from a Windows install. You review it before anything is used.", "SetupConfigCustom");
         options.Items.Add(defaults);
         options.Items.Add(custom);
-        options.SelectedIndex = wantsConfig ? 1 : 0;
+        int chosen = wantsConfig ? 1 : 0;
+        options.SelectedIndex = chosen;
+        (wantsConfig ? custom : defaults).IsChecked = true;
         bool restoring = false;
         options.SelectionChanged += (_, _) =>
         {
-            if (restoring)
+            // RadioButtons reports the selection it was made with again once its items are realized. Only a
+            // change of choice acts, as on the Mac, where choosing the crate already selected does nothing: the
+            // repeat must not open the file menu, clear a refused file or render the panel again.
+            if (restoring || options.SelectedIndex == chosen)
                 return;
             if (options.SelectedIndex == 1)
             {
