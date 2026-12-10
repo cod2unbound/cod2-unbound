@@ -30,7 +30,6 @@ extern void R_FinishStaticVertexBuffer(IDirect3DVertexBuffer9 *vb);
 extern dvar_t *r_rendererInUse;
 extern void *R_AllocStaticIndexBuffer(IDirect3DIndexBuffer9 **ib, int sizeInBytes);
 extern void R_FinishStaticIndexBuffer(IDirect3DIndexBuffer9 *ib);
-extern void R_FreeStaticVertexBuffer(IDirect3DVertexBuffer9 *vb);
 extern void R_FreeStaticIndexBuffer(IDirect3DIndexBuffer9 *ib);
 extern int XSurfaceGetBoneOffset(const XSurface *surf);
 extern void XSurfaceTransfer(const XVertexBuffer *surfVerts, GfxVertex *verts, int vertCount);
@@ -50,6 +49,7 @@ void XSurfaceOptimizeRigid(XModel *model, XSurface *surface, XVertexBuffer *surf
     void *deviceWrapper;
     void *device;
     void **deviceVtable;
+    void **vbVtable;
     int hr;
 
     surfRigid = &surface->surfRigid.vb;
@@ -77,12 +77,13 @@ void XSurfaceOptimizeRigid(XModel *model, XSurface *surface, XVertexBuffer *surf
         return;
     }
 
-    void **vbVtable = *(void ***)surface->surfRigid.vb;
+    vbVtable = *(void ***)surface->surfRigid.vb;
     hr = ((int(__attribute__((cdecl)) *)(void *, int, int, void *, int))vbVtable[0x2c / 4])(surface->surfRigid.vb, 0, 0, &vertexBuffer, 0);
 
     if (hr < 0) {
 
-        R_FreeStaticVertexBuffer(surface->surfRigid.vb);
+        vbVtable = *(void ***)surface->surfRigid.vb;
+        ((ULONG(__attribute__((cdecl)) *)(void *))vbVtable[8 / 4])(surface->surfRigid.vb);
         surface->surfRigid.vb = NULL;
         return;
     }
@@ -165,6 +166,7 @@ void XModelUnoptimize(XModel *model)
     XSurface **surfaces;
     XPartBits partBits;
     XSurface *surf;
+    void **vbVtable;
 
     vtable = XMODEL_VTABLE;
 
@@ -187,8 +189,12 @@ void XModelUnoptimize(XModel *model)
             }
 
             if (surf->surfRigid.vb != NULL) {
-                R_FreeStaticVertexBuffer(surf->surfRigid.vb);
-                surf->surfRigid.vb = NULL;
+                do {
+
+                    vbVtable = *(void ***)surf->surfRigid.vb;
+                    ((ULONG(__attribute__((cdecl)) *)(void *))vbVtable[8 / 4])(surf->surfRigid.vb);
+                    surf->surfRigid.vb = NULL;
+                } while (GPU_FENCE_FLAG != 0);
             }
         }
     }

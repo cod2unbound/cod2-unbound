@@ -41,6 +41,14 @@
 #define COD2_HOSTED 0
 #endif
 
+/* COD2_HOST_VISIBLE: the storage class of a function that is local to its file
+ * except in a COD2_HOSTED build, whose host layer calls it from outside. */
+#if COD2_HOSTED
+#define COD2_HOST_VISIBLE
+#else
+#define COD2_HOST_VISIBLE static
+#endif
+
 /* Menu and input behaviour shared by the reconciled engine and wasm32.
  * Layout, pointer conversion and platform APIs keep their own guards. */
 #define COD2_RECONCILED_UI COD2_RECONCILED

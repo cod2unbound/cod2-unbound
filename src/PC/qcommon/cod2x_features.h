@@ -8,6 +8,8 @@
 #if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
 #define COD2X_HUD_CONTROLS 1
 void Cod2x_InitHudControls(void);
+void Cod2x_InitCompassControls(void);
+void Cod2x_InitMessageControls(void);
 void Cod2x_RegisterProcessedList(void);
 #endif
 

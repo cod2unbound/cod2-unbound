@@ -83,6 +83,9 @@ def explain(command, path, kind):
         else:
             line = re.sub(r"^\s*[0-9a-f]+:\s*", "", line)
             line = re.sub(r"\b0x[0-9a-f]+\b|\b[0-9a-f]{6,}\b", "ADDR", line)
+            # The disassembler names the nearest symbol of an unrelocated address,
+            # which moves with the layout of the file's data, not with its code.
+            line = re.sub(r"<[^>]*>", "<SYM>", line)
         functions.setdefault(current, []).append(line)
     return functions
 
@@ -105,6 +108,13 @@ def sections(path, objdump):
                     out[current] = []
                 continue
             if current:
+                # Section addresses move with the debug sections that precede them;
+                # a zero-fill section keeps only its size.
+                skipped = re.match(r"^<skipping contents of \w+ section at \[([0-9a-f]+), ([0-9a-f]+)\)>", line)
+                if skipped:
+                    line = f"zero-fill {int(skipped.group(2), 16) - int(skipped.group(1), 16)} bytes"
+                elif flags == "-s":
+                    line = re.sub(r"^\s*[0-9a-f]+ ", "", line)
                 out[current].append(line)
     return out
 
@@ -179,7 +189,8 @@ def main():
                     debug_only += 1
                     lines.append(f"DEBUG INFO ONLY: {name}: same code and data, only debug information differs")
                     continue
-                lines.append(f"DIFFERS: {name}: same code, other sections differ: {', '.join(differing[:8])}")
+                lines.append(f"DIFFERS: {name}: same instructions, data layout or relocations differ: "
+                             f"{', '.join(differing[:8])}")
                 continue
             lines.append(f"DIFFERS: {name}: same code, other bytes differ")
             continue
