@@ -60,7 +60,7 @@ extern GfxDrawGroupGlueBehavior R_EndDrawGroupLoop(GfxDrawGroupType section, int
 extern Bool Sys_IsMainThread(void);
 extern void R_SyncRenderThread(void);
 extern void RB_SetGammaRamp(const GfxGammaRamp *gammaTable);
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 extern void Win_D3D9_RestoreGammaRamp(void *deviceObject);
 #endif
 extern double pow(double, double);
@@ -677,7 +677,7 @@ static void R_Shutdown(qboolean destroyWindow)
     R_FlushStaticModelCache();
 
     if (destroyWindow) {
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
         Win_D3D9_RestoreGammaRamp(dx.device);
 #endif
         R_ReleaseForShutdownOrReset();
@@ -716,7 +716,7 @@ void R_SetColorMappings(void)
     if (!vidConfig.deviceSupportsGamma)
         return;
 
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     if ((*(const dvar_t **)imp_r_ignoreHwGamma)->current.enabled) {
         Win_D3D9_RestoreGammaRamp(dx.device);
         return;
@@ -1496,7 +1496,7 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
     }
 #endif
 #endif
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     R_SetColorMappings();
 #elif defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
     /* Gamma belongs to presentation, including windowed native rendering. */
@@ -1716,7 +1716,7 @@ aa_done:;
     R_OptimizeAllModels();
     dx.sunSpriteSamples = RB_CalcSunSpriteSamples();
 
-#if COD2_WIN32_D3D9
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     R_SetColorMappings();
 #endif
 #if defined(COD2_X64)
