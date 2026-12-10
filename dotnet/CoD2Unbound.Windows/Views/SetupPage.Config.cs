@@ -56,11 +56,16 @@ public sealed partial class SetupPage
         var custom = Choice("My own config", "A .cfg file, or a player profile from a Windows install. You review it before anything is used.", "SetupConfigCustom");
         options.Items.Add(defaults);
         options.Items.Add(custom);
-        options.SelectedIndex = wantsConfig ? 1 : 0;
+        int chosen = wantsConfig ? 1 : 0;
+        options.SelectedIndex = chosen;
+        (wantsConfig ? custom : defaults).IsChecked = true;
         bool restoring = false;
         options.SelectionChanged += (_, _) =>
         {
-            if (restoring)
+            // RadioButtons reports the selection it was made with again once its items are realized. Only a
+            // change of choice acts, as on the Mac, where choosing the crate already selected does nothing: the
+            // repeat must not open the file menu, clear a refused file or render the panel again.
+            if (restoring || options.SelectedIndex == chosen)
                 return;
             if (options.SelectedIndex == 1)
             {
@@ -105,8 +110,10 @@ public sealed partial class SetupPage
                 : $"{count} reviewed changes go into your Main loadout."
                 : "Review this config to choose what goes into your Main loadout.";
             var ready = draft.Accepted ? Status(SetupStatus.Ready, "Ready") : null;
-            if (ready is not null)
-                AutomationProperties.SetAutomationId(ready, "SetupConfigReady");
+            // A StackPanel has no UI Automation peer, so the ID goes on the badge's text, which assistive
+            // technology reads as "Ready", as the Mac's status label reads.
+            if (ready?.Children.OfType<TextBlock>().FirstOrDefault() is { } readyText)
+                AutomationProperties.SetAutomationId(readyText, "SetupConfigReady");
             panel.Children.Add(Group(Row("doc", configFilename, detail, mono: true, trailing: ready)));
             if (draft.Accepted)
             {

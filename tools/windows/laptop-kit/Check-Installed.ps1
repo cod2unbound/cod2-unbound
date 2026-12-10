@@ -92,8 +92,20 @@ function Get-KitJumpAction([IntPtr]$Window, [string]$Result) {
         $list = Find-KitControl $Window 'JumpList'
         if ($list) {
             $pattern = $list.GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern)
-            foreach ($row in $pattern.Current.GetSelection()) {
-                if ($row.Current.Name -ne $Result) { continue }
+            $selected = @($pattern.Current.GetSelection() | Where-Object { $_.Current.Name -eq $Result })
+            if (!$selected.Count) {
+                # Results are grouped Settings before Actions, so a query can select a setting first ("launch"
+                # selects Settings > Advanced > Launch options). Move the selection to the named result, as Down does.
+                foreach ($row in Get-KitControls $list $Result -Name) {
+                    $item = $null
+                    if ($row.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$item)) {
+                        $item.Select()
+                        break
+                    }
+                }
+                return
+            }
+            foreach ($row in $selected) {
                 foreach ($control in Get-KitControls $row $Result -Name) {
                     $action = $null
                     if ($control.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$action)) {
