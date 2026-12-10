@@ -70,24 +70,20 @@ The ZIP also contains per-file checksums for use after extraction.
 
 ## Switch to the production signer
 
-In the authorized release environment, set `pack_mode=azure` for the same
-release command and supply the Artifact Signing configuration below. Keep the
-access token out of the launcher, the ZIP and release logs.
-
-| Variable | Required value |
-| --- | --- |
-| `COD2_SIGN_ENDPOINT` | Regional HTTPS Artifact Signing service origin |
-| `COD2_SIGN_ACCOUNT` | Artifact Signing account name |
-| `COD2_SIGN_PROFILE` | Public Trust certificate profile name |
-| `COD2_SIGN_TOKEN` | Access token issued for the Artifact Signing resource with the certificate-profile signing role |
-
-Obtain the token in the authorized release environment, using the exact
-Artifact Signing token audience documented by Jsign. Jsign reads it directly
-from the environment and performs RFC 3161 timestamping. The verification
-step uses the pinned Microsoft Public Trust root and checks both certificate
-chains, the timestamp and the payload digests. Refresh the token before a
-release run so it remains valid through signing. The `azure` mode requires
-a Public launcher with publisher rules and refuses fixture launchers.
+From a clean release commit, set `pack_mode=production` for the same
+release command and set `COD2_WINDOWS_TOOL_CACHE` to the folder holding the
+pinned Inno Setup and Jsign files. Production mode reads the private
+signing settings file (outside the checkout) and asks the owner's Azure CLI
+sign-in for a short-lived token when signing starts. The build itself runs
+without a network; only the signing container talks to the signing
+service, and the token never reaches the build, the launcher, the ZIP or a
+log. It refuses to start without the settings file, a token or a clean
+commit, and it needs a Public launcher with publisher rules and refuses
+fixture launchers. Every signature is inspected for the expected
+organisation, SHA-256 and a time stamp, and a release whose files do not
+all carry the one signer is refused. Windows checks the chain to
+Microsoft's root (step 2 below). See
+[`tools/windows/package/README.md`](../tools/windows/package/README.md).
 [Artifact Signing integrations](https://learn.microsoft.com/en-us/azure/artifact-signing/how-to-signing-integrations) · [Jsign Artifact Signing](https://ebourg.github.io/jsign/#trusted-signing) · [Microsoft Public Trust model](https://learn.microsoft.com/en-us/azure/artifact-signing/concept-trust-models)
 
 The package pins Inno Setup 7.1.1 x64 and Jsign 7.6 by SHA-256. ISCC runs under

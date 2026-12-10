@@ -1,6 +1,7 @@
 """Build and sign the installer and dedicated-server archive in Docker."""
 
 from contextlib import contextmanager, nullcontext
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,7 +11,7 @@ import tempfile
 from catalog import make_catalog
 from release import (LAUNCHER_CATALOG, WINDOWS, binary_files, check_pe, check_release_content, check_version, files,
                      report_components, server_zip, sha256, write_checksums)
-from signing import Signer, azure_options, test_authority
+from signing import ProductionSigner, Signer, lab_identity, production_identity, sweep, test_authority
 
 
 HERE = WINDOWS / "package"
@@ -21,14 +22,20 @@ INNO_URL = (
 INNO_SHA256 = "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0"
 JSIGN_URL = "https://github.com/ebourg/jsign/releases/download/7.6/jsign-7.6.jar"
 JSIGN_SHA256 = "6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5"
-ROOT_URL = (
-    "https://www.microsoft.com/pkiops/certs/"
-    "microsoft%20identity%20verification%20root%20certificate%20authority%202020.crt"
-)
-ROOT_SHA256 = "5367f20c7ade0e2bca790915056d086b720c33c1fa2a2661acf787e3292e1270"
+# A tool cache mounted here (COD2_WINDOWS_TOOL_CACHE) replaces the downloads.
+TOOLS = Path("/tools")
+CACHED = {INNO_URL: "innosetup-7.1.1-x64.exe", JSIGN_URL: "jsign-7.6.jar"}
+SETTINGS = Path("/signing/settings.json")
 
 
 def fetch(url, digest, path):
+    cached = TOOLS / CACHED.get(url, "-")
+    if cached.is_file():
+        shutil.copyfile(cached, path)
+        if sha256(path) != digest:
+            path.unlink()
+            raise ValueError(f"Unexpected SHA-256 of the cached {cached.name}")
+        return
     subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location",
                     "--connect-timeout", "15", "--max-time", "120", "-o", path, url], check=True)
     if sha256(path) != digest:
@@ -110,19 +117,35 @@ def compile_setup(tree, artifacts, work, version, company, signer, *, fixture=Fa
     signer.sign([installer])
 
 
+def expected_organization(settings=SETTINGS):
+    # Read from the private signing settings file mounted for this run.
+    return json.loads(settings.read_text(encoding="utf-8"))["expected_signer_organization"]
+
+
 def release(mode, tree, work, version, company, expected, *, fixture=False):
     # Inno embeds the staged files in a compressed executable. Scan the
     # exact source tree for those entries before it is signed and compiled.
-    check_release_content(tree, fixture=fixture, require_publisher=mode == "azure")
-    fetch(JSIGN_URL, JSIGN_SHA256, work / "jsign.jar")
+    check_release_content(tree, fixture=fixture, require_publisher=mode == "production")
+    # check_package.py reads which signer to expect from here.
+    (work / "signing-mode").write_text(f"{'production' if mode == 'production' else 'lab'}\n")
     if mode == "test":
+        fetch(JSIGN_URL, JSIGN_SHA256, work / "jsign.jar")
         options = test_authority(work)
+    elif mode == "production":
+        options = nullcontext(None)
     else:
-        fetch(ROOT_URL, ROOT_SHA256, work / "azure-root.crt")
-        options = nullcontext(azure_options(work, work / "azure-root.crt"))
-    with options as (arguments, code_root, tsa_root):
-        signer = Signer(work / "jsign.jar", arguments, code_root, tsa_root,
-                        work / "signature-verification.log")
+        raise ValueError(f"Unknown signing mode {mode}")
+    with options as lab:
+        report = work / "signature-verification.log"
+        if lab is None:
+            organization = expected_organization()
+            signer = ProductionSigner(Path(os.environ["COD2_SIGN_QUEUE"]), organization, report)
+            identity = production_identity(organization)
+        else:
+            arguments, code_root, tsa_root = lab
+            signer = Signer(work / "jsign.jar", arguments, code_root, tsa_root, report)
+            own = lab_identity(code_root)
+            identity = lambda found: found == own
         signed_tree = tree.with_name("signed-layout")
         shutil.copytree(tree, signed_tree)
         binaries = binary_files(signed_tree)
@@ -144,3 +167,7 @@ def release(mode, tree, work, version, company, expected, *, fixture=False):
         signer.sign([catalog])
         signer.verify_catalog(catalog, [archive], artifacts)
         write_checksums(artifacts, files(artifacts))
+        # One signer for the whole release: a file left with another signature is refused.
+        signed = [*binaries, payload_catalog, *files(work / "uninstallers"),
+                  *artifacts.glob("*-setup.exe"), catalog]
+        sweep(signed, work.parent, identity, work / "signature-sweep.txt")

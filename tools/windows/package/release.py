@@ -260,6 +260,8 @@ def server_zip(tree, archive):
 
 
 def main(mode):
+    if mode not in ("layout", "test", "production"):
+        raise ValueError("Use layout, test (lab signer) or production")
     version = (ROOT / "RELEASE_VERSION").read_text().strip()
     if (not re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", version)
             or any(int(part) > 65535 for part in version.split("."))):
@@ -280,7 +282,7 @@ def main(mode):
         raise ValueError("A verified x64 launcher publish ZIP is required for Setup")
     fixture = mode == "test" and has_fixture_identity(launcher)
     if launcher.is_file():
-        check_release_content(launcher, fixture=fixture, require_publisher=mode == "azure")
+        check_release_content(launcher, fixture=fixture, require_publisher=mode == "production")
     expected = stage(tree, work, version, company, jobs, launcher if launcher.is_file() else None)
     if mode != "layout":
         from package_installer import release
