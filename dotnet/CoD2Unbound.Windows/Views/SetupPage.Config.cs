@@ -110,8 +110,10 @@ public sealed partial class SetupPage
                 : $"{count} reviewed changes go into your Main loadout."
                 : "Review this config to choose what goes into your Main loadout.";
             var ready = draft.Accepted ? Status(SetupStatus.Ready, "Ready") : null;
-            if (ready is not null)
-                AutomationProperties.SetAutomationId(ready, "SetupConfigReady");
+            // A StackPanel has no UI Automation peer, so the ID goes on the badge's text, which assistive
+            // technology reads as "Ready", as the Mac's status label reads.
+            if (ready?.Children.OfType<TextBlock>().FirstOrDefault() is { } readyText)
+                AutomationProperties.SetAutomationId(readyText, "SetupConfigReady");
             panel.Children.Add(Group(Row("doc", configFilename, detail, mono: true, trailing: ready)));
             if (draft.Accepted)
             {
