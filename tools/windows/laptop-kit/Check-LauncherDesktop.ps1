@@ -804,7 +804,7 @@ function Invoke-KitDesktopActivation([ValidateSet('running','closed')][string]$O
         $LauncherHome = if ($Explorer) { $profile } else {
             New-KitLauncherTestHome $profile (New-Folder (Join-Path $Private $case.Type))
         }
-        Set-KitLauncherProfile 'original' 'dx9'
+        Set-KitLauncherProfile 'original' 'dx9' -GameArchives:($case.Type -eq 'demo')
         $settings = Get-KitLauncherSettings
         $run = $process = $sheet = $game = $gameSince = $null
         $window = $expectedWindow = [IntPtr]::Zero

@@ -74,9 +74,7 @@ function Invoke-KitWindows10Startup {
             if ($route -ne 'setup') {
                 [IO.File]::WriteAllText((Join-Path $profile '.launcher-setup-complete'), "prepared`n")
             }
-            if ($GamePath) {
-                [IO.File]::WriteAllText((Join-Path $profile 'data-path.txt'), $GamePath)
-            }
+            [void](Initialize-KitLauncherPictureData $LauncherHome 'yours-found')
             if ($route -eq 'returning-home') {
                 [IO.File]::WriteAllText((Join-Path $profile 'launcher-library.json'), '{"recent":["127.0.0.1:9"]}')
             }
@@ -287,7 +285,7 @@ function Invoke-KitSurfaceRun([string]$Page, [string]$Variant) {
         $Private = New-Folder (Join-Path $Private $Variant)
     }
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
-    Set-KitLauncherProfile 'original' 'dx9'
+    Set-KitLauncherProfile 'original' 'dx9' -GameArchives:($Page -eq 'hosting')
     if ($Page -eq 'home' -and $Variant -eq 'returning') {
         [IO.File]::WriteAllText((Join-Path $LauncherHome 'launcher\launcher-library.json'),
             '{"recent":["127.0.0.1:9"],"cache":[{"address":"127.0.0.1:9","ping":22,"players":[],"fields":{"hostname":"Kit Harbor Room","mapname":"mp_carentan","gametype":"dm","protocol":"118"}}]}')
@@ -679,19 +677,7 @@ function Invoke-KitSetupConfigPictures {
             $launchPreferences = New-Folder (Join-Path $LauncherHome 'launcher')
             [IO.File]::WriteAllText((Join-Path $launchPreferences 'launcher-settings.json'),
                 "{`"appearance`":`"$appearance`"}")
-            $setupRoot = New-Folder (Join-Path $fixture 'game-folders')
-            $main = New-Folder (Join-Path $setupRoot 'Steam\steamapps\common\Call of Duty 2\main')
-            foreach ($archive in 0..15) {
-                [IO.File]::WriteAllText((Join-Path $main ('iw_{0:D2}.iwd' -f $archive)), 'setup archive fixture')
-            }
-            if ($state -ne 'yours-config') {
-                $player = New-Folder (Join-Path $main 'players\KitProfile')
-                [IO.File]::WriteAllText((Join-Path $main 'players\active.txt'), 'KitProfile')
-                $config = if ($state -eq 'yours-refused') { '// no multiplayer settings' } else {
-                    'seta name "^3Sgt. ^7Morrow"', 'seta sensitivity "2.5"', 'bind x "+reload"', 'seta r_mode "1280x720"'
-                }
-                [IO.File]::WriteAllText((Join-Path $player 'config_mp.cfg'), ($config -join "`n"))
-            }
+            $setupRoot = Initialize-KitLauncherPictureData $LauncherHome $state
             $settings = Get-KitLauncherSettings
             $settings.COD2_UNBOUND_TEST_SETUP_STATE = $state
             $settings.COD2_UNBOUND_TEST_SETUP_ROOT = $setupRoot

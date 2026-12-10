@@ -92,6 +92,109 @@ function Get-DataRoot([string]$Path) {
     return $folder.FullName
 }
 
+function Get-KitSetupGamePath([string]$FixtureRoot) {
+    Join-Path $FixtureRoot 'Steam\steamapps\common\Call of Duty 2'
+}
+
+function Assert-KitPlainFixturePath([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force
+    while ($item) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'The fixture path contains a Windows redirection.'
+        }
+        $item = if ($item.PSIsContainer) { $item.Parent } else { $item.Directory }
+    }
+}
+
+function Initialize-KitLauncherPictureData([string]$HomePath, [string]$State = 'yours-config', [switch]$GameArchives) {
+    Assert-KitPlainFixturePath $HomePath
+    $root = if ($GameArchives) { Join-Path $KitProfile 'launcher-picture-archives' } else {
+        Join-Path $HomePath 'kit-game-folders'
+    }
+    $folder = Get-KitSetupGamePath $root
+    $stamp = Join-Path $root 'kit-fixture.txt'
+    if (![IO.File]::Exists($stamp)) {
+        if (Test-Path -LiteralPath $root) { throw 'The kit could not create a fresh launcher game fixture.' }
+        try {
+            $main = New-Folder (Join-Path $folder 'main')
+            if ($GameArchives) {
+                Stop-KitIfNoGame
+                $archives = Get-ChildItem -LiteralPath (Join-Path $GamePath 'main') -File -Filter '*.iwd' |
+                    Where-Object { $_.Name -match '^(?:iw_[0-9]+|localized_[a-z]+_iw[0-9]+)\.iwd$' }
+                foreach ($archive in $archives) {
+                    if ($archive.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                        throw 'Expected an ordinary stock game archive.'
+                    }
+                    Copy-Item -LiteralPath $archive.FullName -Destination $main
+                }
+                [void](Get-DataRoot $folder)
+            } else {
+                foreach ($number in 0..15) {
+                    [IO.File]::WriteAllText((Join-Path $main ('iw_{0:D2}.iwd' -f $number)), 'setup archive fixture')
+                }
+                if ($State -in 'yours-found','yours-loaded','yours-refused') {
+                    $profile = New-Folder (Join-Path $main 'players\KitProfile')
+                    [IO.File]::WriteAllText((Join-Path $main 'players\active.txt'), 'KitProfile')
+                    $config = if ($State -eq 'yours-refused') { '// no multiplayer settings' } else {
+                        'seta name "^3Sgt. ^7Morrow"', 'seta sensitivity "2.5"', 'bind x "+reload"', 'seta r_mode "1280x720"'
+                    }
+                    [IO.File]::WriteAllLines((Join-Path $profile 'config_mp.cfg'), [string[]]$config)
+                }
+            }
+            [IO.File]::WriteAllText($stamp, $folder)
+        } catch {
+            Remove-KitScratch $root
+            throw
+        }
+    }
+    $settings = New-Folder (Join-Path $HomePath 'launcher')
+    Assert-KitPlainFixturePath $settings
+    $selected = Join-Path $settings 'data-path.txt'
+    if (Test-Path -LiteralPath $selected) { Assert-KitPlainFixturePath $selected }
+    [IO.File]::WriteAllText($selected, $folder)
+    Assert-KitLauncherPictureData $HomePath
+    $root
+}
+
+function Assert-KitLauncherPictureData([string]$HomePath, [string]$PreviewRoot) {
+    $reason = 'Kit Setup and launcher pictures require a made-up game folder created by the kit so installed player names cannot be shown.'
+    try {
+        if (!$HomePath) { throw $reason }
+        $selected = Join-Path $HomePath 'launcher\data-path.txt'
+        Assert-KitPlainFixturePath $selected
+        $folder = [IO.File]::ReadAllText($selected)
+        $setupRoot = Join-Path $HomePath 'kit-game-folders'
+        $roots = @($setupRoot)
+        if ($PreviewRoot) {
+            if ($PreviewRoot -ine $setupRoot) { throw $reason }
+        } elseif ($KitProfile) {
+            $roots += Join-Path $KitProfile 'launcher-picture-archives'
+        }
+        $root = $roots | Where-Object { (Get-KitSetupGamePath $_) -ieq $folder } | Select-Object -First 1
+        if (!$root) { throw $reason }
+        $stamp = Join-Path $root 'kit-fixture.txt'
+        Assert-KitPlainFixturePath $stamp
+        $main = Join-Path $folder 'main'
+        Assert-KitPlainFixturePath $main
+        if ([IO.File]::ReadAllText($stamp) -ine $folder) { throw $reason }
+        $players = Join-Path $main 'players'
+        if (Test-Path -LiteralPath $players) {
+            Assert-KitPlainFixturePath $players
+            foreach ($item in Get-ChildItem -LiteralPath $players -Force) {
+                if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                    ($item.Name -ine 'KitProfile' -and $item.Name -ine 'active.txt')) { throw $reason }
+            }
+            $profile = Join-Path $players 'KitProfile'
+            if (Test-Path -LiteralPath $profile) {
+                foreach ($item in Get-ChildItem -LiteralPath $profile -Force) {
+                    if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                        $item.Name -ine 'config_mp.cfg') { throw $reason }
+                }
+            }
+        }
+    } catch { throw [InvalidOperationException]::new($reason) }
+}
+
 function Read-GamePath([string]$Detected) {
     if ($Detected) {
         Write-Host "The game found $Detected"
@@ -228,6 +331,14 @@ function Start-KitProcess {
     param([string]$Exe, [string]$Arguments, [string]$Folder, [hashtable]$Settings = @{}, [switch]$NoWindow, [string]$WorkingDirectory)
     Assert-Offline
     $values = Get-KitProcessSettings $Folder $Settings
+    $isLauncher = (Split-Path $Exe -Leaf) -ieq 'CoD2Unbound.Windows.exe'
+    if ($isLauncher -and $values.COD2_UNBOUND_TEST_HOME) {
+        $homePath = $values.COD2_UNBOUND_TEST_HOME
+        if ($values.COD2_UNBOUND_TEST_SETUP_STATE -or
+            ![IO.File]::Exists((Join-Path $homePath 'launcher\.launcher-setup-complete'))) {
+            Assert-KitLauncherPictureData $homePath $values.COD2_UNBOUND_TEST_SETUP_ROOT
+        }
+    }
 
     # A per-child environment and one raw argument string preserve Unicode and engine quotes.
     $info = New-Object Diagnostics.ProcessStartInfo
@@ -244,7 +355,7 @@ function Start-KitProcess {
         if ($null -eq $values[$name]) { $info.EnvironmentVariables.Remove($name) }
         else { $info.EnvironmentVariables[$name] = $values[$name] }
     }
-    $launcherTrace = if ((Split-Path $Exe -Leaf) -ieq 'CoD2Unbound.Windows.exe' -and $values.COD2_UNBOUND_TEST_HOME) {
+    $launcherTrace = if ($isLauncher -and $values.COD2_UNBOUND_TEST_HOME) {
         Join-Path $values.COD2_UNBOUND_TEST_HOME 'startup-timing.log'
     }
     $process = [Diagnostics.Process]::Start($info)

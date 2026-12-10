@@ -37,7 +37,10 @@ function Invoke-LauncherCheck([string]$Root, [string]$StartMenu, [string]$GamePa
         [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
     }
     $homePath = New-Folder (Join-Path $entry.Folder 'game')
+    $LauncherHome = $homePath
     $settings = New-Folder (Join-Path $homePath 'launcher')
+    $setupRoot = Initialize-KitLauncherPictureData $homePath 'yours-found'
+    $setupGame = Get-KitSetupGamePath $setupRoot
     # Keep both engines on loopback, just as the kit's portable runs do.
     @{ advanced = "net_ip 127.0.0.1`nnet_noipx 1"; introFilmsPlayed = $false } | ConvertTo-Json |
         Set-Content -LiteralPath (Join-Path $settings 'launcher-settings.json') -Encoding ASCII
@@ -63,13 +66,13 @@ function Invoke-LauncherCheck([string]$Root, [string]$StartMenu, [string]$GamePa
         }
         Start-Sleep -Seconds 2
         Save-LauncherPicture $process $entry.Evidence '01-setup'
-        Write-Host "In the launcher choose the game folder $GamePath if Setup did not already find it."
-        Write-Host 'Do not use the disc-key or installed-profile import actions during the test.'
+        Write-Host "Keep the made-up game folder selected in Setup: $setupGame"
+        Write-Host 'Use only the made-up fixture files and profiles during the picture check.'
         Write-Host 'On the CD key page enter the sample key 000000000000000086D3. Finish Setup and open Home.'
         [void](Read-Host 'When Home is open, maximize it, then switch back to PowerShell and press Enter')
-        if (-not (Test-Path -LiteralPath (Join-Path $settings '.launcher-setup-complete') -PathType Leaf) -or
-            (Get-DataRoot (Get-Content -LiteralPath (Join-Path $settings 'data-path.txt') -Raw)) -ine $GamePath) {
-            throw 'The launcher did not finish Setup with the selected game folder.'
+        Assert-KitLauncherPictureData $homePath $setupRoot
+        if (-not (Test-Path -LiteralPath (Join-Path $settings '.launcher-setup-complete') -PathType Leaf)) {
+            throw 'The launcher did not finish Setup with the made-up game folder.'
         }
         Save-LauncherPicture $process $entry.Evidence '02-home-native'
         Open-KitAssociation (Join-Path $Kit 'Sample config.cfg') 'CoD2UnboundTest.Config' $exe $launcherSettings
@@ -104,6 +107,12 @@ function Invoke-LauncherCheck([string]$Root, [string]$StartMenu, [string]$GamePa
             Save-LauncherPicture $process $entry.Evidence "home-$($mode.Replace(' ', '-'))"
         }
         Write-Host 'Restore your usual Windows appearance. In the launcher go to Settings to choose each game version, then return to Home and select Launch.'
+        if (-not $process.CloseMainWindow() -or -not $process.WaitForExit(12000) -or $process.ExitCode -ne 0) {
+            throw 'Close the fixture launcher before testing the game menu.'
+        }
+        [IO.File]::WriteAllText((Join-Path $settings 'data-path.txt'), $GamePath)
+        $run = Start-KitProcess $exe '' $homePath $launcherSettings
+        $process = $run.Process
         $notes = Join-Path $entry.Evidence 'what-you-saw.txt'
         foreach ($edition in 'Original 1.3', 'CoD2x') {
             $observed = Read-Host "Open $edition from Home, wait for its game menu, then quit the game. Did it open?"

@@ -209,6 +209,10 @@ function Send-KitCommand([IntPtr]$Window, [string]$Command) {
 }
 
 function Save-KitWindow([IntPtr]$Window, [string]$Path) {
+    $owner = [KitDesktop]::WindowPid($Window)
+    if ($owner -in @(Get-Process -Name 'CoD2Unbound.Windows' -ErrorAction SilentlyContinue).Id) {
+        Assert-KitLauncherPictureData $LauncherHome
+    }
     [KitDesktop]::SaveWindow($Window, $Path)
     "$([IO.Path]::GetFileName($Path)) $([KitDesktop]::WindowFacts($Window))" |
         Add-Content -LiteralPath (Join-Path (Split-Path $Path -Parent) 'window-pictures.txt') -Encoding UTF8
