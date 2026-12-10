@@ -306,6 +306,21 @@ its two companions before starting anything. `tools/check_cod2x_standin.py`
 names any script that does neither, and `tools/cod2x/standin-review.txt` holds
 the few it cannot classify from their text.
 
+Every tool that opens a game window draws with the original shaders, never
+approximate ones by accident (issue 828). An OpenGL game started with no shader
+cache named in `COD2_MAC_SHADER_CACHE` stops at startup and says what to set;
+approximate shaders draw only when chosen: by the player in setup, by the
+launcher's approximate mode, or by `COD2_MAC_APPROXIMATE_SHADERS=1`, and then the
+window's title ends in "(approximate shaders)". Tools start a game through
+`tools/macos/game_window.py` (Python) or `tools/macos/game-window.sh` (shell): it
+finds or builds a cache the way the app's own setup does, in a private home
+outside the repository (`COD2_SHADER_HOME`, never your own
+`~/Library/Application Support/CoD2 Unbound`), writes `shaders.txt` beside the
+run's output, and fails the run if its log shows approximate shaders. A run
+that wants them says so by name (`approximate=True`, `--approximate-shaders`,
+`COD2_SHADERS=approximate`), with "approximate" in its output folder, and is
+never compared with the original game as if it were the product.
+
 The full ABI check must report **zero mismatches**; it includes function,
 renderer callback, import-indirection and reviewed raw-offset audits. The raw
 checker uses each engine compile entry's actual preprocessor flags, including
@@ -340,7 +355,6 @@ stability or performance:
 
 ```sh
 input_evidence=$(mktemp -d)
-COD2_MAC_SHADER_CACHE="$HOME/Library/Application Support/CoD2 Unbound/shaders" \
 python3 tools/parity/record.py --binary build-macos-codx/cod2_macos --windowed \
   --data "$HOME/Games/CoD2" --port 29945 --frames 100 \
   --output "$input_evidence/smoke-new"
