@@ -17,7 +17,8 @@ the same place as before, so it keeps its access to the file's statics and
 locals. A short branch that names nothing of the browser's (three code lines
 or fewer) only has its condition renamed. Inside a fragment, tests of the
 native builds' names (COD2_X64, __APPLE__, _WIN32 and the like), which the
-browser never defines, are decided and their dead branches dropped. A block testing a browser feature
+browser never defines, are decided and their dead branches dropped, and a
+quoted include of a file next to the source is named from src instead. A block testing a browser feature
 (`#ifdef __EMSCRIPTEN_PTHREADS__`) moves whole, its test included. `#ifndef __EMSCRIPTEN__` becomes
 `#if !COD2_HOSTED` and keeps its lines: those are the other builds' code.
 
@@ -51,6 +52,22 @@ NATIVE_UNDEFINED = frozenset({"__APPLE__", "_WIN32", "_WIN64", "__linux__", "_MS
 # a presence test is not, so a fragment may only test their value.
 NATIVE_ZERO = frozenset({"COD2_APPLE_SDK", "COD2_WINDOWS_NATIVE"})
 PRESENCE = re.compile(r"(?:\bdefined\s*\(?\s*|#\s*ifn?def\s+)(" + "|".join(sorted(NATIVE_ZERO)) + r")\b")
+
+
+QUOTED = re.compile(r'^(\s*#\s*include\s*)"([^"]+)"', re.M)
+
+
+def anchored(text, origin):
+    """A quoted include names a file next to the source it came from; in src/web/seams it
+    would be looked up next to the fragment instead, so name it from src."""
+    folder = (ROOT / origin).parent
+
+    def fix(match):
+        target = (folder / match.group(2)).resolve()
+        if target.is_file() and (ROOT / "src") in target.parents:
+            return f'{match.group(1)}"{target.relative_to(ROOT / "src").as_posix()}"'
+        return match.group(0)
+    return QUOTED.sub(fix, text)
 
 
 def native_free(text):
@@ -168,8 +185,9 @@ def rewrite(relative, text, existing):
         lines[start:end] = replacement
         if fragment:
             name, body = fragment
-            fragments.append((name, native_free(f"/* Included by {relative} in the browser build (COD2_HOSTED). */\n"
-                                                + "\n".join(body) + "\n")))
+            fragments.append((name, anchored(native_free(
+                f"/* Included by {relative} in the browser build (COD2_HOSTED). */\n" + "\n".join(body) + "\n"),
+                relative)))
     return "\n".join(lines), fragments
 
 
@@ -188,11 +206,14 @@ def main():
     changed = False
     for fragment in sorted(SEAMS.glob("*/*.inc")):
         text = fragment.read_text(encoding="latin1")
-        if native_free(text) != text:
+        origin = re.match(r"/\* Included by (\S+) ", text)
+        tidy = native_free(text)
+        tidy = anchored(tidy, origin.group(1)) if origin else tidy
+        if tidy != text:
             changed = True
-            print(f"{fragment.relative_to(ROOT)}: native branches removed")
+            print(f"{fragment.relative_to(ROOT)}: tidied")
             if not args.check:
-                fragment.write_text(native_free(text), encoding="latin1")
+                fragment.write_text(tidy, encoding="latin1")
     for relative in args.files:
         path = ROOT / relative
         text = path.read_text(encoding="latin1")
