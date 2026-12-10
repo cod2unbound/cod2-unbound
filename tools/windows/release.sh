@@ -4,7 +4,10 @@
 #   test       signed with a disposable lab certificate (the default signer)
 #   production signed with the publisher certificate through the cloud signing
 #              service; needs the private signing settings file, the owner's
-#              Azure sign-in, a clean release commit and COD2_WINDOWS_TOOL_CACHE
+#              Azure sign-in, a clean release commit, COD2_WINDOWS_TOOL_CACHE
+#              and COD2_WINDOWS_ENGINE_DEPS
+# With both caches set the build runs without a network (Inno Setup and Jsign
+# from the tool cache; the MinGW curl and SDL2 builds from the engine deps).
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -19,10 +22,14 @@ launcher=${2:-}
 }
 settings="${COD2_WINDOWS_SIGNING_SETTINGS:-$HOME/.config/cod2-unbound/windows-signing.json}"
 cache="${COD2_WINDOWS_TOOL_CACHE:-}"
+deps="${COD2_WINDOWS_ENGINE_DEPS:-}"
 signing=()
 if [[ $mode == production ]]; then
     # Refuse before building: settings, clean release commit, a token, cached tools.
-    [[ -n $cache ]] || { echo "Production signing refused: set COD2_WINDOWS_TOOL_CACHE to the checked tool cache" >&2; exit 2; }
+    [[ -n $cache && -n $deps ]] || {
+        echo "Production signing refused: set COD2_WINDOWS_TOOL_CACHE and COD2_WINDOWS_ENGINE_DEPS so the build runs offline" >&2
+        exit 2
+    }
     python3 -B "$root/tools/windows/package/production.py" preflight --settings "$settings" --root "$root"
     settings="$(cd "$(dirname "$settings")" && pwd)/$(basename "$settings")"
     signing=(--mount "type=bind,source=$settings,target=/signing/settings.json,readonly")
@@ -47,9 +54,14 @@ if [[ -n $launcher ]]; then
     handoff=(--mount "type=bind,source=$launcher,target=/launcher-win-x64.zip,readonly")
 fi
 if [[ -n $cache ]]; then
-    # Inno Setup and Jsign come from the cache and the build runs without a network.
     cache=$(cd "$cache" && pwd)
     handoff+=(--mount "type=bind,source=$cache,target=/tools,readonly")
+fi
+if [[ -n $deps ]]; then
+    deps=$(cd "$deps" && pwd)
+    handoff+=(--mount "type=bind,source=$deps,target=/deps,readonly")
+fi
+if [[ -n $cache && -n $deps ]]; then
     network=(--network none)
 fi
 if [[ $mode != layout ]]; then

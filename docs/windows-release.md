@@ -72,7 +72,8 @@ The ZIP also contains per-file checksums for use after extraction.
 
 From a clean release commit, set `pack_mode=production` for the same
 release command and set `COD2_WINDOWS_TOOL_CACHE` to the folder holding the
-pinned Inno Setup and Jsign files. Production mode reads the private
+pinned Inno Setup and Jsign files and `COD2_WINDOWS_ENGINE_DEPS` to the
+prebuilt MinGW curl and SDL2. Production mode reads the private
 signing settings file (outside the checkout) and asks the owner's Azure CLI
 sign-in for a short-lived token when signing starts. The build itself runs
 without a network; only the signing container talks to the signing

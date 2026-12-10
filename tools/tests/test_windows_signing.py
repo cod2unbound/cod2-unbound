@@ -166,6 +166,7 @@ class ModeSwitchTests(unittest.TestCase):
             self.assertEqual(no_cache.returncode, 2)
             self.assertIn("COD2_WINDOWS_TOOL_CACHE", no_cache.stderr)
             missing = self.release("production", "launcher.zip", COD2_WINDOWS_TOOL_CACHE=temp,
+                                   COD2_WINDOWS_ENGINE_DEPS=temp,
                                    COD2_WINDOWS_SIGNING_SETTINGS=str(Path(temp) / "absent.json"))
             self.assertEqual(missing.returncode, 1)
             self.assertIn("settings file is missing", missing.stderr)

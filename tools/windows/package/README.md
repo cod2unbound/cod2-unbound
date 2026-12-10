@@ -35,11 +35,17 @@ signing service. It needs:
 - a clean release commit: `git status --porcelain --untracked-files=all`
   prints nothing (no changed, staged or untracked file);
 - `COD2_WINDOWS_TOOL_CACHE`, a folder holding `innosetup-7.1.1-x64.exe` and
-  `jsign-7.6.jar`. Each is checked against its pinned SHA-256 before use.
+  `jsign-7.6.jar`. Each is checked against its pinned SHA-256 before use;
+- `COD2_WINDOWS_ENGINE_DEPS`, a folder with the prebuilt MinGW `curl/`
+  (`curl-8.14.1-x86_64-w64-mingw32/`) and `sdl2/` entries in the layout
+  `fetch-curl.sh` and `fetch-sdl2.sh` leave behind.
 
 ```sh
-COD2_WINDOWS_TOOL_CACHE=/path/to/cache tools/windows/release.sh production /path/to/launcher-win-x64.zip
+COD2_WINDOWS_TOOL_CACHE=/path/to/cache COD2_WINDOWS_ENGINE_DEPS=/path/to/deps \
+  tools/windows/release.sh production /path/to/launcher-win-x64.zip
 ```
+
+With both folders set, lab mode runs without a network too.
 
 It refuses to start, before building anything, when the settings file is
 missing or incomplete, the checkout is not clean, no token can be had or

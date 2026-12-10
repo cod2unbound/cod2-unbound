@@ -18,6 +18,7 @@ from release_components import report_components
 
 ROOT = Path("/src")
 OUT = Path("/out")
+DEPS = Path("/deps")
 WINDOWS = ROOT / "tools/windows"
 EDITION_NAMES = ("original", "cod2x")
 EXE_NAMES = ("cod2_win32.exe", "cod2_win32_ded.exe")
@@ -207,6 +208,11 @@ def build_engine(edition, is_client, tree, work, version, company, jobs):
 
 def stage(tree, work, version, company, jobs, launcher=None):
     work.mkdir(parents=True)
+    # Prebuilt MinGW curl and SDL2 mounted at /deps (COD2_WINDOWS_ENGINE_DEPS)
+    # replace the downloads in fetch-curl.sh and fetch-sdl2.sh.
+    for name in ("curl", "sdl2"):
+        if (DEPS / name).is_dir():
+            shutil.copytree(DEPS / name, work / name, symlinks=True)
     expected = stage_launcher(launcher, tree, work) if launcher is not None else set()
     expected.update(f"{edition}/{exe}" for edition in EDITION_NAMES for exe in EXE_NAMES)
     expected.update(("RELEASE_VERSION", "SHA256SUMS", "server.cfg", "README-server.txt", "THIRD-PARTY.txt"))
