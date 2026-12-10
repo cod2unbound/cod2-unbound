@@ -319,12 +319,19 @@ WS21's NSAlert setup remains available in engine-only development/test bundles
 in the helper because SwiftUI owns setup. The existing native engine URL handler
 and server-facing CoD2x 1.4.6.8 identity are untouched.
 
-Lifecycle checks: `python3 tests/launcher/lifecycle.py` then
-`python3 tests/launcher/cold_url.py` (build the launcher into
-`output/ws25/launcher` first). These use a synthetic helper, public wire parser
-and fake game archives/key in scratch homes, exercise real activation policies
-and Apple events, and unregister both test bundles. Media playback lists only
-the engine-supported `.dm_1` format.
+Real-app checks, a release step outside `tests/launcher/run.sh` because they put
+the app on the screen: `bash tests/launcher/real_app.sh APP GAME_DIR MAC_BINARY OUTPUT`
+runs `lifecycle.py`, `cold_url.py` and `real_handoff.py` in that order against one
+built app's launcher, each start in a private home. The first two use a synthetic
+helper, public wire parser and fake game archives/key, exercise real activation
+policies and Apple events, and unregister both test bundles; the third starts the
+real engine with your game files through `--play`, the Launch menu action and a
+`cod2x://` link. They hold the launcher to what it starts a game with: the display
+and mode (`r_fullscreen`, `r_borderless`) and forwarded values on the command line,
+the display size in the loadout, never a server address or password in the
+arguments. Launch and `--play` start the game at its own menu with no server to
+join; Join and Rejoin Last Server, and a `cod2x://` link, hand the address over as
+an Apple event. Media playback lists only the engine-supported `.dm_1` format.
 
 <!-- MARK: - ship-play -->
 Display sizes use `DisplayResolutions.offered(native:modes:)` in Core.swift: native

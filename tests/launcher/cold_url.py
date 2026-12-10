@@ -18,6 +18,10 @@ def output_text():
     return (log.read_text(errors='replace') if log.exists() else '') + (fixture_events.read_text(errors='replace') if fixture_events.exists() else '')
 
 environment={'CFFIXED_USER_HOME':str(home),'HOME':str(home),'COD2_SETUP_NONINTERACTIVE':'1','COD2_SETUP_CD_KEY':'000000000000000086D3','WS25_FIXTURE_HOME':str(apphome)}
+# LaunchServices passes only the --env values on: CoD2x's services point at a port nothing listens on.
+for key,value in [('COD2X_TEST_SERVICE_URL','http://127.0.0.1:9'),('COD2X_TEST_UPDATER_ADDRESS','127.0.0.1:9'),
+                  ('COD2X_TEST_UPDATER_URL','http://127.0.0.1:9/api/updater/check')]:
+    environment[key]=os.environ.get(key,value)
 command=['open','-n','-a',str(app),'--stdout',str(log),'--stderr',str(log)]
 for key,value in environment.items():command += ['--env',key+'='+value]
 command += ['cod2x://connect%20localhost%3A28966%20password%20%22p%2Bquit%20%22']
@@ -37,8 +41,9 @@ try:
     visible=lambda:int(subprocess.check_output([str(fixture),'visible-windows',str(launcher)],text=True))
     # While the game plays the launcher keeps its Dock tile, its windows hidden.
     wait(lambda:visible()==0 and policy()=='0')
+    # Join carries the server address, handed over as an Apple event; the command line holds neither it nor the password.
     arguments=subprocess.check_output(['ps','-p',str(child),'-o','args='],text=True)
-    assert 'p+quit' not in arguments and ' password ' not in arguments
+    assert 'p+quit' not in arguments and ' password ' not in arguments and '+connect' not in arguments and '28966' not in arguments, arguments
     exitfile.touch()
     wait(lambda:'returned to launcher (game exit 37)' in output_text())
     wait(lambda:visible()>0 and policy()=='0')

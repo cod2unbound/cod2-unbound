@@ -88,6 +88,11 @@ Download the Mac edition separately for the original shaders:
   -app 2630 -os macos -language english -qr -dir "$HOME/Games/CoD2-mac-bin"
 ```
 
+A game folder fetched this way still holds the tool's notes
+(`.DepotDownloader`), so the launcher takes it for an unfinished download:
+finish it from the launcher with **Finish the Download…**, which checks the
+files.
+
 Use your own entitled Steam account and complete Steam Guard yourself.
 Anonymous login does not replace ownership. Never put credentials in scripts
 or commit downloader output. Keep the two downloads separate.

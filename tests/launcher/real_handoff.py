@@ -60,7 +60,7 @@ results = []
 try:
     for cycle in range(a.cycles):
         for route in ('play', 'launch', 'url'):
-            subprocess.run(['pgrep', '-fl', 'cod2_macos'], check=False)
+            subprocess.run(['pgrep', '-xl', 'cod2_macos'], check=False)
             if subprocess.run(['pgrep', '-x', 'cod2_macos'], capture_output=True).returncode != 1:
                 raise RuntimeError('A game is already running; no process was changed')
             case = out / f'{route}-{cycle}'
@@ -71,6 +71,13 @@ try:
             home = case / 'home'
             home.mkdir()
             log, cursor = case / 'console.log', case / 'cursor.json'
+            # The launcher keeps the game's output in a private session log in its home, not on its console.
+            apphome = home / 'Library/Application Support/CoD2 Unbound'
+            def game_log():
+                return ''.join(path.read_text(errors='replace') for path in sorted((apphome / 'logs').glob('game-*.log')))
+            def joined():
+                library = apphome / 'launcher-library.json'
+                return library.read_text(errors='replace') if library.is_file() else ''
             environment = dict(os.environ, CFFIXED_USER_HOME=str(home), HOME=str(home),
                                COD2_SETUP_NONINTERACTIVE='1', COD2_SETUP_GAME_DIR=str(a.game.resolve()),
                                COD2_SETUP_MAC_BINARY=str(a.mac_binary.resolve()),
@@ -121,14 +128,15 @@ try:
                 for key in ('CFFIXED_USER_HOME', 'HOME', 'COD2_SETUP_NONINTERACTIVE',
                             'COD2_SETUP_GAME_DIR', 'COD2_SETUP_MAC_BINARY', 'COD2_SETUP_CD_KEY',
                             'COD2_QA_CURSOR_PATH', 'COD2_QA_WINDOW_TRACE', 'COD2_QA_LAUNCH',
-                            'DYLD_INSERT_LIBRARIES'):
+                            'DYLD_INSERT_LIBRARIES', 'COD2X_TEST_SERVICE_URL',
+                            'COD2X_TEST_UPDATER_ADDRESS', 'COD2X_TEST_UPDATER_URL'):
                     if key in environment: command += ['--env', key + '=' + environment[key]]
                 if route == 'url': command.append('cod2x://connect/127.0.0.1:29937')
                 command += ['--args', *(['--play'] if route == 'play' else []), *forwarded]
-                subprocess.run(['timeout', '-k', '5', '15', *command], check=True, timeout=22)
+                subprocess.run(command, check=True, timeout=22)
                 wait_for(find_launcher, 10)
                 launcher_pid = find_launcher()
-                wait_for(lambda: 'Common Initialization Complete' in log.read_text(errors='replace'))
+                wait_for(lambda: 'Common Initialization Complete' in game_log())
                 child = int(re.search(r'game started \(pid (\d+)\)', log.read_text(errors='replace'))[1])
                 launcher_pid = int(subprocess.check_output(['ps', '-p', str(child), '-o', 'ppid='], text=True))
                 assert owns_launcher(launcher_pid), 'Game parent is not this test launcher'
@@ -140,8 +148,15 @@ try:
                 assert json.loads(cursor.read_text()) == dict(system_cursor_hidden=True, relative_mouse=True)
                 if route == 'launch':
                     assert '[launch-probe] invoked Launch menu action' in log.read_text(errors='replace')
+                # Launch (and --play) starts the game at its own menu with no server address; Join, here a
+                # cod2x:// link, carries one, handed over as an Apple event rather than on the command line.
+                game_arguments = subprocess.check_output(['ps', '-ww', '-p', str(child), '-o', 'args='], text=True)
+                assert '+connect' not in game_arguments and '127.0.0.1:2993' not in game_arguments, game_arguments
+                # The launcher records a server in its library once it has handed the game the address.
                 if route == 'url':
-                    wait_for(lambda: '127.0.0.1:29937' in log.read_text(errors='replace'), 10)
+                    wait_for(lambda: '127.0.0.1:29937' in joined(), 10)
+                else:
+                    assert '127.0.0.1:29937' not in joined() + log.read_text(errors='replace'), 'Launch must not join a server'
                 subprocess.run(['screencapture', '-x', '-C', str(case / 'game.png')], check=True)
                 writer.write('quit\n')
                 writer.flush()
