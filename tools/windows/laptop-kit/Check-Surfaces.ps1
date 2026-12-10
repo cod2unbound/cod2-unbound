@@ -221,7 +221,7 @@ function Invoke-KitJumpPointer([ValidateRange(1,5)][int]$Rounds = 1, [switch]$St
                     if (Find-KitControl $app 'JumpBox') { return }
                     if (-not $case.Server) { return Find-KitControl $app $case.Witness }
                     $password = Find-KitControl $app $case.Witness
-                    $join = Find-KitControl $app 'PrimaryButton'
+                    $join = Find-KitControl $app 'PrimaryButton' -AllowDisabled
                     $name = if ($StatusDuringPress) { 'Fixture 000' } else { $address }
                     if ($password -and $password.Current.Name -like "Password for $name" -and $join.Current.Name -eq 'Join') {
                         "Join asked for the password: $($password.Current.Name)." |
