@@ -149,7 +149,7 @@ D3D texture formats. The page title reports whether every format passed.
 
 ```sh
 mkdir -p build/web/volume-check
-emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -I. \
+emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -Isrc/web/seams -I. \
   -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
   tests/browser/volume_upload.c src/Mac/DirectX_9/CDirect3DVolumeTexture.c \
   src/Mac/DirectX_9/CDirect3DDevice.c src/Mac/DirectX_9/MacOpenGLUtils.c \

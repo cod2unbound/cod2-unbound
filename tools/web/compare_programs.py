@@ -81,11 +81,16 @@ def explain(command, path, kind):
             # Private constants are numbered per file (@.str.12, @__const.f.x.3).
             line = re.sub(r"(@\.?[\w.]*?)\.\d+\b", r"\1.N", line)
         else:
+            # GNU objdump puts each function in its own section: their order is layout.
+            if line.startswith(("Disassembly of section", "/")) or line.strip().endswith("file format pe-x86-64"):
+                continue
             line = re.sub(r"^\s*[0-9a-f]+:\s*", "", line)
             line = re.sub(r"\b0x[0-9a-f]+\b|\b[0-9a-f]{6,}\b", "ADDR", line)
             # The disassembler names the nearest symbol of an unrelocated address,
             # which moves with the layout of the file's data, not with its code.
             line = re.sub(r"<[^>]*>", "<SYM>", line)
+            # A target's offset moves with everything before it in the section.
+            line = re.sub(r"\b[0-9a-f]+ <SYM>", "ADDR <SYM>", line)
         functions.setdefault(current, []).append(line)
     return functions
 
