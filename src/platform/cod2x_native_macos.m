@@ -123,10 +123,14 @@ int Cod2xNativeURL_Queue(const char *url)
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     Cod2xURL parsed;
     char commands[sizeof(pendingURL)];
+#if !defined(COD2_ENGINE_ONLY)
 #if defined(COD2_CODX) && COD2_CODX
     int valid = Cod2x_ParseURL(url, &parsed);
 #else
     int valid = Cod2x_ParseLauncherURL(url, &parsed);
+#endif
+#else
+    int valid = Cod2x_ParseURL(url, &parsed);
 #endif
     if (!valid || !Cod2x_URLCommands(&parsed, commands, sizeof(commands)))
         return 0;
