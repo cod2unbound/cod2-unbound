@@ -1,11 +1,33 @@
 # CoD2 Unbound 0.4.7 verification
 
 Recorded on 10 December 2026 on an Apple M6 Mac mini running macOS 27.0.1
-with the macOS 27.2 SDK. The package source is `10aaa4a7`. The
-[release notes](../../CHANGELOG.md#047---2026-12-10) describe the shader
-choice and the Windows declaration changes.
+with the macOS 27.2 SDK. The first candidate used source `10aaa4a7`.
+The release notes describe the Original 1.3 Join fix, the shader choice
+and the Windows declaration changes. [0.4.7 release notes](../../CHANGELOG.md#047---2026-12-10)
 
-## What was run
+## First candidate
+
+- Both editions opened from the packaged launcher with prepared OpenGL
+  shaders. CoD2x reached a local map through a cold or warm server link on
+  OpenGL, and a warm link on Metal. Original 1.3 stayed at its menu on a
+  cold or warm OpenGL link and on a cold Metal link. The local server saw
+  no Original 1.3 client. The kept 0.4.6 build reproduced the two OpenGL
+  link failures.
+- Deliberate approximate OpenGL runs showed the title suffix in both
+  editions and the generic-shader line in their logs. CoD2x joined with
+  approximate OpenGL on cold and warm links, opened a demo, and ran in
+  fullscreen. The approximate-mode Metal selection still compiled the
+  original game shaders in process. A separate setup run reached the
+  two-button alert before any game window.
+- Opening the game helper by itself brought up an error window in 0.4.6.
+  The first 0.4.7 helper stopped before rendering and printed the
+  shader-choice message, with no window. The packaged lifecycle and cold
+  URL fixtures passed. The real-engine hand-off timed out at its
+  frontmost-game check.
+- The release smoke check reached Toujane in both editions with the
+  prepared OpenGL shader cache.
+
+### Headless and package checks
 
 - **The startup guard in a command-line fixture.** A fixture linked to the
   release startup objects returned 78 and printed the shader-choice message
@@ -78,24 +100,52 @@ choice and the Windows declaration changes.
 - The OpenGL title change runs at window creation and leaves the fullscreen
   mode selection and shader compilation call in place. The packaged Metal
   targets compile out the refusal and the title mark.
-- The Original 1.3 engine's Apple-event registration function returns
-  immediately in both builds. The launcher uses that event for Join. This
-  makes Original 1.3 Join a priority for the supervised live check.
+- In 0.3.0 through the first 0.4.7 candidate, the launcher sent joins for
+  both editions as Apple events. Original 1.3 had no game handler for that
+  event. The pre-release launcher previously passed a cold Original 1.3
+  Join to the game on the command line.
 
-## What was not run
+## Limits
 
-- **Display checks on the work Mac.** The owner was using the display. Home
-  Launch and Join for each edition, renderer and shader setting, Hosting's
-  client, cold and warm URL handoffs, the Finder demo and config workflows,
-  update relaunch, and standalone Finder starts in 0.4.6 and 0.4.7 are still
-  owed as interactive checks. The setup question, approximate fullscreen
-  comparison and Metal play with the bundled library are also owed.
-- **The real-app and capture suites.** The three tests in
-  `tests/launcher/real_app.sh` require display access. The launcher capture
-  suite was outside this release's scope. The four graphics clients in
-  `tests/packaging/release_smoke.py`, a client match and the visual demo
-  replay comparison also require the display.
-- **Public multiplayer and the live update download.** This run used
-  local data, loopback and private homes. The 0.4.6 verification records
-  the broader two-edition coverage of the match, sanitizers and visual
-  comparisons. That record is evidence for 0.4.6.
+The launcher capture suite, public multiplayer and a live update download
+were outside this verification run. The interactive shader question was
+observed with both choices visible and left unanswered. The first
+candidate's checks did not cover config import or updater relaunch.
+
+## Join candidate
+
+The revised app was built from `5b2232bf` and signed. Its app audit found 41
+components, zero unexpected and zero missing. The first candidate remains
+the only notarized package.
+
+- **Original 1.3 on OpenGL.** Home Join with the game closed, Home Join
+  with the game at its menu, a cold `cod2://` link and a passworded join
+  reached Toujane. The local servers logged the test player and each
+  client logged map load and game initialization. The app verified the
+  original shader cache in each run. A handoff through the launcher's
+  unattended warm-link path reached Toujane with the same cache.
+- **Warm `cod2://` blocker.** The interactive link reached Connect to an
+  Address. Its Join button was disabled while the game was running. The
+  confirmation and its action both require the launcher to be navigable,
+  which excludes a running game. Completing that route requires a
+  launcher change. The release was held at the signed app stage.
+- **Invalid inputs.** The native parser and queue checks passed with
+  sanitizers. The live Original 1.3 game stayed at its menu after the 17
+  existing rejected-link fixtures and the legacy CoD2x syntax case. Its
+  session log redacted 17 and one post-menu lines respectively, and the
+  server received no client.
+- **Terminal and unattended helper.** The bare Original 1.3 binary on a
+  terminal and the packaged helper in noninteractive mode each printed the
+  shader refusal and returned status 78 before graphics initialization.
+- **Headless checks.** The launcher core tests, 81 tools tests, 11
+  game-window tests, 11 hardening fixtures and all 54 map loads passed.
+  Both editions finished a two-bot match and rotated to Carentan. A
+  600-step Original 1.3 replay against 0.4.6 matched the state hashes,
+  players and entities byte for byte. The plain source export passed
+  its neutrality and drift checks. The archived catalogue matched 673
+  Original 1.3 settings and 851 CoD2x settings.
+
+The final Metal client checks, the final CoD2x Join matrix, the standalone
+alert capture and the updated real-app suite were pending when the release
+was held. The first candidate's CoD2x and Metal results apply to that
+candidate.

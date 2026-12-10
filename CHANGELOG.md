@@ -13,8 +13,9 @@ Join now connects in Original 1.3 on Mac.
 ### For players
 
 - **Join works in Original 1.3 again.** Since 0.3.0, Join could open the game
-  and leave it at the menu. Join and server links now connect when the game
-  is closed or already open, including to servers that ask for a password.
+  and leave it at the menu. The launcher's Join button now connects when the
+  game is closed or already open, including to servers that ask for a
+  password. Server links can also start the game and connect.
 - If you choose approximate shaders, the game window now says so in its title.
 
 ### Technical
