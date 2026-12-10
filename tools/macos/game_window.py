@@ -6,7 +6,8 @@ approximate shaders: a plausible picture that is not the game players see. Since
 issue 828 the engine refuses such a start unless approximate shaders were chosen.
 This helper gives every tool the original shaders by default:
 
-* It finds, or builds, a shader cache in a private home the way the released app
+* It uses the cache the caller names in COD2_MAC_SHADER_CACHE as given (a test with a
+  stand-in engine names a made-up folder); otherwise it finds, or builds, a shader cache in a private home the way the released app
   does on first start (its own setup code, tools/macos/prepare_shaders.m), from the
   game's HLSL with cod2-shadergen or from a Mac 1.3 executable. The home is
   $COD2_SHADER_HOME, by default cod2-unbound-shader-home in the account's temporary
@@ -58,8 +59,18 @@ TOOL_SOURCES = (ROOT / 'tools/macos/prepare_shaders.m', ROOT / 'src/platform/cod
                 ROOT / 'src/platform/cod2x_native_shaders.h')
 
 
-class ShaderError(Exception):
-    pass
+class ShaderError(SystemExit):
+    """The shaders a run asked for cannot be had, or its log shows the wrong ones.
+
+    A SystemExit, so that a tool that does not catch it ends with this one line on
+    standard error and exit status 1, not a traceback; its cleanup still runs."""
+
+    def __init__(self, message):
+        super().__init__(f'FAIL: shaders: {message}')
+        self.message = message
+
+    def __str__(self):
+        return self.message
 
 
 def owner_home():
@@ -166,8 +177,8 @@ def prepare(output, data=None, binary=None, approximate=False, shadergen=None, e
 
     data: the game folder (holds main/), used to build the cache when none is found.
     binary: the engine about to start; its cod2-shadergen builds the cache.
-    A cache already named in COD2_MAC_SHADER_CACHE is used as it is, if it verifies and
-    is not the owner's own."""
+    A cache already named in COD2_MAC_SHADER_CACHE is used as given, if it is a folder
+    that is not the owner's own and not in the repository."""
     environ = os.environ if environ is None else environ
     output = Path(output).resolve()
     if approximate and 'approximate' not in str(output).lower():
@@ -181,9 +192,11 @@ def prepare(output, data=None, binary=None, approximate=False, shadergen=None, e
     named = environ.get(CACHE_VARIABLE)
     home = private_home(environ)
     if named:
-        cache, source = check_private(named), f'named by {CACHE_VARIABLE}'
-        if not verified(cache, home):
-            raise ShaderError(f'{cache} ({source}) does not hold a verified shader cache')
+        # The caller's own cache, used as given, as the engine uses it: a release build's
+        # cache, or a made-up folder for a test with a stand-in engine. Only its place is checked.
+        cache, source = check_private(named), f'named by the caller in {CACHE_VARIABLE}, used as given'
+        if not cache.is_dir():
+            raise ShaderError(f'{cache} ({CACHE_VARIABLE}) is not a folder')
     else:
         cache = home / APP_CACHE
         source = 'found in the private home'

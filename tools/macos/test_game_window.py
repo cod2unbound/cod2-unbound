@@ -85,13 +85,23 @@ class GameWindowTest(unittest.TestCase):
         with self.assertRaises(game_window.ShaderError):
             game_window.prepare(self.scratch / 'run', environ={'COD2_SHADER_HOME': str(self.scratch / 'home')})
 
-    def test_unverified_named_cache_is_refused(self):
-        cache = self.scratch / 'broken'
-        cache.mkdir()
-        (cache / 'manifest.json').write_text('{"assets": {}}')
+    def test_named_cache_is_used_as_given(self):
+        cache = self.scratch / 'made-up cache'
+        environ = {game_window.CACHE_VARIABLE: str(cache), 'COD2_SHADER_HOME': str(self.scratch / 'home')}
         with self.assertRaises(game_window.ShaderError):
-            game_window.prepare(self.scratch / 'run', environ={game_window.CACHE_VARIABLE: str(cache),
-                                                               'COD2_SHADER_HOME': str(self.scratch / 'home')})
+            game_window.prepare(self.scratch / 'run', environ=environ)
+        cache.mkdir()
+        shaders = game_window.prepare(self.scratch / 'run', environ=environ)
+        self.assertEqual(shaders.cache, cache.resolve())
+        self.assertIn('used as given', shaders.record.read_text())
+
+    def test_failure_is_one_line(self):
+        script = (f'import sys; sys.path.insert(0, {str(ROOT)!r}); from tools.macos import game_window; '
+                  f'game_window.prepare({str(self.scratch / "run")!r}, environ={{"COD2_SHADER_HOME": {str(self.scratch / "home")!r}}})')
+        result = subprocess.run([sys.executable, '-B', '-c', script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
+        self.assertTrue(result.stderr.startswith('FAIL: shaders: no verified shader cache'), result.stderr)
 
     def test_shell_helper(self):
         output = self.scratch / 'shell-approximate'
