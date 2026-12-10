@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Usage: run.sh GAME_DIRECTORY [engine arguments...]
+# Draws with the original shaders (tools/macos/game-window.sh); COD2_SHADERS=approximate
+# chooses approximate ones by name, with "approximate" in COD2_RUN_DIR.
 set -euo pipefail
 if [[ $# -lt 1 ]]; then
     echo 'Usage: run.sh GAME_DIRECTORY [engine arguments...]' >&2
@@ -33,6 +35,11 @@ args=(+set fs_basepath "\"$data\"" +set fs_homepath "\"$run_dir/home\""
     printf ' %q' "${args[@]}" "$@"
     printf '\n'
 } > "$run_dir/launch.txt"
+. "$repo/tools/macos/game-window.sh"
+game_window_shaders "$run_dir" "$data" "$binary"
 printf 'Logs and writable home: %s\n' "$run_dir"
 # Caller arguments come last so settings can be overridden explicitly.
-"$binary" "${args[@]}" "$@" 2>&1 | tee "$run_dir/console.log"
+status=0
+"$binary" "${args[@]}" "$@" 2>&1 | tee "$run_dir/console.log" || status=$?
+game_window_check "$run_dir" "$run_dir/console.log"
+exit "$status"

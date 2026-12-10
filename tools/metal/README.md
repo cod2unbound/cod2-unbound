@@ -6,10 +6,12 @@ No original or translated shader is distributed. Nothing in the legacy build
 references these sources.
 
 ```sh
+# The cache tools/macos/game_window.py builds in its private home ($COD2_SHADER_HOME,
+# default $TMPDIR/cod2-unbound-shader-home); never the app folder of this Mac's own account.
 sh tools/metal/run.sh
 # Explicit cache/destination (both licensed cache and derived output stay external):
 sh tools/metal/run.sh \
-  "$HOME/Library/Application Support/CoD2x Native/shaders" \
+  "$TMPDIR/cod2-unbound-shader-home/Library/Application Support/CoD2 Unbound/shaders" \
   "$HOME/Library/Application Support/CoD2-native-ws24/evidence/translated"
 ```
 

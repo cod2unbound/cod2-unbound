@@ -13,6 +13,9 @@ import os
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+# export-begin: app
+from tools.macos import game_window
+# export-end
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -42,8 +45,14 @@ args = [str(a.binary.resolve()), '+set', 'fs_basepath', str(a.base.expanduser().
         '+set', 'sv_pure', '0', '+set', 'sv_maxclients', '1',
         '+set', 'g_gametype', 'dm', '+devmap', 'mp_toujane']
 log = home / 'rgb-regression.log'
+env = dict(os.environ)
+# export-begin: app
+# The original shaders, from a private home; shaders.txt says which.
+shaders = game_window.prepare(home, data=a.base.expanduser(), binary=a.binary)
+shaders.apply(env)
+# export-end
 with log.open('wb') as output:
-    game = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.STDOUT, cwd=home)
+    game = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.STDOUT, cwd=home, env=env)
     try:
         deadline = time.monotonic() + 90
         while 'Going from CS_PRIMED to CS_ACTIVE' not in log.read_text(errors='replace'):
@@ -64,4 +73,7 @@ with log.open('wb') as output:
         except subprocess.TimeoutExpired:
             game.kill()
             game.wait()
+# export-begin: app
+shaders.check(log)
+# export-end
 print(f'PASS Toujane intro RGB: {shot}')

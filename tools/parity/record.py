@@ -14,6 +14,9 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+# export-begin: app
+from tools.macos import game_window
+# export-end
 
 from compare import read_players, read_trace, validate_players
 
@@ -161,6 +164,12 @@ def main():
     if replay is not None:
         metadata['replay'] = str(replay)
     (out / 'run.json').write_text(json.dumps(metadata, indent=2) + '\n')
+    # export-begin: app
+    # A client that draws uses the original shaders, from a private home; shaders.txt says which.
+    shaders = None if args.dedicated else game_window.prepare(out, data=data, binary=binary)
+    if shaders:
+        shaders.apply(env)
+    # export-end
     with (out / 'console.log').open('w') as log:
         process = subprocess.Popen(command, env=env, cwd=out, stdout=log, stderr=subprocess.STDOUT,
                                    start_new_session=True)
@@ -172,6 +181,10 @@ def main():
             raise ValueError(f'Run interrupted or exceeded {args.timeout}s; inspect {out}')
     if code:
         raise ValueError(f'Engine exited {code}; inspect {out / "console.log"}')
+    # export-begin: app
+    if shaders:
+        shaders.check(out / 'console.log')
+    # export-end
     rows = read_trace(out / 'statehash.txt')
     if len(rows) != args.frames or not any(row[2] > 0 for row in rows):
         raise ValueError('Incomplete or empty-world trace; refusing a false pass')

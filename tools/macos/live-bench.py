@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+from tools.macos import game_window
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -40,6 +41,8 @@ parser.add_argument('--combat', action='store_true', help='fire, reload, move an
 parser.add_argument('--profile', choices=['sample', 'xctrace'])
 parser.add_argument('--cpu-profile', action='store_true', help='in-process main-thread sampler; FPS is perturbed')
 parser.add_argument('--cocoa-probe', action='store_true', help='time slow AppKit methods; FPS is perturbed')
+parser.add_argument('--approximate-shaders', action='store_true',
+                    help='draw with approximate shaders, chosen by name; the output folder must say "approximate"')
 args = parser.parse_args()
 if args.app:
     if args.app.suffix != '.app' or not args.app.is_dir():
@@ -77,6 +80,12 @@ subprocess.run(['clang', '-dynamiclib', '-O2', '-Wno-deprecated-declarations', *
                 '-framework', 'OpenGL', '-framework', 'CoreGraphics', '-o', str(probe)], check=True)
 env = dict(os.environ, DYLD_INSERT_LIBRARIES=str(probe), COD2_FRAME_CSV=str(out / 'frames.csv'), COD2_FRAME_SECONDS=str(args.seconds))
 env['COD2_FRAME_PID'] = str(out / 'observer.pid')
+# The original shaders unless approximate ones are chosen by name; shaders.txt records which.
+try:
+    shaders = game_window.prepare(out, data=args.data, binary=args.binary, approximate=args.approximate_shaders)
+except game_window.ShaderError as error:
+    parser.error(str(error))
+shaders.apply(env)
 if args.cocoa_probe:
     env['COD2_COCOA_TRACE'] = str(out / 'cocoa.csv')
 if args.cpu_profile:
@@ -103,7 +112,7 @@ with (out / 'console.log').open('w') as stream:
         writer = os.fdopen(os.open(fifo, os.O_RDWR | os.O_NONBLOCK), 'w', buffering=1)
         launch = ['open', '-n', '-a', str(args.app.resolve()), '--stdin', str(fifo),
                   '--stdout', str(out / 'console.log'), '--stderr', str(out / 'console.log')]
-        for name in ['DYLD_INSERT_LIBRARIES', 'COD2_FRAME_CSV', 'COD2_FRAME_SECONDS', 'COD2_FRAME_PID', 'COD2_CPU_PROFILE', 'COD2_COCOA_TRACE', 'SDL_VIDEO_MAC_FULLSCREEN_SPACES', 'MTL_HUD_ENABLED', 'COD2_MAC_SHADER_CACHE', 'D3D_PROG', 'COD2_MAC_SHADER_DIAGNOSTICS']:
+        for name in ['DYLD_INSERT_LIBRARIES', 'COD2_FRAME_CSV', 'COD2_FRAME_SECONDS', 'COD2_FRAME_PID', 'COD2_CPU_PROFILE', 'COD2_COCOA_TRACE', 'SDL_VIDEO_MAC_FULLSCREEN_SPACES', 'MTL_HUD_ENABLED', 'COD2_MAC_SHADER_CACHE', 'COD2_MAC_APPROXIMATE_SHADERS', 'D3D_PROG', 'COD2_MAC_SHADER_DIAGNOSTICS']:
             if name in env:
                 launch += ['--env', name + '=' + env[name]]
         subprocess.run([*launch, '--args', *command[1:]], check=True, timeout=15)
@@ -281,5 +290,14 @@ result['actual_display'] = match.group(1) if match else None
 match = re.search(r'^\(([^)]+)\) : ([^\n]+)', log, re.M)
 result['actual_view_pos'] = match.group(0) if match else None
 result['presentation_changes'] = re.findall(r'\[frame-probe-change\] ([^\n]+)', log)
+shader_error = None
+try:
+    shaders.check(out / 'console.log')
+except game_window.ShaderError as error:
+    shader_error = str(error)
+result['shaders'] = dict(approximate=shaders.approximate, cache=str(shaders.cache) if shaders.cache else None,
+                         check=shader_error or 'passed')
 (out / 'results.json').write_text(json.dumps(result, indent=2) + '\n')
 print(json.dumps(result, indent=2))
+if shader_error:
+    raise SystemExit(f'FAIL: shaders: {shader_error}')
