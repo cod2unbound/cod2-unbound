@@ -181,6 +181,22 @@ The release-content gate passed on the 89 files in the ZIP and disk
 image. Both artifacts matched `SHA256SUMS` before and after the
 package was moved into the release distribution directory.
 
+## Second check of the final package
+
+A second, independent pass ran against the notarized disk image
+after packaging, on the same Mac, with original shaders unless named:
+
+| Check | Result |
+| --- | --- |
+| Original 1.3, OpenGL, Join on Home, game closed and game at its menu | The server logged the client both times and the client reached the map. |
+| CoD2x, the same two joins | Both reached the map. |
+| Original 1.3, Metal, Join with the game closed | Reached the map. |
+| A server link with the game closed, Original 1.3 | Connect to Address opened with the address filled in; Join started the game and it reached the map. |
+| Three hostile links to a running Original 1.3 game, through the launcher | Turned away by the launcher; the game stayed up, connected nowhere and ran nothing. The engine's own refusal was not exercised in this pass. |
+| Approximate mode, Original 1.3, game closed and open | Both reached the map, with the title marked. |
+| The game helper opened by itself | The "Open CoD2 Unbound to play" alert appeared. A bare engine start in a terminal printed the refusal and exited 78 with no alert. |
+| Servers page while a game runs | Not available: the launcher returns to Home and turns Servers off while a game runs, so only Join on Home hands a server to a running game. The notes were corrected to say so. |
+
 ## Limits
 
 The final window checks used the launcher from before the release-copy
