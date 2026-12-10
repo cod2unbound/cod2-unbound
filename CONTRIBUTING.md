@@ -294,6 +294,9 @@ done
 
 # Hosting, against both real servers from a built game app. Needs the game files.
 COD2_HOSTING_LIVE="/path/to/CoD2 Unbound Game.app|$HOME/Games/CoD2" sh tests/launcher/hosting.sh
+
+# Before a release, with the screen free: the three real-app tests against the built app.
+bash tests/launcher/real_app.sh "/path/to/CoD2 Unbound.app" "$HOME/Games/CoD2" /path/to/mac-1.3-binary /new/folder/outside/the/checkout
 ```
 
 Every script that starts a CoD2x engine must point CoD2x's own services at a
