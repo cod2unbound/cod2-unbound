@@ -29,6 +29,21 @@
 #include "macos_gamma.h"
 #endif
 
+#if defined(__APPLE__) && defined(COD2_X64) && !defined(COD2_ENGINE_ONLY) && !COD2_MAC_D3D9
+#include "macos_shader_choice.h"
+/* Approximate shaders were chosen for this game: say so in the window's title, where
+ * someone looking at the window can see it without touching the picture itself. */
+static void MacDisplay_MarkShaders(SDL_Window *window)
+{
+    char title[256];
+    const char *current = SDL_GetWindowTitle(window);
+    if (!MacShaderChoice_Approximate() || !current || strstr(current, MAC_SHADER_TITLE_SUFFIX))
+        return;
+    snprintf(title, sizeof(title), "%s" MAC_SHADER_TITLE_SUFFIX, current);
+    SDL_SetWindowTitle(window, title);
+}
+
+#endif
 /* The first fields retain OpaqueContextRef's native layout. */
 typedef struct {
     SDL_GLContext context;
@@ -800,6 +815,9 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
                 (windowMode == MAC_WINDOWED ? SDL_WINDOW_ALLOW_HIGHDPI : 0));
         MacContext *native = calloc(1, sizeof(*native));
         if (!sdl_gl_window || !native) { free(native); return NULL; }
+#if !COD2_MAC_D3D9
+        MacDisplay_MarkShaders(sdl_gl_window);
+#endif
         native->drawable = sdl_gl_window;
         native->width = sdl_gl_width; native->height = sdl_gl_height;
         native->nativeRenderer = 1;
@@ -853,6 +871,9 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
 #endif
     if (!sdl_gl_window)
         return NULL;
+#if defined(__APPLE__) && defined(COD2_X64) && !defined(COD2_ENGINE_ONLY) && !COD2_MAC_D3D9
+    MacDisplay_MarkShaders(sdl_gl_window);
+#endif
     MacContext *ctx = calloc(1, sizeof(*ctx));
     if (!ctx)
         return NULL;

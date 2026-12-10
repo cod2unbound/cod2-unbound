@@ -21,10 +21,9 @@ taskpolicy -b nice -n 19 clang++ -std=c++17 -Wall -Wextra -Werror \
     -Wno-deprecated-declarations -ffp-contract=off -fobjc-arc -Isrc/Mac/Metal \
     tools/metal/prepare.mm src/Mac/Metal/shader_setup.mm src/Mac/Metal/arb_to_msl.cpp \
     -framework Foundation -framework Metal -o "$build/prepare_shaders"
-cache=${1:-${COD2_MAC_SHADER_CACHE:-"$HOME/Library/Application Support/CoD2x Native/shaders"}}
-if [ ! -d "$cache" ] && [ "$#" -eq 0 ]; then
-    cache="$HOME/Library/Application Support/CoD2 Unbound/shaders"
-fi
+# The cache tools/macos/game_window.py builds in its private home, never the app folder of
+# this Mac's own account. Without one the translation is skipped.
+cache=${1:-${COD2_MAC_SHADER_CACHE:-"${COD2_SHADER_HOME:-${TMPDIR:-/tmp}/cod2-unbound-shader-home}/Library/Application Support/CoD2 Unbound/shaders"}}
 destination=${2:-"$HOME/Library/Application Support/CoD2-native-ws24/evidence/translated"}
 set +e
 "$build/prepare_shaders" "$cache" "$destination"

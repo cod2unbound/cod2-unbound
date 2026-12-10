@@ -19,7 +19,8 @@ cleanup() {
 }
 trap cleanup EXIT
 started=$(date '+%Y-%m-%d %H:%M:%S')
-export COD2_MAC_SHADER_CACHE=${COD2_MAC_SHADER_CACHE:-"$HOME/Library/Application Support/CoD2x Native/shaders"}
+# live-bench.py chooses the shaders: a cache in a private home (tools/macos/game_window.py),
+# never the app folder of this Mac's own account.
 SDL_VIDEO_MAC_FULLSCREEN_SPACES=1 timeout -k 10 45 python3 "$repo/tools/macos/live-bench.py" \
     "$data" --app "$app" --output "$out" --window-mode fullscreen \
     --resolution 1920x1080 --maxfps 333 --seconds 10 --combat

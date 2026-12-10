@@ -14,6 +14,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+# export-begin: app
+from tools.macos import game_window
+# export-end
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -52,8 +55,14 @@ command = ['timeout', '-k', '5', '50', str(a.binary.resolve()),
            '+set', 'developer', '1', '+set', 'com_introPlayed', '1',
            '+set', 'com_maxfps', '250', '+set', 'ui_netSource', '1']
 log = out / 'console.log'
+env = dict(os.environ, DYLD_INSERT_LIBRARIES=str(probe))
+# export-begin: app
+# The original shaders, from a private home; shaders.txt says which.
+shaders = game_window.prepare(out, data=a.base.expanduser(), binary=a.binary)
+shaders.apply(env)
+# export-end
 with log.open('w') as stream:
-    game = subprocess.Popen(command, env=dict(os.environ, DYLD_INSERT_LIBRARIES=str(probe)),
+    game = subprocess.Popen(command, env=env,
                             cwd=out, stdin=subprocess.PIPE, stdout=stream, stderr=stream,
                             text=True, start_new_session=True)
     def send(command):
@@ -90,6 +99,9 @@ with log.open('w') as stream:
             except subprocess.TimeoutExpired:
                 os.killpg(game.pid, signal.SIGKILL)
                 game.wait()
+# export-begin: app
+shaders.check(log)
+# export-end
 rows = list(csv.DictReader((out / 'hover.csv').open()))
 assert len(rows) >= 100, 'Incomplete presentation trace'
 assert all(int(row['flags']) & 2 for row in rows), 'Refresh List did not hold focus'

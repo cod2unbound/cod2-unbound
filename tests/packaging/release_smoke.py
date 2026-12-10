@@ -11,8 +11,10 @@ per engine; exit 1 when any failed.
 
 The games open a window on this Mac. Nothing leaves it: CoD2x's services are
 pointed at a stand-in, the servers are not announced, and the home, with a
-made-up CD key, is a new folder under --output. The first start of each game
-compiles its shaders there, so allow a few minutes.
+made-up CD key, is a new folder under --output. The OpenGL games draw with the
+original shaders, which the app's own setup builds once into a private home
+(tools/macos/game_window.py); the Metal games compile theirs on first start, so
+allow a few minutes.
 """
 import argparse
 import os
@@ -25,6 +27,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+from tools.macos import game_window
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -95,9 +98,19 @@ def play(binary, game, out, port):
             raise Failed(f'{path} has a quote, plus sign or semicolon in it, which the game cannot read')
     command = [str(binary), '+set', 'fs_basepath', f'"{game}"', '+set', 'fs_homepath', f'"{home}"', '+set', 'r_fullscreen', '0', '+set', 'r_mode', '1280x720', '+set', 'developer', '1',
                '+set', 'com_introPlayed', '1', '+set', 'sv_pure', '0', '+set', 'net_port', str(port), '+set', 'g_gametype', 'dm']
+    env = environment(out / 'home', game)
+    # The original shaders, built by the app's own setup and cod2-shadergen into a private home.
+    # The Metal games compile the game's HLSL themselves and need no cache.
+    shaders = None
+    if not binary.name.endswith('_metal'):
+        try:
+            shaders = game_window.prepare(out, data=game, binary=binary)
+        except game_window.ShaderError as error:
+            raise Failed(str(error))
+        shaders.apply(env)
     with log.open('w') as stream:
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=stream, stderr=stream, text=True,
-                                   env=environment(out / 'home', game), cwd=out, start_new_session=True)
+                                   env=env, cwd=out, start_new_session=True)
         try:
             wait_for(process, log, '--- Common Initialization Complete ---', 300, 'the menu')
             process.stdin.write(f'devmap {MAP}\n')
@@ -113,6 +126,12 @@ def play(binary, game, out, port):
                 raise Failed(f'it quit with {process.returncode}, not 0')
         finally:
             stop(process)
+    if shaders:
+        try:
+            shaders.check(log)
+        except game_window.ShaderError as error:
+            raise Failed(str(error))
+        return f'menu, {MAP} played with the original shaders, quit with exit 0'
     return f'menu, {MAP} played, quit with exit 0'
 
 
