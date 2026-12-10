@@ -36,7 +36,7 @@ extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern int BG_AnimScriptEvent(playerState_t *ps, scriptAnimEventTypes_t event, qboolean isContinue, qboolean force);
 extern void BG_UpdateConditionValue(int client, int condition, int value, qboolean checkConversion);
 extern void PM_SetProneMovementOverride(playerState_t *ps);
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern Bool Mantle_IsWeaponInactive(playerState_t *ps);
 #else
 extern qboolean Mantle_IsWeaponInactive(playerState_t *ps);
@@ -985,7 +985,7 @@ void BG_CalculateWeaponPosition_Sway(playerState_t *ps, vec_t *swayViewAngles, v
     if (deltaAngles[1] < -swayMaxAngle)
         deltaAngles[1] = -swayMaxAngle;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     swayOffset[1] = DiffTrack(deltaAngles[1] * swayHorizScale, swayOffset[1], swayLerpSpeed, dt);
     swayOffset[2] = DiffTrack(deltaAngles[0] * swayVertScale, swayOffset[2], swayLerpSpeed, dt);
 #else
@@ -1683,7 +1683,7 @@ static qboolean PM_UpdateOffhandCook(pmove_t *pm, pml_t *pml)
 
 static qboolean PM_UpdateWeaponTimers(pmove_t *pm, pml_t *pml)
 {
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     WeaponDef *weapDef = bg_weaponDefs[ps->weapon];
 
@@ -1764,7 +1764,7 @@ static void PM_UpdateWeaponConditions(playerState_t *ps, WeaponDef *weapDef)
 
 static void PM_FinishWeaponChange(pmove_t *pm)
 {
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     int oldWeapon = ps->weapon;
     int newWeapon = pm->cmd.weapon;
@@ -1887,7 +1887,7 @@ static qboolean PM_ShouldChangeWeapon(pmove_t *pm)
 
 static void PM_CheckWeaponChange(pmove_t *pm)
 {
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     int state = ps->weaponstate;
     if (PM_WeaponStateIsBinoculars(state) || PM_WeaponStateIsOffhand(state))
@@ -3360,21 +3360,21 @@ static void BG_AddWeaponMovementAngles(weaponState_t *ws, vec_t *angles, const W
     int i;
 
     if (ps->eFlags & 8) {
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         move = weapDef->vProneRot;
 #else
         move = weapDef->vProneMove;
 #endif
         minSpeed = weapDef->fProneRotMinSpeed;
     } else if (ps->eFlags & 4) {
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         move = weapDef->vDuckedRot;
 #else
         move = weapDef->vDuckedMove;
 #endif
         minSpeed = weapDef->fDuckedRotMinSpeed;
     } else {
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         move = weapDef->vStandRot;
 #else
         move = weapDef->vStandMove;
@@ -3408,7 +3408,7 @@ static void BG_AddWeaponMovementAngles(weaponState_t *ws, vec_t *angles, const W
         target[2] = move[2] * frac;
     }
 
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (ps->fWeaponPosFrac != 0.0f) {
         float scale = 1.0f - ps->fWeaponPosFrac;
         target[0] *= scale;

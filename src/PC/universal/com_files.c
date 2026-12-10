@@ -10,7 +10,7 @@
 #endif
 #include "imports.h"
 #include "PC/qcommon/com_fileaccess.h"
-#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x_policy.h"
 #include "../qcommon/cod2x.h"
 #if defined(COD2_X64) && COD2_X64
@@ -328,7 +328,7 @@ qboolean FS_CreatePath(char *OSPath)
     }
 
     for (ofs = OSPath + 1; *ofs; ofs++) {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         if (*ofs == '/') {
             *ofs = '\0';
             Sys_Mkdir(OSPath);
@@ -450,7 +450,7 @@ Bool FS_RegisterDvars(void)
 {
     const char *homePath;
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     /* CoD2x src/shared/iwd.cpp: each file-system start begins a new fs_processedList log. */
     Cod2x_IwdLogRotate();
 #endif
@@ -796,7 +796,7 @@ int FS_Seek(fileHandle_t f, long int offset, int origin)
         }
     }
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     byte scratch[4096];
 #if defined(COD2_X64)
     if (skip <= 0)
@@ -902,7 +902,7 @@ static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, c
     qboolean sawSlash;
 
     useGame = (game && game[0]) ? game : fs_gamedir;
-#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     useGame = Cod2x_ConfigGame(useGame, qpath);
 #endif
     lenBase = strlen(base);
@@ -1764,7 +1764,7 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
     iwdfile[strlen(iwdfile) - 1] = '\0';
 
     iwdfiles = Sys_ListFiles(iwdfile, "iwd", NULL, &numfiles, 0);
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && !(defined(COD2_CODX) && COD2_CODX)
+#if COD2_RECONCILED && !(defined(COD2_CODX) && COD2_CODX)
     /* Both engines can share game data; the stock engine must not load the
        CoD2x menu and assets supplied by the other engine. Keep excluded names
        at the end so Sys_FreeFileList still owns every allocation. */
@@ -1790,7 +1790,7 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
         numfiles = SV_Cod2xZpamFilterIwds(iwdfile, iwdfiles, numfiles);
 #endif
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         Cod2xIwdSelection selection = {COD2X_REVISION, 1, 0, 0, 0,
             fs_gameDirVar->current.string, Cod2x_IwdNames()};
@@ -2019,7 +2019,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
         return -1;
     }
 
-#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!strcmp(Cod2x_ConfigGame("", sanitizedName), "main"))
         fsOnly = 1;
 #endif
@@ -2030,7 +2030,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
                 continue;
             }
 
-#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             if (search->pack && strcmp(Cod2x_ConfigGame("", sanitizedName), "main")) {
 #else
             if (search->pack) {
@@ -2667,7 +2667,7 @@ void FS_Startup(const char *gameName)
         FS_AddGameDirectoryAllLanguages(path, gameName);
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     path = fs_basepath->current.string;
     if (*path && I_stricmp(fs_homepath->current.string, path)) {
         FS_AddGameDirectoryAllLanguages(fs_homepath->current.string, gameName);
@@ -2720,7 +2720,7 @@ void FS_Startup(const char *gameName)
     Com_ReadCDKey();
 #endif
     FS_AddCommands();
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     if (clc && clc->demoplaying) {
         FS_AddGameDirectoryAllLanguages(fs_basepath->current.string, "movie");
 #ifdef __EMSCRIPTEN__
@@ -2799,7 +2799,7 @@ qboolean FS_ConditionalRestart(int checksumFeed)
     if (sv_running->current.enabled)
         return 0;
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_IwdDirty(0)) {
         FS_Restart(checksumFeed);
         return 1;

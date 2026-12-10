@@ -292,7 +292,7 @@ void Sys_Print(const char *msg)
 #if !defined(__APPLE__) || !defined(COD2_X64) || defined(DEDICATED)
 char *Sys_GetClipboardData(void)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Every caller releases this result through Z_FreeInternal. */
     char *text = (char *)Z_MallocInternal(1);
     if (text)
@@ -519,7 +519,7 @@ static void cr_atexit_diag(void)
 #endif
 }
 
-#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if !COD2_SYSTEM_SDK
 /* A CRT secure-function failure (e.g. a buffer size wrong on x64) invokes the invalid-parameter
    handler, which by default __fastfails -- terminating abruptly with no SEH report. Trap it so it
    logs and CONTINUES (returns an error to the caller) instead of killing the process. */
@@ -664,10 +664,10 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 #endif
 #endif
     { extern int atexit(void (*)(void)); atexit(cr_atexit_diag); }
-#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if !COD2_SYSTEM_SDK
     _set_invalid_parameter_handler(cr_inv_param);
 #endif
-#if defined(COD2_X64) && defined(_DEBUG) && !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if defined(COD2_X64) && defined(_DEBUG) && !COD2_SYSTEM_SDK
     cr_heapdiag_init();
 #endif
 
@@ -907,7 +907,7 @@ sysEvent_t Sys_GetEvent(void)
     memset(&adr, 0, sizeof(adr));
 #endif
     if (NET_GetPacket(&adr, &netmsg)) {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         len = netmsg.cursize - netmsg.readcount + (int)sizeof(netadr_t);
         byte *buf = (byte *)Z_MallocInternal(len);
         memcpy(buf, &adr, sizeof(netadr_t));

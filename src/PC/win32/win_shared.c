@@ -4,7 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 DWORD timeGetTime(void);
 #else
 __declspec(dllimport) DWORD __stdcall timeGetTime(void);
@@ -65,12 +65,12 @@ void Sys_WaitUntilMilliseconds(unsigned int target)
 }
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 #include <math.h>
 #endif
 void Sys_SnapVector(float *v)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Windows 0x467f80 (fistp) and Linux (rint) round to nearest; Mac 0xaed28 truncates.
      * Follow Windows so movement and prediction match what most players run. */
     v[0] = (float)rint(v[0]);

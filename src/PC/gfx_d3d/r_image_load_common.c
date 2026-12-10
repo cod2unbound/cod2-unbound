@@ -277,7 +277,7 @@ void Image_UploadData(GfxImage *image, D3DFORMAT format, int face, int mipLevel,
     }
 
     if (image->mapType == 4) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         srcWidth = Image_Max1(image->width >> mipLevel);
         srcHeight = Image_Max1(image->height >> mipLevel);
         srcDepth = Image_Max1(image->depth >> mipLevel);

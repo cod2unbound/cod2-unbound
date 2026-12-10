@@ -592,7 +592,7 @@ snd_alias_t *Com_PickSoundAliasFromList(snd_alias_list_t *aliasList)
     return Com_PickSoundAliasFromList_core(aliasList);
 }
 
-#if COD2_APPLE_SDK || defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_APPLE_SDK || COD2_RECONCILED
 snd_alias_list_t *Com_FindSoundAlias(const char *name)
 #else
 __forceinline snd_alias_list_t *Com_FindSoundAlias(const char *name)

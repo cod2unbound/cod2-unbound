@@ -15,7 +15,7 @@ extern qboolean SV_EntityContact(const vec_t *mins, const vec_t *maxs, const gen
 extern qboolean G_IsTurretUsable(gentity_t *turret, gentity_t *player);
 extern qboolean BG_CanItemBeGrabbed(const entityState_t *ent, const playerState_t *ps, qboolean bTouched);
 extern int G_TraceCapsuleComplete(const vec_t *start, const vec_t *mins, const vec_t *maxs, const vec_t *end, int passEntityNum, int contentMask);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern int G_DObjGetWorldTagPos(gentity_t *, unsigned int, vec_t *);
 #else
 extern void G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tagName, vec_t *pos);
@@ -262,7 +262,7 @@ static int BM_REGPARM(0) Player_GetUseList(gentity_t *ent, useList_t *useList)
             continue;
 
         if ((((gentity_t *)(hitEnt))->s.eType) != 3) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             /* Mac reference tests byte +2 of r.contents, not r.svFlags. */
             if (!(hitEnt->r.contents & 0x200000))
 #else
@@ -331,7 +331,7 @@ static int BM_REGPARM(0) Player_GetUseList(gentity_t *ent, useList_t *useList)
 
 sort_and_validate:
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     qsort(useList, useCount, sizeof(useList_t), compare_use);
 #else
     qsort(useList, useCount - ignoredFullItems, sizeof(useList_t), compare_use);
@@ -477,7 +477,7 @@ void Player_UpdateCursorHints(gentity_t *ent)
                 hintType = 0;
                 hintString = -1;
             } else {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 /* Linux 1.3 player_use_mp.cpp: usable by its own team or with no
                    team, then the single-user filter. The hint comes from
                    s.hintType (dmgFlags) and s.hintString (scale), the fields

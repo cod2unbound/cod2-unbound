@@ -105,7 +105,7 @@ extern const dvar_t *r_drawPrimCap;
 extern const dvar_t *r_drawPrimFloor;
 extern const dvar_t *r_drawWater;
 extern const dvar_t *r_depthPrepassModels;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 const dvar_t *r_zFeather;
 #endif
 extern const dvar_t *r_lockPvs;
@@ -455,7 +455,7 @@ void R_RegisterDvars(void)
     r_drawWater = ri.Dvar_RegisterBool("r_drawWater", 1, 0x2080);
 
     r_depthPrepassModels = ri.Dvar_RegisterBool("r_depthPrepassModels", 0, R_PRESET_ARCHIVE_FLAGS);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     r_zFeather = ri.Dvar_RegisterBool("r_zFeather", 1, R_PRESET_ARCHIVE_FLAGS);
 #endif
 #if COD2_MAC_D3D9

@@ -568,7 +568,7 @@ void Con_AutoCompleteFromList(const char **strings, int stringCount, const char 
     }
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* The console is laid out in pixels (16 to a row), which is unreadable on a
  * 4K or 6K picture. Above 1080 lines it is laid out as if the picture were 1080
  * lines high and drawn enlarged, so it covers the same share of the screen. */
@@ -1282,7 +1282,7 @@ void Con_DrawNotify(int xPos, int yPos, float alpha, msgwnd_mode_t mode)
 {
     Con_DrawMessageWindow(&con.messageBuffer->gamemsg, xPos, yPos, 12, 1, 3, alpha, 1.0f, mode);
 }
-#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 void Con_DrawNotifyScaled(int xPos, int yPos, int charHeight, float alpha, float scale, msgwnd_mode_t mode)
 {
     Con_DrawMessageWindow(&con.messageBuffer->gamemsg, xPos, yPos, charHeight, 1, 3, alpha, scale, mode);
@@ -1413,7 +1413,7 @@ static void Con_CheckResize(void)
     CalcScreenX(&con.screenMax[0], 3);
     CalcScreenY(&con.screenMax[1], 3);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     {
         float pixelScale = Con_PixelScale();
 
@@ -2359,13 +2359,13 @@ void Con_DrawConsole(void)
     Con_CheckResize();
     if (!((*(clientActive_t **)imp_cl)->keyCatchers & 1))
         return;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     R_SetCmd2DScale(Con_PixelScale());
 #endif
     if (con.outputVisible)
         Con_DrawOuputWindow();
     Con_DrawInput();
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     R_SetCmd2DScale(1.0f);
 #endif
 }
@@ -2465,7 +2465,7 @@ static const char *CL_SkipConsoleColorCode(const char *text)
 
 static void CL_WriteDeathMessageText(const char *text, int color)
 {
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     int ch, currentColor = color < 0 ? 7 : color;
 #if defined(COD2_X64)
     char clean[256];
@@ -2528,8 +2528,8 @@ static void CL_WriteDeathMessageIcon(const char *iconShader, float iconWidth, fl
 }
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* CoD2x text.cpp killfeed icons. A mod's obituary() can send the weapon and up to
    four more icons (shader config strings); CG_Obituary hands them over just before
    the line is printed. */
@@ -2599,7 +2599,7 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
     if (!con.initialized)
         Con_OneTimeInit();
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     duration = (int)__builtin_rintf(con_gamemessagetime->current.value * 1000.0f);
 #else
     duration = (int)floorf(con_gamemessagetime->current.value * 1000.0f + 0.5f);
@@ -2618,7 +2618,7 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
         CL_WriteDeathMessageText(" ", defaultColor);
     }
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         /* CoD2x text.cpp: lines keep at most 78 cells; with a mod's icons the weapon icon,
            then the extra ones while there is room for the victim behind them. The victim

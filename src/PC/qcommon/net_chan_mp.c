@@ -441,7 +441,7 @@ qboolean NET_StringToAdr(const char *s, netadr_t *a)
     }
 
     if (port != NULL) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         unsigned short portNum = (unsigned short)atoi(port);
 #else
         int portNum = atoi(port);

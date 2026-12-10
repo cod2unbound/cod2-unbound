@@ -23,7 +23,7 @@ extern DxGlobals dx;
 
 extern struct DxState dxState;
 extern r_backEndGlobals_t backEnd;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Mac 1.3 .data (file 0x329d5c/0x329d6c): alpha then color stage states, as
    {op, arg1, arg2, arg0}. Left zero-initialized, every DX7 stage change set
    texture stage state 0. */
@@ -74,7 +74,7 @@ typedef struct {
 extern void MatrixInverse44(const float *mat, float *dst);
 extern void MatrixIdentity44(float (*out)[4]);
 extern void MatrixSet44(float (*out)[4], const vec_t *origin, vec3_t *axis, vec_t scale);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern int MacOpenGLUtils_GetSubPixelOffset(float *, float *);
 #else
 extern void MacOpenGLUtils_GetSubPixelOffset(float *xOffset, float *yOffset);
@@ -1268,7 +1268,7 @@ void RB_UpdateViewportConstants(void)
 #endif
     viewportCenterX = viewport.x * invRenderTargetWidth + halfViewportWidth;
     viewportCenterY = viewport.y * invRenderTargetHeight + halfViewportHeight;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     viewportCenterY = 1.0f - viewportCenterY;
 #endif
 
@@ -1288,7 +1288,7 @@ void RB_UpdateViewportConstants(void)
     viewportCenterY += invRenderTargetHeight * yOffset;
 #endif
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     /* Screen textures use the target's exact extent without POT padding. */
     potWidth = dxState.renderTargetWidth;
     potHeight = dxState.renderTargetHeight;
@@ -1867,7 +1867,7 @@ void RB_SetWorldMatrixForEntity(const GfxEntity *re)
     RB_FinalizeWorldMatrixChange(activeMatrices, re->scale);
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Windows 1.3 table at 0x1019087c: depth uses the scene viewport;
  * all three ping-pong targets use their full extent. */
 const GfxViewportBehavior s_viewportBehaviorForRenderTarget[13] = {

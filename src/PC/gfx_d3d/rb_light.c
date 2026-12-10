@@ -9,7 +9,7 @@ extern GfxBackEndData *backEndData;
 
 extern float floorf(float x);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Mac 1.3 table at 0x32b2c0. */
 static const vec3_t gridBasisDirs[8] = {
     { 0.0f, 0.0f, -1.0f },
@@ -232,7 +232,7 @@ int RB_DeriveEntityLights(vec4_t *colorForDir, float sunVisibility, const Materi
     if (!technique)
         goto fallback;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (!technique->passArray.dx7[0].ambientLighting)
 #else
     if (*((unsigned char *)technique + 0xe) == 0)
@@ -296,7 +296,7 @@ fallback:
 
     for (;;) {
         lightCount++;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (lightCount >= maxLights)
 #else
         if (lightCount > maxLights)
@@ -588,7 +588,7 @@ static int GridPointLookup(const GfxLightGrid *lightGrid, unsigned int keyHigh, 
         int cmp;
         GfxLightGridPoint *p = &points[mid];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         cmp = (int)((unsigned int)p->xyzHighBits - keyHigh);
 #else
         cmp = (int)p->xyzHighBits - (int)keyHigh;
@@ -612,7 +612,7 @@ static int GridPointLookup(const GfxLightGrid *lightGrid, unsigned int keyHigh, 
 
 static inline __attribute__((always_inline)) void PackGridKey(int gridX, int gridY, int gridZ, unsigned int *keyHigh, unsigned char *keyLow)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     *keyHigh = (((unsigned int)gridX & ~3u) << 19) |
                (((unsigned int)gridY & ~3u) << 8) | (unsigned int)(gridZ >> 2);
 #else
@@ -896,7 +896,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
                 GfxLightGridPoint *p = &points[mid];
                 int cmp;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 cmp = (int)((unsigned int)p->xyzHighBits - keyHigh);
 #else
                 cmp = (int)p->xyzHighBits - (int)keyHigh;
@@ -914,7 +914,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
                     top = mid - 1;
                 }
             }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             /* Mac 0xec095 chooses the predecessor after an unsuccessful
                search. Keep the native first-point fallback when no predecessor
                exists instead of reading before the allocated point array. */

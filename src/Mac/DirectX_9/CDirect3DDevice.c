@@ -30,7 +30,7 @@ typedef void (*fnptr_t)(void);
 extern fnptr_t vtbl_CDirect3DDevice[];
 extern void *vtbl_CDirect3DTexture[];
 extern void *vtbl_CDirect3DCubeTexture[];
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 extern void *vtbl_CDirect3DVolumeTexture[];
 #endif
 #if defined(__EMSCRIPTEN__) && !defined(GL_TEXTURE_3D)
@@ -938,7 +938,7 @@ static const D3DVERTEXELEMENT9 *CDirect3DDevice_FindVertexElement(
     CDirect3DVertexDeclarationImpl *declaration;
     UINT32 i;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (g_currentFVF) {
         static D3DVERTEXELEMENT9 element;
         UINT offset = 0;
@@ -1039,7 +1039,7 @@ static void Web_LightDx7Color(byte color[4], const float normal[3])
 }
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT stride,
                                                      int colorOffset, UINT vertexCount, int byteOrder,
                                                      const unsigned short *indices, UINT indexCount)
@@ -1054,7 +1054,7 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
     if (colorOffset < 0 || vertexCount == 0)
         return NULL;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Callers already accept the original interleaved RGBA array on NULL. */
     if (byteOrder == COLOR_BYTES_RGBA
 #ifdef __EMSCRIPTEN__
@@ -1084,7 +1084,7 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
         g_colorArrayScratchCapacity = bytesNeeded;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     for (i = firstVertex; i < vertexCount; ++i) {
 #else
     for (i = 0; i < vertexCount; ++i) {
@@ -1201,7 +1201,7 @@ static int CDirect3DDevice_IsRealTexture(IDirect3DBaseTexture9 *texture)
     if (!texture || (uintptr_t)texture < 0x10000u)
         return 0;
     vt = *(void ***)texture;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     if (vt == vtbl_CDirect3DVolumeTexture) return 1;
 #endif
     return vt == (void **)vtbl_CDirect3DTexture || vt == (void **)vtbl_CDirect3DCubeTexture;
@@ -1239,7 +1239,7 @@ static GLenum CDirect3DDevice_GetTextureTarget(IDirect3DBaseTexture9 *texture)
 {
     if (!CDirect3DDevice_IsRealTexture(texture))
         return 0x0DE1;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     if (*(void ***)texture == vtbl_CDirect3DVolumeTexture)
         return GL_TEXTURE_3D;
 #endif
@@ -3190,7 +3190,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     {
 
         {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             extern GLuint CDirect3DVertexShader_GetProgramId(const CDirect3DVertexShader *shader);
             GLuint vsId = (!is2D && g_activeVertexShader)
                               ? CDirect3DVertexShader_GetProgramId((const CDirect3DVertexShader *)g_activeVertexShader)
@@ -3602,7 +3602,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         if (usesLightmap) {
             const byte *colors = CDirect3DDevice_ConvertColorArray(
                 vertBase, stride, colorOffset, MinVertexIndex + NumVertices,
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 colorByteOrder, (const unsigned short *)(ibData + startIndex * 2), primCount * 3);
 #else
                 colorByteOrder);
@@ -3625,7 +3625,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         } else if (colorOffset >= 0) {
             const byte *colors = CDirect3DDevice_ConvertColorArray(
                 vertBase, stride, colorOffset, MinVertexIndex + NumVertices,
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 colorByteOrder, (const unsigned short *)(ibData + startIndex * 2), primCount * 3);
 #else
                 colorByteOrder);

@@ -527,7 +527,7 @@ static inline __attribute__((always_inline)) void Item_InitDvarEditField(itemDef
 {
     editFieldDef_t *editDef;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (!item->typeData.data || !Item_IsEditFieldDef(item)) {
 #else
     if (!item->dvar || !item->typeData.data || !Item_IsEditFieldDef(item)) {
@@ -1188,7 +1188,7 @@ qboolean ItemParse_dvar(const char (*item)[4], int handle)
     pc_token_t token;
 
     itemDef = (itemDef_t *)item;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     Item_ValidateTypeData(itemDef, handle);
 #endif
     if (!PC_ReadTokenHandle(handle, &token)) {
@@ -1585,7 +1585,7 @@ qboolean ItemParse_type(const char (*item)[4], int handle)
         return 0;
 
     Item_ValidateTypeData(itemDef, handle);
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     Item_InitDvarEditField(itemDef);
 #endif
     return 1;

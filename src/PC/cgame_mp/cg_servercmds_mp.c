@@ -9,7 +9,7 @@
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
 #endif
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x_features.h"
 #endif
 
@@ -940,7 +940,7 @@ static void CG_ServerCommandChat(const char *context, qboolean addToTeamChat)
     char message[150];
     const char *localized;
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         /* CoD2x text.cpp: "&&1" in a player's text is not the placeholder for the name. */
         char escaped[1024];

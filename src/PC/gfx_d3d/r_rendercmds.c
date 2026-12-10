@@ -680,7 +680,7 @@ static void R_BeginFrame_impl(void)
     }
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Scale applied to 2D pictures and text as they are queued. The console sets it
  * while it draws, so that it stays readable above 1080 lines; 1 everywhere else. */
 static float s_cmd2DScale = 1.0f;
@@ -693,7 +693,7 @@ void R_SetCmd2DScale(float scale)
 
 void R_BeginFrame(void)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     s_cmd2DScale = 1.0f;
 #endif
     R_BeginFrame_impl();
@@ -900,7 +900,7 @@ void R_AddCmdDrawStretchPic(float x, float y, float w, float h, float s0, float 
         return;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     x *= s_cmd2DScale;
     y *= s_cmd2DScale;
     w *= s_cmd2DScale;
@@ -1000,7 +1000,7 @@ void R_AddCmdDrawTextWithCursor(const char *text, int maxChars, FontHandle font,
         return;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     x *= s_cmd2DScale;
     y *= s_cmd2DScale;
     xScale *= s_cmd2DScale;

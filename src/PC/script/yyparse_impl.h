@@ -70,7 +70,7 @@ static int yyparse_rescan_matched(char *yytext_p, int count)
     char *yy_end = yytext_p + count;
 
     while (yy_cp < yy_end) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         unsigned char yy_c = *yy_cp ? YY_EC_VAL((unsigned char)*yy_cp) : 1;
 #else
         unsigned char yy_c = YY_EC_VAL((unsigned char)*yy_cp);
@@ -100,7 +100,7 @@ static int yyparse_get_next_buffer(int offset)
     struct yy_buffer_state *b = (struct yy_buffer_state *)yy_current_buffer;
     int num_to_read;
     int n_kept;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     int action = 1;
 #endif
 
@@ -116,7 +116,7 @@ static int yyparse_get_next_buffer(int offset)
         exit(2);
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (!b->yy_fill_buffer)
         return yy_c_buf_p - yytext == 1 ? 0 : 2;
 
@@ -131,7 +131,7 @@ static int yyparse_get_next_buffer(int offset)
             dest[i] = src2[i];
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (b->yy_buffer_status == 2)
         goto yy_buffer_eof_pending;
     num_to_read = b->yy_buf_size - n_kept - 1;
@@ -156,7 +156,7 @@ static int yyparse_get_next_buffer(int offset)
             exit(2);
         }
         yy_c_buf_p = b->yy_ch_buf + buf_offset;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         num_to_read = b->yy_buf_size - n_kept - 1;
 #else
         num_to_read = b->yy_buf_size - n_kept;
@@ -166,7 +166,7 @@ static int yyparse_get_next_buffer(int offset)
     if (num_to_read > 0x2000)
         num_to_read = 0x2000;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 yy_buffer_eof_pending:
 #endif
     if (b->yy_buffer_status == 2) {
@@ -179,7 +179,7 @@ yy_buffer_eof_pending:
 
     if (yy_n_chars == 0) {
         if (n_kept == 0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             FILE *input = yyin;
 
             b->yy_n_chars = 0;
@@ -201,7 +201,7 @@ yy_buffer_eof_pending:
             return 0;
         }
         b->yy_buffer_status = 2;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         action = 2;
 #endif
     }
@@ -210,7 +210,7 @@ yy_buffer_eof_pending:
     b->yy_ch_buf[yy_n_chars] = '\0';
     b->yy_ch_buf[yy_n_chars + 1] = '\0';
     yytext = b->yy_ch_buf;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     return action;
 #else
     return 1;
@@ -303,7 +303,7 @@ yy_find_action:
         *yy_cp = yy_hold_char;
         yy_cp = yy_last_accepting_cpos;
         yy_current_state = yy_last_accepting_state;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         goto yy_find_action;
 #endif
         yy_act = YY_ACCEPT_VAL(yy_current_state);
@@ -544,7 +544,7 @@ yy_find_action:
         yylval.pos = p;
         g_sourcePos = p;
         g_out_pos = p + yyleng;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         static const int tmap[] = { 0x146, 0x147, 0x148, 0x149, 0x14a, 0x14b, 0x14c, 0x14d, 0x14e };
 #else
         static const int tmap[] = { 0x148, 0x147, 0x146, 0x149, 0x14a, 0x14b, 0x14c, 0x14d, 0x14e };
@@ -564,7 +564,7 @@ yy_find_action:
         yylval.pos = p;
         g_sourcePos = p;
         g_out_pos = p + yyleng;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         static const int tmap[] = { 0x14f, 0x150, 0x151, 0x152, 0x153, 0x154, 0x155, 0x156 };
 #else
         static const int tmap[] = { 0x150, 0x14f, 0x151, 0x152, 0x153, 0x154, 0x155, 0x156 };
@@ -615,7 +615,7 @@ yy_find_action:
         goto restart_scan;
     }
     case 94:
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     case 95:
     case 96:
     case 97:
@@ -628,7 +628,7 @@ yy_find_action:
 
         offset = (int)(yy_c_buf_p - yytext) - 1;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* A NUL inside the input is a scanner character, not an end marker. */
         if (yy_c_buf_p <= yy_current_buffer->yy_ch_buf + yy_n_chars) {
             unsigned char yy_c = 1;
@@ -661,7 +661,7 @@ yy_find_action:
         if (eob_act == 0) {
 
             yy_c_buf_p = yytext;
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
             {
                 unsigned int p = g_out_pos;
                 yylval.pos = p;
@@ -684,7 +684,7 @@ yy_find_action:
 
         goto yy_match;
     }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case 95:
     case 96:
     case 97:

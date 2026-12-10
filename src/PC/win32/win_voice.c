@@ -118,7 +118,7 @@ Bool Voice_Init(void)
     int i;
     int level;
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x turns voice chat off: its client returns at once from the Windows
        function that opens and levels the microphone (0x4b8dd0), so voice is never
        set up, and it drops incoming voice (CL_ConnectionlessPacket). */

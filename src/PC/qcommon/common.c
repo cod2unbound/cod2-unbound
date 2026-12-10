@@ -140,7 +140,7 @@ extern Bool Com_HasPlayerProfile(void);
 #else
 extern qboolean Com_HasPlayerProfile(void);
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern int Com_BuildPlayerProfilePath(char *, int, const char *, ...);
 #else
 extern void Com_BuildPlayerProfilePath(char *buf, int bufsize, const char *suffix);
@@ -181,7 +181,7 @@ static int Com_GetConfigureDvarNames(const char **text, char *dvarNames);
 static void Com_GetConfigureDvarValues(int dvarCount, const char **text, char *dvarValues);
 static void Com_SetConfigureDvars(int dvarCount, const char *dvarNames, const char *dvarValues);
 static void Com_WriteConfigToFile(const char *filename);
-#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static void Com_WriteConfigOnChange(const char *filename)
 {
     extern const dvar_t *Dvar_FindVar(const char *);
@@ -779,7 +779,7 @@ static int Com_GetConfigureDvarNames(const char **text, char *dvarNames)
     }
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void Com_GetConfigureDvarValues(int dvarCount, const char **text, char *dvarValues)
 {
     extern const char *Com_ParseOnLine(const char **text);
@@ -879,7 +879,7 @@ static void Com_SetConfigureDvars(int dvarCount, const char *dvarNames, const ch
     for (dvarIndex = 0; dvarIndex < dvarCount; dvarIndex++) {
         const char *name = dvarNames + dvarIndex * 0x20;
         const char *value = dvarValues + dvarIndex * 0x20;
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
         if (strncmp(name, "r_aaSamples", 12) == 0)
             Dvar_SetFromStringByNameFromSource(name, "1", 1);
         else
@@ -1099,7 +1099,7 @@ char Com_GetDecimalDelimiter(void)
     return '.';
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 void Com_SetRecommended(qboolean restart)
 {
     extern void Sys_GetInfo(void *info);
@@ -1503,7 +1503,7 @@ void Com_CheckSetRecommended(void)
 
     int needSet;
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x never applies recommended settings (it removes both calls,
        src/mss32/hook.cpp:344-346). The machine values are still recorded:
        nothing else sets them, and with the memory size left at 0 the
@@ -1538,7 +1538,7 @@ void Com_CheckSetRecommended(void)
             if (filesize > 0) {
                 int i;
                 for (i = 0; i < filesize; i++) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     checksum = (int)((unsigned int)(int)((signed char *)csv)[i] +
                                      (unsigned int)checksum * 31337u);
 #else
@@ -2098,7 +2098,7 @@ int Com_EventLoop(void)
         case 5:
         {
             netadr_t *from = (netadr_t *)evPtr;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
             int dataLen = evPtrLength - (int)sizeof(netadr_t);
 #else
             int dataLen = evPtrLength - 12;
@@ -2114,7 +2114,7 @@ int Com_EventLoop(void)
             }
             memcpy(&evFrom, from, sizeof(netadr_t));
             buf.cursize = dataLen;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
             memcpy(buf.data, (char *)evPtr + sizeof(netadr_t), dataLen);
 #else
             memcpy(buf.data, (char *)evPtr + 12, dataLen);
@@ -2259,7 +2259,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
         if (Com_HasPlayerProfile()) {
             char path[64];
             Com_BuildPlayerProfilePath(path, 64, "config_mp.cfg");
-#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             Com_WriteConfigOnChange(path);
 #else
             Com_WriteConfigToFile(path);
@@ -2782,7 +2782,7 @@ static void Com_Freeze_f(void)
     }
 }
 
-#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static const char *com_cod2xCommandLine;
 static char com_cod2xCommandLineCopy[1024];
 
@@ -2914,7 +2914,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
     com_pushedEventsHead = 0;
     com_pushedEventsTail = 0;
 
-#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     (void)p;
     Com_Cod2xParseCommandLine(commandLine);
 #else
@@ -2966,7 +2966,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #else
     com_maxfps = Dvar_RegisterInt("com_maxfps", 85, 0, 1000, 0x1001);
 #endif
-#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Dvar_RegisterBool("com_writeConfig", 1, 0x1);
 #endif
     com_developer = Dvar_RegisterInt("developer", 0, 0, 2, 0x1000);
@@ -3039,12 +3039,12 @@ void Com_Init_Try_Block_Function(char *commandLine)
     Cmd_AddCommand("quit", Com_Quit_f);
     Cmd_AddCommand("writeconfig", Com_WriteConfig_f);
     Cmd_AddCommand("writedefaults", Com_WriteDefaults_f);
-#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cmd_AddCommand("cmdLine", Com_Cod2xCommandLine_f);
 #endif
 
     {
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         /* CoD2x's version text, without its author's name in the build field. */
         char *s = va("%s %s build %s %s", "CoD2 MP", COD2X_RELEASE, __DATE__ " " __TIME__, COD2X_PLATFORM);
 #elif defined(__EMSCRIPTEN__)
@@ -3060,7 +3060,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
         version = Dvar_RegisterString("version", "", 0x1040);
         Dvar_SetString(version, s);
     }
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     shortversion = Dvar_RegisterString("shortversion", COD2X_RELEASE, 0x1044);
 #else
     shortversion = Dvar_RegisterString("shortversion", COD2_VERSION_SHORT, 0x1044);

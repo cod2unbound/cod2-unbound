@@ -16,7 +16,7 @@ static centity_t *cg_triggerEntities[256];
 extern int CM_PointContents(const vec_t *point, unsigned int model);
 extern int CM_TransformedPointContents(const vec_t *point, unsigned int model, const vec_t *origin, const vec_t *angles);
 extern int CM_ContentsOfModel(unsigned int model);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern int CM_BoxTrace(trace_t *, const vec_t *, const vec_t *, const vec_t *, const vec_t *, clipHandle_t, int);
 #else
 extern void CM_BoxTrace(trace_t *results, const vec_t *start, const vec_t *end, const vec_t *mins, const vec_t *maxs, unsigned int model, int brushmask);
@@ -26,7 +26,7 @@ extern int CM_TransformedBoxTraceExternal(trace_t *results, const vec_t *start, 
 extern float CM_RadiusOfModel(unsigned int model);
 extern int CL_GetCurrentCmdNumber(void);
 extern qboolean CL_GetUserCmd(int cmdNumber, usercmd_t *ucmd);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void PM_UpdateViewAngles(playerState_t *, float, usercmd_t *, int);
 #else
 extern void PM_UpdateViewAngles(playerState_t *ps, const usercmd_t *cmd, int, int);
@@ -139,7 +139,7 @@ static void CG_InterpolatePlayerState(qboolean grabAngles)
         int cmdNum = CL_GetCurrentCmdNumber();
         CL_GetUserCmd(cmdNum, &cmd);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         PM_UpdateViewAngles(out, 0.0f, &cmd, 0);
 #else
         PM_UpdateViewAngles(out, &cmd, 0, 0);
@@ -193,7 +193,7 @@ void CG_PredictPlayerState(void)
     snapshot_t *nextSnap;
     int cmdNum, oldest;
     usercmd_t curCmd;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     qboolean moved = 0;
 #else
     qboolean moved;
@@ -294,7 +294,7 @@ void CG_PredictPlayerState(void)
             CG_AdjustPositionForMover(
                 ps->origin,
                 ps->groundEntityNum,
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 cg->physicsTime,
                 cg->oldTime,
 #else
@@ -345,7 +345,7 @@ void CG_PredictPlayerState(void)
                     int cg_time_val = cg->time;
                     int errorTime = cg->predictedErrorTime;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     t = (errorDecayVal - (float)(cg_time_val - errorTime)) / errorDecayVal;
 #else
                     t = 1.0f - (float)(cg_time_val - errorTime) / errorDecayVal;
@@ -484,7 +484,7 @@ cleanup:
                     cg->adsViewErrorDone = 1;
 
                     size = flrand(weapDef->adsViewErrorMin, weapDef->adsViewErrorMax);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     angle = (float)((double)(randomf() * 2.0f) * 3.14159265358979323846);
 #else
                     angle = randomf() * 2.0f * 3.14159265358979323846f;
@@ -497,7 +497,7 @@ cleanup:
                     *kickPitch = AngleNormalize360(*kickPitch + cosAngle * size);
                 }
             }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         } else {
             cg->adsViewErrorDone = 0;
 #endif
@@ -623,7 +623,7 @@ void CG_ClipMoveToEntities(const vec_t *start, const vec_t *mins, const vec_t *m
             if (cent->lerpOrigin[2] + bmaxs[2] <= bounds[0][2])
                 continue;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             cmodel = CM_TempBoxModel(bmins, bmaxs, contentFlags);
 #else
             cmodel = CM_TempBoxModel(bmins, bmaxs, capsule);

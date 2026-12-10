@@ -152,7 +152,7 @@ YY_BUFFER_STATE yy_create_buffer(FILE *file, int size)
 
 void ScriptParse(sval_t *parseData, int user)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* The global scanner retains this descriptor across returns and longjmp. */
     static struct yy_buffer_state buffer_state;
 #else

@@ -177,7 +177,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
     const vec_t *curMaxs;
 
     node = (cLeafBrushNode_t *)TempMalloc(sizeof(cLeafBrushNode_t));
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     memset(node, 0, sizeof(*node));
 #endif
     node->axis = 0;
@@ -221,7 +221,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                         splitMin = bmin;
                 } else {
                     float bmax = ((float *)&brush_j->maxs)[axisLoop];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     if (bmax <= pivot) {
 #else
                     if (bmax >= pivot) {
@@ -269,7 +269,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                         splitMin = bmin;
                 } else {
                     float bmax = ((float *)&brush_j->maxs)[axisLoop];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     if (bmax <= pivot) {
 #else
                     if (bmax >= pivot) {
@@ -305,7 +305,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
         curMaxs++;
     }
 
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     bestAxis = -1;
 #endif
 
@@ -349,7 +349,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
             float bmin = ((float *)&b->mins)[bestAxis];
             float bmax = ((float *)&b->maxs)[bestAxis];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (!(bmin >= bestDist) && !(bestDist >= bmax)) {
 #else
             if (bmin < bestDist && bestDist < bmax) {
@@ -387,7 +387,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                         cbrush_t *b = brushesBase + brushIdx;
                         float bmin = ((float *)&b->mins)[bestAxis];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                         if (bmin < bestDist) {
 #else
                         if (bmin >= bestDist) {
@@ -395,7 +395,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                             continue;
                         }
                         {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                             float diff = bmin - bestDist;
 #else
                             float diff = bestDist - bmin;
@@ -412,7 +412,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                     }
                 } else {
 
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
                     tolerance = 3.4028234663852886e+38f;
 #endif
                     for (m = 0; m < numLeafBrushes; m++) {
@@ -422,7 +422,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                         float bmax_val;
 
                         bmax_val = ((float *)&b->maxs)[bestAxis];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                         if (bmax_val > bestDist) {
 #else
                         if (bmax_val <= bestDist) {
@@ -430,13 +430,13 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                             continue;
                         }
                         {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                             float diff = bestDist - bmax_val;
 #else
                             float diff = bval - bestDist;
 #endif
                             float test = diff - tolerance;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                             if (!(test < 0.0f)) {
 #else
                             if (test >= 0.0f) {
@@ -1221,7 +1221,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         box_brush->contents = -1;
 
         cmLocal->box_model.leaf.leafBrushNode = -1;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* The temporary model must enter broadphase for every content mask.
          * Mac reference initializes the aggregate brush mask to -1. */
         cmLocal->box_model.leaf.brushContents = -1;

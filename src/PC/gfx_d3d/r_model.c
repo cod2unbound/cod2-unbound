@@ -1132,7 +1132,7 @@ static int R_PreSkinStaticSurface(GfxSceneEntity *sceneEnt, GfxEntity *ent, int 
         void *xsurfMat = (void *)xsurf;
         if (XSurfaceGetBoneOffset((const XSurface *)xsurfMat) != -1) { /* was (int)(intptr_t) -> truncated */
             int isDx7 = (r_rendererInUse->current.integer == 2);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (isDx7) {
 #else
             if (!isDx7) {

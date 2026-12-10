@@ -95,7 +95,7 @@ extern void AddLeanToPosition(vec_t *position, const float fViewYaw, const float
 extern unsigned int CG_ShakeCamera(void);
 extern void CG_PerturbCamera(void);
 extern void AnglesToAxis(const vec_t *angles, vec3_t *axis);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern scr_const_t scr_const;
 extern weaponInfo_t cg_weaponsArray[];
 extern int DObjGetBoneIndex(const DObj *obj, unsigned int boneName);
@@ -573,7 +573,7 @@ static void CG_CalcViewValues(void)
         }
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (ps->eFlags & 0x300) {
         centity_t *cent = &cg_entities[ps->viewlocked_entNum];
         struct DObj_s *obj = Com_GetClientDObj(cent->nextState.number, cent->localClientNum);
@@ -603,14 +603,14 @@ static void CG_CalcViewValues(void)
     {
         viewState_t viewState;
         float viewAnglesResult[3];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         float bobMax = bg_bobMax->current.value;
 #else
         float bobMax = (float)bg_bobMax->current.integer;
 #endif
 
         viewState.ps = ps;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         viewState.damageTime = cg->damageTime ? cg->damageTime - ps->deltaTime : 0;
         viewState.time = cg->time - ps->deltaTime;
 #else
@@ -645,7 +645,7 @@ static void CG_CalcViewValues(void)
         {
             float hbob = BG_GetHorizontalBobFactor(ps, bobCycle, speed, bobMax);
             float forward[3], right[3], up[3];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             AngleVectors(cg->refdefViewAngles, NULL, right, NULL);
             cg->refdef.vieworg[0] += hbob * right[0];
             cg->refdef.vieworg[1] += hbob * right[1];
@@ -734,7 +734,7 @@ post_lean:
         }
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     {
         int weaponIndex = BG_GetViewmodelWeaponIndex(ps);
         if (weaponIndex > 0) {
@@ -889,7 +889,7 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
         cg->renderingThirdPerson = 0;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Prediction traces use the interpolated transforms of solid entities. */
     for (int i = 0; i < cg->nextSnap->numEntities; ++i) {
         int number = cg->nextSnap->entities[i].number;
@@ -904,7 +904,7 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     }
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if ((cg->nextSnap->ps.pm_flags & 0x800000) != 0) {
         int weapon = BG_GetViewmodelWeaponIndex(&cg->predictedPlayerState);
         WeaponDef *def = BG_GetWeaponDef(weapon);
@@ -946,7 +946,7 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     cg->kickAngles[0] = 0;
     cg->kickAngles[1] = 0;
     cg->kickAngles[2] = 0;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     }
 #endif
 

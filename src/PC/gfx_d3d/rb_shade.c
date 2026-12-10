@@ -12,7 +12,7 @@ extern const dvar_t *r_objectiveColorDx7Min;
 extern const dvar_t *r_objectiveColorDx7Max;
 extern const dvar_t *r_outdoorAwayBias;
 extern const dvar_t *r_outdoorDownBias;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern const dvar_t *sc_enable;
 extern const dvar_t *r_lightMap;
 extern const dvar_t *r_colorMap;
@@ -39,7 +39,7 @@ extern void RB_SetSampler(int samplerIndex, int samplerState, GfxImage *image);
 extern void RB_SetSamplerConstantDx7(unsigned int color);
 extern void RB_SetViewMatrixForWDx7(float w);
 extern void RB_UpdateFogColor(FogColorSrcEnum fogColorSrc);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void RB_ChangeGenTexCoords(int samplerIndex, int genTexCoords);
 extern void RB_UploadWaterTexture(GfxImage *image, water_t *water);
 #endif
@@ -664,7 +664,7 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
     }
 
     case 21:
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         *image = ((DxGlobals *)dx)->renderTargets[R_RENDERTARGET_FLOAT_Z].image;
 #if COD2_MAC_D3D9
         {
@@ -1121,7 +1121,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
     case 0xCC:
         codeMatrix = ((char *)am + offsetof(GfxCodeMatrices, viewProjection));
         if (!((char *)codeMatrix)[offsetof(GfxCodeMatrix, valid) + 0]) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             MatrixMultiply44((vec4_t *)((char *)am + offsetof(GfxCodeMatrices, view)),
                              (vec4_t *)((char *)am + offsetof(GfxCodeMatrices, projection)),
                              (vec4_t *)codeMatrix);
@@ -1258,7 +1258,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
         if (!((char *)codeMatrix)[offsetof(GfxCodeMatrix, valid) + 0]) {
             const float *worldMat = RB_GetCodeMatrix_impl(0xBC, 0);
             const float *viewProj = RB_GetCodeMatrix_impl(0xC1, 0);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             const vec4_t *outdoorMatrix = rgp.world->outdoorLookupMatrix;
             float awayBias = r_outdoorAwayBias->current.value;
 #else
@@ -1269,7 +1269,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
 
             biasVec[0] = 0.0f;
             biasVec[1] = 0.0f;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             biasVec[2] = -awayBias;
 #else
             biasVec[2] = -*(float *)&awayBias;
@@ -1277,21 +1277,21 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
             biasVec[3] = 0.0f;
 
             MatrixTransformVector44((float *)(biasVec), (vec4_t *)(viewProj), (float *)(biasWorld));
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             biasWorld[2] = downBias + biasWorld[2];
 #else
             biasWorld[1] += downBias;
 #endif
 
             MatrixTransformVector44((float *)(biasWorld),
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                                     outdoorMatrix, (float *)(biasResult));
 #else
                                     (vec4_t *)((char *)(*(void **)&((r_global_permanent_t *)rgp)->world) + 0x1c0), (float *)(biasResult));
 #endif
 
             MatrixMultiply44((vec4_t *)(worldMat),
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                              outdoorMatrix, (vec4_t *)(codeMatrix));
 #else
                              (vec4_t *)((char *)(*(void **)&((r_global_permanent_t *)rgp)->world) + 0x1c0), (vec4_t *)(codeMatrix));
@@ -1350,7 +1350,7 @@ static const float *RB_GetCodeMatrix(int source, int firstRow)
 
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState)
 {
     GfxImage *image;
@@ -1409,7 +1409,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
         technique = (byte *)((MaterialTechniqueSet *)material->techniqueSet)->techniques[techType];
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (techType == 0x21) {
 #else
     if (vertDeclType == 0x21) {
@@ -1423,7 +1423,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
     {
         byte *g_special = (byte *)imp_g_special;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         *g_special = vertDeclType == 3;
 #else
         *g_special = (args == (const GfxDrawPrimArgs *)3) ? 1 : 0;
@@ -1466,7 +1466,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                 const Material *tessMat = ((materialCommands_t *)tess)->material;
                 refStateBits = (byte *)tessMat->stateBits;
             }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             stateMap = (byte *)((MaterialPassDx7 *)pass)->stateMap;
 #else
             stateMap = *(byte **)(pass + 8);
@@ -1545,7 +1545,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
 
             {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 int fogSrc = ((MaterialPassDx7 *)pass)->fogToBlack ? 2 : 0;
 #else
                 int fogSrc = (*(byte *)(pass + 8) == 1) ? 0 : 2;
@@ -1554,7 +1554,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
 
             {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 byte passNormalize = ((MaterialPassDx7 *)pass)->gridLighting;
 #else
                 byte passNormalize = *(byte *)(pass + 4);
@@ -1606,7 +1606,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                 }
             }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (((MaterialPassDx7 *)pass)->objectiveGlow) {
 #else
             if (*(byte *)(pass + 7)) {
@@ -1657,7 +1657,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             {
                 int samplerIndex;
                 for (samplerIndex = 0; samplerIndex < 2; samplerIndex++) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     const MaterialPassDx7 *dx7Pass = (const MaterialPassDx7 *)pass;
                     const MaterialShaderArgument *sampler = &dx7Pass->samplers[samplerIndex];
                     void *image = NULL;

@@ -21,7 +21,7 @@ extern volatile qboolean fx_camera_valid;
 
 extern struct DObj_s * Com_GetClientDObj(int handle, int localClientNum);
 extern int DObjGetBoneIndex(const DObj *obj, unsigned int boneName);
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 extern void FxScheduler_PlayEffect(const FxScheduler *scheduler, const EffectTemplate *fx, const vec_t *org, MediaHandles *(*axis)[4], const FxBoltInfo *bolt);
 extern void MakeNormalVectors(const vec_t *forward, vec_t *right, vec_t *up);
 extern void Vec3Cross(const vec_t *a, const vec_t *b, vec_t *out);
@@ -79,7 +79,7 @@ void FX_PlayEffect(EffectTemplate *fx, const vec_t *org, const vec_t *fwd)
 #if defined(COD2_X64) && defined(__APPLE__) && defined(__aarch64__)
     FX_CombatReceipt(fx, org);
 #endif
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     vec3_t axis[3];
     memcpy(axis[0], fwd, sizeof(vec3_t));
     MakeNormalVectors(axis[0], axis[1], axis[2]);
@@ -90,7 +90,7 @@ void FX_PlayEffect(EffectTemplate *fx, const vec_t *org, const vec_t *fwd)
 #endif
 }
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 void FX_PlayOrientedEffect(EffectTemplate *fx, const vec_t *org, const vec_t *forward, const vec_t *up)
 {
 #if defined(COD2_X64) && defined(__APPLE__) && defined(__aarch64__)

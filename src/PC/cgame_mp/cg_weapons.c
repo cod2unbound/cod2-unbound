@@ -825,13 +825,13 @@ void CG_RegisterWeapon(int weaponNum)
 
     if (weapDef->szHudIcon[0]) {
         weapInfo->hHudIcon = (MaterialHandle)CL_RegisterMaterial(weapDef->szHudIcon, 7);
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         cgs->media.hintMaterials[weaponNum + 4] = weapInfo->hHudIcon;
 #else
         cgs->media.hintMaterials[weaponNum + 2] = weapInfo->hHudIcon;
 #endif
     } else {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         cgs->media.hintMaterials[weaponNum + 4] = cgs->media.hintMaterials[2];
 #else
         cgs->media.hintMaterials[weaponNum + 2] = cgs->media.hintMaterials[0];
@@ -1021,7 +1021,7 @@ void CG_SpawnTracer(vec_t *pstart, vec_t *pend)
     time = cg->time;
     tracerDelay = cg->frametime;
     if (tracerDelay)
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         time -= (Com_CrtRand() % tracerDelay) / 2;
 #else
         time -= (rand() % tracerDelay) / 2;
@@ -1142,7 +1142,7 @@ void CG_BulletHitClientEvent(int sourceEntityNum, vec_t *position, int surfType,
 
     snap = cg->nextSnap;
     if (!((snap->ps.pm_flags & 0xc00000) && snap->ps.clientNum == sourceEntityNum)) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         int randInt = Com_CrtRand();
 #else
         int randInt = rand();
@@ -1156,7 +1156,7 @@ void CG_BulletHitClientEvent(int sourceEntityNum, vec_t *position, int surfType,
             randValue = (float)randInt;
         }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if ((COM_CRT_RAND_MAX + 1.0f) * tracerChance > randValue)
 #else
         if (2147483648.0f * tracerChance > randValue)
@@ -1303,7 +1303,7 @@ void CG_AddPlayerWeapon(GfxEntity *parent, playerState_t *ps, centity_t *cent, q
     }
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up);
 extern float GetLeanFraction(float fraction);
 extern float AngleNormalize360(float angle);
@@ -1712,7 +1712,7 @@ void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_
 
     snap = cg->nextSnap;
     if (!((snap->ps.pm_flags & 0xc00000) && snap->ps.clientNum == sourceEntityNum)) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         int randInt = Com_CrtRand();
 #else
         int randInt = rand();
@@ -1726,7 +1726,7 @@ void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_
             randValue = (float)randInt;
         }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if ((COM_CRT_RAND_MAX + 1.0f) * tracerChance > randValue)
 #else
         if (2147483648.0f * tracerChance > randValue)

@@ -11,7 +11,7 @@ extern int dvar_modifiedFlags;
 extern dvar_t *sortedDvars;
 extern int dvarCount;
 static const dvar_t *dvar_cheats;
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static dvar_t dvarPool[4096];
 #else
 static dvar_t dvarPool[1280];
@@ -38,7 +38,7 @@ enum {
     DVAR_FLAG_READONLY = 0x40,
     DVAR_FLAG_CHEAT = 0x80,
     DVAR_FLAG_EXTERNAL = 0x4000,
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     DVAR_MAX_COUNT = 4096,
 #else
     DVAR_MAX_COUNT = 0x500,
@@ -1218,7 +1218,7 @@ const char *Dvar_GetString(const char *dvarName)
         return "";
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (var->type == DVAR_TYPE_STRING) {
         return var->current.string;
     }
@@ -1951,7 +1951,7 @@ static const dvar_t *Dvar_RegisterVariant_impl(
     }
 
     if (dvarCount > DVAR_MAX_COUNT - 1) {
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         Com_Error(0, "Error while registering cvar '%s'.\nUnable to create more than %i dvars.\n\n"
                   "There is too many cvars in your config!\nClean your config from unused dvars and try again.\n\n"
                   "Normal config should contains no more than 400 lines of dvars. Compare your config with a default one to find the differences.",
@@ -2105,7 +2105,7 @@ const dvar_t *Dvar_RegisterBool(const char *dvarName, unsigned char value, unsig
     return Dvar_RegisterVariantReg(dvarName, DVAR_TYPE_BOOL, flags, valueUnion, domain);
 }
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && defined(DEBUG) && DEBUG
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && defined(DEBUG) && DEBUG
 static void Dvar_Cod2xTestLimit_f(void)
 {
     extern int Cmd_Argc(void);
@@ -2140,7 +2140,7 @@ void Dvar_Init(void)
     memset(&domain, 0, sizeof(domain));
     dvar_cheats = Dvar_RegisterVariantReg("sv_cheats", DVAR_TYPE_BOOL, 0x1018, valueUnion, domain);
     Dvar_AddCommands();
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && defined(DEBUG) && DEBUG
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && defined(DEBUG) && DEBUG
     {
         extern void Cmd_AddCommand(const char *name, void (*function)(void));
         Cmd_AddCommand("dvarTestLimit", Dvar_Cod2xTestLimit_f);

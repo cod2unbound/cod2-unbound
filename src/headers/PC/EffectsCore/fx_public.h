@@ -36,7 +36,7 @@ struct Cylinder {
 
 struct Emitter {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     union {
         struct Particle base;
         char _base[sizeof(struct Particle)];

@@ -416,7 +416,7 @@ void SetClientViewAngle(gentity_t *ent, const vec_t *angle)
 
     client = ent->client;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if ((client->ps.pm_flags & 1) != 0 && (client->ps.eFlags & 0x300) == 0) {
 #else
     if ((client->ps.pm_flags & 1) == 0 || (client->ps.eFlags & 0x300) != 0) {
@@ -665,7 +665,7 @@ void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin)
     origin[1] += horzBob * vRight[1];
     origin[2] += horzBob * vRight[2];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     AddLeanToPosition(origin, client->ps.viewangles[1], client->ps.leanf, 16.0f, 20.0f);
 #else
     AddLeanToPosition(origin, client->ps.viewangles[1], client->ps.leanf, 20.0f, 16.0f);

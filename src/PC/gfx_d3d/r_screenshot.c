@@ -422,7 +422,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     int forwardWeight;
     float colorScale;
     int i;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     int sourceIndex = oldSize - 1;
 #endif
 
@@ -430,7 +430,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     currSrc = src + (oldSize - 1) * nextSample;
 
     dst = dst + (newSize - 1) * nextSample;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     currSrc[nextSample] = currSrc[0];
     currSrc[nextSample + 1] = currSrc[1];
     currSrc[nextSample + 2] = currSrc[2];
@@ -445,7 +445,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     colorScale = 0.5f / (float)newSize;
 
     for (i = 0; i < newSize; i++) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (sourceIndex >= 0) {
 #else
         if (currSrc >= src) {
@@ -468,7 +468,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
             dst[2] = (byte)(int)floorf((float)((int)src[2] * totalWeight) * colorScale + 0.5f);
         }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (i + 1 == newSize)
             break;
 #endif
@@ -479,7 +479,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
         if (forwardWeight < 0) {
             backwardWeight -= newSize * 2;
             forwardWeight += newSize * 2;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (--sourceIndex >= 0)
                 currSrc -= nextSample;
 #else
@@ -496,7 +496,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
     int residual;
     int column;
     int accR, accG, accB;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     int sourceIndex = 0;
 #endif
 
@@ -508,7 +508,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
         accR = (int)src[0] * residual;
         accG = (int)src[1] * residual;
         accB = (int)src[2] * residual;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (++sourceIndex < oldSize)
             src += nextSample;
 #else
@@ -521,7 +521,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
             accR += (int)src[0] * newSize;
             accG += (int)src[1] * newSize;
             accB += (int)src[2] * newSize;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (++sourceIndex < oldSize)
                 src += nextSample;
 #else
@@ -532,13 +532,13 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
 
         {
             int frac = newSize - residual;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (frac) {
 #endif
             accG += (int)src[1] * frac;
             accB += (int)src[2] * frac;
             accR += (int)src[0] * frac;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             }
 #endif
         }
@@ -562,7 +562,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
     int maxWidth, maxHeight;
 
     maxWidth = vidConfig.width;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (width > maxWidth) {
 #else
     if (width < maxWidth) {
@@ -570,7 +570,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
         maxWidth = width;
     }
     maxHeight = vidConfig.height;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (height > maxHeight) {
 #else
     if (height < maxHeight) {
@@ -619,7 +619,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
         if (oldHeight > 0) {
             for (i = 0; i < oldHeight; i++) {
                 R_UpsamplePixelData(oldWidth, width, 1, bytesPerPixel, srcRow, dstRow);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 if (i + 1 == oldHeight)
                     break;
 #endif
@@ -647,7 +647,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
             srcRow = dstRow;
             for (i = 0; i < width; i++) {
                 R_UpsamplePixelData(oldHeight, height, width, bytesPerPixel, srcRow, dstRow);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 if (i + 1 == width)
                     break;
 #endif
@@ -687,7 +687,7 @@ void R_LevelShot(void)
         buffer[17] = 32; /* The first row in the readback is the top of the image. */
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* Native readback is RGB; preserve the original levelshot's BGR data. */
         for (int i = 18; i < 0xC012; i += 3) {
             byte red = buffer[i];
@@ -1087,7 +1087,7 @@ static void R_CaptureScreenshotNow(GfxScreenshotType type, const char *filename,
         buffer[17] = 32;
 
         if (R_GetFrontBufferData(width, height, 3, buffer + 18)) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             /* TGA stores BGR pixels. */
             for (int i = 18; i < fileSize; i += 3) {
                 byte red = buffer[i];

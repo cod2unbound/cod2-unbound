@@ -37,7 +37,7 @@ static int imageGlobals[2064];
 #define IG_SCALAR(i)   (imageGlobals[i])
 #define IG_CLEARHASH() memset(imageGlobals, 0, 0x2000)
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static GfxImage g_imageProgs[13];
 #else
 static GfxImage g_imageProgs[12];
@@ -76,7 +76,7 @@ const char *g_imageProgNames[] = {
     "$resolved_scene",
     "$savedscreen",
     "$raw",
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     "$floatz",
 #else
     NULL,
@@ -308,7 +308,7 @@ extern int R_AvailableTextureMemory(void);
 
 void R_SetPicmip(void)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     unsigned int texMemInMegs = (unsigned int)R_AvailableTextureMemory();
     unsigned int sysMemInMegs = (unsigned int)ri.Dvar_GetInt("sys_sysMB");
 
@@ -321,7 +321,7 @@ void R_SetPicmip(void)
         int dx7 = r_rendererInUse->current.integer == 2;
         int minPicmip = 0;
         int changed = 0;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         int picmip, picmipBump, picmipSpec;
 
         ri.Printf(0, dx7 ? "Texture detail is set automatically for DirectX 7.\n"

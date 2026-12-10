@@ -251,7 +251,7 @@ void FxScheduler_CreateEffect(const FxScheduler *_this, const EffectTemplate *fx
 
     AxisCopy( (vec3_t (*))((const vec_t *)axis), (vec3_t (*))((vec_t *)ax));
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (primTemp->mSpawnFlags & 0x100) {
         float angle = flrand(0.0f, 360.0f);
         RotatePointAroundVector(ax[1], ax[0], (const vec_t *)axis + 3, angle);
@@ -345,7 +345,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
     int rangeCheck;
     float culldist;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     helper = *(FxHelper **)imp_theFxHelper;
 #else
     helper = *(FxHelper **)&imp_theFxHelper;
@@ -380,7 +380,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
             return;
         if (!FX_GetBoneOrientation(bolt, &or_))
             return;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         AxisCopy(or_.axis, ax);
 #endif
     } else {
@@ -397,7 +397,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
         if (axis) {
             AxisCopy( (vec3_t (*))((const vec_t *)axis), (vec3_t (*))((vec_t *)ax));
         } else {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             /* The simple-effect overload uses forward +Z, right +X, up +Y. */
             ax[0][0] = 0.0f; ax[0][1] = 0.0f; ax[0][2] = 1.0f;
             ax[1][0] = 1.0f; ax[1][1] = 0.0f; ax[1][2] = 0.0f;
@@ -430,7 +430,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
         float cullDistSq;
         int flags;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* Culled and empty primitives still advance the Mac seed sequence. */
         seedOffset = (int)((unsigned int)i * 0x369d035u);
 #endif
@@ -441,7 +441,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 
             distSq = Vec3DistanceSq(origin, helper->mCamera.vieworg);
             culldist = prim->mSpawnRange.mMin * helper->adsZoomFactor;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (distSq < culldist * culldist) {
 #else
             if (distSq > culldist * culldist) {
@@ -463,7 +463,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
             }
         }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (prim->mSpawnFlags & 0x400) {
 #else
         if (prim->mSpawnFlags & 4) {
@@ -516,7 +516,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
                     continue;
                 memset(sfx, 0, sizeof(ScheduledEffect));
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 sfx->mStartTime = (int)((unsigned int)helper->mTime + (unsigned int)delay);
 #else
                 sfx->mStartTime = helper->mTime + delay;
@@ -528,7 +528,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 
                 sfx->mIndexInBatch = t;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 sfx->mSeed = (int)((unsigned int)FxHelper_GetSeed(helper) + (unsigned int)seedOffset);
 #else
                 sfx->mSeed = FxHelper_GetSeed(helper) + seedOffset;
@@ -565,7 +565,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
             }
         }
 
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
         seedOffset += 0x369d035;
 #endif
     }

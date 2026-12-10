@@ -616,7 +616,7 @@ HRESULT CDirect3D_CreateDevice(const void *_this, UINT Adapter, int DeviceType, 
             height = pp[1];
     }
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     {
         extern int sdl_gl_width, sdl_gl_height;
         sdl_gl_width = width;

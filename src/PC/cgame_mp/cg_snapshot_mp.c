@@ -209,7 +209,7 @@ static void CG_ResetEntity(char *cent)
         {
             char *cgs_ptr = (char *)cgs;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             corpseInfo = (char *)&cgs->corpseinfo[entNum - 64];
 #else
             corpseBase = cgs_ptr + entNum * CI_STRIDE - 0x6bf0;
@@ -219,7 +219,7 @@ static void CG_ResetEntity(char *cent)
 
         pXAnimTree = ((clientInfo_t *)corpseInfo)->pXAnimTree;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (((centity_t *)cent)->nextState.eFlags & 0x80000) {
 #else
         if (((centity_t *)cent)->nextState.eFlags & 8) {
@@ -229,7 +229,7 @@ static void CG_ResetEntity(char *cent)
             memcpy(corpseInfo, ci, CI_STRIDE);
 
             {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 char *tagSrc = ((clientInfo_t *)corpseInfo)->attachTagNames[0];
 #else
                 char *tagSrc = corpseBase + 0x204;
@@ -268,7 +268,7 @@ static void CG_ResetEntity(char *cent)
                 memcpy(corpseInfo, src, CI_STRIDE);
 
                 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     char *tagSrc = ((clientInfo_t *)corpseInfo)->attachTagNames[0];
 #else
                     char *tagSrc = corpseBase + 0x204;
@@ -676,7 +676,7 @@ void CG_SetNextSnap(snapshot_t *snap_param)
                         {
                             char *cgs_ptr = (char *)cgs;
                             int csNum = ((centity_t *)cent)->nextState.number;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                             clientInfo_t *corpseCI = &cgs->corpseinfo[csNum - 64];
                             XAnimTree *savedTree = corpseCI->pXAnimTree;
                             int animState = corpseCI->legs.animationNumber & ~0x200;

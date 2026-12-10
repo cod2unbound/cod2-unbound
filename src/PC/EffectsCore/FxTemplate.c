@@ -1,7 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Flag names/masks verified against the Mac 1.3 tables at 0x36a800/0x36a760. */
 static const FxFlagEntry fxAttributeFlags[] = {
     { "depthHack", { 0x1, 0 } },
@@ -734,7 +734,7 @@ void PrimitiveTemplate_Init(const PrimitiveTemplate *_this)
     t->spawnFrustumCullRadius = 0.0f;
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void PrimitiveTemplate_ParseCurve(const PrimitiveTemplate *_this, GPValue *pairs, FxChannelId channel, int dimensions)
 {
     GPValue *list = GPV_LIST(pairs);
@@ -1004,7 +1004,7 @@ Bool PrimitiveTemplate_ParseRotationDelta(const PrimitiveTemplate *_this, const 
     return 1;
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool PrimitiveTemplate_ParseVelocity(const PrimitiveTemplate *_this, const char *val)
 {
     float lo[3], hi[3], bounds[3];
@@ -1104,7 +1104,7 @@ Bool PrimitiveTemplate_ParseVelocity(const PrimitiveTemplate *_this, const char 
 }
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool PrimitiveTemplate_ParseAcceleration(const PrimitiveTemplate *_this, const char *val)
 {
     float lo[3], hi[3], bounds[3];
@@ -1271,7 +1271,7 @@ static void PrimitiveTemplate_ParseChannelFlags(FxChannelBackwardCompatible *cha
     }
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool PrimitiveTemplate_ParseChannel(const PrimitiveTemplate *_this, BackCompatibleParameters *backCompatibleParameters, GPGroup *grp, FxChannelId channelId, const PrimitiveTemplate *_this_4, const char *val, const PrimitiveTemplate *_this_6, const char *val_7, const PrimitiveTemplate *_this_8, const char *val_9, const PrimitiveTemplate *_this_10, const char *val_11)
 {
     (void)_this_4; (void)val; (void)_this_6; (void)val_7;
@@ -1419,7 +1419,7 @@ Bool PrimitiveTemplate_ParseChannel(const PrimitiveTemplate *_this, BackCompatib
 }
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static int PrimitiveTemplate_ChannelForName(const char *name)
 {
     static const char *const names[FXCHAN_COUNT] = {
@@ -1860,7 +1860,7 @@ Bool PrimitiveTemplate_ParsePrimitiveInternal(const PrimitiveTemplate *_this, Ba
         }
 
         else if (stricmp(key, "flags") == 0 || stricmp(key, "flag") == 0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (!PrimitiveTemplate_ParseFlags(_this, val, fxAttributeFlags, sizeof(fxAttributeFlags) / sizeof(fxAttributeFlags[0])))
 #else
             if (!PrimitiveTemplate_ParseFlags(_this, val, fxAttributeFlags, 26))

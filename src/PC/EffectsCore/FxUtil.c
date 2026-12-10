@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #endif
 #include "common_types.h"
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 #include "PC/universal/win_sort.h"
 #endif
 #if defined(COD2_X64)
@@ -28,7 +28,7 @@ extern Bool g_rendererExists;
 #define FX_OBJECT_SIZE(type, legacy) legacy
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 #define FX_ORIGIN_ARG(origin) origin,
 #else
 #define FX_ORIGIN_ARG(origin)
@@ -135,7 +135,7 @@ extern void Cylinder_Cylinder(const Cylinder *_this);
 extern void Light_Light(const Light *_this);
 extern const orientation_t *FxBoltFrame_GetOrientation(const FxBoltFrame *_this);
 extern void OrientationDirFromWorldDir(const orientation_t *or_, const vec_t *dir, vec_t *out);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void FxScheduler_Clean(const FxScheduler *, unsigned char, EffectTemplate *);
 #else
 extern void FxScheduler_Clean(void *scheduler, int bRemoveTemplates, int arg3);
@@ -162,7 +162,7 @@ void FX_CalcOrigin2(const PrimitiveTemplate *primTemp, vec_t *org, vec_t *org2, 
 Bool FX_GetBoneOrientation(const FxBoltInfo *bolt, orientation_t *orient);
 void FX_AddScheduledEffects(const vec_t *start, const vec_t *end);
 float FX_GetServerVisibility(const vec_t *start, const vec_t *end);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax);
 #else
 static void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, vec3_t *ax);
@@ -330,7 +330,7 @@ void FX_CalcOrigin2(const PrimitiveTemplate *primTemp, vec_t *org, vec_t *org2, 
         if (flags & 0x10) {
             void *effect = MediaHandles_GetEffect((const MediaHandles *)(pt + FX_OFFSET(PrimitiveTemplate, mImpactFxHandles, 0x70)));
             vec_t *traceNormal = (vec_t *)(trace + 4);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             extern void MakeNormalVectors(const vec_t *, vec_t *, vec_t *);
             vec3_t impactAxis[3];
             memcpy(impactAxis[0], traceNormal, sizeof(vec3_t));
@@ -613,14 +613,14 @@ extern void Vec3Cross(const vec_t *a, const vec_t *b, vec_t *out);
 extern void MakeNormalVectors(const vec_t *forward, vec_t *right, vec_t *up);
 extern void AxisTransformVector(vec3_t *axes, const vec_t x, const vec_t y, const vec_t z, vec_t *out);
 extern void OrientationPosFromWorldPos(const orientation_t *or_, const vec_t *pos, vec_t *out);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax)
 #else
 static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
 #endif
 {
     byte *primTemp = *(byte **)(prim + FX_OFFSET(EffectPrimitive, primTemp, 4));
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     const vec_t *origin = (const vec_t *)((byte *)prim + 4);
 #endif
 
@@ -644,7 +644,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
         AxisTransformVector(ax, x, y, z, org);
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     org[0] += origin[0];
     org[1] += origin[1];
     org[2] += origin[2];
@@ -697,7 +697,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
         }
     } else if (flags & 4) {
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         float height = FxRange_GetVal((const FxRange *)(((char *)primTemp + offsetof(PrimitiveTemplate, mHeight))));
         float rndHeight = flrand(-0.5f, 0.5f);
 #else
@@ -708,7 +708,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
 
         vec3_t pt;
         float *axf = (float *)ax;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         float axialOffset = rndHeight * height;
         pt[0] = axf[3] * width + axf[0] * axialOffset;
         pt[1] = axf[4] * width + axf[1] * axialOffset;
@@ -768,7 +768,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
     }
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax)
 #else
 static inline __attribute__((always_inline)) void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, vec3_t *ax)
@@ -799,7 +799,7 @@ static void FX_InitParticle_impl(byte *prim, Effect *particle, vec_t *newOrigin,
     if (flags & 0x40000)
         (((Particle *)(particle))->blendWeight[4]) = flrand(0.0f, 1.0f);
     if (flags & 0x80000) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         float z = flrand(0, 1);
         float y = flrand(0, 1);
         float x = flrand(0, 1);
@@ -809,7 +809,7 @@ static void FX_InitParticle_impl(byte *prim, Effect *particle, vec_t *newOrigin,
 #endif
     }
     if (flags & 0x100000) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         float z = flrand(0, 1);
         float y = flrand(0, 1);
         float x = flrand(0, 1);
@@ -966,7 +966,7 @@ void FX_DrawAll(void)
             float dist = Vec3DistanceSq(effectClusters[i].origin, theFxHelper->mCamera.vieworg);
             *(float *)(sortedClusters + i * 8 + 4) = dist;
         }
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         Com_SortLikeWindows(sortedClusters, effectClusterCount, 8, CompareSortedClusters);
 #else
         qsort(sortedClusters, effectClusterCount, 8, CompareSortedClusters);
@@ -978,7 +978,7 @@ void FX_DrawAll(void)
             sortOrder[cid] = i;
         }
         clusterSort = sortOrder;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         Com_SortLikeWindows(visibleEffectsNonBolt, effectCount, sizeof(visibleEffectsNonBolt[0]), CompareSortedEffects);
 #elif defined(COD2_X64)
         qsort(visibleEffectsNonBolt, effectCount, sizeof(visibleEffectsNonBolt[0]), CompareSortedEffects);
@@ -2050,7 +2050,7 @@ void FX_UpdateAllNonBolt(void)
     }
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void FX_FreeNewlyRemovedEffects(Effect **list, int *activeCount,
                                       int first, const int *initialCount)
 {
@@ -2107,13 +2107,13 @@ void FX_DrawScheduledEffects(void)
 
     FX_AddScheduledEffects(NULL, NULL);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     i = privateEffectActiveCountNonBolt;
 #endif
     count = effectActiveCountNonBolt;
     privateEffectActiveCountNonBolt = count;
     initialEffectActiveCountNonBolt = count;
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     i = 0;
 #endif
     while (i < count) {
@@ -2144,7 +2144,7 @@ void FX_DrawScheduledEffects(void)
         }
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     FX_FreeNewlyRemovedEffects(effectListNonBolt, &effectActiveCountNonBolt,
                               privateEffectActiveCountNonBolt, &initialEffectActiveCountNonBolt);
     i = privateEffectActiveCountBolt;
@@ -2152,7 +2152,7 @@ void FX_DrawScheduledEffects(void)
     count = effectActiveCountBolt;
     privateEffectActiveCountBolt = count;
     initialEffectActiveCountBolt = count;
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     i = 0;
 #endif
     while (i < count) {
@@ -2182,7 +2182,7 @@ void FX_DrawScheduledEffects(void)
             count = privateEffectActiveCountBolt;
         }
     }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     FX_FreeNewlyRemovedEffects(effectListBolt, &effectActiveCountBolt,
                               privateEffectActiveCountBolt, &initialEffectActiveCountBolt);
     FX_DrawAll();
@@ -2444,7 +2444,7 @@ int FX_Init(int rendererExists)
 }
 
 extern void Z_FreeInternal(void *ptr);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void FxScheduler_Clean(const FxScheduler *, unsigned char, EffectTemplate *);
 #else
 extern void FxScheduler_Clean(void *scheduler, int bRemoveTemplates, int arg3);

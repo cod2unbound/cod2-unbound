@@ -11,7 +11,7 @@ extern refimport_t ri;
 #include "bytematch.h"
 #include <float.h>
 
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
 extern void qsort(void *base, unsigned int nmemb, unsigned int size, int (*compar)(const void *, const void *));
 #endif
 
@@ -598,7 +598,7 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
                 else if (bi <= 0)
                     bi = 0;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 /* A8R8G8B8 is BGRA in little-endian upload memory. */
                 texel[0] = (byte)bi;
                 texel[1] = gByte;

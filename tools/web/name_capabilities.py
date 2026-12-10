@@ -84,10 +84,20 @@ def rewrite_expression(expression):
     return code + trailing + comment
 
 
-def platform_visible_from(text, header):
-    """Offset after which the names are defined: a header is assumed to be included
-    after the platform header; a source file must include it at its top level."""
-    if header:
+# Headers known to be included only after the platform header. Any other header
+# is rewritten only below its own top-level include of a platform header.
+AFTER_PLATFORM = {
+    "src/PC/script/yyparse_impl.h",
+    "src/PC/server_mp/cod2x_stop_gametype.h",
+    "src/headers/PC/EffectsCore/fx_public.h",
+    "src/headers/PC/bgame/bg_funcs.h",
+}
+
+
+def platform_visible_from(text, relative):
+    """Offset after which the names are defined: the end of the first top-level
+    include of a platform header (0 for the headers listed above)."""
+    if relative in AFTER_PLATFORM:
         return 0
     depth = 0
     for match in sorted(list(INCLUDE.finditer(text)) + list(NESTING.finditer(text)), key=lambda m: m.start()):
@@ -98,8 +108,8 @@ def platform_visible_from(text, header):
     return None
 
 
-def rewrite(text, header=False):
-    start = platform_visible_from(text, header)
+def rewrite(text, relative=""):
+    start = platform_visible_from(text, relative)
     if start is None:
         return text
 
@@ -134,7 +144,7 @@ def main():
         if relative.startswith(SKIP):
             continue
         text = path.read_text(errors="surrogateescape")
-        new = rewrite(text, header=path.suffix in (".h", ".hpp", ".inc"))
+        new = rewrite(text, relative)
         if new != text:
             changed += 1
             print(relative)

@@ -56,7 +56,7 @@ extern void CG_CheckOpenWaitingScriptMenu(void);
 extern void ByteToDir(int dirByte, float *dir);
 extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up);
 extern void FX_PlayEffect(EffectTemplate *effect, const vec_t *origin, const vec_t *forward);
-#if (defined(COD2_X64) && COD2_APPLE_SDK) || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 extern void FX_PlayOrientedEffect(EffectTemplate *effect, const vec_t *origin, const vec_t *forward, const vec_t *up);
 #endif
 extern void FX_PlayEntityEffect(EffectTemplate *fx, const vec_t *org, vec3_t *axis, const FxBoltInfo *bolt);
@@ -139,7 +139,7 @@ static const float f_neg16 = -16.0f;
 static const float f_1_4 = 1.399999976158142f;
 static const float f_2_8 = 2.799999952316284f;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 #define WEAPON_DATA_STRIDE (sizeof(weaponInfo_t) / 4)
 #define CG_EVENT_POINTER intptr_t
 #else
@@ -262,7 +262,7 @@ static void CG_Obituary(centity_t *cent)
                 break;
             case 1:
                 iconWidth = f_1_4;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 iconShader = (const char *)"killiconheadshot";
 #else
                 iconShader = (const char *)"killiconcrush";
@@ -271,14 +271,14 @@ static void CG_Obituary(centity_t *cent)
                 break;
             case 2:
                 iconWidth = f_1_4;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 iconShader = (const char *)"killiconcrush";
 #else
                 iconShader = (const char *)"killiconheadshot";
 #endif
                 iconHorzFlip = 0;
                 break;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             case 5:
 #else
             case 3:
@@ -313,7 +313,7 @@ static void CG_Obituary(centity_t *cent)
 
     }
     {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         char *clientInfoBase = (char *)&cg->bgs.clientinfo[target];
         victimCI = clientInfoBase;
 #else
@@ -324,7 +324,7 @@ static void CG_Obituary(centity_t *cent)
         if (((clientInfo_t *)clientInfoBase)->infoValid == 0)
             return;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         I_strncpyz(targetName, ((clientInfo_t *)clientInfoBase)->name, 0x20);
 #else
         I_strncpyz(targetName, ((char *)clientInfoBase + offsetof(clientInfo_t, name[20])), 0x20);
@@ -337,14 +337,14 @@ static void CG_Obituary(centity_t *cent)
             SV_Cod2xStripTextCodes(targetName, targetName, 0x22);
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         CG_DrawScoreboard_GetTeamColor(((clientInfo_t *)victimCI)->oldteam, victimColor);
 #else
         CG_DrawScoreboard_GetTeamColor(*(int *)(((char *)victimCI + offsetof(clientInfo_t, oldteam)) - 0x14), victimColor);
 #endif
 
         int localClient = cg->clientNum;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         char *localCI = (char *)&cg->bgs.clientinfo[localClient];
 #else
         char *localCI = (char *)cg + CG_CLIENTINFO + localClient * 1208;
@@ -355,7 +355,7 @@ static void CG_Obituary(centity_t *cent)
 
     if ((unsigned int)attacker <= 63) {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         char *atkInfoBase = (char *)&cg->bgs.clientinfo[attacker];
         attackerCI = atkInfoBase;
 #else
@@ -366,7 +366,7 @@ static void CG_Obituary(centity_t *cent)
         if (((clientInfo_t *)atkInfoBase)->infoValid == 0)
             return;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         I_strncpyz(attackerName, ((clientInfo_t *)atkInfoBase)->name, 0x20);
 #else
         I_strncpyz(attackerName, ((char *)atkInfoBase + offsetof(clientInfo_t, name[20])), 0x20);
@@ -378,7 +378,7 @@ static void CG_Obituary(centity_t *cent)
             SV_Cod2xStripTextCodes(attackerName, attackerName, 0x22);
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         CG_DrawScoreboard_GetTeamColor(((clientInfo_t *)attackerCI)->oldteam, attackerColor);
 #else
         CG_DrawScoreboard_GetTeamColor(*(int *)(((char *)attackerCI + offsetof(clientInfo_t, oldteam)) - 0x14), attackerColor);
@@ -407,7 +407,7 @@ static void CG_Obituary(centity_t *cent)
         if (attacker == localClientNum) {
 
             if (attackerCI != (char *)0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 int atkTeam = ((clientInfo_t *)attackerCI)->oldteam;
                 if (atkTeam != 0 && atkTeam == ((clientInfo_t *)victimCI)->oldteam) {
 #else
@@ -433,14 +433,14 @@ static void CG_Obituary(centity_t *cent)
                     CG_PriorityCenterPrint(msg, 9.6f, 1);
                 }
             }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         } else if (target == localClientNum && attackerCI != NULL) {
 #else
         } else if (target == localClientNum) {
 #endif
 
             if (attackerCI != (char *)0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 int atkTeam = ((clientInfo_t *)attackerCI)->oldteam;
                 if (atkTeam != 0 && atkTeam == ((clientInfo_t *)victimCI)->oldteam) {
 #else
@@ -980,7 +980,7 @@ void CG_EntityEvent(centity_t *cent, int event)
                     CG_PlayEntitySoundAlias(es->number, (snd_alias_list_t *)(alias));
                     return;
                 }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             }
             {
 #else
@@ -1025,7 +1025,7 @@ void CG_EntityEvent(centity_t *cent, int event)
                     CG_PlayEntitySoundAlias(es->number, (snd_alias_list_t *)(alias));
                     return;
                 }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             }
             {
 #else
@@ -1075,7 +1075,7 @@ void CG_EntityEvent(centity_t *cent, int event)
                 char *wepDefs = CG_WeaponInfoBase();
                 char *wepData = wepDefs + wepOff * 4;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 CG_EVENT_POINTER alias = (*(CG_EVENT_POINTER *)&((weaponInfo_t *)wepData)->reloadStartSound) ;
 #else
                 CG_EVENT_POINTER alias = (*(CG_EVENT_POINTER *)&((weaponInfo_t *)wepData)->reloadEndSound) ;
@@ -1111,7 +1111,7 @@ void CG_EntityEvent(centity_t *cent, int event)
                 char *wepDefs = CG_WeaponInfoBase();
                 char *wepData = wepDefs + wepOff * 4;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 CG_EVENT_POINTER alias = (*(CG_EVENT_POINTER *)&((weaponInfo_t *)wepData)->reloadEndSound) ;
 #else
                 CG_EVENT_POINTER alias = (*(CG_EVENT_POINTER *)&((weaponInfo_t *)wepData)->reloadStartSound) ;
@@ -1305,7 +1305,7 @@ void CG_EntityEvent(centity_t *cent, int event)
                 int wepOff = weaponDataOffset(weapon);
                 char *wepDefs = CG_WeaponInfoBase();
                 char *wepData = wepDefs + wepOff * 4;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 CG_EVENT_POINTER alias = (*(CG_EVENT_POINTER *)&((weaponInfo_t *)wepData)->rechamberSound) ;
 #else
                 CG_EVENT_POINTER alias = (*(CG_EVENT_POINTER *)&((weaponInfo_t *)wepData)->meleeSwipeSound) ;
@@ -1340,7 +1340,7 @@ void CG_EntityEvent(centity_t *cent, int event)
         case 0xa5:
         {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (!isFirstPerson)
                 return;
 #endif
@@ -1351,7 +1351,7 @@ void CG_EntityEvent(centity_t *cent, int event)
         case 0xa6:
         {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (!isFirstPerson)
                 return;
 #endif
@@ -1695,14 +1695,14 @@ void CG_EntityEvent(centity_t *cent, int event)
 
         case 0xc4:
         {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             float radius = es->angles2[1];
 #else
             int duration = es->angles2[1];
 #endif
             int esTime = es->time;
             float intensity = es->angles2[0];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             CG_StartShakeCamera(intensity, esTime, (const vec_t *)position, radius);
 #else
             CG_StartShakeCamera(intensity, esTime, (const vec_t *)position, *(float *)&duration);
@@ -1727,7 +1727,7 @@ void CG_EntityEvent(centity_t *cent, int event)
                 return;
             }
 
-#if COD2_X64 || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             EffectTemplate *effect = cgs->fxs[fxIndex];
 #else
             EffectTemplate *effect = *(EffectTemplate **)((char *)cgs + CGS_FX_DEATHFX + fxIdx * 4);
@@ -1735,7 +1735,7 @@ void CG_EntityEvent(centity_t *cent, int event)
 
             AngleVectors(angles, forward, 0, up);
 
-#if (defined(COD2_X64) && COD2_APPLE_SDK) || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
             FX_PlayOrientedEffect(effect, position, forward, up);
 #else
             FX_PlayEffect(effect, position, forward);

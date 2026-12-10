@@ -291,7 +291,7 @@ int CM_PointContents(const vec_t *p, clipHandle_t model)
 
 check_leaf:
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Mac 0x69223..0x69228: zero denotes an absent brush tree. */
     if (!leaf->leafBrushNode)
         return 0;

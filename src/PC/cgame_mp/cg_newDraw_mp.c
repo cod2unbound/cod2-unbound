@@ -181,7 +181,7 @@ COD2_ASSERT_FIELD(WeaponDef,     weapSlot,       0x80);
 COD2_ASSERT_FIELD(WeaponDef,     overlayReticle, 0x278);
 COD2_ASSERT_FIELD(WeaponDef,     bWideListIcon,  0x344);
 COD2_ASSERT_FIELD(playerState_t, fWeaponPosFrac, 0xdc);
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 
 extern const dvar_t *cg_hudCompassMinRange;
 extern const dvar_t *cg_hudCompassMaxRange;
@@ -2080,7 +2080,7 @@ static inline __attribute__((always_inline)) void CG_DrawPlayerCompassFriendlies
 }
 #endif
 
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec_t *color)
 {
     const playerState_t *ps;
@@ -2295,7 +2295,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         CG_DrawPlayerCompassBack(&rect, material, color);
         break;
     case CG_PLAYER_COMPASS_POINTERS:
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 #if COD2X_HUD_CONTROLS
         if (!Cod2x_DrawCompass())
             break;

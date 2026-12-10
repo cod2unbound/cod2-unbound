@@ -1436,7 +1436,7 @@ void __attribute_regparm__(1) R_LoadSurfaces(GfxBspLoad *load)
         surf->sortGroup = sortGroup;
         surf->tris = tri;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (material && (material->info.gameFlags & 8)) {
 #else
         if (material && (material->info.surfaceFlags & 8)) {

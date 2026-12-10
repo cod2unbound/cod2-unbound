@@ -545,7 +545,7 @@ void ClientEvents(gentity_t *ent, int oldEventSequence)
             }
 
             if (eventParm > 99) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 G_Damage(ent, NULL, NULL, NULL, NULL, (int)(client->ps.stats[2] * 1.100000023841858f), 0, 11, 0, 0);
 #else
                 G_Damage(ent, NULL, NULL, NULL, NULL, (int)(client->ps.stats[0] * 1.100000023841858f), 0, 11, 0, 0);
@@ -553,7 +553,7 @@ void ClientEvents(gentity_t *ent, int oldEventSequence)
             } else {
                 float damageFrac = (float)eventParm * 0.009999999776482582f;
                 if (damageFrac != 0.0f) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     G_Damage(ent, NULL, NULL, NULL, NULL, (int)(client->ps.stats[2] * damageFrac), 0, 11, 0, 0);
 #else
                     G_Damage(ent, NULL, NULL, NULL, NULL, (int)(client->ps.stats[0] * damageFrac), 0, 11, 0, 0);
@@ -571,7 +571,7 @@ void ClientEvents(gentity_t *ent, int oldEventSequence)
         case 0:
         case 1:
         case 2:
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         case 17:
 #else
         case 3:
@@ -583,49 +583,49 @@ void ClientEvents(gentity_t *ent, int oldEventSequence)
                 FireWeaponAntiLag(ent, level.time);
             }
             break;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         case 6:
 #else
         case 7:
 #endif
             FireWeaponMelee(ent);
             break;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         case 8:
 #else
         case 9:
 #endif
             G_UseOffHand(ent);
             break;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         case 10:
 #else
         case 11:
 #endif
             Scr_Notify(ent, SCR_CONST()->binocular_enter, 0);
             break;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         case 11:
 #else
         case 12:
 #endif
             Scr_Notify(ent, SCR_CONST()->binocular_exit, 0);
             break;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         case 12:
 #else
         case 13:
 #endif
             Scr_Notify(ent, SCR_CONST()->binocular_fire, 0);
             break;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         case 13:
 #else
         case 14:
 #endif
             Scr_Notify(ent, SCR_CONST()->binocular_release, 0);
             break;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         case 14:
 #else
         case 15:
@@ -1357,7 +1357,7 @@ void ClientEndFrame(gentity_t *ent)
     }
 
     ent->r.svFlags = (ent->r.svFlags | 2) & 0xfe;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Mac reference writes takedamage (i386 +0x161), not turret activity. */
     ent->takedamage = 1;
 #else
@@ -1366,7 +1366,7 @@ void ClientEndFrame(gentity_t *ent)
 
     client->ps.pm_flags |= 0x00800000;
     client->ps.pm_flags &= 0xfcffffff;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     client->ps.viewmodelIndex = client->sess.viewmodelIndex;
 #else
     client->ps.damageCount = client->sess.viewmodelIndex;
@@ -1384,13 +1384,13 @@ void ClientEndFrame(gentity_t *ent)
     } else if (client->ufo) {
         client->ps.pm_type = 3;
     } else if (client->sess.sessionState == SESS_STATE_DEAD) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         client->ps.pm_type = ent->tagInfo ? 7 : 6;
 #else
         client->ps.pm_type = (ent->count == 1) ? 6 : 7;
 #endif
         ent->r.svFlags = (ent->r.svFlags | 1) & 0xfd;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ent->takedamage = 0;
 #else
         ent->active = 0;
@@ -1434,7 +1434,7 @@ void ClientEndFrame(gentity_t *ent)
     }
 
     client->ps.stats[0] = ent->health;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     ent->s.loopSound = 0;
 #else
     ent->s.eventSequence = 0;
@@ -1473,7 +1473,7 @@ void ClientEndFrame(gentity_t *ent)
     ent->handler = (ent->health <= 0) ? 11 : 9;
 
     ci = G_ClientInfoForEntity(ent);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     ci->lerpMoveDir = ent->s.angles2[1];
 #else
     ci->lerpMoveDir = (float)ent->s.eventParm;

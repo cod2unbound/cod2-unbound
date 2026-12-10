@@ -1883,7 +1883,7 @@ static void RB_BeginViewCmd(GfxRenderCommandExecState *execState)
 
     twoInvProjDist = invProjDist * 2.0f;
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     /* Windows sky rays span the exact-size screen texture's UV range. */
     pixelScaleW = 1.0f;
 #else
@@ -1896,7 +1896,7 @@ static void RB_BeginViewCmd(GfxRenderCommandExecState *execState)
     backEnd.codeConsts[16][2] = scale * invVPMatrix[2];
     backEnd.codeConsts[16][3] = 0.0f;
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     pixelScaleH = 1.0f;
 #else
     pow2H = (float)nextPow2((unsigned int)backEnd.height);
@@ -3267,7 +3267,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
     byte *cmd;
     const Material *spriteMaterial;
     char *t = (char *)&tess;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     GfxEntity entityStorage;
     byte *entity = (byte *)&entityStorage;
 #else
@@ -3276,7 +3276,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
 
     cmd = (byte *)execState->cmd;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (backEnd.projection2D)
 #else
     if (!backEnd.projection2D)
@@ -3301,7 +3301,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
     ((GfxEntity *)entity)->origin[1] = ((GfxCmdDrawSprite *)cmd)->pos[1];
     ((GfxEntity *)entity)->origin[2] = ((GfxCmdDrawSprite *)cmd)->pos[2];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     ((GfxEntity *)entity)->customMaterial = ((GfxCmdDrawSprite *)cmd)->material;
 #else
     ((GfxEntity *)entity)->customMaterial = (MaterialHandle)((int)(uintptr_t)((GfxCmdDrawSprite *)cmd)->material);
@@ -4867,7 +4867,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                     float shadowX = glyphX + shadowOffset;
                     RB_DrawStretchPic(material, shadowX, shadowY, w, h,
                                       glyph->s0, glyph->t0, glyph->s1, glyph->t1, newBlack.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if !COD2_SYSTEM_SDK
                     RB_DrawStretchPic(material, shadowX + 0.25f, shadowY + 0.25f, w, h,
                                       glyph->s0, glyph->t0, glyph->s1, glyph->t1, newBlack.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -4904,7 +4904,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
             RB_DrawStretchPic(material, glyphX, glyphY, w, h,
                               glyph->s0, glyph->t0, glyph->s1, glyph->t1, newColor.packed, (GfxPrimStatsTarget)8);
             savedGlyphX2 = glyphX + 0.25f;
-#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if !COD2_SYSTEM_SDK
             RB_DrawStretchPic(material, savedGlyphX2, glyphY + 0.25f, w, h,
                               glyph->s0, glyph->t0, glyph->s1, glyph->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -4922,7 +4922,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                 float cy = yPos + (float)(signed char)cg->y0 * yScale;
                 RB_DrawStretchPic(material, glyphX, cy, cw, ch_,
                                   cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if !COD2_SYSTEM_SDK
                 RB_DrawStretchPic(material, savedGlyphX2, cy + 0.25f, cw, ch_,
                                   cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -4946,7 +4946,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
             float cy = yPos + (float)(signed char)cg->y0 * yScale;
             RB_DrawStretchPic(material, cursorX, cy, cw, ch_,
                               cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if !COD2_SYSTEM_SDK
             RB_DrawStretchPic(material, cursorX + 0.25f, cy + 0.25f, cw, ch_,
                               cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -5107,14 +5107,14 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         *(int *)&backEnd.codeConsts[32][3] = bloomDesat;
 
         {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             float glowRadii[2] = { 0.0f, 0.0f };
 #else
             int glowRadii[2] = { 0, 0 };
 #endif
             int p;
             for (p = 0; p < 2; p++) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 float intensity = ((const dvar_t **)imp_r_glowBloomIntensity)[p]->current.value;
                 if (intensity > 0.0f ||
                     (((r_global_permanent_t *)rgp)->world && ((r_global_permanent_t *)rgp)->world->skyImage &&
@@ -5127,7 +5127,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
             }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             backEnd.glowIndexFirst = 0;
             if (glowRadii[1] != 0.0f && (glowRadii[0] == 0.0f || glowRadii[0] > glowRadii[1])) {
                 float radius = glowRadii[0];
@@ -5180,7 +5180,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
             float sh = (float)dxState.renderTargetHeight;
 
             for (pass = 0; pass < glowCount; pass++) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 float skyBleed = ((r_global_permanent_t *)rgp)->world && ((r_global_permanent_t *)rgp)->world->skyImage
                     ? ((const dvar_t **)imp_r_glowSkyBleedIntensity)[glowIndex]->current.value : 0.0f;
                 int bloomIntensity = ((const dvar_t **)imp_r_glowBloomIntensity)[glowIndex]->current.integer;
@@ -5190,7 +5190,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
                 const Material *glowMaterial;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 if (skyBleed != 0.0f)
 #else
                 if (skyBleed > 0.0f)
@@ -5204,14 +5204,14 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                 backEnd.codeConsts[33][2] = 0.0f;
                 *(int *)&backEnd.codeConsts[33][3] = bloomIntensity;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 backEnd.currentFeedbackImage = backEnd.glowImage[pass];
 #else
                 backEnd.currentFeedbackImage = backEnd.glowImage[glowIndex];
 #endif
 
                 {
-#if (defined(COD2_X64) && COD2_APPLE_SDK) || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
                     float pw = sw;
                     float ph = sh;
 #else
@@ -5219,7 +5219,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                     float ph = (float)nextPow2((unsigned int)dxState.renderTargetHeight);
 #endif
                     RB_DrawStretchPic(glowMaterial, 0, 0, sw, sh,
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                                       0, 0, sw / pw, sh / ph, 0xffffffff, (GfxPrimStatsTarget)10);
 #else
                                       0, sh / ph, sw / pw, 0, 0xffffffff, (GfxPrimStatsTarget)10);
@@ -5254,7 +5254,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                 float virtualWidth = GetVirtualWidthFromRealWidth(3.0f);
                 D3DCOLOR blurColor = 0xffffffff;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 if (totalBlur < virtualWidth) {
                     int alpha = (int)floorf(totalBlur / virtualWidth * 255.0f + 0.5f);
                     blurColor = (blurColor & 0xffffff00) | (alpha & 0xff);
@@ -5285,7 +5285,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                         const Material *blurMaterial = ((r_global_permanent_t *)rgp)->feedbackBlendMaterial;
                         float sw = (float)dxState.renderTargetWidth;
                         float sh = (float)dxState.renderTargetHeight;
-#if (defined(COD2_X64) && COD2_APPLE_SDK) || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
                         float pw = sw;
                         float ph = sh;
 #else
@@ -5294,7 +5294,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
 
                         RB_DrawStretchPic(blurMaterial, 0, 0, sw, sh,
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                                           0, 0, sw / pw, sh / ph, blurColor, (GfxPrimStatsTarget)10);
 #else
                                           0, sh / ph, sw / pw, 0, blurColor, (GfxPrimStatsTarget)10);

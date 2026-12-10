@@ -49,7 +49,7 @@ extern const dvar_t *cg_subtitlePosX;
 extern const dvar_t *cg_subtitlePosY;
 extern const dvar_t *cg_subtitles;
 extern const dvar_t *cg_synchronousClients;
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern weaponInfo_t cg_weaponsArray[];
 #endif
 #if defined(COD2_X64) && COD2_X64
@@ -1061,7 +1061,7 @@ qboolean CG_DrawFollow(void)
     float scale;
     int textWidth;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (!cg->nextSnap || !(cg->nextSnap->ps.pm_flags & 0x400000)) {
 #else
     if (!(cg->snap->ps.pm_flags & 0x400000)) {
@@ -1073,7 +1073,7 @@ qboolean CG_DrawFollow(void)
         return 0;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     clientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
 #else
     clientInfo = &((clientInfo_t *)&((cg_t *)cg)->bgs.clientinfo[0].infoValid)[cg->snap->ps.clientNum];
@@ -1124,7 +1124,7 @@ void CG_DrawBoldGameMessages(void)
 
 void CG_DrawTurretCrossHair(void)
 {
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     const WeaponDef *weaponDef;
     MaterialHandle material;
     int weaponIndex;
@@ -1303,7 +1303,7 @@ void CG_DrawActive(void)
     CG_TileClear();
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 unsigned int CG_DrawChatMessages(void)
 {
     FontHandle font;
@@ -1744,7 +1744,7 @@ unsigned int CG_DrawCrosshair(void)
     vec4_t color;
     vec4_t reticleColor;
     float posLerp;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     float transScale;
     float adsVerticalOffset = 0.0f;
 #else
@@ -1772,7 +1772,7 @@ unsigned int CG_DrawCrosshair(void)
         return 0;
 
     weapDef = (WeaponDef *)BG_GetWeaponDef(weapIndex);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     float overlayAlpha = CG_DrawWeapReticle();
 
     if (!drawHudMenus)
@@ -1788,7 +1788,7 @@ unsigned int CG_DrawCrosshair(void)
         color[0] = 0.25f;
         color[1] = 1.0f;
         color[2] = 0.25f;
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     } else if (pmFlags & 0x200000) {
         if (!cg_crosshairEnemyColor->current.enabled) {
             color[0] = 1.0f;
@@ -1807,7 +1807,7 @@ unsigned int CG_DrawCrosshair(void)
         color[2] = 1.0f;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     color[3] = overlayAlpha * cg_crosshairAlpha->current.value;
 #else
     color[3] = posLerp * cg_crosshairAlpha->current.value;
@@ -1841,7 +1841,7 @@ unsigned int CG_DrawCrosshair(void)
             scaled = zoomFrac / adsFrac;
             if (scaled <= 0.0f)
                 transScale = 1.0f;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             else {
                 transScale = scaled * -0.5f + 1.0f;
                 adsVerticalOffset = (480.0f / cg->refdef.fov_y) * scaled * weapDef->fAdsAimPitch;
@@ -1869,7 +1869,7 @@ unsigned int CG_DrawCrosshair(void)
 
     if (!cg_crosshairDynamic->current.enabled) {
         centerX = 0.0f;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         centerY = adsVerticalOffset;
 #else
         centerY = 0.0f;
@@ -1900,7 +1900,7 @@ unsigned int CG_DrawCrosshair(void)
     if (!material)
         return 0;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     overlayAlpha = CG_DrawWeapReticle();
     reticleColor[0] = color[0];
 #else
@@ -1910,7 +1910,7 @@ unsigned int CG_DrawCrosshair(void)
     reticleColor[1] = color[1];
     reticleColor[2] = color[2];
     {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         float alpha = overlayAlpha * cg_crosshairAlpha->current.value *
 #else
         float alpha = transScale * cg_crosshairAlpha->current.value *
@@ -1970,7 +1970,7 @@ unsigned int CG_DrawCrosshair(void)
     return 0;
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern const dvar_t *cg_hudDamageIconWidth, *cg_hudDamageIconHeight, *cg_hudDamageIconOffset;
 extern const dvar_t *cg_hudDamageIconInScope, *cg_hudGrenadeIconInScope;
 extern const dvar_t *cg_hudGrenadeIconMaxRange, *cg_hudGrenadeIconMaxHeight;
@@ -2222,7 +2222,7 @@ unsigned int CG_Draw2D(void)
     if (!drawHudMenus)
         return 0;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     CG_DrawDamageWarnings();
     CG_DrawGrenadeWarnings();
 #endif
@@ -2232,7 +2232,7 @@ unsigned int CG_Draw2D(void)
         CG_DrawFollow();
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (cgs->voteTime != 0) {
         char yesKey[256];
         char noKey[256];

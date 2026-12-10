@@ -73,7 +73,7 @@ static void G_TraceCapsuleForEntity(trace_t *tr, gentity_t *check, vec_t *origin
     int passEntityNum;
 
     if ((_ENT(check)->clipmask) != 0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (check->r.contents & GMOVER_CONTENTS_0X04000000) {
 #else
         if ((_ENT(check)->r.contents) & 0x4) {
@@ -89,7 +89,7 @@ static void G_TraceCapsuleForEntity(trace_t *tr, gentity_t *check, vec_t *origin
     } else {
         passEntityNum = (_ENT(check)->s.number);
     }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     G_TraceCapsule(tr, origin, mins, maxs, origin, passEntityNum,
                    check->clipmask ? check->clipmask : 0x811);
 #else

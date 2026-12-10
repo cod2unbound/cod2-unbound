@@ -10,7 +10,7 @@ extern snd_local_t g_snd;
  * pointer variable, so the reconstruction's extra dereference through imp_g_snd
  * read g_snd's first field as the struct pointer. Apple LP64 uses the address;
  * other builds keep the reconstructed expression unchanged. */
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 #define SND_GLOB_PTR (&g_snd)
 #else
 #define SND_GLOB_PTR (*(snd_local_t **)imp_g_snd)
@@ -146,13 +146,13 @@ extern const dvar_t *mss_3d_provider;
 extern const dvar_t *mss_q3fs;
 static struct MssLocal milesGlob;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Mac's live table is part of milesGlob and is cleared on driver shutdown. */
 #define handle_2D_004a3ad4 milesGlob.handle_2D
 #else
 static HSAMPLE handle_2D_004a3ad4[8];
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* 2D channels are numbered from 45 (after the 3D and stream channels);
    1.3 indexes this table at channel - 45 (Mac SND_Stop2DChannel reads
    0x55ead4 + 4 * channel, i.e. milesGlob + 8 for channel 45). */
@@ -841,7 +841,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     float lerp, oneMinusLerp;
     float fDistMin, fDistMax;
     float savedVolume, attenuation;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     float dist;
 #endif
 
@@ -860,7 +860,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     delta[1] = orgVec[1] - listenerOrigin[1];
     delta[2] = orgVec[2] - listenerOrigin[2];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Mac 1.3 SND_UpdateStreamChannel (0x56be0): pan from the listener's
        axis[1] and distance attenuation from Vec3Normalize's length. */
     dist = Vec3Normalize(delta);
@@ -880,7 +880,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     fDistMax = oneMinusLerp * pAlias0->fDistMax + lerp * pAlias1->fDistMax;
 
     savedVolume = *volume;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     attenuation = SND_Attenuate(pAlias0->volumeFalloffCurve, dist, fDistMin, fDistMax);
 #else
     attenuation = SND_Attenuate(pAlias0->volumeFalloffCurve, savedVolume, fDistMin, fDistMax);
@@ -1525,7 +1525,7 @@ got_handle:
 
     milesGlob.handle_stream[streamIdx] = (HSTREAM)(handle);
 
-    #if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+    #if COD2_SYSTEM_SDK
         AIL_stream_info(handle, NULL, &filetype, NULL, NULL);
 #else
         AIL_stream_info(handle, &filetype, NULL, NULL, NULL);
@@ -1628,7 +1628,7 @@ got_handle:
 
     if (SND_IsAliasChannel3D(channel)) {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* The helper indexes chaninfo: Mac 1.3 SND_StartAliasStreamOnChannel
            (0x57c52) spatializes the channel, not its stream slot (index - 0x20). */
         MSS_SpatializeStreamImpl(index, &volume, &pan);
@@ -1854,7 +1854,7 @@ Bool SND_InitDriver(void)
     Com_Printf((const char *)"Attempting %i kHz %i bit %s sound\n", khz, bits, channelStr);
 
     AIL_set_preference(1, 0x35);
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     milesGlob.driver_2D = (HDIGDRIVER)(AIL_open_digital_driver(rate, bits, numChannels, 0));
 #else
     milesGlob.driver_2D = (HDIGDRIVER)(AIL_open_digital_driver(rate, bytes, numChannels, 0));

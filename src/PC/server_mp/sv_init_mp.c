@@ -218,7 +218,7 @@ extern int G_GetSavePersist(void);
 extern char *ClientConnect(int clientNum, int scriptPersId);
 extern int __mh_execute_header;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Retail uses the absolute symbol value for DVAR_CHANGEABLE_RESET. The
  * WebAssembly linker assigns an ordinary data address to its stand-in. */
 #define SV_RESET_FLAGS 0x1000
@@ -268,7 +268,7 @@ void SV_Shutdown(char *finalmsg);
 void SV_Startup(void);
 void SV_ChangeMaxClients(void);
 void SV_SpawnServer(const char *server);
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_stop_gametype.h"
 void Com_DPrintf(const char *fmt, ...);
 #endif
@@ -657,7 +657,7 @@ void SV_Shutdown(char *finalmsg)
 
 #endif
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xBeforeMapChange(1, "shutdown");
 #endif
     Com_Printf("----- Server Shutdown -----\n");
@@ -1058,7 +1058,7 @@ void SV_SpawnServer(const char *server)
     SV_SetExpectedHunkUsage(filename);
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
     CL_StartLoading(server, svg->gametype);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     UI_LoadIngameMenus();
 #endif
 #endif
@@ -1178,7 +1178,7 @@ void SV_SpawnServer(const char *server)
     }
     COD2_DEBUG_ONLY(Com_Printf("[ckpt] SV_RunFrame loop done\n");)
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     for (i = 1; i < svg->num_entities; i++) {
         gentity_t *gent = SV_GentityNum(i);
         archivedEntity_t *baseline = &svg->svEntities[i].baseline;

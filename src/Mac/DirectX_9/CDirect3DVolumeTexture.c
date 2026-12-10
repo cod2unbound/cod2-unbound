@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(COD2_X64) || COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if defined(COD2_X64) || COD2_SYSTEM_SDK
 extern void *vtbl_CDirect3DVolumeTexture[30];
 static void *vtbl_CDirect3DVolume[13];
 #else
@@ -495,7 +495,7 @@ typedef struct {
     GLuint texIDStorage;
 } CDirect3DVolumeTextureClean;
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 GLuint CDirect3DVolumeTexture_GetGLName(const void *texture)
 {
 #if MAC_METAL_NATIVE
@@ -1000,7 +1000,7 @@ void CDirect3DVolumeTexture_CDirect3DVolumeTexture(const CDirect3DVolumeTexture 
         UINT32 lw = w ? w : 1, lh = h ? h : 1, ld = d ? d : 1;
         UINT32 levelSize = MacOpenGLUtils_GetLevelSizeInBytes(lw, lh, ld, &Format);
         CDirect3DVolumeClean *vol = (CDirect3DVolumeClean *)calloc(1, sizeof(CDirect3DVolumeClean));
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         vol->vtable = vtbl_CDirect3DVolume;
 #endif
         vol->refCount = 1;
@@ -1156,7 +1156,7 @@ void CDirect3DVolumeTexture_PreLoad(const CDirect3DVolumeTexture *t)
     (void)t;
 }
 
-#if defined(COD2_X64) || COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if defined(COD2_X64) || COD2_SYSTEM_SDK
 /* D3D9 COM slots: the engine uploads through LockBox/UnlockBox, not direct calls. */
 void *vtbl_CDirect3DVolumeTexture[30] = {
     (void *)CDirect3DVolumeTexture_QueryInterface,

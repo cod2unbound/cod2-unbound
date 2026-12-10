@@ -357,7 +357,7 @@ static HRESULT R_CreateDevice_impl(HWND hwnd, DWORD behavior, void *d3dpp)
 
     for (;;) {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ri.Printf(0, "Creating Direct3D device...\n");
 #else
         ((void (*)(int, const char *))ri.Printf)(0, "Creating D3D device...\n");

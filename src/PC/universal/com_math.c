@@ -144,7 +144,7 @@ const qboolean VecNCompareCustomEpsilon(const vec_t *v0, const vec_t *v1, vec_t 
 
 float randomf(void)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     return (float)Com_CrtRand() * (1.0f / (COM_CRT_RAND_MAX + 1.0f));
 #else
     return (float)rand() * 4.656612873077393e-10f;
@@ -1288,7 +1288,7 @@ float DiffTrackAngle(float tgt, float cur, float rate, float deltaTime, float f,
 
 static inline __attribute__((always_inline)) float crandom_core(void)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     return ((float)Com_CrtRand() * (1.0f / (COM_CRT_RAND_MAX + 1.0f))) * 2.0f - 1.0f;
 #else
     return ((float)rand() * 4.656612873077393e-10f) * 2.0f - 1.0f;
@@ -1483,7 +1483,7 @@ void RotatePointAroundVector(vec_t *dst, const vec_t *dir, const vec_t *point, c
     vr[minAxis] += 1.0f;
     Vec3Normalize_core(vr);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     vup[0] = dir[2] * vr[1] - dir[1] * vr[2];
     vup[1] = dir[0] * vr[2] - dir[2] * vr[0];
     vup[2] = dir[1] * vr[0] - dir[0] * vr[1];
@@ -1516,7 +1516,7 @@ void RotatePointAroundVector(vec_t *dst, const vec_t *dir, const vec_t *point, c
     __builtin_memset(zrot, 0, sizeof(zrot));
     zrot[2][2] = 1.0f;
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     rad = degrees * 0.01745329238474369f;
     s = (float)sin((double)rad);
     c = (float)cos((double)rad);
@@ -1534,7 +1534,7 @@ void RotatePointAroundVector(vec_t *dst, const vec_t *dir, const vec_t *point, c
     MatrixMultiply(tmpmat, im, rot);
 
     for (i = 0; i < 3; i++)
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         dst[i] = (rot[i][0] * point[0] + rot[i][2] * point[2]) + rot[i][1] * point[1];
 #else
         dst[i] = rot[i][0] * point[0] + rot[i][1] * point[1] + rot[i][2] * point[2];

@@ -35,7 +35,7 @@ extern unsigned int SEH_ReadCharFromString(const char **ppsText, qboolean *pbIsT
 
 extern int lastLeadTeam;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static const listColumnInfo_t columnInfo[6] = {
     { LCT_TALKING_ICON, 0.05f, "", 0 },
     { LCT_STATUS_ICON, 0.05f, "", 0 },
@@ -194,7 +194,7 @@ static clientInfo_t *CG_ScoreboardClientInfo(cg_t *cg, int clientNum)
     if (!cg || clientNum < 0 || clientNum >= 64)
         return 0;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     return &cg->bgs.clientinfo[clientNum];
 #else
     return &((clientInfo_t *)((byte *)cg + CG_SCOREBOARD_CLIENTINFO_OFFSET))[clientNum];
@@ -422,7 +422,7 @@ static float CG_DrawScoreboard_ListBanner(vec_t *color, float y, float listWidth
 
         if (column->type == LCT_SCORE)
             text = va((const char *)"%i", cg->teamScores[team]);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         else if (column->type == LCT_PING)
 #else
         else if (column->type == LCT_DEATHS)
@@ -822,7 +822,7 @@ qboolean CG_DrawScoreboard(void)
     float fontScale;
     float footerFontScale;
     struct Material *material;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     sbpicinfo_t borderLines[6];
 #else
     sbpicinfo_t borderLines[4];
@@ -849,7 +849,7 @@ qboolean CG_DrawScoreboard(void)
             if (fadePtr == 0) {
 
                 cg->killerName[0] = 0;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 return 0;
 #else
                 goto scoreboard_done;
@@ -904,7 +904,7 @@ qboolean CG_DrawScoreboard(void)
         numLines = CalcBorderLines(borderLines);
         if (numLines > 0) {
             int lineIdx;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             /* Mac 1.3 reads x/y/w/h from each of the six 16-byte records. */
             for (lineIdx = 0; lineIdx < numLines; lineIdx++) {
                 const sbpicinfo_t *line = &borderLines[lineIdx];

@@ -93,7 +93,7 @@ static qboolean NET_GetDvars(void);
 void NET_Sleep(int msec);
 qboolean Sys_StringToAdr(const char *s, netadr_t *a);
 qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool Sys_SendPacket(int length, const void *data, netadr_t to);
 #else
 void Sys_SendPacket(int length, const void *data, netadr_t to);
@@ -444,7 +444,7 @@ qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message)
 #endif
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool Sys_SendPacket(int length, const void *data, netadr_t to)
 #else
 void Sys_SendPacket(int length, const void *data, netadr_t to)

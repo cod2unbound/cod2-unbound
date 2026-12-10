@@ -1,5 +1,5 @@
 #include "common_types.h"
-#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #endif
 #include "imports.h"
@@ -918,7 +918,7 @@ static inline __attribute__((always_inline)) void CG_RegisterSoundAlias(byte *cg
     *(snd_alias_list_t **)(cgsBase + offset) = Com_FindSoundAlias(aliasName);
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void CG_RegisterNativeSurfaceSounds(snd_alias_list_t **sounds, const char *base)
 {
     for (int surface = 0; surface < 23; ++surface) {
@@ -931,7 +931,7 @@ static void CG_RegisterNativeSurfaceSounds(snd_alias_list_t **sounds, const char
 
 static void CG_RegisterSounds(void)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     cgs->media.noAmmoSound = Com_FindSoundAlias("player_out_of_ammo");
     cgs->media.landDmgSound = Com_FindSoundAlias("land_damage");
     CG_RegisterNativeSurfaceSounds(cgs->media.grenadeBounceSound, "grenade_bounce");

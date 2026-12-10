@@ -84,7 +84,7 @@ extern const MtlStateMapBitGroup s_stateMapDstFogBitGroup[];
 extern const MtlStateMapBitGroup s_stateMapDstPolygonOffsetBitGroup[];
 extern const MtlStateMapBitGroup s_stateMapDstWireframeBitGroup[];
 extern const MtlStateMapBitGroup s_stateMapDstStencilBitGroup[];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Verified names, enumerants and option order from the i386 reference tables.
  * Reconstructed static declarations otherwise shadow their data with zeros. */
 static const MtlTextureFunctionDx7 s_textureFuncsDx7[21] = {
@@ -126,7 +126,7 @@ extern void *Hunk_AllocAlignInternal(int size, int align);
 static Bool Material_CachedShaderTextLess(const GfxCachedShaderText *cached0, const GfxCachedShaderText *cached1);
 HRESULT IncludeClass_Open(const IncludeClass *_this, D3DXINCLUDE_TYPE IncludeType, LPCSTR filename, LPCVOID parentData, LPCVOID *data, MaterialTechnique *(*byteCount)[4][34]);
 void Material_PreLoadAllShaderText(void);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Private parser state. CTAB records themselves keep their fixed-width offsets. */
 typedef struct {
     byte firstRow, rowCount;
@@ -435,7 +435,7 @@ found:;
     int arrayIndex = 0;
 
     if (arrayCount != 0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         byte componentCount = ((const MaterialCodeConstantRouting *)routing)->rowCount;
 #else
         byte componentCount = *(routing + 5);
@@ -499,17 +499,17 @@ found:;
 
     if (source <= 0xBA) {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.index = (unsigned short)source;
 #else
         *(unsigned short *)(arg + 4) = (unsigned short)source;
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.firstRow = 0;
 #else
         *(arg + 6) = 0;
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.rowCount = ((const MaterialCodeConstantRouting *)routing)->rowCount;
 #else
         *(arg + 7) = *(routing + 5);
@@ -517,7 +517,7 @@ found:;
         return 1;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     const short *routingShaderType = (const short *)((const MaterialCodeConstantRouting *)routing)->typeInfo;
 #else
     short *routingShaderType = *(short **)(routing + 0xc);
@@ -529,17 +529,17 @@ found:;
     if (*nextToken == ';') {
 
         Com_UngetToken();
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.index = (unsigned short)source;
 #else
         *(unsigned short *)(arg + 4) = (unsigned short)source;
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.firstRow = 0;
 #else
         *(arg + 6) = 0;
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.rowCount =
             (byte)((const MaterialCodeConstantRouting *)routing)->registerCount;
 #else
@@ -551,7 +551,7 @@ found:;
 
     if (*nextToken == '[') {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.index = (unsigned short)source;
 #else
         *(unsigned short *)(arg + 4) = (unsigned short)source;
@@ -561,12 +561,12 @@ found:;
             Com_ScriptWarning("row index %i should be in the range [0, 3]\n", rowIndex);
             return 0;
         }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.firstRow = (byte)rowIndex;
 #else
         *(arg + 6) = (byte)rowIndex;
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         ((MaterialShaderArgument *)arg)->u.codeConst.rowCount = 1;
 #else
         *(arg + 7) = 1;
@@ -892,7 +892,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
     MaterialShaderArgument *allocatedArgs;
     Bool success;
     unsigned short constType;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     MaterialCodeConstantRouting routingStorage;
     byte *routing = (byte *)&routingStorage;
 #else
@@ -954,7 +954,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
             if (tok[0] == '}')
                 break;
 
-#if COD2_APPLE_SDK || __EMSCRIPTEN__
+#if COD2_SYSTEM_SDK
             int isMaterialColor = strcmp(tok, "materialColor") == 0;
 #endif
             dest = Material_FallbackSamplerDest(tok);
@@ -962,7 +962,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
                 goto fail;
 
             memset(&arg, 0, sizeof(arg));
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
             const char *source = Com_Parse(text);
             if (strcmp(source, "constant") == 0) {
                 unsigned short typeInfo[6] = {1, 3, 1, 4, 1, 0};
@@ -1113,7 +1113,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
             rowCount = 1;
         }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         routingStorage.firstRow = firstRow;
         routingStorage.rowCount = rowCount;
         routingStorage.typeInfo = typeInfo;
@@ -1938,7 +1938,7 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
         extern HRESULT MacD3DXCompileShader(const char *name, const char *source, UINT length, const char *profile,
                                             void **shader, void **messages);
         hr = MacD3DXCompileShader(filename, (const char *)fileData, fileSize, target, &shaderBlob, &messages);
-#elif defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#elif COD2_RECONCILED
         /* Pass the actual HLSL source (fileData/fileSize), not the name buffer
          * -- the x86 path passes sourceName, which made hlsl_has scan a
          * 256-byte stack buffer for `fileSize` bytes and run into the stack guard. */

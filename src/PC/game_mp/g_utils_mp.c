@@ -1299,7 +1299,7 @@ qboolean G_DObjGetWorldTagMatrix(gentity_t *ent, unsigned int tagName, vec3_t *t
 {
     DObjAnimMat_s *mat;
     int boneIndex;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* As in 1.3: rows 0-2 are the axis and row 3 the origin, which
        MatrixTransformVector43 reads; a separate origin left row 3 unset. */
     vec3_t ent_axis[4];
@@ -1320,7 +1320,7 @@ qboolean G_DObjGetWorldTagMatrix(gentity_t *ent, unsigned int tagName, vec3_t *t
     }
 
     AnglesToAxis((_ENT(ent)->r.currentAngles), ent_axis);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     VectorCopy((_ENT(ent)->r.currentOrigin), ent_axis[3]);
 #else
     VectorCopy((_ENT(ent)->r.currentOrigin), origin);
@@ -1362,7 +1362,7 @@ int G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tagName, vec_t *pos)
 {
     DObjAnimMat_s *mat;
     int boneIndex;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     vec3_t ent_axis[4]; /* row 3 is the origin, as in G_DObjGetWorldTagMatrix */
 #else
     vec3_t ent_axis[3];
@@ -1380,7 +1380,7 @@ int G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tagName, vec_t *pos)
     }
 
     AnglesToAxis((_ENT(ent)->r.currentAngles), ent_axis);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     VectorCopy((_ENT(ent)->r.currentOrigin), ent_axis[3]);
 #else
     VectorCopy((_ENT(ent)->r.currentOrigin), origin);
