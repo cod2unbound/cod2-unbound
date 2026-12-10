@@ -51,8 +51,11 @@ for bundle, bundle_id in ((test_app, identifier),
     info = plistlib.loads(plist.read_bytes())
     info['CFBundleIdentifier'] = bundle_id
     plist.write_bytes(plistlib.dumps(info))
-for bundle in (test_app / 'Contents/Helpers/CoD2 Game.app', test_app):
-    subprocess.run(['codesign', '--force', '--sign', '-', str(bundle)], check=True)
+helper = test_app / 'Contents/Helpers/CoD2 Game.app'
+# The helper's signature covers its main CoD2x executable. Sign the separate
+# Original 1.3 executable ad hoc as well so it can load the test cursor probe.
+for component in (helper / 'Contents/MacOS/cod2_macos_stock', helper, test_app):
+    subprocess.run(['codesign', '--force', '--sign', '-', str(component)], check=True)
 app = test_app
 probe, state_tool = out / 'launch-probe.dylib', out / 'window-state'
 subprocess.run(['taskpolicy', '-b', 'nice', '-n', '19', 'clang', '-dynamiclib', '-fobjc-arc', '-mmacosx-version-min=26.0',
