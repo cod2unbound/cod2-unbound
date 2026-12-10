@@ -698,6 +698,23 @@ function Invoke-KitSetupConfigPictures {
                 }
                 Focus-KitPictureWindow $window $run.Process.Id
                 Save-KitWindow $window (Join-Path $pictures "$state.png")
+                if ($state -eq 'yours-found') {
+                    Invoke-KitControl $window 'SetupConfigUseProfile' -AllowOffscreen
+                    $sheet = Wait-KitCondition {
+                        foreach ($handle in [KitDesktop]::VisibleProcessWindows($run.Process.Id)) {
+                            if (Find-KitControl $handle "Couldn't read it" -Name -AllowOffscreen) {
+                                throw 'The review sheet could not read the kit profile.'
+                            }
+                            if (Find-KitControl $handle 'Use This Config' -Name -AllowOffscreen) { return $handle }
+                        }
+                    } 35 'the kit profile review to finish reading'
+                    Focus-KitPictureWindow $window $run.Process.Id
+                    Save-KitWindow $window (Join-Path $pictures 'review-sheet.png')
+                    Invoke-KitControl $sheet 'Use This Config' -Name -AllowOffscreen
+                    Wait-KitCondition { Find-KitControl $window 'SetupConfigReady' -AllowOffscreen } 12 'the reviewed config badge' | Out-Null
+                    Focus-KitPictureWindow $window $run.Process.Id
+                    Save-KitWindow $window (Join-Path $pictures 'review-accepted.png')
+                }
             } finally {
                 Stop-KitLauncher $run (New-Folder (Join-Path $pictures "$state-logs")) -RequireCleanExit
             }

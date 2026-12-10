@@ -308,8 +308,14 @@ $Steps = @(
         Invoke-KitSheetMenuKeys -Width 1100 -Height 700 -Surfaces 'acknowledgements'
     }
     Add-KitStep 'launcher-steam-room' 'Picture the rounded free-space warning in Setup' { Invoke-KitSteamRoomPicture }
-    Add-KitStep 'launcher-setup-config' 'Picture the config choices, found profile, reviewed name and unreadable config in Setup' {
+    Add-KitStep 'launcher-setup-config' 'Review the found profile and picture the config choices in Setup' {
         Invoke-KitSetupConfigPictures
+    }
+    foreach ($focus in 'row','tab','search') {
+        Add-KitStep "launcher-servers-launch-$focus" "Launch the game menu with Ctrl+Enter from the Servers $focus" {
+            param($step)
+            Invoke-KitServersLaunchShortcut $step.Variant
+        } -Variant $focus
     }
     Add-KitStep 'launcher-settings-tooltip' 'Find the Settings shortcut tooltip at both launcher sizes' { Invoke-KitSettingsTooltip }
     Add-KitStep 'launcher-bind-inputs' 'Capture keyboard and mouse binds, resolve a conflict and reopen the saved DPI' { Invoke-KitBindInputs }

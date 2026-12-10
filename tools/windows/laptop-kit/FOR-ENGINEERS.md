@@ -225,7 +225,12 @@ Windows appearance, notifications and default apps as they are.
   question. Cancel ends the check before a game starts.
 - `launcher-setup-config` pictures Make it yours in dark and light with defaults,
   a profile found in the selected folder, an accepted config name, and a file
-  with no settings to import. The picture pass uses disposable game folders.
+  with no settings to import. It opens Use This Profile, pictures the review
+  and accepts it to check the Ready badge. It uses disposable game folders.
+- `launcher-servers-launch-row`, `launcher-servers-launch-tab` and
+  `launcher-servers-launch-search` select the kit server in the list. Each
+  verifies focus before pressing Ctrl+Enter, checks that the game's launch
+  arguments omit `+connect` and saves a picture of the menu.
 - `launcher-tab-names` saves the focused name, type and ID while tabbing from
   the sidebar Settings item and through each section of the Settings window.
   It repeats General as launcher navigation finishes, with three Tab cadences.
