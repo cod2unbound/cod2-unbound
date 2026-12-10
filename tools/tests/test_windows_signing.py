@@ -201,8 +201,10 @@ class SigningServiceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             program = Path(temp) / "a.exe"
             program.write_bytes(b"MZ")
-            used, calls, results = self.serve(temp, [[str(program)]])
-            self.assertEqual(used, 1)
+            uninstaller = Path(temp) / "uninst-7.1.1-0.e64"
+            uninstaller.write_bytes(b"MZ")
+            used, calls, results = self.serve(temp, [[str(program), str(uninstaller)]])
+            self.assertEqual(used, 2)
             command, env = calls[0]
             self.assertEqual(env["COD2_SIGN_TOKEN"], TOKEN)
             self.assertNotIn(TOKEN, " ".join(command))

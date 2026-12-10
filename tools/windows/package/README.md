@@ -56,9 +56,9 @@ The build container runs with no network and never sees the token. When it
 needs signatures it writes a request naming the files into the run's
 `sign-queue/`. A second container, the only one with a network, runs
 `sign_service.py`: it starts with a fresh token when the first request
-appears, signs only `.exe`, `.dll` and `.cat` files inside the run folder,
-stops at `COD2_SIGN_LIMIT` signatures (default 400; a release needs about
-290) and scrubs every message it writes back. The run prints how many
+appears, signs only programs, libraries, the uninstaller and catalogs
+inside the run folder, stops at `COD2_SIGN_LIMIT` signatures (default 400;
+a release needs 287) and scrubs every message it writes back. The run prints how many
 signatures it made.
 
 Each signature is then inspected field by field (`signature_fields.py`):

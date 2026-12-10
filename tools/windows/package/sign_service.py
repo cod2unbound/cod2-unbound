@@ -17,7 +17,8 @@ import time
 from production import Refused, load_settings, scrub
 
 
-SUFFIXES = (".exe", ".dll", ".cat")
+# Inno Setup names the uninstaller it emits for signing .e32 or .e64.
+SUFFIXES = (".exe", ".dll", ".cat", ".e32", ".e64")
 BATCH = 48
 
 
