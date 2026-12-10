@@ -947,6 +947,10 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
             if (tok[0] == '}')
                 break;
 
+#if COD2_APPLE_SDK
+            /* Read the name before the next Com_Parse reuses the token buffer. */
+            int isMaterialColor = strcmp(tok, "materialColor") == 0;
+#endif
             dest = Material_FallbackSamplerDest(tok);
             if (!Com_MatchToken(text, "=", 1))
                 goto fail;
@@ -962,7 +966,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
                                                               s_codeConsts, (byte *)&arg))
                     goto fail;
                 /* The native channel mixer reads its RGBA weights from env[0]. */
-                dest = strcmp(tok, "materialColor") == 0 ? 0 : -1;
+                dest = isMaterialColor ? 0 : -1;
             } else {
                 Com_UngetToken();
                 if (!Material_ParseSamplerSource_impl(text, &arg))
