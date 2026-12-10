@@ -105,27 +105,85 @@ void Win_D3D9_PresentParameters(const int *words, void *window, void *out)
 _Static_assert(sizeof(D3DPRESENT_PARAMETERS) <= 16 * sizeof(void *), "r_init.c reserves 16 pointers");
 
 static D3DGAMMARAMP originalGammaRamp;
+static D3DGAMMARAMP requestedGammaRamp;
 static int originalGammaSaved;
+static int gammaRequested;
+static int gammaFocused;
+static int gammaAttempts;
+static ULONGLONG nextGammaCheck;
 
-void Win_D3D9_SetGammaRamp(void *deviceObject, const unsigned short *entries)
+void Win_D3D9_RequestGammaRamp(const unsigned short *entries)
 {
-    IDirect3DDevice9 *device = deviceObject;
-    D3DGAMMARAMP ramp;
+    memcpy(requestedGammaRamp.red, entries, sizeof(requestedGammaRamp.red));
+    memcpy(requestedGammaRamp.green, entries, sizeof(requestedGammaRamp.green));
+    memcpy(requestedGammaRamp.blue, entries, sizeof(requestedGammaRamp.blue));
+    gammaRequested = 1;
+    gammaAttempts = 3;
+    nextGammaCheck = 0;
+}
+
+static int Win_D3D9_GammaRampMatches(const D3DGAMMARAMP *ramp)
+{
+    for (int i = 0; i < 256; ++i) {
+        /* Allow the equivalent of one 8-bit output step in the readback. */
+        if (abs(ramp->red[i] - requestedGammaRamp.red[i]) > 255 ||
+            abs(ramp->green[i] - requestedGammaRamp.green[i]) > 255 ||
+            abs(ramp->blue[i] - requestedGammaRamp.blue[i]) > 255)
+            return 0;
+    }
+    return 1;
+}
+
+static int Win_D3D9_ApplyGammaRamp(IDirect3DDevice9 *device)
+{
+    D3DGAMMARAMP current = {0};
+
+    IDirect3DDevice9_GetGammaRamp(device, 0, &current);
+    if (Win_D3D9_GammaRampMatches(&current))
+        return 1;
 
     if (!originalGammaSaved) {
-        memset(&originalGammaRamp, 0, sizeof(originalGammaRamp));
-        IDirect3DDevice9_GetGammaRamp(device, 0, &originalGammaRamp);
-        if (originalGammaRamp.red[255] <= originalGammaRamp.red[0] ||
-            originalGammaRamp.green[255] <= originalGammaRamp.green[0] ||
-            originalGammaRamp.blue[255] <= originalGammaRamp.blue[0])
-            return;
+        /* GetGammaRamp has no return value. Keep the display alone when
+         * the driver did not provide a usable ramp to restore. */
+        if (current.red[255] <= current.red[0] || current.green[255] <= current.green[0] ||
+            current.blue[255] <= current.blue[0])
+            return 0;
+        originalGammaRamp = current;
         originalGammaSaved = 1;
     }
 
-    memcpy(ramp.red, entries, sizeof(ramp.red));
-    memcpy(ramp.green, entries, sizeof(ramp.green));
-    memcpy(ramp.blue, entries, sizeof(ramp.blue));
-    IDirect3DDevice9_SetGammaRamp(device, 0, D3DSGR_NO_CALIBRATION, &ramp);
+    IDirect3DDevice9_SetGammaRamp(device, 0, D3DSGR_NO_CALIBRATION, &requestedGammaRamp);
+    memset(&current, 0, sizeof(current));
+    IDirect3DDevice9_GetGammaRamp(device, 0, &current);
+    return Win_D3D9_GammaRampMatches(&current);
+}
+
+void Win_D3D9_CheckGammaRamp(void *deviceObject, void *window, int presented)
+{
+    if (!gammaRequested)
+        return;
+    if (!window || GetForegroundWindow() != (HWND)window) {
+        gammaFocused = 0;
+        return;
+    }
+    if (!gammaFocused) {
+        gammaFocused = 1;
+        gammaAttempts = 3;
+        nextGammaCheck = 0;
+    }
+    if (!presented || !gammaAttempts)
+        return;
+
+    ULONGLONG now = GetTickCount64();
+    if (now < nextGammaCheck)
+        return;
+    if (Win_D3D9_ApplyGammaRamp(deviceObject)) {
+        gammaAttempts = 0;
+    } else if (--gammaAttempts == 0) {
+        fprintf(stderr, "Direct3D 9: could not verify the display gamma ramp in this mode\n");
+    } else {
+        nextGammaCheck = now + 250;
+    }
 }
 
 void Win_D3D9_RestoreGammaRamp(void *deviceObject)
@@ -135,6 +193,8 @@ void Win_D3D9_RestoreGammaRamp(void *deviceObject)
     if (device && originalGammaSaved)
         IDirect3DDevice9_SetGammaRamp(device, 0, D3DSGR_NO_CALIBRATION, &originalGammaRamp);
     originalGammaSaved = 0;
+    gammaRequested = 0;
+    gammaFocused = 0;
 }
 
 /* Shaders. The Windows game compiles the HLSL in materials/shaders with

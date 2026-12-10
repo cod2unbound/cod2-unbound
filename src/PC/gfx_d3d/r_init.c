@@ -1716,6 +1716,9 @@ aa_done:;
     R_OptimizeAllModels();
     dx.sunSpriteSamples = RB_CalcSunSpriteSamples();
 
+#if COD2_WIN32_D3D9
+    R_SetColorMappings();
+#endif
 #if defined(COD2_X64)
     Printf(0, "Finished recovering lost device.\n");
 #else
