@@ -6,7 +6,7 @@ function Get-KitLauncherWindow($Process) {
     } 55 'the launcher window'
 }
 
-function Get-KitControls($Window, [string]$Value, [switch]$Name, [switch]$AllowOffscreen) {
+function Get-KitControls($Window, [string]$Value, [switch]$Name, [switch]$AllowOffscreen, [switch]$AllowDisabled) {
     $root = if ($Window -is [Windows.Automation.AutomationElement]) { $Window }
         else { [Windows.Automation.AutomationElement]::FromHandle($Window) }
     $property = if ($Name) { [Windows.Automation.AutomationElement]::NameProperty }
@@ -14,12 +14,15 @@ function Get-KitControls($Window, [string]$Value, [switch]$Name, [switch]$AllowO
     $condition = [Windows.Automation.PropertyCondition]::new($property, $Value)
     $scope = [Windows.Automation.TreeScope]::Descendants
     foreach ($control in $root.FindAll($scope, $condition)) {
-        if ($control.Current.IsEnabled -and ($AllowOffscreen -or -not $control.Current.IsOffscreen)) { $control }
+        if (($AllowDisabled -or $control.Current.IsEnabled) -and ($AllowOffscreen -or -not $control.Current.IsOffscreen)) {
+            $control
+        }
     }
 }
 
-function Find-KitControl($Window, [string]$Value, [switch]$Name, [switch]$AllowOffscreen) {
-    Get-KitControls $Window $Value -Name:$Name -AllowOffscreen:$AllowOffscreen | Select-Object -First 1
+function Find-KitControl($Window, [string]$Value, [switch]$Name, [switch]$AllowOffscreen, [switch]$AllowDisabled) {
+    Get-KitControls $Window $Value -Name:$Name -AllowOffscreen:$AllowOffscreen -AllowDisabled:$AllowDisabled |
+        Select-Object -First 1
 }
 
 function Get-KitAutomationText($Control) {
