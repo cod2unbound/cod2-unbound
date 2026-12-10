@@ -171,7 +171,7 @@ internal sealed class PlayerNameEditor : UserControl
                 Put(line, 1, new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center,
-                    Children = { showsAs, preview }, MaxWidth = 200
+                    Children = { showsAs, preview }
                 });
                 Put(line, 2, toggle);
             }
