@@ -17,7 +17,7 @@ import sys
 import tempfile
 import zipfile
 
-from release_components import report_components
+from release_components import disk_image_components, report_components
 
 RULES = Path(__file__).with_name("release-content-rules.json")
 MEMBER_LIMIT = 512 * 1024 * 1024
@@ -210,13 +210,8 @@ def require_clean(paths, *, rules=RULES, fixture=False, require_publisher=False,
             with disk_image(path) as volume:
                 gate.path(volume)
                 if components is not None:
-                    app = components["app"]
-                    extra = {"Applications", ".DS_Store", ".VolumeIcon.icns"}
-                    expected = extra | {f"{app}/{item}" for item in components["files"]}
-                    # hdiutil and the disk image builder may leave different filesystem metadata.
-                    pictures = {".background/background.png", ".background/background@2x.png",
-                                ".fseventsd/no_log"}
-                    report_components(volume, expected, optional=pictures, label=path.name)
+                    expected, optional = disk_image_components(components)
+                    report_components(volume, expected, optional=optional, label=path.name)
         else:
             gate.path(path)
     if gate.findings:

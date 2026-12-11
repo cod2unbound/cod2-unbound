@@ -6,11 +6,15 @@
 #include <stdio.h>
 #if !defined(COD2_ENGINE_ONLY)
 #include "cod2x_native_setup.h"
+#include "macos_shader_choice.h"
+#include <libproc.h>
+#include <stdlib.h>
+#include <unistd.h>
 #endif
 
 extern void Cbuf_AddText(const char *text);
 extern void Dvar_SetStringByName(const char *name, const char *value);
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
 static char pendingURL[512];
 
 @interface Cod2xURLHandler : NSObject
@@ -21,7 +25,9 @@ static char pendingURL[512];
 {
     (void)reply;
     NSString *url = [event paramDescriptorForKeyword:keyDirectObject].stringValue;
-    if (!Cod2xNativeURL_Queue(url.UTF8String))
+    const char *text = url.UTF8String;
+    if (!text || strlen(text) != [url lengthOfBytesUsingEncoding:NSUTF8StringEncoding] ||
+        !Cod2xNativeURL_Queue(text))
         fprintf(stderr, "CoD2 Unbound: rejected launch link; only connect and password are accepted.\n");
 }
 @end
@@ -29,7 +35,11 @@ static char pendingURL[512];
 static Cod2xURLHandler *urlHandler;
 #endif
 
+#if !defined(COD2_ENGINE_ONLY)
+static int Cod2xNativeApp_BundleArguments(char *buffer, int capacity)
+#else
 int Cod2xNativeApp_Arguments(char *buffer, int capacity)
+#endif
 {
     id arguments = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CoD2LaunchArguments"];
     if (![arguments isKindOfClass:NSString.class])
@@ -43,13 +53,86 @@ int Cod2xNativeApp_Arguments(char *buffer, int capacity)
     int length = snprintf(buffer, capacity, "%s", [arguments UTF8String]);
     return length >= 0 && length < capacity ? length : -1;
 }
+#if !defined(COD2_ENGINE_ONLY)
+
+#if !COD2_MAC_D3D9
+static NSString *Cod2xNativeApp_PackagedLauncher(void)
+{
+    NSString *game = NSBundle.mainBundle.bundlePath.stringByResolvingSymlinksInPath;
+    NSString *helpers = game.stringByDeletingLastPathComponent;
+    NSString *contents = helpers.stringByDeletingLastPathComponent;
+    if (![game.lastPathComponent isEqualToString:@"CoD2 Game.app"] ||
+        ![helpers.lastPathComponent isEqualToString:@"Helpers"] ||
+        ![contents.lastPathComponent isEqualToString:@"Contents"] ||
+        ![contents.stringByDeletingLastPathComponent.pathExtension isEqualToString:@"app"])
+        return nil;
+    return [contents stringByAppendingPathComponent:@"MacOS/CoD2Launcher"];
+}
+
+/* The launcher names a shader cache for every start except in approximate mode. */
+static BOOL Cod2xNativeApp_StartedByLauncher(void)
+{
+    NSString *launcher = Cod2xNativeApp_PackagedLauncher();
+    if (!launcher)
+        return NO;
+    char parent[PROC_PIDPATHINFO_MAXSIZE];
+    pid_t parentID = getppid();
+    if (parentID <= 1 || proc_pidpath(parentID, parent, sizeof(parent)) <= 0)
+        return NO;
+    return [[NSString stringWithUTF8String:parent].stringByResolvingSymlinksInPath
+        isEqualToString:launcher.stringByResolvingSymlinksInPath];
+}
+
+/* "+set dedicated 1" (or 2) on the command line: a server with no window, which draws nothing. */
+static BOOL Cod2xNativeApp_Dedicated(void)
+{
+    NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
+    NSCharacterSet *quotes = [NSCharacterSet characterSetWithCharactersInString:@"\""];
+    for (NSUInteger i = 1; i + 2 < arguments.count; ++i)
+        if ([arguments[i] caseInsensitiveCompare:@"+set"] == NSOrderedSame &&
+            [arguments[i + 1] caseInsensitiveCompare:@"dedicated"] == NSOrderedSame &&
+            [[arguments[i + 2] stringByTrimmingCharactersInSet:quotes] intValue] != 0)
+            return YES;
+    return NO;
+}
+#endif
+
+int Cod2xNativeApp_Arguments(char *buffer, int capacity)
+{
+    int length = Cod2xNativeApp_BundleArguments(buffer, capacity);
+#if !COD2_MAC_D3D9
+    /* After the app's setup, which names the cache or records the player's choice.
+     * The Metal engines compile the game's own HLSL and have no approximate shaders. */
+    if (length >= 0 && !Cod2xNativeApp_Dedicated() && !MacShaderChoice_Allowed(Cod2xNativeApp_StartedByLauncher())) {
+        fputs(MAC_SHADER_REFUSAL, stderr);
+        fflush(stderr);
+        NSString *launcher = Cod2xNativeApp_PackagedLauncher();
+        if (!Cod2xNoninteractive() && !isatty(STDERR_FILENO) && launcher &&
+            [NSFileManager.defaultManager isExecutableFileAtPath:launcher])
+            Cod2xSetupAlert(@"Open CoD2 Unbound to play",
+                @"This is the game program that CoD2 Unbound starts. It cannot start by itself.");
+        exit(MAC_SHADER_REFUSED_STATUS);
+    }
+#endif
+    return length;
+}
+#endif
 
 int Cod2xNativeURL_Queue(const char *url)
 {
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     Cod2xURL parsed;
     char commands[sizeof(pendingURL)];
-    if (!Cod2x_ParseURL(url, &parsed) || !Cod2x_URLCommands(&parsed, commands, sizeof(commands)))
+#if !defined(COD2_ENGINE_ONLY)
+#if defined(COD2_CODX) && COD2_CODX
+    int valid = Cod2x_ParseURL(url, &parsed);
+#else
+    int valid = Cod2x_ParseLauncherURL(url, &parsed);
+#endif
+#else
+    int valid = Cod2x_ParseURL(url, &parsed);
+#endif
+    if (!valid || !Cod2x_URLCommands(&parsed, commands, sizeof(commands)))
         return 0;
     memcpy(pendingURL, commands, strlen(commands) + 1);
     return 1;
@@ -61,7 +144,7 @@ int Cod2xNativeURL_Queue(const char *url)
 
 void Cod2xNativeURL_Install(void)
 {
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     if (!urlHandler) urlHandler = [[Cod2xURLHandler alloc] init];
     [NSAppleEventManager.sharedAppleEventManager setEventHandler:urlHandler andSelector:@selector(openURL:reply:)
         forEventClass:kInternetEventClass andEventID:kAEGetURL];
@@ -79,7 +162,7 @@ void Cod2xNativeURL_SetupPaths(void)
 
 void Cod2xNativeURL_Shutdown(void)
 {
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     [NSAppleEventManager.sharedAppleEventManager removeEventHandlerForEventClass:kInternetEventClass andEventID:kAEGetURL];
     urlHandler = nil;
     memset(pendingURL, 0, sizeof(pendingURL));
@@ -88,7 +171,7 @@ void Cod2xNativeURL_Shutdown(void)
 
 void Cod2xNativeURL_Frame(void)
 {
-#if defined(COD2_CODX) && COD2_CODX
+#if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     if (pendingURL[0]) {
         Cbuf_AddText(pendingURL);
         memset(pendingURL, 0, sizeof(pendingURL));

@@ -85,7 +85,7 @@ enum GameArchives {
     /// Set Up Again (from Settings): Cancel shows at every step and leaves with nothing changed.
     var canCancelSetup: Bool { setupReturnPage != nil }
     var hasPendingLaunch: Bool { pendingLink != nil || fastPlay }
-    var setupCompletionTitle: String { pendingLink != nil ? "Join Server" : fastPlay ? "Open Game Menu" : "Open CoD2 Unbound" }
+    var setupCompletionTitle: String { pendingLink != nil ? "Join Server" : fastPlay ? "Launch" : "Open CoD2 Unbound" }
     var setupServerAddress: String? { pendingLink?.address }
     /// The steps this build's setup has: without a report service there is nothing to ask about.
     var setupSteps: [SetupStep] {
@@ -115,7 +115,7 @@ enum GameArchives {
         case .data: return !dataPath.isEmpty && dataError.isEmpty
         case .key: return keyReady
         case .shaders: return !shaderBusy
-        case .yours: return setupNameError == nil
+        case .yours: return setupNameError == nil && (!setupConfig.custom || setupConfig.accepted != nil)
         }
     }
     /// The bottom bar's default action.
@@ -165,6 +165,8 @@ enum GameArchives {
             return false
         }
         if let valid = LauncherFindData(url.path) {
+            if setupChosenGameFolder != url || dataPath != valid { setupSuggestedProfile = nil }
+            setupChosenGameFolder = url
             dataPath = valid; dataError = ""; setupError = ""
             return true
         }
@@ -228,7 +230,10 @@ enum GameArchives {
                 dataChanged = dataChanged || dataPath != confirmedDataPath
                 confirmedDataPath = dataPath
                 if !steamActive { recordUsage(.setupStepReached(.gameData, source: .ownFiles)) }
-                if steamActive { leaveSteam() }
+                if steamActive {
+                    setupChosenGameFolder = nil; setupSuggestedProfile = nil
+                    leaveSteam()
+                }
                 setupStep = .key
             case .key:
                 if replacingKey || !keyVerified {
@@ -254,7 +259,10 @@ enum GameArchives {
         switch setupStep {
         case .data: stopSteam()
         case .key: recordUsage(.setupStepSkipped(.cdKey)); keyInput = ""; replacingKey = false; enterShaders()
-        case .yours: recordUsage(.setupStepSkipped(.yours)); setupNameError = nil; setupStep = setupStep(after: .yours)
+        case .yours:
+            recordUsage(.setupStepSkipped(.yours))
+            useSetupDefaults(); setupNameError = nil
+            setupStep = setupStep(after: .yours)
         case .crash: answerCrashReports(send: false); setupStep = setupStep(after: .crash)
         case .usage: answerUsageInSetup(send: false)
         case .ready: finishSetup(findServer: true)
@@ -265,6 +273,7 @@ enum GameArchives {
         guard setupStep != .welcome, !shaderBusy else { return }
         setupError = ""
         if setupStep == .data, steamActive { backFromSteam(); return }
+        if setupStep == .yours { useSetupDefaults() }
         let steps = setupSteps
         let index = steps.firstIndex(of: setupStep) ?? 1
         setupStep = index > 0 ? steps[index - 1] : .welcome
@@ -306,6 +315,7 @@ enum GameArchives {
         if approximate || dataChanged { prepareShaders() } else { shaderFailed = false }
     }
     private func enterYours() {
+        useSetupDefaults()
         setupName = playerName == PlayerProfile.unnamed ? "" : playerName
         setupDisplayMode = SetupDisplayMode(rawValue: settings.fullscreen) != nil ? settings.fullscreen : ""
         setupNameError = nil
@@ -314,7 +324,10 @@ enum GameArchives {
     /// Make it yours › Continue: the name goes into the loadout the next game uses; the display mode into Settings.
     func applyYours() throws {
         let name = setupName.trimmingCharacters(in: .whitespaces)
-        if !name.isEmpty, name != playerName {
+        if setupConfig.accepted != nil {
+            if let problem = PlayerNameRules.problem(name) { setupNameError = problem; throw LauncherError(message: problem) }
+            setupConfig.shouldCommit = true
+        } else if !name.isEmpty, name != playerName {
             if let problem = PlayerNameRules.problem(name) { setupNameError = problem; throw LauncherError(message: problem) }
             if !snapshot, let error = savePlayerNameNow(name) { throw LauncherError(message: error) }
             if snapshot { playerName = name }
@@ -323,7 +336,9 @@ enum GameArchives {
     }
     /// Ready › Player and display: the name and how the game fills the screen, as they are now.
     var setupPlayerSummary: String {
-        let name = playerName == PlayerProfile.unnamed ? "No name yet" : QuakeColors.plain(playerName)
+        let staged = setupConfig.shouldCommit && setupConfig.review?.targetID == studio.activeProfile?.id
+        let value = staged ? setupName.trimmingCharacters(in: .whitespaces) : playerName
+        let name = value.isEmpty || value == PlayerProfile.unnamed ? "No name yet" : QuakeColors.plain(value)
         let size = settings.resolution.replacingOccurrences(of: "x", with: " × ")
         return "\(name) · \(SetupDisplayMode.title(settings.fullscreen)) at \(size)"
     }
@@ -393,7 +408,9 @@ enum GameArchives {
     func finishSetup(findServer: Bool = false) {
         guard !shaderBusy, !dataPath.isEmpty else { return }
         do {
+            try commitSetupConfig()
             if !snapshot { try PrivateFile.write(Data("prepared\n".utf8), to: home.appendingPathComponent(".launcher-setup-complete")) }
+            useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
             onboard = false; setupReturnPage = nil
             let destination: LauncherPage = findServer ? .servers : .home
             if page == destination { recordUsageNavigation() }
@@ -416,6 +433,7 @@ enum GameArchives {
             setupReturnPage = page; confirmedDataPath = dataPath
         }
         keyInput = ""; replacingKey = false; setupError = ""; dataError = ""; attemptedDataPath = ""
+        useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
         if steamActive { leaveSteam() }
         setupNameError = nil; shaderFailed = approximate && !shaderBusy
         jumpPresented = false; playerCardPresented = false
@@ -428,6 +446,7 @@ enum GameArchives {
         guard let destination = setupReturnPage else { return }
         if steamActive { leaveSteam() }
         dataPath = confirmedDataPath; keyInput = ""; replacingKey = false
+        useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
         setupError = ""; dataError = ""; attemptedDataPath = ""; setupNameError = nil
         setupReturnPage = nil; onboard = false
         pendingLink = nil; fastPlay = false
@@ -479,7 +498,33 @@ enum GameArchives {
         case "setup-shaders-starting": setupStep = .shaders; shaderBusy = true; shaderCount = 0; shaderMessage = "Reading your game files…"
         case "setup-shaders-done": setupStep = .shaders; shaderCount = Self.shaderTotal; approximate = false; shaderSeconds = 48
         case "setup-shaders-failed": setupStep = .shaders; approximate = true; shaderFailed = true; shaderCount = 0
-        case "setup-yours": setupStep = .yours; setupName = playerName; setupDisplayMode = "borderless"; settings.resolution = "2560x1440"
+        case "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused":
+            setupStep = .yours; setupName = playerName; setupDisplayMode = "borderless"; settings.resolution = "2560x1440"
+            if screen == "setup-yours-found" {
+                let players = URL(fileURLWithPath: dataPath).appendingPathComponent("main/players")
+                setupSuggestedProfile = .init(profileName: "vargr", configURL: players.appendingPathComponent("vargr/config_mp.cfg"),
+                                              playersURL: players, isActive: true, isBackup: false)
+            }
+            if screen == "setup-yours-loaded" {
+                studio.loadCatalogNow()
+                if let catalog = studio.catalog {
+                    let file = ConfigImportFile(path: "config_mp.cfg", data: Data("seta name \"^3Sgt. ^7Morrow\"\nseta sensitivity \"2.35\"\n".utf8),
+                                                dialect: studio.dialect)
+                    let bundle = ConfigImportBundle(source: .init(kind: .file), entryPath: file.path, files: [file])
+                    if var reviewSession = try? ConfigImportSession(bundle: bundle, dialect: studio.dialect,
+                            catalog: ConfigImportCatalogAdapter(catalog: catalog), displayName: "Main") {
+                        reviewSession.setMode(.everything)
+                        let review = ConfigImportReviewModel(studio: studio, displayName: "Main",
+                                                            provenance: .init(source: "File", detail: file.path, symbol: "doc.text"))
+                        review.install(reviewSession)
+                        setupConfig.custom = true; setupConfig.filename = file.path; setupConfig.review = review
+                        acceptSetupConfig()
+                    }
+                }
+            }
+            if screen == "setup-yours-refused" {
+                setupConfig.filename = "notes.cfg"; setupConfig.error = "notes.cfg has no settings or key bindings to bring in."
+            }
         case "setup-crash": setupStep = .crash
         case "setup-usage": previewUsage = (.notAsked, nil); setupStep = .usage
         case "setup-ready-reports": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "borderless"; approximate = false; settings.sendCrashReports = true

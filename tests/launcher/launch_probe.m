@@ -24,9 +24,14 @@ static void traceCursor(void)
 
 static BOOL launch(NSMenu *menu)
 {
+    // SwiftUI fills in and enables a menu's items when it is about to open, as when a person clicks it;
+    // until setup has ended, Launch stays disabled and the probe tries again.
+    if ([menu.delegate respondsToSelector:@selector(menuNeedsUpdate:)]) [menu.delegate menuNeedsUpdate:menu];
+    [menu update];
     for (NSInteger i = 0; i < menu.numberOfItems; ++i) {
         NSMenuItem *item = [menu itemAtIndex:i];
         if ([item.title isEqualToString:@"Launch"]) {
+            if (!item.isEnabled) return NO;
             [menu performActionForItemAtIndex:i];
             fprintf(stderr, "[launch-probe] invoked Launch menu action\n");
             return YES;

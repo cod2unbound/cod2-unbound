@@ -3,7 +3,7 @@ import AppKit
 
 // Owner: ship-servers. The details panel beside the list (Servers board): the map art, map and mode,
 // the name, the address with Copy, four facts, the ready check, the roster, and at the bottom, always
-// visible, Launch (“Launch Anyway” when the ready check says the loadout needs a change) with the star.
+// visible, Join (“Join Anyway” when the ready check says the loadout needs a change) with the star.
 
 struct ServerDetailsPanel: View {
     @ObservedObject var model: LauncherModel
@@ -121,12 +121,13 @@ struct ServerDetailsPanel: View {
         return GlassContainer(spacing: 8) {
             HStack(spacing: 8) {
                 Button { model.connect(server) } label: {
-                    Label(unfixed ? "Launch Anyway" : ReadyCheckCard.launchTitle(model, server), systemImage: "play.fill").frame(maxWidth: .infinity)
+                    Label(unfixed ? "Join Anyway" : ReadyCheckCard.joinTitle(model, server), systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
                 .prominentAction().actionControlSize()
                 .disabled(!model.canNavigate)
-                .accessibilityLabel("\(unfixed ? "Launch anyway" : "Launch") on \(QuakeColors.plain(server.name))")
-                .help(unfixed ? "Launch with your loadout as it is; the server may correct or refuse it" : "Launch on this server (Return in the list, or double-click a row)")
+                .accessibilityLabel(unfixed ? "Join \(QuakeColors.plain(server.name)) anyway" :
+                    ReadyCheckCard.joinTitle(model, server, nameServer: true))
+                .help(unfixed ? "Join with your loadout as it is. The server may correct or refuse it." : "Join this server (Return in the list, or double-click a row)")
                 Button { model.toggleFavorite(server) } label: {
                     Image(systemName: favorite ? "star.fill" : "star").font(.system(size: 15)).foregroundStyle(palette.accent).frame(width: 16, height: 16)
                 }

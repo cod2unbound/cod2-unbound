@@ -18,6 +18,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+# export-begin: app
+from tools.macos import game_window
+# export-end
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -84,8 +87,14 @@ def main():
                '+set', 'com_maxfps', '60', '+set', 'dedicated', '0',
                '+set', 'sv_pure', '0', '+set', 'sv_maxclients', '1',
                '+set', 'g_gametype', 'dm', '+set', 'ui_netSource', '0']
+    env = dict(os.environ, COD2_NATIVE_TRACE='1')
+    # export-begin: app
+    # The original shaders, from a private home; shaders.txt says which.
+    shaders = game_window.prepare(out, data=a.base.expanduser(), binary=a.binary)
+    shaders.apply(env)
+    # export-end
     with log.open('w') as stream:
-        game = subprocess.Popen(command, cwd=out, env=dict(os.environ, COD2_NATIVE_TRACE='1'),
+        game = subprocess.Popen(command, cwd=out, env=env,
                                 stdin=subprocess.PIPE, stdout=stream, stderr=stream,
                                 text=True, start_new_session=True)
 
@@ -184,6 +193,9 @@ def main():
                 except subprocess.TimeoutExpired:
                     os.killpg(game.pid, signal.SIGKILL)
                     game.wait()
+    # export-begin: app
+    shaders.check(log)
+    # export-end
     print(f"PASS menus { {k: len(v) for k, v in result['menus'].items()} }; {len(result['scripts'])} script commands; {out}")
 
 

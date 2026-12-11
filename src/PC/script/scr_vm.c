@@ -6744,7 +6744,7 @@ static void VM_CandidateCallBuiltin(const char **pos, VariableValue **top, unsig
 {
     struct scrCompilePub_t *compilePub = (struct scrCompilePub_t *)imp_scrCompilePub;
     unsigned int builtinIndex = VM_ReadU16(pos);
-    BuiltinFunction func;
+    void (*func)(void);
 
     scrVmPub.outparamcount = paramCount;
     scrVmPub.top = *top;
@@ -6759,7 +6759,7 @@ static void VM_CandidateCallBuiltin(const char **pos, VariableValue **top, unsig
         VM_CandidateAbortNullBuiltin(builtinIndex, *pos);
     }
 
-    func = (BuiltinFunction)(uintptr_t)compilePub->func_table[builtinIndex];
+    func = (void (*)(void))(uintptr_t)compilePub->func_table[builtinIndex];
     COD2_DEBUG_ONLY({ extern void dbg_check439_pre(unsigned int); dbg_check439_pre(builtinIndex); })
     COD2_DEBUG_ONLY({ extern unsigned int g_dbg_lastBuiltin; extern void *g_dbg_lastBuiltinFn;
       g_dbg_lastBuiltin = builtinIndex; g_dbg_lastBuiltinFn = (void *)func; })

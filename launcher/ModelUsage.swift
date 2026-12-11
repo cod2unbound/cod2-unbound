@@ -205,7 +205,7 @@ enum UsageDataQuestion {
         case .screens: ("Screens", "Which screens you open, such as Servers or Settings › Display. Opening the launcher is counted at most once a day.")
         case .setup: ("Setup", "Each step you reach or skip after you say yes, and whether your game files came from Steam or your own copy.")
         case .games: ("Games", "Each game you start, with its game version (CoD2x or Original 1.3), graphics (Metal or OpenGL), display mode and render scale. When the launcher can tell, how the game ended (closed normally, crashed or froze) and how many minutes it ran.")
-        case .servers: ("Servers", "Refreshing the list, and which tab: All, Favorites or Recent. Asking the game to join a server: how (from the list, a favorite, a link or a typed address) and its game version when known, never which server.")
+        case .servers: ("Servers", "Refreshing the list, and which tab: All, Favorites or Recent. Asking the game to join a server: how (from a list or recent history, a favorite, a link or a typed address) and its game version when known, never which server.")
         case .playerSetups: ("Player setups", "The public catalogue ID of each player setup you view, try or import, such as “harrow”. That you made a loadout, checked a config, or shared or withdrew a setup, nothing more.")
         case .hosting: ("Hosting", "Starting a server: for your network or the internet, and its game version.")
         case .updates: ("Updates", "Each update offered and installed, with the version you had and the new one.")

@@ -18,12 +18,14 @@ static scr_const_t * const scr_const_g = &scr_const;
 extern BuiltinMethod Player_GetMethod(const char **pName);
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 extern BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type);
+#endif
+#if (defined(COD2_X64) && COD2_X64) && defined(COD2_CODX) && COD2_CODX
 extern void Scr_AddExecThread(scr_func_t handle, unsigned int paramcount);
 extern int Scr_IsSystemActive(int inst);
 extern scrVmPub_t scrVmPub;
 extern void RemoveRefToValue(int type, VariableUnion value);
 static scr_func_t cod2xStopGameType;
-#if defined(DEBUG) && DEBUG
+#if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
 static scr_func_t cod2xTestStart, cod2xTestStartReturn, cod2xTestStartUndefined;
 static scr_func_t cod2xTestConnect, cod2xTestConnectReturn;
 static scr_func_t cod2xTestMatchStart, cod2xTestMatchConnect, cod2xTestMatchStop;
@@ -38,21 +40,9 @@ extern const gitem_t *G_FindItem(const char *pickupName);
 
 extern struct scr_data_t g_scr_data;
 extern unsigned int Scr_AllocString(const char *s, int user);
-#if defined(COD2_X64)
 extern void Scr_AddString(const char *);
-#else
-extern unsigned int Scr_AddString(const char *s);
-#endif
-#if defined(COD2_X64)
 extern void Scr_AddInt(int);
-#else
-extern unsigned int Scr_AddInt(int value);
-#endif
-#if defined(COD2_X64)
 extern void Scr_AddArray(void);
-#else
-extern unsigned int Scr_AddArray(void);
-#endif
 #if defined(COD2_X64)
 extern void Scr_MakeArray(void);
 #else
@@ -83,16 +73,8 @@ extern void Dvar_AddFlags(const dvar_t *dvar, int flags);
 extern const dvar_t *Dvar_RegisterString_mac(const char *dvarName, const char *value, int flags);
 extern unsigned char Dvar_IsValidName(const char *dvarName);
 extern void Dvar_SetFromStringByName(const char *dvarName, const char *string);
-#if defined(COD2_X64)
 extern void Scr_AddFloat(float);
-#else
-extern unsigned int Scr_AddFloat(float value);
-#endif
-#if defined(COD2_X64)
 extern void Scr_AddBool(int);
-#else
-extern unsigned int Scr_AddBool(int value);
-#endif
 extern const char *Scr_GetDebugString(unsigned int index);
 #if defined(COD2_X64)
 extern scr_anim_t Scr_GetAnim(unsigned int, struct XAnimTree_s *);
@@ -104,11 +86,7 @@ extern void XAnimGetRelDelta(const XAnim *anims, unsigned int animIndex, vec_t *
 extern Bool XAnimIsPrimitive(struct XAnim_s *anims, unsigned int animIndex);
 extern float XAnimGetLength(const XAnim *anims, unsigned int animIndex);
 extern float RotationToYaw(const vec_t *rot);
-#if defined(COD2_X64)
 extern void Scr_ParamError(unsigned int, const char *);
-#else
-extern unsigned int Scr_ParamError(unsigned int index, const char *msg);
-#endif
 extern unsigned int Scr_GetConstString(unsigned int index);
 extern unsigned int Scr_GetConstLowercaseString(unsigned int index);
 extern int XAnimNotetrackExists(const XAnim *anims, unsigned int animIndex, unsigned int name);
@@ -158,8 +136,8 @@ extern void Info_SetValueForKey(char *s, const char *key, const char *value);
 extern double sin(double x);
 extern double cos(double x);
 extern float floorf(float x);
-extern unsigned int Scr_ExecThread(unsigned int handle, int paramCount);
-extern void Scr_FreeThread(unsigned int threadId);
+extern scr_thread_t Scr_ExecThread(scr_func_t handle, unsigned int paramCount);
+extern void Scr_FreeThread(int threadId);
 extern scr_thread_t Scr_ExecEntThread(gentity_t *ent, scr_func_t handle, unsigned int paramcount);
 extern void SV_GameSendServerCommand(int clientnum, svscmd_type type, const char *text);
 extern void Scr_Notify(gentity_t *ent, unsigned short stringValue, unsigned int paramcount);
@@ -196,11 +174,7 @@ extern float Vec3Distance(float *a, float *b);
 extern float Vec3DistanceSq(float *a, float *b);
 extern void vectoangles(const vec_t *vec, vec_t *angles);
 extern void Scr_AddVector(const float *value);
-#if defined(COD2_X64)
 extern void Scr_AddConstString(unsigned int);
-#else
-extern unsigned int Scr_AddConstString(unsigned int value);
-#endif
 extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up);
 extern void AnglesToAxis(const vec_t *angles, vec3_t *axis);
 extern void MatrixTransformVector(const vec_t *in1, const vec3_t *in2, vec_t *out);
@@ -220,7 +194,7 @@ extern int G_EffectIndex(const char *name);
 extern int G_FindConfigstringIndex(const char *name, int start, int max, qboolean create, const char *errormsg);
 extern const char *SL_ConvertToString(unsigned int stringValue);
 extern void G_EntDetachAll(gentity_t *ent);
-extern unsigned int G_EntUnlink(gentity_t *ent);
+extern unsigned char G_EntUnlink(gentity_t *ent);
 extern qboolean G_EntDetach(gentity_t *ent, const char *modelName, unsigned int tagName);
 extern qboolean G_EntAttach(gentity_t *ent, const char *modelName, unsigned int tagName, qboolean ignoreCollision);
 extern qboolean G_EntLinkTo(gentity_t *ent, gentity_t *parent, unsigned int tagName);
@@ -475,41 +449,41 @@ static inline __attribute__((always_inline)) void GScr_UpdateWinnerConfig(int wi
 unsigned int GScr_AllocString(const char *s);
 void Scr_LoadLevel(void);
 void GScr_FreeScripts(void);
-unsigned int ScrCmd_GetClanId(struct scr_entref_t entref);
-unsigned int ScrCmd_GetClanName(scr_entref_t entref);
-unsigned int ScrCmd_GetClanMotto(scr_entref_t entref);
-unsigned int ScrCmd_GetClanDescription(scr_entref_t entref);
-unsigned int ScrCmd_GetClanURL(scr_entref_t entref);
+void ScrCmd_GetClanId(struct scr_entref_t entref);
+void ScrCmd_GetClanName(scr_entref_t entref);
+void ScrCmd_GetClanMotto(scr_entref_t entref);
+void ScrCmd_GetClanDescription(scr_entref_t entref);
+void ScrCmd_GetClanURL(scr_entref_t entref);
 void print(void);
 void assertCmd(void);
 void assertexCmd(void);
 void assertmsgCmd(void);
 void GScr_IsDefined(void);
-unsigned int GScr_IsString(void);
+void GScr_IsString(void);
 void GScr_IsAlive(void);
 void GScr_GetDvar(void);
-unsigned int GScr_GetDvarInt(void);
-unsigned int GScr_GetDvarFloat(void);
-unsigned int GScr_GetTime(void);
+void GScr_GetDvarInt(void);
+void GScr_GetDvarFloat(void);
+void GScr_GetTime(void);
 void Scr_GetEntByNum(void);
 void Scr_GetWeaponModel(void);
 void GScr_GetAnimLength(void);
 void GScr_AnimHasNotetrack(void);
 void GScr_PrecacheTurret(void);
-unsigned int ScrCmd_SoundExists(void);
+void ScrCmd_SoundExists(void);
 void ScrCmd_PlayRumble(scr_entref_t entref);
 void ScrCmd_PlayLoopRumble(scr_entref_t entref);
 void ScrCmd_StopRumble(scr_entref_t entref);
 qboolean G_GetHintStringIndex(int *piIndex, const char *pszString);
 unsigned int __attribute_regparm__(2) SetObjectiveIcon(objective_t *obj, int paramNum);
-unsigned int Scr_Objective_Icon(void);
+void Scr_Objective_Icon(void);
 void Scr_Objective_OnEntity(void);
-unsigned int Scr_Objective_Current(void);
+void Scr_Objective_Current(void);
 void GScr_Objective_Team(void);
 void GScr_LogPrint(void);
-unsigned int GScr_WorldEntNumber(void);
+void GScr_WorldEntNumber(void);
 void GScr_Obituary(void);
-unsigned int GScr_getStartTime(void);
+void GScr_getStartTime(void);
 void GScr_PrecacheMenu(void);
 int GScr_GetScriptMenuIndex(const char *pszMenu);
 void GScr_PrecacheStatusIcon(void);
@@ -540,9 +514,9 @@ void Scr_AnglesToUp(void);
 void Scr_AnglesToRight(void);
 void Scr_AnglesToForward(void);
 void Scr_IsSubStr(void);
-unsigned int Scr_GetSubStr(void);
+void Scr_GetSubStr(void);
 void Scr_ToLower(void);
-unsigned int Scr_StrTok(void);
+void Scr_StrTok(void);
 void Scr_MusicPlay(void);
 void Scr_SoundFade(void);
 void Scr_PrecacheModel(void);
@@ -564,13 +538,13 @@ void Scr_SetExponentialFog(void);
 void GScr_IsPlayer(void);
 void GScr_IsPlayerNumber(void);
 void GScr_SetWinningPlayer(void);
-unsigned int GScr_SetWinningTeam(void);
+void GScr_SetWinningTeam(void);
 void GScr_GetTeamScore(void);
 void GScr_SetTeamScore(void);
 void GScr_SetClientNameMode(void);
 void GScr_UpdateClientNames(void);
 void GScr_GetTeamPlayersAlive(void);
-unsigned int GScr_GetNumParts(void);
+void GScr_GetNumParts(void);
 void GScr_GetPartName(void);
 void GScr_Earthquake(void);
 void GScr_MapRestart(void);
@@ -595,7 +569,7 @@ void GScr_SetArchive(void);
 void Scr_PlayRumbleOnPos(void);
 void Scr_PlayLoopRumbleOnPos(void);
 void Scr_StopAllRumbles(void);
-unsigned int Scr_IsSplitscreen(void);
+void Scr_IsSplitscreen(void);
 void GScr_MatchEnd(void);
 void GScr_SetPlayerTeamRank(void);
 void GScr_SendXboxLiveRanks(void);
@@ -657,12 +631,12 @@ void GScr_DisableAimAssist(scr_entref_t entref);
 void ScrCmd_attach(scr_entref_t entref);
 void ScrCmd_detach(scr_entref_t entref);
 void ScrCmd_detachAll(scr_entref_t entref);
-unsigned int ScrCmd_GetAttachSize(scr_entref_t entref);
-unsigned int ScrCmd_GetAttachModelName(scr_entref_t entref);
-unsigned int ScrCmd_GetAttachTagName(scr_entref_t entref);
-unsigned int ScrCmd_GetAttachIgnoreCollision(scr_entref_t entref);
+void ScrCmd_GetAttachSize(scr_entref_t entref);
+void ScrCmd_GetAttachModelName(scr_entref_t entref);
+void ScrCmd_GetAttachTagName(scr_entref_t entref);
+void ScrCmd_GetAttachIgnoreCollision(scr_entref_t entref);
 void ScrCmd_LinkTo(scr_entref_t entref);
-unsigned int ScrCmd_Unlink(scr_entref_t entref);
+void ScrCmd_Unlink(scr_entref_t entref);
 void ScrCmd_EnableLinkTo(scr_entref_t entref);
 void ScrCmd_GetOrigin(scr_entref_t entref);
 void ScrCmd_GetEye(scr_entref_t entref);
@@ -675,7 +649,7 @@ void ScrCmd_PlayLoopSound(scr_entref_t entref);
 void ScrCmd_StopLoopSound(scr_entref_t entref);
 void ScrCmd_Delete(scr_entref_t entref);
 void ScrCmd_SetModel(scr_entref_t entref);
-unsigned int ScrCmd_GetNormalHealth(scr_entref_t entref);
+void ScrCmd_GetNormalHealth(scr_entref_t entref);
 void ScrCmd_SetNormalHealth(scr_entref_t entref);
 void ScrCmd_SetContents(scr_entref_t entref);
 void GScr_SetCursorHint(scr_entref_t entref);
@@ -684,13 +658,13 @@ static __attribute_regparm__(2) gentity_t *GetPlayerEntity(scr_entref_t entref);
 void GScr_ViewKick(scr_entref_t entref);
 void GScr_StopShellShock(scr_entref_t entref);
 void GScr_ShellShock(scr_entref_t entref);
-unsigned int GScr_GetAmmoCount(scr_entref_t entref);
+void GScr_GetAmmoCount(scr_entref_t entref);
 void GScr_LocalToWorldCoords(scr_entref_t entref);
 void GScr_SetRightArc(scr_entref_t entref);
 void GScr_SetLeftArc(scr_entref_t entref);
 void GScr_SetTopArc(scr_entref_t entref);
 void GScr_SetBottomArc(scr_entref_t entref);
-unsigned int GScr_GetEntityNumber(scr_entref_t entref);
+void GScr_GetEntityNumber(scr_entref_t entref);
 void GScr_PlaceSpawnPoint(scr_entref_t entref);
 void GScr_UpdateScores(scr_entref_t entref);
 void GScr_SetTeamForTrigger(scr_entref_t entref);
@@ -716,7 +690,7 @@ void Scr_LoadLevel(void)
     }
     return;
 }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) && COD2_X64) && defined(COD2_CODX) && COD2_CODX
 static qboolean cod2xAllowOneMapChange;
 
 void GScr_Cod2xAllowOneMapChange(void)
@@ -757,7 +731,7 @@ qboolean GScr_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
         return 0;
     }
     cod2xAllowOneMapChange = 0;
-#if defined(DEBUG) && DEBUG
+#if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     if (cod2xTestMatchStop && Scr_IsSystemActive(1)) {
         Scr_AddString(source);
         Scr_AddBool(shutdown);
@@ -773,9 +747,9 @@ qboolean GScr_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
 void GScr_FreeScripts(void)
 {
     int classnum;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (defined(COD2_X64) && COD2_X64) && defined(COD2_CODX) && COD2_CODX
     cod2xStopGameType = 0;
-#if defined(DEBUG) && DEBUG
+#if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     cod2xTestStart = cod2xTestStartReturn = cod2xTestStartUndefined = 0;
     cod2xTestConnect = cod2xTestConnectReturn = 0;
     cod2xTestMatchStart = cod2xTestMatchConnect = cod2xTestMatchStop = 0;
@@ -787,49 +761,29 @@ void GScr_FreeScripts(void)
     return;
 }
 
-unsigned int ScrCmd_GetClanId(struct scr_entref_t entref)
+void ScrCmd_GetClanId(struct scr_entref_t entref)
 {
-#if defined(COD2_X64)
-    return (Scr_AddString("0"), 0);
-#else
-    return Scr_AddString("0");
-#endif
+    Scr_AddString("0");
 }
 
-unsigned int ScrCmd_GetClanName(scr_entref_t entref)
+void ScrCmd_GetClanName(scr_entref_t entref)
 {
-#if defined(COD2_X64)
-    return (Scr_AddString(""), 0);
-#else
-    return Scr_AddString("");
-#endif
+    Scr_AddString("");
 }
 
-unsigned int ScrCmd_GetClanMotto(scr_entref_t entref)
+void ScrCmd_GetClanMotto(scr_entref_t entref)
 {
-#if defined(COD2_X64)
-    return (Scr_AddString(""), 0);
-#else
-    return Scr_AddString("");
-#endif
+    Scr_AddString("");
 }
 
-unsigned int ScrCmd_GetClanDescription(scr_entref_t entref)
+void ScrCmd_GetClanDescription(scr_entref_t entref)
 {
-#if defined(COD2_X64)
-    return (Scr_AddString(""), 0);
-#else
-    return Scr_AddString("");
-#endif
+    Scr_AddString("");
 }
 
-unsigned int ScrCmd_GetClanURL(scr_entref_t entref)
+void ScrCmd_GetClanURL(scr_entref_t entref)
 {
-#if defined(COD2_X64)
-    return (Scr_AddString(""), 0);
-#else
-    return Scr_AddString("");
-#endif
+    Scr_AddString("");
 }
 
 void print(void)
@@ -887,13 +841,9 @@ void GScr_IsDefined(void)
     return;
 }
 
-unsigned int GScr_IsString(void)
+void GScr_IsString(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddInt(Scr_GetType(0) == 2), 0);
-#else
-    return Scr_AddInt(Scr_GetType(0) == 2);
-#endif
+    Scr_AddInt(Scr_GetType(0) == 2);
 }
 
 void GScr_IsAlive(void)
@@ -917,31 +867,19 @@ void GScr_GetDvar(void)
     Scr_AddString(val);
 }
 
-unsigned int GScr_GetDvarInt(void)
+void GScr_GetDvarInt(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddInt(atoi(Dvar_GetVariantString(Scr_GetString(0)))), 0);
-#else
-    return Scr_AddInt(atoi(Dvar_GetVariantString(Scr_GetString(0))));
-#endif
+    Scr_AddInt(atoi(Dvar_GetVariantString(Scr_GetString(0))));
 }
 
-unsigned int GScr_GetDvarFloat(void)
+void GScr_GetDvarFloat(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddFloat((float)atof(Dvar_GetVariantString(Scr_GetString(0)))), 0);
-#else
-    return Scr_AddFloat((float)atof(Dvar_GetVariantString(Scr_GetString(0))));
-#endif
+    Scr_AddFloat((float)atof(Dvar_GetVariantString(Scr_GetString(0))));
 }
 
-unsigned int GScr_GetTime(void)
+void GScr_GetTime(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddInt(level.time), 0);
-#else
-    return Scr_AddInt(level.time);
-#endif
+    Scr_AddInt(level.time);
 }
 
 void Scr_GetEntByNum(void)
@@ -1022,13 +960,9 @@ void GScr_PrecacheTurret(void)
     G_GetWeaponIndexForName(Scr_GetString(0));
 }
 
-unsigned int ScrCmd_SoundExists(void)
+void ScrCmd_SoundExists(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddBool(Com_FindSoundAlias(Scr_GetString(0)) != 0), 0);
-#else
-    return Scr_AddBool(Com_FindSoundAlias(Scr_GetString(0)) != 0);
-#endif
+    Scr_AddBool(Com_FindSoundAlias(Scr_GetString(0)) != 0);
 }
 
 void ScrCmd_PlayRumble(scr_entref_t entref) {}
@@ -1091,7 +1025,7 @@ unsigned int __attribute_regparm__(2) SetObjectiveIcon(objective_t *obj, int par
     return SetObjectiveIcon_impl(obj, paramNum);
 }
 
-unsigned int Scr_Objective_Icon(void)
+void Scr_Objective_Icon(void)
 {
     int objIndex;
 
@@ -1099,7 +1033,7 @@ unsigned int Scr_Objective_Icon(void)
     if ((unsigned int)objIndex > 0xf)
         Scr_ParamError(0, va("index %i is an illegal objective index. Valid indexes are 0 to %i\n", objIndex, 0xf));
 
-    return SetObjectiveIcon(&level.objectives[objIndex], 1);
+    SetObjectiveIcon(&level.objectives[objIndex], 1);
 }
 
 void Scr_Objective_OnEntity(void)
@@ -1136,7 +1070,7 @@ void Scr_Objective_OnEntity(void)
     return;
 }
 
-unsigned int Scr_Objective_Current(void)
+void Scr_Objective_Current(void)
 {
     int makeCurrent[16] = { 0 };
     int numParam;
@@ -1157,7 +1091,7 @@ unsigned int Scr_Objective_Current(void)
             level.objectives[i].state = OBJST_ACTIVE;
     }
 
-    return 0;
+    return;
 }
 
 void GScr_Objective_Team(void)
@@ -1210,13 +1144,9 @@ void GScr_LogPrint(void)
     return;
 }
 
-unsigned int GScr_WorldEntNumber(void)
+void GScr_WorldEntNumber(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddInt(0x3fe), 0);
-#else
-    return Scr_AddInt(0x3fe);
-#endif
+    Scr_AddInt(0x3fe);
 }
 
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
@@ -1277,13 +1207,9 @@ void GScr_Obituary(void)
     return;
 }
 
-unsigned int GScr_getStartTime(void)
+void GScr_getStartTime(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddInt(level.startTime), 0);
-#else
-    return Scr_AddInt(level.startTime);
-#endif
+    Scr_AddInt(level.startTime);
 }
 
 void GScr_PrecacheMenu(void)
@@ -1707,7 +1633,7 @@ void Scr_IsSubStr(void)
     Scr_AddBool(strstr(s, sub) != 0);
 }
 
-unsigned int Scr_GetSubStr(void)
+void Scr_GetSubStr(void)
 {
     const char *s = Scr_GetString(0);
     int start = Scr_GetInt(1);
@@ -1729,11 +1655,7 @@ unsigned int Scr_GetSubStr(void)
     }
 
     tempString[dest] = '\0';
-#if defined(COD2_X64)
-    return (Scr_AddString(tempString), 0);
-#else
-    return Scr_AddString(tempString);
-#endif
+    Scr_AddString(tempString);
 }
 
 void Scr_ToLower(void)
@@ -1770,7 +1692,7 @@ static int Scr_IsTokenDelimiter(char ch, const char *delim, int delimLen)
     return 0;
 }
 
-unsigned int Scr_StrTok(void)
+void Scr_StrTok(void)
 {
     const char *s;
     const char *delim;
@@ -1808,7 +1730,7 @@ unsigned int Scr_StrTok(void)
         Scr_AddArray();
     }
 
-    return 0;
+    return;
 }
 
 void Scr_MusicPlay(void)
@@ -2151,7 +2073,7 @@ void GScr_SetWinningPlayer(void)
     GScr_UpdateWinnerConfig(ent->s.number + 1);
 }
 
-unsigned int GScr_SetWinningTeam(void)
+void GScr_SetWinningTeam(void)
 {
     scr_string_t team = Scr_GetConstString(0);
     int winner;
@@ -2162,12 +2084,10 @@ unsigned int GScr_SetWinningTeam(void)
         winner = -1;
     else if (team == scr_const.none)
         winner = 0;
-    else
-#if defined(COD2_X64)
-        return (Scr_ParamError(0, va("Illegal team string '%s'. Must be allies, axis, or none.", SL_ConvertToString(team))), 0);
-#else
-        return Scr_ParamError(0, va("Illegal team string '%s'. Must be allies, axis, or none.", SL_ConvertToString(team)));
-#endif
+    else {
+        Scr_ParamError(0, va("Illegal team string '%s'. Must be allies, axis, or none.", SL_ConvertToString(team)));
+        return;
+    }
 
     GScr_UpdateWinnerConfig(winner);
 }
@@ -2267,13 +2187,9 @@ void GScr_GetTeamPlayersAlive(void)
     return;
 }
 
-unsigned int GScr_GetNumParts(void)
+void GScr_GetNumParts(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddInt(XModelNumBones(SV_XModelGet(Scr_GetString(0)))), 0);
-#else
-    return Scr_AddInt(XModelNumBones(SV_XModelGet(Scr_GetString(0))));
-#endif
+    Scr_AddInt(XModelNumBones(SV_XModelGet(Scr_GetString(0))));
 }
 
 void GScr_GetPartName(void)
@@ -2718,13 +2634,9 @@ void Scr_PlayLoopRumbleOnPos(void) {}
 
 void Scr_StopAllRumbles(void) {}
 
-unsigned int Scr_IsSplitscreen(void)
+void Scr_IsSplitscreen(void)
 {
-#if defined(COD2_X64)
-    return (Scr_AddInt(0), 0);
-#else
-    return Scr_AddInt(0);
-#endif
+    Scr_AddInt(0);
 }
 
 void GScr_MatchEnd(void) {}
@@ -2752,9 +2664,8 @@ void GScr_ReleaseClaimedTrigger(scr_entref_t entref)
    level.xenon branches (e.g. endparty() at maps/mp/gametypes/_menus.gsc:92). The PC
    engine registers these as no-ops so the scripts compile; without it the GSC compiler aborts
    with "unknown function" and the map never loads. */
-static unsigned int Scr_XenonStub(void)
+static void Scr_XenonStub(void)
 {
-    return 0;
 }
 #endif
 
@@ -4045,7 +3956,7 @@ void ScrCmd_detachAll(scr_entref_t entref)
     return G_EntDetachAll(GScr_EntityFromEntRef(entref));
 }
 
-unsigned int ScrCmd_GetAttachSize(scr_entref_t entref)
+void ScrCmd_GetAttachSize(scr_entref_t entref)
 {
     gentity_t *ent = GScr_EntityFromEntRef(entref);
     int i;
@@ -4055,14 +3966,10 @@ unsigned int ScrCmd_GetAttachSize(scr_entref_t entref)
             break;
     }
 
-#if defined(COD2_X64)
-    return (Scr_AddInt(i), 0);
-#else
-    return Scr_AddInt(i);
-#endif
+    Scr_AddInt(i);
 }
 
-unsigned int ScrCmd_GetAttachModelName(scr_entref_t entref)
+void ScrCmd_GetAttachModelName(scr_entref_t entref)
 {
     gentity_t *ent = GScr_EntityFromEntRef(entref);
     int i = Scr_GetInt(0);
@@ -4070,14 +3977,10 @@ unsigned int ScrCmd_GetAttachModelName(scr_entref_t entref)
     if ((unsigned int)i > 6 || !ent->attachModelNames[i])
         Scr_ParamError(0, "bad index");
 
-#if defined(COD2_X64)
-    return (Scr_AddString(G_ModelName(ent->attachModelNames[i])), 0);
-#else
-    return Scr_AddString(G_ModelName(ent->attachModelNames[i]));
-#endif
+    Scr_AddString(G_ModelName(ent->attachModelNames[i]));
 }
 
-unsigned int ScrCmd_GetAttachTagName(scr_entref_t entref)
+void ScrCmd_GetAttachTagName(scr_entref_t entref)
 {
     gentity_t *ent = GScr_EntityFromEntRef(entref);
     int i = Scr_GetInt(0);
@@ -4085,14 +3988,10 @@ unsigned int ScrCmd_GetAttachTagName(scr_entref_t entref)
     if ((unsigned int)i > 6 || !ent->attachModelNames[i])
         Scr_ParamError(0, "bad index");
 
-#if defined(COD2_X64)
-    return (Scr_AddConstString(ent->attachTagNames[i]), 0);
-#else
-    return Scr_AddConstString(ent->attachTagNames[i]);
-#endif
+    Scr_AddConstString(ent->attachTagNames[i]);
 }
 
-unsigned int ScrCmd_GetAttachIgnoreCollision(scr_entref_t entref)
+void ScrCmd_GetAttachIgnoreCollision(scr_entref_t entref)
 {
     gentity_t *ent = GScr_EntityFromEntRef(entref);
     int i = Scr_GetInt(0);
@@ -4100,11 +3999,7 @@ unsigned int ScrCmd_GetAttachIgnoreCollision(scr_entref_t entref)
     if ((unsigned int)i > 6 || !ent->attachModelNames[i])
         Scr_ParamError(0, "bad index");
 
-#if defined(COD2_X64)
-    return (Scr_AddBool((ent->attachIgnoreCollision >> i) & 1), 0);
-#else
-    return Scr_AddBool((ent->attachIgnoreCollision >> i) & 1);
-#endif
+    Scr_AddBool((ent->attachIgnoreCollision >> i) & 1);
 }
 
 void ScrCmd_LinkTo(scr_entref_t entref)
@@ -4162,9 +4057,9 @@ void ScrCmd_LinkTo(scr_entref_t entref)
     return;
 }
 
-unsigned int ScrCmd_Unlink(scr_entref_t entref)
+void ScrCmd_Unlink(scr_entref_t entref)
 {
-    return G_EntUnlink(GScr_EntityFromEntRef(entref));
+    G_EntUnlink(GScr_EntityFromEntRef(entref));
 }
 
 void ScrCmd_EnableLinkTo(scr_entref_t entref)
@@ -4336,7 +4231,7 @@ void ScrCmd_SetModel(scr_entref_t entref)
     return;
 }
 
-unsigned int ScrCmd_GetNormalHealth(scr_entref_t entref)
+void ScrCmd_GetNormalHealth(scr_entref_t entref)
 {
     gentity_t *ent = GScr_EntityFromEntRef(entref);
     float normalHealth;
@@ -4350,11 +4245,7 @@ unsigned int ScrCmd_GetNormalHealth(scr_entref_t entref)
         normalHealth = (float)ent->health;
     }
 
-#if defined(COD2_X64)
-    return (Scr_AddFloat(normalHealth), 0);
-#else
-    return Scr_AddFloat(normalHealth);
-#endif
+    Scr_AddFloat(normalHealth);
 }
 
 void ScrCmd_SetNormalHealth(scr_entref_t entref)
@@ -4577,23 +4468,17 @@ void GScr_ShellShock(scr_entref_t entref)
     return;
 }
 
-unsigned int GScr_GetAmmoCount(scr_entref_t entref)
+void GScr_GetAmmoCount(scr_entref_t entref)
 {
     gentity_t *ent = GetPlayerEntity(entref);
     int weaponIndex;
 
     weaponIndex = G_GetWeaponIndexForName(Scr_GetString(0));
-    if (!weaponIndex)
-#if defined(COD2_X64)
-        return (Scr_AddInt(0), 0);
-#else
-        return Scr_AddInt(0);
-#endif
-#if defined(COD2_X64)
-    return (Scr_AddInt(BG_WeaponAmmo(&ent->client->ps, weaponIndex)), 0);
-#else
-    return Scr_AddInt(BG_WeaponAmmo(&ent->client->ps, weaponIndex));
-#endif
+    if (!weaponIndex) {
+        Scr_AddInt(0);
+        return;
+    }
+    Scr_AddInt(BG_WeaponAmmo(&ent->client->ps, weaponIndex));
 }
 
 void GScr_LocalToWorldCoords(scr_entref_t entref)
@@ -4653,13 +4538,9 @@ void GScr_SetBottomArc(scr_entref_t entref)
         pTurretInfo->arcmax[0] = 0.0f;
 }
 
-unsigned int GScr_GetEntityNumber(scr_entref_t entref)
+void GScr_GetEntityNumber(scr_entref_t entref)
 {
-#if defined(COD2_X64)
-    return (Scr_AddInt(GScr_EntityFromEntRef(entref)->s.number), 0);
-#else
-    return Scr_AddInt(GScr_EntityFromEntRef(entref)->s.number);
-#endif
+    Scr_AddInt(GScr_EntityFromEntRef(entref)->s.number);
 }
 
 void GScr_PlaceSpawnPoint(scr_entref_t entref)
@@ -4864,12 +4745,12 @@ void Scr_PlayFX(void)
 
 void iprintln(void)
 {
-    Scr_MakeGameMessage_core(-1, va("%c", 0x66));
+    Scr_MakeGameMessage_core(-1, "f");
 }
 
 void iprintlnbold(void)
 {
-    Scr_MakeGameMessage_core(-1, va("%c", 0x67));
+    Scr_MakeGameMessage_core(-1, "g");
 }
 
 static inline __attribute__((always_inline)) scr_func_t GScr_LoadScriptFunction(const char *script, const char *label, int errorIfMissing)
@@ -4907,8 +4788,8 @@ void GScr_LoadGameTypeScript(void)
     g_scr_data.gametype.playerdisconnect = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerDisconnect", 1);
     g_scr_data.gametype.playerdamage = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerDamage", 1);
     g_scr_data.gametype.playerkilled = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerKilled", 1);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-#if defined(DEBUG) && DEBUG
+#if (defined(COD2_X64) && COD2_X64) && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     cod2xTestStart = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType", 1);
     cod2xTestStartReturn = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType2", 1);
     cod2xTestStartUndefined = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType3", 1);

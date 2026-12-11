@@ -1,6 +1,24 @@
 {
   "items": [
     {
+      "date": "2026-12-10",
+      "title": "Join works in Original 1.3 on Mac",
+      "summary": "Join now connects in Original 1.3, even with the game open. Open server links with the game closed. Approximate shaders are marked in the window title.",
+      "open": "updates"
+    },
+    {
+      "date": "2026-12-10",
+      "title": "A full server list is kept",
+      "summary": "In 0.4.6 a saved server list that was full, favorites included, comes back the next time the game starts.",
+      "open": "updates"
+    },
+    {
+      "date": "2026-12-05",
+      "title": "Launch opens the game\u2019s menu",
+      "summary": "In 0.4.5 Launch always opens the game at its own menu, servers say Join, and setup can bring in your own config.",
+      "open": "updates"
+    },
+    {
       "date": "2026-11-29",
       "title": "Safer game input and private LAN hosting",
       "summary": "0.4.4 checks game input more strictly, keeps LAN-only servers off public services and hides passwords in config check previews.",

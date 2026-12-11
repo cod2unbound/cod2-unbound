@@ -151,6 +151,8 @@ void LAN_LoadCachedServers(void)
     fileHandle_t fileIn;
     int version;
     int size;
+    int globalBytes = sizeof(((clientStatic_t *)0)->globalServers);
+    int favoriteBytes = sizeof(((clientStatic_t *)0)->favoriteServers);
     int success;
     byte *base;
 
@@ -175,48 +177,47 @@ void LAN_LoadCachedServers(void)
     if (FS_Read(&(((clientStatic_t *)(base))->numglobalservers), 4, fileIn) != 4) {
         goto done;
     }
-    if ((unsigned int)(((clientStatic_t *)(base))->numglobalservers) > 19999) {
+    if ((unsigned int)(((clientStatic_t *)(base))->numglobalservers) > MAX_GLOBALSERVERS) {
         goto done;
     }
 
     if (FS_Read(&(((clientStatic_t *)(base))->numfavoriteservers), 4, fileIn) != 4) {
         goto done;
     }
-    if ((unsigned int)(((clientStatic_t *)(base))->numfavoriteservers) > 127) {
+    if ((unsigned int)(((clientStatic_t *)(base))->numfavoriteservers) > MAX_FAVORITESERVERS) {
         goto done;
     }
 
     if (FS_Read(&size, 4, fileIn) != 4) {
         goto done;
     }
+    if (size != globalBytes + favoriteBytes) {
 #if defined(COD2_X64)
-    if (size != sizeof(((clientStatic_t *)base)->globalServers) +
-                sizeof(((clientStatic_t *)base)->favoriteServers)) {
-#else
-    if (size != 0x29c500) {
-#endif
         goto done;
+#else
+        /* Earlier 32-bit clients wrote fixed byte prefixes from each array. Some
+           recorded only the global prefix length in the header. */
+        if (size != 0x29c500 && size != 0x298100)
+            goto done;
+        globalBytes = 0x298100;
+        favoriteBytes = 0x4400;
+#endif
     }
+    clientStatic_t *state = (clientStatic_t *)base;
+    if (globalBytes > (int)sizeof(state->globalServers) ||
+        favoriteBytes > (int)sizeof(state->favoriteServers))
+        goto done;
+    if (FS_Read(state->globalServers, globalBytes, fileIn) != globalBytes ||
+        FS_Read(state->favoriteServers, favoriteBytes, fileIn) != favoriteBytes)
+        goto done;
 
-#if defined(COD2_X64)
-    if (FS_Read(((clientStatic_t *)base)->globalServers,
-                sizeof(((clientStatic_t *)base)->globalServers), fileIn) !=
-        sizeof(((clientStatic_t *)base)->globalServers)) {
-#else
-    if (FS_Read((((clientStatic_t *)(base))->globalServers), 0x298100, fileIn) != 0x298100) {
-#endif
-        goto done;
-    }
-
-#if defined(COD2_X64)
-    if (FS_Read(((clientStatic_t *)base)->favoriteServers,
-                sizeof(((clientStatic_t *)base)->favoriteServers), fileIn) !=
-        sizeof(((clientStatic_t *)base)->favoriteServers)) {
-#else
-    if (FS_Read((((clientStatic_t *)(base))->favoriteServers), 0x4400, fileIn) != 0x4400) {
-#endif
-        goto done;
-    }
+    /* Only complete records from the legacy prefixes can be used. */
+    int storedGlobal = globalBytes / (int)sizeof(serverInfo_t);
+    int storedFavorites = favoriteBytes / (int)sizeof(serverInfo_t);
+    if (state->numglobalservers > storedGlobal)
+        state->numglobalservers = storedGlobal;
+    if (state->numfavoriteservers > storedFavorites)
+        state->numfavoriteservers = storedFavorites;
 
     success = 1;
 
@@ -285,27 +286,11 @@ void LAN_SaveServersToCache(void)
 
     FS_Write(&(((clientStatic_t *)(base))->numfavoriteservers), 4, fileOut);
 
-#if defined(COD2_X64)
-    size = sizeof(((clientStatic_t *)base)->globalServers) +
-           sizeof(((clientStatic_t *)base)->favoriteServers);
-#else
-    size = 0x298100;
-#endif
-    FS_Write(&size, 4, fileOut);
-
-#if defined(COD2_X64)
-    FS_Write(((clientStatic_t *)base)->globalServers,
-             sizeof(((clientStatic_t *)base)->globalServers), fileOut);
-#else
-    FS_Write((((clientStatic_t *)(base))->globalServers), 0x298100, fileOut);
-#endif
-
-#if defined(COD2_X64)
-    FS_Write(((clientStatic_t *)base)->favoriteServers,
-             sizeof(((clientStatic_t *)base)->favoriteServers), fileOut);
-#else
-    FS_Write((((clientStatic_t *)(base))->favoriteServers), 0x4400, fileOut);
-#endif
+    clientStatic_t *state = (clientStatic_t *)base;
+    size = sizeof(state->globalServers) + sizeof(state->favoriteServers);
+    FS_Write(&size, sizeof(size), fileOut);
+    FS_Write(state->globalServers, sizeof(state->globalServers), fileOut);
+    FS_Write(state->favoriteServers, sizeof(state->favoriteServers), fileOut);
 
     FS_FCloseFile(fileOut);
 }

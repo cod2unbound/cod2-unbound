@@ -12,6 +12,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+# export-begin: app
+from tools.macos import game_window
+# export-end
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -44,6 +47,11 @@ subprocess.run(['taskpolicy', '-b', 'nice', '-n', '19', 'swiftc',
                 str(ROOT / 'tests/rendering/visibility_luma.swift'), '-o', str(analyzer)], check=True)
 request = out / 'draw.request'
 env = dict(os.environ, COD2_MAC_DRAW_TRACE=str(request))
+# export-begin: app
+# The original shaders, from a private home; shaders.txt says which.
+shaders = game_window.prepare(out, data=a.base.expanduser(), binary=a.binary)
+shaders.apply(env)
+# export-end
 command = ['timeout', '-k', '5', '110', str(a.binary.resolve()),
            '+set', 'fs_basepath', str(a.base.expanduser().resolve()),
            '+set', 'fs_homepath', str(out / 'home'), '+set', 'net_port', str(a.port),
@@ -132,6 +140,9 @@ with log.open('w') as stream:
             except subprocess.TimeoutExpired:
                 os.killpg(game.pid, signal.SIGKILL)
                 game.wait()
+# export-begin: app
+shaders.check(log)
+# export-end
 result = dict(frames=frames, flagged=sum(bool(row['flags']) for row in frames), shutdown='quit',
               note='World draws are 3D batches, not individual BSP surfaces; flags need visual review.')
 (out / 'results.json').write_text(json.dumps(result, indent=2) + '\n')

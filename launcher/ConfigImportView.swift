@@ -71,7 +71,10 @@ struct ConfigImportSheet: View {
         case .link(let start): LinkStep(discover: discover, text: start)
         case .windows: WindowsStep(discover: discover)
         case .review:
-            if let review = discover.review { ImportReviewSheet(review: review, discover: discover, undo: undo) }
+            if let review = discover.review {
+                ImportReviewSheet(review: review, studio: discover.studio, undo: undo,
+                                  close: discover.closeImport, finishImport: discover.finishImport)
+            }
         case nil: EmptyView()
         }
     }
@@ -244,10 +247,13 @@ private struct WindowsStep: View {
 
 // MARK: - Review
 
-private struct ImportReviewSheet: View {
+struct ImportReviewSheet: View {
     @ObservedObject var review: ConfigImportReviewModel
-    @ObservedObject var discover: ConfigDiscoverModel
-    var undo: UndoManager?
+    @ObservedObject var studio: ConfigStudioModel
+    var undo: UndoManager? = nil
+    var close: () -> Void
+    var finishImport: (ConfigImportReceipt, String, Bool) -> Void = { _, _, _ in }
+    var acceptForSetup: (() -> Void)? = nil
     @Environment(\.palette) private var palette
     @State private var confirming: ConfirmationRequest?
 
@@ -263,7 +269,7 @@ private struct ImportReviewSheet: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityElement(children: .combine)
             case .failed(let message):
-                EmptyState("Couldn’t read it", message: message, actionTitle: "Close", prominent: false) { discover.closeImport() }
+                EmptyState("Couldn’t read it", message: message, actionTitle: "Close", prominent: false, action: close)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .ready:
                 ScrollView { reviewBody.padding(.bottom, 4) }
@@ -297,7 +303,7 @@ private struct ImportReviewSheet: View {
                 Spacer(minLength: 12)
                 destination
             }
-            if let name = review.targetID.map({ _ in review.targetName }) {
+            if acceptForSetup == nil, let name = review.targetID.map({ _ in review.targetName }) {
                 Text("This changes \(name) itself. History keeps the version from before, so you can undo it.")
                     .font(StudioTypography.help).foregroundStyle(palette.text)
                     .fixedSize(horizontal: false, vertical: true)
@@ -343,19 +349,23 @@ private struct ImportReviewSheet: View {
         }
     }
 
-    private var destination: some View {
-        HStack(spacing: 8) {
-            Text("Into").font(.system(size: 13)).foregroundStyle(palette.secondary)
-            Picker("Into", selection: Binding(get: { review.targetID ?? "" }, set: { review.setTarget($0.isEmpty ? nil : $0) })) {
-                Text("New loadout “\(review.displayName)”").tag("")
-                Divider()
-                ForEach(discover.studio.profiles) { Text($0.displayName).tag($0.id) }
+    @ViewBuilder private var destination: some View {
+        if acceptForSetup != nil {
+            Text("Into Main").font(.system(size: 13)).foregroundStyle(palette.secondary)
+        } else {
+            HStack(spacing: 8) {
+                Text("Into").font(.system(size: 13)).foregroundStyle(palette.secondary)
+                Picker("Into", selection: Binding(get: { review.targetID ?? "" }, set: { review.setTarget($0.isEmpty ? nil : $0) })) {
+                    Text("New loadout “\(review.displayName)”").tag("")
+                    Divider()
+                    ForEach(studio.profiles) { Text($0.displayName).tag($0.id) }
+                }
+                .pickerStyle(.menu).labelsHidden().fixedSize().capsuleControls()
+                .disabled(review.session == nil)
+                .accessibilityLabel("Import into")
             }
-            .pickerStyle(.menu).labelsHidden().fixedSize().capsuleControls()
-            .disabled(review.session == nil)
-            .accessibilityLabel("Import into")
+            .fixedSize()
         }
-        .fixedSize()
     }
 
     @ViewBuilder private var reviewBody: some View {
@@ -437,7 +447,7 @@ private struct ImportReviewSheet: View {
         var protected = false
     }
     private func changeBlocks(_ items: [ConfigImportItem]) -> [Block] {
-        var blocks: [Block] = ConfigImportPresentation.groupOrder(catalog: discover.studio.catalog).compactMap { group in
+        var blocks: [Block] = ConfigImportPresentation.groupOrder(catalog: studio.catalog).compactMap { group in
             let rows = items.filter { $0.section == .change(group) }
             return rows.isEmpty ? nil : Block(title: group, trailing: "\(rows.filter(\.selected).count) of \(rows.count)", items: rows)
         }
@@ -452,7 +462,7 @@ private struct ImportReviewSheet: View {
 
     /// Why Apply is dimmed, said beside it; nil when it can apply.
     private var applyBlock: String? {
-        if discover.studio.isReadOnly { return "Configs are read-only while Call of Duty 2 is running." }
+        if studio.isReadOnly { return "Configs are read-only while Call of Duty 2 is running." }
         if review.receipt != nil { return "Already imported." }
         if review.selectedCount == 0 { return "Tick at least one change to import." }
         return nil
@@ -461,17 +471,18 @@ private struct ImportReviewSheet: View {
         HStack(spacing: 8) {
             Group {
                 if case .ready = review.phase, let reason = applyBlock { Text(reason) }
+                else if acceptForSetup != nil { Text("The selected changes go into Main when you finish setup.") }
                 else { Text("Nothing applies until you confirm. You can undo it from \(Text("History").foregroundColor(palette.link)).") }
             }
             .font(StudioTypography.help).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if case .ready = review.phase {
-                Button("Cancel", role: .cancel) { discover.closeImport() }.glassAction().actionControlSize().keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel, action: close).glassAction().actionControlSize().keyboardShortcut(.cancelAction)
                 Button(review.applyTitle, action: requestApply).prominentAction().actionControlSize().keyboardShortcut(.defaultAction)
                     .disabled(applyBlock != nil)
-                    .help(applyBlock ?? "Apply the ticked changes as one History snapshot")
+                    .help(applyBlock ?? (acceptForSetup != nil ? "Keep these changes for setup" : "Apply the ticked changes as one History snapshot"))
             } else {
-                Button("Close", role: .cancel) { discover.closeImport() }.glassAction().actionControlSize().keyboardShortcut(.cancelAction)
+                Button("Close", role: .cancel, action: close).glassAction().actionControlSize().keyboardShortcut(.cancelAction)
             }
         }
         .padding(.top, 2)
@@ -484,6 +495,7 @@ private struct ImportReviewSheet: View {
     private var confirmMessage: String {
         let consequences = review.consequences
         let what = consequences.isEmpty ? "" : consequences.joined(separator: ". ") + ". "
+        if acceptForSetup != nil { return what + "They go into Main when you finish setup." }
         let into = review.targetID == nil ? "They go into a new loadout, \(review.displayName)." : "This changes \(review.targetName); History keeps the version from before."
         return what + into
     }
@@ -492,8 +504,9 @@ private struct ImportReviewSheet: View {
         confirming = ConfirmationRequest(title: confirmTitle, message: confirmMessage, actionTitle: review.applyTitle, destructive: false) { apply() }
     }
     private func apply() {
+        if let acceptForSetup { acceptForSetup(); return }
         let existing = review.targetID != nil, name = review.targetName
-        if let receipt = review.apply(undo: undo) { discover.finishImport(receipt, name: name, existing: existing) }
+        if let receipt = review.apply(undo: undo) { finishImport(receipt, name, existing) }
     }
 }
 

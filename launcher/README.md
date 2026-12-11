@@ -69,35 +69,39 @@ Source layout:
 - `AppSheets.swift` and `ServerSheets.swift`, `SettingsSheets.swift`, `ShellSheets.swift`:
   the app's sheets, one enum presented over whichever window is in front.
 
-First-run setup has six steps (`SetupView.swift`, `ModelSetup.swift`): Welcome, Game data,
-CD key, Shaders, Make it yours and Ready, with Back, the progress dots and the step's
-actions in a glass bar. Game folders can be dropped onto the card or chosen in a
+First-run setup (`SetupView.swift`, `ModelSetup.swift`) goes through Welcome, Game data,
+CD key, Shaders, Make it yours and Ready. Crash reports and Usage data appear before
+Ready when those questions are available and due. Game folders can be dropped onto the card or chosen in a
 window-attached sheet; a wrong folder is explained beside it with the first missing
 archive and how many others are missing. The CD key's checksum is checked as you type;
 the key can be skipped, and a stored key is shown as stored so Back and Continue never
 ask for it again (Replace… opens the Replace CD Key sheet). Shaders show the real count
 (or an honest indeterminate bar until the first file appears), then ready, or failed with
-Try Again, Choose Mac Copy… and continuing with approximate shaders. Make it yours sets
-the in-game name and how the game fills the screen; nothing is saved until Continue.
+Try Again, Choose Mac Copy… and continuing with approximate shaders. Make it yours asks
+whether to use the game’s defaults or bring a `.cfg` file or a Windows player profile.
+Setup can offer a profile from the chosen game folder. **Review…** shows which changes
+can be brought in. A selected name fills the editable in-game name field. The accepted
+changes are saved to Main when you finish setup. Skip for Now, choosing defaults, and
+canceling setup discard the pending import. The display mode is set on Continue.
 Ready summarises the real values; Open CoD2 Unbound opens Home and Find a Server opens
 Servers. Set Up Again (Settings › Game Data) shows Cancel at every step, and Escape
 presses it: nothing is kept that wasn't confirmed. A notification says the shaders
 are ready only when setup is in the background.
 
 The native menus (File, Edit, View, Server, Loadout, Window, Help; `Main.swift`) own
-navigation (⌘1–4), Launch (⌘Return: the Servers selection when Servers shows one,
-else the last server), Open Game Menu (⇧⌘Return), Jump to… (⌘K), Settings (⌘,),
+navigation (⌘1–4), Launch (⌘Return) to open the game menu, Rejoin Last Server
+(⇧⌘Return), Jump to… (⌘K), Settings (⌘,),
 config import (⌘O / ⇧⌘V) and Servers refresh (⌘R). Items are dimmed, never hidden,
 when they can't run. Page commands and the Dock reopen the launcher window after it
 closes. Settings, About and Check for Updates open the Settings window. Help opens the
 project manual, the Keyboard Shortcuts sheet, release notes, Report a Problem and the
 logs folder. Jump to… (`JumpPalette.swift`) finds servers already in memory, loadouts,
-every Settings pane and row by its visible name, and menu actions: ↑ ↓ move, Return
-opens (a server result opens in Servers), and Escape closes. ⌘Return always runs File › Launch,
-using the Servers selection when that page is showing one, otherwise the last server. The sidebar's player plate opens
+every Settings pane and row by its visible name, and menu actions. Use ↑ and ↓ to
+move, Return to open a result or join a server, and Escape to close the palette.
+Use **Join Selected Server** from the Server menu for the selected row. The sidebar's player plate opens
 the player card (`PlayerCard.swift`): the name, edited in place with its colours shown
 and saved to the next game's loadout as you type, the CD key's state and that loadout.
-The Dock menu lists recent servers, Launch on Last Server, Open Game Menu and Connect
+The Dock menu lists recent servers, Launch, Rejoin Last Server and Connect
 to Address…. Opening a `.dm_1` plays it; opening or dropping a `.cfg` opens the import
 review. Status messages reserve space below the page, wrap without truncation, and are
 announced to assistive technology.
@@ -200,7 +204,8 @@ open -a "CoD2 Unbound.app" 'cod2x://connect/127.0.0.1:28960'
 ```
 
 Arguments following `--` are forwarded verbatim to the engine's command parser
-for trusted CLI/developer use. GUI settings and links always go through bounded
+for trusted CLI/developer use. Choose Launch in the launcher to open the plain
+game menu. GUI settings and links always go through bounded
 validators. A join link (`cod2x://host:port`, `cod2x://connect/host:port`, or `cod2://`
 read the same way) opens Connect to Address with the address filled in and never starts
 the game by itself; a link that arrives during setup waits until setup ends. Unattended
@@ -314,12 +319,19 @@ WS21's NSAlert setup remains available in engine-only development/test bundles
 in the helper because SwiftUI owns setup. The existing native engine URL handler
 and server-facing CoD2x 1.4.6.8 identity are untouched.
 
-Lifecycle checks: `python3 tests/launcher/lifecycle.py` then
-`python3 tests/launcher/cold_url.py` (build the launcher into
-`output/ws25/launcher` first). These use a synthetic helper, public wire parser
-and fake game archives/key in scratch homes, exercise real activation policies
-and Apple events, and unregister both test bundles. Media playback lists only
-the engine-supported `.dm_1` format.
+Real-app checks, a release step outside `tests/launcher/run.sh` because they put
+the app on the screen: `bash tests/launcher/real_app.sh APP GAME_DIR MAC_BINARY OUTPUT`
+runs `lifecycle.py`, `cold_url.py` and `real_handoff.py` in that order against one
+built app's launcher, each start in a private home. The first two use a synthetic
+helper, public wire parser and fake game archives/key, exercise real activation
+policies and Apple events, and unregister both test bundles; the third starts the
+real engine with your game files through `--play`, the Launch menu action and a
+`cod2x://` link. They hold the launcher to what it starts a game with: the display
+and mode (`r_fullscreen`, `r_borderless`) and forwarded values on the command line,
+the display size in the loadout, never a server address or password in the
+arguments. Launch and `--play` start the game at its own menu with no server to
+join; Join and Rejoin Last Server, and a `cod2x://` link, hand the address over as
+an Apple event. Media playback lists only the engine-supported `.dm_1` format.
 
 <!-- MARK: - ship-play -->
 Display sizes use `DisplayResolutions.offered(native:modes:)` in Core.swift: native

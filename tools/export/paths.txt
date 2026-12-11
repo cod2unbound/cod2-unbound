@@ -19,6 +19,7 @@ src/platform/macos_metal_present.*
 src/platform/macos_home_adopt.h
 src/platform/cod2x_native_setup.h
 src/platform/cod2x_native_shaders.*
+src/platform/macos_shader_choice.h
 src/PC/gfx_d3d/rb_fxlayer.c
 src/PC/gfx_d3d/rb_scenetarget.c
 tests/launcher/

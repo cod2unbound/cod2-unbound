@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// Owner: ship-home-library. Home: the last map's art behind the hero, the next game's loadout and display,
+// Owner: ship-home-library. Home: the hero, the next game's loadout and display,
 // anything that needs fixing, and three cards (Jump back in, Last match, What's New).
 
 struct HomeView: View {
@@ -16,9 +16,8 @@ struct HomeView: View {
 
     var body: some View {
         let running = model.gameRunning
-        let shown = running ? model.serverInPlay : model.homeLastServer
-        // A server joined by address with no match summary has no known map: the backdrop keeps the default scene.
-        let map = (shown ?? model.homeLastServer).flatMap(\.knownMap) ?? "mp_toujane"
+        let shown = running ? model.serverInPlay : nil
+        let map = (shown ?? (running ? model.homeLastServer : nil)).flatMap(\.knownMap) ?? "mp_toujane"
         GeometryReader { proxy in
             let height = proxy.size.height
             let lead = max(32, 300 - origin.x)
@@ -69,7 +68,7 @@ struct HomeView: View {
 
 // MARK: - Hero
 
-/// The eyebrow, the map in the stencil face, where and when, and the pair of buttons with their hint.
+/// The launcher title at rest, or the match in progress, with the corresponding actions.
 private struct HomeHero: View {
     @ObservedObject var model: LauncherModel
     var server: GameServer?
@@ -83,14 +82,12 @@ private struct HomeHero: View {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     MetaLine(items: meta(server, when: Self.playing(since: model.gameStartedAt, now: context.date)))
                 }
-            } else if let server {
-                Eyebrow(text: (["Last played", server.knownMap.flatMap(MapCatalog.region)].compactMap { $0 }).joined(separator: " · "), size: 15, tracking: 0.34)
-                StencilTitle(text: (server.knownMap.map(MapCatalog.displayName) ?? "CoD2 Unbound").uppercased())
-                MetaLine(items: meta(server, when: model.lastPlayed(server.address).map { PlayedDate.sentence($0) }))
             } else {
-                Eyebrow(text: "Ready to play", size: 15, tracking: 0.34)
+                let first = model.library.recent.isEmpty
+                Eyebrow(text: first ? "Ready to play" : "Welcome back", size: 15, tracking: 0.34)
                 StencilTitle(text: "COD2 UNBOUND")
-                Text("You’re set up. Pick a server to join your first match, or open the game’s own menu.")
+                Text(first ? "You’re set up. Launch opens the game at its own menu. Or pick a server here first."
+                           : "Launch opens the game at its own menu: join, host or change your options.")
                     .font(.system(size: 16)).lineSpacing(5)
                     .foregroundStyle(palette.inkOnArt)
                     .frame(maxWidth: 520, alignment: .leading).fixedSize(horizontal: false, vertical: true)
@@ -122,21 +119,14 @@ private struct HomeHero: View {
                 .glassAction().actionControlSize().disabled(model.quittingGame)
                 .help("Quits Call of Duty 2. The launcher stays open.")
             hint("The game is running. Settings you change apply next time.")
-        } else if server != nil {
+        } else {
             Button(action: model.launch) { Label("Launch", systemImage: "play.fill").labelStyle(HeroLabelStyle()) }
-                .prominentAction().actionControlSize()
-                .accessibilityLabel("Launch on \(server.map { QuakeColors.plain($0.name) } ?? "the last server")")
+                .prominentAction().actionControlSize().disabled(!canNavigate)
+                .accessibilityHint("Opens the game’s own menu")
             Button { model.navigate(to: .servers) } label: {
                 Label("Find a Server", systemImage: "dot.radiowaves.left.and.right").labelStyle(HeroLabelStyle())
             }.glassAction().actionControlSize().disabled(!canNavigate)
-            hint("⌘↩ launches and rejoins this server").accessibilityLabel("Command Return launches and rejoins this server")
-        } else {
-            Button { model.navigate(to: .servers) } label: {
-                Label("Find a Server", systemImage: "dot.radiowaves.left.and.right").labelStyle(HeroLabelStyle())
-            }.prominentAction().actionControlSize().disabled(!canNavigate)
-            Button(action: model.openGameMenu) { Label("Open Game Menu", systemImage: "play.fill").labelStyle(HeroLabelStyle()) }
-                .glassAction().actionControlSize()
-            hint("⇧⌘↩").accessibilityLabel("Shift Command Return opens the game menu")
+            hint("⌘↩").accessibilityLabel("Command Return opens the game menu")
         }
     }
     private func hint(_ text: String) -> some View {
@@ -557,7 +547,7 @@ private struct JumpBackInCard: View {
     }
 }
 
-/// A recent server: art, name, map · mode · version, when it was played and Launch. The row opens it in Servers.
+/// A recent server: art, name, map · mode · version, when it was played and Join. The row opens it in Servers.
 private struct RecentRow: View {
     @ObservedObject var model: LauncherModel
     var server: GameServer
@@ -604,18 +594,18 @@ private struct RecentRow: View {
             } else {
                 content.accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(.isStaticText)
             }
-            Button { model.connect(server) } label: { Label { Text("Launch") } icon: { Image(systemName: "play.fill").font(.system(size: 11)) } }
+            Button { model.connect(server) } label: { Label { Text("Join") } icon: { Image(systemName: "play.fill").font(.system(size: 11)) } }
                 .glassAction().controlSize(.large)
-                .accessibilityLabel("Launch on \(name)")
-                .help("Launch and join \(name)")
+                .accessibilityLabel("Join \(name)")
+                .help("Join \(name)")
         }
-        // The Launch capsule sits as far from the row's end as from its top and bottom (art 48 + 2 × 7).
+        // The Join capsule sits as far from the row's end as from its top and bottom (art 48 + 2 × 7).
         .padding(.vertical, 7).padding(.leading, 7).padding(.trailing, (48 + 14 - ControlMetrics.height(.large)) / 2)
         .background(hovering && opens ? palette.hover : .clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shapeAudit(.container, .rounded(16), "recent row")
         .onHover { hovering = $0 }
         .contextMenu {
-            Button("Launch") { model.connect(server) }
+            Button("Join") { model.connect(server) }
             Button("Show in Servers") { model.showServer(server.address) }.disabled(!opens)
             Divider()
             Button(model.library.favorites.contains(server.address) ? "Remove from Favorites" : "Add to Favorites") { model.favorite(server.address) }

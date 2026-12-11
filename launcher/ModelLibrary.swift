@@ -188,21 +188,17 @@ enum PlayedDate {
         guard gameRunning, let server = homeLastServer, let date = library.played[server.address], date >= gameStartedAt.addingTimeInterval(-2) else { return nil }
         return server
     }
-    /// The loadout the next game uses: the one chosen for the server it rejoins, or the one in use.
-    /// Nil before loadouts exist and when it can't be read.
+    /// The loadout Launch uses. Nil before loadouts exist or when the active one can't be read.
     var nextGameLoadoutName: String? {
         guard usesLoadouts, let session = studio.session ?? configStudio else { return nil }
-        let connection = serverConnection.address == lastServer?.address
-        let profile = (try? (connection ? serverConnection.profileID : nil).map(session.readProfile) ?? session.readActive()) ?? nil
-        return profile?.profile.displayName
+        return (try? session.readActive())?.profile.displayName
     }
     /// The next game's resolution. It belongs to the loadout; one that has none yet starts from the
     /// size chosen for this display. `used` is set when the display can't show the loadout's size:
     /// the game then takes the largest it offers that fits inside.
     var nextGameResolution: (value: String, used: String?) {
         guard usesLoadouts, let session = studio.session ?? configStudio else { return (settings.resolution, nil) }
-        let connection = serverConnection.address == lastServer?.address
-        let profile = (try? (connection ? serverConnection.profileID : nil).map(session.readProfile) ?? session.readActive()) ?? nil
+        let profile = try? session.readActive()
         guard let raw = profile?.document.effectiveSetting(named: "r_mode")?.trimmingCharacters(in: .whitespaces), DisplayResolution(raw) != nil else { return (settings.resolution, nil) }
         guard let sizes = mainDisplay?.resolutions, !sizes.isEmpty, !sizes.contains(where: { $0.value == raw }) else { return (raw, nil) }
         return (raw, DisplayResolutions.fitting(raw, in: sizes))
@@ -232,8 +228,7 @@ enum PlayedDate {
         guard page == .configs else { return }
         discover.landsOnHome = false; discover.page = nil
         studio.loadCatalogNow()
-        let target = (serverConnection.address == lastServer?.address ? serverConnection.profileID : nil) ?? studio.activeProfile?.id
-        if let target { studio.select(target) }
+        if let active = studio.activeProfile { studio.select(active.id) }
         studio.tab = .settings; studio.group = .aim; studio.search = ""; studio.filter = nil
     }
     /// The chips under the hero that something needs fixing, in the order they block a game.

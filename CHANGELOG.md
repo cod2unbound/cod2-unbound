@@ -6,6 +6,106 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-10
+
+Join now connects in Original 1.3 on Mac.
+
+### For players
+
+- **Join now connects in Original 1.3.** Join used to open the game and leave
+  it at the menu. Join in Servers and on Home now starts the game and
+  connects, and Join on Home also works with the game already open. A server
+  link opened with the game closed can also start the game and connect.
+- If you choose approximate shaders, the game window now says so in its title.
+
+### Known limitations
+
+- A server link opened while a game is running shows Connect to Address with
+  Join unavailable. Use Join on Home instead.
+
+### Technical
+
+- The Mac OpenGL client stops before opening a window if no shader cache is
+  named and approximate shaders have not been chosen. The startup message
+  explains how to set either option.
+- Opening the packaged game helper by itself now shows an alert to open
+  CoD2 Unbound when the shader check refuses the start.
+- Mac test tools use a shared helper that selects prepared shaders by default,
+  checks the game log and records the shader choice alongside the results.
+- Four Windows declarations now use the Boolean return type their functions
+  define.
+
+## [0.4.6] - 2026-12-10
+
+A full saved server list comes back.
+
+### For players
+
+- **A full server list is kept.** When the game's saved list of servers was
+  full (128 favorites, or 20,000 servers from the internet list), the next
+  start threw the whole list away, favorites included, and it began empty.
+  It now comes back as it was saved. A list saved by an earlier version loads
+  as before, and a list file that was cut short still starts an empty list.
+
+### Technical
+
+- A material that hands the colour-mixer shader its weights as a constant is
+  read correctly: the constant's name was compared after the next word of the
+  file had taken its place. No stock material is affected, and the picture is
+  the same in every compared view; only custom materials can differ.
+- The spectator "following" banner checks that the next game update has
+  arrived before reading it. The game never draws the banner without one, so
+  nothing changes on screen.
+- Script functions and effect bone lookups are declared as they are defined.
+  Nothing changes in play: a recorded match replays the same.
+
+## [0.4.5] - 2026-12-05
+
+Launch opens the game's menu, and setup asks for your config.
+
+### For players
+
+- **Launch opens the game at its own menu.** The Launch button on Home, ⌘↩,
+  File › Launch and the Dock menu no longer rejoin the last server. Joining a
+  named server is called **Join** everywhere, and **Rejoin Last Server**
+  (⇧⌘↩) takes the place of Open Game Menu.
+- **Setup asks for your config.** "Make it yours" offers the game's defaults
+  or your own config: a `.cfg` file or a player profile, including one found
+  in the game folder you chose. You review it before anything is used, and
+  your name is filled in from it.
+- Configs shows when a loadout you shared is listed in Player Setups and opens
+  it there. Player Setups show the same mouse distance on cards, in a setup's
+  details, in comparisons and in the import review.
+- The server list keeps its rows on screen while it refreshes.
+- Original 1.3 keeps the graphics choices from setup on a new profile's first
+  start, instead of replacing them with its recommended settings.
+- A CoD2x window as large as the display turns borderless on Retina displays.
+- The game holds long text and file names from servers, players, menus, sounds
+  and maps inside their limits, and a script fix stops a canceled wait from
+  reusing old local variables.
+- macOS says why the app asks for Local Network access. Settings › Privacy
+  explains when setup contacts Steam and how its sign-in works. The room a
+  Steam download needs is shown as a rounded estimate.
+- Keyboard focus rings follow the shape of their buttons, and the usage
+  question starts on its main button.
+- Usage data, if you send it: Launch no longer counts as joining a server.
+  "See what's sent" says a join comes from a list or recent history, a
+  favorite, a link or a typed address.
+
+### For hosts
+
+- With `sv_wwwDownload` on and `sv_wwwDlDisconnected 0`, a player who is
+  downloading when the map changes or restarts finishes joining instead of
+  waiting on the connecting screen.
+- The scoreboard a server sends carries whole player rows only, as many as
+  fit in one message.
+
+### For releases
+
+- The shipped launcher no longer contains the sample screens used for its
+  design captures.
+- The release check reports package components it does not expect.
+
 ## [0.4.4] - 2026-11-29
 
 Stricter game input checks and more private LAN hosting.
@@ -1192,7 +1292,10 @@ built from your own game files.
 Evidence and historical qualifications are preserved in the
 [workstream reports](docs/macos-port/README.md).
 
-[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.7...HEAD
+[0.4.7]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.6...v0.4.7
+[0.4.6]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.5...v0.4.6
+[0.4.5]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.2...v0.4.3
 [0.4.1]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.0...v0.4.1

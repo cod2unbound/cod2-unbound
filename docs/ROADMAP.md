@@ -84,6 +84,22 @@ game files are ready. See the [0.4.4 release notes](../CHANGELOG.md#044---2026-1
 the [0.4.4 verification](macos-port/release-0.4.4-verification.md) says what was
 tested for it.
 
+0.4.5 makes Launch open the game at its own menu, calls joining a server Join
+everywhere, and lets setup bring in your own config. See the
+[0.4.5 release notes](../CHANGELOG.md#045---2026-12-05); the
+[0.4.5 verification](macos-port/release-0.4.5-verification.md) says what was
+tested for it.
+
+0.4.6 keeps a full saved server list, favorites included, and carries three
+engine fixes that change nothing in play. See the
+[0.4.6 release notes](../CHANGELOG.md#046---2026-12-10); the
+[0.4.6 verification](macos-port/release-0.4.6-verification.md) says what was
+tested for it.
+
+0.4.7 labels the game window when approximate shaders are in use. See the
+[0.4.7 release notes](../CHANGELOG.md#047---2026-12-10) and the
+[0.4.7 verification](macos-port/release-0.4.7-verification.md).
+
 ## 0.3.7 — One look across the launcher (released 0.3.7)
 
 - **Every screen follows one set of design rules**: the same titles, labels,

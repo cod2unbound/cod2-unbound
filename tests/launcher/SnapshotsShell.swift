@@ -9,7 +9,7 @@ extension Snapshots {
     static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-error", "setup-data-unfinished",
                                "setup-steam-unfinished", "setup-steam", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
                                "setup-steam-checking", "setup-steam-stopped", "setup-steam-stopped-details", "setup-steam-sign-in-failed", "setup-steam-done", "setup-key", "setup-key-ok", "setup-key-bad",
-                               "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-crash", "setup-usage",
+                               "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused", "setup-crash", "setup-usage",
                                "setup-ready", "setup-ready-reports", "setup-ready-approximate", "setup-ready-link", "setup-again", "setup-again-data"]
     /// Every ship-shell screen: setup, the player card (HomePlayer), Jump to… (HomeJump), the sidebar
     /// without favourites, the status toasts, the quit alert and The game couldn't start.
@@ -303,17 +303,23 @@ extension Snapshots {
             }
             try await type("sessions", into: again, in: window)
             await post(window, keyCode: 36, characters: "\r")
-            try require(!model.jumpPresented && model.page == .servers && model.selectedServer == "192.0.2.10:28960", "Return on a server shows it in Servers")
-            print("PASS: Jump to… finds servers, settings and actions; Return opens; Escape closes")
+            let lockedAddress = model.servers.first { $0.password }?.address
+            if case .password(let address)? = model.sheet {
+                try require(!model.jumpPresented && lockedAddress == address, "Return on a locked server asks for its password")
+            } else {
+                throw Failure(message: "Return on a locked server did not open its password sheet")
+            }
+            model.dismissSheet()
+            await settle()
+            print("PASS: Jump to… finds servers, settings and actions. Return joins a server and Escape closes the palette.")
 
-            // File › Launch targets the Servers selection, otherwise the last server.
             model.page = .servers; model.selectedServer = "198.51.100.7:28960"
             try require(model.selected?.address == "198.51.100.7:28960", "Servers shows a selection")
-            let selectedLaunch = JumpIndex.items(model, query: "Launch").first { $0.keys == "⌘↩" }
-            try require(selectedLaunch?.title == model.selected.map { "Launch on \(QuakeColors.plain($0.name))" }, "Jump’s Launch action names the visible Servers selection")
+            let launch = JumpIndex.items(model, query: "Launch").first { $0.keys == "⌘↩" }
+            try require(launch?.title == "Launch", "Jump’s Launch opens the game menu even with a selected server")
+            let rejoin = JumpIndex.items(model, query: "Rejoin").first { $0.keys == "⇧⌘↩" }
+            try require(rejoin?.title == "Rejoin Last Server", "Jump offers Rejoin Last Server as its own action")
             model.page = .home
-            let recentLaunch = JumpIndex.items(model, query: "Launch").first { $0.keys == "⌘↩" }
-            try require(recentLaunch?.title == model.lastServer.map { "Launch on \(QuakeColors.plain($0.name))" }, "Away from Servers, Jump’s Launch action names the last server")
 
             // Sheets and the quit alert.
             model.preview("sheet-game-could-not-start")
@@ -336,14 +342,14 @@ extension Snapshots {
             await settle()
             print("PASS: The game couldn’t start names the folder and offers Choose Folder…, Show Log and Cancel; quitting with the game open asks first")
 
-            // Dock menu: recent servers, Launch on Last Server, Open Game Menu, Connect to Address…; dimmed while the game runs.
+            // Dock menu: recent servers, Launch, Rejoin Last Server, Connect to Address…; dimmed while the game runs.
             let target = DockMenuTarget()
             let running = model.dockMenu(target: target)
-            try require(running.items.first { $0.title == "Launch on Last Server" }?.isEnabled == false, "Launch is dimmed while the game runs")
+            try require(running.items.first { $0.title == "Launch" }?.isEnabled == false, "Launch is dimmed while the game runs")
             model.gameRunning = false
             let menu = model.dockMenu(target: target)
             let titles = menu.items.filter { !$0.isSeparatorItem }.map(\.title)
-            try require(titles == ["Recent servers", "Northern Lights | Public", "Sunday Rifles · EU", "Eastern Front", "Launch on Last Server", "Open Game Menu", "Connect to Address…"],
+            try require(titles == ["Recent servers", "Northern Lights | Public", "Sunday Rifles · EU", "Eastern Front", "Launch", "Rejoin Last Server", "Connect to Address…"],
                         "The Dock menu matches the Surfaces board: \(titles)")
             try require(menu.items.first { $0.title == "Connect to Address…" }?.isEnabled == true, "Connect to Address… is available from the Dock")
             print("PASS: the Dock menu lists recent servers and the three actions, dimmed while the game runs")
@@ -460,7 +466,10 @@ extension Snapshots {
         "setup-key-stored": ["Replace…", "Verified"],
         "setup-shaders": ["Building shaders"],
         "setup-shaders-failed": ["Try Again", "Choose Mac Copy…"],
-        "setup-yours": ["In-game name", "Skip for Now"],
+        "setup-yours": ["Your config", "The game’s defaults", "My own config", "In-game name", "Skip for Now"],
+        "setup-yours-found": ["A player profile is in your game folder", "Use This Profile", "In-game name"],
+        "setup-yours-loaded": ["config_mp.cfg", "Review…", "Choose Another…", "From your config. Shows as"],
+        "setup-yours-refused": ["Couldn’t read it", "Choose Another…"],
         "setup-ready": ["Find a Server", "Open CoD2 Unbound"],
         "setup-again": ["Cancel", "Back", "Replace…"],
         "home-loadout-player-card": ["In-game name", "Replace…", "Loadout for your next game", "Done", "Add colours…"],

@@ -108,7 +108,11 @@ static int JoinLink_ParsePayload(const char *payload, JoinLink *parsed)
         if (!*cursor) break;
         if (!ReadToken(&cursor, command, sizeof(command)) || !ReadToken(&cursor, value, sizeof(value)))
             return 0;
+#if JOIN_LINK_REQUIRE_BARE_COMMANDS
+        name = command;
+#else
         name = command + (command[0] == '+');
+#endif
         if (!strcmp(name, "connect")) {
             if (connected || !SafeAddress(value)) return 0;
             strcpy(result.address, value);

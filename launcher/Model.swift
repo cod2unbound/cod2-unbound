@@ -206,6 +206,10 @@ struct MediaEntry: Identifiable {
     @Published var setupName = ""
     @Published var setupDisplayMode = ""
     @Published var setupNameError: String?
+    @Published var setupConfig = SetupConfigDraft()
+    @Published var setupConfigReviewPresented = false
+    @Published var setupSuggestedProfile: WindowsProfileCandidate?
+    var setupChosenGameFolder: URL?
     /// Setup › Game data: how many of the 16 archives the refused folder holds.
     @Published var dataArchivesFound = 0
     /// Setup › Shaders: the build failed (approximate shaders), and how long a finished build took.
@@ -230,6 +234,7 @@ struct MediaEntry: Identifiable {
     @Published var launchProblem: LaunchProblem?
     /// The recording a failed launch was starting, so the sheet's Try Again plays it again.
     var failedDemo: URL?
+    var failedMenuLaunch = false
 
     // MARK: - ship-settings state (settings saving, CoD2x files, updates)
     @Published var settingsSaveError: String?
@@ -463,7 +468,7 @@ struct MediaEntry: Identifiable {
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
     }
-    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.4" }
+    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.7" }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CoD2BuildVersion") as? String ?? releaseVersion }
     /// This build's crash report receiver (a Sentry DSN written at build time); without one nothing is ever sent
     /// and Settings doesn't offer it. The review harness shows the switch with a placeholder that is never used.
@@ -596,14 +601,6 @@ struct MediaEntry: Identifiable {
     }
 
     // MARK: Menu commands every unit can call (Menus board; ship-shell builds the menus)
-    /// File › Open Game Menu (⇧⌘↩): the game's own menu, without joining a server.
-    // MARK: - ship-integrate
-    func openGameMenu() {
-        pendingLink = nil; fastPlay = false
-        try? serverConnection.select(address: nil)
-        matchEngine = nil; followEngine()
-        play()
-    }
     /// File › Show Game Data in Finder.
     func showGameDataInFinder() {
         guard !dataPath.isEmpty else { return }
@@ -659,11 +656,18 @@ struct MediaEntry: Identifiable {
     }
 
     // MARK: Launching
-    /// Home's Launch: rejoin the last server, or open the game's menu when there is none.
+    /// Home, File and Dock Launch (⌘↩) open the game's own menu.
     func launch() {
-        guard !onboard else { return }
-        if let address = library.recent.first { join(address, source: .list) }
-        else { openGameMenu() }
+        guard canNavigate else { return }
+        jumpPresented = false
+        play(atMenu: true)
+    }
+    var canRejoinLastServer: Bool { canNavigate && !library.recent.isEmpty }
+    /// File and Dock › Rejoin Last Server (⇧⌘↩). History can contain an address without a cached row.
+    func rejoinLastServer() {
+        guard canRejoinLastServer, let address = library.recent.first else { return }
+        jumpPresented = false
+        join(address, source: .list)
     }
     func openLink(_ url: String) {
         do { try openLink(LaunchLink(url)) }
@@ -754,7 +758,13 @@ struct MediaEntry: Identifiable {
         do { try configStudio?.reconcileGames(pids) } catch { notice = error.localizedDescription }
         if wasRunning && !gameRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
     }
-    func play(demo: URL? = nil) {
+    func play(demo: URL? = nil, atMenu: Bool = false) {
+        if atMenu {
+            guard !gameRunning else { return }
+            pendingLink = nil; fastPlay = false
+            try? serverConnection.select(address: nil)
+            matchEngine = nil; followEngine()
+        }
         if let demo {
             guard !gameRunning else { mediaError = true; mediaMessage = "Close the game before playing a recording."; return }
             guard mediaFileExists(demo) else { return }
@@ -763,7 +773,7 @@ struct MediaEntry: Identifiable {
         guard !snapshot, !gameRunning else { return }
         refreshDisplay()
         flushSettings()
-        if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo) }; return }
+        if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, atMenu: atMenu) }; return }
         if attachExistingGame() {
             if demo != nil { mediaError = true; mediaMessage = "Close the game before playing a recording." }
             if let link = pendingLink { pendingLink = nil; do { try openLink(link) } catch { notice = error.localizedDescription } }
@@ -859,7 +869,7 @@ struct MediaEntry: Identifiable {
             sessionLog?.finish(); sessionLog = nil
             // ship-shell: the Game Couldn't Start sheet says why and offers the fix (ModelShell.swift).
             do { try configStudio?.cancelLaunch() } catch { notice = error.localizedDescription }
-            launchFailed(error, demo: demo)
+            launchFailed(error, demo: demo, atMenu: atMenu)
         }
     }
     /// Gives the game keyboard and mouse focus. Since macOS 14 an app can only take focus when
