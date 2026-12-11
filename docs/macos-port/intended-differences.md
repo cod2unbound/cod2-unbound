@@ -99,6 +99,16 @@ The shared `va()` limit and its error behavior remain in place.
 | Sound global expression | [`snd_driver.c`](../../src/PC/win32/snd_driver.c), `SND_StartAlias2DSample`, `SND_StartAlias3DSample`, `SND_StartAliasStreamOnChannel`, `SND_Update3DChannel`, `SND_InitDriver`, `SND_SetStreamChannelFromSaveInfo` | Dereferences the imported sound-global pointer directly. | Parenthesizes the same dereference in the macro that selects the native or legacy pointer. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | Ban-list symbol spelling | [`bss.c`](../../src/blobs/bss.c), file-scope `g_banIPs_dvar` alias | Emits the ELF symbol spelling in the assembly alias even on Apple i386. | Emits leading underscores for Mach-O and 32-bit native PE, matching those ABIs. This affects symbol resolution at link time. | Both Apple i386 source projections show the prefix change. The Linux i386 object matches upstream. Mach-O i386 linking was outside the comparison. |
 
+## Windows Direct3D 9 rendering
+
+| Entry | Source and functions | Reconciled behavior | Windows Direct3D 9 behavior | Evidence |
+| --- | --- | --- | --- | --- |
+| Dynamic vertex colours | [`rb_shade.c`](../../src/PC/gfx_d3d/rb_shade.c), `RB_CopyVerticesWithColorConvert` | The byte converter reverses the mark's A, R, G, B bytes. The native OpenGL path rotates them to R, G, B, A for two vertex layouts. | Strides `0x20` and `0x44` use the byte converter and supply B, G, R, A to Direct3D. | Mark producer and vertex upload source. |
+| JPEG texture colours | [`win_jpeg.c`](../../src/win32/win_jpeg.c), `WinJpeg_Decode` | Widens the JPEG library's R, G, B rows with an opaque alpha channel. | Widens to B, G, R, A for `D3DFMT_A8R8G8B8`, preserving the picture's red and blue channels. | JPEG component definitions and the raw image upload format. |
+| Saved-screen blur | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_BlendSavedScreenCmd` | The quad reverses the vertical coordinates for a bottom-row-first screen copy. | Uses top-to-bottom coordinates for the top-row-first Direct3D copy and the existing half-pixel-biased 2D projection. | The `StretchRect` copy, saved target dimensions and `RB_Set2D` projection. |
+| Hardware gamma opt-out | [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), `R_SetColorMappings`, and [`win_d3d9.c`](../../src/win32/win_d3d9.c) | The reconciled backend skips setting gamma when `r_ignorehwgamma` is on. The native backend bypassed that check and forced gamma support. | Respects the device capability and the dvar for startup and live changes. Restores the saved ramp when the player opts out or closes the device. | Native startup, dvar update and shutdown paths. |
+| Hardware gamma recovery | [`win_d3d9.c`](../../src/win32/win_d3d9.c), `Win_D3D9_CheckGammaRamp`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device recovery | Submits a ramp without reading back the result. | Checks the swap-chain ramp after a gamma change, renderer restart, device reset or focus return. Reapplies a mismatched ramp and bounds retries when the driver declines it. | Direct3D ramp readback and renderer lifecycle source. |
+
 ## Native dedicated server privacy
 
 The native Original and CoD2x servers treat `dedicated 1` as unlisted. A

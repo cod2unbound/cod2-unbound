@@ -901,7 +901,7 @@ static void RB_CopyVerticesWithColorConvert(const byte *src, byte *dst,
         for (j = 0; j < colorOfs; j += 4)
             *(int *)(dst + j) = *(const int *)(src + j);
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
         if (stride == 0x20 || stride == 0x44) {
             /* These dynamic declarations consume RGBA, unlike the legacy
              * BGRA declarations. Mac 1.3 rotates ARGB to RGBA here. */

@@ -799,6 +799,10 @@ static void RB_ReturnCmd(GfxRenderCommandExecState *execState)
 
 void RB_SetGammaRamp(const GfxGammaRamp *gammaTable)
 {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    extern void Win_D3D9_RequestGammaRamp(const unsigned short *entries);
+    Win_D3D9_RequestGammaRamp(gammaTable->entries);
+#else
     unsigned short d3dGammaRamp[256 * 3];
     int i;
     byte *dx;
@@ -815,6 +819,7 @@ void RB_SetGammaRamp(const GfxGammaRamp *gammaTable)
     dev = ((DxGlobals *)dx)->device;
     vt = *(void ***)dev;
     ((void(D3DVTCC *)(void *, int, int, void *))vt[0x54 / 4])(dev, ((DxGlobals *)dx)->targetWindowIndex, 0, d3dGammaRamp);
+#endif
 }
 
 static void RB_TouchAllImagesCmd(GfxRenderCommandExecState *execState)
@@ -1072,7 +1077,9 @@ static void RB_EndFrame_real(void)
         r_ignoreHwGamma_cvar = *(char **)imp_r_ignoreHwGamma;
         ri.Dvar_ClearModified((const dvar_t *)r_ignoreHwGamma_cvar);
 
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        R_SetColorMappings();
+#elif defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
         R_SetColorMappings();
         return;
 #else
@@ -1082,6 +1089,12 @@ static void RB_EndFrame_real(void)
         }
 #endif
     }
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    {
+        extern void Win_D3D9_CheckGammaRamp(void *deviceObject, void *window, int presented);
+        Win_D3D9_CheckGammaRamp(device, ((DxGlobals *)dx)->windows[0].hwnd, hr >= 0);
+    }
+#endif
 }
 
 void RB_InitSceneViewport(void);
@@ -4650,7 +4663,7 @@ static void RB_BlendSavedScreenCmd(GfxRenderCommandExecState *execState)
 #endif
     }
 
-#if COD2_MAC_D3D9
+#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     /* The OpenGL path's copy of the screen is stored bottom row first, which is what the
      * flipped coordinates below undo. The Direct3D copy (StretchRect, RB_SaveScreenCmd)
      * keeps the top row first, and drawn flipped the saved screen hung upside down over
