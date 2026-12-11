@@ -2837,7 +2837,7 @@ void Item_Text_Paint(displayContextDef_t *dc, itemDef_t *item)
 
 static void Item_List_Paint(displayContextDef_t *dc, itemDef_t *item, const char *text)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     float color[4];
     if (!text)
         return;
