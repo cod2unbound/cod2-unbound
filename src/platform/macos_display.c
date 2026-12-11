@@ -30,6 +30,11 @@
 #endif
 
 #define MAC_DISPLAY_TITLE "CoD2 Unbound"
+#if defined(COD2_CODX) && COD2_CODX
+#define MAC_WINDOW_TITLE "Call of Duty 2x Multiplayer"
+#else
+#define MAC_WINDOW_TITLE MAC_DISPLAY_TITLE
+#endif
 
 #if defined(__APPLE__) && defined(COD2_X64) && !defined(COD2_ENGINE_ONLY) && !COD2_MAC_D3D9
 #include "macos_shader_choice.h"
@@ -796,7 +801,7 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
             sdl_gl_window = NULL;
         }
         if (!sdl_gl_window)
-            sdl_gl_window = SDL_CreateWindow(MAC_DISPLAY_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
+            sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
                                              SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), sdl_gl_width, sdl_gl_height,
                                              SDL_WINDOW_METAL | SDL_WINDOW_SHOWN |
                                              (windowMode == MAC_WINDOWED ? SDL_WINDOW_ALLOW_HIGHDPI : 0));
@@ -836,18 +841,10 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, stencil ? 8 : 0);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     if (!sdl_gl_window)
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_X64)
-        sdl_gl_window = SDL_CreateWindow("Call of Duty 2x Multiplayer", SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
+        sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
 #else
-        sdl_gl_window = SDL_CreateWindow("Call of Duty 2x Multiplayer", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-#endif
-#else
-#if defined(COD2_X64)
-        sdl_gl_window = SDL_CreateWindow(MAC_DISPLAY_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
-#else
-        sdl_gl_window = SDL_CreateWindow(MAC_DISPLAY_TITLE, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-#endif
+        sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
 #endif
                                          sdl_gl_width, sdl_gl_height,
 #if defined(__APPLE__) && defined(COD2_X64)
@@ -935,7 +932,7 @@ void *MacDisplay_CreateD3D9Window(void)
     MacWindow_HideSplash();
     if (!sdl_gl_window) {
         /* Always high-DPI: a window is then sized so that its pixels are the game's. */
-        sdl_gl_window = SDL_CreateWindow(MAC_DISPLAY_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
+        sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
                                          SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), sdl_gl_width, sdl_gl_height,
                                          SDL_WINDOW_METAL | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
         if (!sdl_gl_window)

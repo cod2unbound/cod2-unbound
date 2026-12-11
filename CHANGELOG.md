@@ -14,7 +14,7 @@ Server links can join while the game is open on Mac.
 
 - **Connect to Address works with the game open.** Use Join after opening a
   server link or typing an address to connect in the game you already have open.
-- The Metal game window is titled CoD2 Unbound in both editions.
+- The Original 1.3 game window is now titled CoD2 Unbound when using Metal.
 
 ### Technical
 

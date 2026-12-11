@@ -7,8 +7,8 @@ For each game (CoD2x and the original 1.3, drawing with OpenGL and again with
 Metal): start it from the packaged app with an empty private home, wait for the menu, load mp_toujane, wait until the map is
 being played, quit, and require exit 0. For each dedicated server: start it on
 127.0.0.1, ask its status, require mp_toujane, stop it. One PASS or FAIL line
-per engine; exit 1 when any failed. Both Metal clients must use the CoD2 Unbound
-window title.
+per engine; exit 1 when any failed. Both renderers must use the window title
+for the selected edition.
 
 The games open a window on this Mac. Nothing leaves it: CoD2x's services are
 pointed at a stand-in, the servers are not announced, and the home, with a
@@ -75,14 +75,14 @@ def wait_for(process, log, text, limit, what):
         time.sleep(0.2)
 
 
-def check_metal_title(pid):
+def check_window_title(pid, expected):
     result = subprocess.run(['/usr/bin/xcrun', 'swift', str(WINDOW_STATE), str(pid)],
                             capture_output=True, text=True, timeout=30)
     if result.returncode:
-        raise Failed(f'could not read the Metal window title: {result.stderr.strip()}')
+        raise Failed(f'could not read the game window title: {result.stderr.strip()}')
     titles = [window['title'] for window in json.loads(result.stdout)['windows'] if window['layer'] == 0]
-    if 'CoD2 Unbound' not in titles:
-        raise Failed(f'expected Metal window title CoD2 Unbound, saw {titles}')
+    if expected not in titles:
+        raise Failed(f'expected game window title {expected!r}, saw {titles}')
 
 
 def environment(home, game):
@@ -114,6 +114,7 @@ def play(binary, game, out, port):
     env = environment(out / 'home', game)
     # OpenGL reads the prepared cache. Metal compiles the game's HLSL in process.
     metal = binary.name.endswith('_metal')
+    title = 'CoD2 Unbound' if '_stock' in binary.name else 'Call of Duty 2x Multiplayer'
     try:
         shaders = game_window.prepare(out, data=game, binary=binary)
     except game_window.ShaderError as error:
@@ -124,8 +125,7 @@ def play(binary, game, out, port):
                                    env=env, cwd=out, start_new_session=True)
         try:
             wait_for(process, log, '--- Common Initialization Complete ---', 300, 'the menu')
-            if metal:
-                check_metal_title(process.pid)
+            check_window_title(process.pid, title)
             process.stdin.write(f'devmap {MAP}\n')
             process.stdin.flush()
             wait_for(process, log, 'Going from CS_PRIMED to CS_ACTIVE', 240, f'{MAP} being played')
@@ -149,8 +149,8 @@ def play(binary, game, out, port):
         if not backend:
             raise Failed('the console did not identify the Metal backend')
         shaders.note(f'Metal compiled the original shaders in process. {backend}')
-        return f'menu, CoD2 Unbound window title, {MAP} played with Metal shaders, quit with exit 0'
-    return f'menu, {MAP} played with the original shaders, quit with exit 0'
+    shader_path = 'original Metal shaders' if metal else 'original OpenGL shaders'
+    return f'menu, {title!r} window title, {MAP} played with {shader_path}, quit with exit 0'
 
 
 def ask(port, command):
