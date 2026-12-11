@@ -21,13 +21,15 @@ foreach ($name in @('Use key from disc install' + [char]0x2026; 'Import from the
     }
 }
 foreach ($line in @('localhost resolved to 127.0.0.2:20710', 'AutoUpdate resolved to [::1]:28960',
+    '127.0.0.1:50768 resolved to 127.0.0.1:-14768',
     'Resolving master server localhost', 'Unlisted server started')) {
     if (Find-KitExternalLookup $line) { throw "Rejected a local line: $line" }
 }
 foreach ($line in @('cod2master.example resolved to 192.0.2.5:20710',
     'Resolving authorization server cod2master.example',
     'AutoUpdate resolved to [2001:db8::1]:28960',
-    'public.example resolved to 127.0.0.1:20710')) {
+    'public.example resolved to 127.0.0.1:20710',
+    '127.0.0.1:50768 resolved to 192.0.2.5:-14768')) {
     if ((Find-KitExternalLookup $line) -cne $line) { throw "Missed an external lookup: $line" }
 }
 foreach ($pair in @(@($false,$false), @($true,$true))) {

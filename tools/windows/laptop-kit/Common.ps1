@@ -256,6 +256,9 @@ function Protect-KitText([string]$Text) {
 
 function Find-KitExternalLookup([string]$Text) {
     $local = '(?:localhost|127(?:\.\d{1,3}){3}|\[::1\]|::1)'
+    # The client prints a server port above 32767 as a signed 16-bit number ("127.0.0.1:-14768" for 50768;
+    # cl_main_pc_mp.c casts it to short). A loopback address with such a port is still local.
+    $port = '(?::-?\d+)?'
     foreach ($line in $Text -split '\r?\n') {
         if ($line -match '(?i)\bresolving\s+(?:(?:master server|authorization server|autoupdate server)\s+)?(\S+)' -and
             $Matches[1].TrimEnd('.') -notmatch "^$local(?::\d+)?$") {
@@ -265,7 +268,7 @@ function Find-KitExternalLookup([string]$Text) {
             $source = $Matches[1]
             $address = $Matches[2]
             if (($source -ine 'AutoUpdate' -and $source -notmatch "^$local(?::\d+)?$") -or
-                $address -notmatch "^$local(?::\d+)?$") { return $line }
+                $address -notmatch "^$local$port$") { return $line }
         }
     }
 }
