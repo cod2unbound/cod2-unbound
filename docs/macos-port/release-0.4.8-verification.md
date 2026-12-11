@@ -44,8 +44,8 @@ A separate process delivered the external `cod2://` links to the launcher.
 | CoD2x, OpenGL | Game menu | Connected | Connected | Connected | Connected |
 | CoD2x, Metal | Game menu | Connected | Connected | Connected | Connected |
 
-All 16 joins reached active play. The dedicated server logged the named test
-player entering active play each time. The three running-game Join routes
+All 16 joins loaded Toujane. The dedicated server recorded the named test
+client in its active state each time. The three running-game Join routes
 kept the same game process. Screenshots, shader logs and server logs were
 kept for each case.
 
