@@ -6,6 +6,21 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-11
+
+Server links can join while the game is open on Mac.
+
+### For players
+
+- **Connect to Address works with the game open.** Use Join after opening a
+  server link or typing an address to connect in the game you already have open.
+- The Metal game window is titled CoD2 Unbound in both editions.
+
+### Technical
+
+- Connect to Address uses the same handoff to a running game as Join on Home.
+- The CoD2x source export uses the engine’s server-link parser.
+
 ## [0.4.7] - 2026-12-10
 
 Join now connects in Original 1.3 on Mac.
@@ -17,11 +32,6 @@ Join now connects in Original 1.3 on Mac.
   connects, and Join on Home also works with the game already open. A server
   link opened with the game closed can also start the game and connect.
 - If you choose approximate shaders, the game window now says so in its title.
-
-### Known limitations
-
-- A server link opened while a game is running shows Connect to Address with
-  Join unavailable. Use Join on Home instead.
 
 ### Technical
 
@@ -1292,7 +1302,8 @@ built from your own game files.
 Evidence and historical qualifications are preserved in the
 [workstream reports](docs/macos-port/README.md).
 
-[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.7...HEAD
+[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.8...HEAD
+[0.4.8]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...v0.4.5

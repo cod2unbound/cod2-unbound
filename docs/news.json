@@ -1,9 +1,15 @@
 {
   "items": [
     {
+      "date": "2026-12-11",
+      "title": "Server links join while the game is open on Mac",
+      "summary": "Join from Connect to Address while the game is open. The Metal game window now says CoD2 Unbound.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-10",
       "title": "Join works in Original 1.3 on Mac",
-      "summary": "Join now connects in Original 1.3, even with the game open. Open server links with the game closed. Approximate shaders are marked in the window title.",
+      "summary": "Join now connects in Original 1.3, even with the game open. Approximate shaders are marked in the window title.",
       "open": "updates"
     },
     {
