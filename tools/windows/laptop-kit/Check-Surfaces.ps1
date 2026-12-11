@@ -714,6 +714,8 @@ function Invoke-KitSetupConfigPictures {
                     if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 0) }
                     Save-KitWindow $window (Join-Path $pictures 'footer-1100x700-top.png')
                     if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 100) }
+                    # The scroll lands on the next frames; without a pause the end picture repeats the top one.
+                    Start-Sleep -Milliseconds 500
                     # Save the end picture first, so a failed lookup below still leaves it for review.
                     Save-KitWindow $window (Join-Path $pictures 'footer-1100x700-end.png')
                     # The launcher names the last display choice "Window", as the Mac launcher does.
