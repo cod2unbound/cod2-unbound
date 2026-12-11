@@ -553,6 +553,8 @@ struct MediaEntry: Identifiable {
 
     // MARK: Navigation
     var canNavigate: Bool { !onboard && !gameRunning && !installingUpdate }
+    /// A Join confirmation can hand the address to the game that is already running.
+    var canJoinServer: Bool { !onboard && !installingUpdate }
     var canImport: Bool { canNavigate && discover.step == nil }
     func navigate(to destination: LauncherPage) {
         guard canNavigate else { return }

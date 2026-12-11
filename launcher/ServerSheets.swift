@@ -25,7 +25,7 @@ struct ConnectSheet: View {
     var body: some View {
         SheetScaffold(icon: .symbol("link"), title: "Connect to an address", message: "For a server that isn’t in the list, or one a friend sent you.",
                       actions: [.cancel { model.dismissSheet() },
-                                .primary("Join", symbol: "play.fill", enabled: parsed != nil && passwordProblem == nil && model.canNavigate, join)]) {
+                                .primary("Join", symbol: "play.fill", enabled: parsed != nil && passwordProblem == nil && model.canJoinServer, join)]) {
             VStack(alignment: .leading, spacing: 8) {
                 LauncherTextField("Server address", text: $address, prompt: "203.0.113.24:28960", shape: .capsule, monospaced: true, invalid: invalid, autofocus: true)
                     .onSubmit(join)
@@ -113,7 +113,7 @@ struct ConnectSheet: View {
     }
 
     private func join() {
-        guard let parsed, passwordProblem == nil, model.canNavigate else { return }
+        guard let parsed, passwordProblem == nil, model.canJoinServer else { return }
         let target: String
         if case .answered(let server) = lookup, (try? LaunchLink.canonicalAddress(server.address)) == parsed.address {
             model.remember(server)
@@ -148,7 +148,7 @@ struct PasswordSheet: View {
     private var problem: String? { ServerAddressInput.passwordProblem(password) }
     var body: some View {
         SheetScaffold(icon: .symbol("lock"), title: "“\(name)” needs a password", message: "The people who run the server hand it out.", width: 460,
-                      actions: [.cancel { model.dismissSheet() }, .primary("Join", symbol: "play.fill", enabled: !password.isEmpty && problem == nil && model.canNavigate, join)]) {
+                      actions: [.cancel { model.dismissSheet() }, .primary("Join", symbol: "play.fill", enabled: !password.isEmpty && problem == nil && model.canJoinServer, join)]) {
             VStack(alignment: .leading, spacing: 10) {
                 LauncherTextField("Password for \(name)", text: $password, prompt: "Password", shape: .capsule, secure: true, invalid: problem != nil, autofocus: true)
                     .onSubmit(join)
@@ -162,7 +162,7 @@ struct PasswordSheet: View {
         }
     }
     private func join() {
-        guard !password.isEmpty, problem == nil, model.canNavigate else { return }
+        guard !password.isEmpty, problem == nil, model.canJoinServer else { return }
         model.dismissSheet()
         if remember {
             if !model.rememberPassword(password, for: address) {
