@@ -165,7 +165,8 @@ function Assert-KitLauncherPictureData([string]$HomePath, [string]$PreviewRoot) 
         if (!$HomePath) { throw $reason }
         $selected = Join-Path $HomePath 'launcher\data-path.txt'
         Assert-KitPlainFixturePath $selected
-        $folder = [IO.File]::ReadAllText($selected)
+        # Setup writes the folder followed by a line break when it finishes (SetupSession in the core).
+        $folder = [IO.File]::ReadAllText($selected).TrimEnd([char[]]"`r`n")
         $setupRoot = Join-Path $HomePath 'kit-game-folders'
         $roots = @($setupRoot)
         if ($PreviewRoot) {
