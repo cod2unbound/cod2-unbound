@@ -353,6 +353,11 @@ extension KeyStore {
             recordUsage(.errorShown(.badGameData))
             return
         }
+        if let problem = GameDataFolder.pathProblem(valid) {
+            dataChangeError = problem
+            recordUsage(.errorShown(.badGameData))
+            return
+        }
         let previous = dataPath
         dataPath = valid
         do { try rememberData() } catch { dataPath = previous; dataChangeError = error.localizedDescription; recordUsage(.errorShown(.badGameData)); return }

@@ -6,7 +6,7 @@ import SwiftUI
 
 extension Snapshots {
     /// One screen per Setup board state (Setup, SetupData…, SetupAgain), plus the honest in-between states.
-    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-bottle", "setup-data-error", "setup-data-unfinished",
+    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-bottle", "setup-data-error", "setup-data-path-too-long", "setup-data-unfinished",
                                "setup-steam-unfinished", "setup-steam", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
                                "setup-steam-checking", "setup-steam-stopped", "setup-steam-stopped-details", "setup-steam-sign-in-failed", "setup-steam-done", "setup-key", "setup-key-ok", "setup-key-bad",
                                "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused", "setup-crash", "setup-usage",
@@ -495,6 +495,7 @@ extension Snapshots {
         "setup-data-found": ["Choose a Different Folder…", "Game data found"],
         "setup-data-bottle": ["Choose a Different Folder…", "Game data found", "Juniper"],
         "setup-data-error": ["Choose Folder…", "4 of 16 game archives found"],
+        "setup-data-path-too-long": ["Choose Folder…", "16 of 16 game archives found", "This folder’s path is too long for the game."],
         "setup-key": ["CD key, twenty characters", "Paste", "Skip for Now"],
         "setup-key-bad": ["CD key, twenty characters", "Skip for Now"],
         "setup-key-stored": ["Replace…", "Verified"],

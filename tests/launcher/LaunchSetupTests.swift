@@ -3,6 +3,7 @@ import Foundation
 @main struct LaunchSetupTests {
     @MainActor static func main() async throws {
         precondition(NSHomeDirectory() == ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"])
+        try gameDataPathBoundary()
         try await bottleDiscovery()
         try launchAndJoin()
         try profileScope()
@@ -90,6 +91,66 @@ import Foundation
         print("PASS: the confirmation says nobody is playing for one or two known empty servers")
     }
 
+    @MainActor private static func gameDataPathBoundary() throws {
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        let message = "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder."
+        let prefix = home.appendingPathComponent("Library/Application Support/CrossOver/Bottles")
+        let suffix = "drive_c/Program Files/Call of Duty 2"
+        let longer = prefix.appendingPathComponent(String(repeating: "b", count: 218 - prefix.path.utf8.count - suffix.utf8.count - 2))
+            .appendingPathComponent(suffix)
+        func atLength(_ length: Int, ending: String) -> URL {
+            home.appendingPathComponent(String(repeating: "x", count: length - home.path.utf8.count - ending.utf8.count - 1) + ending)
+        }
+        let limit = atLength(160, ending: "a")
+        let over = atLength(161, ending: "界")
+        precondition(limit.path.utf8.count == 160 && over.path.utf8.count == 161 && over.path.count < 161)
+        let files = FileManager.default
+        for folder in [limit, over, longer] {
+            let main = folder.appendingPathComponent("main")
+            try files.createDirectory(at: main, withIntermediateDirectories: true)
+            for archive in GameArchives.names { try Data().write(to: main.appendingPathComponent(archive)) }
+        }
+        defer { for folder in [limit, over, prefix] { try? files.removeItem(at: folder) } }
+        let model = LauncherModel()
+        let saved = model.home.appendingPathComponent("data-path.txt")
+        let complete = model.home.appendingPathComponent(".launcher-setup-complete")
+        defer { try? files.removeItem(at: saved); try? files.removeItem(at: complete) }
+        model.setupStep = .data
+        precondition(model.attemptedDataPath == longer.path && model.dataArchivesFound == 16
+                     && model.dataError == message && model.dataPath.isEmpty && !model.setupCanContinue,
+                     "A complete automatic match at 218 bytes must appear in Setup's error state")
+        model.nextSetup()
+        precondition(!files.fileExists(atPath: saved.path) && !files.fileExists(atPath: complete.path))
+        precondition(model.chooseData(limit) && model.setupCanContinue, "A complete 160-byte path must be accepted")
+        precondition(!model.chooseData(over) && model.dataError == message && !model.setupCanContinue,
+                     "Setup must refuse 161 UTF-8 bytes even when the path has fewer characters")
+        precondition(model.chooseData(limit))
+        model.nextSetup()
+        let expected = try Data(contentsOf: saved)
+        precondition(expected == Data((limit.path + "\n").utf8))
+        model.useGameData(over)
+        precondition(model.dataChangeError == message && model.dataPath == limit.path)
+        let afterRefusal = try Data(contentsOf: saved)
+        precondition(afterRefusal == expected, "Settings must keep the previous folder on disk")
+
+        model.setupStep = .data
+        model.offerSteam()
+        let destination = model.steam.folder
+        model.chooseSteamFolder(over)
+        precondition(model.steam.folder == destination && model.setupError == message)
+
+        try Data((longer.path + "\n").utf8).write(to: saved)
+        try Data().write(to: complete)
+        let installed = LauncherModel()
+        precondition(!installed.onboard && installed.dataPath == longer.path)
+        installed.launch()
+        precondition(installed.launchProblem?.message == message && installed.launchProblem?.fixTitle == "Choose Folder…"
+                     && installed.engine == nil, "Launch must offer to replace a legacy long path before starting the game")
+        installed.useGameData(limit)
+        precondition(installed.dataPath == limit.path && installed.dataChangeError == nil)
+        print("PASS: Setup and Settings enforce the 160-byte game folder limit and Launch offers to replace an older long path.")
+    }
+
     @MainActor private static func bottleDiscovery() async throws {
         let home = URL(fileURLWithPath: NSHomeDirectory())
         let whisky = home.appendingPathComponent("Library/Containers/com.isaacmarovitz.Whisky/Bottles/Juniper/drive_c/Program Files/Activision/Call of Duty 2")
@@ -113,7 +174,12 @@ import Foundation
             try makeCopy(copy)
             precondition(LauncherFindData(nil) == copy.path, "Setup must find the bottle copy")
             let model = LauncherModel()
-            precondition(model.dataPath == copy.path && model.onboard)
+            precondition(model.onboard)
+            if copy.path.utf8.count <= 160 {
+                precondition(model.dataPath == copy.path)
+            } else {
+                precondition(model.attemptedDataPath == copy.path && model.dataArchivesFound == 16 && model.dataPath.isEmpty)
+            }
             model.setupStep = .yours
             await model.scanSetupProfiles()
             precondition(model.setupSuggestedProfile == nil && !model.keyVerified)

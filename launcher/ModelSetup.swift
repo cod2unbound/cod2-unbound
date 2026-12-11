@@ -144,6 +144,11 @@ enum GameArchives {
     // MARK: Game data
     /// What the data step says about a folder that is in use: every archive is there, so it's 1.3.
     var dataFoundSummary: String { "All 16 game archives present · Version 1.3" }
+    func showLongGameDataPath(_ path: String) {
+        attemptedDataPath = path
+        dataArchivesFound = GameArchives.names.count
+        dataError = GameDataFolder.pathTooLongMessage
+    }
     func pickData() {
         guard !shaderBusy, let window = launcherWindow ?? NSApp.keyWindow, window.attachedSheet == nil else { return }
         let panel = makeSetupPanel()
@@ -165,6 +170,11 @@ enum GameArchives {
             return false
         }
         if let valid = LauncherFindData(url.path) {
+            if GameDataFolder.pathProblem(valid) != nil {
+                showLongGameDataPath(valid)
+                recordUsage(.errorShown(.badGameData))
+                return false
+            }
             if setupChosenGameFolder != url || dataPath != valid { setupSuggestedProfile = nil }
             setupChosenGameFolder = url
             dataPath = valid; dataError = ""; setupError = ""
@@ -181,6 +191,7 @@ enum GameArchives {
         return false
     }
     func rememberData() throws {
+        if let problem = GameDataFolder.pathProblem(dataPath) { throw LauncherError(message: problem) }
         guard !dataPath.isEmpty, GameSettings.safeValue(dataPath), GameSettings.safeValue(home.path) else { throw LauncherError(message: "Choose a path without quotes, plus signs, semicolons or control characters.") }
         try PrivateFile.write(Data((dataPath + "\n").utf8), to: home.appendingPathComponent("data-path.txt"))
     }
@@ -223,6 +234,7 @@ enum GameArchives {
             case .welcome: setupStep = .data
             case .data where steam.phase == .offer: startSteam()
             case .data:
+                if GameDataFolder.pathProblem(dataPath) != nil { showLongGameDataPath(dataPath); return }
                 guard snapshot || LauncherFindData(dataPath) != nil else {
                     _ = chooseData(URL(fileURLWithPath: dataPath)); return
                 }
@@ -438,9 +450,16 @@ enum GameArchives {
         setupNameError = nil; shaderFailed = approximate && !shaderBusy
         jumpPresented = false; playerCardPresented = false
         usageStepInSetup = false
-        if setupStep == requested { recordUsageSetupStep(requested) }
-        setupStep = requested; onboard = true
-        if requested == .shaders && approximate { prepareShaders() }
+        let next: SetupStep
+        if GameDataFolder.pathProblem(dataPath) != nil {
+            showLongGameDataPath(dataPath)
+            next = .data
+        } else {
+            next = requested
+        }
+        if setupStep == next { recordUsageSetupStep(next) }
+        setupStep = next; onboard = true
+        if next == .shaders && approximate { prepareShaders() }
     }
     func cancelSetup() {
         guard let destination = setupReturnPage else { return }
@@ -489,6 +508,9 @@ enum GameArchives {
         case "setup-data-error":
             setupStep = .data; dataPath = ""; attemptedDataPath = "/Users/Player/Downloads/cod2-backup"; dataArchivesFound = 4
             dataError = "This folder is missing main/iw_04.iwd and 11 more game archives. Choose the Call of Duty 2 folder itself, the one that contains “main” with iw_00.iwd through iw_15.iwd."
+        case "setup-data-path-too-long":
+            setupStep = .data; dataPath = ""
+            showLongGameDataPath(NSHomeDirectory() + "/Library/Application Support/CrossOver/Bottles/Juniper/drive_c/Program Files (x86)/Activision/Call of Duty 2")
         case "setup-data-unfinished":
             setupStep = .data; dataPath = ""; attemptedDataPath = NSHomeDirectory() + "/Games/CoD2"; dataArchivesFound = 0
             dataError = Self.steamUnfinishedMessage

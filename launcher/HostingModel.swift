@@ -160,6 +160,11 @@ enum ZPAMState: Equatable {
         }
         guard !isRunning(server.id) else { return }
         let binary = executable(server.engine), data = dataPath()
+        if let problem = GameDataFolder.pathProblem(data) {
+            onFailure()
+            phases[server.id] = .failed(problem)
+            return
+        }
         guard FileManager.default.isExecutableFile(atPath: binary.path) else {
             onFailure()
             phases[server.id] = .failed("This copy of CoD2 Unbound doesn’t include the \(server.engine == .cod2x ? "CoD2x" : "original 1.3") server. Reinstall CoD2 Unbound to restore it."); return

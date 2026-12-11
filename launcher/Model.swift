@@ -447,6 +447,14 @@ struct MediaEntry: Identifiable {
         let unfinished = found == nil && (!setupComplete || remembered.map(LauncherSteamDownloadUnfinished) == true)
             ? LauncherFindUnfinishedData() : nil
         dataPath = GameDataFolder.atStart(found: found, remembered: unfinished == nil ? remembered : nil, setupComplete: setupComplete)
+        if let found, GameDataFolder.pathProblem(found) != nil {
+            if setupComplete, let remembered, !remembered.isEmpty {
+                dataPath = remembered
+            } else {
+                dataPath = ""
+                showLongGameDataPath(found)
+            }
+        }
         if let unfinished {
             attemptedDataPath = unfinished
             dataError = Self.steamUnfinishedMessage
@@ -507,6 +515,7 @@ struct MediaEntry: Identifiable {
             setupTask = Task {
                 do {
                     guard let data = LauncherFindData(nil) else { throw LauncherError(message: "Game data is missing or incomplete.") }
+                    if let problem = GameDataFolder.pathProblem(data) { throw LauncherError(message: problem) }
                     dataPath = data
                     if !KeyStore.hasValidKey(at: preferences) {
                         try KeyStore.save(ProcessInfo.processInfo.environment["COD2_SETUP_CD_KEY"] ?? "", at: preferences)

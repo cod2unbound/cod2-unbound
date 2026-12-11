@@ -405,6 +405,17 @@ enum PathDisplay {
 /// now, because its drive isn't connected or it moved: Home then says so and offers Choose Folder…, rather
 /// than first-run setup starting over and offering to download the game again.
 enum GameDataFolder {
+    // FS_BuildOSPath_Internal allows 255 bytes. Reserve two slashes, the longest
+    // built-in search directory (devraw_shared/taiwanese, 23 bytes), and 70 bytes
+    // for the original game's longest archive member path. Startup's generated
+    // localization and config names fit in 64-byte buffers, including their NUL.
+    static let maximumPathBytes = 255 - 2 - 23 - 70
+    static let pathTooLongMessage = "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder."
+
+    static func pathProblem(_ path: String) -> String? {
+        path.utf8.count > maximumPathBytes ? pathTooLongMessage : nil
+    }
+
     static func atStart(found: String?, remembered: String?, setupComplete: Bool) -> String {
         if let found { return found }
         guard setupComplete, let remembered = remembered?.trimmingCharacters(in: .whitespacesAndNewlines) else { return "" }
