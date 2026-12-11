@@ -1292,6 +1292,8 @@ struct LauncherLibrary: Codable {
     var recent: [String] = []
     var cache: [GameServer] = []
     var cachedAt: Date? = nil
+    // Addresses with no usable reply on the last completed public-list refresh.
+    var silentAddresses: Set<String> = []
     var dispatches: [Dispatch] = []
     var dispatchesCheckedAt: Date? = nil
     /// The project’s news file as last fetched (NewsFeed), and its “what comes next” line.
@@ -1306,6 +1308,7 @@ struct LauncherLibrary: Codable {
         recent = try c.decodeIfPresent([String].self, forKey: .recent) ?? []
         cache = try c.decodeIfPresent([GameServer].self, forKey: .cache) ?? []
         cachedAt = try c.decodeIfPresent(Date.self, forKey: .cachedAt)
+        silentAddresses = (try? c.decodeIfPresent(Set<String>.self, forKey: .silentAddresses)) ?? []
         dispatches = Array((try c.decodeIfPresent([Dispatch].self, forKey: .dispatches) ?? []).prefix(5))
         dispatchesCheckedAt = try c.decodeIfPresent(Date.self, forKey: .dispatchesCheckedAt)
         news = Array(((try? c.decodeIfPresent([Dispatch].self, forKey: .news)) ?? []).prefix(5))
@@ -1317,6 +1320,10 @@ struct LauncherLibrary: Codable {
     mutating func joined(_ address: String) {
         recent.removeAll { $0 == address }; recent.insert(address, at: 0); recent = Array(recent.prefix(30))
         played[address] = Date(); played = played.filter { recent.contains($0.key) }
+    }
+    func refreshAddresses(discovered: [String]) -> [String] {
+        let sorted = Set(discovered).union(favorites).union(recent).sorted()
+        return sorted.filter { !silentAddresses.contains($0) } + sorted.filter { silentAddresses.contains($0) }
     }
 }
 

@@ -294,7 +294,7 @@ enum ServerPasswords {
             guard !Task.isCancelled else { refreshing = false; studio.announce("Refresh stopped."); return }
             let answered = !discovered.isEmpty
             mastersDidNotAnswer = !answered
-            let addresses = Array(Set(discovered).union(library.favorites).union(library.recent)).sorted()
+            let addresses = library.refreshAddresses(discovered: discovered)
             refreshAsked = addresses.count
             let earlier = servers.isEmpty ? library.cache : servers
             var fresh: [GameServer] = []
@@ -320,6 +320,7 @@ enum ServerPasswords {
                 servers = earlier
             } else {
                 if answered { servers = fresh; library.cachedAt = Date() }
+                if answered && !stopped { library.silentAddresses = Set(addresses).subtracting(fresh.map(\.address)) }
                 library.cache = servers
                 saveLibrary()
             }
