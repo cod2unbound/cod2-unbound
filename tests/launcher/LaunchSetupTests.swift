@@ -24,19 +24,23 @@ import Foundation
             try Data().write(to: data.appendingPathComponent("main/iw_00.iwd"))
         }
         model.dataPath = data.path
-        var fixture = HostedServer.new(name: "Juniper Rifles", engine: .original)
-        guard let available = (40000...40100).first(where: { HostingModel.portFree($0) }) else {
-            fatalError("No loopback fixture port available")
-        }
-        fixture.port = available
-        model.hosting.draft = fixture
-        guard let saved = model.hosting.saveDraft() else { fatalError("Fixture server did not save") }
-        model.hosting.start(saved)
         defer { model.hosting.stopAllAndWait() }
-        for _ in 0..<80 {
-            if model.hosting.statuses[saved.id] != nil { break }
-            try await Task.sleep(for: .milliseconds(100))
+        func startServer(_ name: String) async throws -> HostedServer {
+            var fixture = HostedServer.new(name: name, engine: .original)
+            guard let available = (40000...40100).first(where: { HostingModel.portFree($0) }) else {
+                fatalError("No loopback fixture port available")
+            }
+            fixture.port = available
+            model.hosting.draft = fixture
+            guard let saved = model.hosting.saveDraft() else { fatalError("Fixture server did not save") }
+            model.hosting.start(saved)
+            for _ in 0..<80 {
+                if model.hosting.statuses[saved.id] != nil { return saved }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            fatalError("Fixture server did not report its player count")
         }
+        let saved = try await startServer("Juniper Rifles")
         let players = fixtureData == nil ? 2 : 0
         precondition(model.updateHostedServers.first?.summary == "“Juniper Rifles” · \(players) players")
         model.checkUpdates(automatic: false, using: { request in
@@ -57,8 +61,9 @@ import Foundation
         model.gameRunning = false
         model.requestUpdateInstallation(fetch: asset)
         guard let warning = model.confirmation else { fatalError("Install Update did not ask") }
+        let playerMessage = players == 0 ? "Nobody is playing right now." : "2 players will be disconnected."
         precondition(warning.title == "Stop “Juniper Rifles” and install the update?"
-                     && warning.message.contains("\(players) players will be disconnected.") && !model.installingUpdate)
+                     && warning.message.hasPrefix(playerMessage) && !model.installingUpdate)
         print("PASS: loopback feed offered 9.0.0; \(warning.title) \(warning.message)")
         model.confirmation = nil  // Cancel.
         precondition(!HostingModel.portFree(port))
@@ -68,6 +73,21 @@ import Foundation
         await model.updateTask?.value
         precondition(model.updateError && HostingModel.portFree(port) && model.hosting.running.isEmpty)
         print("PASS: a running game blocked the request; Cancel kept the server running; confirmation stopped it before the asset request and it stayed stopped after the local feed refused the download")
+
+        _ = try await startServer("Juniper Practice")
+        model.requestUpdateInstallation(fetch: asset)
+        precondition(model.confirmation?.message.hasPrefix("Nobody is playing right now. The launcher will reopen and your server will stay stopped.") == true,
+                     "A single server with a known empty player list must say nobody is playing")
+        model.confirmation = nil
+        _ = try await startServer("Linden Practice")
+        model.requestUpdateInstallation(fetch: asset)
+        guard let emptyWarning = model.confirmation else { fatalError("Install Update did not ask") }
+        precondition(emptyWarning.title == "Stop 2 servers and install the update?"
+                     && emptyWarning.message.contains("“Juniper Practice” · 0 players")
+                     && emptyWarning.message.contains("“Linden Practice” · 0 players")
+                     && emptyWarning.message.hasSuffix("Nobody is playing right now. The launcher will reopen and your servers will stay stopped."),
+                     "Multiple known empty servers must say nobody is playing")
+        print("PASS: the confirmation says nobody is playing for one or two known empty servers")
     }
 
     @MainActor private static func bottleDiscovery() async throws {

@@ -14,6 +14,8 @@ import threading
 def dedicated():
     port = int(sys.argv[sys.argv.index("net_port") + 1])
     parent = os.getppid()
+    config = Path("main/server.cfg").read_text()
+    players = b'0 8 "Juniper"\n3 12 "Linden"\n' if "Juniper Rifles" in config else b""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
         server.bind(("127.0.0.1", port))
         server.settimeout(0.5)
@@ -25,7 +27,7 @@ def dedicated():
             if packet.startswith(b"\xff\xff\xff\xffgetstatus"):
                 server.sendto(
                     b'\xff\xff\xff\xffstatusResponse\n\\mapname\\mp_toujane\\sv_maxclients\\12\n'
-                    b'0 8 "Juniper"\n3 12 "Linden"\n', peer
+                    + players, peer
                 )
 
 

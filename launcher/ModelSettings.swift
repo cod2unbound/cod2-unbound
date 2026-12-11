@@ -642,8 +642,14 @@ extension KeyStore {
         let title = single ? "Stop “\(servers[0].name)” and install the update?" : "Stop \(servers.count) servers and install the update?"
         let names = single ? "" : servers.map(\.summary).joined(separator: "\n") + "\n\n"
         let count = servers.compactMap(\.players).reduce(0, +)
-        let disconnect = servers.contains { $0.players == nil } ? "Anyone still playing will be disconnected."
-            : "\(count) \(count == 1 ? "player" : "players") will be disconnected."
+        let disconnect: String
+        if servers.contains(where: { $0.players == nil }) {
+            disconnect = "Anyone still playing will be disconnected."
+        } else if count == 0 {
+            disconnect = "Nobody is playing right now."
+        } else {
+            disconnect = "\(count) \(count == 1 ? "player" : "players") will be disconnected."
+        }
         return ConfirmationRequest(title: title, message: names + disconnect + " The launcher will reopen and your \(single ? "server will" : "servers will") stay stopped.",
                                    actionTitle: single ? "Stop Server and Install" : "Stop Servers and Install") { [weak self] in
             self?.beginUpdate(offer, stopping: Set(servers.map(\.id)), fetch: fetch)
