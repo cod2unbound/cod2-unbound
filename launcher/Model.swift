@@ -403,6 +403,7 @@ struct MediaEntry: Identifiable {
         studio.onLoadoutCreated = { [weak self] in self?.recordUsage(.loadoutMade) }
         studio.onSaveFailure = { [weak self] in self?.recordUsage(.errorShown(.saveLoadout)) }
         hosting.dataPath = { [weak self] in self?.dataPath ?? "" }
+        hosting.canStart = { [weak self] in self?.installingUpdate == false }
         hosting.notify = { [weak self] in self?.notice = $0 }
         hosting.onStarted = { [weak self] reach, engine in self?.recordUsage(.hostingStarted(reach, engine: engine)) }
         hosting.onFailure = { [weak self] in self?.recordUsage(.errorShown(.hosting)) }

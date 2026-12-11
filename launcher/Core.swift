@@ -497,6 +497,7 @@ enum AppUpdate {
     }
 
     typealias FeedFetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    typealias AssetFetch = @Sendable (URLSession, URLRequest) async throws -> (URL, URLResponse)
     static func fetchFeed(_ request: URLRequest) async throws -> (Data, URLResponse) {
         try await URLSession.shared.data(for: request, delegate: Redirects(download: false))
     }
@@ -580,7 +581,7 @@ enum AppUpdate {
     /// Downloads SHA256SUMS and the archive into a new folder on the same volume as `app`, in a private
     /// session with a generic User-Agent. Returns the folder (the caller removes it), the archive and its expected SHA-256.
     static func download(_ offer: Offer, beside app: URL,
-                         fetch: @Sendable (URLSession, URLRequest) async throws -> (URL, URLResponse) = { try await $0.download(for: $1) }
+                         fetch: AssetFetch = { try await $0.download(for: $1) }
     ) async throws -> (folder: URL, archive: URL, sha256: String) {
         let folder: URL
         do { folder = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true) }

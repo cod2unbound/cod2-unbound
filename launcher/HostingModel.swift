@@ -29,6 +29,7 @@ enum ZPAMState: Equatable {
     /// The game app that carries the dedicated servers, and the game data they read.
     var gameBundle: URL
     var dataPath: () -> String = { "" }
+    var canStart: () -> Bool = { true }
     var notify: (String) -> Void = { _ in }
     var onStarted: (HostedServer.Reach, GameEngine) -> Void = { _, _ in }
     var onFailure: () -> Void = {}
@@ -151,6 +152,7 @@ enum ZPAMState: Equatable {
     }
     /// Save and Start, or Start on a saved server. `port` replaces a busy one.
     func start(_ server: HostedServer, port: Int? = nil) {
+        guard canStart() else { return }
         var server = server
         if let port, port != server.port {
             server.port = port
@@ -234,6 +236,18 @@ enum ZPAMState: Equatable {
     func stop(_ server: HostedServer) {
         // SIGTERM asks the engine for its normal shutdown, which tells the players and the masters.
         processes[server.id]?.terminate()
+    }
+
+    /// Wait for shutdown before the updater starts downloading. A server that
+    /// does not stop in time blocks the install.
+    func stopForUpdate(_ ids: Set<String>) async throws {
+        let stopping = ids.compactMap { processes[$0] }
+        for process in stopping where process.isRunning { process.terminate() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while stopping.contains(where: \.isRunning) {
+            guard ContinuousClock.now < deadline else { throw AppUpdate.Failure.serversRunning }
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
     /// For quitting: asks every server to shut down, waits up to three seconds, then ends what is left.
     func stopAllAndWait() {

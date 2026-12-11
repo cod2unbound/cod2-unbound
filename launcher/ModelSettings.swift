@@ -555,7 +555,7 @@ extension KeyStore {
     /// Checks the release list. No update files are downloaded until Install.
     /// An automatic check is quiet when it fails: the pane keeps what it said before.
     func checkUpdates() { checkUpdates(automatic: false) }
-    func checkUpdates(automatic: Bool) {
+    func checkUpdates(automatic: Bool, using fetch: @escaping AppUpdate.FeedFetch = AppUpdate.fetchFeed) {
         guard !snapshot, !checkingUpdates, !installingUpdate else { return }
         let before = (message: updateMessage, error: updateError, stage: updateFailedStage)
         if !automatic { updateWasChecked = true; updateError = false; updateFailedStage = nil }
@@ -564,9 +564,9 @@ extension KeyStore {
         updateTask = Task {
             defer { checkingUpdates = false; if !automatic { studio.announce(updateMessage) } }
             do {
-                let feed = try await ReleaseNotes.fetch()
+                let feed = try await ReleaseNotes.fetch(using: fetch)
                 if !feed.dispatches.isEmpty { library.dispatches = feed.dispatches }
-                if let news = await NewsFeed.fetch() { library.news = news.items; library.newsNext = news.next }
+                if let news = await NewsFeed.fetch(using: fetch) { library.news = news.items; library.newsNext = news.next }
                 library.dispatchesCheckedAt = Date(); saveLibrary()
                 updateWasChecked = true; updateError = false; updateFailedStage = nil
                 if let latest = feed.latestVersion, ReleaseNotes.isNewer(latest, than: version) {
@@ -614,17 +614,60 @@ extension KeyStore {
     static let automaticCheckKey = "CoD2UnboundLastAutomaticUpdateCheck"
     /// Install and Relaunch: only on the player's click; refused while a game or a hosted server runs or where the
     /// app can't replace itself (then the Releases page opens). Cancel stops it until the new app is about to take this one's place.
-    func installUpdate() {
-        guard !snapshot, !installingUpdate, !checkingUpdates, let offer = updateOffer else { return }
+    var updateHostedServers: [UpdateHostedServer] {
+        hosting.running.map { server in
+            .init(id: server.id, name: QuakeColors.plain(server.name), players: hosting.statuses[server.id]?.players.count)
+        }
+    }
+
+    func installUpdate() { requestUpdateInstallation() }
+
+    func requestUpdateInstallation(fetch: @escaping AppUpdate.AssetFetch = { try await $0.download(for: $1) }) {
+        guard !installingUpdate, !checkingUpdates, let offer = updateOffer else { return }
+        if gameRunning { if !snapshot { updateFailed(AppUpdate.Failure.gameRunning) }; return }
+        let servers = updateHostedServers
+        if !servers.isEmpty {
+            if !snapshot, let refusal = AppUpdate.refusal(app: Bundle.main.bundleURL, gameRunning: false) {
+                updateFailed(refusal); return
+            }
+            confirm(updateServerConfirmation(servers, offer: offer, fetch: fetch))
+        } else {
+            beginUpdate(offer, stopping: [], fetch: fetch)
+        }
+    }
+
+    private func updateServerConfirmation(_ servers: [UpdateHostedServer], offer: AppUpdate.Offer,
+                                  fetch: @escaping AppUpdate.AssetFetch) -> ConfirmationRequest {
+        let single = servers.count == 1
+        let title = single ? "Stop “\(servers[0].name)” and install the update?" : "Stop \(servers.count) servers and install the update?"
+        let names = single ? "" : servers.map(\.summary).joined(separator: "\n") + "\n\n"
+        let count = servers.compactMap(\.players).reduce(0, +)
+        let disconnect = servers.contains { $0.players == nil } ? "Anyone still playing will be disconnected."
+            : "\(count) \(count == 1 ? "player" : "players") will be disconnected."
+        return ConfirmationRequest(title: title, message: names + disconnect + " The launcher will reopen and your \(single ? "server will" : "servers will") stay stopped.",
+                                   actionTitle: single ? "Stop Server and Install" : "Stop Servers and Install") { [weak self] in
+            self?.beginUpdate(offer, stopping: Set(servers.map(\.id)), fetch: fetch)
+        }
+    }
+
+    private func beginUpdate(_ offer: AppUpdate.Offer, stopping: Set<String>, fetch: @escaping AppUpdate.AssetFetch) {
+        guard !snapshot, !installingUpdate, !checkingUpdates, offer == updateOffer else { return }
         let app = Bundle.main.bundleURL, bundleID = Bundle.main.bundleIdentifier ?? ""
-        if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning, serversRunning: !hosting.running.isEmpty) { updateFailed(refusal); return }
+        let unconfirmed = hosting.running.contains { !stopping.contains($0.id) }
+        if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning, serversRunning: unconfirmed) { updateFailed(refusal); return }
         updateError = false; updateFailedStage = nil
-        installingUpdate = true; updateMessage = AppUpdate.Message.downloading(offer.version)
+        installingUpdate = true
+        updateMessage = stopping.isEmpty ? AppUpdate.Message.downloading(offer.version) : "Stopping your \(stopping.count == 1 ? "server" : "servers")…"
         studio.announce(updateMessage)
         updateTask = Task {
             var folder: URL?
             do {
-                let staged = try await AppUpdate.download(offer, beside: app)
+                if gameRunning { throw AppUpdate.Failure.gameRunning }
+                try await hosting.stopForUpdate(stopping)
+                try Task.checkCancellation()
+                updateMessage = AppUpdate.Message.downloading(offer.version)
+                studio.announce(updateMessage)
+                let staged = try await AppUpdate.download(offer, beside: app, fetch: fetch)
                 folder = staged.folder
                 try Task.checkCancellation()
                 updateMessage = AppUpdate.Message.checking
@@ -646,7 +689,10 @@ extension KeyStore {
             } catch {
                 if let folder { try? FileManager.default.removeItem(at: folder) }
                 installingUpdate = false
-                if Task.isCancelled { updateMessage = "Update cancelled. Nothing was changed."; studio.announce(updateMessage) }
+                if Task.isCancelled {
+                    updateMessage = stopping.isEmpty ? "Update cancelled. Nothing was changed." : "Update cancelled. This version is unchanged."
+                    studio.announce(updateMessage)
+                }
                 else { updateFailed(error) }
             }
         }
@@ -796,6 +842,24 @@ extension KeyStore {
             if screen == "settings-update-installing" { installingUpdate = true; updateMessage = AppUpdate.Message.downloading("0.3.1") }
             if screen == "settings-update-error" { updateError = true; updateFailedStage = .install; updateMessage = AppUpdate.message(AppUpdate.Failure.mismatch) }
             if screen == "settings-sheet-whats-new" { settingsSheet = .whatsNew }
+        case "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation":
+            settingsPane = .updates
+            previewUpdateOffer()
+            let scrim = HostedServer.new(id: "scrim", name: "Sunday Rifles · Scrim")
+            let practice = HostedServer.new(id: "practice", name: "Juniper Practice")
+            let servers = screen.hasSuffix("-two") ? [scrim, practice] : [scrim]
+            let players = ["Juniper", "Linden", "Alder"].enumerated().map {
+                HostedStatus.Player(id: $0.offset, name: $0.element, score: 0, ping: 8)
+            }
+            hosting.preview(servers: servers, selection: nil,
+                            phases: Dictionary(uniqueKeysWithValues: servers.map { ($0.id, .running(since: now)) }),
+                            statuses: [scrim.id: .init(map: "mp_toujane", gameType: "sd", maxPlayers: 12, players: players),
+                                       practice.id: .init(map: "mp_carentan", gameType: "dm", maxPlayers: 10, players: [])])
+            if screen.hasSuffix("-confirmation") {
+                installUpdate()
+                settingsConfirmation = confirmation
+                confirmation = nil
+            }
         case "settings-advanced": settingsPane = .advanced; settings.advanced = "+set com_hunkMegs 512\ncl_maxpackets 100"
             settings.dismissedWarnings = [DismissibleWarning.switchVersion]; savedSettings = settings
         case "settings-reset": settingsPane = .advanced; settingsConfirmation = ConfirmationRequest(title: "Reset launcher settings?",
@@ -835,6 +899,17 @@ extension KeyStore {
                        ReleaseNoteItem(tag: "Fixed", title: "Setup remembers your CD key", detail: "Going Back no longer asks you to type it again.")]
     }
     #endif
+}
+
+struct UpdateHostedServer: Identifiable {
+    let id: String
+    let name: String
+    let players: Int?
+
+    var summary: String {
+        guard let players else { return "“\(name)” · Player count unavailable" }
+        return "“\(name)” · \(players) \(players == 1 ? "player" : "players")"
+    }
 }
 
 /// A short confirmation shown where the person acted, in the pane that did it (“Shaders rebuilt.”).

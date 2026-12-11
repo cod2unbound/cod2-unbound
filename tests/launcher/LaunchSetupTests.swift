@@ -7,6 +7,67 @@ import Foundation
         try launchAndJoin()
         try profileScope()
         try await setupImport()
+        if let standIn = ProcessInfo.processInfo.environment["COD2_TEST_UPDATE_FEED"],
+           let fixture = ProcessInfo.processInfo.environment["COD2_TEST_HOSTING_GAME_BUNDLE"] {
+            try await updateWithHostedServer(feed: URL(string: standIn)!, game: URL(fileURLWithPath: fixture))
+        }
+    }
+
+    @MainActor private static func updateWithHostedServer(feed: URL, game: URL) async throws {
+        precondition(feed.scheme == "http" && feed.host == "127.0.0.1")
+        let model = LauncherModel()
+        model.hosting.gameBundle = game
+        let fixtureData = ProcessInfo.processInfo.environment["COD2_TEST_HOSTING_GAME_DATA"]
+        let data = URL(fileURLWithPath: fixtureData ?? NSHomeDirectory() + "/hosting-test")
+        if fixtureData == nil {
+            try FileManager.default.createDirectory(at: data.appendingPathComponent("main"), withIntermediateDirectories: true)
+            try Data().write(to: data.appendingPathComponent("main/iw_00.iwd"))
+        }
+        model.dataPath = data.path
+        var fixture = HostedServer.new(name: "Juniper Rifles", engine: .original)
+        guard let available = (40000...40100).first(where: { HostingModel.portFree($0) }) else {
+            fatalError("No loopback fixture port available")
+        }
+        fixture.port = available
+        model.hosting.draft = fixture
+        guard let saved = model.hosting.saveDraft() else { fatalError("Fixture server did not save") }
+        model.hosting.start(saved)
+        defer { model.hosting.stopAllAndWait() }
+        for _ in 0..<80 {
+            if model.hosting.statuses[saved.id] != nil { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let players = fixtureData == nil ? 2 : 0
+        precondition(model.updateHostedServers.first?.summary == "“Juniper Rifles” · \(players) players")
+        model.checkUpdates(automatic: false, using: { request in
+            let path = request.url == ReleaseNotes.url ? "releases.json" : "news.json"
+            return try await AppUpdate.fetchFeed(URLRequest(url: feed.appendingPathComponent(path)))
+        })
+        await model.updateTask?.value
+        precondition(model.updateOffer?.version == "9.0.0", "the loopback feed must offer an installable update")
+        let port = saved.port
+        let asset: AppUpdate.AssetFetch = { session, _ in
+            let stopped = await MainActor.run { HostingModel.portFree(port) }
+            precondition(stopped, "the first update request must follow server shutdown")
+            return try await session.download(from: feed.appendingPathComponent("unavailable"))
+        }
+        model.gameRunning = true
+        model.requestUpdateInstallation(fetch: asset)
+        precondition(model.confirmation == nil && !model.installingUpdate && !HostingModel.portFree(port))
+        model.gameRunning = false
+        model.requestUpdateInstallation(fetch: asset)
+        guard let warning = model.confirmation else { fatalError("Install Update did not ask") }
+        precondition(warning.title == "Stop “Juniper Rifles” and install the update?"
+                     && warning.message.contains("\(players) players will be disconnected.") && !model.installingUpdate)
+        print("PASS: loopback feed offered 9.0.0; \(warning.title) \(warning.message)")
+        model.confirmation = nil  // Cancel.
+        precondition(!HostingModel.portFree(port))
+        model.requestUpdateInstallation(fetch: asset)
+        model.confirmation?.action()
+        model.confirmation = nil
+        await model.updateTask?.value
+        precondition(model.updateError && HostingModel.portFree(port) && model.hosting.running.isEmpty)
+        print("PASS: a running game blocked the request; Cancel kept the server running; confirmation stopped it before the asset request and it stayed stopped after the local feed refused the download")
     }
 
     @MainActor private static func bottleDiscovery() async throws {
