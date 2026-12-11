@@ -701,6 +701,9 @@ function Invoke-KitSetupConfigPictures {
                 Save-KitWindow $window (Join-Path $pictures "$state.png")
                 if ($state -eq 'yours-found') {
                     [KitDesktop]::SizeSurfaceWindow($window,1100,700)
+                    # Crossing the compact width rebuilds the step, so wait for its choices again before the pictures.
+                    Start-Sleep -Milliseconds 500
+                    Wait-KitCondition { Find-KitControl $window 'SetupConfigUseProfile' -AllowOffscreen } 12 'Make it yours at 1100 x 700' | Out-Null
                     Focus-KitPictureWindow $window $run.Process.Id
                     $scroll = Wait-KitCondition {
                         Get-KitControls $window 'Setup' -Name | Where-Object {
@@ -711,12 +714,14 @@ function Invoke-KitSetupConfigPictures {
                     if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 0) }
                     Save-KitWindow $window (Join-Path $pictures 'footer-1100x700-top.png')
                     if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 100) }
-                    $windowed = Wait-KitCondition { Find-KitControl $window 'Windowed' -Name } 8 'the last display choice'
-                    $footer = Find-KitControl $window 'SetupNext' -AllowDisabled
+                    # Save the end picture first, so a failed lookup below still leaves it for review.
                     Save-KitWindow $window (Join-Path $pictures 'footer-1100x700-end.png')
+                    # The launcher names the last display choice "Window", as the Mac launcher does.
+                    $windowed = Wait-KitCondition { Find-KitControl $window 'Window' -Name } 8 'the last display choice'
+                    $footer = Find-KitControl $window 'SetupNext' -AllowDisabled
                     if (!$footer -or $windowed.Current.BoundingRectangle.Bottom -gt $scroll.Current.BoundingRectangle.Bottom -or
                         $windowed.Current.BoundingRectangle.Bottom -gt $footer.Current.BoundingRectangle.Top) {
-                        throw 'The Windowed choice is covered by the compact Setup footer.'
+                        throw 'The Window choice is covered by the compact Setup footer.'
                     }
                     if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 0) }
                     [KitDesktop]::SizeSurfaceWindow($window,1440,900)
