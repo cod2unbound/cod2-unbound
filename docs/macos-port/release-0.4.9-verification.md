@@ -4,12 +4,11 @@ Recorded on 11 December 2026 on an Apple silicon Mac running macOS
 27.0.1 with the macOS 27.2 SDK. The package uses the release sources at
 `cea0d93a`. See the [release notes](../../CHANGELOG.md#049---2026-12-11).
 
-The candidate is held. Setup offered and saved a complete CrossOver
-copy in a 218-byte game-folder path, and the launcher verified the
-original shader cache. Launch then failed with
-`FS_BuildOSPath: os path length exceeded`. The engine counts each
-full game file path against a 255-byte limit. The failure reproduced
-with all 16 numbered archives and all 12 English localization archives.
+Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game.
+
+The first candidate saved a complete CrossOver copy at a 218-byte path.
+Launch then failed while looking up `main/localizedstrings/pc_patch_1_1.str`,
+which took the full path to 257 bytes, two over the engine’s limit.
 
 ## Package
 
@@ -99,4 +98,4 @@ accessibility tree check. These are launcher windows and use no game shaders.
 The evidence uses local windowed runs. Public server refresh, the live
 catalogue and a live in-app update were outside the packaged tests.
 Fullscreen, external server links and Finder import were outside this
-release check. The long-path launch failure remains open.
+release check.

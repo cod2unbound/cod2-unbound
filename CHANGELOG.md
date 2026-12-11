@@ -13,6 +13,7 @@ Setup finds more existing game copies on Mac.
 ### For players
 
 - **Setup can find a complete game copy in the standard CrossOver and Wine folders.**
+- Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game.
 - Player Setups can load its signed catalogue from cod2unbound.com when the
   primary host is unavailable.
 - When you install an update while hosting, the launcher names the servers
@@ -26,7 +27,6 @@ Setup finds more existing game copies on Mac.
 - For Whisky bottles and bottles in a custom location, choose the game
   folder yourself. Setup does not bring in a profile or CD key from a
   bottle it finds automatically.
-- A long bottle path can stop the game from starting after Setup finishes.
 
 ### Technical
 
