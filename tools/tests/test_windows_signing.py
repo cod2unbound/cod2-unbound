@@ -122,10 +122,13 @@ class PreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             stderr = tempfile.TemporaryFile("w+")
             with mock.patch("sys.stderr", stderr):
+                # Never the real CLI: if the folder is ever read as a clean checkout
+                # (a temporary folder inside a repository), the token step must fail here.
+                no_cli = ["--az", str(Path(temp) / "missing-az")]
                 missing = production.main(["preflight", "--settings", str(Path(temp) / "absent.json"),
-                                           "--root", temp])
+                                           "--root", temp, *no_cli])
                 settings = write_settings(temp)
-                dirty = production.main(["preflight", "--settings", str(settings), "--root", temp])
+                dirty = production.main(["preflight", "--settings", str(settings), "--root", temp, *no_cli])
             stderr.seek(0)
             text = stderr.read()
             self.assertEqual((missing, dirty), (1, 1))
