@@ -638,9 +638,12 @@ the known upstream build failures.
     },
     {
       "label": "Browser Gaussian and glow pass construction",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f7f61ff6c5863521df1dd2325d61c6c897f67bac",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "4ed25d2ebeafd13fd3c61e82b887802577b79820",
       "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/web/seams/r_rendertarget/01.inc",
+        "src/web/seams/r_rendertarget/02.inc",
         "src/headers/cod2_defs.h",
         "src/PC/gfx_d3d/r_rendertarget.c"
       ],
@@ -661,9 +664,10 @@ the known upstream build failures.
     },
     {
       "label": "Browser visibility-plane caches",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "a21553af24dd6121d9e58e5ec2b41e539c838404",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "4ed25d2ebeafd13fd3c61e82b887802577b79820",
       "dependencies": [
+        "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
         "src/PC/gfx_d3d/r_scene.c"
       ],
@@ -673,9 +677,16 @@ the known upstream build failures.
     },
     {
       "label": "Browser DX9 outdoor height map",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "dc63aa2748b806f2499af97bdd650eb2d634a67f",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "4ed25d2ebeafd13fd3c61e82b887802577b79820",
       "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/web/seams/rb_shade/01.inc",
+        "src/web/seams/rb_shade/02.inc",
+        "src/web/seams/rb_shade/03.inc",
+        "src/web/seams/rb_shade/04.inc",
+        "src/web/seams/rb_shade/05.inc",
+        "src/web/seams/rb_shade/06.inc",
         "src/PC/gfx_d3d/rb_shade.c",
         "src/PC/universal/com_math.c",
         "src/headers/common_types.h"
@@ -697,9 +708,12 @@ the known upstream build failures.
     },
     {
       "label": "Browser post-sun and saved-screen image ownership",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f653a53949d63b8c8bd71e34d1bb2a05b6723868",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "4ed25d2ebeafd13fd3c61e82b887802577b79820",
       "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/web/seams/r_rendertarget/01.inc",
+        "src/web/seams/r_rendertarget/02.inc",
         "src/PC/gfx_d3d/r_image.c",
         "src/headers/common_types.h"
       ],
