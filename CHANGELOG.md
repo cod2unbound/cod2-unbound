@@ -6,6 +6,33 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-11
+
+Setup finds more existing game copies on Mac.
+
+### For players
+
+- **Setup can find a complete game copy in the standard CrossOver and Wine folders.**
+- Player Setups can load its signed catalogue from cod2unbound.com when the
+  primary host is unavailable.
+- When you install an update while hosting, the launcher names the servers
+  it will stop and shows how many players will be disconnected when it has
+  a count. You can cancel and keep hosting.
+- On the next public refresh, servers that stayed silent last time are
+  checked after the rest.
+
+### Known limitations
+
+- For Whisky bottles and bottles in a custom location, choose the game
+  folder yourself. Setup does not import profiles or CD keys from bottles.
+
+### Technical
+
+- Both catalogue hosts use the same signature and revision checks.
+- After you confirm, the launcher waits for the hosted servers to stop
+  before requesting the update files.
+- The refresh order changes without changing the number of queries.
+
 ## [0.4.8] - 2026-12-11
 
 Server links can join while the game is open on Mac.
@@ -1302,7 +1329,8 @@ built from your own game files.
 Evidence and historical qualifications are preserved in the
 [workstream reports](docs/macos-port/README.md).
 
-[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.8...HEAD
+[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.9...HEAD
+[0.4.9]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.5...v0.4.6

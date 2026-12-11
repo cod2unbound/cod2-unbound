@@ -25,7 +25,7 @@ does the rest. A Windows 1.3 install's folder works as it is.
 
 ## Status
 
-Version `0.4.8` is playable on original 1.3 and CoD2x 1.4 servers, with a
+Version `0.4.9` is playable on original 1.3 and CoD2x 1.4 servers, with a
 native launcher, server browser and Config Studio. Movement, firing, grenades, mounted
 turrets, HTTP mod downloads and round restarts have been tested, and every
 menu is opened by an automated sweep. The picture is compared with the
@@ -53,7 +53,7 @@ have it installed nowhere, setup can download it for you. See
 ### Prebuilt app
 
 1. Open [GitHub Releases](https://github.com/cod2unbound/cod2-unbound/releases).
-2. Download `CoD2-Unbound-0.4.8-macos-arm64.dmg`. To check it first, download
+2. Download `CoD2-Unbound-0.4.9-macos-arm64.dmg`. To check it first, download
    `SHA256SUMS` into the same folder and run:
 
    ```sh
@@ -365,6 +365,8 @@ new performance claims for every release. Verified development results include:
   [What's new in 0.4.7](CHANGELOG.md#047---2026-12-10)
 - 0.4.8 lets you use Join in Connect to Address while the game is open.
   [What's new in 0.4.8](CHANGELOG.md#048---2026-12-11)
+- 0.4.9 finds complete game copies in the standard CrossOver and Wine folders.
+  [What's new in 0.4.9](CHANGELOG.md#049---2026-12-11)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.
   [What was tested for 0.4.0](docs/macos-port/release-0.4.0-verification.md)
 - 0.3.7 gives every launcher screen one look and changes nothing in the game.

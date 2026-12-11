@@ -104,6 +104,10 @@ tested for it.
 [0.4.8 release notes](../CHANGELOG.md#048---2026-12-11) and the
 [0.4.8 verification](macos-port/release-0.4.8-verification.md).
 
+0.4.9 finds complete game copies in the standard CrossOver and Wine folders.
+See the [0.4.9 release notes](../CHANGELOG.md#049---2026-12-11) and the
+[0.4.9 verification](macos-port/release-0.4.9-verification.md).
+
 ## 0.3.7 — One look across the launcher (released 0.3.7)
 
 - **Every screen follows one set of design rules**: the same titles, labels,

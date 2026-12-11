@@ -125,7 +125,7 @@ struct Dispatch: Codable, Equatable, Sendable {
     /// A place in the app that a news entry opens instead of a link (NewsFeed.places).
     var open: String? = nil
     static let bundled = [
-        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.4.8", summary: "Join from Connect to Address while the game is open. The Original 1.3 game window is now titled CoD2 Unbound when using Metal.",
+        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.4.9", summary: "Setup finds CrossOver and Wine copies. Player Setups has a backup catalogue. Updates warn hosts before install. Refresh asks previously silent servers last.",
                  link: "https://github.com/cod2unbound/cod2-unbound/releases"),
         Dispatch(stamp: "AHEAD", title: "What’s next", summary: "CoD2 Unbound for Windows comes next, then Linux. These are plans, not promises.",
                  link: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"),
@@ -204,7 +204,8 @@ enum NewsFeed {
 enum HomeDispatches {
     static func builtIn(version: String) -> Dispatch {
         Dispatch(stamp: "NOW", title: "CoD2 Unbound \(version)",
-                 summary: version == "0.4.8" ? (Dispatch.bundled.first?.summary ?? "")
+                 summary: version == "0.4.9" ? (Dispatch.bundled.first?.summary ?? "")
+                        : version == "0.4.8" ? "Join from Connect to Address while the game is open. The Original 1.3 game window is now titled CoD2 Unbound when using Metal."
                         : version == "0.4.7" ? "Join now connects in Original 1.3, even with the game open. Approximate shaders are marked in the window title."
                         : version == "0.4.6" ? "A saved server list that was full, favorites included, comes back the next time the game starts."
                         : version == "0.4.5" ? "Launch opens the game at its own menu, servers say Join, and setup can bring in your own config."
