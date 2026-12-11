@@ -551,17 +551,17 @@ function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')]
             Invoke-KitControl $scopes 'Recent' -Name
             $row = Select-KitServerRow $app $name -PassThru
             $focus = switch ($Target) {
-            'row' { $row }
-            'tab' { Find-KitControl $scopes 'Recent' -Name }
-            'search' {
-                $box = Find-KitControl $app 'SearchBox'
-                if ($box -and $box.Current.ControlType -eq [Windows.Automation.ControlType]::Edit) { $box }
-                elseif ($box) {
-                    $edit = [Windows.Automation.PropertyCondition]::new(
-                        [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)
-                    $box.FindFirst([Windows.Automation.TreeScope]::Descendants, $edit)
+                'row' { $row }
+                'tab' { Find-KitControl $scopes 'Recent' -Name }
+                'search' {
+                    $box = Find-KitControl $app 'SearchBox'
+                    if ($box -and $box.Current.ControlType -eq [Windows.Automation.ControlType]::Edit) { $box }
+                    elseif ($box) {
+                        $edit = [Windows.Automation.PropertyCondition]::new(
+                            [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)
+                        $box.FindFirst([Windows.Automation.TreeScope]::Descendants, $edit)
+                    }
                 }
-            }
             }
             if (!$focus) { throw "The Servers $Target could not take focus." }
             $focus.SetFocus()
