@@ -133,6 +133,12 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
     Set-KitLauncherProfile $Edition 'dx9' -GameArchives
     if ($Route -eq 'join-anyway') {
+        # On its first start the launcher moves its own settings into the active loadout ("Main"), frame cap
+        # included, so a 333 in the profile alone became 250 and Main matched the server. Ask for 333 there too.
+        $settingsFile = Join-Path $LauncherHome 'launcher\launcher-settings.json'
+        $saved = [IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json
+        $saved | Add-Member -NotePropertyName fps -NotePropertyValue 333 -Force
+        $saved | ConvertTo-Json | Set-Content -LiteralPath $settingsFile -Encoding Ascii
         $config = Join-Path $LauncherHome 'main\players\kit\config_mp.cfg'
         @('seta com_maxfps "333"', 'seta cl_mouseAccel "0"', 'seta m_filter "0"',
             'seta r_picmip "1"', 'seta r_picmip_manual "1"') |
