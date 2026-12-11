@@ -144,7 +144,7 @@ void CL_SetServerInfo(serverInfo_t *server, const char *info, int ping)
         server->killcam = (char)atoi(Info_ValueForKey(info, "kc"));
         server->hardware = (byte)atoi(Info_ValueForKey(info, "hw"));
         server->mod = (byte)atoi(Info_ValueForKey(info, "mod"));
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         server->punkbuster = (byte)atoi(Info_ValueForKey(info, "pb"));
 #endif
         server->voice = (byte)atoi(Info_ValueForKey(info, "voice"));

@@ -9497,9 +9497,16 @@ struct serverInfo_t {
     char consoleDisabled;
     byte hardware;
     byte mod;
+#if COD2_RECONCILED && !defined(COD2_X64) && COD2_IS_PATCH_13
+    /* Keep the 144-byte server cache record. Old records store the voice
+       boolean in bit zero and leave the other bits clear. */
+    byte voice : 1;
+    byte punkbuster : 1;
+#else
     byte voice;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#    if defined(COD2_X64) && COD2_IS_PATCH_13
     byte punkbuster;
+#    endif
 #endif
     byte requestCount;
     short int minPing;

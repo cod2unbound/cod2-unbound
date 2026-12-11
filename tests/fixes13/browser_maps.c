@@ -25,6 +25,18 @@ int main(void)
         strcpy(servers[0].hostName, "Zulu host");
         strcpy(servers[1].hostName, "Alpha host");
         servers[0].ping = 12; servers[1].ping = 35;
+#if COD2_RECONCILED && COD2_IS_PATCH_13
+        /* The two rightmost headings are independent. Sorting on the flag
+           breaks ties by ascending ping, even for the reverse direction. */
+        servers[0].punkbuster = 1;
+        servers[1].punkbuster = 0;
+        assert(LAN_CompareServers(source, 9, 0, 0, 1) > 0);
+        assert(LAN_CompareServers(source, 9, 1, 0, 1) < 0);
+        assert(LAN_CompareServers(source, 10, 0, 0, 1) < 0);
+        assert(LAN_CompareServers(source, 10, 1, 0, 1) > 0);
+        servers[0].punkbuster = 0;
+        assert(LAN_CompareServers(source, 9, 1, 0, 1) < 0);
+#endif
         for (int reverse = 0; reverse < 2; ++reverse) {
             int result = LAN_CompareServers(source, 3, reverse, 0, 1);
             if (reverse ? result >= 0 : result <= 0) {

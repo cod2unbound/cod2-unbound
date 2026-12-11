@@ -23,7 +23,7 @@ extern const dvar_t *cl_voice;
 extern const dvar_t *com_playerProfile;
 extern const dvar_t *sv_voice;
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
 extern serverStatusDvar_t serverStatusDvars[24];
 #else
 extern serverStatusDvar_t serverStatusDvars[23];
@@ -2713,7 +2713,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
 
         pingVal = atoi(Info_ValueForKey(info, "ping"));
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
         if (column <= 10) {
 #else
         if (column <= 9) {
@@ -2779,7 +2779,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
                     return "X";
                 return "";
             case 9:
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
                 return atoi(Info_ValueForKey(info, "pb")) ? "X" : "";
             case 10:
 #endif
@@ -2795,7 +2795,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
         if ((unsigned)column > 3)
             return "";
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             const char *text = sharedUiInfo.serverStatusInfo.lines[index][column];
             if (!text)
                 return "";
@@ -4413,13 +4413,7 @@ void UI_RunMenuScript(const char **args)
             LAN_GetServerAddressString((ui_netSource)->current.integer,
                                        sharedUiInfo.serverStatus.displayServers[selectedServer],
                                        sharedUiInfo.serverStatusAddress, 0x40);
-#if COD2_HOSTED
-            Menu_SetFeederSelection(&uiInfo->uiDC, 0, 0xd, 0, 0);
-            sharedUiInfo.serverStatusInfo.numLines = 0;
-            sharedUiInfo.nextServerStatusRefresh = uiInfo->uiDC.realTime + 500;
-#else
             UI_BuildServerStatus(1);
-#endif
         }
         return;
     }
@@ -5235,7 +5229,7 @@ check_connection_state: {
 #include "ui_main_mp/03.inc"
 #endif
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
 serverStatusDvar_t serverStatusDvars[24] = {
 #else
 serverStatusDvar_t serverStatusDvars[23] = {
@@ -5262,7 +5256,7 @@ serverStatusDvar_t serverStatusDvars[23] = {
     { (const char *)&str_002a9d04, (const char *)&str_002a9d10, (sscType_t)0x1 },
     { (const char *)&str_002a9d28, (const char *)&str_002a9d34, (sscType_t)0x1 },
     { (const char *)&str_002a71c8, (const char *)&str_002a9d4c, (sscType_t)0x1 },
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
     { "sv_punkbuster", "@MPUI_PUNKBUSTER", (sscType_t)0x1 },
 #endif
     { 0, 0, (sscType_t)0x0 }

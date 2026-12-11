@@ -52,6 +52,13 @@ int main(void)
     strcpy(state.globalServers[0].hostName, "Internet server");
     strcpy(state.globalServers[globalCapacity - 1].hostName, "Last Internet server");
     strcpy(state.favoriteServers[favoriteCapacity - 1].hostName, "Last favorite");
+#if COD2_RECONCILED && COD2_IS_PATCH_13
+    for (int i = 0; i < 4; ++i) {
+        state.favoriteServers[i].voice = i & 1;
+        state.favoriteServers[i].punkbuster = i >> 1;
+        state.favoriteServers[i].requestCount = 17 + i;
+    }
+#endif
     LAN_SaveServersToCache();
     memset(&state, 0, sizeof(state));
     LAN_LoadCachedServers();
@@ -59,6 +66,13 @@ int main(void)
     assert(!strcmp(state.globalServers[0].hostName, "Internet server"));
     assert(!strcmp(state.globalServers[globalCapacity - 1].hostName, "Last Internet server"));
     assert(!strcmp(state.favoriteServers[favoriteCapacity - 1].hostName, "Last favorite"));
+#if COD2_RECONCILED && COD2_IS_PATCH_13
+    for (int i = 0; i < 4; ++i) {
+        assert(state.favoriteServers[i].voice == (i & 1));
+        assert(state.favoriteServers[i].punkbuster == (i >> 1));
+        assert(state.favoriteServers[i].requestCount == 17 + i);
+    }
+#endif
 
     /* A complete payload with an out-of-range count must still be rejected. */
     const int invalid[][2] = {{globalCapacity + 1, favoriteCapacity}, {globalCapacity, favoriteCapacity + 1}};
@@ -75,12 +89,20 @@ int main(void)
     assert(cache);
     const int legacy[] = {1, 1, 1, 0x298100};
     strcpy(state.favoriteServers[0].hostName, "Old favorite");
+#if COD2_RECONCILED && COD2_IS_PATCH_13
+    /* A previous wasm32 build wrote just the voice boolean at offset 32. */
+    assert(sizeof(serverInfo_t) == 144);
+    ((byte *)&state.favoriteServers[0])[32] = 1;
+#endif
     FS_Write(legacy, sizeof(legacy), 1);
     FS_Write(state.globalServers, 0x298100, 1);
     FS_Write(state.favoriteServers, 0x4400, 1);
     memset(&state, 0, sizeof(state));
     LAN_LoadCachedServers();
     assert(state.numfavoriteservers == 1 && !strcmp(state.favoriteServers[0].hostName, "Old favorite"));
+#if COD2_RECONCILED && COD2_IS_PATCH_13
+    assert(state.favoriteServers[0].voice && !state.favoriteServers[0].punkbuster);
+#endif
     fclose(cache);
 #endif
     cache = tmpfile();

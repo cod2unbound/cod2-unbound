@@ -483,8 +483,13 @@ void UI_Init(void)
 
     LAN_LoadCachedServers();
 
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
+    if (sharedUiInfo.serverStatus.sortKey != 10) {
+        sharedUiInfo.serverStatus.sortKey = 10;
+#else
     if (sharedUiInfo.serverStatus.sortKey != 9) {
         sharedUiInfo.serverStatus.sortKey = 9;
+#endif
         qsort(sharedUiInfo.serverStatus.displayServers, sharedUiInfo.serverStatus.numDisplayServers, 4, UI_ServersQsortCompare);
     }
 
@@ -668,6 +673,11 @@ static void UI_BuildServerDisplayList(qboolean force)
         if ((ui_browserKillcam)->current.integer >= 0 &&
             atoi(Info_ValueForKey(info_buf, "kc")) != (ui_browserKillcam)->current.integer)
             goto reject;
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
+        if (ui_browserShowPunkBuster->current.integer >= 0 &&
+            atoi(Info_ValueForKey(info_buf, "pb")) != ui_browserShowPunkBuster->current.integer)
+            goto reject;
+#endif
 
         {
             int joinGTIdx = (ui_joinGameType)->current.integer;

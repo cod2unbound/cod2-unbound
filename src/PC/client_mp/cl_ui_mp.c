@@ -63,7 +63,7 @@ qboolean UI_checkKeyExec(int key);
 void UI_LoadSoundAliases(void);
 int LAN_CompareHostname(const char *hostName1, const char *hostName2);
 int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2);
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
 const char *UI_GetMapDisplayName(const char *mapName);
 #endif
 
@@ -184,7 +184,7 @@ void LAN_GetServerInfo(int source, int n, char *buf, int buflen)
     Info_SetValueForKey(info, "hw", va("%i", (int)server->hardware));
     Info_SetValueForKey(info, "mod", va("%i", (int)server->mod));
     Info_SetValueForKey(info, "voice", va("%i", (int)server->voice));
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     Info_SetValueForKey(info, "pb", va("%i", (int)server->punkbuster));
 #endif
     I_strncpyz(buf, info, buflen);
@@ -623,7 +623,7 @@ int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
             goto compare_ping_nosortdir;
         break;
     case 3:
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
     {
         const char *mapName2 = UI_GetMapDisplayName(server2->mapName);
         const char *mapName1 = UI_GetMapDisplayName(server1->mapName);
@@ -663,7 +663,7 @@ int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
         }
         break;
     case 9:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #if COD2_IS_PATCH_13
         diff = (int)server1->punkbuster - (int)server2->punkbuster;
         if (diff != 0)
