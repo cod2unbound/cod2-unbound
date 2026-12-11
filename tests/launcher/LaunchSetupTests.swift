@@ -3,9 +3,49 @@ import Foundation
 @main struct LaunchSetupTests {
     @MainActor static func main() async throws {
         precondition(NSHomeDirectory() == ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"])
+        try await bottleDiscovery()
         try launchAndJoin()
         try profileScope()
         try await setupImport()
+    }
+
+    @MainActor private static func bottleDiscovery() async throws {
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        let whisky = home.appendingPathComponent("Library/Containers/com.isaacmarovitz.Whisky/Bottles/Juniper/drive_c/Program Files/Activision/Call of Duty 2")
+        let copies = [
+            home.appendingPathComponent("Library/Application Support/CrossOver/Bottles/Juniper/drive_c/Program Files (x86)/Activision/Call of Duty 2"),
+            home.appendingPathComponent(".wine/drive_c/Program Files/Steam/steamapps/common/Call of Duty 2"),
+        ]
+        func makeCopy(_ copy: URL) throws {
+            let main = copy.appendingPathComponent("main")
+            try FileManager.default.createDirectory(at: main, withIntermediateDirectories: true)
+            for index in 0..<16 {
+                try Data().write(to: main.appendingPathComponent(String(format: "iw_%02d.iwd", index)))
+            }
+            let profiles = main.appendingPathComponent("players/Juniper")
+            try FileManager.default.createDirectory(at: profiles, withIntermediateDirectories: true)
+            try Data().write(to: profiles.appendingPathComponent("config_mp.cfg"))
+        }
+        try makeCopy(whisky)
+        precondition(LauncherFindData(nil) != whisky.path, "Setup must skip the protected Whisky location")
+        for copy in copies {
+            try makeCopy(copy)
+            precondition(LauncherFindData(nil) == copy.path, "Setup must find the bottle copy")
+            let model = LauncherModel()
+            precondition(model.dataPath == copy.path && model.onboard)
+            model.setupStep = .yours
+            await model.scanSetupProfiles()
+            precondition(model.setupSuggestedProfile == nil && !model.keyVerified)
+            print("PASS: Setup offered \(copy.path.replacingOccurrences(of: home.path, with: "~"))")
+            // A linked install must not be followed by the automatic scan.
+            let moved = home.appendingPathComponent("Documents/Juniper")
+            try FileManager.default.createDirectory(at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: copy, to: moved)
+            try FileManager.default.createSymbolicLink(at: copy, withDestinationURL: moved)
+            precondition(LauncherFindData(nil) != copy.path, "Setup must skip linked installs")
+            try FileManager.default.removeItem(at: copy)
+            try FileManager.default.removeItem(at: moved)
+        }
     }
 
     private static func profileScope() throws {

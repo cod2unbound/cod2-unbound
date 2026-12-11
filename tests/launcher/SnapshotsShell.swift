@@ -6,7 +6,7 @@ import SwiftUI
 
 extension Snapshots {
     /// One screen per Setup board state (Setup, SetupData…, SetupAgain), plus the honest in-between states.
-    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-error", "setup-data-unfinished",
+    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-bottle", "setup-data-error", "setup-data-unfinished",
                                "setup-steam-unfinished", "setup-steam", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
                                "setup-steam-checking", "setup-steam-stopped", "setup-steam-stopped-details", "setup-steam-sign-in-failed", "setup-steam-done", "setup-key", "setup-key-ok", "setup-key-bad",
                                "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused", "setup-crash", "setup-usage",
@@ -493,6 +493,7 @@ extension Snapshots {
         "sheet-usage-preview": ["What is sent", "Screens", "This Mac, your country", "The exact text of one event", "Copy", "Done"],
         "sheet-crash-reports-question": ["Send crash reports to CoD2 Unbound?", "Don’t Send", "Send Crash Reports", "See What’s Sent…"],
         "setup-data-found": ["Choose a Different Folder…", "Game data found"],
+        "setup-data-bottle": ["Choose a Different Folder…", "Game data found", "Juniper"],
         "setup-data-error": ["Choose Folder…", "4 of 16 game archives found"],
         "setup-key": ["CD key, twenty characters", "Paste", "Skip for Now"],
         "setup-key-bad": ["CD key, twenty characters", "Skip for Now"],

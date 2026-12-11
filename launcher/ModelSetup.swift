@@ -483,6 +483,9 @@ enum GameArchives {
         case "setup-welcome": setupStep = .welcome
         case "setup-data": setupStep = .data; dataPath = ""
         case "setup-data-found": setupStep = .data
+        case "setup-data-bottle":
+            setupStep = .data
+            dataPath = NSHomeDirectory() + "/Library/Application Support/CrossOver/Bottles/Juniper/drive_c/Program Files/Activision/Call of Duty 2"
         case "setup-data-error":
             setupStep = .data; dataPath = ""; attemptedDataPath = "/Users/Player/Downloads/cod2-backup"; dataArchivesFound = 4
             dataError = "This folder is missing main/iw_04.iwd and 11 more game archives. Choose the Call of Duty 2 folder itself, the one that contains “main” with iw_00.iwd through iw_15.iwd."
