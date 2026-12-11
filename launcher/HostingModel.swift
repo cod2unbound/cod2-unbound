@@ -160,7 +160,7 @@ enum ZPAMState: Equatable {
         }
         guard !isRunning(server.id) else { return }
         let binary = executable(server.engine), data = dataPath()
-        if let problem = GameDataFolder.pathProblem(data, for: .startup) {
+        if let problem = GameDataFolder.pathProblem(data) {
             onFailure()
             phases[server.id] = .failed(problem)
             return

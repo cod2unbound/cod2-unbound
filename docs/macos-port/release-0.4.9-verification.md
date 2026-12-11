@@ -62,36 +62,6 @@ no client connected. Screenshots, shader logs and server receipts were
 kept for all four routes. The earlier candidate also exercised Original
 1.3 on OpenGL and CoD2x on Metal through Launch and Join.
 
-## Saved folders in the final candidate
-
-The final candidate uses launcher commit `ce0705fa`. Setup and Settings
-accept a new game-folder path through 160 UTF-8 bytes. Launch, Join,
-hosting and Set Up Again keep using a previously saved folder through
-198 bytes. The release is held because loading Toujane after Join failed
-at a saved 190-byte path.
-
-- In the notarized, read-only disk image, Home Launch reached the menu at
-  198 bytes in Original 1.3 and CoD2x with original OpenGL shaders. At
-  199 bytes, Home Launch displayed the shorter-path message and Choose
-  Folder… before starting a game process.
-- At 190 bytes, Set Up Again offered the saved folder and Continue reached
-  the CD key step. Cancel kept the saved folder. Home Launch reached both
-  editions’ menus with original OpenGL shaders. During Join, both loopback
-  servers accepted the connection and put the client in the primed state.
-  Both clients then reported `FS_BuildOSPath: os path length exceeded`
-  while loading the collision map. Toujane did not load in either client.
-- With no saved folder, Setup refused an automatically found 161-byte
-  folder and accepted a 160-byte folder. Launch from the accepted folder
-  reached the Original 1.3 menu with original OpenGL shaders.
-- The package smoke used a shorter game folder. All four clients reached
-  their menus, showed their edition’s window title, loaded Toujane with
-  original shaders and quit with code 0. Both dedicated servers answered
-  loopback status on Toujane and stopped.
-- The private-home launcher flow test exercised a hosted server start
-  with a loopback stand-in at 198 bytes and refused a saved 199-byte path.
-  The same packaged dedicated binaries answered loopback status at
-  198 bytes during earlier checks of both editions.
-
 ## Debug harness
 
 - **Player Setups fallback.** With the primary fixture endpoint
