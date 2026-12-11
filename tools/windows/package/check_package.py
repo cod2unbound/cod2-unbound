@@ -12,10 +12,10 @@ import sys
 import time
 import zipfile
 
-from package_installer import windows_path
+from package_installer import SETTINGS, expected_organization, windows_path
 from release import (EXE_NAMES, LAUNCHER_CATALOG, LAUNCHER_NAME, WINDOWS, binary_files,
                      files, sha256)
-from signing import Signer
+from signing import ProductionSigner, Signer
 
 
 helpers = runpy.run_path(str(WINDOWS / "check-servers.py"))
@@ -46,6 +46,18 @@ def verify_files(tree):
         digest, name = line.split("  ", 1)
         if sha256(tree / name) != digest:
             raise ValueError(f"Checksum mismatch for {tree / name}")
+
+
+def package_signer(work, report):
+    """Expect the signer the release recorded: the lab certificate or the publisher."""
+    mode = (work / "signing-mode").read_text().strip() if (work / "signing-mode").is_file() else "lab"
+    if mode == "production":
+        if not SETTINGS.is_file():
+            raise ValueError("A production-signed package needs the private signing settings file")
+        return ProductionSigner(None, expected_organization(), report)
+    if mode != "lab":
+        raise ValueError(f"Unknown signing mode {mode!r}")
+    return Signer(None, None, work / "test-code.pem", work / "test-tsa.pem", report)
 
 
 def run_server(exe, cfg, edition, env, run):
@@ -91,8 +103,7 @@ def run_server(exe, cfg, edition, env, run):
 
 def verify_portable(artifacts, work, sample):
     archive = next(artifacts.glob("*-server.zip"))
-    signer = Signer(None, None, work / "test-code.pem", work / "test-tsa.pem",
-                    sample / "signature-verification.log")
+    signer = package_signer(work, sample / "signature-verification.log")
     signer.verify_catalog(archive.with_suffix(".cat"), [archive], artifacts)
     tampered = sample / archive.name
     shutil.copyfile(archive, tampered)
@@ -250,8 +261,7 @@ def verify_installer(artifacts, work, previous, run):
     holder = run / "hold-install-directory.exe"
     subprocess.run(["x86_64-w64-mingw32-gcc", "-municode", WINDOWS / "package/check-folder-lock.c",
                     "-o", holder], check=True)
-    signer = Signer(None, None, work / "test-code.pem", work / "test-tsa.pem",
-                    run / "signature-verification.log")
+    signer = package_signer(work, run / "signature-verification.log")
     signer.verify(setup)
     # The release packager also checks the Setup product version resource.
     assembly = artifacts.parent / "signed-layout/launcher/CoD2Unbound.Windows.dll"

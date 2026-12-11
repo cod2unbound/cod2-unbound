@@ -20,7 +20,7 @@ public sealed partial class MainWindow
                 return;
             taskbarLibrary = session.Library;
             StartupTrace.Mark($"taskbar refresh settingsInFront={settingsWindow?.IsInFront == true}");
-            WindowsTaskbarJumpList.Publish(taskbarLibrary.Recent.Select(session.ServerForAddress));
+            WindowsTaskbarJumpList.Publish(taskbarLibrary.Recent.Select(session.ServerForAddress).ToArray());
         });
     }
 }

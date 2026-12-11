@@ -55,7 +55,7 @@ public sealed class JumpSuggestion : INotifyPropertyChanged
     {
         ShellCommand.Connect => "Add",
         ShellCommand.RefreshServers => "Refresh",
-        ShellCommand.Launch or ShellCommand.OpenGameMenu => "PlayOutline",
+        ShellCommand.Launch or ShellCommand.RejoinLastServer or ShellCommand.JoinSelectedServer => "PlayOutline",
         ShellCommand.Import or ShellCommand.CheckUpdates => "ArrowDownload",
         ShellCommand.Paste => "Copy",
         ShellCommand.Home => "Home",

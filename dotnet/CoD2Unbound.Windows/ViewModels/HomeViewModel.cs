@@ -17,8 +17,8 @@ internal sealed class HomeViewModel(WindowsLauncherSession session)
     internal ImmutableArray<GameServer> Recent => [.. session.Library.Recent.Take(3).Select(session.ServerForAddress)];
     internal GameServer? LastServer => session.Library.Recent.FirstOrDefault() is { } address
         ? session.ServerForAddress(address) : null;
-    internal string? Played(string address, bool includeTime) => session.Library.Played.TryGetValue(address, out var date)
-        ? includeTime ? TimeInSentence(date) : MatchFacts.Played(date, DateTimeOffset.UtcNow, TimeZoneInfo.Local, includeTime: false)
+    internal string? Played(string address) => session.Library.Played.TryGetValue(address, out var date)
+        ? MatchFacts.Played(date, DateTimeOffset.UtcNow, TimeZoneInfo.Local, includeTime: false)
         : null;
     internal string NewsFoot => session.Library.DispatchesCheckedAt is { } date ? $"Checked {TimeInSentence(date)}." :
         "News appears after the first update check.";
@@ -62,8 +62,6 @@ internal sealed class HomeViewModel(WindowsLauncherSession session)
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { UnreadableMatches = true; }
         }
     }
-
-    internal Task<GameStartState> LaunchAsync() => session.LaunchAsync();
 
     internal Task SetLoadoutAsync(string id) => session.SelectLoadoutAsync(id);
 

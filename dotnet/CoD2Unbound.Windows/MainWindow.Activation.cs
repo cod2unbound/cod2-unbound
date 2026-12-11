@@ -70,10 +70,15 @@ public sealed partial class MainWindow
     {
         if (TaskbarJumpList.Parse(input) is { } task)
         {
-            if (task.Command == ShellCommand.Connect)
-                await ConnectFromShellAsync();
-            else
-                await LaunchFromShellAsync(task.Command == ShellCommand.Launch, task.Address);
+            switch (task.Command)
+            {
+                case ShellCommand.Connect: await ConnectFromShellAsync(); break;
+                case ShellCommand.Launch: await LaunchFromShellAsync(); break;
+                case ShellCommand.RejoinLastServer when !session.Game.State.Running && LastServerAddress is { } last:
+                    await JoinFromShellAsync(last);
+                    break;
+                case ShellCommand.JoinRecentServer when task.Address is { } address: await JoinFromShellAsync(address); break;
+            }
             return;
         }
 

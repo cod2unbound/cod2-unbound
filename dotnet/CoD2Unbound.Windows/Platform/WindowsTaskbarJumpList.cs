@@ -12,7 +12,7 @@ internal static class WindowsTaskbarJumpList
     private static readonly PropertyKey TitleKey = new(new("F29F85E0-4FF9-1068-AB91-08002B27B3D9"), 2);
     private const ushort WideString = 31; // VT_LPWSTR
 
-    internal static void Publish(IEnumerable<GameServer> servers)
+    internal static void Publish(IReadOnlyCollection<GameServer> servers)
     {
         if (Environment.ProcessPath is not { } executable)
             return;
@@ -39,7 +39,7 @@ internal static class WindowsTaskbarJumpList
                 else
                     Marshal.ThrowExceptionForHR(result);
             }
-            tasks = MakeLinks(TaskbarJumpList.Tasks, executable);
+            tasks = MakeLinks(TaskbarJumpList.Tasks(servers.Count != 0), executable);
             list.AddUserTasks((IObjectArray)tasks);
             list.CommitList();
             updating = false;

@@ -100,8 +100,24 @@ public sealed partial class SetupPage
                 await Setup.ContinueAsync(SampleKey);
             if (state.StartsWith("yours", StringComparison.Ordinal))
             {
-                previewName = "^3Sgt. ^7Morrow";
-                previewColours = state == "yours-colours";
+                if (state is "yours-loaded" or "yours-refused")
+                {
+                    await RefreshAsync();
+                    if (suggestedProfile is not { } profile)
+                        throw new IOException("The setup picture fixture needs a player profile in the chosen game folder.");
+                    await LoadProfileAsync(profile, showReview: false);
+                    if (state == "yours-loaded" && configDraft is { } draft && nameEditor is { } editor)
+                    {
+                        var name = draft.Review.Rows.Single(row => row.Title == "Set name");
+                        draft.Review.Select(name.Id, true);
+                        editor.NameText = setupNameDraft = draft.Accept(editor.NameText);
+                    }
+                }
+                else
+                {
+                    previewName = "^3Sgt. ^7Morrow";
+                    previewColours = state == "yours-colours";
+                }
                 await RefreshAsync();
                 return;
             }

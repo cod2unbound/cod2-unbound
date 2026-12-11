@@ -79,14 +79,14 @@ public sealed partial class ServersPage
         JoinButton.IsEnabled = !busy;
         string label = refreshing is not null ? "Refreshing…" :
             readyRefreshing ? "Checking…" :
-            model.GameRunning ? "Launch" :
+            model.GameRunning ? "Join" :
             readyCheck is { ProfileId: not null, Overrides.IsEmpty: true } && readyChosenName is { } chosen
-                ? $"Launch with {chosen}"
+                ? $"Join with {chosen}"
                 : readyCheck?.State.Report?.Status == ConfigReadyStatus.NeedsChanges && readyCheck.Overrides.IsEmpty
-                    ? "Launch Anyway" : "Launch";
+                    ? "Join Anyway" : "Join";
         JoinButtonLabel.Text = label;
         string? name = (ServerList.SelectedItem as ServerRow)?.Name;
-        AutomationProperties.SetName(JoinButton, name is null ? label : $"{label} on {name}");
+        AutomationProperties.SetName(JoinButton, name is null ? label : $"{label} {name}");
     }
 
     private void RenderReadyCheck(string? restoreFocus = null)
@@ -168,7 +168,7 @@ public sealed partial class ServersPage
         };
         if (restoreFocus == "Undo")
             focus?.Focus(FocusState.Programmatic);
-        else if (restoreFocus == "Launch")
+        else if (restoreFocus == "Join")
             JoinButton.Focus(FocusState.Programmatic);
     }
 
@@ -194,7 +194,7 @@ public sealed partial class ServersPage
     private Button AddUnknown(StackPanel panel)
     {
         panel.Children.Add(ReadyHeading("We don’t know this server’s rules"));
-        panel.Children.Add(Caption("You can still launch. Ask the server again if you want to check its rules."));
+        panel.Children.Add(Caption("You can still join. Ask the server again if you want to check its rules."));
         var button = ReadyAction(readyRefreshing ? "Checking…" : "Check again", CheckReadyAgainAsync, requiresStopped: false);
         button.IsEnabled = !readyRefreshing;
         panel.Children.Add(button);
@@ -333,7 +333,7 @@ public sealed partial class ServersPage
         check.UseLoadout(id, ReadyMode);
         readyChosenName = check.ChosenProfile?.DisplayName;
         UpdateJoinButton();
-        RenderReadyCheck(id is null ? "Launch" : "Undo");
+        RenderReadyCheck(id is null ? "Join" : "Undo");
         return Task.CompletedTask;
     });
 }

@@ -821,48 +821,6 @@ public sealed partial class ConfigsPage : Page
             row.Visibility = IsVisible(!saved.IsEmpty || !model.Discover.Entries.IsEmpty);
     }
 
-    private (string Title, string Detail) ReviewCopy(ConfigImportRow row, Func<double?>? setupDistance)
-    {
-        var candidate = row.Candidate;
-        bool credential = candidate.Reasons.Contains(ConfigImportRisk.Credential);
-        string? setting = row.Title.StartsWith("Set ", StringComparison.Ordinal) ? row.Title[4..] : null;
-        var spec = setting is null ? null : model.Model.Specs.FirstOrDefault(spec => spec.Name.Equals(setting, StringComparison.OrdinalIgnoreCase));
-        string title = credential ? "Password or key" : spec?.Name.EndsWith("fps", StringComparison.OrdinalIgnoreCase) == true
-            ? "Game timing setting" : spec?.Title ?? (row.Group is "Settings" or "Bindings"
-                ? row.Title : RiskSummary(candidate.Reasons.FirstOrDefault(), candidate.Reasons.IsEmpty));
-        if (!credential && spec is null && candidate.Classification == ConfigImportClassification.Blocked &&
-            candidate.Command.Tokens.Length > 0 && candidate.Command.Tokens[0].Text is { Length: > 0 and <= 32 } command &&
-            command.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'))
-            title = command;
-        string status = candidate.Classification switch
-        {
-            ConfigImportClassification.NeedsOk => "Needs your OK",
-            ConfigImportClassification.Blocked => "Blocked",
-            _ => ""
-        };
-        string? reason = row.PlatformNote;
-        if (reason is null && credential)
-            reason = ConfigImportRisk.Credential.Summary();
-        if (reason is null && !candidate.Reasons.IsEmpty && (candidate.Classification != ConfigImportClassification.Safe || !row.CanSelect))
-            reason = candidate.Reasons.Select(risk => RiskSummary(risk, false)).FirstOrDefault(summary => summary != title);
-        if (reason is null && !row.LockedNames.IsEmpty)
-            reason = "Locked in this loadout";
-        if (reason is null && spec is not null && row.NewValue is { } value)
-        {
-            if (spec.Name.Equals("sensitivity", StringComparison.OrdinalIgnoreCase) && setupDistance is not null)
-                reason = setupDistance() is { } distance ? Distance(distance) : "Distance unavailable";
-            else if (spec.Name.Equals("sensitivity", StringComparison.OrdinalIgnoreCase) &&
-                ConfigValues.Number(value, spec.Type) is { } number && MouseDistance.Centimetres(model.MouseDpi, number) is { } cm)
-                reason = Distance(cm);
-            else
-                reason = "New value: " + ConfigValues.Display(spec, value);
-        }
-        return (title, string.Join(" · ", new[] { status, reason }.Where(value => !string.IsNullOrEmpty(value))));
-
-        static string RiskSummary(ConfigImportRisk risk, bool empty) =>
-            empty ? "Config command" : risk == ConfigImportRisk.FileWrite ? "Writes files on this PC" : risk.Summary();
-    }
-
     private static TextBlock Heading(string title) => new() { Text = title, Style = StyleFor("PageTitle"), TextWrapping = TextWrapping.Wrap };
 
     private Button Action(string title, Func<Task> call)

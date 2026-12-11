@@ -221,7 +221,11 @@ Windows appearance, notifications and default apps as they are.
   `launcher-jump-pointer-repeat` repeats it five times in both appearances.
   It holds each recent-server button down while a loopback server status is
   received. The pointer and launcher traces show the order of the status,
-  press, release, dismissal and selection.
+  press, release and dismissal. Clicking the locked server opens its password
+  question. Cancel ends the check before a game starts.
+- `launcher-setup-config` pictures Make it yours in dark and light with defaults,
+  a profile found in the selected folder, an accepted config name, and a file
+  with no settings to import. The picture pass uses disposable game folders.
 - `launcher-tab-names` saves the focused name, type and ID while tabbing from
   the sidebar Settings item and through each section of the Settings window.
   It repeats General as launcher navigation finishes, with three Tab cadences.

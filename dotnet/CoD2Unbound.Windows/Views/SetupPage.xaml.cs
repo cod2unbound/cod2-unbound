@@ -98,7 +98,7 @@ public sealed partial class SetupPage : Page
                 "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound uses the files where they are; nothing is copied."),
             SetupStep.Key => ("Enter your CD key",
                 "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."),
-            SetupStep.Personalize => ("Make it yours", "Two things most players set first. Skip this and you start with the game’s defaults."),
+            SetupStep.Personalize => ("Make it yours", "Your own config if you have one, your name, and how the game fills your screen. Skip this and you start with the game’s defaults."),
             SetupStep.CrashReports => (PrivacyPresentation.CrashTitle, PrivacyPresentation.CrashDetail),
             SetupStep.UsageData => (PrivacyPresentation.UsageTitle, PrivacyPresentation.UsageDetail),
             SetupStep.Ready => ("You’re ready to play", Setup.HasStoredKey ? "Everything the game needs is in place." :
@@ -305,12 +305,26 @@ public sealed partial class SetupPage : Page
     private async Task RenderPersonalizeAsync()
     {
         savedName = await session.ReadRawPlayerNameAsync();
+        if (!WindowsLauncherSession.SamePath(configGameFolder, Setup.DataPath))
+        {
+            ResetSetupConfig();
+            setupNameDraft = savedName == SetupPlayer.Unknown ? "" : savedName ?? "";
+            configGameFolder = Setup.DataPath;
+            suggestedProfile = null;
+            profileScan = null;
+        }
         var editor = new PlayerNameEditor(shell, setup: true)
         {
-            NameText = Setup.Personalization?.Name ?? (savedName == SetupPlayer.Unknown ? "" : savedName ?? "")
+            NameText = setupNameDraft ?? Setup.Personalization?.Name ?? (savedName == SetupPlayer.Unknown ? "" : savedName ?? "")
         };
         nameEditor = editor;
-        editor.Edited += UpdateContinue;
+        editor.Edited += () =>
+        {
+            setupNameDraft = editor.NameText;
+            UpdateNameOrigin();
+            UpdateContinue();
+        };
+        UpdateNameOrigin();
         editor.Submitted += async () =>
         {
             if (SetupNext.IsEnabled)
@@ -357,12 +371,13 @@ public sealed partial class SetupPage : Page
                 displayMode = ModeValues[crates.SelectedIndex];
         };
         ShareCells(crates, columns, CrateGap);
-        var both = Note("Both can be changed any time: the name on your player card, the display in Settings.");
+        var both = Note("Change these any time: your loadout in Configs, the name on your player card and the display in Settings.");
         both.Margin = new Thickness(6, 0, 0, 0);
-        StepContent.Children.Add(GlassPanel(16, 16, editor, new StackPanel { Spacing = 8, Children = { heading, crates } }, both));
-        focusTarget = null;
-        if (focusPending)
-            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => nameEditor?.FocusInput());
+        var config = new StackPanel { Spacing = 8 };
+        setupConfigPanel = config;
+        RenderSetupConfig();
+        StepContent.Children.Add(GlassPanel(16, 16, config, editor, new StackPanel { Spacing = 8, Children = { heading, crates } }, both));
+        await FindSuggestedProfileAsync(config);
     }
 
     private void RenderQuestion(bool crash)
@@ -387,7 +402,7 @@ public sealed partial class SetupPage : Page
     private async Task RenderReadyAsync()
     {
         var settings = session.Settings.Working;
-        string? name = Setup.Personalization?.Name ?? await session.ReadRawPlayerNameAsync();
+        string? name = Setup.Personalization?.Name ?? Setup.ReviewedConfig?.ImportedName ?? await session.ReadRawPlayerNameAsync();
         string player = string.IsNullOrWhiteSpace(name) ? SetupPlayer.Unknown : QuakeColors.Plain(name);
         bool crash = Setup.CrashChoice ?? settings.SendCrashReports;
         bool usage = Setup.UsageChoice ?? (settings.UsageConsent == UsageConsent.Yes);
@@ -443,7 +458,7 @@ public sealed partial class SetupPage : Page
         {
             SetupStep.Data => Setup.Data.State == SetupDataState.Found,
             SetupStep.Key => Setup.KeyReady(keyEditor?.Value ?? ""),
-            SetupStep.Personalize => nameEditor?.Valid == true,
+            SetupStep.Personalize => nameEditor?.Valid == true && (configDraft?.Accepted ?? !wantsConfig),
             _ => true
         };
         string? alternate = Setup.Step switch
@@ -500,7 +515,10 @@ public sealed partial class SetupPage : Page
                 else if (previous == SetupStep.Personalize && nameEditor is { Valid: true } editor)
                 {
                     string name = editor.NameText.Trim();
-                    Setup.ReviewPersonalization(new(name.Length == 0 || name == savedName ? null : name, displayMode));
+                    string? nameEdit = configDraft is { Accepted: true } draft
+                        ? (name == (draft.ImportedName ?? savedName ?? "").Trim() ? null : name)
+                        : (name.Length == 0 || name == savedName ? null : name);
+                    Setup.ReviewPersonalization(new(nameEdit, displayMode), configDraft);
                 }
                 else if (await Setup.ContinueAsync(keyEditor?.Value ?? ""))
                 {
@@ -510,7 +528,7 @@ public sealed partial class SetupPage : Page
                         keyEditor.Value = "";
                 }
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            catch (Exception error) when (ImportReviewDialog.ImportProblem(error))
             {
                 session.ShowError(UsageProblem.SaveSetup);
                 await RefreshAsync();
@@ -532,7 +550,11 @@ public sealed partial class SetupPage : Page
             if (Setup.SkipKey())
                 session.Record(UsageEvent.Setup(SetupStep.Key, skipped: true));
             else if (Setup.Step == SetupStep.Personalize)
+            {
+                ResetSetupConfig();
+                setupNameDraft = null;
                 Setup.ReviewPersonalization(null);
+            }
             if (keyEditor is not null)
                 keyEditor.Value = "";
             await RefreshAsync();

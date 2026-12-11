@@ -137,13 +137,8 @@ internal static class Program
             return [];
         try
         {
-            if (count < 2)
-                return [];
-            // Setup's command contains exactly one quoted %1.
-            if (count != 2)
-                return [""];
-            string argument = Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, IntPtr.Size)) ?? "";
-            return argument == "----AppNotificationActivated:" ? [] : [argument];
+            return WindowsCommandLineActivation.ReadArguments(count,
+                index => Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, index * IntPtr.Size)) ?? "");
         }
         finally { _ = LocalFree(argv); }
     }

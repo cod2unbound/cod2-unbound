@@ -58,6 +58,17 @@ public static class WindowsProfiles
         return scanner.Result();
     }
 
+    public static WindowsProfileCandidate? FindSetupProfile(IWindowsProfileFiles files, string gameFolder,
+        CancellationToken cancellationToken = default)
+    {
+        string root = Normalize(gameFolder);
+        if (!ValidRoot(root))
+            return null;
+        var scanner = new Scanner(files, 256, cancellationToken);
+        scanner.Players(root, root + "/main/players");
+        return scanner.Result().Profiles.FirstOrDefault(profile => !profile.IsBackup);
+    }
+
     private static string Normalize(string root) => root.Replace('\\', '/').TrimEnd('/');
     private static bool IsProgramFilesInstall(string path) =>
         (path.StartsWith("Program Files/", StringComparison.OrdinalIgnoreCase) ||

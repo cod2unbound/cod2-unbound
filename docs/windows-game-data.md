@@ -20,6 +20,14 @@ The default is `CoD2 Unbound` under the `FOLDERID_LocalAppData` known folder. Th
 
 Profiles live under `main/players`, with the selected name in `main/players/active.txt`. Dedicated configs, mods, downloads, demos, screenshots and logs go in the corresponding user directories. CoD2x's version and identity history use the per-user app registry key `HKCU\Software\CoD2 Unbound\CoD2x`. The installer or launcher owns any optional `cod2x://` association.
 
+In setup, **Make it yours** offers the game’s defaults or **My own config**.
+Choose a `.cfg` file or a player profile folder, or use the profile offered from
+the game folder you selected. The launcher reads the config after you choose it.
+Review the changes, confirm any name from the config you want to bring over, and
+edit the name if you like. Finishing setup saves the reviewed changes to **Main**
+in your writable game home. **Skip for Now** uses your existing setup choices
+without importing a config.
+
 ## Launcher core contract
 
 - `IGameDiscovery` should return validated roots and the installed executables by edition and role. Offer every valid candidate, including when Steam and retail coexist. Use the order above for the default. Validate a manual selection with the same archive names. If a user selects `main`, the adapter may normalize it to its parent before validation.

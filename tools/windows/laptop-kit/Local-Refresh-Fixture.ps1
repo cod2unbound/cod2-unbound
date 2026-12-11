@@ -76,6 +76,7 @@ public static class RefreshMaster {
                         string header = status ? "statusResponse" : "infoResponse";
                         string fields = String.Format(@"\challenge\{0}\hostname\^2Fixture {1:D3}\mapname\mp_toujane\gametype\dm\shortversion\{2}\sv_maxclients\16\clients\1",
                             challenge, index, index % 2 == 0 ? "1.3" : "1.4.6.8");
+                        if (jumpRace && index == 0) fields += @"\pswrd\1";
                         string roster = status ? "12 30 \"Fixture Player\"\n" : "";
                         var reply = marker.Concat(Encoding.ASCII.GetBytes(header + "\n" + fields + "\n" + roster)).ToArray();
                         if (send) {

@@ -661,11 +661,10 @@ function Invoke-KitContrastSamples {
 function Invoke-KitSteamRoomPicture {
     Initialize-KitLauncherDesktop
     $LauncherHome = New-Folder (Join-Path $Private 'steam-room-profile')
-    New-Folder (Join-Path $LauncherHome 'launcher') | Out-Null
-    New-Folder (Join-Path $Private 'steam-room-folders') | Out-Null
+    $setupRoot = Initialize-KitLauncherPictureData $LauncherHome
     $settings = Get-KitLauncherSettings
     $settings.COD2_UNBOUND_TEST_SETUP_STATE = 'data-steam-room'
-    $settings.COD2_UNBOUND_TEST_SETUP_ROOT = Join-Path $Private 'steam-room-folders'
+    $settings.COD2_UNBOUND_TEST_SETUP_ROOT = $setupRoot
     $run = Start-KitProcess (Get-KitStartTarget) '' $LauncherHome $settings
     try {
         $window = Get-KitLauncherWindow $run.Process

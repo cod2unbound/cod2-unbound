@@ -79,7 +79,6 @@
                     <StackPanel Grid.Row="2" x:Name="HeroMeta" Orientation="Horizontal" Spacing="14" />
                     <TextBlock Grid.Row="2" x:Name="HeroDetail" MaxWidth="520" HorizontalAlignment="Left"
                                Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource HeroInkBrush}"
-                               Text="You’re set up. Pick a server to join your first match, or open the game’s own menu."
                                Visibility="Collapsed" />
                     <Grid Grid.Row="3" x:Name="ActionRow" Padding="0,12,0,0" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
@@ -88,7 +87,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" Spacing="14">
                             <Button x:Name="LaunchButton" Style="{StaticResource AccentButtonStyle}" Click="OnLaunch"
-                                    AccessKey="L" AutomationProperties.AcceleratorKey="Ctrl+Enter" Visibility="Collapsed">
+                                    AccessKey="L" AutomationProperties.Name="Launch" AutomationProperties.AcceleratorKey="Ctrl+Enter" Visibility="Collapsed">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <FontIcon FontFamily="{StaticResource FluentFilled}" Glyph="{StaticResource FluentPlay}"
                                               FontSize="15" VerticalAlignment="Center" />
@@ -101,15 +100,6 @@
                                     <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentLive}"
                                               FontSize="16" VerticalAlignment="Center" />
                                     <TextBlock Text="Find a Server" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="OpenGameMenuButton" Click="OnOpenGameMenu"
-                                    AccessKey="G" AutomationProperties.Name="Open Game Menu"
-                                    AutomationProperties.AcceleratorKey="Ctrl+Shift+Enter" Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon FontFamily="{StaticResource FluentFilled}" Glyph="{StaticResource FluentPlay}"
-                                              FontSize="15" VerticalAlignment="Center" />
-                                    <TextBlock Text="Open Game Menu" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="ReturnGameButton" Style="{StaticResource AccentButtonStyle}" Click="OnReturnGame"

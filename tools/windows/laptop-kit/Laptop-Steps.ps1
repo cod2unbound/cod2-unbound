@@ -245,14 +245,20 @@ $Steps = @(
         $exe = Get-KitStartTarget
         Save-KitGraphicsPreferences $InstallRoot $Results
         $settings = New-Folder (Join-Path $LauncherHome 'launcher')
-        [IO.File]::WriteAllText((Join-Path $settings 'data-path.txt'), $GamePath)
+        $fixture = Initialize-KitLauncherPictureData $LauncherHome 'yours-found'
+        $dataPathFile = Join-Path $settings 'data-path.txt'
         [IO.File]::WriteAllText((Join-Path $KitProfile 'empty-releases.json'), '[]')
         foreach ($number in 1..2) {
             $settings = Get-KitLauncherSettings
             Stop-KitIfMissing $KeyMarker 'The sample key check was skipped.'
             if ($number -eq 1) { Invoke-TestKey 'clear' }
-            $run = Start-KitProcess $exe '' $LauncherHome $settings
+            $run = $null
+            if ($number -eq 2) {
+                Stop-KitIfMissing (Join-Path $LauncherHome 'launcher\.launcher-setup-complete') 'Finish fixture Setup before starting with licensed game data.'
+                [IO.File]::WriteAllText($dataPathFile, $GamePath)
+            }
             try {
+                $run = Start-KitProcess $exe '' $LauncherHome $settings
                 $trace = Join-Path $LauncherHome 'startup-timing.log'
                 $id = $run.Process.Id
                 Wait-KitCondition {
@@ -265,10 +271,16 @@ $Steps = @(
                     Invoke-TestKey 'verify'
                 }
             } finally {
-                if (-not $run.Process.HasExited) { [void]$run.Process.CloseMainWindow() }
-                $done = Complete-KitProcess $run (New-Folder (Join-Path $Results "start-$number")) 12
-                Save-Text $trace (Join-Path $Results 'startup-timing.log')
-                if ($done.TimedOut -or $done.ExitCode -ne 0) { throw 'The launcher did not close cleanly.' }
+                try {
+                    if ($run) {
+                        if (-not $run.Process.HasExited) { [void]$run.Process.CloseMainWindow() }
+                        $done = Complete-KitProcess $run (New-Folder (Join-Path $Results "start-$number")) 12
+                        Save-Text $trace (Join-Path $Results 'startup-timing.log')
+                        if ($done.TimedOut -or $done.ExitCode -ne 0) { throw 'The launcher did not close cleanly.' }
+                    }
+                } finally {
+                    if ($number -eq 2) { [IO.File]::WriteAllText($dataPathFile, (Get-KitSetupGamePath $fixture)) }
+                }
             }
         }
     }
@@ -296,6 +308,9 @@ $Steps = @(
         Invoke-KitSheetMenuKeys -Width 1100 -Height 700 -Surfaces 'acknowledgements'
     }
     Add-KitStep 'launcher-steam-room' 'Picture the rounded free-space warning in Setup' { Invoke-KitSteamRoomPicture }
+    Add-KitStep 'launcher-setup-config' 'Picture the config choices, found profile, reviewed name and unreadable config in Setup' {
+        Invoke-KitSetupConfigPictures
+    }
     Add-KitStep 'launcher-settings-tooltip' 'Find the Settings shortcut tooltip at both launcher sizes' { Invoke-KitSettingsTooltip }
     Add-KitStep 'launcher-bind-inputs' 'Capture keyboard and mouse binds, resolve a conflict and reopen the saved DPI' { Invoke-KitBindInputs }
     Add-KitStep 'launcher-bind-chain' 'Create, reopen and edit a multi-step bind' { Invoke-KitBindChain }

@@ -13,6 +13,8 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using static CoD2Unbound.Windows.Views.PagePresentation;
 
+using static CoD2Unbound.Windows.Views.ImportReviewDialog;
+
 namespace CoD2Unbound.Windows.Views;
 
 public sealed partial class ConfigsPage

@@ -32,7 +32,7 @@ public sealed partial class ServersPage
         {
             _ when refreshing is not null => ("Finding servers", "Servers appear here as they answer.", ""),
             ServerScope.Recent when session.Library.Recent.IsEmpty =>
-                ("Nothing played yet", "Servers you launch on appear here, ready to rejoin.", "Show All Servers"),
+                ("Nothing played yet", "Servers you join appear here, ready to rejoin.", "Show All Servers"),
             ServerScope.Favorites when session.Library.Favorites.IsEmpty =>
                 ("No favorites yet", "Star a server to keep it here and in the sidebar.", "Show All Servers"),
             _ when model.ScopedCount() == 0 => ("No contact yet",
@@ -141,7 +141,6 @@ public sealed partial class ServersPage
 
     private async Task SetLiveFiltersAsync(ServerFilters filters, bool reloadFlyout = false)
     {
-        revealedJumpAddress = null;
         var save = model.SetFiltersAsync(filters);
         if (reloadFlyout)
             OnFiltersOpening(FilterButton.Flyout, EventArgs.Empty);
@@ -153,8 +152,8 @@ public sealed partial class ServersPage
     private MenuFlyout BuildRowMenu(ServerRow row)
     {
         var flyout = new MenuFlyout();
-        var loadouts = new MenuFlyoutSubItem { Text = "Launch with Loadout" };
-        var launch = MenuCommand("Launch", () => LaunchRowAsync(row), "Enter");
+        var loadouts = new MenuFlyoutSubItem { Text = "Join with Loadout" };
+        var launch = MenuCommand("Join", () => LaunchRowAsync(row), "Enter");
         var favorite = MenuCommand(row.Favorite ? "Remove from Favorites" : "Add to Favorites",
             () => ToggleFavoriteAsync(row), "Ctrl+D");
         var copy = MenuCommand("Copy Address", () => CopyRowAddressAsync(row), "Ctrl+Shift+C");

@@ -7,6 +7,8 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using static CoD2Unbound.Windows.Views.PagePresentation;
 
+using static CoD2Unbound.Windows.Views.ImportReviewDialog;
+
 namespace CoD2Unbound.Windows.Views;
 
 public sealed partial class ConfigsPage

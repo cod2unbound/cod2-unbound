@@ -264,7 +264,7 @@ function Join-KitPublicRow([IntPtr]$App, $Row, [string]$Edition, [string]$Eviden
     Protect-KitText "$address $($Row.Title)" | Add-Content -LiteralPath (Join-Path $Evidence 'servers-joined.txt') -Encoding UTF8
     Invoke-KitControl $App 'JoinButton'
     $version = if ($Edition -eq 'original') { 'Original 1.3' } else { 'CoD2x 1.4.6.8' }
-    if (Find-KitControl $App "Launch with $version" -Name) { Invoke-KitControl $App "Launch with $version" -Name }
+    if (Find-KitControl $App "Join with $version" -Name) { Invoke-KitControl $App "Join with $version" -Name }
     $address
 }
 
@@ -309,8 +309,8 @@ function Invoke-KitPublicEdition([IntPtr]$App, $Launcher, [string]$Edition, [str
         # A server can require a different game version, which is an explicit
         # launcher choice. A password or download dialog never gets accepted here.
         $candidate = Wait-KitCondition {
-            if (Find-KitControl $App "Launch with $activeEdition" -Name) {
-                Invoke-KitControl $App "Launch with $activeEdition" -Name
+            if (Find-KitControl $App "Join with $activeEdition" -Name) {
+                Invoke-KitControl $App "Join with $activeEdition" -Name
             }
             $image = Get-Binary $Edition -Root $InstallRoot
             Get-Process -Name 'cod2_win32' -ErrorAction SilentlyContinue | Where-Object {

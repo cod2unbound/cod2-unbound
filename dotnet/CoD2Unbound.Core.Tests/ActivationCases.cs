@@ -1,4 +1,5 @@
 using CoD2Unbound.Core;
+using CoD2Unbound.Windows.Platform;
 
 namespace CoD2Unbound.Core.Tests;
 
@@ -7,6 +8,18 @@ internal static partial class Program
     private static void ActivationCases()
     {
         SetupLinkCases();
+        Check("Windows command-line activation rejects extra arguments", () =>
+        {
+            string[] arguments = ["CoD2Unbound.Windows.exe", "cod2://localhost", "--", "extra"];
+            string[] Read(int count) => WindowsCommandLineActivation.ReadArguments(count, index => arguments[index]);
+
+            Sequence(Array.Empty<string>(), Read(1));
+            Sequence(new[] { "cod2://localhost" }, Read(2));
+            Sequence(new[] { "" }, Read(arguments.Length));
+
+            arguments[1] = "----AppNotificationActivated:";
+            Sequence(Array.Empty<string>(), Read(2));
+        });
         foreach (var (input, edition, address, password) in new[]
         {
             ("cod2://LOCALhost", GameEdition.Original, "localhost:28960", null),

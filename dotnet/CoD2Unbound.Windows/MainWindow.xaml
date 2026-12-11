@@ -130,7 +130,7 @@
                     </ListView>
                     <TextBlock x:Name="JumpEmpty" Grid.Row="2" Margin="16" TextWrapping="Wrap" Visibility="Collapsed" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource secondary}" />
                     <Grid Grid.Row="3" Padding="16,8" BorderBrush="{ThemeResource separator}" BorderThickness="0,1,0,0"
-                          AutomationProperties.Name="Up and Down to move, Enter to open, Ctrl+Enter to launch on a server">
+                          AutomationProperties.Name="Up and Down to move, Enter to open or join the selected server">
                         <StackPanel x:Name="JumpFooter" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" />
                     </Grid>
                 </Grid>

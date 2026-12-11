@@ -18,6 +18,7 @@ from release_components import report_components
 
 ROOT = Path("/src")
 OUT = Path("/out")
+DEPS = Path("/deps")
 WINDOWS = ROOT / "tools/windows"
 EDITION_NAMES = ("original", "cod2x")
 EXE_NAMES = ("cod2_win32.exe", "cod2_win32_ded.exe")
@@ -207,6 +208,11 @@ def build_engine(edition, is_client, tree, work, version, company, jobs):
 
 def stage(tree, work, version, company, jobs, launcher=None):
     work.mkdir(parents=True)
+    # Prebuilt MinGW curl and SDL2 mounted at /deps (COD2_WINDOWS_ENGINE_DEPS)
+    # replace the downloads in fetch-curl.sh and fetch-sdl2.sh.
+    for name in ("curl", "sdl2"):
+        if (DEPS / name).is_dir():
+            shutil.copytree(DEPS / name, work / name, symlinks=True)
     expected = stage_launcher(launcher, tree, work) if launcher is not None else set()
     expected.update(f"{edition}/{exe}" for edition in EDITION_NAMES for exe in EXE_NAMES)
     expected.update(("RELEASE_VERSION", "SHA256SUMS", "server.cfg", "README-server.txt", "THIRD-PARTY.txt"))
@@ -260,6 +266,8 @@ def server_zip(tree, archive):
 
 
 def main(mode):
+    if mode not in ("layout", "test", "production"):
+        raise ValueError("Use layout, test (lab signer) or production")
     version = (ROOT / "RELEASE_VERSION").read_text().strip()
     if (not re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", version)
             or any(int(part) > 65535 for part in version.split("."))):
@@ -280,7 +288,7 @@ def main(mode):
         raise ValueError("A verified x64 launcher publish ZIP is required for Setup")
     fixture = mode == "test" and has_fixture_identity(launcher)
     if launcher.is_file():
-        check_release_content(launcher, fixture=fixture, require_publisher=mode == "azure")
+        check_release_content(launcher, fixture=fixture, require_publisher=mode == "production")
     expected = stage(tree, work, version, company, jobs, launcher if launcher.is_file() else None)
     if mode != "layout":
         from package_installer import release

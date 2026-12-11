@@ -46,7 +46,7 @@ internal static class PrivacyPresentation
 
     private static readonly (string, string)[] UsageRows =
     [
-        ("What is sent", "That you opened the launcher, which screens you open and what you use there, such as setup steps, the games you start (game version and graphics settings) and how long they ran, starting the game to join a server, the player setups you view or import, and the settings you change. For some settings, it also sends the choice you pick from a set list. With the time to the minute, the app’s version, your Windows version, your PC’s model and hardware (processor, memory and graphics card), your display, your system language and the country you connect from."),
+        ("What is sent", "That you opened the launcher, which screens you open and what you use there, such as setup steps, the games you start (game version and graphics settings) and how long they ran, asking the game to join a server, the player setups you view or import, and the settings you change. For some settings, it also sends the choice you pick from a set list. With the time to the minute, the app’s version, your Windows version, your PC’s model and hardware (processor, memory and graphics card), your display, your system language and the country you connect from."),
         ("What never is", Never + " Your network address is used once to work out your country, then discarded; nothing finer than the country is kept."),
         ("Where it goes", "To PostHog, a service hosted in the EU, where only this project can see it. A random install number made on this PC links your sessions; turning this off forgets it.")
     ];
@@ -56,7 +56,7 @@ internal static class PrivacyPresentation
         ("Screens", "That the launcher was opened, at most once a day, and which screens you open, such as Servers or Settings › Display."),
         ("Setup", "Each step you reach or skip after you say yes, and whether you picked your game folder yourself."),
         ("Games", "Each game you start, with its game version (CoD2x or Original 1.3), graphics (Direct3D 9 or DirectX 7) and display mode; when it ends, whether it closed normally or unexpectedly, and how many whole minutes it ran."),
-        ("Servers", "Refreshing the list, and which list was open: All, Favorites or Recent. Starting the game to join a server, counted before the server accepts you: how you chose it (from the list, a favorite, a link or a typed address) and its game version, never which server."),
+        ("Servers", "Refreshing the list, and which list was open: All, Favorites or Recent. Asking the game to join a server: how (from a list or recent history, a favorite, a link or a typed address) and its game version when known, never which server."),
         ("Player setups", "The catalogue ID of each player setup you view, try or import: the short public name in its link, such as “harrow” in cod2unbound.com/setups/harrow. That you made a loadout, checked a config, or shared or withdrew a setup, nothing more."),
         ("Hosting", "Starting a server: for your network or the internet, and its game version."),
         ("Updates", "Each update offered, and each step as it downloads, is checked, becomes ready and installs, with the version you had and the new one."),

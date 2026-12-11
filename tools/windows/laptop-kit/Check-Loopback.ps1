@@ -81,7 +81,7 @@ function Invoke-KitOpenDemo([string]$Edition) {
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Initialize-KitDesktop
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-    Set-KitLauncherProfile $Edition 'dx9'
+    Set-KitLauncherProfile $Edition 'dx9' -GameArchives
     $console = Join-Path $LauncherHome 'main\console_mp.log'
     if (Test-Path -LiteralPath $console) { Remove-Item -LiteralPath $console }
     $trace = New-KitFrameTrace $Results
@@ -131,7 +131,7 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
     Initialize-KitDesktop
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-    Set-KitLauncherProfile $Edition 'dx9'
+    Set-KitLauncherProfile $Edition 'dx9' -GameArchives
     $console = Join-Path $LauncherHome 'main\console_mp.log'
     if (Test-Path -LiteralPath $console) { Remove-Item -LiteralPath $console }
     $demoName = "kit-match-$Edition"
@@ -515,7 +515,7 @@ function Invoke-KitSecondServer([IntPtr]$App, $Game, [int]$FirstPort, [int]$Seco
 
     Focus-KitWindow $App
     Invoke-KitControl $App 'JoinButton'
-    Wait-KitCondition { Find-KitControl $App 'Saved on this PC. Untick to forget it when you launch.' -Name } 15 'the remembered password' | Out-Null
+    Wait-KitCondition { Find-KitControl $App 'Saved on this PC. Untick to forget it when you join.' -Name } 15 'the remembered password' | Out-Null
     Save-KitWindow $App (Join-Path $Results 'server-password-saved.png')
     Invoke-KitControl $App 'Cancel' -Name
     Wait-KitCondition { -not (Find-KitControl $App 'Password for Kit-Password' -Name) } 15 'the password dialog to close' | Out-Null

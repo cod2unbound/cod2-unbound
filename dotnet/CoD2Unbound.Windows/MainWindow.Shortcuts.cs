@@ -30,7 +30,7 @@ public sealed partial class MainWindow
         // A dismissed sheet restores focus to its opener. WinUI checks accelerators
         // on the focused button before the button can consume Enter as a click.
         button.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-        foreach (var shortcut in LauncherShortcuts.All.Where(item => item.Command is ShellCommand.Launch or ShellCommand.OpenGameMenu))
+        foreach (var shortcut in LauncherShortcuts.All.Where(item => item.Command is ShellCommand.Launch or ShellCommand.RejoinLastServer))
             AddShellAccelerators(button, shortcut, scopeToOwner: true);
     }
 
@@ -116,14 +116,13 @@ public sealed partial class MainWindow
     }
 
     private static bool HasShellAccelerator(ShellCommand command) => command is
-        ShellCommand.Launch or ShellCommand.OpenGameMenu or ShellCommand.Home or ShellCommand.Servers or
+        ShellCommand.Launch or ShellCommand.RejoinLastServer or ShellCommand.Home or ShellCommand.Servers or
         ShellCommand.Library or ShellCommand.Configs or ShellCommand.Settings or ShellCommand.Jump or ShellCommand.Find or
         ShellCommand.RefreshServers or ShellCommand.Connect or ShellCommand.Favorite or ShellCommand.CopyAddress or
         ShellCommand.FilterServers or ShellCommand.Import or ShellCommand.Paste or ShellCommand.NewLoadout or
         ShellCommand.FullScreen or ShellCommand.Help or ShellCommand.ShortcutHelp or ShellCommand.ToggleSidebar;
 
-    private GameServer? LastJumpServer => session.Library.Recent.FirstOrDefault() is { } address
-        ? session.ServerForAddress(address) : null;
+    private string? LastServerAddress => session.Library.Recent.FirstOrDefault();
 
     private static LauncherPlace? ShortcutPage(ShellCommand command) => command switch
     {
@@ -148,7 +147,9 @@ public sealed partial class MainWindow
         var servers = ContentFrame.Content as ServersPage;
         return command switch
         {
-            ShellCommand.Launch or ShellCommand.OpenGameMenu => !session.Game.State.Running && session.Setup.DataPath.Length != 0,
+            ShellCommand.Launch => !session.Game.State.Running && session.Setup.DataPath.Length != 0,
+            ShellCommand.RejoinLastServer => !session.Game.State.Running && LastServerAddress is not null && session.Setup.DataPath.Length != 0,
+            ShellCommand.JoinSelectedServer => servers is { CanRunRowShortcut: true },
             ShellCommand.ReturnToGame => session.Game.State.Running,
             ShellCommand.ToggleSidebar => Nav.IsPaneVisible && Nav.IsPaneToggleButtonVisible,
             ShellCommand.CloseGame => session.Game.State is { Running: true, Quitting: false },
@@ -186,8 +187,9 @@ public sealed partial class MainWindow
     {
         yield return Action(ShellCommand.Connect, "Connect to Address…");
         yield return Action(ShellCommand.RefreshServers, "Refresh Server List");
-        yield return Action(ShellCommand.Launch, LastJumpServer is { } server ? $"Launch on {QuakeColors.Plain(server.Name)}" : "Launch");
-        yield return Action(ShellCommand.OpenGameMenu, "Open Game Menu");
+        yield return Action(ShellCommand.Launch, "Launch");
+        yield return Action(ShellCommand.RejoinLastServer, "Rejoin Last Server");
+        yield return Action(ShellCommand.JoinSelectedServer, "Join Selected Server");
         foreach (var action in JumpIndex.GameActions(CanRunShellCommand(ShellCommand.ReturnToGame),
                      closingGame: !CanRunShellCommand(ShellCommand.CloseGame)))
             yield return action with { Title = action.Id == nameof(ShellCommand.ReturnToGame) ? "Return to Game" : "Close Game" };
@@ -281,13 +283,19 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (command == ShellCommand.JoinSelectedServer && ContentFrame.Content is ServersPage selectedServer)
+        {
+            await selectedServer.JoinSelectedFromShellAsync();
+            return;
+        }
+
         await RunAsync(async () =>
         {
             switch (command)
             {
-                case ShellCommand.Launch:
-                case ShellCommand.OpenGameMenu:
-                    await LaunchFromShellAsync(useServer: command == ShellCommand.Launch);
+                case ShellCommand.Launch: await LaunchFromShellAsync(); break;
+                case ShellCommand.RejoinLastServer when LastServerAddress is { } last:
+                    await JoinFromShellAsync(last);
                     break;
                 case ShellCommand.CloseGame: await CloseActiveGameAsync(); break;
                 case ShellCommand.Connect: await ConnectFromShellAsync(); break;
@@ -349,18 +357,23 @@ public sealed partial class MainWindow
         await ((ServersPage)ContentFrame.Content).ConnectFromShellAsync();
     }
 
-    private async Task LaunchFromShellAsync(bool useServer, string? recentAddress = null)
+    internal Task LaunchFromHomeAsync() => RunShellCommandAsync(ShellCommand.Launch);
+
+    private async Task LaunchFromShellAsync()
     {
-        if ((recentAddress ?? (useServer ? LastJumpServer?.Address : null)) is { } address)
-        {
-            string? problem = await JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
-            if (problem is not null && !session.Game.State.Running)
-                throw new IOException(problem);
-        }
-        else if (session.Game.State.Running)
+        if (session.Game.State.Running)
             ShowShellNotice("Call of Duty 2 is already running.", InfoBarSeverity.Informational);
         else
             await RunGameStartAsync(session.Settings.Working.Engine, () => session.LaunchAsync());
+        if (ContentFrame.Content is HomePage home)
+            await home.RefreshPlayHistoryAsync();
+    }
+
+    private async Task JoinFromShellAsync(string address)
+    {
+        string? problem = await JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
+        if (problem is not null && !session.Game.State.Running)
+            throw new IOException(problem);
         if (ContentFrame.Content is HomePage home)
             await home.RefreshPlayHistoryAsync();
     }
