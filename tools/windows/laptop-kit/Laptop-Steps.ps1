@@ -308,14 +308,17 @@ $Steps = @(
         Invoke-KitSheetMenuKeys -Width 1100 -Height 700 -Surfaces 'acknowledgements'
     }
     Add-KitStep 'launcher-steam-room' 'Picture the rounded free-space warning in Setup' { Invoke-KitSteamRoomPicture }
-    Add-KitStep 'launcher-setup-config' 'Review the found profile and picture the config choices in Setup' {
+    Add-KitStep 'launcher-setup-config' 'Review the found profile, picture the compact footer and finish Setup' {
         Invoke-KitSetupConfigPictures
     }
     foreach ($focus in 'row','tab','search') {
         Add-KitStep "launcher-servers-launch-$focus" "Launch the game menu with Ctrl+Enter from the Servers $focus" {
             param($step)
-            Invoke-KitServersLaunchShortcut $step.Variant
+            Invoke-KitLaunchShortcut $step.Variant
         } -Variant $focus
+    }
+    Add-KitStep 'launcher-settings-launch-after-close' 'Launch the game menu with Ctrl+Enter from the sidebar after closing Settings' {
+        Invoke-KitLaunchShortcut 'settings'
     }
     Add-KitStep 'launcher-settings-tooltip' 'Find the Settings shortcut tooltip at both launcher sizes' { Invoke-KitSettingsTooltip }
     Add-KitStep 'launcher-bind-inputs' 'Capture keyboard and mouse binds, resolve a conflict and reopen the saved DPI' { Invoke-KitBindInputs }
@@ -383,6 +386,14 @@ $Steps = @(
                 param($step)
                 Invoke-KitDemoFrames $step.Edition $step.Renderer
             } -Edition $edition -Renderer $renderer
+            Add-KitStep "display-$edition-$renderer-scene" "$name coloured mark and explosion blur in $(Get-GraphicsMode $renderer)" {
+                param($step)
+                Invoke-KitD3D9Display $step.Edition $step.Renderer 'Scene'
+            } 'Read the Scene recipe in windows-kit-display.md. Type YES if someone can play the capture on Windows, or press Enter to skip' -Consent -Edition $edition -Renderer $renderer
+            Add-KitStep "display-$edition-$renderer-jpeg" "$name red and blue JPEG texture in $(Get-GraphicsMode $renderer)" {
+                param($step)
+                Invoke-KitD3D9Display $step.Edition $step.Renderer 'Jpeg'
+            } -Edition $edition -Renderer $renderer
         }
         foreach ($variant in 'desktop','lower') {
             Add-KitStep "full-$edition-$variant" "$name full-screen at $variant mode and Alt+Tab" {
@@ -403,6 +414,12 @@ $Steps = @(
                 Invoke-AutomaticClient $step.Edition $GamePath 'dx9' $mode
                 if ([KitDesktop]::CurrentMode() -ne $desktop) { throw 'Windows did not return to the desktop resolution.' }
             } -Edition $edition -Variant $variant
+        }
+        foreach ($renderer in 'dx9','dx7') {
+            Add-KitStep "display-$edition-$renderer-gamma" "$name display brightness with and without hardware gamma in $(Get-GraphicsMode $renderer)" {
+                param($step)
+                Invoke-KitD3D9Display $step.Edition $step.Renderer 'Gamma'
+            } 'Read the gamma recipe in windows-kit-display.md. Type YES if someone can measure or photograph the physical screen, or press Enter to skip' -Consent -Edition $edition -Renderer $renderer
         }
         Add-KitStep "borderless-$edition" "$name Direct3D 9 borderless at desktop size" {
             param($step)
@@ -457,6 +474,9 @@ $Steps = @(
                 } -Edition $edition -Renderer $renderer
             }
         }
+    }
+    Add-KitStep 'match-cod2x-join-anyway' 'Join a loopback competitive CoD2x server despite a loadout mismatch' {
+        Invoke-KitLoopback 'cod2x' 'join-anyway'
     }
     foreach ($edition in 'original','cod2x') {
         Add-KitStep "download-$edition" "$(Get-EditionName $edition) downloads a missing server archive and joins" {

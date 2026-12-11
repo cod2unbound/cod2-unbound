@@ -226,11 +226,18 @@ Windows appearance, notifications and default apps as they are.
 - `launcher-setup-config` pictures Make it yours in dark and light with defaults,
   a profile found in the selected folder, an accepted config name, and a file
   with no settings to import. It opens Use This Profile, pictures the review
-  and accepts it to check the Ready badge. It uses disposable game folders.
+  and accepts it to check the Ready badge. At 1100 × 700 it saves the top and
+  bottom of Make it yours and checks that Windowed sits above the footer.
+  It continues to Home and checks the completion marker in its disposable profile.
 - `launcher-servers-launch-row`, `launcher-servers-launch-tab` and
   `launcher-servers-launch-search` select the kit server in the list. Each
   verifies focus before pressing Ctrl+Enter, checks that the game's launch
   arguments omit `+connect` and saves a picture of the menu.
+- `launcher-settings-launch-after-close` checks the same shortcut while focus
+  is on the sidebar's Settings item after closing the separate Settings window.
+- `match-cod2x-join-anyway` saves the competitive server reply and the readiness
+  panel for a private loadout that needs one change, then checks that the player
+  joins the loopback server without choosing the temporary fix.
 - `launcher-tab-names` saves the focused name, type and ID while tabbing from
   the sidebar Settings item and through each section of the Settings window.
   It repeats General as launcher navigation finishes, with three Tab cadences.

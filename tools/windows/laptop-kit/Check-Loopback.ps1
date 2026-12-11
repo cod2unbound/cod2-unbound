@@ -132,6 +132,12 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
     Initialize-KitDesktop
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
     Set-KitLauncherProfile $Edition 'dx9' -GameArchives
+    if ($Route -eq 'join-anyway') {
+        $config = Join-Path $LauncherHome 'main\players\kit\config_mp.cfg'
+        @('seta com_maxfps "333"', 'seta cl_mouseAccel "0"', 'seta m_filter "0"',
+            'seta r_picmip "1"', 'seta r_picmip_manual "1"') |
+            Add-Content -LiteralPath $config -Encoding ASCII
+    }
     $console = Join-Path $LauncherHome 'main\console_mp.log'
     if (Test-Path -LiteralPath $console) { Remove-Item -LiteralPath $console }
     $demoName = "kit-match-$Edition"
@@ -160,12 +166,23 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
             $roundMinutes = if ($env:COD2_KIT_COOL_DOWN -eq '1') { 3 } else { 2 }
             $argsText = (Get-EngineArgs $serverHome $GamePath -Port $port) +
                 " +set dedicated 1 +set g_gametype dm +set scr_dm_timelimit $roundMinutes +set g_logSync 1 +set rcon_password $password" +
-                ' +set sv_hostname Kit-Loopback +set sv_mapRotation "gametype dm map mp_toujane gametype dm map mp_harbor" +map_rotate'
+                ' +set sv_hostname Kit-Loopback'
+            if ($Route -eq 'join-anyway') { $argsText += ' +sets g_competitive 1 +set sv_maxRate 0' }
+            $argsText += ' +set sv_mapRotation "gametype dm map mp_toujane gametype dm map mp_harbor" +map_rotate'
             $server = Start-KitProcess (Get-Binary $Edition -Server -Root $InstallRoot) $argsText $serverHome -NoWindow
             Wait-KitCondition {
                 if ($server.Process.HasExited) { throw 'The server exited before it answered.' }
                 (Request-KitServer $port 'getstatus Kit') -match '\\sv_hostname\\Kit-Loopback'
             } 45 'the kit loopback server' | Out-Null
+            if ($Route -eq 'join-anyway') {
+                $status = Request-KitServer $port 'getstatus Kit'
+                Protect-KitText $status | Set-Content -LiteralPath (Join-Path $Results 'competitive-status.txt')
+                if ($status -notmatch '\\protocol\\120(?:\\|\r?\n)' -or
+                    $status -notmatch '\\shortversion\\1\.4\.6\.8(?:\\|\r?\n)' -or
+                    $status -notmatch '\\g_competitive\\1(?:\\|\r?\n)') {
+                    throw 'The local server did not advertise competitive CoD2x.'
+                }
+            }
         }
         if ($Route -eq 'handoff') {
             Wait-KitCooling
@@ -179,7 +196,7 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
                 (Request-KitServer $secondPort 'getstatus Kit') -match 'Kit-Password'
             } 45 'the password-protected loopback server' | Out-Null
         }
-        if ($Route -in 'list','handoff') {
+        if ($Route -in 'list','handoff','join-anyway') {
             $entryMaster = New-RunContext 'local-master'
             $ready = Join-Path $entryMaster.Folder 'port.txt'
             $masterPath = Join-Path $Kit 'Local-Master.ps1'
@@ -209,12 +226,23 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
                 Open-KitAssociation ("${scheme}://127.0.0.1:$port") $scheme $exe
                 Invoke-KitControl $app 'PrimaryButton'
             }
-            { $_ -in 'list','handoff' } {
+            { $_ -in 'list','handoff','join-anyway' } {
                 Invoke-KitControl $app 'All' -Name
                 Start-KitPublicRefresh $app
                 # The only fixture result is selected by the browser. Its TextBlock has no action.
                 Wait-KitCondition { Find-KitControl $app 'Kit-Loopback' -Name } 25 'the loopback server in the list' | Out-Null
-                if ($Route -eq 'handoff') {
+                if ($Route -eq 'join-anyway') {
+                    Select-KitServerRow $app 'Kit-Loopback'
+                    $checkAgain = Wait-KitCondition {
+                        if (Find-KitControl $app 'Join Anyway Kit-Loopback' -Name) { return 'ready' }
+                        if (Find-KitControl $app 'Check again' -Name -AllowOffscreen) { return 'refresh' }
+                    } 15 'the competitive readiness panel'
+                    if ($checkAgain -eq 'refresh') { Invoke-KitControl $app 'Check again' -Name -AllowOffscreen }
+                    Focus-KitWindow $app
+                    try {
+                        Wait-KitCondition { Find-KitControl $app 'Join Anyway Kit-Loopback' -Name } 20 'Join Anyway for the kit server' | Out-Null
+                    } finally { Save-KitWindow $app (Join-Path $Results 'join-anyway.png') }
+                } elseif ($Route -eq 'handoff') {
                     Select-KitServerRow $app 'Kit-Loopback'
                     Wait-KitCondition {
                         (Find-KitControl $app 'Check again' -Name -AllowOffscreen) -or
@@ -477,7 +505,7 @@ function Select-KitServerRow([IntPtr]$Window, [string]$ServerName, [switch]$Pass
     if ($PassThru) { $row }
 }
 
-function Invoke-KitServersLaunchShortcut([ValidateSet('row','tab','search')][string]$Target) {
+function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')][string]$Target) {
     Stop-KitIfNoGame
     Stop-KitIfMissing $KeyMarker 'The sample key check was skipped.'
     Initialize-KitLauncherDesktop
@@ -488,12 +516,14 @@ function Invoke-KitServersLaunchShortcut([ValidateSet('row','tab','search')][str
     $prefs = [IO.File]::ReadAllText($prefsPath) | ConvertFrom-Json
     $prefs | Add-Member -NotePropertyName refreshServersOnOpen -NotePropertyValue $false -Force
     $prefs | ConvertTo-Json | Set-Content -LiteralPath $prefsPath -Encoding ASCII
-    $address = '127.0.0.1:9'
-    $name = 'Kit Lantern Room'
-    $cache = @{address=$address; ping=0; players=@()
-        fields=@{hostname=$name; mapname='mp_toujane'; gametype='dm'; protocol='118'}}
-    @{recent=@($address); favorites=@($address); cache=@($cache)} | ConvertTo-Json -Depth 5 -Compress |
-        Set-Content -LiteralPath (Join-Path $LauncherHome 'launcher\launcher-library.json') -Encoding ASCII
+    if ($Target -ne 'settings') {
+        $address = '127.0.0.1:9'
+        $name = 'Kit Lantern Room'
+        $cache = @{address=$address; ping=0; players=@()
+            fields=@{hostname=$name; mapname='mp_toujane'; gametype='dm'; protocol='118'}}
+        @{recent=@($address); favorites=@($address); cache=@($cache)} | ConvertTo-Json -Depth 5 -Compress |
+            Set-Content -LiteralPath (Join-Path $LauncherHome 'launcher\launcher-library.json') -Encoding ASCII
+    }
     $settings = Get-KitLauncherSettings
     $run = Start-KitProcess $exe '' $LauncherHome $settings
     $game = $null
@@ -502,12 +532,25 @@ function Invoke-KitServersLaunchShortcut([ValidateSet('row','tab','search')][str
         $app = Get-KitLauncherWindow $run.Process
         Wait-KitHome $app
         [void][KitDesktop]::SizeSurfaceWindow($app,1440,900)
-        Invoke-KitControl $app 'ServersItem'
-        $scopes = Wait-KitCondition { Find-KitControl $app 'Scopes' } 12 'the server lists'
-        Invoke-KitControl $scopes 'Recent' -Name
-        $row = Select-KitServerRow $app $name -PassThru
         Focus-KitPictureWindow $app $run.Process.Id
-        $focus = switch ($Target) {
+        $row = $null
+        if ($Target -eq 'settings') {
+            $focus = Find-KitControl $app 'SettingsItem'
+            $focus.SetFocus()
+            $settingsWindow = Open-KitSettings $app
+            [KitDesktop]::CloseOwnedWindow($settingsWindow)
+            Wait-KitCondition {
+                $settingsWindow -notin [KitDesktop]::VisibleProcessWindows($run.Process.Id)
+            } 12 'the separate Settings window to close' | Out-Null
+            $focus = Find-KitControl $app 'SettingsItem'
+            $picture = 'settings-before-launch.png'
+            $context = 'the Settings sidebar item immediately after Settings closed'
+        } else {
+            Invoke-KitControl $app 'ServersItem'
+            $scopes = Wait-KitCondition { Find-KitControl $app 'Scopes' } 12 'the server lists'
+            Invoke-KitControl $scopes 'Recent' -Name
+            $row = Select-KitServerRow $app $name -PassThru
+            $focus = switch ($Target) {
             'row' { $row }
             'tab' { Find-KitControl $scopes 'Recent' -Name }
             'search' {
@@ -519,21 +562,25 @@ function Invoke-KitServersLaunchShortcut([ValidateSet('row','tab','search')][str
                     $box.FindFirst([Windows.Automation.TreeScope]::Descendants, $edit)
                 }
             }
+            }
+            if (!$focus) { throw "The Servers $Target could not take focus." }
+            $focus.SetFocus()
+            $picture = 'servers-before-launch.png'
+            $context = "the Servers $Target with a server selected"
         }
-        if (!$focus) { throw "The Servers $Target could not take focus." }
-        $focus.SetFocus()
         $focusId = $focus.GetRuntimeId() -join ','
         Wait-KitCondition {
             $current = [Windows.Automation.AutomationElement]::FocusedElement
             $current -and ($current.GetRuntimeId() -join ',') -eq $focusId
-        } 5 "focus on the Servers $Target" | Out-Null
-        Save-KitWindow $app (Join-Path $Results 'servers-before-launch.png')
-        $selection = $row.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern)
-        if (!$selection.Current.IsSelected -or [KitDesktop]::GetForegroundWindow() -ne $app -or
-            -not $focus.Current.HasKeyboardFocus) {
-            throw 'The server row and keyboard focus must be in place before Ctrl+Enter.'
+        } 5 "focus on $context" | Out-Null
+        Save-KitWindow $app (Join-Path $Results $picture)
+        if ($row -and !$row.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
+            throw 'The server row lost its selection before Ctrl+Enter.'
         }
-        "Ctrl+Enter from $Target ($($focus.Current.ClassName)) with a server selected." |
+        if ([KitDesktop]::GetForegroundWindow() -ne $app -or -not $focus.Current.HasKeyboardFocus) {
+            throw 'The target lost keyboard focus before Ctrl+Enter.'
+        }
+        "Ctrl+Enter from $context ($($focus.Current.ClassName))." |
             Set-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
         $since = Get-Date
         [KitDesktop]::Chord(17,13)

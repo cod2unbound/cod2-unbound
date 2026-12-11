@@ -679,6 +679,7 @@ function Invoke-KitSetupConfigPictures {
             [IO.File]::WriteAllText((Join-Path $launchPreferences 'launcher-settings.json'),
                 "{`"appearance`":`"$appearance`"}")
             $setupRoot = Initialize-KitLauncherPictureData $LauncherHome $state
+            Assert-KitLauncherPictureData $LauncherHome $setupRoot
             $settings = Get-KitLauncherSettings
             $settings.COD2_UNBOUND_TEST_SETUP_STATE = $state
             $settings.COD2_UNBOUND_TEST_SETUP_ROOT = $setupRoot
@@ -699,6 +700,26 @@ function Invoke-KitSetupConfigPictures {
                 Focus-KitPictureWindow $window $run.Process.Id
                 Save-KitWindow $window (Join-Path $pictures "$state.png")
                 if ($state -eq 'yours-found') {
+                    [KitDesktop]::SizeSurfaceWindow($window,1100,700)
+                    Focus-KitPictureWindow $window $run.Process.Id
+                    $scroll = Wait-KitCondition {
+                        Get-KitControls $window 'Setup' -Name | Where-Object {
+                            $_.GetSupportedPatterns() -contains [Windows.Automation.ScrollPattern]::Pattern
+                        } | Select-Object -First 1
+                    } 8 'the Setup scroll area'
+                    $pattern = $scroll.GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern)
+                    if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 0) }
+                    Save-KitWindow $window (Join-Path $pictures 'footer-1100x700-top.png')
+                    if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 100) }
+                    $windowed = Wait-KitCondition { Find-KitControl $window 'Windowed' -Name } 8 'the last display choice'
+                    $footer = Find-KitControl $window 'SetupNext' -AllowDisabled
+                    Save-KitWindow $window (Join-Path $pictures 'footer-1100x700-end.png')
+                    if (!$footer -or $windowed.Current.BoundingRectangle.Bottom -gt $scroll.Current.BoundingRectangle.Bottom -or
+                        $windowed.Current.BoundingRectangle.Bottom -gt $footer.Current.BoundingRectangle.Top) {
+                        throw 'The Windowed choice is covered by the compact Setup footer.'
+                    }
+                    if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 0) }
+                    [KitDesktop]::SizeSurfaceWindow($window,1440,900)
                     Invoke-KitControl $window 'SetupConfigUseProfile' -AllowOffscreen
                     $sheet = Wait-KitCondition {
                         foreach ($handle in [KitDesktop]::VisibleProcessWindows($run.Process.Id)) {
@@ -708,12 +729,22 @@ function Invoke-KitSetupConfigPictures {
                             if (Find-KitControl $handle 'Use This Config' -Name -AllowOffscreen) { return $handle }
                         }
                     } 35 'the kit profile review to finish reading'
-                    Focus-KitPictureWindow $window $run.Process.Id
-                    Save-KitWindow $window (Join-Path $pictures 'review-sheet.png')
+                    Focus-KitPictureWindow $sheet $run.Process.Id
+                    Save-KitWindow $sheet (Join-Path $pictures 'review-sheet.png')
                     Invoke-KitControl $sheet 'Use This Config' -Name -AllowOffscreen
                     Wait-KitCondition { Find-KitControl $window 'SetupConfigReady' -AllowOffscreen } 12 'the reviewed config badge' | Out-Null
                     Focus-KitPictureWindow $window $run.Process.Id
                     Save-KitWindow $window (Join-Path $pictures 'review-accepted.png')
+                    Invoke-KitControl $window 'SetupNext'
+                    Invoke-KitControl $window 'DeclineReport'
+                    Wait-KitCondition { Find-KitControl $window 'Send Usage Data' -Name } 12 'the usage choice' | Out-Null
+                    Invoke-KitControl $window 'DeclineReport'
+                    Wait-KitCondition { Find-KitControl $window 'Find a Server' -Name } 12 'the final Setup page' | Out-Null
+                    Invoke-KitControl $window 'SetupNext'
+                    Wait-KitHome $window
+                    $complete = Join-Path $LauncherHome 'launcher\.launcher-setup-complete'
+                    Wait-KitCondition { Test-Path -LiteralPath $complete -PathType Leaf } 15 'Setup completion' | Out-Null
+                    Save-KitWindow $window (Join-Path $pictures 'setup-finished.png')
                 }
             } finally {
                 Stop-KitLauncher $run (New-Folder (Join-Path $pictures "$state-logs")) -RequireCleanExit
