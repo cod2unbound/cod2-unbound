@@ -151,6 +151,8 @@ python3 tools/abi/test_imports.py
 python3 tools/abi/test_raw_offsets.py
 python3 tools/abi/test_bit_conversions.py
 python3 tools/check_trace_guards.py
+python3 tools/ci/check-platform-guards.py
+python3 tools/ci/check-web-separation.py
 python3 tools/check_cod2x_standin.py
 python3 tests/rendering/shader_setup.py
 python3 -m unittest discover -s tests/lp64/renderer -p test_wine_draw_trace.py -v

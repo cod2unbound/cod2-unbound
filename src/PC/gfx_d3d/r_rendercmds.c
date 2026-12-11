@@ -1,6 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #include <emscripten.h>
 #endif
 
@@ -680,7 +680,7 @@ static void R_BeginFrame_impl(void)
     }
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Scale applied to 2D pictures and text as they are queued. The console sets it
  * while it draws, so that it stays readable above 1080 lines; 1 everywhere else. */
 static float s_cmd2DScale = 1.0f;
@@ -693,7 +693,7 @@ void R_SetCmd2DScale(float scale)
 
 void R_BeginFrame(void)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     s_cmd2DScale = 1.0f;
 #endif
     R_BeginFrame_impl();
@@ -803,12 +803,8 @@ static void R_EndFrame_impl(void)
     }
 #endif
     data->frameCount = ++rg.frameCountInternal;
-#ifdef __EMSCRIPTEN__
-    static int measure = -1;
-    if (measure < 0)
-        measure = MAIN_THREAD_EM_ASM_INT({ return typeof Module['renderFrame'] === 'function'; });
-    if (measure)
-        MAIN_THREAD_EM_ASM({ Module['renderFrame'](); });
+#if COD2_HOSTED
+#include "r_rendercmds/01.inc"
 #endif
 
     R_UnlockSkinnedCache();
@@ -900,7 +896,7 @@ void R_AddCmdDrawStretchPic(float x, float y, float w, float h, float s0, float 
         return;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     x *= s_cmd2DScale;
     y *= s_cmd2DScale;
     w *= s_cmd2DScale;
@@ -1000,7 +996,7 @@ void R_AddCmdDrawTextWithCursor(const char *text, int maxChars, FontHandle font,
         return;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     x *= s_cmd2DScale;
     y *= s_cmd2DScale;
     xScale *= s_cmd2DScale;

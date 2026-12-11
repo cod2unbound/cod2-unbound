@@ -1011,7 +1011,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
                     int li;
 
                     for (li = 0; li < lightCount; li++) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                         float *lightData = (float *)&lights[li].Ambient;
 #else
                         float *lightData = (float *)&lights[li];
@@ -1040,7 +1040,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
                         float oneOver255 = 0.003921568859368563f;
                         int ch;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                         /* Mac 0xe04d1 emits ARGB for the color converter. */
                         ch = (intptr_t)floorf((float)srcColor[3] * oneOver255 * 255.0f + 0.5f);
                         if (ch > 255)

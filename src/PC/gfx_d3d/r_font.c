@@ -176,7 +176,7 @@ extern const short *Cod2x_HideIpCells(const short *cells, int count, short *buff
 
 int R_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, float xScale, float yScale, const vec_t *color, int style)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     /* CoD2x text.cpp: vanilla double colours ("^^11Name") draw as the colour they stand for. */
     char resolved[1024];

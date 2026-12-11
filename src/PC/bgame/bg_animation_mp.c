@@ -65,12 +65,8 @@ extern animStringItem_t weaponStrings[128];
 extern animStringItem_t weaponStrings[];
 #endif
 extern const dvar_t *bg_swingSpeed;
-#if defined(__EMSCRIPTEN__)
-/* The original assembly table contains six relocations into scr_const. */
-static const scr_string_t *const controller_names[] = {
-    &scr_const.back_low, &scr_const.back_mid, &scr_const.back_up,
-    &scr_const.neck, &scr_const.head, &scr_const.pelvis
-};
+#if COD2_HOSTED
+#include "bg_animation_mp/01.inc"
 #else
 extern void *(*controller_names[6])();
 #endif
@@ -2399,7 +2395,7 @@ int BG_AnimScriptEvent(playerState_t *ps, scriptAnimEventTypes_t event, qboolean
     if (numCommands == 0)
         return -1;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     randIdx = Com_CrtRand() % numCommands;
 #else
     randIdx = rand() % numCommands;
@@ -2468,7 +2464,7 @@ int BG_AnimScriptAnimation(playerState_t *ps, aistateEnum_t state, scriptAnimMov
 #if defined(COD2_X64)
             return BG_ExecuteCommand(ps, &scriptItem->commands[ps->clientNum % scriptItem->numCommands], 0, isContinue, 0) != -1;
 #else
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             return BG_ExecuteCommand(ps, &scriptItem->commands[Com_CrtRand() % scriptItem->numCommands], 0, isContinue, 0) != -1;
 #else
             return BG_ExecuteCommand(ps, &scriptItem->commands[rand() % scriptItem->numCommands], 0, isContinue, 0) != -1;

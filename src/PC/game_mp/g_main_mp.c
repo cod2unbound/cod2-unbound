@@ -80,7 +80,7 @@ extern gentity_t g_entities[];
 extern serverStatic_t svs;
 static const dvar_t *sv_playerBroadcastLimit;
 #endif
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 const dvar_t *g_shotgun_spread_fix;
 #endif
 #if defined(COD2_X64)
@@ -222,7 +222,7 @@ int G_GetClientArchiveTime(int clientNum);
 void G_SetClientArchiveTime(int clientNum, int time);
 clientState_t *G_GetClientState(int clientNum);
 static int G_CreateDObj(DObjModel_s *dobjModels, int numModels, struct XAnimTree_s *tree, int handle, clientInfo_t *ci);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 void *Hunk_AllocXAnimServer(int size);
 #else
 int *Hunk_AllocXAnimServer(int size);
@@ -396,14 +396,14 @@ static int G_CreateDObj(DObjModel_s *dobjModels, int numModels, struct XAnimTree
     return 0;
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void G_CreateDObjCallback(void *dobjModels, unsigned short numModels, void *tree, int handle, void *ci)
 {
     G_CreateDObj((DObjModel_s *)dobjModels, numModels, (struct XAnimTree_s *)tree, handle, (clientInfo_t *)ci);
 }
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 void *Hunk_AllocXAnimServer(int size)
 {
     return Hunk_AllocLowInternal(size);
@@ -552,8 +552,8 @@ void DBG_PrintFreeVars(const char *label)
 }
 
 static void G_RegisterDvars_impl(void);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "g_main_mp/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *def, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int def, int min, int max, int flags);
@@ -582,17 +582,17 @@ extern void Scr_InitSystem(int sys);
 extern void Scr_SetLoading(int loading);
 extern void Scr_AllocGameVariable(void);
 extern void G_LoadStructs(void);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void Scr_LoadLevel(void);
 #else
 extern unsigned int Scr_LoadLevel(void);
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void Scr_LoadGameType(void);
 #else
 extern unsigned int Scr_LoadGameType(void);
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void Scr_StartupGameType(void);
 #else
 extern unsigned int Scr_StartupGameType(void);
@@ -600,22 +600,22 @@ extern unsigned int Scr_StartupGameType(void);
 extern void RestoreBody(void);
 extern void ClientUserinfoChanged(int clientNum);
 extern void G_InitTurrets(void);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void G_ParseHitLocDmgTable(void);
 #endif
 extern int SV_GetBrushModelCount(void);
 extern void G_SpawnTriggerHurt(int numBrushModels);
 extern void GScr_PostResetTimeout(void);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void CheckTeamStatus(void);
 #else
 extern short int CheckTeamStatus(void);
 #endif
 extern void DeathmatchScoreboardMessage(gentity_t *ent);
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
 extern const char *SL_ConvertToString(unsigned short index);
 #endif
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif
 extern void SaveRegisteredWeapons(void);
@@ -642,7 +642,7 @@ extern unsigned char scrVmPub[];
 extern void Scr_AddEntity(gentity_t *ent);
 extern void Scr_Notify(gentity_t *ent, unsigned short stringValue, unsigned int paramcount);
 extern void BG_LoadAnim(void);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern snd_alias_list_t *Com_FindSoundAlias(const char *name);
 #else
 extern int Com_FindSoundAlias(const char *name);
@@ -650,7 +650,7 @@ extern int Com_FindSoundAlias(const char *name);
 extern int G_AnimScriptSound(int client, snd_alias_list_t *aliasList);
 extern XAnimTree *XAnimCreateTree(XAnim *anims, Alloc_t Alloc);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepersist)
 {
     char info[1024];
@@ -675,7 +675,7 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     randomSeed = Sys_DiffSeed(randomSeed);
 #if defined(COD2_X64)
     Com_CrtSrand(randomSeed);
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     Com_WebSeedRandom(randomSeed);
 #else
     srand(randomSeed);
@@ -795,7 +795,7 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     }
 #if defined(COD2_X64)
     Com_CrtSrand(randomSeed);
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     Com_WebSeedRandom(randomSeed);
 #else
     srand(randomSeed);
@@ -1025,8 +1025,8 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     return;
 }
 #endif
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "g_main_mp/02.inc"
 #else
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *def, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int def, int min, int max, int flags);
@@ -1055,17 +1055,17 @@ extern void Scr_InitSystem(int sys);
 extern void Scr_SetLoading(int loading);
 extern void Scr_AllocGameVariable(void);
 extern void G_LoadStructs(void);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void Scr_LoadLevel(void);
 #else
 extern unsigned int Scr_LoadLevel(void);
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void Scr_LoadGameType(void);
 #else
 extern unsigned int Scr_LoadGameType(void);
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void Scr_StartupGameType(void);
 #else
 extern unsigned int Scr_StartupGameType(void);
@@ -1076,16 +1076,16 @@ extern void G_InitTurrets(void);
 extern int SV_GetBrushModelCount(void);
 extern void G_SpawnTriggerHurt(int numBrushModels);
 extern void GScr_PostResetTimeout(void);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void CheckTeamStatus(void);
 #else
 extern short int CheckTeamStatus(void);
 #endif
 extern void DeathmatchScoreboardMessage(gentity_t *ent);
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
 extern const char *SL_ConvertToString(unsigned short index);
 #endif
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif
 extern void SaveRegisteredWeapons(void);
@@ -1136,7 +1136,7 @@ static void G_RegisterDvars_impl(void)
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     sv_playerBroadcastLimit = Dvar_RegisterInt("sv_playerBroadcastLimit", 15, 0, 64, 0x1000);
 #endif
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     g_shotgun_spread_fix = Dvar_RegisterBool_mac("g_shotgun_spread_fix", 1, 0x1080);
 #endif
     if (g_dedicated->current.integer != 0) {
@@ -1247,7 +1247,7 @@ void CheckVote(void)
 static inline __attribute__((always_inline)) int G_RunThink_core(gentity_t *ent)
 {
     int thinktime;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     void (*think)(gentity_t *);
 #else
     fn_think think;
@@ -1262,7 +1262,7 @@ static inline __attribute__((always_inline)) int G_RunThink_core(gentity_t *ent)
     }
 
     ent->nextthink = 0;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     think = (void (*)(gentity_t *))entityHandlers[ent->handler].think;
 #else
     think = entityHandlers[ent->handler].think;
@@ -1270,7 +1270,7 @@ static inline __attribute__((always_inline)) int G_RunThink_core(gentity_t *ent)
     if (!think) {
         Com_Error(1, "\x15NULL ent->think");
     }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     think(ent);
     return 0;
 #else
@@ -1380,7 +1380,7 @@ void G_ShutdownGame(qboolean freeScripts)
             scr_data_t *scrData = (scr_data_t *)imp_g_scr_data;
             for (i = 0; i < 8; i++) {
                 corpseInfo_t *corpse = &scrData->playerCorpseInfo[i];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 /* Slots own trees even before a player has been cloned into ci. */
                 struct XAnimTree_s *tree = corpse->tree;
 #else
@@ -1802,7 +1802,7 @@ int G_RunFrame(int levelTime)
     }
 
     *(void **)imp_bgs = NULL;
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     extern void SV_Cod2xMapChangeFrameDone(void);
     SV_Cod2xMapChangeFrameDone();
 #endif

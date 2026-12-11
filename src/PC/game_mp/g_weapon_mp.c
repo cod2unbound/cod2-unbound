@@ -105,7 +105,7 @@ COD2_ASSERT_FIELD(playerState_t, velocity,      0x0020);
 COD2_ASSERT_FIELD(playerState_t, viewangles,    0x00e8);
 COD2_ASSERT_FIELD(playerState_t, offHandIndex,  0x00d0);
 COD2_ASSERT_FIELD(trace_t, surfaceFlags,        0x0010);
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 
 extern const dvar_t *g_shotgun_spread_fix;
 extern float tanf(float x);
@@ -640,7 +640,7 @@ void Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp, float maxRan
     }
 }
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* Upstream shared/weapons.cpp owns its fallback shotgun RNG stream.
  * Keep this DLL calculation separate from the original executable helper. */
 static void Cod2x_Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp, float maxRange)
@@ -756,7 +756,7 @@ void Bullet_Fire(gentity_s (*attacker)[16], float spread, weaponParms *wp, genti
 
     if (wp->weapDef->weapClass == WEAPCLASS_SPREAD) {
         int shotIndex;
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         qboolean patterned = g_shotgun_spread_fix && g_shotgun_spread_fix->current.enabled && wp->weapDef->shotCount == 8;
         float radius = 0.0f;
         float sine = 0.0f;
@@ -779,7 +779,7 @@ void Bullet_Fire(gentity_s (*attacker)[16], float spread, weaponParms *wp, genti
         start[2] = wp->muzzleTrace[2];
 
         for (shotIndex = 0; shotIndex < wp->weapDef->shotCount; shotIndex++) {
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             if (patterned)
                 Bullet_ShotgunEndpos(end, wp, shotIndex, variant, sine, cosine, radius);
             else

@@ -95,7 +95,7 @@ static inline int R_CullByFrustumPlanes(DpvsPlane *planes, int planeCount, int s
 {
     int i;
     for (i = 0; i < planeCount; i++) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* 0xff needs testing; a smaller level records an ancestor result. */
         if (planes[i].u.frontal < stackLevel)
 #else
@@ -129,7 +129,7 @@ static inline int R_CullByOccluders(int stackLevel, const float *bounds)
         int j;
         int allBehind = 1;
         for (j = 0; j < planeCount; j++) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (planes[j].u.frontal < stackLevel)
                 continue;
 #else
@@ -698,7 +698,7 @@ static void R_DPVS_REGPARM3_ABI R_AddAabbTreeSurfaces_r_impl(GfxAabbTree *tree, 
         int j;
         for (j = 0; j < occPlaneCount; j++) {
             DpvsPlane *op = &occPlanes[j];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (op->u.frontal < stackLevel)
                 continue;
 #else
@@ -721,7 +721,7 @@ static void R_DPVS_REGPARM3_ABI R_AddAabbTreeSurfaces_r_impl(GfxAabbTree *tree, 
     if (planeCount > 0) {
         for (i = 0; i < planeCount; i++) {
             DpvsPlane *p = &planes[i];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (p->u.frontal < stackLevel)
 #else
             if ((unsigned char)p->u.frontal > (unsigned)stackLevel)

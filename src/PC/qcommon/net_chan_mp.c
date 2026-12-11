@@ -65,8 +65,8 @@ extern void free(void *ptr);
 extern char *strchr(const char *s, int c);
 extern int atoi(const char *s);
 extern void I_strncpyz(char *dest, const char *src, int size);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "net_chan_mp/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterBool(const char *name, qboolean defaultValue, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int minValue, int maxValue, int flags);
@@ -441,7 +441,7 @@ qboolean NET_StringToAdr(const char *s, netadr_t *a)
     }
 
     if (port != NULL) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         unsigned short portNum = (unsigned short)atoi(port);
 #else
         int portNum = atoi(port);
@@ -652,7 +652,7 @@ Bool NET_OutOfBandPrint(netsrc_t sock, netadr_t adr, const char *data)
     string[3] = 0xff;
 
     if (showpackets->current.enabled) {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         if (!strncmp(data, "getKeyAuthorize ", 16))
             Com_DPrintf("OOB Print: getKeyAuthorize\n");
         else

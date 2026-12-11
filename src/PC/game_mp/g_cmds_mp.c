@@ -500,7 +500,7 @@ void Cmd_CallVote_f(gentity_t *ent)
         Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString),
                     "GAME_VOTE_GAMETYPE\x14%s", Scr_GetGameTypeNameForScript(arg2));
     } else if (!I_stricmp(arg1, "map_restart")) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         Com_sprintf(lvl->voteString, sizeof(lvl->voteString), "fast_restart");
         Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString), "GAME_VOTE_MAPRESTART");
 #else
@@ -568,7 +568,7 @@ void Cmd_CallVote_f(gentity_t *ent)
     lvl->voteYes = 1;
     lvl->voteNo = 0;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Mac 0x1a5a0c bounds the EF_VOTED clear by level.maxclients; a stale flag
        on a slot past numConnectedClients would block that client's vote. */
     for (i = 0; i < lvl->maxclients; ++i)
@@ -796,7 +796,7 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *chatText)
     if ((g_dedicated)->current.integer)
         Com_Printf("%s%s\n", name, text);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     for (j = 0; j < level.maxclients; ++j)
         G_SayTo(ent, &g_entities[j], mode, color, name, text);
 #else

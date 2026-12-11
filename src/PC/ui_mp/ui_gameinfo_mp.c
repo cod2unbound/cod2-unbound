@@ -188,7 +188,7 @@ void UI_LoadArenas(void)
             sharedUiInfo.mapList[arenaIdx].levelShot = mat;
         }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         gametypes = Info_ValueForKey(ui_arenaInfos[n], "gametype");
 #else
         gametypes = Info_ValueForKey(ui_arenaInfos[n], "type");

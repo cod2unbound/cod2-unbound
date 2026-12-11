@@ -90,7 +90,7 @@ qboolean PM_ShouldMakeFootsteps(pmove_t *pm);
 void PM_ClipVelocity(const vec_t *in, const vec_t *normal, vec_t *out);
 static void PM_ACCELERATE_ABI PM_Accelerate(playerState_t *ps, pml_t *pml, const vec_t *wishdir, float wishspeed, float accel);
 static void PM_REGPARM2_ABI PM_Friction(playerState_t *ps, pml_t *pml);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 void PM_UpdateLean(playerState_t *ps, float msec, usercmd_t *cmd, void (*capsuleTrace)(trace_t *, const vec_t *, const vec_t *, const vec_t *, const vec_t *, int, int));
 #else
 void PM_UpdateLean(playerState_t *ps, float msec, usercmd_t *cmd, void (*capsuleTrace)());
@@ -408,7 +408,7 @@ static float PM_CmdScale(const playerState_t *ps, const usercmd_t *cmd)
     return scale;
 #endif
 }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void Com_DPrintf(const char *fmt, ...);
 extern bgs_t *bgs;
 extern WeaponDef *BG_GetWeaponDef(int weaponIndex);
@@ -490,7 +490,7 @@ static float PM_CmdScale_Walk(const pmove_t *pm, const usercmd_t *cmd)
 
 static void PM_DropTimers(playerState_t *ps, int msec)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (ps->pm_time) {
         if (msec >= ps->pm_time) {
             ps->pm_flags &= ~0x80600;
@@ -568,13 +568,13 @@ static void PM_DropTimers(playerState_t *ps, int msec)
 #endif
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 void PM_UpdateLean(playerState_t *ps, float msec, usercmd_t *cmd, void (*capsuleTrace)(trace_t *, const vec_t *, const vec_t *, const vec_t *, const vec_t *, int, int))
 #else
 void PM_UpdateLean(playerState_t *ps, float msec, usercmd_t *cmd, void (*capsuleTrace)())
 #endif
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     int leaning = 0;
     if ((cmd->buttons & 0xc0) && !(ps->pm_flags & 0x8000) && ps->pm_type <= 5 &&
         (ps->groundEntityNum != ENTITYNUM_NONE || ps->pm_type == 1)) {
@@ -921,7 +921,7 @@ type_check:
 
 do_lean:
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     PM_UpdateLean(ps, msec, cmd, pmoveHandlers[(unsigned char)handler].trace);
 #else
     PM_UpdateLean(ps, msec, cmd, (void (__cdecl *)(void))(pmoveHandlers[(unsigned char)handler].trace));
@@ -2073,7 +2073,7 @@ void PM_UpdatePronePitch(pmove_t *pm, pml_t *pml)
 
 void PM_FootstepEvent(pmove_t *pm, pml_t *pml, int iOldBobCycle, int iNewBobCycle, qboolean bFootStep)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     if (!(((byte)(iOldBobCycle + 64) ^ (byte)(iNewBobCycle + 64)) & 128) || !bFootStep)
         return;
@@ -2115,7 +2115,7 @@ void PM_FootstepEvent(pmove_t *pm, pml_t *pml, int iOldBobCycle, int iNewBobCycl
     (void)bFootStep;
 #endif
 }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void PM_AdvanceBob(pmove_t *pm, pml_t *pml, float bobmove, qboolean footstep)
 {
     int old = pm->ps->bobCycle;
@@ -2148,7 +2148,7 @@ static scriptAnimMoveTypes_t PM_FlinchAnimation(int yaw)
 
 static void PM_REGPARM2_ABI PM_Footsteps(pmove_t *pm, pml_t *pml)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     if (ps->pm_type > 5)
         return;
@@ -2297,7 +2297,7 @@ static void PM_REGPARM2_ABI PM_Footsteps(pmove_t *pm, pml_t *pml)
 #endif
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static int PM_CrashLandFloatToInt(float value)
 {
     /* CVTTSS2SI returns integer-indefinite for unordered/out-of-range input. */
@@ -2472,19 +2472,19 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
 
     if (ps->groundEntityNum == ENTITYNUM_NONE) {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* Inlined PM_CrashLand; Windows 1.3 uses single-precision x87 operations. */
         float vz = pml->previous_velocity[2];
         float grav = (float)ps->gravity;
         float acc = -grav;
         float halfg = acc * 0.5f;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         float disc = vz * vz - ((pml->previous_origin[2] - ps->origin[2]) * halfg) * 4.0f;
 #else
         float disc = vz * vz + (pml->previous_origin[2] - ps->origin[2]) * (halfg * -4.0f);
 #endif
         if (!(disc < 0.0f)) {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
             float t = (-vz - sqrtf(disc)) / (halfg + halfg);
 #else
             float t = (float)((-(double)vz - sqrt((double)disc)) / (double)(halfg + halfg));
@@ -2508,7 +2508,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
                 }
             }
             if (!(fallHeight <= 12.0f)) {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
                 viewDip = PM_CrashLandFloatToInt(((fallHeight - 12.0f) * 0.03846153989434242f + 1.0f) * 4.0f);
 #else
                 viewDip = PM_CrashLandFloatToInt((fallHeight - 12.0f) / 26.0f * 4.0f + 4.0f);
@@ -2521,7 +2521,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
                 if (damage <= 99 && !(pml->groundTrace.surfaceFlags & 2)) {
                     int stun = damage * 35 + 500;
                     if (stun > 2000) stun = 2000;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
                     scale = stun <= 500 ? 0.5f : (stun >= 1500 ? 0.2f : 0.5f - ((float)stun - 500.0f) * 0.001f * 0.3f);
 #else
                     scale = stun <= 500 ? 0.5f : (stun >= 1500 ? 0.2f : ((float)stun - 500.0f) / 1000.0f * -0.3f + 0.5f);

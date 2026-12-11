@@ -12,17 +12,13 @@
 #include "../qcommon/cod2x.h"
 #endif
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
-#if defined(COD2_CODX) && COD2_CODX
-#include "../qcommon/cod2x_features.h"
-#endif
-#include "web/dvar_register.h"
-extern const dvar_t *Dvar_FindVar(const char *name);
+#if COD2_HOSTED
+#include "cl_main_mp/01.inc"
 #endif
 #if COD2_APPLE_SDK
 #include "PC/universal/windows_number.h"
 #endif
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 #include "../qcommon/cdkey_hash.h"
 #endif
 #include "imports.h"
@@ -46,7 +42,7 @@ static int cod2x_quitAfterUpload, cod2x_checkUploads, cod2x_demoClientState = -1
 static void Cod2x_DemoClientFrame(void);
 static void Cod2x_DemoClientDisconnect(void);
 #endif
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static int cod2x_demoPlayback, cod2x_savedDeveloper;
 static void Cod2x_DemoPlayback(int playing);
 #endif
@@ -69,7 +65,7 @@ extern const dvar_t *sv_disableClientConsole;
 extern const dvar_t *sv_paused;
 extern const dvar_t *sv_voice;
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterBool(const char *dvarName, unsigned char value, unsigned short flags);
 #endif
 extern int CM_BoxSightTrace(int oldHitNum, const vec_t *start, const vec_t *end,
@@ -136,7 +132,7 @@ extern qboolean CL_ShutdownUI(void);
 extern void CL_ShutdownUI(void);
 #endif
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
@@ -193,7 +189,7 @@ extern void Cbuf_ExecuteText(int, const char *);
 extern void Com_DPrintf(const char *fmt, ...);
 extern void Com_PrintMessage(int, const char *);
 extern void Com_Restart(void);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int defaultValue, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int min, int max, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, int flags);
@@ -562,7 +558,7 @@ void CL_ShutdownDemo(void)
 {
     clientConnection_t *conn;
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoPlayback(0);
 #endif
     if (!clientConnections[0].demofile)
@@ -668,7 +664,7 @@ void CL_Setenv_f(void)
 
 extern void Cbuf_AddText(const char *text);
 extern const char *va(const char *fmt, ...);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 void CL_NextDemo(void)
 {
     char command[1024];
@@ -1245,7 +1241,7 @@ void CL_InitOnceForAllClients(void)
 {
 #if defined(COD2_X64)
     Com_CrtSrand(Sys_MillisecondsRaw());
-#elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     Com_WebSeedRandom(Sys_MillisecondsRaw());
 #else
     srand(Sys_MillisecondsRaw());
@@ -1957,7 +1953,7 @@ static const char cl_getKeyAuthorizeFmt_13[] = "getKeyAuthorize %i %s PB %s";
 
 static void CL_BuildMd5StrFromCDKey(char *md5Str)
 {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 /* Mac 1.3 (0x14a90a) scans min(strlen, 32) bytes, never past the NUL. */
 #    define CL_CDKEY_SCAN_LENGTH(len) ((len) > 32 ? 32 : (len))
 #else
@@ -2001,7 +1997,7 @@ static void CL_BuildMd5StrFromCDKey(char *md5Str)
         memmove(nums, p, (size_t)(e - p) + 1);
     strupr(nums);
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     Com_CDKeyHashBytes(nums, (unsigned int)strlen(nums), md5Str);
 #else
 #    if COD2_FEATURE_PUNKBUSTER
@@ -2128,7 +2124,7 @@ void CL_CheckForResend(void)
         if (lanAuthorize->current.enabled || !Sys_IsLANAddress(conn->serverAddress))
             CL_RequestAuthorization();
 
-#if COD2_IS_PATCH_13 && (COD2_APPLE_SDK || defined(__EMSCRIPTEN__) || (defined(COD2_CODX) && COD2_CODX))
+#if COD2_IS_PATCH_13 && (COD2_SYSTEM_SDK || (defined(COD2_CODX) && COD2_CODX))
         {
             char hash[33];
             CL_BuildMd5StrFromCDKey(hash);
@@ -2532,7 +2528,7 @@ Bool CL_ConnectionlessPacket(netadr_t from, msg_t *msg, int time)
 
         Netchan_Setup(NS_CLIENT1, &conn->netchan, from, *(int *)imp_g_qport);
         conn->state = CA_CONNECTED;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* Mac 1.3 stores realtime to lastPacketTime (clc+0x10) and -9999 to
            lastPacketSentTime (clc+0xc), so the first packet goes out at once
            and the timeout starts from the connect response. */
@@ -2561,7 +2557,7 @@ Bool CL_ConnectionlessPacket(netadr_t from, msg_t *msg, int time)
     if (I_stricmp(cmd, (const char *)"disconnect") == 0) {
         if (conn->state && NET_CompareAdr(from, conn->netchan.remoteAddress) &&
             cls.realtime - conn->lastPacketTime > 2999) {
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
             if (!cls.wwwDlDisconnected)
                 Com_Error(1, (const char *)"EXE_SERVER_DISCONNECTED");
             CL_Disconnect();
@@ -2639,7 +2635,7 @@ Bool CL_ConnectionlessPacket(netadr_t from, msg_t *msg, int time)
             I_strncpyz(mapname, MSG_ReadStringLine(msg), sizeof(mapname));
             gametype = MSG_ReadStringLine(msg);
             CL_SetupForNewServerMap(mapname, gametype);
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             /* Mac 1.3 at 0x14cec6 unconditionally returns to CA_CONNECTED.
                Active clients must send acknowledgements while the map loads. */
             conn->state = CA_CONNECTED;
@@ -2796,7 +2792,7 @@ extern void *imp_sv_paused;
 
 void CL_Frame(int msec)
 {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     extern void CL_WebPollDirectory(void);
     CL_WebPollDirectory();
 #endif
@@ -2813,7 +2809,7 @@ void CL_Frame(int msec)
 
 #if defined(COD2_CODX) && COD2_CODX && !defined(COD2_X64)
     Cod2x_Frame(clc_p->state >= CA_PRIMED, clc_p->demoplaying);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     CG_Cod2xRadarFrame();
 #endif
 #endif
@@ -2846,7 +2842,7 @@ Lc6:
             goto L183;
         goto Lmain0;
     }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Mac 1.3 CL_Frame: cls.realtime - clc.lastPacketTime (clc+0x10). The
        connect time made every session drop once it was cl_timeout old. */
     t = cls.realtime - clc_p->lastPacketTime;
@@ -2890,7 +2886,7 @@ L16e:
     goto Ltail;
 
 L183:
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Mac 1.3 also times connecting states out on clc.lastPacketTime. */
     if (clc_p->lastPacketTime <= 0)
         goto Lmain0;
@@ -2919,7 +2915,7 @@ Luserinfo:
 Ltail:
     CL_SetCGameTime();
     CL_SendCmd();
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (clc->state == CA_ACTIVE && cls.realtime - lastUpdateKeyAuthTime > 300000 &&
         (net_lanauthorize->current.enabled || !Sys_IsLANAddress(clc->serverAddress)))
         CL_RequestAuthorization();
@@ -3034,39 +3030,8 @@ void CL_Snd_Restart_f(void)
     Z_FreeInternal(savedBuf);
 }
 
-#ifdef __EMSCRIPTEN__
-/* An offline replay can control its camera independently of a live server.
- * Restore the viewer's original settings when leaving the demo. */
-static struct {
-    const char *name;
-    int saved;
-} demoCamera[] = {{"cg_draw2D", -1}, {"cg_drawGun", -1}, {"cg_thirdPerson", -1}};
-
-int CL_AllowDemoCameraSetting(const dvar_t *dvar)
-{
-    if (!clientConnections[0].demoplaying)
-        return 0;
-    for (unsigned i = 0; i < sizeof(demoCamera) / sizeof(demoCamera[0]); ++i) {
-        if (!strcmp(demoCamera[i].name, dvar->name)) {
-            if (demoCamera[i].saved < 0)
-                demoCamera[i].saved = dvar->current.enabled;
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static void CL_RestoreDemoCamera(void)
-{
-    for (unsigned i = 0; i < sizeof(demoCamera) / sizeof(demoCamera[0]); ++i) {
-        if (demoCamera[i].saved >= 0) {
-            const dvar_t *var = Dvar_FindVar(demoCamera[i].name);
-            if (var)
-                Dvar_SetBool(var, demoCamera[i].saved);
-            demoCamera[i].saved = -1;
-        }
-    }
-}
+#if COD2_HOSTED
+#include "cl_main_mp/02.inc"
 #endif
 
 void CL_Disconnect(void)
@@ -3076,7 +3041,7 @@ void CL_Disconnect(void)
     clientActive_t *active = (clientActive_t *)cl;
     connstate_t oldState;
     int sequence;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     int wasPlayingDemo = conn->demoplaying;
 #endif
 #if defined(COD2_CODX) && COD2_CODX
@@ -3104,13 +3069,13 @@ void CL_Disconnect(void)
 
     conn->downloadName[0] = '\0';
     conn->downloadTempName[0] = '\0';
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (!cls.wwwDlDisconnected)
 #endif
     legacy->cl_downloadName[0] = 0;
 
     if (conn->demofile) {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         CL_RestoreDemoCamera();
 #endif
         FS_FCloseFile(conn->demofile);
@@ -3121,7 +3086,7 @@ void CL_Disconnect(void)
 
     SCR_StopCinematic();
 
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
     if (conn->state > CA_CHALLENGING && !wasPlayingDemo) {
 #else
     if (conn->state > CA_CHALLENGING) {
@@ -3143,7 +3108,7 @@ void CL_Disconnect(void)
 
     memset(conn, 0, sizeof(*conn));
     conn->state = CA_DISCONNECTED;
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (!cls.wwwDlDisconnected)
         CL_ClearStaticDownload();
 #endif
@@ -3221,7 +3186,7 @@ void CL_Disconnect_f(void)
     SCR_StopCinematic();
     prevState = ((clientConnection_t *)clc)->state;
     CL_Disconnect();
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (prevState >= CA_CONNECTED) {
         const dvar_t *game = Dvar_FindVar("fs_game");
         if (game)
@@ -3309,7 +3274,7 @@ void CL_DemoCompleted(void)
         conn->timeDemoLog = 0;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     CL_Disconnect();
     CL_NextDemo();
 #else
@@ -3421,7 +3386,7 @@ void CL_PlayDemo_f(void)
 
     conn->state = CA_CONNECTED;
     conn->demoplaying = 1;
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoPlayback(1);
 #endif
     conn->isTimeDemo = I_stricmp(Cmd_Argv(0), (const char *)"timedemo") == 0;
@@ -3511,7 +3476,7 @@ void CL_DownloadsComplete(void)
     char cmd[1024];
     int i;
 
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (cls.downloadRestart) {
         cls.downloadRestart = 0;
 #else
@@ -3519,7 +3484,7 @@ void CL_DownloadsComplete(void)
         clientConnections[0].downloadRestart = 0;
 #endif
         FS_Restart(clc->checksumFeed);
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         if (!cls.wwwDlDisconnected)
             CL_AddReliableCommand_core((const char *)"donedl");
         CL_ClearStaticDownload();
@@ -3642,7 +3607,7 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
     conn = (clientConnection_t *)clc;
     I_strncpyz(conn->downloadName, localName, sizeof(conn->downloadName));
     Com_sprintf(conn->downloadTempName, sizeof(conn->downloadTempName), (const char *)"%s.tmp", localName);
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && (COD2_IS_PATCH_13 || COD2_FEATURE_WWW_DOWNLOAD)
+#if COD2_RECONCILED && (COD2_IS_PATCH_13 || COD2_FEATURE_WWW_DOWNLOAD)
     /* Mac 1.3 keeps these names in cls (CL_BeginDownload 0x14d668), where an
        HTTP redirect (CL_ParseWWWDownload) reads them. */
     I_strncpyz(cls.downloadName, localName, sizeof(cls.downloadName));
@@ -3673,7 +3638,7 @@ void CL_NextDownload(void)
     char *localName;
     char *next;
 
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (!cls.downloadList[0]) {
 #else
     if (!clientConnections[0].downloadList[0]) {
@@ -3682,7 +3647,7 @@ void CL_NextDownload(void)
         return;
     }
 
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     remoteName = cls.downloadList;
 #else
     remoteName = clientConnections[0].downloadList;
@@ -3705,7 +3670,7 @@ void CL_NextDownload(void)
 
     CL_BeginDownload(localName, remoteName);
     conn = (clientConnection_t *)clc;
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     cls.downloadRestart = 1;
     memmove(cls.downloadList, next, strlen(next) + 1);
 #else
@@ -3730,7 +3695,7 @@ void CL_InitDownloads(void)
     }
 #endif
     FS_ShiftStr((const char *)"ni]Zm^l", 7);
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     CL_ClearStaticDownload();
 #endif
 
@@ -3743,7 +3708,7 @@ void CL_InitDownloads(void)
     }
 
     conn = (clientConnection_t *)clc;
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (!FS_CompareIwds(cls.downloadList, sizeof(cls.downloadList), 1)) {
 #else
     if (!FS_CompareIwds(conn->downloadList, sizeof(conn->downloadList), 1)) {
@@ -3752,7 +3717,7 @@ void CL_InitDownloads(void)
         return;
     }
 
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     Com_Printf((const char *)"Need iwds: %s\n", cls.downloadList);
     if (!cls.downloadList[0]) {
 #else
@@ -3767,7 +3732,7 @@ void CL_InitDownloads(void)
     CL_NextDownload();
 }
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static void Cod2x_DemoPlayback(int playing)
 {
     /* CoD2x enables cheats and developer 2 when playback starts and puts back

@@ -1,5 +1,6 @@
 /* Use the bundled jpeg-6 headers for the Windows and browser clients. */
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#include "cod2_platform.h"
+#if COD2_RECONCILED
 #include <limits.h>
 #include <setjmp.h>
 #include <stdio.h>

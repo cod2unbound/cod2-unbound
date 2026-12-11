@@ -662,7 +662,7 @@ import Darwin
         require(model.serverConnection.profileID == "Scrim" && model.serverConnection.overrides.isEmpty && check.report?.profileID == "Scrim",
                 "another loadout for this connection, reviewed in place")
         let afterChoice = try snapshot()
-        require(afterChoice == before && ReadyCheckCard.launchTitle(model, competitive) == "Launch with Scrim", "choosing it changes nothing on disk")
+        require(afterChoice == before && ReadyCheckCard.joinTitle(model, competitive) == "Join with Scrim", "choosing it changes nothing on disk")
         check.undo(model, address: competitive.address)
         require(model.serverConnection.profileID == nil && model.serverConnection.overrides.isEmpty, "Undo returns to the active loadout")
 

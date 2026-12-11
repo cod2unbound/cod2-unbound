@@ -139,7 +139,7 @@ UINT32 MacOpenGLUtils_GetFormatSizeInBits(const D3DFORMAT *f)
     case D3DFMT_D24X8:
     case D3DFMT_D24X4S4:
     case D3DFMT_INDEX32:
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case D3DFMT_R32F:
 #endif
         return 32;
@@ -292,7 +292,7 @@ int MacOpenGLUtils_GetDeclarationInfo(GLint *VSize, GLenum *VType, UINT32 *Compo
 
 int MacOpenGLUtils_GetSubPixelOffset(float *XOffset, float *YOffset)
 {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     /* Screen shaders retain D3D clip coordinates. Match its half-texel
      * lookup, with Y reversed for the bottom-up OpenGL render texture. */
     *XOffset = 0.5f;
@@ -333,7 +333,7 @@ int MacOpenGLUtils_GetOpenGLTextureType(bool *CreateOpenGLResources, GLenum *Ope
         OpenGLElementType = &tmpElement;
 
     switch (mFormat) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case D3DFMT_R32F:
         *OpenGLInternalFormat = 0x822E; /* GL_R32F */
         *OpenGLFormat = 0x1903; /* GL_RED */
@@ -475,7 +475,7 @@ int MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(float *m, float ViewportWi
     float x;
     float y;
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     /* D3D9 samples integer pixel centers; GL samples at half-integers. */
     x = 1.0f;
     y = -1.0f;

@@ -17,6 +17,8 @@ NATIVE = {
     '_WIN32': 0, '_M_X64': 0, '__x86_64__': 0, '_DEBUG': 0,
     '__EMSCRIPTEN__': 0, 'PM_STUCKTRACE': 0, 'PM_CMDTRACE': 0, 'VM_TRACE': 0,
     'GL_NULLTRACE': 0, 'GFX_REAL_D3D9': 0, 'GFX_V60_ABI': 0,
+    # Engine path names from cod2_platform.h, as the Mac build sets them.
+    'COD2_RECONCILED': 1, 'COD2_RECONCILED_UI': 1, 'COD2_SYSTEM_SDK': 1, 'COD2_HOSTED': 0,
 }
 LEX = re.compile(r'/\*[\s\S]*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|'
                  r"'(?:\\.|[^'\\])*'|[A-Za-z_]\w*|\d+|&&|\|\||==|!=|<=|>=|[^\s]")

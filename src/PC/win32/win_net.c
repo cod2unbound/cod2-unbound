@@ -49,8 +49,8 @@ static char socksBuf[4096];
 
 extern void Com_Printf(const char *fmt, ...);
 extern void Com_Error(int code, const char *fmt, ...);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "win_net/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterBool(const char *name, qboolean value, int flags);
 extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
@@ -64,7 +64,7 @@ extern int WSAGetLastError(void);
 extern int closesocket(int s);
 extern int ioctlsocket(int s, long cmd, unsigned long *argp);
 #endif
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 extern Bool I_isdigit(int c);
 #else
 extern qboolean I_isdigit(int c);
@@ -93,7 +93,7 @@ static qboolean NET_GetDvars(void);
 void NET_Sleep(int msec);
 qboolean Sys_StringToAdr(const char *s, netadr_t *a);
 qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool Sys_SendPacket(int length, const void *data, netadr_t to);
 #else
 void Sys_SendPacket(int length, const void *data, netadr_t to);
@@ -249,7 +249,7 @@ qboolean Sys_StringToAdr(const char *s, netadr_t *a)
     sadr.sin_family = AF_INET;
     sadr.sin_port = 0;
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     /* The local relay resolves the real authorization hostname. */
     if (!I_stricmp(s, "cod2master.activision.com"))
         s = "192.0.2.2";
@@ -283,77 +283,14 @@ qboolean Sys_StringToAdr(const char *s, netadr_t *a)
     return 1;
 }
 
-#ifdef __EMSCRIPTEN__
-#include <emscripten.h>
-
-#include <stdatomic.h>
-
-static atomic_int webPacketsReady;
-
-EMSCRIPTEN_KEEPALIVE void cod2_web_packet_ready(void)
-{
-    atomic_store(&webPacketsReady, 1);
-}
-
-static int Web_ReadDatagram(byte *out, int capacity, byte *ip, unsigned short *port)
-{
-    if (!atomic_load(&webPacketsReady))
-        return 0;
-    atomic_store(&webPacketsReady, 0);
-    return MAIN_THREAD_EM_ASM_INT({
-        var queue = Module['gameTransport']?.incoming;
-        while (queue && queue.length) {
-            var packet = queue.shift();
-            if (packet.length && packet.length <= $1) {
-                HEAPU8.set(packet, $0);
-                if (packet.peer) {
-                    HEAPU8.set(packet.peer.subarray(0, 4), $2);
-                    HEAPU8.set(packet.peer.subarray(4, 6), $3);
-                } else {
-                    if (!packet.authorize) continue;
-                    HEAPU8.set([192, 0, 2, 2], $2);
-                    const sourcePort = 20700;
-                    HEAPU8[$3] = sourcePort >> 8;
-                    HEAPU8[$3 + 1] = sourcePort & 255;
-                }
-                if (queue.length) Module._cod2_web_packet_ready();
-                return packet.length;
-            }
-        }
-        return 0;
-    }, out, capacity, ip, port);
-}
-
-static int Web_SendDatagram(const void *data, int length, int authorize)
-{
-    return MAIN_THREAD_EM_ASM_INT({
-        return Module['gameTransport']?.send(HEAPU8.subarray($0, $0 + $1), $2) ? 1 : 0;
-    }, data, length, authorize);
-}
-
-static int Web_SendPeerDatagram(const void *data, int length, const byte *ip, const unsigned short *port)
-{
-    return MAIN_THREAD_EM_ASM_INT({
-        var transport = Module['gameTransport'];
-        if (!transport) return 0;
-        var address = new Uint8Array(6);
-        address.set(HEAPU8.subarray($2, $2 + 4));
-        address.set(HEAPU8.subarray($3, $3 + 2), 4);
-        return transport.sendAddressed(HEAPU8.subarray($0, $0 + $1), address) ? 1 : 0;
-    }, data, length, ip, port);
-}
+#if COD2_HOSTED
+#include "win_net/02.inc"
 #endif
 
 qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message)
 {
-#ifdef __EMSCRIPTEN__
-    memset(net_from, 0, sizeof(*net_from));
-    int size = Web_ReadDatagram(net_message->data, net_message->maxsize, net_from->ip, &net_from->port);
-    if (!size) return 0;
-    net_from->type = NA_IP;
-    net_message->readcount = 0;
-    net_message->cursize = size;
-    return 1;
+#if COD2_HOSTED
+#include "win_net/03.inc"
 #else
     int protocol;
     int net_socket;
@@ -444,18 +381,14 @@ qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message)
 #endif
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool Sys_SendPacket(int length, const void *data, netadr_t to)
 #else
 void Sys_SendPacket(int length, const void *data, netadr_t to)
 #endif
 {
-#ifdef __EMSCRIPTEN__
-    static const byte authorizeIP[4] = {192, 0, 2, 2};
-    if (to.type != NA_IP || length <= 0 || length > 65507) return 0;
-    if (to.port == htons(20700) && !memcmp(to.ip, authorizeIP, sizeof(authorizeIP)))
-        return Web_SendDatagram(data, length, 1);
-    return Web_SendPeerDatagram(data, length, to.ip, &to.port);
+#if COD2_HOSTED
+#include "win_net/04.inc"
 #else
     int net_socket;
     struct sockaddr_in addr;
@@ -1150,7 +1083,7 @@ check_start:
     }
 
     if (!net_noudp->current.enabled) {
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
         NET_OpenIP();
 #endif
     }

@@ -261,8 +261,8 @@ extern int BG_GetMaxPickupableAmmo(const playerState_t *ps, int weapon);
 extern qboolean BG_WeaponIsClipOnly(int weapon);
 extern void Com_Error(errorParm_t code, const char *fmt, ...);
 extern const char *va(const char *format, ...);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "bg_misc/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterFloat(const char *dvarName, float value, float min, float max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *dvarName, int value, int min, int max, unsigned int flags);

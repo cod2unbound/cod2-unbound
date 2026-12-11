@@ -2,6 +2,7 @@
 """Build the catalogue index from entries that say where each config was published; never rewrite configs or invent signatures."""
 import argparse
 import datetime
+import decimal
 import hashlib
 import json
 from pathlib import Path
@@ -55,6 +56,30 @@ def metadata_valid(row):
         return False
 
 
+def sensitivity_setting(config):
+    """The last value the config gives `sensitivity`: the one the game ends up with, and the one the
+    launcher works a setup's mouse distance out from."""
+    value = None
+    for line in config.decode("utf-8", "replace").splitlines():
+        words = [word.strip('"') for word in re.findall(r'"[^"]*"|\S+', line)]
+        if len(words) >= 3 and words[0].lower() in ("set", "seta", "sets", "setu") and words[1].lower() == "sensitivity":
+            value = words[2]
+        elif len(words) >= 2 and words[0].lower() == "sensitivity":
+            value = words[1]
+    return value
+
+
+def sensitivity_fact_matches(fact, config):
+    """A card must not show a mouse speed the config does not have. The fact may be the config's
+    number written shorter (2.38 for 2.380952), never a different number."""
+    number = re.compile(r"\d{1,6}(?:\.\d{1,12})?")
+    setting = sensitivity_setting(config)
+    if setting is None or not number.fullmatch(fact) or not number.fullmatch(setting):
+        return False
+    places = len(fact.partition(".")[2])
+    return abs(decimal.Decimal(setting) - decimal.Decimal(fact)) < decimal.Decimal(1).scaleb(-places)
+
+
 def json_bytes(value):
     return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
 
@@ -102,6 +127,8 @@ def generate(root, base_url, revision, audit_binary):
             raise ValueError(f"{slug}: forbidden config content; cannot redistribute")
         if before != config.read_bytes():
             raise ValueError(f"{slug}: config changed during audit")
+        if "sensitivity" in row.get("facts", {}) and not sensitivity_fact_matches(row["facts"]["sensitivity"], before):
+            raise ValueError(f"{slug}: the sensitivity fact is not the config's sensitivity")
         row.update(id=slug, configURL=base_url + "entries/" + slug + "/config.cfg",
                    sha256=hashlib.sha256(before).hexdigest(), byteCount=len(before))
         entries.append(row)

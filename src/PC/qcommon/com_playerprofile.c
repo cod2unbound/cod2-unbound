@@ -1,6 +1,6 @@
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "com_playerprofile/01.inc"
 #endif
 #include "imports.h"
 #include <stdarg.h>
@@ -23,7 +23,7 @@ extern void Cbuf_AddText(const char *text);
 extern void Dvar_ResetDvars(unsigned int filter, DvarSetSource setSource);
 extern Bool Dvar_AnyLatchedValues(void);
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, unsigned int flags);
 #endif
@@ -40,7 +40,7 @@ extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern qboolean Sys_RemoveDirTree(const char *path);
 
 extern const dvar_t *fs_basepath;
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern const dvar_t *fs_homepath;
 #endif
 extern char fs_gamedir[256];
@@ -158,7 +158,7 @@ Bool Com_DeletePlayerProfile(const char *profileName)
 
     Com_BuildPlayerProfilePathForPlayer(profilePath, 64, profileName, "");
 
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath);
 #else
     FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath);
@@ -288,7 +288,7 @@ Bool Com_NewPlayerProfile(const char *profileName)
 
     Com_BuildPlayerProfilePathForPlayer(profilePath, 64, profileName, "");
 
-#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath);
 #else
     FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath);

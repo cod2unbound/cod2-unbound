@@ -5,14 +5,14 @@ extern void Sys_QueEvent(int time, sysEventType_t type, int value, int value2,
                          int ptrLength, void *ptr);
 extern void CL_MouseEvent(int dx, int dy);
 extern UInt8 TranslateKeyCodeToVK(UInt32 inKeyCode);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "headers/dvar_register.h"
 #else
 extern dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
 #endif
 extern void Dvar_ClearModified(dvar_t *var);
 extern void Com_Printf(const char *fmt, ...);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #    include <ctype.h>
 #else
 extern int isprint(int c);

@@ -3,7 +3,7 @@
 #include "headers/PC/cgame_mp/cg_local.h"
 #include <stdlib.h>
 #include <string.h>
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 #include "PC/universal/win_sort.h"
 #endif
 
@@ -416,7 +416,7 @@ static void CG_GetHudElemInfo(const hudelem_t *elem, cg_hudelem_t *cghe, char *h
     }
     case HE_TYPE_PLAYERNAME: {
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         int idx = (int)(__builtin_rintf(elem->value));
 #else
         int idx = (int)(floorf(elem->value + 0.5f));
@@ -583,7 +583,7 @@ static void CG_GetHudElemInfo(const hudelem_t *elem, cg_hudelem_t *cghe, char *h
         }
 
         if (moveLerp == 1.0f) {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
             /* Windows 1.3 rounds here with fistp(x + 2^-30) (0x4dd1ab). Direct3D
              * leaves the FPU in single precision, where the bias is lost, so an
              * exact half goes to the even pixel: an element at 22.5 is drawn at
@@ -1006,7 +1006,7 @@ void CG_Draw2dHudElems(qboolean foreground)
         }
     }
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     Com_SortLikeWindows(elems, elemCount, sizeof(*elems), (int (*)(const void *, const void *))compare_hudelems);
 #else
     qsort(elems, elemCount, sizeof(void *), (int (*)(const void *, const void *))compare_hudelems);
@@ -1236,7 +1236,7 @@ void CG_Draw3dHudElems(void)
         }
     }
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     Com_SortLikeWindows(elems, elemCount, sizeof(*elems), (int (*)(const void *, const void *))compare_hudelems);
 #else
     qsort(elems, elemCount, sizeof(void *), (int (*)(const void *, const void *))compare_hudelems);
@@ -1293,7 +1293,7 @@ void CG_Draw3dHudElems(void)
         rgbaColor[0] = 0xFF;
         rgbaColor[1] = 0xFF;
         rgbaColor[2] = 0xFF;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         rgbaColor[3] = (byte)(int)(__builtin_rintf(alpha * 255.0f));
 #else
         rgbaColor[3] = (byte)(int)(floorf(alpha * 255.0f + 0.5f));

@@ -76,6 +76,18 @@ void webgl2_glDrawElements(unsigned int mode, int count, unsigned int type, cons
 void webgl2_glDrawRangeElements(unsigned int mode, unsigned int start, unsigned int end, int count, unsigned int type, const void *indices);
 void webgl2_glEnable(unsigned int cap);
 
+/* The host-layer names the Direct3D 9 device files (src/Mac/DirectX_9) call at
+ * their COD2_HOSTED seams; see src/headers/cod2_host.h. */
+#define Host_UploadTexture webgl2_upload_surface
+#define Host_ForgetTexture webgl2_forget_material_texture
+/* WebGL2 has these; the engine's GL import header does not name them. */
+#ifndef GL_TEXTURE_MAX_LEVEL
+#define GL_TEXTURE_MAX_LEVEL 0x813D
+#endif
+#ifndef GL_TEXTURE_3D
+#define GL_TEXTURE_3D 0x806f
+#endif
+
 #endif
 
 #endif

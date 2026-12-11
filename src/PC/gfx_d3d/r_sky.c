@@ -55,8 +55,8 @@ extern r_global_permanent_t rgp;
 
 extern unsigned char *r_sunFlareState;
 
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "r_sky/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *dvarName, float value, float min, float max, int flags);

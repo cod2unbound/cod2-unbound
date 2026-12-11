@@ -1,0 +1,64 @@
+# Browser names allowed per file by tools/ci/check-web-separation.py.
+# Counts may only go down. Lower an entry when a file loses names; remove it
+# at zero. Mac and Windows files are listed first: their entries are what is
+# left to move to src/web (see the check's description for the rules).
+
+36 CMakeLists.txt
+1 src/PC/bgame/bg_animation_mp.c
+1 src/PC/bgame/bg_misc.c
+1 src/PC/cgame_mp/cg_cod2x_radar.c
+2 src/PC/cgame_mp/cg_main_mp.c
+1 src/PC/cgame_mp/cg_weapons.c
+2 src/PC/client_mp/cl_console_mp.c
+2 src/PC/client_mp/cl_main_mp.c
+1 src/PC/client_mp/cl_main_pc_mp.c
+1 src/PC/client_mp/cl_parse_mp.c
+2 src/PC/game_mp/g_main_mp.c
+1 src/PC/game_mp/g_missile_mp.c
+2 src/PC/game_mp/g_mover_mp.c
+1 src/PC/game_mp/g_weapon_mp.c
+1 src/PC/gfx_d3d/r_bsp.c
+1 src/PC/gfx_d3d/r_cod2x_film.c
+1 src/PC/gfx_d3d/r_cod2x_film.h
+1 src/PC/gfx_d3d/r_dvars.c
+1 src/PC/gfx_d3d/r_init.c
+1 src/PC/gfx_d3d/r_jpeg.c
+1 src/PC/gfx_d3d/r_loadworld_new.c
+1 src/PC/gfx_d3d/r_staticmodel_load_obj.c
+1 src/PC/gfx_d3d/rb_backend.c
+1 src/PC/gfx_d3d/rb_shade.c
+1 src/PC/gfx_d3d/rb_state.c
+1 src/PC/qcommon/cdkey_hash.h
+1 src/PC/qcommon/cod2x.h
+2 src/PC/qcommon/cod2x_features.c
+2 src/PC/qcommon/cod2x_features.h
+3 src/PC/qcommon/cod2x_identity.c
+3 src/PC/qcommon/cod2x_policy.c
+1 src/PC/qcommon/cod2x_runtime.c
+1 src/PC/qcommon/crash_handler.c
+2 src/PC/qcommon/net_chan_mp.c
+1 src/PC/qcommon/port_debug.h
+1 src/PC/script/scr_vm.c
+4 src/PC/server_mp/sv_client_mp.c
+1 src/PC/server_mp/sv_init_mp.c
+1 src/PC/server_mp/sv_main_mp.c
+3 src/PC/universal/com_files.c
+1 src/PC/universal/com_math.c
+3 src/PC/universal/com_random.c
+1 src/PC/universal/com_sndalias_load_obj.c
+1 src/PC/universal/dvar.c
+6 src/PC/zlib/unzip.c
+1 src/headers/bytematch.h
+1 src/headers/cod2_host.h
+5 src/headers/cod2_platform.h
+2 src/headers/com_random.h
+2 src/headers/common_types.h
+1 src/headers/www_download.h
+11 src/imports/opengl.h
+1 src/stubs/audio_stubs.c
+27 src/stubs/macos_compat.c
+5 src/unix/linux_common.c
+2 src/unix/linux_input.c
+1 src/win32/sdl2/include/SDL2/SDL_atomic.h
+1 src/win32/sdl2/include/SDL2/SDL_egl.h
+1 src/win32/sdl2/include/SDL2/SDL_stdinc.h

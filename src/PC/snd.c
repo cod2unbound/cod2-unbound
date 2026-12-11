@@ -71,8 +71,8 @@ int Cmd_Argc(void);
 char *Cmd_Argv(int arg);
 int atoi(const char *str);
 double atof(const char *str);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "snd/01.inc"
 #else
 const dvar_t *Dvar_RegisterBool(const char *name, int defaultValue, unsigned int flags);
 const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int min, int max, unsigned int flags);
@@ -81,7 +81,7 @@ const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min
 Bool SND_InitDriver(void);
 int Sys_Milliseconds(void);
 void Cmd_AddCommand(const char *cmdName, void (*function)(void));
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool Voice_Init(void);
 #else
 void Voice_Init(void);
@@ -735,7 +735,7 @@ void SND_GetCurrent3DPosition(int entnum, const vec_t *offset, vec_t *pos_out)
     pos_out[2] = org[2] + scale * axis[2][2];
 }
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 void SND_SetChannelInfo(int index, int entnum, const snd_alias_t *pAlias0, const snd_alias_t *pAlias1, float lerp, const vec_t *origin, float volume, float pitch, int srcChannelCount, int baserate, int total_msec, int start_msec, int startDelay, int master, snd_alias_system_t system)
 {
     snd_channel_info_t *info = &g_snd.chaninfo[index];

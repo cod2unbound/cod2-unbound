@@ -863,7 +863,7 @@ static int R_PreSkinXSurface(GfxSceneEntity *sceneEnt, const struct DObj_s *obj,
 #else
                 if (*(int *)fed != warnCount) {
                     warnCount = *(int *)fed;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
                     ri.Printf(2, "MAX_SKINNED_CACHE_VERTICES exceeded\n");
 #else
                     (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SKINNED_CACHE_VERTICES exceeded\n");
@@ -903,7 +903,7 @@ static int R_PreSkinXSurface(GfxSceneEntity *sceneEnt, const struct DObj_s *obj,
 #else
             if (*(int *)fed != warnCount) {
                 warnCount = *(int *)fed;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
                 ri.Printf(2, "Exceeded dynamic vertex buffer limit\n");
 #else
                 (*(int (**)(int, const char *, ...))&ri)(2, "Exceeded dynamic vertex buffer limit\n");
@@ -1132,7 +1132,7 @@ static int R_PreSkinStaticSurface(GfxSceneEntity *sceneEnt, GfxEntity *ent, int 
         void *xsurfMat = (void *)xsurf;
         if (XSurfaceGetBoneOffset((const XSurface *)xsurfMat) != -1) { /* was (int)(intptr_t) -> truncated */
             int isDx7 = (r_rendererInUse->current.integer == 2);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (isDx7) {
 #else
             if (!isDx7) {
@@ -1239,7 +1239,7 @@ no_smc:
 #else
                 if (*(int *)fed != warnCount) {
                     warnCount = *(int *)fed;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
                     ri.Printf(2, "MAX_SKINNED_CACHE_VERTICES exceeded\n");
 #else
                     (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SKINNED_CACHE_VERTICES exceeded\n");
@@ -1275,7 +1275,7 @@ no_smc:
 #else
             if (*(int *)fed != warnCount) {
                 warnCount = *(int *)fed;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
                 ri.Printf(2, "Exceeded dynamic vertex buffer limit\n");
 #else
                 (*(int (**)(int, const char *, ...))&ri)(2, "Exceeded dynamic vertex buffer limit\n");
@@ -1375,7 +1375,7 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
 #else
             if (*(int *)fed != warnCount) {
                 warnCount = *(int *)fed;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
                 ri.Printf(2, "MAX_SCENE_SURFS_PLUS_ENTITIES exceeded\n");
 #else
                 (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SCENE_SURFS_PLUS_ENTITIES exceeded\n");
@@ -1427,7 +1427,7 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
 #else
                 if (*(int *)fed != warnCount) {
                     warnCount = *(int *)fed;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
                     ri.Printf(2, "MAX_SKINNED_CACHE exceeded\n");
 #else
                     (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SKINNED_CACHE exceeded\n");

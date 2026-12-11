@@ -52,10 +52,10 @@ typedef struct dcell_ondisk_s {
 static int R_FinishLoadingAabbTrees_r(GfxAabbTree *tree, int totalTreesUsed);
 const char *R_ParseSunLight(SunLightParseParams *params, const char *text);
 void R_InterpretSunLightParseParamsIntoLights(SunLightParseParams *sunParse, GfxLight *sunLight);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static Bool R_IsValidStaticModel(char *spawnVars[64][2], int spawnVarCount, struct XModel **model, vec_t *origin);
 #endif
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 static void R_SetParentAndCell_r(mnode_t *node, int parent);
 #else
 static void __attribute_regparm__(2) R_SetParentAndCell_r(mnode_t *node, int parent);
@@ -449,12 +449,8 @@ static void R_SetParentAndCell_r_impl(mnode_t *node, int parent)
         node->cellIndex = node->u.node.children[0]->cellIndex;
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void R_SetParentAndCell_r(mnode_t *node, int parent)
-{
-    R_SetParentAndCell_r_impl(node, parent);
-}
+#if COD2_HOSTED
+#include "r_bsp_load_obj/01.inc"
 #else
 
 static void __attribute_regparm__(2) R_SetParentAndCell_r(mnode_t *node, int parent)
@@ -1436,7 +1432,7 @@ void __attribute_regparm__(1) R_LoadSurfaces(GfxBspLoad *load)
         surf->sortGroup = sortGroup;
         surf->tris = tri;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (material && (material->info.gameFlags & 8)) {
 #else
         if (material && (material->info.surfaceFlags & 8)) {

@@ -101,7 +101,7 @@ becomes visible only during its eye-offset pass and keeps the same screen edges.
 
 ```sh
 mkdir -p build/web/model-check
-emcc -O2 -flto -Isrc/web tests/rendering/browser_model_frame.c src/web/webgl2_compat.c \
+emcc -O2 -flto -Isrc/web tests/browser/browser_model_frame.c src/web/webgl2_compat.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
 ```
 
@@ -113,7 +113,7 @@ the effective sample count.
 
 ```sh
 mkdir -p build/web/filter-check
-emcc -O2 -flto -Isrc/web tests/rendering/browser_filter_targets.c src/web/webgl2_compat.c \
+emcc -O2 -flto -Isrc/web tests/browser/browser_filter_targets.c src/web/webgl2_compat.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
 ```
 
@@ -149,7 +149,7 @@ D3D texture formats. The page title reports whether every format passed.
 
 ```sh
 mkdir -p build/web/volume-check
-emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -I. \
+emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -Isrc/web/seams -I. \
   -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
   tests/browser/volume_upload.c src/Mac/DirectX_9/CDirect3DVolumeTexture.c \
   src/Mac/DirectX_9/CDirect3DDevice.c src/Mac/DirectX_9/MacOpenGLUtils.c \
@@ -163,7 +163,7 @@ lookup coordinates. It uses the same expected bytes as the native renderer test.
 
 ```sh
 mkdir -p build/web/model-check
-emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -I. \
+emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams -I. \
   -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration \
   tests/lp64/renderer/static_lighting.c -sENVIRONMENT=node -o build/web/model-check/atlas.js
 node build/web/model-check/atlas.js
@@ -174,7 +174,7 @@ cubes with the native upload data, run this asset-free check with Node.
 
 ```sh
 mkdir -p build/web/cube-check
-emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -I. \
+emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams -I. \
   -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
   tests/browser/lighting_cubes.c src/PC/universal/com_math.c src/PC/gfx_d3d/r_utils.c \
   -o build/web/cube-check/cubes.js

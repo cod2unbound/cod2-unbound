@@ -3,8 +3,8 @@
 
 extern float sqrtf(float);
 
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "bg_jump/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);

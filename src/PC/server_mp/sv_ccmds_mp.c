@@ -1,7 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_stop_gametype.h"
 /* Set once StopGameType was asked this server frame, even when it blocked. */
 static qboolean cod2xMapChangeAsked;
@@ -16,7 +16,7 @@ extern const dvar_t *com_sv_running;
 extern const dvar_t *sv_maxclients;
 extern const dvar_t *com_dedicated;
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #    include <stdlib.h>
 #endif
 
@@ -50,8 +50,8 @@ extern void FS_ConvertPath(char *s);
 extern const char *va(const char *fmt, ...);
 extern unsigned char Com_HasPlayerProfile(void);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "sv_ccmds_mp/01.inc"
 #else
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
 #endif
@@ -84,7 +84,7 @@ static dvar_t *SV_ImportedDvar(void *importedDvar)
 {
     return *(dvar_t **)importedDvar;
 }
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 
 /* A change nested in one already asked about this frame (map_rotate running
    map) goes ahead, as does any change while no server runs. */
@@ -348,7 +348,7 @@ static void __attribute_regparm__(1) SV_MapRestart(qboolean fast_restart)
 
 static void SV_MapRestart_f(void)
 {
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "map_restart"))
         return;
 #endif
@@ -357,7 +357,7 @@ static void SV_MapRestart_f(void)
 
 static void SV_FastRestart_f(void)
 {
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "fast_restart"))
         return;
 #endif
@@ -699,7 +699,7 @@ static void SV_Map_f(void)
     }
 
     isDevmap = I_stricmp(SV_Cmd_Argv(0), "devmap");
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Asked where CoD2x asks, as the server starts the map. */
     if (!SV_Cod2xBeforeMapChange(0, "map"))
         return;
@@ -813,7 +813,7 @@ static void SV_MapRotate_f(void)
     dvar_t *mapRotation = SV_ImportedDvar(imp_sv_mapRotation);
     dvar_t *mapRotationCurrent = SV_ImportedDvar(imp_sv_mapRotationCurrent);
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "map_rotate"))
         return;
 

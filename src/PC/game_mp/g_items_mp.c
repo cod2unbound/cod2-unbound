@@ -416,7 +416,7 @@ void G_RunCorpseMove(gentity_t *ent)
 {
     corpseInfo_t *corpseInfo;
     trace_t tr;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     vec3_t rot;
 #else
     vec_t rot[2];
@@ -487,7 +487,7 @@ void G_RunCorpseMove(gentity_t *ent)
     SV_LinkEntity(ent);
     G_RunThink(ent);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (!ent->r.inuse) {
 #else
     if (!ent->active) {
@@ -707,7 +707,7 @@ void G_RunItem(gentity_t *ent)
         SV_LinkEntity(ent);
         G_RunThink(ent);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (ent->r.inuse && tr.fraction < 0.01f) {
 #else
         if (ent->active && tr.fraction < 0.01f) {
@@ -1007,7 +1007,7 @@ gentity_t *Drop_Weapon(gentity_t *pEnt, int iWeaponIndex, unsigned int tag)
         }
 
         vAngles[2] += 90.0f;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         G_SetAngle(pDrop, pEnt->r.currentAngles);
 #else
         G_SetAngle(pDrop, vAngles);
@@ -1015,7 +1015,7 @@ gentity_t *Drop_Weapon(gentity_t *pEnt, int iWeaponIndex, unsigned int tag)
 
         pDrop->s.apos.trType = TR_LINEAR;
         pDrop->s.apos.trTime = level.time;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* Windows 51f293 stores the first draw in Y, the second in X, then Z. */
         float randomY = crandom();
         float randomX = crandom();

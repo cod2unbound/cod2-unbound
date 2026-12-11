@@ -11,7 +11,7 @@ extern refimport_t ri;
 #include "bytematch.h"
 #include <float.h>
 
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
 extern void qsort(void *base, unsigned int nmemb, unsigned int size, int (*compar)(const void *, const void *));
 #endif
 
@@ -93,13 +93,13 @@ void R_PrepareStaticModelLightingCache(GfxWorld *world, int smodelCount)
     int rendererType = r_rendererInUse->current.integer;
 
     /* Browser material fallbacks also consume the CPU probe tables in DX9. */
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
     if (rendererType == 2)
 #endif
     {
         world->smodelLightingColorTable = (vec4_t(*)[6])ri.Hunk_AllocInternal(smodelCount * 3 * 32);
         world->smodelLightingSunVisTable = (float *)ri.Hunk_AllocInternal(smodelCount * 4);
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
     }
     if (rendererType != 2) {
 #else
@@ -549,13 +549,13 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
     float fbase;
     int z, y, x, c;
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
     if (r_rendererInUse->current.integer == 2)
 #endif
     {
         memcpy(world->smodelLightingColorTable + idx, colorForDir, 96);
         world->smodelLightingSunVisTable[idx] = sunVisibility;
-#if __EMSCRIPTEN__
+#if COD2_HOSTED
         if (r_rendererInUse->current.integer == 2)
 #endif
             return;
@@ -598,7 +598,7 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
                 else if (bi <= 0)
                     bi = 0;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 /* A8R8G8B8 is BGRA in little-endian upload memory. */
                 texel[0] = (byte)bi;
                 texel[1] = gByte;

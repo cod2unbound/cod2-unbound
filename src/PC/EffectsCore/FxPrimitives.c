@@ -99,7 +99,7 @@ void Flash_Init(const Flash *_this);
 unsigned char Flash_TypeID(const Flash *_this);
 static void GLOBAL__I__ZN11FxBoltFrame12g_mFrameListE(void);
 void Particle_AddVisibility(const Particle *_this);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void FxNative_UpdateParticleAppearance(Particle *particle, Bool stopOnZero);
 static void FxNative_UpdateParticleRotation(Particle *particle);
 static void FxNative_UpdateParticleSubimage(Particle *particle);
@@ -166,7 +166,7 @@ Bool Tail_Update(const Tail *_this);
 Bool Line_Update(const Line *_this);
 Bool Cloud_Update(const Cloud *_this);
 Bool OrientedParticle_Update(const OrientedParticle *_this);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool Particle_Update(const Particle *_this);
 #else
 Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud *_this_2);
@@ -969,7 +969,7 @@ void Particle_SetAxis(const Particle *_this, vec3_t *ax)
 }
 
 extern float floorf(float x);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* i386 conversion uses INT_MIN for invalid input; the following clamp wraps. */
 static int FxNative_FloatToInt(float value)
 {
@@ -1093,12 +1093,12 @@ const FxBoltFramePtr FxBoltFrame_Acquire(const FxBoltInfo *bolt)
 }
 
 extern float flrand(float min, float max);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void FxScheduler_PlayEffect(const FxScheduler *, const EffectTemplate *, const vec_t *, MediaHandles *(*)[4], const FxBoltInfo *);
 #else
 extern void FxScheduler_PlayEffect(void *scheduler, void *fx, float *origin, float *dir);
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void FxNative_PlayEffectWithNormal(void *scheduler, void *effect,
                                          const vec_t *origin, const vec_t *normal)
 {
@@ -1157,7 +1157,7 @@ void Particle_Die(const Particle *_this)
 
     scheduler = *(void **)imp_theFxScheduler;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     FxNative_PlayEffectWithNormal(scheduler, ((Particle *)p)->base.emitEffect, ((Particle *)p)->base.origin, norm);
 #else
     FxScheduler_PlayEffect(scheduler, (*(void **)&((Particle *)p)->base.emitEffect), (float *)(p + FX_OFFSET(Effect, origin, 4)), norm);
@@ -1799,7 +1799,7 @@ void Particle_CalcVelocityValue(const Particle *_this, float normTime, vec_t *ou
         vz = EvalCurve1( (byte *)(((char *)self + offsetof(Particle, velocityZChannelInstance.curveIterator.master))), normTime) * *(float *)(((char *)self + offsetof(Particle, velocityZChannelInstance.curveIterator.master)) + FX_SCALE_OFFSET);
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     vec3_t value = {vx, vy, vz};
     if (((Particle *)self)->base.mFlags & 0x200000) {
         if (or_)
@@ -1828,7 +1828,7 @@ void Particle_CalcVelocity2Value(const Particle *_this, float normTime, vec_t *o
     byte *self = (byte *)_this;
     float vx, vy, vz;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (((Particle *)self)->base.mFlags & 0x100000) {
 #else
     if (*(byte *)(self + FX_FLAG_OFFSET(2, 0xaa)) & 8) {
@@ -1853,7 +1853,7 @@ void Particle_CalcVelocity2Value(const Particle *_this, float normTime, vec_t *o
         vz = EvalCurve1( (byte *)(((char *)self + offsetof(Particle, velocity2ZChannelInstance.curveIterator.master))), normTime) * *(float *)(((char *)self + offsetof(Particle, velocity2ZChannelInstance.curveIterator.master)) + FX_SCALE_OFFSET);
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     vec3_t value = {vx, vy, vz};
     if (((Particle *)self)->base.mFlags & 0x400000) {
         if (or_)
@@ -1915,7 +1915,7 @@ void Particle_GetTotalVelocity(const Particle *_this, float normTime, vec_t *out
 
 void Emitter_UpdateEmitFx(const Emitter *_this, vec_t *bindVelocity, const orientation_t *or_)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     extern void MakeNormalVectors(const vec_t *, vec_t *, vec_t *);
     extern float crandom(void);
     Emitter *emitter = (Emitter *)_this;
@@ -2291,7 +2291,7 @@ Bool Particle_UpdateOrigin(const Particle *_this, const orientation_t *or_)
                 endpos[1] = start_pt[1] + (end_pt[1] - start_pt[1]) * fraction;
                 endpos[2] = start_pt[2] + (end_pt[2] - start_pt[2]) * fraction;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 FxNative_PlayEffectWithNormal(*(void **)imp_theFxScheduler, ((Effect *)self)->deathEffect, endpos, (vec_t *)(trace + 0x04));
 #else
                 FxScheduler_PlayEffect(*(void **)imp_theFxScheduler, (*(void **)&((Effect *)self)->deathEffect), endpos, (vec_t *)(trace + 0x04));
@@ -3053,7 +3053,7 @@ Bool Cloud_Update(const Cloud *_this)
 #endif
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern int FxHelper_GetMaterialSubimageCount(const FxHelper *, MaterialHandle);
 
 static float FxNative_SampleChannel(FxChannelInstance *channel,
@@ -3238,13 +3238,13 @@ Bool OrientedParticle_Update(const OrientedParticle *_this)
 }
 
 extern void OrientationPosToWorldPos(const orientation_t *or_, const vec_t *pos, vec_t *out);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 Bool Particle_Update(const Particle *_this)
 #else
 Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud *_this_2)
 #endif
 {
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
 #if defined(COD2_X64)
     /* Mac Cloud::Cloud() has only the implicit this argument. */
 #else
@@ -3311,7 +3311,7 @@ Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud
         (((Effect *)(self))->mRefEnt.origin[2]) = PART_ANCHOR_Z(self);
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     FxNative_UpdateParticleAppearance((Particle *)_this, 1);
 #else
     float radius;

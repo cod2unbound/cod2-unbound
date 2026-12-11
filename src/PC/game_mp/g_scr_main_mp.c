@@ -19,7 +19,7 @@ extern BuiltinMethod Player_GetMethod(const char **pName);
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 extern BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type);
 #endif
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 extern void Scr_AddExecThread(scr_func_t handle, unsigned int paramcount);
 extern int Scr_IsSystemActive(int inst);
 extern scrVmPub_t scrVmPub;
@@ -690,7 +690,7 @@ void Scr_LoadLevel(void)
     }
     return;
 }
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static qboolean cod2xAllowOneMapChange;
 
 void GScr_Cod2xAllowOneMapChange(void)
@@ -747,7 +747,7 @@ qboolean GScr_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
 void GScr_FreeScripts(void)
 {
     int classnum;
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     cod2xStopGameType = 0;
 #if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     cod2xTestStart = cod2xTestStartReturn = cod2xTestStartUndefined = 0;
@@ -1863,7 +1863,7 @@ static void GScr_GetAnimDeltaTimes(float *startTime, float *endTime)
 
 static inline __attribute__((always_inline)) int GScr_SecondsToMilliseconds(float seconds)
 {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     return (int)__builtin_rintf(seconds * 1000.0f);
 #else
     return (int)floorf(seconds * 1000.0f + 0.5f);
@@ -3500,7 +3500,7 @@ void Scr_PlayLoopedFX(void)
         cullDist = 0.0f;
 
     Scr_GetVector(2, pos);
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     repeat = (int)__builtin_rintf(Scr_GetFloat(1) * 1000.0f);
 #else
     repeat = (int)floorf(Scr_GetFloat(1) * 1000.0f + 0.5f);
@@ -4258,7 +4258,7 @@ void ScrCmd_SetNormalHealth(scr_entref_t entref)
         normalHealth = 1.0f;
 
     if (ent->client) {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         newHealth = (int)__builtin_rintf((float)ent->client->sess.maxHealth * normalHealth);
 #else
         newHealth = (int)floorf((float)ent->client->sess.maxHealth * normalHealth + 0.5f);
@@ -4448,7 +4448,7 @@ void GScr_ShellShock(scr_entref_t entref)
         return;
     }
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     duration = (int)__builtin_rintf(Scr_GetFloat(1) * 1000.0f);
 #else
     duration = (int)floorf(Scr_GetFloat(1) * 1000.0f + 0.5f);
@@ -4788,7 +4788,7 @@ void GScr_LoadGameTypeScript(void)
     g_scr_data.gametype.playerdisconnect = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerDisconnect", 1);
     g_scr_data.gametype.playerdamage = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerDamage", 1);
     g_scr_data.gametype.playerkilled = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerKilled", 1);
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     cod2xTestStart = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType", 1);
     cod2xTestStartReturn = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType2", 1);
@@ -4816,7 +4816,7 @@ void GScr_LoadScripts(int inst)
     int i;
     char s[64];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     g_scr_data.delete_ = GScr_LoadScriptFunction("codescripts/delete", "main", 1);
     g_scr_data.initstructs = GScr_LoadScriptFunction("codescripts/struct", "initstructs", 1);
     g_scr_data.createstruct = GScr_LoadScriptFunction("codescripts/struct", "createstruct", 1);
@@ -4842,7 +4842,7 @@ void GScr_LoadScripts(int inst)
         }
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Finish compilation before publishing the script class field maps. */
     {
         extern void Scr_PostCompileScripts(void);

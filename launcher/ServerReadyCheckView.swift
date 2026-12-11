@@ -59,11 +59,12 @@ struct ReadyCheckCard: View {
         .accessibilityLabel("Ready check")
     }
 
-    /// “Launch with Scrim” when this connection uses another loadout.
-    @MainActor static func launchTitle(_ model: LauncherModel, _ server: GameServer) -> String {
+    /// “Join with Scrim” when this connection uses another loadout.
+    @MainActor static func joinTitle(_ model: LauncherModel, _ server: GameServer, nameServer: Bool = false) -> String {
+        let join = nameServer ? "Join \(QuakeColors.plain(server.name))" : "Join"
         guard owns(model.serverConnection, server.address), let id = model.serverConnection.profileID,
-              let profile = model.studio.profiles.first(where: { $0.id == id }) else { return "Launch" }
-        return "Launch with \(profile.displayName)"
+              let profile = model.studio.profiles.first(where: { $0.id == id }) else { return join }
+        return "\(join) with \(profile.displayName)"
     }
     @MainActor private static func owns(_ connection: ConfigServerConnection, _ address: String) -> Bool {
         guard let mine = connection.address else { return false }

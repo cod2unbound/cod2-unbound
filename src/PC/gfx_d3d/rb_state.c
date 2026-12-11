@@ -23,7 +23,7 @@ extern DxGlobals dx;
 
 extern struct DxState dxState;
 extern r_backEndGlobals_t backEnd;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Mac 1.3 .data (file 0x329d5c/0x329d6c): alpha then color stage states, as
    {op, arg1, arg2, arg0}. Left zero-initialized, every DX7 stage change set
    texture stage state 0. */
@@ -74,7 +74,7 @@ typedef struct {
 extern void MatrixInverse44(const float *mat, float *dst);
 extern void MatrixIdentity44(float (*out)[4]);
 extern void MatrixSet44(float (*out)[4], const vec_t *origin, vec3_t *axis, vec_t scale);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern int MacOpenGLUtils_GetSubPixelOffset(float *, float *);
 #else
 extern void MacOpenGLUtils_GetSubPixelOffset(float *xOffset, float *yOffset);
@@ -1268,7 +1268,7 @@ void RB_UpdateViewportConstants(void)
 #endif
     viewportCenterX = viewport.x * invRenderTargetWidth + halfViewportWidth;
     viewportCenterY = viewport.y * invRenderTargetHeight + halfViewportHeight;
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     viewportCenterY = 1.0f - viewportCenterY;
 #endif
 
@@ -1288,7 +1288,7 @@ void RB_UpdateViewportConstants(void)
     viewportCenterY += invRenderTargetHeight * yOffset;
 #endif
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     /* Screen textures use the target's exact extent without POT padding. */
     potWidth = dxState.renderTargetWidth;
     potHeight = dxState.renderTargetHeight;
@@ -1323,12 +1323,8 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     int samplerIndex;
 #if defined(COD2_X64)
     GfxRenderTargetId oldTargetId = dxState.renderTargetId;
-#elif defined(__EMSCRIPTEN__)
-    int floatDepth = newTargetId == R_RENDERTARGET_FLOAT_Z;
-    int wasFloatDepth = dxState.renderTargetId == R_RENDERTARGET_FLOAT_Z;
-    int filterTarget = newTargetId >= R_RENDERTARGET_BLURRED_SCREEN && newTargetId <= R_RENDERTARGET_PINGPONG_1;
-    int wasFilterTarget = dxState.renderTargetId >= R_RENDERTARGET_BLURRED_SCREEN &&
-                          dxState.renderTargetId <= R_RENDERTARGET_PINGPONG_1;
+#elif COD2_HOSTED
+#include "rb_state/01.inc"
 #endif
 
     if (dxState.renderTargetId == newTargetId) {
@@ -1339,20 +1335,8 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     R_LOG("\n========== RB_SetRenderTarget( %i ) ==========\n\n", newTargetId);
 #endif
 
-#ifdef __EMSCRIPTEN__
-    if (floatDepth || wasFloatDepth || filterTarget || wasFilterTarget) {
-        extern int CDirect3DSurface_GetGLBlitInfo(const void *, unsigned *, unsigned *, unsigned *);
-        extern void R_Error(errorParm_t level, const char *format, ...);
-        unsigned texture = 0;
-        dx = (DxGlobals *)imp_dx;
-        renderTarget = &dx->renderTargets[newTargetId];
-        if (((floatDepth || filterTarget) && !CDirect3DSurface_GetGLBlitInfo(renderTarget->colorSurface, &texture, NULL, NULL)) ||
-            !(floatDepth ? webgl2_set_float_z_texture(texture, renderTarget->width, renderTarget->height) :
-                           webgl2_set_filter_texture(texture))) {
-            R_Error(ERR_DROP, "Could not bind WebGL render target %d", newTargetId);
-            return;
-        }
-    }
+#if COD2_HOSTED
+#include "rb_state/02.inc"
 #endif
 
     g_InhibitCopy = (newTargetId == R_RENDERTARGET_SHADOWCOOKIE && dxState.renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS);
@@ -1410,7 +1394,7 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     dxState.viewport.Height = renderTarget->height;
     dxState.viewport.MinZ = 0.0f;
     dxState.viewport.MaxZ = 1.0f;
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     if (floatDepth || wasFloatDepth || filterTarget || wasFilterTarget)
         RB_SetViewportDx7(&dxState.viewport);
 #endif
@@ -1867,7 +1851,7 @@ void RB_SetWorldMatrixForEntity(const GfxEntity *re)
     RB_FinalizeWorldMatrixChange(activeMatrices, re->scale);
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 /* Windows 1.3 table at 0x1019087c: depth uses the scene viewport;
  * all three ping-pong targets use their full extent. */
 const GfxViewportBehavior s_viewportBehaviorForRenderTarget[13] = {

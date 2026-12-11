@@ -2,7 +2,7 @@
 #include "common_types.h"
 #include "imports.h"
 
-#if !defined(__EMSCRIPTEN__) && !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
 #    include <mmintrin.h>
 #endif
 #include <string.h>
@@ -100,7 +100,7 @@ extern void CalcScreenPlacement(float *x, float *y, float *w, float *h, int horz
 extern void SetScreenScaling(float scaleX, float scaleY, int x, int y, int w, int h);
 extern void StatMon_Warning(int type, int threshold, const char *msg);
 extern const char *va(const char *fmt, ...);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 extern int ColorIndex(int c);
 #else
 extern unsigned char ColorIndex(unsigned char c);
@@ -565,11 +565,11 @@ restart:
     }
 
     switch (cmd[0]) {
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     case 'd':
 #endif
     case 'w':
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (argc > 2 && I_stricmp(Cmd_Argv(2), "PB") == 0) {
             const char *reason = Cmd_Argv(1);
             const char *base = SEH_SafeTranslateString("EXE_SERVERDISCONNECTREASON");
@@ -591,7 +591,7 @@ restart:
             Com_Error(ERR_SERVERDISCONNECT, "%s", msg);
         }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case 'x':
 #else
     case 'B':
@@ -603,7 +603,7 @@ restart:
             Com_sprintf(bigConfigString, sizeof(bigConfigString), "%c %s %s", 'd', arg1, arg2);
         }
         return 0;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case 'y':
 #else
     case 'b':
@@ -612,7 +612,7 @@ restart:
         {
             const char *arg2 = Cmd_Argv(2);
             if (strlen(bigConfigString) + strlen(arg2) > 0x1fff) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "bcs exceeded BIG_INFO_STRING");
 #else
                 Com_Error(ERR_DROP, "BCS overflow");
@@ -621,7 +621,7 @@ restart:
             strcat(bigConfigString, arg2);
         }
         return 0;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case 'z':
 #else
     case 'c':
@@ -630,7 +630,7 @@ restart:
         {
             const char *arg2 = Cmd_Argv(2);
             if (strlen(bigConfigString) + strlen(arg2) + 1 > 0x1fff) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "bcs exceeded BIG_INFO_STRING");
 #else
                 Com_Error(ERR_DROP, "BCS overflow");
@@ -640,7 +640,7 @@ restart:
         }
         s = bigConfigString;
         goto restart;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case 'B':
     case 'n':
 #else
@@ -651,7 +651,7 @@ restart:
         memset(CL_LOCAL->cmds, 0, sizeof(CL_LOCAL->cmds));
         RE->ClearFlares();
         return 1;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case 'd':
 #else
     case 'C':
@@ -1248,7 +1248,7 @@ void CL_InitCGame(void)
         clientConnection_t *clui = CLUI_STATE;
         clui->state = (connstate_t)(6);
         cl->cgameInitCalled = 1;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* Mac 0x17b4d2: CG_Init(serverMessageNum, serverCommandSequence, clientNum).
            The reversed order put a message sequence into cg.clientNum. */
         CG_Init(clui->serverMessageSequence, clui->lastExecutedServerCommand, clui->clientNum);
@@ -1484,7 +1484,7 @@ void CL_SyncTimes(void)
     CL_FirstSnapshot();
 }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static void CL_UpdateTimeDemo(void)
 {
     clientConnection_t *clui = CLUI_STATE;
@@ -1573,7 +1573,7 @@ void CL_SetCGameTime(void)
 
     cl = CL_LOCAL;
     if (!cl->snap.valid) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_SetCGameTime: !cl->snap.valid");
 #else
         Com_Error(ERR_DROP, "CL_SetCGameTime: no snapshot");
@@ -1592,7 +1592,7 @@ void CL_SetCGameTime(void)
         if (serverTime < cl->oldFrameServerTime) {
             clientStatic_t *cls = CLS;
             if (I_stricmp(cls->servername, "localhost") != 0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "cl->snap.serverTime < cl->oldFrameServerTime");
 #else
                 Com_Error(ERR_DROP, "cl.snap.serverTime < cl.oldFrameServerTime");
@@ -1629,21 +1629,21 @@ void CL_SetCGameTime(void)
             cl->oldServerTime = cl->serverTime;
 
             int serverTime = cl->snap.serverTime;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (timeDelta + realtime >= serverTime - 5) {
 #else
             if (timeDelta + realtime < serverTime - 5) {
 #endif
                 cl->extrapolatedSnapshot = 1;
                 if (CL_DvarCurrentBool(imp_cl_showTimeDelta)) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     Com_Printf("Extrapolating snapshot!\n");
 #else
                     Com_Printf("%.6f extrapolating\n");
 #endif
                 }
             }
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         }
 #else
         } else {
@@ -1705,7 +1705,7 @@ void CL_SetCGameTime(void)
     if (!clui->demoplaying)
         return;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (clui->isTimeDemo)
         CL_UpdateTimeDemo();
     cl = CL_LOCAL;

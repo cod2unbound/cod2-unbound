@@ -75,33 +75,8 @@ int Sys_SystemMemoryMB(void)
     return mb;
 }
 
-#if defined(__EMSCRIPTEN__)
-#include <emscripten.h>
-
-EM_JS_DEPS(gpu_description, "$stringToUTF8");
-
-/* Retail selects its GPU configuration before the game creates its GL context. */
-EM_JS(void, Sys_DetectVideoCard, (int descLimit, char *description), {
-    if (descLimit <= 0) return;
-    var renderer = 'Unknown GPU';
-    var gl;
-    try {
-        var probe = typeof OffscreenCanvas === 'function'
-            ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
-        gl = probe.getContext('webgl2');
-        if (gl) {
-            var info = gl.getExtension('WEBGL_debug_renderer_info');
-            renderer = (info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) ||
-                       gl.getParameter(gl.RENDERER) || renderer;
-        }
-    } catch (error) {
-        /* Context creation can be disabled by the browser. */
-    } finally {
-        if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
-    }
-    stringToUTF8(renderer, description, descLimit);
-})
-#else
+/* A COD2_HOSTED build's host layer defines Sys_DetectVideoCard. */
+#if !COD2_HOSTED
 void Sys_DetectVideoCard(int descLimit, char *description)
 {
 
@@ -113,7 +88,7 @@ void Sys_DetectVideoCard(int descLimit, char *description)
 
 #endif
 
-#if defined(__EMSCRIPTEN__)
+#if COD2_HOSTED
 Bool Sys_SupportsSSE(void)
 #else
 bool Sys_SupportsSSE(void)

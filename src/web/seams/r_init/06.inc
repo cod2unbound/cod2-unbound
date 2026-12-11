@@ -1,0 +1,13 @@
+/* Included by src/PC/gfx_d3d/r_init.c in the browser build (COD2_HOSTED). */
+            extern const dvar_t *r_aaSamples;
+            extern void webgl2_set_samples(int, int, int, int);
+            extern int webgl2_scene_has_alpha(void);
+            webgl2_set_samples(r_aaSamples->current.integer, width, height, renderer != 2);
+            dx.hasSeparateAlphaBlend = renderer != 2 && webgl2_scene_has_alpha();
+            dx.maxAnisotropy = EM_ASM_INT({
+                const gl = GLctx;
+                const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+                return ext ? gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
+            });
+            /* WebGL 2 provides at least the 16 fragment samplers exposed by D3D9. */
+            vidConfig.maxTextureMaps = 16;

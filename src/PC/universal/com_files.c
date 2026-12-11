@@ -2,15 +2,12 @@
 #include "com_random.h"
 #endif
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
-#include <emscripten.h>
-#include <stdlib.h>
-#include <unistd.h>
+#if COD2_HOSTED
+#include "com_files/01.inc"
 #endif
 #include "imports.h"
 #include "PC/qcommon/com_fileaccess.h"
-#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x_policy.h"
 #include "../qcommon/cod2x.h"
 #if defined(COD2_X64) && COD2_X64
@@ -96,7 +93,7 @@ extern const char *Dvar_GetString(const char *name);
 extern const char *va(const char *fmt, ...);
 extern void Com_Error(int code, const char *fmt, ...);
 extern void Z_FreeInternal(void *ptr);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterInt(const char *dvarName, int value, int min, int max, unsigned short flags);
 extern const dvar_t *Dvar_RegisterBool_mac(const char *dvarName, int value, unsigned short flags);
 extern const dvar_t *Dvar_RegisterString_mac(const char *dvarName, const char *value, unsigned short flags);
@@ -118,7 +115,7 @@ extern void Com_ReadCDKey(void);
 extern void FS_AddCommands(void);
 extern void Dvar_ClearModified(const dvar_t *dvar);
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, qboolean value);
 #endif
 extern void FS_PureServerSetLoadedIwds(const char *iwdSums, const char *iwdNames);
@@ -328,7 +325,7 @@ qboolean FS_CreatePath(char *OSPath)
     }
 
     for (ofs = OSPath + 1; *ofs; ofs++) {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         if (*ofs == '/') {
             *ofs = '\0';
             Sys_Mkdir(OSPath);
@@ -450,7 +447,7 @@ Bool FS_RegisterDvars(void)
 {
     const char *homePath;
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     /* CoD2x src/shared/iwd.cpp: each file-system start begins a new fs_processedList log. */
     Cod2x_IwdLogRotate();
 #endif
@@ -796,7 +793,7 @@ int FS_Seek(fileHandle_t f, long int offset, int origin)
         }
     }
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
     byte scratch[4096];
 #if defined(COD2_X64)
     if (skip <= 0)
@@ -902,7 +899,7 @@ static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, c
     qboolean sawSlash;
 
     useGame = (game && game[0]) ? game : fs_gamedir;
-#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     useGame = Cod2x_ConfigGame(useGame, qpath);
 #endif
     lenBase = strlen(base);
@@ -1764,7 +1761,7 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
     iwdfile[strlen(iwdfile) - 1] = '\0';
 
     iwdfiles = Sys_ListFiles(iwdfile, "iwd", NULL, &numfiles, 0);
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && !(defined(COD2_CODX) && COD2_CODX)
+#if COD2_RECONCILED && !(defined(COD2_CODX) && COD2_CODX)
     /* Both engines can share game data; the stock engine must not load the
        CoD2x menu and assets supplied by the other engine. Keep excluded names
        at the end so Sys_FreeFileList still owns every allocation. */
@@ -1790,7 +1787,7 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
         numfiles = SV_Cod2xZpamFilterIwds(iwdfile, iwdfiles, numfiles);
 #endif
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         Cod2xIwdSelection selection = {COD2X_REVISION, 1, 0, 0, 0,
             fs_gameDirVar->current.string, Cod2x_IwdNames()};
@@ -1957,13 +1954,8 @@ static void __attribute_regparm__(3)
     search->next = (intptr_t)*insert;
     *insert = search;
 
-#ifdef __EMSCRIPTEN__
-    /* Keep profiles mounted while starting a stock server after a modded join. */
-    if (!strcmp(szGameFolder, "main") && fs_homepath && fs_basepath &&
-        !strcmp(path, fs_homepath->current.string) && strcmp(path, fs_basepath->current.string) &&
-        EM_ASM_INT({ return Module['stockHostAssets'] ? 1 : 0; })) {
-        return;
-    }
+#if COD2_HOSTED
+#include "com_files/02.inc"
 #endif
     FS_AddIwdFilesForGameDirectory(path, szGameFolder);
 }
@@ -2019,7 +2011,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
         return -1;
     }
 
-#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!strcmp(Cod2x_ConfigGame("", sanitizedName), "main"))
         fsOnly = 1;
 #endif
@@ -2030,7 +2022,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
                 continue;
             }
 
-#if (defined(COD2_X64) && COD2_X64 || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             if (search->pack && strcmp(Cod2x_ConfigGame("", sanitizedName), "main")) {
 #else
             if (search->pack) {
@@ -2355,40 +2347,8 @@ fileHandle_t FS_FOpenFileWrite(const char *filename)
     return f;
 }
 
-#ifdef __EMSCRIPTEN__
-/* A reload may terminate the engine between any two config lines. Publish the
- * completed file with one same-directory rename, including on OPFS. */
-qboolean FS_WriteConfigAtomically(const char *filename, void (*writeConfig)(fileHandle_t))
-{
-    char path[280], temporary[300];
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, filename, path);
-    if (FS_CreatePath(path))
-        return 0;
-    snprintf(temporary, sizeof(temporary), "%s.tmp.XXXXXX", path);
-    fileHandle_t handle = FS_HandleForFile(0);
-    int fd = mkstemp(temporary);
-    if (fd < 0)
-        return 0;
-    FILE *stream = fdopen(fd, "wb");
-    if (!stream) {
-        close(fd);
-        remove(temporary);
-        return 0;
-    }
-    fileHandleData_t *entry = &fsh[handle];
-    entry->handleFiles.file.o = stream;
-    I_strncpyz(entry->name, filename, sizeof(entry->name));
-    writeConfig(handle);
-    int failed = ferror(stream);
-    if (FS_FileClose(stream))
-        failed = 1;
-    Com_Memset(entry, 0, sizeof(*entry));
-    if (failed || rename(temporary, path)) {
-        remove(temporary);
-        return 0;
-    }
-    return 1;
-}
+#if COD2_HOSTED
+#include "com_files/03.inc"
 #endif
 
 qboolean FS_WriteFile(const char *qpath, const void *buffer, int size)
@@ -2667,7 +2627,7 @@ void FS_Startup(const char *gameName)
         FS_AddGameDirectoryAllLanguages(path, gameName);
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     path = fs_basepath->current.string;
     if (*path && I_stricmp(fs_homepath->current.string, path)) {
         FS_AddGameDirectoryAllLanguages(fs_homepath->current.string, gameName);
@@ -2720,10 +2680,10 @@ void FS_Startup(const char *gameName)
     Com_ReadCDKey();
 #endif
     FS_AddCommands();
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     if (clc && clc->demoplaying) {
         FS_AddGameDirectoryAllLanguages(fs_basepath->current.string, "movie");
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
         /* Browser-installed movie packs live beside the player's persistent main folder. */
         path = fs_homepath->current.string;
         if (*path && I_stricmp(path, fs_basepath->current.string))
@@ -2799,7 +2759,7 @@ qboolean FS_ConditionalRestart(int checksumFeed)
     if (sv_running->current.enabled)
         return 0;
 
-#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_IwdDirty(0)) {
         FS_Restart(checksumFeed);
         return 1;

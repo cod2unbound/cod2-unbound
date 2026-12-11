@@ -82,7 +82,7 @@ extern void UI_DrawLoadBar(float x, float y, float w, float h, int horzAlign, in
 extern int UI_TextWidth(const char *text, int maxChars, FontHandle font, float scale);
 extern int UI_TextHeight(FontHandle font, float scale);
 extern const char *UI_SafeTranslateString(const char *key);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern int UI_OwnerDrawWidth(int, FontHandle, float);
 #else
 extern int UI_OwnerDrawWidth(int ownerDraw, float scale);
@@ -1186,7 +1186,7 @@ void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
         }
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (i < 0) {
         Window_RemoveDynamicFlags((itemDef_t *)menu, 6);
         return;
@@ -1230,7 +1230,7 @@ void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
 
 void Menus_CloseAll(displayContextDef_t *dc)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     for (int i = 0; i < dc->menuCount; ++i)
         Menus_Close(dc, dc->Menus[i]);
 #else
@@ -1282,7 +1282,7 @@ compute:;
         int alignment = (((itemDef_s*)(it))->textalignment);
         if (alignment == 1 || alignment == 2)
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             originalWidth += UI_OwnerDrawWidth(((itemDef_t *)it)->window.ownerDraw, font, scale);
 #else
             originalWidth += UI_OwnerDrawWidth(((itemDef_t *)it)->window.ownerDraw, scale);
@@ -2667,7 +2667,7 @@ void Item_TextColor(displayContextDef_t *dc, itemDef_t *item, vec4_t *newColor)
         int pulseTime = curTime;
         if (pulseTime < 0)
             pulseTime += 255;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (pulseTime & 0x100) {
 #else
         if (!(pulseTime & 0x100)) {
@@ -6169,7 +6169,7 @@ void Menus_HandleOOBClick(displayContextDef_t *dc, menuDef_t *menu, int key, qbo
                 continue;
 
             int itemType = (((itemDef_s*)(item))->type);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             if (itemType == 0 && ((itemDef_t *)item)->text) {
 #else
             if (itemType != 0 && ((itemDef_t *)item)->text) {
@@ -6224,7 +6224,7 @@ count_visible:;
             visCount++;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     {
         if (visCount == 0)
 #else
@@ -6261,7 +6261,7 @@ count_visible:;
                     CIN_StopCinematic(-((itemDef_t *)item)->window.ownerDraw);
             }
         }
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     } else {
         UI_Pause(0);
 #endif

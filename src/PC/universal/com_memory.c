@@ -108,8 +108,8 @@ extern void XModelFree(XModel *model);
 extern void XAnimFree(XAnimParts *parts);
 extern void XAnimFreeList(XAnim *anims);
 extern void Cmd_AddCommand(const char *cmdName, void (*function)());
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "com_memory/01.inc"
 #else
 extern dvar_t *Dvar_RegisterInt(const char *dvarName, int value, int min, int max, int flags);
 #endif

@@ -42,12 +42,12 @@ extern int ___tolower(int c);
 void CG_LoadingString(const char *s);
 void CG_DrawInformation(qboolean serverLoading);
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #include <emscripten.h>
 #endif
 void CG_LoadingString(const char *s)
 {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     if (s && *s)
         MAIN_THREAD_EM_ASM({ Module['loadingStage']?.(UTF8ToString($0)); }, s);
 #endif

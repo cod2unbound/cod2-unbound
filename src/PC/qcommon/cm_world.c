@@ -246,7 +246,7 @@ static int __attribute_regparm__(3)
         float minDist = (dist2 < dist1) ? dist2 : dist1;
         int childIndex = 1 - (0.0f <= minDist);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         {
             int hit = CM_PointSightTraceToEntities_r(clip, node->tree.child[childIndex], p1, p2);
             if (hit)
@@ -264,7 +264,7 @@ static int __attribute_regparm__(3)
         mid[2] = p1[2] + (p2[2] - p1[2]) * frac;
 
         side = (0.0f <= dist2);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         {
             int hit = CM_PointSightTraceToEntities_r(clip, node->tree.child[side], p1, mid);
             if (hit)
@@ -274,7 +274,7 @@ static int __attribute_regparm__(3)
         if (CM_PointSightTraceToEntities_r(clip, node->tree.child[side], p1, mid))
             return 1;
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         {
             int hit = CM_PointSightTraceToEntities_r(clip, node->tree.child[1 - side], mid, p2);
             if (hit)
@@ -289,7 +289,7 @@ static int __attribute_regparm__(3)
     for (entIndex = node->contents.entities; entIndex != 0;) {
         svEntity_t *check = &((server_t *)imp_sv)->svEntities[((unsigned int)entIndex) - 1];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         {
             int hit = SV_PointSightTraceToEntity(clip, check);
             if (hit)
@@ -420,7 +420,7 @@ static int __attribute_regparm__(3)
         for (entIndex = node->contents.entities; entIndex != 0;) {
             svEntity_t *check = &((server_t *)imp_sv)->svEntities[((unsigned int)entIndex) - 1];
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             {
                 int hit = SV_ClipSightToEntity(clip, check);
                 if (hit)
@@ -477,7 +477,7 @@ static int __attribute_regparm__(3)
         mid[1] = p[1] + (p2[1] - p[1]) * firstFrac;
         mid[2] = p[2] + (p2[2] - p[2]) * firstFrac;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         {
             int hit = CM_ClipSightTraceToEntities_r(clip, node->tree.child[firstSide], p, mid);
             if (hit)
@@ -792,7 +792,7 @@ void CM_ClipMoveToEntities(moveclip_t *clip, trace_t *trace)
 static unsigned short CM_WorldEntityIndex(const svEntity_t *ent)
 {
     server_t *sv = (server_t *)imp_sv;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Zero terminates sector lists; stored entity indices are one-based. */
     return (unsigned short)(ent - sv->svEntities + 1);
 #else
@@ -802,7 +802,7 @@ static unsigned short CM_WorldEntityIndex(const svEntity_t *ent)
 
 static svEntity_t *CM_WorldEntityForIndex(unsigned short entIndex)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     return &sv.svEntities[(unsigned int)entIndex - 1];
 #else
     return &sv.svEntities[(unsigned int)entIndex];
@@ -926,7 +926,7 @@ static void __attribute_regparm__(3)
         }
 
         if (childSide >= 0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             childIndex = CM_EnsureChildNode(nodeIndex, childSide, mins, maxs);
 #else
             childIndex = CM_EnsureChildNode(nodeIndex, childSide, childMins, childMaxs);
@@ -977,7 +977,7 @@ static void __attribute_regparm__(3)
         }
 
         if (childSide >= 0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             childIndex = CM_EnsureChildNode(nodeIndex, childSide, mins, maxs);
 #else
             childIndex = CM_EnsureChildNode(nodeIndex, childSide, childMins, childMaxs);

@@ -165,10 +165,10 @@ struct LauncherCommands: Commands {
     }
     @CommandsBuilder private var fileMenu: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button(model.launchMenuTitle) { model.showMainWindow(); model.launchFromMenu() }
+            Button("Launch") { model.showMainWindow(); model.launch() }
                 .keyboardShortcut(.return, modifiers: .command).disabled(!model.canNavigate)
-            Button("Open Game Menu") { show(.home); model.openGameMenu() }
-                .keyboardShortcut(.return, modifiers: [.command, .shift]).disabled(!model.canNavigate)
+            Button("Rejoin Last Server") { model.showMainWindow(); model.rejoinLastServer() }
+                .keyboardShortcut(.return, modifiers: [.command, .shift]).disabled(!model.canRejoinLastServer)
             Divider()
             Button("Connect to Address…") { model.showMainWindow(); model.connectToAddress() }
                 .keyboardShortcut("l", modifiers: .command).disabled(model.onboard || model.installingUpdate)
@@ -207,8 +207,7 @@ struct LauncherCommands: Commands {
         }.keyboardShortcut("r", modifiers: .command).disabled(!model.canNavigate)
         Button("Filters…") { show(.servers); model.showServerFilters() }.keyboardShortcut("f", modifiers: [.command, .option]).disabled(!model.canNavigate)
         Divider()
-        // ⌘↩ belongs to File › Launch, which also launches on this selection.
-        Button("Launch on Selected Server") { model.launchSelectedServer() }.disabled(selectedServer == nil)
+        Button("Join Selected Server") { model.joinSelectedServer() }.disabled(selectedServer == nil)
         let favorite = selectedServer.map { model.library.favorites.contains($0.address) } ?? false
         Button(favorite ? "Remove from Favorites…" : "Add to Favorites") {
             if favorite, let server = selectedServer { model.requestRemoveFavorite(server) } else { model.toggleFavoriteSelected() }

@@ -301,7 +301,7 @@ extern void Scr_FreeObjects(void);
 extern unsigned int Scr_GetEntityIdRef(unsigned int entId);
 
 #define VM_STACKBUF_HEADER_SIZE ((unsigned)offsetof(VariableStackBuffer, buf)) /* 0x0b on x86; 0x0f on x64 (pos is 8 bytes) */
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 #define VM_PAUSE_ARRAY(pub) pub->pauseArrayId
 #define VM_TIME_ARRAY(pub) pub->timeArrayId
 #else
@@ -371,7 +371,7 @@ void Scr_Abort(void);
 void Scr_SetLoading(int bLoading);
 unsigned int Scr_GetNumScriptThreads(void);
 void Scr_ResetTimeout(void);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 static void __attribute_regparm__(3) VM_CancelNotifyInternal(unsigned int notifyListOwnerId, unsigned int startLocalId, unsigned int notifyListId, unsigned int notifyNameListId, unsigned int stringValue);
 #else
 static void __attribute_regparm__(3) VM_CancelNotifyInternal(unsigned int notifyListOwnerId, unsigned int startLocalId, unsigned int notifyListId, unsigned int notifyNameListId, unsigned int stringValue);
@@ -611,7 +611,7 @@ static VariableStackBuffer *__attribute_regparm__(3)
     unsigned int localId = *pLocalId;
     char *record;
     int i;
-#if !defined(COD2_X64) && !defined(__EMSCRIPTEN__)
+#if !COD2_RECONCILED
     unsigned int cacheLocalVarCount = VM_CurrentFrameLocalCacheCount();
 
     if (cacheLocalVarCount > localVarCount)
@@ -624,7 +624,7 @@ static VariableStackBuffer *__attribute_regparm__(3)
     stackValue->pos = pos;
     stackValue->time = (byte)svp->time;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* As in 1.3, release every cached local of the suspended frames; VM_Resume
        rebuilds the caches from the thread's local objects. */
     scrVmPub.localVars -= localVarCount;
@@ -1725,7 +1725,7 @@ static int VM_NotifyWaittillMatches(VariableStackBuffer *stackValue, VariableVal
         }
 
         --current;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (current->type == 8) {
             return 0;
         }
@@ -6905,7 +6905,7 @@ static int VM_CandidateThreadSuspendReturn(const char **pos, unsigned int *local
                                            unsigned int *threadCount);
 #endif
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 static int VM_CandidateThreadReturn(const char *volatile *pos, volatile unsigned int *localId,
                                     volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                     VariableValue *volatile *startTop, unsigned int *resultLocalId,
@@ -6993,7 +6993,7 @@ static int VM_CandidateHandleReturn(const char **pos, unsigned int *localId,
     scrVmPub.function_frame--;
 
     if (parentLocalId == 0) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* The i386 VM leaves the result above the thread frame sentinel. */
         (*top)[1] = returnValue;
         return VM_CandidateThreadReturn(pos, localId, localVarCount, top,
@@ -9339,7 +9339,7 @@ static unsigned int VM_RestoreLocalVarsFromSibling(unsigned int localId)
 {
     unsigned int localVarCount = 0;
     unsigned int varId;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     unsigned int *localVarLimit = ((scrVmGlob_t *)scrVmGlob)->localVarsStack + 2046;
 #else
     unsigned int *localVarLimit = (unsigned int *)(scrVmGlob + 24) + 2047;
@@ -9461,7 +9461,7 @@ static void VM_Resume(unsigned int timeId)
         localId = stackValue->localId;
         Scr_ClearWaitTime(startLocalId);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         /* As VM_UnarchiveStack in 1.3: the resumed thread owns frames
            1..function_count (deepest last; frame 0 is this caller), and each
            caller frame rebuilds its local-variable cache from its local object.
@@ -9601,7 +9601,7 @@ __attribute__((noinline)) unsigned int __attribute_regparm__(3)
     VariableValue *startTop;
     unsigned int oldInParamCount;
     unsigned int result;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     int startTopType;
 #endif
 
@@ -9641,7 +9641,7 @@ __attribute__((noinline)) unsigned int __attribute_regparm__(3)
     ++scrVmPub.function_frame;
     scrVmPub.function_frame->fs.localId = threadId;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     startTopType = startTop->type;
 #endif
     startTop->type = 8;
@@ -9654,7 +9654,7 @@ __attribute__((noinline)) unsigned int __attribute_regparm__(3)
     fs.startTop = startTop;
 
     result = VM_Execute(fs);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     startTop->type = startTopType;
 #endif
 

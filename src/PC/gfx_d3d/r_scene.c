@@ -747,7 +747,7 @@ extern void R_AddCmdApplyEarlyPostEffects(void);
 extern void R_AddCmdApplyLatePostEffects(float blurRadius);
 extern int R_GetPointLightPartitions(const GfxDrawSurf *drawSurfs, int drawSurfCount, PointLightPartition *partitions, int maxPartitions);
 extern void R_AddCmdLightProperties(int lightIndex, const GfxLight *light);
-#if COD2_X64 || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern void R_AddCmdDrawFullScreenColoredQuad(float s0, float t0, float s1, float t1, const vec_t *color, MaterialHandle material);
 #else
 extern void R_AddCmdDrawFullScreenColoredQuad(float x, float y, float w, float h, const void *material, const float *color);
@@ -760,7 +760,7 @@ extern void R_GenerateShadowCookies(const GfxViewParms *view, const GfxViewParms
 extern void R_DrawShadowCookies(int viewIndex, const GfxViewParms *view, ShadowCookieList *list);
 
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern const dvar_t *r_zFeather;
 int R_UseZFeather(void)
 {
@@ -1020,8 +1020,8 @@ void R_RenderScene(const refdef_t *refdef)
             R_AddClearCommandsForFrameBuffer(0);
             R_AddCmdDrawSurfs(drawSurfStart, drawSurfCount, (MaterialTechniqueType)0x21);
         } else {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
-#ifdef __EMSCRIPTEN__
+#if COD2_RECONCILED
+#if COD2_HOSTED
             const int dynamicShadowType = 0;
 #endif
             /* Windows 10024e80: float depth replaces the receiver-only prepass.
@@ -1114,7 +1114,7 @@ void R_RenderScene(const refdef_t *refdef)
                     GfxDrawSurf *pDrawSurfs = &scene.drawSurfs[part->firstDrawSurf];
                     int pDrawSurfCount = part->drawSurfCount;
                     void *world = rgp_p->world;
-#if COD2_X64 || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                     R_AddCmdDrawFullScreenColoredQuad(0, 0, 1.0f, 1.0f, (const vec_t *)imp_colorWhite, rgp_p->clearAlphaStencilMaterial);
 #else
                     R_AddCmdDrawFullScreenColoredQuad(0, 0, 1.0f, 1.0f, ((r_global_permanent_t *)rgp_p)->clearAlphaStencilMaterial, (const float *)imp_colorWhite);
@@ -1124,7 +1124,7 @@ void R_RenderScene(const refdef_t *refdef)
                 }
             }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             R_AddCmdDrawSurfs(drawSurfStart, drawSurfCount,
                 feather ? TECHNIQUE_EMISSIVE_FEATHERED : TECHNIQUE_EMISSIVE);
 #else
@@ -1266,7 +1266,7 @@ int R_AddStaticModelToScene(int smodelIndex)
 
     if (r_rendererInUse->current.integer == 2) {
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         backEndRefEnt->lighting.dx7.colorForDir = (FxMemMgr_Emitter * (*)[2])(world->smodelLightingColorTable + smodelIndex);
 #else
         backEndRefEnt->lighting.dx7.colorForDir = (FxMemMgr_Emitter * (*)[2])((intptr_t)smodelIndex + (intptr_t)world->smodelLightingColorTable);

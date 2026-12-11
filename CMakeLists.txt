@@ -156,7 +156,8 @@ list(APPEND WEB_C
   src/unix/linux_common.c src/unix/linux_input.c src/unix/linux_net.c src/unix/sysdiff_statehash.c
   src/PC/zlib/adler32.c src/PC/zlib/infblock.c src/PC/zlib/infcodes.c src/PC/zlib/inffast.c
   src/PC/zlib/inflate.c src/PC/zlib/inftrees.c src/PC/zlib/infutil.c src/PC/zlib/zutil.c
-  src/web/web_download.c src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c)
+  src/web/web_download.c src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c
+  src/web/host_main_loop.c src/web/host_system.c)
 
 # export-begin: codx
 if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
@@ -167,9 +168,11 @@ endif()
 # export-end
 add_executable(cod2 ${WEB_C} ${WEB_GEN_C})
 target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H)
+# src/web/seams: the browser's blocks of shared files, which include them at
+# their COD2_HOSTED seams (tools/web/move_host_blocks.py).
 target_include_directories(cod2 PRIVATE
   ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR}/PC/zlib ${COD2_SRC_DIR}
-  ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR})
+  ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR} ${COD2_SRC_DIR}/web/seams)
 target_compile_options(cod2 PRIVATE -sUSE_SDL=2 -w -flto ${COD2_WNO}
   -fno-strict-aliasing -fwrapv
   "$<$<NOT:$<CONFIG:Release>>:-gsource-map>")

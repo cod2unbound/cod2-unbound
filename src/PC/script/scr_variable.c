@@ -187,7 +187,7 @@ static inline __attribute__((always_inline)) unsigned int Scr_AllocArray_core(vo
 unsigned int AllocThread(unsigned int self);
 unsigned int AllocChildThread(unsigned int self, unsigned int parentLocalId);
 static void MakeVariableExternal(VariableValueInternal *entry, VariableValueInternal *parentValue) __attribute_regparm__(2);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 void RemoveRefToObject(unsigned int id);
 void FreeValue(unsigned int id);
 void Var_Shutdown(void);

@@ -7,29 +7,34 @@ extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsig
 static const dvar_t *drawSpectatedName, *drawCompass, *compassOffsetX, *compassOffsetY;
 static const dvar_t *messageOffsetX, *messageOffsetY, *messageScale;
 
-#ifdef __EMSCRIPTEN__
-#include "cod2x.h"
-static const dvar_t *printDoubleColors;
-
-int Cod2x_PrintDoubleColors(void)
-{
-    return COD2X_REVISION >= 7 || !printDoubleColors || printDoubleColors->current.enabled;
-}
+#if COD2_HOSTED
+#include "cod2x_features/01.inc"
 #endif
 
-void Cod2x_InitHudControls(void)
+void Cod2x_InitCompassControls(void)
 {
-#ifdef __EMSCRIPTEN__
-    printDoubleColors = Dvar_RegisterBool("con_printDoubleColors", 1, 0x1000);
-#endif
     drawSpectatedName = Dvar_RegisterBool("cg_drawSpectatedPlayerName", 1, 0x1000);
     drawCompass = Dvar_RegisterBool("cg_drawCompass", 1, 0x1000);
     compassOffsetX = Dvar_RegisterFloat("cg_hudCompassOffsetX", 0, -640, 640, 0x1000);
     compassOffsetY = Dvar_RegisterFloat("cg_hudCompassOffsetY", 0, -480, 480, 0x1000);
+}
+
+void Cod2x_InitMessageControls(void)
+{
     /* CoD2x text.cpp: position and size of the game messages and killfeed, in 640x480 units. */
     messageOffsetX = Dvar_RegisterFloat("cg_gameMessageOffsetX", 0, -640, 640, 0x1001);
     messageOffsetY = Dvar_RegisterFloat("cg_gameMessageOffsetY", 0, -480, 480, 0x1001);
     messageScale = Dvar_RegisterFloat("cg_gameMessageScale", 1, .5f, 3, 0x1001);
+}
+
+/* The browser build registers these from cod2x_runtime.c, without Cod2x_FeaturesInit. */
+void Cod2x_InitHudControls(void)
+{
+#if COD2_HOSTED
+    printDoubleColors = Dvar_RegisterBool("con_printDoubleColors", 1, 0x1000);
+#endif
+    Cod2x_InitCompassControls();
+    Cod2x_InitMessageControls();
 }
 
 /* The line height is whole (it also picks the font); the scale corrects the rest. */
@@ -333,11 +338,12 @@ void Cod2x_FeaturesInit(void)
     /* CoD2x cgame.cpp:65 and drawing.cpp:270-279 describe these controls. */
     thirdPersonMode = Dvar_RegisterInt("cg_thirdPersonMode", 0, 0, 1, 0x1080);
     debugBullets = Dvar_RegisterBool("cg_debugBullets", 0, 0x1080);
-    Cod2x_InitHudControls();
+    Cod2x_InitCompassControls();
     /* Sent to servers; set by the match service's "match login" (cod2x_match.c). */
     Dvar_RegisterString("match_login", "", 0x12);
     /* CoD2x cgame.cpp: hides IP addresses on screen, for streaming. */
     hideServerIp = Dvar_RegisterBool("cl_hideServerIp", 0, 0x1001);
+    Cod2x_InitMessageControls();
     Cmd_AddCommand("increase", Cod2x_IncreaseDecrease_f);
     Cmd_AddCommand("decrease", Cod2x_IncreaseDecrease_f);
     Cod2x_RegisterProcessedList();

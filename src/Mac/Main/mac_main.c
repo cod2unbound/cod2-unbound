@@ -6,9 +6,10 @@
 #include <string.h>
 #include <unistd.h>
 #include "common_types.h"
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "headers/dvar_register.h"
 #endif
+#include "cod2_host.h"
 #include "imports.h"
 #include "cod2_feature_config.h"
 #if COD2_CODX
@@ -36,16 +37,6 @@ char *Win_Cod2xStartup(char *arguments);
 #else
 #define COD2_WIN_CODX_CLIENT 0
 #endif
-#ifdef __EMSCRIPTEN__
-#    include <SDL2/SDL.h>
-#    include <emscripten/emscripten.h>
-#    include <emscripten/threading.h>
-#    include <emscripten/html5.h>
-#    include <stdatomic.h>
-#    ifdef __EMSCRIPTEN_PTHREADS__
-#        include <emscripten/proxying.h>
-#    endif
-#endif
 
 extern struct WinVars_t g_wv;
 #if defined(COD2_X64)
@@ -70,7 +61,7 @@ extern double Sys_CpuGHz(void);
 extern int Sys_SystemMemoryMB(void);
 extern void Sys_DetectVideoCard(int maxLen, char *outDesc);
 extern Bool Sys_SupportsSSE(void);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterBool(const char *name, Bool value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
@@ -113,7 +104,7 @@ extern void MSG_Init(msg_t *msg, byte *data, int length);
 extern qboolean NET_GetPacket(netadr_t *adr, msg_t *msg);
 extern void *Z_MallocInternal(int size);
 extern void Z_FreeInternal(void *ptr);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 extern int SDL_HasClipboardText(void);
 extern char *SDL_GetClipboardText(void);
 extern void SDL_free(void *ptr);
@@ -235,8 +226,8 @@ void Sys_Error(const char *error, ...)
     vsnprintf(text, sizeof(text), error, argptr);
     va_end(argptr);
     sys_exitCode = 1;
-#ifdef __EMSCRIPTEN__
-    MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, text);
+#if COD2_HOSTED
+    Host_StartupError(text);
 #endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     if (!reported) {
@@ -292,7 +283,7 @@ void Sys_Print(const char *msg)
 #if !defined(__APPLE__) || !defined(COD2_X64) || defined(DEDICATED)
 char *Sys_GetClipboardData(void)
 {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Every caller releases this result through Z_FreeInternal. */
     char *text = (char *)Z_MallocInternal(1);
     if (text)
@@ -392,121 +383,6 @@ void Sys_LoadingKeepAlive(void)
 
 static HINSTANCE g_hInstance;
 
-#ifdef __EMSCRIPTEN__
-#include "web/frame_clock.h"
-
-void Web_PlayerKeyMenu(int open)
-{
-    MAIN_THREAD_EM_ASM({ Module['playerKeyMenu'](!!$0); }, open);
-}
-
-static atomic_int webFramesRunning;
-static double webAnimationTime = -1.0;
-
-static atomic_int webPageHidden;
-static int webTimerInterval = -1;
-static WebRefreshClock webRefresh;
-
-
-EMSCRIPTEN_KEEPALIVE void Sys_WebSetPageHidden(int hidden)
-{
-    atomic_store(&webPageHidden, hidden);
-}
-
-double Sys_WebFrameTime(int frameCap)
-{
-    extern const dvar_t *r_swapInterval;
-    int interval = -1;
-    /* Keep capped frames on the display clock when it can meet the requested
-     * rate. Timers introduce visible jitter at e.g. 30 FPS on a 60 Hz screen. */
-    int exceedsRefresh = Web_ExceedsRefresh(&webRefresh, frameCap);
-    if (exceedsRefresh && r_swapInterval && !r_swapInterval->current.enabled &&
-        !atomic_load(&webPageHidden)) {
-        interval = frameCap > 0 ? 1000 / frameCap : 1;
-        if (interval < 1) interval = 1;
-    }
-    if (interval != webTimerInterval) {
-        int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
-                                  : emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval);
-        if (!result) webTimerInterval = interval;
-    }
-    /* A timer-driven frame can fall between display refreshes. */
-    return webTimerInterval < 0 && webAnimationTime >= 0.0 ? webAnimationTime : EM_ASM_DOUBLE({
-        return performance.now();
-    });
-}
-
-#ifdef __EMSCRIPTEN_PTHREADS__
-static em_proxying_queue *webFrameQueue;
-static pthread_t webFrameThread;
-static atomic_int webExtraFramePending;
-#endif
-
-static void WebGameFrame(void)
-{
-    Com_Frame();
-    webAnimationTime = -1.0;
-    extern const clientConnection_t *clc;
-    extern const dvar_t *com_sv_running;
-    static int wasHosting;
-    int hosting = com_sv_running && com_sv_running->current.enabled;
-    if (hosting != wasHosting) {
-        wasHosting = hosting;
-        MAIN_THREAD_EM_ASM({ Module['localServerState']?.(!!$0); }, hosting);
-    }
-    static int lastState = -1;
-    int state = clc ? (int)clc->state : CA_DISCONNECTED;
-    if (lastState != state) {
-        lastState = state;
-        MAIN_THREAD_EM_ASM({ Module['clientState']?.($0); }, state);
-    }
-}
-
-static bool WebSampleDisplayTime(double timestamp, void *unused)
-{
-    (void)unused;
-    if (!atomic_load(&webFramesRunning)) return false;
-    Web_SampleRefresh(&webRefresh, timestamp);
-    webAnimationTime = timestamp;
-    return true;
-}
-
-static void WebExtraFrame(void *unused)
-{
-    (void)unused;
-    if (atomic_load(&webFramesRunning)) {
-        double displayTime = webAnimationTime;
-        webAnimationTime = -1.0;
-        WebGameFrame();
-        webAnimationTime = displayTime;
-    }
-#ifdef __EMSCRIPTEN_PTHREADS__
-    atomic_store(&webExtraFramePending, 0);
-#endif
-    MAIN_THREAD_EM_ASM({ Module['backgroundFrameComplete']?.(); });
-}
-
-/* Called by the page clock. The engine and GL context belong to the same
- * thread that runs the normal animation frames. */
-EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
-{
-    if (!atomic_load(&webFramesRunning))
-        return;
-#ifdef __EMSCRIPTEN_PTHREADS__
-    if (webFrameQueue) {
-        if (!atomic_exchange(&webExtraFramePending, 1) &&
-            !emscripten_proxy_async(webFrameQueue, webFrameThread, WebExtraFrame, NULL)) {
-            atomic_store(&webExtraFramePending, 0);
-            EM_ASM({ Module['backgroundFrameComplete']?.(); });
-        }
-        return;
-    }
-#endif
-    WebExtraFrame(NULL);
-}
-
-#endif
-
 static void cr_atexit_diag(void)
 {
     extern void Com_Printf(const char *, ...);
@@ -519,7 +395,7 @@ static void cr_atexit_diag(void)
 #endif
 }
 
-#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if !COD2_SYSTEM_SDK
 /* A CRT secure-function failure (e.g. a buffer size wrong on x64) invokes the invalid-parameter
    handler, which by default __fastfails -- terminating abruptly with no SEH report. Trap it so it
    logs and CONTINUES (returns an error to the caller) instead of killing the process. */
@@ -636,7 +512,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     setvbuf(stderr, NULL, _IONBF, 0);
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 
 #if defined(__APPLE__) && defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
 #if defined(COD2_CODX) && COD2_CODX
@@ -664,10 +540,10 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 #endif
 #endif
     { extern int atexit(void (*)(void)); atexit(cr_atexit_diag); }
-#if !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if !COD2_SYSTEM_SDK
     _set_invalid_parameter_handler(cr_inv_param);
 #endif
-#if defined(COD2_X64) && defined(_DEBUG) && !COD2_APPLE_SDK && !defined(__EMSCRIPTEN__)
+#if defined(COD2_X64) && defined(_DEBUG) && !COD2_SYSTEM_SDK
     cr_heapdiag_init();
 #endif
 
@@ -761,26 +637,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     getcwd(cwd, sizeof(cwd));
     Com_Printf("Working directory: %s\n", cwd);
 
-#ifdef __EMSCRIPTEN__
-    if (emscripten_is_main_browser_thread()) {
-        EM_ASM({ Module['enableBackgroundHost']?.(); });
-    }
-#ifdef __EMSCRIPTEN_PTHREADS__
-    if (!emscripten_is_main_runtime_thread()) {
-        webFrameThread = pthread_self();
-        webFrameQueue = em_proxying_queue_create();
-        if (!webFrameQueue)
-            Sys_Error("Could not initialize the browser frame clock");
-    }
-#endif
-    atomic_store(&webFramesRunning, 1);
-    /* Emscripten's main loop runs its GL housekeeping but does not pass
-     * the animation timestamp to WebGameFrame. Sample that same refresh first. */
-    if (EM_ASM_INT({ return typeof requestAnimationFrame === 'function'; }))
-        emscripten_request_animation_frame_loop(WebSampleDisplayTime, NULL);
-    else
-        webRefresh.interval = -1.0;
-    emscripten_set_main_loop(WebGameFrame, 0, 1);
+#if COD2_HOSTED
+    Host_RunMainLoop();
     return 0;
 #else
 
@@ -813,8 +671,8 @@ void Sys_Quit(void)
 {
     int i;
     sysEvent_t *ev;
-#ifdef __EMSCRIPTEN__
-    atomic_store(&webFramesRunning, 0);
+#if COD2_HOSTED
+    Host_StopFrames();
 #endif
 #if defined(__APPLE__) && defined(COD2_X64) && !defined(DEDICATED)
     if (!sys_exitCode) Sys_NormalExit();
@@ -853,12 +711,8 @@ void Sys_Quit(void)
     }
 
     MacPreferences_Synchronize();
-#ifdef __EMSCRIPTEN__
-    emscripten_cancel_main_loop();
-    /* Remove SDL's page listeners while the worker they target is alive. */
-    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
-    if (!sys_exitCode)
-        MAIN_THREAD_EM_ASM({ Module['gameQuit'](); });
+#if COD2_HOSTED
+    Host_Quit(sys_exitCode);
 #endif
     exit(sys_exitCode);
 }
@@ -907,7 +761,7 @@ sysEvent_t Sys_GetEvent(void)
     memset(&adr, 0, sizeof(adr));
 #endif
     if (NET_GetPacket(&adr, &netmsg)) {
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         len = netmsg.cursize - netmsg.readcount + (int)sizeof(netadr_t);
         byte *buf = (byte *)Z_MallocInternal(len);
         memcpy(buf, &adr, sizeof(netadr_t));

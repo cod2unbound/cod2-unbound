@@ -17,13 +17,41 @@
 #define COD2_WINDOWS_NATIVE 0
 #endif
 
+/* Engine paths, named for what they are rather than for the builds that take
+ * them. Shared code tests these names and never a platform, so a new platform
+ * is one line here; tools/web/name_capabilities.py rewrites platform pairs into
+ * them. Each is always defined, as 0 or 1: test its value.
+ *
+ * COD2_RECONCILED: the reconciled engine, taken by every COD2_X64 build (Mac,
+ * Linux, Windows) and by the browser build (wasm32). Pointer width and layout
+ * keep testing COD2_X64. */
+#if COD2_X64 || __EMSCRIPTEN__
+#define COD2_RECONCILED 1
+#else
+#define COD2_RECONCILED 0
+#endif
+
+/* COD2_HOSTED: the engine runs inside a host's event loop and APIs: the
+ * browser build. Files outside the host layer's own folder (src/web) test it
+ * only at seams, where a whole function or one call is handed to the host
+ * layer; cod2_host.h declares those functions. */
+#if __EMSCRIPTEN__
+#define COD2_HOSTED 1
+#else
+#define COD2_HOSTED 0
+#endif
+
+/* COD2_HOST_VISIBLE: the storage class of a function that is local to its file
+ * except in a COD2_HOSTED build, whose host layer calls it from outside. */
+#if COD2_HOSTED
+#define COD2_HOST_VISIBLE
+#else
+#define COD2_HOST_VISIBLE static
+#endif
+
 /* Menu and input behaviour shared by the reconciled engine and wasm32.
  * Layout, pointer conversion and platform APIs keep their own guards. */
-#if COD2_X64 || __EMSCRIPTEN__
-#define COD2_RECONCILED_UI 1
-#else
-#define COD2_RECONCILED_UI 0
-#endif
+#define COD2_RECONCILED_UI COD2_RECONCILED
 
 /* Native builds use SDK declarations, never the i386 STABS copies. The name
  * predates the Linux and Windows ports, which take the same engine paths. */
@@ -39,6 +67,15 @@
 #endif
 #else
 #define COD2_APPLE_SDK 0
+#endif
+
+/* COD2_SYSTEM_SDK: built against the system's SDK and C library instead of the
+ * reconstructed i386 declarations: the native ports (COD2_APPLE_SDK) and the
+ * browser build. */
+#if COD2_APPLE_SDK || __EMSCRIPTEN__
+#define COD2_SYSTEM_SDK 1
+#else
+#define COD2_SYSTEM_SDK 0
 #endif
 
 /* Spots a 64-bit pointer that passed through a 32-bit slot, zero or sign extended.

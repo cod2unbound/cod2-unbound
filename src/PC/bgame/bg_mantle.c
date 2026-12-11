@@ -83,8 +83,8 @@ static char (*s_mantleAnims)[64];
 #define s_mantleTrans ((MantleAnimTransition *)s_mantleTrans)
 #endif
 
-#ifdef __EMSCRIPTEN__
-#include "web/dvar_register.h"
+#if COD2_HOSTED
+#include "bg_mantle/01.inc"
 #else
 extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);

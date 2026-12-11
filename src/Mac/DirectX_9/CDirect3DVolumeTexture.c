@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(COD2_X64) || COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if defined(COD2_X64) || COD2_SYSTEM_SDK
 extern void *vtbl_CDirect3DVolumeTexture[30];
 static void *vtbl_CDirect3DVolume[13];
 #else
@@ -316,8 +316,8 @@ void CDirect3DVolume_CreateOpenGLSurfaceObject(const void *_this)
         {
             FRAME_ACTIVITY_BEGIN(activityStart);
 #endif
-#ifdef __EMSCRIPTEN__
-        webgl2_upload_surface(GL_TEXTURE_3D, vol->level, vol->glInternalFormat, w, h, d,
+#if COD2_HOSTED
+        Host_UploadTexture(GL_TEXTURE_3D, vol->level, vol->glInternalFormat, w, h, d,
                               vol->glFormat, vol->glType, vol->volumeMemory, 1);
 #else
         glTexImage3D(GL_TEXTURE_3D, vol->level,
@@ -380,8 +380,8 @@ void CDirect3DVolume_UpdateOpenGLSurfaceObject(const void *_this, int bRecreate)
         glCompressedTexSubImage3D(GL_TEXTURE_3D, vol->level, 0, 0, 0,
                                   w, h, d, vol->glInternalFormat, dataSize, vol->volumeMemory);
     } else {
-#ifdef __EMSCRIPTEN__
-        webgl2_upload_surface(GL_TEXTURE_3D, vol->level, vol->glInternalFormat, w, h, d,
+#if COD2_HOSTED
+        Host_UploadTexture(GL_TEXTURE_3D, vol->level, vol->glInternalFormat, w, h, d,
                               vol->glFormat, vol->glType, vol->volumeMemory, 0);
 #else
         glTexSubImage3D(GL_TEXTURE_3D, vol->level, 0, 0, 0,
@@ -495,7 +495,7 @@ typedef struct {
     GLuint texIDStorage;
 } CDirect3DVolumeTextureClean;
 
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
 GLuint CDirect3DVolumeTexture_GetGLName(const void *texture)
 {
 #if MAC_METAL_NATIVE
@@ -972,9 +972,7 @@ void CDirect3DVolumeTexture_CDirect3DVolumeTexture(const CDirect3DVolumeTexture 
     glGetIntegerv(GL_TEXTURE_BINDING_3D, &prevTex);
     glBindTexture(GL_TEXTURE_3D, tex->texIDStorage);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-#if defined(__EMSCRIPTEN__)
-    glTexParameteri(GL_TEXTURE_3D, 0x813d /* GL_TEXTURE_MAX_LEVEL */, tex->levelCount - 1);
-#elif COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, tex->levelCount - 1);
 #endif
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -1000,7 +998,7 @@ void CDirect3DVolumeTexture_CDirect3DVolumeTexture(const CDirect3DVolumeTexture 
         UINT32 lw = w ? w : 1, lh = h ? h : 1, ld = d ? d : 1;
         UINT32 levelSize = MacOpenGLUtils_GetLevelSizeInBytes(lw, lh, ld, &Format);
         CDirect3DVolumeClean *vol = (CDirect3DVolumeClean *)calloc(1, sizeof(CDirect3DVolumeClean));
-#if COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if COD2_SYSTEM_SDK
         vol->vtable = vtbl_CDirect3DVolume;
 #endif
         vol->refCount = 1;
@@ -1156,7 +1154,7 @@ void CDirect3DVolumeTexture_PreLoad(const CDirect3DVolumeTexture *t)
     (void)t;
 }
 
-#if defined(COD2_X64) || COD2_APPLE_SDK || defined(__EMSCRIPTEN__)
+#if defined(COD2_X64) || COD2_SYSTEM_SDK
 /* D3D9 COM slots: the engine uploads through LockBox/UnlockBox, not direct calls. */
 void *vtbl_CDirect3DVolumeTexture[30] = {
     (void *)CDirect3DVolumeTexture_QueryInterface,

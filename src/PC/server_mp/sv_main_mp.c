@@ -546,7 +546,7 @@ void SVC_Status(netadr_t from)
 
     for (i = 0; i < sv_maxclients->current.integer; ++i) {
         client_t *cl = &svs.clients[i];
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         int score = 0;
 #endif
         int newStatusLength;
@@ -556,7 +556,7 @@ void SVC_Status(netadr_t from)
 
         SV_GameClientNum(i);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (gameInitialized)
             score = G_GetClientScore((int)(cl - svs.clients));
         Com_sprintf(player, sizeof(player), "%i %i \"%s\"\n", score, cl->ping, cl->name);
@@ -592,7 +592,7 @@ void SVC_Status(netadr_t from)
     {
         const char *fs_game = Dvar_GetString("fs_game");
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         if (sv_pure->current.enabled && (!fs_game || !fs_game[0])) {
 #else
         if (sv_pure->current.enabled && fs_game && fs_game[0]) {

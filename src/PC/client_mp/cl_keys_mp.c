@@ -1442,13 +1442,13 @@ static inline __attribute__((always_inline)) void CL_HandleConsoleToggleKey(qboo
         return;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     if (keys[K_SHIFT].down) {
 #else
     if (keys['`'].binding) {
 #endif
         if (Con_IsActive()) {
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             Con_ToggleConsoleOutput();
 #else
             Con_ToggleConsole_f();

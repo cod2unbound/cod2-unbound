@@ -26,7 +26,7 @@ extern void Scr_ResetAnimRefs(void);
 extern void Scr_InitOpcodeLookup(void);
 extern void Scr_ShutdownOpcodeLookup(void);
 extern void Scr_ClearErrorMessage(void);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 extern unsigned long long Scr_EvalVariable(unsigned int);
 #else
 extern int Scr_EvalVariable(unsigned int varId);
@@ -298,7 +298,7 @@ unsigned int Scr_LoadScript(const char *filename)
 
     ScriptParse(&parseData, 0);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     /* Mac 0xaf066 creates an object, not an array, for a script's thread table. */
     compiledObj = GetObjectA(GetVariable(scrCompPub->scripts, fileId));
 #else

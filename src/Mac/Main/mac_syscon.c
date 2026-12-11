@@ -138,12 +138,8 @@ void Sys_ShowConsole(int visLevel, qboolean quitOnClose)
     }
 }
 
-#if defined(__EMSCRIPTEN__)
-char *Sys_ConsoleInput(void)
-{
-    /* Browser console input arrives through SDL, without a terminal. */
-    return NULL;
-}
+/* A COD2_HOSTED build's host layer defines Sys_ConsoleInput. */
+#if COD2_HOSTED
 #elif defined(COD2_X64)
 char *Sys_ConsoleInput(void)
 {

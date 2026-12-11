@@ -4345,7 +4345,7 @@ static unsigned int __attribute_regparm__(3)
         return 0;
     }
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     case 0x38: {
         intptr_t *firstNode = ScriptStatementListFirstExecNode(node[2]);
         intptr_t *listNode = firstNode ? (intptr_t *)(uintptr_t)firstNode[1] : NULL;
@@ -4426,7 +4426,7 @@ static unsigned int __attribute_regparm__(3)
         int exprCount = 0;
         int signedCount = 0;
         intptr_t *firstNode;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         intptr_t *list = (intptr_t *)(uintptr_t)node[2].node;
         intptr_t *eventNode = NULL;
 #endif
@@ -4434,7 +4434,7 @@ static unsigned int __attribute_regparm__(3)
         EmitOpcode(0x7b, 1, 0);
         AddOpcodePos(node[3].sourcePosValue, 1);
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         for (listNode = list ? (intptr_t *)(uintptr_t)list[0] : NULL; listNode; listNode = (intptr_t *)(uintptr_t)listNode[1]) {
 #else
         for (listNode = ScriptStatementListFirstExecNode(node[2]); listNode; listNode = (intptr_t *)(uintptr_t)listNode[1]) {
@@ -4442,7 +4442,7 @@ static unsigned int __attribute_regparm__(3)
             sval_t *exprNode = (sval_t *)(uintptr_t)listNode[0];
             if (exprNode && EmitOrEvalExpression(exprNode[0], &constValue, block))
                 EmitValue(&constValue);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
             eventNode = listNode;
 #endif
             ++exprCount;
@@ -4454,7 +4454,7 @@ static unsigned int __attribute_regparm__(3)
             EmitValue(&constValue);
         EmitOpcode(0x79, signedCount - 2, 0);
         AddOpcodePos(node[4].sourcePosValue, 0);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
         firstNode = eventNode;
 #else
         firstNode = ScriptStatementListFirstExecNode(node[2]);

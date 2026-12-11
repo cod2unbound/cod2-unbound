@@ -105,7 +105,7 @@ extern const dvar_t *r_drawPrimCap;
 extern const dvar_t *r_drawPrimFloor;
 extern const dvar_t *r_drawWater;
 extern const dvar_t *r_depthPrepassModels;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
 const dvar_t *r_zFeather;
 #endif
 extern const dvar_t *r_lockPvs;
@@ -198,13 +198,13 @@ static const char *s_aspectRatioNames[5] = {
     0,
 };
 static const char *s_displayModeNames[] = {
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     "Native",
 #endif
     "640x480",
     "800x600",
     "1024x768",
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     "1280x720", "1280x800", "1280x960", "1280x1024", "1366x768",
     "1440x900", "1600x900", "1680x1050", "1920x1080", "1920x1200",
     "2560x1080", "2560x1440", "2560x1600", "3440x1440", "3840x2160",
@@ -335,7 +335,7 @@ void R_RegisterDvars(void)
 
     r_polygonOffsetBias = ri.Dvar_RegisterFloat("r_polygonOffsetBias", -1.0f, -16.0f, 16.0f, 0x2001);
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     r_picmip_manual = ri.Dvar_RegisterBool("r_picmip_manual", 1, 0x2001);
 #else
     r_picmip_manual = ri.Dvar_RegisterBool("r_picmip_manual", 0, 0x2001);
@@ -455,7 +455,7 @@ void R_RegisterDvars(void)
     r_drawWater = ri.Dvar_RegisterBool("r_drawWater", 1, 0x2080);
 
     r_depthPrepassModels = ri.Dvar_RegisterBool("r_depthPrepassModels", 0, R_PRESET_ARCHIVE_FLAGS);
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     r_zFeather = ri.Dvar_RegisterBool("r_zFeather", 1, R_PRESET_ARCHIVE_FLAGS);
 #endif
 #if COD2_MAC_D3D9
@@ -635,7 +635,7 @@ void R_RegisterDvars(void)
     r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 1, 0x2021);
 #endif
 #else
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 0, 0x2021);
 #else
     r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 1, 0x2040);
