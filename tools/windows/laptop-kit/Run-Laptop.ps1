@@ -15,7 +15,7 @@ param(
 
 . (Join-Path $PSScriptRoot 'Common.ps1')
 foreach ($script in 'Check-Machine','Check-GameData','Check-Clients','Check-Servers','Check-Replays',
-    'Check-Launcher','Check-Installer','Check-Desktop','Check-Diagnostics','Check-Installed','Check-Frames',
+    'Check-Launcher','Check-Installer','Check-Desktop','Check-D3D9Display','Check-Diagnostics','Check-Installed','Check-Frames',
     'Check-Updates','Check-Loopback','Check-Downloads','Check-CustomMod','Check-Surfaces','Check-LauncherDesktop','Check-LauncherClose',
     'Check-LauncherBinds','Check-LauncherApprovals','Check-LauncherAccessibility','Check-LauncherPrivacy',
     'Check-LauncherExpert','Check-Identity','Check-PublicPlay','Check-Refresh','Check-Isolation') {
@@ -92,6 +92,7 @@ function Invoke-LaptopStep($Step, [string]$Reply) {
     $script:KitFrameLines = @()
     $script:KitPythonOwed = $null
     $script:KitStepDetail = ''
+    $script:KitVisualReview = $false
     $env:COD2_FRAME_TRACE_FILE = $null
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $computerLoad = $null
@@ -152,6 +153,8 @@ function Invoke-LaptopStep($Step, [string]$Reply) {
         $detail = if ($Step.Id -eq 'preflight' -and $computerLoad.Busy) { $busyMessage } else { $script:KitStepDetail }
         if ($script:KitPythonOwed) {
             Save-KitReceipt $Step 'SKIP' $script:KitPythonOwed ([int]$watch.Elapsed.TotalSeconds) $computerLoad
+        } elseif ($script:KitVisualReview) {
+            Save-KitReceipt $Step 'NOTE' $detail ([int]$watch.Elapsed.TotalSeconds) $computerLoad
         } else {
             Save-KitReceipt $Step 'PASS' $detail ([int]$watch.Elapsed.TotalSeconds) $computerLoad
         }

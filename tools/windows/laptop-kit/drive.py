@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 SCRATCH = "50586ED7-B2DA-47BC-BED5-F7D3919DE097"
 UTM = "/Applications/UTM.app/Contents/MacOS/utmctl"
 BUNDLE = Path.home() / "Library/Containers/com.utmapp.UTM/Data/Documents/cod2-scratch.utm"
-GAME_STEPS = re.compile(r"^(server-|direct-|installed-(?:original|cod2x)-|demo-|full-|borderless-|match-|open-demo-|custom-mod-|firewall-first-start$|launcher-hosting$|identity-cod2x$|faults$)")
+GAME_STEPS = re.compile(r"^(server-|direct-|installed-(?:original|cod2x)-|demo-|display-|full-|borderless-|match-|open-demo-|custom-mod-|firewall-first-start$|launcher-hosting$|identity-cod2x$|faults$)")
 
 
 def powershell_literal(value):

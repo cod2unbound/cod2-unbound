@@ -73,7 +73,7 @@ def assemble(args):
                     shutil.copyfileobj(source, output)
 
         for path in HERE.iterdir():
-            if path.suffix in {".ps1", ".md", ".cfg", ".cs", ".py", ".sh", ".applescript"}:
+            if path.suffix in {".ps1", ".md", ".cfg", ".cs", ".py", ".sh", ".applescript"} or path.name == "jpeg-probe.patch":
                 copy_file(path, kit / path.name)
         source_root = HERE.parents[2]
         copy_file(HERE.parent / "frame-times.py", kit / "frame-times.py")

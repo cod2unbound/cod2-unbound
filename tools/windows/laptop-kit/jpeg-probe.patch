@@ -1,0 +1,23 @@
+--- a/src/PC/cgame_mp/cg_draw_mp.c
++++ b/src/PC/cgame_mp/cg_draw_mp.c
+@@ -2152,6 +2152,20 @@
+     if (!cg_draw2D->current.enabled)
+         return 0;
+ 
++#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
++    if (Dvar_GetInt("r05_jpeg_check")) {
++        extern MaterialHandle R_RegisterRawImage(const char *name, int baseImageFlags, int imageTrack);
++        extern void R_AddCmdDrawStretchPic(float x, float y, float w, float h,
++            float s0, float t0, float s1, float t1, const vec_t *color, MaterialHandle material);
++        static MaterialHandle jpegProbe;
++        static const vec4_t white = { 1, 1, 1, 1 };
++
++        if (!jpegProbe)
++            jpegProbe = R_RegisterRawImage("kit-red-blue.jpg", 0, 6);
++        R_AddCmdDrawStretchPic(64, 64, 256, 128, 0, 0, 1, 1, white, jpegProbe);
++    }
++#endif
++
+     if (cg->fadeRate != 0.0f) {
+         int remaining = cg->fadeTime - cg->time;
+         if (remaining <= 0) {

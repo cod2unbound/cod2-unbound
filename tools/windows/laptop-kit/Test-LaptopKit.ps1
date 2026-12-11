@@ -72,6 +72,18 @@ try {
     $KitProfile = $root
     $KitScratchRoot = $root
     . (Join-Path $PSScriptRoot 'Laptop-Steps.ps1')
+    foreach ($edition in 'original','cod2x') {
+        foreach ($renderer in 'dx9','dx7') {
+            foreach ($variant in 'scene','jpeg','gamma') {
+                $id = "display-$edition-$renderer-$variant"
+                $display = @($Steps | Where-Object Id -eq $id)
+                if ($display.Count -ne 1 -or $display[0].Edition -ne $edition -or $display[0].Renderer -ne $renderer -or
+                    $display[0].Consent -ne ($variant -ne 'jpeg')) {
+                    throw "The display capture step is missing or misconfigured: $id."
+                }
+            }
+        }
+    }
     $pictureHome = New-Folder (Join-Path $root 'picture-home')
     $pictureSettings = New-Folder (Join-Path $pictureHome 'launcher')
     $dataPathFile = Join-Path $pictureSettings 'data-path.txt'
@@ -110,7 +122,9 @@ try {
         }
     }
     foreach ($id in 'launcher-jump-pointer','launcher-jump-pointer-repeat','launcher-queued-navigation','launcher-sheet-dimming',
-        'launcher-problem-report','launcher-close-dialogs','launcher-close-busy',
+        'launcher-problem-report','launcher-close-dialogs','launcher-close-busy','launcher-setup-config',
+        'launcher-servers-launch-row','launcher-servers-launch-tab','launcher-servers-launch-search',
+        'launcher-settings-launch-after-close','match-cod2x-join-anyway',
         'launcher-tab-names','launcher-sheet-menu-keys','launcher-settings-tooltip',
         'launcher-bind-inputs','launcher-bind-chain','launcher-held-approvals','launcher-activation-running','launcher-activation-closed',
         'launcher-activation-start','launcher-activation-explorer','launcher-activation-browser','launcher-taskbar-caption',
