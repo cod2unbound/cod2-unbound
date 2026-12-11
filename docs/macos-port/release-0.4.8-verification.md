@@ -1,13 +1,13 @@
 # CoD2 Unbound 0.4.8 verification
 
 Recorded on 11 December 2026 on an Apple silicon Mac running macOS 27.0.1
-with the macOS 27.2 SDK. The package was built from `0e400432`. See the
+with the macOS 27.2 SDK. The package was built from `ee8ed7ea`. See the
 [release notes](../../CHANGELOG.md#048---2026-12-11).
 
 ## Package
 
-- Apple accepted the app (submission `bb0ec426-df1c-43d4-81c6-e5f8b9190b19`)
-  and the disk image (submission `def95451-66b4-4405-b80a-1964f7add539`).
+- Apple accepted the app (submission `a44affd6-67d5-4daf-af7f-e9637c9af9c3`)
+  and the disk image (submission `f0bbf3ce-ae59-4fda-8614-ef9ca068e8ba`).
   Both were stapled. The app from each archive passed strict signature
   verification, Gatekeeper, staple validation and the bundle audit. The
   launcher and game helper reported version 0.4.8, as did the launcher's
@@ -23,12 +23,14 @@ with the macOS 27.2 SDK. The package was built from `0e400432`. See the
 
 ## Headless checks
 
-- The launcher core tests passed, including the bundled release news.
-  Launch/setup and server-refresh tests passed. The renderer shader-option
-  fixture passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+- The launcher core tests passed, including the bundled release news. The
+  preview text in the packaged launcher identified the Original 1.3 Metal
+  title change. The renderer shader-option fixture passed with
+  AddressSanitizer and UndefinedBehaviorSanitizer. All 11 game-window
+  helper tests passed.
 - The settings catalogue matched both engines, with 673 settings in Original
   1.3 and 851 in CoD2x. The plain and CoD2x engine exports each passed a
-  fresh-export check. The CoD2x export used the engine URL parser.
+  fresh-export check. The CoD2x export contains the engine URL-parser call.
 
 ## Packaged app
 
@@ -37,33 +39,41 @@ disk image. Each run used a private home and a loopback server on Toujane.
 The Servers list started from a local entry saved in that test home.
 A separate process delivered the external `cod2://` links to the launcher.
 
-| Edition and renderer | Home Launch | Servers Join with game closed | Home Join with game open | External link and Join with game open | Typed address and Join with game open |
-| --- | --- | --- | --- | --- | --- |
-| Original 1.3, OpenGL | Game menu | Connected | Connected | Connected | Connected |
-| Original 1.3, Metal | Game menu | Connected | Connected | Connected | Connected |
-| CoD2x, OpenGL | Game menu | Connected | Connected | Connected | Connected |
-| CoD2x, Metal | Game menu | Connected | Connected | Connected | Connected |
+| Edition and renderer | Window title | Home Launch | Servers Join with game closed | Home Join with game open | External link and Join with game open | Typed address and Join with game open |
+| --- | --- | --- | --- | --- | --- | --- |
+| Original 1.3, OpenGL | CoD2 Unbound | Game menu | Connected | Connected | Connected | Connected |
+| Original 1.3, Metal | CoD2 Unbound | Game menu | Connected | Connected | Connected | Connected |
+| CoD2x, OpenGL | Call of Duty 2x Multiplayer | Game menu | Connected | Connected | Connected | Connected |
+| CoD2x, Metal | Call of Duty 2x Multiplayer | Game menu | Connected | Connected | Connected | Connected |
 
 All 16 joins loaded Toujane. The dedicated server recorded the named test
 client in its active state each time. The three running-game Join routes
 kept the same game process. Screenshots, shader logs and server logs were
 kept for each case.
 
-Both packaged Metal editions displayed `CoD2 Unbound` and logged the Metal
-backend. Both OpenGL editions used the verified original shader cache.
-Two deliberate approximate OpenGL starts displayed the ` (approximate shaders)`
-suffix and logged the approximate shader path. The smoke tests separately
-started all four clients, loaded Toujane and exited cleanly.
+The Original 1.3 Metal window is now titled `CoD2 Unbound`. Both Metal
+editions logged the Metal layer and in-process shader compilation. Both
+OpenGL editions used the verified original shader cache.
+The two deliberate approximate OpenGL starts logged that path and
+displayed `CoD2 Unbound (approximate shaders)` and
+`Call of Duty 2x Multiplayer (approximate shaders)`.
+
+The package smoke test separately asserted all four titles. Each client opened
+the menu, loaded Toujane with original shaders and exited with code 0.
 
 ## Launcher capture suite
 
-The full capture runner completed 17 phases. Sixteen passed on the first run,
-including standard and minimum-size captures, the accessibility appearances,
-the overlay and navigation checks, and Config Studio actions. The
-`shell-actions` phase initially sent its new clicks to the parent of the
-Connect to Address sheet. The focused rerun with the sheet actions isolated
-at the end passed the whole phase, including external links, typed addresses
-and a password confirmation while the game was running.
+On the earlier 0.4.8 candidate, the full capture runner completed 17 phases.
+Sixteen passed on the first run, including standard and minimum-size captures,
+the accessibility appearances, the overlay and navigation checks, and Config
+Studio actions. The `shell-actions` phase initially sent its new clicks to the
+parent of the Connect to Address sheet. The focused rerun with the sheet actions
+isolated at the end passed the whole phase, including external links, typed
+addresses and a password confirmation while the game was running. Launch/setup
+and server-refresh tests also passed on that candidate.
+
+The replacement changes the bundled preview sentence. The launcher core tests
+checked the release news, and the mounted-app runs exercised Launch and Join.
 
 ## Limits
 
