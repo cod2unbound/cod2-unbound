@@ -170,11 +170,11 @@ public sealed partial class SetupPage : Page
             panelWidth = Math.Min(panelWidth, Math.Max(320, width - 48));
         SetupColumn.Width = panelWidth;
         bool welcome = Setup.Step == SetupStep.Welcome;
-        double footerSpace = Math.Max(SetupBar.MinHeight, SetupBar.ActualHeight) + SetupBar.Margin.Bottom + 16;
-        var padding = new Thickness(24, welcome ? 16 : 80, 24, footerSpace);
+        double footerSpace = Math.Max(SetupBar.MinHeight, SetupBar.ActualHeight) + SetupBar.Margin.Bottom;
+        var padding = new Thickness(24, welcome ? 16 : 80, 24, 16);
         if (SetupStage.Padding != padding)
             SetupStage.Padding = padding;
-        SetupStage.MinHeight = Math.Max(0, height);
+        SetupStage.MinHeight = Math.Max(0, height - footerSpace);
         SetupColumn.VerticalAlignment = welcome ? VerticalAlignment.Center : VerticalAlignment.Top;
     }
 

@@ -541,7 +541,7 @@ public sealed partial class ConfigsPage
     }
 
     private Task SaveCheckedLoadoutAsync(ConfigCheckCopy copy, CheckedSource source) =>
-        ShowImportReviewAsync(Path.GetFileNameWithoutExtension(source.Name), new("Checked config", source.Name, "Document", Scope: "Text only"),
+        ShowImportReviewAsync(Path.GetFileNameWithoutExtension(source.Name), new("Checked config", source.Name, ImportSourceIcon.Document, Scope: "Text only"),
             async token =>
             {
                 var catalog = new ConfigImportCatalogAdapter(model.Catalog);

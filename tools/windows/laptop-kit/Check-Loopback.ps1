@@ -459,18 +459,102 @@ function Close-KitRunningGame([IntPtr]$App, $Game) {
     } 25 'the launcher to stop the game' | Out-Null
 }
 
-function Select-KitServerRow([IntPtr]$Window, [string]$ServerName) {
-    $selection = Wait-KitCondition {
-        $node = Find-KitControl $Window $ServerName -Name
-        while ($node) {
-            $action = $null
-            if ($node.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$action)) {
-                return $action
+function Select-KitServerRow([IntPtr]$Window, [string]$ServerName, [switch]$PassThru) {
+    $item = [Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem)
+    $row = Wait-KitCondition {
+        $list = Find-KitControl $Window 'ServerList'
+        if ($list) {
+            foreach ($node in $list.FindAll([Windows.Automation.TreeScope]::Descendants, $item)) {
+                $name = $node.Current.Name
+                if ($name -eq $ServerName -or $name.StartsWith("$ServerName, ", [StringComparison]::OrdinalIgnoreCase)) {
+                    return $node
+                }
             }
-            $node = [Windows.Automation.TreeWalker]::RawViewWalker.GetParent($node)
         }
     } 30 "the server row for $ServerName"
-    $selection.Select()
+    $row.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    if ($PassThru) { $row }
+}
+
+function Invoke-KitServersLaunchShortcut([ValidateSet('row','tab','search')][string]$Target) {
+    Stop-KitIfNoGame
+    Stop-KitIfMissing $KeyMarker 'The sample key check was skipped.'
+    Initialize-KitLauncherDesktop
+    $exe = Get-KitStartTarget
+    $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
+    Set-KitLauncherProfile 'original' 'dx9' -GameArchives
+    $prefsPath = Join-Path $LauncherHome 'launcher\launcher-settings.json'
+    $prefs = [IO.File]::ReadAllText($prefsPath) | ConvertFrom-Json
+    $prefs | Add-Member -NotePropertyName refreshServersOnOpen -NotePropertyValue $false -Force
+    $prefs | ConvertTo-Json | Set-Content -LiteralPath $prefsPath -Encoding ASCII
+    $address = '127.0.0.1:9'
+    $name = 'Kit Lantern Room'
+    $cache = @{address=$address; ping=0; players=@()
+        fields=@{hostname=$name; mapname='mp_toujane'; gametype='dm'; protocol='118'}}
+    @{recent=@($address); favorites=@($address); cache=@($cache)} | ConvertTo-Json -Depth 5 -Compress |
+        Set-Content -LiteralPath (Join-Path $LauncherHome 'launcher\launcher-library.json') -Encoding ASCII
+    $settings = Get-KitLauncherSettings
+    $run = Start-KitProcess $exe '' $LauncherHome $settings
+    $game = $null
+    $gameWindow = [IntPtr]::Zero
+    try {
+        $app = Get-KitLauncherWindow $run.Process
+        Wait-KitHome $app
+        [void][KitDesktop]::SizeSurfaceWindow($app,1440,900)
+        Invoke-KitControl $app 'ServersItem'
+        $scopes = Wait-KitCondition { Find-KitControl $app 'Scopes' } 12 'the server lists'
+        Invoke-KitControl $scopes 'Recent' -Name
+        $row = Select-KitServerRow $app $name -PassThru
+        Focus-KitPictureWindow $app $run.Process.Id
+        $focus = switch ($Target) {
+            'row' { $row }
+            'tab' { Find-KitControl $scopes 'Recent' -Name }
+            'search' {
+                $box = Find-KitControl $app 'SearchBox'
+                if ($box -and $box.Current.ControlType -eq [Windows.Automation.ControlType]::Edit) { $box }
+                elseif ($box) {
+                    $edit = [Windows.Automation.PropertyCondition]::new(
+                        [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)
+                    $box.FindFirst([Windows.Automation.TreeScope]::Descendants, $edit)
+                }
+            }
+        }
+        if (!$focus) { throw "The Servers $Target could not take focus." }
+        $focus.SetFocus()
+        $focusId = $focus.GetRuntimeId() -join ','
+        Wait-KitCondition {
+            $current = [Windows.Automation.AutomationElement]::FocusedElement
+            $current -and ($current.GetRuntimeId() -join ',') -eq $focusId
+        } 5 "focus on the Servers $Target" | Out-Null
+        Save-KitWindow $app (Join-Path $Results 'servers-before-launch.png')
+        $selection = $row.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern)
+        if (!$selection.Current.IsSelected -or [KitDesktop]::GetForegroundWindow() -ne $app -or
+            -not $focus.Current.HasKeyboardFocus) {
+            throw 'The server row and keyboard focus must be in place before Ctrl+Enter.'
+        }
+        "Ctrl+Enter from $Target ($($focus.Current.ClassName)) with a server selected." |
+            Set-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
+        $since = Get-Date
+        [KitDesktop]::Chord(17,13)
+        $candidate = Get-KitOwnedGame 'original' $since $run.Process.SessionId
+        $process = Get-CimInstance Win32_Process -Filter "ProcessId=$($candidate.Id)" -Property ParentProcessId,CommandLine -OperationTimeoutSec 6
+        if (!$process -or $process.ParentProcessId -ne $run.Process.Id) {
+            throw 'Could not verify that the game belongs to this kit launcher.'
+        }
+        $game = $candidate
+        if (!$process.CommandLine) { throw 'Could not read the kit game launch arguments.' }
+        if ($process.CommandLine -match '(?:^|\s)"?\+connect"?(?:\s|$)') {
+            throw 'Ctrl+Enter sent a connect command.'
+        }
+        $gameWindow = Get-KitGameWindow $game
+        Enable-KitGameConsole $gameWindow $LauncherHome $Results | Out-Null
+        Save-KitFrame $gameWindow $LauncherHome $Results 'kit-menu'
+        'The launcher started the game with no connect command.' | Add-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
+    } finally {
+        try { Stop-KitOwnedGame $game $gameWindow }
+        finally { Stop-KitLauncher $run $Results -RequireCleanExit }
+    }
 }
 
 function Complete-KitJoinPassword([IntPtr]$Window, [string]$Name, [string]$Password) {

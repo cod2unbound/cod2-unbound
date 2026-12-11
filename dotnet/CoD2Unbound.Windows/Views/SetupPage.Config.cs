@@ -180,7 +180,7 @@ public sealed partial class SetupPage
             if (await files.PickSingleFileAsync() is { } file)
             {
                 string name = Path.GetFileName(file.Path);
-                await LoadSetupConfigAsync(name, new("File", name, "FluentDocument"),
+                await LoadSetupConfigAsync(name, new("File", name, ImportSourceIcon.Document),
                     _ => new ConfigImportInput.File(new Uri(file.Path)));
             }
         });
@@ -190,7 +190,7 @@ public sealed partial class SetupPage
             if (await folders.PickSingleFolderAsync() is { } folder)
             {
                 string name = Path.GetFileName(folder.Path.TrimEnd(Path.DirectorySeparatorChar));
-                await LoadSetupConfigAsync(name, new("Windows profile", name, "FluentPerson"), token =>
+                await LoadSetupConfigAsync(name, new("Windows profile", name, ImportSourceIcon.Person), token =>
                 {
                     var found = WindowsProfiles.Find(WindowsInstalledProfiles.Files, [], [folder.Path], cancellationToken: token);
                     var profile = found.Profiles.FirstOrDefault(candidate => !candidate.IsBackup) ??
@@ -211,7 +211,7 @@ public sealed partial class SetupPage
 
     private Task LoadProfileAsync(WindowsProfileCandidate profile, bool showReview = true) =>
         LoadSetupConfigAsync(Path.GetFileName(profile.ConfigPath),
-            new("Windows profile", $"{profile.Name}/{Path.GetFileName(profile.ConfigPath)}", "FluentPerson"),
+            new("Windows profile", $"{profile.Name}/{Path.GetFileName(profile.ConfigPath)}", ImportSourceIcon.Person),
             _ => ProfileInput(profile), showReview);
 
     private static ConfigImportInput ProfileInput(WindowsProfileCandidate profile) =>
