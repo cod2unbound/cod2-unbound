@@ -15,6 +15,7 @@ let result: [String: Any] = [
     "mouse": [NSEvent.mouseLocation.x, NSEvent.mouseLocation.y],
     "windows": owned.map { ["bounds": $0[kCGWindowBounds as String]!,
                              "layer": $0[kCGWindowLayer as String]!,
+                             "title": $0[kCGWindowName as String] as? String ?? "",
                              "alpha": $0[kCGWindowAlpha as String]!] }
 ]
 print(String(data: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), encoding: .utf8)!)
