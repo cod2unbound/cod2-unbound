@@ -190,10 +190,19 @@ enum GameArchives {
         recordUsage(.errorShown(.badGameData))
         return false
     }
-    func rememberData() throws {
-        if let problem = GameDataFolder.pathProblem(dataPath) { throw LauncherError(message: problem) }
+    private var dataPathFile: URL { home.appendingPathComponent("data-path.txt") }
+    var rememberedDataPath: String? {
+        (try? String(contentsOf: dataPathFile, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    // Choosing or downloading a folder already checks the selection limit. Continuing with
+    // the exact folder recorded on disk can also keep an older choice that still starts.
+    private var setupDataPathUse: GameDataFolder.PathUse {
+        dataPath == rememberedDataPath ? .startup : .selection
+    }
+    func rememberData(for use: GameDataFolder.PathUse = .selection) throws {
+        if let problem = GameDataFolder.pathProblem(dataPath, for: use) { throw LauncherError(message: problem) }
         guard !dataPath.isEmpty, GameSettings.safeValue(dataPath), GameSettings.safeValue(home.path) else { throw LauncherError(message: "Choose a path without quotes, plus signs, semicolons or control characters.") }
-        try PrivateFile.write(Data((dataPath + "\n").utf8), to: home.appendingPathComponent("data-path.txt"))
+        try PrivateFile.write(Data((dataPath + "\n").utf8), to: dataPathFile)
     }
 
     // MARK: CD key
@@ -234,11 +243,12 @@ enum GameArchives {
             case .welcome: setupStep = .data
             case .data where steam.phase == .offer: startSteam()
             case .data:
-                if GameDataFolder.pathProblem(dataPath) != nil { showLongGameDataPath(dataPath); return }
+                let use = setupDataPathUse
+                if GameDataFolder.pathProblem(dataPath, for: use) != nil { showLongGameDataPath(dataPath); return }
                 guard snapshot || LauncherFindData(dataPath) != nil else {
                     _ = chooseData(URL(fileURLWithPath: dataPath)); return
                 }
-                if !snapshot { try rememberData() }
+                if !snapshot { try rememberData(for: use) }
                 dataChanged = dataChanged || dataPath != confirmedDataPath
                 confirmedDataPath = dataPath
                 if !steamActive { recordUsage(.setupStepReached(.gameData, source: .ownFiles)) }
@@ -451,7 +461,7 @@ enum GameArchives {
         jumpPresented = false; playerCardPresented = false
         usageStepInSetup = false
         let next: SetupStep
-        if GameDataFolder.pathProblem(dataPath) != nil {
+        if GameDataFolder.pathProblem(dataPath, for: setupDataPathUse) != nil {
             showLongGameDataPath(dataPath)
             next = .data
         } else {

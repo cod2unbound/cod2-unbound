@@ -442,12 +442,11 @@ struct MediaEntry: Identifiable {
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-library.json")), let value = try? JSONDecoder().decode(LauncherLibrary.self, from: data) { library = value; servers = value.cache }
         let found = LauncherFindData(nil)
         let setupComplete = FileManager.default.fileExists(atPath: home.appendingPathComponent(".launcher-setup-complete").path)
-        let remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let remembered = rememberedDataPath
         let unfinished = found == nil && (!setupComplete || remembered.map(LauncherSteamDownloadUnfinished) == true)
             ? LauncherFindUnfinishedData() : nil
         dataPath = GameDataFolder.atStart(found: found, remembered: unfinished == nil ? remembered : nil, setupComplete: setupComplete)
-        if let found, GameDataFolder.pathProblem(found) != nil {
+        if let found, GameDataFolder.pathProblem(found, for: found == remembered ? .startup : .selection) != nil {
             if setupComplete, let remembered, !remembered.isEmpty {
                 dataPath = remembered
             } else {
@@ -794,7 +793,7 @@ struct MediaEntry: Identifiable {
         if onboard { return }
         if demo == nil, let link = pendingLink, !admit(link) { return }
         do {
-            try rememberData()
+            try rememberData(for: .startup)
             // A folder that went missing (its drive was disconnected) gets the sheet with Choose Folder…, not a game
             // that starts without its files.
             guard LauncherFindData(dataPath) != nil else { throw LauncherError(message: LaunchProblem.dataMissing(dataPath).message) }

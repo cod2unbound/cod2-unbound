@@ -19,7 +19,8 @@ import Foundation
         let model = LauncherModel()
         model.hosting.gameBundle = game
         let fixtureData = ProcessInfo.processInfo.environment["COD2_TEST_HOSTING_GAME_DATA"]
-        let data = URL(fileURLWithPath: fixtureData ?? NSHomeDirectory() + "/hosting-test")
+        let home = NSHomeDirectory()
+        let data = URL(fileURLWithPath: fixtureData ?? home + "/" + String(repeating: "h", count: 198 - home.utf8.count - 1))
         if fixtureData == nil {
             try FileManager.default.createDirectory(at: data.appendingPathComponent("main"), withIntermediateDirectories: true)
             try Data().write(to: data.appendingPathComponent("main/iw_00.iwd"))
@@ -103,14 +104,20 @@ import Foundation
         }
         let limit = atLength(160, ending: "a")
         let over = atLength(161, ending: "界")
+        let savedBand = atLength(190, ending: "a")
+        let startupLimit = atLength(198, ending: "a")
+        let startupOver = atLength(199, ending: "界")
         precondition(limit.path.utf8.count == 160 && over.path.utf8.count == 161 && over.path.count < 161)
+        precondition(savedBand.path.utf8.count == 190)
+        precondition(startupLimit.path.utf8.count == 198 && startupOver.path.utf8.count == 199 && startupOver.path.count < 199)
         let files = FileManager.default
-        for folder in [limit, over, longer] {
+        let folders = [limit, over, longer, savedBand, startupLimit, startupOver]
+        for folder in folders {
             let main = folder.appendingPathComponent("main")
             try files.createDirectory(at: main, withIntermediateDirectories: true)
             for archive in GameArchives.names { try Data().write(to: main.appendingPathComponent(archive)) }
         }
-        defer { for folder in [limit, over, prefix] { try? files.removeItem(at: folder) } }
+        defer { for folder in folders + [prefix] { try? files.removeItem(at: folder) } }
         let model = LauncherModel()
         let saved = model.home.appendingPathComponent("data-path.txt")
         let complete = model.home.appendingPathComponent(".launcher-setup-complete")
@@ -139,16 +146,58 @@ import Foundation
         model.chooseSteamFolder(over)
         precondition(model.steam.folder == destination && model.setupError == message)
 
-        try Data((longer.path + "\n").utf8).write(to: saved)
+        let savedForSetup = Data((savedBand.path + "\n").utf8)
+        try savedForSetup.write(to: saved)
+        let unfinishedSetup = LauncherModel()
+        unfinishedSetup.setupStep = .data
+        precondition(unfinishedSetup.dataPath == savedBand.path && unfinishedSetup.setupCanContinue,
+                     "A saved 190-byte folder must still be offered before Setup has finished")
         try Data().write(to: complete)
+        let setupAgain = LauncherModel()
+        precondition(!setupAgain.onboard && setupAgain.dataPath == savedBand.path)
+        setupAgain.restartSetup()
+        precondition(setupAgain.setupStep == .data && setupAgain.setupCanContinue && setupAgain.dataError.isEmpty,
+                     "Set Up Again must offer the saved 190-byte folder")
+        setupAgain.nextSetup()
+        let afterContinue = try Data(contentsOf: saved)
+        precondition(setupAgain.setupStep == .key && afterContinue == savedForSetup,
+                     "Continuing in Set Up Again must keep the saved folder and reach the CD key step")
+        setupAgain.setupStep = .data
+        precondition(!setupAgain.chooseData(over) && setupAgain.dataError == message
+                     && setupAgain.dataPath == savedBand.path && !setupAgain.setupCanContinue,
+                     "Choosing a different folder in Set Up Again must enforce 160 bytes")
+        precondition(setupAgain.chooseData(limit) && setupAgain.setupCanContinue)
+        setupAgain.nextSetup()
+        let afterReplacement = try Data(contentsOf: saved)
+        precondition(setupAgain.setupStep == .key && afterReplacement == expected,
+                     "Set Up Again must save an eligible replacement folder")
+
+        let existing = Data((startupLimit.path + "\n").utf8)
+        try existing.write(to: saved)
         let installed = LauncherModel()
-        precondition(!installed.onboard && installed.dataPath == longer.path)
+        precondition(!installed.onboard && installed.dataPath == startupLimit.path)
         installed.launch()
-        precondition(installed.launchProblem?.message == message && installed.launchProblem?.fixTitle == "Choose Folder…"
-                     && installed.engine == nil, "Launch must offer to replace a legacy long path before starting the game")
-        installed.useGameData(limit)
-        precondition(installed.dataPath == limit.path && installed.dataChangeError == nil)
-        print("PASS: Setup and Settings enforce the 160-byte game folder limit and Launch offers to replace an older long path.")
+        precondition(installed.launchProblem == .helperMissing,
+                     "A saved 198-byte path must pass the path guard and reach the helper check")
+        let afterLaunch = try Data(contentsOf: saved)
+        precondition(afterLaunch == existing, "Launch must keep the saved folder")
+
+        try Data((startupOver.path + "\n").utf8).write(to: saved)
+        let tooLong = LauncherModel()
+        precondition(!tooLong.onboard && tooLong.dataPath == startupOver.path)
+        tooLong.launch()
+        precondition(tooLong.launchProblem == .dataPathTooLong(startupOver.path)
+                     && tooLong.launchProblem?.message == message && tooLong.launchProblem?.fixTitle == "Choose Folder…"
+                     && tooLong.engine == nil, "Launch must offer to replace a saved 199-byte path before starting the game")
+        let hosted = HostedServer.new(name: "Juniper", engine: .original)
+        tooLong.hosting.start(hosted)
+        precondition(tooLong.hosting.phase(hosted.id) == .failed(message), "Hosting must refuse a saved 199-byte path")
+        tooLong.restartSetup(at: .key)
+        precondition(tooLong.setupStep == .data && tooLong.dataError == message && !tooLong.setupCanContinue,
+                     "Set Up Again must redirect to the game-folder error for a saved 199-byte path")
+        tooLong.useGameData(limit)
+        precondition(tooLong.dataPath == limit.path && tooLong.dataChangeError == nil)
+        print("PASS: Setup and Settings enforce the 160-byte selection limit. Set Up Again keeps a saved 190-byte folder. Launch accepts a saved 198-byte path and Launch, Hosting and Set Up Again refuse 199 bytes.")
     }
 
     @MainActor private static func bottleDiscovery() async throws {
