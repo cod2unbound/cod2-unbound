@@ -26,6 +26,7 @@ Setup finds more existing game copies on Mac.
 - For Whisky bottles and bottles in a custom location, choose the game
   folder yourself. Setup does not bring in a profile or CD key from a
   bottle it finds automatically.
+- A long bottle path can stop the game from starting after Setup finishes.
 
 ### Technical
 
