@@ -143,15 +143,21 @@ CoD2x start unchanged. CoD2x continues to skip the recommended settings table.
 
 ## Browser function declarations
 
-Nine callers now include `web/dvar_register.h` on WebAssembly. Their local declarations used different Boolean, flag, or return types from the registry. In stock and CoD2x, for both patch settings, removing those local declarations from the old preprocessed sources reproduced the new bodies exactly. Clang targeting wasm32 checked the shared declarations against the signatures of the definitions in `dvar.c` and `link_stubs.c`.
+Browser callers use the shared prototypes in `headers/dvar_register.h`, either directly or through `web/dvar_register.h`. Eight callers matched their preprocessed bodies on main after excluding the registration declarations and giving the compiler the same source file names. Clang targeting wasm32 checked the shared declarations against the registry and both Mac wrappers in Original and CoD2x with both patch settings. The server command file also changes CoD2x behavior and needs a separate review.
 
-Five additional files correct a single declaration each. Offhand settings and the retail key editor use the registry's unsigned short flags. Message decoding passes a `char` to `I_CleanChar`. Animation tree loading uses the parser's `Scr_AddSourceBuffer` signature, and the script VM header declares the integer argument to `Scr_InitSystem`. In all four browser projections the compiler accepted each revised declaration alongside the active definition and rejected the previous declaration. The rest of each caller or header matched its base revision.
+Five more files needed prototype corrections. Offhand settings and the retail key editor use the registry's unsigned short flags. Message decoding passes a `char` to `I_CleanChar`. Animation tree loading uses the parser's `Scr_AddSourceBuffer` signature, and the script VM header declares the integer argument to `Scr_InitSystem`. In all four browser projections the compiler accepted each revised declaration alongside the active definition and rejected the previous declaration. The key editor shares a file with the server list, so its current review also covers the changes below.
 
 The wasm32 compiler checked both renderer text export types against the definitions in `r_font.c` and verified pointer slots 71 and 74 used by `GetRefAPI`. It also checked the screen draw callback types against those exports and compiled the screen caller alongside the actual main-thread query definition. In both editions and patch settings the old export header failed both type checks. The old screen caller failed both callback checks and conflicted with the main-thread query definition.
 
 The recording indicator uses completed kilobytes and the edition’s font scale. For ten file positions from zero through the maximum signed 32-bit file position, the browser painter submitted the same label and scale as the arm64 painter in both editions. The CoD2x scale of 0.2 matches the released 1.4.6.8 patch.
 
 The main-based release check matches both revisions of each caller and checks the shared header against the reviewed revision. Each source review applies only to the named browser files. The catalog below lists the paths and revisions.
+
+## Browser server list and favourites
+
+The page fetches the directory and signals the game thread to populate the Internet list. The game still queries the selected servers for their details. In 1.3 the browser packs voice and the advertised PunkBuster flag into bits 0 and 1 of byte 32. This keeps the cache record at 144 bytes and preserves old voice-only entries. The browser sorts maps by display name and uses separate columns for the server flag and ping. The 1.0 layout keeps ping in column 9.
+
+Both editions passed the cache and sorting tests. Chrome on macOS showed the expected rows from five local servers with different filters and updated the player list when the selection changed. A favourite saved from Internet remained selectable after a full browser restart and returned the same dedicated server details.
 
 ## Browser multiplayer scoreboard
 
@@ -639,7 +645,7 @@ the known upstream build failures.
     {
       "label": "Browser Gaussian and glow pass construction",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "4ed25d2ebeafd13fd3c61e82b887802577b79820",
+      "reviewed": "17aa68e1b2bd9fe76648f9e58aafddd627188d23",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -898,11 +904,22 @@ the known upstream build failures.
       ]
     },
     {
-      "label": "Browser dvar declarations",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "0f73da4acfeb86162eba362bc586823e1eb83e25",
+      "label": "Browser shared registration declarations",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "17aa68e1b2bd9fe76648f9e58aafddd627188d23",
       "dependencies": [
-        "src/web/dvar_register.h"
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/PC/universal/dvar.c",
+        "src/stubs/link_stubs.c",
+        "src/web/seams/bg_jump/01.inc",
+        "src/web/seams/bg_mantle/01.inc",
+        "src/web/seams/cl_input/01.inc",
+        "src/web/seams/r_sky/01.inc",
+        "src/web/seams/sv_game_mp/01.inc",
+        "src/web/seams/stringed_hooks/01.inc",
+        "src/web/seams/com_memory/01.inc"
       ],
       "sources": [
         "src/Mac/Main/mac_input.c",
@@ -910,11 +927,19 @@ the known upstream build failures.
         "src/PC/bgame/bg_mantle.c",
         "src/PC/client_mp/cl_input.c",
         "src/PC/gfx_d3d/r_sky.c",
-        "src/PC/server_mp/sv_ccmds_mp.c",
         "src/PC/server_mp/sv_game_mp.c",
         "src/PC/stringed/stringed_hooks.c",
         "src/PC/universal/com_memory.c"
       ]
+    },
+    {
+      "label": "Browser dvar declarations",
+      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
+      "reviewed": "0f73da4acfeb86162eba362bc586823e1eb83e25",
+      "dependencies": [
+        "src/web/dvar_register.h"
+      ],
+      "sources": ["src/PC/server_mp/sv_ccmds_mp.c"]
     },
     {
       "label": "Browser offhand HUD opacity",
@@ -928,12 +953,30 @@ the known upstream build failures.
       "sources": ["src/PC/cgame_mp/offhandweapons_mp.c"]
     },
     {
+      "label": "Browser server list and cached flags",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "17aa68e1b2bd9fe76648f9e58aafddd627188d23",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/client_mp/cl_ui_pc_mp.c",
+        "src/PC/ui_mp/ui_main_mp.c",
+        "src/PC/universal/dvar.c",
+        "src/web/seams/cl_main_pc_mp/01.inc",
+        "src/web/seams/cl_main_pc_mp/02.inc",
+        "src/web/seams/ui_main_mp/03.inc"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_main_pc_mp.c",
+        "src/PC/client_mp/cl_ui_mp.c",
+        "src/headers/cod2_defs.h"
+      ]
+    },
+    {
       "label": "Browser function declarations",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
       "reviewed": "0f73da4acfeb86162eba362bc586823e1eb83e25",
       "dependencies": [],
       "sources": [
-        "src/PC/client_mp/cl_ui_mp.c",
         "src/PC/qcommon/msg_mp.c",
         "src/PC/script/scr_animtree.c",
         "src/headers/PC/script/scr_funcs.h"
