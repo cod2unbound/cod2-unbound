@@ -1,9 +1,6 @@
 --- a/src/PC/cgame_mp/cg_draw_mp.c
 +++ b/src/PC/cgame_mp/cg_draw_mp.c
-@@ -2152,6 +2152,20 @@
-     if (!cg_draw2D->current.enabled)
-         return 0;
- 
+@@ -2155,3 +2155,17 @@
 +#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 +    if (Dvar_GetInt("r05_jpeg_check")) {
 +        extern MaterialHandle R_RegisterRawImage(const char *name, int baseImageFlags, int imageTrack);
