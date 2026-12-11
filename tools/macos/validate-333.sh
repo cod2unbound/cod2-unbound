@@ -49,7 +49,8 @@ cleanup() {
 trap cleanup EXIT
 python3 tools/cod2x/make_macos_app.py "$binary" "$app" \
     --bundle-id "org.opencod2.ws19.validation.$$" --game-dir "$data"
-export COD2_MAC_SHADER_CACHE=${COD2_MAC_SHADER_CACHE:-"$HOME/Library/Application Support/CoD2x Native/shaders"}
+# live-bench.py chooses the shaders: a cache in a private home (tools/macos/game_window.py),
+# never the app folder of this Mac's own account.
 export COD2_BINARY="$binary"
 # Both modes allow a direct comparison. Spaces preserves the desktop mode.
 for spaces in ${COD2_SPACES_MODES:-0}; do

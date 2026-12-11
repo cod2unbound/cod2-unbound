@@ -6,6 +6,98 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-11
+
+Setup finds more existing game copies on Mac.
+
+### For players
+
+- **Setup can find a complete game copy in the standard CrossOver and Wine folders.**
+- Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game.
+- Player Setups can load its signed catalogue from cod2unbound.com when the
+  primary host is unavailable.
+- When you install an update while hosting, the launcher names the servers
+  it will stop and shows how many players will be disconnected when it has
+  a count. You can cancel and keep hosting.
+- On the next public refresh, servers that stayed silent last time are
+  checked after the rest.
+
+### Known limitations
+
+- For Whisky bottles and bottles in a custom location, choose the game
+  folder yourself. Setup does not bring in a profile or CD key from a
+  bottle it finds automatically.
+
+### Technical
+
+- Both catalogue hosts use the same signature and revision checks.
+- After you confirm, the launcher waits for the hosted servers to stop
+  before requesting the update files.
+- The refresh order changes without changing the number of queries.
+
+## [0.4.8] - 2026-12-11
+
+Server links can join while the game is open on Mac.
+
+### For players
+
+- **Connect to Address works with the game open.** Use Join after opening a
+  server link or typing an address to connect in the game you already have open.
+- The Original 1.3 game window is now titled CoD2 Unbound when using Metal.
+
+### Technical
+
+- Connect to Address uses the same handoff to a running game as Join on Home.
+- The CoD2x source export uses the engine’s server-link parser.
+
+## [0.4.7] - 2026-12-10
+
+Join now connects in Original 1.3 on Mac.
+
+### For players
+
+- **Join now connects in Original 1.3.** Join used to open the game and leave
+  it at the menu. Join in Servers and on Home now starts the game and
+  connects, and Join on Home also works with the game already open. A server
+  link opened with the game closed can also start the game and connect.
+- If you choose approximate shaders, the game window now says so in its title.
+
+### Technical
+
+- The Mac OpenGL client stops before opening a window if no shader cache is
+  named and approximate shaders have not been chosen. The startup message
+  explains how to set either option.
+- Opening the packaged game helper by itself now shows an alert to open
+  CoD2 Unbound when the shader check refuses the start.
+- Mac test tools use a shared helper that selects prepared shaders by default,
+  checks the game log and records the shader choice alongside the results.
+- Four Windows declarations now use the Boolean return type their functions
+  define.
+
+## [0.4.6] - 2026-12-10
+
+A full saved server list comes back.
+
+### For players
+
+- **A full server list is kept.** When the game's saved list of servers was
+  full (128 favorites, or 20,000 servers from the internet list), the next
+  start threw the whole list away, favorites included, and it began empty.
+  It now comes back as it was saved. A list saved by an earlier version loads
+  as before, and a list file that was cut short still starts an empty list.
+
+### Technical
+
+- A material that hands the colour-mixer shader its weights as a constant is
+  read correctly: the constant's name was compared after the next word of the
+  file had taken its place. No stock material is affected, and the picture is
+  the same in every compared view; only custom materials can differ.
+- The spectator "following" banner checks that the next game update has
+  arrived before reading it. The game never draws the banner without one, so
+  nothing changes on screen.
+- Script functions and effect bone lookups are declared as they are defined.
+  Nothing changes in play: a recorded match replays the same.
+
 ## [0.4.5] - 2026-12-05
 
 Launch opens the game's menu, and setup asks for your config.
@@ -1239,7 +1331,12 @@ built from your own game files.
 Evidence and historical qualifications are preserved in the
 [workstream reports](docs/macos-port/README.md).
 
-[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.9...HEAD
+[0.4.9]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.8...v0.4.9
+[0.4.8]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.7...v0.4.8
+[0.4.7]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.6...v0.4.7
+[0.4.6]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.5...v0.4.6
+[0.4.5]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.2...v0.4.3
 [0.4.1]: https://github.com/cod2unbound/cod2-unbound/compare/v0.4.0...v0.4.1

@@ -249,8 +249,7 @@ def environment(output, probe, sdl3, trace=False):
     env = dict(os.environ, DYLD_INSERT_LIBRARIES=str(probe),
                COD2_TEST_INPUT_FIFO=str(output / 'input.fifo'),
                COD2_TEST_INPUT_OUTPUT=str(output), COD2_TEST_INPUT_ACK=str(output / 'input.jsonl'),
-               COD2_TEST_INPUT_SDL3=str(sdl3),
-               COD2_MAC_SHADER_CACHE=str(Path.home() / 'Library/Application Support/CoD2 Unbound/shaders'))
+               COD2_TEST_INPUT_SDL3=str(sdl3))
     if trace:
         env['COD2_TEST_INPUT_TRACE'] = '1'
         env['COD2_TEST_INPUT_TRACE_TEXT'] = '1'  # Windowless known-character fixture only.

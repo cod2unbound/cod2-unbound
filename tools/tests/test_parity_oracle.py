@@ -1,10 +1,12 @@
 """Synthetic replay-oracle traces; no game binary, data or VM required."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +34,15 @@ class OracleTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='cod2-parity-oracle-')
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name)
+        # export-begin: app
+        # The stand-in engines draw nothing: a made-up shader cache, outside the repository,
+        # spares the moved tools a real shader build (tools/macos/game_window.py).
+        shaders = tempfile.TemporaryDirectory(prefix='stand-in shaders ')
+        self.addCleanup(shaders.cleanup)
+        patcher = mock.patch.dict(os.environ, COD2_MAC_SHADER_CACHE=shaders.name)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        # export-end
 
     def compare(self, left, right, left_state=None, right_state=None, extra=()):
         paths = [self.path / name for name in ('state-a', 'state-b', 'players-a', 'players-b')]

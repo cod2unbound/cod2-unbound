@@ -196,6 +196,8 @@ endif()
 # the launcher, the freeze watcher, crash reports in the game's home and the
 # first-launch setup.
 find_library(COD2_APPKIT_FRAMEWORK AppKit REQUIRED)
+set_source_files_properties(src/PC/qcommon/cod2x_url.c PROPERTIES HEADER_FILE_ONLY FALSE)
+set_property(SOURCE src/PC/qcommon/cod2x_url.c APPEND PROPERTY COMPILE_DEFINITIONS COD2_MAC_APP_URL=1)
 target_sources(cod2_macos PRIVATE src/platform/cod2x_native.c
   src/platform/cod2x_native_macos.m src/platform/cod2x_native_shaders.m)
 set_property(SOURCE src/platform/cod2x_native_macos.m src/platform/cod2x_native_shaders.m

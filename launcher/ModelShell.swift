@@ -10,6 +10,7 @@ import UserNotifications
 enum LaunchProblem: Equatable, Identifiable {
     /// The saved game data folder isn't there (moved, or its drive isn't connected).
     case dataMissing(String)
+    case dataPathTooLong(String)
     /// This copy of the app is missing the game itself.
     case helperMissing
     /// Anything else, in the error's own words.
@@ -18,14 +19,24 @@ enum LaunchProblem: Equatable, Identifiable {
     var message: String {
         switch self {
         case .dataMissing: "The game data folder has moved or its drive isn’t connected."
+        case .dataPathTooLong: GameDataFolder.pathTooLongMessage
         case .helperMissing: "This copy of CoD2 Unbound is missing the game itself. Download CoD2 Unbound again to put it back."
         case .other(let text): text
         }
     }
     /// The path to show under the message, when there is one.
-    var path: String? { if case .dataMissing(let path) = self { PathDisplay.short(path) } else { nil } }
+    var path: String? {
+        switch self {
+        case .dataMissing(let path), .dataPathTooLong(let path): PathDisplay.short(path)
+        default: nil
+        }
+    }
     var fixTitle: String {
-        switch self { case .dataMissing: "Choose Folder…"; case .helperMissing: "Open Releases Page"; case .other: "Try Again" }
+        switch self {
+        case .dataMissing, .dataPathTooLong: "Choose Folder…"
+        case .helperMissing: "Open Releases Page"
+        case .other: "Try Again"
+        }
     }
 }
 
@@ -108,7 +119,8 @@ enum PlayerNameRules {
     func launchFailed(_ error: Error, demo: URL? = nil, atMenu: Bool = false) {
         failedDemo = demo; failedMenuLaunch = atMenu
         let problem: LaunchProblem
-        if !dataPath.isEmpty, LauncherFindData(dataPath) == nil { problem = .dataMissing(dataPath) }
+        if GameDataFolder.pathProblem(dataPath) != nil { problem = .dataPathTooLong(dataPath) }
+        else if !dataPath.isEmpty, LauncherFindData(dataPath) == nil { problem = .dataMissing(dataPath) }
         else if !FileManager.default.isExecutableFile(atPath: chosenEngine.executable(in: gameBundle).path) { problem = .helperMissing }
         else { problem = .other(error.localizedDescription) }
         launchProblem = problem
@@ -121,7 +133,7 @@ enum PlayerNameRules {
         let problem = launchProblem, demo = failedDemo, atMenu = failedMenuLaunch
         dismissSheet(); launchProblem = nil; failedDemo = nil; failedMenuLaunch = false
         switch problem {
-        case .dataMissing: chooseGameFolderAndLaunch(atMenu: atMenu)
+        case .dataMissing, .dataPathTooLong: chooseGameFolderAndLaunch(atMenu: atMenu)
         case .helperMissing: NSWorkspace.shared.open(AppUpdate.releases)
         // Try Again repeats what failed: the recording, when one was starting, not the game's menu.
         case .other, nil: play(demo: demo, atMenu: atMenu)
@@ -145,8 +157,14 @@ enum PlayerNameRules {
                 self.notice = "That folder has \(survey.found) of the 16 game archives. Choose the Call of Duty 2 folder that contains “main” with iw_00.iwd through iw_15.iwd."
                 return
             }
-            self.dataPath = valid; self.confirmedDataPath = valid
-            do { try self.rememberData() } catch { self.notice = error.localizedDescription; return }
+            if let problem = GameDataFolder.pathProblem(valid) {
+                self.notice = problem
+                return
+            }
+            let previous = self.dataPath
+            self.dataPath = valid
+            do { try self.rememberData() } catch { self.dataPath = previous; self.notice = error.localizedDescription; return }
+            self.confirmedDataPath = valid
             self.loadArtwork()
             self.play(atMenu: atMenu)
         }

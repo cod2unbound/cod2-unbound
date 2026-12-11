@@ -6,7 +6,9 @@ execution of the rejected original. Every source/output stays local and external
 """
 import argparse
 import json
+import os
 import re
+import tempfile
 from pathlib import Path
 import check_semantics as semantic
 
@@ -91,7 +93,9 @@ def lower(source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", type=Path, default=Path.home() / "Library/Application Support/CoD2 Unbound/shaders")
+    # The cache tools/macos/game_window.py builds in its private home, never the app folder of this Mac's own account.
+    home = Path(os.environ.get("COD2_SHADER_HOME") or Path(tempfile.gettempdir()) / "cod2-unbound-shader-home")
+    parser.add_argument("--cache", type=Path, default=home / "Library/Application Support/CoD2 Unbound/shaders")
     parser.add_argument("--evidence", type=Path, default=Path.home() / "Library/Application Support/CoD2-native-ws32/invalid")
     parser.add_argument("--translator", type=Path, default=semantic.ROOT / "build-macos/metal/arb_to_msl")
     args = parser.parse_args()

@@ -12,16 +12,18 @@ extension Snapshots {
         "settings-display", "settings-display-scale", "settings-display-opengl", "settings-display-windowed", "settings-display-restored",
         "settings-game-data", "settings-game-data-missing", "settings-game-data-building", "settings-set-up-again",
         "settings-cod2x-installed", "settings-cod2x-downloading", "settings-cod2x-error", "settings-sheet-replace-key",
-        "settings-privacy", "settings-privacy-sent", "settings-reports", "settings-delete-summaries",
+        "settings-privacy", "settings-privacy-contacts", "settings-privacy-sent", "settings-reports", "settings-delete-summaries",
         "settings-privacy-usage", "settings-privacy-usage-on", "settings-privacy-usage-sent",
         "settings-updates", "settings-updates-never", "settings-updates-checking", "settings-updates-offline",
         "settings-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new",
+        "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation",
         "settings-advanced", "settings-reset",
         "about", "about-footer", "about-update", "settings-sheet-report", "settings-sheet-report-server", "settings-sheet-acknowledgement",
     ]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let settingsPageScreens = ["settings-invalid", "settings-save-error", "settings-legacy", "settings-legacy-custom", "settings-legacy-display-adjusted"]
-    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data", "settings-privacy", "settings-updates", "settings-advanced", "about"]
+    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data",
+        "settings-privacy", "settings-privacy-contacts", "settings-updates", "settings-advanced", "about"]
     static let settingsLabels: [String: [String]] = [
         "settings-invalid": ["Extra launch options", "Your last valid options still apply"],
         "settings-legacy": ["125 frames per second", "Custom frame cap", "Game volume"],
@@ -37,9 +39,13 @@ extension Snapshots {
         "settings-game-data": ["Show in Finder", "Change…", "Replace…", "Rebuild", "Set Up Again…", "Game versions installed"],
         "settings-privacy": ["Send crash reports to CoD2 Unbound", "See What’s Sent…", "Send CoD2x crash reports to the CoD2x project",
                              "Match summaries", "Delete Summaries…", "Master servers", "Steam, Only if you choose to download the game from Steam in setup"],
+        // AccessibilityTree limits static values to 80 characters in the review harness.
+        "settings-privacy-contacts": ["cod2unbound.com, As a fallback for updates, the news on Home and the Player"],
         "settings-privacy-usage": ["Send usage data to CoD2 Unbound", "See What’s Sent…", "PostHog, in the EU"],
         "settings-privacy-usage-on": ["Send usage data to CoD2 Unbound", "Install number", "Reset Number", "PostHog, in the EU"],
         "settings-updates": ["CoD2 Unbound \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") is up to date", "Check Now", "Check for updates automatically", "Release notes for every version"],
+        "settings-update-hosting-one": ["Sunday Rifles · Scrim", "3 players", "Stop Server and Install…"],
+        "settings-update-hosting-two": ["Sunday Rifles · Scrim", "Juniper Practice", "0 players", "Stop Servers and Install…"],
         "settings-advanced": ["Extra launch options, one per line", "Show in Finder", "Copy Last Game Log", "Reset Warnings", "Reset Settings…"],
         "about-footer": ["Call of Duty is a registered trademark"],
         "about": ["CoD2 Unbound", "Copy Version Info", "Release Notes", "Website", "Report a Problem…", "Acknowledgements", "Check for Updates…"],

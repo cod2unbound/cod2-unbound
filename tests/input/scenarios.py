@@ -10,6 +10,9 @@ import socket
 import time
 
 from run import Driver, center, environment, find_item, find_menu, stop
+# export-begin: app
+from tools.macos import game_window
+# export-end
 from servers import FixtureServers
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
@@ -558,6 +561,11 @@ def live(args, output, probe):
                '+set', 'ui_playerProfileAlreadyChosen', '1',
                '+set', 'in_rawmouse', '1' if args.fullscreen else '0', '+set', 'm_rinput', '1']
     env = environment(output, probe, args.sdl3)
+    # export-begin: app
+    # The original shaders, from a private home; shaders.txt beside the results says which.
+    shaders = game_window.prepare(output, data=args.base.expanduser(), binary=args.binary)
+    shaders.apply(env)
+    # export-end
     env.pop('COD2_UI_SWEEP', None)
     env.pop('COD2_NATIVE_TRACE', None)
     env.pop('COD2_TEST_INPUT_TRACE_TEXT', None)
@@ -629,5 +637,8 @@ def live(args, output, probe):
         # when setup or cleanup fails. A disk error cannot bypass those stops.
         if client_started is not None: results['clientElapsedSeconds'] = round(time.monotonic() - client_started, 3)
         (output / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
+    # export-begin: app
+    shaders.check(output / 'console.log')
+    # export-end
     if args.scenario == 'inventory': print(f'Captured {len(inventory)} runtime menus; {output}', flush=True)
     else: print(f'PASS {len(results["checks"])} live input checks; {output}', flush=True)

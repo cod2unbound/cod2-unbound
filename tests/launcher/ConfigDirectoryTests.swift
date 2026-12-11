@@ -12,6 +12,15 @@ private struct StatusFetcher: ConfigImportTextFetcher {
     let status: Int
     func fetch(_ request: ConfigImportFetchRequest) async throws -> ConfigImportTextResponse { throw ConfigImportError.httpStatus(status) }
 }
+private struct LoopbackCatalogue: ConfigImportTextFetcher {
+    let mirror: URL
+    func fetch(_ request: ConfigImportFetchRequest) async throws -> ConfigImportTextResponse {
+        let server = request.url.host == "mirror.invalid" ? mirror : URL(string: "http://127.0.0.1:9/")!
+        let endpoint = server.appendingPathComponent(request.url.lastPathComponent)
+        let result = try await ConfigImportURLSessionFetcher().fetch(.init(url: endpoint, maximumBytes: request.maximumBytes, root: server))
+        return .init(data: result.data, finalURL: result.finalURL == endpoint ? request.url : result.finalURL, contentType: result.contentType)
+    }
+}
 private actor IndexGate: ConfigImportTextFetcher {
     let index: ConfigImportTextResponse
     let signature: ConfigImportTextResponse
@@ -78,6 +87,7 @@ private actor IndexGate: ConfigImportTextFetcher {
         require(review.candidates.contains { $0.reasons.contains(.credential) && !$0.importable }, "signed profile still safety reviewed")
         require(review.candidates.contains { $0.command.kind == .exec && !$0.importable }, "signed raw exec remains forbidden")
         var tampered = bytes; tampered.append(32)
+        try await mirror(scratch: scratch, trust: trust, key: key, bytes: bytes, signature: signature, tampered: tampered)
         let tamperFetcher = FixtureFetcher(responses: [indexURL: .init(data: tampered, finalURL: indexURL, contentType: nil),
             signatureURL: .init(data: signature, finalURL: signatureURL, contentType: nil)])
         await rejects(.invalidSignature) { _ = try await ConfigDirectory(configuration: trust, cacheURL: cache, fetcher: tamperFetcher).load() }
@@ -131,6 +141,48 @@ private actor IndexGate: ConfigImportTextFetcher {
         require(refetched.snapshot?.origin == .network && FileManager.default.fileExists(atPath: cache.path), "an unreadable cache blocked the network copy")
         try await popularity(scratch: scratch, trust: trust, key: key)
         print("PASS: Ed25519 exact-byte trust, tamper/wrong-key rejection, offline cache, identity/digest, safety and unavailable default")
+    }
+
+    @MainActor static func mirror(scratch: URL, trust: ConfigDirectoryConfiguration, key: Curve25519.Signing.PrivateKey,
+                       bytes: Data, signature: Data, tampered: Data) async throws {
+        let root = URL(string: "https://mirror.invalid/setups/catalogue/")!
+        let mirrorIndex = root.appendingPathComponent("index.json")
+        let mirrorSignature = root.appendingPathComponent("index.sig")
+        let mirrorTrust = try ConfigDirectoryConfiguration(indexURL: trust.indexURL, signatureURL: trust.signatureURL,
+                                                            publicKey: trust.publicKey, mirrorRoot: root)
+        let cache = scratch.appendingPathComponent("mirror/index.json")
+        var responses: [URL: ConfigImportTextResponse] = [
+            mirrorIndex: .init(data: bytes, finalURL: mirrorIndex, contentType: nil),
+            mirrorSignature: .init(data: signature, finalURL: mirrorSignature, contentType: nil),
+            trust.indexURL: .init(data: tampered, finalURL: trust.indexURL, contentType: nil),
+        ]
+        func directory() -> ConfigDirectory { .init(configuration: mirrorTrust, cacheURL: cache, fetcher: FixtureFetcher(responses: responses)) }
+        let loaded = try await directory().load()
+        require(loaded.snapshot?.origin == .network, "an incomplete primary pair must retry both files at the mirror")
+        responses[trust.signatureURL] = .init(data: signature, finalURL: trust.signatureURL, contentType: nil)
+        await rejects(.invalidSignature) { _ = try await directory().load() }
+        responses[trust.indexURL] = nil
+        responses[mirrorIndex] = .init(data: tampered, finalURL: mirrorIndex, contentType: nil)
+        await rejects(.invalidSignature) { _ = try await directory().load() }
+        responses.removeAll()
+        require(try await directory().load().snapshot?.origin == .cache, "either host's verified cache is available offline")
+        let popularity = Data(#"{"schemaVersion":1,"periodDays":30,"generatedDate":"2026-11-21","setups":{"synthetic":{"views":51}}}"#.utf8)
+        let figures = root.appendingPathComponent("popularity.json"), figuresSig = root.appendingPathComponent("popularity.sig")
+        responses[figures] = .init(data: popularity, finalURL: figures, contentType: nil)
+        responses[figuresSig] = .init(data: try key.signature(for: popularity), finalURL: figuresSig, contentType: nil)
+        require(await directory().loadPopularity()?.setups["synthetic"]?.views == 51, "signed figures use the same mirror")
+        print("PASS: verified mirror pair, refused tampering at either host, preserved offline cache, and verified mirrored figures")
+        let environment = ProcessInfo.processInfo.environment
+        if let standIn = environment["COD2_TEST_CATALOGUE_MIRROR"], let folder = environment["COD2_TEST_CATALOGUE_FILES"],
+           let endpoint = URL(string: standIn), endpoint.scheme == "http", endpoint.host == "127.0.0.1" {
+            let files = URL(fileURLWithPath: folder)
+            try bytes.write(to: files.appendingPathComponent("index.json"), options: .atomic)
+            try signature.write(to: files.appendingPathComponent("index.sig"), options: .atomic)
+            let result = try await ConfigDirectory(configuration: mirrorTrust, cacheURL: cache,
+                                                    fetcher: LoopbackCatalogue(mirror: endpoint)).load()
+            require(result.snapshot?.origin == .network && result.snapshot?.index.entries.first?.id == "synthetic", "loopback mirror must supply the catalogue after connection refused")
+            print("PASS: 127.0.0.1:9 primary unreachable; loopback mirror supplied and verified signed setup “synthetic”")
+        }
     }
 
     static func popularity(scratch: URL, trust: ConfigDirectoryConfiguration, key: Curve25519.Signing.PrivateKey) async throws {

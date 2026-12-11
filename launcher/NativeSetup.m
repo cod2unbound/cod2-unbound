@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import "NativeSetup.h"
+#include <dirent.h>
 #include <stdio.h>
 #include "../src/platform/cod2x_native_setup.h"
 #include "../src/PC/qcommon/cod2x_url.h"
@@ -29,6 +30,73 @@ static NSArray<NSString *> *LauncherGameDataCandidates(void)
     [candidates addObjectsFromArray:Cod2xInstallFolders()];
     return candidates;
 }
+
+static NSString *const CrossOverBottles = @"Library/Application Support/CrossOver/Bottles";
+static NSString *const WinePrefix = @".wine";
+
+BOOL LauncherIsBottleDataFolder(NSString *folder)
+{
+    for (NSString *root in @[CrossOverBottles, WinePrefix, @"Library/Containers/com.isaacmarovitz.Whisky/Bottles"]) {
+        NSString *prefix = [[NSHomeDirectory() stringByAppendingPathComponent:root] stringByAppendingString:@"/"];
+        if ([folder.stringByStandardizingPath hasPrefix:prefix]) return YES;
+    }
+    return NO;
+}
+
+/* Use only physical paths under the known defaults. A link anywhere in a
+   bottle path (including an archive) could lead into a protected folder. */
+static NSString *LauncherDataInPrefix(NSString *prefix)
+{
+    NSArray<NSString *> *installs = @[@"Activision/Call of Duty 2", @"Call of Duty 2",
+                                     @"Steam/steamapps/common/Call of Duty 2"];
+    for (NSString *programFiles in @[@"drive_c/Program Files (x86)", @"drive_c/Program Files"]) {
+        NSString *programs = [prefix stringByAppendingPathComponent:programFiles];
+        for (NSString *install in installs) {
+            NSString *folder = [programs stringByAppendingPathComponent:install];
+            int root = open(folder.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
+            if (root < 0) continue;
+            struct stat marker;
+            BOOL complete = fstatat(root, ".DepotDownloader", &marker, AT_SYMLINK_NOFOLLOW) != 0 && errno == ENOENT;
+            for (int index = 0; complete && index < 16; ++index) {
+                char path[16];
+                snprintf(path, sizeof(path), "main/iw_%02d.iwd", index);
+                int archive = openat(root, path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW_ANY | O_CLOEXEC);
+                struct stat info;
+                complete = archive >= 0 && fstat(archive, &info) == 0 && S_ISREG(info.st_mode);
+                if (archive >= 0) close(archive);
+            }
+            close(root);
+            if (complete) return folder;
+        }
+    }
+    return nil;
+}
+
+static NSString *LauncherFindBottleData(void)
+{
+    NSString *bottles = [NSHomeDirectory() stringByAppendingPathComponent:CrossOverBottles];
+    int fd = open(bottles.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
+    if (fd >= 0) {
+        DIR *directory = fdopendir(fd);
+        if (!directory) close(fd);
+        else {
+            NSMutableArray<NSString *> *names = [NSMutableArray array];
+            for (struct dirent *entry; (entry = readdir(directory)); ) {
+                if (entry->d_name[0] == '.' || entry->d_type == DT_LNK) continue;
+                NSString *name = [NSString stringWithUTF8String:entry->d_name];
+                if (name) [names addObject:name];
+            }
+            closedir(directory);
+            for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
+                NSString *data = LauncherDataInPrefix([bottles stringByAppendingPathComponent:name]);
+                if (data) return data;
+            }
+        }
+    }
+    /* Whisky's default is another app's protected container. Do not probe it. */
+    return LauncherDataInPrefix([NSHomeDirectory() stringByAppendingPathComponent:WinePrefix]);
+}
+
 NSString *LauncherFindData(NSString *selected)
 {
     if (selected) return Cod2xDataInFolder(selected);
@@ -36,7 +104,7 @@ NSString *LauncherFindData(NSString *selected)
         NSString *data = Cod2xDataInFolder(candidate);
         if (data) return data;
     }
-    return nil;
+    return Cod2xSetupOverride("COD2_SETUP_GAME_DIR") ? nil : LauncherFindBottleData();
 }
 NSString *LauncherFindUnfinishedData(void)
 {

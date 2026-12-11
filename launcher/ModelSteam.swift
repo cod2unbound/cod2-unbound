@@ -204,6 +204,10 @@ struct SteamWork {
     /// A folder that already holds other things gets a “Call of Duty 2” folder inside it.
     func chooseSteamFolder(_ url: URL) {
         let folder = Self.steamFolderUsable(url) ? url : url.appendingPathComponent("Call of Duty 2")
+        if let problem = GameDataFolder.pathProblem(folder.path) {
+            setupError = problem
+            return
+        }
         guard GameSettings.safeValue(folder.path) else {
             setupError = "Choose a path without quotes, plus signs, semicolons or control characters."
             return
@@ -217,6 +221,11 @@ struct SteamWork {
     /// Continue on the offer, Resume, Try Again and Use Another Account all start here.
     func startSteam() {
         guard [.offer, .stopped, .notOwned].contains(steam.phase), steamWork.run == nil, steamWork.task == nil else { return }
+        if let problem = GameDataFolder.pathProblem(steam.folder) {
+            steam.phase = .offer
+            setupError = problem
+            return
+        }
         refreshSteamRoom()
         guard !steamRoomShort else { steam.phase = .offer; return }
         setupError = ""
@@ -406,6 +415,11 @@ struct SteamWork {
                 guard LauncherFindData(folder) == valid else {
                     self.steamStopped(title: "Steam finished, but the game isn’t ready",
                                       detail: "The download couldn’t be marked complete. Resume, or choose another folder.", retry: "Resume")
+                    return
+                }
+                if GameDataFolder.pathProblem(valid) != nil {
+                    self.leaveSteam()
+                    self.showLongGameDataPath(valid)
                     return
                 }
                 try? FileManager.default.removeItem(at: self.steamScratch)

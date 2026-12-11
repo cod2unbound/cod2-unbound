@@ -27,6 +27,9 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+# export-begin: app
+from tools.macos import game_window
+# export-end
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -141,9 +144,15 @@ def record(args):
         command = [str(client), '+set', 'fs_basepath', f'"{game}"', '+set', 'fs_homepath', f'"{client_home}"',
                    '+set', 'net_port', str(args.port + 1), '+set', 'r_fullscreen', '0', '+set', 'r_mode', '1280x720', '+set', 'com_introPlayed', '1',
                    '+set', 'name', 'wire', '+set', 'cl_shownet', '4', '+connect', f'127.0.0.1:{args.port}']
+        client_env = private_home(out / 'home', game)
+        # export-begin: app
+        # The test client draws with the original shaders; shaders.txt says which cache.
+        shaders = game_window.prepare(out, data=game, binary=client)
+        shaders.apply(client_env)
+        # export-end
         with log.open('w') as stream:
             game_process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=stream, stderr=stream, text=True,
-                                            env=private_home(out / 'home', game), cwd=out, start_new_session=True)
+                                            env=client_env, cwd=out, start_new_session=True)
             wait_for(game_process, log, 'svc_snapshot', 420, 'the first snapshot reaching the client')
             if args.spawn:
                 # What the team and weapon menus send: "mr <server id> <menu index> <response>".
@@ -168,6 +177,9 @@ def record(args):
         if container:
             subprocess.run(['docker', 'stop', '-t', '2', container], capture_output=True, check=False)
         stop(server)
+    # export-begin: app
+    shaders.check(out / 'client.log')
+    # export-end
     print(f'recorded {out / "client.log"} ({(out / "client.log").stat().st_size} bytes)')
 
 

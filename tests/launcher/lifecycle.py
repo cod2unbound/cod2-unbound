@@ -64,12 +64,18 @@ with log.open('w') as stream:
         wait(lambda: (apphome/'fixture-arguments.json').is_file())
         arguments = json.loads((apphome/'fixture-arguments.json').read_text())
         assert 'sensitivity' not in arguments and 'com_maxfps' not in arguments
-        assert 'r_mode' in arguments and 'net_port' in arguments
-        effective = json.loads((apphome/'launcher-settings.json').read_text())['resolution']
-        assert arguments[arguments.index('r_mode') + 1].strip('"') == effective, 'saved and launched size must agree'
+        # The display size belongs to the loadout (archived there once); the command line carries only
+        # the display and mode, which the game has no control for, and the forwarded values.
+        assert 'r_mode' not in arguments and 'r_swapInterval' not in arguments, arguments
+        assert 'r_fullscreen' in arguments and 'r_borderless' in arguments and 'net_port' in arguments, arguments
+        # A link reaches the game as an Apple event, never as a server address on the command line.
+        assert '+connect' not in arguments and not any('28963' in a for a in arguments), arguments
         active = (apphome/'main/players/active.txt').read_text().strip()
         assert active == 'Main'
-        assert 'seta sensitivity "5.0"' in (apphome/f'main/players/{active}/config_mp.cfg').read_text()
+        main_loadout = (apphome/f'main/players/{active}/config_mp.cfg').read_text()
+        assert 'seta sensitivity "5.0"' in main_loadout
+        effective = json.loads((apphome/'launcher-settings.json').read_text())['resolution']
+        assert f'seta r_mode "{effective}"' in main_loadout, 'saved and loadout size must agree'
         assert (apphome/'main/players/.studio-game-session.json').is_file()
         def policy(pid):return subprocess.check_output([str(fixture),'policy',str(pid)],text=True).strip()
         def visible(pid):return int(subprocess.check_output([str(fixture),'visible-windows',str(pid)],text=True))
@@ -136,10 +142,17 @@ with log.open('w') as stream:
         # and the original's own change (sensitivity 6) stays.
         launcher.terminate(); launcher.wait(timeout=5)
         settings['engine'] = 'cod2x'; settings['sendCrashReports'] = True; (apphome/'launcher-settings.json').write_text(json.dumps(settings))
-        exitfile.unlink()
+        exitfile.unlink(); (apphome/'fixture-arguments.json').unlink()
+        links = output_text().count('fixture link')
+        # --play is Launch: the game starts at its own menu, with no server address and no link.
         launcher = subprocess.Popen([str(app/'Contents/MacOS/CoD2Launcher'), '--play'], stdout=stream, stderr=stream, env=env, cwd=out)
-        wait(lambda: output_text().count('fixture ready') == 3)
+        wait(lambda: output_text().count('fixture ready') == 3 and (apphome/'fixture-arguments.json').is_file())
         cod2x = int(re.findall(r'fixture ready (\d+)', output_text())[-1])
+        arguments = json.loads((apphome/'fixture-arguments.json').read_text())
+        assert '+connect' not in arguments and not any('connect' in a or '2896' in a for a in arguments), arguments
+        time.sleep(1)
+        assert output_text().count('fixture link') == links, 'Launch hands the game no link'
+        print('PASS: Launch (--play) starts the game at its menu: no server address on the command line and no link')
         assert placed.read_bytes() == kept and sorted(p.name for p in game.iterdir()) == [f'iw_{i:02}.iwd' for i in range(16)]
         assert subprocess.check_output(['ps', '-o', 'comm=', '-p', str(cod2x)], text=True).strip().endswith('/MacOS/cod2_macos')
         text = loadout.read_text()

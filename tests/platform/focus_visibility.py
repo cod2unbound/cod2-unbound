@@ -11,6 +11,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+# export-begin: app
+from tools.macos import game_window
+# export-end
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -55,10 +58,15 @@ command = ['timeout', '-k', '5', '75', str(app / 'Contents/MacOS/cod2_macos'),
            '+set', 'net_port', '29936', '+set', 'r_fullscreen', '1',
            '+set', 'r_borderless', str(int(a.mode == 'borderless')), '+set', 'r_mode', '1920x1080',
            '+set', 'developer', '1', '+set', 'com_introPlayed', '1', '+set', 'com_maxfps', '250']
+env = dict(os.environ, SDL_VIDEO_MAC_FULLSCREEN_SPACES='0')
+# export-begin: app
+# The original shaders, from a private home; shaders.txt says which.
+shaders = game_window.prepare(out, data=a.base.expanduser(), binary=app / 'Contents/MacOS/cod2_macos')
+shaders.apply(env)
+# export-end
 with (out / 'console.log').open('w') as stream:
     game = subprocess.Popen(command, cwd=out, stdin=subprocess.PIPE, stdout=stream, stderr=stream,
-                            text=True, start_new_session=True,
-                            env=dict(os.environ, SDL_VIDEO_MAC_FULLSCREEN_SPACES='0'))
+                            text=True, start_new_session=True, env=env)
     try:
         deadline = time.monotonic() + 35
         while 'Common Initialization Complete' not in (out / 'console.log').read_text(errors='replace'):
@@ -134,4 +142,7 @@ with (out / 'console.log').open('w') as stream:
         subprocess.run(['open', '-a', 'Finder'], check=False)
         (out / 'states.json').write_text(json.dumps(states, indent=2) + '\n')
 assert snapshot(0, 'released')['display'] == desktop
+# export-begin: app
+shaders.check(out / 'console.log')
+# export-end
 print('PASS: focus cycles, Mission Control, selected mode and desktop restoration')

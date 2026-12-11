@@ -72,13 +72,16 @@ struct ConfigDirectoryConfiguration: Sendable {
     let indexURL: URL
     let signatureURL: URL
     let publicKey: Data
-    init(indexURL: URL, signatureURL: URL, publicKey: Data) throws {
+    let mirrorRoot: URL?
+    init(indexURL: URL, signatureURL: URL, publicKey: Data, mirrorRoot: URL? = nil) throws {
         guard ConfigDirectory.publicURL(indexURL), ConfigDirectory.publicURL(signatureURL),
               indexURL != signatureURL, indexURL.deletingLastPathComponent() == signatureURL.deletingLastPathComponent(),
+              mirrorRoot.map(ConfigDirectory.publicURL) ?? true,
               publicKey.count == 32, (try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey)) != nil else {
             throw ConfigDirectoryError.invalidConfiguration
         }
         self.indexURL = indexURL; self.signatureURL = signatureURL; self.publicKey = publicKey
+        self.mirrorRoot = mirrorRoot
     }
 }
 /// A public slug obtained from the signed index, never from a player or a loadout.
@@ -175,14 +178,15 @@ struct ConfigDirectory: Sendable {
     /// Where a player, or anyone, asks for a setup to be removed or corrected.
     static let removalURL = URL(string: "https://github.com/cod2unbound/cod2-configs/issues/new")!
     static let repositoryURL = URL(string: "https://github.com/cod2unbound/cod2-configs")!
-    /// The catalogue's address and the public half of the key its maintainer signs the index with.
     /// The catalogue's address and the Ed25519 public key its index is signed with (`index.pub` in
     /// that repository). With an empty key the app says the catalogue isn't available.
     static let productionRoot = "https://raw.githubusercontent.com/cod2unbound/cod2-configs/main/"
+    static let productionMirrorRoot = URL(string: "https://cod2unbound.com/setups/catalogue/")!
     static let productionPublicKey = "iTOphG+NSxzT4k9BumMTP7h3Ui408zuH63b8S+3klSs="
     static var production: ConfigDirectoryConfiguration? {
         guard let key = Data(base64Encoded: productionPublicKey), !key.isEmpty, let root = URL(string: productionRoot) else { return nil }
-        return try? ConfigDirectoryConfiguration(indexURL: root.appendingPathComponent("index.json"), signatureURL: root.appendingPathComponent("index.sig"), publicKey: key)
+        return try? ConfigDirectoryConfiguration(indexURL: root.appendingPathComponent("index.json"),
+            signatureURL: root.appendingPathComponent("index.sig"), publicKey: key, mirrorRoot: productionMirrorRoot)
     }
     var configuration: ConfigDirectoryConfiguration? = nil
     let cacheURL: URL
@@ -251,31 +255,24 @@ struct ConfigDirectory: Sendable {
             return .init(snapshot: nil, unavailableReason: "Player setups aren’t available in this build.", refreshError: nil)
         }
         let cached = try withCacheLock { try readCacheOrDiscard(configuration) }
-        let responses: (ConfigImportTextResponse, ConfigImportTextResponse)
+        let publication: (bytes: Data, signature: Data)
         do {
-            let root = configuration.indexURL.deletingLastPathComponent()
-            let index = try await fetcher.fetch(.init(url: configuration.indexURL, maximumBytes: Self.maximumIndexBytes, root: root))
-            let signature = try await fetcher.fetch(.init(url: configuration.signatureURL, maximumBytes: 64, root: root))
-            responses = (index, signature)
+            publication = try await fetchSignedPair(configuration.indexURL, configuration.signatureURL,
+                                                    maximumBytes: Self.maximumIndexBytes, mirror: configuration.mirrorRoot)
         } catch {
             // Cancellation and policy failures are not network outages.
             try Task.checkCancellation()
-            let offline = (error as? URLError).map { [.notConnectedToInternet, .networkConnectionLost, .timedOut,
-                .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains($0.code) } == true
             // Any HTTP refusal (a rate limit, a moved file) leaves a verified copy usable: nothing it sent was trusted.
             let httpUnavailable: Bool
             if case ConfigImportError.httpStatus(let status) = error { httpUnavailable = status >= 500 || cached != nil }
             else { httpUnavailable = false }
-            guard offline || httpUnavailable else { throw error }
+            guard Self.isTransportOutage(error) || httpUnavailable else { throw error }
             return .init(snapshot: cached, unavailableReason: cached == nil ? "The directory is unavailable and no verified offline copy exists." : nil,
                          refreshError: error.localizedDescription)
         }
-        guard responses.0.finalURL == configuration.indexURL, responses.1.finalURL == configuration.signatureURL else {
-            throw ConfigDirectoryError.identityMismatch
-        }
-        let index = try verify(bytes: responses.0.data, signature: responses.1.data, configuration: configuration)
-        let result = ConfigDirectorySnapshot(index: index, origin: .network, bytes: responses.0.data,
-                                             signature: responses.1.data, configuration: configuration)
+        let index = try verify(bytes: publication.bytes, signature: publication.signature, configuration: configuration)
+        let result = ConfigDirectorySnapshot(index: index, origin: .network, bytes: publication.bytes,
+                                             signature: publication.signature, configuration: configuration)
         try withCacheLock {
             // A different loader may have published a newer verified cache
             // while this request was suspended. Check the current disk copy.
@@ -286,6 +283,36 @@ struct ConfigDirectory: Sendable {
             try writeCache(result)
         }
         return .init(snapshot: result, unavailableReason: nil, refreshError: nil)
+    }
+
+    private static func isTransportOutage(_ error: Error) -> Bool {
+        guard let error = error as? URLError else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .timedOut,
+                .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code)
+    }
+
+    private func fetchSignedPair(_ bytesURL: URL, _ signatureURL: URL, maximumBytes: Int,
+                                 mirror: URL?) async throws -> (bytes: Data, signature: Data) {
+        func read(_ bytesURL: URL, _ signatureURL: URL) async throws -> (Data, Data) {
+            let root = bytesURL.deletingLastPathComponent()
+            let bytes = try await fetcher.fetch(.init(url: bytesURL, maximumBytes: maximumBytes, root: root))
+            guard bytes.finalURL == bytesURL else { throw ConfigDirectoryError.identityMismatch }
+            let signature = try await fetcher.fetch(.init(url: signatureURL, maximumBytes: 64, root: root))
+            guard signature.finalURL == signatureURL else { throw ConfigDirectoryError.identityMismatch }
+            return (bytes.data, signature.data)
+        }
+        do {
+            return try await read(bytesURL, signatureURL)
+        } catch {
+            try Task.checkCancellation()
+            let httpUnavailable: Bool
+            if case ConfigImportError.httpStatus(let status) = error { httpUnavailable = status >= 400 }
+            else { httpUnavailable = false }
+            guard let mirror, Self.isTransportOutage(error) || httpUnavailable else { throw error }
+            // Retry the whole pair from the same host. Verification is shared by both sources.
+            return try await read(mirror.appendingPathComponent(bytesURL.lastPathComponent),
+                                  mirror.appendingPathComponent(signatureURL.lastPathComponent))
+        }
     }
 
     /// The optional public figures follow the catalogue's HTTPS, signature and offline-cache rules.
@@ -307,11 +334,11 @@ struct ConfigDirectory: Sendable {
             return Self.verifyPopularity(envelope.index, signature: envelope.signature, key: configuration.publicKey)
         }
         do {
-            let figures = try await fetcher.fetch(.init(url: url, maximumBytes: Self.maximumPopularityBytes, root: root))
-            let signature = try await fetcher.fetch(.init(url: signatureURL, maximumBytes: 64, root: root))
+            let publication = try await fetchSignedPair(url, signatureURL, maximumBytes: Self.maximumPopularityBytes,
+                                                        mirror: configuration.mirrorRoot)
             try Task.checkCancellation()
-            guard figures.finalURL == url, signature.finalURL == signatureURL,
-                  let verified = Self.verifyPopularity(figures.data, signature: signature.data, key: configuration.publicKey) else {
+            guard let verified = Self.verifyPopularity(publication.bytes, signature: publication.signature,
+                                                       key: configuration.publicKey) else {
                 return read()
             }
             // An older job or a delayed request cannot replace the latest day already on disk.
@@ -320,7 +347,7 @@ struct ConfigDirectory: Sendable {
                 if let cached = read(), cached.generatedDate > verified.generatedDate { return cached }
                 try checkCachePath(cache)
                 let envelope = Cache(schemaVersion: 1, indexURL: url, signatureURL: signatureURL,
-                                     publicKey: configuration.publicKey, index: figures.data, signature: signature.data)
+                                     publicKey: configuration.publicKey, index: publication.bytes, signature: publication.signature)
                 try JSONEncoder().encode(envelope).write(to: cache, options: .atomic)
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: cache.path)
                 return verified

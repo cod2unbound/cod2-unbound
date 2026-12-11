@@ -346,7 +346,7 @@ private struct UpdatePill: View {
                 Text(version.isEmpty ? "A new version of CoD2 Unbound is available" : installable ? "CoD2 Unbound \(version) is ready to install" : "CoD2 Unbound \(version) is available")
                     .font(.system(size: 13)).foregroundStyle(palette.text).lineLimit(1)
                 Button("What’s New", action: model.showWhatsNew).quietAction()
-                if installable { Button("Install Update", action: model.installUpdate).prominentAction().actionControlSize() }
+                if installable { Button("Install Update", action: model.installUpdate).prominentAction().actionControlSize().disabled(model.gameRunning) }
                 else { Button("View Release") { NSWorkspace.shared.open(model.releaseURL ?? AppUpdate.releases) }.prominentAction().actionControlSize() }
             default: EmptyView()
             }

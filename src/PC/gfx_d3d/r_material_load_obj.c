@@ -951,6 +951,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
                 break;
 
 #if COD2_SYSTEM_SDK
+            /* Read the name before the next Com_Parse reuses the token buffer. */
             int isMaterialColor = strcmp(tok, "materialColor") == 0;
 #endif
             dest = Material_FallbackSamplerDest(tok);

@@ -306,7 +306,10 @@ static void Cod2xSetupShaders(NSString *data)
     }
     if (verified) setenv("COD2_MAC_SHADER_CACHE", cache.fileSystemRepresentation, 1);
     else {
+        /* The player chose approximate shaders, or setup ran unattended and could not build
+         * the original ones: either way the choice is made here, so the game may start. */
         unsetenv("COD2_MAC_SHADER_CACHE");
+        setenv("COD2_MAC_APPROXIMATE_SHADERS", "1", 1);
         fprintf(stderr, "CoD2 Unbound: no verified original shaders; using approximate shaders (lighting and sky will differ).\n");
     }
 }

@@ -171,7 +171,7 @@ struct LauncherCommands: Commands {
                 .keyboardShortcut(.return, modifiers: [.command, .shift]).disabled(!model.canRejoinLastServer)
             Divider()
             Button("Connect to Address…") { model.showMainWindow(); model.connectToAddress() }
-                .keyboardShortcut("l", modifiers: .command).disabled(model.onboard || model.installingUpdate)
+                .keyboardShortcut("l", modifiers: .command).disabled(!model.canJoinServer)
             Divider()
             Button("Import Config…") { model.importConfig() }.keyboardShortcut("o", modifiers: .command).disabled(!model.canImport)
             Button("Paste Config") { model.pasteConfig() }.keyboardShortcut("v", modifiers: [.command, .shift]).disabled(!model.canImport)

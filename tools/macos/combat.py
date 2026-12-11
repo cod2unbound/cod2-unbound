@@ -10,6 +10,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+from tools.macos import game_window
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -36,9 +37,13 @@ command = [str(args.binary.resolve()), '+set', 'fs_basepath', str(Path.home() / 
            '+set', 'scr_forcerespawn', '1',
            '+devmap', 'mp_toujane']
 events = []
+env = dict(os.environ)
+# The original shaders, from a private home; shaders.txt says which.
+shaders = game_window.prepare(out, data=Path.home() / 'Games/CoD2', binary=args.binary)
+shaders.apply(env)
 with (out / 'console.log').open('w') as log:
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=log, stderr=log,
-                               text=True, cwd=out)
+                               text=True, cwd=out, env=env)
     def send(text):
         if process.poll() is not None:
             raise RuntimeError(f'client exited {process.returncode}')
@@ -104,3 +109,4 @@ with (out / 'console.log').open('w') as log:
             except subprocess.TimeoutExpired:
                 process.kill(); process.wait()
         (out / 'commands.json').write_text(json.dumps(events, indent=2) + '\n')
+shaders.check(out / 'console.log')
