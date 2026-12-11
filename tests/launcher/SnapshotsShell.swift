@@ -230,36 +230,6 @@ extension Snapshots {
             model.dismissSheet()
             print("PASS: cod2x and cod2 links open Connect to Address with the address filled in and never start the game")
 
-            // Both ways into Connect to Address use Join even when other pages are unavailable.
-            model.preview("home-game-running")
-            model.receiveLink("cod2://127.0.0.1:28961")
-            await settle()
-            try await click("Join", in: window)
-            try require(model.sheet == nil && model.pendingLink?.address == "127.0.0.1:28961" && model.gameRunning,
-                        "Join in a server link's sheet submits the address while a game runs")
-            model.connectToAddress()
-            await settle()
-            guard let field = element("Server address", role: "AXTextField", in: window) else {
-                throw Failure(message: "Connect to Address is missing the address field")
-            }
-            try await type("127.0.0.1:28962", into: field, in: window)
-            try await click("Join", in: window)
-            try require(model.sheet == nil && model.pendingLink?.address == "127.0.0.1:28962" && model.gameRunning,
-                        "Join submits a typed address while a game runs")
-            guard let locked = model.servers.first(where: { $0.password }) else {
-                throw Failure(message: "Missing passworded server fixture")
-            }
-            model.rememberPassword("fixture", for: locked.address)
-            model.receiveLink("cod2://\(locked.address)")
-            await settle()
-            try await click("Join", in: window)
-            if case .password = model.sheet {} else { throw Failure(message: "Join asks for the password of a locked server") }
-            try await click("Join", in: window)
-            try require(model.sheet == nil && model.pendingLink?.password == "fixture" && model.gameRunning,
-                        "Join submits the password while a game runs")
-            model.pendingLink = nil
-            print("PASS: Connect to Address submits a link, typed address or password while a game runs")
-
             // Sidebar: labelled pages, starred servers with player counts, the Settings row, the plate.
             model.preview("home")
             await settle()
@@ -407,6 +377,39 @@ extension Snapshots {
             model.gameRunning = false; model.onboard = true
             try require(!model.canNavigate && !model.canImport, "Setup command guards")
             print("PASS: the status toast updates for VoiceOver and dismisses; setup and game-running command guards hold")
+
+            // Both ways into Connect to Address use Join even when other pages are unavailable.
+            model.onboard = false
+            model.preview("home-game-running")
+            await settle()
+            model.receiveLink("cod2://127.0.0.1:28961")
+            await settle()
+            try await click("Join", in: window.attachedSheet ?? window)
+            try require(model.sheet == nil && model.pendingLink?.address == "127.0.0.1:28961" && model.gameRunning,
+                        "Join in a server link's sheet submits the address while a game runs")
+            model.connectToAddress()
+            await settle()
+            let addressSheet = window.attachedSheet ?? window
+            guard let field = element("Server address", role: "AXTextField", in: addressSheet) else {
+                throw Failure(message: "Connect to Address is missing the address field")
+            }
+            try await type("127.0.0.1:28962", into: field, in: addressSheet)
+            try await click("Join", in: addressSheet)
+            try require(model.sheet == nil && model.pendingLink?.address == "127.0.0.1:28962" && model.gameRunning,
+                        "Join submits a typed address while a game runs")
+            guard let locked = model.servers.first(where: { $0.password }) else {
+                throw Failure(message: "Missing passworded server fixture")
+            }
+            model.rememberPassword("fixture", for: locked.address)
+            model.receiveLink("cod2://\(locked.address)")
+            await settle()
+            try await click("Join", in: window.attachedSheet ?? window)
+            guard case .password = model.sheet else { throw Failure(message: "Join asks for the password of a locked server") }
+            try await click("Join", in: window.attachedSheet ?? window)
+            try require(model.sheet == nil && model.pendingLink?.password == "fixture" && model.gameRunning,
+                        "Join submits the password while a game runs")
+            print("PASS: Connect to Address submits a link, typed address or password while a game runs")
+
             return true
         } catch {
             print("FAIL: shell actions: \((error as? Failure)?.message ?? error.localizedDescription)")
