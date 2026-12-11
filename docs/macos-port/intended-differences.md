@@ -157,7 +157,7 @@ The main-based release check matches both revisions of each caller and checks th
 
 The page fetches the directory and signals the game thread to populate the Internet list. The game still queries the selected servers for their details. In 1.3 the browser packs voice and the advertised PunkBuster flag into bits 0 and 1 of byte 32. This keeps the cache record at 144 bytes and preserves old voice-only entries. The browser sorts maps by display name and uses separate columns for the server flag and ping. The 1.0 layout keeps ping in column 9.
 
-Both editions passed the cache and sorting tests. Chrome on macOS showed the expected rows from five local servers with different filters and updated the player list when the selection changed. A favourite saved from Internet remained selectable after a full browser restart and returned the same dedicated server details.
+The fallback for an empty directory message uses the engine patch version. Both editions passed the cache and sorting tests. The Mac arm64 and wasm32 list builders agreed on the results of all 8,640 combinations of ten filter settings for five test servers. Chrome on macOS showed the expected players, scores and pings for each server in both editions. A favourite saved from Internet remained selectable after a full browser restart and returned the same dedicated server details.
 
 ## Browser multiplayer scoreboard
 
@@ -955,9 +955,10 @@ the known upstream build failures.
     {
       "label": "Browser server list and cached flags",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "17aa68e1b2bd9fe76648f9e58aafddd627188d23",
+      "reviewed": "5e65f626031edc20d4a934087d6827bec1ebeec0",
       "dependencies": [
         "src/headers/cod2_platform.h",
+        "src/headers/cod2_feature_config.h",
         "src/PC/client_mp/cl_ui_pc_mp.c",
         "src/PC/ui_mp/ui_main_mp.c",
         "src/PC/universal/dvar.c",
