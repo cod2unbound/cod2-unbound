@@ -24,7 +24,8 @@ Setup finds more existing game copies on Mac.
 ### Known limitations
 
 - For Whisky bottles and bottles in a custom location, choose the game
-  folder yourself. Setup does not import profiles or CD keys from bottles.
+  folder yourself. Setup does not bring in a profile or CD key from a
+  bottle it finds automatically.
 
 ### Technical
 
