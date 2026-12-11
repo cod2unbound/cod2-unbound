@@ -10,6 +10,16 @@ The first candidate saved a complete CrossOver copy at a 218-byte path.
 Launch then failed while looking up `main/localizedstrings/pc_patch_1_1.str`,
 which took the full path to 257 bytes, two over the engine’s limit.
 
+A second trial asked whether a folder saved by an earlier version could
+be left to start when its path is over the limit. A build that allowed it
+was packaged and checked: from a saved 190-byte folder both editions
+reached the menu, connected to a local server, and then failed to load
+Toujane with the same path-length error. From 199 bytes neither edition
+started. That build was not released. In the released package a saved
+folder over 160 bytes is refused at Launch, Join and a hosted-server
+start with the same sentence and Choose Folder…, so a start never ends
+in the engine's error.
+
 ## Package
 
 - Apple accepted the app (submission `ec1eeb42-1659-4a34-a9b3-401e65227b35`)
