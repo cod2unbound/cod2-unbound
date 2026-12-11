@@ -13,7 +13,7 @@
 EM_JS_DEPS(gpu_description, "$stringToUTF8");
 
 /* Retail selects its GPU configuration before the game creates its GL context. */
-EM_JS(void, Sys_DetectVideoCard, (int descLimit, char *description), {
+EM_JS(void, Web_DetectVideoCard, (int descLimit, char *description), {
     if (descLimit <= 0) return;
     var renderer = 'Unknown GPU';
     var gl;
@@ -33,6 +33,13 @@ EM_JS(void, Sys_DetectVideoCard, (int descLimit, char *description), {
     }
     stringToUTF8(renderer, description, descLimit);
 })
+
+/* Keep the JavaScript import and its caller in one translation unit so
+ * the strict Wasm linker sees the Emscripten import attributes. */
+void Sys_DetectVideoCard(int descLimit, char *description)
+{
+    Web_DetectVideoCard(descLimit, description);
+}
 
 /* src/Mac/Main/mac_syscon.c */
 char *Sys_ConsoleInput(void)
