@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Build a standalone server menu check from the active native or wasm32 functions."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def functions(flags, source, names):
+    text = subprocess.check_output([*flags, '-E', '-P', source], cwd=ROOT, text=True)
+    for name in names.split():
+        # These top-level definitions close at column zero in both builds.
+        signature = re.search(r'^[\w *]+\b' + name + r'\([^;{]*\)\s*\{', text, re.M)
+        if not signature:
+            raise ValueError(f'{source}: missing {name}')
+        yield text[signature.start():text.index('\n}', signature.end()) + 2] + '\n'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--wasm', action='store_true')
+    parser.add_argument('--cod2x', action='store_true')
+    args = parser.parse_args()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    flags = ['emcc' if args.wasm else 'cc', '-std=gnu11', '-O1', '-UNDEBUG',
+             '-Isrc', '-Isrc/headers', '-Isrc/web/seams', '-I' + str(out),
+             '-Wno-duplicate-decl-specifier', '-Wno-deprecated-non-prototype']
+    if not args.wasm:
+        flags.append('-DCOD2_X64=1')
+    if args.cod2x:
+        flags.append('-DCOD2_CODX=1')
+    ui = 'src/PC/ui_mp/ui_main_mp.c'
+    with (out / 'server_list_source.h').open('w') as header:
+        for path, names in [
+            ('src/PC/universal/q_shared.c', 'Info_ValueForKey'),
+            ('src/PC/client_mp/cl_main_pc_mp.c', 'CL_SetServerInfo'),
+            (ui, 'UI_GetMapDisplayName'),
+            ('src/PC/client_mp/cl_ui_mp.c',
+             'LAN_GetServerCount LAN_WaitServerResponse LAN_GetServerInfo LAN_GetServerPing '
+             'LAN_MarkServerDirty LAN_ServerIsDirty LAN_CompareHostname LAN_CompareServers'),
+            (ui, 'UI_ServersQsortCompare UI_InsertServerAtPosition UI_RemoveDuplicateFromFavorites '
+             'UI_BinaryInsertServer UI_BuildServerDisplayList UI_AddServerStatusDvarRows UI_GetServerStatusInfo'),
+        ]:
+            header.writelines(functions(flags, path, names))
+    if args.wasm:
+        flags += ['-sSINGLE_FILE=1', '-sWASM_ASYNC_COMPILATION=0', '-sASSERTIONS=1']
+    else:
+        flags += ['-fsanitize=address,undefined']
+    exe = out / ('server_list.js' if args.wasm else 'server_list')
+    subprocess.run([*flags, 'tests/browser/server_list.c', '-o', exe], cwd=ROOT, check=True)
+    subprocess.run(['node', exe] if args.wasm else [exe], check=True)
+
+
+if __name__ == '__main__':
+    main()

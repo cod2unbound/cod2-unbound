@@ -1,0 +1,201 @@
+/* server_list.py extracts the production menu, directory and status functions. */
+#include "common_types.h"
+#include <assert.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+static clientStatic_t cls;
+static sharedUiInfo_t sharedUiInfo;
+static uiInfo_t screen, *uiInfo = &screen;
+static int numclean, ui_serverFilterType, valueindex;
+static char value1[2][8192], reply[1024];
+static const serverFilter_t serverFilters[] = {{"All", ""}, {"Test", "testmod"}};
+static const serverStatusDvar_t serverStatusDvars[] = {
+    {"sv_hostname", "Server Name", 0}, {"address", "IP Address", 0}, {0}
+};
+
+#define SETTING(name) static dvar_t name##_state, *name = &name##_state
+SETTING(ui_netSource);
+SETTING(ui_joinGameType);
+SETTING(ui_browserShowEmpty);
+SETTING(ui_browserShowFull);
+SETTING(ui_browserShowPassword);
+SETTING(ui_browserShowNoPassword);
+SETTING(ui_browserShowPure);
+SETTING(ui_browserShowDedicated);
+SETTING(ui_browserMod);
+SETTING(ui_browserFriendlyfire);
+SETTING(ui_browserKillcam);
+SETTING(ui_browserShowPunkBuster);
+
+#define I_stricmp strcasecmp
+#define I_strnicmp_core strncasecmp
+#define I_strnicmp strncasecmp
+#define Com_sprintf snprintf
+#define Com_Error(...) abort()
+#define Com_PumpMessageLoop() ((void)0)
+#define Menu_SetFeederSelection(...) ((void)0)
+static const char *message = "";
+static const char *Dvar_GetString(const char *key) { return message; }
+static const char *UI_SafeTranslateString(const char *key) { return "Multiplayer"; }
+static const char *NET_AdrToString(netadr_t adr) { return "127.0.0.1"; }
+static void I_strncpyz(char *out, const char *s, int n) { snprintf(out, n, "%s", s); }
+
+static const char *va(const char *format, int n)
+{
+    static char buf[32];
+    snprintf(buf, sizeof(buf), format, n);
+    return buf;
+}
+
+static void Info_SetValueForKey(char *s, const char *key, const char *value)
+{
+    if (!*value)
+        return;
+    size_t used = strlen(s);
+    int n = snprintf(s + used, 1024 - used, "\\%s\\%s", key, value);
+    assert(n > 0 && n < 1024 - used);
+}
+
+static int LAN_GetServerStatus(char *address, char *out, int size)
+{
+    if (!out)
+        return 0;
+    I_strncpyz(out, reply, size);
+    return 1;
+}
+
+#include "server_list_source.h"
+
+static const struct {
+    const char *name, *mode, *fields;
+    int count, ping;
+} servers[] = {
+    {"Alpine", "dm",  "\\pure\\1\\hw\\2", 0, 110},
+    {"Beacon", "tdm", "\\pure\\1\\hw\\2\\ff\\1\\kc\\1\\voice\\1", 4, 75},
+    {"Cedar",  "ctf", "\\pure\\1\\hw\\2\\pswrd\\1\\pb\\1\\ff\\2", 2, 35},
+    {"Dune",   "sd",  "\\pure\\1\\hw\\5\\mod\\1\\game\\testmod\\kc\\1\\ff\\3", 1, 150},
+    {"Elm",    "hq",  "\\pure\\0\\hw\\2\\voice\\1\\pb\\1", 2, 55},
+};
+
+static void check_roster(int i)
+{
+    const char *name = servers[i].name;
+    serverStatusInfo_t *info = &sharedUiInfo.serverStatusInfo;
+    snprintf(reply, sizeof(reply), "\\sv_hostname\\%s\\mapname\\mp_toujane\\", name);
+    for (int j = 0; j < servers[i].count; ++j) {
+        size_t used = strlen(reply);
+        snprintf(reply + used, sizeof(reply) - used, "\\%d %d \"%s%d\"", 10 + j, 26 + j, name, j + 1);
+    }
+    /* CL_ServerStatusResponse terminates the last player line, even for an empty list. */
+    strcat(reply, "\\");
+    assert(UI_GetServerStatusInfo("127.0.0.1", info));
+    assert(!strcmp(info->lines[0][3], name));
+    assert(info->numLines == 5 + servers[i].count);
+    assert(!strcmp(info->lines[4][3], "@EXE_SV_INFO_NAME"));
+    for (int j = 0; j < servers[i].count; ++j) {
+        char expected[64];
+        snprintf(expected, sizeof(expected), "\"%s%d\"", name, j + 1);
+        const char **row = info->lines[5 + j];
+        assert(!strcmp(row[0], va("%d", j)));
+        assert(!strcmp(row[1], va("%d", 10 + j)));
+        assert(!strcmp(row[2], va("%d", 26 + j)));
+        assert(!strcmp(row[3], expected));
+        printf("%s %s %s %s\n", row[0], row[1], row[2], row[3]);
+    }
+}
+
+/* Bits 0 to 4 correspond to the fixture order. Check ping order independently. */
+static unsigned displayed(void)
+{
+    serverStatus_t *status = &sharedUiInfo.serverStatus;
+    status->currentServer = -1;
+    UI_BuildServerDisplayList(1);
+    assert(status->numPlayersOnServers == 9);
+    unsigned mask = 0;
+    int ping = -1;
+    for (int j = 0; j < status->numDisplayServers; ++j) {
+        int i = status->displayServers[j];
+        assert(i >= 0 && i < 5 && servers[i].ping > ping);
+        ping = servers[i].ping;
+        mask |= 1u << i;
+    }
+    return mask;
+}
+
+int main(void)
+{
+    ui_netSource->current.integer = 1;
+    sharedUiInfo.serverStatus.sortKey = 10;
+    sharedUiInfo.joinGameTypes[0].gameTypeName = "";
+    cls.numglobalservers = 5;
+    for (int i = 0; i < 5; ++i) {
+        char info[512];
+        snprintf(info, sizeof(info), "\\hostname\\%s\\gametype\\%s\\clients\\%d\\sv_maxclients\\4%s",
+                 servers[i].name, servers[i].mode, servers[i].count, servers[i].fields);
+        CL_SetServerInfo(&cls.globalServers[i], info, servers[i].ping);
+        sharedUiInfo.joinGameTypes[i + 1].gameTypeName = servers[i].mode;
+        sharedUiInfo.joinGameTypes[i + 1].gameType = servers[i].mode;
+        check_roster(i);
+    }
+    /* Each mask lists the servers allowed by one setting in isolation.
+       Intersect masks to check the engine's result for a combination. */
+    enum { ALPINE = 1, BEACON = 2, CEDAR = 4, DUNE = 8, ELM = 16, ALL = 31 };
+    const struct {
+        dvar_t *setting;
+        int initial, first, last;
+        unsigned masks[5];
+    } filters[] = {
+        {ui_browserShowEmpty, 1, 0, 1, {ALL ^ ALPINE, ALL}},
+        {ui_browserShowFull, 1, 0, 1, {ALL ^ BEACON, ALL}},
+        {ui_browserShowPassword, 1, 0, 1, {ALL ^ CEDAR, ALL}},
+        {ui_browserShowNoPassword, 1, 0, 1, {CEDAR, ALL}},
+        {ui_browserShowPure, 1, 0, 1, {ALL, ALL ^ ELM}},
+        {ui_browserShowDedicated, 0, 0, 1, {ALL, ALL ^ DUNE}},
+        {ui_browserMod, -1, -1, 1, {ALL, ALL ^ DUNE, DUNE}},
+        {ui_browserFriendlyfire, -1, -1, 3, {ALL, ALPINE | ELM, BEACON, CEDAR, DUNE}},
+        {ui_browserKillcam, -1, -1, 1, {ALL, ALPINE | CEDAR | ELM, BEACON | DUNE}},
+        {ui_browserShowPunkBuster, -1, -1, 1, {ALL, ALPINE | BEACON | DUNE, CEDAR | ELM}},
+    };
+    const int filterCount = sizeof(filters) / sizeof(filters[0]);
+    int combinations = 1;
+    for (int i = 0; i < filterCount; ++i) {
+        filters[i].setting->current.integer = filters[i].initial;
+        combinations *= filters[i].last - filters[i].first + 1;
+    }
+    assert(combinations == 8640);
+    assert(displayed() == (ALL ^ ELM));
+    printf("Fallback %s\n", sharedUiInfo.serverStatus.motd);
+    assert(!strcmp(sharedUiInfo.serverStatus.motd, "Multiplayer - 1.3"));
+    message = "Directory notice";
+    assert(displayed() == (ALL ^ ELM) && !strcmp(sharedUiInfo.serverStatus.motd, message));
+    for (int i = 0; i < 5; ++i) {
+        ui_joinGameType->current.integer = i + 1;
+        assert(displayed() == (i == 4 ? 0u : (1u << i)));
+    }
+    ui_joinGameType->current.integer = 0;
+    ui_serverFilterType = 1;
+    assert(displayed() == DUNE);
+    ui_serverFilterType = 0;
+    for (int n = 0; n < combinations; ++n) {
+        int value = n;
+        unsigned expected = ALL;
+        for (int i = 0; i < filterCount; ++i) {
+            int choices = filters[i].last - filters[i].first + 1;
+            int option = value % choices;
+            value /= choices;
+            filters[i].setting->current.integer = filters[i].first + option;
+            expected &= filters[i].masks[option];
+        }
+        assert(!value);
+        unsigned actual = displayed();
+        if (actual != expected) {
+            fprintf(stderr, "Filter combination %d expected mask %u, got %u\n", n, expected, actual);
+            return 1;
+        }
+    }
+    puts("PASS 8640 filter combinations, 5 game types, mod directory and 5 rosters");
+}

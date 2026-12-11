@@ -218,6 +218,17 @@ or internet match, use that server’s address there. Every player runs their
 own helper and relay. Public CoD2x 1.4.6.8 gameplay has been verified with
 zPAM and server-provided map archives.
 
+### Compare the server list in native and browser builds
+
+Run the same five server replies through the production list builder, sorting code and status parser. The fixture checks all 8,640 combinations of the ten filter controls, game types, the mod directory, ping order, player rows and the fallback message. It needs no game data. On a Mac with Clang, Emscripten and Node available, run each command from the repository root.
+
+```sh
+python3 tests/browser/server_list.py build/server-list/native
+python3 tests/browser/server_list.py build/server-list/wasm --wasm
+python3 tests/browser/server_list.py build/server-list/native-cod2x --cod2x
+python3 tests/browser/server_list.py build/server-list/wasm-cod2x --wasm --cod2x
+```
+
 ### Verify in-game menu navigation
 
 With an isolated Chrome profile listening on a loopback DevTools port, run the following against each provisioned site. Pass `--edition cod2x` for the CoD2x build. The check clicks the retail menu, visits the settings screens, and compares captured game frames when returning to the main menu. Browser exceptions and blank screens fail the run.

@@ -595,7 +595,7 @@ static void UI_BuildServerDisplayList(qboolean force)
         motdLen = strlen(sharedUiInfo.serverStatus.motd);
         if (motdLen == 0) {
             const char *translated = UI_SafeTranslateString("EXE_COD_MULTIPLAYER");
-            Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd), "%s - 1.0", translated);
+            Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd), "%s - " COD2_VERSION_SHORT, translated);
             motdLen = strlen(sharedUiInfo.serverStatus.motd);
         }
         if (motdLen != sharedUiInfo.serverStatus.motdLen) {
