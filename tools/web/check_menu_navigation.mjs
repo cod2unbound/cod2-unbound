@@ -6,6 +6,7 @@ import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const {values} = parseArgs({options: {
+  'check-background-host': {type: 'boolean'},
   'host-port': {type: 'string'},
   'check-key-storage': {type: 'boolean'},
   'check-bindings': {type: 'boolean'},
@@ -13,6 +14,7 @@ const {values} = parseArgs({options: {
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
 }});
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
+assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
 const site = new URL(values.site);
@@ -25,6 +27,7 @@ let sequence = 0, exception, reportedVersion;
 const chatMessage = 'Browser chat &&1 check';
 const expectedChat = values.edition === 'cod2x' ? 'Browser chat ^7&^7&^71 check' : chatMessage;
 let receivedChat = false;
+let lastSnapshot;
 const pending = new Map();
 socket.onmessage = ({data}) => {
   const event = JSON.parse(data);
@@ -33,6 +36,12 @@ socket.onmessage = ({data}) => {
   if (event.method === 'Runtime.consoleAPICalled') {
     const line = String(event.params.args[0]?.value);
     const match = line.match(/"shortversion" is: "([\d.]+)\^7"/);
+    if (values['check-background-host']) {
+      const renderer = line.match(/Using Direct3D (7|9) code path/);
+      if (renderer) console.log(renderer[0]);
+      const snapshot = line.match(/^\s*snapshot:(\d+)\s+delta:/);
+      if (snapshot) lastSnapshot = Number(snapshot[1]);
+    }
     if (match) reportedVersion = match[1];
     if (line.endsWith(': ^7' + expectedChat)) receivedChat = true;
   }
@@ -273,6 +282,67 @@ async function paste(text) {
   })()`);
 }
 
+// The console is open on a fresh local host. cl_shownet 3 reports each
+// accepted snapshot after the client has committed it to the snapshot ring.
+async function verifyBackgroundHost(port) {
+  async function showNet(value) {
+    await paste('/cl_shownet ' + value);
+    await delay(250);
+    await key('Enter','Enter',13,'\r');
+  }
+  async function waitVisible(visible) {
+    for (let i=0; i<30; ++i) {
+      if (await evaluate('!document.hidden') === visible) return;
+      await delay(100);
+    }
+    throw Error('Game tab did not become ' + (visible ? 'visible' : 'hidden'));
+  }
+
+  await call('Page.bringToFront');
+  await waitVisible(true);
+  await showNet(3);
+  for (let i=0; i<30 && lastSnapshot === undefined; ++i) await delay(100);
+  assert(Number.isInteger(lastSnapshot), 'No foreground snapshots reported');
+  // Count clock acknowledgements separately. A browser may keep running
+  // animation frames in a hidden tab even if the worker clock has stalled.
+  await evaluate(`(() => {
+    const complete = Module.backgroundFrameComplete;
+    window.testHiddenFrames = 0;
+    Module.backgroundFrameComplete = () => {
+      if (document.hidden) ++window.testHiddenFrames;
+      complete();
+    };
+  })()`);
+  const cover = await call('Target.createTarget', {url:'about:blank', background:false});
+  try {
+    await waitVisible(false);
+    // Let queued foreground messages drain before measuring two intervals.
+    await delay(1000);
+    const samples = [lastSnapshot];
+    const frames = [await evaluate('window.testHiddenFrames')];
+    for (let i=0; i<2; ++i) {
+      await delay(2000);
+      assert(await evaluate('document.hidden && window.testHostActive'), 'Hidden host lost active gameplay');
+      frames.push(await evaluate('window.testHiddenFrames'));
+      assert(frames.at(-1) > frames.at(-2), 'Background clock stopped receiving frame acknowledgements');
+      assert(await hostResponds(port), 'Hidden host stopped answering UDP');
+      assert(lastSnapshot > samples.at(-1), 'Snapshot stream stalled in the background');
+      samples.push(lastSnapshot);
+    }
+    console.log('Hidden host acknowledged frames ' + frames.join(' → '));
+    console.log('Hidden host accepted snapshots ' + samples.join(' → '));
+  } finally {
+    await fetch(new URL('/json/close/'+cover.targetId,debug));
+  }
+  await call('Page.bringToFront');
+  await waitVisible(true);
+  const restored = lastSnapshot;
+  await delay(1000);
+  assert(lastSnapshot > restored, 'Snapshots stopped after returning to the game');
+  console.log('Foreground snapshots resumed at ' + restored + ' → ' + lastSnapshot);
+  await showNet(0);
+}
+
 async function verifyHosting(port) {
   assert(Number.isInteger(port) && port > 0 && port <= 65535);
   assert.equal(await hostResponds(port), false, 'Test host port is occupied');
@@ -311,6 +381,7 @@ async function verifyHosting(port) {
   if (exception) throw exception;
   assert(receivedChat, 'Local client did not receive the expected player chat text');
   console.log('Local player received chat with the expected placeholder handling');
+  if (values['check-background-host']) await verifyBackgroundHost(port);
   for (const c of '/disconnect')
     await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
   await key('Enter','Enter',13,'\r');

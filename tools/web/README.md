@@ -234,6 +234,13 @@ starting a server from the in-game menu, receiving player chat containing a lite
 `&&1`, and disconnecting. Use the relay's
 configured UDP port and a fresh browser profile.
 
+Add `--check-background-host` to switch to a temporary tab during the match.
+During two consecutive two-second intervals it checks that the background
+clock receives frame acknowledgements and the server answers UDP status
+requests. It uses `cl_shownet 3` to verify that the local client accepts new
+snapshots while hidden and after returning. Start with the default
+`cl_shownet 0` setting, which the check restores before disconnecting.
+
 Add `--check-pointer-lock` to that run in a foreground browser with the default
 Beltot match settings. The check joins a team, captures the mouse, releases it,
 and verifies that one Escape resumes play and the next click recaptures it.
