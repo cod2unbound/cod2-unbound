@@ -22,7 +22,8 @@ extension Snapshots {
     ]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let settingsPageScreens = ["settings-invalid", "settings-save-error", "settings-legacy", "settings-legacy-custom", "settings-legacy-display-adjusted"]
-    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data", "settings-privacy", "settings-updates", "settings-advanced", "about"]
+    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data",
+        "settings-privacy", "settings-privacy-contacts", "settings-updates", "settings-advanced", "about"]
     static let settingsLabels: [String: [String]] = [
         "settings-invalid": ["Extra launch options", "Your last valid options still apply"],
         "settings-legacy": ["125 frames per second", "Custom frame cap", "Game volume"],
