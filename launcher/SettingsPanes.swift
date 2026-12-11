@@ -549,7 +549,7 @@ struct UpdatesPane: View {
     @Environment(\.palette) private var palette
     var body: some View {
         SettingsPaneScroll {
-            UpdateCard(model: model)
+            UpdateCard(model: model, hosting: model.hosting)
             if model.updateError { Banner(.error, message: model.updateMessage) }
             SettingsFeedbackLine(model: model, pane: .updates)
             FormGroup {
@@ -575,27 +575,54 @@ struct UpdatesPane: View {
 /// The Updates pane's status: what's installed, what was found, and the one next action.
 struct UpdateCard: View {
     @ObservedObject var model: LauncherModel
+    @ObservedObject var hosting: HostingModel
     @Environment(\.palette) private var palette
     private static let cardHeight: CGFloat = 104
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        HStack(spacing: 18) {
-            BrandMark().frame(width: 64, height: 64).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.heading).fixedSize(horizontal: false, vertical: true)
-                Text(subtitle).font(.system(size: 13)).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 18) {
+                BrandMark().frame(width: 64, height: 64).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.heading).fixedSize(horizontal: false, vertical: true)
+                    Text(subtitle).font(.system(size: 13)).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine).accessibilityAddTraits(.isStaticText)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { actions }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .trailing, spacing: 8) { actions }
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine).accessibilityAddTraits(.isStaticText)
-            HStack(spacing: 10) { actions }
+            .padding(.leading, 20).padding(.trailing, (Self.cardHeight - ControlMetrics.action) / 2)
+            .frame(minHeight: Self.cardHeight)
+            if !affected.isEmpty {
+                Divider().overlay(palette.separator)
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(palette.accent).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(affected) { server in
+                            Text(server.summary).fontWeight(.semibold).foregroundStyle(palette.heading)
+                        }
+                        Text("Installing reopens the launcher and stops your \(affected.count == 1 ? "server" : "servers").")
+                            .foregroundStyle(palette.secondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 13))
+                .padding(.horizontal, 20).padding(.vertical, 12)
+            }
         }
-        // The buttons sit as far from the right edge as from the top and bottom (concentric with the card).
-        .padding(.leading, 20).padding(.trailing, (Self.cardHeight - ControlMetrics.action) / 2)
         .frame(maxWidth: .infinity, minHeight: Self.cardHeight)
         .background(palette.panel, in: shape)
         .overlay(shape.strokeBorder(palette.panelStroke, lineWidth: 1))
         .shapeAudit(.container, .rounded(20), "update status")
         .accessibilityElement(children: .contain)
+    }
+    private var affected: [UpdateHostedServer] {
+        guard case .ready(_, true) = model.updateState else { return [] }
+        return model.updateHostedServers
     }
     private var checked: String { model.lastUpdateCheck.map { "Last checked " + SettingsText.when($0) + "." } ?? "Not checked yet." }
     private var title: String {
@@ -614,7 +641,8 @@ struct UpdateCard: View {
         case .checking: "Asking for the latest release."
         case .upToDate: checked
         case .ready(_, let installable):
-            installable ? "A \(SettingsText.bytes(Int64(model.updateOffer?.archiveSize ?? 0))) download. Installing takes a few seconds and reopens the launcher."
+            installable ? "A \(SettingsText.bytes(Int64(model.updateOffer?.archiveSize ?? 0))) download." +
+                (affected.isEmpty ? " Installing takes a few seconds and reopens the launcher." : "")
                 : "It can’t be installed from here. Download it from its release page."
         case .installing(let message): message
         case .failed: model.updateFailedStage == .install ? "You still have \(model.version), unchanged." : "\(checked) You have \(model.version)."
@@ -627,7 +655,10 @@ struct UpdateCard: View {
             if model.canCancelUpdate { Button("Cancel", action: model.cancelUpdate).glassAction().actionControlSize() }
         case .ready(_, let installable):
             if !model.updateNotes.isEmpty { Button("What’s New", action: model.showWhatsNew).glassAction().actionControlSize() }
-            if installable { Button("Install and Relaunch", action: model.installUpdate).prominentAction().actionControlSize().disabled(model.gameRunning) }
+            if installable {
+                Button(affected.isEmpty ? "Install and Relaunch" : affected.count == 1 ? "Stop Server and Install…" : "Stop Servers and Install…",
+                       action: model.installUpdate).prominentAction().actionControlSize().disabled(model.gameRunning)
+            }
             else { Button("Open Release Page") { NSWorkspace.shared.open(model.releaseURL ?? AppUpdate.releases) }.prominentAction().actionControlSize() }
         case .failed:
             Button("Try Again", action: model.retryUpdate).glassAction().actionControlSize()
@@ -661,7 +692,7 @@ struct UpdateStatusView: View {
     }
     @ViewBuilder private var actions: some View {
         if model.updateOffer != nil {
-            Button("Install Update", action: model.installUpdate).glassAction().disabled(model.installingUpdate || model.checkingUpdates)
+            Button("Install Update", action: model.installUpdate).glassAction().disabled(model.installingUpdate || model.checkingUpdates || model.gameRunning)
                 .help("Download this version, check it and replace the app. CoD2 Unbound restarts.")
         } else {
             Button(model.checkingUpdates ? "Checking…" : "Check for Updates…", action: model.checkUpdates).glassAction().disabled(model.checkingUpdates)

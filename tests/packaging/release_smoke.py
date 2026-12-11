@@ -7,7 +7,8 @@ For each game (CoD2x and the original 1.3, drawing with OpenGL and again with
 Metal): start it from the packaged app with an empty private home, wait for the menu, load mp_toujane, wait until the map is
 being played, quit, and require exit 0. For each dedicated server: start it on
 127.0.0.1, ask its status, require mp_toujane, stop it. One PASS or FAIL line
-per engine; exit 1 when any failed.
+per engine; exit 1 when any failed. Both renderers must use the window title
+for the selected edition.
 
 The games open a window on this Mac. Nothing leaves it: CoD2x's services are
 pointed at a stand-in, the servers are not announced, and the home, with a
@@ -17,6 +18,7 @@ original shaders, which the app's own setup builds once into a private home
 allow a few minutes.
 """
 import argparse
+import json
 import os
 import pathlib
 import signal
@@ -39,6 +41,7 @@ ENGINES = (('game-cod2x', 'cod2_macos'), ('game-original', 'cod2_macos_stock'),
            ('server-cod2x', 'cod2_macos_ded'), ('server-original', 'cod2_macos_ded_stock'))
 MAP = 'mp_toujane'
 LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+WINDOW_STATE = pathlib.Path(__file__).resolve().parents[1] / 'platform/window_state.swift'
 
 
 class Failed(Exception):
@@ -72,6 +75,16 @@ def wait_for(process, log, text, limit, what):
         time.sleep(0.2)
 
 
+def check_window_title(pid, expected):
+    result = subprocess.run(['/usr/bin/xcrun', 'swift', str(WINDOW_STATE), str(pid)],
+                            capture_output=True, text=True, timeout=30)
+    if result.returncode:
+        raise Failed(f'could not read the game window title: {result.stderr.strip()}')
+    titles = [window['title'] for window in json.loads(result.stdout)['windows'] if window['layer'] == 0]
+    if expected not in titles:
+        raise Failed(f'expected game window title {expected!r}, saw {titles}')
+
+
 def environment(home, game):
     home.mkdir()
     # A made-up key with a valid checksum, in this private home only: the game refuses to start
@@ -99,20 +112,20 @@ def play(binary, game, out, port):
     command = [str(binary), '+set', 'fs_basepath', f'"{game}"', '+set', 'fs_homepath', f'"{home}"', '+set', 'r_fullscreen', '0', '+set', 'r_mode', '1280x720', '+set', 'developer', '1',
                '+set', 'com_introPlayed', '1', '+set', 'sv_pure', '0', '+set', 'net_port', str(port), '+set', 'g_gametype', 'dm']
     env = environment(out / 'home', game)
-    # The original shaders, built by the app's own setup and cod2-shadergen into a private home.
-    # The Metal games compile the game's HLSL themselves and need no cache.
-    shaders = None
-    if not binary.name.endswith('_metal'):
-        try:
-            shaders = game_window.prepare(out, data=game, binary=binary)
-        except game_window.ShaderError as error:
-            raise Failed(str(error))
-        shaders.apply(env)
+    # OpenGL reads the prepared cache. Metal compiles the game's HLSL in process.
+    metal = binary.name.endswith('_metal')
+    title = 'CoD2 Unbound' if '_stock' in binary.name else 'Call of Duty 2x Multiplayer'
+    try:
+        shaders = game_window.prepare(out, data=game, binary=binary)
+    except game_window.ShaderError as error:
+        raise Failed(str(error))
+    shaders.apply(env)
     with log.open('w') as stream:
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=stream, stderr=stream, text=True,
                                    env=env, cwd=out, start_new_session=True)
         try:
             wait_for(process, log, '--- Common Initialization Complete ---', 300, 'the menu')
+            check_window_title(process.pid, title)
             process.stdin.write(f'devmap {MAP}\n')
             process.stdin.flush()
             wait_for(process, log, 'Going from CS_PRIMED to CS_ACTIVE', 240, f'{MAP} being played')
@@ -126,13 +139,18 @@ def play(binary, game, out, port):
                 raise Failed(f'it quit with {process.returncode}, not 0')
         finally:
             stop(process)
-    if shaders:
-        try:
-            shaders.check(log)
-        except game_window.ShaderError as error:
-            raise Failed(str(error))
-        return f'menu, {MAP} played with the original shaders, quit with exit 0'
-    return f'menu, {MAP} played, quit with exit 0'
+    try:
+        shaders.check(log)
+    except game_window.ShaderError as error:
+        raise Failed(str(error))
+    if metal:
+        seen = log.read_text(errors='replace')
+        backend = next((line for line in seen.splitlines() if 'mtld3d' in line.lower()), '')
+        if not backend:
+            raise Failed('the console did not identify the Metal backend')
+        shaders.note(f'Metal compiled the original shaders in process. {backend}')
+    shader_path = 'original Metal shaders' if metal else 'original OpenGL shaders'
+    return f'menu, {title!r} window title, {MAP} played with {shader_path}, quit with exit 0'
 
 
 def ask(port, command):

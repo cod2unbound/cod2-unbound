@@ -66,7 +66,7 @@ struct ConfigsHomePage: View {
             footer
         case .failed(let message):
             unreachable(title: "The catalogue couldn’t be reached",
-                        message: "Player setups come from the catalogue on GitHub. \(message) Your own loadouts, Add a Config and Check a Config work without it.", retry: true)
+                        message: "\(message) Your own loadouts, Add a Config and Check a Config work without it.", retry: true)
             promos(wide: wide)
             Spacer(minLength: 0)
             footer

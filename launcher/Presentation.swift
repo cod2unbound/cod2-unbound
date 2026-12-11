@@ -125,7 +125,7 @@ struct Dispatch: Codable, Equatable, Sendable {
     /// A place in the app that a news entry opens instead of a link (NewsFeed.places).
     var open: String? = nil
     static let bundled = [
-        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.4.7", summary: "Join now connects in Original 1.3, even with the game open. Open server links with the game closed. Approximate shaders are marked in the window title.",
+        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.4.9", summary: "Setup finds CrossOver and Wine copies. Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game. Player Setups has a backup catalogue. Updates warn hosts before install. Refresh asks previously silent servers last.",
                  link: "https://github.com/cod2unbound/cod2-unbound/releases"),
         Dispatch(stamp: "AHEAD", title: "What’s next", summary: "CoD2 Unbound for Windows comes next, then Linux. These are plans, not promises.",
                  link: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"),
@@ -204,7 +204,9 @@ enum NewsFeed {
 enum HomeDispatches {
     static func builtIn(version: String) -> Dispatch {
         Dispatch(stamp: "NOW", title: "CoD2 Unbound \(version)",
-                 summary: version == "0.4.7" ? (Dispatch.bundled.first?.summary ?? "")
+                 summary: version == "0.4.9" ? (Dispatch.bundled.first?.summary ?? "")
+                        : version == "0.4.8" ? "Join from Connect to Address while the game is open. The Original 1.3 game window is now titled CoD2 Unbound when using Metal."
+                        : version == "0.4.7" ? "Join now connects in Original 1.3, even with the game open. Approximate shaders are marked in the window title."
                         : version == "0.4.6" ? "A saved server list that was full, favorites included, comes back the next time the game starts."
                         : version == "0.4.5" ? "Launch opens the game at its own menu, servers say Join, and setup can bring in your own config."
                         : version == "0.4.4" ? "The game checks input more strictly, LAN-only servers stay off public services, and config check previews hide passwords."
@@ -505,7 +507,7 @@ enum PrivacyContacts {
         ("Crash reports", "Only with the CoD2 Unbound crash reports switch above on. The launcher remembers reports the service accepted."),
         ("CoD2x crash reports", "Only with the CoD2x crash reports switch above on when you start CoD2x. It sends what failed, the CoD2x version, system details and recent CoD2x log text. A fatal error can include a stack trace. A crash or freeze in CoD2x’s own code also includes its time, server and process details, the game’s command line and folder paths, loaded modules, and the affected thread’s stack, registers and samples of its memory. These crash and freeze reports go out on a later start, including any still waiting from earlier runs."),
         ("Config links", "Only a link you paste into Configs to import from it."),
-        ("cod2unbound.com", "As a fallback for updates and the news on Home. When you choose Share Setup: the cleaned config, the name you type, the game and app versions, and how many lines were left out and why. The setup is posted publicly on GitHub. Stop Sharing sends the request number and its private token."),
+        ("cod2unbound.com", "As a fallback for updates, the news on Home and the Player Setups catalogue. When you choose Share Setup: the cleaned config, the name you type, the game and app versions, and how many lines were left out and why. The setup is posted publicly on GitHub. Stop Sharing sends the request number and its private token."),
     ]
 }
 

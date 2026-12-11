@@ -29,6 +29,13 @@
 #include "macos_gamma.h"
 #endif
 
+#define MAC_DISPLAY_TITLE "CoD2 Unbound"
+#if defined(COD2_CODX) && COD2_CODX
+#define MAC_WINDOW_TITLE "Call of Duty 2x Multiplayer"
+#else
+#define MAC_WINDOW_TITLE MAC_DISPLAY_TITLE
+#endif
+
 #if defined(__APPLE__) && defined(COD2_X64) && !defined(COD2_ENGINE_ONLY) && !COD2_MAC_D3D9
 #include "macos_shader_choice.h"
 /* Approximate shaders were chosen for this game: say so in the window's title, where
@@ -423,11 +430,7 @@ static int SetWindowMode(void)
             SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN) != 0)
 #endif
         {
-#if defined(COD2_X64)
-            fprintf(stderr, "CoD2 Unbound exclusive fullscreen unavailable: %s; using desktop fullscreen\n", SDL_GetError());
-#else
-            fprintf(stderr, "CoD2 Silicon exclusive fullscreen unavailable: %s; using desktop fullscreen\n", SDL_GetError());
-#endif
+            fprintf(stderr, MAC_DISPLAY_TITLE " exclusive fullscreen unavailable: %s; using desktop fullscreen\n", SDL_GetError());
 #if defined(__APPLE__) && defined(COD2_X64)
             windowMode = MAC_BORDERLESS;
             SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
@@ -812,21 +815,10 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
             sdl_gl_window = NULL;
         }
         if (!sdl_gl_window)
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-#if defined(COD2_X64)
-            sdl_gl_window = SDL_CreateWindow("Call of Duty 2x Multiplayer", SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
-#else
-            sdl_gl_window = SDL_CreateWindow("Call of Duty 2x Multiplayer", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-#endif
-#else
-#if defined(COD2_X64)
-            sdl_gl_window = SDL_CreateWindow("CoD2 Unbound", SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
-#else
-            sdl_gl_window = SDL_CreateWindow("CoD2 Silicon", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-#endif
-#endif
-                sdl_gl_width, sdl_gl_height, SDL_WINDOW_METAL | SDL_WINDOW_SHOWN |
-                (windowMode == MAC_WINDOWED ? SDL_WINDOW_ALLOW_HIGHDPI : 0));
+            sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
+                                             SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), sdl_gl_width, sdl_gl_height,
+                                             SDL_WINDOW_METAL | SDL_WINDOW_SHOWN |
+                                             (windowMode == MAC_WINDOWED ? SDL_WINDOW_ALLOW_HIGHDPI : 0));
         MacContext *native = calloc(1, sizeof(*native));
         if (!sdl_gl_window || !native) { free(native); return NULL; }
 #if !COD2_MAC_D3D9
@@ -863,18 +855,10 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, stencil ? 8 : 0);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     if (!sdl_gl_window)
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_X64)
-        sdl_gl_window = SDL_CreateWindow("Call of Duty 2x Multiplayer", SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
+        sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
 #else
-        sdl_gl_window = SDL_CreateWindow("Call of Duty 2x Multiplayer", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-#endif
-#else
-#if defined(COD2_X64)
-        sdl_gl_window = SDL_CreateWindow("CoD2 Unbound", SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
-#else
-        sdl_gl_window = SDL_CreateWindow("CoD2 Silicon", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-#endif
+        sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
 #endif
                                          sdl_gl_width, sdl_gl_height,
 #if defined(__APPLE__) && defined(COD2_X64)
@@ -929,11 +913,7 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
 #endif
     if (!strstr((const char *)glGetString(GL_EXTENSIONS), "GL_EXT_framebuffer_blit") ||
         CreateRenderBuffer(ctx, depth, stencil) != 0) {
-#if defined(COD2_X64)
-        fprintf(stderr, "CoD2 Unbound render framebuffer unavailable\n");
-#else
-        fprintf(stderr, "CoD2 Silicon render framebuffer unavailable\n");
-#endif
+        fprintf(stderr, MAC_DISPLAY_TITLE " render framebuffer unavailable\n");
         MacDisplay_ReleaseContext((void **)&ctx);
         return NULL;
     }
@@ -965,13 +945,8 @@ void *MacDisplay_CreateD3D9Window(void)
         return NULL;
     MacWindow_HideSplash();
     if (!sdl_gl_window) {
-#if defined(COD2_CODX) && COD2_CODX
-        const char *title = "Call of Duty 2x Multiplayer";
-#else
-        const char *title = "CoD2 Silicon";
-#endif
         /* Always high-DPI: a window is then sized so that its pixels are the game's. */
-        sdl_gl_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
+        sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
                                          SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), sdl_gl_width, sdl_gl_height,
                                          SDL_WINDOW_METAL | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
         if (!sdl_gl_window)

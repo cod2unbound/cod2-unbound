@@ -1,9 +1,21 @@
 {
   "items": [
     {
+      "date": "2026-12-11",
+      "title": "Setup finds more existing game copies on Mac",
+      "summary": "Setup finds CrossOver and Wine copies. Player Setups has a backup catalogue. Updates warn hosts before install. Refresh asks previously silent servers last.",
+      "open": "updates"
+    },
+    {
+      "date": "2026-12-11",
+      "title": "Server links join while the game is open on Mac",
+      "summary": "Join from Connect to Address while the game is open. The Original 1.3 game window is now titled CoD2 Unbound when using Metal.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-10",
       "title": "Join works in Original 1.3 on Mac",
-      "summary": "Join now connects in Original 1.3, even with the game open. Open server links with the game closed. Approximate shaders are marked in the window title.",
+      "summary": "Join now connects in Original 1.3, even with the game open. Approximate shaders are marked in the window title.",
       "open": "updates"
     },
     {

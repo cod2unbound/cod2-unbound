@@ -403,6 +403,7 @@ struct MediaEntry: Identifiable {
         studio.onLoadoutCreated = { [weak self] in self?.recordUsage(.loadoutMade) }
         studio.onSaveFailure = { [weak self] in self?.recordUsage(.errorShown(.saveLoadout)) }
         hosting.dataPath = { [weak self] in self?.dataPath ?? "" }
+        hosting.canStart = { [weak self] in self?.installingUpdate == false }
         hosting.notify = { [weak self] in self?.notice = $0 }
         hosting.onStarted = { [weak self] reach, engine in self?.recordUsage(.hostingStarted(reach, engine: engine)) }
         hosting.onFailure = { [weak self] in self?.recordUsage(.errorShown(.hosting)) }
@@ -446,6 +447,14 @@ struct MediaEntry: Identifiable {
         let unfinished = found == nil && (!setupComplete || remembered.map(LauncherSteamDownloadUnfinished) == true)
             ? LauncherFindUnfinishedData() : nil
         dataPath = GameDataFolder.atStart(found: found, remembered: unfinished == nil ? remembered : nil, setupComplete: setupComplete)
+        if let found, GameDataFolder.pathProblem(found) != nil {
+            if setupComplete, let remembered, !remembered.isEmpty {
+                dataPath = remembered
+            } else {
+                dataPath = ""
+                showLongGameDataPath(found)
+            }
+        }
         if let unfinished {
             attemptedDataPath = unfinished
             dataError = Self.steamUnfinishedMessage
@@ -468,7 +477,7 @@ struct MediaEntry: Identifiable {
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
     }
-    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.7" }
+    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.9" }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CoD2BuildVersion") as? String ?? releaseVersion }
     /// This build's crash report receiver (a Sentry DSN written at build time); without one nothing is ever sent
     /// and Settings doesn't offer it. The review harness shows the switch with a placeholder that is never used.
@@ -506,6 +515,7 @@ struct MediaEntry: Identifiable {
             setupTask = Task {
                 do {
                     guard let data = LauncherFindData(nil) else { throw LauncherError(message: "Game data is missing or incomplete.") }
+                    if let problem = GameDataFolder.pathProblem(data) { throw LauncherError(message: problem) }
                     dataPath = data
                     if !KeyStore.hasValidKey(at: preferences) {
                         try KeyStore.save(ProcessInfo.processInfo.environment["COD2_SETUP_CD_KEY"] ?? "", at: preferences)
@@ -553,6 +563,8 @@ struct MediaEntry: Identifiable {
 
     // MARK: Navigation
     var canNavigate: Bool { !onboard && !gameRunning && !installingUpdate }
+    /// A Join confirmation can hand the address to the game that is already running.
+    var canJoinServer: Bool { !onboard && !installingUpdate }
     var canImport: Bool { canNavigate && discover.step == nil }
     func navigate(to destination: LauncherPage) {
         guard canNavigate else { return }

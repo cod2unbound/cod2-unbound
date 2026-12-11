@@ -405,6 +405,17 @@ enum PathDisplay {
 /// now, because its drive isn't connected or it moved: Home then says so and offers Choose Folder…, rather
 /// than first-run setup starting over and offering to download the game again.
 enum GameDataFolder {
+    // FS_BuildOSPath_Internal allows 255 bytes. Reserve two slashes, the longest
+    // built-in search directory (devraw_shared/taiwanese, 23 bytes), and 70 bytes
+    // for the original game's longest archive member path. Startup's generated
+    // localization and config names fit in 64-byte buffers, including their NUL.
+    static let maximumPathBytes = 255 - 2 - 23 - 70
+    static let pathTooLongMessage = "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder."
+
+    static func pathProblem(_ path: String) -> String? {
+        path.utf8.count > maximumPathBytes ? pathTooLongMessage : nil
+    }
+
     static func atStart(found: String?, remembered: String?, setupComplete: Bool) -> String {
         if let found { return found }
         guard setupComplete, let remembered = remembered?.trimmingCharacters(in: .whitespacesAndNewlines) else { return "" }
@@ -497,6 +508,7 @@ enum AppUpdate {
     }
 
     typealias FeedFetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    typealias AssetFetch = @Sendable (URLSession, URLRequest) async throws -> (URL, URLResponse)
     static func fetchFeed(_ request: URLRequest) async throws -> (Data, URLResponse) {
         try await URLSession.shared.data(for: request, delegate: Redirects(download: false))
     }
@@ -580,7 +592,7 @@ enum AppUpdate {
     /// Downloads SHA256SUMS and the archive into a new folder on the same volume as `app`, in a private
     /// session with a generic User-Agent. Returns the folder (the caller removes it), the archive and its expected SHA-256.
     static func download(_ offer: Offer, beside app: URL,
-                         fetch: @Sendable (URLSession, URLRequest) async throws -> (URL, URLResponse) = { try await $0.download(for: $1) }
+                         fetch: AssetFetch = { try await $0.download(for: $1) }
     ) async throws -> (folder: URL, archive: URL, sha256: String) {
         let folder: URL
         do { folder = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true) }
@@ -1292,6 +1304,8 @@ struct LauncherLibrary: Codable {
     var recent: [String] = []
     var cache: [GameServer] = []
     var cachedAt: Date? = nil
+    // Addresses with no usable reply on the last completed public-list refresh.
+    var silentAddresses: Set<String> = []
     var dispatches: [Dispatch] = []
     var dispatchesCheckedAt: Date? = nil
     /// The project’s news file as last fetched (NewsFeed), and its “what comes next” line.
@@ -1306,6 +1320,7 @@ struct LauncherLibrary: Codable {
         recent = try c.decodeIfPresent([String].self, forKey: .recent) ?? []
         cache = try c.decodeIfPresent([GameServer].self, forKey: .cache) ?? []
         cachedAt = try c.decodeIfPresent(Date.self, forKey: .cachedAt)
+        silentAddresses = (try? c.decodeIfPresent(Set<String>.self, forKey: .silentAddresses)) ?? []
         dispatches = Array((try c.decodeIfPresent([Dispatch].self, forKey: .dispatches) ?? []).prefix(5))
         dispatchesCheckedAt = try c.decodeIfPresent(Date.self, forKey: .dispatchesCheckedAt)
         news = Array(((try? c.decodeIfPresent([Dispatch].self, forKey: .news)) ?? []).prefix(5))
@@ -1317,6 +1332,10 @@ struct LauncherLibrary: Codable {
     mutating func joined(_ address: String) {
         recent.removeAll { $0 == address }; recent.insert(address, at: 0); recent = Array(recent.prefix(30))
         played[address] = Date(); played = played.filter { recent.contains($0.key) }
+    }
+    func refreshAddresses(discovered: [String]) -> [String] {
+        let sorted = Set(discovered).union(favorites).union(recent).sorted()
+        return sorted.filter { !silentAddresses.contains($0) } + sorted.filter { silentAddresses.contains($0) }
     }
 }
 

@@ -6,7 +6,7 @@ import SwiftUI
 
 extension Snapshots {
     /// One screen per Setup board state (Setup, SetupData…, SetupAgain), plus the honest in-between states.
-    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-error", "setup-data-unfinished",
+    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-bottle", "setup-data-error", "setup-data-path-too-long", "setup-data-unfinished",
                                "setup-steam-unfinished", "setup-steam", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
                                "setup-steam-checking", "setup-steam-stopped", "setup-steam-stopped-details", "setup-steam-sign-in-failed", "setup-steam-done", "setup-key", "setup-key-ok", "setup-key-bad",
                                "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused", "setup-crash", "setup-usage",
@@ -377,6 +377,39 @@ extension Snapshots {
             model.gameRunning = false; model.onboard = true
             try require(!model.canNavigate && !model.canImport, "Setup command guards")
             print("PASS: the status toast updates for VoiceOver and dismisses; setup and game-running command guards hold")
+
+            // Both ways into Connect to Address use Join even when other pages are unavailable.
+            model.onboard = false
+            model.preview("home-game-running")
+            await settle()
+            model.receiveLink("cod2://127.0.0.1:28961")
+            await settle()
+            try await click("Join", in: window.attachedSheet ?? window)
+            try require(model.sheet == nil && model.pendingLink?.address == "127.0.0.1:28961" && model.gameRunning,
+                        "Join in a server link's sheet submits the address while a game runs")
+            model.connectToAddress()
+            await settle()
+            let addressSheet = window.attachedSheet ?? window
+            guard let field = element("Server address", role: "AXTextField", in: addressSheet) else {
+                throw Failure(message: "Connect to Address is missing the address field")
+            }
+            try await type("127.0.0.1:28962", into: field, in: addressSheet)
+            try await click("Join", in: addressSheet)
+            try require(model.sheet == nil && model.pendingLink?.address == "127.0.0.1:28962" && model.gameRunning,
+                        "Join submits a typed address while a game runs")
+            guard let locked = model.servers.first(where: { $0.password }) else {
+                throw Failure(message: "Missing passworded server fixture")
+            }
+            model.rememberPassword("fixture", for: locked.address)
+            model.receiveLink("cod2://\(locked.address)")
+            await settle()
+            try await click("Join", in: window.attachedSheet ?? window)
+            guard case .password = model.sheet else { throw Failure(message: "Join asks for the password of a locked server") }
+            try await click("Join", in: window.attachedSheet ?? window)
+            try require(model.sheet == nil && model.pendingLink?.password == "fixture" && model.gameRunning,
+                        "Join submits the password while a game runs")
+            print("PASS: Connect to Address submits a link, typed address or password while a game runs")
+
             return true
         } catch {
             print("FAIL: shell actions: \((error as? Failure)?.message ?? error.localizedDescription)")
@@ -460,7 +493,9 @@ extension Snapshots {
         "sheet-usage-preview": ["What is sent", "Screens", "This Mac, your country", "The exact text of one event", "Copy", "Done"],
         "sheet-crash-reports-question": ["Send crash reports to CoD2 Unbound?", "Don’t Send", "Send Crash Reports", "See What’s Sent…"],
         "setup-data-found": ["Choose a Different Folder…", "Game data found"],
+        "setup-data-bottle": ["Choose a Different Folder…", "Game data found", "Juniper"],
         "setup-data-error": ["Choose Folder…", "4 of 16 game archives found"],
+        "setup-data-path-too-long": ["Choose Folder…", "16 of 16 game archives found", "This folder’s path is too long for the game."],
         "setup-key": ["CD key, twenty characters", "Paste", "Skip for Now"],
         "setup-key-bad": ["CD key, twenty characters", "Skip for Now"],
         "setup-key-stored": ["Replace…", "Verified"],

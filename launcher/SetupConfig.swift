@@ -16,7 +16,10 @@ struct SetupConfigDraft {
 
 @MainActor extension LauncherModel {
     func scanSetupProfiles() async {
-        guard !dataPath.isEmpty else { return }
+        guard !dataPath.isEmpty, !LauncherIsBottleDataFolder(dataPath) else {
+            setupSuggestedProfile = nil
+            return
+        }
         let data = URL(fileURLWithPath: dataPath)
         let chosen = setupChosenGameFolder ?? data
         let candidate = await Task.detached(priority: .utility) {
