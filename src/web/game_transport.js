@@ -59,7 +59,19 @@ class CoD2GameTransport {
       return true;
     }
     this.ensureRoute().catch(() => {});
-    if (this.pendingRoute.length >= 32) return false;
+    if (this.pendingRoute.length >= 32) {
+      // The relay allows 32 queries in a burst. Only a join can displace
+      // a server browser query, and only while the route is opening.
+      const isQuery = (frame, command) => {
+        const name = '\xff\xff\xff\xff' + command;
+        const prefix = String.fromCharCode(...frame.subarray(6, 6 + name.length + 1));
+        return prefix === name || prefix === name + ' ';
+      };
+      if (!isQuery(packet, 'getchallenge')) return false;
+      const ping = this.pendingRoute.findLastIndex(p => isQuery(p, 'getinfo') || isQuery(p, 'getstatus'));
+      if (ping < 0) return false;
+      this.pendingRoute.splice(ping, 1);
+    }
     this.pendingRoute.push(packet);
     return true;
   }
@@ -73,16 +85,18 @@ class CoD2GameTransport {
         protocols.unshift('cod2x.local.route.files.v1', 'cod2x.local.route.v1');
       // export-end
       this.pendingRoute = [];
-      const opening = this.open(this.routeURL, protocols, this.acceptIdentity);
-      this.openingRoute = opening;
-      opening.then(socket => {
+      const opening = this.open(this.routeURL, protocols, this.acceptIdentity).then(socket => {
         if (this.openingRoute !== opening || socket !== this.socket) return;
-        if (!protocols.includes(socket.protocol)) { this.close(); return; }
+        if (!protocols.includes(socket.protocol)) {
+          socket.close();
+          throw Error('Addressed game transport required.');
+        }
         this.routeReady = true;
         for (const p of this.pendingRoute) socket.send(p);
-      }).catch(() => {}).finally(() => {
+      }).finally(() => {
         if (this.openingRoute === opening) { this.openingRoute = null; this.pendingRoute = []; }
       });
+      this.openingRoute = opening;
     }
     return this.openingRoute;
   }

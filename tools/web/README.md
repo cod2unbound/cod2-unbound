@@ -23,6 +23,11 @@ truncated reply or stays silent, its previous listing remains usable for up to
 protocol’s listing immediately. Run the loopback tests with
 `python3 -B -m unittest tools.tests.test_web_directory`.
 
+While the relay opens, the browser queues up to 32 packets. If the queue is
+full, a join challenge can replace the last queued server list or status
+query. Run `node --test tests/browser/game_transport.mjs` to check the queue,
+route failures and retries without a game key.
+
 Enter the player’s own key in **Multiplayer Options → Enter Key Code**. The browser
 stores it with AES-GCM and a non-extractable IndexedDB key. The same menu has
 **Forget my key**. Authorization sends the key through the configured relay to
