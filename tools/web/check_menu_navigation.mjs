@@ -6,6 +6,7 @@ import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const {values} = parseArgs({options: {
+  'check-host-failure': {type: 'boolean'},
   'check-background-host': {type: 'boolean'},
   'check-startup-recovery': {type: 'boolean'},
   'host-port': {type: 'string'},
@@ -19,8 +20,11 @@ const {values} = parseArgs({options: {
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
 }});
-assert(!values['check-game-link'] || !values['host-port'], 'Game link check needs the Quit flow without --host-port');
-assert(!values['check-loading-stages'] || values['host-port'], 'Loading check requires --host-port');
+const checkFailure = values['check-host-failure'];
+const checkHost = checkFailure || values['host-port'];
+assert(!checkFailure || !values['host-port'], 'Use separate runs for a working and a refused hosting relay');
+assert(!values['check-game-link'] || !checkHost, 'Game link check needs the Quit flow without hosting');
+assert(!values['check-loading-stages'] || checkHost, 'Loading check requires a host check');
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
 assert(!values['check-latin'] || values['check-pointer-lock'], 'Latin check requires --check-pointer-lock');
@@ -38,6 +42,7 @@ let sequence = 0, exception, reportedVersion;
 const chatMessage = 'Browser chat &&1 check';
 const expectedChat = values.edition === 'cod2x' ? 'Browser chat ^7&^7&^71 check' : chatMessage;
 let receivedChat = false;
+let serverDisconnected = false;
 let lastSnapshot;
 const wheelCommands = [];
 const pending = new Map();
@@ -48,12 +53,13 @@ socket.onmessage = ({data}) => {
   if (event.method === 'Runtime.consoleAPICalled') {
     const line = String(event.params.args[0]?.value);
     const match = line.match(/"shortversion" is: "([\d.]+)\^7"/);
-    if (values['check-background-host']) {
+    if (values['check-background-host'] || checkFailure) {
       const renderer = line.match(/Using Direct3D (7|9) code path/);
       if (renderer) console.log(renderer[0]);
       const snapshot = line.match(/^\s*snapshot:(\d+)\s+delta:/);
       if (snapshot) lastSnapshot = Number(snapshot[1]);
     }
+    if (checkFailure && /Server Disconnected|EXE_SERVER_DISCONNECTED/i.test(line)) serverDisconnected = true;
     if (match) reportedVersion = match[1];
     if (values['check-wheel']) {
       if (match) wheelCommands.push('MWHEELUP');
@@ -514,12 +520,20 @@ async function paste(text) {
 
 // The console is open on a fresh local host. cl_shownet 3 reports each
 // accepted snapshot after the client has committed it to the snapshot ring.
+async function showNet(value) {
+  await paste('/cl_shownet ' + value);
+  await delay(250);
+  await key('Enter','Enter',13,'\r');
+}
+async function startSnapshotTrace() {
+  lastSnapshot = undefined;
+  await showNet(3);
+  for (let i=0; i<30 && lastSnapshot === undefined; ++i) await delay(100);
+  assert(Number.isInteger(lastSnapshot), 'No foreground snapshots reported');
+  return lastSnapshot;
+}
+
 async function verifyBackgroundHost(port) {
-  async function showNet(value) {
-    await paste('/cl_shownet ' + value);
-    await delay(250);
-    await key('Enter','Enter',13,'\r');
-  }
   async function waitVisible(visible) {
     for (let i=0; i<30; ++i) {
       if (await evaluate('!document.hidden') === visible) return;
@@ -530,9 +544,7 @@ async function verifyBackgroundHost(port) {
 
   await call('Page.bringToFront');
   await waitVisible(true);
-  await showNet(3);
-  for (let i=0; i<30 && lastSnapshot === undefined; ++i) await delay(100);
-  assert(Number.isInteger(lastSnapshot), 'No foreground snapshots reported');
+  await startSnapshotTrace();
   // Count clock acknowledgements separately. A browser may keep running
   // animation frames in a hidden tab even if the worker clock has stalled.
   await evaluate(`(() => {
@@ -616,9 +628,44 @@ async function verifyMapList() {
   console.log('Map list followed vertical wheel and arrow input and ignored horizontal motion');
 }
 
-async function verifyHosting(port) {
-  assert(Number.isInteger(port) && port > 0 && port <= 65535);
-  assert.equal(await hostResponds(port), false, 'Test host port is occupied');
+async function verifyHostWarning() {
+  assert(!serverDisconnected, 'Refused host socket disconnected the local player');
+  assert(await evaluate(`(() => {
+    const warning = document.getElementById('hostError');
+    const socket = Module.gameTransport.socket;
+    return window.testHostActive && socket?.readyState === WebSocket.CLOSED && !socket.protocol &&
+      warning.checkVisibility() && warning.textContent.startsWith('Could not open the multiplayer port.');
+  })()`), 'Expected active local play and a visible warning for the refused host socket');
+}
+
+async function verifyRouteLoss(main) {
+  // A fresh profile cannot join a licensed match. Supply only the connecting
+  // state and let the real route socket close through the normal handler.
+  serverDisconnected = false;
+  await evaluate(`(async () => {
+    const transport = Module.gameTransport;
+    await transport.ensureRoute();
+    if (!transport.routeReady || transport.socket.readyState !== WebSocket.OPEN)
+      throw Error('Expected a working game relay');
+    Module.clientState(3);
+    transport.socket.close();
+  })()`);
+  for (let i=0; i<50 && !serverDisconnected && !exception; ++i) await delay(100);
+  if (exception) throw exception;
+  assert(serverDisconnected, 'The engine did not report a lost remote connection');
+  await verifyScreen('Lost connection notice',main,false);
+  await click(400,248);
+  await verifyScreen('Dismiss lost connection notice',main,true);
+  console.log('Closing the route while connecting reported a server disconnect');
+}
+
+async function verifyHosting() {
+  const port = values['host-port'] && Number(values['host-port']);
+  serverDisconnected = false;
+  if (!checkFailure) {
+    assert(Number.isInteger(port) && port > 0 && port <= 65535);
+    assert.equal(await hostResponds(port), false, 'Test host port is occupied');
+  }
   await evaluate(`(() => {
     const clientState = Module.clientState;
     window.testHostActive = false;
@@ -642,18 +689,31 @@ async function verifyHosting(port) {
   await verifyScreen('Start New Server before hosting',main,false);
   if (values['check-wheel']) await verifyMapList();
   await click(600,350);
-  const deadline = Date.now()+60000;
-  while (!await hostResponds(port)) {
-    if (Date.now()>deadline) throw Error('Start New Server did not open the UDP port');
-    await delay(200);
+  if (!checkFailure) {
+    const deadline = Date.now()+60000;
+    while (!await hostResponds(port)) {
+      if (Date.now()>deadline) throw Error('Start New Server did not open the UDP port');
+      await delay(200);
+    }
+    console.log('Browser host returned a UDP status response');
   }
-  console.log('Browser host returned a UDP status response');
   const mapDeadline = Date.now()+180000;
   while (!await evaluate('window.testHostActive')) {
-    if (Date.now()>mapDeadline) throw Error('Host answered UDP, but the local client did not reach active gameplay within 180 seconds');
+    if (checkFailure) assert(!serverDisconnected, 'Refused host socket disconnected the local player');
+    if (Date.now()>mapDeadline) throw Error('The local client did not reach active gameplay within 180 seconds');
     await delay(250);
   }
-  console.log('Host returned a UDP status and its local client reached active gameplay');
+  if (checkFailure) {
+    // The local client can reach active play before the handshake fails.
+    for (let i=0; i<100 && !serverDisconnected && !exception; ++i) {
+      if (await evaluate('Module.gameTransport.socket?.readyState === WebSocket.CLOSED')) break;
+      await delay(100);
+    }
+    if (exception) throw exception;
+    await verifyHostWarning();
+  }
+  console.log(checkFailure ? 'Local client reached active gameplay with the hosting warning visible'
+                           : 'Host returned a UDP status and its local client reached active gameplay');
   if (values['check-loading-stages']) await verifyLoadingStages();
   if (values['check-pointer-lock']) await verifyPointerLock();
   if (values['check-latin']) await sendLatinChat();
@@ -663,17 +723,29 @@ async function verifyHosting(port) {
   await paste(chatMessage);
   await delay(250);
   await key('Enter','Enter',13,'\r');
-  for (let i=0; i<50 && !receivedChat && !exception; ++i) await delay(100);
+  for (let i=0; i<50 && !receivedChat && !serverDisconnected && !exception; ++i) await delay(100);
   if (exception) throw exception;
+  if (checkFailure) assert(!serverDisconnected, 'Refused host socket disconnected the local player');
   assert(receivedChat, 'Local client did not receive the expected player chat text');
   console.log('Local player received chat with the expected placeholder handling');
+  if (checkFailure) {
+    const first = await startSnapshotTrace();
+    await delay(1000);
+    assert(lastSnapshot > first, 'Local snapshots stopped after the hosting failure');
+    console.log('Local snapshots continued after hosting failure ' + first + ' → ' + lastSnapshot);
+    await showNet(0);
+    await verifyHostWarning();
+  }
   if (values['check-background-host']) await verifyBackgroundHost(port);
   for (const c of '/disconnect')
     await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
   await key('Enter','Enter',13,'\r');
   for (let i=0; i<50 && !await evaluate('Module.gameTransport.socket===null'); ++i) await delay(100);
   assert(await evaluate('Module.gameTransport.socket===null'), 'Disconnect kept the relay open');
-  assert.equal(await hostResponds(port), false, 'UDP server still answers after disconnect');
+  if (checkFailure)
+    assert(await evaluate("document.getElementById('hostError').hidden"), 'Hosting warning survived Disconnect');
+  else
+    assert.equal(await hostResponds(port), false, 'UDP server still answers after disconnect');
   // The retail disconnect command leaves its console over the disconnect notice.
   await delay(700);
   await key('`','Backquote',192);
@@ -685,7 +757,10 @@ async function verifyHosting(port) {
   await click(466,300);
   await verifyScreen('Options Back after disconnect',main,true);
   if (values['check-latin']) await verifyLatinChat();
-  console.log('Disconnect released the UDP port and restored the interactive main menu');
+  if (checkFailure) {
+    console.log('Disconnect cleared the hosting warning and restored the interactive main menu');
+    await verifyRouteLoss(main);
+  } else console.log('Disconnect released the UDP port and restored the interactive main menu');
 }
 
 async function checkLinkTab(target) {
@@ -847,7 +922,7 @@ try {
     assert(await evaluate('(' + checkKeyStorage.toString() + ')()', 600000));
     console.log('Encrypted test marker round-tripped, persisted storage scanned, and key forgotten');
   }
-  if (values['host-port']) {
+  if (checkHost) {
     await click(466,300);
     await verifyScreen('Options return before hosting',main,true);
     if (values['check-wheel']) {
@@ -863,7 +938,7 @@ try {
       await verifyScreen('Close console after wheel bindings',main,true);
     }
     if (values['check-fullscreen']) await enterFullscreen(main);
-    await verifyHosting(Number(values['host-port']));
+    await verifyHosting();
     if (values['check-fullscreen']) {
       await evaluate('document.exitFullscreen()');
       for (let i=0; i<40 && await savedFullscreen() !== '0'; ++i) await delay(100);

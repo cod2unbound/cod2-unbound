@@ -313,6 +313,16 @@ starting a server from the in-game menu, receiving player chat containing a lite
 `&&1`, and disconnecting. Use the relay's
 configured UDP port and a fresh browser profile.
 
+Run `--check-host-failure` separately with a fresh English profile. Serve the
+page and a working game relay on `127.0.0.1`. Set `hostRelay` in the manifest
+to a loopback WebSocket URL with a closed port, such as
+`ws://127.0.0.1:18746/host` if that port is unused. Omit `--host-port`.
+The warning must stay visible as snapshots advance and chat arrives, then
+clear on Disconnect. A separate control opens a real route socket, supplies
+the page's connecting state and closes the socket. It checks that the game
+reports a disconnect and returns to the menu on dismissal. A licensed
+remote match still needs its own interruption test.
+
 With a fresh profile and the default Beltot map, add `--check-loading-stages`
 to the host check. It compares all 13 engine notifications and page messages
 with the native loading order and checks material and GPU program results.
