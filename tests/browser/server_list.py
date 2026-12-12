@@ -56,7 +56,7 @@ def main():
             (client, 'Host_TakeServerPing CL_UpdateDirtyPings_f' if args.wasm else 'CL_UpdateDirtyPings_f'),
             ('src/PC/universal/q_shared.c', 'Info_ValueForKey'),
             ('src/PC/client_mp/cl_main_pc_mp.c', 'CL_SetServerInfo'),
-            (ui, 'UI_GetMapDisplayName'),
+            (ui, 'UI_GetMapDisplayName UI_GetGameTypesList' if args.wasm else 'UI_GetMapDisplayName'),
             ('src/PC/client_mp/cl_ui_mp.c',
              'LAN_GetServerCount LAN_WaitServerResponse LAN_GetServerInfo LAN_GetServerPing '
              'LAN_MarkServerDirty LAN_ServerIsDirty LAN_CompareHostname LAN_CompareServers'),

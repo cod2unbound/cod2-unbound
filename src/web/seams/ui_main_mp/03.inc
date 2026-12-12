@@ -370,6 +370,11 @@ static void UI_GetGameTypesList(void)
     if (sharedUiInfo.numGameTypes == 0) {
         Com_Error(0, "\x15No game type scripts found in maps/mp/gametypes folder");
     }
+
+    /* Saved filters may come from an installation with more game types.
+       Reset to All before either the server list or the label uses the index. */
+    if ((unsigned int)ui_joinGameType->current.integer >= (unsigned int)sharedUiInfo.numJoinGameTypes)
+        Dvar_SetInt(ui_joinGameType, 0);
 }
 
 void UI_Init(void)

@@ -89,7 +89,49 @@ static void CL_GetPing(int slot, char *buf, int size, int *time)
     cls.globalServers[ping->adr.port - 1].ping = *time = 1;
 }
 
+#if COD2_HOSTED
+/* A profile may have been saved while a different mod was selected.
+   Exercise the actual browser mode loader, including the fallback names. */
+static int modeStringCount;
+static char modeStrings[6][8];
+static const char *String_Alloc(const char *text)
+{
+    assert(modeStringCount < 6);
+    I_strncpyz(modeStrings[modeStringCount], text, sizeof(modeStrings[0]));
+    return modeStrings[modeStringCount++];
+}
+
+static int FS_GetFileList(const char *path, const char *ext, int flags, char *out, int size)
+{
+    static const char modes[] = "_shared.gsc\0dm.gsc\0tdm.gsc\0ctf.gsc\0sd.gsc\0hq.gsc";
+    assert(size >= sizeof(modes));
+    memcpy(out, modes, sizeof(modes));
+    return 6;
+}
+
+#define GetMenuBuffer(...) NULL
+#define Com_Parse(...) ""
+#define Com_Printf(...) ((void)0)
+#define Dvar_SetInt(setting, value) ((setting)->current.integer = (value))
+#endif
+
 #include "server_list_source.h"
+
+#if COD2_HOSTED
+static void check_saved_filter(void)
+{
+    const int saved[] = {0, 1, 5, 6, 31};
+    for (int i = 0; i < 5; ++i) {
+        modeStringCount = 0;
+        ui_joinGameType->current.integer = saved[i];
+        UI_GetGameTypesList();
+        assert(sharedUiInfo.numJoinGameTypes == 6);
+        assert(ui_joinGameType->current.integer == (saved[i] < 6 ? saved[i] : 0));
+        assert(!strcmp(sharedUiInfo.joinGameTypes[0].gameTypeName, ""));
+    }
+    puts("PASS saved Join Server filter and fallback to All");
+}
+#endif
 
 static void check_refresh(void)
 {
@@ -172,6 +214,9 @@ static unsigned displayed(void)
 int main(void)
 {
     check_refresh();
+#if COD2_HOSTED
+    check_saved_filter();
+#endif
     ui_netSource->current.integer = 1;
     sharedUiInfo.serverStatus.sortKey = 10;
     sharedUiInfo.joinGameTypes[0].gameTypeName = "";
@@ -181,8 +226,13 @@ int main(void)
         snprintf(info, sizeof(info), "\\hostname\\%s\\gametype\\%s\\clients\\%d\\sv_maxclients\\4%s",
                  servers[i].name, servers[i].mode, servers[i].count, servers[i].fields);
         CL_SetServerInfo(&cls.globalServers[i], info, servers[i].ping);
+#if COD2_HOSTED
+        assert(!strcmp(sharedUiInfo.joinGameTypes[i + 1].gameType, servers[i].mode));
+        assert(!strcmp(sharedUiInfo.joinGameTypes[i + 1].gameTypeName, servers[i].mode));
+#else
         sharedUiInfo.joinGameTypes[i + 1].gameTypeName = servers[i].mode;
         sharedUiInfo.joinGameTypes[i + 1].gameType = servers[i].mode;
+#endif
         check_roster(i);
     }
     /* Each mask lists the servers allowed by one setting in isolation.

@@ -107,3 +107,25 @@ test('first launch preserves imported graphics settings and hands the game clean
   ack();
   assert.equal(api.pending(scope),null);
 });
+
+test('Join Server imports the source, connection, game type and ten visible filters', () => {
+  const {api} = fixture();
+  const options = {
+    ui_netSource:[0,1,2], rate:[5000,25000], ui_joinGametype:[0,1,2,3,4,5,31],
+    ui_browserShowEmpty:[0,1], ui_browserShowFull:[0,1], ui_browserShowPassword:[0,1],
+    ui_browserShowNoPassword:[0,1], ui_browserShowPure:[0,1], ui_browserShowDedicated:[0,1],
+    ui_browserMod:[-1,0,1], ui_browserFriendlyfire:[-1,0,1,2,3], ui_browserKillcam:[-1,0,1],
+    ui_browserShowPunkBuster:[-1,0,1],
+  };
+  for (const [name,values] of Object.entries(options)) {
+    for (const value of values) {
+      const parsed = api.parse('seta '+name.toLowerCase()+' '+value);
+      assert.equal(parsed.script, 'seta '+name+' "'+value+'"\n');
+    }
+    if (name !== 'rate') {
+      for (const invalid of [values[0]-1, values.at(-1)+1])
+        assert.throws(() => api.parse('seta '+name+' '+invalid), /No supported/);
+    }
+  }
+  assert.throws(() => api.parse('seta ui_browserShowTourney 1'), /No supported/);
+});

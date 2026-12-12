@@ -42,7 +42,7 @@ const GameConfig = (() => {
     cg_voiceSpriteTime cg_weaponCycleDelay cl_maxpackets cl_maxPing cl_packetdup com_maxfps
     con_miniconlines hud_deathQuoteFadeTime m_rinput r_aaSamples r_anisotropy r_dlightLimit
     r_overbrightBits r_picmip r_picmip_bump r_picmip_spec rate snaps snd_bits snd_khz
-    ui_browserFriendlyfire ui_browserKillcam ui_browserMod ui_browserShowPunkBuster ui_netSource`);
+    ui_browserFriendlyfire ui_browserKillcam ui_browserMod ui_browserShowPunkBuster ui_netSource ui_joinGametype`);
   register('vec2', `
     cg_hudChatPosition cg_hudGrenadePointerPivot cg_hudSayPosition`);
   register('vec4', `
@@ -71,11 +71,22 @@ const GameConfig = (() => {
   for (const name of menus.keys()) register('enum',name);
   register('resolution','r_mode');
 
+  // The mode list includes All and up to 31 entries supplied by the game
+  // and mods. The engine checks the actual list when loading the menu.
+  const ranges = new Map([
+    ['ui_netSource',[0,2]], ['ui_joinGametype',[0,31]],
+    ['ui_browserMod',[-1,1]], ['ui_browserFriendlyfire',[-1,3]],
+    ['ui_browserKillcam',[-1,1]], ['ui_browserShowPunkBuster',[-1,1]],
+  ]);
+
   function accepted({kind, name}, value) {
     if (kind === 'enum') return menus.get(name).includes(value.toLowerCase());
     if (kind === 'resolution') return /^(native|\d{3,5}x\d{3,5})$/i.test(value);
     if (kind === 'bool') return /^[01]$/.test(value);
-    if (kind === 'int') return /^-?\d{1,10}$/.test(value) && +value >= -2147483648 && +value <= 2147483647;
+    if (kind === 'int') {
+      const [min,max] = ranges.get(name) || [-2147483648,2147483647];
+      return /^-?\d{1,10}$/.test(value) && +value >= min && +value <= max;
+    }
     const parts = value.split(/\s+/);
     const count = kind === 'float' ? 1 : Number(kind.slice(3));
     return parts.length === count && parts.every(n =>
