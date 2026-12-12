@@ -7,6 +7,7 @@
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="home.css">
   <script defer src="game_launch.js"></script>
+  <script defer src="game_config.js"></script>
   <script defer src="hosted_assets.js"></script>
   <script defer src="game_transport.js"></script>
   <script defer src="launcher_servers.js"></script>
@@ -43,6 +44,7 @@
         <option value="cod2x">CoD2x 1.4.6.8</option><option value="stock">Original 1.3</option>
       </select>
       <button data-settings id="display"></button>
+      <button data-settings id="configChip">Load Config</button>
     </div>
     <div class="cards">
       <section>
@@ -127,8 +129,12 @@
         <option value="fullscreen">Offer full screen</option>
       </select></label>
       <p>These choices apply at every launch in this browser. Full screen needs a click in the game.</p>
+      <label>Player config<input id="config" type="file" accept=".cfg"></label>
+      <p>Load settings and key bindings from a .cfg file at the next start. Your name and multiplayer key stay separate.</p>
+      <p id="review" role="status"></p>
+      <button type="button" id="discard" hidden>Clear Pending Import</button>
       <output id="problem" role="alert"></output>
-      <div class="actions"><button type="button" data-close>Cancel</button><button class="gold">Save Settings</button></div>
+      <div class="actions"><button type="button" data-close>Cancel</button><button class="gold" id="save">Save Settings</button></div>
     </form>
   </dialog>
   <dialog id="connect">

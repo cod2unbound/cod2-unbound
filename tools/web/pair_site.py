@@ -6,7 +6,7 @@ import shutil
 import tempfile
 
 
-SHARED = ('game_launch.js', 'game_transport.js', 'hosted_assets.js')
+SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js')
 HOME = SHARED + (
     'home.css', 'home.js', 'launcher_servers.js', 'mark.svg', 'wordmark.svg',
     'dusk.svg', 'desert.svg', 'village.svg', 'winter.svg',

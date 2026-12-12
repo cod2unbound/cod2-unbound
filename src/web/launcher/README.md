@@ -30,3 +30,18 @@ The direct test pages are `stock/cod2.html` and `cod2x/cod2.html`. Use
 `python3 -B tests/browser/pair_site.py` for packaging tests with synthetic
 files and `node --test --test-concurrency=1 tests/browser/*.mjs` for browser
 script tests. These checks do not start a game.
+
+## Import a multiplayer config
+
+Choose **Load Config**, select a text `.cfg` file up to 1 MiB and review the
+counts before saving. Only recognized player settings and standard game
+bindings are queued in this browser. The launcher skips player names, keys
+for multiplayer access, server settings, scripts and custom commands. If a
+binding is unsupported, the import skips `unbindall` to preserve other controls.
+Cancel leaves the saved selection unchanged. To remove a queued file, choose
+**Clear Pending Import** and save.
+
+Launch or Join applies the selection to the active profile. Explicit display
+and graphics choices in the launcher take precedence. Quit through the game
+menu so the browser can finish saving. The next launch should keep any changes
+made in the game. A direct visit to `cod2.html` skips the launcher import.

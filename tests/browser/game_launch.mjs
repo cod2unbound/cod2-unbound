@@ -61,7 +61,7 @@ test('only active matches contribute to a bounded, per-edition recent list', () 
   const {page} = tab();
   const GameLaunch = page();
   const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-  const client = runInNewContext('({' + state + '})', {GameLaunch, gameLaunch:{}, failed:false,
+  const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch:{}, failed:false,
     enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{}}});
   client.clientState(3, '192.0.2.1:1234');
   client.clientState(8, null);
@@ -81,7 +81,7 @@ test('Quit awaits the last profile write and offers a retry on storage failure',
     const retry = {};
     let moved, finish;
     const save = () => new Promise((ok,fail) => { finish = err => err ? fail(err) : ok(); });
-    const ctx = {gameLaunch:{home}, clearInterval, window:{removeEventListener() {}},
+    const ctx = {gameLaunch:{home}, Module:{}, clearInterval, window:{removeEventListener() {}},
       isWorkerfsBuild:() => worker, isWasmfsBuild:() => false, mirrorOpfsHomeOut:save,
       FS:{syncfs(read,cb) { assert(!read); save().then(() => cb(), cb); }},
       setMsg() {}, document:{getElementById:() => retry}, location:{replace(url) { moved = url; }}};
@@ -107,7 +107,7 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     page().launch(address);
     const calls = [];
     const start = runInNewContext(block + '\nstartGame', {
-      started:false, gameLaunch:page().consume(), document:{getElementById:() => ({})},
+      started:false, GameConfig:{pending:() => null}, gameLaunch:page().consume(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
       hasActiveProfile:async () => true, watchDisplayRate() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => calls.push([...args])},

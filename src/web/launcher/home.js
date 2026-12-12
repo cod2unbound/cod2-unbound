@@ -27,14 +27,65 @@
     preferences = GameLaunch.settings(JSON.parse(localStorage.getItem(configKey) || '{}'));
   } catch { put('notice', 'Saved settings are unavailable. Using your game profile.'); }
 
+  // An unchanged dialog must not queue the same import again if another
+  // tab has already applied it. Only a file selection or Clear changes it.
+  let draft, reading, edited;
+  const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
+  function showImport(config) {
+    draft = config;
+    byId('discard').hidden = !draft;
+    if (!draft) return put('review', '');
+    put('review', count(draft.settings, 'setting') + ' and ' + count(draft.bindings, 'binding') + '. ' +
+      count(draft.omitted, 'line') + ' left out.' + (draft.script.startsWith('unbindall') ?
+      ' This file replaces all current bindings.' : ' Other bindings stay in place.'));
+  }
+  byId('config').onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    reading = file;
+    byId('save').disabled = true;
+    put('problem','');
+    try {
+      if (file.size > 1024 * 1024) throw Error('Choose a config under 1 MB.');
+      const text = await file.text();
+      if (file === reading) {
+        showImport(GameConfig.parse(text));
+        edited = true;
+      }
+    } catch (error) {
+      if (file === reading) {
+        event.target.value = '';
+        put('problem',error.message);
+      }
+    } finally {
+      if (file === reading) {
+        reading = null;
+        byId('save').disabled = false;
+      }
+    }
+  };
+  byId('discard').onclick = () => {
+    reading = null;
+    byId('save').disabled = false;
+    byId('config').value = '';
+    edited = true;
+    put('problem','');
+    showImport(null);
+  };
+  byId('settings').onclose = () => {
+    reading = draft = null;
+    byId('config').value = '';
+  };
   function chips() {
+    try { put('configChip', GameConfig.pending(GameLaunch.scope) ? 'Config ready' : 'Load Config'); }
+    catch { put('configChip', 'Review Config'); }
     byId('version').value = folder(preferences.preferExtended);
     put('player', preferences.name || 'Game profile');
     put('display', {window:'This tab', fullscreen:'Full screen'}[preferences.display] || 'Game display');
   }
-  function saveSettings(options) {
+  function saveSettings(options, config = GameConfig.pending(GameLaunch.scope)) {
     const next = GameLaunch.settings(options);
-    localStorage.setItem(configKey, JSON.stringify(next));
+    localStorage.setItem(configKey, JSON.stringify({...next, pending:config?.script}));
     preferences = next;
     chips();
   }
@@ -55,6 +106,12 @@
       byId('graphics').value = preferences.renderer;
       byId('preferred').value = folder(preferences.preferExtended);
       put('problem', '');
+      reading = null;
+      byId('save').disabled = false;
+      byId('config').value = '';
+      edited = false;
+      try { showImport(GameConfig.pending(GameLaunch.scope)); }
+      catch { edited = true; showImport(null); put('problem', 'Choose the config again.'); }
       byId('settings').showModal();
     };
   });
@@ -63,9 +120,10 @@
   });
   byId('options').onsubmit = event => {
     event.preventDefault();
+    if (reading) return;
     try {
       saveSettings({name:byId('name').value.trim(), display:byId('screen').value,
-        renderer:byId('graphics').value, preferExtended:byId('preferred').value === 'cod2x'});
+        renderer:byId('graphics').value, preferExtended:byId('preferred').value === 'cod2x'}, edited ? draft : undefined);
       byId('settings').close();
     } catch (error) { put('problem', error.message); }
   };

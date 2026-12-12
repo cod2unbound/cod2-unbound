@@ -64,7 +64,7 @@ const GameLaunch = (() => {
     if (display) args.push('+set', 'r_fullscreen', display === 'fullscreen' ? '1' : '0');
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
     if (data.address) args.push('+connect', data.address);
-    return {args, home:home.href};
+    return {args, home:home.href, scope:recentScope};
   }
 
   function readList(key, prefix = scope) {

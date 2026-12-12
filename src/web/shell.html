@@ -63,6 +63,7 @@
   <script src="hosted_assets.js"></script>
   <script src="player_key.js"></script>
   <script src="game_launch.js"></script>
+  <script src="game_config.js"></script>
   <script src="game_transport.js"></script>
   <script src="voice_input.js"></script>
   <script src="cod2_fs.js"></script>
@@ -176,6 +177,12 @@
       return writingHome;
     }
 
+    function finishConfigImport() {
+      if (!Module.importedConfig?.saved) return;
+      Module.importedConfig.applied();
+      Module.importedConfig = null;
+    }
+
     async function returnHome() {
       try {
         if (!isWasmfsBuild()) {
@@ -188,6 +195,7 @@
               FS.syncfs(false, error => error ? reject(error) : resolve()));
           }
         }
+        finishConfigImport();
         location.replace(gameLaunch.home);
       } catch {
         setMsg('Could not save your profile. Keep this tab open and try again.', true);
@@ -568,9 +576,17 @@
         document.getElementById('gpuPrograms').hidden = false;
         setMsg('Starting renderer and loading shaders…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (gameLaunch) {
+          try { Module.importedConfig = GameConfig.pending(gameLaunch.scope); }
+          catch { setMsg('Could not read the pending config. Using the game profile.', true); }
+        }
         if (!await hasActiveProfile()) {
-          GAME_ARGS.unshift('+set', 'r_fullscreen', '0', '+set', 'r_mode', 'Native', '+set', 'r_picmip_manual', '1',
-                            '+set', 'r_picmip', '0', '+set', 'r_picmip_bump', '0', '+set', 'r_picmip_spec', '0');
+          const defaults = {r_fullscreen:'0', r_mode:'Native', r_picmip_manual:'1',
+                            r_picmip:'0', r_picmip_bump:'0', r_picmip_spec:'0'};
+          for (const [name,value] of Object.entries(defaults)) {
+            if (!Module.importedConfig?.script.includes('seta ' + name + ' '))
+              GAME_ARGS.push('+set', name, value);
+          }
         }
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
         if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
@@ -1013,6 +1029,15 @@
       gpuProgramResult,
       startupError,
       loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
+      configSaved() {
+        if (!Module.importedConfig?.read) return;
+        Module.importedConfig.saved = true;
+        // The memory-backed variants still need their final asynchronous sync.
+        if (isWasmfsBuild()) {
+          try { finishConfigImport(); }
+          catch { setMsg('Could not clear the pending config import.', true); }
+        }
+      },
       clientState: function (state, address) {
         connectionState = state;
         if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address);
