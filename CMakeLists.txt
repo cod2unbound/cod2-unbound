@@ -169,7 +169,8 @@ if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
 endif()
 # export-end
 add_executable(cod2 ${WEB_C} ${WEB_GEN_C})
-target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H)
+# Keep the native network reader bounds in both wasm32 editions.
+target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H COD2_FEATURE_NET_HARDENING=1)
 # src/web/seams: the browser's blocks of shared files, which include them at
 # their COD2_HOSTED seams (tools/web/move_host_blocks.py).
 target_include_directories(cod2 PRIVATE

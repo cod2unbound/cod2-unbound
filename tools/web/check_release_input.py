@@ -1,4 +1,4 @@
-"""Check the menu, chat and rendering paths selected by the browser compiler."""
+"""Check the network, menu, chat and rendering paths selected by the browser compiler."""
 import argparse
 import ast
 import json
@@ -169,6 +169,9 @@ def check(build, edition):
     keys = preprocess(database, "src/PC/client_mp/cl_keys_mp.c")
     if not re.search(r"^#define __EMSCRIPTEN__ 1$", keys, re.MULTILINE):
         raise ValueError(f"{edition}: expected an Emscripten compile command")
+    for source in ("src/PC/qcommon/msg_mp.c", "src/PC/qcommon/huffman.c", "src/PC/universal/q_shared.c"):
+        if not re.search(r"^#define COD2_NET_BOUNDS 1$", preprocess(database, source), re.MULTILINE):
+            raise ValueError(f"{edition}: network bounds disabled in {source}")
     check_key_labels(keys, edition)
     handlers = re.findall(r"\buiWantsKey\s*=\s*([^;]+);", keys)
     expected = "bypassMouseInput?UI_checkKeyExec(key):1"
@@ -190,7 +193,7 @@ def check(build, edition):
                          f"{len(protected)}/{len(stock)}")
     check_shadow_commands(preprocess(database, "src/PC/gfx_d3d/r_rendercmds.c"),
                           preprocess(database, "src/PC/gfx_d3d/rb_backend.c"), edition)
-    print(f"{edition}: retail menu drawing, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
+    print(f"{edition}: network bounds, retail menu drawing, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
 
 
 if __name__ == "__main__":
