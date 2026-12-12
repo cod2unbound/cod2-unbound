@@ -7,7 +7,7 @@ option(COD2_WIN32_D3D9 "Client: render through the system d3d9.dll instead of Op
 if(COD2_WIN32_D3D9 AND NOT COD2_WIN32_CLIENT)
   message(FATAL_ERROR "COD2_WIN32_D3D9 needs COD2_WIN32_CLIENT")
 endif()
-enable_language(CXX)
+enable_language(CXX RC)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # -Wreturn-mismatch is GCC 14; older MinGW compilers reject the -Wno-error form.
@@ -28,6 +28,7 @@ list(FILTER WIN_C EXCLUDE REGEX "/Mac/Tools/(MacThreads|CCircularBuffer)\\.c$")
 list(FILTER WIN_C EXCLUDE REGEX "/stubs/(agl_stubs|cpp_compat|cpp_trampoline|fx_override|zlib_alloc)\\.c$")
 list(FILTER WIN_C EXCLUDE REGEX "/stubs/(iokit_stubs|corefoundation_stubs)\\.c$")
 list(APPEND WIN_C src/unix/sysdiff_statehash.c src/win32/win_system.c
+  src/win32/win_paths.c src/win32/win_files.c src/win32/win_key.c
   src/platform/macos_threads.c src/platform/macos_ring.c src/platform/macos_cpp_abi.cpp)
 
 include(${CMAKE_SOURCE_DIR}/cmake/datagen.cmake)
@@ -36,18 +37,24 @@ cod2_generate_typed_blobs(WIN_GEN_C)
 if(COD2_WIN32_CLIENT)
   set(WIN_TARGET cod2_win32)
   set(WIN_TARGET_C ${WIN_C} ${WIN_GEN_C} src/unix/linux_input.c src/win32/gl_loader.c
-    src/win32/win_jpeg.c src/platform/macos_display.c)
+    src/win32/win_jpeg.c src/win32/win_launcher_crash.c src/win32/win_launcher_join.c
+    src/platform/macos_display.c)
   # Sound is the macOS mixer over SDL, in place of the Mac Miles layer.
   list(FILTER WIN_TARGET_C EXCLUDE REGEX "/Mac/Tools/(MacDisplay|CAudioRecorder|MacMSS[^/]*)\\.c$")
   list(FILTER WIN_TARGET_C EXCLUDE REGEX "/stubs/audio_stubs\\.c$")
-  # Voice is the Windows 1.3 DirectSound layer, in place of the Mac one.
+  # The stock x64 client uses SDL capture and the shared voice playback mixer.
   list(FILTER WIN_TARGET_C EXCLUDE REGEX "/Mac/Main/(mac_play_dsound|mac_record_dsound)\\.c$")
-  # The DirectSound layer itself is not in this source tree. A checkout that has one
-  # lists its files in cmake/windows-voice.cmake as COD2_WIN_VOICE_C; without it the
-  # client is built with voice chat off.
   include(${CMAKE_SOURCE_DIR}/cmake/windows-voice.cmake OPTIONAL)
   if(NOT COD2_WIN_VOICE_C)
-    set(COD2_WIN_VOICE_C src/win32/win_voice_none.c)
+    # export-begin: codx
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
+    # export-else
+    #| if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    # export-end
+      set(COD2_WIN_VOICE_C src/platform/macos_voice.c src/platform/macos_record.c)
+    else()
+      set(COD2_WIN_VOICE_C src/win32/win_voice_none.c)
+    endif()
   endif()
   list(APPEND WIN_TARGET_C src/platform/macos_audio.c ${COD2_WIN_VOICE_C} src/win32/win_window.c)
   # export-begin: codx
@@ -65,7 +72,7 @@ if(COD2_WIN32_CLIENT)
   # The renderer drives the system Direct3D 9 device; the OpenGL device layer
   # stays linked for the helpers the renderer shares with it.
   if(COD2_WIN32_D3D9)
-    list(APPEND WIN_TARGET_C src/win32/win_d3d9.c)
+    list(APPEND WIN_TARGET_C src/win32/win_d3d9.c src/win32/win_frame_trace.c)
   endif()
 else()
   # The dedicated graph matches cod2_lnxded: no renderer, client, UI or sound.
@@ -112,11 +119,37 @@ foreach(source ${WIN_TARGET_GEN_C})
 endforeach()
 
 # -mno-ms-bitfields: the engine headers describe GCC struct layout.
-set(COD2_WIN_C_OPTIONS -w -msse -mno-ms-bitfields -fcommon -ffp-contract=off -fno-strict-aliasing -fwrapv
+set(COD2_WIN_C_OPTIONS -msse -mno-ms-bitfields -fcommon -ffp-contract=off -fno-strict-aliasing -fwrapv
   -fno-strict-overflow -fno-delete-null-pointer-checks -fno-aggressive-loop-optimizations
   -include ${COD2_SRC_DIR}/headers/win32_compat.h ${COD2_WNO})
 
-add_executable(${WIN_TARGET} ${WIN_TARGET_C})
+add_executable(${WIN_TARGET} ${WIN_TARGET_C} src/win32/unbound.rc)
+# export-begin: app
+set(COD2_PRODUCT_VERSION "" CACHE STRING "Product version from tools/build-version.py")
+file(STRINGS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" WIN_RELEASE_VERSION LIMIT_COUNT 1)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" "${CMAKE_SOURCE_DIR}/tools/build-version.py")
+if(NOT WIN_RELEASE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  message(FATAL_ERROR "RELEASE_VERSION must contain major.minor.patch")
+endif()
+if(NOT COD2_PRODUCT_VERSION)
+  execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/build-version.py"
+    OUTPUT_VARIABLE COD2_PRODUCT_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+endif()
+if(NOT COD2_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(\\+(unknown|[1-9][0-9]*\\.g[0-9a-f]+))?$")
+  message(FATAL_ERROR "Invalid COD2_PRODUCT_VERSION")
+endif()
+target_compile_definitions(${WIN_TARGET} PRIVATE COD2_PRODUCT_VERSION="${COD2_PRODUCT_VERSION}")
+if(DEFINED COD2_WINDOWS_COMPANY)
+  string(REPLACE "." "," WIN_RELEASE_VERSION_RC "${WIN_RELEASE_VERSION}")
+  configure_file("${CMAKE_SOURCE_DIR}/tools/windows/package/version.rc.in" unbound-version.rc @ONLY)
+  target_sources(${WIN_TARGET} PRIVATE "${CMAKE_BINARY_DIR}/unbound-version.rc")
+  target_link_options(${WIN_TARGET} PRIVATE -Wl,--no-insert-timestamp)
+endif()
+# export-end
+set_source_files_properties(src/win32/unbound.rc PROPERTIES
+  COMPILE_OPTIONS "-I${COD2_SRC_DIR}/win32"
+  OBJECT_DEPENDS "${COD2_SRC_DIR}/win32/unbound.manifest")
 target_include_directories(${WIN_TARGET} PRIVATE
   ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR} ${COD2_SRC_DIR}/headers ${COD2_SRC_DIR}/win32/shims
   ${COD2_SRC_DIR}/win32/sdl2/include ${CMAKE_SOURCE_DIR})
@@ -144,7 +177,7 @@ target_link_options(${WIN_TARGET} PRIVATE -static -static-libgcc -static-libstdc
   -Wl,--defsym,${WIN_SYM}sv_ptr=${WIN_SYM}sv
   -Wl,--defsym,${WIN_SYM}svs_ptr=${WIN_SYM}svs
   -Wl,--defsym,${WIN_SYM}r_limits_ptr=${WIN_SYM}vidConfig)
-target_link_libraries(${WIN_TARGET} PRIVATE z ws2_32 winmm winpthread dbghelp advapi32)
+target_link_libraries(${WIN_TARGET} PRIVATE z ws2_32 winmm winpthread dbghelp advapi32 shell32 ole32 uuid)
 set_target_properties(${WIN_TARGET} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR} SUFFIX ".exe")
 set_source_files_properties(src/platform/macos_cpp_abi.cpp PROPERTIES COMPILE_OPTIONS -fvisibility=hidden)
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
@@ -212,3 +245,8 @@ endif()
 include(${CMAKE_SOURCE_DIR}/cmake/cod2x-layer.cmake)
 cod2x_layer_order(${WIN_TARGET})
 # export-end
+
+# The adapters call the raw CRT only after validating and translating a path.
+# The parity recorder is an instrumented build tool and takes its own output path.
+set_source_files_properties(src/win32/win_paths.c src/win32/win_files.c
+  src/unix/sysdiff_statehash.c PROPERTIES COMPILE_DEFINITIONS COD2_WIN_RAW_FILE_IO=1)

@@ -12,6 +12,15 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+
+#if COD2_APPLE_SDK
+#if defined(__APPLE__)
+#define PB_UNAVAILABLE "PunkBuster is unavailable in the native Mac engine. Choose a server that does not require it."
+#else
+#define PB_UNAVAILABLE "PunkBuster is unavailable in this engine. Choose a server that does not require it."
+#endif
+#endif
+
 extern cg_t cgArray[1];
 /* see cg_local.h: `cg` is a const pointer to the real object, so `cg->field` folds
  * into a single absolute access. */
@@ -3811,7 +3820,12 @@ void UI_RunMenuScript(const char **args)
     }
 
     if (I_stricmp(name, "getCDKey") == 0) {
+#if COD2_WINDOWS_NATIVE
+        /* A saved Windows credential is never copied into the menu dvars. */
+        buff[0] = buff2[0] = '\0';
+#else
         CLUI_GetCDKey(buff, 0x11, buff2, 5);
+#endif
         Dvar_SetStringByName("cdkey1", "");
         Dvar_SetStringByName("cdkey2", "");
         Dvar_SetStringByName("cdkey3", "");
@@ -3857,6 +3871,13 @@ void UI_RunMenuScript(const char **args)
         if (CL_CDKeyValidate(buff, buff2)) {
             Dvar_SetStringByName("ui_cdkeyvalid", UI_SafeTranslateString("EXE_CDKEYVALID"));
             CLUI_SetCDKey(buff, buff2);
+#if COD2_WINDOWS_NATIVE
+            Dvar_SetStringByName("cdkey1", "");
+            Dvar_SetStringByName("cdkey2", "");
+            Dvar_SetStringByName("cdkey3", "");
+            Dvar_SetStringByName("cdkey4", "");
+            Dvar_SetStringByName("cdkey5", "");
+#endif
         } else {
             Dvar_SetStringByName("ui_cdkeyvalid", UI_SafeTranslateString("EXE_CDKEYINVALID"));
         }
@@ -4438,7 +4459,7 @@ void UI_RunMenuScript(const char **args)
                                        sharedUiInfo.serverStatus.displayServers[selectedServer]) == 1 &&
                 !Dvar_GetBool("cl_punkbuster")) {
 #if COD2_APPLE_SDK /* both game versions: there is no PunkBuster for this engine */
-                Dvar_SetStringByName("com_errorMessage", "PunkBuster is unavailable in the native Mac engine. Choose a server that does not require it.");
+                Dvar_SetStringByName("com_errorMessage", PB_UNAVAILABLE);
                 Menus_OpenByName(&uiInfo->uiDC, "error_popmenu");
 #else
                 Menus_OpenByName(&uiInfo->uiDC, "joinpb_popmenu");
@@ -4626,7 +4647,7 @@ void UI_RunMenuScript(const char **args)
 #if COD2_APPLE_SDK /* both game versions: there is no PunkBuster for this engine */
             Dvar_SetBoolByName("cl_punkbuster", 0);
             if (status) {
-                Dvar_SetStringByName("com_errorMessage", "PunkBuster is unavailable in the native Mac engine. Choose a server that does not require it.");
+                Dvar_SetStringByName("com_errorMessage", PB_UNAVAILABLE);
                 Menus_OpenByName(&uiInfo->uiDC, "error_popmenu");
             }
 #else

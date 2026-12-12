@@ -66,6 +66,9 @@ extern GfxDrawGroupGlueBehavior R_EndDrawGroupLoop(GfxDrawGroupType section, int
 extern Bool Sys_IsMainThread(void);
 extern void R_SyncRenderThread(void);
 extern void RB_SetGammaRamp(const GfxGammaRamp *gammaTable);
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+extern void Win_D3D9_RestoreGammaRamp(void *deviceObject);
+#endif
 extern double pow(double, double);
 extern float floorf(float);
 extern void R_EndDrawGroupSection(int section);
@@ -356,10 +359,15 @@ static HRESULT R_CreateDevice_impl(HWND hwnd, DWORD behavior, void *d3dpp)
             WinSleep(100);
         }
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        /* A different adapter also needs a new mode and window placement. */
+        return hr;
+#else
         if (dx.adapterIndex == 0)
             return hr;
 
         dx.adapterIndex = 0;
+#endif
     }
 }
 
@@ -688,6 +696,12 @@ static void R_Shutdown(qboolean destroyWindow)
     R_FlushStaticModelCache();
 
     if (destroyWindow) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9 && COD2_CODX
+        { extern void Win_D3D9_WindowGamma(int, float); Win_D3D9_WindowGamma(0, 1.0f); }
+#endif
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        Win_D3D9_RestoreGammaRamp(dx.device);
+#endif
         R_ReleaseForShutdownOrReset();
 
 #if defined(COD2_X64)
@@ -721,9 +735,20 @@ void R_SetColorMappings(void)
     float invGamma;
     int i;
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9 && COD2_CODX
+    /* Windowed CoD2x gamma is saved and restored per monitor on the main thread. */
+    if (!vidConfig.isFullscreen)
+        return;
+#endif
     if (!vidConfig.deviceSupportsGamma)
         return;
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    if ((*(const dvar_t **)imp_r_ignoreHwGamma)->current.enabled) {
+        Win_D3D9_RestoreGammaRamp(dx.device);
+        return;
+    }
+#endif
 #if defined(COD2_X64)
     invGamma = 1.0f / (*(const dvar_t **)imp_r_gamma)->current.value;
 #if defined(__APPLE__)
@@ -927,7 +952,14 @@ extern void RB_InitSceneViewport(void);
 #endif
 #if COD2_WIN32_D3D9
 extern void *Win_D3D9_Direct3DCreate9(void);
+#if COD2_WINDOWS_NATIVE
+extern int Dvar_GetInt(const char *name);
+extern unsigned Win_D3D9_SelectAdapter(void *d3d, int monitorNumber);
+extern const char *Win_D3D9_AdapterName(void *d3d, unsigned adapter);
+extern void *Win_D3D9_PrepareWindow(void *d3d, unsigned adapter, int width, int height, int fullscreen, int refresh, int borderless);
+#else
 extern void *Win_D3D9_PrepareWindow(int width, int height, int fullscreen, int refresh);
+#endif
 extern void Win_D3D9_PresentParameters(const int *words, void *window, void *out);
 #endif
 #if defined(COD2_X64) && COD2_APPLE_SDK
@@ -949,7 +981,7 @@ static void R_InitNativeDeviceCaps(void)
      * provider here, before material/system initialization consumes its caps. */
     for (attempt = 0; attempt < 20; ++attempt) {
         hr = ((HRESULT(D3DVTCC *)(void *, UINT, int, void *))methods[14])(
-            d3d, 0, 1, &caps);
+            d3d, dx.adapterIndex, 1, &caps);
         if (hr >= 0)
             break;
         WinSleep(100);
@@ -1000,7 +1032,7 @@ static void R_InitNativeDeviceCaps(void)
     dx.hasSeparateAlphaBlend = (caps.PrimitiveMiscCaps >> 17) & 1;
     dx.hasTransparencyMsaa = r_aaSamples->current.integer != 1 &&
         ((HRESULT(D3DVTCC *)(void *, UINT, int, int, DWORD, int, int))methods[10])(
-            d3d, 0, 1, 0x15, 0, 1, 0x41415353) == 0;
+            d3d, dx.adapterIndex, 1, 0x15, 0, 1, 0x41415353) == 0;
 }
 
 #if COD2_MAC_D3D9
@@ -1240,9 +1272,22 @@ static Bool R_InitNativeHardware(void)
             return 0;
         }
     }
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    dx.adapterIndex = Win_D3D9_SelectAdapter(dx.d3d9, Dvar_GetInt("r_monitor"));
+#else
     dx.adapterIndex = 0;
-    if (!R_InitNativeDisplayModes())
+#endif
+    if (!R_InitNativeDisplayModes()) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        if (!dx.adapterIndex)
+            return 0;
+        dx.adapterIndex = 0;
+        if (!R_InitNativeDisplayModes())
+            return 0;
+#else
         return 0;
+#endif
+    }
     d3d = dx.d3d9;
     methods = *(void ***)d3d;
     for (;;) {
@@ -1250,6 +1295,10 @@ static Bool R_InitNativeHardware(void)
         int height = 480;
         int refresh = 60;
         int fullscreen = r_fullscreen->current.enabled;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        int borderless = fullscreen && ri.Dvar_GetBool("r_borderless");
+        fullscreen = fullscreen && !borderless;
+#endif
         int samples;
         int parameters[14] = {0};
         HRESULT hr;
@@ -1264,9 +1313,12 @@ static Bool R_InitNativeHardware(void)
             DWORD qualityLevels;
             dx.multiSampleType = (D3DMULTISAMPLE_TYPE)samples;
             hr = ((HRESULT(D3DVTCC *)(void *, UINT, int, int, int, int, DWORD *))methods[11])(
-                d3d, 0, 1, 0x15, !fullscreen, samples, &qualityLevels);
+                d3d, dx.adapterIndex, 1, 0x15, !fullscreen, samples, &qualityLevels);
             if (hr >= 0) {
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                 dx.multiSampleQuality = qualityLevels - 1;
+#endif
+                /* Windows 1.3 uses quality index zero for the selected sample count. */
                 break;
             }
         }
@@ -1289,8 +1341,11 @@ static Bool R_InitNativeHardware(void)
         parameters[11] = r_swapInterval->current.enabled ? 1 : (int)0x80000000u;
         parameters[12] = fullscreen ? refresh : 0;
 #if COD2_WIN32_D3D9
-        /* Windows 1.3 creates its window, then the device on it. */
+#if COD2_WINDOWS_NATIVE
+        HWND window = (HWND)Win_D3D9_PrepareWindow(d3d, dx.adapterIndex, width, height, fullscreen, refresh, borderless);
+#else
         HWND window = (HWND)Win_D3D9_PrepareWindow(width, height, fullscreen, refresh);
+#endif
         void *presentation[16]; /* D3DPRESENT_PARAMETERS, 64 bytes on x86_64 */
         Win_D3D9_PresentParameters(parameters, window, presentation);
         hr = window ? R_CreateDevice_impl(window, 0x40, presentation) : (HRESULT)0x8876086c;
@@ -1310,6 +1365,10 @@ static Bool R_InitNativeHardware(void)
             R_SetNativeAspectRatio();
             RB_InitSceneViewport();
             if (R_CreateForInitOrReset()) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+                ri.Printf(0, "Direct3D 9 adapter: %s (ordinal %u)\n",
+                    Win_D3D9_AdapterName(d3d, dx.adapterIndex), dx.adapterIndex);
+#endif
                 ri.Dvar_ClearModified(r_gamma);
                 R_InitSystems();
 #if COD2_WIN32_D3D9
@@ -1333,6 +1392,12 @@ static Bool R_InitNativeHardware(void)
             ri.Dvar_SetInt(r_displayRefresh, r_displayRefresh->current.integer - 1);
         } else if (r_mode->current.integer > 0 && (vidConfig.width > 640 || vidConfig.height > 480)) {
             ri.Dvar_SetInt(r_mode, r_mode->current.integer - 1);
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        } else if (dx.adapterIndex) {
+            dx.adapterIndex = 0;
+            if (!R_InitNativeDisplayModes())
+                return 0;
+#endif
         } else {
             R_FatalInitError("Couldn't initialize renderer");
             return 0;
@@ -1451,12 +1516,6 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
             d3dpp[2] = 0x15;
             d3dpp[3] = 1;
             d3dpp[6] = 1;
-#if defined(COD2_X64) && COD2_APPLE_SDK
-            {
-                extern const dvar_t *r_fullscreen;
-                d3dpp[7] = !(r_fullscreen && r_fullscreen->current.enabled);
-            }
-#endif
             d3dpp[8] = 0x4b;
             d3dpp[11] = 1;
 
@@ -1490,11 +1549,6 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
 
 #if defined(COD2_X64)
     if (createResources) {
-#if COD2_APPLE_SDK
-        extern void *MacDisplay_GetMainWindow(void);
-        R_InitNativeDeviceCaps();
-        dx.windows[0].hwnd = (HWND)MacDisplay_GetMainWindow();
-#endif
         dx.windows[0].width = vidConfig.width;
         dx.windows[0].height = vidConfig.height;
         dx.windowCount = 1;
@@ -1510,7 +1564,9 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
     }
 #endif
 #endif
-#if defined(__EMSCRIPTEN__) || (defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE))
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    R_SetColorMappings();
+#elif defined(__EMSCRIPTEN__) || (defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE))
     /* Gamma belongs to presentation, including windowed native rendering. */
     vidConfig.deviceSupportsGamma = 1;
     R_SetColorMappings();
@@ -1639,9 +1695,17 @@ Bool R_RecoverLostDevice(void)
         int testSamples = aaSamples;
         while (testSamples > 1) {
             dx.multiSampleType = (D3DMULTISAMPLE_TYPE)(testSamples);
-            hr = ((CheckMultiSample_fn)d3dVtable[11])(d3d, 0, 1, 0x15, !isFullscreen, testSamples, &qualityLevels);
+            hr = ((CheckMultiSample_fn)d3dVtable[11])(d3d,
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+                dx.adapterIndex,
+#else
+                0,
+#endif
+                1, 0x15, !isFullscreen, testSamples, &qualityLevels);
             if (hr >= 0) {
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                 dx.multiSampleQuality = qualityLevels - 1;
+#endif
                 goto aa_done;
             }
             testSamples--;
@@ -1720,6 +1784,9 @@ aa_done:;
 #endif
     }
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    R_SetColorMappings();
+#endif
     if (rgp.world)
         R_ReloadWorld();
 
@@ -1728,6 +1795,9 @@ aa_done:;
     R_OptimizeAllModels();
     dx.sunSpriteSamples = RB_CalcSunSpriteSamples();
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    R_SetColorMappings();
+#endif
 #if defined(COD2_X64)
     Printf(0, "Finished recovering lost device.\n");
 #else

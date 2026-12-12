@@ -586,25 +586,34 @@ void PM_UpdateLean(playerState_t *ps, float msec, usercmd_t *cmd, void (*capsule
     if (ps->eFlags & 0x300)
         leaning = 0;
     float limit = PM_GetEffectiveStance(ps) == 1 ? 0.25f : 0.5f;
+#if COD2_WINDOWS_NATIVE
+    /* Retail PM_UpdateLean multiplies by binary32 reciprocals at 0x519068
+       and 0x5190d8 before applying the stance limit. */
+    float release_step = msec * (1.0f / 280.0f) * limit;
+    float press_step = msec * (1.0f / 350.0f) * limit;
+#else
+    float release_step = msec / 280.0f * limit;
+    float press_step = msec / 350.0f * limit;
+#endif
     float lean = ps->leanf;
     if (!leaning) {
         if (lean > 0.0f) {
-            lean += msec / -280.0f * limit;
+            lean -= release_step;
             if (lean < 0.0f)
                 lean = 0.0f;
         } else if (lean < 0.0f) {
-            lean += msec / 280.0f * limit;
+            lean += release_step;
             if (lean > 0.0f)
                 lean = 0.0f;
         }
     } else if (leaning > 0) {
         if (lean < limit)
-            lean += msec / 350.0f * limit;
+            lean += press_step;
         if (lean > limit)
             lean = limit;
     } else {
         if (lean > -limit)
-            lean += msec / -350.0f * limit;
+            lean -= press_step;
         if (lean < -limit)
             lean = -limit;
     }
@@ -983,8 +992,14 @@ static void PM_ACCELERATE_ABI PM_Accelerate(playerState_t *ps, pml_t *pml, const
         return;
     }
 
+#if COD2_WINDOWS_NATIVE
+    /* Windows 1.3 adds the vertical and lateral products before X at 0x5156fc. */
+    addspeed = wishspeed - ((ps->velocity[2] * wishdir[2] + ps->velocity[1] * wishdir[1])
+                            + ps->velocity[0] * wishdir[0]);
+#else
     addspeed = wishspeed - (ps->velocity[0] * wishdir[0] + ps->velocity[1] * wishdir[1]
                             + ps->velocity[2] * wishdir[2]);
+#endif
     if (addspeed <= 0.0f)
         return;
 
@@ -1086,11 +1101,22 @@ static void PM_REGPARM2_ABI PM_Friction(playerState_t *ps, pml_t *pml)
             control *= 0.3f;
 #endif
 
+#if COD2_WINDOWS_NATIVE
+        /* Retail multiplies friction by frame time at 0x515545, then by control. */
+        drop += control * (PM_DvarFloat(friction, 5.5f) * pml->frametime);
+#else
         drop += control * PM_DvarFloat(friction, 5.5f) * pml->frametime;
+#endif
     }
 
+#if COD2_WINDOWS_NATIVE
+    /* Retail Windows applies frame time before spectator drag. */
+    if (ps->pm_type == 4)
+        drop += (speed * pml->frametime) * 5.0f;
+#else
     if (ps->pm_type == 4)
         drop += speed * 5.0f * pml->frametime;
+#endif
 
     newspeed = speed - drop;
     if (newspeed < 0.0f)
@@ -2753,8 +2779,15 @@ static void PM_FlyMove(pmove_t *pm, pml_t *pml)
     PM_Friction(ps, pml);
     float scale = PM_CmdScale(ps, &pm->cmd);
     vec3_t wishdir;
+#if COD2_WINDOWS_NATIVE
+    /* Retail Windows scales the sum of the two movement contributions. */
+    for (int i = 0; i < 3; ++i)
+        wishdir[i] = scale ? (pml->forward[i] * (float)pm->cmd.forwardmove
+                            + pml->right[i] * (float)pm->cmd.rightmove) * scale : 0.0f;
+#else
     for (int i = 0; i < 3; ++i)
         wishdir[i] = scale ? scale * pml->forward[i] * (float)pm->cmd.forwardmove + scale * pml->right[i] * (float)pm->cmd.rightmove : 0.0f;
+#endif
     if (ps->speed) {
         /* Preserve the original scalar rounding in PM_MoveScale(0, 0, 127). */
         float vertical = (float)ps->speed * 127.0f / 16129.0f;

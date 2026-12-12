@@ -44,11 +44,18 @@ tools/wine/
 tools/cod2x/icon-source/
 tools/cod2x/app_icon.swift
 tools/cod2x/make_macos_app.py
+tools/windows/laptop-kit/
+tools/windows/package/
+tools/windows/check-package.sh
+tools/windows/generate-launcher-theme.py
+tools/build-version.py
 tools/release-content.py
 tools/release-content-rules.json
 tools/release_components.py
 tools/build-version.py
 tools/tests/test_release_content.py
+tools/windows/release.sh
+tools/windows/vm-build.sh
 tools/tests/test_server_service.py
 # Written for the other copy and kept there
 tools/windows/README.md

@@ -950,7 +950,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
             if (tok[0] == '}')
                 break;
 
-#if COD2_SYSTEM_SDK
+#if (defined(__APPLE__) && COD2_APPLE_SDK) || COD2_HOSTED
             /* Read the name before the next Com_Parse reuses the token buffer. */
             int isMaterialColor = strcmp(tok, "materialColor") == 0;
 #endif
@@ -969,7 +969,11 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
                                                               s_codeConsts, (byte *)&arg))
                     goto fail;
                 /* The native channel mixer reads its RGBA weights from env[0]. */
+#if defined(__APPLE__) || COD2_HOSTED
                 dest = isMaterialColor ? 0 : -1;
+#else
+                dest = strcmp(tok, "materialColor") == 0 ? 0 : -1;
+#endif
             } else {
                 Com_UngetToken();
                 if (!Material_ParseSamplerSource_impl(text, &arg))
@@ -1953,7 +1957,15 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
             typedef const char *(D3DVTCC * GetBufPtrFn)(void *);
             typedef ULONG(D3DVTCC * ReleaseFn)(void *);
             const char *msgText = ((GetBufPtrFn)msgVtable[3])(messages);
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+            extern void Com_DPrintf(const char *fmt, ...);
+            if (hr >= 0 && shaderBlob)
+                Com_DPrintf("compiler message(s) for %s:\n%s\n", path, msgText);
+            else
+                Com_Printf("compiler message(s) for %s:\n%s\n", path, msgText);
+#else
             Com_Printf("compiler message(s) for %s:\n%s\n", path, msgText);
+#endif
             ((ReleaseFn)msgVtable[2])(messages);
         }
 

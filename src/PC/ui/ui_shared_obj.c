@@ -698,9 +698,9 @@ qboolean ItemParse_dvarStrList(const char (*item)[4], int handle)
             }
 
             multiPtr->dvarStr[multiPtr->count] = String_Alloc(token.string);
-#if COD2_RECONCILED_UI
-            /* The software mixer exposes one provider. Discard the EAX
-               choices that would revert to Miles when applying settings. */
+#if (COD2_APPLE_SDK && defined(__APPLE__)) || COD2_WINDOWS_NATIVE || COD2_HOSTED
+            /* The SDL mixer in these clients offers one sound provider. The
+               stock menu also lists three unsupported Creative Labs EAX providers. */
             if (itemDef->dvar && !I_stricmp(itemDef->dvar, "ui_mss_3d_provider") &&
                 !strncmp(token.string, "Creative Labs EAX", 17))
                 break;

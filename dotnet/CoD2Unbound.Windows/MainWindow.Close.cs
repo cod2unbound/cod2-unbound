@@ -1,0 +1,198 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
+using CoD2Unbound.Core;
+using CoD2Unbound.Windows.Platform;
+using CoD2Unbound.Windows.Views;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using static CoD2Unbound.Windows.Views.PagePresentation;
+
+namespace CoD2Unbound.Windows;
+
+public sealed partial class MainWindow
+{
+    private WindowsSessionEnd? sessionEnd;
+    private bool windowsSessionEnding;
+
+    private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (flushedForClose || windowsSessionEnding || !loaded)
+            return;
+        args.Cancel = true;
+        if (closing || closeRequested)
+            return;
+
+        var settings = settingsWindow;
+        var mainRoot = Root.XamlRoot;
+        var mainSheet = SheetPresentation.ActiveSheet(mainRoot);
+        var settingsSheet = SheetPresentation.ActiveSheet(settings?.DialogRoot);
+        StartupTrace.Mark($"launcher close requested busy={busy} settings={settings is not null}");
+        if ((mainSheet is not ProblemReportDialog && KeepCloseModalOpen(this, mainRoot)) ||
+            (settings is not null && settingsSheet is not ProblemReportDialog && KeepCloseModalOpen(settings, settings.DialogRoot)))
+            return;
+        if (updateRequest is not null && session.Updates.State.Phase == UpdatePhase.Installing)
+        {
+            OpenSettingsWindow(SettingsPage.UpdatesPane);
+            ExplainCloseRefusal("The update is being installed. The launcher will close when Setup is ready.");
+            return;
+        }
+
+        bool queued = busy;
+        closeRequested = queued;
+        if ((settingsSheet ?? mainSheet) is ProblemReportDialog report)
+        {
+            // The report has no unsaved work. Hide resolves it as Cancel so its
+            // owning command can unwind before the windows are torn down.
+            StartupTrace.Mark($"launcher close dismissing problem report owner={(settingsSheet is null ? "main" : "settings")}");
+            report.Hide();
+        }
+        serversPage?.StopRefresh();
+        if (updateRequest is { IsCancellationRequested: false } request)
+        {
+            StartupTrace.Mark($"launcher close cancelling update phase={session.Updates.State.Phase}");
+            request.Cancel();
+        }
+        if (queued)
+        {
+            StartupTrace.Mark("launcher close queued behind command");
+            return;
+        }
+        await CompleteCloseAsync();
+    }
+
+    private void ExplainCloseRefusal(string message)
+    {
+        StartupTrace.Mark("launcher close refused during installer handoff");
+        if (settingsWindow is { IsInFront: true } settings)
+            settings.Page.ShowCloseNotice(message);
+        else
+            ShowShellNotice(message, InfoBarSeverity.Informational);
+    }
+
+    internal static bool KeepCloseModalOpen(Window owner, XamlRoot? root)
+    {
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(owner);
+        if (!IsWindowEnabled(hwnd))
+        {
+            const uint enabledPopup = 6;
+            _ = SetForegroundWindow(GetWindow(hwnd, enabledPopup));
+            StartupTrace.Mark($"close refused for native modal owner={owner.GetType().Name}");
+            return true;
+        }
+        if (SheetPresentation.ActiveSheet(root) is null)
+            return false;
+        if (owner.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+            presenter.Restore();
+        owner.Activate();
+        _ = SetForegroundWindow(hwnd);
+        StartupTrace.Mark($"close refused for sheet owner={owner.GetType().Name}");
+        return true;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowEnabled(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetWindow(nint hwnd, uint command);
+
+    private async Task CompleteCloseAsync()
+    {
+        closing = true;
+        try
+        {
+            // Let the canceled app-window close finish before a clean close re-enters it.
+            await Task.Yield();
+            if (updateFinished is { } update)
+                await update.Task;
+            if (serversPage is { } servers)
+                await servers.RefreshSettledAsync();
+            if (!flushedForClose && !windowsSessionEnding)
+                await ShowProblemAsync(ConfirmCloseAsync);
+        }
+        finally { closing = false; }
+    }
+
+    private async Task ConfirmCloseAsync()
+    {
+        var plan = new LauncherQuit();
+        ImmutableArray<GameProcessIdentity> confirmedGames = [];
+        if (session.Settings is not null)
+            await session.Game.ReconcileAsync();
+        while (!windowsSessionEnding)
+        {
+            var games = session.Game.State.Games;
+            var servers = session.Hosting.ActiveNames;
+            switch (plan.Next(!games.IsEmpty, !servers.IsEmpty))
+            {
+                case QuitPrompt.Game:
+                    var answer = await AskCloseAsync("Call of Duty 2 is still running",
+                        "Closing CoD2 Unbound leaves the game open.", "Close Launcher Only", "Close Both");
+                    if (answer == ContentDialogResult.None)
+                        return;
+                    confirmedGames = games;
+                    plan.AnswerGame(answer == ContentDialogResult.Primary ? GameQuitAnswer.LauncherOnly : GameQuitAnswer.Both);
+                    break;
+                case QuitPrompt.Servers:
+                    var prompt = HostedClosePrompt.For(servers);
+                    if (await AskCloseAsync(prompt.Title, prompt.Message, prompt.Action) != ContentDialogResult.Primary)
+                        return;
+                    plan.AnswerServers();
+                    break;
+                case QuitPrompt.StopGame:
+                    if (games.Any(game => !confirmedGames.Contains(game)))
+                    {
+                        plan.Cancel();
+                        break;
+                    }
+                    foreach (var game in games)
+                        if (!await CloseGameAsync(game))
+                            return;
+                    break;
+                case QuitPrompt.StopServers:
+                case QuitPrompt.Exit:
+                    if (!await CloseSettingsWindowAsync())
+                        return;
+                    if (session.Settings is { } settings)
+                        await settings.FlushAsync();
+                    await session.Hosting.ShutdownAsync();
+                    flushedForClose = true;
+                    StartupTrace.Mark("launcher close committed");
+                    Close();
+                    return;
+            }
+        }
+    }
+
+    private async Task<ContentDialogResult> AskCloseAsync(string title, string message, string primary, string secondary = "")
+    {
+        WindowsRunningGameJoin.RestoreLauncher(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        Activate();
+        var dialog = new ContentDialog
+        {
+            XamlRoot = DialogRoot, RequestedTheme = DialogTheme, Title = title, Content = Body(message),
+            PrimaryButtonText = primary, SecondaryButtonText = secondary, CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary
+        }.AsAlert();
+        return await ShowShellSheetAsync(dialog);
+    }
+
+    private void EndWindowsSession()
+    {
+        windowsSessionEnding = true;
+        closeRequested = false;
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        // Windows can end the session as soon as this callback returns. Give owned servers
+        // and local settings a bounded opportunity to finish without opening any dialog.
+        var token = deadline.Token;
+        var settings = session.Settings;
+        try
+        {
+            Task.Run(() => Task.WhenAll(session.Hosting.ShutdownForSessionEndAsync(token),
+                settings?.FlushAsync(token) ?? Task.CompletedTask), token).WaitAsync(token).GetAwaiter().GetResult();
+        }
+        catch (Exception error) when (error is OperationCanceledException or IOException or UnauthorizedAccessException
+            or System.Runtime.InteropServices.COMException or System.ComponentModel.Win32Exception) { }
+    }
+}

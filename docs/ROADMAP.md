@@ -2,8 +2,20 @@
 
 CoD2 Unbound is **Mac-first**. The goal is the best way to play Call of Duty 2
 multiplayer anywhere, built natively for Apple silicon and current macOS
-standards first, and for Windows and Linux after. These are planned directions, not release promises. The current
+standards first, then for Windows (released in 0.5), and for Linux after. These are planned directions, not release promises. The current
 evidence is in the [port reports](macos-port/README.md).
+
+## 0.5 — Windows (released 0.5.0)
+
+- **CoD2 Unbound runs on Windows 10 (22H2) and Windows 11, on x64 PCs**: one
+  signed installer, the same launcher, and both editions, Original 1.3 and
+  CoD2x 1.4.6.8.
+- **The game draws with Direct3D 9**; DirectX 7 stays as a choice in
+  Settings › Display.
+- **Hosting from the launcher**, and the dedicated server as its own download.
+- Updates from inside the Windows launcher start with the release after 0.5.0.
+
+See the [0.5.0 release notes](../CHANGELOG.md#050---2026-12-12).
 
 ## 0.2 — Launcher and servers (released 0.2.0)
 
@@ -174,9 +186,6 @@ was tested and what was not.
 One platform at a time, each brought to a complete state before the next
 starts:
 
-- **0.5: Windows.** The reconstructed engine has been built and run for
-  Windows and Linux in separate work that is not in this repository yet. The
-  app, its launcher and its packaging are Mac-only today.
 - **0.6: Linux.**
 - **0.7: the browser**, through WebAssembly. The upstream browser build is not
   maintained here yet.

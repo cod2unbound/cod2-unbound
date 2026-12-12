@@ -1,0 +1,106 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace CoD2Unbound.Core.Tests;
+
+internal static partial class Program
+{
+    private static int passed;
+    private static int failed;
+
+    private static int Main()
+    {
+        Check("Swift reference files match the generated revision and digests", SwiftReferenceFiles);
+        if (failed != 0)
+            return 1;
+
+        ConfigCases();
+        WireCases();
+        ActivationCases();
+        LaunchCases();
+        SettingsCases();
+        WindowsSettingsCases();
+        DirectoryCases();
+        ImportCases();
+        ImportSessionCases();
+        WindowsImportIconCases();
+        ProfileCases();
+        ProfileLifecycleCases();
+        ShareCases();
+        HostingCases();
+        HostingPackageCases();
+        SetupCases();
+        SetupWorkflowCases();
+        WindowsConfigCases();
+        SteamCases();
+        LifecycleCases();
+        LifecycleFlowCases();
+        StudioCases();
+        CheckerCases();
+        ReadyCases();
+        LibraryCases();
+        ChainCases();
+        WindowsBindsCases();
+        CheckupCases();
+        ConfigChecksCases();
+        ExtraCases();
+        WorkflowCases();
+        WindowsUpdateCases();
+        UsageCases();
+        ShellCases();
+        NewsCases();
+        Console.WriteLine($"{passed} passed, {failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static JsonDocument Fixtures(string file)
+        => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", file + ".json")));
+
+    private static void SwiftReferenceFiles()
+    {
+        string folder = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        string[] manifest = File.ReadAllLines(Path.Combine(folder, "swift-reference.sha256"));
+        string revision = manifest[0];
+        if (revision.Length != 40 || !revision.All(Uri.IsHexDigit))
+            throw new InvalidDataException("Missing Swift source revision in the digest list.");
+
+        var actual = new List<string>();
+        foreach (string path in Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal))
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            using var fixture = JsonDocument.Parse(bytes);
+            string file = Path.GetFileName(path);
+            if (fixture.RootElement.GetProperty("swiftRevision").GetString() != revision)
+                throw new InvalidDataException($"Swift reference {file} records a different source revision.");
+            actual.Add($"{Convert.ToHexStringLower(SHA256.HashData(bytes))}  {file}");
+        }
+        if (!actual.SequenceEqual(manifest.Skip(1)))
+            throw new InvalidDataException("Swift reference files differ from the generated digest list. Run tests/launcher/core_parity.sh on macOS.");
+    }
+
+    private static void Check(string name, Action test)
+    {
+        try
+        {
+            test();
+            passed++;
+        }
+        catch (Exception error)
+        {
+            failed++;
+            Console.Error.WriteLine($"FAIL {name}: {error}");
+        }
+    }
+
+    private static void Equal<T>(T expected, T actual)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+            throw new InvalidDataException($"Expected {expected}, got {actual}");
+    }
+
+    private static void Sequence<T>(IEnumerable<T> expected, IEnumerable<T> actual)
+    {
+        if (!expected.SequenceEqual(actual))
+            throw new InvalidDataException("Sequence differs from the Swift expectation.");
+    }
+}

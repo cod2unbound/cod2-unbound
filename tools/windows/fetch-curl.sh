@@ -25,7 +25,8 @@ dest="$cache/curl-$VERSION-$target"
 stamp=".complete-$VERSION"
 complete() {
     [ ! -L "$1" ] && [ -f "$1/$stamp" ] &&
-        [ -f "$1/install/lib/libcurl.a" ] && [ -f "$1/install/include/curl/curl.h" ]
+        [ -f "$1/install/lib/libcurl.a" ] && [ -f "$1/install/include/curl/curl.h" ] &&
+        [ -f "$1/COPYING" ]
 }
 if complete "$dest"; then
     printf '%s\n' "$dest"
@@ -53,6 +54,7 @@ mkdir "$stage"
 curl -fsSL -o "$scratch/$ARCHIVE" "$URL"
 (cd "$scratch" && printf '%s  %s\n' "$SHA256" "$ARCHIVE" | sha256sum -c - >/dev/null)
 tar -xzf "$scratch/$ARCHIVE" -C "$scratch"
+cp "$scratch/curl-$VERSION/COPYING" "$stage/COPYING"
 if ! cmake -S "$scratch/curl-$VERSION" -B "$scratch/build" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$stage/install" -DCMAKE_INSTALL_LIBDIR=lib \
@@ -64,7 +66,7 @@ if ! cmake -S "$scratch/curl-$VERSION" -B "$scratch/build" -G Ninja \
     cat "$stage/configure.log" >&2
     exit 1
 fi
-if ! cmake --build "$scratch/build" --parallel >"$stage/build.log" 2>&1 ||
+if ! cmake --build "$scratch/build" --parallel "${COD2_WINDOWS_JOBS:-3}" >"$stage/build.log" 2>&1 ||
    ! cmake --install "$scratch/build" >>"$stage/build.log" 2>&1; then
     cat "$stage/build.log" >&2
     exit 1

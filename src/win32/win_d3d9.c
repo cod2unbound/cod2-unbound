@@ -12,14 +12,75 @@
 #include <d3dcompiler.h>
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_syswm.h>
+#if COD2_WINDOWS_NATIVE && COD2_CODX
+#include <math.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "platform/macos_display.h"
+#if COD2_WINDOWS_NATIVE
+#include "win_frame_trace.h"
+#endif
 
 extern SDL_Window *sdl_gl_window;
 extern int MacDisplay_Initialize(void);
+#if COD2_WINDOWS_NATIVE
+extern int Dvar_GetInt(const char *name);
+#endif
+
+#if COD2_WINDOWS_NATIVE && COD2_CODX
+static HMONITOR gammaMonitor;
+static HDC gammaDC;
+static WORD originalGamma[3][256];
+static float appliedGamma;
+static int gammaChanged;
+
+/* CoD2x v1.4.6.8 window.cpp gamma_update/gamma_restore. Windowed gamma
+ * belongs to the current monitor. Exclusive gamma stays with the D3D device. */
+void Win_D3D9_WindowGamma(int focused, float gamma)
+{
+    HMONITOR monitor = NULL;
+    if (focused && sdl_gl_window && !MacDisplay_IsFullscreen() && gamma > 0 && gamma != 1.0f) {
+        SDL_SysWMinfo info;
+        SDL_VERSION(&info.version);
+        if (SDL_GetWindowWMInfo(sdl_gl_window, &info))
+            monitor = MonitorFromWindow(info.info.win.window, MONITOR_DEFAULTTONEAREST);
+    }
+    if (monitor != gammaMonitor) {
+        if (gammaDC) {
+            if (gammaChanged)
+                SetDeviceGammaRamp(gammaDC, originalGamma);
+            DeleteDC(gammaDC);
+        }
+        gammaDC = NULL;
+        gammaChanged = 0;
+        gammaMonitor = monitor;
+        appliedGamma = 1.0f;
+        if (monitor) {
+            MONITORINFOEXA info = { .cbSize = sizeof(info) };
+            if (GetMonitorInfoA(monitor, (MONITORINFO *)&info)) {
+                gammaDC = CreateDCA(NULL, info.szDevice, NULL, NULL);
+                if (gammaDC && !GetDeviceGammaRamp(gammaDC, originalGamma)) {
+                    DeleteDC(gammaDC);
+                    gammaDC = NULL;
+                }
+            }
+        }
+    }
+    if (gammaDC && gamma != appliedGamma) {
+        WORD ramp[3][256];
+        for (int i = 0; i < 256; ++i)
+            ramp[0][i] = ramp[1][i] = ramp[2][i] = (WORD)(pow(i / 255.0, 1.0 / gamma) * 65535.0 + 0.5);
+        if (SetDeviceGammaRamp(gammaDC, ramp))
+            gammaChanged = 1;
+        else
+            fputs("Couldn't apply windowed gamma on the current monitor\n", stderr);
+        appliedGamma = gamma;
+    }
+}
+#endif
 
 typedef IDirect3D9 *(WINAPI *Direct3DCreate9Fn)(UINT sdkVersion);
 typedef HRESULT(WINAPI *D3DCompileFn)(LPCVOID data, SIZE_T size, LPCSTR name, const D3D_SHADER_MACRO *defines,
@@ -28,6 +89,9 @@ typedef HRESULT(WINAPI *D3DCompileFn)(LPCVOID data, SIZE_T size, LPCSTR name, co
 
 void *Win_D3D9_Direct3DCreate9(void)
 {
+#if COD2_WINDOWS_NATIVE
+    Win_FrameTraceInit();
+#endif
     static Direct3DCreate9Fn create;
     if (!create) {
         HMODULE module = LoadLibraryA("d3d9.dll");
@@ -41,6 +105,111 @@ void *Win_D3D9_Direct3DCreate9(void)
     return create(D3D_SDK_VERSION);
 }
 
+#if COD2_WINDOWS_NATIVE
+const char *Win_D3D9_AdapterName(void *d3dInterface, unsigned adapter)
+{
+    static D3DADAPTER_IDENTIFIER9 identifier;
+    IDirect3D9 *d3d = d3dInterface;
+    if (FAILED(IDirect3D9_GetAdapterIdentifier(d3d, adapter, 0, &identifier)))
+        return "unavailable";
+    return identifier.Description;
+}
+
+unsigned Win_D3D9_SelectAdapter(void *d3dInterface, int monitorNumber)
+{
+    IDirect3D9 *d3d = d3dInterface;
+    HMONITOR monitor = NULL;
+    if (MacDisplay_Initialize() != 0)
+        return D3DADAPTER_DEFAULT;
+    if (monitorNumber > 0) {
+        SDL_Rect bounds;
+        if (SDL_GetDisplayBounds(monitorNumber - 1, &bounds) == 0) {
+            POINT center = {bounds.x + bounds.w / 2, bounds.y + bounds.h / 2};
+            monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONULL);
+        }
+    } else {
+        RECT saved = {Dvar_GetInt("vid_xpos"), Dvar_GetInt("vid_ypos"), 0, 0};
+        saved.right = saved.left + 1;
+        saved.bottom = saved.top + 1;
+        monitor = MonitorFromRect(&saved, MONITOR_DEFAULTTONULL);
+    }
+    if (monitor) {
+        UINT count = IDirect3D9_GetAdapterCount(d3d);
+        for (UINT adapter = 0; adapter < count; ++adapter)
+            if (IDirect3D9_GetAdapterMonitor(d3d, adapter) == monitor)
+                return adapter;
+    }
+    return D3DADAPTER_DEFAULT;
+}
+
+/* The window the device presents to. It keeps SDL's window (and with it SDL's
+ * input) and has no OpenGL context. Exclusive fullscreen belongs to the device:
+ * the window only loses its border, and SDL never switches modes itself. */
+void *Win_D3D9_PrepareWindow(void *d3dInterface, unsigned adapter, int width, int height,
+                            int fullscreen, int refresh, int borderless)
+{
+    SDL_SysWMinfo info;
+    MONITORINFO monitor = { .cbSize = sizeof(monitor) };
+    int x = SDL_WINDOWPOS_CENTERED, y = SDL_WINDOWPOS_CENTERED;
+    int mode = fullscreen ? MAC_FULLSCREEN : borderless ? MAC_BORDERLESS : MAC_WINDOWED;
+    int windowWidth = width, windowHeight = height;
+    int haveMonitor = GetMonitorInfoA(IDirect3D9_GetAdapterMonitor((IDirect3D9 *)d3dInterface, adapter), &monitor);
+
+    if (MacDisplay_Initialize() != 0)
+        return NULL;
+#if COD2_CODX
+    Win_D3D9_WindowGamma(0, 1.0f);
+    if (!fullscreen && haveMonitor && width == monitor.rcMonitor.right - monitor.rcMonitor.left &&
+        height == monitor.rcMonitor.bottom - monitor.rcMonitor.top)
+        mode = MAC_BORDERLESS;
+#endif
+    MacPlatform_ConfigureWindow(width, height, mode, refresh);
+    if (mode == MAC_BORDERLESS && haveMonitor) {
+        // Present stretches the chosen back buffer to the windowed client area.
+        windowWidth = monitor.rcMonitor.right - monitor.rcMonitor.left;
+        windowHeight = monitor.rcMonitor.bottom - monitor.rcMonitor.top;
+    }
+    if (!sdl_gl_window) {
+        sdl_gl_window = SDL_CreateWindow("Call of Duty 2", x, y, windowWidth, windowHeight,
+                                         SDL_WINDOW_HIDDEN | (mode != MAC_WINDOWED ? SDL_WINDOW_BORDERLESS : 0));
+        if (!sdl_gl_window) {
+            fprintf(stderr, "Couldn't create the game window: %s\n", SDL_GetError());
+            return NULL;
+        }
+    } else {
+        SDL_SetWindowBordered(sdl_gl_window, mode == MAC_WINDOWED ? SDL_TRUE : SDL_FALSE);
+        SDL_SetWindowSize(sdl_gl_window, windowWidth, windowHeight);
+    }
+    if (mode == MAC_WINDOWED) {
+        int top = 0, left = 0;
+        RECT title = {Dvar_GetInt("vid_xpos"), Dvar_GetInt("vid_ypos"), 0, 0};
+        RECT visible;
+        SDL_GetWindowBordersSize(sdl_gl_window, &top, &left, NULL, NULL);
+        title.right = title.left + width;
+        title.bottom = title.top + (top > 0 ? top : 1);
+        if (haveMonitor && IntersectRect(&visible, &title, &monitor.rcWork)) {
+            x = title.left + left;
+            y = title.top + top;
+        } else if (haveMonitor) {
+            x = monitor.rcWork.left + (monitor.rcWork.right - monitor.rcWork.left - width) / 2;
+            y = monitor.rcWork.top + (monitor.rcWork.bottom - monitor.rcWork.top - height) / 2;
+        }
+    } else if (haveMonitor) {
+        x = monitor.rcMonitor.left;
+        y = monitor.rcMonitor.top;
+    }
+    SDL_SetWindowPosition(sdl_gl_window, x, y);
+    SDL_ShowWindow(sdl_gl_window);
+    SDL_RaiseWindow(sdl_gl_window);
+    SDL_VERSION(&info.version);
+    if (!SDL_GetWindowWMInfo(sdl_gl_window, &info)) {
+        fprintf(stderr, "Couldn't get the game window's handle: %s\n", SDL_GetError());
+        return NULL;
+    }
+    return info.info.win.window;
+}
+
+#else
 /* The window the device presents to. It keeps SDL's window (and with it SDL's
  * input) and has no OpenGL context. Exclusive fullscreen belongs to the device:
  * the window only loses its border, and SDL never switches modes itself. */
@@ -76,6 +245,8 @@ void *Win_D3D9_PrepareWindow(int width, int height, int fullscreen, int refresh)
     return info.info.win.window;
 }
 
+#endif
+
 /* r_init.c describes the presentation in fourteen 32-bit words: width, height,
  * back buffer format and count, multisample type and quality, swap effect,
  * windowed, depth format, flags, display mode, presentation interval, refresh
@@ -95,7 +266,12 @@ void Win_D3D9_PresentParameters(const int *words, void *window, void *out)
     parameters->SwapEffect = (D3DSWAPEFFECT)words[6];
     parameters->hDeviceWindow = (HWND)window;
     parameters->Windowed = words[7] != 0;
+#if COD2_WINDOWS_NATIVE
+    /* The renderer creates its own depth-stencil surface in R_InitRenderTargets. */
+    parameters->EnableAutoDepthStencil = FALSE;
+#else
     parameters->EnableAutoDepthStencil = TRUE;
+#endif
     parameters->AutoDepthStencilFormat = (D3DFORMAT)words[8];
     parameters->Flags = (DWORD)words[9];
     parameters->FullScreen_RefreshRateInHz = words[7] ? 0 : (UINT)words[12];
@@ -103,6 +279,106 @@ void Win_D3D9_PresentParameters(const int *words, void *window, void *out)
 }
 
 _Static_assert(sizeof(D3DPRESENT_PARAMETERS) <= 16 * sizeof(void *), "r_init.c reserves 16 pointers");
+
+#if COD2_WIN32_D3D9
+static D3DGAMMARAMP originalGammaRamp;
+static D3DGAMMARAMP requestedGammaRamp;
+static int originalGammaSaved;
+static int gammaRequested;
+static int gammaFocused;
+static int gammaAttempts;
+static ULONGLONG nextGammaCheck;
+
+void Win_D3D9_RequestGammaRamp(const unsigned short *entries)
+{
+    memcpy(requestedGammaRamp.red, entries, sizeof(requestedGammaRamp.red));
+    memcpy(requestedGammaRamp.green, entries, sizeof(requestedGammaRamp.green));
+    memcpy(requestedGammaRamp.blue, entries, sizeof(requestedGammaRamp.blue));
+    gammaRequested = 1;
+    gammaAttempts = 3;
+    nextGammaCheck = 0;
+}
+
+static int Win_D3D9_GammaRampMatches(const D3DGAMMARAMP *ramp)
+{
+    for (int i = 0; i < 256; ++i) {
+        /* Allow the equivalent of one 8-bit output step in the readback. */
+        if (abs(ramp->red[i] - requestedGammaRamp.red[i]) > 255 ||
+            abs(ramp->green[i] - requestedGammaRamp.green[i]) > 255 ||
+            abs(ramp->blue[i] - requestedGammaRamp.blue[i]) > 255)
+            return 0;
+    }
+    return 1;
+}
+
+static int Win_D3D9_ApplyGammaRamp(IDirect3DDevice9 *device)
+{
+    D3DGAMMARAMP current = {0};
+
+    IDirect3DDevice9_GetGammaRamp(device, 0, &current);
+    if (Win_D3D9_GammaRampMatches(&current))
+        return 1;
+
+    if (!originalGammaSaved) {
+        /* GetGammaRamp has no return value. Keep the display alone when
+         * the driver did not provide a usable ramp to restore. */
+        if (current.red[255] <= current.red[0] || current.green[255] <= current.green[0] ||
+            current.blue[255] <= current.blue[0])
+            return 0;
+        originalGammaRamp = current;
+        originalGammaSaved = 1;
+    }
+
+    IDirect3DDevice9_SetGammaRamp(device, 0, D3DSGR_NO_CALIBRATION, &requestedGammaRamp);
+    memset(&current, 0, sizeof(current));
+    IDirect3DDevice9_GetGammaRamp(device, 0, &current);
+    return Win_D3D9_GammaRampMatches(&current);
+}
+
+void Win_D3D9_CheckGammaRamp(void *deviceObject, void *window, int presented)
+{
+#if COD2_WINDOWS_NATIVE && COD2_CODX
+    /* CoD2x already owns the monitor ramp in windowed and borderless modes. */
+    if (!MacDisplay_IsFullscreen())
+        return;
+#endif
+    if (!gammaRequested)
+        return;
+    if (!window || GetForegroundWindow() != (HWND)window) {
+        gammaFocused = 0;
+        return;
+    }
+    if (!gammaFocused) {
+        gammaFocused = 1;
+        gammaAttempts = 3;
+        nextGammaCheck = 0;
+    }
+    if (!presented || !gammaAttempts)
+        return;
+
+    ULONGLONG now = GetTickCount64();
+    if (now < nextGammaCheck)
+        return;
+    if (Win_D3D9_ApplyGammaRamp(deviceObject)) {
+        gammaAttempts = 0;
+    } else if (--gammaAttempts == 0) {
+        fprintf(stderr, "Direct3D 9: could not verify the display gamma ramp in this mode\n");
+    } else {
+        nextGammaCheck = now + 250;
+    }
+}
+
+void Win_D3D9_RestoreGammaRamp(void *deviceObject)
+{
+    IDirect3DDevice9 *device = deviceObject;
+
+    if (device && originalGammaSaved)
+        IDirect3DDevice9_SetGammaRamp(device, 0, D3DSGR_NO_CALIBRATION, &originalGammaRamp);
+    originalGammaSaved = 0;
+    gammaRequested = 0;
+    gammaFocused = 0;
+}
+#endif
 
 /* Shaders. The Windows game compiles the HLSL in materials/shaders with
  * D3DXCompileShader as each material loads. d3dx9 is not part of Windows, so

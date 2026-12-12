@@ -21,6 +21,10 @@
 /* dvar globals */
 extern const dvar_t *loc_language;
 
+#if COD2_WINDOWS_NATIVE
+#include "win32/win_paths.h"
+#endif
+
 extern char cl_cdkey[52];
 extern char cl_cdkeychecksum[12];
 
@@ -334,6 +338,17 @@ void Com_PrintMessage(print_msg_type_t type, const char *msg)
     if (type != 4)
         Sys_Print(msg);
 
+#if COD2_WINDOWS_NATIVE && defined(DEDICATED)
+    /* Win32's console window does not forward its text to redirected stdout. */
+    if (type != 4) {
+        const char *captureConsole = getenv("COD2_CAPTURE_SERVER_CONSOLE");
+        if (captureConsole && strcmp(captureConsole, "1") == 0) {
+            fputs(msg, stdout);
+            fflush(stdout);
+        }
+    }
+#endif
+
     if (!com_logfile || !com_logfile->current.integer)
         return;
     if (!FS_Initialized())
@@ -555,6 +570,11 @@ void Com_StartupVariable(const char *match)
 
     for (lineIndex = 0; lineIndex < com_numConsoleLines; lineIndex++) {
         Cmd_TokenizeString(com_consoleLines[lineIndex]);
+#if COD2_WINDOWS_NATIVE
+        const char *name = Cmd_Argv(1);
+        if (!stricmp(name, "fs_basepath") || !stricmp(name, "fs_homepath") ||
+            !stricmp(name, "fs_cdpath") || !stricmp(name, "fs_copyfiles")) continue;
+#endif
         if (match) {
             if (strcmp(Cmd_Argv(1), match) != 0)
                 continue;
@@ -698,6 +718,8 @@ void Com_WriteCDKey(void)
 #if COD2_HOSTED
     cod2_set_session_key(regkey);
     MAIN_THREAD_EM_ASM({ Module['rememberPlayerKey'](UTF8ToString($0)); }, regkey);
+#elif COD2_WINDOWS_NATIVE
+    Win_WriteCDKey(regkey);
     memset(regkey, 0, sizeof(regkey));
 #else
     MacPreferences_PutString("codkey", regkey);
@@ -1562,7 +1584,7 @@ void Com_CheckSetRecommended(void)
     }
 }
 
-#if !(COD2_APPLE_SDK && defined(DEDICATED))
+#if COD2_WINDOWS_NATIVE || !(COD2_APPLE_SDK && defined(DEDICATED))
 #if COD2_HOSTED
 #include "common/04.inc"
 #endif
@@ -1576,13 +1598,17 @@ void Com_ReadCDKey(void)
     extern qboolean CL_CDKeyValidate(const char *key, const char *checksum);
     char regkey[21];
 
+#if COD2_WINDOWS_NATIVE
+    if (Win_ReadCDKey(regkey)) {
+        memcpy(cl_cdkey, regkey, 16);
+        cl_cdkey[16] = '\0';
+        memcpy(cl_cdkeychecksum, regkey + 16, 5);
+        memset(regkey, 0, sizeof(regkey));
+        return;
+    }
+#else
 #if COD2_HOSTED
 #include "common/05.inc"
-#elif defined(COD2_X64) && COD2_WINDOWS_NATIVE
-    extern int Win_ReadRegistryCDKey(char *key, int size);
-
-    /* Windows 1.3 keeps the key in the registry; the preferences file stays a fallback. */
-    if (Win_ReadRegistryCDKey(regkey, sizeof(regkey)) || MacPreferences_GetString("codkey", regkey, 0x15, 0)) {
 #else
     if (MacPreferences_GetString("codkey", regkey, 0x15, 0)) {
 #endif
@@ -1593,6 +1619,7 @@ void Com_ReadCDKey(void)
         if (CL_CDKeyValidate(cl_cdkey, cl_cdkeychecksum))
             return;
     }
+#endif
     memset(cl_cdkey, ' ', 16);
     cl_cdkey[16] = '\0';
 }
@@ -2274,7 +2301,9 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             com_lastFrameTime = com_frameTime;
         rawMsec = com_frameTime - com_lastFrameTime;
         if (rawMsec < minMsec)
-#if COD2_APPLE_SDK && defined(DEDICATED)
+#if COD2_WINDOWS_NATIVE
+            NET_Sleep(0);
+#elif COD2_APPLE_SDK && defined(DEDICATED)
             NET_Sleep(minMsec - rawMsec);
 #elif COD2_APPLE_SDK
         {
@@ -2837,7 +2866,9 @@ void Com_Init_Try_Block_Function(char *commandLine)
     int i;
 
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if !COD2_WINDOWS_NATIVE
     Com_Printf("Command line: '%s'\n", commandLine);
+#endif
     Com_Printf("%s %s build %s %s\n", "CoD2 MP", COD2X_RELEASE, COD2X_PLATFORM, __DATE__ " " __TIME__);
 #else
 #if defined(__APPLE__) && defined(COD2_X64)
@@ -2850,6 +2881,10 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #else
     Com_Printf("%s %s build %s %s\n", "CoD2 MP", COD2_VERSION_SHORT, "MacOSXS-i386", COD2_VERSION_DATE);
 #endif
+#endif
+
+#if COD2_WINDOWS_NATIVE && defined(COD2_PRODUCT_VERSION)
+    Com_Printf("CoD2 Unbound %s\n", COD2_PRODUCT_VERSION);
 #endif
 
     memset(com_pushedEvents, 0, sizeof(com_pushedEvents));

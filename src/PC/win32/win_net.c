@@ -205,6 +205,11 @@ static qboolean NET_GetDvars(void)
 
 void NET_Sleep(int msec)
 {
+#if COD2_WINDOWS_NATIVE
+    /* Retail Windows 1.3 NET_Sleep yields even when there is no UDP socket. */
+    extern void Win_SleepMs(unsigned int milliseconds);
+    Win_SleepMs(msec);
+#else
     fd_set fdset;
     struct timeval timeout;
 
@@ -235,6 +240,7 @@ void NET_Sleep(int msec)
     timeout.tv_usec = (msec - timeout.tv_sec * 1000) * 1000;
 
     select(ip_socket + 1, &fdset, NULL, NULL, &timeout);
+#endif
 }
 
 qboolean Sys_StringToAdr(const char *s, netadr_t *a)
@@ -564,6 +570,18 @@ void NET_OpenIP(void)
             goto next_check;
         }
 
+#if COD2_WINDOWS_NATIVE
+        /* A wildcard client bind can otherwise share the same port with an
+         * address-specific host in this account. Its replies can land on the
+         * host socket. Reject overlap and let the client try the next port. */
+        if (setsockopt(newsocket, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&sock_i, sizeof(sock_i)) == SOCKET_ERROR) {
+            Com_Printf("WARNING: UDP_OpenSocket: SO_EXCLUSIVEADDRUSE: %i\n", WSAGetLastError());
+            closesocket(newsocket);
+            ip_socket = 0;
+            goto next_check;
+        }
+#endif
+
         {
             struct sockaddr_in address;
 
@@ -847,6 +865,13 @@ void NET_OpenIP(void)
                 char hostname[256];
                 struct hostent *host;
                 int i;
+                uint32_t bindAddress = s ? inet_addr(s) : INADDR_NONE;
+                /* A loopback-only socket needs no machine-name lookup. */
+                if ((ntohl(bindAddress) >> 24) == 127) {
+                    memcpy(localIP[0], &bindAddress, sizeof(localIP[0]));
+                    numIP = 1;
+                    return;
+                }
                 numIP = 0;
                 if (gethostname(hostname, sizeof(hostname)) == -1) {
                     Com_Printf("NET_GetLocalAddress: gethostname: %s\n", strerror(errno));

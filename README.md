@@ -8,25 +8,30 @@
 
 # CoD2 Unbound
 
-**Call of Duty 2 multiplayer, native on Apple silicon Macs today. CoD2x 1.4 compatible.**
+**Call of Duty 2 multiplayer, native on Apple silicon Macs and on Windows PCs. CoD2x 1.4 compatible.**
 
 CoD2 Unbound ports the reconstructed [opencod2](https://github.com/opencod2/opencod2)
 engine to native macOS arm64. It runs directly on Apple silicon, with raw mouse
 input, native audio and a Metal renderer. Bring a licensed copy of Call of
-Duty 2: no game content is included. Windows, Linux and the browser are on
-the [roadmap](docs/ROADMAP.md), which is where the name comes from; until
-0.3.6 the app was called CoD2 Silicon.
+Duty 2: no game content is included. Since 0.5 it also runs on x64 PCs with
+Windows 10 (22H2) or Windows 11, with the same launcher and both editions.
+Linux and the browser are on the [roadmap](docs/ROADMAP.md), which is where
+the name comes from.
+Until 0.3.6 the app was called CoD2 Silicon.
 
-**To play:** download the disk image from
+**To play on Mac:** download the disk image from
 [cod2unbound.com](https://cod2unbound.com/download) or
 [Releases](https://github.com/cod2unbound/cod2-unbound/releases), drag the app
 to Applications, open it, and point it at your Call of Duty 2 folder. Setup
 does the rest. A Windows 1.3 install's folder works as it is.
 
+**To play on Windows:** download `CoD2-Unbound-0.5.0-windows-x64-setup.exe`
+from the same places, run it, and point Setup at your Call of Duty 2 folder.
+
 ## Status
 
-Version `0.4.9` is playable on original 1.3 and CoD2x 1.4 servers, with a
-native launcher, server browser and Config Studio. Movement, firing, grenades, mounted
+Version `0.5.0` is playable on original 1.3 and CoD2x 1.4 servers, with a
+native launcher, server browser and Config Studio, on Mac and on Windows. Movement, firing, grenades, mounted
 turrets, HTTP mod downloads and round restarts have been tested, and every
 menu is opened by an automated sweep. The picture is compared with the
 original Windows game frame by frame in replayed demos.
@@ -53,7 +58,7 @@ have it installed nowhere, setup can download it for you. See
 ### Prebuilt app
 
 1. Open [GitHub Releases](https://github.com/cod2unbound/cod2-unbound/releases).
-2. Download `CoD2-Unbound-0.4.9-macos-arm64.dmg`. To check it first, download
+2. Download `CoD2-Unbound-0.5.0-macos-arm64.dmg`. To check it first, download
    `SHA256SUMS` into the same folder and run:
 
    ```sh
@@ -365,6 +370,8 @@ new performance claims for every release. Verified development results include:
   [What's new in 0.4.7](CHANGELOG.md#047---2026-12-10)
 - 0.4.8 lets you use Join in Connect to Address while the game is open.
   [What's new in 0.4.8](CHANGELOG.md#048---2026-12-11)
+- 0.5.0 brings CoD2 Unbound to Windows 10 and 11; on Mac it plays as 0.4.9 did.
+  [What's new in 0.5.0](CHANGELOG.md#050---2026-12-12)
 - 0.4.9 finds complete game copies in the standard CrossOver and Wine folders.
   [What's new in 0.4.9](CHANGELOG.md#049---2026-12-11)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.

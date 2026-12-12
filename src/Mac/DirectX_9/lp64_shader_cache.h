@@ -1,5 +1,5 @@
 #if COD2_APPLE_SDK
-#if !defined(COD2_ENGINE_ONLY)
+#if defined(__APPLE__) && !defined(COD2_ENGINE_ONLY)
 #include "platform/macos_shader_choice.h"
 #endif
 static int MacShader_IdentifierChar(char c)
@@ -80,7 +80,7 @@ HRESULT MacD3DXCompileShader(const char *name, const char *source, UINT length, 
     int markerSize;
     int vertex = profile && profile[0] == 'v';
 
-#if !defined(COD2_ENGINE_ONLY)
+#if defined(__APPLE__) && !defined(COD2_ENGINE_ONLY)
     /* Reached only when approximate shaders were chosen: the app layer stops any other
      * start without a cache (platform/macos_shader_choice.h). Tools read this line. */
     if (!MacShaderChoice_CacheNamed()) {
@@ -89,7 +89,7 @@ HRESULT MacD3DXCompileShader(const char *name, const char *source, UINT length, 
 #endif
         static int reported;
         if (!reported) {
-#if !defined(COD2_ENGINE_ONLY)
+#if defined(__APPLE__) && !defined(COD2_ENGINE_ONLY)
             fputs("Using generic shaders: approximate shaders were chosen; lighting, sky and water differ "
                   "from the original. COD2_MAC_SHADER_CACHE names the original shaders.\n", stderr);
 #else

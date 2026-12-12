@@ -7,7 +7,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## Preserve the original build
 
-With **`COD2_X64=OFF`, preserve the i386 build** from opencod2 `410342a`.
+With **`COD2_X64=OFF`, preserve the i386 build** at `410342a`.
 The [intended differences](docs/macos-port/intended-differences.md) record
 what may differ. The include-free source check and Linux multilib object
 comparison check different parts of this contract. Do not alter original
@@ -339,8 +339,8 @@ On x86_64 Linux with the multilib dependencies listed in the
 bash tools/ci/compare-x86.sh 410342a HEAD output/x86-reference
 ```
 
-Use a fresh output directory. The script fixes metadata/path differences and
-compares every game object and both binaries. Its result must be byte-identical.
+Use a fresh output directory. The script normalizes metadata and paths, then
+compares the available game objects and binaries.
 Keep the original Windows build path buildable too. Legacy preprocessor checks and the native stock compiler-isolation check
 against the pre-change commit supplement this gate:
 

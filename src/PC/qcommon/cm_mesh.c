@@ -308,9 +308,15 @@ static void CM_MESH_REGPARM3_SSE_ABI CM_TraceCapsuleThroughTriangle(const traceW
     cullEndRadius = 0.125f + tw->radius;
     normalZ = triangle->plane[2];
 
+#if COD2_WINDOWS_NATIVE
+    /* Windows 1.3 adds the X and Z products before Y at 0x418df5. */
+    endDist = (tw->extents.end[0] * triangle->plane[0] + fromZ * normalZ) +
+              tw->extents.end[1] * triangle->plane[1] - triangle->plane[3];
+#else
     endDist = tw->extents.end[0] * triangle->plane[0] +
               tw->extents.end[1] * triangle->plane[1] +
               fromZ * normalZ - triangle->plane[3];
+#endif
 
     if (endDist >= cullEndRadius)
         return;
@@ -319,8 +325,13 @@ static void CM_MESH_REGPARM3_SSE_ABI CM_TraceCapsuleThroughTriangle(const traceW
     startY = tw->extents.start[1];
     startZ = tw->extents.start[2] - offsetZ;
 
+#if COD2_WINDOWS_NATIVE
+    dist = (startX * triangle->plane[0] + startZ * normalZ) +
+           startY * triangle->plane[1] - triangle->plane[3];
+#else
     dist = startX * triangle->plane[0] + startY * triangle->plane[1] +
            startZ * normalZ - triangle->plane[3];
+#endif
 
     enterDist = dist - endDist;
     if (enterDist <= 0.0001f)
@@ -481,13 +492,23 @@ edge_trace_tests: {
                 float dx = startX - vert->xyz[0];
                 float dy = startY - vert->xyz[1];
                 float dz = startZ - vert->xyz[2];
+#if COD2_WINDOWS_NATIVE
+                /* Retail sums Z and Y before X at 0x4194c6. */
+                float dirDotDelta = (dz * tw->delta[2] + dy * tw->delta[1]) + dx * tw->delta[0];
+#else
                 float dirDotDelta = dx * tw->delta[0] + dy * tw->delta[1] + dz * tw->delta[2];
+#endif
 
                 if (dirDotDelta >= 0.0f)
                     continue;
 
                 {
+#if COD2_WINDOWS_NATIVE
+                    /* Retail sums X and Z before Y at 0x4194f5. */
+                    float deltaLenSq = (dx * dx + dz * dz) + dy * dy;
+#else
                     float deltaLenSq = dx * dx + dy * dy + dz * dz;
+#endif
                     float discrim = deltaLenSq - radiusSq;
 
                     if (0.0f >= discrim) {
@@ -564,11 +585,20 @@ edge_trace_tests: {
                 float edgeBx1 = edge->axis[1][1];
                 float edgeBx2 = edge->axis[1][2];
 
+#if COD2_WINDOWS_NATIVE
+                /* Windows 1.3 adds Z and Y before X at 0x419175 and 0x4191ac. */
+                float projA = (ez * edgeAx2 + ey * edgeAx1) + ex * edgeAx0;
+                float projB = (ez * edgeBx2 + ey * edgeBx1) + ex * edgeBx0;
+
+                float dirA = (tw->delta[2] * edgeAx2 + tw->delta[1] * edgeAx1) + tw->delta[0] * edgeAx0;
+                float dirB = (tw->delta[2] * edgeBx2 + tw->delta[1] * edgeBx1) + tw->delta[0] * edgeBx0;
+#else
                 float projA = ex * edgeAx0 + ey * edgeAx1 + ez * edgeAx2;
                 float projB = ex * edgeBx0 + ey * edgeBx1 + ez * edgeBx2;
 
                 float dirA = tw->delta[0] * edgeAx0 + tw->delta[1] * edgeAx1 + tw->delta[2] * edgeAx2;
                 float dirB = tw->delta[0] * edgeBx0 + tw->delta[1] * edgeBx1 + tw->delta[2] * edgeBx2;
+#endif
 
 #if COD2_RECONCILED
                 /* Mac 0x66f0f..0x66f27: motion projected onto the separation. */
@@ -643,8 +673,15 @@ edge_trace_tests: {
                                     continue;
 
                                 {
+#if COD2_WINDOWS_NATIVE
+                                    /* Windows 1.3 rounds the reciprocal at 0x4193bb. */
+                                    float invRadius = 1.0f / cullEndRadius;
+                                    float normA = (t_hit * dirA + projA) * invRadius;
+                                    float normB = (t_hit * dirB + projB) * invRadius;
+#else
                                     float normA = (t_hit * dirA + projA) / cullEndRadius;
                                     float normB = (t_hit * dirB + projB) / cullEndRadius;
+#endif
 
                                     trace->normal[0] = normA * edgeAx0;
                                     trace->normal[1] = normA * edgeAx1;
@@ -772,15 +809,29 @@ static void CM_MESH_REGPARM3_ABI CM_TraceThroughAabbTree_r(const traceWork_t *tw
                         float plane2 = tri[i].plane[2];
                         float planeD = tri[i].plane[3];
 
+#if COD2_WINDOWS_NATIVE
+                        /* Retail 0x41884f combines Y and Z before X on the end plane. */
+                        float endDist = (plane1 * tw->extents.end[1] +
+                                         plane2 * tw->extents.end[2]) +
+                                        plane0 * tw->extents.end[0] - planeD;
+#else
                         float endDist = plane0 * tw->extents.end[0] +
                                         plane1 * tw->extents.end[1] +
                                         plane2 * tw->extents.end[2] - planeD;
+#endif
                         if (endDist >= 0.0f)
                             continue;
 
+#if COD2_WINDOWS_NATIVE
+                        /* Retail 0x41887a combines X and Z before Y on the start plane. */
+                        float startDist = (plane0 * tw->extents.start[0] +
+                                           plane2 * tw->extents.start[2]) +
+                                          plane1 * tw->extents.start[1] - planeD;
+#else
                         float startDist = plane0 * tw->extents.start[0] +
                                           plane1 * tw->extents.start[1] +
                                           plane2 * tw->extents.start[2] - planeD;
+#endif
                         if (startDist <= 0.0f)
                             continue;
 

@@ -1,0 +1,191 @@
+"""Generate WinUI theme resources from the Mac palette."""
+import argparse
+import re
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / "dotnet/CoD2Unbound.Windows/Themes/DesignTokens.xaml"
+PALETTE = ROOT / "launcher/Theme.swift"
+ARTWORK = ROOT / "launcher/Artwork.swift"
+HOME = ROOT / "launcher/HomeView.swift"
+
+TRANSPARENT = "#00000000"
+
+# Content-specific colours remain available under their Swift names and descriptive aliases.
+ALIASES = {
+    "ground": "GroundBrush", "panel": "PanelBrush",
+    "panelStroke": "PanelStrokeBrush", "field": "FieldBrush",
+    "separator": "SeparatorBrush", "heading": "HeadingBrush",
+    "inkOnArt": "HeroInkBrush", "accent": "HeroAccentBrush",
+    "control": "FavoriteBrush", "text": "BodyBrush", "secondary": "CaptionBrush",
+    "address": "AddressBrush", "tertiary": "TertiaryBrush", "chipIcon": "ChipIconBrush",
+    "selectionStroke": "EditionStrokeBrush", "link": "LinkBrush",
+    "positive": "PositiveBrush", "negative": "NegativeBrush",
+    "button": "ControlFillBrush", "buttonStroke": "ControlStrokeBrush",
+}
+WINDOW_FILLS = set("ground panel crate well field track hover press glassFill".split())
+EDGES = set("panelStroke wellStroke glassStroke glassHighlight buttonStroke separator".split())
+
+
+def xaml_color(hex_rgb, opacity="1"):
+    alpha = int((Decimal(opacity) * 255).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    return f"#{alpha:02X}{hex_rgb.upper()}"
+
+
+def swift_color(source):
+    match = re.fullmatch(r"(?:Self\.)?(?:hex\(0x([0-9a-f]{6})\)|(\.white|\.black))(?:\.opacity\(([\d.]+)\))?", source)
+    if not match:
+        raise ValueError(f"Unsupported Swift colour: {source}")
+    rgb, neutral, opacity = match.groups()
+    return xaml_color(rgb or ("FFFFFF" if neutral == ".white" else "000000"), opacity or "1")
+
+
+def swift_palettes(source):
+    result = []
+    for theme in ("dark", "light"):
+        args = re.search(rf"static let {theme} = Palette\((.*?)\bdark: (?:true|false)\)", source, re.S)[1]
+        palette = {name: swift_color(value.strip())
+                   for name, value in re.findall(r"(\w+): ([^,]+),", args)}
+        declarations = source.split("struct Palette {", 1)[1].split("static func of", 1)[0]
+        stored = set(re.findall(r"(\w+): Color", declarations))
+        if set(palette) != stored:
+            raise ValueError(f"Palette fields changed: {sorted(set(palette) ^ stored)}")
+        for name, dark, light in re.findall(r"var (\w+): Color \{ dark \? (.*?) : (.*?) \}", source):
+            palette[name] = swift_color(dark if theme == "dark" else light)
+        quake = re.search(rf"let {theme}Codes: \[Int: UInt32\] = \[(.*?)\]", source)[1]
+        for index, name in enumerate(("Black", "Red", "Green", "Yellow", "Blue", "Cyan", "Violet")):
+            palette[f"Game{name}Brush"] = xaml_color(re.search(rf"{index}: 0x([0-9a-f]{{6}})", quake)[1])
+        result.append(palette)
+    return result
+
+
+def system_color(name):
+    return f"{{ThemeResource SystemColor{name}Color}}" if name else TRANSPARENT
+
+
+def accent_steps(color):
+    channels = [int(color[index:index + 2], 16) for index in (3, 5, 7)]
+    yield "SystemAccentColor", color
+    for direction, target in (("Light", 255), ("Dark", 0)):
+        for step in range(1, 4):
+            weight = step / 20
+            rgb = "".join(f"{round(channel + (target - channel) * weight):02X}" for channel in channels)
+            yield f"SystemAccentColor{direction}{step}", xaml_color(rgb)
+
+
+def high_contrast(token):
+    if token in WINDOW_FILLS:
+        return "Window"
+    if token in EDGES:
+        return "WindowText"
+    return {
+        "button": "ButtonFace", "buttonHover": "Highlight",
+        "selection": "Highlight", "selectionStroke": "Highlight",
+        "segmentSelected": "Highlight", "link": "Hotlight",
+        "prominentText": "HighlightText", "prominentTop": "Highlight",
+        "prominentBottom": "Highlight", "control": "Highlight", "knob": "ButtonText",
+    }.get(token, "WindowText")
+
+
+def generate(source):
+    dark, light = swift_palettes(source)
+    tag = ARTWORK.read_text(encoding="utf-8").split("struct MiniDogTag: View", 1)[1].split("struct StampedDogTag", 1)[0]
+    dark_tag, light_tag, dark_hole, light_hole, tag_stamp = re.findall(r"0x([0-9a-f]{6})", tag)
+    # The shortcut hint over the hero art has its own ink on the Mac (HeroInk.hint), set for the scrim.
+    hero_hint = re.search(r"static let hint = \(dark: Palette\.hex\(0x([0-9a-f]{6})\), light: Palette\.hex\(0x([0-9a-f]{6})\)\)",
+                          HOME.read_text(encoding="utf-8")).groups()
+    root = ET.Element("ResourceDictionary", {
+        "xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+        "xmlns:x": "http://schemas.microsoft.com/winfx/2006/xaml",
+    })
+    root.append(ET.Comment(" Generated by tools/windows/generate-launcher-theme.py. "))
+    themes = ET.SubElement(root, "ResourceDictionary.ThemeDictionaries")
+
+    def resource(parent, tag, key, **attributes):
+        return ET.SubElement(parent, tag, {"x:Key": key, **attributes})
+
+    for palette, name in ((dark, "Dark"), (light, "Light"), (None, "HighContrast")):
+        dictionary = resource(themes, "ResourceDictionary", name)
+
+        def brush(key, color):
+            resource(dictionary, "SolidColorBrush", key, Color=color)
+
+        def token(key, value, system=None):
+            brush(key, palette[value] if palette is not None else system_color(system or high_contrast(value)))
+
+        for value in dark:
+            token(value, value)
+        for value, key in ALIASES.items():
+            token(key, value)
+        token("AccentBrush", "accent", "Highlight")
+        token("SelectionTextBrush", "heading", "HighlightText")
+        token("LauncherSelectionPillBrush", "control", "HighlightText")
+        token("IconTileFill", "selection", "Window")
+        brush("IconTileStroke", TRANSPARENT if palette else system_color("WindowText"))
+        brush("StatusGlyphFill", TRANSPARENT if palette else system_color("Window"))
+        brush("FrameContrastBrush", TRANSPARENT if palette else system_color("Window"))
+        brush("HeroBackplateBrush", TRANSPARENT if palette else system_color("Window"))
+        brush("HeroHintBrush", xaml_color(hero_hint[name == "Light"]) if palette else system_color("WindowText"))
+        token("DisplayPreviewTitleBrush", "accent", "HighlightText")
+        token("DisplayPreviewNoteBrush", "secondary", "HighlightText")
+        # Override documented Fluent colour resources in standard appearance.
+        # The system supplies the native controls' contrast theme.
+        if palette:
+            # Fluent's standard ContentDialog smoke is 30% black in both appearances.
+            brush("SheetSmokeBrush", "#4D000000")
+            for key, color in accent_steps(palette["accent"]):
+                resource(dictionary, "Color", key).text = color
+            # The native edit renders its selected text in white and takes the
+            # selection fill from this resource. Use a darker gold behind it.
+            if name == "Dark":
+                brush("TextControlSelectionHighlightColor", light["link"])
+            # The stock button's static alias keeps its translucent ink even
+            # when the shared brush is overridden. That ink falls below 4.5:1.
+            token("AccentButtonForegroundPressed", "prominentText")
+            for key, value in {
+                "TextFillColorPrimaryBrush": "text",
+                "TextFillColorSecondaryBrush": "secondary",
+                "TextFillColorTertiaryBrush": "tertiary",
+                "ControlFillColorDefaultBrush": "button",
+                "ControlFillColorSecondaryBrush": "buttonHover",
+                "ControlFillColorTertiaryBrush": "press",
+                "ControlStrokeColorDefaultBrush": "buttonStroke",
+                "SolidBackgroundFillColorBaseBrush": "ground",
+            }.items():
+                token(key, value)
+
+        if palette:
+            scrim = resource(dictionary, "LinearGradientBrush", "SetupHeroScrimBrush",
+                             StartPoint="0,0", EndPoint="1,0")
+            for offset, alpha in (("0", "FF"), ("0.5", "E8"), ("1", "22")):
+                ET.SubElement(scrim, "GradientStop", Offset=offset, Color="#" + alpha + palette["panel"][-6:])
+        else:
+            brush("SetupHeroScrimBrush", TRANSPARENT)
+
+        for key, dark_color, light_color, system in (
+                ("tagPlate", dark_tag, light_tag, "WindowText"),
+                ("tagEyelet", dark_hole, light_hole, "Window"),
+                ("tagStamp", tag_stamp, tag_stamp, "Window")):
+            brush(key, xaml_color(dark_color if name == "Dark" else light_color) if palette else system_color(system))
+
+    ET.indent(root, space="    ")
+    return ET.tostring(root, encoding="unicode") + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="fail when the committed resources are stale")
+    args = parser.parse_args()
+    xaml = generate(PALETTE.read_text(encoding="utf-8"))
+    if args.check:
+        if OUTPUT.read_text(encoding="utf-8") != xaml:
+            parser.exit(1, "Launcher tokens drifted. Run python3 tools/windows/generate-launcher-theme.py.\n")
+        print("Windows launcher theme colours match the Mac palette.")
+    else:
+        OUTPUT.write_text(xaml, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

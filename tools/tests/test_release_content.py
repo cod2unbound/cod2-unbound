@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import struct
 from pathlib import Path
 import subprocess
 import sys
@@ -123,6 +124,13 @@ class ReleaseContentTests(unittest.TestCase):
         sample = b"000000000000000086D3"
         self.check("CoD2Launcher", b"key\x00" + sample + b"\x00", "cd-key")
 
+    def test_the_mac_launcher_sample_path_does_not_exempt_other_paths(self):
+        sample = b"dataPath\x00/Users/Player/Games/CoD2\x00"
+        self.check("CoD2Launcher", sample, None)
+        self.check("CoD2Launcher", sample, "build-user", "--build-user", "Player")
+        self.check("CoD2Launcher", sample + b"/Users/Player2/private.txt", "personal-path")
+        self.check("CoD2Unbound.Windows.dll", b"C:\\Users\\Player\\Documents", "personal-path")
+
     def test_checks_nested_archives(self):
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as nested:
@@ -136,8 +144,24 @@ class ReleaseContentTests(unittest.TestCase):
                    "publisher-identity", "--require-publisher")
         self.check("launcher/CoD2Unbound.Windows.dll", b"WindowsFixtureLaunch", None, "--fixture")
         self.check("log.txt", b"C:\\Users\\Public\\Documents", None)
-        # The launcher's sample screens name a placeholder account; the build user rule still guards the real one.
-        self.check("CoD2Launcher", b"dataPath\x00/Users/Player/Games/CoD2\x00", None)
         self.check("log.txt", b"C:\\Users\\ContainerAdministrator\\Documents", None)
         self.check("regexp.txt", b"/Users/[^/]+", None)
         self.check("log.txt", b"symbol=System.ComponentModel; public API", None)
+
+    def test_checks_setup_sections_separately_from_its_prechecked_payload(self):
+        wrapper = bytearray(256)
+        wrapper[:2] = b"MZ"
+        struct.pack_into("<I", wrapper, 0x3c, 64)
+        wrapper[64:68] = b"PE\x00\x00"
+        struct.pack_into("<H", wrapper, 70, 1)
+        struct.pack_into("<II", wrapper, 104, 64, 192)
+        with tempfile.TemporaryDirectory() as temp:
+            setup = Path(temp) / "setup.exe"
+            command = [sys.executable, "-B", GATE, "--inno-wrapper", setup]
+            setup.write_bytes(wrapper + b"/Users/example/private.txt")
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            wrapper[192:218] = b"/Users/example/private.txt"
+            setup.write_bytes(wrapper)
+            result = subprocess.run(command, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"personal-path", result.stderr)
