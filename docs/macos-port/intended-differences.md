@@ -357,6 +357,12 @@ The game worker asks the page to open links. Confirming the CoD2x update opens t
 
 Both editions use the native menu logic with the browser's 32-bit layouts. This covers list drawing and selection, scrollbar hit regions, text wrapping, field editing, key bindings and menu scripts. Reading a floating-point list identifier as an integer left the server and map lists with a count of zero. The same 25-row test exercises the Mac and wasm32 handlers. In Chrome, five wheel steps down and one up selected the fifth server, and Server Info queried that server. The saved map index followed wheel and arrow input in Start New Server.
 
+## Browser spectator instructions
+
+The browser uses the next snapshot and the current key bindings to show the spectator instructions. Turning descriptive text off hides the instructions and leaves the heading in place. Font 4 selects bold at or above the large font threshold after checking for small text. The previous comparison selected the regular face at the spectator heading size.
+
+In 16 Farmhouse comparisons at 800×600, Chrome and native Mac showed both follow prompts and a bold heading in Original 1.3 and CoD2x on DX7 and DX9. Mean absolute error per color channel over the full frame fell from 1.02111–1.31254 to 0.05581–0.26961 out of 255. Up to four pixels per text line differed when counting pixels with all three channels above 170. Live particles, scenery and text edges still differ between captures.
+
 ## Browser menu field declarations
 
 The browser uses the Mac parser's edit-field initialization order. The real Deathmatch settings menu declares the score-limit dvar before the numeric field type. Both browser editions accepted the first four digits of a five-digit entry. A test menu declared a 20–220 slider range before its type, and both editions preserved the endpoints during mouse input. The stock retail Record Level slider declares its type first.

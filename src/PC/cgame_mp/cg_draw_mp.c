@@ -51,9 +51,9 @@ extern const dvar_t *cg_subtitles;
 extern const dvar_t *cg_synchronousClients;
 #if COD2_RECONCILED
 extern weaponInfo_t cg_weaponsArray[];
+extern const dvar_t *cg_descriptiveText;
 #endif
 #if defined(COD2_X64) && COD2_X64
-extern const dvar_t *cg_descriptiveText;
 extern void Com_Printf(const char *, ...);
 #endif
 
@@ -1174,7 +1174,7 @@ void CG_DrawTurretCrossHair(void)
 
 static unsigned int CG_DrawSpectatorMessage(void)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     const char *commands[3];
     const char *messages[3];
     char keys[256];

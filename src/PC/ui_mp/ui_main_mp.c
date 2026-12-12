@@ -449,7 +449,7 @@ FontHandle UI_GetFontHandle(int fontEnum, float scale)
     if (fontEnum == 4) {
         if (ui_smallFont->current.value >= realHeight)
             return sharedUiInfo.assets.smallFont;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (realHeight >= ui_bigFont->current.value)
 #else
         if (ui_bigFont->current.value >= realHeight)

@@ -109,6 +109,15 @@ python3 tests/browser/entity_events.py build/web/release
 python3 tests/browser/entity_events.py build/web/cod2x-release
 ```
 
+Use the same builds to check the spectator prompts with descriptive text on
+and off, alternate bindings, translated key names and different snapshot flags.
+The font test checks the heading above, below and at the bold threshold.
+
+```sh
+python3 tests/browser/spectator.py build/web/release
+python3 tests/browser/spectator.py build/web/cod2x-release
+```
+
 To check DX9 model lighting without game data, build the WebGL pixel test
 and serve its output directory over HTTP. Open `model.html` in the browser.
 The final checks read RGB (64, 192, 0) from two lighting cubes,
