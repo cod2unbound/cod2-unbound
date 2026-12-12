@@ -111,6 +111,14 @@ python3 tests/browser/entity_events.py build/web/release
 python3 tests/browser/entity_events.py build/web/cod2x-release
 ```
 
+Run the native sun tests with each browser build to check sprite and flare
+geometry, visibility, sample counts, fading and console commands.
+
+```sh
+python3 tests/browser/sun.py build/web/release
+python3 tests/browser/sun.py build/web/cod2x-release
+```
+
 Use the same builds to check the spectator prompts with descriptive text on
 and off, alternate bindings, translated key names and different snapshot flags.
 The font test checks the heading above, below and at the bold threshold.

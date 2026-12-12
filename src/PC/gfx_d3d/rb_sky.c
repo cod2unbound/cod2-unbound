@@ -1,9 +1,9 @@
+#include "common_types.h"
 #if defined(COD2_X64)
 #include "PC/gfx_d3d/r_log.h"
 #endif
 
-#if defined(COD2_X64)
-#    include "common_types.h"
+#if COD2_RECONCILED
 #    include "imports.h"
 
 extern dvar_t *r_rendererInUse;
@@ -434,7 +434,6 @@ void RB_DrawSun(int viewIndex)
         RB_SetViewMatrixForWDx7(1.0f);
 }
 #else
-#include "common_types.h"
 static GfxColor bm_color_from_bits(unsigned int b) { GfxColor c; *(unsigned int *)&c = b; return c; }
 extern dvar_t *r_rendererInUse;
 #include "imports.h"
