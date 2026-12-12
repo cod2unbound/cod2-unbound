@@ -6,6 +6,7 @@
 #include "webgl2_compat.h"
 #include "s3tc_decode.h"
 #include "uniform_cache.h"
+#include "vertex_remap.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1520,20 +1521,22 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
     }
 }
 
-static void fill_draw_vertices(void *buffer, unsigned first, size_t count, int tangent_frame)
+static void fill_draw_vertices(void *buffer, unsigned first, size_t count, int tangent_frame,
+                               const uint16_t *source)
 {
     if (tangent_frame) {
         WebGL2TangentVertex *vertices = buffer;
         for (size_t i = 0; i < count; ++i) {
-            size_t offset = (first + i) * vertex_frame.stride;
-            fill_vertex_from_arrays(&vertices[i].vertex, first + i);
+            unsigned index = source ? source[i] : first + i;
+            size_t offset = index * vertex_frame.stride;
+            fill_vertex_from_arrays(&vertices[i].vertex, index);
             memcpy(vertices[i].tangent, vertex_frame.tangents + offset, sizeof(vertices[i].tangent));
             memcpy(vertices[i].binormal, vertex_frame.binormals + offset, sizeof(vertices[i].binormal));
         }
     } else {
         WebGL2Vertex *vertices = buffer;
         for (size_t i = 0; i < count; ++i)
-            fill_vertex_from_arrays(&vertices[i], first + i);
+            fill_vertex_from_arrays(&vertices[i], source ? source[i] : first + i);
     }
 }
 
@@ -1661,6 +1664,9 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     static size_t capacity;
     static uint16_t *rebased_indices;
     static size_t index_capacity;
+    static WebVertexRemap remap;
+    const uint16_t *source_vertices = NULL;
+    unsigned packed_count = 0;
     unsigned int min_index = 0;
     uint32_t *legacy_indices;
     unsigned int max_index = 0;
@@ -1682,16 +1688,26 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
             if (source[i] < min_index) min_index = source[i];
             if (source[i] > max_index) max_index = source[i];
         }
-        if (min_index && (size_t)count > index_capacity) {
+        /* A world batch can reference a few clusters far apart in the
+         * same vertex buffer. Pack only if even the worst case is smaller
+         * than the span. Leave a possible fixed restart index unchanged. */
+        unsigned span = max_index - min_index + 1;
+        int sparse = span > (unsigned)count && span <= UINT16_MAX;
+        if ((min_index || sparse) && (size_t)count > index_capacity) {
             uint16_t *storage = realloc(rebased_indices, (size_t)count * sizeof(*storage));
             if (storage) {
                 rebased_indices = storage;
                 index_capacity = count;
             } else {
                 min_index = 0;
+                sparse = 0;
             }
         }
-        if (min_index) {
+        if (sparse) {
+            packed_count = Web_PackIndices(&remap, source, count, rebased_indices);
+            source_vertices = remap.source;
+            indices = rebased_indices;
+        } else if (min_index) {
             for (i = 0; i < count; ++i)
                 rebased_indices[i] = source[i] - min_index;
             indices = rebased_indices;
@@ -1705,7 +1721,7 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     if (max_index > 1048576)
         return;
 
-    size_t needed = max_index - min_index + 1;
+    size_t needed = source_vertices ? packed_count : max_index - min_index + 1;
     int tangent_frame = tangent_frame_enabled();
     size_t bytes = needed * (tangent_frame ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex));
     if (bytes > capacity) {
@@ -1718,7 +1734,7 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     }
     legacy_indices = build_legacy_triangle_indices(mode, 0, count, type, indices, &legacy_count);
     if ((mode == GL_QUADS || mode == GL_QUAD_STRIP) && !legacy_indices) return;
-    fill_draw_vertices(verts, min_index, needed, tangent_frame);
+    fill_draw_vertices(verts, min_index, needed, tangent_frame, source_vertices);
 
     use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
     use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
@@ -1754,7 +1770,7 @@ WEBGL2_WEAK void webgl2_glDrawArrays(unsigned int mode, int first, int count)
     if (!verts)
         return;
 
-    fill_draw_vertices(verts, first, count, tangent_frame);
+    fill_draw_vertices(verts, first, count, tangent_frame, NULL);
 
     use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
     use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
