@@ -1,0 +1,102 @@
+// Exercise the actual shell listeners without a browser profile or game archives.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+
+const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
+function section(start, end) {
+  const a = html.indexOf(start), b = html.indexOf(end, a);
+  assert(a >= 0 && b > a, 'Missing shell section '+start);
+  return html.slice(a,b);
+}
+const input = section('let gameWantsMouse', '// ---- emscripten Module');
+const quit = section('gameQuit() {', 'archiveProgress:');
+
+function shell(keyboard) {
+  const button = {hidden:true}, calls = [];
+  const canvas = Object.assign(new EventTarget(), {style:{}, focus() { document.activeElement = canvas; }});
+  const document = Object.assign(new EventTarget(), {
+    fullscreenEnabled:true, activeElement:canvas,
+    getElementById(id) { return id === 'enterFullscreen' ? button : {}; },
+    documentElement: {async requestFullscreen() { document.fullscreenElement = this; }},
+    async exitFullscreen() {
+      document.fullscreenElement = null;
+      await Promise.resolve();
+      document.dispatchEvent(new Event('fullscreenchange'));
+    },
+  });
+  const Module = {_cod2_web_exit_fullscreen() { calls.push('game exit'); }};
+  const scope = {
+    canvas, document, Module, navigator:{keyboard}, window:new EventTarget(),
+    overlay:{style:{display:'none'}}, started:true, failed:false,
+    stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
+  };
+  runInNewContext(input+'\nObject.assign(Module, {configureFullscreen, '+quit+'});', scope);
+  Module.configureFullscreen(true);
+  return {button, document, calls, Module};
+}
+
+test('one Escape reaches SDL without cancelling the browser exit gesture', () => {
+  const {document, Module} = shell();
+  function press(key, repeat) {
+    const event = Object.assign(new Event('keydown', {cancelable:true}), {key, repeat});
+    let reachesSDL;
+    // SDL listens on window after document capture.
+    document.addEventListener('keydown', e => { reachesSDL = !e.cancelBubble; }, {once:true});
+    document.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, false);
+    return reachesSDL;
+  }
+  assert(press('Escape',false));
+  assert(!press('Escape',true));
+  assert(press('ArrowDown',true));
+  Module.gameQuit();
+  assert(press('Escape',true));
+});
+
+test('exiting fullscreen while running still updates the engine without Keyboard Lock', async () => {
+  const {button, document, calls} = shell();
+  await button.onclick();
+  assert(document.fullscreenElement);
+  await document.exitFullscreen();
+  assert.deepEqual(calls, ['game exit']);
+});
+
+test('Quit releases the keyboard without calling the stopped game', async () => {
+  const locks = [];
+  const {button, Module, calls} = shell({
+    async lock(keys) { locks.push(keys.join()); },
+    unlock() { locks.push('unlock'); },
+  });
+  await button.onclick();
+  Module.gameQuit();
+  await Promise.resolve();
+  assert.deepEqual(locks, ['Escape','unlock']);
+  assert.deepEqual(calls, []);
+});
+
+test('Quit hides an unaccepted fullscreen request', () => {
+  const {button, Module} = shell();
+  assert(!button.hidden);
+  Module.gameQuit();
+  assert(button.hidden);
+});
+
+test('a late fullscreen grant after Quit cannot lock the keyboard', async () => {
+  const {button, document, Module, calls} = shell({async lock() { calls.push('lock'); }});
+  const pending = button.onclick();
+  Module.gameQuit();
+  await pending;
+  assert.equal(document.fullscreenElement, null);
+  assert.deepEqual(calls, []);
+});
+
+test('the game keeps focus when the browser declines Keyboard Lock', async () => {
+  const {button, document} = shell({async lock() { throw Error('Unavailable'); }});
+  const canvas = document.activeElement;
+  document.activeElement = button;
+  await button.onclick();
+  assert(document.fullscreenElement && button.hidden);
+  assert.equal(document.activeElement, canvas);
+});

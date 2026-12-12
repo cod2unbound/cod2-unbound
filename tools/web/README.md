@@ -295,6 +295,15 @@ Add `--check-pointer-lock` to that run in a foreground browser with the default
 Beltot match settings. The check joins a team, captures the mouse, releases it,
 and verifies that one Escape resumes play and the next click recaptures it.
 
+Add `--check-fullscreen` with `--check-pointer-lock` and `--host-port` on a
+fresh English profile in a browser that grants Keyboard Lock. The check runs
+`r_fullscreen 1` and `vid_restart`, clicks Enter fullscreen and verifies the
+Escape lock. A short press and a press with ten injected repeats must each
+pause once. The next press must resume play. On leaving fullscreen, the saved
+setting must return to zero. Check the browser's physical hold-to-exit gesture
+separately. Run `node --test tests/browser/fullscreen.mjs` for the shell
+checks without game data, including Quit and unavailable Keyboard Lock.
+
 Use a fresh disposable profile for `--check-wheel` with `--check-pointer-lock`
 and `--host-port`. This changes the wheel bindings. The test assigns both
 directions in the retail controls menu, then counts commands during play.

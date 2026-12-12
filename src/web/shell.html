@@ -784,7 +784,12 @@
       if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&
           !event.altKey && !event.ctrlKey && !event.metaKey)
         event.preventDefault();
-      if (event.key === 'Escape') escapePressed = true;
+      if (event.key === 'Escape') {
+        // SDL listens on window. Keep repeats out of the game while leaving
+        // the browser's own hold-to-exit action available.
+        if (event.repeat && acceptsGameInput()) event.stopPropagation();
+        else escapePressed = true;
+      }
     }, true);
     document.addEventListener('keyup', event => {
       if (event.key === 'Escape') escapePressed = false;
@@ -811,23 +816,28 @@
 
     const fullscreenButton = document.getElementById('enterFullscreen');
     function configureFullscreen(wanted) {
-      fullscreenButton.hidden = !wanted || !document.fullscreenEnabled || !!document.fullscreenElement;
+      fullscreenButton.hidden = failed || !wanted || !document.fullscreenEnabled || !!document.fullscreenElement;
       if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     }
     fullscreenButton.onclick = async () => {
       try {
         await document.documentElement.requestFullscreen();
-        await navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+        if (failed) {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          return;
+        }
         fullscreenButton.hidden = true;
         canvas.focus();
+        await navigator.keyboard?.lock?.(['Escape']).catch(() => {});
       } catch {
         fullscreenButton.textContent = 'Retry fullscreen';
       }
     };
     document.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement) navigator.keyboard?.unlock?.();
-      if (!document.fullscreenElement && Module._cod2_web_exit_fullscreen)
-        Module._cod2_web_exit_fullscreen();
+      if (document.fullscreenElement) return;
+      navigator.keyboard?.unlock?.();
+      // Quit exits fullscreen asynchronously after the worker stops.
+      if (!failed) Module._cod2_web_exit_fullscreen?.();
     });
 
     // ---- emscripten Module ---------------------------------------------
@@ -868,6 +878,7 @@
       },
       gameQuit() {
         failed = true;
+        fullscreenButton.hidden = true;
         stopBackgroundClock();
         transport.close();
         if (document.pointerLockElement === canvas) document.exitPointerLock();

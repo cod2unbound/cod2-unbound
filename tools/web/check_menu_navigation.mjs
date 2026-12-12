@@ -13,6 +13,7 @@ const {values} = parseArgs({options: {
   'check-key-storage': {type: 'boolean'},
   'check-bindings': {type: 'boolean'},
   'check-latin': {type: 'boolean'},
+  'check-fullscreen': {type: 'boolean'},
   'check-wheel': {type: 'boolean'},
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
@@ -21,6 +22,7 @@ assert(!values['check-loading-stages'] || values['host-port'], 'Loading check re
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
 assert(!values['check-latin'] || values['check-pointer-lock'], 'Latin check requires --check-pointer-lock');
+assert(!values['check-fullscreen'] || values['check-pointer-lock'], 'Fullscreen check requires --check-pointer-lock');
 assert(!values['check-wheel'] || values['check-pointer-lock'], 'Wheel check requires --check-pointer-lock');
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
@@ -93,9 +95,11 @@ function difference(a, b) {
   for (let i=0; i<a.length; ++i) if (i%4 !== 3) total += Math.abs(a[i]-b[i]);
   return total / (a.length * .75);
 }
-async function click(x,y) {
+function click(x,y) {
   // Menu capture coordinates are measured on an 800 x 396 viewport.
-  const point = {x:x*1.6, y:y*1.6};
+  return clickPixel({x:x*1.6, y:y*1.6});
+}
+async function clickPixel(point) {
   await call('Input.dispatchMouseEvent', {type:'mouseMoved', ...point});
   await delay(80);
   for (const type of ['mousePressed','mouseReleased'])
@@ -342,6 +346,77 @@ async function verifyGameWheel() {
   console.log('One game command per vertical wheel event, none for horizontal or zero motion');
 }
 
+async function enterFullscreen(main) {
+  // The retail Graphics menu has no fullscreen row. Apply the video setting
+  // through the console, then use a trusted click on the browser control.
+  await key('`','Backquote',192);
+  await verifyScreen('Console before fullscreen',main,false);
+  for (const command of ['/r_fullscreen 1', '/vid_restart']) {
+    await paste(command);
+    await delay(250);
+    await key('Enter','Enter',13,'\r');
+    await delay(400);
+  }
+  let point;
+  for (let i=0; i<100 && !point; ++i) {
+    await delay(200);
+    point = await evaluate(`(() => {
+      const button = document.getElementById('enterFullscreen');
+      const rect = button.getBoundingClientRect();
+      if (!button.hidden && rect.width && rect.height)
+        return {x:rect.x + rect.width/2, y:rect.y + rect.height/2};
+    })()`);
+  }
+  assert(point, 'Renderer restart did not offer fullscreen');
+  await delay(800);
+  await key('`','Backquote',192);
+  await delay(500);
+  // Injected keys can reach the game even if the browser declined Keyboard Lock.
+  await evaluate(`(() => {
+    const keyboard = navigator.keyboard;
+    const lock = keyboard.lock;
+    keyboard.lock = function(keys) {
+      delete keyboard.lock;
+      return window.escapeLock = lock.call(this, keys).then(() => keys.includes('Escape'));
+    };
+  })()`);
+  await clickPixel(point);
+  for (let i=0; i<50 && !await evaluate('!!window.escapeLock'); ++i) await delay(100);
+  assert(await evaluate('window.escapeLock'), 'Browser did not grant Escape lock');
+  assert(await evaluate('!!document.fullscreenElement && document.activeElement === Module.canvas'));
+  assert.equal(await savedFullscreen(), '1');
+}
+
+function savedFullscreen() {
+  return savedSetting(cfg => cfg.match(/^seta r_fullscreen "([01])"/mi)?.[1]);
+}
+
+async function checkEscapePress(held, waitForGameCapture, locked) {
+  const event = {key:'Escape',code:'Escape',windowsVirtualKeyCode:27};
+  await evaluate('window.pointerProbe.changes.length = 0');
+  await call('Input.dispatchKeyEvent',{type:'keyDown',...event});
+  try {
+    await delay(held ? 520 : 80);
+    if (held) {
+      for (let i=0; i<10; ++i) {
+        await call('Input.dispatchKeyEvent',{type:'keyDown',...event,autoRepeat:true});
+        await delay(140);
+      }
+    }
+  } finally {
+    await call('Input.dispatchKeyEvent',{type:'keyUp',...event});
+  }
+  await waitForGameCapture(false);
+  await delay(300);
+  assert.deepEqual(await evaluate('window.pointerProbe.changes'), [false], 'Escape should pause once');
+  assert.equal(await locked(), false);
+  assert(await evaluate('!!document.fullscreenElement'), 'This check requires browser Keyboard Lock');
+  await key('Escape','Escape',27);
+  await waitForGameCapture(true);
+  await click(400,198);
+  assert(await locked(), 'Gameplay did not recapture after Escape');
+}
+
 async function verifyPointerLock() {
   // Continue past server info, join the American team and select the first rifle on Beltot.
   await click(560,354);
@@ -357,11 +432,15 @@ async function verifyPointerLock() {
   await verifyScoreboard();
   if (values['check-wheel']) await verifyGameWheel();
   await evaluate(`(() => {
-    const probe = window.pointerProbe = {escapes: 0, wantsMouse: true};
+    const probe = window.pointerProbe = {escapes: 0, wantsMouse: true, changes: []};
     const escape = Module._cod2_web_escape;
     const capture = Module.setGameMouseCapture;
     Module._cod2_web_escape = (...args) => { probe.escapes++; return escape(...args); };
-    Module.setGameMouseCapture = wanted => { probe.wantsMouse = wanted; return capture(wanted); };
+    Module.setGameMouseCapture = wanted => {
+      if (probe.wantsMouse !== wanted) probe.changes.push(wanted);
+      probe.wantsMouse = wanted;
+      return capture(wanted);
+    };
     probe.restore = () => {
       Module._cod2_web_escape = escape;
       Module.setGameMouseCapture = capture;
@@ -376,6 +455,11 @@ async function verifyPointerLock() {
     throw Error(wanted ? 'Escape did not resume gameplay' : 'Lock loss did not open the game menu');
   }
   try {
+    if (values['check-fullscreen']) {
+      await checkEscapePress(false, waitForGameCapture, locked);
+      await checkEscapePress(true, waitForGameCapture, locked);
+      console.log('Short and repeated Escape each paused once in fullscreen and resumed on the next press');
+    }
     await evaluate('document.exitPointerLock()');
     await waitForGameCapture(false);
     assert.equal(await locked(), false);
@@ -675,7 +759,14 @@ try {
       await key('`','Backquote',192);
       await verifyScreen('Close console after wheel bindings',main,true);
     }
+    if (values['check-fullscreen']) await enterFullscreen(main);
     await verifyHosting(Number(values['host-port']));
+    if (values['check-fullscreen']) {
+      await evaluate('document.exitFullscreen()');
+      for (let i=0; i<40 && await savedFullscreen() !== '0'; ++i) await delay(100);
+      assert.equal(await savedFullscreen(), '0');
+      console.log('Leaving fullscreen restored the archived video setting');
+    }
   } else {
     await click(466,300);
     await verifyScreen('Options return before Quit',main,true);
