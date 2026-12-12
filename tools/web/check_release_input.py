@@ -78,6 +78,15 @@ def check_menu_handlers(source, edition):
             raise ValueError(f"{edition}: expected {setting} in menu input case {number}")
 
 
+def check_voice_routing(client, edition):
+    # Both clients consume the voice command. Only stock opens a decoder.
+    branch = re.search(r'\bif\s*\([^;{}]*\bcmd\s*,[^;{}]*"v"\s*\)\s*==\s*0\s*\)\s*\{([^{}]*)\}', client)
+    code = re.sub(r"^\s*#.*$", "", branch[1], flags=re.M) if branch else ""
+    playback = "CL_VoicePacket(msg);" if edition == "stock" else ""
+    if re.sub(r"\s+", "", code) != playback + "result=1;gotofinish;":
+        raise ValueError(f"{edition}: unexpected voice command routing")
+
+
 def check_shadow_commands(producers, backend, edition):
     # The render loop calls the table directly. A NULL entry compiles and
     # only fails when the scene contains a character casting a shadow.
@@ -112,6 +121,7 @@ def check(build, edition):
     if [re.sub(r"\s+", "", expr) for expr in handlers] != [expected]:
         raise ValueError(f"{edition}: unexpected retail menu key handler {handlers!r}")
     check_menu_handlers(preprocess(database, "src/PC/ui_mp/ui_main_mp.c"), edition)
+    check_voice_routing(preprocess(database, "src/PC/client_mp/cl_main_mp.c"), edition)
     chat = preprocess(database, "src/PC/cgame_mp/cg_servercmds_mp.c")
     # Match the call at the localization boundary, excluding header declarations.
     protected = re.findall(r"\bSEH_LocalizeTextMessage\s*\(\s*Cod2x_EscapeChatPlaceholder\s*\(", chat)
@@ -121,7 +131,7 @@ def check(build, edition):
                          f"{len(protected)}/{len(stock)}")
     check_shadow_commands(preprocess(database, "src/PC/gfx_d3d/r_rendercmds.c"),
                           preprocess(database, "src/PC/gfx_d3d/rb_backend.c"), edition)
-    print(f"{edition}: retail menu drawing, key routing, key labels, chat localization and shadow dispatch passed")
+    print(f"{edition}: retail menu drawing, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
 
 
 if __name__ == "__main__":

@@ -93,7 +93,7 @@ cmake --build build/web/cod2x-release --parallel
 
 Configure both builds with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` to check the
 compiled menu input, extended key labels, French number keys, edition-specific
-chat paths and both shadow command handlers. The check also matches the
+chat and voice routing, and both shadow command handlers. The check also matches the
 1.3 drawing IDs for the server browser, game types, previews, key binding
 status and recording meter. It checks input routing for the three clickable
 selectors. Run it in the Emscripten environment and filesystem used to
