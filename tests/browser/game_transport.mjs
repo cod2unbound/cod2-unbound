@@ -141,3 +141,47 @@ test('only the last discovery query yields its place, preserving the order of ga
   assert.equal(accepted, true);
   assert.deepEqual(sent, [[...other,...first], ...Array(30).fill([...server,...data]), [...server,...challenge]]);
 });
+
+test('Join checks the selected relay before starting and explains refusals', async () => {
+  let reply;
+  const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
+    URL, AbortSignal, location:new URL('https://game.test/'),
+    async fetch(url, options) {
+      assert.equal(url.origin,'https://game.test:8081');
+      assert.equal(url.pathname,'/servers');
+      assert.equal(url.searchParams.get('check'),'192.0.2.1:28960');
+      assert.equal(options.cache,'no-store');
+      return {ok:true, json:async () => reply};
+    },
+  });
+  const check = () => transport.checkJoin('192.0.2.1:28960');
+  await assert.rejects(check(), /no multiplayer relay/);
+  transport.configure('wss://game.test:8081/route');
+  for (reply of [{result:'listed'}, [['192.0.2.1',28960]]]) await check();
+  for (reply of [{result:'port'}, [['192.0.2.1',28961]]]) await assert.rejects(check(), /port/);
+  for (reply of [{result:'address'}, []]) await assert.rejects(check(), /not on the list/);
+  reply = {result:'broken'};
+  await assert.rejects(check(), /Could not check/);
+  assert.equal(transport.socket,null);
+});
+
+test('recent directory replies preserve the original bytes and leave cold addresses ready for ping', async () => {
+  const info = '\\protocol\\118\\hostname\\München\\gametype\\dm';
+  let now = 100;
+  const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
+    URL, AbortSignal, Date:{now:()=>now}, location:new URL('http://127.0.0.1/'),
+    fetch:async url => {
+      assert.equal(url.searchParams.get('details'),'1');
+      now += 10;
+      return {ok:true, json:async () => [['127.0.0.1',28960], ['127.0.0.1',28961,15,info],
+        ['127.0.0.1',28962,2,info+'\0junk']]};
+    },
+  });
+  transport.configure('/route');
+  transport.ensureRoute = async () => {};
+  await transport.refreshServers(() => {});
+  assert.deepEqual([...transport.directoryReply],[...server,...other,127,0,0,1,113,34]);
+  assert.deepEqual([...transport.directoryDetails],[1,0,25,0,...Buffer.from(info,'latin1'),0]);
+  transport.close();
+  assert.equal(transport.directoryDetails,undefined);
+});

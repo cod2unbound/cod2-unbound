@@ -235,3 +235,66 @@ test('an offline relay or cancelled refresh cannot keep polling', async () => {
   assert.equal(calls,4);
   assert.equal(await configured('8443,9443', async () => {throw Error('offline');}).page().siteRelay(),null);
 });
+
+test('hosted install checks only missing archives before starting a download', async () => {
+  const mb = 1024 * 1024;
+  const installed = {sha256:'cached', path:'main/old.iwd', size:5*mb};
+  const next = {sha256:'new', path:'main/new.iwd', size:3*mb};
+  let requests = 0, quota = 6*mb;
+  const disk = {
+    async getFileHandle(name, options) {
+      if (!options?.create && name !== installed.sha256)
+        throw new DOMException('Missing', 'NotFoundError');
+      return {getFile:async () => ({size:name === installed.sha256 ? installed.size : 0})};
+    }
+  };
+  const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
+    URL, document:{baseURI:home}, FileSystemFileHandle:class {},
+    navigator:{storage:{estimate:async () => ({quota, usage:installed.size}),
+      getDirectory:async () => ({getDirectoryHandle:async () => disk})}},
+    fetch:async () => { ++requests; return {status:429}; }
+  });
+  const install = files => assets.load(files, () => {}, () => {}, true);
+  await assert.rejects(install([installed,next,{...next,path:'main/alt.iwd'}]), /3 MiB.*1 MiB available/);
+  assert.equal(requests, 0);
+  quota = installed.size;
+  await install([installed]);
+  assert.equal(requests, 0);
+  quota += next.size;
+  await assert.rejects(install([installed,next]), /too many requests/);
+  await assert.rejects(assets.manifest(), /too many requests/);
+  assert.equal(requests, 2);
+});
+
+test('fatal startup offers a reload and distinguishes memory from permanent storage', () => {
+  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  for (const [failure, expected] of [[new DOMException('Full','QuotaExceededError'),/storage is full/],
+      ['Aborted(Cannot enlarge memory arrays)',/out of memory/],
+      ['Error during initialization: EXE_ERR_INVALID_CD_KEY',/Multiplayer Options/],
+      [new Error('Checksum mismatch'),/Checksum mismatch/]]) {
+    let message, reloads = 0;
+    const retry = {hidden:true};
+    runInNewContext(code + '\nstartupError(failure)', {
+      failure, voiceEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
+      document:{getElementById:() => retry}, showBar() {}, setMsg:text => { message=text; },
+      location:{reload:() => ++reloads}
+    });
+    assert.match(message, expected);
+    assert.equal(retry.hidden, false);
+    assert.equal(retry.textContent, 'Reload');
+    retry.onclick();
+    assert.equal(reloads, 1);
+  }
+});
+
+test('invites accept one literal game endpoint and an optional validated player name', () => {
+  const api = tab().page();
+  assert.equal(api.invitation('#servers'), null);
+  const link = api.invitation('#join=192.0.2.1:28960&name=Lee%20Smith');
+  assert.equal(link.address,'192.0.2.1:28960');
+  assert.equal(link.name,'Lee Smith');
+  for (const suffix of ['&name=Bob%3Bquit','&join=192.0.2.1:28961','&relay=other','&name=x&name=y'])
+    assert.throws(() => api.invitation('#join=192.0.2.1:28960'+suffix));
+  for (const target of ['example.invalid:28960','192.0.2.1:0','256.0.1.1:80','192.0.2.1:65536'])
+    assert.throws(() => api.invitation('#join='+target));
+});

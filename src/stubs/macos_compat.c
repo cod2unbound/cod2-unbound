@@ -554,6 +554,7 @@ static int CreateWorkerContext(int stencil)
     EmscriptenWebGLContextAttributes attrs;
     emscripten_webgl_init_context_attributes(&attrs);
     attrs.majorVersion = 2;
+    attrs.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
     attrs.alpha = 0;
     attrs.depth = 1;
     attrs.stencil = stencil != 0;

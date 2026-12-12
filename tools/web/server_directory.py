@@ -48,14 +48,60 @@ async def ipv4(host, port):
     return addresses[0][4]
 
 
+# Share only the directory fields. Never cache a status reply, a challenge,
+# client details or arbitrary server variables.
+INFO_FIELDS = set(b'protocol hostname mapname clients sv_maxclients gametype pure minping maxping '
+                  b'game sv_allowanonymous con_disabled pswrd ff kc hw mod voice pb'.split())
+INFO_LIFETIME = 15
+
+
+def public_info(packet, challenge):
+    prefix = OOB + b'infoResponse\n'
+    if not packet.startswith(prefix):
+        return None
+    raw = packet[len(prefix):].rstrip(b'\x00\r\n')
+    if not raw.startswith(b'\\') or len(raw) >= 1024 or any(c < 32 or c == 127 for c in raw):
+        return None
+    parts = raw[1:].split(b'\\')
+    if len(parts) % 2:
+        return None
+    fields = {}
+    for key, value in zip(parts[::2], parts[1::2]):
+        key = key.lower()
+        if not key or key in fields:
+            return None
+        fields[key] = value
+    if fields.get(b'challenge') != challenge or fields.get(b'protocol') not in (b'118', b'120'):
+        return None
+    if not all(fields.get(k) for k in (b'hostname', b'mapname', b'gametype')):
+        return None
+    return b''.join(b'\\' + k + b'\\' + v for k, v in fields.items() if k in INFO_FIELDS).decode('latin1')
+
+
 class ServerDirectory:
     def __init__(self, seeds, masters):
         self.seeds = seeds
         self.masters = masters
         self.servers = set()
+        self.details = {}
         self.master_replies = {}
         self.lock = asyncio.Lock()
         self.next_refresh = 0
+
+    def record(self, sender, packet, challenge, start, now):
+        if sender not in self.servers or not 0 <= now - start <= 3:
+            return
+        info = public_info(packet, challenge)
+        if info:
+            self.details[sender] = (now, max(1, round(1000 * (now - start))), info)
+
+    def rows(self, now):
+        for peer in sorted(self.servers):
+            detail = self.details.get(peer)
+            if detail and now - detail[0] < INFO_LIFETIME:
+                yield (*peer, *detail[1:])
+            else:
+                yield peer
 
     async def query(self, master, protocol):
         loop = asyncio.get_running_loop()
@@ -109,4 +155,6 @@ class ServerDirectory:
                 discovered.update(endpoints - current)
             current.update(sorted(discovered)[:MAX_SERVERS - len(current)])
             self.servers = current
+            self.details = {addr: row for addr, row in self.details.items()
+                            if addr in current and now - row[0] < INFO_LIFETIME}
             self.next_refresh = now + 15

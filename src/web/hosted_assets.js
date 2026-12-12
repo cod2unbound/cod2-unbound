@@ -1,8 +1,15 @@
 /* Operator-provisioned stock archives. Cache keys are immutable content hashes. */
 const HostedAssets = (() => {
   const base = new URL('game-data/', document.baseURI);
+  async function download(url) {
+    const response = await fetch(url, {cache:'no-store'});
+    if (response.status === 429)
+      throw new Error('The game host is receiving too many requests. Wait a moment, then reload.');
+    return response;
+  }
+
   async function manifest(directory = base) {
-    const response = await fetch(new URL('manifest.json', directory), { cache: 'no-store' });
+    const response = await download(new URL('manifest.json', directory));
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('Could not read the multiplayer file list (HTTP ' + response.status + ').');
     const data = await response.json();
@@ -136,9 +143,37 @@ const HostedAssets = (() => {
     } finally { reader.releaseLock(); }
   }
 
+  // Check only files still needed in OPFS. The same content can be mounted
+  // under multiple paths and a second edition can reuse an existing install.
+  async function checkSpace(files, disk) {
+    let estimate;
+    try { estimate = await navigator.storage.estimate(); }
+    catch { return; } // Some private browsing modes cannot report a quota.
+    if (!Number.isFinite(estimate?.quota) || !Number.isFinite(estimate.usage)) return;
+    const free = Math.max(0, estimate.quota - estimate.usage);
+    const sizes = new Map(files.map(file => [file.sha256, file.size]));
+    if ([...sizes.values()].reduce((sum, size) => sum + size, 0) <= free) return;
+    let needed = 0;
+    for (const [hash, size] of sizes) {
+      try {
+        const handle = await disk.getFileHandle(hash);
+        if ((await handle.getFile()).size === size) continue;
+      } catch (error) {
+        if (error.name !== 'NotFoundError') throw error;
+      }
+      needed += size;
+    }
+    if (needed > free) {
+      const mb = 1024 * 1024;
+      throw new Error('Game files need ' + Math.ceil(needed / mb) + ' MiB of browser storage. ' +
+        Math.floor(free / mb) + ' MiB available. Free some space, then reload.');
+    }
+  }
+
   async function load(files, mount, progress, diskBacked = false) {
     const disk = diskBacked && await (await navigator.storage.getDirectory())
       .getDirectoryHandle(diskDirectory, {create: true});
+    if (disk) await checkSpace(files, disk);
     const cache = globalThis.caches && await caches.open('cod2-hosted-iwd-v1').catch(() => null);
     const total = files.reduce((sum, file) => sum + file.size, 0);
     let done = 0;
@@ -177,7 +212,7 @@ const HostedAssets = (() => {
           }
         }
         if (!hit) {
-          const response = await fetch(url, { cache: 'no-store' });
+          const response = await download(url);
           if (!response.ok) throw new Error('Download failed for ' + file.path + ' (HTTP ' + response.status + ').');
           await streamToDisk(file, response, staging, handle, report);
         }
@@ -189,7 +224,7 @@ const HostedAssets = (() => {
       let bytes;
       if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
       if (!bytes || bytes.length !== file.size) {
-        const response = await fetch(url, { cache: 'no-store' });
+        const response = await download(url);
         if (!response.ok) throw new Error('Download failed for ' + file.path + ' (HTTP ' + response.status + ').');
         bytes = new Uint8Array(file.size);
         let offset = 0;

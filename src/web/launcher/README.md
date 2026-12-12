@@ -31,6 +31,19 @@ The direct test pages are `stock/cod2.html` and `cod2x/cod2.html`. Use
 files and `node --test --test-concurrency=1 tests/browser/*.mjs` for browser
 script tests. These checks do not start a game.
 
+## Join a listed server from a link
+
+Append `#join=192.0.2.1:28960` to the launcher URL, replacing the example
+with the listed IPv4 address and game port. To choose a player name for
+this launch, append `&name=Lee%20Smith`. The launcher keeps the saved
+name unchanged. Share the link without a name to use each player's own
+settings.
+
+The launcher checks the relay directory and requests a reply from just
+that server. A matching reply selects the edition on paired sites. The game
+checks the relay again before it starts a connection. An address or port
+outside the directory gives a message instead of a connection timeout.
+
 ## Import a multiplayer config
 
 Choose **Load Config**, select a text `.cfg` file up to 1 MiB and review the

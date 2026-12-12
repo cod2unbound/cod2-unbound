@@ -138,13 +138,13 @@
     if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 120);
   });
 
-  function start(address) {
+  function start(address, options = preferences) {
     if (address && !list.servers.has(address)) {
       put('notice', 'Refresh the server list before joining.');
       return;
     }
     const useExtended = address ? list.servers.get(address).extended : preferences.preferExtended;
-    try { GameLaunch.launch(address, preferences, paired ? folder(useExtended) : '', listedRelay); }
+    try { GameLaunch.launch(address, options, paired ? folder(useExtended) : '', listedRelay); }
     catch (error) { put('notice', error.message); }
   }
   byId('launch').onclick = () => start(null);
@@ -283,6 +283,10 @@
   }
   function navigate(find = false) {
     const entering = !page;
+    let invite;
+    try { invite = GameLaunch.invitation(location.hash); }
+    catch (error) { put('notice',error.message); }
+    if (invite) history.replaceState(null, '', '#servers');
     const tab = location.hash.slice(1);
     page = ['servers','favorites','recent'].includes(tab) ? tab : null;
     document.body.classList.toggle('listing', !!page);
@@ -292,11 +296,12 @@
     byId('serversTab').setAttribute('aria-current', page ? 'page' : 'false');
     document.querySelectorAll('.tools a').forEach(a => a.setAttribute('aria-current', a.hash === location.hash ? 'page' : 'false'));
     if (!page) stop();
+    else if (invite) refresh(invite);
     else if (find || (entering && settings.saved.autoRefresh)) refresh();
     else render();
   }
 
-  async function refresh() {
+  async function refresh(invite) {
     stop();
     const id = refreshId;
     put('notice','');
@@ -319,10 +324,16 @@
       }
     } catch { /* The same error as an absent operator configuration. */ }
     if (id !== refreshId) return;
-    if (relay) await list.refresh(relay);
+    if (relay) await list.refresh(relay, invite && {
+      address:invite.address,
+      join() {
+        if (id !== refreshId) return;
+        start(invite.address, invite.name ? {...preferences, name:invite.name} : preferences);
+      },
+    });
     else list.stop('No relay configured. You can still launch the game from Home.');
   }
-  byId('refresh').onclick = byId('first').onclick = refresh;
+  byId('refresh').onclick = byId('first').onclick = () => refresh();
   byId('filters').onclick = () => {
     const choices = byId('choices');
     choices.hidden = !choices.hidden;

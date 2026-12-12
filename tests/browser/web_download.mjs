@@ -1,0 +1,62 @@
+// Run the browser worker's real fetch loop against deterministic streams.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+
+const source = readFileSync(new URL('../../src/web/web_download.c',import.meta.url),'utf8');
+const body = source.slice(source.indexOf('    const controller ='),source.indexOf('\n});',source.indexOf('EM_JS(void, Web_FetchArchive')));
+
+async function transfer(responses, quota=100) {
+  const calls = [], writes = [], progress = [];
+  const heap = new Uint8Array(2);
+  let finish;
+  const done = new Promise(resolve => {finish=resolve;});
+  runInNewContext(body,{
+    AbortController, Module:{}, UTF8ToString:name=>name, url:'map.iwd', buffer:0, capacity:heap.length,
+    HEAPU8:heap, navigator:{storage:{estimate:async()=>({quota,usage:0})}}, performance,
+    setTimeout:(fn,delay)=>setTimeout(fn,delay===500?0:delay),clearTimeout,
+    fetch:async (url,{headers}) => {
+      calls.push({...headers});
+      const {status=200,tag='"one"',data='',length=4,range=''}=responses.shift();
+      return new Response(data,{status,headers:{ETag:tag,'Content-Length':length,'Content-Range':range}});
+    },
+    _Web_ResetArchive() { writes.length=0; return 1; },
+    _Web_WriteArchiveChunk(n) { writes.push(...heap.slice(0,n)); return 1; },
+    _Web_ReportArchiveProgress(n) { progress.push(n); },
+    _Web_FinishArchive:finish,
+  });
+  return {result:await done, calls, bytes:String.fromCharCode(...writes), progress};
+}
+
+test('resume appends only the exact range of the same archive', async () => {
+  const first = {data:'PK'};
+  const rest = {status:206, data:'ab', length:2, range:'bytes 2-3/4'};
+  const ok = await transfer([first,rest]);
+  assert.equal(ok.result,1);
+  assert.deepEqual(ok.calls,[{}, {Range:'bytes=2-', 'If-Range':'"one"'}]);
+  assert.equal(ok.bytes,'PKab');
+  for (const change of [{tag:'"two"'},{range:'bytes 1-2/4'},{data:'x'}])
+    assert.equal((await transfer([first,{...rest,...change}])).result,-1);
+  const updated = await transfer([first,{data:'PKxy',tag:'"two"'}]);
+  assert.equal(updated.bytes,'PKxy');
+  assert.equal(updated.result,1);
+  const weak = await transfer([{...first,tag:'W/"one"'},{data:'PKxy'}]);
+  assert.deepEqual(weak.calls,[{},{}]);
+  assert.equal(weak.bytes,'PKxy');
+});
+
+test('one retry for a temporary outage, no retry for a missing file or full storage', async () => {
+  for (const status of [502,503,504]) {
+    const ok = await transfer([{status},{data:'PKab'}]);
+    assert.equal(ok.result,1);
+    assert.equal(ok.calls.length,2);
+    const failed = await transfer([{status},{status},{data:'PKab'}]);
+    assert.equal(failed.result,-status);
+    assert.equal(failed.calls.length,2);
+  }
+  assert.equal((await transfer([{status:404}])).result,-404);
+  const full = await transfer([{data:'PKab'}],3);
+  assert.equal(full.result,-2);
+  assert.equal(full.bytes,'');
+});

@@ -122,8 +122,27 @@ async def run(args):
         if request.headers.get('Origin') not in (None, args.origin):
             raise web.HTTPForbidden()
         await directory.refresh()
-        return web.json_response(sorted(directory.servers), headers={
-            'Access-Control-Allow-Origin': args.origin, 'Cache-Control': 'no-store'})
+        headers = {'Access-Control-Allow-Origin': args.origin, 'Cache-Control': 'no-store'}
+        if 'check' in request.query:
+            # Consult exactly the same directory as the datagram route. A
+            # browser-supplied address is never resolved or contacted here.
+            address = request.query['check']
+            if len(address) > 21:
+                raise web.HTTPBadRequest(headers=headers)
+            try:
+                host, port = endpoint(address)
+            except argparse.ArgumentTypeError:
+                raise web.HTTPBadRequest(headers=headers)
+            if (host, port) in directory.servers:
+                reason = 'listed'
+            elif any(ip == host for ip, _ in directory.servers):
+                reason = 'port'
+            else:
+                reason = 'address'
+            return web.json_response({'result': reason}, headers=headers)
+        if request.query.get('details') == '1':
+            return web.json_response(list(directory.rows(asyncio.get_running_loop().time())), headers=headers)
+        return web.json_response(sorted(directory.servers), headers=headers)
 
     async def route(request):
         if request.headers.get('Origin') != args.origin:
@@ -144,12 +163,17 @@ async def run(args):
             udp.bind(('0.0.0.0', 0))
             udp.setblocking(False)
             contacted = set()
+            # Reuse replies from ordinary player refreshes on this route.
+            pending_info = {}
 
             async def receive():
                 while True:
                     data, sender = await loop.sock_recvfrom(udp, 65535)
                     # Up to 40 voice frames can share one server datagram.
                     if sender in contacted and (0 < len(data) <= 2048 or voice_packet(data, from_server=True)):
+                        if sender in pending_info and data.startswith(OOB + b'infoResponse'):
+                            challenge, start = pending_info.pop(sender)
+                            directory.record(sender, data, challenge, start, loop.time())
                         await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
 
             async def transmit():
@@ -161,6 +185,10 @@ async def run(args):
                     data = msg.data[6:]
                     if addr not in directory.servers or not budget.accepts(data, loop.time()):
                         continue
+                    if data.startswith(OOB + b'getinfo '):
+                        challenge = data[12:].rstrip(b'\x00\r\n')
+                        if re.fullmatch(br'[A-Za-z0-9_-]{1,32}', challenge):
+                            pending_info[addr] = (challenge, loop.time())
                     contacted.add(addr)
                     await loop.sock_sendto(udp, data, addr)
 
@@ -189,13 +217,27 @@ async def run(args):
             raise web.HTTPNotFound()
         # Construct the URL from the operator's directory. Redirects require
         # their own configured base and may never change the upstream host.
-        async with http.get(base.geturl() + name, allow_redirects=False) as upstream:
-            headers = {'Access-Control-Allow-Origin': args.origin, 'Content-Type': 'application/octet-stream'}
-            if upstream.status != 200:
+        headers = {'Access-Control-Allow-Origin': args.origin, 'Content-Type': 'application/octet-stream',
+                   'Access-Control-Expose-Headers': 'Content-Range, ETag', 'Cache-Control': 'no-store'}
+        if request.method == 'OPTIONS':
+            return web.Response(status=204, headers={**headers, 'Access-Control-Allow-Methods': 'GET',
+                                                      'Access-Control-Allow-Headers': 'Range, If-Range'})
+        resume = {}
+        if 'Range' in request.headers or 'If-Range' in request.headers:
+            offset = request.headers.get('Range', '')
+            validator = request.headers.get('If-Range', '')
+            if not re.fullmatch(r'bytes=[0-9]{1,15}-', offset) or not re.fullmatch(r'"[!#-~]{1,256}"', validator):
+                raise web.HTTPBadRequest(headers=headers)
+            resume = {'Range': offset, 'If-Range': validator}
+        async with http.get(base.geturl() + name, allow_redirects=False, headers=resume) as upstream:
+            if upstream.status in (502, 503, 504, 429, 416):
+                return web.Response(status=upstream.status, headers=headers)
+            if upstream.status != 200 and not (resume and upstream.status == 206):
                 return web.Response(status=404, headers=headers)
-            if upstream.content_length is not None:
-                headers['Content-Length'] = str(upstream.content_length)
-            response = web.StreamResponse(headers=headers)
+            for field in ('Content-Length', 'Content-Range', 'ETag'):
+                if field in upstream.headers:
+                    headers[field] = upstream.headers[field]
+            response = web.StreamResponse(status=upstream.status, headers=headers)
             await response.prepare(request)
             async for chunk in upstream.content.iter_chunked(65536):
                 await response.write(chunk)
@@ -328,6 +370,7 @@ async def run(args):
         app.router.add_get('/game', session)
     app.router.add_get('/authorize', session)
     app.router.add_get('/archive', archive)
+    app.router.add_options('/archive', archive)
     runner = web.AppRunner(app, access_log=None)
     async with ClientSession(timeout=ClientTimeout(total=None, sock_connect=10, sock_read=30),
                              auto_decompress=False, headers={'Accept-Encoding': 'identity'}) as http:

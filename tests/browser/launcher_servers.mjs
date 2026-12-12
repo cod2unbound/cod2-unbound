@@ -158,3 +158,23 @@ test('conflicting protocol fields and broken pairs cannot determine an edition',
   while (timers.size) run(3000);
   assert.equal(servers.servers.size,0);
 });
+
+test('a join link contacts only its listed address and requires a matching reply', async () => {
+  const {servers,sent,reply,messages} = fixture();
+  let joined = 0;
+  const join = () => ++joined;
+  for (const [invalid, reason] of [['192.0.2.1:28999',/port/],['192.0.2.101:28960',/not on the list/]]) {
+    await servers.refresh('/route',{address:invalid,join});
+    assert.match(messages.at(-1),reason);
+    assert.equal(sent.length,0);
+  }
+  await servers.refresh('/route',{address,join});
+  assert.equal(sent.length,2);
+  assert(sent.every(q => q.to.join() === peer.join()));
+  reply(peer,'expired','\\protocol\\118');
+  assert.equal(joined,0);
+  reply(peer,sent[0].id,'\\protocol\\118');
+  reply(peer,sent[0].id,'','statusResponse');
+  reply(peer,sent[0].id,'','statusResponse');
+  assert.equal(joined,1);
+});

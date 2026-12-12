@@ -57,9 +57,26 @@ EMSCRIPTEN_KEEPALIVE void Web_ReportArchiveProgress(int percent)
     }
 }
 
-EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int success)
+/* A full response to If-Range replaces the incomplete file. */
+EMSCRIPTEN_KEEPALIVE int Web_ResetArchive(void)
+{
+    if (!archive) return 0;
+    archive = freopen(download_path, "wb", archive);
+    if (!archive) {
+        remove(download_path);
+        download_status = DL_STATUS_FAILED;
+        Web_ArchiveProgress(download_path, -2);
+        return 0;
+    }
+    if (legacyHacks) legacyHacks->cl_downloadCount = 0;
+    Web_ReportArchiveProgress(0);
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result)
 {
     if (!archive) return;
+    int success = result == 1;
     if (fclose(archive) != 0) success = 0;
     archive = NULL;
     if (success) {
@@ -71,7 +88,8 @@ EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int success)
     }
     if (success) Web_ReportArchiveProgress(100);
     else remove(download_path);
-    Web_ArchiveProgress(NULL, 0);
+    if (success) Web_ArchiveProgress(NULL, 0);
+    else Web_ArchiveProgress(download_path, result < 0 ? result : -1);
     download_status = success ? DL_STATUS_DONE : DL_STATUS_FAILED;
 }
 
@@ -88,35 +106,81 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
     };
     let timer = setTimeout(checkActivity, 30000);
     (async () => {
-        let success = false;
+        let result = -1;
+        let received = 0, total = 0, tag = '';
+        const signal = controller.signal;
         try {
-            const response = await fetch(address, {signal: controller.signal});
-            if (!response.ok || !response.body) throw new Error('Archive unavailable');
-            lastActivity = performance.now();
-            const total = Number(response.headers.get('Content-Length'));
-            let received = 0;
-            const reader = response.body.getReader();
-            while (true) {
-                const part = await reader.read();
-                if (controller.signal.aborted) return;
-                if (part.done) break;
-                lastActivity = performance.now();
-                for (let offset = 0; offset < part.value.length; offset += capacity) {
-                    const bytes = part.value.subarray(offset, offset + capacity);
-                    HEAPU8.set(bytes, buffer);
-                    if (!_Web_WriteArchiveChunk(bytes.length)) throw new Error('Archive write failed');
+            for (let attempt = 0; attempt < 2; ++attempt) {
+                if (attempt) await new Promise(resolve => setTimeout(resolve, 500));
+                if (signal.aborted) return;
+                const resume = received > 0 && !!tag;
+                const headers = resume ? {Range:'bytes=' + received + '-', 'If-Range':tag} : {};
+                const response = await fetch(address, {signal, headers, cache:'no-store'});
+                if (signal.aborted) return;
+                if (!attempt && [502, 503, 504].includes(response.status)) {
+                    await response.body?.cancel();
+                    continue;
                 }
-                received += part.value.length;
-                if (total > 0) _Web_ReportArchiveProgress(Math.min(99, Math.floor(100 * received / total)));
+                if (![200,206].includes(response.status) || !response.body) {
+                    result = -response.status;
+                    return;
+                }
+                lastActivity = performance.now();
+                const length = Number(response.headers.get('Content-Length'));
+                const validator = response.headers.get('ETag') || '';
+                if (response.status === 206) {
+                    const range = 'bytes ' + received + '-' + (total - 1) + '/' + total;
+                    if (!resume || validator !== tag || response.headers.get('Content-Range') !== range ||
+                        (length && length !== total - received)) return;
+                } else {
+                    if (received && !_Web_ResetArchive()) return;
+                    received = 0;
+                    total = length;
+                    tag = total > 0 && /^"[!#-~]{1,256}"$/.test(validator) ? validator : '';
+                }
+                if (total > 0) {
+                    let space;
+                    try { space = await navigator.storage.estimate(); } catch {}
+                    if (space && total - received > space.quota - space.usage) {
+                        result = -2;
+                        return;
+                    }
+                }
+                const reader = response.body.getReader();
+                let interrupted = false;
+                for (;;) {
+                    let part;
+                    try { part = await reader.read(); }
+                    catch { interrupted = true; break; }
+                    if (signal.aborted) return;
+                    if (part.done) break;
+                    lastActivity = performance.now();
+                    if (total && received + part.value.length > total) return;
+                    for (let offset = 0; offset < part.value.length; offset += capacity) {
+                        const bytes = part.value.subarray(offset, offset + capacity);
+                        HEAPU8.set(bytes, buffer);
+                        if (!_Web_WriteArchiveChunk(bytes.length)) {
+                            result = -2;
+                            return;
+                        }
+                    }
+                    received += part.value.length;
+                    if (total > 0) _Web_ReportArchiveProgress(Math.min(99, Math.floor(100 * received / total)));
+                }
+                if (!interrupted && (!total || received === total)) {
+                    result = 1;
+                    break;
+                }
+                // Retry a short transfer once. Only append with a strong ETag.
             }
-            success = true;
-        } catch (error) {
-            controller.abort();
+        } catch {
+            result = -1;
         } finally {
             clearTimeout(timer);
             if (Module.cod2ArchiveRequest === controller) {
                 Module.cod2ArchiveRequest = null;
-                _Web_FinishArchive(success);
+                if (result !== 1) controller.abort();
+                _Web_FinishArchive(result);
             }
         }
     })();

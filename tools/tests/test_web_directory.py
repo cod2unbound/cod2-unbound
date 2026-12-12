@@ -115,3 +115,22 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         with unittest.mock.patch('server_directory.MASTER_GRACE_SECONDS', 0):
             await directory.refresh()
         self.assertEqual(directory.servers, set())
+
+    def test_only_recent_matching_public_info_is_shared(self):
+        directory = ServerDirectory([], [])
+        peer, other = ('192.0.2.1', 28960), ('192.0.2.2', 28960)
+        directory.servers = {peer, other}
+        packet = (b'\xff\xff\xff\xffinfoResponse\n' +
+                  br'\challenge\xyz\protocol\118\hostname\Juniper\mapname\mp_toujane\gametype\sd'
+                  br'\clients\3\sv_maxclients\12\extra\private')
+        for bad in (packet.replace(b'xyz', b'abc'), packet+b'\\hostname\\duplicate',
+                    packet.replace(b'118', b'999'), packet.replace(b'infoResponse', b'statusResponse')):
+            directory.record(peer, bad, b'xyz', 1, 1.025)
+        self.assertEqual(list(directory.rows(2)), [peer, other])
+        directory.record(peer, packet, b'xyz', 1, 1.025)
+        first, second = directory.rows(2)
+        self.assertEqual(first[:3], (*peer, 25))
+        self.assertEqual(first[3], r'\protocol\118\hostname\Juniper\mapname\mp_toujane\gametype\sd'
+                                   r'\clients\3\sv_maxclients\12')
+        self.assertEqual(second, other)
+        self.assertEqual(list(directory.rows(17)), [peer, other])

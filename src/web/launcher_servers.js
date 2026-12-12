@@ -1,5 +1,5 @@
 /* The launcher uses the game's addressed relay and the same public directory.
- * Only Refresh opens a route. A server must echo our challenge before Join. */
+ * Refresh or a join link opens a route. A server must echo our challenge before Join. */
 class LauncherServers {
   constructor(transport, extended, changed) {
     this.transport = transport;
@@ -23,7 +23,7 @@ class LauncherServers {
     this.changed(message);
   }
 
-  async refresh(endpoint) {
+  async refresh(endpoint, invite) {
     this.stop('Refreshing…');
     const run = this.run = crypto.randomUUID();
     try {
@@ -38,12 +38,19 @@ class LauncherServers {
         const peer = bytes.slice(i,i+6);
         addresses.set(this.address(peer), peer);
       }
-      const queue = [...addresses].reverse();
+      if (invite && !addresses.has(invite.address)) {
+        const host = invite.address.split(':')[0] + ':';
+        this.stop([...addresses.keys()].some(key => key.startsWith(host))
+          ? 'This relay does not list that port. Check the server port.'
+          : 'This server is not on the list this relay can reach.');
+        return;
+      }
+      const queue = invite ? [[invite.address, addresses.get(invite.address)]] : [...addresses].reverse();
       const next = () => {
         if (run !== this.run) return;
         const [address, peer] = queue.pop();
         const challenge = crypto.randomUUID().slice(0, 8);
-        const query = {peer, challenge, start:performance.now()};
+        const query = {peer, challenge, start:performance.now(), invite};
         this.waiting.set(address, query);
         query.timeout = setTimeout(() => this.publish(address, query), 3000);
         // The two responses complement each other. A 1.4 server may still
@@ -54,6 +61,10 @@ class LauncherServers {
       };
       const done = () => {
         for (const [address, query] of this.waiting) this.publish(address, query);
+        if (invite && !this.servers.size) {
+          this.stop('The linked server did not send a compatible reply. Check the address and game version.');
+          return;
+        }
         this.changed(this.servers.size ? 'Updated at ' + new Date().toLocaleTimeString() : 'No compatible servers replied.');
       };
       if (queue.length) next();
@@ -95,6 +106,7 @@ class LauncherServers {
       locked:value('pswrd') === '1' || value('g_password') === '1',
     });
     this.changed();
+    query.invite?.join();
   }
 
   clean(text) {

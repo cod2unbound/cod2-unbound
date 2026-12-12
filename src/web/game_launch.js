@@ -73,6 +73,18 @@ const GameLaunch = (() => {
     return {name, display, renderer, preferExtended};
   }
 
+  // Invitations are explicit launcher fragments. Never accept commands,
+  // edition, ports for the relay or persistent settings from an invitation.
+  function invitation(hash) {
+    const params = new URLSearchParams(hash.slice(1));
+    if (!params.has('join')) return null;
+    const address = params.get('join');
+    if (!endpoint(address) || params.getAll('join').length !== 1 || params.getAll('name').length > 1 ||
+        [...params.keys()].some(key => key !== 'join' && key !== 'name'))
+      throw Error('Invalid server link. Use #join=IPv4:port with an optional player name.');
+    return {address, name:settings({name:params.get('name') ?? ''}).name};
+  }
+
   function launch(address, options, edition = '', relay) {
     if (address !== null && !endpoint(address)) throw Error('Choose a listed server.');
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
@@ -104,7 +116,7 @@ const GameLaunch = (() => {
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
     if (data.address) args.push('+connect', data.address);
     const relay = data.address && relays.includes(data.relay) ? data.relay : null;
-    return {args, home:home.href, scope:recentScope, relay};
+    return {args, home:home.href, scope:recentScope, relay, address:data.address};
   }
 
   function readList(key, prefix = scope) {
@@ -123,5 +135,5 @@ const GameLaunch = (() => {
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
-  return {launch, consume, settings, endpoint, scope, readList, remember, siteRelay};
+  return {launch, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay};
 })();

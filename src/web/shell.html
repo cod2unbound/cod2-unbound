@@ -452,14 +452,27 @@
     const voiceInput = typeof CoD2VoiceInput === 'undefined' ? null :
       new CoD2VoiceInput(() => acceptsGameInput() && connectionState === 8 &&
         document.hasFocus() && !document.hidden && document.pointerLockElement === canvas);
+    function startupMessage(reason) {
+      const message = String(reason?.message || reason);
+      if (message.includes('EXE_ERR_INVALID_CD_KEY'))
+        return 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.';
+      if (reason?.name === 'QuotaExceededError' || /quota exceeded|disk full|no space left/i.test(message))
+        return 'Browser storage is full. Free some space, then reload. Your profile will be kept.';
+      if (/out of memory|allocation failed|cannot enlarge memory|failed to allocate|memory allocation failed/i.test(message))
+        return 'The game ran out of memory. Close other tabs or apps, then reload.';
+      return message;
+    }
     function startupError(reason) {
       voiceEvents.abort();
       voiceInput?.reset();
       if (failed) return;
       failed = true;
       overlay.style.display = 'grid';
-      setMsg(String(reason), true);
-      document.getElementById('retry').hidden = false;
+      showBar(false);
+      setMsg(startupMessage(reason), true);
+      const retry = document.getElementById('retry');
+      retry.textContent = 'Reload';
+      retry.hidden = false;
     }
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';
@@ -472,7 +485,7 @@
     // Script load failures reach the window during capture only.
     window.addEventListener('error', event => {
       if (!runtimeReady && event.target instanceof HTMLScriptElement) startupError(loadError);
-      else if (started && event.error) startupError(event.error.message);
+      else if (started && event.error) startupError(event.error);
     }, true);
 
     const shaderResults = new Map();
@@ -599,7 +612,7 @@
       } catch (error) {
         if (error !== 'unwind') {
           console.error(error);
-          startupError(error.message || error);
+          startupError(error);
         }
       }
     }
@@ -698,6 +711,7 @@
       gameRelay ||= await GameLaunch.siteRelay(gameLaunch?.relay) || hosted?.relay;
       transport.configure(gameRelay, Module._cod2_set_local_identity &&
         (value => Module.ccall('cod2_set_local_identity', 'number', ['string'], [value])));
+      if (gameLaunch?.address) await transport.checkJoin(gameLaunch.address);
       if (hosted) {
         hostedHostRelay ||= hosted.hostRelay;
         pickBtn.hidden = true;
@@ -721,7 +735,7 @@
           showBar(false);
           await startGame();
         } catch (error) {
-          startupError(error.message || String(error));
+          startupError(error);
         }
         return;
       }
@@ -1028,7 +1042,14 @@
       },
       archiveProgress: function (path, percent) {
         if (failed) return;
-        showBar(!!path);
+        showBar(!!path && percent >= 0);
+        if (percent < 0) {
+          fileLine.textContent = '';
+          const reason = percent === -2 ? 'Check free browser storage.' :
+            percent === -1 ? 'The transfer was interrupted or the file was invalid.' : 'HTTP ' + (-percent);
+          setMsg('Could not download ' + path.split('/').pop().replace(/\.tmp$/, '') + '. ' + reason, true);
+          return;
+        }
         if (!path) { fileLine.textContent = ''; return; }
         setMsg('Downloading server files…');
         setProgress(percent, 100, path.split('/').pop().replace(/\.tmp$/, '') + ' · ' + percent + '%');
@@ -1075,8 +1096,7 @@
         document.addEventListener('visibilitychange', updateVisibility);
         updateVisibility();
         afterRuntime().catch(function (err) {
-          console.warn(err); setMsg((err && err.message) || String(err), true);
-          runtimeReady = true; pickBtn.disabled = false;
+          startupError(err);
         });
       }
     };

@@ -17,29 +17,74 @@ class CoD2GameTransport {
     this.acceptIdentity = acceptIdentity;
   }
 
+  async checkJoin(address) {
+    if (!this.routeURL) throw Error('This game has no multiplayer relay configured.');
+    const url = new URL('/servers', this.routeURL);
+    url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+    url.searchParams.set('check', address);
+    let result;
+    try {
+      const response = await fetch(url, {cache:'no-store', credentials:'omit', redirect:'error',
+        referrerPolicy:'no-referrer', signal:AbortSignal.timeout(8000)});
+      if (!response.ok) throw Error();
+      const reply = await response.json();
+      // Earlier operators return their full directory even with a query.
+      if (Array.isArray(reply)) {
+        const [ip, port] = address.split(':');
+        const matches = reply.filter(row => Array.isArray(row) && row[0] === ip);
+        result = matches.some(row => row[1] === +port) ? 'listed' : matches.length ? 'port' : 'address';
+      } else result = reply.result;
+      if (!['listed', 'port', 'address'].includes(result)) throw Error();
+    } catch {
+      throw Error('Could not check the server with the relay. Check your connection and try again.');
+    }
+    if (result === 'port') throw Error('This relay does not list that port. Check the server port.');
+    if (result === 'address') throw Error('This server is not on the list this relay can reach.');
+  }
+
   async refreshServers(ready) {
     const generation = this.directoryGeneration = (this.directoryGeneration || 0) + 1;
     this.directoryReply = undefined;
+    this.directoryDetails = undefined;
     try {
       if (!this.routeURL) throw Error('No game relay configured');
       const url = new URL('/servers', this.routeURL);
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+      url.searchParams.set('details', '1');
+      const started = Date.now();
+      let relayMs;
       const [response] = await Promise.all([
-        fetch(url, {cache:'no-store', signal:AbortSignal.timeout(8000)}), this.ensureRoute()
+        fetch(url, {cache:'no-store', signal:AbortSignal.timeout(8000)}).then(reply => {
+          relayMs = Math.max(0, Date.now() - started);
+          return reply;
+        }), this.ensureRoute()
       ]);
       if (!response.ok) throw Error('Server list unavailable');
       const rows = await response.json();
       if (!Array.isArray(rows) || rows.length > 20000) throw Error('Invalid server list');
       if (generation !== this.directoryGeneration) return;
-      const addresses = [];
+      const addresses = [], details = [];
       for (const row of rows) {
-        if (!Array.isArray(row) || row.length !== 2) continue;
-        const [ip, port] = row;
+        if (!Array.isArray(row) || (row.length !== 2 && row.length !== 4)) continue;
+        const [ip, port, ping, info] = row;
         const octets = typeof ip === 'string' ? ip.split('.') : [];
         if (octets.length === 4 && octets.every(n => /^\d{1,3}$/.test(n) && Number(n) <= 255) &&
-            Number.isInteger(port) && port > 0 && port <= 65535) addresses.push(...octets.map(Number), port >> 8, port & 255);
+            Number.isInteger(port) && port > 0 && port <= 65535) {
+          const index = addresses.length / 6;
+          addresses.push(...octets.map(Number), port >> 8, port & 255);
+          if (!Number.isInteger(ping) || ping < 1 || ping > 3000 || typeof info !== 'string' ||
+              info.length >= 1024 || !/^\\[^\x00-\x1f\x7f\u0100-\uffff]+$/.test(info) ||
+              details.length + info.length + 5 > 1024 * 1024) continue;
+          // Entry index, ping and zero-terminated original bytes, all validated
+          // before the game thread imports the fields. Cold rows ping normally.
+          const ms = Math.min(32767, ping + relayMs);
+          details.push(index & 255, index >> 8, ms & 255, ms >> 8);
+          for (let i=0; i<info.length; ++i) details.push(info.charCodeAt(i));
+          details.push(0);
+        }
       }
       this.directoryReply = Uint8Array.from(addresses);
+      this.directoryDetails = Uint8Array.from(details);
     } catch (error) {
       if (generation !== this.directoryGeneration) return;
       this.directoryReply = null;
@@ -256,6 +301,7 @@ class CoD2GameTransport {
 
   close() {
     this.directoryReply = undefined;
+    this.directoryDetails = undefined;
     this.directoryGeneration = (this.directoryGeneration || 0) + 1;
     this.routeReady = false;
     this.openingRoute = null;
