@@ -301,14 +301,20 @@ directions in the retail controls menu, then counts commands during play.
 Each vertical wheel message must trigger one action, even for a fractional
 movement or a large jump. Horizontal and zero-motion messages must do nothing.
 
-For a game-data-free check of wheel press and release events, run the SDL2
-event pump under Node. Add `-DCOD2_CODX=1` for CoD2x.
+Use `--check-latin` with `--check-pointer-lock` and `--host-port` on a fresh
+English profile. The check changes the player name in Multiplayer Options,
+closes the menu and checks the saved profile. It also checks the typed and
+pasted messages in the local server log after Disconnect. Its synthetic
+paste event leaves the system clipboard untouched.
+
+For a game-data-free check of wheel events and typed and pasted text, run
+the SDL2 event pump under Node. Add `-DCOD2_CODX=1` for CoD2x.
 
 ```sh
 emcc -O2 -sUSE_SDL=2 -DWEB_BUILD=1 -Isrc -Isrc/headers -Isrc/web/seams \
-  -Wno-duplicate-decl-specifier tests/browser/wheel_input.c \
-  -sENVIRONMENT=node -sEXIT_RUNTIME=1 -o /tmp/wheel-input.js
-node /tmp/wheel-input.js
+  -Wno-duplicate-decl-specifier tests/browser/sdl_input.c \
+  -sENVIRONMENT=node -sEXIT_RUNTIME=1 -o /tmp/sdl-input.js
+node /tmp/sdl-input.js
 ```
 
 ### Verify stereo output and Master Volume in Firefox

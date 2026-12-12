@@ -263,6 +263,8 @@ The browser reads the physical Shift key when handling backtick. Shift with an o
 
 The browser uses the Mac wheel policy. Each SDL wheel event with vertical motion sends one key press and release, regardless of magnitude. In Chrome, both editions accepted fractional and large wheel movements in the controls menu and during play. Horizontal and zero-motion events triggered no action.
 
+For languages with a single-byte encoding, the browser converts typed and pasted characters to the code page for the selected language. Both editions matched the Mac encoder for 1,068 character and language combinations across Windows-1252, 1250, 1251 and 874. In Chrome, the English profile and the local server retained all ten letters of `ZoéÅØÑŒŠžŸ`. The chat message kept the same letters. The sender label follows the game's existing ASCII filter. The paste check used a synthetic event. Double-byte language packs still need separate verification.
+
 ## Browser console viewport height
 
 The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1. The browser follows the retail single-precision operation order for screen placement, including the reciprocal multiply used by Windows 1.3 to scale the height. All ten placement values matched the Mac across 384 viewport and alignment cases. At 800×600 the timer matched all 211 bright pixels in both editions and renderers.
@@ -931,10 +933,11 @@ the known upstream build failures.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "f35d46e66b41a2b15613f22812099a5b5cd44767",
+      "reviewed": "4fa6f3c1e7c0339c36d78e79a9d195b483c7f62b",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/platform/macos_input_policy.h",
+        "src/platform/macos_system.c",
         "src/PC/client_mp/cl_console_mp.c",
         "src/web/shell.html",
         "src/headers/cod2_platform.h",

@@ -12,6 +12,7 @@ const {values} = parseArgs({options: {
   'check-loading-stages': {type: 'boolean'},
   'check-key-storage': {type: 'boolean'},
   'check-bindings': {type: 'boolean'},
+  'check-latin': {type: 'boolean'},
   'check-wheel': {type: 'boolean'},
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
@@ -19,6 +20,7 @@ const {values} = parseArgs({options: {
 assert(!values['check-loading-stages'] || values['host-port'], 'Loading check requires --host-port');
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
+assert(!values['check-latin'] || values['check-pointer-lock'], 'Latin check requires --check-pointer-lock');
 assert(!values['check-wheel'] || values['check-pointer-lock'], 'Wheel check requires --check-pointer-lock');
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
@@ -139,19 +141,25 @@ async function sendWheel(deltaX, deltaY) {
   assert.deepEqual(event.map(Math.sign), [Math.sign(deltaX),Math.sign(deltaY)]);
 }
 
+// Only return the setting under test from the disposable browser profile.
+async function savedSetting(select) {
+  return evaluate(`(async () => {
+    let dir = await navigator.storage.getDirectory();
+    for (const part of ['home','main','players']) dir = await dir.getDirectoryHandle(part);
+    const active = await (await (await dir.getFileHandle('active.txt')).getFile()).text();
+    dir = await dir.getDirectoryHandle(active.trim());
+    const file = await (await dir.getFileHandle('config_mp.cfg')).getFile();
+    const text = new TextDecoder('windows-1252').decode(await file.arrayBuffer());
+    return (${select})(text);
+  })()`);
+}
+
 async function verifyReloadBindings(wheel) {
-  async function savedKeys() {
-    return evaluate(`(async () => {
-      let dir = await navigator.storage.getDirectory();
-      for (const part of ['home','main','players']) dir = await dir.getDirectoryHandle(part);
-      const active = await (await (await dir.getFileHandle('active.txt')).getFile()).text();
-      dir = await dir.getDirectoryHandle(active.trim());
-      const cfg = await (await (await dir.getFileHandle('config_mp.cfg')).getFile()).text();
-      return cfg.split('\\n').flatMap(line => {
-        const match = /^bind (\\S+) "[+]reload"$/i.exec(line.trim());
-        return match ? [match[1].toUpperCase()] : [];
-      }).sort();
-    })()`);
+  function savedKeys() {
+    return savedSetting(cfg => cfg.split('\n').flatMap(line => {
+      const match = /^bind (\S+) "[+]reload"$/i.exec(line.trim());
+      return match ? [match[1].toUpperCase()] : [];
+    }).sort());
   }
   async function assign(name, code, number, expected) {
     await click(345,153);
@@ -256,6 +264,72 @@ async function verifyScoreboard() {
   const released = panelContrast(await capture());
   assert(released > held + (before-held)*0.6, 'Releasing Tab did not restore the game view');
   console.log('Tab displayed the scoreboard and returned to focused gameplay');
+}
+
+const latinName = 'ZoéÅØÑŒŠžŸ';
+async function typeLatin() {
+  for (const c of latinName) {
+    const ascii = c.charCodeAt(0) < 128;
+    await key(c, ascii ? 'Key'+c.toUpperCase() : 'Unidentified', ascii ? c.toUpperCase().charCodeAt(0) : 0, c);
+    await delay(65);
+  }
+  await delay(250);
+}
+
+async function verifyLatinName() {
+  const savedName = () => savedSetting(cfg => cfg.match(/^seta name "([^"]*)"/mi)?.[1]);
+  assert.equal(await savedName(), 'Unknown Soldier', 'Use a fresh English profile for --check-latin');
+  for (const usePaste of [true, false]) {
+    const expected = usePaste ? 'P'+latinName : latinName;
+    await click(342,226);
+    await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:170,y:380});
+    await key('End','End',35);
+    for (let i=0; i<18; ++i) {
+      await key('Backspace','Backspace',8);
+      await delay(35);
+    }
+    await delay(350);
+    if (usePaste) await paste(expected);
+    else await typeLatin();
+    await delay(300);
+    await key('Enter','Enter',13,'\r');
+    await delay(900);
+    // Multiplayer Options commits ui_name on close.
+    const options = await capture();
+    await key('Escape','Escape',27);
+    const closed = await verifyScreen('Close Multiplayer Options',options,false);
+    for (let i=0; i<30 && await savedName() !== expected; ++i) await delay(100);
+    assert.equal(await savedName(),expected);
+    await click(490,240);
+    await verifyScreen('Reopen Multiplayer Options',closed,false);
+  }
+  console.log('Saved the pasted and typed player names in the English profile');
+}
+
+async function sendLatinChat() {
+  for (const usePaste of [false, true]) {
+    await key('t','KeyT',84,'t');
+    await delay(350);
+    if (usePaste) await paste('P'+latinName);
+    else await typeLatin();
+    await delay(300);
+    await key('Enter','Enter',13,'\r');
+    await delay(900);
+  }
+}
+
+async function verifyLatinChat() {
+  // The JS console decodes raw game bytes as UTF-8. Read the server's actual messages.
+  const messages = await evaluate(`(async () => {
+    let dir = await navigator.storage.getDirectory();
+    for (const part of ['home','main']) dir = await dir.getDirectoryHandle(part);
+    const file = await (await dir.getFileHandle('games_mp.log')).getFile();
+    const log = new TextDecoder('windows-1252').decode(await file.arrayBuffer());
+    return log.split(/\\r?\\n/).filter(line => line.includes('say;')).map(line => line.split(';').at(-1));
+  })()`);
+  // Message_Key prepends the retail non-localized text marker.
+  assert.deepEqual(messages.slice(0,2), ['\x15'+latinName, '\x15P'+latinName]);
+  console.log('The local server received both accented chat messages');
 }
 
 async function verifyGameWheel() {
@@ -461,6 +535,7 @@ async function verifyHosting(port) {
   console.log('Host returned a UDP status and its local client reached active gameplay');
   if (values['check-loading-stages']) await verifyLoadingStages();
   if (values['check-pointer-lock']) await verifyPointerLock();
+  if (values['check-latin']) await sendLatinChat();
   const gameView = await capture();
   await key('`','Backquote',192);
   await verifyScreen('Console during local game',gameView,false);
@@ -488,6 +563,7 @@ async function verifyHosting(port) {
   await verifyScreen('Options after disconnect',main,false);
   await click(466,300);
   await verifyScreen('Options Back after disconnect',main,true);
+  if (values['check-latin']) await verifyLatinChat();
   console.log('Disconnect released the UDP port and restored the interactive main menu');
 }
 
@@ -559,6 +635,7 @@ try {
   }
   await click(490,240);
   await verifyScreen('Multiplayer Options',main,false);
+  if (values['check-latin']) await verifyLatinName();
   if (values['check-key-storage']) {
     await click(280,278);
     for (let i=0; i<30 && !await evaluate("!document.getElementById('keyPrivacy').hidden"); ++i)
