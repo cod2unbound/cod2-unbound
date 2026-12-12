@@ -6,7 +6,7 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "headers/PC/cgame_mp/cg_local.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
 #endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
@@ -640,7 +640,7 @@ void CG_MenuShowNotify(int menuToShow)
 
 static void __attribute_regparm__(2) CG_SetClientDvarFromServer(const char *dvarname, const char *value)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_SetClientDvar(dvarname, value))
         return;
 #endif

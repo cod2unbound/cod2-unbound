@@ -11,8 +11,10 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
+#endif
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_udp_operations.h"
 #include "cod2x_server.h"
 #endif
@@ -435,7 +437,7 @@ void SV_InitArchivedSnapshot(void)
 void SV_InitDvar(void)
 {
     Dvar_ResetScriptInfo();
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_ServerSpawn();
 #endif
 }
@@ -764,7 +766,7 @@ void SV_Shutdown(char *finalmsg)
     }
 
     Dvar_SetBool( (dvar_t *)(com_sv_running), 0);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_ServerShutdown();
 #endif
     Com_Printf("---------------------------\n");
@@ -1093,7 +1095,7 @@ void SV_SpawnServer(const char *server)
     }
 
     Dvar_ResetScriptInfo();
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_ServerSpawn();
 #endif
 

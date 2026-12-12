@@ -149,7 +149,7 @@ void CL_SystemInfoChanged(void)
     systemInfo = cla->gameState.stringData + cla->gameState.stringOffsets[1];
 #if defined(COD2_CODX) && COD2_CODX
     /* Clear previous server policy before applying a new systeminfo, including demos. */
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Cod2x_SetClientDvar("g_cod2x", Info_ValueForKey(systemInfo, "g_cod2x"));
     Cod2x_SetClientDvar("g_competitive", Info_ValueForKey(systemInfo, "g_competitive"));
 #else
@@ -202,7 +202,7 @@ void CL_SystemInfoChanged(void)
             Info_NextPair(&s, key, value);
             if (key[0] == '\0')
                 break;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             if (Cod2x_SetClientDvar(key, value))
                 continue;
 #endif
