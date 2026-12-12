@@ -943,6 +943,9 @@ void AIL_shutdown(void)
     }
 #else
     if (output_device) {
+#if COD2_HOSTED
+#include "macos_audio/05.inc"
+#endif
         SDL_CloseAudioDevice(output_device);
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         output_device = 0;

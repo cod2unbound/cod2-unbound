@@ -45,14 +45,25 @@ void Com_Printf(const char *format, ...) { (void)format; }
 int Sys_Milliseconds(void) { return now; }
 const char *Cmd_Argv(int index) { (void)index; return ""; }
 Bool CL_IsPlayerMuted(int client) { (void)client; return muted; }
-const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags)
+
+/* Match the registration prototypes used by the voice client in each build.
+ * A mismatched test double can trap before the browser opens its output. */
+#if COD2_HOSTED
+#include "web/dvar_register.h"
+typedef unsigned char VoiceBool;
+typedef unsigned short VoiceFlags;
+#else
+typedef int VoiceBool;
+typedef int VoiceFlags;
+#endif
+const dvar_t *Dvar_RegisterBool(const char *name, VoiceBool value, VoiceFlags flags)
 {
     (void)name; (void)flags;
     dvar_t *dvar = &dvars[dvarCount++];
     dvar->current.enabled = value;
     return dvar;
 }
-const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags)
+const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, VoiceFlags flags)
 {
     (void)name; (void)min; (void)max; (void)flags;
     dvar_t *dvar = &dvars[dvarCount++];

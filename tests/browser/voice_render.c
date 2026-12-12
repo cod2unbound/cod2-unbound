@@ -1,20 +1,41 @@
 /* Keep the real SDL callback, replacing just the device boundary. */
 #include <assert.h>
 #include <SDL2/SDL.h>
+#include <emscripten/em_asm.h>
 
 static SDL_AudioSpec requested;
 static SDL_AudioDeviceID OpenTestDevice(const char *name, int capture, const SDL_AudioSpec *want,
                                         SDL_AudioSpec *obtained, int changes)
 {
     assert(!name && !capture && !obtained && !changes);
+    EM_ASM({
+        const sdl = Module['SDL2'] || (Module['SDL2'] = {});
+        sdl.audio = {scriptProcessorNode: {onaudioprocess: () => {}}};
+        sdl.audio.silenceTimer = setInterval(() => {}, 1000);
+    });
     requested = *want;
     return 1;
+}
+
+static void CloseTestDevice(SDL_AudioDeviceID device)
+{
+    /* SDL releases the mix buffer at close. Neither callback can still own it. */
+    assert(device == 1);
+    int stopped = EM_ASM_INT({
+        const audio = Module['SDL2'].audio;
+        const stopped = audio.scriptProcessorNode.onaudioprocess === null &&
+                        audio.silenceTimer === undefined;
+        clearInterval(audio.silenceTimer);
+        delete Module['SDL2'].audio;
+        return +stopped;
+    });
+    assert(stopped);
 }
 
 #define SDL_OpenAudioDevice OpenTestDevice
 #define SDL_InitSubSystem(flags) 0
 #define SDL_PauseAudioDevice(device, pause) ((void)0)
-#define SDL_CloseAudioDevice(device) ((void)0)
+#define SDL_CloseAudioDevice CloseTestDevice
 #define SDL_QuitSubSystem(flags) ((void)0)
 #define AIL_open_digital_driver Test_OpenDriver
 #include "platform/macos_audio.c"

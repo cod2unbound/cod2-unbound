@@ -193,13 +193,13 @@ function panelTitle(frame) {
   return frame.slice(10*256*4, 18*256*4);
 }
 
-async function verifyScreen(label, baseline, same, region = frame => frame) {
+async function verifyScreen(label, baseline, same, region = frame => frame, {attempts = 10, tolerance = .9} = {}) {
   let diff;
-  for (let i=0; i<10; ++i) {
+  for (let i=0; i<attempts; ++i) {
     const pixels = await capture();
     const brightness = pixels.reduce((sum,c,i) => sum+(i%4===3 ? 0 : c),0)/(pixels.length*.75);
     diff = difference(region(baseline),region(pixels));
-    if (brightness>10 && (same ? diff<.9 : diff>1)) return pixels;
+    if (brightness>10 && (same ? diff<tolerance : diff>1)) return pixels;
     await delay(150);
   }
   throw Error(label + ' failed, mean pixel difference ' + diff.toFixed(2));
@@ -252,10 +252,14 @@ async function savedSetting(select) {
 
 // Start at Options on a disposable profile. Yes changes saved settings and
 // restarts the renderer, so this is the last action in its navigation run.
-async function verifyRecommended() {
+async function verifyRecommended(main) {
   const options = await capture();
   await click(482,265);
   await verifyScreen('Optimal System Settings',options,false,panelTitle);
+  assert(await evaluate(`(() => {
+    window.previousOutput = Module.SDL2?.audio?.scriptProcessorNode;
+    return typeof window.previousOutput?.onaudioprocess === 'function';
+  })()`), 'No SDL output before restarting');
   recommended = {readings:new Map()};
   await click(262,195); // Yes
   for (let i=0; i<300 && !recommended.restarted; ++i) {
@@ -264,8 +268,23 @@ async function verifyRecommended() {
   }
   assert(recommended.row, 'No configuration row selected after Yes');
   assert(recommended.restarted, 'No video restart after choosing the recommended settings');
-  await delay(1000);
+  // A renderer message precedes UI initialization. Wait for the game to
+  // draw its main menu and consume the console key before pasting text.
+  // The preset can change resolution and add side bars. Compare the
+  // seven menu labels in the middle, allowing for text resampling.
+  const menuLabels = frame => frame.slice(49*256*4,105*256*4)
+      .filter((_,i) => i%(256*4) >= 144*4 && i%(256*4) < 189*4);
+  const restarted = await verifyScreen('Main menu after restart',main,true,menuLabels,
+                                      {attempts:60,tolerance:6});
+  const callbacks = await evaluate(`(() => {
+    const old = window.previousOutput;
+    delete window.previousOutput;
+    const current = Module.SDL2?.audio?.scriptProcessorNode;
+    return [old !== current, old.onaudioprocess === null, typeof current?.onaudioprocess];
+  })()`);
+  assert.deepEqual(callbacks,[true,true,'function'],'Old and new SDL output callbacks');
   await key('`','Backquote',192);
+  await verifyScreen('Console after restart',restarted,false,frame => frame.slice(0,8*256*4));
   const settings = recommended.readings;
   for (const name of ['sys_cpughz','sys_sysmb','fx_sort','ai_corpsecount','g_usegear','mss_khz']) {
     await paste('/'+name);
@@ -1277,7 +1296,7 @@ try {
       console.log('Leaving fullscreen restored the archived video setting');
     }
   } else if (values['check-recommended']) {
-    await verifyRecommended();
+    await verifyRecommended(main);
   } else {
     await click(466,300);
     await verifyScreen('Options return before Quit',main,true);

@@ -435,7 +435,10 @@ to toggle Shadows and restore the original value before Apply.
 
 Use `--check-recommended` on a separate disposable profile with the original
 settings table. It accepts Optimal System Settings, which replaces player
-settings and restarts the renderer. The check reads back the CPU and memory
+settings and restarts the renderer. It checks that SDL detaches the old
+audio callback and installs a new one. It waits for the main menu labels
+and console to appear, since the preset can change the canvas dimensions.
+The check reads back the CPU and memory
 values, effects sorting, corpse count, gear and sound quality. With no
 reported CPU clock, the browser keeps `sys_cpuGHz` at zero and chooses the
 highest CPU row that fits the memory estimate. Run this check separately
