@@ -6,6 +6,7 @@ import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const {values} = parseArgs({options: {
+  'check-nested-menus': {type: 'boolean'},
   'check-host-failure': {type: 'boolean'},
   'check-background-host': {type: 'boolean'},
   'check-startup-recovery': {type: 'boolean'},
@@ -168,12 +169,18 @@ async function verifyQuitInput() {
   console.log('Mouse, wheel and keyboard input arrived after Quit with the restart control still available');
 }
 
-async function verifyScreen(label, baseline, same) {
+// These panels leave the background shading in place when dismissed.
+function panelTitle(frame) {
+  // Upper title strip of the 256 x 128 capture, above the controls and logo.
+  return frame.slice(10*256*4, 18*256*4);
+}
+
+async function verifyScreen(label, baseline, same, region = frame => frame) {
   let diff;
   for (let i=0; i<10; ++i) {
     const pixels = await capture();
     const brightness = pixels.reduce((sum,c,i) => sum+(i%4===3 ? 0 : c),0)/(pixels.length*.75);
-    diff = difference(baseline,pixels);
+    diff = difference(region(baseline),region(pixels));
     if (brightness>10 && (same ? diff<.9 : diff>1)) return pixels;
     await delay(150);
   }
@@ -268,13 +275,113 @@ async function verifyReloadBindings(wheel) {
   await assign('r','KeyR',82,['R']);
   console.log('Retail Shoot menu assigned, cancelled, replaced, cleared and restored Reload Weapon');
 }
+function menuRegion(left,top,width,height) {
+  return frame => {
+    const pixels = [];
+    for (let row=top; row<top+height; ++row) {
+      const start = (row*256+left)*4;
+      pixels.push(...frame.slice(start,start+width*4));
+    }
+    return pixels;
+  };
+}
+
+async function verifyJoinGameTypes() {
+  // Read only the value after "Game Type". Moving the cursor outside the
+  // control keeps the hovered label and tooltip out of the comparison.
+  const value = menuRegion(118,9,47,4);
+  const seen = [];
+  for (let i=0; i<=6; ++i) {
+    if (i) await click(355,35);
+    await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:62,y:410});
+    await delay(250);
+    const pixels = value(await capture());
+    assert(pixels.some((c,j) => j%4 !== 3 && c>48), 'Empty Game Type value at step '+i);
+    if (i===6) assert(difference(seen[0],pixels)<1, 'Game Type did not wrap to All');
+    else assert(seen.every(other => difference(other,pixels)>1), 'Repeated Game Type value at step '+i);
+    seen.push(pixels);
+  }
+  console.log('Six visible Game Type values cycled back to All');
+}
+
+async function verifyMapPreview() {
+  // Exclude the selected row. Its highlight changes even when the picture is missing.
+  const preview = menuRegion(153,36,46,34);
+  await click(528,235);
+  const first = await capture();
+  await key('ArrowDown','ArrowDown',40);
+  await verifyScreen('Next map preview',first,false,preview);
+  await key('ArrowUp','ArrowUp',38);
+  await verifyScreen('First map preview restored',first,true,preview);
+  console.log('Map preview followed the selection and returned to the first map');
+}
+
+async function verifyServerAndProfileMenus(main) {
+  for (const escape of [true,false]) {
+    const exit = escape ? 'Escape' : 'click';
+    await click(480,165);
+    const list = await verifyScreen('Join Game',main,false);
+    if (escape) await verifyJoinGameTypes();
+    await click(590,34);
+    await verifyScreen('Filter Servers',list,false);
+    if (escape) await key('Escape','Escape',27);
+    else await click(400,326);
+    await verifyScreen('Filter Servers '+exit,list,true);
+    if (escape) await key('Escape','Escape',27);
+    else await click(198,350);
+    await verifyScreen('Join Game '+exit,main,true);
+
+    await click(480,190);
+    const server = await verifyScreen('Start New Server',main,false);
+    if (escape) await verifyMapPreview();
+    await click(395,350);
+    await verifyScreen('Game Type Settings',server,false);
+    if (escape) await key('Escape','Escape',27);
+    else await click(182,350);
+    await verifyScreen('Game Type Settings '+exit,main,true);
+
+    await click(480,215);
+    const profiles = await verifyScreen('Select Profile',main,false);
+    await click(575,350);
+    const dialog = await verifyScreen('Create Player Profile',profiles,false);
+    if (escape) {
+      // The focused name field consumes the first Escape.
+      await key('Escape','Escape',27);
+      await delay(250);
+      await verifyScreen('Leave the name field',dialog,true);
+      await key('Escape','Escape',27);
+    } else await click(453,226);
+    await verifyScreen('Create Player Profile '+exit,profiles,true);
+    if (escape) await key('Escape','Escape',27);
+    else await click(519,350);
+    await verifyScreen('Select Profile '+exit,main,true);
+    console.log('Server filters, game type and new profile returned using '+exit);
+  }
+}
+
 async function verifySettingsNavigation(main, exit, wheel = false) {
   await click(480,264);
   const options = await verifyScreen('Options',main,false);
   for (const [label,y] of [['Look',123],['Move',136],['Shoot',148],['Interact',160],
                            ['Graphics',215],['Sound',227],['Voice Chat',240],['Game Options',252]]) {
     await click(483,y);
-    await verifyScreen(label,options,false);
+    const panel = await verifyScreen(label,options,false);
+    if (values['check-nested-menus'] && label === 'Graphics') {
+      await click(217,264);
+      await verifyScreen('Texture Settings',panel,false,panelTitle);
+      if (exit === 'Escape') {
+        await key('Escape','Escape',27);
+        await verifyScreen('Texture Settings Escape',main,true);
+        await click(480,264);
+        await verifyScreen('Reopen Options after Texture Settings',options,true);
+        await click(483,y);
+        await verifyScreen('Reopen Graphics',panel,true);
+      } else {
+        await click(220,279);
+        await verifyScreen('Texture Settings Back to Graphics',panel,true,panelTitle);
+        await verifyScreen('Restored Graphics controls',panel,true);
+      }
+    }
     if ((values['check-bindings'] || wheel) && label === 'Shoot' && exit === 'Back') await verifyReloadBindings(wheel);
     if (exit === 'Escape') await key('Escape','Escape',27);
     else await click(466,300);
@@ -282,6 +389,20 @@ async function verifySettingsNavigation(main, exit, wheel = false) {
     console.log(label+' returned to main using '+exit);
     await click(480,264);
     await verifyScreen('Reopen Options',main,false);
+  }
+  if (!values['check-nested-menus']) return;
+  for (const [label,y] of [['Set Default Controls',174], ['Optimal System Settings',265]]) {
+    await click(482,y);
+    const prompt = await verifyScreen(label,options,false,panelTitle);
+    if (exit === 'Back') {
+      await click(343,196); // No
+      await verifyScreen(label+' cancelled',prompt,false,panelTitle);
+      await click(466,300);
+    } else await key('Escape','Escape',27);
+    await verifyScreen(label+' '+exit,main,true);
+    console.log(label+' returned to main using '+(exit === 'Back' ? 'No and Back' : exit));
+    await click(480,264);
+    await verifyScreen('Reopen Options after '+label,options,true);
   }
 }
 async function hostResponds(port) {
@@ -944,8 +1065,9 @@ try {
     await verifyScreen(label+' return',main,true);
     console.log(label+' returned to main');
   }
+  if (values['check-nested-menus']) await verifyServerAndProfileMenus(main);
   await click(490,240);
-  await verifyScreen('Multiplayer Options',main,false);
+  const multiplayer = await verifyScreen('Multiplayer Options',main,false);
   if (values['check-latin']) await verifyLatinName();
   if (values['check-key-storage']) {
     await click(280,278);
@@ -965,6 +1087,13 @@ try {
     await delay(300);
     assert(await evaluate("document.getElementById('keyPrivacy').hidden"));
     console.log('Retail key menu disclosed the relay and removed its stored test marker');
+  }
+  if (values['check-nested-menus']) {
+    await key('Escape','Escape',27);
+    await verifyScreen('Close Multiplayer Options',multiplayer,false,panelTitle);
+    await verifySettingsNavigation(main,'Escape');
+    await key('Escape','Escape',27);
+    await verifyScreen('Close Options with Escape',main,true);
   }
   await verifySettingsNavigation(main, 'Back', values['check-wheel']);
   if (values['check-key-storage']) {

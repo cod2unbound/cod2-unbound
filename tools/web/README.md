@@ -333,6 +333,13 @@ python3 tests/browser/server_list.py build/server-list/wasm-cod2x --wasm --cod2x
 
 With an isolated Chrome profile listening on a loopback DevTools port, run the following against each provisioned site. Pass `--edition cod2x` for the CoD2x build. The check clicks the retail menu, visits the settings screens, and compares captured game frames when returning to the main menu. Browser exceptions and blank screens fail the run.
 
+Use `--check-nested-menus` with a fresh English profile and the stock maps
+and game types. The check cycles all six Join Game filter labels, verifies
+that the map image changes with the selection, and returns from server
+filters, game type settings and the new profile dialog. It also checks
+Texture Settings and cancels both reset prompts. With `--host-port` and
+`--check-pointer-lock`, it repeats the settings checks during a local match.
+
 Use `--check-startup-recovery` to block the game runtime script on the first load. The check requires a visible error, unblocks the request and clicks Restart client before exercising the retail menus.
 
 Use `--check-bindings` with a fresh player profile to exercise Reload Weapon in the Shoot menu. The check assigns a second key, cancels an edit, replaces the full pair, clears the binding and restores R. It reads the saved profile after each edit.
