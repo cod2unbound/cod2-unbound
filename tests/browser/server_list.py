@@ -11,15 +11,21 @@ ROOT = Path(__file__).resolve().parents[2]
 def functions(flags, source, names):
     text = subprocess.check_output([*flags, '-E', '-P', source], cwd=ROOT, text=True)
     for name in names.split():
-        # These top-level definitions close at column zero in both builds.
         signature = re.search(r'^[\w *]+\b' + name + r'\([^;{]*\)\s*\{', text, re.M)
         if not signature:
             raise ValueError(f'{source}: missing {name}')
-        # UI_DrawConnectScreen also closes its final labelled block at column zero.
-        end = re.search(r'^}(?:\n})*$', text[signature.end():], re.M)
-        if not end:
+        # Labelled blocks also close at column zero. Ignore braces in literals.
+        depth = 1
+        for token in re.finditer(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[{}]', text[signature.end():]):
+            if token[0] == '{':
+                depth += 1
+            elif token[0] == '}':
+                depth -= 1
+                if depth == 0:
+                    yield text[signature.start():signature.end() + token.end()] + '\n'
+                    break
+        else:
             raise ValueError(f'{source}: unterminated {name}')
-        yield text[signature.start():signature.end() + end.end()] + '\n'
 
 
 def main():
@@ -60,13 +66,20 @@ def main():
             header.writelines(functions(flags, path, names))
     with (out / 'connect_screen_source.h').open('w') as header:
         header.writelines(functions(flags, ui, 'UI_DrawConnectScreen'))
+    controls = 'src/PC/ui_mp/ui_shared_mp.c'
+    with (out / 'listbox_production.h').open('w') as header:
+        header.writelines(functions(flags, controls, 'Item_ListBox_HandleKey'))
+    with (out / 'listbox_scroll.h').open('w') as header:
+        header.writelines(functions(flags, controls, 'Item_ListBox_ThumbPosition '
+                                   'Item_ListBox_HitRect Item_ListBox_OverLB'))
     if args.wasm:
         flags += ['-sSINGLE_FILE=1', '-sWASM_ASYNC_COMPILATION=0', '-sASSERTIONS=1']
     else:
         flags += ['-fsanitize=address,undefined']
-    for test in ('server_list', 'connect_screen'):
-        exe = out / (test + '.js' if args.wasm else test)
-        subprocess.run([*flags, f'tests/browser/{test}.c', '-o', exe], cwd=ROOT, check=True)
+    for test in ('browser/server_list', 'browser/connect_screen', 'lp64/ui/listbox_test',
+                 'browser/listbox_scroll'):
+        exe = out / (Path(test).name + ('.js' if args.wasm else ''))
+        subprocess.run([*flags, f'tests/{test}.c', '-o', exe], cwd=ROOT, check=True)
         subprocess.run(['node', exe] if args.wasm else [exe], check=True)
 
 

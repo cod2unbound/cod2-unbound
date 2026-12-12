@@ -251,6 +251,8 @@ zPAM and server-provided map archives.
 
 Run the same five server replies through the production list builder, sorting code and status parser. The fixture checks all 8,640 combinations of the ten filter controls, game types, the mod directory, ping order, player rows and the fallback message. It also simulates 64 fast replies across clock rollover. It checks that the browser waits for relay capacity before starting a ping, finishes the refresh, and allocates the same ping records the client declares. The native run checks the original dispatch timing.
 
+The tests also exercise wheel selection, keypad navigation and double-clicks in a 25-row list. They check the arrows, thumb and page regions on both horizontal and vertical scrollbars.
+
 The same commands check the game type and map titles drawn while connecting. The check covers case-insensitive lookup, translation of the game type and fallback to the original ID for an unknown map or game type.
 
 The fixture needs no game data. On a Mac with Clang, Emscripten and Node available, run each command from the repository root.
@@ -313,7 +315,8 @@ checks without game data, including Quit and unavailable Keyboard Lock.
 
 Use a fresh disposable profile for `--check-wheel` with `--check-pointer-lock`
 and `--host-port`. This changes the wheel bindings. The test assigns both
-directions in the retail controls menu, then counts commands during play.
+directions in the retail controls menu, checks the saved map selection after
+wheel and arrow input in Start New Server, then counts commands during play.
 Each vertical wheel message must trigger one action, even for a fractional
 movement or a large jump. Horizontal and zero-motion messages must do nothing.
 

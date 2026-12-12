@@ -132,7 +132,7 @@ const wheelCases = [
   [0, -100, 'MWHEELUP'], [0, 100, 'MWHEELDOWN'],
   [0, -300, 'MWHEELUP'], [0, 250, 'MWHEELDOWN'],
 ];
-async function sendWheel(deltaX, deltaY) {
+async function sendWheel(deltaX, deltaY, point = {x:552, y:245}) {
   // A dropped event must not pass as ignored horizontal input.
   await evaluate(`(() => {
     window.testWheel = null;
@@ -140,7 +140,7 @@ async function sendWheel(deltaX, deltaY) {
       if (event.isTrusted) window.testWheel = [event.deltaX, event.deltaY];
     }, {capture:true, once:true});
   })()`);
-  await call('Input.dispatchMouseEvent', {type:'mouseWheel', x:552, y:245, deltaX, deltaY});
+  await call('Input.dispatchMouseEvent', {type:'mouseWheel', ...point, deltaX, deltaY});
   await delay(350);
   const event = await evaluate('window.testWheel');
   assert(event, 'Browser did not deliver wheel event '+[deltaX,deltaY]);
@@ -582,6 +582,30 @@ async function verifyLoadingStages() {
   console.log(shaders, programs);
 }
 
+async function verifyMapList() {
+  async function expectMap(index) {
+    let saved;
+    for (let attempt=0; attempt<30; ++attempt) {
+      await delay(100);
+      if (exception) throw exception;
+      saved = await savedSetting(cfg => cfg.match(/^seta ui_currentNetMap "(\d+)"/mi)?.[1]);
+      if (saved === String(index)) return;
+    }
+    assert.equal(saved, String(index), 'Start New Server map selection');
+  }
+  // Focus the first row and return to it before the Farmhouse loading check.
+  const point = {x:528*1.6, y:235*1.6};
+  await clickPixel(point);
+  await expectMap(0);
+  for (const [x,y,index] of [[0,5,1], [100,0,1], [0,250,2], [0,-100,1]]) {
+    await sendWheel(x,y,point);
+    await expectMap(index);
+  }
+  await key('ArrowUp','ArrowUp',38);
+  await expectMap(0);
+  console.log('Map list followed vertical wheel and arrow input and ignored horizontal motion');
+}
+
 async function verifyHosting(port) {
   assert(Number.isInteger(port) && port > 0 && port <= 65535);
   assert.equal(await hostResponds(port), false, 'Test host port is occupied');
@@ -606,6 +630,7 @@ async function verifyHosting(port) {
   const main = await capture();
   await click(480,190);
   await verifyScreen('Start New Server before hosting',main,false);
+  if (values['check-wheel']) await verifyMapList();
   await click(600,350);
   const deadline = Date.now()+60000;
   while (!await hostResponds(port)) {

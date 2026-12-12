@@ -3785,7 +3785,7 @@ void Script_SetFocus(displayContextDef_t *dc, itemDef_t *item, const char **args
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 static qboolean Item_ListBox_HitRect(const itemDef_t *item, float x, float y,
                                     float rx, float ry, float rw, float rh)
 {
@@ -3799,7 +3799,7 @@ static qboolean Item_ListBox_HitRect(const itemDef_t *item, float x, float y,
 #endif
 int Item_ListBox_OverLB(itemDef_t *item, float x, float y)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     UI_FeederCount(item->special);
     if (!Item_GetListBoxDef(item))
         return 0;
@@ -3996,7 +3996,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
     if (!listPtr)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     count = UI_FeederCount(item->special);
 #else
     count = UI_FeederCount((*(int *)&((itemDef_t *)it)->special));
