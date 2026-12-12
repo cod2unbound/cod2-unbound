@@ -5,6 +5,7 @@
 #include "arb_program.h"
 #include "webgl2_compat.h"
 #include "s3tc_decode.h"
+#include "uniform_cache.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -218,14 +219,15 @@ static GLuint bound_vertex, bound_fragment;
 static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
-    GLint shadow_matrix, shadow_fade, receive_shadows;
-    GLint feather, outdoor_matrix, depth_mode, depth_scroll, tap_count, taps, glow_params, near_plane, sample_step;
-    GLint debug_weights, directional, fog, fog_color, view, multiply, opaque_lighting;
-    GLint cached_probe, volume_probe, volume_base, volume_scale;
-    GLint cube_probe, probe, ambient_probe, tangent_frame, probe_colors, probe_matrix, probe_visibility;
-    GLint maps, detail_scale, sun, sun_color;
-    GLint texture_matrix, stage_scale, view_origin;
-    GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
+    GLint linked, feather, tap_count, taps, glow_params, near_plane, sample_step, debug_weights, probe_colors;
+    WebIntUniform receive_shadows, depth_mode, directional, multiply, opaque_lighting;
+    WebIntUniform cached_probe, volume_probe, cube_probe, probe, tangent_frame;
+    WebIntUniform tex0, tex1, alpha_test, alpha_func;
+    WebInt3Uniform maps;
+    WebVectorUniform shadow_fade, depth_scroll, fog, fog_color, volume_base, volume_scale;
+    WebVectorUniform ambient_probe, probe_visibility, detail_scale, sun, sun_color;
+    WebVectorUniform stage_scale, view_origin, alpha_ref;
+    WebMatrixUniform shadow_matrix, outdoor_matrix, view, probe_matrix, texture_matrix, mvp;
 } CompatProgram;
 enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_DEBUG_NORMALS,
     PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_COUNT };
@@ -846,49 +848,49 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glDeleteShader(vert);
     glDeleteShader(frag);
 
-    program->shadow_matrix = glGetUniformLocation(program->name, "u_shadow_matrix");
-    program->shadow_fade = glGetUniformLocation(program->name, "u_shadow_fade");
-    program->receive_shadows = glGetUniformLocation(program->name, "u_receive_shadows");
+    program->shadow_matrix.location = glGetUniformLocation(program->name, "u_shadow_matrix");
+    program->shadow_fade.location = glGetUniformLocation(program->name, "u_shadow_fade");
+    program->receive_shadows.location = glGetUniformLocation(program->name, "u_receive_shadows");
     program->debug_weights = glGetUniformLocation(program->name, "u_debug_weights");
     program->feather = glGetUniformLocation(program->name, "u_feather");
-    program->outdoor_matrix = glGetUniformLocation(program->name, "u_outdoor_matrix");
-    program->depth_mode = glGetUniformLocation(program->name, "u_depth_mode");
-    program->depth_scroll = glGetUniformLocation(program->name, "u_depth_scroll");
+    program->outdoor_matrix.location = glGetUniformLocation(program->name, "u_outdoor_matrix");
+    program->depth_mode.location = glGetUniformLocation(program->name, "u_depth_mode");
+    program->depth_scroll.location = glGetUniformLocation(program->name, "u_depth_scroll");
     program->glow_params = glGetUniformLocation(program->name, "u_glow");
     program->near_plane = glGetUniformLocation(program->name, "u_plane[0]");
     program->sample_step = glGetUniformLocation(program->name, "u_step");
     program->taps = glGetUniformLocation(program->name, "u_taps[0]");
     program->tap_count = glGetUniformLocation(program->name, "u_tap_count");
-    program->view = glGetUniformLocation(program->name, "u_view");
-    program->fog = glGetUniformLocation(program->name, "u_fog");
-    program->fog_color = glGetUniformLocation(program->name, "u_fog_color");
-    program->ambient_probe = glGetUniformLocation(program->name, "u_ambient_probe");
-    program->cached_probe = glGetUniformLocation(program->name, "u_cached_probe");
-    program->volume_probe = glGetUniformLocation(program->name, "u_volume_probe");
-    program->volume_base = glGetUniformLocation(program->name, "u_volume_base");
-    program->volume_scale = glGetUniformLocation(program->name, "u_volume_scale");
-    program->cube_probe = glGetUniformLocation(program->name, "u_cube_probe");
-    program->probe = glGetUniformLocation(program->name, "u_probe");
-    program->tangent_frame = glGetUniformLocation(program->name, "u_tangent_frame");
+    program->view.location = glGetUniformLocation(program->name, "u_view");
+    program->fog.location = glGetUniformLocation(program->name, "u_fog");
+    program->fog_color.location = glGetUniformLocation(program->name, "u_fog_color");
+    program->ambient_probe.location = glGetUniformLocation(program->name, "u_ambient_probe");
+    program->cached_probe.location = glGetUniformLocation(program->name, "u_cached_probe");
+    program->volume_probe.location = glGetUniformLocation(program->name, "u_volume_probe");
+    program->volume_base.location = glGetUniformLocation(program->name, "u_volume_base");
+    program->volume_scale.location = glGetUniformLocation(program->name, "u_volume_scale");
+    program->cube_probe.location = glGetUniformLocation(program->name, "u_cube_probe");
+    program->probe.location = glGetUniformLocation(program->name, "u_probe");
+    program->tangent_frame.location = glGetUniformLocation(program->name, "u_tangent_frame");
     program->probe_colors = glGetUniformLocation(program->name, "u_probe_colors[0]");
-    program->probe_matrix = glGetUniformLocation(program->name, "u_probe_matrix");
-    program->probe_visibility = glGetUniformLocation(program->name, "u_probe_visibility");
-    program->opaque_lighting = glGetUniformLocation(program->name, "u_opaque_lighting");
-    program->multiply = glGetUniformLocation(program->name, "u_multiply");
-    program->directional = glGetUniformLocation(program->name, "u_directional");
-    program->maps = glGetUniformLocation(program->name, "u_maps");
-    program->detail_scale = glGetUniformLocation(program->name, "u_detail_scale");
-    program->sun = glGetUniformLocation(program->name, "u_sun");
-    program->sun_color = glGetUniformLocation(program->name, "u_sun_color");
-    program->view_origin = glGetUniformLocation(program->name, "u_view_origin");
-    program->stage_scale = glGetUniformLocation(program->name, "u_stage_scale");
-    program->texture_matrix = glGetUniformLocation(program->name, "u_tex_matrix[0]");
-    program->mvp = glGetUniformLocation(program->name, "u_mvp");
-    program->tex0 = glGetUniformLocation(program->name, "u_use_tex0");
-    program->tex1 = glGetUniformLocation(program->name, "u_use_tex1");
-    program->alpha_test = glGetUniformLocation(program->name, "u_alpha_test");
-    program->alpha_func = glGetUniformLocation(program->name, "u_alpha_func");
-    program->alpha_ref = glGetUniformLocation(program->name, "u_alpha_ref");
+    program->probe_matrix.location = glGetUniformLocation(program->name, "u_probe_matrix");
+    program->probe_visibility.location = glGetUniformLocation(program->name, "u_probe_visibility");
+    program->opaque_lighting.location = glGetUniformLocation(program->name, "u_opaque_lighting");
+    program->multiply.location = glGetUniformLocation(program->name, "u_multiply");
+    program->directional.location = glGetUniformLocation(program->name, "u_directional");
+    program->maps.location = glGetUniformLocation(program->name, "u_maps");
+    program->detail_scale.location = glGetUniformLocation(program->name, "u_detail_scale");
+    program->sun.location = glGetUniformLocation(program->name, "u_sun");
+    program->sun_color.location = glGetUniformLocation(program->name, "u_sun_color");
+    program->view_origin.location = glGetUniformLocation(program->name, "u_view_origin");
+    program->stage_scale.location = glGetUniformLocation(program->name, "u_stage_scale");
+    program->texture_matrix.location = glGetUniformLocation(program->name, "u_tex_matrix[0]");
+    program->mvp.location = glGetUniformLocation(program->name, "u_mvp");
+    program->tex0.location = glGetUniformLocation(program->name, "u_use_tex0");
+    program->tex1.location = glGetUniformLocation(program->name, "u_use_tex1");
+    program->alpha_test.location = glGetUniformLocation(program->name, "u_alpha_test");
+    program->alpha_func.location = glGetUniformLocation(program->name, "u_alpha_func");
+    program->alpha_ref.location = glGetUniformLocation(program->name, "u_alpha_ref");
 
     if (!gl2.vao[0]) {
         /* Lightmap weights and gloss use native sampler state 0x32:
@@ -1277,8 +1279,8 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         transform = mvp;
     }
     glUseProgram(program->name);
-    glUniformMatrix4fv(program->texture_matrix, 2, GL_FALSE, gl2.texture_matrix[0]);
-    glUniformMatrix4fv(program->mvp, 1, GL_FALSE, transform);
+    Web_SetTextureMatrices(&program->texture_matrix, gl2.texture_matrix);
+    Web_SetMatrix(&program->mvp, transform);
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
@@ -1290,10 +1292,10 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
             gl2.bound_material_textures[0] = normal;
             glActiveTexture(GL_TEXTURE0);
         }
-        glUniform3i(program->maps, normal != 0, 0, 0);
+        Web_SetInt3(&program->maps, normal != 0, 0, 0);
         glUniform4fv(program->debug_weights, 1, material_constants[26]);
-        glUniform1i(program->tangent_frame, tangent_frame);
-        glUniformMatrix4fv(program->probe_matrix, 1, GL_FALSE, vertex_frame.matrix);
+        Web_SetInt(&program->tangent_frame, tangent_frame);
+        Web_SetMatrix(&program->probe_matrix, vertex_frame.matrix);
     } else if (pixel_program == PROGRAM_FEATHER) {
         glActiveTexture(GL_TEXTURE13);
         glBindTexture(GL_TEXTURE_2D, particle_feather.depth);
@@ -1304,23 +1306,23 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         glUniform4f(program->feather, particle_feather.scale, particle_feather.outdoor_scale,
             particle_feather.outdoor != 0, 0);
         if (particle_feather.matrix)
-            glUniformMatrix4fv(program->outdoor_matrix, 1, GL_FALSE, particle_feather.matrix);
-        glUniformMatrix4fv(program->view, 1, GL_FALSE, gl2.modelview);
+            Web_SetMatrix(&program->outdoor_matrix, particle_feather.matrix);
+        Web_SetMatrix(&program->view, gl2.modelview);
         if (particle_feather.fogged)
-            glUniform4fv(program->fog, 1, world_material.fog);
+            Web_SetVec4(&program->fog, world_material.fog);
         else
-            glUniform4f(program->fog, 0, 0, 0, 0);
-        glUniform3fv(program->fog_color, 1, world_material.fog_color);
+            Web_SetVec4(&program->fog, (const float[4]){0});
+        Web_SetVec3(&program->fog_color, world_material.fog_color);
     } else if (pixel_program >= PROGRAM_CASTER) {
         if (shadow_matrix)
-            glUniformMatrix4fv(program->shadow_matrix, 1, GL_FALSE, shadow_matrix);
+            Web_SetMatrix(&program->shadow_matrix, shadow_matrix);
         if (pixel_program == PROGRAM_RECEIVER)
-            glUniform1f(program->shadow_fade, material_constants[45][3]);
+            Web_SetFloat(&program->shadow_fade, material_constants[45][3]);
         if (pixel_program != PROGRAM_CASTER)
             bind_lookup(shadow_texture);
     } else if (pixel_program == PROGRAM_FLOAT_Z) {
-        glUniform1i(program->depth_mode, depth_mode);
-        glUniform1f(program->depth_scroll, depth_scroll);
+        Web_SetInt(&program->depth_mode, depth_mode);
+        Web_SetFloat(&program->depth_scroll, depth_scroll);
     } else if (pixel_program) {
         if (pixel_program == PROGRAM_GLOW_SETUP) {
             glUniform4fv(program->glow_params, 1, material_constants[32]);
@@ -1338,29 +1340,29 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         int lit = use_tex1 || model_probe.active;
         GLuint mask = lit ? shadow_texture : 0;
         bind_lookup(mask);
-        glUniform1i(program->receive_shadows, mask != 0);
+        Web_SetInt(&program->receive_shadows, mask != 0);
         int model_detail = detail_pass && model_probe.active && model_probe.ambient[3] < 0.0f;
-        glUniform3i(program->maps, lit && maps[0], lit && maps[1] && maps[7], maps[2] && (use_tex1 || model_detail));
-        glUniform1i(program->opaque_lighting, opaque_lighting_pass);
-        glUniform1i(program->multiply, multiply_pass);
-        glUniform1i(program->directional, use_tex1 && maps[3] && maps[4] && maps[5] && maps[6]);
-        glUniformMatrix4fv(program->view, 1, GL_FALSE, gl2.modelview);
-        glUniform4fv(program->fog, 1, world_material.fog);
-        glUniform3fv(program->fog_color, 1, world_material.fog_color);
-        glUniform1i(program->tangent_frame, tangent_frame);
-        glUniform1i(program->probe, model_probe.active);
+        Web_SetInt3(&program->maps, lit && maps[0], lit && maps[1] && maps[7], maps[2] && (use_tex1 || model_detail));
+        Web_SetInt(&program->opaque_lighting, opaque_lighting_pass);
+        Web_SetInt(&program->multiply, multiply_pass);
+        Web_SetInt(&program->directional, use_tex1 && maps[3] && maps[4] && maps[5] && maps[6]);
+        Web_SetMatrix(&program->view, gl2.modelview);
+        Web_SetVec4(&program->fog, world_material.fog);
+        Web_SetVec3(&program->fog_color, world_material.fog_color);
+        Web_SetInt(&program->tangent_frame, tangent_frame);
+        Web_SetInt(&program->probe, model_probe.active);
         int volume_probe = model_probe.active && model_probe.lighting.volume;
-        glUniform1i(program->volume_probe, volume_probe);
-        glUniform1i(program->cached_probe, volume_probe && model_probe.lighting.vertex_base);
+        Web_SetInt(&program->volume_probe, volume_probe);
+        Web_SetInt(&program->cached_probe, volume_probe && model_probe.lighting.vertex_base);
         if (volume_probe) {
             glActiveTexture(GL_TEXTURE12);
             glBindTexture(GL_TEXTURE_3D, model_probe.lighting.volume);
             glActiveTexture(GL_TEXTURE0);
-            glUniform3fv(program->volume_base, 1, model_probe.lighting.base);
-            glUniform3fv(program->volume_scale, 1, model_probe.lighting.scale);
+            Web_SetVec3(&program->volume_base, model_probe.lighting.base);
+            Web_SetVec3(&program->volume_scale, model_probe.lighting.scale);
         }
         int cube_probe = model_probe.active && model_probe.lighting.weight_cubes[0] && model_probe.lighting.weight_cubes[1];
-        glUniform1i(program->cube_probe, cube_probe);
+        Web_SetInt(&program->cube_probe, cube_probe);
         if (cube_probe) {
             for (int i = 0; i < 2; ++i) {
                 glActiveTexture(GL_TEXTURE10 + i);
@@ -1369,17 +1371,17 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
             glActiveTexture(GL_TEXTURE0);
         }
         if (model_probe.active || tangent_frame)
-            glUniformMatrix4fv(program->probe_matrix, 1, GL_FALSE, vertex_frame.matrix);
+            Web_SetMatrix(&program->probe_matrix, vertex_frame.matrix);
         if (model_probe.active) {
-            glUniform4fv(program->ambient_probe, 1, model_probe.ambient);
+            Web_SetVec4(&program->ambient_probe, model_probe.ambient);
             if (!volume_probe) {
                 glUniform4fv(program->probe_colors, 6, model_probe.colors);
-                glUniform1f(program->probe_visibility, model_probe.visibility);
+                Web_SetFloat(&program->probe_visibility, model_probe.visibility);
             }
         }
         if (model_probe.active || use_tex1) {
-            glUniform3fv(program->sun, 1, world_material.sun);
-            glUniform4fv(program->sun_color, 1, world_material.color);
+            Web_SetVec3(&program->sun, world_material.sun);
+            Web_SetVec4(&program->sun_color, world_material.color);
         }
         if (lit) {
             for (int i = 0; i < 8; ++i) {
@@ -1390,16 +1392,16 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
                 gl2.bound_material_textures[i] = maps[i];
             }
             glActiveTexture(GL_TEXTURE0);
-            glUniform2fv(program->detail_scale, 1, world_material.scale);
+            Web_SetVec2(&program->detail_scale, world_material.scale);
         }
     }
-    glUniform3fv(program->view_origin, 1, gl2.view_origin);
-    glUniform2f(program->stage_scale, (float)gl2.rgb_scale[0], (float)gl2.rgb_scale[1]);
-    glUniform1i(program->tex0, use_tex0);
-    glUniform1i(program->tex1, use_tex1);
-    glUniform1i(program->alpha_test, gl2.alpha_test);
-    glUniform1i(program->alpha_func, gl2.alpha_func);
-    glUniform1f(program->alpha_ref, gl2.alpha_ref);
+    Web_SetVec3(&program->view_origin, gl2.view_origin);
+    Web_SetVec2(&program->stage_scale, (const float[2]){gl2.rgb_scale[0], gl2.rgb_scale[1]});
+    Web_SetInt(&program->tex0, use_tex0);
+    Web_SetInt(&program->tex1, use_tex1);
+    Web_SetInt(&program->alpha_test, gl2.alpha_test);
+    Web_SetInt(&program->alpha_func, gl2.alpha_func);
+    Web_SetFloat(&program->alpha_ref, gl2.alpha_ref);
 
     glBindVertexArray(gl2.vao[tangent_frame ? 2 : model_probe.active]);
     glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
