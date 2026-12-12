@@ -16,7 +16,7 @@ void *imp_sv_voiceQuality = &qualityPtr;
 char enc_buffer[4096];
 short partial_audio_buffer[640];
 int enc_buffer_pos, samples_in_partial_audio_buffer;
-static int rate, packetsSent, framesSent;
+static int connectionRate, packetsSent, framesSent;
 
 extern void MSG_Init(msg_t *, byte *, int);
 extern void MSG_WriteString(msg_t *, const char *);
@@ -34,7 +34,7 @@ void Com_Memset(void *destination, int value, int count)
 int Dvar_GetInt(const char *name)
 {
     assert(!strcmp(name, "rate"));
-    return rate;
+    return connectionRate;
 }
 
 #include "voice_host.h"
@@ -90,7 +90,7 @@ static void CheckCapture(void)
     connection.qport = 200;
     serverVoice.current.enabled = 1;
     quality.current.integer = 4;
-    rate = 5000;
+    connectionRate = 5000;
     IN_TalkDown();
     assert(IsTalking());
     keys[100].down = 1;
@@ -109,9 +109,9 @@ static void CheckCapture(void)
     voiceEnabled.current.enabled = 0;
     Voice_GetLocalVoiceData(&packet);
     voiceEnabled.current.enabled = 1;
-    rate = 4999;
+    connectionRate = 4999;
     Voice_GetLocalVoiceData(&packet);
-    rate = 5000;
+    connectionRate = 5000;
     keys[100].binding = "+forward";
     Voice_GetLocalVoiceData(&packet);
     keys[100].binding = "+talk";
