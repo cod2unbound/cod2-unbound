@@ -307,17 +307,17 @@ void R_RegisterDvars(void)
 
     r_smc_enable = ri.Dvar_RegisterBool("r_smc_enable", 1, 0x2000);
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     r_lodScale = ri.Dvar_RegisterFloat("r_lodScale", 1.0f, 0.0f, 1.0f, 0x2001);
 #else
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     r_lodScale = ri.Dvar_RegisterFloat("r_lodScale", 1.0f, 1.0f, 4.0f, 0x2080);
 #else
     r_lodScale = ri.Dvar_RegisterFloat("r_lodScale", 1.0f, 1.0f, 4.0f, 0x2001);
 #endif
 #endif
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     r_lodBias = ri.Dvar_RegisterFloat("r_lodBias", 0.0f, -1000.0f, 0.0f, 0x2080);
 #else
     r_lodBias = ri.Dvar_RegisterFloat("r_lodBias", 0.0f, -1000.0f, 0.0f, 0x2001);
@@ -379,7 +379,7 @@ void R_RegisterDvars(void)
 
     r_showMissingLightGrid = ri.Dvar_RegisterBool("r_showMissingLightGrid", 0, 0x2080);
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 #define R_LIGHT_TWEAK_FLAGS 0x2280
     r_lightTweakAmbient = ri.Dvar_RegisterFloat("r_lightTweakAmbient", 0.1f, 0.0f, 4.0f, R_LIGHT_TWEAK_FLAGS);
 
@@ -606,7 +606,7 @@ void R_RegisterDvars(void)
 
     fx_sort = ri.Dvar_RegisterBool("fx_sort", 1, R_PRESET_ARCHIVE_FLAGS);
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x registers these first in the executable (-100000..100000, archived,
        changeable reset); the renderer then adds its own flag. */
     vid_xpos = ri.Dvar_RegisterInt("vid_xpos", 3, -100000, 100000, 0x3001);

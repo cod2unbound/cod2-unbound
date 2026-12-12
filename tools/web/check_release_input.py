@@ -132,6 +132,27 @@ def check_shadow_commands(producers, backend, edition):
             raise ValueError(f"{edition}: {name} issues command {command}, expected {handler} in that slot")
 
 
+def check_profile_settings(client, renderer, edition):
+    # The two editions share startup rates. The higher CoD2x limits are
+    # available to players and the match policy without forcing them at boot.
+    extended = edition == "cod2x"
+    expected = {
+        "cl_maxpackets": ("Int", "30,10,125,0x1001" if extended else "30,10,100,0x1001"),
+        "snaps": ("Int", "20,1,40,0x1003" if extended else "20,1,30,0x1003"),
+        "rate": ("Int", "5000,1000,25000,0x1003"),
+        "motd": ("String_mac", '"",0x1000'),
+        "cl_profileTextHeight": ("Int", "16,1,100,0x1000"),
+        "r_lodScale": ("Float", "1.0f,0.0f,1.0f,0x2001" if extended else "1.0f,1.0f,4.0f,0x2080"),
+        "r_lodBias": ("Float", "0.0f,-1000.0f,0.0f,0x2080"),
+    }
+    for name, registration in expected.items():
+        source = renderer if name.startswith("r_") else client
+        pattern = rf'\bDvar_Register(\w+)\s*\(\s*"{name}"\s*,\s*([^;]+?)\s*\)\s*;'
+        found = [(kind, re.sub(r"\s+", "", args)) for kind, args in re.findall(pattern, source)]
+        if found != [registration]:
+            raise ValueError(f"{edition}: unexpected {name} registration {found!r}, expected {registration!r}")
+
+
 def check(build, edition):
     database = json.loads((build / "compile_commands.json").read_text())
     keys = preprocess(database, "src/PC/client_mp/cl_keys_mp.c")
@@ -144,6 +165,7 @@ def check(build, edition):
         raise ValueError(f"{edition}: unexpected retail menu key handler {handlers!r}")
     check_menu_handlers(preprocess(database, "src/PC/ui_mp/ui_main_mp.c"), edition)
     client = preprocess(database, "src/PC/client_mp/cl_main_mp.c")
+    check_profile_settings(client, preprocess(database, "src/PC/gfx_d3d/r_dvars.c"), edition)
     check_server_fields(client, preprocess(database, "src/PC/server_mp/sv_init_mp.c"),
                         preprocess(database, "src/PC/server_mp/sv_main_mp.c"), edition)
     check_voice_routing(client, edition)
