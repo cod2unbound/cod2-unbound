@@ -5059,7 +5059,7 @@ void UI_DrawConnectScreen(void)
             int gi;
             byte *base = (byte *)&sharedUiInfo;
             for (gi = 0; gi < numGameTypes; gi++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 if (I_stricmp(g_gametype, sharedUiInfo.gameTypes[gi].gameType) == 0) {
 #else
                 if (I_stricmp(g_gametype, sharedUiInfo.gameTypes[gi].gameTypeName) == 0) {   /* was base+0x114c+gi*8 (x86) */
@@ -5077,12 +5077,12 @@ void UI_DrawConnectScreen(void)
             int mi;
             mapDisplayName = g_mapname;
             for (mi = 0; mi < numMaps; mi++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 if (I_stricmp(g_mapname, sharedUiInfo.mapList[mi].mapLoadName) == 0)
 #else
                 if (I_stricmp(g_mapname, sharedUiInfo.mapList[mi].mapName) == 0)   /* was &sharedUiInfo+mi*0xa4+0x1358 (x86) */
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 {
                     mapDisplayName = sharedUiInfo.mapList[mi].mapName;
                     break;

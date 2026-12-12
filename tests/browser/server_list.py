@@ -15,7 +15,11 @@ def functions(flags, source, names):
         signature = re.search(r'^[\w *]+\b' + name + r'\([^;{]*\)\s*\{', text, re.M)
         if not signature:
             raise ValueError(f'{source}: missing {name}')
-        yield text[signature.start():text.index('\n}', signature.end()) + 2] + '\n'
+        # UI_DrawConnectScreen also closes its final labelled block at column zero.
+        end = re.search(r'^}(?:\n})*$', text[signature.end():], re.M)
+        if not end:
+            raise ValueError(f'{source}: unterminated {name}')
+        yield text[signature.start():signature.end() + end.end()] + '\n'
 
 
 def main():
@@ -54,13 +58,16 @@ def main():
              'UI_BinaryInsertServer UI_BuildServerDisplayList UI_AddServerStatusDvarRows UI_GetServerStatusInfo'),
         ]:
             header.writelines(functions(flags, path, names))
+    with (out / 'connect_screen_source.h').open('w') as header:
+        header.writelines(functions(flags, ui, 'UI_DrawConnectScreen'))
     if args.wasm:
         flags += ['-sSINGLE_FILE=1', '-sWASM_ASYNC_COMPILATION=0', '-sASSERTIONS=1']
     else:
         flags += ['-fsanitize=address,undefined']
-    exe = out / ('server_list.js' if args.wasm else 'server_list')
-    subprocess.run([*flags, 'tests/browser/server_list.c', '-o', exe], cwd=ROOT, check=True)
-    subprocess.run(['node', exe] if args.wasm else [exe], check=True)
+    for test in ('server_list', 'connect_screen'):
+        exe = out / (test + '.js' if args.wasm else test)
+        subprocess.run([*flags, f'tests/browser/{test}.c', '-o', exe], cwd=ROOT, check=True)
+        subprocess.run(['node', exe] if args.wasm else [exe], check=True)
 
 
 if __name__ == '__main__':

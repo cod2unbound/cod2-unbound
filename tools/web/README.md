@@ -251,6 +251,8 @@ zPAM and server-provided map archives.
 
 Run the same five server replies through the production list builder, sorting code and status parser. The fixture checks all 8,640 combinations of the ten filter controls, game types, the mod directory, ping order, player rows and the fallback message. It also simulates 64 fast replies across clock rollover. It checks that the browser waits for relay capacity before starting a ping, finishes the refresh, and allocates the same ping records the client declares. The native run checks the original dispatch timing.
 
+The same commands check the game type and map titles drawn while connecting. The check covers case-insensitive lookup, translation of the game type and fallback to the original ID for an unknown map or game type.
+
 The fixture needs no game data. On a Mac with Clang, Emscripten and Node available, run each command from the repository root.
 
 ```sh
