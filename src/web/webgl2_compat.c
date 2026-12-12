@@ -82,7 +82,7 @@ typedef struct {
 } WebGL2ClientArray;
 
 typedef struct {
-    float xyz[3];
+    float xyzw[4];
     float normal[3];
     float color[4];
     float tex0[2];
@@ -456,13 +456,13 @@ static GLuint compile_shader(GLenum type, const char *src, const char *defines)
 
 /* Keep the native position instruction order. Reassociation can move
  * interpolated texture coordinates across the retail foliage alpha cutoff. */
-#define COMPAT_POSITION "(((a_pos.x*u_mvp[0] + a_pos.y*u_mvp[1]) + a_pos.z*u_mvp[2]) + u_mvp[3])"
+#define COMPAT_POSITION "(((a_pos.x*u_mvp[0] + a_pos.y*u_mvp[1]) + a_pos.z*u_mvp[2]) + a_pos.w*u_mvp[3])"
 
 static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 {
     static const char *vs =
         "invariant gl_Position;\n"
-        "layout(location=0) in vec3 a_pos;\n"
+        "layout(location=0) in vec4 a_pos;\n"
         "uniform bool u_cached_probe; uniform highp vec3 u_volume_base; out highp vec3 v_volume_base, v_ambient_sun;\n"
         "layout(location=4) in vec3 a_normal; uniform mat4 u_probe_matrix; uniform bool u_probe; uniform vec4 u_ambient_probe, u_sun_color; out vec3 v_probe_normal;\n"
         "layout(location=5) in vec3 a_tangent; layout(location=6) in vec3 a_binormal;\n"
@@ -486,14 +486,14 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "    gl_Position.zw -= vec2(10.0);\n"
         "    if (w != 0.0) gl_Position.xy *= gl_Position.w / w;\n"
         "#endif\n"
-        "  vec3 eye = (u_view*vec4(a_pos,1.0)).xyz;\n"
+        "  vec3 eye = (u_view*a_pos).xyz;\n"
         "  float dist = u_fog.x < 0.0 ? abs(eye.z) : length(eye);\n"
         "  float range = u_fog.z-u_fog.y;\n"
         "  if (u_fog.x == -1.0) v_visibility = range == 0.0 ? 1.0 : clamp((u_fog.z-dist)/range,0.0,1.0);\n"
         /* DX9 linear fog programs export an unsaturated coordinate for interpolation. */
         "  else if (u_fog.x == 1.0) v_visibility = (u_fog.z-dist)/max(range,0.001);\n"
         "  else v_visibility = abs(u_fog.x) == 2.0 ? exp(-dist*u_fog.w) : 1.0;\n"
-        "  v_world = (u_probe || u_tangent_frame) ? (u_probe_matrix*vec4(a_pos,1.0)).xyz : a_pos;\n"
+        "  v_world = (u_probe || u_tangent_frame) ? (u_probe_matrix*a_pos).xyz : a_pos.xyz;\n"
         "  if (u_maps.y) v_half_angle = normalize(u_sun + normalize(u_view_origin - v_world));\n"
         "  v_probe_normal = mat3(u_probe_matrix)*a_normal;\n"
         "  if (u_tangent_frame) {\n"
@@ -624,7 +624,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
      * Undo the projection's D3D-to-GL depth conversion at each vertex. */
     static const char *float_z_vs =
         "invariant gl_Position;\n"
-        "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; out highp float v_depth;\n"
+        "layout(location=0) in vec4 a_pos; uniform mat4 u_mvp; out highp float v_depth;\n"
         "layout(location=1) in vec4 a_color; layout(location=2) in vec2 a_tex0; uniform float u_depth_scroll;"
         "out vec2 v_uv; out float v_alpha;\n"
         "void main() { gl_Position = " COMPAT_POSITION ";"
@@ -644,12 +644,12 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "void main() { if (u_depth_mode == 2 && texture(u_tex0,v_uv).a * v_alpha < 128.0/255.0) discard;"
         " fragColor = vec4(u_depth_mode == 1 ? 524288.0 * 1.732 : v_depth); }\n";
     static const char *feather_vs =
-        "layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_color; layout(location=2) in vec2 a_tex0;\n"
+        "layout(location=0) in vec4 a_pos; layout(location=1) in vec4 a_color; layout(location=2) in vec2 a_tex0;\n"
         "uniform mat4 u_mvp, u_view, u_outdoor_matrix; uniform vec4 u_feather, u_fog;\n"
         "out vec2 v_uv; out vec4 v_color; out vec3 v_outdoor; out highp float v_depth, v_visibility;\n"
-        "void main() { gl_Position=u_mvp*vec4(a_pos,1.0); v_uv=a_tex0; v_color=a_color;\n"
+        "void main() { gl_Position=u_mvp*a_pos; v_uv=a_tex0; v_color=a_color;\n"
         " v_depth=0.5*(gl_Position.z+gl_Position.w)*u_feather.x; v_color.a*=clamp(v_depth,0.0,1.0);\n"
-        " v_outdoor=(u_outdoor_matrix*vec4(a_pos,1.0)).xyz; float d=length((u_view*vec4(a_pos,1.0)).xyz);\n"
+        " v_outdoor=(u_outdoor_matrix*a_pos).xyz; float d=length((u_view*a_pos).xyz);\n"
         " v_visibility=u_fog.x==1.0 ? clamp((u_fog.z-d)/max(u_fog.z-u_fog.y,0.001),0.0,1.0)"
         " : u_fog.x==2.0 ? exp(-d*u_fog.w) : 1.0; }\n";
     static const char *feather_fs =
@@ -663,15 +663,15 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         " fragColor=vec4(mix(u_fog_color,c.rgb,v_visibility),c.a); }\n";
     static const char *sky_vs =
         "invariant gl_Position;\n"
-        "layout(location=0) in vec3 a_pos; uniform mat4 u_mvp; uniform vec3 u_view_origin; out vec3 direction;"
-        "void main(){ direction=a_pos-u_view_origin; gl_Position=" COMPAT_POSITION "; }";
+        "layout(location=0) in vec4 a_pos; uniform mat4 u_mvp; uniform vec3 u_view_origin; out vec3 direction;"
+        "void main(){ direction=a_pos.xyz-u_view_origin; gl_Position=" COMPAT_POSITION "; }";
     static const char *sky_fs =
         "precision mediump float;\n"
         "uniform samplerCube u_tex0; in vec3 direction; out vec4 fragColor;"
         "void main(){ fragColor=vec4(texture(u_tex0,direction).rgb,0.0); }";
     static const char *gaussian_vs =
         "invariant gl_Position;\n"
-        "layout(location=0) in vec3 a_pos; layout(location=2) in vec2 a_tex0;\n"
+        "layout(location=0) in vec4 a_pos; layout(location=2) in vec2 a_tex0;\n"
         "uniform mat4 u_mvp; out vec2 v_tex0;\n"
         "void main() { gl_Position = " COMPAT_POSITION "; v_tex0 = a_tex0; }\n";
     static const char *gaussian_fs =
@@ -829,7 +829,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
             GLsizei stride = layout == 2 ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex);
             glBindVertexArray(gl2.vao[layout]);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, xyz));
+            glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, xyzw));
             glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, color));
             glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, tex0));
             glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, tex1));
@@ -1340,9 +1340,12 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
 
     if (vertex_frame.normals)
         memcpy(dst->normal, vertex_frame.normals + index * vertex_frame.stride, sizeof(dst->normal));
-    dst->xyz[0] = 0.0f;
-    dst->xyz[1] = 0.0f;
-    dst->xyz[2] = 0.0f;
+    dst->xyzw[0] = 0.0f;
+    dst->xyzw[1] = 0.0f;
+    dst->xyzw[2] = 0.0f;
+    /* Shorter arrays encode points. A four-component direction such as the
+       sun sprite has W = 0 and must ignore camera translation. */
+    dst->xyzw[3] = 1.0f;
     dst->color[0] = gl2.color[0];
     dst->color[1] = gl2.color[1];
     dst->color[2] = gl2.color[2];
@@ -1354,9 +1357,9 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
 
     if (gl2.vertex_array.enabled && gl2.vertex_array.pointer) {
         const unsigned char *base = gl2.vertex_array.pointer + index * gl2.vertex_array.stride;
-        int comps = gl2.vertex_array.size < 3 ? gl2.vertex_array.size : 3;
+        int comps = gl2.vertex_array.size < 4 ? gl2.vertex_array.size : 4;
         for (i = 0; i < comps; i++)
-            dst->xyz[i] = read_component(base + i * component_size(gl2.vertex_array.type), gl2.vertex_array.type, 0);
+            dst->xyzw[i] = read_component(base + i * component_size(gl2.vertex_array.type), gl2.vertex_array.type, 0);
     }
 
     if (gl2.color_array.enabled && gl2.color_array.pointer) {
@@ -1784,9 +1787,10 @@ static void push_immediate_vertex(float x, float y, float z)
     }
 
     v = &gl2.immediate[gl2.immediate_count++];
-    v->xyz[0] = x;
-    v->xyz[1] = y;
-    v->xyz[2] = z;
+    v->xyzw[0] = x;
+    v->xyzw[1] = y;
+    v->xyzw[2] = z;
+    v->xyzw[3] = 1.0f;
     memcpy(v->color, gl2.color, sizeof(v->color));
     memcpy(v->tex0, gl2.texcoord[0], sizeof(v->tex0));
     memcpy(v->tex1, gl2.texcoord[1], sizeof(v->tex1));

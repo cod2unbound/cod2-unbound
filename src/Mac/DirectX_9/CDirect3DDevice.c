@@ -3122,12 +3122,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                 }
                 if (activeMatrices) {
                     memcpy(world, &activeMatrices->world.matrix[0], sizeof(world));
-#if COD2_HOSTED
-                    /* The per-view camera is populated before BSP submission. */
-                    memcpy(view, &viewParms->viewMatrix, sizeof(view));
-#else
+                    /* Screen-space flares push an identity view with their projection. */
                     memcpy(view, &activeMatrices->view.matrix[0], sizeof(view));
-#endif
                     /* The active projection includes the viewmodel near-plane override. */
                     memcpy(proj, &activeMatrices->projection.matrix[0], sizeof(proj));
                 } else {

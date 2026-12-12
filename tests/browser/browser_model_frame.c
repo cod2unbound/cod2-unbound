@@ -249,6 +249,23 @@ int main(void)
             lit[1] != (offset ? 64 : 0) || lit[2] != (offset ? 80 : 0) || edge[0])
             return 1;
     }
+    /* A direction ignores the camera translation. Three-component positions
+       on either side of the draw must still get the implicit point W of 1. */
+    const float directions[4][4] = {{0}, {-1,-1,1,0}, {3,-1,1,0}, {-1,3,1,0}};
+    const float translated[16] = {1,0,0,0, 0,1,0,0, 0,0,0,1, 4,0,0,0};
+    glDisable(GL_DEPTH_TEST);
+    glLoadMatrixf(translated);
+    for (int draw = 0; draw < 3; ++draw) {
+        int components = draw == 1 ? 4 : 3;
+        glVertexPointer(components, GL_FLOAT, sizeof(directions[0]), directions);
+        glClear(GL_COLOR_BUFFER_BIT);
+        webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+        glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lit);
+        printf("position components=%d: %u %u %u\n", components, lit[0], lit[1], lit[2]);
+        if (glGetError() != GL_NO_ERROR || lit[0] != (components == 4 ? 48 : 0) ||
+            lit[1] != (components == 4 ? 64 : 0) || lit[2] != (components == 4 ? 80 : 0))
+            return 1;
+    }
     puts("PASS model tangent frame");
     return 0;
 }

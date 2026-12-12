@@ -137,6 +137,9 @@ check that their packed vertex coordinates select different probes. Three more
 draws toggle a scaled detail texture on a tinted model and verify that the
 next pass restores the original pixel color. A sprite behind a known depth
 becomes visible only during its eye-offset pass and keeps the same screen edges.
+The last three draws translate the camera. The four-component direction
+stays visible at the center with RGB (48, 64, 80). Three-component points
+on either side of that draw move off screen and leave the center black.
 
 ```sh
 mkdir -p build/web/model-check
