@@ -19,7 +19,7 @@ foreach(asset BigShouldersStencilDisplay.ttf OFL-BigShouldersStencilDisplay.txt)
 endforeach()
 
 # Identify the common launcher independently of the two game binaries.
-file(SHA256 "src/web/launcher/index.html" launcher_hashes)
+file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/index.html" launcher_hashes)
 foreach(asset home.css home.js setup.js settings.js launcher_servers.js game_launch.js
               game_config.js game_transport.js hosted_assets.js cod2_fs.js)
   file(SHA256 "${CMAKE_BINARY_DIR}/${asset}" asset_hash)
