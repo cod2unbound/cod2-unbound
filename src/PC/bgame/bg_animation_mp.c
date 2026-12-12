@@ -12,7 +12,7 @@
 #include "../qcommon/cod2x_math.h"
 #endif
 extern scr_const_t scr_const;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 
 /* Mac 1.3 0x182b94, 0x183f4b and 0x184034 test the high flag byte.
    Mounted controllers/angles use 0x300 even on stock revision zero. */
@@ -185,7 +185,7 @@ BG_PlayAnim_core(playerState_t *ps, int animNum, animBodyPart_t bodyPart, int fo
                     ps->torsoTimer = duration;
                 }
                 ps->torsoAnimDuration = duration;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                 wasSet = 1;
 #endif
             }
@@ -233,7 +233,7 @@ static __attribute_regparm__(2) __attribute_sseregparm__
         } else {
             *swinging = 1;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if (swing < 0.0f) {
 #else
     } else {
@@ -247,7 +247,7 @@ static __attribute_regparm__(2) __attribute_sseregparm__
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (swing >= 0.0f || swing < 0.0f)
 #endif
     *angle = AngleMod(*angle + move);
@@ -282,7 +282,7 @@ void BG_UpdatePlayerDObj(struct DObj_s *pDObj, entityState_t *es, clientInfo_t *
             return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (pDObj)
 #endif
     bgs->SafeDObjFree(es->number);
@@ -373,7 +373,7 @@ void BG_AnimUpdatePlayerStateConditions(pmove_t *pmove)
     BG_UpdateConditionValue_core(client, 1, weaponDef->weapClass, 1);
     BG_UpdateConditionValue_core(client, 7, (ps->eFlags & 0x40000) != 0, 1);
     BG_UpdateConditionValue_core(client, 2, (ps->eFlags & 0x300) != 0, 1);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     BG_UpdateConditionValue_core(client, 4, ps->viewangles[0] > 0.0f, 1);
 #else
     BG_UpdateConditionValue_core(client, 4, ps->fWeaponPosFrac > 0.0f, 1);
@@ -436,13 +436,13 @@ void BG_Player_DoControllers(const struct DObj_s *pDObj, const entityState_t *es
     } else
 #endif
 #if defined(COD2_CODX) && COD2_CODX
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (Cod2x_GameVersion() >= 3 ? (es->eFlags & 0x300) != 0 : (es->eFlags & BG_ANIMATION_MOUNTED_MASK) != 0) {
 #else
     if (Cod2x_GameVersion() >= 3 ? (es->eFlags & 0x300) != 0 : (es->eFlags & 0x3) != 0) {
 #endif
 #else
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if ((es->eFlags & BG_ANIMATION_MOUNTED_MASK) != 0) {
 #else
     if ((es->eFlags & 0x3) != 0) {
@@ -507,7 +507,7 @@ void BG_Player_DoControllers(const struct DObj_s *pDObj, const entityState_t *es
             }
 
             tagOriginAngles[0] += es->fTorsoPitch;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 1.3 0x1830cd multiplies in double, then rounds for sinf/cosf. */
             radians = (float)((double)torsoAngles[1] * 0.017453292519943295);
 #else
@@ -527,7 +527,7 @@ void BG_Player_DoControllers(const struct DObj_s *pDObj, const entityState_t *es
             goals[0][2] = torsoAngles[2] * 0.30000001192092896f;
 
             if (es->fTorsoPitch != 0.0f || es->fWaistPitch != 0.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 goals[0][0] += AngleSubtract(es->fTorsoPitch, es->fWaistPitch);
 #else
 #if defined(COD2_CODX) && COD2_CODX
@@ -561,7 +561,7 @@ void BG_Player_DoControllers(const struct DObj_s *pDObj, const entityState_t *es
             goals[0][2] = torsoAngles[2] * 0.5f;
 
             if (es->fTorsoPitch != 0.0f || es->fWaistPitch != 0.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 goals[0][0] += AngleSubtract(es->fTorsoPitch, es->fWaistPitch);
 #else
 #if defined(COD2_CODX) && COD2_CODX
@@ -712,7 +712,7 @@ static void BG_CopyLerpFramePosition(lerpFrame_t *lf, const entityState_t *es)
 
 static float BG_Fabsf(float value)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return __builtin_fabsf(value);
 #else
     return value < 0.0f ? -value : value;
@@ -738,7 +738,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
     pAnimTree = ci->pXAnimTree;
     oldAnimationNumber = lf->animationNumber;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (oldAnimationNumber == newAnimation && (oldAnimation != NULL || BG_AnimIndexNoToggle(newAnimation) == 0)) {
 #else
     if (oldAnimationNumber == newAnimation) {
@@ -805,7 +805,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
                 maxBlendMsec = -1;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             {
                 int remaining = ci->stanceTransitionTime - bgs->time;
                 if (remaining > maxBlendMsec)
@@ -835,7 +835,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
         if (anim != NULL && anim->moveSpeed != 0.0f) {
             if (XAnimIsLooped(pXAnims, animNum)) {
                 oldAnimIndex = BG_AnimIndexNoToggle(oldAnimationNumber);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (hadNoAnimation || oldAnimation == NULL || oldAnimation->moveSpeed == 0.0f || !XAnimIsLooped(pXAnims, oldAnimIndex)) {
 #else
                 if (hadNoAnimation || oldAnimation == NULL || oldAnimation->moveSpeed != 0.0f || !XAnimIsLooped(pXAnims, oldAnimIndex)) {
@@ -875,7 +875,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
             ci->dobjDirty = 1;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((anim->flags & 0x40) != 0) {
 #else
         if (bLegsAnim && (anim->flags & 0x40) != 0) {
@@ -889,7 +889,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
             }
 
             if ((es->eFlags & 0x80000) != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 XAnimSetCompleteGoalWeight(pAnimTree, animNum, 1.0f, BG_LerpAnimBlendSeconds(lf), 1.0f, 0, 0, 0);
 #else
                 XAnimSetCompleteGoalWeight(pAnimTree, animNum, 1.0f, BG_LerpAnimBlendSeconds(lf), 1.0f, 0, anim->noteType, 0);
@@ -909,7 +909,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
             XAnimSetCompleteGoalWeight(pAnimTree, animNum, 1.0f, BG_LerpAnimBlendSeconds(lf), 1.0f, 0, anim->noteType, !bLegsAnim);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     after_set_goal:
 #endif
         if (!bLegsAnim) {
@@ -917,7 +917,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
             XAnimSetCompleteGoalWeight(pAnimTree, bgs->animScriptData.legsAnim, 0.009999999776482582f, BG_LerpAnimBlendSeconds(lf), 1.0f, 0, anim->noteType, 0);
         }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     after_set_goal:;
 #endif
     }
@@ -927,7 +927,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
     }
 
     anim = lf->animation;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (anim == NULL || anim->moveSpeed == 0.0f || lf->oldFrameSnapshotTime == 0) {
 #else
     if (anim == NULL || anim->moveSpeed == 0.0f || lf->oldFrameSnapshotTime == 0 || lf->oldFrameSnapshotTime == bgs->latestSnapshotTime) {
@@ -935,7 +935,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
         lf->animSpeedScale = 1.0f;
         lf->oldFrameSnapshotTime = bgs->latestSnapshotTime;
         BG_CopyLerpFramePosition(lf, es);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if (lf->oldFrameSnapshotTime != bgs->latestSnapshotTime) {
 #else
     } else {
@@ -1010,7 +1010,7 @@ static qboolean BG_ConditionValueIsActive(const clientInfo_t *ci, int condition)
         return ci->clientConditions[condition][0] != 0;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((ci->clientConditions[condition][0] & 1) != 0)
         return 0;
 #endif
@@ -1043,7 +1043,7 @@ static void BG_UpdateEntityPlayerAnimConditions(const entityState_t *es, const c
 
     legsAnim = BG_AnimIndexNoToggle(es->legsAnim);
     movetype = bgs->animScriptData.animations[legsAnim].movetype;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (movetype != 0 && movetype != (long long)(int)ci->clientConditions[3][0]) {
 #else
     if (movetype != 0 && movetype != (long long)(int)bgs->clientinfo[client].clientConditions[3][0]) {
@@ -1088,13 +1088,13 @@ void BG_PlayerAnimation(const struct DObj_s *pDObj, entityState_t *es, clientInf
     eFlags = es->eFlags;
 
 #if defined(COD2_CODX) && COD2_CODX
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (Cod2x_GameVersion() >= 3 ? (eFlags & 0x300) != 0 : (eFlags & BG_ANIMATION_MOUNTED_MASK) != 0) {
 #else
     if (Cod2x_GameVersion() >= 3 ? (eFlags & 0x300) != 0 : (eFlags & 0x3) != 0) {
 #endif
 #else
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if ((eFlags & BG_ANIMATION_MOUNTED_MASK) != 0) {
 #else
     if ((eFlags & 0x3) != 0) {
@@ -1107,7 +1107,7 @@ void BG_PlayerAnimation(const struct DObj_s *pDObj, entityState_t *es, clientInf
         ci->torso.yawing = 1;
         ci->torso.pitching = 1;
         ci->legs.yawing = 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if ((eFlags & 0x4000) != 0) {
 #else
     } else if ((eFlags & 0x40) != 0) {
@@ -1115,7 +1115,7 @@ void BG_PlayerAnimation(const struct DObj_s *pDObj, entityState_t *es, clientInf
         ci->torso.yawing = 1;
         ci->torso.pitching = 1;
         ci->legs.yawing = 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if ((ci->clientConditions[3][0] & 6) != 0) {
         if (BG_ConditionValueIsActive(ci, 6)) {
             ci->torso.yawing = 1;
@@ -1155,7 +1155,7 @@ void BG_PlayerAnimation(const struct DObj_s *pDObj, entityState_t *es, clientInf
         torsoYawClamp = 90.0f;
         legsYawDest = playerYaw;
         legsSwingTolerance = 0.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if ((eFlags & 8) != 0 || ((eFlags & 0x40000) != 0 && (eFlags & 0x40) == 0)) {
 #else
     } else if ((eFlags & 8) != 0 || (eFlags & 0x40000) != 0) {
@@ -1175,7 +1175,7 @@ void BG_PlayerAnimation(const struct DObj_s *pDObj, entityState_t *es, clientInf
         legsYawDest = moveYaw;
         legsSwingTolerance = 40.0f;
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((eFlags & 0x20000) == 0)
         legsSwingTolerance = ci->legs.yawing ? 0.0f : 40.0f;
 #endif
@@ -1210,13 +1210,13 @@ void BG_PlayerAnimation(const struct DObj_s *pDObj, entityState_t *es, clientInf
     }
 
 #if defined(COD2_CODX) && COD2_CODX
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (Cod2x_GameVersion() >= 3 ? (eFlags & 0x300) != 0 : (eFlags & BG_ANIMATION_MOUNTED_MASK) != 0) {
 #else
     if (Cod2x_GameVersion() >= 3 ? (eFlags & 0x300) != 0 : (eFlags & 0x3) != 0) {
 #endif
 #else
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if ((eFlags & BG_ANIMATION_MOUNTED_MASK) != 0) {
 #else
     if ((eFlags & 0x3) != 0) {
@@ -1226,7 +1226,7 @@ void BG_PlayerAnimation(const struct DObj_s *pDObj, entityState_t *es, clientInf
         ci->legs.yawAngle = playerYaw;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     else
 #endif
     if ((ci->clientConditions[3][0] & 0xc0000) != 0) {
@@ -1236,14 +1236,14 @@ void BG_PlayerAnimation(const struct DObj_s *pDObj, entityState_t *es, clientInf
 
 #if defined(COD2_CODX) && COD2_CODX
     if ((eFlags & 0x20000) != 0 ||
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         (Cod2x_GameVersion() >= 3 ? (eFlags & 0x300) != 0 : (eFlags & BG_ANIMATION_MOUNTED_MASK) != 0) ||
 #else
         (Cod2x_GameVersion() >= 3 ? (eFlags & 0x300) != 0 : (eFlags & 0x3) != 0) ||
 #endif
         (ci->clientConditions[3][0] & 0xc0000) != 0 || eFlags == 0x4000) {
 #else
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if ((eFlags & 0x20000) != 0 || (eFlags & BG_ANIMATION_MOUNTED_MASK) != 0 || (ci->clientConditions[3][0] & 0xc0000) != 0 || eFlags == 0x4000) {
 #else
     if ((eFlags & 0x20000) != 0 || (eFlags & 0x3) != 0 || (ci->clientConditions[3][0] & 0xc0000) != 0 || eFlags == 0x4000) {
@@ -1555,7 +1555,7 @@ void BG_ParseCommands(const char **input, animScriptItem_t *scriptItem, animScri
     int commandPart = 0;
 
     for (;;) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         const char *token = commandPart > 0 ? Com_ParseOnLine(input) : Com_Parse(input);
 #else
         const char *token = Com_Parse(input);
@@ -1576,7 +1576,7 @@ void BG_ParseCommands(const char **input, animScriptItem_t *scriptItem, animScri
             }
 
             command = &scriptItem->commands[scriptItem->numCommands++];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             command->bodyPart[0] = 0;
             command->bodyPart[1] = 0;
 #else
@@ -1639,7 +1639,7 @@ void BG_ParseCommands(const char **input, animScriptItem_t *scriptItem, animScri
             for (;;) {
                 token = Com_ParseOnLine(input);
                 if (!token || !*token) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_UngetToken();
 #endif
                     break;
@@ -1684,7 +1684,7 @@ void BG_ParseCommands(const char **input, animScriptItem_t *scriptItem, animScri
             *input -= strlen(token);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (command->bodyPart[commandPart] > 0 && command->bodyPart[commandPart] != 3 && commandPart++ < 1)
             continue;
 #else
@@ -2461,14 +2461,10 @@ int BG_AnimScriptAnimation(playerState_t *ps, aistateEnum_t state, scriptAnimMov
                 ci->clientConditions[3][0] = movetype;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             return BG_ExecuteCommand(ps, &scriptItem->commands[ps->clientNum % scriptItem->numCommands], 0, isContinue, 0) != -1;
 #else
-#if COD2_RECONCILED
-            return BG_ExecuteCommand(ps, &scriptItem->commands[Com_CrtRand() % scriptItem->numCommands], 0, isContinue, 0) != -1;
-#else
             return BG_ExecuteCommand(ps, &scriptItem->commands[rand() % scriptItem->numCommands], 0, isContinue, 0) != -1;
-#endif
 #endif
         }
 

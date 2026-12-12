@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -28,18 +29,29 @@ entry = next(row for row in entries if row['file'].endswith('/' + source))
 source_root = entry['file'][:-len('/' + source)]
 flags = entry.get('arguments') or shlex.split(entry['command'])
 flags = [flag.replace(source_root, str(ROOT)) for flag in flags[:flags.index('-o')] if flag != '-DNDEBUG']
+wasm = Path(flags[0]).stem == 'emcc'
 flags += ['-UNDEBUG', '-I' + str(output), '-I' + str(ROOT / 'src/PC/bgame'),
-          '-ffunction-sections', '-fdata-sections', '-fsanitize=address,undefined',
-          '-fno-omit-frame-pointer']
+          '-ffunction-sections', '-fdata-sections']
+if not wasm:
+    flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
 objects = []
 for path in ['tests/movement/f1_animation.c', 'src/PC/universal/com_math.c', 'src/PC/universal/com_random.c', 'src/PC/universal/q_parse.c']:
     obj = output / (Path(path).stem + '.o')
     with (output / (Path(path).stem + '.compile.log')).open('w') as log:
-        subprocess.run([*flags, '-c', str(ROOT / path), '-o', str(obj)], cwd=ROOT,
+        subprocess.run([*flags, '-c', str(ROOT / path), '-o', str(obj)], cwd=entry['directory'] if wasm else ROOT,
                        stdout=log, stderr=log, check=True)
     objects.append(str(obj))
-executable = output / 'f1_animation'
-subprocess.run([flags[0], '-arch', 'arm64', '-fsanitize=address,undefined', '-Wl,-dead_strip',
-                *objects, '-o', str(executable)], check=True)
+if wasm:
+    sys.path.insert(0, str(ROOT / 'tests/browser'))
+    from entity_events import link
+
+    executable = output / 'f1_animation.js'
+    link(flags, output, executable, *objects)
+    runner = ['node', str(executable)]
+else:
+    executable = output / 'f1_animation'
+    subprocess.run([flags[0], '-arch', 'arm64', '-fsanitize=address,undefined', '-Wl,-dead_strip',
+                    *objects, '-o', str(executable)], check=True)
+    runner = [str(executable)]
 for case in args.case or [None]:
-    subprocess.run([str(executable), *([] if case is None else [case])], check=True)
+    subprocess.run([*runner, *([] if case is None else [case])], check=True)
