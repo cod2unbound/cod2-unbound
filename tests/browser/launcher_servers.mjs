@@ -50,25 +50,29 @@ test('only Refresh sends discovery, once per listed address, at a bounded rate',
   const {servers,sent,run,reply,timers} = fixture();
   assert.equal(sent.length,0);
   await servers.refresh('/route');
-  assert.equal(sent.length,1);
-  assert.equal(sent[0].command,'getinfo');
+  assert.deepEqual(sent.map(s => s.command), ['getinfo','getstatus']);
   assert.deepEqual(sent[0].to,peer);
-  run(45);
-  assert.deepEqual(sent[1].to,other);
+  assert.deepEqual(sent[1].to,peer);
+  run(75);
+  assert.equal(sent.length,4);
+  assert.deepEqual(sent[2].to,other);
+  assert.deepEqual(sent[3].to,other);
   const fields = '\\protocol\\118\\hostname\\^5München\\mapname\\mp_toujane\\gametype\\sd\\sv_maxclients\\16\\pswrd\\1';
   reply(other,sent[0].id,fields);
   reply(peer,'old',fields);
   assert.equal(servers.servers.size,0);
   reply(peer,sent[0].id,fields);
+  assert(!servers.servers.has(address));
+  reply(peer,sent[1].id,'','statusResponse');
   const row = servers.servers.get(address);
   assert.equal(row.name,'München');
   assert.equal(row.players,0);
   assert.equal(row.capacity,16);
-  assert.equal(row.ping,45);
+  assert.equal(row.ping,75);
   assert.equal(row.mode,'sd');
   assert.equal(row.locked,true);
   run(3000);
-  reply(other,sent[1].id,fields);
+  reply(other,sent[2].id,fields);
   assert.equal(servers.servers.size,1);
   servers.stop();
   assert.equal(timers.size,0);
@@ -76,18 +80,15 @@ test('only Refresh sends discovery, once per listed address, at a bounded rate',
 
 test('protocol selection follows the game edition and stale roster replies are ignored', async () => {
   for (const extended of [false,true]) {
-    const {servers,sent,reply,run,timers} = fixture(extended);
+    const {servers,sent,reply,timers} = fixture(extended);
     await servers.refresh('/route');
     reply(peer,sent[0].id,'\\protocol\\120\\hostname\\Test');
+    reply(peer,'old','\n0 0 "Late"','statusResponse');
+    assert.equal(servers.servers.size,0);
+    reply(peer,sent[1].id,'\n-1 48 "^3Test"\ninvalid\n','statusResponse');
     assert.equal(servers.servers.has(address), extended);
     if (extended) {
-      servers.roster(address);
-      run(200);
-      assert.equal(sent[1].command,'getstatus');
-      reply(peer,'old','\n0 0 "Late"','statusResponse');
       const server = servers.servers.get(address);
-      assert.equal(server.roster,undefined);
-      reply(peer,sent[1].id,'\n-1 48 "^3Test"\ninvalid\n','statusResponse');
       assert.equal(server.roster.length,1);
       assert.deepEqual({...server.roster[0]}, {name:'Test', score:'-1', ping:'48'});
     }
@@ -104,10 +105,56 @@ test('leaving Servers cancels a late directory and a disconnected relay clears J
   assert.equal(sent.length,0);
   await servers.refresh('/route');
   reply(peer,sent[0].id,'\\protocol\\118');
+  reply(peer,sent[1].id,'','statusResponse');
   assert(servers.servers.has(address));
-  servers.roster(address);
   transport.onDisconnect();
   assert.equal(servers.servers.size,0);
   assert.equal(timers.size,0);
   assert.match(messages.at(-1), /disconnected/);
+});
+
+test('status can identify a community server even when getinfo reports 118', async () => {
+  for (const extended of [false,true]) {
+    const {servers,sent,reply} = fixture(extended);
+    await servers.refresh('/route');
+    reply(peer,sent[1].id,'\\shortversion\\1.4.6.8\\sv_hostname\\Blue\\g_gametype\\SD\\fs_game\\league\n1 32 "Test"', 'statusResponse');
+    reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Other\\mapname\\mp_toujane');
+    const server = servers.servers.get(address);
+    assert.equal(!!server, extended);
+    if (extended) {
+      assert(server.extended);
+      assert.equal(server.mode,'sd');
+      assert.equal(server.name,'Blue');
+      assert.equal(server.mod,'league');
+      assert.equal(server.players,1);
+    }
+    servers.stop();
+  }
+});
+
+test('one valid response suffices after the other times out', async () => {
+  const {servers,sent,reply,run,timers} = fixture(true);
+  await servers.refresh('/route');
+  reply(peer,sent[0].id,'\\protocol\\118\\hostname\\First');
+  run(75);
+  reply(other,sent[3].id,'\\protocol\\120\\sv_hostname\\Second\\g_gametype\\dm\n4 30 "Test"', 'statusResponse');
+  while (timers.size) run(3000);
+  const [a,b] = servers.servers.values();
+  assert.equal(a.roster,null);
+  assert.equal(a.players,0);
+  assert(!a.extended);
+  assert(b.extended);
+  assert.equal(b.players,1);
+  assert.equal(b.mode,'dm');
+  servers.stop();
+});
+
+test('conflicting protocol fields and broken pairs cannot determine an edition', async () => {
+  const {servers,sent,reply,run,timers} = fixture(true);
+  await servers.refresh('/route');
+  reply(peer,sent[0].id,'\\protocol\\118\\Protocol\\120');
+  reply(peer,sent[1].id,'\\protocol\\118\\bad', 'statusResponse');
+  run(75);
+  while (timers.size) run(3000);
+  assert.equal(servers.servers.size,0);
 });

@@ -12,6 +12,7 @@
   const recent = GameLaunch.readList('recent');
   const modes = new Map([['tdm','Team Deathmatch'], ['sd','Search and Destroy'],
     ['hq','Headquarters'], ['ctf','Capture the Flag'], ['dm','Deathmatch']]);
+  const version = server => server.extended ? 'CoD2x' : 'Original 1.3';
   const modeName = key => modes.get(key) || key || 'Unknown mode';
   const mapName = key => key.replace(/^mp_/, '').replaceAll('_',' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
   const art = key => /toujane|matmata|decoy|elalamein|desert/.test(key) ? 'desert.svg'
@@ -80,7 +81,7 @@
     const facts = byId('facts');
     facts.replaceChildren();
     for (const [label, value] of [
-      ['Protocol', server.protocol], ['Mod', server.mod || 'None'],
+      ['Version', version(server)], ['Mod', server.mod || 'None'],
       ['Access', server.locked ? 'Password' : 'Open'], ['Ping with relay', server.ping + ' ms'],
     ]) {
       const pair = make('div');
@@ -91,8 +92,7 @@
     const roster = byId('roster');
     roster.replaceChildren();
     if (!server.roster?.length) {
-      roster.textContent = server.roster === undefined ? 'Checking players…' :
-        server.roster === null ? 'Roster unavailable.' : 'No players listed.';
+      roster.textContent = server.roster === null ? 'Roster unavailable.' : 'No players listed.';
     }
     for (const player of server.roster || []) {
       const row = make('div', player.name);
@@ -102,10 +102,7 @@
   }
 
   function choose(address) {
-    if (selected !== address) {
-      selected = address;
-      list.roster(address);
-    }
+    selected = address;
     showDetails();
     for (const row of byId('rows').children) {
       const current = row.dataset.address === address;
@@ -125,7 +122,7 @@
     image.src = art(server.map);
     image.alt = '';
     const label = make('span');
-    const info = [mapName(server.map), modeName(server.mode), server.mod, server.locked ? 'Password' : ''];
+    const info = [mapName(server.map), modeName(server.mode), version(server), server.mod, server.locked ? 'Password' : ''];
     label.append(make('b',server.name), make('small',info.filter(Boolean).join(' · ')));
     select.append(image, label, make('span',server.players + ' / ' + (server.capacity || '–')),
       make('small',server.ping + ' ms'));

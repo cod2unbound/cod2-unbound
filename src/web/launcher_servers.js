@@ -16,10 +16,9 @@ class LauncherServers {
   stop(message = '') {
     this.run = null;
     clearTimeout(this.timer);
-    clearTimeout(this.rosterTimer);
+    for (const query of this.waiting.values()) clearTimeout(query.timeout);
     this.transport.close();
     this.waiting.clear();
-    this.pendingRoster = null;
     this.servers.clear();
     this.changed(message);
   }
@@ -44,13 +43,17 @@ class LauncherServers {
         if (run !== this.run) return;
         const [address, peer] = queue.pop();
         const challenge = crypto.randomUUID().slice(0, 8);
-        this.waiting.set(address, {peer, challenge, start:performance.now()});
+        const query = {peer, challenge, start:performance.now()};
+        this.waiting.set(address, query);
+        query.timeout = setTimeout(() => this.publish(address, query), 3000);
+        // The two responses complement each other. A 1.4 server may still
+        // report 118 in getinfo. Keep both requests within the relay budget.
         this.send('getinfo', peer, challenge);
-        // Keep room for status requests within the relay's 32 queries per second.
-        this.timer = setTimeout(queue.length ? next : done, queue.length ? 45 : 3000);
+        this.send('getstatus', peer, challenge);
+        this.timer = setTimeout(queue.length ? next : done, queue.length ? 75 : 3000);
       };
       const done = () => {
-        this.waiting.clear();
+        for (const [address, query] of this.waiting) this.publish(address, query);
         this.changed(this.servers.size ? 'Updated at ' + new Date().toLocaleTimeString() : 'No compatible servers replied.');
       };
       if (queue.length) next();
@@ -69,61 +72,71 @@ class LauncherServers {
     this.transport.sendAddressed(Uint8Array.of(255,255,255,255,...message), peer);
   }
 
-  roster(address) {
-    clearTimeout(this.rosterTimer);
-    const server = this.servers.get(address);
-    this.pendingRoster = null;
-    if (!server) return;
-    this.rosterTimer = setTimeout(() => {
-      const challenge = crypto.randomUUID().slice(0, 8);
-      this.pendingRoster = {address, challenge};
-      this.send('getstatus', server.peer, challenge);
-      this.rosterTimer = setTimeout(() => {
-        this.pendingRoster = null;
-        server.roster = null;
-        this.changed();
-      }, 3000);
-    }, 200);
+  publish(address, query) {
+    if (this.waiting.get(address) !== query) return;
+    this.waiting.delete(address);
+    clearTimeout(query.timeout);
+    const {info, status} = query;
+    if (!info && !status) return;
+    const value = key => info?.get(key) || status?.get(key) || '';
+    const protocol = value('protocol');
+    if (!['118','120'].includes(protocol)) return;
+    const extended = [info,status].some(reply =>
+      reply?.get('protocol') === '120' || reply?.get('shortversion')?.startsWith('1.4'));
+    if (extended && !this.extended) return;
+    const count = (key, fallback = 0) => /^\d{1,3}$/.test(value(key)) ? +value(key) : fallback;
+    this.servers.set(address, {
+      address, protocol, extended, ping:query.ping, roster:query.roster ?? null,
+      name:this.clean(value('sv_hostname') || value('hostname')) || address,
+      map:this.clean(value('mapname')),
+      mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
+      mod:this.clean(value('fs_game') || value('game')) || (value('mod') === '1' ? 'Modified' : ''),
+      players:count('clients', query.roster?.length), capacity:count('sv_maxclients'),
+      locked:value('pswrd') === '1' || value('g_password') === '1',
+    });
+    this.changed();
+  }
+
+  clean(text) {
+    return text.replace(/\^[0-9]|[\x00-\x1f\x7f]/g, '').trim().slice(0,96);
   }
 
   receive(packet) {
     if (packet.peer?.length !== 6 || packet.length < 5 || packet.length > 16384 ||
         !packet.subarray(0,4).every(n => n === 255)) return;
     const address = this.address(packet.peer);
-    const lines = new TextDecoder('windows-1252').decode(packet.subarray(4)).split('\0',1)[0].split(/\r?\n/);
+    const query = this.waiting.get(address);
+    if (!query) return;
+    const ping = performance.now() - query.start;
+    if (ping > 3000) return;
+    const body = packet.subarray(4);
+    let response;
+    try { response = new TextDecoder('utf-8', {fatal:true}).decode(body); }
+    catch { response = new TextDecoder('windows-1252').decode(body); }
+    const lines = response.split('\0',1)[0].split(/\r?\n/);
     const [command, info] = lines;
     if (!info?.startsWith('\\')) return;
     const pairs = info.slice(1).split('\\');
+    if (pairs.length % 2 || pairs.length > 1024) return;
     const fields = new Map();
-    for (let i=1; i<pairs.length; i+=2) fields.set(pairs[i-1].toLowerCase(), pairs[i]);
-    const clean = s => (s || '').replace(/\^[0-9]|[\x00-\x1f\x7f]/g, '').trim().slice(0,96);
-    if (command === 'statusResponse') {
-      const pending = this.pendingRoster;
-      if (pending?.address !== address || pending.challenge !== fields.get('challenge')) return;
-      clearTimeout(this.rosterTimer);
-      this.pendingRoster = null;
-      const server = this.servers.get(address);
-      server.roster = [];
+    for (let i=1; i<pairs.length; i+=2) {
+      const key = pairs[i-1].toLowerCase();
+      if (!key || key.length > 128 || pairs[i].length > 2048) return;
+      if (fields.has(key) && fields.get(key) !== pairs[i]) return;
+      fields.set(key, pairs[i]);
+    }
+    if (query.challenge !== fields.get('challenge')) return;
+    if (command === 'statusResponse' && !query.status) {
+      query.status = fields;
+      query.roster = [];
       for (const line of lines.slice(2,66)) {
         const row = /^(-?\d+) +(-?\d+) +"(.*)"$/.exec(line);
-        if (row) server.roster.push({score:row[1], ping:row[2], name:clean(row[3])});
+        if (row) query.roster.push({score:row[1], ping:row[2], name:this.clean(row[3])});
       }
-      this.changed();
-      return;
-    }
-    const query = this.waiting.get(address);
-    if (!query || command !== 'infoResponse' || query.challenge !== fields.get('challenge')) return;
-    const ping = performance.now() - query.start;
-    const protocol = fields.get('protocol');
-    if (ping > 3000 || (protocol !== '118' && !(this.extended && protocol === '120'))) return;
-    this.waiting.delete(address);
-    const count = key => /^\d{1,3}$/.test(fields.get(key)) ? +fields.get(key) : 0;
-    this.servers.set(address, {
-      address, peer:query.peer, ping:Math.round(ping), protocol,
-      name:clean(fields.get('hostname')) || address, map:clean(fields.get('mapname')),
-      mode:clean(fields.get('gametype')), mod:clean(fields.get('game')) || (fields.get('mod') === '1' ? 'Modified' : ''),
-      players:count('clients'), capacity:count('sv_maxclients'), locked:fields.get('pswrd') === '1',
-    });
-    this.changed();
+    } else if (command === 'infoResponse' && !query.info) {
+      query.info = fields;
+    } else return;
+    query.ping ??= Math.round(ping);
+    if (query.info && query.status) this.publish(address, query);
   }
 }
