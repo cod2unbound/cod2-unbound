@@ -7,6 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const {values} = parseArgs({options: {
   'check-background-host': {type: 'boolean'},
+  'check-startup-recovery': {type: 'boolean'},
   'host-port': {type: 'string'},
   'check-key-storage': {type: 'boolean'},
   'check-bindings': {type: 'boolean'},
@@ -401,12 +402,41 @@ async function verifyHosting(port) {
   console.log('Disconnect released the UDP port and restored the interactive main menu');
 }
 
+async function verifyStartupRecovery() {
+  const script = new URL('cod2.js', site).href;
+  await call('Network.enable');
+  await call('Network.setBlockedURLs', {urls: [script]});
+  let button;
+  try {
+    await call('Page.navigate', {url: site.href});
+    for (let i = 0; i < 50 && !button; ++i) {
+      await delay(100);
+      button = await evaluate(`(() => {
+        const retry = document.querySelector('#retry');
+        const error = document.querySelector('#msg.error');
+        if (!retry || retry.hidden || !error?.textContent) return null;
+        const rect = retry.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+      })()`);
+    }
+    assert(button, 'Missing runtime did not show an error and Restart client');
+  } finally {
+    await call('Network.setBlockedURLs', {urls: []});
+    await call('Network.disable');
+  }
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await call('Input.dispatchMouseEvent', {type, button: 'left', clickCount: 1, ...button});
+  console.log('Missing runtime reported, clicked Restart client');
+}
+
 try {
   await new Promise((resolve,reject) => { socket.onopen=resolve; socket.onerror=reject; });
   await call('Runtime.enable');
   if (values['check-pointer-lock']) await call('Page.bringToFront');
   await call('Emulation.setDeviceMetricsOverride', {width:1280,height:634,deviceScaleFactor:1,mobile:false});
-  await call('Page.navigate',{url:site.href});
+  if (values['check-startup-recovery']) await verifyStartupRecovery();
+  else await call('Page.navigate',{url:site.href});
   const deadline=Date.now()+180000;
   while (!await evaluate("document.querySelector('#overlay')?.style.display === 'none'")) {
     if (Date.now()>deadline) throw Error('Multiplayer menu startup timed out');

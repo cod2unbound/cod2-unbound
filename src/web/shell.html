@@ -404,10 +404,31 @@
       startGame();
     }
 
+    let failed = false;
+    function startupError(reason) {
+      if (failed) return;
+      failed = true;
+      overlay.style.display = 'grid';
+      setMsg(String(reason), true);
+      document.getElementById('retry').hidden = false;
+    }
+    document.getElementById('retry').onclick = () => location.reload();
+    const loadError = 'Could not load the game files. Check your connection and restart the client.';
+    if (typeof HostedAssets === 'undefined' || typeof PlayerKeyStore === 'undefined' ||
+        typeof CoD2GameTransport === 'undefined' || typeof Cod2Fs === 'undefined') {
+      window.Module = {noInitialRun: true};
+      startupError(loadError);
+      return;
+    }
+    // Script load failures reach the window during capture only.
+    window.addEventListener('error', event => {
+      if (!runtimeReady && event.target instanceof HTMLScriptElement) startupError(loadError);
+      else if (started && event.error) startupError(event.error.message);
+    }, true);
+
     const shaderResults = new Map();
     const shaderLine = document.getElementById('shaders');
     const transport = new CoD2GameTransport();
-    let failed = false;
     const playerKeys = new PlayerKeyStore();
     const keyStatus = document.getElementById('keyStorageStatus');
     document.getElementById('forgetPlayerKey').onclick = async () => {
@@ -421,17 +442,6 @@
       canvas.focus();
     };
 
-    function startupError(reason) {
-      if (failed) return;
-      failed = true;
-      overlay.style.display = 'grid';
-      setMsg(String(reason), true);
-      document.getElementById('retry').hidden = false;
-    }
-    document.getElementById('retry').onclick = () => location.reload();
-    window.addEventListener('error', event => {
-      if (started && event.error) startupError(event.error.message);
-    });
     let failedStages = 0;
     let latestStage = '';
     let shaderFrame = 0;
