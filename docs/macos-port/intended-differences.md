@@ -181,7 +181,7 @@ Browser hosts use the native script field conversions, method lookup, type chang
 
 ## Browser multiplayer loading stages
 
-The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and ten of ten GPU programs linked, including scene depth, soft particles and the debug normal display.
+The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. The host check in Chrome verifies all 13 notifications and their page messages when a player starts a Beltot server from the retail menu. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and ten of ten GPU programs linked, including scene depth, soft particles and the debug normal display.
 
 ## Browser host chat recipients and status replies
 
@@ -217,7 +217,7 @@ Stock initializes recommended settings on first launch and preserves custom sett
 
 ## Browser automatic texture detail
 
-The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB texture budget the DX7 renderer selected full detail for all three maps. DX9 selected full detail for color and normal maps and one mip level lower for specular maps. With each edition and renderer, the automatic and corresponding manual settings produced byte-identical 800×600 Farmhouse captures. The Mac reported a 1024 MB texture budget on the same machine. Issue #762 tracks the browser budget.
+The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB texture budget the DX7 renderer selected full detail for all three maps. DX9 selected full detail for color and normal maps and one mip level lower for specular maps. With each edition and renderer, the automatic and corresponding manual settings produced byte-identical 800×600 Farmhouse captures. The Mac reported a 1024 MB texture budget on the same machine. In each edition, switching only the DX9 specular maps to full detail changed 5,473 pixels in the same 800×600 frame. Issue #762 tracks the browser budget.
 
 ## Browser display modes and archived graphics settings
 
@@ -305,7 +305,7 @@ The browser advances each snapshot model before prediction and processes its ani
 
 Device creation records the requested framebuffer dimensions and creates the browser GL context before initializing the device. Both multiplayer editions started in DX9, switched through the retail console to DX7, and hosted a match from the menu on hardware and software WebGL. DX9 draws use the program identifier stored in the vertex shader.
 
-The display adapter supplies video memory in bytes. Wasm checks in both editions verified the program identifier and the texture memory calculation with equal, constrained and unknown video memory. The equal-budget case returned 256 MiB.
+The display adapter supplies video memory in bytes. Wasm checks in both editions verified the program identifier and the texture memory calculation with equal, constrained and unknown video memory. The equal-budget case returned 256 MiB. With 256 MiB of video memory and a 512 MiB device report, the renderer reserved 16 MiB and returned 240 MiB.
 
 ## Browser skinned vertices and sprite projection
 
@@ -526,12 +526,14 @@ the known upstream build failures.
     },
     {
       "label": "Browser multiplayer loading stages",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "271640f5e94124c69c9ddcc5c2fb19f55839795b",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "5c1fb22b76fa75f11146770f589a3502c03ca0bd",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
-        "src/web/shell.html"
+        "src/web/shell.html",
+        "src/headers/cod2_platform.h",
+        "src/PC/qcommon/cod2x_features.h"
       ],
       "sources": [
         "src/PC/cgame_mp/cg_info_mp.c"
@@ -559,12 +561,22 @@ the known upstream build failures.
     },
     {
       "label": "Browser display modes and archived graphics settings",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "271640f5e94124c69c9ddcc5c2fb19f55839795b",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "5c1fb22b76fa75f11146770f589a3502c03ca0bd",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
-        "src/PC/qcommon/dvar_cmds.c"
+        "src/PC/qcommon/dvar_cmds.c",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/r_init/01.inc",
+        "src/web/seams/r_init/02.inc",
+        "src/web/seams/r_init/03.inc",
+        "src/web/seams/r_init/04.inc",
+        "src/web/seams/r_init/05.inc",
+        "src/web/seams/r_init/06.inc",
+        "src/web/seams/r_init/07.inc"
       ],
       "sources": [
         "src/PC/gfx_d3d/r_dvars.c"
@@ -733,12 +745,15 @@ the known upstream build failures.
     },
     {
       "label": "Browser program images and automatic texture detail",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f653a53949d63b8c8bd71e34d1bb2a05b6723868",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "5c1fb22b76fa75f11146770f589a3502c03ca0bd",
       "dependencies": [
         "src/PC/gfx_d3d/r_rendertarget.c",
         "src/PC/gfx_d3d/r_texturemem.c",
-        "src/headers/common_types.h"
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/web/seams/r_rendertarget/01.inc",
+        "src/web/seams/r_rendertarget/02.inc"
       ],
       "sources": ["src/PC/gfx_d3d/r_image.c"]
     },
@@ -828,9 +843,14 @@ the known upstream build failures.
     },
     {
       "label": "Browser graphics device and texture memory",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "a8617fbf147b304242d34f4a93702acf324eb353",
-      "dependencies": [],
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "5c1fb22b76fa75f11146770f589a3502c03ca0bd",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/Mac/Tools/MacDisplay.c",
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/headers/common_types.h"
+      ],
       "sources": [
         "src/Mac/DirectX_9/CDirect3D.c",
         "src/Mac/DirectX_9/CDirect3DVertexShader.c",
