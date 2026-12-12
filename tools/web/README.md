@@ -470,6 +470,11 @@ starting a server from the in-game menu, receiving player chat containing a lite
 `&&1`, and disconnecting. Use the relay's
 configured UDP port and a fresh browser profile.
 
+Add `--check-rehost` with `--host-port` on a fresh Beltot profile to start
+a second match from Start New Server without reloading. The second match
+must report Brecourt over UDP, reach active gameplay, deliver chat again
+and release the same port on disconnect.
+
 Run `--check-host-failure` separately with a fresh English profile. Serve the
 page and a working game relay on `127.0.0.1`. Set `hostRelay` in the manifest
 to a loopback WebSocket URL with a closed port, such as

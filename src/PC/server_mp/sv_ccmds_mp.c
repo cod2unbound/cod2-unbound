@@ -634,7 +634,9 @@ void SV_AddDedicatedCommands(void)
 
 void SV_RemoveOperatorCommands(void)
 {
-#if !defined(COD2_X64)
+    /* A listen server can start another map without reinitializing the
+     * client. The desktop command table survives a match shutdown. */
+#if !COD2_RECONCILED
     if (!initialized)
         return;
 

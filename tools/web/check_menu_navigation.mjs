@@ -10,6 +10,7 @@ const {values} = parseArgs({options: {
   'check-recommended': {type: 'boolean'},
   'check-nested-menus': {type: 'boolean'},
   'check-dx9-shadows': {type: 'boolean'},
+  'check-rehost': {type: 'boolean'},
   'check-host-failure': {type: 'boolean'},
   'check-background-host': {type: 'boolean'},
   'check-startup-recovery': {type: 'boolean'},
@@ -29,6 +30,7 @@ const {values} = parseArgs({options: {
 assert(!values['check-dx9-shadows'] || values['check-nested-menus'], 'DX9 Shadows check requires --check-nested-menus');
 const checkFailure = values['check-host-failure'];
 const checkHost = checkFailure || values['host-port'];
+assert(!values['check-rehost'] || values['host-port'], 'Rehosting requires --host-port');
 assert(!checkFailure || !values['host-port'], 'Use separate runs for a working and a refused hosting relay');
 assert(!values['check-recommended'] || !(checkHost || values['check-quit-input'] || values['check-game-link']),
        'Optimal System Settings changes the video mode. Run it separately from hosting and Quit checks.');
@@ -580,7 +582,7 @@ async function verifySettingsNavigation(main, exit, wheel = false) {
     await verifyScreen('Reopen Options after '+label,options,true);
   }
 }
-async function hostResponds(port) {
+async function hostResponds(port, expectedMap) {
   const udp = createSocket('udp4');
   try {
     return await new Promise((resolve, reject) => {
@@ -588,7 +590,9 @@ async function hostResponds(port) {
       udp.once('error', error => { clearTimeout(timeout); reject(error); });
       udp.once('message', data => {
         clearTimeout(timeout);
-        resolve(data.subarray(4).toString().startsWith('statusResponse'));
+        const status = data.subarray(4).toString();
+        const map = status.match(/\\mapname\\([^\\\r\n]+)/)?.[1];
+        resolve(status.startsWith('statusResponse') && (!expectedMap || map === expectedMap));
       });
       udp.send(Buffer.concat([Buffer.alloc(4, 255), Buffer.from('getstatus menu\n')]), port, '127.0.0.1');
     });
@@ -1057,9 +1061,23 @@ async function verifyHosting() {
     })()`);
   }
   const main = await capture();
+  await verifyHostedMatch(main,port,false);
+  if (values['check-rehost']) {
+    assert.equal(await evaluate('window.testHostActive'),false,'First client stayed active');
+    await verifyHostedMatch(main,port,true);
+  }
+}
+
+async function verifyHostedMatch(main,port,second) {
+  receivedChat = false;
   await click(480,190);
   await verifyScreen('Start New Server before hosting',main,false);
-  if (values['check-wheel']) await verifyMapList();
+  if (second) {
+    // Change the map so a stale UDP response from the first host cannot pass.
+    await click(528,235);
+    await key('ArrowDown','ArrowDown',40);
+    await delay(250);
+  } else if (values['check-wheel']) await verifyMapList();
   await click(600,350);
   if (!checkFailure) {
     const deadline = Date.now()+60000;
@@ -1086,9 +1104,14 @@ async function verifyHosting() {
   }
   console.log(checkFailure ? 'Local client reached active gameplay with the hosting warning visible'
                            : 'Host returned a UDP status and its local client reached active gameplay');
-  if (values['check-loading-stages']) await verifyLoadingStages();
-  if (values['check-pointer-lock']) await verifyPointerLock();
-  if (values['check-latin']) await sendLatinChat();
+  if (second) {
+    assert(await hostResponds(port,'mp_brecourt'),'Second host did not report Brecourt over UDP');
+    console.log('Second match on the same page reached active gameplay on mp_brecourt');
+  } else {
+    if (values['check-loading-stages']) await verifyLoadingStages();
+    if (values['check-pointer-lock']) await verifyPointerLock();
+    if (values['check-latin']) await sendLatinChat();
+  }
   const gameView = await capture();
   await key('`','Backquote',192);
   await verifyScreen('Console during local game',gameView,false);
@@ -1108,7 +1131,7 @@ async function verifyHosting() {
     await showNet(0);
     await verifyHostWarning();
   }
-  if (values['check-background-host']) await verifyBackgroundHost(port);
+  if (!second && values['check-background-host']) await verifyBackgroundHost(port);
   for (const c of '/disconnect')
     await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
   await key('Enter','Enter',13,'\r');
@@ -1128,7 +1151,7 @@ async function verifyHosting() {
   await verifyScreen('Options after disconnect',main,false);
   await click(466,300);
   await verifyScreen('Options Back after disconnect',main,true);
-  if (values['check-latin']) await verifyLatinChat();
+  if (!second && values['check-latin']) await verifyLatinChat();
   if (checkFailure) {
     console.log('Disconnect cleared the hosting warning and restored the interactive main menu');
     await verifyRouteLoss(main);

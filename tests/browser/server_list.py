@@ -85,6 +85,9 @@ def main():
     (out / 'refresh_label.h').write_text(refresh[1])
     with (out / 'menu_text_source.h').open('w') as header:
         header.writelines(functions(flags, ui, 'UI_DrawText UI_DrawTextWithCursor'))
+    with (out / 'host_commands_source.h').open('w') as header:
+        header.writelines(functions(flags, 'src/PC/server_mp/sv_ccmds_mp.c',
+                                    'SV_AddOperatorCommands SV_RemoveOperatorCommands'))
     with (out / 'menu_pointer.h').open('w') as header:
         header.writelines(functions(flags, 'src/PC/ui/ui_utils.c', 'Item_SetCursorPos Menu_SetCursorItem'))
         header.writelines(functions(flags, controls, 'Item_SetFocus Item_MouseLeave Item_MouseEnter '
@@ -111,7 +114,7 @@ def main():
         flags += ['-sSINGLE_FILE=1', '-sWASM_ASYNC_COMPILATION=0', '-sASSERTIONS=1']
     else:
         flags += ['-fsanitize=address,undefined']
-    for test in ('browser/server_list', 'browser/connect_screen', 'lp64/ui/listbox_test',
+    for test in ('browser/server_list', 'browser/host_commands', 'browser/connect_screen', 'lp64/ui/listbox_test',
                  'browser/listbox_scroll', 'browser/menu_pointer', 'browser/menu_text',
                  'browser/menu_refresh', 'fixes13/locale_fonts', 'browser/language',
                  # export-begin: codx
