@@ -2377,7 +2377,12 @@ static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
 
         {
             int joinGTIdx = (ui_joinGameType)->current.integer;
-            const char *joinGTName = sharedUiInfo.joinGameTypes[joinGTIdx].gameTypeName;
+            const char *joinGTName;
+            /* A saved setting or the console can leave the filter one past the
+               last entry; that must filter like "All", not read the array. */
+            if (joinGTIdx < 0 || joinGTIdx >= sharedUiInfo.numJoinGameTypes)
+                joinGTIdx = 0;
+            joinGTName = sharedUiInfo.joinGameTypes[joinGTIdx].gameTypeName;
             if (joinGTName[0] != '\0') {
                 const char *joinGTShort = sharedUiInfo.joinGameTypes[joinGTIdx].gameType;
                 if (I_stricmp(Info_ValueForKey(info_buf, "gametype"), joinGTShort) != 0)
@@ -3169,7 +3174,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
 #endif
     {
         int jgtIdx = (ui_joinGameType)->current.integer;
-        if (jgtIdx > sharedUiInfo.numJoinGameTypes) {
+        if (jgtIdx < 0 || jgtIdx >= sharedUiInfo.numJoinGameTypes) {
             Dvar_SetInt(ui_joinGameType, 0);
             jgtIdx = (ui_joinGameType)->current.integer;
         }
@@ -5979,7 +5984,12 @@ static void UI_BuildServerDisplayList(qboolean force)
 
         {
             int joinGTIdx = (ui_joinGameType)->current.integer;
-            const char *joinGTName = sharedUiInfo.joinGameTypes[joinGTIdx].gameTypeName;
+            const char *joinGTName;
+            /* A saved setting or the console can leave the filter one past the
+               last entry; that must filter like "All", not read the array. */
+            if (joinGTIdx < 0 || joinGTIdx >= sharedUiInfo.numJoinGameTypes)
+                joinGTIdx = 0;
+            joinGTName = sharedUiInfo.joinGameTypes[joinGTIdx].gameTypeName;
             if (joinGTName[0] != '\0') {
                 const char *joinGTShort = sharedUiInfo.joinGameTypes[joinGTIdx].gameType;
                 if (I_stricmp(Info_ValueForKey(info_buf, "gametype"), joinGTShort) != 0)
