@@ -94,10 +94,15 @@ Emscripten environment and filesystem used to configure the builds:
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
 ```
 
-With Node available, run the Mac entity event tests against each browser
+With Node available, run the entity event tests against each browser
 configuration. These tests use the same compile database and need no game data.
 The one-shot effect case checks the registered effect, its origin and both
 orientation axes for two different rotations. It also checks invalid effect IDs.
+The recurring effect case checks repeat timing and orientation. It separates
+the camera from the predicted player to verify that the player determines
+visibility and that an effect at the exact cutoff is culled. The host test
+checks the delays stored on the effect entity, including rounding 62.5 ms
+to 62 ms and 187.5 ms to 188 ms.
 
 ```sh
 python3 tests/browser/entity_events.py build/web/release

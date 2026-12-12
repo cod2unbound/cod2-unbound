@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the native entity event cases with a browser build's compiler settings."""
+"""Check client events and recurring effects on the host with a browser build's compiler settings."""
 import argparse
 import json
 from pathlib import Path
@@ -9,6 +9,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 EVENTS = 'src/PC/cgame_mp/cg_event_mp.c'
+ENTITIES = 'src/PC/cgame_mp/cg_ents_mp.c'
+SCRIPT = 'src/PC/game_mp/g_scr_main_mp.c'
 MATH = 'src/PC/universal/com_math.c'
 CASES = ('oriented-fx', 'perspective', 'local-actions', 'reload-start', 'reload-end',
          'rechamber', 'quake', 'obituary-icons', 'obituary-message', 'controls')
@@ -27,6 +29,13 @@ def compile_object(database, path, source, output):
     return cmd
 
 
+def link(cmd, out, program, *objects):
+    threads = ['-pthread'] if '-pthread' in cmd else []
+    subprocess.run([cmd[0], '-O3', '-flto', *threads, *objects,
+                    '-sENVIRONMENT=node', '-sEXIT_RUNTIME=1', '-sASSERTIONS=1',
+                    '-o', program], cwd=out, check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', type=Path, help='CMake build with compile_commands.json')
@@ -38,12 +47,18 @@ def main():
         (out / 'events_source.h').write_text(f'#include "{ROOT / EVENTS}"\n')
         cmd = compile_object(database, EVENTS, ROOT / 'tests/camera/events.c', out / 'events.o')
         compile_object(database, MATH, ROOT / MATH, out / 'math.o')
-        threads = ['-pthread'] if '-pthread' in cmd else []
-        subprocess.run([cmd[0], '-O3', '-flto', *threads, 'events.o', 'math.o',
-                        '-sENVIRONMENT=node', '-sEXIT_RUNTIME=1', '-sASSERTIONS=1',
-                        '-o', 'events.js'], cwd=out, check=True)
+        link(cmd, out, 'events.js', 'events.o', 'math.o')
         for case in CASES:
             subprocess.run(['node', 'events.js', case], cwd=out, check=True)
+
+        cmd = compile_object(database, ENTITIES, ROOT / 'tests/camera/looped_fx.c', out / 'looped.o')
+        link(cmd, out, 'looped.js', 'looped.o')
+        subprocess.run(['node', 'looped.js'], cwd=out, check=True)
+
+        cmd = compile_object(database, SCRIPT, ROOT / SCRIPT, out / 'script.o')
+        compile_object(database, SCRIPT, ROOT / 'tests/browser/looped_fx_host.c', out / 'host.o')
+        link(cmd, out, 'host.js', 'script.o', 'host.o')
+        subprocess.run(['node', 'host.js'], cwd=out, check=True)
 
 
 if __name__ == '__main__':

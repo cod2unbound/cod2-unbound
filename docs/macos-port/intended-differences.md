@@ -335,6 +335,12 @@ The browser selects a one-shot map effect from the registered table and passes b
 
 The browser also uses the native event logic for sound selection, camera shake and obituary messages with the browser's own structure sizes. Both editions passed the ten Mac event cases on wasm32. These tests check dispatch and arguments. They do not compare the sound output or the entire rendered frame.
 
+## Browser moving platforms and looped effect dispatch
+
+A recurring map effect uses the distance from the predicted player to the emitter. At the cutoff it stops emitting. A zero cutoff keeps it active. In a local Farmhouse match, the spectator camera sat eight units above the player. With a five-unit cutoff, raising the player eight units exchanged the visible markers. Moving onto a third emitter confirmed that its absence at exactly five units was due to distance. Original 1.3 and CoD2x gave the same visibility results on native Mac and Chrome in both DX7 and DX9. Across the 16 full frames, mean absolute error per color channel ranged from 1.0211 to 1.3125 out of 255. Every pair exceeded the target of less than one.
+
+For moving platforms, the next state identifies the mover and the position difference is computed before adding the input position. The browser uses its own structure layout to find corpse records. The solid field identifies brush models for drawing and loop sound placement. The low byte of a packed light is red. Both wasm32 editions passed checks for mover transitions, rounding, corpse slots, sound origins and light channels.
+
 ## Browser player prediction
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates. Temporary player and solid box models retain their entity contents across both capsule argument values. Tests exercise matching and excluded masks. In live games both editions stopped against another player and moved forward after the path cleared. Issue 779 tracks a one-unit difference in the displayed contact position.
@@ -893,9 +899,19 @@ the known upstream build failures.
     },
     {
       "label": "Browser moving platforms and looped effect dispatch",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "f019fbed435d141ae3ed043c7ae3b86ca36e7470",
-      "dependencies": [],
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "99789677b7c076a675c527901c4a32f36446f063",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/PC/cgame_mp/cg_local.h",
+        "src/PC/universal/com_math.c",
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/qcommon/msg_mp.c",
+        "src/PC/cgame_mp/cg_view_mp.c",
+        "src/PC/EffectsCore/Fxexport.c",
+        "src/PC/EffectsCore/FxScheduler.c"
+      ],
       "sources": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ]
