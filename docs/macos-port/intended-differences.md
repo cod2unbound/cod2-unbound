@@ -257,7 +257,7 @@ The grenade name, icon and count use the alpha returned by the HUD fade function
 
 ## Browser console toggle and menu keyboard input
 
-The browser reads the physical Shift key when handling backtick. Shift with an open console toggles expanded output and keeps the prompt active. Stock and CoD2x each passed all eight combinations of Shift, a backtick binding and an open or closed console. In both renderer modes the retail output window and its scrollbar appeared and disappeared on successive Shift–backtick presses. The release compiler also selects the retail keyboard handler for menu input in both editions.
+The browser reads the physical Shift key when handling backtick. Shift with an open console toggles expanded output and keeps the prompt active. Stock and CoD2x each passed all eight combinations of Shift, a backtick binding and an open or closed console. In both renderer modes the retail output window and its scrollbar appeared and disappeared on successive Shift–backtick presses. The release compiler also selects the retail keyboard handler for menu input in both editions. After a failed runtime request and a restart in Chrome, both editions accepted commands in the expanded and compact consoles and restored the original menu binding after an edit.
 
 ## Browser console viewport height
 
@@ -907,7 +907,7 @@ the known upstream build failures.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
+      "reviewed": "e4212bd5779dc12a0614f4480d4aba4ee51379e4",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/PC/client_mp/cl_console_mp.c",
