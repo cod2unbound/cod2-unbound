@@ -62,6 +62,7 @@
   <!-- Asset loader library (picker + OPFS cache + IndexedDB handle memory). -->
   <script src="hosted_assets.js"></script>
   <script src="player_key.js"></script>
+  <script src="game_launch.js"></script>
   <script src="game_transport.js"></script>
   <script src="voice_input.js"></script>
   <script src="cod2_fs.js"></script>
@@ -69,6 +70,7 @@
   (function () {
     'use strict';
 
+    const gameLaunch = GameLaunch.consume();
     const launchParams = new URLSearchParams(location.search);
     const setup = document.getElementById('setup');
     var canvas    = document.getElementById('canvas');
@@ -163,6 +165,37 @@
     }
 
     var homeSyncTimer = 0;
+    let writingHome = Promise.resolve();
+    function queueHomeWrite() {
+      writingHome = writingHome.catch(() => {}).then(mirrorOpfsHomeOut);
+      return writingHome;
+    }
+
+    async function returnHome() {
+      try {
+        if (!isWasmfsBuild()) {
+          if (isWorkerfsBuild()) {
+            clearInterval(homeSyncTimer);
+            window.removeEventListener('pagehide', saveOnHide);
+            await queueHomeWrite();
+          } else {
+            await new Promise((resolve, reject) =>
+              FS.syncfs(false, error => error ? reject(error) : resolve()));
+          }
+        }
+        location.replace(gameLaunch.home);
+      } catch {
+        setMsg('Could not save your profile. Keep this tab open and try again.', true);
+        const retry = document.getElementById('retry');
+        retry.textContent = 'Retry Save';
+        retry.onclick = returnHome;
+        retry.hidden = false;
+      }
+    }
+
+    function saveOnHide() {
+      queueHomeWrite().catch(() => {});
+    }
     var homeReady;
     let opfsHome;
     let installHasActiveProfile = false;
@@ -261,9 +294,9 @@
         // back on an interval and at exit. (Home is tiny -- config + saves.)
         await mirrorOpfsHomeIn();
         if (!homeSyncTimer) {
-          homeSyncTimer = setInterval(function () { mirrorOpfsHomeOut(); }, 15000);
+          homeSyncTimer = setInterval(saveOnHide, 15000);
         }
-        window.addEventListener('pagehide', function () { mirrorOpfsHomeOut(); });
+        window.addEventListener('pagehide', saveOnHide);
       } catch (e) { /* best-effort persistence */ }
     }
 
@@ -535,6 +568,7 @@
                             '+set', 'r_picmip', '0', '+set', 'r_picmip_bump', '0', '+set', 'r_picmip_spec', '0');
         }
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
+        if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
         FS.chdir(FS_BASEPATH);
         try {
           const savedKey = await playerKeys.load();
@@ -956,6 +990,10 @@
         canvas.style.display = 'none';
         overlay.style.display = 'grid';
         showBar(false);
+        if (gameLaunch) {
+          setMsg('Saving your profile…');
+          return returnHome();
+        }
         setMsg('Game closed.');
         document.getElementById('retry').hidden = false;
       },
@@ -970,8 +1008,9 @@
       gpuProgramResult,
       startupError,
       loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
-      clientState: function (state) {
+      clientState: function (state, address) {
         connectionState = state;
+        if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address);
         if (state !== 8) voiceInput.reset();
         enableBackgroundHost();
         if (failed) return;

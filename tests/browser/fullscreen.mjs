@@ -32,7 +32,7 @@ function shell(keyboard) {
   };
   const voiceInput = {resets:0, reset() { ++this.resets; }, input() {}};
   const scope = {
-    canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
+    gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
     overlay:{style:{display:'none'}}, started:true, failed:false,
     stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
