@@ -133,6 +133,20 @@ test('direct access, folder input, existing cache and deferred selection follow 
   assert(!page({hash:'#servers'}).e.setup.open);
 });
 
+test('Game files shows the PC installation guide only until the files are available',async () => {
+  const absent = page();
+  await absent.next();
+  assert.equal(absent.e.folderGuide.hidden,false);
+  assert.match(form, /id="folderGuide">Install Call of Duty 2 with Steam on a PC, then choose the game folder\./);
+  assert.match(form, /href="https:\/\/cod2unbound\.com\/guides" target="_blank" rel="noopener noreferrer">Game files guide/);
+  const cached = page({fs:{getCacheMeta:async () => ({files:[{size:999}]})}});
+  await cached.next();
+  assert.equal(cached.e.folderGuide.hidden,true);
+  const hosted = page({manifest:async () => ({})});
+  await hosted.next();
+  assert.equal(hosted.e.folderGuide.hidden,true);
+});
+
 test('a late manifest response cannot change a newly reopened setup',async () => {
   let resolve;
   const {e,next} = page({manifest:() => new Promise(done => {resolve=done;})});

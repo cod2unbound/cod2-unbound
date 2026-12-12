@@ -49,6 +49,7 @@ function launcherSetup({paired, preferences, saveSettings}) {
 
   function dataReady(message, hosted = false) {
     ready = message;
+    el('folderGuide').hidden = true;
     put('fileStatus',message);
     put('dataPrompt',hosted ? 'Multiplayer archives available' : 'Game folder selected');
     el('pickInstall').hidden = hosted;
@@ -220,6 +221,7 @@ function launcherSetup({paired, preferences, saveSettings}) {
     ready = '';
     inspected = false;
     el('pickInstall').hidden = false;
+    el('folderGuide').hidden = false;
     put('dataPrompt',Cod2Fs.hasFsAccess() ? 'Drag your Call of Duty 2 folder here' : 'Select your game folder');
     put('fileHelp',direct ? 'The game reads the folder directly. Keep it available while you play.' :
       'The browser keeps a local copy. Your original folder stays unchanged. Player profiles are skipped.');
