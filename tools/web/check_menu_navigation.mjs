@@ -9,11 +9,13 @@ const {values} = parseArgs({options: {
   'check-background-host': {type: 'boolean'},
   'check-startup-recovery': {type: 'boolean'},
   'host-port': {type: 'string'},
+  'check-loading-stages': {type: 'boolean'},
   'check-key-storage': {type: 'boolean'},
   'check-bindings': {type: 'boolean'},
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
 }});
+assert(!values['check-loading-stages'] || values['host-port'], 'Loading check requires --host-port');
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
 assert(['stock','cod2x'].includes(values.edition));
@@ -344,6 +346,25 @@ async function verifyBackgroundHost(port) {
   await showNet(0);
 }
 
+async function verifyLoadingStages() {
+  // Native Farmhouse order with the indentation used by CG_LoadingString.
+  const expected = [
+    'collision map', 'graphics', 'maps/mp/mp_farmhouse.d3dbsp', 'sound aliases', 'game media',
+    ' - textures', ' - models', ' - items', ' - inline models', ' - server models',
+    ' - game media done', 'sounds', 'clients'
+  ];
+  const {stages, shaders, programs} = await evaluate(`({
+    stages: window.testLoadingStages,
+    shaders: document.getElementById('shaders').textContent,
+    programs: document.getElementById('gpuStatus').textContent
+  })`);
+  assert.deepEqual(stages, expected.map(stage => [stage, 'Loading ' + stage.replace(/^ - /, '') + '…']));
+  assert.match(shaders, /[1-9]\d* loaded · 0 failed/);
+  assert.match(programs, /^10\/10 linked/);
+  console.log('All 13 Farmhouse loading stages and messages matched');
+  console.log(shaders, programs);
+}
+
 async function verifyHosting(port) {
   assert(Number.isInteger(port) && port > 0 && port <= 65535);
   assert.equal(await hostResponds(port), false, 'Test host port is occupied');
@@ -355,6 +376,16 @@ async function verifyHosting(port) {
       return clientState(state);
     };
   })()`);
+  if (values['check-loading-stages']) {
+    await evaluate(`(() => {
+      const notify = Module.loadingStage;
+      window.testLoadingStages = [];
+      Module.loadingStage = stage => {
+        notify.call(Module, stage);
+        window.testLoadingStages.push([stage, document.getElementById('msg').textContent]);
+      };
+    })()`);
+  }
   const main = await capture();
   await click(480,190);
   await verifyScreen('Start New Server before hosting',main,false);
@@ -371,6 +402,7 @@ async function verifyHosting(port) {
     await delay(250);
   }
   console.log('Host returned a UDP status and its local client reached active gameplay');
+  if (values['check-loading-stages']) await verifyLoadingStages();
   if (values['check-pointer-lock']) await verifyPointerLock();
   const gameView = await capture();
   await key('`','Backquote',192);

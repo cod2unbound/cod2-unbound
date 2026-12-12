@@ -267,6 +267,10 @@ starting a server from the in-game menu, receiving player chat containing a lite
 `&&1`, and disconnecting. Use the relay's
 configured UDP port and a fresh browser profile.
 
+With a fresh profile and the default Beltot map, add `--check-loading-stages`
+to the host check. It compares all 13 engine notifications and page messages
+with the native loading order and checks material and GPU program results.
+
 Add `--check-background-host` to switch to a temporary tab during the match.
 During two consecutive two-second intervals it checks that the background
 clock receives frame acknowledgements and the server answers UDP status
