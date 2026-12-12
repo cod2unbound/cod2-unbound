@@ -1619,7 +1619,7 @@ static void FS_PrintSupportedLanguagesOnce(void)
     }
 
     Com_Printf("Supported languages are:\n");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (iSuppLang = 0; iSuppLang < 15; iSuppLang++) {
 #else
     for (iSuppLang = 0; iSuppLang < 14; iSuppLang++) {

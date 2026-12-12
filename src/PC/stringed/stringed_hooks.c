@@ -2,7 +2,7 @@
 #if COD2_HOSTED
 #include "stringed_hooks/01.inc"
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -11,7 +11,7 @@
 
 #include <string.h>
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 #define SEH_LANGUAGE_COUNT 15
 #define SEH_LANGUAGE_MAX 14
 
@@ -47,7 +47,7 @@ languageInfo_t g_languages[] = {
     { "chinese", 0 },
     { "thai", 0 },
     { "leet", 0 },
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     { "czech", 0 },
 #else
     { NULL, 0 },
@@ -72,7 +72,7 @@ extern const dvar_t *Dvar_RegisterBool(const char *name, qboolean value, unsigne
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
 extern int I_stricmp(const char *s1, const char *s2);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void I_strncat(char *, int, const char *);
 #else
 extern void I_strncat(char *dest, const char *src, int destsize);
@@ -110,12 +110,12 @@ int SEH_VerifyLanguageSelection(int iLanguageSelection)
         return iLanguageSelection;
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     for (i = 0; i < SEH_LANGUAGE_COUNT; i++) {
 #else
     for (i = 0; i < 14; i++) {
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         int candidate = (i + iLanguageSelection) % SEH_LANGUAGE_COUNT;
 #else
         int candidate = (i + iLanguageSelection) % 14;
@@ -142,7 +142,7 @@ void SEH_Shutdown_StringEd(void)
 const char *SEH_GetLanguageName(const int iLanguage)
 {
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if ((unsigned int)iLanguage > SEH_LANGUAGE_MAX) {
 #else
     if ((unsigned int)iLanguage > 13) {
@@ -172,7 +172,7 @@ qboolean SEH_GetLanguageIndexForName(const char *pszLanguageName, int *piLanguag
 {
     int i;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     for (i = 0; i < SEH_LANGUAGE_COUNT; i++) {
 #else
     for (i = 0; i < 14; i++) {
@@ -189,7 +189,7 @@ qboolean SEH_GetLanguageIndexForName(const char *pszLanguageName, int *piLanguag
 
 void SEH_InitLanguage(void)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     loc_language = Dvar_RegisterInt("loc_language", 0, 0, SEH_LANGUAGE_MAX, 0x1021);
 #else
     loc_language = Dvar_RegisterInt("loc_language", 0, 0, 13, 0x1021);
@@ -261,7 +261,7 @@ void SEH_UpdateLanguageInfo(void)
         SEH_InitLanguage();
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Dvar_RegisterInt(loc_language->name, 0, 0, SEH_LANGUAGE_MAX, 0x1021);
 #else
     Dvar_RegisterInt(loc_language->name, 0, 0, 13, 0x1021);
@@ -271,7 +271,7 @@ void SEH_UpdateLanguageInfo(void)
     g_currentAsian = ((unsigned int)(loc_language->current.integer - 8) <= 4);
 
     iNumLanguages = 0;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     for (i = 0; i < SEH_LANGUAGE_COUNT; i++) {
 #else
     for (i = 0; i < 14; i++) {
@@ -292,7 +292,7 @@ void SEH_UpdateLanguageInfo(void)
         return;
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     for (i = 0; i < SEH_LANGUAGE_COUNT; i++) {
 #else
     for (i = 0; i < 14; i++) {
@@ -494,13 +494,13 @@ const char *SEH_SafeTranslateString(const char *pszReference)
         }
         strcpy(szErrorString, "^1UNLOCALIZED(^7");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         I_strncat(szErrorString, 1024, pszReference);
 #else
         I_strncat(szErrorString, pszReference, 1024);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         I_strncat(szErrorString, 1024, "^1)^7");
 #else
         I_strncat(szErrorString, "^1)^7", 1024);

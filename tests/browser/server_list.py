@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -89,6 +90,18 @@ def main():
         header.writelines(functions(flags, controls, 'Item_SetFocus Item_MouseLeave Item_MouseEnter '
                                     'Rect_ContainsPoint Menu_HandleMouseMove Display_MouseMove '
                                     'Item_TextField_HandleKey Menu_HandleKey Menus_HandleOOBClick'))
+    with (out / 'locale_fonts_source.h').open('w') as header:
+        header.writelines(functions(flags, 'src/PC/ui/ui_shared_obj.c',
+                                    'UI_RegisterLocaleFont UI_ParseFontAsset UI_ParseAssetGlobalDef'))
+        header.write('#define TEST_PARSE_FONT(role, alias) UI_ParseFontAsset(7, 11, alias, role)\n')
+    strings = 'src/PC/stringed/stringed_hooks.c'
+    source = subprocess.check_output([*flags, '-E', '-P', strings], cwd=ROOT, text=True)
+    table, = re.findall(r'^languageInfo_t g_languages\[\] = \{.*?^\};', source, re.M | re.S)
+    with (out / 'language_source.h').open('w') as header:
+        header.write(table + '\n')
+        header.writelines(functions(flags, strings, 'SEH_GetLanguageName SEH_GetLanguageIndexForName '
+                                    'SEH_VerifyLanguageSelection SEH_InitLanguage '
+                                    'SEH_StringEd_SetLanguageStrings SEH_UpdateLanguageInfo'))
     with (out / 'numeric_fields_source.h').open('w') as header:
         header.writelines(functions(flags, 'src/PC/qcommon/common.c',
                                     'Com_GetDecimalDelimiter Com_LocalizedFloatToString'))
@@ -100,13 +113,20 @@ def main():
         flags += ['-fsanitize=address,undefined']
     for test in ('browser/server_list', 'browser/connect_screen', 'lp64/ui/listbox_test',
                  'browser/listbox_scroll', 'browser/menu_pointer', 'browser/menu_text',
-                 'browser/menu_refresh',
+                 'browser/menu_refresh', 'fixes13/locale_fonts', 'browser/language',
                  # export-begin: codx
                  'browser/profile_limits',
                  # export-end
                  'fixes13/numeric_fields'):
         exe = out / (Path(test).name + ('.js' if args.wasm else ''))
-        subprocess.run([*flags, f'tests/{test}.c', '-o', exe], cwd=ROOT, check=True)
+        extra = []
+        if test == 'browser/language':
+            extra.append('src/PC/universal/dvar.c')
+            # Only link the dvar functions used by the language fixture.
+            if not args.wasm:
+                extra.extend(['-Wl,-dead_strip'] if sys.platform == 'darwin'
+                             else ['-ffunction-sections', '-Wl,--gc-sections'])
+        subprocess.run([*flags, f'tests/{test}.c', *extra, '-o', exe], cwd=ROOT, check=True)
         subprocess.run(['node', exe] if args.wasm else [exe], check=True)
 
 

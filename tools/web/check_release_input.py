@@ -150,12 +150,15 @@ def check_profile_settings(client, renderer, edition):
         "rate": ("Int", "5000,1000,25000,0x1003"),
         "motd": ("String_mac", '"",0x1000'),
         "cl_profileTextHeight": ("Int", "16,1,100,0x1000"),
+        # A video restart re-registers the language. Keep Czech selectable.
+        "loc_language": ("Int", "0,0,14,0x1021"),
         "r_lodScale": ("Float", "1.0f,0.0f,1.0f,0x2001" if extended else "1.0f,1.0f,4.0f,0x2080"),
         "r_lodBias": ("Float", "0.0f,-1000.0f,0.0f,0x2080"),
     }
     for name, registration in expected.items():
         source = renderer if name.startswith("r_") else client
-        pattern = rf'\bDvar_Register(\w+)\s*\(\s*"{name}"\s*,\s*([^;]+?)\s*\)\s*;'
+        pattern = (rf'\bDvar_Register(\w+)\s*\(\s*(?:\(const char \*\)\s*)?'
+                   rf'"{name}"\s*,\s*([^;]+?)\s*\)\s*;')
         found = [(kind, re.sub(r"\s+", "", args)) for kind, args in re.findall(pattern, source)]
         if found != [registration]:
             raise ValueError(f"{edition}: unexpected {name} registration {found!r}, expected {registration!r}")

@@ -2966,7 +2966,7 @@ void CL_Vid_Restart_f(void)
     CL_AddReliableCommand(va((const char *)"vdr"));
     Com_Restart();
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Dvar_RegisterInt((const char *)"loc_language", 0, 0, 14, 0x1021);
 #else
     Dvar_RegisterInt((const char *)"loc_language", 0, 0, 13, 0x1021);

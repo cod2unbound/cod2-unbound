@@ -1796,7 +1796,7 @@ qboolean ItemParse_execKeyInt(const char (*item)[4], int handle)
     return 1;
 }
 
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
 extern int SEH_GetCurrentLanguage(void);
 
 static FontHandle UI_RegisterLocaleFont(const char *fontRole, const char *fontName,
@@ -1824,7 +1824,7 @@ static FontHandle UI_RegisterLocaleFont(const char *fontRole, const char *fontNa
     return CL_RegisterFont(localizedName, imageTrack);
 }
 #endif
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
 
 static qboolean UI_ParseFontAsset(int handle, int imageTrack, const char *duplicateName,
                                  const char *fontRole)
@@ -1845,7 +1845,7 @@ static qboolean UI_ParseFontAsset(int handle, int imageTrack, const char *duplic
         return 0;
 
     (void)pointSize;
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
     font = UI_RegisterLocaleFont(fontRole, fontName, duplicateName, imageTrack);
 #else
     font = CL_RegisterFont(fontName, imageTrack);
@@ -1871,42 +1871,42 @@ static qboolean UI_ParseAssetGlobalDef(int handle, int imageTrack)
             return 1;
 
         if (!I_stricmp(token.string, "font")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$font", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$font"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "smallFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$smallfont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$smallfont"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "bigFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$bigfont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$bigfont"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "extraBigFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$extrabigfont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$extrabigfont"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "boldFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$boldfont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$boldfont"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "consoleFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$consolefont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$consolefont"))

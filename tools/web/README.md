@@ -405,6 +405,10 @@ Two overlapping panels check where a click lands, which control responds to hove
 
 The same runs check Mouse Sensitivity formatting, the decimal separator in all 15 language settings, cursor drawing and text offsets in the numeric field.
 
+The language tests use a Czech-only asset list to check selection and fallback.
+They check the six menu font roles for each language and the paths passed to
+the font loader.
+
 The fixture needs no game data. On a Mac with Clang, Emscripten and Node available, run each command from the repository root.
 
 ```sh
