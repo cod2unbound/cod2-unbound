@@ -129,7 +129,7 @@
     } catch (error) { put('problem', error.message); }
   };
 
-  let selected = null, page, refreshId = 0, renderTimer, measuring, listedRelay;
+  let selected = null, restoreSelection = null, page, refreshId = 0, renderTimer, measuring, listedRelay;
   const list = new LauncherServers(new CoD2GameTransport(), extended, message => {
     if (message !== undefined) {
       put('status', message);
@@ -143,6 +143,10 @@
       put('notice', 'Refresh the server list before joining.');
       return;
     }
+    if (address && list.servers.get(address).pending) {
+      put('notice', 'Waiting for a fresh reply from this server.');
+      return;
+    }
     const useExtended = address ? list.servers.get(address).extended : preferences.preferExtended;
     try { GameLaunch.launch(address, options, paired ? folder(useExtended) : '', listedRelay); }
     catch (error) { put('notice', error.message); }
@@ -154,6 +158,8 @@
     const server = list.servers.get(selected);
     byId('details').hidden = !server;
     if (!server) return;
+    byId('join').disabled = server.pending;
+    byId('join').textContent = server.pending ? 'Checking server…' : '▶ Join';
     put('hostname', server.name);
     put('address', selected);
     put('map', mapName(server.map) + ' · ' + modeName(server.mode));
@@ -181,7 +187,8 @@
     }
   }
 
-  function choose(address) {
+  function choose(address, automatic = false) {
+    if (!automatic || address === restoreSelection) restoreSelection = null;
     selected = address;
     showDetails();
     for (const row of byId('rows').children) {
@@ -199,17 +206,13 @@
     const select = make('button');
     select.className = 'select';
     const image = make('img');
-    image.src = art(server.map);
     image.alt = '';
     const label = make('span');
-    const info = [mapName(server.map), modeName(server.mode), version(server), server.mod, server.locked ? 'Password' : ''];
-    label.append(make('b',server.name), make('small',info.filter(Boolean).join(' · ')));
-    select.append(image, label, make('span',server.players + ' / ' + (server.capacity || '–')),
-      make('small',server.ping + ' ms'));
+    label.append(make('b'), make('small'));
+    select.append(image, label, make('span'), make('small'));
     select.onclick = () => choose(address);
     const star = make('button');
     star.className = 'star';
-    star.setAttribute('aria-label', 'Favorite ' + server.name);
     star.onclick = () => {
       const next = new Set(favorites);
       if (next.has(address)) next.delete(address);
@@ -225,11 +228,26 @@
     return row;
   }
 
+  function updateEntry(row, server) {
+    if (row.record === server) return;
+    row.record = server;
+    const [image, label, players, ping] = row.firstChild.children;
+    image.src = art(server.map);
+    const info = [mapName(server.map), modeName(server.mode), version(server), server.mod, server.locked ? 'Password' : ''];
+    label.firstChild.textContent = server.name;
+    label.lastChild.textContent = info.filter(Boolean).join(' · ');
+    players.textContent = server.players + ' / ' + (server.capacity || '–');
+    ping.textContent = server.ping + ' ms';
+    row.lastChild.setAttribute('aria-label', 'Favorite ' + server.name);
+  }
+
   function render() {
     if (!page) return;
     const search = byId('search').value.toLowerCase().trim();
     const mode = byId('mode');
     const old = new Map(Array.from(byId('rows').children, row => [row.dataset.address, row]));
+    const anchor = old.get(selected);
+    const top = anchor?.record?.pending && window.scrollY > 0 ? anchor.getBoundingClientRect().top : -1;
     const knownModes = new Set(Array.from(mode.options, o => o.value));
     const rows = [...list.servers.values()].filter(s => {
       if (s.mode && !knownModes.has(s.mode)) {
@@ -256,13 +274,21 @@
     const container = byId('rows');
     rows.forEach((s,i) => {
       const row = old.get(s.address) || entry(s);
+      updateEntry(row, s);
       const favorite = favorites.has(s.address);
       row.lastChild.textContent = favorite ? '★' : '☆';
       row.lastChild.setAttribute('aria-pressed', String(favorite));
       if (row !== container.children[i]) container.insertBefore(row,container.children[i] || null);
     });
     while (container.children.length > rows.length) container.lastChild.remove();
-    choose(rows.find(s => s.address === selected)?.address || rows[0]?.address || null);
+    const previous = selected;
+    const restored = restoreSelection && rows.find(s => s.address === restoreSelection);
+    choose(restored?.address || rows.find(s => s.address === previous)?.address || rows[0]?.address || null, true);
+    // Keep a visible selection in view as its measured ping changes the sort.
+    if (previous === selected && top >= 0 && top < window.innerHeight && anchor.isConnected) {
+      const shift = anchor.getBoundingClientRect().top - top;
+      if (shift) window.scrollBy(0, shift);
+    }
   }
 
   function resetFilters() {
@@ -277,7 +303,7 @@
     list.stop('Refresh to check listed servers through the relay.');
     clearTimeout(renderTimer);
     renderTimer = null;
-    selected = null;
+    selected = restoreSelection = null;
     byId('rows').replaceChildren();
     byId('details').hidden = true;
   }
@@ -302,7 +328,9 @@
   }
 
   async function refresh(invite) {
+    const previous = selected;
     stop();
+    if (!invite) restoreSelection = previous;
     const id = refreshId;
     put('notice','');
     put('status','Refreshing…');

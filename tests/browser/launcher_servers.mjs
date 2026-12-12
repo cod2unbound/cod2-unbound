@@ -178,3 +178,28 @@ test('a join link contacts only its listed address and requires a matching reply
   reply(peer,sent[0].id,'','statusResponse');
   assert.equal(joined,1);
 });
+
+test('directory previews stay provisional until a fresh reply from the same address', async () => {
+  const {servers,transport,sent,reply,run,timers} = fixture();
+  const cached = name => Buffer.from('\\protocol\\118\\hostname\\'+name+'\\mapname\\mp_brecourt\\gametype\\dm\0','latin1');
+  transport.directoryDetails = Uint8Array.of(0,0,45,0,...cached('Juniper'),2,0,80,0,...cached('Maple'));
+  await servers.refresh('/route');
+  assert.equal(servers.servers.size,2);
+  assert.equal(servers.servers.get(address).name,'Juniper');
+  assert.equal(servers.servers.get(address).ping,45);
+  assert.equal(servers.servers.get(address).pending,true);
+  reply(peer,'expired','\\protocol\\118\\hostname\\Stale');
+  assert.equal(servers.servers.get(address).pending,true);
+  reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Oak');
+  reply(peer,sent[1].id,'','statusResponse');
+  assert.equal(servers.servers.get(address).pending,false);
+  assert.equal(servers.servers.get(address).name,'Oak');
+  run(75);
+  while (timers.size) run(3000);
+  assert.equal(servers.servers.size,1);
+  let joined = false;
+  await servers.refresh('/route',{address,join:()=>{ joined=true; }});
+  assert.equal(servers.servers.size,0);
+  while (timers.size) run(3000);
+  assert.equal(joined,false);
+});

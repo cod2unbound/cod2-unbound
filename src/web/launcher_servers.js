@@ -45,6 +45,9 @@ class LauncherServers {
           : 'This server is not on the list this relay can reach.');
         return;
       }
+      // A recent public reply can populate a row immediately. It never
+      // satisfies the challenge for a Join or a link.
+      if (!invite) this.preview(bytes, this.transport.directoryDetails);
       const queue = invite ? [[invite.address, addresses.get(invite.address)]] : [...addresses].reverse();
       const next = () => {
         if (run !== this.run) return;
@@ -74,6 +77,25 @@ class LauncherServers {
     }
   }
 
+  preview(addresses, details) {
+    // Same little-endian index, ping and terminated info bytes as the game.
+    if (!details?.length) return;
+    for (let cursor = 0; cursor + 4 < details.length;) {
+      const offset = (details[cursor] | details[cursor+1] << 8) * 6;
+      const ping = details[cursor+2] | details[cursor+3] << 8;
+      cursor += 4;
+      const end = details.indexOf(0, cursor);
+      if (end < 0 || end - cursor >= 1024) break;
+      const raw = details.subarray(cursor, end);
+      cursor = end + 1;
+      if (!ping || offset+6 > addresses.length) continue;
+      const info = this.fields(this.decode(raw));
+      if (!info?.get('hostname') || !info.get('mapname') || !info.get('gametype')) continue;
+      this.store(this.address(addresses.subarray(offset,offset+6)), {info, ping}, true);
+    }
+    if (this.servers.size) this.changed();
+  }
+
   address(bytes) {
     return bytes.subarray(0,4).join('.') + ':' + (bytes[4]*256 + bytes[5]);
   }
@@ -87,6 +109,14 @@ class LauncherServers {
     if (this.waiting.get(address) !== query) return;
     this.waiting.delete(address);
     clearTimeout(query.timeout);
+    const previous = this.servers.get(address);
+    if (previous?.pending) this.servers.delete(address);
+    const accepted = this.store(address, query, false);
+    if (accepted || previous) this.changed();
+    if (accepted) query.invite?.join();
+  }
+
+  store(address, query, pending) {
     const {info, status} = query;
     if (!info && !status) return;
     const value = key => info?.get(key) || status?.get(key) || '';
@@ -97,7 +127,7 @@ class LauncherServers {
     if (extended && !this.extended) return;
     const count = (key, fallback = 0) => /^\d{1,3}$/.test(value(key)) ? +value(key) : fallback;
     this.servers.set(address, {
-      address, protocol, extended, ping:query.ping, roster:query.roster ?? null,
+      address, protocol, extended, pending, ping:query.ping, roster:query.roster ?? null,
       name:this.clean(value('sv_hostname') || value('hostname')) || address,
       map:this.clean(value('mapname')),
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
@@ -105,12 +135,30 @@ class LauncherServers {
       players:count('clients', query.roster?.length), capacity:count('sv_maxclients'),
       locked:value('pswrd') === '1' || value('g_password') === '1',
     });
-    this.changed();
-    query.invite?.join();
+    return true;
   }
 
   clean(text) {
     return text.replace(/\^[0-9]|[\x00-\x1f\x7f]/g, '').trim().slice(0,96);
+  }
+
+  decode(bytes) {
+    try { return new TextDecoder('utf-8', {fatal:true}).decode(bytes); }
+    catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+
+  fields(info) {
+    if (!info?.startsWith('\\')) return null;
+    const pairs = info.slice(1).split('\\');
+    if (pairs.length % 2 || pairs.length > 1024) return null;
+    const fields = new Map();
+    for (let i=1; i<pairs.length; i+=2) {
+      const key = pairs[i-1].toLowerCase();
+      if (!key || key.length > 128 || pairs[i].length > 2048) return null;
+      if (fields.has(key) && fields.get(key) !== pairs[i]) return null;
+      fields.set(key, pairs[i]);
+    }
+    return fields;
   }
 
   receive(packet) {
@@ -121,22 +169,10 @@ class LauncherServers {
     if (!query) return;
     const ping = performance.now() - query.start;
     if (ping > 3000) return;
-    const body = packet.subarray(4);
-    let response;
-    try { response = new TextDecoder('utf-8', {fatal:true}).decode(body); }
-    catch { response = new TextDecoder('windows-1252').decode(body); }
-    const lines = response.split('\0',1)[0].split(/\r?\n/);
+    const lines = this.decode(packet.subarray(4)).split('\0',1)[0].split(/\r?\n/);
     const [command, info] = lines;
-    if (!info?.startsWith('\\')) return;
-    const pairs = info.slice(1).split('\\');
-    if (pairs.length % 2 || pairs.length > 1024) return;
-    const fields = new Map();
-    for (let i=1; i<pairs.length; i+=2) {
-      const key = pairs[i-1].toLowerCase();
-      if (!key || key.length > 128 || pairs[i].length > 2048) return;
-      if (fields.has(key) && fields.get(key) !== pairs[i]) return;
-      fields.set(key, pairs[i]);
-    }
+    const fields = this.fields(info);
+    if (!fields) return;
     if (query.challenge !== fields.get('challenge')) return;
     if (command === 'statusResponse' && !query.status) {
       query.status = fields;
