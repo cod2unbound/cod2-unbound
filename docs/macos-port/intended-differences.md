@@ -143,7 +143,7 @@ CoD2x start unchanged. CoD2x continues to skip the recommended settings table.
 
 ## Browser function declarations
 
-Browser callers use the shared prototypes in `headers/dvar_register.h`, either directly or through `web/dvar_register.h`. Eight callers matched their preprocessed bodies on main after excluding the registration declarations and giving the compiler the same source file names. Clang targeting wasm32 checked the shared declarations against the registry and both Mac wrappers in Original and CoD2x with both patch settings. The server command file also changes CoD2x behavior and needs a separate review.
+Browser callers use the shared prototypes in `headers/dvar_register.h`, either directly or through `web/dvar_register.h`. Five callers in the shared registration review matched their preprocessed bodies on main after excluding the registration declarations and giving the compiler the same source file names. Clang targeting wasm32 checked the shared declarations against the registry and both Mac wrappers in Original and CoD2x with both patch settings. The server command file also changes CoD2x behavior and needs a separate review.
 
 Five more files needed prototype corrections. Offhand settings and the retail key editor use the registry's unsigned short flags. Message decoding passes a `char` to `I_CleanChar`. Animation tree loading uses the parser's `Scr_AddSourceBuffer` signature, and the script VM header declares the integer argument to `Scr_InitSystem`. In all four browser projections the compiler accepted each revised declaration alongside the active definition and rejected the previous declaration. The key editor shares a file with the server list, so its current review also covers the changes below.
 
@@ -379,11 +379,17 @@ The browser uses the next snapshot and the current key bindings to show the spec
 
 In 16 Farmhouse comparisons at 800×600, Chrome and native Mac showed both follow prompts and a bold heading in Original 1.3 and CoD2x on DX7 and DX9. Mean absolute error per color channel over the full frame fell from 1.02111–1.31254 to 0.05581–0.26961 out of 255. Up to four pixels per text line differed when counting pixels with all three channels above 170. Live particles, scenery and text edges still differ between captures.
 
+## Browser language selection
+
+The browser includes Czech at index 14 when registering and updating the language. This matches the desktop language table. Each browser configuration passed the Czech-only test and 108 font selection cases. The tests use the game code and stub file lookups. Localized game files still need visual checks.
+
 ## Browser memory and CoD2x recordings
+
+The four browser configurations passed `tests/browser/hunk.c` with ordinary allocations before and after the reservation, heap growth, clearing and reuse. The native diagnostic for a failed allocation now refers to line 404 in place of line 400 in the previous revision.
 
 The game reserves 160 MiB by default in Original 1.3 and a fixed 512 MiB in CoD2x. The wasm32 build reserves this process-lifetime arena from the zeroed linear heap with one call to `sbrk`. The Emscripten 4.0.16 allocator never trims the heap. This avoids writing the whole reservation during startup. The engine can clear and reuse the arena but must never pass its base to `free`. Recheck those assumptions when changing the allocator or SDK.
 
-Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
+The hosted CoD2x playback test checks that no upload marker is created and Quit returns immediately. Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
 
 ## Browser menu field declarations
 
@@ -1126,7 +1132,7 @@ the known upstream build failures.
     {
       "label": "Browser shared registration declarations",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "17aa68e1b2bd9fe76648f9e58aafddd627188d23",
+      "reviewed": "d1fe920bfb636508f00ec98f90cf9c060885eb48",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -1136,18 +1142,61 @@ the known upstream build failures.
         "src/web/seams/bg_jump/01.inc",
         "src/web/seams/bg_mantle/01.inc",
         "src/web/seams/cl_input/01.inc",
-        "src/web/seams/sv_game_mp/01.inc",
-        "src/web/seams/stringed_hooks/01.inc",
-        "src/web/seams/com_memory/01.inc"
+        "src/web/seams/sv_game_mp/01.inc"
       ],
       "sources": [
         "src/Mac/Main/mac_input.c",
         "src/PC/bgame/bg_jump.c",
         "src/PC/bgame/bg_mantle.c",
         "src/PC/client_mp/cl_input.c",
-        "src/PC/server_mp/sv_game_mp.c",
-        "src/PC/stringed/stringed_hooks.c",
+        "src/PC/server_mp/sv_game_mp.c"
+      ]
+    },
+    {
+      "label": "Browser language selection",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "d1fe920bfb636508f00ec98f90cf9c060885eb48",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/PC/universal/dvar.c",
+        "src/stubs/link_stubs.c",
+        "src/web/seams/stringed_hooks/01.inc",
+        "src/PC/ui/ui_shared_obj.c"
+      ],
+      "sources": [
+        "src/PC/stringed/stringed_hooks.c"
+      ]
+    },
+    {
+      "label": "Browser game memory reservation",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "d1fe920bfb636508f00ec98f90cf9c060885eb48",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/PC/universal/dvar.c",
+        "src/stubs/link_stubs.c",
+        "src/web/seams/com_memory/01.inc"
+      ],
+      "sources": [
         "src/PC/universal/com_memory.c"
+      ]
+    },
+    {
+      "label": "Browser local automatic recordings",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "d1fe920bfb636508f00ec98f90cf9c060885eb48",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/qcommon/cod2x_demo.h",
+        "src/headers/cod2_feature_config.h"
+      ],
+      "sources": [
+        "src/PC/qcommon/cod2x_demo.c"
       ]
     },
     {
