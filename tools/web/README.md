@@ -438,6 +438,23 @@ for edition in stock cod2x; do
 done
 ```
 
+### Check CoD2x automatic recording without a server
+
+The native playback fixture also runs under wasm32. It simulates a server
+request, a filename collision, playback, Disconnect and Quit. The browser
+must leave the upload queue empty even when the server supplies a URL.
+
+```sh
+mkdir -p build
+emcc -O2 -pthread -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sASSERTIONS=1 \
+  -std=gnu11 -UNDEBUG -DCOD2_CODX=1 -I. -Isrc -Isrc/headers -Isrc/web/seams \
+  -Isrc/PC/qcommon -Wno-error=int-conversion -Wno-error=implicit-function-declaration \
+  -Wno-incompatible-pointer-types -Wno-duplicate-decl-specifier \
+  -Wno-deprecated-non-prototype tests/cod2x/test_demo_playback.c \
+  src/PC/qcommon/cod2x_demo.c -o build/demo-playback.js
+node build/demo-playback.js
+```
+
 ### Verify in-game menu navigation
 
 With an isolated Chrome profile listening on a loopback DevTools port, run the following against each provisioned site. Pass `--edition cod2x` for the CoD2x build. The check clicks the retail menu, visits the settings screens, and compares captured game frames when returning to the main menu. Browser exceptions and blank screens fail the run.
