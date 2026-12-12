@@ -263,6 +263,29 @@ Add `--check-pointer-lock` to that run in a foreground browser with the default
 Beltot match settings. The check joins a team, captures the mouse, releases it,
 and verifies that one Escape resumes play and the next click recaptures it.
 
+### Verify stereo output and Master Volume in Firefox
+
+Start Firefox with a fresh disposable profile, `--no-remote` and
+`--remote-debugging-port 9222`. Use a loopback site with the release game
+and its matching archives. With Node 22.4 or newer, run one edition at a time.
+
+```sh
+node tools/web/check_firefox_audio.mjs --port 9222 --site http://127.0.0.1:18747/ --edition stock
+```
+
+For CoD2x, use `--edition cod2x` with its matching menu archive. The test
+opens Options before, during and after muting Master Volume. It expects
+music while idle on Original and silence while idle on CoD2x. Both editions
+must produce sound on input. Each channel must keep delivering samples
+even when muted.
+
+Add `--check-host` on a site with a loopback host relay to start a default
+Beltot match, check the ambient mix at full volume, mute and restore it
+through the game console, then disconnect. Both runs use the retail Quit
+button. The test reads aggregate levels from SDL's Web Audio output buffers.
+It leaves browser and system volume alone and cannot verify physical speakers.
+Close the isolated Firefox process and discard its profile after the run.
+
 ### Compare the browser with a native Mac replay
 
 Use the same multiplayer demo and camera configuration for both clients.
