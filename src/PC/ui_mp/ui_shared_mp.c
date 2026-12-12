@@ -3235,7 +3235,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
         return;
 #endif
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
     if (g_waitingForKey && g_bindItem == item) {
         drawText = UI_SafeTranslateString("EXE_KEYWAIT");
         newColor[0] = 0.8f;
@@ -3259,7 +3259,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
     int flags = ((itemDef_t *)it)->window.dynamicFlags[0];
     if ((flags & 4) && (flags & 2)) {
         float lowLight[4];
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         /* Windows 1.3 (0x540a12): keep the key name while the selected
          * binding pulses between the focus color and red. */
         if (g_bindItem == item) {
@@ -3278,7 +3278,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
 
         int curTime = dc->realTime;
         float t = sinf((float)(curTime / UI_PULSE_DIVISOR));
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         t = (t + 1.0f) * 0.5f;
 #else
         t = t * 0.5f + 0.5f;
@@ -3298,7 +3298,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
             newColor[i] = ((itemDef_t *)it)->window.foreColor[i];
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
 draw:;
 #endif
 
