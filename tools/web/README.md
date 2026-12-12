@@ -320,6 +320,11 @@ Use `--check-startup-recovery` to block the game runtime script on the first loa
 
 Use `--check-bindings` with a fresh player profile to exercise Reload Weapon in the Shoot menu. The check assigns a second key, cancels an edit, replaces the full pair, clears the binding and restores R. It reads the saved profile after each edit.
 
+Use `--check-quit-input` with a worker build and no hosting options. The
+check inspects SDL's mouse, wheel and keyboard listeners before and after
+confirming Quit. It then verifies that Chrome delivers input to the page
+and the restart control stays visible without a browser exception.
+
 Use `--check-game-link` with a disposable English profile and omit
 `--host-port` so the check can quit the game. In CoD2x it sets a temporary
 update flag, cancels and then confirms the retail prompt. It records the

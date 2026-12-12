@@ -12,6 +12,7 @@ const {values} = parseArgs({options: {
   'host-port': {type: 'string'},
   'check-loading-stages': {type: 'boolean'},
   'check-game-link': {type: 'boolean'},
+  'check-quit-input': {type: 'boolean'},
   'check-key-storage': {type: 'boolean'},
   'check-bindings': {type: 'boolean'},
   'check-latin': {type: 'boolean'},
@@ -24,6 +25,7 @@ const checkFailure = values['check-host-failure'];
 const checkHost = checkFailure || values['host-port'];
 assert(!checkFailure || !values['host-port'], 'Use separate runs for a working and a refused hosting relay');
 assert(!values['check-game-link'] || !checkHost, 'Game link check needs the Quit flow without hosting');
+assert(!values['check-quit-input'] || !checkHost, 'Quit input check requires a run without hosting');
 assert(!values['check-loading-stages'] || checkHost, 'Loading check requires a host check');
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
@@ -119,6 +121,53 @@ async function key(key,code,vk,text) {
   await call('Input.dispatchKeyEvent',{type:'keyDown',...event,text});
   await call('Input.dispatchKeyEvent',{type:'keyUp',...event});
 }
+// SDL registers on three targets. A hidden canvas alone can make a stale
+// listener appear harmless, so check the registrations as well as dispatch.
+async function checkInputListeners(active) {
+  const reply = await call('Runtime.evaluate', {includeCommandLineAPI:true, returnByValue:true,
+    expression:`(() => {
+      const counts = {};
+      for (const [target, names] of [
+        [document.getElementById('canvas'), ['mousemove','mousedown','wheel']],
+        [document, ['mouseup']],
+        [window, ['keydown','keyup','keypress']]
+      ]) {
+        const listeners = getEventListeners(target);
+        for (const name of names) counts[name] = listeners[name]?.length || 0;
+      }
+      return counts;
+    })()`});
+  if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description);
+  const counts = reply.result.value;
+  console.log(active ? 'Input listeners before Quit' : 'Input listeners after Quit', counts);
+  for (const [name, count] of Object.entries(counts))
+    assert.equal(count > 0, active, name+' listener count '+count);
+}
+
+async function verifyQuitInput() {
+  await checkInputListeners(false);
+  await evaluate(`(() => {
+    window.testQuitEvents = {};
+    for (const type of ['mousemove','mousedown','mouseup','wheel','keydown','keyup']) {
+      window.addEventListener(type, event => {
+        if (event.isTrusted) window.testQuitEvents[type] = true;
+      }, {capture:true, once:true});
+    }
+  })()`);
+  await click(15,15);
+  for (let i=0; i<8; ++i) {
+    await call('Input.dispatchMouseEvent', {type:'mouseMoved', x:200+i*12, y:300-i});
+    await key('w','KeyW',87);
+    await call('Input.dispatchMouseEvent', {type:'mouseWheel', x:200, y:300, deltaX:0, deltaY:-25});
+    await delay(50);
+  }
+  await delay(500);
+  assert.deepEqual(await evaluate('window.testQuitEvents'),
+    {mousemove:true, mousedown:true, mouseup:true, wheel:true, keydown:true, keyup:true});
+  assert(await evaluate("document.getElementById('msg').textContent === 'Game closed.' && document.getElementById('retry').getClientRects().length > 0"));
+  console.log('Mouse, wheel and keyboard input arrived after Quit with the restart control still available');
+}
+
 async function verifyScreen(label, baseline, same) {
   let diff;
   for (let i=0; i<10; ++i) {
@@ -957,11 +1006,13 @@ try {
     }
     await click(470,314);
     await verifyScreen('Quit confirmation',main,false);
+    if (values['check-quit-input']) await checkInputListeners(true);
     await click(404,179);
     for (let i=0; i<80 && !await evaluate("document.getElementById('msg').textContent === 'Game closed.'"); ++i)
       await delay(150);
     assert(await evaluate("document.getElementById('msg').textContent === 'Game closed.' && !document.getElementById('retry').hidden"));
     console.log('Confirmed retail Quit and restart control');
+    if (values['check-quit-input']) await verifyQuitInput();
     if (values['check-game-link']) await checkDeferredLink(deferred);
   }
 } finally {
