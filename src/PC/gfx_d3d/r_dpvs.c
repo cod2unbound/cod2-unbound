@@ -367,7 +367,7 @@ static vec3_t *R_DPVS_REGPARM3_ABI R_ChopPortalWinding_impl(vec3_t *vertsIn, int
     }
 
     float nx = plane[0], ny = plane[1], nz = plane[2], dist = plane[3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float distForVert[129];
 #else
     float distForVert[128];
@@ -424,7 +424,7 @@ static vec3_t *R_DPVS_REGPARM3_ABI R_ChopPortalWinding_impl(vec3_t *vertsIn, int
         int next = i + 1;
         byte nextSide = sideForVert[next];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (side != 2 && nextSide != 2 && nextSide != side) {
 #else
         if (nextSide != 2 && nextSide != side) {
@@ -825,7 +825,7 @@ static int R_DPVS_REGPARM3_ABI R_GetFurtherCellList_r_impl(const GfxCell *cell, 
             if (!vertCount)
                 continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (dpvsG.farPlanePtr) {
                 vec3_t *altBuf = (w != v) ? v : v + 128;
                 w = R_ChopPortalWinding_impl(w, &vertCount, dpvsG.farPlanePtr->coeffs, altBuf);
@@ -940,7 +940,7 @@ static void R_DPVS_REGPARM3_ABI R_AddVisibleSurfacesInCell_impl(const GfxCell *c
                 }
             } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (dpvsG.drawSmodels) {
                     for (i = 0; i < tree->staticModelCount; i++)
                         R_AddStaticModelWithCull_impl(tree->staticModels[i], planes, planeCount, 0);
@@ -952,7 +952,7 @@ static void R_DPVS_REGPARM3_ABI R_AddVisibleSurfacesInCell_impl(const GfxCell *c
             }
         } else if (tree) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (dpvsG.drawSmodels) {
                 for (i = 0; i < tree->staticModelCount; i++)
                     R_AddStaticModelWithCull_impl(tree->staticModels[i], planes, planeCount, 0);
@@ -983,12 +983,12 @@ static void R_DPVS_REGPARM3_ABI R_AddVisibleSurfacesInCell_impl(const GfxCell *c
             int entType = ent->reType;
 
             if (entType <= 1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (!dpvsG.drawXmodels)
                     goto next_modelref;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (sceneEnt2->cullState <= 1) {
                     const float *bounds = modelRef->mins;
                     if (!R_CullByFrustumPlanes((DpvsPlane *)planes, planeCount, 0, bounds) ||
@@ -1031,7 +1031,7 @@ static void R_DPVS_REGPARM3_ABI R_AddVisibleSurfacesInCell_impl(const GfxCell *c
 
             } else if (entType == 3) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (!dpvsG.drawBmodels)
                     goto next_modelref;
 #endif
@@ -1206,7 +1206,7 @@ static inline void R_FreeHullPointsBuf(vec2_t *buf)
     *freeList = buf;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline float R_PortalExtremumDot(const vec3_t *verts, int count, const float *plane, int maximum)
 {
     float first = plane[0] * verts[0][0] + plane[1] * verts[0][1] + plane[2] * verts[0][2] + plane[3];
@@ -1226,7 +1226,7 @@ static inline float R_PortalExtremumDot(const vec3_t *verts, int count, const fl
 
 static inline float R_PortalMinDot(const vec3_t *verts, int vertCount, const float *planeCoeffs)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return R_PortalExtremumDot(verts, vertCount, planeCoeffs, 0);
 #else
     float first = planeCoeffs[0] * verts[0][0] + planeCoeffs[1] * verts[0][1] + planeCoeffs[2] * verts[0][2] + planeCoeffs[3];
@@ -1278,7 +1278,7 @@ static inline float R_PortalMinDot(const vec3_t *verts, int vertCount, const flo
 static void R_DPVS_REGPARM3_ABI R_VisitPortalsForCell_impl(const GfxCell *cell, GfxPortal *parentPortal, const DpvsPlane *parentPlane, const DpvsPlane *planes, int planeCount, DpvsClipChildren clipChildren)
 {
     const GfxCell **cellList;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     vec3_t scratchBuf[256];
 #else
     vec3_t scratchBuf[128];
@@ -1558,7 +1558,7 @@ static void R_DPVS_REGPARM3_ABI R_VisitPortalsForCell_impl(const GfxCell *cell, 
                 portal->writable.queuedParent = parentPortal;
 
                 float *nearPlaneCoeffs = dpvsG.eyePlane.coeffs;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float priority = R_PortalExtremumDot(portal->vertices, portal->vertexCount, nearPlaneCoeffs, 1);
 #else
                 float priority = R_PortalMinDot(portal->vertices, portal->vertexCount, nearPlaneCoeffs);
@@ -1568,7 +1568,7 @@ static void R_DPVS_REGPARM3_ABI R_VisitPortalsForCell_impl(const GfxCell *cell, 
         }
     } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         const GfxCell *furtherCells[1024];
 #else
         const GfxCell *furtherCells[128];
@@ -1663,7 +1663,7 @@ static void R_VisitPortals_impl(const GfxCell *cell, const DpvsPlane *parentPlan
     LargeLocal_LargeLocal(&hullPointsPool_large_local, 0x20000);
     byte *poolBuf = (byte *)LargeLocal_GetBuf(&hullPointsPool_large_local);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     for (i = 0; i < 255; i++) {
         *(void **)(poolBuf + (i + 1) * 0x200) = poolBuf + (i + 2) * 0x200;
     }
@@ -1743,7 +1743,7 @@ static void R_VisitPortals_impl(const GfxCell *cell, const DpvsPlane *parentPlan
 
         R_GetSidePlaneNormals((vec3_t *)portalVerts, hullPointCount, normals);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         childPlaneCount = 0;
         clipChildren = 1;
         if (doBevels || (r_portalMinClipArea)->current.value > 0.0f) {
