@@ -75,7 +75,7 @@ extern field_t g_consoleField;
 extern int nextHistoryLine;
 extern int historyLine;
 /* migrated from the ILP32 data blob to typed C (x64 port Stage 2). */
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 char *frenchNumberKeysMap[10] = {
     "\xe0",
     "&",
@@ -1886,7 +1886,7 @@ keyname_t keynames_localized[100] = {
     { 0, 0x0 }
 };
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 const char str_002a67f0[] = "\xe0";
 const char str_002a67f4[] = "\xe9";
 const char str_002a67fc[] = "\xe8";
@@ -1975,7 +1975,7 @@ const char str_002a6b78[] = "KEY_KP_EQUALS";
 const char str_002a6b88[] = "KEY_PAUSE";
 const char str_002a6b94[] = "KEY_SEMICOLON";
 const char str_002a6ba4[] = "KEY_COMMAND";
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 const char str_002a6bb0[] = "\xb5";
 const char str_002a6bb4[] = "\xbf";
 const char str_002a6bb8[] = "\xdf";
