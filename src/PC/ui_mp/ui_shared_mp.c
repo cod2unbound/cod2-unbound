@@ -4939,7 +4939,7 @@ void Item_MouseEnter(displayContextDef_t *dc, itemDef_t *item, float x, float y)
             return;
     }
     int flags = ((itemDef_t *)it)->window.dynamicFlags[0];
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     const rectDef_t *textRect = &item->textRect[0];
     float rx = textRect->x, ry = textRect->y - textRect->h;
     float rw = textRect->w, rh = textRect->h;
@@ -4950,7 +4950,7 @@ void Item_MouseEnter(displayContextDef_t *dc, itemDef_t *item, float x, float y)
     float cx = x, cy = y;
     CalcScreenX(&cx, 4);
     CalcScreenY(&cy, 4);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     CalcScreenPlacement(&rx, &ry, &rw, &rh, textRect->horzAlign, textRect->vertAlign);
 #else
     CalcScreenPlacement(&rx, &ry, &rw, &rh, (((rectDef_t*)(it))->horzAlign), (((rectDef_t*)(it))->vertAlign));
@@ -4975,7 +4975,7 @@ void Item_MouseEnter(displayContextDef_t *dc, itemDef_t *item, float x, float y)
             Window_AddDynamicFlags( (itemDef_t *)((void *)it), 1);
         }
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (!inside && item->type == 6)
 #else
     if ((((itemDef_s*)(it))->type) == 6)

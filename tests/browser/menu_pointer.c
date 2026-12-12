@@ -8,7 +8,7 @@ static sharedUiInfo_t shared;
 static void *imp_sharedUiInfo = &shared;
 static int g_waitingForKey, g_editingField, inHandleKey, debugMode;
 static itemDef_t *itemCapture, *g_bindItem, *g_editItem, *clicked;
-static int clicks;
+static int clicks, listMoves;
 static editFieldDef_t edit;
 static const char action[] = "test click";
 
@@ -36,7 +36,7 @@ static void CalcScreenPlacement(float *x, float *y, float *w, float *h, int ha, 
 #define Menu_UpdatePosition(...) assert(0)
 #define UI_PlayLocalSoundAlias(...) assert(0)
 #define Item_EnableShowViaDvar(...) 1
-#define Item_ListBox_MouseEnter(...) assert(0)
+#define Item_ListBox_MouseEnter(...) (++listMoves)
 #define Item_HandleKey(...) 0
 #define Item_Bind_HandleKey(...) assert(0)
 #define Menu_CheckOnKey(...) 0
@@ -122,6 +122,22 @@ int main(void)
     assert(clicked == &sibling && clicks == 4);
     click(&dc, &right, 120, 74);
     assert(clicked == &button && clicks == 5 && (left.window.dynamicFlags[0] & 2));
+    /* The item's rectangle includes padding. Its text rectangle uses a
+       baseline, so a point just above the baseline must enter the text. */
+    static itemDef_t row;
+    row.parent = &left;
+    row.type = 6;
+    row.window.rect[0] = (rectDef_t){40, 35, 90, 30};
+    row.textRect[0] = (rectDef_t){50, 50, 45, 10};
+    row.mouseEnterText = row.mouseExitText = action;
+    Item_MouseEnter(&dc, &row, 45, 41);
+    assert((row.window.dynamicFlags[0] & 0x41) == 1 && clicks == 5 && listMoves == 1);
+    Item_MouseEnter(&dc, &row, 70, 42);
+    Item_MouseEnter(&dc, &row, 80, 48);
+    assert((row.window.dynamicFlags[0] & 0x41) == 0x41 && clicks == 6 && listMoves == 1);
+    Item_MouseEnter(&dc, &row, 70, 51);
+    assert((row.window.dynamicFlags[0] & 0x41) == 1 && clicks == 7 && listMoves == 2);
+    puts("PASS text enter and exit, list row padding and baseline");
     puts("PASS sibling hover, modal capture, overlap and single-click field exit");
     return 0;
 }
