@@ -1,6 +1,6 @@
 /* Run on a game pthread with WasmFS and a fresh loopback origin. The first
- * page is destroyed while the response is pending. The next page must
- * request the rest and install exactly the expected bytes. */
+ * page is destroyed mid-response. Another server installs its version of
+ * the file before we return to the first server and resume. */
 #include "common_types.h"
 #include "www_download.h"
 #include <assert.h>
@@ -20,8 +20,24 @@ LegacyHacks *legacyHacks;
 
 qboolean FS_CreatePath(char *path) { return 0; }
 
-static const char file[] = "/opfs/home/map.iwd.tmp";
+/* When B installs map.iwd before A, FS_CompareIwds gives A a new local
+ * name with its checksum. A still requests the original remote map.iwd. */
+static const char normal[] = "/opfs/home/map.iwd";
+static const char alternate[] = "/opfs/home/map.12345678.iwd";
+static char file[128];
 static const char url[] = "http://127.0.0.1/map.iwd";
+static int phase;
+static DownloadPart source;
+
+static void verify(const char *path, int marker)
+{
+    FILE *f = fopen(path, "rb");
+    assert(f);
+    for (int i = 0; i < 262144; ++i)
+        assert(fgetc(f) == (i == 0 ? 'P' : i == 1 ? 'K' : (i + marker) % 251));
+    assert(fgetc(f) == EOF && !ferror(f));
+    fclose(f);
+}
 
 static void inspect(void)
 {
@@ -29,16 +45,10 @@ static void inspect(void)
     if (DL_InProgress()) return;
     emscripten_cancel_main_loop();
     assert(DL_GetStatus() == DL_STATUS_DONE);
-    assert(DL_InstallArchive(file, "/opfs/home/map.iwd"));
-    FILE *f = fopen("/opfs/home/map.iwd", "rb");
-    assert(f);
-    for (int i = 0; i < 262144; ++i)
-        assert(fgetc(f) == (i == 0 ? 'P' : i == 1 ? 'K' : i % 251));
-    assert(fgetc(f) == EOF && !ferror(f));
-    fclose(f);
-    DownloadPart check;
-    Part_Select(&check, &connection.serverAddress, url, file);
-    assert(!check.offset && access(check.path, F_OK) != 0);
+    assert(DL_InstallArchive(file, phase == 1 ? normal : alternate));
+    verify(normal, 1);
+    if (phase == 2) verify(alternate, 0);
+    assert(access(source.path, F_OK) != 0 && access(source.meta, F_OK) != 0);
     MAIN_THREAD_EM_ASM({ Module['verified'](); });
 }
 
@@ -47,19 +57,26 @@ int main(void)
     backend_t backend = wasmfs_create_opfs_backend();
     assert(backend && !wasmfs_create_directory("/opfs", 0777, backend));
     assert(!mkdir("/opfs/home", 0700) || errno == EEXIST);
-    connection.serverAddress.port = 28960;
+    phase = MAIN_THREAD_EM_ASM_INT({
+        return location.search === '?other' ? 1 : location.search === '?again' ? 2 : 0;
+    });
+    snprintf(file, sizeof(file), "%s.tmp", phase == 2 ? alternate : normal);
+    connection.serverAddress.port = phase == 1 ? 28961 : 28960;
     connection.serverAddress.ip[0] = 127;
     connection.serverAddress.ip[3] = 1;
-    DownloadPart source, other;
-    Part_Select(&source, &connection.serverAddress, url, file);
+    DownloadPart other;
+    Part_Select(&source, &connection.serverAddress, url);
     netadr_t second = connection.serverAddress;
     second.port++;
-    Part_Select(&other, &second, url, file);
+    Part_Select(&other, &second, url);
     assert(!other.offset && strcmp(other.path, source.path));
-    if (MAIN_THREAD_EM_ASM_INT({ return location.search === '?again'; })) {
+    Part_Select(&other, &connection.serverAddress, "http://127.0.0.1/other.iwd");
+    assert(!other.offset && strcmp(other.path, source.path));
+    if (phase == 2) {
+        verify(normal, 1);
         assert(source.offset > 0 && source.offset <= 131072);
         assert(source.info.total == 262144 && !strcmp(source.info.tag, "\"map-v1\""));
-    } else {
+    } else if (phase == 0) {
         assert(!source.offset);
         assert(!Part_Begin(&source, 100, "W/\"weak\""));
         assert(!Part_Begin(&source, PART_LIMIT+1, "\"big\""));
@@ -68,6 +85,8 @@ int main(void)
         assert(f && fputs("PK", f) >= 0 && !fclose(f));
         assert(Part_Reserve(&source, PART_LIMIT));
         assert(access(other.path, F_OK) != 0 && access(other.meta, F_OK) != 0);
+    } else {
+        assert(!source.offset);
     }
     assert(DL_BeginDownload(file, url, 0));
     emscripten_set_main_loop(inspect, 20, 1);

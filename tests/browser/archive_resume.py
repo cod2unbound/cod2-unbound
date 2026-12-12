@@ -17,7 +17,8 @@ def check(browser, build):
     result = queue.Queue()
     requests = []
     finished = threading.Event()
-    data = b'PK' + bytes(i % 251 for i in range(2, 262144))
+    archives = {name: b'PK' + bytes((i+marker) % 251 for i in range(2, 262144))
+                for marker, name in enumerate(('/a/map.iwd', '/b/map.iwd'))}
 
     class Site(LoopbackSite):
         def do_POST(self):
@@ -30,10 +31,11 @@ def check(browser, build):
                 print(message)
 
         def do_GET(self):
-            if self.path != '/map.iwd':
+            if self.path not in archives:
                 return super().do_GET()
             span = self.headers.get('Range')
-            requests.append((span, self.headers.get('If-Range')))
+            data = archives[self.path]
+            requests.append((self.path, span, self.headers.get('If-Range')))
             start = int(span[6:-1]) if span else 0
             self.send_response(206 if span else 200)
             self.send_header('ETag', '"map-v1"')
@@ -41,9 +43,10 @@ def check(browser, build):
             if span:
                 self.send_header('Content-Range', f'bytes {start}-262143/262144')
             self.end_headers()
-            self.wfile.write(data[start:] if span else data[:131072])
+            interrupt = len(requests) == 1
+            self.wfile.write(data[:131072] if interrupt else data[start:])
             self.wfile.flush()
-            if not span:
+            if interrupt:
                 finished.wait(30)
 
     handler = functools.partial(Site, directory=build)
@@ -56,8 +59,9 @@ def check(browser, build):
         try:
             message = result.get(timeout=30)
             assert message == 'verified', message
-            assert len(requests) == 2 and requests[0] == (None, None), requests
-            span, tag = requests[1]
+            assert requests[:2] == [('/a/map.iwd', None, None), ('/b/map.iwd', None, None)], requests
+            assert len(requests) == 3 and requests[2][0] == '/a/map.iwd', requests
+            _, span, tag = requests[2]
             assert span and span.startswith('bytes=') and tag == '"map-v1"', requests
             print('Download resumed and installed correctly', requests)
         finally:

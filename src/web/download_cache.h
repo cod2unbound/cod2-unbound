@@ -63,7 +63,11 @@ static int Part_Read(DownloadPart *part)
     return 1;
 }
 
-static void Part_Select(DownloadPart *part, const netadr_t *server, const char *url, const char *path)
+/* FS_CompareIwds can change the local filename after another server
+ * installs a same-named archive. Resume the remote resource, then install
+ * under the name selected for this connection. The response still has to
+ * match the saved ETag and range before we append any data. */
+static void Part_Select(DownloadPart *part, const netadr_t *server, const char *url)
 {
     *part = (DownloadPart){0};
     if (!server || !server->port || (mkdir(PART_DIR, 0700) && errno != EEXIST)) return;
@@ -74,7 +78,6 @@ static void Part_Select(DownloadPart *part, const netadr_t *server, const char *
     Sha256_Update(&hash, server->ip, sizeof(server->ip));
     Sha256_Update(&hash, &server->port, sizeof(server->port));
     Sha256_Update(&hash, url, strlen(url) + 1);
-    Sha256_Update(&hash, path, strlen(path));
     Sha256_Final(&hash, digest);
     Sha256_ToHex(digest, key);
     Part_Paths(part, key);

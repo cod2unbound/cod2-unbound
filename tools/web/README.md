@@ -81,8 +81,9 @@ when the file host does not supply cross-origin headers. A remote
 HTTPS deployment needs a same-host WSS endpoint forwarding to the relay.
 
 WasmFS keeps incomplete HTTP downloads with a strong ETag and a known
-length in a private OPFS directory. The server address and port, original
-URL and local destination determine which partial file can be reused.
+length in a private OPFS directory. The server address, port and original
+URL identify a partial file. Another server can install an archive with
+the same name without losing the first server’s download progress.
 The shared player home lock covers this directory. The cache holds up to
 64 partial files and 512 MiB of payload. Oldest partial files go first.
 Installed files, profiles and stock archives are outside the eviction set.
@@ -297,8 +298,10 @@ emcc -O2 -Isrc -Isrc/headers -DCOD2_FEATURE_WWW_DOWNLOAD=1 \
 node build/web/archive-check/install.js
 ```
 
-The browser fixture interrupts an HTTP transfer, reloads the document
-and checks the range request, validator and installed bytes. Use Chrome
+The browser fixture interrupts a transfer, installs another server’s
+same-named file, then reloads and resumes the first transfer with a
+checksum-suffixed destination. It checks the range, validator and both
+installed files. Use Chrome
 or Chromium with a fresh temporary profile created by the script.
 
 ```sh

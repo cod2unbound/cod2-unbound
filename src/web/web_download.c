@@ -300,7 +300,7 @@ int DL_BeginDownload(const char *path, const char *url, int debug)
     stage = download_path;
 #ifdef WEB_WASMFS
     const clientConnection_t *conn = clc_ptr ? *(clientConnection_t **)clc_ptr : NULL;
-    Part_Select(&part, conn ? &conn->serverAddress : NULL, url, path);
+    Part_Select(&part, conn ? &conn->serverAddress : NULL, url);
     if (part.offset && Part_Reserve(&part, part.info.total)) {
         stage = part.path;
         saved = part.offset;
