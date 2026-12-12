@@ -7,6 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const {values} = parseArgs({options: {
   'check-nested-menus': {type: 'boolean'},
+  'check-dx9-shadows': {type: 'boolean'},
   'check-host-failure': {type: 'boolean'},
   'check-background-host': {type: 'boolean'},
   'check-startup-recovery': {type: 'boolean'},
@@ -22,6 +23,7 @@ const {values} = parseArgs({options: {
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
 }});
+assert(!values['check-dx9-shadows'] || values['check-nested-menus'], 'DX9 Shadows check requires --check-nested-menus');
 const checkFailure = values['check-host-failure'];
 const checkHost = checkFailure || values['host-port'];
 assert(!checkFailure || !values['host-port'], 'Use separate runs for a working and a refused hosting relay');
@@ -304,6 +306,25 @@ async function verifyJoinGameTypes() {
   console.log('Six visible Game Type values cycled back to All');
 }
 
+async function verifyShadowSwitch() {
+  // The DX9 Shadows value sits between SLI and Dynamic Lights. Exclude
+  // the label, the pointer, and the Apply button that appears on change.
+  const value = menuRegion(104,68,9,3);
+  const moveAway = async () => {
+    await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:62,y:410});
+    await delay(250);
+  };
+  await moveAway();
+  const first = await capture();
+  await click(337,215);
+  await moveAway();
+  await verifyScreen('DX9 Shadows toggle',first,false,value);
+  await click(337,215);
+  await moveAway();
+  await verifyScreen('DX9 Shadows restored',first,true,value);
+  console.log('DX9 Shadows switched and returned to its original value before Apply');
+}
+
 async function verifyMapPreview() {
   // Exclude the selected row. Its highlight changes even when the picture is missing.
   const preview = menuRegion(153,36,46,34);
@@ -376,6 +397,7 @@ async function verifySettingsNavigation(main, exit, wheel = false) {
         await verifyScreen('Reopen Options after Texture Settings',options,true);
         await click(483,y);
         await verifyScreen('Reopen Graphics',panel,true);
+        if (values['check-dx9-shadows']) await verifyShadowSwitch();
       } else {
         await click(220,279);
         await verifyScreen('Texture Settings Back to Graphics',panel,true,panelTitle);
