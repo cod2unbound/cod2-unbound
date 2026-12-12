@@ -381,7 +381,9 @@ In 16 Farmhouse comparisons at 800×600, Chrome and native Mac showed both follo
 
 ## Browser menu field declarations
 
-The browser uses the Mac parser's edit-field initialization order. The real Deathmatch settings menu declares the score-limit dvar before the numeric field type. Both browser editions accepted the first four digits of a five-digit entry. A test menu declared a 20–220 slider range before its type, and both editions preserved the endpoints during mouse input. The stock retail Record Level slider declares its type first.
+The browser follows the Mac parser's edit-field initialization order. A menu can name the variable before specifying a numeric field or declare the slider range before its type. In Chrome 156 on macOS, both editions kept the first four digits of five entered in all eight score and time fields across Deathmatch, Team Deathmatch, Capture the Flag and Headquarters. The live game variables returned 4321 and 1342 after typing 43219 and 13426. A separate test menu declared a 20–220 range before the slider type. Mouse clicks yielded 20, 220 and 119.606 near the midpoint in both editions. The retail Record Level slider declares its type first.
+
+The browser also uses the desktop rules for full-screen alignment, visibility and localized fonts. Chrome and the Mac client agreed on the loaded item attributes in both editions. Chrome showed Shadows with DX9 and offered only the software mixer for Sound Provider. The font tests cover the selection rules. Visual checks with localized game files remain open.
 
 ## Browser voice settings
 
@@ -559,7 +561,7 @@ the known upstream build failures.
     {
       "label": "Browser menu field declarations",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
+      "reviewed": "4fa7600f3654168a62b1aec2970c8648235c9b45",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/ui_mp/ui_shared_mp.c",
