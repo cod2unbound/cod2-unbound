@@ -30,6 +30,7 @@
    SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include "cod2_platform.h"
 #include "filters.h"
 #include "stack_alloc.h"
 #include <math.h>
@@ -218,7 +219,7 @@ void comp_filter_mem_init (CombFilterMem *mem)
    mem->smooth_gain=1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static float comb_pitch_gain(const float *gain)
 {
    return fabs(gain[1]) + (gain[0]>0 ? gain[0] : -.5*gain[0]) +
@@ -246,7 +247,7 @@ CombFilterMem *mem
    /*Compute excitation energy prior to enhancement*/
    for (i=0;i<nsf;i++)
       exc_energy+=exc[i]*exc[i];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
    /* Mac 1.3 normalizes with floored RMS rather than total energy. */
    exc_energy=sqrt(exc_energy/nsf+.1);
 #endif
@@ -254,7 +255,7 @@ CombFilterMem *mem
    /*Some gain adjustment is pitch is too high or if unvoiced*/
    {
       float g=0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
       g = .5*(comb_pitch_gain(pitch_gain) + comb_pitch_gain(mem->last_pitch_gain));
 #else
       g = .5*fabs(pitch_gain[0]+pitch_gain[1]+pitch_gain[2] +
@@ -294,7 +295,7 @@ CombFilterMem *mem
       new_exc_energy+=new_exc[i]*new_exc[i];
 
    /*Compute scaling factor and normalize energy*/
-#if defined(COD2_X64)
+#if COD2_RECONCILED
    new_exc_energy=sqrt(new_exc_energy/nsf+.1);
    gain = (new_exc_energy<exc_energy ? new_exc_energy : exc_energy)/(new_exc_energy+1);
 #else

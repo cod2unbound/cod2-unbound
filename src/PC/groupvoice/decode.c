@@ -25,7 +25,7 @@ extern const void *speex_nb_mode_ptr;
 extern const void *speex_wb_mode_ptr;
 extern const void *speex_uwb_mode_ptr;
 extern int *speex_quality_ptr;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int g_encoder_samplerate;
 #endif
 
@@ -41,21 +41,21 @@ Bool Decode_Init(int bandwidthEnum)
 
     switch (bandwidthEnum) {
     case 0:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         mode = imp_speex_nb_mode;
 #else
         mode = speex_nb_mode_ptr;
 #endif
         break;
     case 1:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         mode = imp_speex_wb_mode;
 #else
         mode = speex_wb_mode_ptr;
 #endif
         break;
     case 2:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         mode = imp_speex_uwb_mode;
 #else
         mode = speex_uwb_mode_ptr;
@@ -68,12 +68,16 @@ Bool Decode_Init(int bandwidthEnum)
 
     g_decoder = speex_decoder_init( (const SpeexMode *)(mode));
     speex_decoder_ctl(g_decoder, 0, &tmp);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     speex_decoder_ctl(g_decoder, 0x18, &g_encoder_samplerate);
 #else
     speex_decoder_ctl(g_decoder, 0x18, speex_quality_ptr);
 #endif
+#if COD2_HOSTED
+    speex_decoder_ctl(g_decoder, 3, &g_decode_frame_size);
+#else
     speex_encoder_ctl(g_decoder, 3, &g_decode_frame_size);
+#endif
     g_current_decode_bandwidth_setting = bandwidthEnum;
     speex_bits_init(&decodeBits);
     return 1;
@@ -99,7 +103,7 @@ int Decode_Sample(char *buffer, int maxLength, short *out, int frame_size)
         return 0;
 
     count = frame_size * 2;
-#if defined(__APPLE__) && defined(COD2_X64)
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_HOSTED
     /* count is PCM bytes; Speex writes frame_size float samples. */
     for (i = 0; i < frame_size; i++) {
 #else

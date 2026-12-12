@@ -149,10 +149,11 @@ set(WEB_C ${WEB_PC_C} ${WEB_MAC_C} ${WEB_STUBS_C} ${WEB_ROOT_C})
 list(FILTER WEB_C EXCLUDE REGEX "^src/(data|import_pointers|literals|bss|rodata|strings)\\.c$")
 list(FILTER WEB_C EXCLUDE REGEX "^src/stubs/(link_stubs|missing_c_syms)\\.c$")
 # the Linux platform layer + bundled zlib + web glue are added explicitly.
-list(REMOVE_ITEM WEB_C src/Mac/Tools/MacMSS.c src/PC/qcommon/dl_main.c)
+list(REMOVE_ITEM WEB_C src/Mac/Tools/MacMSS.c src/PC/qcommon/dl_main.c
+  src/Mac/Main/mac_play_dsound.c src/Mac/Main/mac_record_dsound.c)
 list(APPEND WEB_C
   src/win32/win_jpeg.c
-  src/platform/macos_audio.c
+  src/platform/macos_audio.c src/platform/macos_voice.c
   src/unix/linux_common.c src/unix/linux_input.c src/unix/linux_net.c src/unix/sysdiff_statehash.c
   src/PC/zlib/adler32.c src/PC/zlib/infblock.c src/PC/zlib/infcodes.c src/PC/zlib/inffast.c
   src/PC/zlib/inflate.c src/PC/zlib/inftrees.c src/PC/zlib/infutil.c src/PC/zlib/zutil.c

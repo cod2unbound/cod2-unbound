@@ -6,12 +6,12 @@
 
 float * speex_encoder_init(const SpeexMode *mode);
 float * speex_decoder_init(const SpeexMode *mode);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void speex_encoder_destroy(void *state);
 #else
 float speex_encoder_destroy(float *state);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void speex_decoder_destroy(void *state);
 #else
 float speex_decoder_destroy(float *state);
@@ -39,14 +39,14 @@ float * speex_decoder_init(const SpeexMode *mode)
 }
 
 /* line 60 */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void speex_encoder_destroy(void *state)
 #else
 float speex_encoder_destroy(float *state)
 #endif
 {
     const SpeexMode *mode = *(const SpeexMode **)state;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((void (*)(void *))mode->enc_destroy)(state);
 #else
     return ((float (*)(float *))mode->enc_destroy)(state);
@@ -54,14 +54,14 @@ float speex_encoder_destroy(float *state)
 }
 
 /* line 65 */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void speex_decoder_destroy(void *state)
 #else
 float speex_decoder_destroy(float *state)
 #endif
 {
     const SpeexMode *mode = *(const SpeexMode **)state;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((void (*)(void *))mode->dec_destroy)(state);
 #else
     return ((float (*)(float *))mode->dec_destroy)(state);

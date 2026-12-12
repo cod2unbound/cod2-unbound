@@ -103,6 +103,19 @@ configure the builds.
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
 ```
 
+Run the voice playback fixture with Emscripten, its SDL2 port, Python
+and Node. No game files or audio devices are required. The fixture sends
+synthetic Speex packets through the client receive function, playback
+queues and SDL mixer callback. It checks a 512 Hz tone lasting 1.25 seconds,
+all 64 talker slots, muting, the HUD timeout, restart and output failure.
+CoD2x must leave voice disabled. The fixture does not test physical audio
+output or microphone capture.
+
+```sh
+python3 tests/browser/voice_playback.py build/web/voice-stock
+python3 tests/browser/voice_playback.py build/web/voice-cod2x --cod2x
+```
+
 With Node available, run the entity event tests against each browser
 configuration. These tests use the same compile database and need no game data.
 The one-shot effect case checks the registered effect, its origin and both

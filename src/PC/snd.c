@@ -59,7 +59,7 @@ void Com_Printf(const char *fmt, ...);
 void Com_DPrintf(const char *fmt, ...);
 void Z_FreeInternal(void *ptr);
 void AxisCopy(vec3_t *in, vec3_t *out);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Voice_Shutdown(void);
 #else
 unsigned int Voice_Shutdown(void);
