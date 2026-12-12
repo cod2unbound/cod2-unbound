@@ -1003,21 +1003,3 @@ void UI_CloseAll(void)
 {
     Menus_CloseAll(&uiInfo->uiDC);
 }
-
-void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, int horzAlign, int vertAlign, float scale, const vec_t *color, int style)
-{
-    float xScale;
-    float yScale;
-
-    diag_drawtext(text, (void *)font, x, y, scale);
-
-    xScale = CL_NormalizedTextScale(font, scale);
-    yScale = xScale;
-    CalcSplitScreenTextOffset(font, &y);
-    CalcScreenPlacement(&x, &y, &xScale, &yScale, horzAlign, vertAlign);
-
-    x = (float)(int)floorf(x + 0.5f);
-    y = (float)(int)floorf(y + 0.5f);
-
-    CL_DrawTextPhysical(text, maxChars, font, x, y, xScale, yScale, color, style);
-}

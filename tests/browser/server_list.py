@@ -72,6 +72,8 @@ def main():
     with (out / 'listbox_scroll.h').open('w') as header:
         header.writelines(functions(flags, controls, 'Item_ListBox_ThumbPosition '
                                    'Item_ListBox_HitRect Item_ListBox_OverLB'))
+    with (out / 'menu_text_source.h').open('w') as header:
+        header.writelines(functions(flags, ui, 'UI_DrawText UI_DrawTextWithCursor'))
     with (out / 'menu_pointer.h').open('w') as header:
         header.writelines(functions(flags, 'src/PC/ui/ui_utils.c', 'Item_SetCursorPos Menu_SetCursorItem'))
         header.writelines(functions(flags, controls, 'Item_SetFocus Item_MouseLeave Item_MouseEnter '
@@ -87,7 +89,7 @@ def main():
     else:
         flags += ['-fsanitize=address,undefined']
     for test in ('browser/server_list', 'browser/connect_screen', 'lp64/ui/listbox_test',
-                 'browser/listbox_scroll', 'browser/menu_pointer',
+                 'browser/listbox_scroll', 'browser/menu_pointer', 'browser/menu_text',
                  # export-begin: codx
                  'browser/profile_limits',
                  # export-end

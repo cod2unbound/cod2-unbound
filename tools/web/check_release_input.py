@@ -59,6 +59,16 @@ def check_menu_handlers(source, edition):
 
     draw = cases("UI_OwnerDraw")
     action = cases("UI_OwnerDrawHandleKey")
+    # Replacing the menu anchors with zero only works for default rectangles.
+    # Check both the busy and idle versions of the refresh line.
+    for number in (205, 220, 222, 245, 247, 250, 253, 270):
+        calls = re.findall(r"\bUI_DrawText\s*\(([^;]+)\);", draw.get(number, ""))
+        if len(calls) != (2 if number == 247 else 1):
+            raise ValueError(f"{edition}: unexpected text draws in menu case {number}")
+        for call in calls:
+            anchors = re.sub(r"\s+", "", call).split(",")[5:7]
+            if anchors not in (["*(int*)&rect[4]", "*(int*)&rect[5]"], ["horzAlign", "vertAlign"]):
+                raise ValueError(f"{edition}: missing menu alignment in case {number}")
     for number, marker, setting in (
         (220, "netSources", "ui_netSource"),
         (245, "ui_netGameType", "ui_netGameType"),
@@ -72,8 +82,6 @@ def check_menu_handlers(source, edition):
         code = draw.get(number, "")
         if not re.search(rf"\b{marker}\b", code):
             raise ValueError(f"{edition}: expected {marker} in menu drawing case {number}")
-        if number in (220, 245, 247, 250, 253) and not re.search(r"\bUI_DrawText\s*\(", code):
-            raise ValueError(f"{edition}: missing text draw in menu case {number}")
         if setting and not re.search(rf"\bDvar_SetInt\s*\(\s*{setting}\s*,", action.get(number, "")):
             raise ValueError(f"{edition}: expected {setting} in menu input case {number}")
 

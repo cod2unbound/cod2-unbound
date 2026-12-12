@@ -2016,7 +2016,6 @@ MaterialHandle UI_FeederItemImage(const float feederID, int index)
     return map->levelShot;
 }
 
-#if !COD2_HOSTED
 void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, int horzAlign, int vertAlign, float scale, const vec_t *color, int style)
 {
     float xScale;
@@ -2029,7 +2028,7 @@ void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float
     CalcSplitScreenTextOffset(font, &y);
     CalcScreenPlacement(&x, &y, &xScale, &yScale, horzAlign, vertAlign);
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows 1.3 rounds with fistp(x + 2^-30) in Direct3D's single-precision
      * FPU mode (0x5322ee, 0x53238e): an exact half goes to the even pixel. */
     x = __builtin_rintf(x);
@@ -2041,7 +2040,6 @@ void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float
 
     CL_DrawTextPhysical(text, maxChars, font, x, y, xScale, yScale, color, style);
 }
-#endif
 
 void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, float x, float y, int horzAlign, int vertAlign, float scale, const vec_t *color, int style, int cursorPos, int cursor)
 {
@@ -2053,7 +2051,7 @@ void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, floa
     CalcSplitScreenTextOffset(font, &y);
     CalcScreenPlacement(&x, &y, &xScale, &yScale, horzAlign, vertAlign);
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows 1.3 rounds with fistp(x + 2^-30) in Direct3D's single-precision
      * FPU mode (0x5322ee, 0x53238e): an exact half goes to the even pixel. */
     x = __builtin_rintf(x);
@@ -2940,7 +2938,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         if (gtName[0] == '\0')
             gtName = "EXE_ALL";
         text = UI_SafeTranslateString(gtName);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -2959,7 +2957,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         text = SEH_LocalizeTextMessage(
             va("EXE_NETSOURCE\x14%s", netSources[(ui_netSource)->current.integer]),
             "net source", 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -2986,7 +2984,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         text = SEH_LocalizeTextMessage(
             va("EXE_SERVERFILTER\x14%s", serverFilters[filterType].description),
             "server filter", 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3013,7 +3011,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             if (gtName[0] == '\0')
                 gtName = "EXE_ALL";
             text = UI_SafeTranslateString(gtName);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3113,7 +3111,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
                 }
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             UI_DrawText(countText, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, newColor, textStyle);
 #else
             UI_DrawText(countText, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, newColor, textStyle);
@@ -3139,7 +3137,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             text = UI_ReplaceConversions(text, (ConversionArguments *)convArgs);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3178,7 +3176,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             if (gtName[0] == '\0')
                 gtName = "EXE_ALL";
             text = UI_SafeTranslateString(gtName);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
