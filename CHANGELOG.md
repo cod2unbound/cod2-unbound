@@ -6,6 +6,39 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
+CoD2 Unbound comes to Windows.
+
+### For players
+
+- **CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs.**
+  One signed installer sets up the launcher with both editions, Original 1.3
+  and CoD2x 1.4.6.8.
+- Setup asks for your copy of the game and can bring in the config from a
+  player profile it finds.
+- Launch opens the game at its own menu and Join connects to a server, in
+  both editions. Ctrl+Enter launches the game and Ctrl+Shift+Enter rejoins
+  the last server.
+- The game draws with Direct3D 9. DirectX 7 stays as a choice in
+  Settings › Display.
+- Host a server from the launcher, or run the dedicated server from its own
+  download.
+
+### Known limitations
+
+- This first Windows release is installed with Setup. Updates from inside
+  the launcher start with the next release.
+
+### Technical
+
+- Setup, the launcher, the game and server programs and the server
+  download's catalogue are signed by the project and time-stamped.
+- The launcher is self-contained: it needs no separate .NET or Windows App
+  SDK install.
+- The game builds SDL2 and curl into its own programs. Direct3D 9 and its
+  shader compiler come with Windows.
+
 ## [0.4.9] - 2026-12-11
 
 Setup finds more existing game copies on Mac.

@@ -197,9 +197,12 @@ public sealed record NewsFeed(ImmutableArray<NewsDispatch> Items, NewsDispatch? 
     {
         version = ReleaseNotes.OrderedVersion(version)?.Release.ToString(3) ?? version;
         var available = releases.Select(item => new NewsDispatch(item.Stamp, item.Title, item.Summary, item.Link, item.Date, item.Version)).ToArray();
-        string summary = version == "0.4.4"
-            ? "The game checks input more strictly, LAN-only servers stay off public services, and config check previews hide passwords."
-            : "What changed in this version is in the release notes.";
+        string summary = version switch
+        {
+            "0.5.0" => "CoD2 Unbound comes to Windows 10 and 11: one signed installer, the same launcher and both editions, Original 1.3 and CoD2x.",
+            "0.4.4" => "The game checks input more strictly, LAN-only servers stay off public services, and config check previews hide passwords.",
+            _ => "What changed in this version is in the release notes.",
+        };
         var own = available.FirstOrDefault(item => item.Version == version || item.Title == version ||
             item.Title.EndsWith(" " + version, StringComparison.Ordinal)) ?? new("NOW", "CoD2 Unbound " + version,
                 summary, "https://github.com/cod2unbound/cod2-unbound/releases", Version: version);
