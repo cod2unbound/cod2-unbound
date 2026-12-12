@@ -249,6 +249,7 @@ static struct {
 } model_probe;
 
 static int multiply_pass, detail_pass, eye_offset_pass, opaque_lighting_pass;
+static int plain_vertcol_pass;
 
 /* Valid until the current material pass finishes submitting its geometry. */
 static const float *gaussian_taps;
@@ -320,6 +321,9 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
     material_constants = constants;
     webgl2_set_shadow_pass(0, NULL);
     caster_mvp = NULL;
+    /* Even a fogged technique can bind the plain vertex-color pair for
+     * particles. Only its fog variants supply a fog coordinate. */
+    plain_vertcol_pass = shader_named(vertex, "vertcol_simple") && shader_named(shader, "vertcol_simple");
     if (!shader) return;
     if (!strncmp(shader, "shadowcookie_", 13)) {
         const char *name = shader + 13;
@@ -461,6 +465,8 @@ void webgl2_set_world_material(const unsigned maps[8], const float scale[2], con
                               const float fog_color[3])
 {
     memcpy(world_material.fog, fog, sizeof(world_material.fog));
+    if (plain_vertcol_pass)
+        world_material.fog[0] = 0.0f;
     memcpy(world_material.fog_color, fog_color, sizeof(world_material.fog_color));
     memcpy(world_material.maps, maps, sizeof(world_material.maps));
     memcpy(world_material.scale, scale, sizeof(world_material.scale));
