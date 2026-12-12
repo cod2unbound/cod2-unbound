@@ -11,10 +11,16 @@
   <script defer src="hosted_assets.js"></script>
   <script defer src="game_transport.js"></script>
   <script defer src="launcher_servers.js"></script>
+  <script defer src="cod2_fs.js"></script>
+  <script defer src="setup.js"></script>
   <script defer src="home.js"></script>
 </head>
-<body data-layout="single">
+<body data-layout="single" data-storage="@WEB_STORAGE@">
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><path d="M10 12a6 6 0 1 1 3 3l-2 2H8v3H3v-4Z"/><circle cx="17" cy="7" r="1"/></symbol>
+    <symbol id="keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M7 15h10"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 22a8 8 0 0 1 16 0"/></symbol>
     <symbol id="house" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M6 9v11h4v-7h4v7h4V9"/></symbol>
     <symbol id="radio" viewBox="0 0 24 24"><path d="M5 5a10 10 0 0 0 0 14m3-11a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8m3-3a10 10 0 0 1 0 14M12 12v.2"/></symbol>
     <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
@@ -112,8 +118,78 @@
       </aside>
     </div>
   </main>
+  <dialog id="setup" aria-labelledby="setupHeading">
+    <form id="walkthrough">
+      <div class="setupContent">
+        <img id="welcomeMark" width="124" height="124" src="mark.svg" alt="">
+        <div class="stamp" id="stepLabel">Reporting for duty</div>
+        <h2 tabindex="-1" id="setupHeading">Welcome to CoD2 Unbound</h2>
+        <div id="welcome">
+          <p>Play Call of Duty 2 multiplayer in your browser with your own copy of the game.</p>
+          <div class="summary">
+            <div><svg><use href="#folder"/></svg><strong>Your Call of Duty 2 files</strong><p>Choose your game folder or use the files already set up for this site.</p></div>
+            <div><svg><use href="#key"/></svg><strong>Your CD key</strong><p>Enter it in the game when you need it for multiplayer.</p></div>
+            <div><svg><use href="#keyboard"/></svg><strong>A keyboard and a mouse</strong><p>Use a desktop browser to play.</p></div>
+          </div>
+        </div>
+        <div id="dataStep" hidden>
+          <p>Choose the folder containing “main”, or the main folder itself.</p>
+          <section>
+            <div id="dropZone">
+              <svg><use href="#folder"/></svg>
+              <strong id="dataPrompt">Add your Call of Duty 2 folder</strong>
+              <p id="fileStatus" role="status"></p>
+              <progress id="copyProgress" aria-label="Copying game files" hidden></progress>
+              <button type="button" id="pickInstall">Choose Folder…</button>
+              <input id="folderInput" type="file" webkitdirectory multiple hidden>
+            </div>
+            <p id="fileHelp">The browser keeps a local copy of the game files. Your original folder stays unchanged. Player profiles are skipped.</p>
+          </section>
+        </div>
+        <div id="keyStep" hidden>
+          <p>Your key belongs on the game’s own screen. You can finish setup without entering it.</p>
+          <div class="summary">
+            <div><svg><use href="#key"/></svg><strong>In the game</strong><p>Open Multiplayer Options, then Enter Key Code. Enter your own multiplayer key there.</p></div>
+            <div><svg><use href="#gear"/></svg><strong>In this browser</strong><p>The saved key is encrypted in browser storage. Use Forget my key on the game page to remove it.</p></div>
+          </div>
+        </div>
+        <div id="playerStep" hidden>
+          <p>Choose the name other players see and bring your settings over from a PC.</p>
+          <section>
+            <strong>Your config</strong>
+            <div class="configChoices">
+              <button id="keepConfig" type="button" aria-pressed="true">Use my game profile<small>Keep current settings or start with the game’s defaults.</small></button>
+              <button id="ownConfig" type="button" aria-pressed="false">My own config file<small>Choose a .cfg file such as config_mp.cfg from your PC.</small></button>
+            </div>
+            <input id="setupFile" type="file" accept=".cfg" hidden>
+            <p id="setupReview" role="status"></p>
+            <label>Name other players see<input id="setupName" maxlength="31" autocomplete="off" placeholder="Use game profile"></label>
+            <p>Your name and multiplayer key stay separate from the imported settings.</p>
+          </section>
+        </div>
+        <div id="readyStep" hidden>
+          <p>Choose Launch on Home to open the game menu, or find a server first.</p>
+          <div class="summary">
+            <div><svg><use href="#folder"/></svg><strong>Game files</strong><p id="dataSummary"></p></div>
+            <div><svg><use href="#key"/></svg><strong>CD key</strong><p>Managed in the game.</p></div>
+            <div><svg><use href="#person"/></svg><strong id="nameSummary"></strong><p id="profileSummary"></p></div>
+          </div>
+          <p>To run setup again, open Settings and choose Game Setup.</p>
+        </div>
+        <output id="setupProblem" role="alert"></output>
+      </div>
+      <footer>
+        <button id="previous" type="button" hidden>Back</button>
+        <progress id="steps" max="5" value="1" aria-label="Setup progress"></progress>
+        <span id="stepCount"></span>
+        <button id="later" type="button">Skip Setup</button>
+        <button id="next" type="submit" class="gold">Get Started</button>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="settings">
     <form id="options">
+      <button type="button" id="reopenSetup" class="right">Game Setup</button>
       <h2>Settings</h2>
       <label>Player name<input id="name" autocomplete="off" maxlength="31" placeholder="Use game profile"></label>
       <label id="versionRow" hidden>Game version<select id="preferred">

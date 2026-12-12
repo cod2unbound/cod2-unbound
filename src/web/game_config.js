@@ -165,5 +165,17 @@ const GameConfig = (() => {
     };
   }
 
-  return {parse, pending};
+  async function read(file) {
+    if (file.size > 1024 * 1024) throw Error('Choose a config under 1 MB.');
+    return parse(await file.text());
+  }
+
+  const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
+  function summary(draft) {
+    return count(draft.settings, 'setting') + ' and ' + count(draft.bindings, 'binding') + '. ' +
+      count(draft.omitted, 'line') + ' left out.' + (draft.script.startsWith('unbindall') ?
+      ' This file replaces all current bindings.' : ' Other bindings stay in place.');
+  }
+
+  return {parse, pending, read, summary};
 })();

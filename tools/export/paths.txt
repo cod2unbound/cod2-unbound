@@ -16,6 +16,7 @@ CMakePresets.json
 src/web/launcher/
 tools/web/pair_site.py
 tests/browser/pair_site.py
+tests/browser/launcher_setup.mjs
 src/Mac/Metal/
 src/platform/mac_d3d9*
 src/platform/macos_metal_present.*

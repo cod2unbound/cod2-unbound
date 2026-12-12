@@ -6,15 +6,15 @@ import shutil
 import tempfile
 
 
-SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js')
+SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js', 'cod2_fs.js')
 HOME = SHARED + (
-    'home.css', 'home.js', 'launcher_servers.js', 'mark.svg', 'wordmark.svg',
+    'home.css', 'home.js', 'setup.js', 'launcher_servers.js', 'mark.svg', 'wordmark.svg',
     'dusk.svg', 'desert.svg', 'village.svg', 'winter.svg',
     'BigShouldersStencilDisplay.ttf', 'OFL-BigShouldersStencilDisplay.txt',
 )
 GAME = SHARED + (
     'cod2.html', 'cod2.js', 'cod2.wasm', 'archive_writer.js', 'player_key.js',
-    'host_clock.js', 'cod2_fs.js', 'voice_input.js', 'launcher.css', 'carentan.webp',
+    'host_clock.js', 'voice_input.js', 'launcher.css', 'carentan.webp',
 )
 
 

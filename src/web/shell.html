@@ -738,6 +738,13 @@
       // alone and never offers "play from cache".
       var meta = workerfs ? null : (opfs ? await Cod2Fs.getCacheMeta() : null);
       if (!workerfs && !opfs) { return; }   // no persistence available
+      // A launcher start uses the installation selected during setup. Do not
+      // reread and hash the entire PC folder when the cache is already ready.
+      if (gameLaunch && meta?.files.length) {
+        setBusy(true);
+        await bootFromCache(meta);
+        return;
+      }
       var handle = fsa ? await Cod2Fs.getSavedHandle() : null;
 
       if (handle) {

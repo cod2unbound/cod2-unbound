@@ -45,3 +45,21 @@ Launch or Join applies the selection to the active profile. Explicit display
 and graphics choices in the launcher take precedence. Quit through the game
 menu so the browser can finish saving. The next launch should keep any changes
 made in the game. A direct visit to `cod2.html` skips the launcher import.
+
+## First visit
+
+Open the root URL without a fragment to start setup. **Skip Setup** opens
+Home. To revisit these steps, go to **Settings → Game Setup**. Direct links
+to Home, Servers, Favorites and Recent open the requested page.
+
+On the files step, choose the installation directory or its `main` folder.
+You can also defer selection to launch. A site provisioned with both editions
+checks each manifest during setup and loads the archives on launch. For a
+local folder, the launcher prepares the browser cache once. Launch and Join
+reuse that copy. To refresh after a change on disk, select the folder again.
+Direct-access builds read the original folder each time.
+
+Setup explains where to enter your multiplayer key in the game. It does
+not collect or verify a key. The next step accepts an optional player name
+and a config for review. Continue saves those choices. Skip for Now keeps
+the previously saved name and config.

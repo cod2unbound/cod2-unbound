@@ -30,14 +30,10 @@
   // An unchanged dialog must not queue the same import again if another
   // tab has already applied it. Only a file selection or Clear changes it.
   let draft, reading, edited;
-  const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
   function showImport(config) {
     draft = config;
     byId('discard').hidden = !draft;
-    if (!draft) return put('review', '');
-    put('review', count(draft.settings, 'setting') + ' and ' + count(draft.bindings, 'binding') + '. ' +
-      count(draft.omitted, 'line') + ' left out.' + (draft.script.startsWith('unbindall') ?
-      ' This file replaces all current bindings.' : ' Other bindings stay in place.'));
+    put('review',draft ? GameConfig.summary(draft) : '');
   }
   byId('config').onchange = async event => {
     const file = event.target.files[0];
@@ -46,10 +42,9 @@
     byId('save').disabled = true;
     put('problem','');
     try {
-      if (file.size > 1024 * 1024) throw Error('Choose a config under 1 MB.');
-      const text = await file.text();
+      const parsed = await GameConfig.read(file);
       if (file === reading) {
-        showImport(GameConfig.parse(text));
+        showImport(parsed);
         edited = true;
       }
     } catch (error) {
@@ -354,4 +349,5 @@
   addEventListener('pagehide', stop);
   addEventListener('pageshow', event => { if (event.persisted) navigate(); });
   navigate();
+  launcherSetup({paired, preferences:() => preferences, saveSettings});
 })();
