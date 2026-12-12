@@ -32,6 +32,7 @@ int main(void)
 #if defined(COD2_CODX) && COD2_CODX
     assert(!g_voice_initialized && !driverCalls && !dvarCount);
     assert(!g_decoder && !g_speex_initialized);
+    CheckVoiceHost();
     puts("PASS CoD2x skips voice setup");
 #else
     assert(g_voice_initialized && g_decoder && g_frame_size == 160 && g_decode_frame_size == 160);
@@ -78,6 +79,7 @@ int main(void)
     assert(!RenderVoice() && !Voice_IsClientTalking(7) && !g_decoder && !g_speex_initialized);
     dvarCount = 0;
     Voice_Init();
+    CheckVoiceHost();
     Deliver(packets[4], sizeof packets[4], 0);
     assert(RenderVoice() && driverCalls == 2);
     Voice_Shutdown();

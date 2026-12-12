@@ -18,7 +18,7 @@ extern void Com_Printf(const char *msg, ...);
 
 extern byte svs_ptr[];
 extern byte *sv_voice_dvar;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const dvar_t *sv_voice;
 #endif
 
@@ -51,7 +51,7 @@ void SV_SendClientVoiceData(client_t *client)
     }
 
     MSG_Init(&msg, buf, 0x20000);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3 relays voice as "v", the only voice command clients dispatch. */
     MSG_WriteString(&msg, "v");
 #else
@@ -122,7 +122,7 @@ void SV_UserVoice(client_t *cl, msg_t *msg)
     int dataSize;
     int i;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!sv_voice->current.enabled)
 #else
     if (*(byte *)(*(int *)(*(int *)imp_sv_voice) + 8) == 0)
@@ -161,7 +161,7 @@ void SV_PreGameUserVoice(client_t *cl, msg_t *msg)
     serverStatic_t *svs;
     client_t *otherCl;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!sv_voice->current.enabled)
 #else
     if (*(byte *)(*(int *)(*(int *)imp_sv_voice) + 8) == 0)

@@ -350,7 +350,7 @@ void G_BroadcastVoice(gentity_t *talker, VoicePacket_t *voicePacket)
             continue;
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 1.3 bypasses team filtering for intermission recipients. */
             if (otherClient->sess.sessionState == SESS_STATE_INTERMISSION)
                 goto check_team;
@@ -379,7 +379,7 @@ void G_BroadcastVoice(gentity_t *talker, VoicePacket_t *voicePacket)
             if (otherSessState - 1 == 0 || talkerSessState - 1 == 0) {
                 if (!voice_deadChat->current.enabled)
                     continue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             } else {
                 continue;
 #endif

@@ -93,7 +93,7 @@ cmake --build build/web/cod2x-release --parallel
 
 Configure both builds with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` to check the
 compiled menu input, extended key labels, French number keys, edition-specific
-chat and voice routing, and both shadow command handlers. The check also matches the
+chat, client and host voice routing, and both shadow command handlers. The check also matches the
 1.3 drawing IDs for the server browser, game types, previews, key binding
 status and recording meter. It checks input routing for the three clickable
 selectors. Run it in the Emscripten environment and filesystem used to
@@ -113,7 +113,10 @@ Run the device-free voice tests with Node, Emscripten, its SDL2 port
 and Python. The Node tests provide synthetic microphone data and check
 the worklet, permission races and cleanup. The wasm32 fixture feeds
 generated samples through the stock Speex encoder and checks the outgoing
-voice packets in memory. It also checks all three mixer rates, a 512 Hz
+voice packets in memory. A three-player server fixture checks the forwarded
+payload, team and session rules, server mute, player preferences and local
+echo. It runs in both editions with a simulated Original sender for CoD2x.
+The fixture also checks all three mixer rates, a 512 Hz
 received tone lasting 1.25 seconds, 64 talker slots, muting, the HUD timeout,
 restart and output failure. These tests leave physical devices and the
 network untouched. They do not prove browser permission or device behavior.

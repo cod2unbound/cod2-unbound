@@ -40,6 +40,9 @@ def main():
             ('src/PC/groupvoice/record.c', 'Record_QueueAudioDataForEncoding'),
         ]:
             header.writelines(functions(flags, path, names))
+    with (out / 'host_route.h').open('w') as header:
+        header.writelines(functions(flags, 'src/PC/game_mp/g_client_mp.c', 'G_BroadcastVoice'))
+        header.writelines(functions(flags, 'src/PC/server_mp/sv_main_mp.c', 'SV_VoicePacket'))
     with (out / 'tone.h').open('w') as header:
         header.writelines(functions(flags, 'tests/voice/playback_rate.c', 'TonePower DominantFrequency'))
         tone = json.loads((ROOT / 'tests/voice/tone_packets.json').read_text())
@@ -53,7 +56,7 @@ def main():
 
     sources = ['src/PC/win32/win_voice.c', 'src/platform/macos_voice.c',
                'src/PC/groupvoice/play.c', 'src/PC/groupvoice/decode.c', 'src/PC/groupvoice/encode.c',
-               'src/PC/qcommon/msg_mp.c', 'src/PC/universal/com_random.c',
+               'src/PC/server_mp/sv_voice_mp.c', 'src/PC/qcommon/msg_mp.c', 'src/PC/universal/com_random.c',
                'src/PC/qcommon/huffman.c', 'src/PC/universal/q_shared.c', 'src/web/voice_input.c',
                'tests/browser/voice_render.c', 'tests/browser/voice_playback.c']
     sources.extend(str(p.relative_to(ROOT)) for p in sorted((ROOT / 'src/PC/speex').glob('*.c')))

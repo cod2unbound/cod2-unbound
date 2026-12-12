@@ -87,6 +87,15 @@ def check_voice_routing(client, edition):
         raise ValueError(f"{edition}: unexpected voice command routing")
 
 
+def check_voice_host(server, edition):
+    # Listen servers relay other players' frames even when the host client
+    # has voice disabled. The wire command must match CL_ConnectionlessPacket.
+    body = re.search(r'\bSV_SendClientVoiceData\s*\([^;{}]*\)\s*\{(.*?)^\}', server, re.M | re.S)
+    commands = re.findall(r'\bMSG_WriteString\s*\(\s*&msg\s*,\s*"([^"]*)"\s*\)', body[1]) if body else []
+    if commands != ['v']:
+        raise ValueError(f"{edition}: unexpected hosted voice command {commands!r}")
+
+
 def check_shadow_commands(producers, backend, edition):
     # The render loop calls the table directly. A NULL entry compiles and
     # only fails when the scene contains a character casting a shadow.
@@ -122,6 +131,7 @@ def check(build, edition):
         raise ValueError(f"{edition}: unexpected retail menu key handler {handlers!r}")
     check_menu_handlers(preprocess(database, "src/PC/ui_mp/ui_main_mp.c"), edition)
     check_voice_routing(preprocess(database, "src/PC/client_mp/cl_main_mp.c"), edition)
+    check_voice_host(preprocess(database, "src/PC/server_mp/sv_voice_mp.c"), edition)
     chat = preprocess(database, "src/PC/cgame_mp/cg_servercmds_mp.c")
     # Match the call at the localization boundary, excluding header declarations.
     protected = re.findall(r"\bSEH_LocalizeTextMessage\s*\(\s*Cod2x_EscapeChatPlaceholder\s*\(", chat)

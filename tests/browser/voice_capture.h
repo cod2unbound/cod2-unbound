@@ -37,10 +37,23 @@ int Dvar_GetInt(const char *name)
     return rate;
 }
 
+#include "voice_host.h"
+
 void NET_OutOfBandVoiceData(netsrc_t socket, netadr_t address, byte *bytes, int length)
 {
-    (void)address;
+    if (socket == NS_SERVER) {
+        assert(address.port == peers[2].netchan.remoteAddress.port);
+        assert(length > 0 && length <= sizeof downlink);
+        memcpy(downlink, bytes, length);
+        downlinkSize = length;
+        return;
+    }
     assert(socket == NS_CLIENT1 && length > 5);
+    if (!packetsSent) {
+        assert(length <= sizeof uplink);
+        memcpy(uplink, bytes, length);
+        uplinkSize = length;
+    }
     assert(bytes[0] == 'v' && !bytes[1] && bytes[2] == 200 && !bytes[3]);
     assert(bytes[4] > 0 && bytes[4] <= 10);
     int pos = 5;
