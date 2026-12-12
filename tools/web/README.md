@@ -518,6 +518,21 @@ as the server. The renderer selector applies to stock and CoD2x alike.
 
 ### Verify browser player settings
 
+Screen Refresh Rate reports the cadence of the page's animation callbacks.
+The browser controls presentation and the row offers only the observed rate.
+It cannot switch the physical display mode. The game frame cap and Sync Every
+Frame still control when the game draws. A variable-refresh display, power
+saving or a browser limit can make the observed rate differ from the
+monitor's advertised maximum.
+
+Open Graphics on a visible tab and wait for two matching one-second samples.
+Compare Screen Refresh Rate with the console value of `r_displayRefresh`.
+Move the window between monitors with Graphics open and check both values
+again after Apply and a video restart. An unstable cadence should show Auto
+until it settles. A hidden tab should retain the last reading. Run
+`node --test tests/browser/display_refresh.mjs` for the synthetic timing
+cases and record physical display tests separately.
+
 Serve the build output on loopback without a hosted game-data manifest. With
 Chrome remote debugging enabled, run the following against an installation
 containing the multiplayer archives. The check opens a temporary browser

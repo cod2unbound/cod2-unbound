@@ -9,6 +9,8 @@
 #include <emscripten/threading.h>
 #include <emscripten/html5.h>
 #include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
 #include <stdbool.h>
 #ifdef __EMSCRIPTEN_PTHREADS__
 #include <emscripten/proxying.h>
@@ -29,7 +31,37 @@ static double webAnimationTime = -1.0;
 static atomic_int webPageHidden;
 static int webTimerInterval = -1;
 static WebRefreshClock webRefresh;
+static atomic_int webDisplayRate;
+static int appliedDisplayRate;
 
+EMSCRIPTEN_KEEPALIVE void Sys_WebSetDisplayRate(int hz)
+{
+    /* The page can run on a different thread from the renderer. */
+    atomic_store(&webDisplayRate, hz);
+}
+
+/* Run on the game thread after each renderer initialization and when the
+ * page clock changes. The browser only exposes the current cadence. */
+void Web_ApplyDisplayRate(void)
+{
+    extern vidConfig_t vidConfig;
+    extern const dvar_t *Dvar_FindVar(const char *name);
+    extern void Dvar_UpdateEnumDomain(const dvar_t *dvar, const char **names);
+    extern void Dvar_SetString(const dvar_t *dvar, const char *value);
+    static char label[24];
+    static const char *names[] = {label, NULL};
+    const dvar_t *refresh = Dvar_FindVar("r_displayRefresh");
+    if (!refresh || refresh->type != 6) return; /* renderer enum */
+    appliedDisplayRate = atomic_load(&webDisplayRate);
+    vidConfig.displayFrequency = appliedDisplayRate;
+    if (appliedDisplayRate > 0) snprintf(label, sizeof(label), "%d Hz", appliedDisplayRate);
+    else strcpy(label, "Auto");
+    Dvar_UpdateEnumDomain(refresh, names);
+
+    /* A player can move the window with Graphics open, then click Apply. */
+    const dvar_t *setting = Dvar_FindVar("ui_r_displayrefresh");
+    if (setting) Dvar_SetString(setting, label);
+}
 
 EMSCRIPTEN_KEEPALIVE void Sys_WebSetPageHidden(int hidden)
 {
@@ -67,6 +99,7 @@ static atomic_int webExtraFramePending;
 
 static void WebGameFrame(void)
 {
+    if (atomic_load(&webDisplayRate) != appliedDisplayRate) Web_ApplyDisplayRate();
     Com_Frame();
     webAnimationTime = -1.0;
     extern const clientConnection_t *clc;
