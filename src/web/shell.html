@@ -448,10 +448,12 @@
     }
 
     let failed = false;
+    const voiceEvents = new AbortController();
     const voiceInput = typeof CoD2VoiceInput === 'undefined' ? null :
       new CoD2VoiceInput(() => acceptsGameInput() && connectionState === 8 &&
         document.hasFocus() && !document.hidden && document.pointerLockElement === canvas);
     function startupError(reason) {
+      voiceEvents.abort();
       voiceInput?.reset();
       if (failed) return;
       failed = true;
@@ -892,7 +894,8 @@
     let escapePressed = false;
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
     for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) {
-      window.addEventListener(type, event => voiceInput.input(event, type.endsWith('down')), true);
+      window.addEventListener(type, event => voiceInput.input(event, type.endsWith('down')),
+        {capture:true, signal:voiceEvents.signal});
     }
     document.addEventListener('keydown', event => {
       // SDL receives Tab, but the browser can move focus before the game handles it.
@@ -1004,6 +1007,7 @@
         link.hidden = false;
       },
       gameQuit() {
+        voiceEvents.abort();
         voiceInput.reset();
         failed = true;
         fullscreenButton.hidden = true;

@@ -150,6 +150,10 @@ async function checkInputListeners(active) {
         const listeners = getEventListeners(target);
         for (const name of names) counts[name] = listeners[name]?.length || 0;
       }
+      // Voice capture also listens outside the canvas for a release after focus changes.
+      const voice = getEventListeners(window);
+      for (const name of ['mousedown','mouseup'])
+        counts['window.'+name] = voice[name]?.length || 0;
       return counts;
     })()`});
   if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description);

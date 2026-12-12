@@ -10,7 +10,7 @@ function section(start, end) {
   assert(a >= 0 && b > a, 'Missing shell section '+start);
   return html.slice(a,b);
 }
-const input = section('let gameWantsMouse', '// ---- emscripten Module');
+const input = section('const voiceEvents =', 'const voiceInput =') + section('let gameWantsMouse', '// ---- emscripten Module');
 const quit = section('gameQuit() {', 'archiveProgress:');
 
 function shell(keyboard) {
@@ -32,7 +32,7 @@ function shell(keyboard) {
   };
   const voiceInput = {resets:0, reset() { ++this.resets; }, input() {}};
   const scope = {
-    gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
+    AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
     overlay:{style:{display:'none'}}, started:true, failed:false,
     stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
@@ -116,4 +116,18 @@ test('focus loss, hidden page, pointer release and Quit clear held voice input',
   assert.equal(voiceInput.resets,3);
   Module.gameQuit();
   assert.equal(voiceInput.resets,4);
+});
+
+test('Quit detaches voice input for both keyboard and mouse', () => {
+  const {window,Module,voiceInput}=shell();
+  const events=[];
+  voiceInput.input = (event,down) => events.push([event.type,down]);
+  const send = () => {
+    for (const type of ['keydown','keyup','mousedown','mouseup']) window.dispatchEvent(new Event(type));
+  };
+  send();
+  assert.deepEqual(events,[['keydown',true],['keyup',false],['mousedown',true],['mouseup',false]]);
+  Module.gameQuit();
+  send();
+  assert.equal(events.length,4);
 });
