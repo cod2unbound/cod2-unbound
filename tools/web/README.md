@@ -418,6 +418,26 @@ python3 tests/browser/server_list.py build/server-list/native-cod2x --cod2x
 python3 tests/browser/server_list.py build/server-list/wasm-cod2x --wasm --cod2x
 ```
 
+### Check the game memory reservation
+
+With Emscripten 4.0.16 and Node, run both editions without game files.
+The fixture checks the registered memory limits, allocates from both ends of
+the arena, grows the ordinary heap, clears the arena and reuses both ends.
+
+```sh
+mkdir -p build
+for edition in stock cod2x; do
+  extra=""
+  if [ "$edition" = cod2x ]; then extra=-DCOD2_CODX=1; fi
+  emcc -O2 -pthread -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sASSERTIONS=1 \
+    -Isrc -Isrc/headers -Isrc/web/seams -I. $extra -Wno-error=int-conversion \
+    -Wno-error=implicit-function-declaration -Wno-incompatible-pointer-types \
+    -Wno-duplicate-decl-specifier -Wno-deprecated-non-prototype \
+    tests/browser/hunk.c -o "build/hunk-$edition.js" || exit 1
+  node "build/hunk-$edition.js" || exit 1
+done
+```
+
 ### Verify in-game menu navigation
 
 With an isolated Chrome profile listening on a loopback DevTools port, run the following against each provisioned site. Pass `--edition cod2x` for the CoD2x build. The check clicks the retail menu, visits the settings screens, and compares captured game frames when returning to the main menu. Browser exceptions and blank screens fail the run.
@@ -474,6 +494,19 @@ Add `--check-rehost` with `--host-port` on a fresh Beltot profile to start
 a second match from Start New Server without reloading. The second match
 must report Brecourt over UDP, reach active gameplay, deliver chat again
 and release the same port on disconnect.
+
+Use `--check-demo` with `--host-port` and a disposable profile in the base
+game. Use `--edition cod2x` for CoD2x. The test reads the in-match memory
+capacity, records two seconds, disconnects, checks both end markers in
+browser storage, then runs `timedemo` and waits for active play and a
+completed frame count. To limit peak memory, run separately from rehosting.
+
+For CoD2x automatic recording, use a private loopback test mod that sets
+`cl_demoAutoRecordName` on the connected player to `loopcheck`. Confirm that
+`stoprecord` leaves recording active and Disconnect closes the file. Relaunch
+the browser with the same profile, origin and mod before running
+`timedemo loopcheck`. Disconnect can reset the active game directory to
+`main`. These checks use local recordings only.
 
 Run `--check-host-failure` separately with a fresh English profile. Serve the
 page and a working game relay on `127.0.0.1`. Set `hostRelay` in the manifest

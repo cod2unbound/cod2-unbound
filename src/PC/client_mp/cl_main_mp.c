@@ -26,7 +26,7 @@
 #include "cod2_feature_config.h"
 #include "pb_public.h"
 #include "www_download.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x_demo.h"
 extern void Cmd_ExecuteString(const char *text);
 #include "../qcommon/cod2x_features.h"
@@ -533,7 +533,7 @@ void CL_StopRecord_f(void)
     clientConnection_t *conn;
     int len;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!cod2x_stoppingRecord && cod2x_demoName && *cod2x_demoName->current.string) {
         Com_Printf("Auto demo recording is enabled, ignoring stoprecord command.\n");
         return;
@@ -1277,7 +1277,7 @@ void CL_InitOnceForAllClients(void)
     cl_showTimeDelta = Dvar_RegisterBool_mac("cl_showTimeDelta", 0, 0);
     cl_freezeDemo = Dvar_RegisterBool_mac("cl_freezeDemo", 0, 0);
 #endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     cod2x_demoName = Dvar_RegisterString_mac("cl_demoAutoRecordName", "", 0x1010);
     cod2x_demoURL = Dvar_RegisterString_mac("cl_demoAutoRecordUploadUrl", "", 0x1010);
     cod2x_demoTimeout = Dvar_RegisterInt("cl_demoAutoRecordUploadTimeout", 60, 10, 600, 0x1001);
@@ -2814,6 +2814,7 @@ void CL_Frame(int msec)
     Cod2x_Frame(clc_p->state >= CA_PRIMED, clc_p->demoplaying);
 #if COD2_HOSTED
     CG_Cod2xRadarFrame();
+    Cod2x_DemoClientFrame();
 #endif
 #endif
 #if defined(COD2_X64)
@@ -3051,10 +3052,8 @@ void CL_Disconnect(void)
     Cod2x_Disconnect();
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoClientDisconnect();
-#elif defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
-    Cod2x_DemoPlayback(0);
 #endif
     if (!legacy->cl_running)
         return;
@@ -3758,7 +3757,7 @@ static void Cod2x_DemoPlayback(int playing)
 
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static void Cod2x_DemoClearAutoDvars(void)
 {
     if (cod2x_demoName) {

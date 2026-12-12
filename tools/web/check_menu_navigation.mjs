@@ -10,6 +10,7 @@ const {values} = parseArgs({options: {
   'check-recommended': {type: 'boolean'},
   'check-nested-menus': {type: 'boolean'},
   'check-dx9-shadows': {type: 'boolean'},
+  'check-demo': {type: 'boolean'},
   'check-rehost': {type: 'boolean'},
   'check-host-failure': {type: 'boolean'},
   'check-background-host': {type: 'boolean'},
@@ -30,6 +31,7 @@ const {values} = parseArgs({options: {
 assert(!values['check-dx9-shadows'] || values['check-nested-menus'], 'DX9 Shadows check requires --check-nested-menus');
 const checkFailure = values['check-host-failure'];
 const checkHost = checkFailure || values['host-port'];
+assert(!values['check-demo'] || values['host-port'], 'Recording requires --host-port');
 assert(!values['check-rehost'] || values['host-port'], 'Rehosting requires --host-port');
 assert(!checkFailure || !values['host-port'], 'Use separate runs for a working and a refused hosting relay');
 assert(!values['check-recommended'] || !(checkHost || values['check-quit-input'] || values['check-game-link']),
@@ -67,6 +69,7 @@ socket.onmessage = ({data}) => {
   if (event.method === 'Runtime.consoleAPICalled') {
     const line = String(event.params.args[0]?.value);
     const match = line.match(/"shortversion" is: "([\d.]+)\^7"/);
+    if (values['check-demo']) observeDemo(line);
     if (recommended) {
       const row = line.match(/configure_mp\.csv: using CPU configuration (\d+) GHz (\d+) MB/);
       if (row) recommended.row = [Number(row[1]), Number(row[2])];
@@ -1035,6 +1038,75 @@ async function verifyRouteLoss(main) {
   console.log('Closing the route while connecting reported a server disconnect');
 }
 
+// Only run on a fresh local profile. Check the actual arena size in play,
+// then record to the normal home folder and replay the file after Disconnect.
+const demo = {name:'webtest'+Date.now().toString(36)};
+function observeDemo(line) {
+  const capacity = line.match(/(\d+) bytes total hunk/);
+  if (capacity) demo.bytes = Number(capacity[1]);
+  const usage = line.match(/(\d+) total hunk in use/);
+  if (usage) demo.used = Number(usage[1]);
+  if (line.includes('recording to demos/'+demo.name+'.dm_1.')) demo.started = true;
+  if (line.includes('Stopped demo.')) demo.stopped = true;
+  const result = line.match(/(\d+) frames, .*seconds: .*fps/);
+  if (result && demo.playing) demo.frames = Number(result[1]);
+}
+
+async function demoCommand(command) {
+  await paste('/'+command);
+  await delay(200);
+  await key('Enter','Enter',13,'\r');
+}
+
+async function waitForDemo(check, message, attempts=40) {
+  for (let i=0; i<attempts && !check() && !exception; ++i) await delay(100);
+  if (exception) throw exception;
+  assert(check(),message);
+}
+
+async function recordDemo() {
+  const expectedMiB = values.edition === 'cod2x' ? 512 : 160;
+  await demoCommand('meminfo');
+  await waitForDemo(() => demo.used > 0, 'No live hunk usage');
+  assert.equal(demo.bytes,expectedMiB*1024*1024);
+  assert(demo.used <= demo.bytes);
+  console.log('In-match hunk',demo.used,'bytes in use of',demo.bytes);
+  await demoCommand('record '+demo.name);
+  await waitForDemo(() => demo.started, 'Recording did not start');
+  await delay(2000);
+  await demoCommand('stoprecord');
+  await waitForDemo(() => demo.stopped, 'Recording did not stop');
+}
+
+async function replayDemo(main) {
+  const size = await evaluate(`(async () => {
+    let dir = await navigator.storage.getDirectory();
+    for (const part of ['home','main','demos']) dir = await dir.getDirectoryHandle(part);
+    const file = await (await dir.getFileHandle('${demo.name}.dm_1')).getFile();
+    const tail = new Uint8Array(await file.slice(-8).arrayBuffer());
+    if (tail.length !== 8 || !tail.every(b => b === 255)) throw Error('Missing demo terminator');
+    return file.size;
+  })()`);
+  assert(size>16);
+  await key('\x60','Backquote',192);
+  await verifyScreen('Console before replay',main,false);
+  await evaluate(`(() => {
+    const clientState = Module.clientState;
+    window.testReplayActive = false;
+    Module.clientState = state => {
+      if (state === 8) window.testReplayActive = true;
+      return clientState(state);
+    };
+  })()`);
+  demo.playing = true;
+  await demoCommand('timedemo '+demo.name);
+  await waitForDemo(() => demo.frames > 1, 'Recorded demo did not play to completion',900);
+  for (let i=0; i<50 && await evaluate('window.testHostActive'); ++i) await delay(100);
+  assert(await evaluate('window.testReplayActive'),'Replay never reached active gameplay');
+  assert(!await evaluate('window.testHostActive'),'Demo stayed active after completion');
+  console.log('Recorded',size,'bytes and replayed',demo.frames,'frames after Disconnect');
+}
+
 async function verifyHosting() {
   const port = values['host-port'] && Number(values['host-port']);
   serverDisconnected = false;
@@ -1132,6 +1204,7 @@ async function verifyHostedMatch(main,port,second) {
     await verifyHostWarning();
   }
   if (!second && values['check-background-host']) await verifyBackgroundHost(port);
+  if (!second && values['check-demo']) await recordDemo();
   for (const c of '/disconnect')
     await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
   await key('Enter','Enter',13,'\r');
@@ -1342,6 +1415,7 @@ try {
     }
     if (values['check-fullscreen']) await enterFullscreen(main);
     await verifyHosting();
+    if (values['check-demo']) await replayDemo(main);
     if (values['check-fullscreen']) {
       await evaluate('document.exitFullscreen()');
       for (let i=0; i<40 && await savedFullscreen() !== '0'; ++i) await delay(100);

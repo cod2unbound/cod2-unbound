@@ -10,7 +10,7 @@
 2 src/PC/cgame_mp/cg_main_mp.c
 1 src/PC/cgame_mp/cg_weapons.c
 2 src/PC/client_mp/cl_console_mp.c
-2 src/PC/client_mp/cl_main_mp.c
+1 src/PC/client_mp/cl_main_mp.c
 1 src/PC/client_mp/cl_main_pc_mp.c
 1 src/PC/client_mp/cl_parse_mp.c
 2 src/PC/game_mp/g_main_mp.c

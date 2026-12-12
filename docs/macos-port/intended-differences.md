@@ -379,6 +379,12 @@ The browser uses the next snapshot and the current key bindings to show the spec
 
 In 16 Farmhouse comparisons at 800×600, Chrome and native Mac showed both follow prompts and a bold heading in Original 1.3 and CoD2x on DX7 and DX9. Mean absolute error per color channel over the full frame fell from 1.02111–1.31254 to 0.05581–0.26961 out of 255. Up to four pixels per text line differed when counting pixels with all three channels above 170. Live particles, scenery and text edges still differ between captures.
 
+## Browser memory and CoD2x recordings
+
+The game reserves 160 MiB by default in Original 1.3 and a fixed 512 MiB in CoD2x. The wasm32 build reserves this process-lifetime arena from the zeroed linear heap with one call to `sbrk`. The Emscripten 4.0.16 allocator never trims the heap. This avoids writing the whole reservation during startup. The engine can clear and reuse the arena but must never pass its base to `free`. Recheck those assumptions when changing the allocator or SDK.
+
+Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
+
 ## Browser menu field declarations
 
 The browser follows the Mac parser's edit-field initialization order. A menu can name the variable before specifying a numeric field or declare the slider range before its type. In Chrome 156 on macOS, both editions kept the first four digits of five entered in all eight score and time fields across Deathmatch, Team Deathmatch, Capture the Flag and Headquarters. The live game variables returned 4321 and 1342 after typing 43219 and 13426. A separate test menu declared a 20–220 range before the slider type. Mouse clicks yielded 20, 220 and 119.606 near the midpoint in both editions. The retail Record Level slider declares its type first.

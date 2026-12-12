@@ -379,7 +379,7 @@ void Com_InitHunkMemory(void)
 #endif
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     cv = Dvar_RegisterInt("com_hunkMegs", 512, 512, 512, 0x1021);
 #else
     cv = Dvar_RegisterInt("com_hunkMegs", 0xa0, 1, 0x200, 0x1021);
@@ -392,7 +392,11 @@ void Com_InitHunkMemory(void)
         s_hunkTotal = nMegs << 20;
     }
 
+#if COD2_HOSTED
+    s_hunkData = Host_ReserveHunk(s_hunkTotal);
+#else
     s_hunkData = (byte *)VirtualAlloc(0, s_hunkTotal, 0x1000, 4);
+#endif
     if (!s_hunkData) {
 #if !defined(COD2_X64)
 #line 320
