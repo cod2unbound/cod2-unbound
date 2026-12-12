@@ -31,6 +31,11 @@ The page never bundles game assets. On first run it shows a landing screen with
    (`showDirectoryPicker`, Chromium-only). Pick either the install root (the
    folder that contains `main/`) or `main/` itself. The folder is validated to
    look like a CoD2 install (it must contain `main/*.iwd`).
+   The picker skips `players/` directories and loose `config.cfg`, `config_mp.cfg`,
+   `config_mp_server.cfg`, `autoexec.cfg` and `autoexec_mp.cfg` files. Earlier
+   copies of these files are excluded from the mounted game. They stay in
+   the cache until you clear it. To bring settings over, use
+   [Load Config](launcher/README.md#import-a-multiplayer-config).
 2. **Caches assets into OPFS** (Origin Private File System) — the iwd archives
    plus loose `*.cfg` / localization / config files the engine reads off disk.
    OPFS is disk-backed and persistent, so the data survives reloads and is never

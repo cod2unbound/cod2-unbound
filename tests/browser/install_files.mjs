@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+
+const source = readFileSync(new URL('../../src/web/cod2_fs.js', import.meta.url), 'utf8');
+const core = ['iw_00.iwd', 'default_mp.cfg', 'language.cfg', 'english/localized.str'];
+const privateFiles = ['PlAyErS/active.txt','players/Test/config_mp.cfg','PLAYERS/Test/savegame/mission.dat',
+  'config.cfg','CONFIG_MP.CFG','config_mp_server.cfg','autoexec.cfg','AUTOEXEC_MP.CFG'];
+const mods = ['modA/maps.iwd','modA/rules.cfg','zone/localized.txt'];
+const inMain = path => 'main/' + path;
+
+function fixture(cache, storage) {
+  const values = new Map([['opfs-cache-meta',cache]]);
+  function request(result) {
+    const req = {result};
+    queueMicrotask(() => req.onsuccess());
+    return req;
+  }
+  const store = {
+    get:key => request(values.get(key)),
+    put:(value,key) => values.set(key,value),
+    delete:key => values.delete(key),
+  };
+  const db = {close() {}, transaction() {
+    const tx = {objectStore:() => store};
+    queueMicrotask(() => tx.oncomplete());
+    return tx;
+  }};
+  const indexedDB = {open:() => request(db)};
+  return runInNewContext(source + '\nCod2Fs', {indexedDB, DOMException, crypto, navigator:{storage}});
+}
+
+function fileList(paths) {
+  return paths.map(path => ({name:path.split('/').at(-1),webkitRelativePath:'Game/'+path}));
+}
+
+function directory(paths, prefix='') {
+  const names = new Set(paths.map(path => path.split('/')[0]));
+  return {kind:'directory', name:prefix.split('/').at(-1), async *values() {
+    assert(!/players/i.test(prefix), 'the picker entered a player directory');
+    for (const name of names) {
+      if (paths.includes(name)) {
+        yield {kind:'file', name, getFile() {
+          assert(!privateFiles.some(path => path.endsWith(name)), 'the picker read '+name);
+          return {name,size:32};
+        }};
+      } else {
+        const children = paths.filter(path => path.startsWith(name+'/')).map(path => path.slice(name.length+1));
+        yield directory(children,prefix+'/'+name);
+      }
+    }
+  }};
+}
+
+for (const root of [true,false]) {
+  const label = root ? 'installation root' : 'main folder';
+  const paths = [...core,...privateFiles];
+  const input = root ? [...paths.map(path => 'MaIn/'+path),...mods,
+    'modA/Players/active.txt','players/test.iwd','misc/random.txt'] : paths;
+  const expected = [...core.map(inMain),...(root ? mods : [])].sort();
+
+  test('folder input keeps game assets separate from profiles at the '+label, () => {
+    const selected = fixture().folderFiles(fileList(input));
+    assert.deepEqual(Array.from(selected,e => e.path).sort(),expected);
+  });
+
+  test('directory picker skips profile trees before reading files at the '+label, async () => {
+    const {files} = await fixture().enumerateInstall(directory(input));
+    assert.deepEqual(Array.from(files,e => e.path).sort(),expected);
+  });
+}
+
+test('older cache entries stay on disk but cannot enter the mounted game', async () => {
+  const files = [...core,...privateFiles].map(name => ({path:inMain(name),size:32}));
+  files[4].storagePath = '.objects/old-profile';
+  const api = fixture({ready:true,files});
+  const meta = await api.getCacheMeta();
+  assert.deepEqual(Array.from(meta.files,e => e.path),core.map(inMain));
+  assert.equal(files.length,core.length+privateFiles.length);
+  for (const entry of files.slice(core.length)) {
+    await assert.rejects(api.readCached(entry),{name:'NotFoundError'});
+    await assert.rejects(api.readCached(entry.path),{name:'NotFoundError'});
+  }
+});
+
+test('cache writes skip PC profiles before opening any selected file', async () => {
+  const saved = [];
+  const disk = {
+    getDirectoryHandle:async () => disk,
+    async getFileHandle(name,{create}) {
+      if (!create) throw new DOMException('missing','NotFoundError');
+      return {createWritable:async () => new WritableStream({write:data => saved.push([...data])})};
+    },
+  };
+  const api = fixture(null,{getDirectory:async () => disk});
+  const input = [{path:inMain(core[0]),file:new Blob([Uint8Array.of(11,42)])}];
+  for (const name of privateFiles)
+    input.push({path:inMain(name),get file(){assert.fail('read '+name)}});
+  const meta = await api.cacheFolderFiles(input);
+  assert.deepEqual(saved,[[11,42]]);
+  assert.deepEqual(Array.from(meta.files,f => f.path),[inMain(core[0])]);
+  assert.deepEqual((await api.getCacheMeta()).files,meta.files);
+});
+
+test('first launch checks the browser home even if an old installation has a profile', async () => {
+  const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
+  const code = html.slice(html.indexOf('async function hasActiveProfile()'),html.indexOf('function setupHome()'));
+  const existing = new Set(['/install/main/players/active.txt']);
+  const hasProfile = runInNewContext(code+'\nhasActiveProfile',{
+    FS:{analyzePath:path => ({exists:existing.has(path)})},
+    FS_HOMEPATH:'/home', FS_BASEPATH:'/install', opfsHome:null,
+  });
+  assert.equal(await hasProfile(),false);
+  existing.add('/home/main/players/active.txt');
+  assert.equal(await hasProfile(),true);
+});

@@ -84,6 +84,13 @@
     await idbWrite(store => store.delete(KEY_CACHE_META));
   }
 
+  // The installation supplies game assets. Player settings come from the
+  // separate browser home or a file reviewed in the launcher.
+  function isInstallPath(path) {
+    return !/(^|\/)players(\/|$)/i.test(path) &&
+      !/(^|\/)(config(_mp(_server)?)?|autoexec(_mp)?)\.cfg$/i.test(path);
+  }
+
   function isWantedFile(name) {
     var lower = name.toLowerCase();
     for (var i = 0; i < WANTED_EXT.length; i++) {
@@ -103,7 +110,7 @@
     var entries = Array.from(files, file => ({
       file: file,
       path: file.webkitRelativePath.split('/').slice(1).join('/')
-    }));
+    })).filter(e => isInstallPath(e.path));
     var hasMain = entries.some(e => /^main\//i.test(e.path));
     var directories = new Set(WANTED_DIRS);
     for (var entry of entries) {
@@ -126,6 +133,7 @@
     async function walk(contents, prefix) {
       for await (var entry of contents) {
         var rel = prefix + entry.name;
+        if (!isInstallPath(rel)) continue;
         if (entry.kind === 'file' && isWantedFile(entry.name)) {
           var file = await entry.getFile();
           entries.push({rel: rel, size: file.size, file: file});
@@ -258,14 +266,18 @@
 
     folderFiles: folderFiles,
     cacheFolderFiles(files, onProgress) {
-      return copyToOpfs(files.map(e => ({rel: e.path, file: e.file, size: e.file.size})), onProgress);
+      const entries = files.filter(e => isInstallPath(e.path))
+        .map(e => ({rel: e.path, file: e.file, size: e.file.size}));
+      return copyToOpfs(entries, onProgress);
     },
     enumerateInstall: enumerateInstall,
     opfsHomeDir: opfsHomeDir,
 
     async getCacheMeta() {
       var m = await idbGet(KEY_CACHE_META);
-      return (m && m.ready) ? m : null;
+      if (!m || !m.ready) return null;
+      // Do not mount player files copied by older versions of the picker.
+      return {...m, files:m.files.filter(entry => isInstallPath(entry.path))};
     },
 
     getSavedHandle() { return idbGet(KEY_DIR_HANDLE); },
@@ -298,7 +310,8 @@
       const record = typeof file === 'string'
         ? (await this.getCacheMeta())?.files.find(entry => entry.path === file)
         : file;
-      if (!record) throw new DOMException('File is absent from the cached installation', 'NotFoundError');
+      if (!record || !isInstallPath(record.path))
+        throw new DOMException('File is absent from the cached installation', 'NotFoundError');
       return opfsRead(record.storagePath || record.path);
     },
 

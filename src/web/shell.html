@@ -211,14 +211,11 @@
     }
     var homeReady;
     let opfsHome;
-    let installHasActiveProfile = false;
 
     async function hasActiveProfile() {
       if (!opfsHome) {
-        return [FS_HOMEPATH, FS_BASEPATH].some(root =>
-          FS.analyzePath(root + '/main/players/active.txt').exists);
+        return FS.analyzePath(FS_HOMEPATH + '/main/players/active.txt').exists;
       }
-      if (installHasActiveProfile) return true;
       try {
         const main = await opfsHome.getDirectoryHandle('main');
         const players = await main.getDirectoryHandle('players');
@@ -378,7 +375,6 @@
       if (isWasmfsBuild()) {
         FS_BASEPATH = '/install';
         buildArgs();
-        installHasActiveProfile = meta.files.some(file => file.path === 'main/players/active.txt');
         for (const file of meta.files) {
           const path = FS_BASEPATH + '/' + file.path;
           mkdirTree(path.slice(0, path.lastIndexOf('/')));
