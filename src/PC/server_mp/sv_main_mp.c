@@ -118,7 +118,7 @@ extern const dvar_t *sv_allowAnonymous;
 extern const dvar_t *sv_showCommands;
 extern const dvar_t *sv_packet_info;
 extern const dvar_t *sv_voice;
-#if defined(COD2_X64)
+#if COD2_RECONCILED && COD2_IS_PATCH_13
 extern const dvar_t *sv_punkbuster;
 #endif
 extern const dvar_t *sv_voiceQuality;
@@ -798,11 +798,8 @@ void SVC_Info(netadr_t from)
 
     Info_SetValueForKey(infostring, "mod", va("%i", mod));
     Info_SetValueForKey(infostring, "voice", va("%i", sv_voice->current.enabled));
-#if defined(COD2_X64)
-    /* The original's last key (SVC_Info, Mac 1.3 0x15a937). It had been left out here, so this
-       server was the only 1.3 server whose reply lacked it. There is no PunkBuster for this
-       engine and the setting is held at 0, which is what a server without it has always said.
-       The 32-bit builds keep the upstream text, which is compared byte for byte. */
+#if COD2_RECONCILED && COD2_IS_PATCH_13
+    /* The final 1.3 field (Mac SVC_Info, 0x15a937). Advertise the actual setting. */
     Info_SetValueForKey(infostring, "pb", va("%i", sv_punkbuster->current.enabled));
 #endif
 

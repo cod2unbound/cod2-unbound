@@ -78,6 +78,19 @@ def check_menu_handlers(source, edition):
             raise ValueError(f"{edition}: expected {setting} in menu input case {number}")
 
 
+def check_server_fields(client, host, replies, edition):
+    # The last 1.3 field was absent on wasm32 even though the client reads it.
+    info = re.search(r"\bvoid\s+SVC_Info\s*\([^;{}]*\)\s*\{(.*?)^\}", replies, re.M | re.S)
+    keys = re.findall(r'Info_SetValueForKey\s*\(\s*infostring\s*,\s*"(\w+)"', info[1]) if info else []
+    expected = ("challenge protocol hostname mapname clients sv_maxclients gametype pure minPing maxPing "
+                "game sv_allowAnonymous con_disabled pswrd ff kc hw mod voice pb").split()
+    if keys != expected:
+        raise ValueError(f"{edition}: unexpected server info fields {keys!r}")
+    for source, name, flags in ((client, 'cl_punkbuster', '0x1053'), (host, 'sv_punkbuster', '0x1055')):
+        if not re.search(rf'Dvar_RegisterBool\s*\(\s*"{name}"\s*,\s*0\s*,\s*{flags}\s*\)', source):
+            raise ValueError(f"{edition}: expected a read-only {name} setting")
+
+
 def check_voice_routing(client, edition):
     # Both clients consume the voice command. Only stock opens a decoder.
     branch = re.search(r'\bif\s*\([^;{}]*\bcmd\s*,[^;{}]*"v"\s*\)\s*==\s*0\s*\)\s*\{([^{}]*)\}', client)
@@ -130,7 +143,10 @@ def check(build, edition):
     if [re.sub(r"\s+", "", expr) for expr in handlers] != [expected]:
         raise ValueError(f"{edition}: unexpected retail menu key handler {handlers!r}")
     check_menu_handlers(preprocess(database, "src/PC/ui_mp/ui_main_mp.c"), edition)
-    check_voice_routing(preprocess(database, "src/PC/client_mp/cl_main_mp.c"), edition)
+    client = preprocess(database, "src/PC/client_mp/cl_main_mp.c")
+    check_server_fields(client, preprocess(database, "src/PC/server_mp/sv_init_mp.c"),
+                        preprocess(database, "src/PC/server_mp/sv_main_mp.c"), edition)
+    check_voice_routing(client, edition)
     check_voice_host(preprocess(database, "src/PC/server_mp/sv_voice_mp.c"), edition)
     chat = preprocess(database, "src/PC/cgame_mp/cg_servercmds_mp.c")
     # Match the call at the localization boundary, excluding header declarations.

@@ -1331,7 +1331,7 @@ void CL_InitOnceForAllClients(void)
     cl_allowDownload = Dvar_RegisterBool_mac("cl_allowDownload", 1, 0x1001);
 #if COD2_IS_PATCH_13
     cl_wwwDownload = Dvar_RegisterBool("cl_wwwDownload", 1, 0x1003);
-#if COD2_APPLE_SDK /* both game versions: there is no PunkBuster for this engine */
+#if COD2_SYSTEM_SDK /* No PunkBuster provider on these ports. */
     extern void Dvar_SetBoolByName(const char *, unsigned char);
     cl_punkbuster = Dvar_RegisterBool("cl_punkbuster", 0, 0x1053);
     Dvar_SetBoolByName("cl_punkbuster", 0); /* No native proprietary provider. */
