@@ -238,14 +238,13 @@
     return handle.requestPermission({ mode: 'read' });
   }
 
-  async function enumerateInstall(handle) {
+  async function inspectInstall(handle) {
     var entries = await scanInstall(handle);
     if (!looksLikeInstall(entries)) {
       throw new Error('That folder does not look like a CoD2 install ' +
         '(no main/*.iwd found). Pick the folder that contains "main".');
     }
 
-    await idbWrite(store => store.put(handle, KEY_DIR_HANDLE));
     var files = entries.map(function (e) {
       return { path: e.rel, file: e.file, size: e.size };
     });
@@ -270,7 +269,12 @@
         .map(e => ({rel: e.path, file: e.file, size: e.file.size}));
       return copyToOpfs(entries, onProgress);
     },
-    enumerateInstall: enumerateInstall,
+    inspectInstall,
+    async enumerateInstall(handle) {
+      const install = await inspectInstall(handle);
+      await idbWrite(store => store.put(handle, KEY_DIR_HANDLE));
+      return install;
+    },
     opfsHomeDir: opfsHomeDir,
 
     async getCacheMeta() {

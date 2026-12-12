@@ -22,9 +22,13 @@
   const folder = useExtended => useExtended ? 'cod2x' : 'stock';
   byId('edition').hidden = paired;
   for (const id of ['version','versionRow','versionHelp','versionFilter']) byId(id).hidden = !paired;
+  const settings = launcherSettings(paired);
   let preferences = GameLaunch.settings();
+  settings.apply();
   try {
-    preferences = GameLaunch.settings(JSON.parse(localStorage.getItem(configKey) || '{}'));
+    const record = JSON.parse(localStorage.getItem(configKey) || '{}');
+    preferences = GameLaunch.settings(record);
+    settings.apply(record.page);
   } catch { put('notice', 'Saved settings are unavailable. Using your game profile.'); }
 
   // An unchanged dialog must not queue the same import again if another
@@ -33,7 +37,7 @@
   function showImport(config) {
     draft = config;
     byId('discard').hidden = !draft;
-    put('review',draft ? GameConfig.summary(draft) : '');
+    put('review',draft ? GameConfig.summary(draft) : 'No pending import.');
   }
   byId('config').onchange = async event => {
     const file = event.target.files[0];
@@ -68,6 +72,7 @@
     showImport(null);
   };
   byId('settings').onclose = () => {
+    settings.close();
     reading = draft = null;
     byId('config').value = '';
   };
@@ -78,10 +83,11 @@
     put('player', preferences.name || 'Game profile');
     put('display', {window:'This tab', fullscreen:'Full screen'}[preferences.display] || 'Game display');
   }
-  function saveSettings(options, config = GameConfig.pending(GameLaunch.scope)) {
+  function saveSettings(options, config = GameConfig.pending(GameLaunch.scope), page = settings.saved) {
     const next = GameLaunch.settings(options);
-    localStorage.setItem(configKey, JSON.stringify({...next, pending:config?.script}));
+    localStorage.setItem(configKey, JSON.stringify({...next, page, pending:config?.script}));
     preferences = next;
+    settings.apply(page);
     chips();
   }
   chips();
@@ -107,7 +113,7 @@
       edited = false;
       try { showImport(GameConfig.pending(GameLaunch.scope)); }
       catch { edited = true; showImport(null); put('problem', 'Choose the config again.'); }
-      byId('settings').showModal();
+      settings.open(button.id === 'configChip' ? 'config' : 'general');
     };
   });
   document.querySelectorAll('[data-close]').forEach(button => {
@@ -118,7 +124,7 @@
     if (reading) return;
     try {
       saveSettings({name:byId('name').value.trim(), display:byId('screen').value,
-        renderer:byId('graphics').value, preferExtended:byId('preferred').value === 'cod2x'}, edited ? draft : undefined);
+        renderer:byId('graphics').value, preferExtended:byId('preferred').value === 'cod2x'}, edited ? draft : undefined, settings.choices());
       byId('settings').close();
     } catch (error) { put('problem', error.message); }
   };
@@ -275,7 +281,8 @@
     byId('rows').replaceChildren();
     byId('details').hidden = true;
   }
-  function navigate() {
+  function navigate(find = false) {
+    const entering = !page;
     const tab = location.hash.slice(1);
     page = ['servers','favorites','recent'].includes(tab) ? tab : null;
     document.body.classList.toggle('listing', !!page);
@@ -285,6 +292,7 @@
     byId('serversTab').setAttribute('aria-current', page ? 'page' : 'false');
     document.querySelectorAll('.tools a').forEach(a => a.setAttribute('aria-current', a.hash === location.hash ? 'page' : 'false'));
     if (!page) stop();
+    else if (find || (entering && settings.saved.autoRefresh)) refresh();
     else render();
   }
 
@@ -348,14 +356,13 @@
       resetFilters();
       byId('search').value = address;
       location.hash = 'recent';
-      navigate();
-      refresh();
+      navigate(true);
     };
     row.append(find);
     byId('historyList').append(row);
   }
-  addEventListener('hashchange', navigate);
-  addEventListener('pagehide', stop);
+  addEventListener('hashchange', () => navigate());
+  addEventListener('pagehide', () => { page = null; stop(); });
   addEventListener('pageshow', event => { if (event.persisted) navigate(); });
   navigate();
   launcherSetup({paired, preferences:() => preferences, saveSettings});

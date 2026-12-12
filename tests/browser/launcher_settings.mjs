@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+
+const load = name => readFileSync(new URL('../../src/web/'+name,import.meta.url),'utf8');
+const form = load('launcher/index.html');
+const source = ['game_launch.js','game_config.js','launcher/settings.js','launcher/home.js'].map(load).join('\n');
+const event = {preventDefault() {}};
+
+function page({saved={},hash='home',fs={},fetch}={}) {
+  const elements = {}, events = {}, calls = [];
+  let focus;
+  for (const [,id] of form.matchAll(/\bid="([^"]+)"/g)) {
+    assert(!elements[id],id);
+    elements[id] = {
+      id,value:'',children:[],options:[{value:''}],
+      setAttribute(k,v) {this[k]=v;}, focus() {focus=id;}, append(...nodes) {this.children.push(...nodes);},
+      replaceChildren() {this.children=[];}, showModal() {this.open=true;}, close() {this.open=false;this.onclose?.();},
+    };
+  }
+  const key = 'cod2:/site/:preferences';
+  const data = new Map([[key,JSON.stringify(saved)]]);
+  const storage = {getItem:k => data.get(k),setItem:(k,v) => data.set(k,v)};
+  const document = {
+    getElementById:id => elements[id], createElement:() => ({}),
+    body:{dataset:{layout:'paired',revision:'a'.repeat(64)},classList:{toggle(){}}},
+    querySelectorAll:selector => selector === '[data-settings]' ? [elements.player,elements.configChip] : [],
+  };
+  const location = new URL('https://example.invalid/site/?relay=/route#'+hash);
+  location.replace = () => {};
+  const system = {matches:false,addEventListener(k,fn) {this[k]=fn;}};
+  class LauncherServers {
+    servers = new Map();
+    stop() {}
+    async refresh(relay) { calls.push(relay); }
+  }
+  runInNewContext(source,{URL,URLSearchParams,location,document,localStorage:storage,sessionStorage:storage,
+    TextEncoder,TextDecoder,crypto,AbortController,setTimeout,clearTimeout,fetch,matchMedia:() => system,
+    addEventListener:(k,fn) => events[k]=fn,CoD2GameTransport:class {},LauncherServers,
+    Cod2Fs:fs,launcherSetup() {},navigator:{storage:{persisted:async () => false}}});
+  return {e:elements, data, key, system, events, calls, focus:() => focus, theme:() => document.body.dataset.theme,
+    go(tab) {location.hash=tab;events.hashchange({type:'hashchange'});}};
+}
+
+test('no automatic refresh without an explicit opt-in, including a direct Servers link',() => {
+  for (const autoRefresh of [undefined,false,'true',1]) {
+    const p = page({saved:{page:{autoRefresh}},hash:'servers'});
+    p.go('favorites');
+    p.go('home');
+    p.go('recent');
+    assert.deepEqual(p.calls,[]);
+  }
+});
+
+test('one refresh per visit, including restored pages, and no launcher flags in a game ticket',() => {
+  const {e,calls,go,data,key,events} = page();
+  e.player.onclick();
+  e.autoRefresh.checked = true;
+  e.options.onsubmit(event);
+  assert.equal(JSON.parse(data.get(key)).page.autoRefresh,true);
+  go('servers');
+  go('favorites');
+  go('recent');
+  assert.deepEqual(calls,['/route']);
+  events.pagehide();
+  events.pageshow({persisted:true});
+  assert.equal(calls.length,2);
+  go('home');
+  go('servers');
+  assert.equal(calls.length,3);
+  e.launch.onclick();
+  const ticket = JSON.parse(data.get('cod2:/site/cod2x/:pending'));
+  for (const field of ['page','autoRefresh','appearance']) assert(!(field in ticket));
+});
+
+test('Cancel restores system appearance, tab keys wrap, and version selection keeps page settings',() => {
+  const {e,theme,system,focus,data,key} = page();
+  e.configChip.onclick();
+  assert.equal(focus(),'configTab');
+  e.configTab.onkeydown({...event,key:'Home'});
+  assert.equal(focus(),'generalTab');
+  e.generalTab.onkeydown({...event,key:'ArrowLeft'});
+  assert.equal(focus(),'aboutTab');
+  assert.equal(e.aboutTab['aria-selected'],'true');
+  e.generalTab.onclick();
+  e.appearance.value='light';
+  e.appearance.onchange();
+  assert.equal(theme(),'light');
+  e.settings.close();
+  assert.equal(theme(),'dark');
+  system.matches=true;
+  system.change();
+  assert.equal(theme(),'light');
+  e.player.onclick();
+  e.appearance.value='dark';
+  e.options.onsubmit(event);
+  e.version.value='stock';
+  e.version.onchange();
+  assert.equal(JSON.parse(data.get(key)).page.appearance,'dark');
+  assert.equal(theme(),'dark');
+});
+
+test('file status checks cached file sizes only on request',async () => {
+  const reads=[];
+  const files = [{path:'main/one.iwd',size:10},{path:'main/two.iwd',size:20}];
+  const {e} = page({fs:{hasOpfs:() => true,getCacheMeta:async () => ({files}),
+    readCached:async file => {reads.push(file.path);return {size:10};}}});
+  e.player.onclick();
+  e.dataTab.onclick();
+  await Promise.resolve();
+  assert.deepEqual(reads,[]);
+  await e.checkFiles.onclick();
+  assert.deepEqual(reads,files.map(f=>f.path));
+  assert.match(e.dataInfo.textContent,/changed size/);
+});
+
+test('only a requested, valid launcher revision establishes update status',async () => {
+  for (const [result,expected] of [['a'.repeat(64),/current launcher/],['b'.repeat(64),/different launcher/],['',/Could not check/]]) {
+    let calls=0;
+    const {e} = page({fetch:async (url,options) => {
+      assert.equal(url,'launcher-revision.txt');
+      assert.equal(options.cache,'no-store');
+      ++calls;
+      return {ok:true,text:async () => result};
+    }});
+    e.player.onclick();
+    e.updatesTab.onclick();
+    assert.equal(calls,0);
+    await e.checkUpdate.onclick();
+    assert.equal(calls,1);
+    assert.match(e.updateInfo.textContent,expected);
+  }
+});

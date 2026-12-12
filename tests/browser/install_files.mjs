@@ -71,6 +71,15 @@ for (const root of [true,false]) {
   });
 }
 
+test('checking a folder cannot replace the remembered installation', async () => {
+  const api = fixture();
+  const original = directory(core.map(inMain));
+  await api.enumerateInstall(original);
+  const {files} = await api.inspectInstall(directory([...core,...privateFiles].map(inMain)));
+  assert.equal(files.length,core.length);
+  assert.equal(await api.getSavedHandle(),original);
+});
+
 test('older cache entries stay on disk but cannot enter the mounted game', async () => {
   const files = [...core,...privateFiles].map(name => ({path:inMain(name),size:32}));
   files[4].storagePath = '.objects/old-profile';

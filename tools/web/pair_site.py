@@ -8,7 +8,7 @@ import tempfile
 
 SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js', 'cod2_fs.js')
 HOME = SHARED + (
-    'home.css', 'home.js', 'setup.js', 'launcher_servers.js', 'mark.svg', 'wordmark.svg',
+    'home.css', 'home.js', 'setup.js', 'settings.js', 'launcher-revision.txt', 'launcher_servers.js', 'mark.svg', 'wordmark.svg',
     'dusk.svg', 'desert.svg', 'village.svg', 'winter.svg',
     'BigShouldersStencilDisplay.ttf', 'OFL-BigShouldersStencilDisplay.txt',
 )

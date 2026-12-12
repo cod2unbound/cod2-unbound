@@ -13,9 +13,10 @@
   <script defer src="launcher_servers.js"></script>
   <script defer src="cod2_fs.js"></script>
   <script defer src="setup.js"></script>
+  <script defer src="settings.js"></script>
   <script defer src="home.js"></script>
 </head>
-<body data-layout="single" data-storage="@WEB_STORAGE@">
+<body data-layout="single" data-storage="@WEB_STORAGE@" data-revision="@WEB_LAUNCHER_REVISION@">
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
     <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z"/></symbol>
     <symbol id="key" viewBox="0 0 24 24"><path d="M10 12a6 6 0 1 1 3 3l-2 2H8v3H3v-4Z"/><circle cx="17" cy="7" r="1"/></symbol>
@@ -23,6 +24,10 @@
     <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 22a8 8 0 0 1 16 0"/></symbol>
     <symbol id="house" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M6 9v11h4v-7h4v7h4V9"/></symbol>
     <symbol id="radio" viewBox="0 0 24 24"><path d="M5 5a10 10 0 0 0 0 14m3-11a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8m3-3a10 10 0 0 1 0 14M12 12v.2"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h11m4 0h3M3 17h3m4 0h11M16 4v6M8 14v6"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></symbol>
     <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
   </svg>
   <header>
@@ -188,30 +193,101 @@
       </footer>
     </form>
   </dialog>
-  <dialog id="settings">
+  <dialog id="settings" aria-label="Settings">
     <form id="options">
-      <button type="button" id="reopenSetup" class="right">Game Setup</button>
-      <h2>Settings</h2>
-      <label>Player name<input id="name" autocomplete="off" maxlength="31" placeholder="Use game profile"></label>
-      <label id="versionRow" hidden>Game version<select id="preferred">
-        <option value="cod2x">CoD2x 1.4.6.8</option><option value="stock">Original 1.3</option>
-      </select></label>
-      <p id="versionHelp" hidden>Launch uses this version. Join uses the server’s version.</p>
-      <label>Graphics<select id="graphics">
-        <option value="">Use game profile</option><option value="dx9">DirectX 9</option>
-        <option value="dx7">DirectX 7</option>
-      </select></label>
-      <label>Display<select id="screen">
-        <option value="">Use game profile</option><option value="window">This tab</option>
-        <option value="fullscreen">Offer full screen</option>
-      </select></label>
-      <p>These choices apply at every launch in this browser. Full screen needs a click in the game.</p>
-      <label>Player config<input id="config" type="file" accept=".cfg"></label>
-      <p>Load settings and key bindings from a .cfg file at the next start. Your name and multiplayer key stay separate.</p>
-      <p id="review" role="status"></p>
-      <button type="button" id="discard" hidden>Clear Pending Import</button>
-      <output id="problem" role="alert"></output>
-      <div class="actions"><button type="button" data-close>Cancel</button><button class="gold" id="save">Save Settings</button></div>
+      <div class="settingsTop">
+        <h2 id="paneTitle">General</h2>
+        <button type="button" class="dismiss" data-close aria-label="Close settings">×</button>
+        <div id="panes" role="tablist" aria-label="Settings sections">
+          <button type="button" role="tab" id="generalTab" aria-controls="generalPane"><svg><use href="#gear"/></svg>General</button>
+          <button type="button" role="tab" id="configTab" aria-controls="configPane"><svg><use href="#sliders"/></svg>Config</button>
+          <button type="button" role="tab" id="dataTab" aria-controls="dataPane"><svg><use href="#folder"/></svg>Game Data</button>
+          <button type="button" role="tab" id="privacyTab" aria-controls="privacyPane"><svg><use href="#lock"/></svg>Privacy</button>
+          <button type="button" role="tab" id="updatesTab" aria-controls="updatesPane"><svg><use href="#arrow"/></svg>Updates</button>
+          <button type="button" role="tab" id="aboutTab" aria-controls="aboutPane"><svg><use href="#info"/></svg>About</button>
+        </div>
+      </div>
+      <div id="settingsBody">
+        <section id="generalPane" role="tabpanel" tabindex="0" aria-labelledby="generalTab">
+          <h4>Player</h4>
+          <div class="group">
+            <label><span>Name other players see<small id="nameHint">Leave blank to use your game profile.</small></span>
+              <input id="name" autocomplete="off" maxlength="31" placeholder="Use game profile"></label>
+          </div>
+          <h4>Game</h4>
+          <div class="group">
+            <label id="versionRow" hidden><span>Game version<small id="versionHelp">Launch uses this version. Join uses the server’s version.</small></span>
+              <select id="preferred"><option value="cod2x">CoD2x 1.4.6.8</option><option value="stock">Original 1.3</option></select></label>
+            <label><span>Open the game<small>Full screen needs a click in the game.</small></span>
+              <select id="screen"><option value="">Use game profile</option><option value="fullscreen">Full Screen</option><option value="window">In This Tab</option></select></label>
+            <label><span>Graphics<small>DirectX 9 offers more detail. DirectX 7 is lighter on older hardware.</small></span>
+              <select id="graphics"><option value="">Use game profile</option><option value="dx9">DirectX 9</option><option value="dx7">DirectX 7</option></select></label>
+          </div>
+          <h4>This page</h4>
+          <div class="group">
+            <label><span>Appearance</span>
+              <select id="appearance"><option value="system">Match System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+            <label><span>Refresh the server list when Servers opens<small id="refreshHint"></small></span>
+              <input type="checkbox" role="switch" id="autoRefresh"></label>
+          </div>
+          <p>Launch opens the game’s own options for mouse, brightness, network, HUD and sound.</p>
+        </section>
+        <section id="configPane" role="tabpanel" tabindex="0" aria-labelledby="configTab" hidden>
+          <h4>Your config</h4>
+          <div class="group">
+            <label><span>Load a config file<small>Choose a .cfg file to import settings and bindings at the next start. Your name and multiplayer key stay separate.</small></span>
+              <input id="config" type="file" accept=".cfg"></label>
+            <div class="setting"><span>Next launch<small id="review" role="status"></small></span>
+              <button type="button" id="discard" hidden>Clear Pending Import</button></div>
+          </div>
+          <p>Only supported settings and bindings are imported. Save Settings to confirm the selection.</p>
+        </section>
+        <section id="dataPane" role="tabpanel" tabindex="0" aria-labelledby="dataTab" hidden>
+          <h4>Game files</h4>
+          <div class="group">
+            <div class="setting"><span>Call of Duty 2<small id="dataInfo" role="status"></small></span>
+              <button id="checkFiles" type="button">Check Files</button></div>
+            <div class="setting"><span>Browser storage<small id="storageInfo"></small></span></div>
+          </div>
+          <h4>Game setup</h4>
+          <div class="group">
+            <div class="setting"><span>Choose your installation<small>Closes Settings without saving and opens setup.</small></span>
+              <button type="button" id="reopenSetup">Game Setup</button></div>
+          </div>
+        </section>
+        <section id="privacyPane" role="tabpanel" tabindex="0" aria-labelledby="privacyTab" hidden>
+          <h4>On this computer</h4>
+          <div class="group">
+            <div class="setting"><span>Player data<small>This browser keeps your preferences, imported settings, favorites and recent servers. Manage your multiplayer key inside the game.</small></span></div>
+          </div>
+          <h4>Network connections</h4>
+          <div class="group">
+            <div class="setting"><span>Server list<small>Refreshing asks the relay for a directory and checks listed servers for map, player and ping information. You can turn off automatic refresh in General.</small></span></div>
+            <div class="setting"><span>Multiplayer<small>Game traffic passes through the relay. The relay sees the destination and the data it forwards. Joining shares your player name and game settings with the server.</small></span></div>
+          </div>
+        </section>
+        <section id="updatesPane" role="tabpanel" tabindex="0" aria-labelledby="updatesTab" hidden>
+          <h4>Launcher updates</h4>
+          <div class="group">
+            <div class="setting"><span>CoD2 Unbound<small id="updateInfo" role="status">Compare this launcher with the version on this site.</small></span>
+              <button type="button" id="checkUpdate">Check Now</button></div>
+          </div>
+          <p>This check covers the launcher code and layout. The game and installed files are separate.</p>
+        </section>
+        <section id="aboutPane" role="tabpanel" tabindex="0" aria-labelledby="aboutTab" hidden>
+          <h4>CoD2 Unbound</h4>
+          <div class="group">
+            <div class="setting"><span>Game versions<small id="aboutVersions"></small></span></div>
+            <div class="setting"><span>Requirements<small>A desktop browser with WebGL 2, a keyboard and a mouse.</small></span></div>
+            <div class="setting"><span>Game files<small>Use your own installation when this site asks for a game folder.</small></span>
+              <a href="https://cod2unbound.com/guides" target="_blank" rel="noopener noreferrer">Game files guide</a></div>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <output id="problem" role="alert"></output>
+        <button type="button" data-close>Cancel</button><button class="gold" id="save">Save Settings</button>
+      </footer>
     </form>
   </dialog>
   <dialog id="connect">
