@@ -47,6 +47,37 @@ def check_key_labels(keys, edition):
         raise ValueError(f"{edition}: unexpected French number key labels")
 
 
+def check_menu_handlers(source, edition):
+    # The 1.3 menu files select these controls by number. A shifted draw
+    # table can leave a working filter with a blank value.
+    def cases(function):
+        body = re.search(rf"\b{function}\s*\([^;{{}}]*\)\s*\{{(.*?)^\}}", source, re.M | re.S)
+        if not body:
+            raise ValueError(f"{edition}: missing {function}")
+        parts = re.split(r"\bcase\s+(0x[\da-fA-F]+|\d+)\s*:", body[1])
+        return {int(number, 0): code for number, code in zip(parts[1::2], parts[2::2])}
+
+    draw = cases("UI_OwnerDraw")
+    action = cases("UI_OwnerDrawHandleKey")
+    for number, marker, setting in (
+        (220, "netSources", "ui_netSource"),
+        (245, "ui_netGameType", "ui_netGameType"),
+        (247, "EXE_REFRESHTIME", None),
+        (250, "Display_KeyBindPending", None),
+        (253, "joinGameTypes", "ui_joinGameType"),
+        (254, "previewMovie", None),
+        (255, "UI_DrawMapPreview", None),
+        (265, "UI_DrawRecordLevel", None),
+    ):
+        code = draw.get(number, "")
+        if not re.search(rf"\b{marker}\b", code):
+            raise ValueError(f"{edition}: expected {marker} in menu drawing case {number}")
+        if number in (220, 245, 247, 250, 253) and not re.search(r"\bUI_DrawText\s*\(", code):
+            raise ValueError(f"{edition}: missing text draw in menu case {number}")
+        if setting and not re.search(rf"\bDvar_SetInt\s*\(\s*{setting}\s*,", action.get(number, "")):
+            raise ValueError(f"{edition}: expected {setting} in menu input case {number}")
+
+
 def check_shadow_commands(producers, backend, edition):
     # The render loop calls the table directly. A NULL entry compiles and
     # only fails when the scene contains a character casting a shadow.
@@ -80,6 +111,7 @@ def check(build, edition):
     expected = "bypassMouseInput?UI_checkKeyExec(key):1"
     if [re.sub(r"\s+", "", expr) for expr in handlers] != [expected]:
         raise ValueError(f"{edition}: unexpected retail menu key handler {handlers!r}")
+    check_menu_handlers(preprocess(database, "src/PC/ui_mp/ui_main_mp.c"), edition)
     chat = preprocess(database, "src/PC/cgame_mp/cg_servercmds_mp.c")
     # Match the call at the localization boundary, excluding header declarations.
     protected = re.findall(r"\bSEH_LocalizeTextMessage\s*\(\s*Cod2x_EscapeChatPlaceholder\s*\(", chat)
@@ -89,7 +121,7 @@ def check(build, edition):
                          f"{len(protected)}/{len(stock)}")
     check_shadow_commands(preprocess(database, "src/PC/gfx_d3d/r_rendercmds.c"),
                           preprocess(database, "src/PC/gfx_d3d/rb_backend.c"), edition)
-    print(f"{edition}: retail menu key routing, key labels, chat localization and shadow dispatch passed")
+    print(f"{edition}: retail menu drawing, key routing, key labels, chat localization and shadow dispatch passed")
 
 
 if __name__ == "__main__":
