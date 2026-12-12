@@ -48,6 +48,18 @@ def check_fonts(database, out):
     subprocess.run(['node', 'font.js'], cwd=out, check=True)
 
 
+def check_icons(database, out):
+    players = 'src/PC/cgame_mp/cg_players_mp.c'
+    spectator = 'src/PC/cgame_mp/cg_cod2x_spectator.c'
+    cmd = compile_object(database, players, ROOT / 'tests/browser/head_icons.c', out / 'icons.o')
+    objects = ['icons.o']
+    if any(Path(row['file']).resolve() == ROOT / spectator for row in database):
+        compile_object(database, spectator, ROOT / spectator, out / 'controls.o')
+        objects.append('controls.o')
+    link(cmd, out, 'icons.js', *objects)
+    subprocess.run(['node', 'icons.js'], cwd=out, check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', type=Path, help='CMake build with compile_commands.json')
@@ -56,6 +68,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         check_messages(database, Path(tmp))
         check_fonts(database, Path(tmp))
+        check_icons(database, Path(tmp))
 
 
 if __name__ == '__main__':

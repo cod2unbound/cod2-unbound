@@ -203,6 +203,8 @@ python3 tests/browser/sun.py build/web/cod2x-release
 Use the same builds to check the spectator prompts with descriptive text on
 and off, alternate bindings, translated key names and different snapshot flags.
 The font test checks the heading above, below and at the bold threshold.
+The icon test checks scale, vertical offset and hiding in CoD2x and verifies
+that Original keeps its unscaled overhead sprites.
 
 ```sh
 python3 tests/browser/spectator.py build/web/release

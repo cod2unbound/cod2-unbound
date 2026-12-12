@@ -1,7 +1,7 @@
 #include "cod2_feature_config.h"
 #include "common_types.h"
 #include "cg_cod2x_spectator.h"
-#if COD2X_SPECTATOR
+#if COD2X_HEAD_ICONS
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_features.h"
@@ -35,9 +35,12 @@ extern int UI_TextHeight(FontHandle, float);
 extern void CG_DrawRotatedPic(float, float, float, float, int, int, float, const float *, MaterialHandle);
 
 
+#if COD2X_SPECTATOR
 static const dvar_t *style, *stateStyle[2], *visible[2], *fadeRadius, *fadeAlpha;
 static const dvar_t *threshold, *outline, *glow, *core, *teamColor[2], *health, *healthColor, *healthAlpha;
+#endif
 static const dvar_t *head[3][4], *nameScale, *weaponScale, *iconScale, *headOffset, *maxDistance;
+#if COD2X_SPECTATOR
 static Cod2xXraySettings settings;
 static int viewer = -1, teams[4], infoSeen;
 static struct { int weapon, time; } offhand[64];
@@ -61,8 +64,11 @@ static void ReadColor(const dvar_t *override, const char *fallback, float r, flo
     for (int i = 0; i < 3; ++i) out[i] = fminf(1, fmaxf(0, out[i]));
     out[3] = 1;
 }
+#endif
+
 void CG_Cod2xSpectatorInit(void)
 {
+#if COD2X_SPECTATOR
 #if DEBUG
     style = Dvar_RegisterInt("cg_xray", 0, 0, 4, 0x1000);
 #else
@@ -83,6 +89,7 @@ void CG_Cod2xSpectatorInit(void)
     health = Dvar_RegisterBool("cg_xrayHealth", 1, 0x1000);
     healthColor = Dvar_RegisterString("cg_xrayHealthColor", "", 0x1000);
     healthAlpha = Dvar_RegisterFloat("cg_xrayHealthAlpha", .8f, 0, 1, 0x1000);
+#endif
     /* One line each, in the original order, so the launcher's settings catalogue reads them. */
     head[0][0] = Dvar_RegisterInt("cg_headNationIconSpectator", 0, 0, 2, 0x1000);
     head[0][1] = Dvar_RegisterInt("cg_headNameSpectator", 2, 0, 2, 0x1000);
@@ -102,6 +109,8 @@ void CG_Cod2xSpectatorInit(void)
     headOffset = Dvar_RegisterFloat("cg_headOffset", 0, -64, 128, 0x1000);
     maxDistance = Dvar_RegisterFloat("cg_headMaxDistance", 0, 0, 10000, 0x1000);
 }
+
+#if COD2X_SPECTATOR
 int CG_Cod2xPlayerInfo(int client, Cod2xPlayerInfo *out)
 {
     if ((unsigned)client >= 64) return 0;
@@ -183,8 +192,12 @@ void CG_Cod2xTagPlayer(GfxEntity *ent, const struct DObj_s *obj, const centity_t
     if (level < 1) level = 1; if (level > 31) level = 31;
     ent->renderFxFlags |= (unsigned)level << COD2X_XRAY_HEALTH_SHIFT;
 }
+#endif
+
 float CG_Cod2xHeadIconScale(void) { return iconScale ? iconScale->current.value : 1; }
 int CG_Cod2xHeadOffset(void) { return headOffset ? (int)headOffset->current.value : 0; }
+
+#if COD2X_SPECTATOR
 static int HeadInfo(const centity_t *c, int values[4])
 {
     memset(values, 0, 4 * sizeof(int));
@@ -328,4 +341,5 @@ void CG_Cod2xHeadDraw(void)
         }
     }
 }
+#endif
 #endif

@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include "cod2x.h"
 #if COD2_HOSTED
+#include "PC/cgame_mp/cg_cod2x_spectator.h"
 #include "cod2x_policy.h"
 #include "cod2x_features.h"
 #endif
@@ -195,6 +196,7 @@ void Cod2x_Init(void)
 #if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
     Cod2x_FeaturesInit();
 #elif COD2_HOSTED
+    CG_Cod2xSpectatorInit();
     CG_Cod2xRadarInit();
     Cod2x_InitHudControls();
     Cod2x_RegisterProcessedList();

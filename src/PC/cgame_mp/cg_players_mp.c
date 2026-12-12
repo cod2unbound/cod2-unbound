@@ -193,7 +193,7 @@ static void CG_PlayerFloatSprite(centity_t *cent, MaterialHandle material, float
     int drawFlags;
     float minScreenRadius;
 
-#if COD2X_SPECTATOR
+#if COD2X_HEAD_ICONS
     float iconScale = CG_Cod2xHeadIconScale();
     if (iconScale <= 0) return;
     additionalRadiusSize = (additionalRadiusSize + 10) * iconScale - 10;
@@ -240,7 +240,7 @@ draw:
     rgbaColor[3] = 0xFF;
 
     minScreenRadius = cg_headIconMinScreenRadius->current.value;
-#if COD2X_SPECTATOR
+#if COD2X_HEAD_ICONS
     minScreenRadius *= iconScale;
 #endif
     CL_DrawSprite(material, rgbaColor, origin, radius, minScreenRadius, drawFlags);
@@ -296,7 +296,7 @@ void CG_PlayerSprites(centity_t *cent)
                     CG_PlayerFloatSprite(cent, material, ((*(const dvar_t **)(imp_cg_scriptIconSize))->current.value), 0,
                                          (Bool)((*(const dvar_t **)(imp_cg_constantSizeHeadIcons))->current.enabled));
                     additionalRadiusSize = 16.0f + ((*(const dvar_t **)(imp_cg_scriptIconSize))->current.value);
-#if COD2X_SPECTATOR
+#if COD2X_HEAD_ICONS
                     additionalRadiusSize = 6.0f + (((*(const dvar_t **)(imp_cg_scriptIconSize))->current.value) + 10) * CG_Cod2xHeadIconScale();
 #endif
                     goto check_local_player;
