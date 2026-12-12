@@ -163,7 +163,7 @@ The fallback for an empty directory message uses the engine patch version. Both 
 
 ## Browser multiplayer scoreboard
 
-The browser uses the native client-info array, scoreboard column order and widths, team ping column, six border rectangles and expired-fade return. The original Mac 1.3 column table is at 0x36e6e0, the team ping placement at 0x1c5a0a and the expired-fade return at 0x1c76cb. A draw-call comparison on arm64 and wasm32 checked both editions, all 64 client slots and row widths of 374 and 382. The keyless Beltot match check holds and releases the scores binding and verifies the panel and return to gameplay.
+The browser uses the native client-info array, scoreboard column order and widths, team ping column, six border rectangles and expired-fade return. The original Mac 1.3 column table is at 0x36e6e0, the team ping placement at 0x1c5a0a and the expired-fade return at 0x1c76cb. A draw-call comparison on arm64 and wasm32 checked both editions, all 64 client slots and row widths of 374 and 382. The keyless Beltot match check holds and releases the scores binding and verifies the panel and return to gameplay. In both editions, the DX7 panel showed the two team flags, the local player and separate score, deaths and ping columns.
 
 ## Browser render-target storage
 
@@ -190,6 +190,8 @@ Browser-hosted chat checks all configured player slots. A wasm32 test followed g
 ## Browser arena game modes
 
 The browser reads the retail arena field `gametype` used by the native port. In the retail Create Server menu, both browser editions showed a Deathmatch-only test map when Deathmatch was selected and hid it for the other four modes. Sixteen map filtering cases per edition covered retained selections, fallback to the first visible map and an empty list. A separate comparison exercised 480 combinations of visibility, game mode and current selection per edition on Mac arm64, Node and headless Chrome 156. The hosted list count and the game’s selection logic agreed for all five game modes.
+
+The browser connection screen matches game type and map IDs against the same fields as the native menu. It draws the translated game type and the map title, keeping unknown IDs for custom content. In both editions the DX7 and DX9 Beltot loading screens showed “Team Deathmatch” and “Beltot, France”. The rest of each captured frame matched the earlier browser build pixel for pixel.
 
 ## Browser CoD2x map-change callbacks
 
@@ -585,7 +587,7 @@ the known upstream build failures.
     {
       "label": "Browser arena game modes",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
+      "reviewed": "8905be10ad50850ea574b0317ae8cba648d13184",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -954,9 +956,9 @@ the known upstream build failures.
     },
     {
       "label": "Browser multiplayer scoreboard",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "2b5a56c08c324b0c55b024a3e4960bae2ba34cb9",
-      "dependencies": [],
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "8905be10ad50850ea574b0317ae8cba648d13184",
+      "dependencies": ["src/headers/cod2_platform.h"],
       "sources": [
         "src/PC/cgame_mp/cg_scoreboard_mp.c"
       ]
@@ -1013,7 +1015,7 @@ the known upstream build failures.
     {
       "label": "Browser server list and cached flags",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
+      "reviewed": "8905be10ad50850ea574b0317ae8cba648d13184",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
