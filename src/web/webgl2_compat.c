@@ -261,7 +261,13 @@ static float depth_scroll;
 
 static GLuint shadow_texture;
 static const float *shadow_matrix;
+static const float *caster_mvp;
 static GLuint bound_lookup;
+
+void webgl2_set_caster_mvp(const float *matrix)
+{
+    caster_mvp = matrix;
+}
 
 void webgl2_set_shadow_pass(unsigned texture, const float *matrix)
 {
@@ -313,6 +319,7 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
     pixel_program = PROGRAM_SURFACE;
     material_constants = constants;
     webgl2_set_shadow_pass(0, NULL);
+    caster_mvp = NULL;
     if (!shader) return;
     if (!strncmp(shader, "shadowcookie_", 13)) {
         const char *name = shader + 13;
@@ -1258,10 +1265,14 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     if (pixel_program) kind = pixel_program;
     CompatProgram *program = ensure_program(kind);
 
-    mat_mul(mvp, gl2.projection, gl2.modelview);
+    const float *transform = kind == PROGRAM_CASTER ? caster_mvp : NULL;
+    if (!transform) {
+        mat_mul(mvp, gl2.projection, gl2.modelview);
+        transform = mvp;
+    }
     glUseProgram(program->name);
     glUniformMatrix4fv(program->texture_matrix, 2, GL_FALSE, gl2.texture_matrix[0]);
-    glUniformMatrix4fv(program->mvp, 1, GL_FALSE, mvp);
+    glUniformMatrix4fv(program->mvp, 1, GL_FALSE, transform);
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */

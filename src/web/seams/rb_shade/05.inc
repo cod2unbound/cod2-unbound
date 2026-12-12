@@ -33,6 +33,12 @@
                 const char *role = name + 13;
                 int caster = !strncmp(role, "caster", 6);
                 int receiver = !strncmp(role, "receiver", 8);
+                if (caster) {
+                    /* The engine OGL world-view-projection includes the cookie
+                     * render target's flipped Y pixel-center correction. */
+                    extern void webgl2_set_caster_mvp(const float *matrix);
+                    webgl2_set_caster_mvp(RB_GetCodeMatrix_impl(0xD4, 0));
+                }
                 GfxImage *image = !strncmp(role, "blur", 4) ? backEnd->currentFeedbackImage :
                     dx.renderTargets[R_RENDERTARGET_SHADOWCOOKIE].image;
                 webgl2_set_shadow_pass(caster ? 0 : Web_GetImageTexture(image),
