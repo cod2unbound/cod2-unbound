@@ -718,7 +718,7 @@ static inline __attribute__((always_inline)) int CG_PlayPickedAlias(const snd_al
 
 static inline __attribute__((always_inline)) int CG_LocalSoundEntityNum(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return cg->nextSnap->ps.clientNum;
 #else
     const byte *localSoundState;
@@ -730,7 +730,7 @@ static inline __attribute__((always_inline)) int CG_LocalSoundEntityNum(void)
 
 static inline __attribute__((always_inline)) const vec_t *CG_LocalSoundOrigin(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return cg->nextSnap->ps.origin;
 #else
     const byte *localSoundState;

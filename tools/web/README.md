@@ -102,7 +102,9 @@ The recurring effect case checks repeat timing and orientation. It separates
 the camera from the predicted player to verify that the player determines
 visibility and that an effect at the exact cutoff is culled. The host test
 checks the delays stored on the effect entity, including rounding 62.5 ms
-to 62 ms and 187.5 ms to 188 ms.
+to 62 ms and 187.5 ms to 188 ms. For local sounds, the test switches between
+snapshot slots and verifies the player number and origin passed to the mixer
+for playback by name and by alias list.
 
 ```sh
 python3 tests/browser/entity_events.py build/web/release

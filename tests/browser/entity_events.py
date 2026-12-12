@@ -9,6 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 EVENTS = 'src/PC/cgame_mp/cg_event_mp.c'
+CLIENT = 'src/PC/cgame_mp/cg_main_mp.c'
 ENTITIES = 'src/PC/cgame_mp/cg_ents_mp.c'
 SCRIPT = 'src/PC/game_mp/g_scr_main_mp.c'
 MATH = 'src/PC/universal/com_math.c'
@@ -50,6 +51,11 @@ def main():
         link(cmd, out, 'events.js', 'events.o', 'math.o')
         for case in CASES:
             subprocess.run(['node', 'events.js', case], cwd=out, check=True)
+
+        cmd = compile_object(database, CLIENT, ROOT / CLIENT, out / 'client.o')
+        compile_object(database, CLIENT, ROOT / 'tests/browser/local_sound.c', out / 'sound.o')
+        link(cmd, out, 'sound.js', 'client.o', 'sound.o')
+        subprocess.run(['node', 'sound.js'], cwd=out, check=True)
 
         cmd = compile_object(database, ENTITIES, ROOT / 'tests/camera/looped_fx.c', out / 'looped.o')
         link(cmd, out, 'looped.js', 'looped.o')
