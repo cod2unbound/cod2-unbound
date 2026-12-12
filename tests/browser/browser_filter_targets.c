@@ -1,5 +1,6 @@
 /* Run on a 16x16 WebGL 2 canvas. Exercise both canvas and MSAA rendering. */
 #include <GLES3/gl3.h>
+#include <emscripten.h>
 #include <emscripten/html5.h>
 #include <assert.h>
 #include <stdio.h>
@@ -93,6 +94,27 @@ static void check_filters(int requested, int sceneAlpha)
     check_pixel(255, 0, 0);
     assert(webgl2_set_filter_texture(texture[1]));
     check_pixel(0, 255, 0);
+
+    /* Both targets are complete. Switching back must not wait on another
+     * status query, and a depth attachment needs its own validation. */
+    EM_ASM({ Module['statusChecks'] = 0; });
+    assert(webgl2_set_filter_texture(texture[0]));
+    assert(webgl2_set_filter_texture(texture[1]));
+    assert(EM_ASM_INT({ return Module['statusChecks']; }) == 0);
+    assert(webgl2_set_float_z_texture(texture[1], 16, 16));
+    assert(EM_ASM_INT({ return Module['statusChecks']; }) == 1);
+    assert(webgl2_set_filter_texture(texture[1]));
+    check_pixel(0, 255, 0);
+
+    /* A failed check is never cached. Redefining storage under the same
+     * name must also discard a previous success and preserve the binding. */
+    glBindTexture(GL_TEXTURE_2D, texture[3]);
+    webgl2_upload_surface(GL_TEXTURE_2D, 0, GL_RGBA8, 16, 16, 1, GL_RGBA, GL_UNSIGNED_BYTE, NULL, 1);
+    assert(webgl2_set_filter_texture(texture[3]));
+    assert(webgl2_set_filter_texture(texture[1]));
+    webgl2_upload_surface(GL_TEXTURE_2D, 0, GL_RGBA8, 0, 0, 1, GL_RGBA, GL_UNSIGNED_BYTE, NULL, 1);
+    assert(!webgl2_set_filter_texture(texture[3]));
+    check_pixel(0, 255, 0);
     assert(webgl2_set_filter_texture(0));
     assert(binding(GL_READ_FRAMEBUFFER_BINDING) == (GLint)read);
     assert(binding(GL_DRAW_FRAMEBUFFER_BINDING) == scene);
@@ -127,11 +149,20 @@ int main(void)
     attrs.antialias = 0;
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
     assert(ctx > 0 && emscripten_webgl_make_context_current(ctx) == EMSCRIPTEN_RESULT_SUCCESS);
+    EM_ASM({
+        const check = GLctx.checkFramebufferStatus.bind(GLctx);
+        GLctx.checkFramebufferStatus = function(target) {
+            Module['statusChecks']++;
+            return check(target);
+        };
+        Module['statusChecks'] = 0;
+    });
     check_filters(1, 0);
     check_filters(4, 0);
     check_filters(1, 1);
     check_filters(3, 1);
     check_filters(4, 1);
     webgl2_set_samples(1, 16, 16, 0);
+    puts("PASS filter target validation");
     return 0;
 }

@@ -242,11 +242,26 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_shadows.c src/web/webgl2_compat.c
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/shadow-check/shadows.html
 ```
 
+Check the per-program uniform values and triangle index mapping without
+game files or a graphics context. The first check counts uploads across
+HUD and world switches. The second reconstructs the original index stream
+from several consecutive draws that reuse vertex numbers.
+
+```sh
+mkdir -p build/web/draw-check
+cc -std=c11 -O2 tests/browser/uniform_cache.c -o build/web/draw-check/uniform_cache
+build/web/draw-check/uniform_cache
+cc -std=c11 -O2 tests/browser/vertex_remap.c -o build/web/draw-check/vertex_remap
+build/web/draw-check/vertex_remap
+```
+
 To check the image-filter targets, build the readback fixture and open the
 generated page over HTTP. It writes distinct colors to two textures, switches
 back to the scene and checks a backbuffer copy with a separate read binding
-and scissor enabled. It repeats with four requested MSAA samples and reports
-the effective sample count.
+and scissor enabled. It checks that repeated switches reuse validation,
+that changing depth or redefining color storage forces another check and
+that failed switches preserve the previous target. It reports the effective
+sample count for each MSAA setting.
 
 ```sh
 mkdir -p build/web/filter-check

@@ -452,8 +452,31 @@ void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter
     }
 }
 
+/* Filter and copy framebuffers have fixed attachment layouts. A successful
+ * level-zero check holds until color or depth storage changes. Keep this
+ * list small and fall back to checking any extra combinations normally. */
+static struct { GLuint texture, depth; } complete_targets[16];
+static unsigned complete_count;
+
+static int target_complete(GLenum target, GLuint texture, GLuint depth)
+{
+    for (unsigned i = 0; i < complete_count; ++i)
+        if (complete_targets[i].texture == texture && complete_targets[i].depth == depth)
+            return 1;
+
+    if (glCheckFramebufferStatus(target) != GL_FRAMEBUFFER_COMPLETE)
+        return 0;
+    if (complete_count < sizeof(complete_targets) / sizeof(complete_targets[0])) {
+        complete_targets[complete_count].texture = texture;
+        complete_targets[complete_count].depth = depth;
+        ++complete_count;
+    }
+    return 1;
+}
+
 void webgl2_forget_material_texture(unsigned texture)
 {
+    complete_count = 0;
     if (bound_lookup == texture) bound_lookup = 0;
     if (shadow_texture == texture) shadow_texture = 0;
     /* Deleting a bound GL texture restores the zero binding on every unit. */
@@ -991,7 +1014,7 @@ static int bind_target_texture(GLuint texture, GLuint depth)
     glBindFramebuffer(GL_FRAMEBUFFER, filter_framebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    if (!target_complete(GL_FRAMEBUFFER, texture, depth)) {
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, attached_depth);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, filter_texture, 0);
         if (!filter_texture) {
@@ -1057,6 +1080,7 @@ int webgl2_set_float_z_texture(unsigned texture, int width, int height)
         glDeleteRenderbuffers(1, &depth);
         return 0;
     }
+    complete_count = 0;
     glDeleteRenderbuffers(1, &float_z_depth);
     float_z_depth = depth;
     float_z_width = width;
@@ -1067,6 +1091,7 @@ int webgl2_set_float_z_texture(unsigned texture, int width, int height)
 void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
 {
     webgl2_set_filter_texture(0);
+    complete_count = 0;
     glDeleteRenderbuffers(1, &cookie_depth);
     cookie_depth = 0;
     if (float_z_depth) {
@@ -1208,7 +1233,8 @@ int webgl2_copy_backbuffer(unsigned texture, int level,
     glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, scene_copy_framebuffer);
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, level);
-    int complete = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    int complete = level == 0 ? target_complete(GL_DRAW_FRAMEBUFFER, texture, 0)
+                              : glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     if (complete)
         glBlitFramebuffer(0, 0, srcWidth, srcHeight, 0, 0, width, height,
                           GL_COLOR_BUFFER_BIT, linear ? GL_LINEAR : GL_NEAREST);
@@ -2162,9 +2188,11 @@ void webgl2_upload_surface(unsigned int target, int level, int internalFormat,
             glTexImage3D(target, level, internalFormat, width, height, depth, 0, format, type, pixels);
         else
             glTexSubImage3D(target, level, 0, 0, 0, width, height, depth, format, type, pixels);
-    } else if (allocate)
+    } else if (allocate) {
+        if (target == GL_TEXTURE_2D)
+            complete_count = 0;
         glTexImage2D(target, level, internalFormat, width, height, 0, format, type, pixels);
-    else
+    } else
         glTexSubImage2D(target, level, 0, 0, width, height, format, type, pixels);
     free(converted);
 }
