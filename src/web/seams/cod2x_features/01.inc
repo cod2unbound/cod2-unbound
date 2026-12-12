@@ -12,9 +12,11 @@ int Cod2x_PrintDoubleColors(void)
 void Cod2x_UpdateConfirmed(void)
 {
 #if COD2_IS_PATCH_13
-    extern void Sys_OpenURL(const char *, int);
     extern void Cbuf_ExecuteText(int, const char *);
+#if !defined(COD2_ENGINE_ONLY)
+    extern void Sys_OpenURL(const char *, int);
     Sys_OpenURL("https://github.com/cod2unbound/cod2-unbound/releases", 1);
+#endif
     Cbuf_ExecuteText(2, "closemenu auconfirm\n");
 #endif
 }

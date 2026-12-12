@@ -702,6 +702,7 @@ async function checkLinkTab(target) {
   assert(await evaluate("document.getElementById('openGameLink').hidden"));
 }
 
+// export-begin: app
 async function checkUpdateLink() {
   // Trigger the original menu without querying an update service. Inspect the
   // requested destination, then keep the actual navigation on the test site.
@@ -737,6 +738,8 @@ async function checkUpdateLink() {
   await verifyScreen('Return from update',menu,true);
   console.log('CoD2x update cancelled, then confirmed with one release link');
 }
+
+// export-end
 
 async function checkDeferredLink(target) {
   const point = await evaluate(`(() => {
@@ -872,7 +875,9 @@ try {
     await verifyScreen('Options return before Quit',main,true);
     const deferred = new URL('launcher.css?deferred='+tab.id,site).href;
     if (values['check-game-link']) {
+      // export-begin: app
       if (values.edition === 'cod2x') await checkUpdateLink();
+      // export-end
       await evaluate(`Module.openGameURL(${JSON.stringify(deferred)})`);
     }
     await click(470,314);

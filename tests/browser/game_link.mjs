@@ -6,7 +6,6 @@ import {runInNewContext} from 'node:vm';
 
 const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
 const handler = html.slice(html.indexOf('openGameURL('), html.indexOf('gameQuit() {'));
-const releases = 'https://github.com/cod2unbound/cod2-unbound/releases';
 
 function page(isActive) {
   const opened = [];
@@ -16,6 +15,9 @@ function page(isActive) {
   const {openGameURL} = runInNewContext('({'+handler+'})', {document, navigator, URL});
   return {link, opened, openGameURL};
 }
+
+// export-begin: app
+const releases = 'https://github.com/cod2unbound/cod2-unbound/releases';
 
 test('the confirmed update opens the release page once during a gesture', () => {
   const {link, opened, openGameURL} = page(true);
@@ -34,6 +36,8 @@ test('a late update request still offers a clickable link', () => {
   assert(link.hidden);
 });
 
+// export-end
+
 test('a server link waits for its own click even during an unrelated input', () => {
   const {link, opened, openGameURL} = page(true);
   const target = 'http://example.test:8080/maps/?edition=1';
@@ -47,7 +51,7 @@ test('a server link waits for its own click even during an unrelated input', () 
 test('a rejected request cannot leave a previous destination on screen', () => {
   for (const invalid of ['relative', 'file:///test', 'https://user@example.test/']) {
     const {link, opened, openGameURL} = page(false);
-    openGameURL(releases);
+    openGameURL('https://example.test/');
     openGameURL(invalid);
     assert(link.hidden && !opened.length);
   }

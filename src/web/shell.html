@@ -874,11 +874,16 @@
         link.href = url.href;
         link.textContent = 'Open ' + url.host;
         link.onclick = () => { link.hidden = true; };
+        // export-begin: app
         // A server redirect can arrive during an unrelated click or keypress.
         // Only the fixed update destination may use the menu's gesture.
         if (url.href === 'https://github.com/cod2unbound/cod2-unbound/releases' &&
-            navigator.userActivation?.isActive) link.click();
-        else link.hidden = false;
+            navigator.userActivation?.isActive) {
+          link.click();
+          return;
+        }
+        // export-end
+        link.hidden = false;
       },
       gameQuit() {
         failed = true;
