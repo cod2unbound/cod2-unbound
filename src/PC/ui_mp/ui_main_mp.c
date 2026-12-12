@@ -3160,7 +3160,9 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+    /* The 1.3 menus use 253 for the join filter, 254 for the movie
+       preview and 255 for the selected map. These IDs do not depend on pointer size. */
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
     case 253:
 #else
     case 252:
@@ -3185,7 +3187,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
     case 254:
 #else
     case 253:
@@ -3208,7 +3210,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
     case 255:
 #else
     case 254:
