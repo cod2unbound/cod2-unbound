@@ -587,7 +587,7 @@ int SDL_PumpInputEvents(void)
             for (const unsigned char *p = (const unsigned char *)ev.text.text; *p;) {
                 unsigned int character = MacInput_DecodeUTF8(&p);
 #if COD2_HOSTED
-                if (character > 255) continue;
+                character = Input_EncodeTextByte(character);
 #endif
                 if (character >= 0x20 && character != 0x7f) {
                     Sys_QueEvent(0, SE_CHAR, (int)character, 0, 0, NULL);

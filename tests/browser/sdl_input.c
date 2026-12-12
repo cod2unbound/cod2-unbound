@@ -1,0 +1,95 @@
+/* Feed SDL2 wheel and text events to the browser's production event pump. */
+#include <SDL2/SDL.h>
+#include <assert.h>
+
+static SDL_Event pending;
+static int pollInput(SDL_Event *event)
+{
+    if (!pending.type)
+        return 0;
+    *event = pending;
+    pending.type = 0;
+    return 1;
+}
+
+#define SDL_PollEvent pollInput
+#define SDL_IsTextInputActive() SDL_TRUE
+#include "unix/linux_input.c"
+
+static int expectedKey, edges;
+static dvar_t language;
+const dvar_t *loc_language = &language;
+static unsigned char chars[32];
+static int charCount;
+
+void Sys_QueEvent(int time, sysEventType_t type, int key, int down, int length, void *data)
+{
+    if (type == SE_CHAR) {
+        assert(key >= 32 && key <= 255 && key != 127);
+        assert(charCount < sizeof(chars));
+        chars[charCount++] = key;
+        return;
+    }
+    assert(type == SE_KEY && key == expectedKey);
+    assert(edges < 2 && down == (edges == 0));
+    ++edges;
+}
+
+void Key_ClearStates(void) {}
+void CCallOfDutyEngine_DoTextInput(const CCallOfDutyEngine *engine, UInt16 c) { abort(); }
+void CL_MouseEventAbsolute(int x, int y, int dx, int dy) { abort(); }
+
+static void checkWheel(float x, float y, int ticks, int expected)
+{
+    pending.wheel = (SDL_MouseWheelEvent){
+        .type = SDL_MOUSEWHEEL, .preciseX = x, .preciseY = y, .x = (int)x, .y = ticks
+    };
+    edges = 0;
+    expectedKey = expected;
+    int count = SDL_PumpInputEvents();
+    assert(count == (expected != 0));
+    assert(edges == count * 2);
+}
+
+static void checkText(int locale, const char *text, const char *expected)
+{
+    language.current.integer = locale;
+    pending.text = (SDL_TextInputEvent){ .type = SDL_TEXTINPUT };
+    assert(strlen(text) < sizeof(pending.text.text));
+    strcpy(pending.text.text, text);
+    charCount = 0;
+    int count = SDL_PumpInputEvents();
+    assert(count == charCount && charCount == strlen(expected));
+    assert(!memcmp(chars, expected, charCount));
+
+    charCount = 0;
+    for (const unsigned char *p = (const unsigned char *)text; *p;)
+        cod2_web_paste_char(MacInput_DecodeUTF8(&p));
+    assert(charCount == strlen(expected) && !memcmp(chars, expected, charCount));
+}
+
+int main(void)
+{
+    enum { WHEEL_DOWN = 0xcd, WHEEL_UP = 0xce };
+    checkWheel(0, 0, 0, 0);
+    checkWheel(3, 0, 0, 0);
+    /* SDL accumulates the first three fractions before emitting an integer tick. */
+    for (int i = 0; i < 4; ++i)
+        checkWheel(0, .25f, i == 3, WHEEL_UP);
+    checkWheel(1, -.25f, 0, WHEEL_DOWN);
+    checkWheel(0, -2.5f, -2, WHEEL_DOWN);
+    checkWheel(0, 6, 6, WHEEL_UP);
+    checkWheel(0, 0, 1, WHEEL_UP);
+    checkWheel(0, 0, -1, WHEEL_DOWN);
+    puts("PASS wheel direction, fractional and multi-tick events, horizontal and zero motion");
+
+    /* Expected profile bytes from MacText_EncodeUTF8 in each game language. */
+    checkText(0, "ZoéÅØÑŒŠžŸ", "Zo\xe9\xc5\xd8\xd1\x8c\x8a\x9e\x9f");
+    checkText(7, "Łódź", "\xa3\xf3" "d\x9f");
+    checkText(14, "Łódź", "\xa3\xf3" "d\x9f");
+    checkText(6, "Привет", "\xcf\xf0\xe8\xe2\xe5\xf2");
+    checkText(12, "ไทย", "\xe4\xb7\xc2");
+    checkText(0, "ŠŒſ—€", "\x8a\x8c?\x97\x80");
+    checkText(0, "\tX\n\r\x7f", "X");
+    puts("PASS typed and pasted characters, language changes and control filtering");
+}
