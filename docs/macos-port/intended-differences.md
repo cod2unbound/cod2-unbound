@@ -225,6 +225,8 @@ The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB text
 
 Fresh browser profiles start windowed at native resolution with manual texture quality enabled. Stock and CoD2x saved all five preset-managed settings, four texture settings, resolution and window mode across separate Chrome processes. Both rendered at the selected 1024×768 after restart. A separate dimension-selection test covered all eighteen fixed modes and native device-pixel sizing. In-game soft-particle rendering remains tracked in #614.
 
+When the page receives Escape, the browser shell passes the first press to the game and filters auto-repeat. With Keyboard Lock granted in Chrome, a short press and a press with ten injected repeats each opened the pause menu once in both editions. Firefox consumed Escape and left fullscreen. Losing pointer lock opened the pause menu once, and the game restored windowed mode in the saved profile. These tests used automated keyboard input. The browser's physical hold-to-exit gesture still needs a separate check.
+
 ## Browser DX9 float-depth program image
 
 The browser reserves program image 12 for the full-size DX9 float-depth target. The image list uses the expanded table length. A wasm32 allocation check in each edition registered distinct raw and float-depth images under their expected names. The scene depth shader reproduces the retail far clear, interpolated D3D clip-space depth and alpha-tested coverage, including scrolling textures. R32F readbacks passed on Chrome, Edge, Firefox and Safari on the Mac. Both browser editions rendered the Farmhouse depth prepass into an 800×600 float target and bound that depth texture for feathered smoke draws. Issue #614 tracks the remaining visual comparison.
@@ -533,7 +535,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "5c1fb22b76fa75f11146770f589a3502c03ca0bd",
+      "reviewed": "7a9a9544e0fb72ab2fd581b1a80f8175d66c0d23",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -568,7 +570,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "5c1fb22b76fa75f11146770f589a3502c03ca0bd",
+      "reviewed": "7a9a9544e0fb72ab2fd581b1a80f8175d66c0d23",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -933,7 +935,7 @@ the known upstream build failures.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "4fa6f3c1e7c0339c36d78e79a9d195b483c7f62b",
+      "reviewed": "7a9a9544e0fb72ab2fd581b1a80f8175d66c0d23",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/platform/macos_input_policy.h",
