@@ -146,7 +146,7 @@ int Win_Cod2xElevated(void)
     return member != FALSE;
 }
 
-/* Store Unbound’s CoD2x identity history independently of retail and upstream. */
+/* Store CoD2x identity history independently of retail and upstream. */
 int Win_Cod2xRegRead(const char *name, DWORD *type, void *data, DWORD *size)
 {
     HKEY key;
@@ -478,7 +478,7 @@ int Win_Cod2xHasCrashed(void)
     return InterlockedCompareExchange(&crashed, 0, 0) != 0;
 }
 
-/* The file adapter places diagnostics in Unbound’s per-user game home. */
+/* The file adapter places diagnostics in the per-user game home. */
 void Win_Cod2xDiagnosticPath(char *path, size_t size, const char *kind, const SYSTEMTIME *time,
                                     const char *suffix)
 {

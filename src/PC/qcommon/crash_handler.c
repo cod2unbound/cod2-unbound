@@ -566,7 +566,7 @@ static int cr_win_owned(CONTEXT *context)
 
 #if COD2_WINDOWS_NATIVE
 #include "win32/win_files.h"
-#if !defined(DEDICATED)
+#if !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
 #include "win32/win_launcher_crash.h"
 #endif
 #endif
@@ -582,7 +582,7 @@ static void cr_win_do(EXCEPTION_POINTERS *ep, const char *descIn)
         return;
     cr_inHandler = 1;
 
-#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+#if COD2_WINDOWS_NATIVE && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
 #    if defined(CR_COD2X_DIALOG)
     if (!cr_win_owned(ep ? ep->ContextRecord : NULL))
 #    endif

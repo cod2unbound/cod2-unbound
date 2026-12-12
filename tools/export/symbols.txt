@@ -9,6 +9,7 @@ COD2_ENGINE_ONLY
 # Undefined in every export.
 MAC_METAL_NATIVE
 COD2_MAC_D3D9
+JOIN_LINK_REQUIRE_BARE_COMMANDS
 
 [codx]
 # Undefined in the plain export only.

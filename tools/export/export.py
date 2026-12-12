@@ -32,7 +32,7 @@ How a file is made neutral, in this order:
   4. In JSON lists of records with a "file" key, records for files that are not
      copied are removed.
   5. rewrites.txt replaces this project's names with neutral ones.
-  6. The result must not match any pattern in forbidden.txt, or the export fails.
+  6. Exported paths and text must pass the checks in forbidden.txt, or the export fails.
 """
 import argparse, fnmatch, json, os, pathlib, re, shutil, subprocess, sys
 
@@ -168,6 +168,9 @@ def main():
 
     results, dropped, problems = {}, [], []
     for path in files:
+        if any(p.search(path) for p in names):
+            problems.append(f"{path}: forbidden name in exported path")
+            continue
         source = (ROOT / path).read_bytes()
         if b"\0" in source:
             results[path] = source
@@ -195,13 +198,14 @@ def main():
             text = text.replace(old, new)
         code = None
         for number, line in enumerate(text.splitlines(), 1):
+            if f"{path}: {line.strip()}" in allowed:
+                continue
             if any(p.search(line) for p in names):
                 problems.append(f"{path}:{number}: {line.strip()[:110]}")
             elif engine and not path.startswith(("tests/", "tools/")) and any(p.search(line) for p in engine):
                 if code is None:
                     code = without_comments(text).splitlines() if path.endswith(C_FAMILY) else text.splitlines()
-                if number <= len(code) and any(p.search(code[number - 1]) for p in engine) and \
-                        f"{path}: {line.strip()}" not in allowed:
+                if number <= len(code) and any(p.search(code[number - 1]) for p in engine):
                     problems.append(f"{path}:{number}: {line.strip()[:110]}")
         results[path] = text.encode("latin1")
 
@@ -238,8 +242,8 @@ def main():
     for problem in problems:
         print(f"  NOT NEUTRAL  {problem}")
     if problems:
-        sys.exit(f"{len(problems)} lines are not neutral and nothing was written: guard them (symbols.txt), "
-                 "mark them (export-begin), or add a rewrite (rewrites.txt)")
+        sys.exit(f"{len(problems)} neutrality checks failed and nothing was written: exclude app files "
+                 "(paths.txt), guard or mark app code, or add a rewrite (rewrites.txt)")
     if args.check and (changed or missing or gone):
         sys.exit(1)
 
