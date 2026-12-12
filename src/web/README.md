@@ -8,9 +8,10 @@ emcmake cmake -S . -B build-web
 cmake --build build-web -j
 ```
 
-Output is written to `build-web/` (`cod2.html`, `cod2.js`, `cod2.wasm`, and the
-asset-loader `cod2_fs.js`). Serve that directory over HTTP and supply your own
-data via the in-page folder picker.
+Serve the entire `build-web/` directory on localhost or HTTPS. The site
+root opens the launcher. **Launch** starts the multiplayer menu. The direct
+entry `cod2.html` still starts the game immediately. The game asks for the
+folder containing `main/` when files are needed.
 
 The build keeps no extra state; Emscripten's cache lives under the ignored
 build directory.

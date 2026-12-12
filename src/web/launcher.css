@@ -53,3 +53,4 @@ button:disabled { opacity: .48; cursor: wait; }
 
 #keyPrivacy { position: fixed; bottom: 0; left: 0; right: 0; z-index: 4; background: #171913; color: white; padding: .3rem .8rem; font-size: .85rem; }
 #keyPrivacy p { margin: 0; }
+#installGuide { color: #e9c380; }

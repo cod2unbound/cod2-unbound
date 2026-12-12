@@ -12,7 +12,14 @@ server listening on UDP port 28979 and a client served on port 18743, run
 python tools/web/game_relay.py --server 127.0.0.1 --port 28979 --listen 18745 --origin http://127.0.0.1:18743
 ```
 
-Open `http://127.0.0.1:18743/cod2.html?relay=ws://127.0.0.1:18745/route`, or configure the relay URL in the hosted manifest. Once the assets
+For the launcher, open the site root with the relay parameter. **Launch**
+opens the multiplayer menu. **Servers** → **Refresh Server List** checks
+addresses on the relay’s directory. Select a reply and click **Join** to
+start at that address. The launcher filters by the edition in this build.
+Its favorites belong to this site and are separate from in-game Favorites.
+A server appears in Recent after an active remote match. Quit returns to Home.
+
+To start directly without the launcher, open `http://127.0.0.1:18743/cod2.html?relay=ws://127.0.0.1:18745/route`, or configure the relay URL in the hosted manifest. Once the assets
 and renderer are ready, the engine opens its multiplayer main menu.
 Use **Join Game**, choose **Internet**, then **Refresh List**. Repeat
 `--list-server HOST:PORT` to include additional servers. Use `--master HOST:PORT`
@@ -73,7 +80,7 @@ hosting tab continues processing native players' packets at the stock server
 tick rate while the browser allows the page to run. Closing the host tab ends
 the match. Internet players need a reachable UDP port on the relay.
 
-A provisioned site loads its archives and opens the game’s multiplayer main menu on the first visit. Run this with Python 3.11 or newer, using an installation whose archives
+On a provisioned site the game loads its archives when you launch it. Run this with Python 3.11 or newer, using an installation whose archives
 you are authorized to serve. For example, on the loopback test host:
 
 ```sh

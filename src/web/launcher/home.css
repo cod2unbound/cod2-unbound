@@ -1,0 +1,153 @@
+@font-face {
+  font-family: Stencil;
+  src: url(BigShouldersStencilDisplay.ttf) format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --ground: #0d0f0c;
+  --panel: #141711;
+  --text: #f3ecdc;
+  --muted: #b6ae99;
+  --accent: #e2bd72;
+  --edge: #ffffff19;
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: var(--text);
+  background: var(--ground);
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, h2, h3, h4, p, dl, dd { margin: 0 }
+body { padding: 0 2.25vw 28px }
+body:not(.listing)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: clamp(510px, 44.45vw, 760px);
+  background: linear-gradient(180deg, transparent 60%, var(--ground)),
+              linear-gradient(90deg, #0d0f0c94 0 34%, transparent 76%),
+              url(dusk.svg) center / cover;
+}
+a { text-decoration: none; color: var(--accent) }
+button, .button, input, select, .switch, .chips span {
+  border-radius: 30px;
+  background: #ffffff17;
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  padding: 10px 16px;
+  border: 1px solid #ffffff25;
+  box-shadow: inset 0 1px 0 #ffffff17;
+}
+button, .button, nav a, .switch a, .actions, .tools, .brand, .chips, .switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+button, .button, select { cursor: pointer }
+button:hover, .button:hover, .switch a:hover { background-color: #ffffff24 }
+:focus-visible { outline: 2px solid #f6cc79; outline-offset: 3px }
+button:disabled { opacity: .6; cursor: default }
+.gold {
+  background: linear-gradient(#e8c478, #c4984c);
+  color: #1c170c;
+  box-shadow: inset 0 1px 0 #ffecbe88, 0 8px 26px #c4984c4a;
+  border-color: #ffecbe88;
+  font-weight: 650;
+}
+.gold:hover { filter: brightness(1.09) }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; flex-shrink: 0 }
+header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 84px }
+.brand { justify-self: start }
+.switch { border-color: #ffffff1f; background: #191c1690; padding: 3px; gap: 0; color: var(--muted) }
+.switch > * { border-radius: 22px; background: none; box-shadow: none; border: 0; padding: 9px 18px; color: inherit; font-weight: 550 }
+.switch [aria-current=page], body:has(#settings[open]) nav button, #filters[aria-expanded=true] { background: #ffffff29; color: var(--text) }
+#homePage { margin: 0 2.75vw }
+.hero { padding-top: clamp(28px, 4.6vw, 90px) }
+.stamp, h1, h3 { font-family: Stencil, Impact, sans-serif; text-transform: uppercase; font-weight: 800 }
+.stamp { font-size: 15px; line-height: 1; letter-spacing: .34em; color: var(--accent); font-weight: 700 }
+h1 { margin: 18px 0; font-size: min(9.16vw, 156px); line-height: .86; letter-spacing: .02em; text-shadow: 0 6px 40px #0007 }
+.hero p { font-size: 16px; max-width: 540px; color: var(--text) }
+p, small, dt { color: var(--muted); font-weight: 400 }
+.hero .actions { margin-top: 32px; gap: 14px; font-size: 17px }
+.hero .actions > * { min-height: 54px; padding: 11px 28px }
+.hero .actions span { font-size: 12px }
+.chips { margin: clamp(38px, 6.1vw, 112px) 0 36px; flex-wrap: wrap; justify-content: start }
+.chips > * { overflow-wrap: anywhere }
+.cards, .columns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px }
+.cards section, aside, dialog {
+  background: var(--panel);
+  border-radius: 20px;
+  border: 1px solid #ffffff10;
+  padding: 20px;
+  color: var(--text);
+  min-width: 0;
+}
+.cards section { min-height: 256px }
+h2 { font-size: 17px; font-weight: 620 }
+h3 { font-size: 21px; letter-spacing: .13em; color: #d6cfba }
+h4 { font-size: 14px; margin: 20px 0 5px }
+.right { float: right; line-height: 24px }
+.empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 42px 0 }
+.empty a, #historyList button { padding: 4px 14px }
+#historyList div { display: flex; padding: 12px 0; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--edge) }
+.tools { display: flex; flex-wrap: wrap; justify-content: start; gap: 12px; margin-bottom: 20px }
+input, select { background: #ffffff0b; font-weight: 400; accent-color: var(--accent) }
+#search { width: min(100%, 280px) }
+#refresh { margin-left: auto }
+.columns { grid-template-columns: minmax(0, 1fr) min(30%, 360px); gap: 26px }
+.columns section > h2 { font-size: 28px }
+.columns section > h2 small { font-size: 14px }
+.columns section > :is(h2,p) { padding-left: 14px }
+.head, .entry .select { display: grid; grid-template-columns: 80px minmax(0,1fr) 70px 72px; gap: 16px; text-align: left; align-items: center }
+.head { margin: 20px 42px 6px 12px; font-size: 11px; color: var(--muted) }
+.entry { display: flex; align-items: center; border-radius: 20px; border: 1px solid transparent; margin-bottom: 4px }
+.entry.current { background: #e2bd721a; border-color: #e2bd7273 }
+.entry button { border: 0; box-shadow: none; background: transparent; padding: 10px; border-radius: 18px }
+.entry button:hover { background: #ffffff0c }
+.entry .select { flex: 1; min-width: 0 }
+.entry img { width: 80px; height: 60px; border-radius: 10px; object-fit: cover }
+.entry b, .entry small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.entry b { font-size: 15px }
+.entry .star { color: var(--accent); font-size: 18px; width: 42px }
+aside { align-self: start; position: sticky; top: 10px; overflow-wrap: anywhere }
+#scene { width: 100%; height: 150px; object-fit: cover; border-radius: 12px }
+aside .stamp { margin: 14px 0 8px; font-size: 13px; line-height: 1.4 }
+#address { font-family: monospace; color: var(--accent); margin: 6px 0 12px }
+dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+dt { font-size: 11px }
+#roster { max-height: 25vh; overflow: auto; margin: 10px 0 20px }
+#roster div { display: grid; grid-template-columns: 1fr 44px 44px; margin-top: 6px }
+#roster span { text-align: right }
+#join { width: 100% }
+dialog { width: min(420px, 94vw); margin: auto; padding: 28px }
+dialog::backdrop { background: #000a }
+dialog label, dialog input, dialog select { display: block; width: 100%; margin-top: 12px }
+dialog p, dialog .actions { margin-top: 18px }
+output { color: #ffad95; display: block }
+#notice:not(:empty) { position: fixed; bottom: 12px; background: var(--panel); padding: 12px; border-radius: 14px }
+@media (max-width: 900px) {
+  .columns, .cards { grid-template-columns: 1fr }
+  aside { grid-row: 1; position: static }
+  #scene { display: none }
+  .cards section { min-height: auto }
+  .brand img + img { display: none }
+  .hero p { max-width: 68%; text-shadow: 0 1px 3px black }
+  #refresh { margin-left: 0 }
+}
+@media (max-width: 590px) {
+  header { grid-template-columns: auto 1fr; gap: 8px }
+  .switch > * { padding: 9px; gap: 4px }
+  .hero p { max-width: 90% }
+  .hero .actions { font-size: 14px; flex-wrap: wrap; justify-content: start }
+  .hero .actions > * { padding: 9px 16px; min-height: 44px }
+  h1 { font-size: 13vw }
+  .head, .entry .select { grid-template-columns: minmax(0,1fr) 48px 45px; gap: 5px }
+  .entry img, .head span:first-child { display: none }
+  .entry button { padding-inline: 5px }
+  .chips { gap: 6px }
+  .chips > * { padding: 7px 10px }
+}

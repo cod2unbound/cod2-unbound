@@ -220,9 +220,13 @@ foreach(asset IN LISTS WEB_ASSETS)
   configure_file("${COD2_SRC_DIR}/web/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${COD2_SRC_DIR}/web/shell.html")
-add_custom_command(TARGET cod2 POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:cod2>" "${CMAKE_BINARY_DIR}/index.html"
-  VERBATIM)
+# export-begin: app
+include(src/web/launcher/assets.cmake)
+# export-else
+#| add_custom_command(TARGET cod2 POST_BUILD
+#|   COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:cod2>" "${CMAKE_BINARY_DIR}/index.html"
+#|   VERBATIM)
+# export-end
 
 # =============================================================================
 elseif(APPLE AND COD2_X64)

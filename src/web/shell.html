@@ -28,7 +28,7 @@
       <div id="setup" hidden>
       <div class="edition">Multiplayer</div>
       <h1>CoD2 <span>Unbound</span></h1>
-      <p class="sub">Choose your Call of Duty 2 installation to load multiplayer from your own game files.</p>
+      <p class="sub">Install Call of Duty 2 with Steam on a PC, then choose the game folder. <a id="installGuide" hidden target="_blank" rel="noopener noreferrer">Game files guide</a></p>
 
       <div class="row" id="actions">
         <button id="pickBtn" type="button" disabled>Select your Call of Duty 2 folder</button>
@@ -73,6 +73,11 @@
     const gameLaunch = GameLaunch.consume();
     const launchParams = new URLSearchParams(location.search);
     const setup = document.getElementById('setup');
+    // export-begin: app
+    const guide = document.getElementById('installGuide');
+    guide.href = 'https://cod2unbound.com/guides';
+    guide.hidden = false;
+    // export-end
     var canvas    = document.getElementById('canvas');
     function fitCanvas(width, height) {
       const aspect = width / Math.max(1, height);

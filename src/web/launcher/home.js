@@ -1,0 +1,275 @@
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const put = (id, value) => { byId(id).textContent = value; };
+  const make = (tag, value = '') => {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    return node;
+  };
+  const configKey = GameLaunch.scope + 'preferences';
+  const favorites = new Set(GameLaunch.readList('favorites'));
+  const recent = GameLaunch.readList('recent');
+  const modes = new Map([['tdm','Team Deathmatch'], ['sd','Search and Destroy'],
+    ['hq','Headquarters'], ['ctf','Capture the Flag'], ['dm','Deathmatch']]);
+  const modeName = key => modes.get(key) || key || 'Unknown mode';
+  const mapName = key => key.replace(/^mp_/, '').replaceAll('_',' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
+  const art = key => /toujane|matmata|decoy|elalamein|desert/.test(key) ? 'desert.svg'
+    : /leningrad|stalingrad|moscow|railyard|harbor/.test(key) ? 'winter.svg' : 'village.svg';
+  const extended = byId('edition').textContent === 'CoD2x';
+  let preferences = GameLaunch.settings();
+  try {
+    preferences = GameLaunch.settings(JSON.parse(localStorage.getItem(configKey) || '{}'));
+  } catch { put('notice', 'Saved settings are unavailable. Using your game profile.'); }
+
+  function chips() {
+    put('player', preferences.name || 'Game profile');
+    put('display', {window:'This tab', fullscreen:'Full screen'}[preferences.display] || 'Game display');
+  }
+  chips();
+  document.querySelectorAll('[data-settings]').forEach(button => {
+    button.onclick = () => {
+      byId('name').value = preferences.name;
+      byId('screen').value = preferences.display;
+      put('problem', '');
+      byId('settings').showModal();
+    };
+  });
+  document.querySelectorAll('[data-close]').forEach(button => {
+    button.onclick = () => button.closest('dialog').close();
+  });
+  byId('options').onsubmit = event => {
+    event.preventDefault();
+    try {
+      const next = GameLaunch.settings({name:byId('name').value.trim(), display:byId('screen').value});
+      localStorage.setItem(configKey, JSON.stringify(next));
+      preferences = next;
+      chips();
+      byId('settings').close();
+    } catch (error) { put('problem', error.message); }
+  };
+
+  let selected = null, page, refreshId = 0, renderTimer;
+  const list = new LauncherServers(new CoD2GameTransport(), extended, message => {
+    if (message !== undefined) {
+      put('status', message);
+      byId('refresh').disabled = message === 'Refreshing…';
+    }
+    if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 120);
+  });
+
+  function start(address) {
+    if (address && !list.servers.has(address)) {
+      put('notice', 'Refresh the server list before joining.');
+      return;
+    }
+    try { GameLaunch.launch(address, preferences); }
+    catch (error) { put('notice', error.message); }
+  }
+  byId('launch').onclick = () => start(null);
+  byId('join').onclick = () => { if (selected) start(selected); };
+
+  function showDetails() {
+    const server = list.servers.get(selected);
+    byId('details').hidden = !server;
+    if (!server) return;
+    put('hostname', server.name);
+    put('address', selected);
+    put('map', mapName(server.map) + ' · ' + modeName(server.mode));
+    byId('scene').src = art(server.map);
+    const facts = byId('facts');
+    facts.replaceChildren();
+    for (const [label, value] of [
+      ['Protocol', server.protocol], ['Mod', server.mod || 'None'],
+      ['Access', server.locked ? 'Password' : 'Open'], ['Ping with relay', server.ping + ' ms'],
+    ]) {
+      const pair = make('div');
+      pair.append(make('dt',label), make('dd',value));
+      facts.append(pair);
+    }
+    put('rosterCount', server.players + ' / ' + (server.capacity || '–'));
+    const roster = byId('roster');
+    roster.replaceChildren();
+    if (!server.roster?.length) {
+      roster.textContent = server.roster === undefined ? 'Checking players…' :
+        server.roster === null ? 'Roster unavailable.' : 'No players listed.';
+    }
+    for (const player of server.roster || []) {
+      const row = make('div', player.name);
+      row.append(make('span',player.score), make('span',player.ping));
+      roster.append(row);
+    }
+  }
+
+  function choose(address) {
+    if (selected !== address) {
+      selected = address;
+      list.roster(address);
+    }
+    showDetails();
+    for (const row of byId('rows').children) {
+      const current = row.dataset.address === address;
+      row.classList.toggle('current', current);
+      row.firstChild.setAttribute('aria-pressed', String(current));
+    }
+  }
+
+  function entry(server) {
+    const {address} = server;
+    const row = make('div');
+    row.className = 'entry';
+    row.dataset.address = address;
+    const select = make('button');
+    select.className = 'select';
+    const image = make('img');
+    image.src = art(server.map);
+    image.alt = '';
+    const label = make('span');
+    const info = [mapName(server.map), modeName(server.mode), server.mod, server.locked ? 'Password' : ''];
+    label.append(make('b',server.name), make('small',info.filter(Boolean).join(' · ')));
+    select.append(image, label, make('span',server.players + ' / ' + (server.capacity || '–')),
+      make('small',server.ping + ' ms'));
+    select.onclick = () => choose(address);
+    const star = make('button');
+    star.className = 'star';
+    star.setAttribute('aria-label', 'Favorite ' + server.name);
+    star.onclick = () => {
+      const next = new Set(favorites);
+      if (next.has(address)) next.delete(address);
+      else next.add(address);
+      try {
+        localStorage.setItem(GameLaunch.scope + 'favorites', JSON.stringify([...next]));
+        if (next.has(address)) favorites.add(address);
+        else favorites.delete(address);
+        render();
+      } catch { put('notice', 'Could not save your favorites.'); }
+    };
+    row.append(select, star);
+    return row;
+  }
+
+  function render() {
+    if (!page) return;
+    const search = byId('search').value.toLowerCase().trim();
+    const mode = byId('mode');
+    const old = new Map(Array.from(byId('rows').children, row => [row.dataset.address, row]));
+    const knownModes = new Set(Array.from(mode.options, o => o.value));
+    const rows = [...list.servers.values()].filter(s => {
+      if (s.mode && !knownModes.has(s.mode)) {
+        mode.add(new Option(modeName(s.mode), s.mode));
+        knownModes.add(s.mode);
+      }
+      if (page === 'favorites' && !favorites.has(s.address)) return false;
+      if (page === 'recent' && !recent.includes(s.address)) return false;
+      if (mode.value && mode.value !== s.mode) return false;
+      if (byId('open').checked && s.capacity && s.players >= s.capacity) return false;
+      if (byId('active').checked && !s.players) return false;
+      if (byId('public').checked && s.locked) return false;
+      return [s.name, s.address, s.mode, modeName(s.mode), s.map, mapName(s.map), s.mod]
+        .some(value => value.toLowerCase().includes(search));
+    });
+    rows.sort((a,b) => page === 'recent' ? recent.indexOf(a.address)-recent.indexOf(b.address) : a.ping-b.ping);
+    put('count', rows.length ? String(rows.length) : '');
+    byId('empty').hidden = rows.length > 0;
+    byId('first').hidden = byId('refresh').disabled || list.servers.size > 0;
+    put('noServers', list.servers.size ? 'No matching servers' : byId('refresh').disabled ? 'Checking servers' : 'Find a server');
+    const container = byId('rows');
+    rows.forEach((s,i) => {
+      const row = old.get(s.address) || entry(s);
+      const favorite = favorites.has(s.address);
+      row.lastChild.textContent = favorite ? '★' : '☆';
+      row.lastChild.setAttribute('aria-pressed', String(favorite));
+      if (row !== container.children[i]) container.insertBefore(row,container.children[i] || null);
+    });
+    while (container.children.length > rows.length) container.lastChild.remove();
+    choose(rows.find(s => s.address === selected)?.address || rows[0]?.address || null);
+  }
+
+  function resetFilters() {
+    for (const id of ['public','active','open']) byId(id).checked = false;
+    byId('mode').value = '';
+    byId('search').value = '';
+  }
+  function stop() {
+    ++refreshId;
+    list.stop('Refresh to check listed servers through the relay.');
+    clearTimeout(renderTimer);
+    renderTimer = null;
+    selected = null;
+    byId('rows').replaceChildren();
+    byId('details').hidden = true;
+  }
+  function navigate() {
+    const tab = location.hash.slice(1);
+    page = ['servers','favorites','recent'].includes(tab) ? tab : null;
+    document.body.classList.toggle('listing', !!page);
+    byId('homePage').hidden = !!page;
+    byId('serverPage').hidden = !page;
+    byId('homeTab').setAttribute('aria-current', page ? 'false' : 'page');
+    byId('serversTab').setAttribute('aria-current', page ? 'page' : 'false');
+    document.querySelectorAll('.tools a').forEach(a => a.setAttribute('aria-current', a.hash === location.hash ? 'page' : 'false'));
+    if (!page) stop();
+    else render();
+  }
+
+  async function refresh() {
+    stop();
+    const id = refreshId;
+    put('notice','');
+    put('status','Refreshing…');
+    byId('refresh').disabled = true;
+    byId('mode').options.length = 1;
+    render();
+    let relay = new URLSearchParams(location.search).get('relay');
+    try {
+      if (!relay) relay = (await HostedAssets.manifest())?.relay;
+    } catch { /* The same error as an absent operator configuration. */ }
+    if (id !== refreshId) return;
+    if (relay) await list.refresh(relay);
+    else list.stop('No relay configured. You can still launch the game from Home.');
+  }
+  byId('refresh').onclick = byId('first').onclick = refresh;
+  byId('filters').onclick = () => {
+    const choices = byId('choices');
+    choices.hidden = !choices.hidden;
+    byId('filters').setAttribute('aria-expanded', String(!choices.hidden));
+  };
+  byId('choices').onchange = byId('search').oninput = render;
+  byId('direct').onclick = () => {
+    put('missing','');
+    byId('connect').showModal();
+  };
+  byId('lookup').onsubmit = event => {
+    event.preventDefault();
+    const address = byId('target').value.trim();
+    if (!list.servers.has(address)) {
+      put('missing','No matching server. Refresh the list and check the address.');
+      return;
+    }
+    byId('connect').close();
+    resetFilters();
+    location.hash = 'servers';
+    navigate();
+    choose(address);
+    byId('join').focus();
+  };
+  if (recent.length) put('greeting', 'Welcome back');
+  byId('noHistory').hidden = recent.length > 0;
+  for (const address of recent.slice(0,3)) {
+    const row = make('div',address);
+    const find = make('button','Find Server');
+    find.onclick = () => {
+      resetFilters();
+      byId('search').value = address;
+      location.hash = 'recent';
+      navigate();
+      refresh();
+    };
+    row.append(find);
+    byId('historyList').append(row);
+  }
+  addEventListener('hashchange', navigate);
+  addEventListener('pagehide', stop);
+  addEventListener('pageshow', event => { if (event.persisted) navigate(); });
+  navigate();
+})();
