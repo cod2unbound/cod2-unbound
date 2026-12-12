@@ -357,6 +357,9 @@ void Sys_Init(void)
 #if COD2_APPLE_SDK
     Com_Printf("CPU maximum frequency is %.2lf GHz\n", sys_info.cpuGHz);
     Com_Printf("System memory is %i MB\n", sys_info.sysMB);
+#elif COD2_HOSTED
+    Com_Printf("CPU frequency unavailable\n");
+    Com_Printf("System memory estimate is %i MB\n", sys_info.sysMB);
 #else
     Com_Printf("Measured CPU speed is %.2lf GHz\n", sys_info.cpuGHz);
     Com_Printf("System memory is %i MB (capped at 1 GB)\n", sys_info.sysMB);
@@ -824,6 +827,11 @@ Bool Sys_HasInfoChanged(void)
 
     Sys_RegisterInfoDvars();
 
+#if COD2_HOSTED
+    /* Retire the old fallback without prompting to reset the player's settings. */
+    if (sys_info.cpuGHz == 0.0 && sys_cpuGHz->current.value != 0.0f)
+        Dvar_SetFloat(sys_cpuGHz, 0.0f);
+#endif
     cpuCurrent = (double)sys_cpuGHz->current.value;
 
 #if defined(COD2_X64) && (defined(__APPLE__) || defined(__linux__) || COD2_WINDOWS_NATIVE)

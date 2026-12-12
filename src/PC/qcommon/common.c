@@ -1164,7 +1164,12 @@ void Com_SetRecommended(qboolean restart)
         rowMB = atoi(Com_ParseOnLine(&text));
         if (rowMB < 128)
             Com_Error((errorParm_t)0, "\x15" "configure_mp.csv: sys mb %i not allowed to be less than 128\n", rowMB);
+#if COD2_HOSTED
+        /* With no measured clock, keep the highest quality tier that fits memory. */
+        if ((info.cpuGHz == 0.0 || info.cpuGHz >= rowGHz) && info.sysMB >= rowMB &&
+#else
         if (info.cpuGHz >= rowGHz && info.sysMB >= rowMB &&
+#endif
             (rowGHz > bestGHz || (rowGHz == bestGHz && rowMB > bestMB))) {
             bestGHz = rowGHz;
             bestMB = rowMB;
