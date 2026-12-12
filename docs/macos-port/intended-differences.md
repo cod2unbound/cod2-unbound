@@ -321,6 +321,18 @@ Skinned model colors arrive in BGRA order. The browser converts them to the dyna
 
 The same tessellator uses the native camera calculation for minimum-size and fixed-height sprites. DX7 and DX9 checks at 16, 128 and 512 world units matched the expected projected radius within 0.002 units. The renderer skipped the sprite behind the camera.
 
+## Browser renderer commands and sun settings
+
+The browser registers the engine handlers for loading and saving sun settings, printing and flushing the static model cache, and reloading material textures. The old command slots were empty. Both editions passed the nine registration and removal checks and the eight native sun cases compiled for wasm32. On Farmhouse, both editions saved the same sun file as the Mac client. The cache reported 39.60% allocated in Chrome and 39.65% on Mac before the flush. Both reported zero afterward. Reloading an unknown material gave the same diagnostic apart from the final period, which the browser omits.
+
+## Browser sun sprites and flares
+
+The DX9 sprite uses a direction with W equal to zero. WebGL now preserves that component, so moving the camera does not translate the sun. The flare uses the view and projection pushed by the renderer, even after a CoD2x HUD pass. Three-component positions still use W equal to one.
+
+In Chrome 156 on macOS and native Mac OpenGL, toggling sun drawing with the Farmhouse sun file missing left the central 360×220 sky region unchanged. At 800×600 the mean absolute RGB differences for those frames were 0.0014 out of 255 in DX7 and at most 0.0059 in DX9. Loading a test sun facing the camera produced the disc and flare in DX9. The full-frame mean differences were 0.0076 for Original and 0.0075 for CoD2x. The largest channel difference in the sky was two levels. No visible patch remained at normal size. In DX7 the test sun left the image unchanged on both clients.
+
+The missing materials `american` and `menuback_cw` drew the same default pattern in every 80×80 test rectangle. Both clients rejected the absent `beep` sample before playback. In separate wasm32 tests, local requests by name and by alias list passed the active snapshot's player number and origin to the sound system.
+
 ## Browser mover collision masks
 
 Browser hosts trace with the pushed entity's collision mask and apply the native corpse exclusion bit. Both editions passed the push, missile-owner, mask and jitter cases. In a Farmhouse listen match both kept the player grounded as a floor brush rotated two degrees, matching the native player yaw. The seven-unit horizontal displacement difference remains tracked in issue 771. During the same rotation test the stock release emitted 26 mover diagnostic lines before the logging change. Both releases now emit zero, and debug builds retain the trace.
@@ -942,7 +954,7 @@ the known upstream build failures.
     {
       "label": "Browser graphics device and texture memory",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "5c1fb22b76fa75f11146770f589a3502c03ca0bd",
+      "reviewed": "55821a5af81cf7ba0dc228274c4084dcccd710e4",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/Mac/Tools/MacDisplay.c",
@@ -1062,6 +1074,44 @@ the known upstream build failures.
       ]
     },
     {
+      "label": "Browser renderer commands and sun settings",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "55821a5af81cf7ba0dc228274c4084dcccd710e4",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/r_sky/01.inc",
+        "src/PC/universal/dvar.c",
+        "src/stubs/link_stubs.c",
+        "src/PC/gfx_d3d/r_material.c",
+        "src/PC/gfx_d3d/r_staticmodelcache.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_cmds.c",
+        "src/PC/gfx_d3d/r_sky.c"
+      ]
+    },
+    {
+      "label": "Browser sun sprites and flares",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "55821a5af81cf7ba0dc228274c4084dcccd710e4",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/common_types.h",
+        "src/PC/gfx_d3d/r_sky.c",
+        "src/PC/gfx_d3d/rb_backend.c",
+        "src/PC/gfx_d3d/rb_state.c",
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/Mac/DirectX_9/MacOpenGLUtils.c",
+        "src/web/seams/CDirect3DDevice/10.inc",
+        "src/web/webgl2_compat.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/rb_sky.c"
+      ]
+    },
+    {
       "label": "Browser shared registration declarations",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
       "reviewed": "17aa68e1b2bd9fe76648f9e58aafddd627188d23",
@@ -1074,7 +1124,6 @@ the known upstream build failures.
         "src/web/seams/bg_jump/01.inc",
         "src/web/seams/bg_mantle/01.inc",
         "src/web/seams/cl_input/01.inc",
-        "src/web/seams/r_sky/01.inc",
         "src/web/seams/sv_game_mp/01.inc",
         "src/web/seams/stringed_hooks/01.inc",
         "src/web/seams/com_memory/01.inc"
@@ -1084,7 +1133,6 @@ the known upstream build failures.
         "src/PC/bgame/bg_jump.c",
         "src/PC/bgame/bg_mantle.c",
         "src/PC/client_mp/cl_input.c",
-        "src/PC/gfx_d3d/r_sky.c",
         "src/PC/server_mp/sv_game_mp.c",
         "src/PC/stringed/stringed_hooks.c",
         "src/PC/universal/com_memory.c"
