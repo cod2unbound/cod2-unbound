@@ -23,9 +23,11 @@ QUOTED = r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""
 def paths(defines):
     """The engine-path names src/headers/cod2_platform.h derives, for one configuration."""
     reconciled = int('COD2_X64=1' in defines or '__EMSCRIPTEN__=1' in defines)
-    system_sdk = int('__EMSCRIPTEN__=1' in defines)  # COD2_APPLE_SDK is 0 here
+    hosted = int('__EMSCRIPTEN__=1' in defines)
+    system_sdk = hosted  # COD2_APPLE_SDK is 0 here
     return [f'-DCOD2_RECONCILED={reconciled}', f'-DCOD2_RECONCILED_UI={reconciled}',
-            f'-DCOD2_SYSTEM_SDK={system_sdk}']
+            f'-DCOD2_SYSTEM_SDK={system_sdk}', f'-DCOD2_HOSTED={hosted}',
+            '-DCOD2_HOST_VISIBLE=' if hosted else '-DCOD2_HOST_VISIBLE=static']
 
 
 def body(source, defines, *, preserve_literals=False):

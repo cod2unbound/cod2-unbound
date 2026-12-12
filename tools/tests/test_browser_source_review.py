@@ -17,6 +17,22 @@ spec.loader.exec_module(legacy)
 
 
 class BrowserSourceReviewTest(unittest.TestCase):
+    def test_hosted_paths_without_platform_includes(self):
+        source = """#include "cod2_platform.h"
+#if COD2_HOSTED
+int host_callback;
+#endif
+COD2_HOST_VISIBLE void local_helper(void);
+"""
+        configs = dict(legacy.guards.CONFIGURATIONS)
+        configs['wasm-cod2x'] = configs['wasm'] + ['COD2_CODX=1']
+        for name, variant, (body,) in legacy.projections([source], True, configs):
+            with self.subTest(configuration=name, patch=variant):
+                if name in ('wasm', 'wasm-cod2x'):
+                    self.assertEqual(body, 'int host_callback; void local_helper(void);')
+                else:
+                    self.assertEqual(body, 'static void local_helper(void);')
+
     def test_scoped_review(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(legacy, 'ROOT', Path(tmp)):
             root = Path(tmp)
