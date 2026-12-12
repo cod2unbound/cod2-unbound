@@ -28,6 +28,13 @@ full, a join challenge can replace the last queued server list or status
 query. Run `node --test tests/browser/game_transport.mjs` to check the queue,
 route failures and retries without a game key.
 
+Voice uses the same server list and outgoing packet limits as the rest of
+the game. The addressed relay accepts larger replies from contacted servers
+when the complete payload is a batch of up to 40 voice frames. Run
+`python3 -B tests/browser/voice_transport.py` with the relay environment
+to check the directory and fixed-server paths through WebSockets and UDP
+on loopback. The test uses synthetic frames and needs no game key or audio device.
+
 Enter the player’s own key in **Multiplayer Options → Enter Key Code**. The browser
 stores it with AES-GCM and a non-extractable IndexedDB key. The same menu has
 **Forget my key**. Authorization sends the key through the configured relay to

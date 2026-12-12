@@ -1,0 +1,116 @@
+"""Loopback only. Exercise real relay WebSockets, UDP and binary voice payloads."""
+import asyncio
+from contextlib import suppress
+from pathlib import Path
+import socket
+import struct
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from aiohttp import ClientSession, web
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
+import game_relay as relay
+
+LOCAL = '127.0.0.1'
+ORIGIN = 'http://127.0.0.1:18743'
+VOICE = relay.OOB + b'v\0'
+# Include NUL, spaces and high bytes so text processing cannot pass.
+FRAME = bytes(range(62))
+CLIENT = VOICE + struct.pack('<HB', 200, 10) + (bytes([len(FRAME)]) + FRAME) * 10
+SERVER = VOICE + bytes([40]) + b''.join(bytes([i, len(FRAME)]) + FRAME for i in range(40))
+
+
+class VoiceRelay(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind((LOCAL, 0))
+            port = sock.getsockname()[1]
+        self.address = socket.inet_aton(LOCAL) + struct.pack('!H', port)
+        args = SimpleNamespace(bind=LOCAL, listen=0, origin=ORIGIN, server=LOCAL,
+                               host_bind=LOCAL, host_port=port, port=port,
+                               list_server=[], master=[], local_cod2x_identity=None,
+                               download_base=None, forward_authorization=False)
+        ready = asyncio.get_running_loop().create_future()
+        start = web.TCPSite.start
+
+        async def report(site):
+            await start(site)
+            ready.set_result(site.name)
+
+        with patch.object(web.TCPSite, 'start', report):
+            self.task = asyncio.create_task(relay.run(args))
+            self.addAsyncCleanup(self.stop)
+            done, _ = await asyncio.wait([ready, self.task], timeout=3,
+                                         return_when=asyncio.FIRST_COMPLETED)
+            if self.task in done:
+                await self.task
+            self.assertIn(ready, done)
+            self.url = ready.result()
+        self.http = ClientSession()
+        self.addAsyncCleanup(self.http.close)
+
+    async def stop(self):
+        self.task.cancel()
+        with suppress(asyncio.CancelledError):
+            await self.task
+
+    async def exchange(self, path, protocol, header):
+        async with self.http.ws_connect(self.url+'/host', origin=ORIGIN, protocols=['cod2.host.v1']) as host, \
+                self.http.ws_connect(self.url+path, origin=ORIGIN, protocols=[protocol]) as client:
+            # A normal game datagram follows each burst to expose silent drops
+            # without relying on the absence of a reply during a fixed wait.
+            marker = b'\x11\x00\x00\x00test'
+            for data in [VOICE, CLIENT[:-1], CLIENT + b'x', CLIENT, marker]:
+                await client.send_bytes(header + data)
+            arrival = await host.receive_bytes(timeout=2)
+            peer = arrival[:6]
+            self.assertEqual(arrival[6:], CLIENT)
+            self.assertEqual(await host.receive_bytes(timeout=2), peer + marker)
+            self.assertGreater(len(SERVER), 2048)
+            if header:
+                for invalid in [SERVER[:-1], SERVER+b'x', b'z'*len(SERVER)]:
+                    await host.send_bytes(peer + invalid)
+            for data in [SERVER, marker]:
+                await host.send_bytes(peer + data)
+            self.assertEqual(await client.receive_bytes(timeout=2), header + SERVER)
+            self.assertEqual(await client.receive_bytes(timeout=2), header + marker)
+
+    async def test_directory_route(self):
+        await self.exchange('/route', 'cod2.route.v1', self.address)
+
+    async def test_fixed_game(self):
+        await self.exchange('/game', 'cod2.game.v1', b'')
+
+
+class VoiceBudget(unittest.TestCase):
+    def test_frame_boundaries(self):
+        for packet, from_server in [(CLIENT, False), (SERVER, True)]:
+            self.assertTrue(relay.voice_packet(packet, from_server=from_server))
+            for end in range(len(packet)):
+                self.assertFalse(relay.voice_packet(packet[:end], from_server=from_server), end)
+            self.assertFalse(relay.voice_packet(packet+b'x', from_server=from_server))
+        sample = bytes([63, 255]) + bytes(range(255))
+        self.assertTrue(relay.voice_packet(VOICE + bytes([1]) + sample, from_server=True))
+        for bad in [bytes([1, 64]) + sample[1:], bytes([41]) + sample*41, bytes([1, 0, 0])]:
+            self.assertFalse(relay.voice_packet(VOICE + bad, from_server=True))
+
+    def test_allowed_frames_and_existing_limits(self):
+        budget = relay.GamePacketBudget()
+        for i in range(32):
+            self.assertTrue(budget.accepts(CLIENT, 10))
+        self.assertFalse(budget.accepts(CLIENT, 10))
+        self.assertTrue(budget.accepts(CLIENT, 11))
+        self.assertTrue(budget.accepts(VOICE+b'\x00\x00\x01\x01\x00', 11))
+        for bad in [VOICE, CLIENT[:-1], CLIENT+b'x', CLIENT.replace(b'v\0', b'V\0', 1),
+                    VOICE+b'\x00\x00\x00', VOICE+b'\x00\x00\x01\x00',
+                    VOICE+b'\x00\x00\x0b'+b'\x01x'*11, SERVER, relay.OOB+b'unknown']:
+            self.assertFalse(budget.accepts(bad, 11))
+        self.assertFalse(budget.accepts(b'x'*2049, 11))
+        self.assertTrue(budget.accepts(relay.OOB+b'getinfo test', 11))
+
+
+if __name__ == '__main__':
+    unittest.main()

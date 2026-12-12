@@ -20,6 +20,31 @@ def endpoint(value):
     return host, int(port)
 
 
+VOICE = OOB + b'v\0'
+
+
+def voice_packet(data, *, from_server):
+    """Check the complete binary frame list emitted by the game."""
+    if not data.startswith(VOICE):
+        return False
+    # The client prefixes its count with a little-endian qport. Only
+    # server packets identify the talker before each length-prefixed frame.
+    pos = len(VOICE) if from_server else len(VOICE) + 2
+    if pos >= len(data) or not 1 <= data[pos] <= (40 if from_server else 10):
+        return False
+    count = data[pos]
+    pos += 1
+    for _ in range(count):
+        if from_server:
+            if pos >= len(data) or data[pos] >= 64:
+                return False
+            pos += 1
+        if pos >= len(data) or not data[pos]:
+            return False
+        pos += 1 + data[pos]
+    return pos == len(data)
+
+
 class GamePacketBudget:
     def __init__(self):
         self.start = self.packets = self.size = self.queries = 0
@@ -37,8 +62,12 @@ class GamePacketBudget:
         if not data.startswith(OOB):
             return True
         self.queries += 1
+        if self.queries > 32:
+            return False
+        if data.startswith(VOICE):
+            return voice_packet(data, from_server=False)
         command = re.split(br'[\x00-\x20]', data[4:32], 1)[0].lower()
-        return self.queries <= 32 and command in (b'getinfo', b'getstatus', b'getchallenge', b'connect')
+        return command in (b'getinfo', b'getstatus', b'getchallenge', b'connect')
 
 
 async def run(args):
@@ -111,7 +140,8 @@ async def run(args):
             async def receive():
                 while True:
                     data, sender = await loop.sock_recvfrom(udp, 65535)
-                    if sender in contacted and 0 < len(data) <= 2048:
+                    # Up to 40 voice frames can share one server datagram.
+                    if sender in contacted and (0 < len(data) <= 2048 or voice_packet(data, from_server=True)):
                         await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
 
             async def transmit():
