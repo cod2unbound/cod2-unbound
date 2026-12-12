@@ -10,6 +10,7 @@ const {values} = parseArgs({options: {
   'check-startup-recovery': {type: 'boolean'},
   'host-port': {type: 'string'},
   'check-loading-stages': {type: 'boolean'},
+  'check-game-link': {type: 'boolean'},
   'check-key-storage': {type: 'boolean'},
   'check-bindings': {type: 'boolean'},
   'check-latin': {type: 'boolean'},
@@ -18,6 +19,7 @@ const {values} = parseArgs({options: {
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
 }});
+assert(!values['check-game-link'] || !values['host-port'], 'Game link check needs the Quit flow without --host-port');
 assert(!values['check-loading-stages'] || values['host-port'], 'Loading check requires --host-port');
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
@@ -651,6 +653,69 @@ async function verifyHosting(port) {
   console.log('Disconnect released the UDP port and restored the interactive main menu');
 }
 
+async function checkLinkTab(target) {
+  let tabs;
+  for (let i=0; i<40; ++i) {
+    await delay(100);
+    const pages = await (await fetch(new URL('/json/list',debug))).json();
+    tabs = pages.filter(page => page.url === target);
+    if (tabs.length) break;
+  }
+  assert.equal(tabs.length, 1, 'Expected one new tab for the game link');
+  await fetch(new URL('/json/close/'+tabs[0].id,debug));
+  await call('Page.bringToFront');
+  assert(await evaluate("document.getElementById('openGameLink').hidden"));
+}
+
+async function checkUpdateLink() {
+  // Trigger the original menu without querying an update service. Inspect the
+  // requested destination, then keep the actual navigation on the test site.
+  const target = new URL('launcher.css?update='+tab.id,site).href;
+  await evaluate(`(() => {
+    window.updateLinks = [];
+    const link = document.getElementById('openGameLink');
+    link.addEventListener('click', () => {
+      window.updateLinks.push([link.href, navigator.userActivation.isActive]);
+      link.href = ${JSON.stringify(target)};
+    }, {capture:true,once:true});
+  })()`);
+  await key('`','Backquote',192);
+  await delay(400);
+  await paste('/set cl_updateavailable 1');
+  await delay(200);
+  await key('Enter','Enter',13,'\r');
+  await delay(400);
+  await key('`','Backquote',192);
+  await delay(800);
+  const menu = await capture();
+  await click(486,364);
+  await verifyScreen('Auto-Update confirmation',menu,false);
+  await click(445,218);
+  await verifyScreen('Cancel update',menu,true);
+  assert.deepEqual(await evaluate('window.updateLinks'), []);
+  await click(486,364);
+  await verifyScreen('Auto-Update confirmation again',menu,false);
+  await click(363,218);
+  await checkLinkTab(target);
+  assert.deepEqual(await evaluate('window.updateLinks'),
+    [['https://github.com/cod2unbound/cod2-unbound/releases',true]]);
+  await verifyScreen('Return from update',menu,true);
+  console.log('CoD2x update cancelled, then confirmed with one release link');
+}
+
+async function checkDeferredLink(target) {
+  const point = await evaluate(`(() => {
+    const link = document.getElementById('openGameLink');
+    const rect = link.getBoundingClientRect();
+    const x = rect.x + rect.width/2, y = rect.y + rect.height/2;
+    if (document.elementFromPoint(x,y) === link) return {x,y};
+  })()`);
+  assert(point, 'Quit covered the pending game link');
+  await clickPixel(point);
+  await checkLinkTab(target);
+  console.log('Deferred game link opened after Quit');
+}
+
 async function verifyStartupRecovery() {
   const script = new URL('cod2.js', site).href;
   await call('Network.enable');
@@ -770,6 +835,11 @@ try {
   } else {
     await click(466,300);
     await verifyScreen('Options return before Quit',main,true);
+    const deferred = new URL('launcher.css?deferred='+tab.id,site).href;
+    if (values['check-game-link']) {
+      if (values.edition === 'cod2x') await checkUpdateLink();
+      await evaluate(`Module.openGameURL(${JSON.stringify(deferred)})`);
+    }
     await click(470,314);
     await verifyScreen('Quit confirmation',main,false);
     await click(404,179);
@@ -777,6 +847,7 @@ try {
       await delay(150);
     assert(await evaluate("document.getElementById('msg').textContent === 'Game closed.' && !document.getElementById('retry').hidden"));
     console.log('Confirmed retail Quit and restart control');
+    if (values['check-game-link']) await checkDeferredLink(deferred);
   }
 } finally {
   socket.close();

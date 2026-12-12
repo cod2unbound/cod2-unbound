@@ -270,6 +270,13 @@ Use `--check-startup-recovery` to block the game runtime script on the first loa
 
 Use `--check-bindings` with a fresh player profile to exercise Reload Weapon in the Shoot menu. The check assigns a second key, cancels an edit, replaces the full pair, clears the binding and restores R. It reads the saved profile after each edit.
 
+Use `--check-game-link` with a disposable English profile and omit
+`--host-port` so the check can quit the game. In CoD2x it sets a temporary
+update flag, cancels and then confirms the retail prompt. It records the
+requested release URL and substitutes a loopback destination before the
+browser opens the new tab. Both editions must leave a pending game link
+clickable after Quit. Run `node --test tests/browser/game_link.mjs` to check
+the page's handling of links without game data.
 
 ```sh
 node tools/web/check_menu_navigation.mjs --port 9222 --site http://127.0.0.1:18747/

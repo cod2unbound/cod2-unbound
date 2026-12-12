@@ -866,14 +866,18 @@
           'This browser stores your key encrypted. ' + recipients;
       },
       openGameURL(text) {
+        const link = document.getElementById('openGameLink');
+        link.hidden = true;
         let url;
         try { url = new URL(text); } catch { return; }
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return;
-        const link = document.getElementById('openGameLink');
         link.href = url.href;
-        link.textContent = 'Open ' + url.hostname;
+        link.textContent = 'Open ' + url.host;
         link.onclick = () => { link.hidden = true; };
-        if (navigator.userActivation?.isActive) link.click();
+        // A server redirect can arrive during an unrelated click or keypress.
+        // Only the fixed update destination may use the menu's gesture.
+        if (url.href === 'https://github.com/cod2unbound/cod2-unbound/releases' &&
+            navigator.userActivation?.isActive) link.click();
         else link.hidden = false;
       },
       gameQuit() {
