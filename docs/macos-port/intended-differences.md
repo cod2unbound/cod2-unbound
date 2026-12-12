@@ -321,6 +321,10 @@ Skinned model colors arrive in BGRA order. The browser converts them to the dyna
 
 The same tessellator uses the native camera calculation for minimum-size and fixed-height sprites. DX7 and DX9 checks at 16, 128 and 512 world units matched the expected projected radius within 0.002 units. The renderer skipped the sprite behind the camera.
 
+A world sprite following a HUD batch restores the camera projection. The DX9 browser renderer also respects the plain unlit technique selected for player head icons. Applying scene fog to that technique dimmed the chat balloon with distance. World surfaces can still select the linear and exponential fog variants.
+
+In controlled Farmhouse captures at 800×600, the Mac OpenGL client and Chrome 156 on macOS drew the chat balloon at the same bounds in both editions. Reversing the draw order of icons at 96 and 512 units left the icon regions unchanged. With scene fog enabled, all 103 pixels of the distant balloon matched on DX9. Near the camera, the largest remaining difference was one level per color channel.
+
 ## Browser renderer commands and sun settings
 
 The browser registers the engine handlers for loading and saving sun settings, printing and flushing the static model cache, and reloading material textures. The old command slots were empty. Both editions passed the nine registration and removal checks and the eight native sun cases compiled for wasm32. On Farmhouse, both editions saved the same sun file as the Mac client. The cache reported 39.60% allocated in Chrome and 39.65% on Mac before the flush. Both reported zero afterward. Reloading an unknown material gave the same diagnostic apart from the final period, which the browser omits.

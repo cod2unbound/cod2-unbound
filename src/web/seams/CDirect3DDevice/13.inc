@@ -95,8 +95,11 @@
                 fogged = !is2D && dev->fogEnable;
                 usePassFog = 1;
             } else {
-                fogged = !is2D && (!dev->alphaBlendEnable || additive ||
-                    (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
+                /* RB_DrawSpriteCmd selects plain unlit even in a foggy scene.
+                 * World surfaces select separate linear and exponential fog variants. */
+                fogged = !is2D && batch->techType != TECHNIQUE_UNLIT &&
+                    (!dev->alphaBlendEnable || additive ||
+                     (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
                 int lightmapPass = batch->techType >= TECHNIQUE_LIGHTMAP &&
                                    batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
                 /* The DX9 multiply shader reads scene fog in its color calculation. */

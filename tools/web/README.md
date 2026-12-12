@@ -159,6 +159,18 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_filter_targets.c src/web/webgl2_c
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
 ```
 
+Run the world sprite command with a pending HUD batch and with the camera
+already in 3D. The check verifies when the renderer flushes the batch and
+restores the view, what reaches the sprite draw, and where the next command
+starts. Add `-DCOD2_CODX=1` for CoD2x.
+
+```sh
+mkdir -p build/web/sprite-check
+emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
+  tests/browser/sprite_command.c -sENVIRONMENT=node -o build/web/sprite-check/sprite.js
+node build/web/sprite-check/sprite.js
+```
+
 To check texture memory accounting, run the adapter and device fixture.
 It checks equal, unknown and constrained video memory, including large byte
 counts. Add `-DCOD2_CODX=1` for CoD2x.
