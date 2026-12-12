@@ -98,10 +98,17 @@ const GameConfig = (() => {
     'tab enter escape space backspace upArrow downArrow leftArrow rightArrow alt ctrl shift ins del ' +
     'pgdn pgup home end pause capslock semicolon mwheelup mwheeldown kp_home kp_uparrow kp_pgup ' +
     'kp_leftarrow kp_5 kp_rightarrow kp_end kp_downarrow kp_pgdn kp_enter kp_ins kp_del kp_slash ' +
-    'kp_minus kp_plus kp_numlock kp_star kp_equals'
+    'kp_minus kp_plus kp_numlock kp_star kp_equals command ' +
+    '181 191 223 224 225 228 229 230 231 232 233 236 241 242 243 246 248 249 250 252'
   ).toLowerCase().split(' '));
   function keyName(key) {
-    return keys.has(key) || /^(?:[a-z0-9.,'/=+_\[\]-]|mouse[1-5]|f[1-9]|f1[0-5]|0x[0-9a-f]{2})$/.test(key);
+    if (keys.has(key) || /^(?:[a-z0-9.,'/=+_\[\]-]|mouse[1-5]|f[1-9]|f1[0-5]|aux(?:[1-9]|1[0-6])|0x[0-9a-f]{2})$/.test(key))
+      return key;
+    // Key_WriteBindings emits punctuation literally, except for double
+    // quotes and semicolons. Use the engine's hex spelling on import.
+    if (/^[!-~]$/.test(key) && key !== '"' && key !== ';')
+      return '0x' + key.charCodeAt(0).toString(16);
+    return null;
   }
 
   function parse(text) {
@@ -119,8 +126,12 @@ const GameConfig = (() => {
         const value = (match[3] ?? match[4]).trim().replace(/\s+/g,' ');
         if (match[1].toLowerCase() === 'bind') {
           const action = value.toLowerCase();
-          if (keyName(key) && actions.has(action)) {
-            bindings.set(key, action);
+          const name = keyName(key);
+          if (name && actions.has(action)) {
+            // Different key spellings can address the same engine key.
+            // Keep the last occurrence in command order.
+            bindings.delete(name);
+            bindings.set(name, action);
             continue;
           }
         } else {

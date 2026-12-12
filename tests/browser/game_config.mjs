@@ -36,6 +36,42 @@ test('rebuilds only typed settings and known bindings from a PC file', () => {
   assert.equal(api.parse(parsed.script).script,parsed.script);
 });
 
+test('accepts each name in the engine binding table, including international keys', () => {
+  const {api} = fixture();
+  const engine = load('../PC/client_mp/cl_keys_mp.c');
+  const strings = new Map(Array.from(engine.matchAll(/const char (str_\w+)\[\] = "([^"]+)";/g),
+    match => [match[1],match[2]]));
+  const table = engine.match(/keyname_t keynames\[\d+\] = \{([^]*?)\n\};/)[1];
+  const names = Array.from(table.matchAll(/&(str_\w+),/g), match => strings.get(match[1]));
+  assert.equal(names.length,98);
+  const input = names.map(name => 'bind ' + name + ' "+scores"');
+  const parsed = api.parse(['unbindall', ...input].join('\n'));
+  assert.equal(parsed.bindings,names.length);
+  assert.equal(parsed.omitted,0);
+  assert.equal(parsed.script,'unbindall\n' + input.join('\n').toLowerCase() + '\n');
+  assert.equal(api.parse(parsed.script).script,parsed.script);
+  for (const key of ['aux0','aux17','180','182','255','0x100','F16','kp_invalid'])
+    assert.throws(() => api.parse('bind ' + key + ' "+scores"'));
+});
+
+test('round-trips printable engine keys without adding command delimiters', () => {
+  const {api} = fixture();
+  for (let code = 33; code <= 126; ++code) {
+    // The writer uses SEMICOLON and 0x22 for these two characters.
+    if (code === 34 || code === 59) continue;
+    const key = String.fromCharCode(code);
+    const parsed = api.parse('bind ' + key + ' "+scores"');
+    const encoded = parsed.script.split(' ')[1];
+    const decoded = encoded.startsWith('0x') ? String.fromCharCode(parseInt(encoded,16)) : encoded;
+    assert.equal(decoded,key.toLowerCase());
+    assert.equal(api.parse(parsed.script).script,parsed.script);
+  }
+  for (const key of [';', '"', '/*', '//', 'a;b', 'a\\b', 'µ'])
+    assert.throws(() => api.parse('bind ' + key + ' "+scores"'));
+  const parsed = api.parse('bind \\ "+forward"\nbind 0x5c "+back"');
+  assert.equal(parsed.script,'bind 0x5c "+back"\n');
+});
+
 test('unsupported binds never erase the rest of the profile', () => {
   const {api} = fixture();
   const parsed = api.parse('unbindall\nbind W "+forward"\nbind x "wait; quit"\n');
