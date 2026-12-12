@@ -1088,7 +1088,7 @@ void RB_InitSceneViewport(void);
 
 void RB_InitBackendGlobalStructs(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&backEnd, 0, sizeof(backEnd));
 #else
     memset(&backEnd, 0, 0x36e90);
