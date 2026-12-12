@@ -56,6 +56,7 @@
           <span id="gpuStatus"></span>
         </div>
         <button id="retry" type="button" class="secondary" hidden>Restart client</button>
+        <button id="saveLog" type="button" class="secondary" hidden>Save Log</button>
       </section>
     </div>
   </div>
@@ -120,7 +121,50 @@
       if (window.Module) Module.arguments = GAME_ARGS;
     }
 
+    const engineRecord = 'COD2_ENGINE_RECORD';
+    const saveLog = document.getElementById('saveLog');
+    // Console lines and status details can contain private values. Keep only
+    // fixed event names and elapsed times, even for an unrecognized error.
+    const events = [];
+    const stages = [
+      [/^(Scanning|Reading|Mounting|Preparing|Copying|Cached) /, 'game files'],
+      [/^Starting/, 'starting game'],
+      [/^(Waiting for server|Requesting a server|Receiving game|Waiting for the first)/, 'connecting'],
+      [/^Downloading /, 'downloading'],
+      [/^Loading /, 'loading'],
+      [/^Saving /, 'saving profile']
+    ];
+    const failures = [
+      [/out of memory/i, 'out of memory'],
+      [/storage|quota|free space/i, 'storage'],
+      [/does not match this build|out of date|build record/i, 'build mismatch'],
+      [/too many requests/i, 'host busy'],
+      [/WebGL|graphics/i, 'graphics'],
+      [/could not download/i, 'download'],
+      [/could not save/i, 'save failed']
+    ];
+    function recordStatus(text, error) {
+      const event = (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1];
+      if (!event && !error) return;
+      const label = error ? 'error - ' + (event || 'other') : event;
+      if (events.length && events[events.length - 1].label === label) return;
+      if (events.length === 32) events.shift();
+      events.push({ms:Math.round(performance.now()), label});
+    }
+    saveLog.onclick = () => {
+      const lines = ['Multiplayer startup log', 'Build ' + engineRecord,
+        'Runtime ready ' + !!runtimeReady, 'Game started ' + !!started,
+        ...events.map(e => e.ms + ' ms  ' + e.label)];
+      const link = document.createElement('a');
+      link.download = 'multiplayer-log.txt';
+      link.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], {type:'text/plain'}));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+
     function setMsg(t, isErr) {
+      recordStatus(t, isErr);
+      saveLog.hidden = !isErr;
       msgEl.textContent = t || '';
       msgEl.className = isErr ? 'error' : '';
     }
@@ -1103,7 +1147,6 @@
       }
     };
 
-    const engineRecord = 'COD2_ENGINE_RECORD';
     async function currentBuild() {
       const response = await fetch('cod2-build.txt', {
         cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(10000)

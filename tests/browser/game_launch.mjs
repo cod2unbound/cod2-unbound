@@ -287,6 +287,36 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
   }
 });
 
+test('Save Log keeps only bounded, fixed startup events and waits for a click', async () => {
+  const code = shell.slice(shell.indexOf('    const engineRecord ='), shell.indexOf('    function showBar('));
+  const button = {hidden:true};
+  let saved, clicks = 0, revoked;
+  const link = {click() { ++clicks; }};
+  const setMsg = runInNewContext(code + '\nsetMsg', {
+    document:{getElementById:() => button, createElement:() => link},
+    msgEl:{}, runtimeReady:true, started:false, performance:{now:() => 23}, Blob,
+    URL:{createObjectURL(blob) { saved = blob; return 'blob:test'; }, revokeObjectURL(url) { revoked = url; }},
+    setTimeout:callback => callback()
+  });
+  for (let i=0; i<30; ++i) {
+    setMsg('Loading private path');
+    assert.equal(button.hidden, true);
+    setMsg('Could not download private file', true);
+  }
+  setMsg('Unknown error with private values', true);
+  assert.equal(button.hidden, false);
+  assert.equal(saved, undefined);
+  button.onclick();
+  assert.equal(clicks, 1);
+  assert.equal(link.download, 'multiplayer-log.txt');
+  assert.equal(revoked, 'blob:test');
+  const lines = (await saved.text()).trim().split('\n');
+  assert.equal(lines.length, 36);
+  assert.ok(lines.every(line => !line.includes('private')));
+  assert.equal(lines.at(-2), '23 ms  error - download');
+  assert.equal(lines.at(-1), '23 ms  error - other');
+});
+
 test('invites accept one literal game endpoint and an optional validated player name', () => {
   const api = tab().page();
   assert.equal(api.invitation('#servers'), null);
