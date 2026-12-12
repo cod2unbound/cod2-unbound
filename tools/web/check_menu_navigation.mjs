@@ -154,9 +154,19 @@ async function savedSetting(select) {
     for (const part of ['home','main','players']) dir = await dir.getDirectoryHandle(part);
     const active = await (await (await dir.getFileHandle('active.txt')).getFile()).text();
     dir = await dir.getDirectoryHandle(active.trim());
-    const file = await (await dir.getFileHandle('config_mp.cfg')).getFile();
-    const text = new TextDecoder('windows-1252').decode(await file.arrayBuffer());
-    return (${select})(text);
+    // A settings write can invalidate a File between getFile() and arrayBuffer().
+    const handle = await dir.getFileHandle('config_mp.cfg');
+    for (let attempt=0; ; ++attempt) {
+      let bytes;
+      try {
+        bytes = await (await handle.getFile()).arrayBuffer();
+      } catch (error) {
+        if (error.name !== 'NotReadableError' || attempt >= 2) throw error;
+        await new Promise(resolve => setTimeout(resolve, 50));
+        continue;
+      }
+      return (${select})(new TextDecoder('windows-1252').decode(bytes));
+    }
   })()`);
 }
 
