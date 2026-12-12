@@ -6,6 +6,12 @@
 #include <emscripten.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+#ifdef WEB_WASMFS
+#include "download_cache.h"
+extern void *clc_ptr;
+static DownloadPart part;
+#endif
 
 extern LegacyHacks *legacyHacks;
 extern qboolean FS_CreatePath(char *path);
@@ -14,6 +20,7 @@ static unsigned char chunk[65536];
 static int last_percent;
 static int pending;
 static char download_path[1024];
+static const char *stage;
 static dlStatus_t download_status = DL_STATUS_IDLE;
 
 /* The network connection and loading UI belong to the page. The game
@@ -57,13 +64,22 @@ EMSCRIPTEN_KEEPALIVE void Web_ReportArchiveProgress(int percent)
     }
 }
 
-/* A full response to If-Range replaces the incomplete file. */
-EMSCRIPTEN_KEEPALIVE int Web_ResetArchive(void)
+/* A full response replaces any previous bytes, including an old validator.
+ * Keep unverifiable files on the normal non-resumable path. */
+EMSCRIPTEN_KEEPALIVE int Web_ResetArchive(int total)
 {
     if (!archive) return 0;
-    archive = freopen(download_path, "wb", archive);
+    fclose(archive);
+    remove(stage);
+    stage = download_path;
+#ifdef WEB_WASMFS
+    if (part.path[0]) {
+        Part_Discard(&part);
+        if (total && Part_Begin(&part, total, (const char *)chunk)) stage = part.path;
+    }
+#endif
+    archive = fopen(stage, "wb");
     if (!archive) {
-        remove(download_path);
         download_status = DL_STATUS_FAILED;
         Web_ArchiveProgress(download_path, -2);
         return 0;
@@ -73,27 +89,42 @@ EMSCRIPTEN_KEEPALIVE int Web_ResetArchive(void)
     return 1;
 }
 
+static void Web_DropStage(int keep_partial)
+{
+#ifdef WEB_WASMFS
+    if (stage == part.path) {
+        if (!keep_partial || !Part_Read(&part)) Part_Discard(&part);
+        return;
+    }
+#endif
+    remove(stage);
+}
+
 EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result)
 {
     if (!archive) return;
     int success = result == 1;
-    if (fclose(archive) != 0) success = 0;
+    if (fclose(archive) != 0) {
+        success = 0;
+        result = -2;
+    }
     archive = NULL;
     if (success) {
         unsigned char magic[2];
-        FILE *file = fopen(download_path, "rb");
+        FILE *file = fopen(stage, "rb");
         success = file && fread(magic, 1, sizeof(magic), file) == sizeof(magic) &&
                   magic[0] == 'P' && magic[1] == 'K';
         if (file) fclose(file);
     }
     if (success) Web_ReportArchiveProgress(100);
-    else remove(download_path);
+    else Web_DropStage(result < 0 && result != -2);
     if (success) Web_ArchiveProgress(NULL, 0);
     else Web_ArchiveProgress(download_path, result < 0 ? result : -1);
     download_status = success ? DL_STATUS_DONE : DL_STATUS_FAILED;
 }
 
-EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capacity), {
+EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capacity,
+                              int saved, int expected, const char *etag), {
     const controller = new AbortController();
     Module.cod2ArchiveRequest = controller;
     const address = UTF8ToString(url);
@@ -107,7 +138,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
     let timer = setTimeout(checkActivity, 30000);
     (async () => {
         let result = -1;
-        let received = 0, total = 0, tag = '';
+        let received = saved, total = expected, tag = UTF8ToString(etag);
         const signal = controller.signal;
         try {
             for (let attempt = 0; attempt < 2; ++attempt) {
@@ -117,6 +148,13 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 const headers = resume ? {Range:'bytes=' + received + '-', 'If-Range':tag} : {};
                 const response = await fetch(address, {signal, headers, cache:'no-store'});
                 if (signal.aborted) return;
+                if (!attempt && resume && response.status === 416) {
+                    await response.body?.cancel();
+                    if (signal.aborted || !_Web_ResetArchive(0)) return;
+                    received = total = 0;
+                    tag = '';
+                    continue;
+                }
                 if (!attempt && [502, 503, 504].includes(response.status)) {
                     await response.body?.cancel();
                     continue;
@@ -131,16 +169,21 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 if (response.status === 206) {
                     const range = 'bytes ' + received + '-' + (total - 1) + '/' + total;
                     if (!resume || validator !== tag || response.headers.get('Content-Range') !== range ||
-                        (length && length !== total - received)) return;
+                        (length && length !== total - received)) {
+                        _Web_ResetArchive(0);
+                        return;
+                    }
                 } else {
-                    if (received && !_Web_ResetArchive()) return;
                     received = 0;
                     total = length;
-                    tag = total > 0 && /^"[!#-~]{1,256}"$/.test(validator) ? validator : '';
+                    tag = Number.isSafeInteger(total) && total > 0 && total <= 2147483647 && /^"[!#-~]{1,256}"$/.test(validator) ? validator : '';
+                    if (tag) stringToUTF8(tag, buffer, capacity);
+                    if (!_Web_ResetArchive(tag ? total : 0)) return;
                 }
                 if (total > 0) {
                     let space;
                     try { space = await navigator.storage.estimate(); } catch {}
+                    if (signal.aborted) return;
                     if (space && total - received > space.quota - space.usage) {
                         result = -2;
                         return;
@@ -188,9 +231,9 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
 
 /* Some OPFS backends cannot move a file. Copy only into a new destination.
  * A completed prior installation may be reused if its bytes match. */
-int DL_InstallArchive(const char *source, const char *destination)
+static int Web_InstallFile(const char *source, const char *destination)
 {
-    if (rename(source, destination) == 0) return 1;
+    if (access(destination, F_OK) != 0 && errno == ENOENT && rename(source, destination) == 0) return 1;
     FILE *input = fopen(source, "rb");
     if (!input) return 0;
     FILE *output = fopen(destination, "wbx");
@@ -215,6 +258,17 @@ int DL_InstallArchive(const char *source, const char *destination)
     return ok;
 }
 
+int DL_InstallArchive(const char *source, const char *destination)
+{
+    int current = download_status == DL_STATUS_DONE && !strcmp(source, download_path);
+    int ok = Web_InstallFile(current ? stage : source, destination);
+    if (current) {
+        if (ok) Web_DropStage(0);
+        else Web_ArchiveProgress(download_path, -3);
+    }
+    return ok;
+}
+
 void DL_InitDownload(void) {}
 
 void DL_CancelDownload(void)
@@ -225,9 +279,9 @@ void DL_CancelDownload(void)
             Module.cod2ArchiveRequest = null;
             request?.abort();
         });
-        fclose(archive);
+        int flushed = fclose(archive) == 0;
         archive = NULL;
-        remove(download_path);
+        Web_DropStage(flushed);
         Web_ArchiveProgress(NULL, 0);
     }
     pending = 0;
@@ -241,16 +295,30 @@ int DL_BeginDownload(const char *path, const char *url, int debug)
     strcpy(download_path, path);
     char archive_url[4096];
     if (!Web_ArchiveURL(url, archive_url, sizeof(archive_url))) return 0;
-    if (FS_CreatePath(download_path) || !(archive = fopen(download_path, "wb"))) {
+    int saved = 0, expected = 0;
+    const char *tag = "";
+    stage = download_path;
+#ifdef WEB_WASMFS
+    const clientConnection_t *conn = clc_ptr ? *(clientConnection_t **)clc_ptr : NULL;
+    Part_Select(&part, conn ? &conn->serverAddress : NULL, url, path);
+    if (part.offset && Part_Reserve(&part, part.info.total)) {
+        stage = part.path;
+        saved = part.offset;
+        expected = part.info.total;
+        tag = part.info.tag;
+    }
+#endif
+    if (FS_CreatePath(download_path) || !(archive = fopen(stage, saved ? "ab" : "wb"))) {
         download_status = DL_STATUS_FAILED;
+        Web_ArchiveProgress(download_path, -2);
         return 0;
     }
-    if (legacyHacks) legacyHacks->cl_downloadCount = 0;
+    if (legacyHacks) legacyHacks->cl_downloadCount = saved;
     pending = 1;
     last_percent = 0;
     download_status = DL_STATUS_IN_PROGRESS;
     Web_ArchiveProgress(download_path, 0);
-    Web_FetchArchive(archive_url, chunk, sizeof(chunk));
+    Web_FetchArchive(archive_url, chunk, sizeof(chunk), saved, expected, tag);
     return 1;
 }
 

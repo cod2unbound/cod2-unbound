@@ -1046,6 +1046,7 @@
         if (percent < 0) {
           fileLine.textContent = '';
           const reason = percent === -2 ? 'Check free browser storage.' :
+            percent === -3 ? 'Could not install the file. Check for an existing file or low storage.' :
             percent === -1 ? 'The transfer was interrupted or the file was invalid.' : 'HTTP ' + (-percent);
           setMsg('Could not download ' + path.split('/').pop().replace(/\.tmp$/, '') + '. ' + reason, true);
           return;

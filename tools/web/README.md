@@ -72,6 +72,15 @@ trailing slash. The relay streams archives from that directory to browsers
 when the file host does not supply cross-origin headers. A remote
 HTTPS deployment needs a same-host WSS endpoint forwarding to the relay.
 
+WasmFS keeps incomplete HTTP downloads with a strong ETag and a known
+length in a private OPFS directory. The server address and port, original
+URL and local destination determine which partial file can be reused.
+The shared player home lock covers this directory. The cache holds up to
+64 partial files and 512 MiB of payload. Oldest partial files go first.
+Installed files, profiles and stock archives are outside the eviction set.
+Larger downloads and responses without a strong validator start fresh on
+the next visit.
+
 ### Host a stock multiplayer match
 
 A browser can run the game server and play in the match. The relay binds
@@ -278,6 +287,21 @@ emcc -O2 -Isrc -Isrc/headers -DCOD2_FEATURE_WWW_DOWNLOAD=1 \
   tests/browser/archive_install.c src/web/web_download.c -Wl,--wrap=rename \
   -sENVIRONMENT=node -o build/web/archive-check/install.js
 node build/web/archive-check/install.js
+```
+
+The browser fixture interrupts an HTTP transfer, reloads the document
+and checks the range request, validator and installed bytes. Use Chrome
+or Chromium with a fresh temporary profile created by the script.
+
+```sh
+mkdir -p build/web/archive-check
+emcc -O2 -I. -Isrc -Isrc/headers -DCOD2_FEATURE_WWW_DOWNLOAD=1 -DWEB_WASMFS \
+  tests/browser/archive_resume.c src/web/web_download.c tools/shadergen/sha256.c \
+  src/PC/qcommon/net_hardening.c --js-library src/web/opfs_read.js \
+  -sINITIAL_MEMORY=67108864 -sWASMFS -pthread -sPTHREAD_POOL_SIZE=3 \
+  -sPROXY_TO_PTHREAD=1 -sASSERTIONS=1 -o build/web/archive-check/check.js
+cp tests/browser/archive_resume.html build/web/archive-check/
+python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check
 ```
 
 To check the console's version string and scrollback, run the two production

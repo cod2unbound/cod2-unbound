@@ -7,12 +7,13 @@ import {runInNewContext} from 'node:vm';
 const source = readFileSync(new URL('../../src/web/web_download.c',import.meta.url),'utf8');
 const body = source.slice(source.indexOf('    const controller ='),source.indexOf('\n});',source.indexOf('EM_JS(void, Web_FetchArchive')));
 
-async function transfer(responses, quota=100) {
-  const calls = [], writes = [], progress = [];
+async function transfer(responses, quota=100, prefix='') {
+  const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
   let finish;
   const done = new Promise(resolve => {finish=resolve;});
   runInNewContext(body,{
+    saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
     AbortController, Module:{}, UTF8ToString:name=>name, url:'map.iwd', buffer:0, capacity:heap.length,
     HEAPU8:heap, navigator:{storage:{estimate:async()=>({quota,usage:0})}}, performance,
     setTimeout:(fn,delay)=>setTimeout(fn,delay===500?0:delay),clearTimeout,
@@ -59,4 +60,16 @@ test('one retry for a temporary outage, no retry for a missing file or full stor
   const full = await transfer([{data:'PKab'}],3);
   assert.equal(full.result,-2);
   assert.equal(full.bytes,'');
+});
+
+test('a reopened transfer starts with its validator and recovers from a stale range', async () => {
+  const request = {Range:'bytes=2-', 'If-Range':'"one"'};
+  const resumed = await transfer([{status:206, data:'ab', length:2, range:'bytes 2-3/4'}],2,'PK');
+  assert.deepEqual(resumed.calls,[request]);
+  assert.equal(resumed.result,1);
+  assert.equal(resumed.bytes,'PKab');
+  const stale = await transfer([{status:416}, {data:'PKcd'}],4,'PK');
+  assert.deepEqual(stale.calls,[request,{}]);
+  assert.equal(stale.bytes,'PKcd');
+  assert.equal(stale.result,1);
 });

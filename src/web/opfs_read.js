@@ -2,7 +2,9 @@
 // Firefox can wait for that same thread when a Blob is read asynchronously.
 addToLibrary({
   _wasmfs_opfs_read_blob__i53abi: true,
-  _wasmfs_opfs_read_blob__deps: ['$wasmfsOPFSBlobs', '$wasmfsOPFSProxyFinish'],
+  // Emscripten 4.0.16 also calls stringToUTF8OnStack while enumerating
+  // OPFS entries. Keep it linked even in builds without another caller.
+  _wasmfs_opfs_read_blob__deps: ['$wasmfsOPFSBlobs', '$wasmfsOPFSProxyFinish', '$stringToUTF8OnStack'],
   _wasmfs_opfs_read_blob: async function(ctx, blobID, dest, length, offset, result) {
     var count;
     try {
