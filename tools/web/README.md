@@ -378,6 +378,23 @@ emcc -O2 -flto -Isrc -Isrc/headers src/PC/gfx_d3d/r_cmds.c \
 node build/web/commands/check.js
 ```
 
+For draw measurements, configure a separate build with
+`-DCOD2_WEB_DRAW_TIMING=ON`. Each `[draw]` line in the browser console
+reports calls and total CPU milliseconds spent submitting indexed draws
+over 60 frames. Divide by 60 for the average cost per frame. The categories
+are 2D, water materials, world geometry, cached and entity models, and
+other dynamic geometry. Each draw counts once. GPU execution can continue
+after a call returns. Keep this option off for normal frame rate tests.
+
+Check the categories, skipped draws and counter reset with
+
+```sh
+mkdir -p build/web/timing
+emcc -O2 -Isrc -Isrc/headers tests/browser/draw_timing.c \
+  -sENVIRONMENT=node -sEXIT_RUNTIME=1 -o build/web/timing/check.js
+node build/web/timing/check.js
+```
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).

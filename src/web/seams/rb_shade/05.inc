@@ -83,3 +83,7 @@
                 multiplyPass = 2;
         }
         webgl2_set_material_pass(multiplyPass, detailSampler, eyeOffset, opaqueLighting);
+#if COD2_DRAW_TIMING
+        extern void Web_BeginDrawTiming(void);
+        Web_BeginDrawTiming();
+#endif
