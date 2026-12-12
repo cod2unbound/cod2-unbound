@@ -73,7 +73,15 @@ def main():
         header.writelines(functions(flags, controls, 'Item_ListBox_ThumbPosition '
                                    'Item_ListBox_HitRect Item_ListBox_OverLB'))
     with (out / 'menu_refresh_source.h').open('w') as header:
-        header.writelines(functions(flags, ui, 'UI_CheckExecKey UI_SafeTranslateString UI_StartServerRefresh'))
+        header.writelines(functions(flags, ui, 'UI_CheckExecKey UI_SafeTranslateString UI_StartServerRefresh '
+                                    'UI_ReplaceConversions UI_ReplaceConversionString'))
+        header.writelines(functions(flags, controls, 'LerpColor'))
+    # Exercise both refresh labels without bringing in unrelated drawing backends.
+    draw, = functions(flags, ui, 'UI_OwnerDraw')
+    refresh = re.search(r'case 247:(.*?)(?=\bcase |\bdefault:)', draw, re.S)
+    if not refresh:
+        raise ValueError('missing server refresh label')
+    (out / 'refresh_label.h').write_text(refresh[1])
     with (out / 'menu_text_source.h').open('w') as header:
         header.writelines(functions(flags, ui, 'UI_DrawText UI_DrawTextWithCursor'))
     with (out / 'menu_pointer.h').open('w') as header:

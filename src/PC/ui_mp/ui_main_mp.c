@@ -153,7 +153,7 @@ static char g_gametype[64];
 static Bool g_ingameMenusLoaded;
 extern const char *MonthAbbrev[12];
 extern const char *netSources[3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 /* Mac 0x36cf80; index 1 is accepted by the draw helpers and reads zero padding. */
 static const serverFilter_t serverFilters[2] = { { "EXE_ALL", "" }, { 0, 0 } };
 #else
@@ -1851,7 +1851,7 @@ const char *UI_ReplaceConversions(const char *sourceString, ConversionArguments 
 
 const char *UI_ReplaceConversionString(const char *sourceString, const char *replaceString)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     ConversionArguments arguments = { 1, { replaceString } };
     return UI_ReplaceConversions(sourceString, &arguments);
 #else
@@ -3050,7 +3050,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             int waitResponse;
             const char *countText;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             lowLight[0] = (float)((double)color[0] * 0.8);
             lowLight[1] = (float)((double)color[1] * 0.8);
             lowLight[2] = (float)((double)color[2] * 0.8);
@@ -3086,14 +3086,14 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
                 serverCount = LAN_GetServerCount((ui_netSource)->current.integer);
                 {
                     char tempString[64];
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
                     int convArgs[10];
                     int ci;
 #endif
 
                     text = UI_SafeTranslateString("EXE_GETTINGINFOFORSERVERS");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                     sprintf(tempString, "%d", serverCount);
                     countText = UI_ReplaceConversionString(text, tempString);
 #else
@@ -3115,7 +3115,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         } else {
 
             char tempString[64];
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
             int convArgs[10];
             int ci;
 #endif
@@ -3123,7 +3123,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             I_strncpyz(tempString, Dvar_GetVariantString(va("ui_lastServerRefresh_%i", (ui_netSource)->current.integer)), 64);
             text = UI_SafeTranslateString("EXE_REFRESHTIME");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             text = UI_ReplaceConversionString(text, tempString);
 #else
             for (ci = 0; ci < 10; ci++)
@@ -3694,7 +3694,7 @@ void UI_Refresh(void)
 
         UI_UpdateServerCount();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (LAN_UpdateDirtyPings(ui_netSource->current.integer)) {
 #else
         if (LAN_UpdateDirtyPings(netSource)) {
@@ -3715,7 +3715,7 @@ void UI_Refresh(void)
                 Com_Printf("%d servers listed in browser with %d players.\n",
                            listedServers, listedPlayers);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 filteredServers = LAN_GetServerCount(ui_netSource->current.integer) - sharedUiInfo.serverStatus.numDisplayServers;
 #else
                 filteredServers = LAN_GetServerCount(netSource) - listedServers;

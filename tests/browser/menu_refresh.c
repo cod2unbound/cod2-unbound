@@ -15,11 +15,15 @@ static const dvar_t *ui_netSource = &source, *loc_warnings = &warnings, *loc_war
 static char errorString[1024], command[128], lastName[64], lastValue[128];
 static const char *MonthAbbrev[12] = {"JAN"};
 static const char *protocol = "";
-static int lookups, resets, dirty;
+static int lookups, resets, dirty, waiting;
+static char drawn[128];
 
 static const char *SEH_StringEd_GetString(const char *s)
 {
     ++lookups;
+    if (!strcmp(s, "EXE_REFRESHTIME")) return "Time &&1";
+    if (!strcmp(s, "EXE_WAITINGFORMASTERSERVERRESPONSE")) return "Waiting";
+    if (!strcmp(s, "EXE_GETTINGINFOFORSERVERS")) return "Info for &&1 servers";
     return !strcmp(s, "JAN") ? "Jan" : NULL;
 }
 
@@ -51,10 +55,22 @@ static void Com_RealTime(qtime_t *t)
 #define LAN_GetServerCount(s) 7
 #define LAN_ResetPings(s) (++resets)
 #define LAN_MarkServerDirty(s, i, v) (++dirty)
-#define Dvar_GetVariantString(name) protocol
+#define Dvar_GetVariantString(name) (!strcmp(name, "debug_protocol") ? protocol : lastValue)
 #define Cbuf_ExecuteText(mode, text) snprintf(command, sizeof(command), "%s", text)
 
 #include "menu_refresh_source.h"
+
+#define LAN_WaitServerResponse(src) waiting
+#define UI_DrawText(label, ...) snprintf(drawn, sizeof(drawn), "%s", label)
+#define I_strncpyz(dest, src, size) snprintf(dest, size, "%s", src)
+
+static void drawRefresh(void)
+{
+    const char *text;
+    vec_t color[] = {1, 1, 1, 1};
+    drawn[0] = 0;
+#include "refresh_label.h"
+}
 
 static void checkRefresh(int src, int full, const char *expected)
 {
@@ -83,6 +99,16 @@ int main(void)
     checkRefresh(1, 0, "");
     protocol = "120";
     checkRefresh(1, 1, "globalservers 0 120 full empty\n");
+
+    waiting = 1;
+    drawRefresh();
+    assert(!strcmp(drawn, "Waiting"));
+    waiting = 0;
+    drawRefresh();
+    assert(!strcmp(drawn, "Info for 7 servers"));
+    sharedUiInfo.serverStatus.refreshActive = 0;
+    drawRefresh();
+    assert(!strcmp(drawn, "Time Jan 2, 2026   8:05"));
 
     lookups = 0;
     assert(!strcmp(UI_SafeTranslateString("\025JAN"), "JAN") && !lookups);
