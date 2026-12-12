@@ -10,6 +10,43 @@ const GameLaunch = (() => {
     // export-end
   ]);
 
+  // The operator supplies only port numbers. Keep the page's hostname and
+  // transport security even when resuming a Join from a different edition.
+  const relays = [...new Set('@COD2_WEB_RELAY_PORTS@'.split(','))]
+    .filter(port => /^[1-9][0-9]{0,4}$/.test(port) && +port <= 65535)
+    .map(port => {
+      const relay = new URL('/route', root);
+      relay.port = port;
+      return relay.href;
+    });
+
+  async function siteRelay(preferred, signal) {
+    if (signal?.aborted) return null;
+    if (relays.includes(preferred)) return preferred;
+    if (relays.length <= 1) return relays[0] || null;
+    const results = await Promise.all(relays.map(async relay => {
+      const samples = [];
+      const url = new URL('/ping', relay);
+      try {
+        for (let i=0; i<3; ++i) {
+          if (signal?.aborted) return null;
+          const timeout = AbortSignal.timeout(900);
+          const start = performance.now();
+          const response = await fetch(url, {
+            cache:'no-store', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+            signal:signal ? AbortSignal.any([signal, timeout]) : timeout,
+          });
+          if (response.status !== 204) return null;
+          samples.push(performance.now()-start);
+        }
+        // A fresh TLS connection or a single fast response can skew a mean.
+        return {relay, delay:samples.sort((a,b) => a-b)[1]};
+      } catch { return null; }
+    }));
+    if (signal?.aborted) return null;
+    return results.filter(Boolean).sort((a,b) => a.delay-b.delay)[0]?.relay || null;
+  }
+
   function page(file) {
     const target = new URL(file, root);
     const params = new URLSearchParams(location.search);
@@ -36,12 +73,14 @@ const GameLaunch = (() => {
     return {name, display, renderer, preferExtended};
   }
 
-  function launch(address, options, edition = '') {
+  function launch(address, options, edition = '', relay) {
     if (address !== null && !endpoint(address)) throw Error('Choose a listed server.');
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
     const target = page(edition ? edition + '/cod2.html' : 'cod2.html');
     const id = crypto.randomUUID();
-    sessionStorage.setItem(scopeFor(target) + 'pending', JSON.stringify({id, address, edition, ...settings(options)}));
+    sessionStorage.setItem(scopeFor(target) + 'pending', JSON.stringify({
+      id, address, edition, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
+    }));
     target.hash = 'launch=' + id;
     location.replace(target.href);
   }
@@ -64,7 +103,8 @@ const GameLaunch = (() => {
     if (display) args.push('+set', 'r_fullscreen', display === 'fullscreen' ? '1' : '0');
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
     if (data.address) args.push('+connect', data.address);
-    return {args, home:home.href, scope:recentScope};
+    const relay = data.address && relays.includes(data.relay) ? data.relay : null;
+    return {args, home:home.href, scope:recentScope, relay};
   }
 
   function readList(key, prefix = scope) {
@@ -83,5 +123,5 @@ const GameLaunch = (() => {
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
-  return {launch, consume, settings, endpoint, scope, readList, remember};
+  return {launch, consume, settings, endpoint, scope, readList, remember, siteRelay};
 })();

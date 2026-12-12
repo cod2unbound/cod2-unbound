@@ -156,3 +156,82 @@ test('only packaged game folders and known renderer settings can be selected', (
   assert.equal(location.href,url);
 });
 // export-end
+
+function configured(ports, fetch, performance = globalThis.performance) {
+  const {location, ...ctx} = tab();
+  location.search = '';
+  const page = () => runInNewContext(load('game_launch.js').replace('@COD2_WEB_RELAY_PORTS@',ports) +
+    '\nGameLaunch', {...ctx,location,fetch,performance,AbortSignal});
+  return {location,page};
+}
+
+test('operator relay ports work without an archive manifest and stay on the page host', async () => {
+  const unused = () => assert.fail('single or absent relay needs no timing requests');
+  assert.equal(await configured('',unused).page().siteRelay(),null);
+  const api = configured('8443',unused).page();
+  assert.equal(await api.siteRelay(),'https://test.invalid:8443/route');
+  assert.equal(await api.siteRelay('https://elsewhere.invalid:8443/route'),'https://test.invalid:8443/route');
+  assert.equal(await api.siteRelay('https://test.invalid:9443/route'),'https://test.invalid:8443/route');
+});
+
+test('measure stable delay and reuse the listed route for a single Join in either edition', async () => {
+  for (const edition of ['stock','cod2x']) {
+    const attempts = new Map();
+    const latencies = {'8443':[3,120,110], '9443':[210,30,31]};
+    // Finish overlapping requests in virtual time order.
+    let now = 0;
+    const pending = [];
+    function advance() {
+      const first = pending.sort((a,b) => a.at-b.at).shift();
+      now = first.at;
+      if (pending.length) setImmediate(advance);
+      first.resolve();
+    }
+    const {page,location} = configured('8443,9443,10443', async (url,options) => {
+      assert.equal(url.pathname,'/ping');
+      assert.equal(url.search,'');
+      assert.equal(options.credentials,'omit');
+      assert.equal(options.redirect,'error');
+      assert.equal(options.cache,'no-store');
+      assert(options.signal);
+      const n = attempts.get(url.port) || 0;
+      attempts.set(url.port,n+1);
+      if (url.port==='10443') return {status:200};
+      await new Promise(resolve => {
+        pending.push({at:now+latencies[url.port][n],resolve});
+        if (pending.length===1) setImmediate(advance);
+      });
+      return {status:204};
+    }, {now:() => now});
+    const launcher = page();
+    const chosen = await launcher.siteRelay();
+    assert.equal(chosen,'https://test.invalid:9443/route');
+    assert.deepEqual([...attempts.values()],[3,3,1]);
+    launcher.launch('192.0.2.3:28960',{},edition,chosen);
+    assert.equal(location.search,'');
+    const game = page();
+    const intent = game.consume();
+    assert.equal(intent.relay,chosen);
+    assert.equal(await game.siteRelay(intent.relay),chosen);
+    assert.deepEqual([...attempts.values()],[3,3,1]);
+    assert.deepEqual([...intent.args],['+connect','192.0.2.3:28960']);
+    assert.equal(game.consume(),null);
+  }
+});
+
+test('an offline relay or cancelled refresh cannot keep polling', async () => {
+  let calls = 0;
+  const controller = new AbortController();
+  const api = configured('8443,9443',async (url,{signal}) => {
+    calls++;
+    assert(!signal.aborted);
+    if (url.port === '8443') throw Error('unreachable');
+    return {status:204};
+  }).page();
+  assert.equal(await api.siteRelay(),'https://test.invalid:9443/route');
+  assert.equal(calls,4);
+  controller.abort();
+  assert.equal(await api.siteRelay(null,controller.signal),null);
+  assert.equal(calls,4);
+  assert.equal(await configured('8443,9443', async () => {throw Error('offline');}).page().siteRelay(),null);
+});

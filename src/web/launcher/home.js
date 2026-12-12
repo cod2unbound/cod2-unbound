@@ -123,7 +123,7 @@
     } catch (error) { put('problem', error.message); }
   };
 
-  let selected = null, page, refreshId = 0, renderTimer;
+  let selected = null, page, refreshId = 0, renderTimer, measuring, listedRelay;
   const list = new LauncherServers(new CoD2GameTransport(), extended, message => {
     if (message !== undefined) {
       put('status', message);
@@ -138,7 +138,7 @@
       return;
     }
     const useExtended = address ? list.servers.get(address).extended : preferences.preferExtended;
-    try { GameLaunch.launch(address, preferences, paired ? folder(useExtended) : ''); }
+    try { GameLaunch.launch(address, preferences, paired ? folder(useExtended) : '', listedRelay); }
     catch (error) { put('notice', error.message); }
   }
   byId('launch').onclick = () => start(null);
@@ -266,6 +266,8 @@
   }
   function stop() {
     ++refreshId;
+    measuring?.abort();
+    measuring = listedRelay = null;
     list.stop('Refresh to check listed servers through the relay.');
     clearTimeout(renderTimer);
     renderTimer = null;
@@ -296,6 +298,13 @@
     render();
     let relay = new URLSearchParams(location.search).get('relay');
     try {
+      if (!relay) {
+        measuring = new AbortController();
+        relay = await GameLaunch.siteRelay(null,measuring.signal);
+        if (id !== refreshId) return;
+        measuring = null;
+        listedRelay = relay;
+      }
       if (!relay) {
         const directory = paired ? new URL('stock/game-data/', document.baseURI) : undefined;
         relay = (await HostedAssets.manifest(directory))?.relay;

@@ -57,6 +57,17 @@ class VoiceRelay(unittest.IsolatedAsyncioTestCase):
         with suppress(asyncio.CancelledError):
             await self.task
 
+    async def test_relay_delay_does_not_query_the_directory(self):
+        with patch.object(relay.ServerDirectory, 'refresh') as refresh:
+            async with self.http.get(self.url+'/ping', headers={'Origin': ORIGIN}) as response:
+                self.assertEqual(response.status, 204)
+                self.assertEqual(response.headers['Access-Control-Allow-Origin'], ORIGIN)
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                self.assertEqual(await response.read(), b'')
+            async with self.http.get(self.url+'/ping', headers={'Origin': 'https://other.invalid'}) as response:
+                self.assertEqual(response.status, 403)
+            refresh.assert_not_called()
+
     async def exchange(self, path, protocol, header):
         async with self.http.ws_connect(self.url+'/host', origin=ORIGIN, protocols=['cod2.host.v1']) as host, \
                 self.http.ws_connect(self.url+path, origin=ORIGIN, protocols=[protocol]) as client:

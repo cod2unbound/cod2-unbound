@@ -12,8 +12,24 @@ server listening on UDP port 28979 and a client served on port 18743, run
 python tools/web/game_relay.py --server 127.0.0.1 --port 28979 --listen 18745 --origin http://127.0.0.1:18743
 ```
 
-For the launcher, open the site root with the relay parameter. **Launch**
-opens the multiplayer menu. **Servers** → **Refresh Server List** checks
+For a site where players choose their own game files, configure the browser
+build with `-DCOD2_WEB_RELAY_PORTS=18745` and open the site root. The launcher
+and game use that port on the page's hostname. Use the same setting for both
+editions of a paired site. The default is empty. You can also supply a single
+relay with `?relay=ws://127.0.0.1:18745/route` on a local page. An explicit
+URL takes precedence, followed by the build setting and the archive manifest.
+
+For several locations, give each relay a separate port on the same hostname
+and pass up to four ports, for example `-DCOD2_WEB_RELAY_PORTS=8443,9443`.
+On HTTPS, each port must serve HTTPS and WSS. Forward `/ping` alongside the
+existing relay paths. It returns an empty HTTP 204 without querying any game
+servers. Refresh compares the median of three round trips to each reachable
+relay. Join reuses the selected route once, so the listing and the connection
+use the same directory. Launching the game independently measures again.
+No timing requests are needed with a single relay. Hosting still uses its
+separate local control endpoint.
+
+**Launch** opens the multiplayer menu. **Servers** → **Refresh Server List** checks
 addresses on the relay’s directory. Select a reply and click **Join** to
 start at that address. The launcher filters by the edition in this build.
 Its favorites belong to this site and are separate from in-game Favorites.

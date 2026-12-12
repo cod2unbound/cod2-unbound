@@ -153,7 +153,7 @@ test('launcher reuses cached files while a direct visit still checks the install
     const calls = [];
     const start = runInNewContext(block+'\nafterRuntime',{
       transport:{configure() {}}, Module:{}, configureFsBackend() {},
-      HostedAssets:{manifest:async () => null}, gameRelay:null, gameLaunch:launch,
+      HostedAssets:{manifest:async () => null}, GameLaunch:{siteRelay:async () => null}, gameRelay:null, gameLaunch:launch,
       setup:{}, pickBtn:{}, changeBtn:{style:{}}, clearBtn:{style:{}}, setBusy() {},
       Cod2Fs:{hasFsAccess:() => true, hasOpfs:() => true,
         getCacheMeta:async () => {assert(!direct);return meta;},

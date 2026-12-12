@@ -692,7 +692,7 @@
       transport.onPacket = Module._cod2_web_packet_ready;
       configureFsBackend();
       const hosted = await HostedAssets.manifest();
-      gameRelay ||= hosted?.relay;
+      gameRelay ||= await GameLaunch.siteRelay(gameLaunch?.relay) || hosted?.relay;
       transport.configure(gameRelay, Module._cod2_set_local_identity &&
         (value => Module.ccall('cod2_set_local_identity', 'number', ['string'], [value])));
       if (hosted) {

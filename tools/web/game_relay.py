@@ -110,6 +110,14 @@ async def run(args):
             if connections[peer] == 0:
                 del connections[peer]
 
+    async def ping(request):
+        # Reflect only the browser-to-relay leg. Do not refresh the server
+        # directory, allocate a game socket or send any UDP traffic here.
+        if request.headers.get('Origin') not in (None, args.origin):
+            raise web.HTTPForbidden()
+        return web.Response(status=204, headers={
+            'Access-Control-Allow-Origin': args.origin, 'Cache-Control': 'no-store'})
+
     async def servers(request):
         if request.headers.get('Origin') not in (None, args.origin):
             raise web.HTTPForbidden()
@@ -309,6 +317,7 @@ async def run(args):
         return client
 
     app = web.Application(middlewares=[limit_sockets])
+    app.router.add_get('/ping', ping)
     app.router.add_get('/servers', servers)
     app.router.add_get('/route', route)
     if args.host_port is not None:
