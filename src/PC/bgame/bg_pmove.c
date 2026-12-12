@@ -3054,6 +3054,16 @@ void Pmove(pmove_t *pm)
 
         BG_AnimUpdatePlayerStateConditions(pm);
 
+#if COD2_RECONCILED
+        /* Match PmoveSingle when a script freezes the player. Apply this
+         * to each movement step before any of the input is consumed. */
+        if (ps->pm_flags & 0x8000) {
+            pm->cmd.buttons &= 0x2300;
+            pm->cmd.forwardmove = pm->cmd.rightmove = 0;
+            PM_VectorClear(ps->velocity);
+        }
+#endif
+
         {
             extern int PM_WeaponAmmoAvailable(playerState_t * ps);
             if ((pm->cmd.buttons & 0x4) == 0)
