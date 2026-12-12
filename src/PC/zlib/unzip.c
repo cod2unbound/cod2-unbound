@@ -14,7 +14,11 @@ enum {
     UNZ_PARAMERROR = -102,
     UNZ_BADZIPFILE = -103,
     UNZ_INTERNALERROR = -104,
+#if COD2_HOSTED
+    UNZ_BUFSIZE = 256 * 1024,
+#else
     UNZ_BUFSIZE = 0x4000,
+#endif
     UNZ_LOCAL_HEADER_SIZE = 0x1e,
     UNZ_SIZECENTRALDIRITEM = 0x2e
 };
@@ -850,7 +854,15 @@ int unzOpenCurrentFile(unzFile file)
         return UNZ_INTERNALERROR;
 
     memset(readInfo, 0, sizeof(*readInfo));
+#if COD2_HOSTED
+    /* One worker round trip per refill. Limit small entries to their
+     * compressed size and keep a valid buffer for empty entries. */
+    unsigned int bytes = s->cur_file_info.compressed_size;
+    if (bytes > UNZ_BUFSIZE) bytes = UNZ_BUFSIZE;
+    readInfo->read_buffer = (char *)malloc(bytes ? bytes : 1);
+#else
     readInfo->read_buffer = (char *)malloc(UNZ_BUFSIZE);
+#endif
     readInfo->offset_local_extrafield = offsetLocalExtrafield;
     readInfo->size_local_extrafield = sizeLocalExtrafield;
 
