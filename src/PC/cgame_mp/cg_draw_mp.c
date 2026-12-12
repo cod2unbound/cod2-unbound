@@ -2511,7 +2511,7 @@ unsigned int CG_Draw2D(void)
     if (drewScoreboard)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg->centerPrintTime != 0) {
         int totalMsec = (int)(1000.0f * cg_centertime->current.value);
         const float *fade = CG_FadeColor(cg->centerPrintTime, totalMsec, 100);

@@ -99,6 +99,28 @@ def check_server_fields(client, host, replies, edition):
             raise ValueError(f"{edition}: expected a read-only {name} setting")
 
 
+def check_snapshot_paths(database, edition):
+    # Test the selected code. Both versions coexist in the source files.
+    checks = {
+        "cgame_mp/cg_snapshot_mp.c": ["nextSnap)->ps.pm_flags & 0x400000"],
+        "cgame_mp/cg_playerstate_mp.c": ["i <= ops->eventSequence - 4"],
+        "cgame_mp/cg_draw_mp.c": ["const float *fade = CG_FadeColor(cg->centerPrintTime, totalMsec, 100)",
+                                 "FontHandle font = UI_GetFontHandle(0, 5.0f / 24.0f)",
+                                 "cg->nextSnap->ps.eFlags & 0x100000"],
+        "server_mp/sv_snapshot_mp.c": ["newnum = svs.nextArchivedSnapshotFrames - sv_fps->current.integer",
+                                       "svs.nextArchivedSnapshotBuffer = bufOffset + msgDataLen",
+                                       "int rate = sv_fps->current.integer",
+                                       "fps = SV_DvarIntLocal((byte *)sv_fps_dvar)",
+                                       "client->deltaMessage > 0 && client->state == 4",
+                                       "if (client->rateDelayed)"],
+    }
+    for path, expressions in checks.items():
+        code = re.sub(r"\s+", "", preprocess(database, "src/PC/" + path))
+        for expression in expressions:
+            if re.sub(r"\s+", "", expression) not in code:
+                raise ValueError(f"{edition}: missing {expression} in {path}")
+
+
 def check_voice_routing(client, edition):
     # Both clients consume the voice command. Only stock opens a decoder.
     branch = re.search(r'\bif\s*\([^;{}]*\bcmd\s*,[^;{}]*"v"\s*\)\s*==\s*0\s*\)\s*\{([^{}]*)\}', client)
@@ -182,6 +204,7 @@ def check(build, edition):
     check_profile_settings(client, preprocess(database, "src/PC/gfx_d3d/r_dvars.c"), edition)
     check_server_fields(client, preprocess(database, "src/PC/server_mp/sv_init_mp.c"),
                         preprocess(database, "src/PC/server_mp/sv_main_mp.c"), edition)
+    check_snapshot_paths(database, edition)
     check_voice_routing(client, edition)
     check_voice_host(preprocess(database, "src/PC/server_mp/sv_voice_mp.c"), edition)
     chat = preprocess(database, "src/PC/cgame_mp/cg_servercmds_mp.c")
@@ -193,7 +216,7 @@ def check(build, edition):
                          f"{len(protected)}/{len(stock)}")
     check_shadow_commands(preprocess(database, "src/PC/gfx_d3d/r_rendercmds.c"),
                           preprocess(database, "src/PC/gfx_d3d/rb_backend.c"), edition)
-    print(f"{edition}: network bounds, retail menu drawing, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
+    print(f"{edition}: network bounds, snapshots, retail menu drawing, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
 
 
 if __name__ == "__main__":

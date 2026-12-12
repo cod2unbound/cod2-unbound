@@ -722,7 +722,7 @@ void CG_SetNextSnap(snapshot_t *snap_param)
 
         if (!isDemo) {
             char *nextSnap = (char *)cg->nextSnap;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(((snapshot_t *)nextSnap)->ps.pm_flags & 0x400000)) {
 #else
             if (!(((snapshot_t *)nextSnap)->ps.pm_flags & 0x40)) {

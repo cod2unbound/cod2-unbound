@@ -40,7 +40,7 @@ extern byte *sv_showAverageBPS_dvar;
 extern byte *sv_maxRate_dvar;
 extern byte *sv_fps_dvar;
 extern int __mh_execute_header;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Retail __mh_execute_header == 0x1000, the cached-client ring capacity. */
 #define SV_CACHED_CLIENT_COUNT 0x1000
 #else
@@ -531,14 +531,14 @@ void SV_ArchiveSnapshot(void)
 {
     byte msg_buf_large_local[24];
     byte *msg_buf;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     msg_t nativeMsg;
     byte *msg = (byte *)&nativeMsg;
 #else
     byte msg[24];
 #endif
     byte ps[0x26a8];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     archivedEntity_t nativeArchivedEnt;
     byte *archivedEnt = (byte *)&nativeArchivedEnt;
 #else
@@ -567,7 +567,7 @@ void SV_ArchiveSnapshot(void)
         if (oldindex < 0)
             oldindex = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x194e2b: the oldest usable delta base is one second (sv_fps
            archived frames) back; older cached frames are skipped. */
         newnum = svs.nextArchivedSnapshotFrames - sv_fps->current.integer;
@@ -583,7 +583,7 @@ void SV_ArchiveSnapshot(void)
                 int cfSlot = signedMod512(idx);
                 byte *cf = cachedFrames + cfSlot * 28;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (*(int *)cf >= newnum) {
 #else
                 if (*(int *)cf <= newnum) {
@@ -626,7 +626,7 @@ void SV_ArchiveSnapshot(void)
 
                                 {
                                     byte *clients = (byte *)svs.clients;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                     if (((client_t *)clients)[newIdx].state <= 1) {
 #else
                                     if (*(int *)(clients + (long)newIdx * sizeof(client_t)) <= 1) {
@@ -728,7 +728,7 @@ void SV_ArchiveSnapshot(void)
                                     int contents = ((gentity_t *)gent)->r.broadcastTime;
                                     if (contents == 0) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                         if (((gentity_t *)gent)->r.svFlags & 1)
                                             continue;
 #endif
@@ -774,7 +774,7 @@ void SV_ArchiveSnapshot(void)
 
                         goto write_frame;
                     }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                     break;
 #endif
                 }
@@ -810,14 +810,14 @@ void SV_ArchiveSnapshot(void)
             int c;
 
             maxclients_val = *(byte **)maxclients_dvar;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             maxClients = sv_maxclients->current.integer;
 #else
             maxClients = *(int *)(maxclients_val + 8);
 #endif
 
             for (c = 0; c < maxClients; c++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (((client_t *)clients)[c].state <= 1)
 #else
                 if (*(int *)(clients + (long)c * sizeof(client_t)) <= 1)
@@ -878,7 +878,7 @@ void SV_ArchiveSnapshot(void)
 
                     int entityContents = ((gentity_t *)gent)->r.broadcastTime;
                     if (entityContents == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if (((gentity_t *)gent)->r.svFlags & 1)
                             continue;
 #endif
@@ -973,7 +973,7 @@ write_frame:
 
         bufIndex = archivedFrameCount % 1200;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         {
             long long tmp = (long long)archivedFrameCount * 0x1b4e81b5;
             int q = (int)(tmp >> 39);
@@ -995,7 +995,7 @@ write_frame:
         bufSize = 0x2000000;
         remaining = signedMod33554432(bufOffset);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x195107: advance the cursor, or every snapshot overwrites the
            last and anti-lag/killcam history reads the current frame. */
         svs.nextArchivedSnapshotBuffer = bufOffset + msgDataLen;
@@ -1013,7 +1013,7 @@ write_frame:
 
             int firstPart = bufSize - remaining;
             byte *archBuf = svs.archivedSnapshotBuffer;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             byte *msgData = ((msg_t *)msg)->data;
 #else
             byte *msgData = *(byte **)(msg + 4);
@@ -1203,7 +1203,7 @@ qboolean SV_GetArchivedClientInfo(int clientNum, int *pArchiveTime, int (*ps)[4]
 
     if (svs.archiveEnabled != 0 && *pArchiveTime > 0) {
         int archivedSnapshotCount = svs.nextArchivedSnapshotFrames;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x195a06 converts milliseconds to archived frames with sv_fps. */
         int rate = sv_fps->current.integer;
 #else
@@ -1281,7 +1281,7 @@ qboolean SV_GetArchivedClientInfo(int clientNum, int *pArchiveTime, int (*ps)[4]
                 pps->foliageSoundTime += deltaTime;
             if (pps->jumpTime != 0)
                 pps->jumpTime += deltaTime;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             if (pps->legsTimer != 0)
                 pps->legsTimer += deltaTime;
             if (pps->adsDelayTime != 0)
@@ -1757,7 +1757,7 @@ static cachedSnapshot_t *SV_FindArchivedSnapshotForClientLocal(int clientNum, in
     int archivedFrame;
     int oldestFrame;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     requestedArchiveTime = G_GetClientArchiveTime(clientNum);
     *archiveTime = requestedArchiveTime;
     if (!svs->archiveEnabled) {
@@ -1775,7 +1775,7 @@ static cachedSnapshot_t *SV_FindArchivedSnapshotForClientLocal(int clientNum, in
         return NULL;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Archive time is converted with sv_fps, as in SV_GetArchivedClientInfo. */
     fps = SV_DvarIntLocal((byte *)sv_fps_dvar);
 #else
@@ -1807,7 +1807,7 @@ static cachedSnapshot_t *SV_FindArchivedSnapshotForClientLocal(int clientNum, in
         ++archivedFrame;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *archiveTime = 0;
 #endif
     return NULL;
@@ -2031,7 +2031,7 @@ static void SV_WriteSnapshotToClientLocal(client_t *client, msg_t *msg)
     int lastframe = 0;
     int snapFlags;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x1960e8: any positive deltaMessage from an active client. */
     if (client->deltaMessage > 0 && client->state == 4) {
 #else
@@ -2060,7 +2060,7 @@ static void SV_WriteSnapshotToClientLocal(client_t *client, msg_t *msg)
     MSG_WriteByte(msg, lastframe);
 
     snapFlags = svs->snapFlagServerBit;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x196144: SNAPFLAG_RATE_DELAYED comes from client+0x20e2c,
        rateDelayed; pure authentication is unrelated. */
     if (client->rateDelayed) {
@@ -2091,7 +2091,7 @@ static void SV_WriteSnapshotToClientLocal(client_t *client, msg_t *msg)
         }
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (client->download) {
         SV_WriteDownloadToClient(client, msg);
     }
@@ -2170,7 +2170,7 @@ void SV_SendClientSnapshot(client_t *client)
     if (client->state == 4 || client->state == 1) {
         SV_UpdateServerCommandsToClient(client, &msg);
         SV_WriteSnapshotToClientLocal(client, &msg);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     }
     if (client->state != 1) {
 #else
