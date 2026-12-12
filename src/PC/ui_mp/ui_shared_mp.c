@@ -2498,7 +2498,7 @@ qboolean Display_MouseMove(displayContextDef_t *dc, void *p, int x, int y)
                 Menu_HandleMouseMove(dc, (menuDef_t *)menu, (float)x, (float)y);
                 return 1;
             }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
             startIdx = i;
 #endif
             break;

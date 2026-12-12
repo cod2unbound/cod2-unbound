@@ -72,6 +72,11 @@ def main():
     with (out / 'listbox_scroll.h').open('w') as header:
         header.writelines(functions(flags, controls, 'Item_ListBox_ThumbPosition '
                                    'Item_ListBox_HitRect Item_ListBox_OverLB'))
+    with (out / 'menu_pointer.h').open('w') as header:
+        header.writelines(functions(flags, 'src/PC/ui/ui_utils.c', 'Item_SetCursorPos Menu_SetCursorItem'))
+        header.writelines(functions(flags, controls, 'Item_SetFocus Item_MouseLeave Item_MouseEnter '
+                                    'Rect_ContainsPoint Menu_HandleMouseMove Display_MouseMove '
+                                    'Item_TextField_HandleKey Menu_HandleKey Menus_HandleOOBClick'))
     with (out / 'numeric_fields_source.h').open('w') as header:
         header.writelines(functions(flags, 'src/PC/qcommon/common.c',
                                     'Com_GetDecimalDelimiter Com_LocalizedFloatToString'))
@@ -82,7 +87,7 @@ def main():
     else:
         flags += ['-fsanitize=address,undefined']
     for test in ('browser/server_list', 'browser/connect_screen', 'lp64/ui/listbox_test',
-                 'browser/listbox_scroll', 'fixes13/numeric_fields'):
+                 'browser/listbox_scroll', 'browser/menu_pointer', 'fixes13/numeric_fields'):
         exe = out / (Path(test).name + ('.js' if args.wasm else ''))
         subprocess.run([*flags, f'tests/{test}.c', '-o', exe], cwd=ROOT, check=True)
         subprocess.run(['node', exe] if args.wasm else [exe], check=True)

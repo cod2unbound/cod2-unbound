@@ -320,6 +320,8 @@ The tests also exercise wheel selection, keypad navigation and double-clicks in 
 
 The same commands check the game type and map titles drawn while connecting. The check covers case-insensitive lookup, translation of the game type and fallback to the original ID for an unknown map or game type.
 
+Two overlapping panels check where a click lands, which control responds to hover after a modal closes, and whether one click can leave a name field and activate a button.
+
 The same runs check Mouse Sensitivity formatting, the decimal separator in all 15 language settings, cursor drawing and text offsets in the numeric field.
 
 The fixture needs no game data. On a Mac with Clang, Emscripten and Node available, run each command from the repository root.
