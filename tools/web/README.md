@@ -245,6 +245,18 @@ emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
 node build/web/sprite-check/sprite.js
 ```
 
+Check the health warning with the optional bar disabled, then enable the
+bar and verify colors, texture coordinates, the damage trail and pulse timing.
+The fixture feeds player snapshots to the game and inspects the draw calls.
+Add `-DCOD2_CODX=1` for CoD2x.
+
+```sh
+mkdir -p build/web/health-check
+emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
+  tests/browser/health_hud.c -sENVIRONMENT=node -o build/web/health-check/health.js
+node build/web/health-check/health.js
+```
+
 To check texture memory accounting, run the adapter and device fixture.
 It checks equal, unknown and constrained video memory, including large byte
 counts. Add `-DCOD2_CODX=1` for CoD2x.

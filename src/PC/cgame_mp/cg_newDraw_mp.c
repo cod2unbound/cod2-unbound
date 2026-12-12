@@ -35,7 +35,7 @@ static vec4_t color = { 1.0f, 1.0f, 1.0f, 1.0f };
 static vec4_t color;
 #endif
 static char szErrorString[1024];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static const float pulseMags[4] = { 1.0f, 0.8f, 0.6f, 0.3f };
 #else
 static const float pulseMags[4];
@@ -196,7 +196,7 @@ extern MaterialHandle CL_RegisterMaterialNoMip(const char *name, int imageTrack)
 
 static qboolean CG_DrawHealthEnabled(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return cg_drawHealth->current.enabled;
 #else
     const dvar_t *drawHealth = Dvar_FindVar("cg_drawHealth");
@@ -714,7 +714,7 @@ void CG_PulseLowHealthOverlay(float healthRatio)
     cg->healthOverlayPulseTime = cg->time;
     cg->healthOverlayFromAlpha = cg->healthOverlayToAlpha;
     pulseIndex = cg->healthOverlayPulseIndex;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)pulseIndex > 3) {
 #else
     if (pulseIndex > 3) {
@@ -1785,7 +1785,7 @@ static void CG_DrawPlayerWeaponModeIcon(const rectDef_t *rect, MaterialHandle fa
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerHealthBar(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     float health;
@@ -1869,7 +1869,7 @@ static void CG_DrawPlayerHealthBar(const rectDef_t *rect, MaterialHandle materia
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerHealthBack(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     float alpha;
@@ -1935,7 +1935,7 @@ static void CG_DrawPlayerHealthBack(const rectDef_t *rect, MaterialHandle materi
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void CG_DrawLowHealthOverlay(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     float health = CG_CalcPlayerHealth();
