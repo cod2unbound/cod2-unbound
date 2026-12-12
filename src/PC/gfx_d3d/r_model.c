@@ -598,7 +598,7 @@ void R_UpdateXModelBounds(GfxSceneEntity *sceneEnt, GfxEntity *ent)
     void *obj;
     int boneCount, i;
     int partBits[4];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     DSurface surfaces[64];
 #else
     short surfaces[67];
@@ -613,7 +613,7 @@ void R_UpdateXModelBounds(GfxSceneEntity *sceneEnt, GfxEntity *ent)
      * dereference each entry below. */
     void *boneInfo[200];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (sceneEnt->cullState > 1)
         return;
     if (InterlockedCompareExchange(&sceneEnt->cullState, 1, 0) != 0) {
@@ -630,7 +630,7 @@ void R_UpdateXModelBounds(GfxSceneEntity *sceneEnt, GfxEntity *ent)
 #endif
 
     if (((GfxEntity *)e)->reType != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* A model entity carries an XModel; all following DObj operations
          * use the renderer's single-model wrapper, as in the Mac original. */
         obj = rgg->modelDObj;
@@ -699,7 +699,7 @@ void R_UpdateXModelBounds(GfxSceneEntity *sceneEnt, GfxEntity *ent)
                 float bmin, bmax;
                 const float *bif = (const float *)bi;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Each matrix term multiplies the corresponding input axis of the bone
  * bounds. The original Mac selects +0/+4/+8 in addition to min/max. */
 #define AXIS_CONTRIB(rot, biOfs)                                          \
