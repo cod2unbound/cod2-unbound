@@ -295,6 +295,22 @@ Add `--check-pointer-lock` to that run in a foreground browser with the default
 Beltot match settings. The check joins a team, captures the mouse, releases it,
 and verifies that one Escape resumes play and the next click recaptures it.
 
+Use a fresh disposable profile for `--check-wheel` with `--check-pointer-lock`
+and `--host-port`. This changes the wheel bindings. The test assigns both
+directions in the retail controls menu, then counts commands during play.
+Each vertical wheel message must trigger one action, even for a fractional
+movement or a large jump. Horizontal and zero-motion messages must do nothing.
+
+For a game-data-free check of wheel press and release events, run the SDL2
+event pump under Node. Add `-DCOD2_CODX=1` for CoD2x.
+
+```sh
+emcc -O2 -sUSE_SDL=2 -DWEB_BUILD=1 -Isrc -Isrc/headers -Isrc/web/seams \
+  -Wno-duplicate-decl-specifier tests/browser/wheel_input.c \
+  -sENVIRONMENT=node -sEXIT_RUNTIME=1 -o /tmp/wheel-input.js
+node /tmp/wheel-input.js
+```
+
 ### Verify stereo output and Master Volume in Firefox
 
 Start Firefox with a fresh disposable profile, `--no-remote` and

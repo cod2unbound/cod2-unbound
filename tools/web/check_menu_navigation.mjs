@@ -12,12 +12,14 @@ const {values} = parseArgs({options: {
   'check-loading-stages': {type: 'boolean'},
   'check-key-storage': {type: 'boolean'},
   'check-bindings': {type: 'boolean'},
+  'check-wheel': {type: 'boolean'},
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
 }});
 assert(!values['check-loading-stages'] || values['host-port'], 'Loading check requires --host-port');
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
+assert(!values['check-wheel'] || values['check-pointer-lock'], 'Wheel check requires --check-pointer-lock');
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
 const site = new URL(values.site);
@@ -31,6 +33,7 @@ const chatMessage = 'Browser chat &&1 check';
 const expectedChat = values.edition === 'cod2x' ? 'Browser chat ^7&^7&^71 check' : chatMessage;
 let receivedChat = false;
 let lastSnapshot;
+const wheelCommands = [];
 const pending = new Map();
 socket.onmessage = ({data}) => {
   const event = JSON.parse(data);
@@ -46,6 +49,10 @@ socket.onmessage = ({data}) => {
       if (snapshot) lastSnapshot = Number(snapshot[1]);
     }
     if (match) reportedVersion = match[1];
+    if (values['check-wheel']) {
+      if (match) wheelCommands.push('MWHEELUP');
+      if (line.includes('"sys_gpu" is:')) wheelCommands.push('MWHEELDOWN');
+    }
     if (line.endsWith(': ^7' + expectedChat)) receivedChat = true;
   }
   pending.get(event.id)?.(event);
@@ -109,7 +116,30 @@ async function verifyScreen(label, baseline, same) {
   }
   throw Error(label + ' failed, mean pixel difference ' + diff.toFixed(2));
 }
-async function verifyReloadBindings() {
+// The browser may rescale pixel deltas for the display. Count actions per
+// delivered event, including small motions, direction changes and large jumps.
+const wheelCases = [
+  [100, 0, null], [0, 0, null],
+  [0, -5, 'MWHEELUP'], [0, 5, 'MWHEELDOWN'],
+  [0, -100, 'MWHEELUP'], [0, 100, 'MWHEELDOWN'],
+  [0, -300, 'MWHEELUP'], [0, 250, 'MWHEELDOWN'],
+];
+async function sendWheel(deltaX, deltaY) {
+  // A dropped event must not pass as ignored horizontal input.
+  await evaluate(`(() => {
+    window.testWheel = null;
+    document.addEventListener('wheel', event => {
+      if (event.isTrusted) window.testWheel = [event.deltaX, event.deltaY];
+    }, {capture:true, once:true});
+  })()`);
+  await call('Input.dispatchMouseEvent', {type:'mouseWheel', x:552, y:245, deltaX, deltaY});
+  await delay(350);
+  const event = await evaluate('window.testWheel');
+  assert(event, 'Browser did not deliver wheel event '+[deltaX,deltaY]);
+  assert.deepEqual(event.map(Math.sign), [Math.sign(deltaX),Math.sign(deltaY)]);
+}
+
+async function verifyReloadBindings(wheel) {
   async function savedKeys() {
     return evaluate(`(async () => {
       let dir = await navigator.storage.getDirectory();
@@ -136,6 +166,22 @@ async function verifyReloadBindings() {
     assert.deepEqual(actual,expected,'Reload Weapon bindings after '+name);
   }
   assert.deepEqual(await savedKeys(),['R'],'Binding check requires a fresh retail profile');
+  if (wheel) {
+    for (const [x,y,name] of wheelCases) {
+      await click(345,153);
+      await sendWheel(x,y);
+      if (!name) {
+        assert.deepEqual(await savedKeys(), ['R']);
+        await key('Escape','Escape',27);
+      } else {
+        for (let i=0; i<20 && !(await savedKeys()).includes(name); ++i) await delay(100);
+        assert.deepEqual(await savedKeys(), [name,'R'], 'Wheel binding for '+[x,y]);
+        await assign('Backspace','Backspace',8,[]);
+        await assign('r','KeyR',82,['R']);
+      }
+    }
+    console.log('Wheel binding directions and ignored horizontal and zero motion passed');
+  }
   await assign('F7','F7',118,['F7','R']);
   await assign('Escape','Escape',27,['F7','R']);
   await assign('F9','F9',120,['F9']);
@@ -143,14 +189,14 @@ async function verifyReloadBindings() {
   await assign('r','KeyR',82,['R']);
   console.log('Retail Shoot menu assigned, cancelled, replaced, cleared and restored Reload Weapon');
 }
-async function verifySettingsNavigation(main, exit) {
+async function verifySettingsNavigation(main, exit, wheel = false) {
   await click(480,264);
   const options = await verifyScreen('Options',main,false);
   for (const [label,y] of [['Look',123],['Move',136],['Shoot',148],['Interact',160],
                            ['Graphics',215],['Sound',227],['Voice Chat',240],['Game Options',252]]) {
     await click(483,y);
     await verifyScreen(label,options,false);
-    if (values['check-bindings'] && label === 'Shoot' && exit === 'Back') await verifyReloadBindings();
+    if ((values['check-bindings'] || wheel) && label === 'Shoot' && exit === 'Back') await verifyReloadBindings(wheel);
     if (exit === 'Escape') await key('Escape','Escape',27);
     else await click(466,300);
     await verifyScreen(label+' '+exit,main,true);
@@ -212,6 +258,16 @@ async function verifyScoreboard() {
   console.log('Tab displayed the scoreboard and returned to focused gameplay');
 }
 
+async function verifyGameWheel() {
+  // Each test binding prints a distinct dvar once.
+  for (const [x,y,name] of wheelCases) {
+    wheelCommands.length = 0;
+    await sendWheel(x,y);
+    assert.deepEqual(wheelCommands, name ? [name] : [], 'Game commands for wheel event '+[x,y]);
+  }
+  console.log('One game command per vertical wheel event, none for horizontal or zero motion');
+}
+
 async function verifyPointerLock() {
   // Continue past server info, join the American team and select the first rifle on Beltot.
   await click(560,354);
@@ -225,6 +281,7 @@ async function verifyPointerLock() {
   await click(400,198);
   assert(await locked(), 'Gameplay click did not capture the mouse in the foreground browser');
   await verifyScoreboard();
+  if (values['check-wheel']) await verifyGameWheel();
   await evaluate(`(() => {
     const probe = window.pointerProbe = {escapes: 0, wantsMouse: true};
     const escape = Module._cod2_web_escape;
@@ -521,7 +578,7 @@ try {
     assert(await evaluate("document.getElementById('keyPrivacy').hidden"));
     console.log('Retail key menu disclosed the relay and removed its stored test marker');
   }
-  await verifySettingsNavigation(main, 'Back');
+  await verifySettingsNavigation(main, 'Back', values['check-wheel']);
   if (values['check-key-storage']) {
     assert(await evaluate('(' + checkKeyStorage.toString() + ')()', 600000));
     console.log('Encrypted test marker round-tripped, persisted storage scanned, and key forgotten');
@@ -529,6 +586,18 @@ try {
   if (values['host-port']) {
     await click(466,300);
     await verifyScreen('Options return before hosting',main,true);
+    if (values['check-wheel']) {
+      await key('`','Backquote',192);
+      await verifyScreen('Console before wheel check',main,false);
+      for (const command of ['/bind MWHEELUP shortversion','/bind MWHEELDOWN sys_gpu']) {
+        await paste(command);
+        await delay(250);
+        await key('Enter','Enter',13,'\r');
+        await delay(250);
+      }
+      await key('`','Backquote',192);
+      await verifyScreen('Close console after wheel bindings',main,true);
+    }
     await verifyHosting(Number(values['host-port']));
   } else {
     await click(466,300);
