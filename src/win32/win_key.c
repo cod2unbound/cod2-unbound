@@ -66,7 +66,11 @@ int Win_ReadCDKey(char key[21])
         SecureZeroMemory(entry->CredentialBlob, entry->CredentialBlobSize);
         CredFree(entry);
         /* A broken explicit credential requires re-entry, even if retail has a key. */
+#if !defined(COD2_ENGINE_ONLY)
         if (!valid) fprintf(stderr, "CoD2 Unbound: re-enter your CD key in the launcher.\n");
+#else
+        if (!valid) fprintf(stderr, "Call of Duty 2: re-enter your CD key.\n");
+#endif
     } else if (GetLastError() == ERROR_NOT_FOUND) {
         if (testing)
             fprintf(stderr, "CoD2 Unbound: no CD key in the test slot.\n");

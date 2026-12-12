@@ -22,6 +22,10 @@ src/platform/cod2x_native_shaders.*
 src/platform/macos_shader_choice.h
 src/PC/gfx_d3d/rb_fxlayer.c
 src/PC/gfx_d3d/rb_scenetarget.c
+src/win32/win_launcher_crash.*
+src/win32/win_launcher_join.*
+src/win32/unbound.rc
+src/win32/unbound.manifest
 tests/launcher/
 tests/metal/
 tests/packaging/
@@ -52,6 +56,7 @@ tools/tests/test_release_content.py
 tools/windows/release.sh
 tools/windows/vm-build.sh
 tools/tests/test_server_service.py
+tools/tests/test_windows_signing.py
 # Written for the other copy and kept there
 tools/windows/README.md
 
