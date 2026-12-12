@@ -671,9 +671,14 @@ the known upstream build failures.
     },
     {
       "label": "Browser CoD2x map-change callbacks",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "9edf215b6bbbb49fbad3561516d82e358197baaa",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "125092e82b4c1b03818067c6bb52b288a088848e",
       "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/web/seams/sv_ccmds_mp/01.inc",
+        "src/web/seams/sv_init_mp/01.inc",
+        "src/web/dvar_register.h",
+        "src/headers/dvar_register.h",
         "src/PC/game_mp/g_scr_main_mp.c",
         "src/PC/server_mp/cod2x_match.c",
         "src/PC/server_mp/sv_ccmds_mp.c",
@@ -1087,9 +1092,14 @@ the known upstream build failures.
     },
     {
       "label": "Browser dvar declarations",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "0f73da4acfeb86162eba362bc586823e1eb83e25",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "125092e82b4c1b03818067c6bb52b288a088848e",
       "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/seams/sv_ccmds_mp/01.inc",
+        "src/PC/server_mp/cod2x_stop_gametype.h",
+        "src/PC/universal/dvar.c",
         "src/web/dvar_register.h"
       ],
       "sources": ["src/PC/server_mp/sv_ccmds_mp.c"]
