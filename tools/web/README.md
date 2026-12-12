@@ -94,6 +94,16 @@ Emscripten environment and filesystem used to configure the builds:
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
 ```
 
+With Node available, run the Mac entity event tests against each browser
+configuration. These tests use the same compile database and need no game data.
+The one-shot effect case checks the registered effect, its origin and both
+orientation axes for two different rotations. It also checks invalid effect IDs.
+
+```sh
+python3 tests/browser/entity_events.py build/web/release
+python3 tests/browser/entity_events.py build/web/cod2x-release
+```
+
 To check DX9 model lighting without game data, build the WebGL pixel test
 and serve its output directory over HTTP. Open `model.html` in the browser.
 The final checks read RGB (64, 192, 0) from two lighting cubes,

@@ -329,6 +329,12 @@ Browser hosts trace with the pushed entity's collision mask and apply the native
 
 The browser renderer uses the linked jpeg-6 library's types for encoding and decoding. In both multiplayer editions, the retail screenshot command produced a decodable 800×600 JPEG within a mean RGB difference of 1.62 levels out of 255 of the same-frame TGA. The release codec objects also passed an RGB-to-RGBA round trip, a decoded-size limit and a bounded-output check.
 
+## Browser multiplayer event dispatch
+
+The browser selects a one-shot map effect from the registered table and passes both the forward and up directions to the scheduler. Dropping the up direction loses the rotation around the forward axis. In a keyless Farmhouse game, three colored effects shared one origin and forward direction. Reversing the two side directions swapped the cyan and magenta markers while the green marker stayed above them. In Original and CoD2x, on both DX7 and DX9, the centers of the marker masks in Chrome were within 0.05 pixels of the native Mac centers at 800×600.
+
+The browser also uses the native event logic for sound selection, camera shake and obituary messages with the browser's own structure sizes. Both editions passed the ten Mac event cases on wasm32. These tests check dispatch and arguments. They do not compare the sound output or the entire rendered frame.
+
 ## Browser player prediction
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates. Temporary player and solid box models retain their entity contents across both capsule argument values. Tests exercise matching and excluded masks. In live games both editions stopped against another player and moved forward after the path cleared. Issue 779 tracks a one-unit difference in the displayed contact position.
@@ -869,9 +875,18 @@ the known upstream build failures.
     },
     {
       "label": "Browser multiplayer event dispatch",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "7fea90ff2a20e7f10953d7031e98a7474f7d3d22",
-      "dependencies": [],
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "16820c7c3161217e1afd7b0bfd4fd6c7b55795de",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/PC/cgame_mp/cg_local.h",
+        "src/PC/universal/com_math.c",
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/EffectsCore/Fxexport.c",
+        "src/PC/EffectsCore/FxScheduler.c",
+        "src/PC/EffectsCore/FxUtil.c"
+      ],
       "sources": [
         "src/PC/cgame_mp/cg_event_mp.c"
       ]
