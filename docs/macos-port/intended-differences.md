@@ -337,6 +337,14 @@ Browser prediction uses the native argument types for command view angles and tr
 
 The browser builds and removes player profiles under the writable game home. The profile code uses the engine's declared dvar argument types. On a confirmed deletion the browser walks the selected directory depth first and reports filesystem errors to the menu. Both retail browser editions created two profiles, saved different graphics and control settings, and restored them after switching. Cancel preserved the inactive profile. Confirming deletion removed its nested files, and deleting the active profile left the other profile available after restart. Both installed Mac editions produced the same directory contents after restarting.
 
+## Browser game links and startup arguments
+
+The game worker asks the page to open links. Confirming the CoD2x update opens the same HTTPS releases page as the desktop client and closes the prompt. The game stays available in the original tab. Only that fixed destination can open during an active user gesture. Other accepted links wait for a click and remain accessible after Quit. Chrome and Firefox tests checked the requested destination and substituted a local page for the new tab. They used a simulated update offer. The browser also keeps the CoD2x command line available to the console after startup. Chrome retained all 195 bytes and nine commands from a fresh launch.
+
+## Browser retail menu controls
+
+Both editions use the native menu logic with the browser's 32-bit layouts. This covers list drawing and selection, scrollbar hit regions, text wrapping, field editing, key bindings and menu scripts. Reading a floating-point list identifier as an integer left the server and map lists with a count of zero. The same 25-row test exercises the Mac and wasm32 handlers. In Chrome, five wheel steps down and one up selected the fifth server, and Server Info queried that server. The saved map index followed wheel and arrow input in Start New Server.
+
 ## Browser menu field declarations
 
 The browser uses the Mac parser's edit-field initialization order. The real Deathmatch settings menu declares the score-limit dvar before the numeric field type. Both browser editions accepted the first four digits of a five-digit entry. A test menu declared a 20–220 slider range before its type, and both editions preserved the endpoints during mouse input. The stock retail Record Level slider declares its type first.
@@ -475,9 +483,49 @@ the known upstream build failures.
       ]
     },
     {
+      "label": "Browser game links and startup arguments",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/cod2_feature_config.h",
+        "src/Mac/Main/mac_main.c",
+        "src/PC/qcommon/common.c",
+        "src/PC/client_mp/cl_parse_mp.c",
+        "src/PC/qcommon/cod2x_features.c",
+        "src/web/seams/cod2x_features/01.inc",
+        "src/web/seams/linux_common/01.inc",
+        "src/PC/ui_mp/ui_shared_mp.c",
+        "src/web/shell.html",
+        "src/web/launcher.css"
+      ],
+      "sources": [
+        "src/unix/linux_common.c"
+      ]
+    },
+    {
+      "label": "Browser retail menu controls",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/cod2_feature_config.h",
+        "src/PC/ui/ui_shared_obj.c",
+        "src/PC/ui_mp/ui_main_mp.c",
+        "src/web/seams/ui_main_mp/03.inc",
+        "src/PC/client_mp/cl_keys_mp.c",
+        "src/web/seams/cod2x_features/01.inc"
+      ],
+      "sources": [
+        "src/PC/ui_mp/ui_shared_mp.c"
+      ]
+    },
+    {
       "label": "Browser menu field declarations",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
+      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/ui_mp/ui_shared_mp.c",
@@ -535,7 +583,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "7a9a9544e0fb72ab2fd581b1a80f8175d66c0d23",
+      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -570,7 +618,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "7a9a9544e0fb72ab2fd581b1a80f8175d66c0d23",
+      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -935,7 +983,7 @@ the known upstream build failures.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "7a9a9544e0fb72ab2fd581b1a80f8175d66c0d23",
+      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/platform/macos_input_policy.h",
