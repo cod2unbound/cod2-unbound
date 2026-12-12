@@ -503,6 +503,14 @@ exit means at least one check failed or could not run. Replay success means
 the renderer completed the requested captures. Compare those frames with
 their matching native references before drawing a visual parity conclusion.
 
+For a paired character shadow comparison, record the same demo twice in separate
+output directories with the same camera config. Use `--graphics sc_enable=0`
+and `--graphics sc_enable=1`. Repeat `--graphics` for `sc_blur` (0 through 4),
+`r_aaSamples` (1, 2 or 4), `r_zFeather`, `r_glow` and `r_distortion` (0 or 1)
+as needed. A mismatch between a requested setting and the engine's readback
+fails the run. Check the scene timestamps before comparing the two pictures.
+A matching setting alone cannot establish that the scene contains a shadow.
+
 Start Chrome with remote debugging on loopback using a dedicated test profile.
 The capture tool opens a fresh tab and converts each named engine TGA into a PNG.
 Use `--resolution WIDTHxHEIGHT` to match the native reference. The default is

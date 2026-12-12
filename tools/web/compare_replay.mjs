@@ -39,6 +39,7 @@ const { values } = parseArgs({
     demo: { type: "string" },
     config: { type: "string" },
     renderer: { type: "string" },
+    graphics: { type: "string", multiple: true, default: [] },
     resolution: { type: "string", default: "1920x1080" },
     output: { type: "string" },
     preferences: { type: "string" },
@@ -69,6 +70,22 @@ if (
 )
   throw Error("The local replay site must be on loopback");
 if (!["dx7", "dx9"].includes(values.renderer)) throw Error("Select dx7 or dx9");
+// Pass settings before renderer initialization, then check every captured
+// frame. A fresh profile can overwrite startup values during autoconfiguration.
+const allowedGraphics = new Map([
+  ["sc_enable", /^[01]$/], ["sc_blur", /^[0-4]$/],
+  ["r_aaSamples", /^[124]$/], ["r_zFeather", /^[01]$/],
+  ["r_glow", /^[01]$/], ["r_distortion", /^[01]$/],
+]);
+const requestedGraphics = new Map();
+for (const setting of values.graphics) {
+  const [name, value, ...extra] = setting.split("=");
+  if (extra.length || !allowedGraphics.get(name)?.test(value))
+    throw Error("Unexpected graphics setting " + setting);
+  if (requestedGraphics.has(name)) throw Error("Repeated graphics setting " + name);
+  requestedGraphics.set(name, value);
+}
+const graphicsArgs = [...requestedGraphics].flatMap(([name, value]) => ["+set", name, value]);
 const mode = /^([1-9]\d{0,4})x([1-9]\d{0,4})$/.exec(values.resolution);
 if (!mode || Number(mode[1]) > 65535 || Number(mode[2]) > 65535)
   throw Error("Expected a resolution in WIDTHxHEIGHT format within the TGA dimension range");
@@ -85,9 +102,9 @@ if (!/^[\w-]+\.dm_1$/.test(demoName)) throw Error("Expected a .dm_1 replay");
 // Query the live dvars immediately before each screenshot. A new profile can
 // run hardware autoconfiguration after the launcher supplies its arguments.
 const graphicsDvars = [
-  "r_rendererInUse", "r_mode", "r_aaSamples", "r_picmip_manual", "r_picmip",
+  "r_rendererInUse", "r_mode", "r_picmip_manual", "r_picmip",
   "r_picmip_bump", "r_picmip_spec", "r_normalMap", "r_specularMap",
-  "r_gamma", "r_glow", "r_zFeather",
+  "r_gamma", ...allowedGraphics.keys(),
 ];
 const shots = [];
 const captureConfig = "set qa_replayCaptureTime 1\n" + config.replace(/^\s*screenshot\s+(\w+)\s*$/gm, (command, shot) => {
@@ -220,7 +237,7 @@ try {
           window.replayStarted = true;
           return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode',${JSON.stringify(values.resolution)},'+set','r_picmip_manual','1',
             '+set','r_picmip','0','+set','r_picmip_bump','0','+set','r_picmip_spec','0',
-            '+set','r_gamma','1','+exec','compare.cfg']);
+            '+set','r_gamma','1',...${JSON.stringify(graphicsArgs)},'+exec','compare.cfg']);
         };
         return initialize.apply(this, initArgs);
       };
@@ -238,6 +255,10 @@ try {
       if (missing.length) throw Error("Missing graphics settings for " + shot + ": " + missing.join(", "));
       if (captured.get("r_rendererInUse") !== values.renderer)
         throw Error("Unexpected active renderer at " + shot);
+      for (const [name, expected] of requestedGraphics) {
+        if (captured.get(name) !== expected)
+          throw Error(shot + " expected " + name + "=" + expected + ", got " + captured.get(name));
+      }
       if (!sceneTimes.has(shot)) throw Error("Missing rendered scene time for " + shot);
       const data = await evaluate("(" + readReplayFrame.toString() + ")(" + [JSON.stringify(shot), width, height].join(",") + ")");
       if (!data?.startsWith("data:image/png;base64,"))
