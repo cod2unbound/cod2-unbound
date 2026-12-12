@@ -53,6 +53,7 @@ tools/tests/test_server_service.py
 tools/windows/README.md
 
 [codx only]
+tests/browser/profile_limits.c
 src/win32/win_rawmouse.c
 *cod2x*
 *Cod2x*

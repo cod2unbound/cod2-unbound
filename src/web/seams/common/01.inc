@@ -2,3 +2,4 @@
 #include "web/dvar_register.h"
 #include "web/frame_clock.h"
 #include <emscripten/emscripten.h>
+extern void FS_LoadProfileLimits(const char *filename);

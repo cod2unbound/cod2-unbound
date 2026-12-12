@@ -87,7 +87,11 @@ def main():
     else:
         flags += ['-fsanitize=address,undefined']
     for test in ('browser/server_list', 'browser/connect_screen', 'lp64/ui/listbox_test',
-                 'browser/listbox_scroll', 'browser/menu_pointer', 'fixes13/numeric_fields'):
+                 'browser/listbox_scroll', 'browser/menu_pointer',
+                 # export-begin: codx
+                 'browser/profile_limits',
+                 # export-end
+                 'fixes13/numeric_fields'):
         exe = out / (Path(test).name + ('.js' if args.wasm else ''))
         subprocess.run([*flags, f'tests/{test}.c', '-o', exe], cwd=ROOT, check=True)
         subprocess.run(['node', exe] if args.wasm else [exe], check=True)

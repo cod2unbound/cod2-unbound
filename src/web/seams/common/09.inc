@@ -14,6 +14,10 @@
             return 1;
         }, imported, sizeof(imported))) {
             Com_BuildPlayerProfilePath(importedProfile, sizeof(importedProfile), "config_mp.cfg");
+#if !(defined(COD2_CODX) && COD2_CODX)
+            extern void FS_ImportProfileLimits(const char *settings);
+            FS_ImportProfileLimits(imported);
+#endif
             Cbuf_AddText(imported);
             Cbuf_Execute();
             Com_StartupVariable(NULL);

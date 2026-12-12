@@ -1925,6 +1925,9 @@ void Com_ExecStartupConfigs(const char *configFile)
     if (configFile)
         Cbuf_AddText(va("exec %s\n", configFile));
     Cbuf_Execute();
+#if COD2_HOSTED
+    FS_LoadProfileLimits(configFile);
+#endif
     Dvar_SetInAutoExec(1);
     Cbuf_Execute();
     Dvar_SetInAutoExec(0);
