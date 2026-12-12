@@ -613,7 +613,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "895ae7d86763cebd71f759bee8583f1c51419339",
+      "reviewed": "55821a5af81cf7ba0dc228274c4084dcccd710e4",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
