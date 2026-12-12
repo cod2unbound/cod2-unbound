@@ -485,7 +485,7 @@ the known upstream build failures.
     {
       "label": "Browser game links and startup arguments",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
+      "reviewed": "895ae7d86763cebd71f759bee8583f1c51419339",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -507,7 +507,7 @@ the known upstream build failures.
     {
       "label": "Browser retail menu controls",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
+      "reviewed": "895ae7d86763cebd71f759bee8583f1c51419339",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -583,7 +583,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer loading stages",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
+      "reviewed": "895ae7d86763cebd71f759bee8583f1c51419339",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -618,7 +618,7 @@ the known upstream build failures.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
+      "reviewed": "895ae7d86763cebd71f759bee8583f1c51419339",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -983,7 +983,7 @@ the known upstream build failures.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "fe1ebc25cf39b96f82edadf7d42e53e9dbfeb8a9",
+      "reviewed": "895ae7d86763cebd71f759bee8583f1c51419339",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/platform/macos_input_policy.h",
