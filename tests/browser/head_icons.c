@@ -5,6 +5,24 @@
 
 cg_t cgArray[1];
 scr_const_t scr_const;
+unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
+static Material icon;
+static dvar_t iconSize, fixedSize;
+static const dvar_t *sizeVar = &iconSize, *fixedVar = &fixedSize;
+void *imp_cg_scriptIconSize = &sizeVar, *imp_cg_constantSizeHeadIcons = &fixedVar;
+void *imp_cg_youInKillCamSize = &sizeVar, *imp_cg_connectionIconSize = &sizeVar;
+void *imp_cg_voiceIconSize = &sizeVar;
+
+const char *CL_GetConfigString(int index)
+{
+    assert(index == 32);
+    return "marker";
+}
+MaterialHandle CL_RegisterMaterial(const char *name, int flags)
+{
+    assert(!strcmp(name, "marker") && flags == 7);
+    return &icon;
+}
 static dvar_t minimum, iconScaleVar, iconOffsetVar, other;
 const dvar_t *cg_headIconMinScreenRadius = &minimum;
 static int draws, flags;
@@ -34,6 +52,7 @@ qboolean CG_DObjGetWorldTagPos(const centity_t *ent, struct DObj_s *obj, unsigne
 }
 void CL_DrawSprite(MaterialHandle m, const byte *rgba, const float *origin, float r, float min, int f)
 {
+    assert(m == &icon);
     ++draws;
     z = origin[2];
     radius = r;
@@ -51,19 +70,40 @@ int main(void)
     CG_Cod2xSpectatorInit();
     assert(iconScaleVar.current.value == 1 && iconOffsetVar.current.value == 0);
 #endif
-    CG_PlayerFloatSprite(&actor, NULL, 6, 3, 0);
-    assert(draws == 1 && z == 85 && radius == 16 && screen == .02f && flags == 0);
+    /* The viewer and the other player must both have valid team records. */
+    snap.ps.clientNum = 0;
+    actor.nextState.number = actor.nextState.clientNum = 1;
+    actor.nextState.iHeadIcon = 2;
+    actor.nextState.iHeadIconTeam = 2;
+    iconSize.current.value = 6;
+    cg->bgs.clientinfo[0].team = 1;
+    cg->bgs.clientinfo[1].team = 2;
+    cg->bgs.clientinfo[1].infoValid = 1;
+    CG_PlayerSprites(&actor);
+    assert(draws == 0);
+    cg->bgs.clientinfo[0].infoValid = 1;
+    CG_PlayerSprites(&actor);
+    assert(draws == 0);
+    cg->bgs.clientinfo[0].team = 3;
+    CG_PlayerSprites(&actor);
+    assert(draws == 1 && z == 82 && radius == 16 && screen == .02f && flags == 0);
+    cg->bgs.clientinfo[1].infoValid = 0;
+    CG_PlayerSprites(&actor);
+    assert(draws == 1);
+    cg->bgs.clientinfo[1].infoValid = 1;
+    cg->bgs.clientinfo[0].team = 2;
+    fixedSize.current.enabled = 1;
     iconScaleVar.current.value = 2;
     iconOffsetVar.current.value = -7.5f;
-    CG_PlayerFloatSprite(&actor, NULL, 6, 3, 1);
+    CG_PlayerSprites(&actor);
     assert(draws == 2 && flags == 0x3000);
 #if COD2_CODX
-    assert(z == 78 && radius == 32 * .0043f && screen == .04f);
+    assert(z == 75 && radius == 32 * .0043f && screen == .04f);
 #else
-    assert(z == 85 && radius == 16 * .0043f && screen == .02f);
+    assert(z == 82 && radius == 16 * .0043f && screen == .02f);
 #endif
     iconScaleVar.current.value = 0;
-    CG_PlayerFloatSprite(&actor, NULL, 6, 3, 0);
+    CG_PlayerSprites(&actor);
 #if COD2_CODX
     assert(draws == 2);
 #else

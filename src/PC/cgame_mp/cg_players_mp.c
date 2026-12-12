@@ -257,7 +257,7 @@ void CG_PlayerSprites(centity_t *cent)
     int height;
     MaterialHandle material;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ci = (byte *)&cg->bgs.clientinfo[cent->nextState.clientNum];
     if (!((clientInfo_t *)ci)->infoValid)
         return;
@@ -270,7 +270,7 @@ void CG_PlayerSprites(centity_t *cent)
 #endif
 
     snap = (*(byte **)&cg->nextSnap);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ci = (byte *)&cg->bgs.clientinfo[((snapshot_t *)snap)->ps.clientNum];
     if (!((clientInfo_t *)ci)->infoValid)
         return;
