@@ -653,6 +653,8 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "      c.rgb += mix(0.3,1.0,visibility)*u_sun_color.rgb*mask.rgb*gloss*u_sun_color.a;\n"
         "    }\n"
         "  }\n"
+        /* D3DTOP_BLENDCURRENTALPHA uses both texture and vertex opacity. */
+        "  if (u_multiply==3) c.rgb=mix(vec3(1.0),c.rgb,c.a);\n"
         "  if (u_opaque_lighting) c.a = 1.0;\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
         "  float fogVisibility = clamp(v_visibility,0.0,1.0);\n"
