@@ -762,7 +762,7 @@ void Menu_PostParse(menuDef_t *menu)
     memcpy(items, (void *)UI_MenuItemStorage(), size);   /* was g_load + 64 */
     if (((menuDef_t *)menu)->fullScreen) {
         rectDef_t rect;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         rect.horzAlign = menu->window.rect[0].horzAlign;
         rect.vertAlign = menu->window.rect[0].vertAlign;
 #endif
@@ -1664,7 +1664,7 @@ qboolean ItemParse_border(const char (*item)[4], int handle)
 
 qboolean ItemParse_visible(const char (*item)[4], int handle)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     int visible;
 
     if (!UI_ParseIntToken(handle, &visible))
