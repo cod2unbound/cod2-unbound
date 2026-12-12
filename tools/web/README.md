@@ -340,8 +340,9 @@ With an isolated Chrome profile listening on a loopback DevTools port, run the f
 Use `--check-nested-menus` with a fresh English profile and the stock maps
 and game types. The check cycles all six Join Game filter labels, verifies
 that the map image changes with the selection, and returns from server
-filters, game type settings and the new profile dialog. It also checks
-Texture Settings and cancels both reset prompts. With `--host-port` and
+filters, game type settings and the new profile dialog. It checks the
+caret before and after typing a temporary name, cancels the dialog with
+one click, visits Texture Settings and cancels both reset prompts. With `--host-port` and
 `--check-pointer-lock`, it repeats the settings checks during a local match.
 
 On a fresh DX9 profile, add `--check-dx9-shadows` to `--check-nested-menus`

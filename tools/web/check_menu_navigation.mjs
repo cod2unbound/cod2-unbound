@@ -103,15 +103,16 @@ async function evaluate(expression, timeoutMs) {
   if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description);
   return reply.result.value;
 }
-async function capture() {
-  const {data} = await call('Page.captureScreenshot');
+async function capture(clip) {
+  const {data} = await call('Page.captureScreenshot', clip ? {clip} : {});
+  const width = clip?.width ?? 256, height = clip?.height ?? 128;
   return evaluate(`(async () => {
     const image = new Image();
     image.src = 'data:image/png;base64,${data}';
     await image.decode();
-    const ctx = new OffscreenCanvas(256,128).getContext('2d');
-    ctx.drawImage(image,0,0,256,128);
-    return Array.from(ctx.getImageData(0,0,256,128).data);
+    const ctx = new OffscreenCanvas(${width},${height}).getContext('2d');
+    ctx.drawImage(image,0,0,${width},${height});
+    return Array.from(ctx.getImageData(0,0,${width},${height}).data);
   })()`);
 }
 function difference(a, b) {
@@ -389,6 +390,46 @@ async function verifyMapPreview() {
   console.log('Map preview followed the selection and returned to the first map');
 }
 
+async function verifyProfileCaret() {
+  // At 1280 × 634 the blinking underscore is only one pixel high.
+  // Three letters without descenders leave its row clear.
+  const clip = {x:600, y:276, width:160, height:32, scale:1};
+  async function position(typed) {
+    for (let attempt=0; attempt<12; ++attempt) {
+      const pixels = await capture(clip);
+      const bright = (x,y) => pixels[4*(y*clip.width+x)] > 85;
+      let end = -1;
+      for (let y=6; y<23; ++y)
+        for (let x=0; x<clip.width; ++x)
+          if (bright(x,y)) end = Math.max(end,x);
+      if (typed ? end > 30 : end === -1) {
+        for (let y=24; y<=27; ++y) {
+          let run = 0;
+          for (let x=0; x<=clip.width; ++x) {
+            if (x<clip.width && bright(x,y)) ++run;
+            else {
+              const start = x-run;
+              if (run>=8 && run<=16 && (typed ? start>=end-1 && start<=end+6 : Math.abs(start-10)<=2))
+                return start;
+              run = 0;
+            }
+          }
+        }
+      }
+      await delay(80);
+    }
+    throw Error('Profile caret missing '+(typed ? 'after typing' : 'on focus'));
+  }
+  const empty = await position(false);
+  for (let i=0; i<3; ++i) {
+    await key('m','KeyM',77,'m');
+    await delay(80);
+  }
+  const typed = await position(true);
+  assert(typed>empty+20, 'The caret did not move past the typed name');
+  console.log('Profile caret visible at',clip.x+empty,'and after typing at',clip.x+typed);
+}
+
 async function verifyServerAndProfileMenus(main) {
   for (const escape of [true,false]) {
     const exit = escape ? 'Escape' : 'click';
@@ -423,7 +464,11 @@ async function verifyServerAndProfileMenus(main) {
       await delay(250);
       await verifyScreen('Leave the name field',dialog,true);
       await key('Escape','Escape',27);
-    } else await click(453,226);
+    } else {
+      await verifyProfileCaret();
+      // One click must exit the active field and cancel without creating a profile.
+      await click(453,226);
+    }
     await verifyScreen('Create Player Profile '+exit,profiles,true);
     if (escape) await key('Escape','Escape',27);
     else await click(519,350);
