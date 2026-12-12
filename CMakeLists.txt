@@ -247,7 +247,11 @@ set(WEB_ASSETS archive_writer.js player_key.js host_clock.js hosted_assets.js co
 foreach(asset IN LISTS WEB_ASSETS)
   configure_file("${COD2_SRC_DIR}/web/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
-set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${COD2_SRC_DIR}/web/shell.html")
+set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS
+  "${COD2_SRC_DIR}/web/shell.html" "${COD2_SRC_DIR}/web/engine_record.cmake")
+add_custom_command(TARGET cod2 POST_BUILD
+  COMMAND ${CMAKE_COMMAND} "-DROOT=${CMAKE_BINARY_DIR}" -P "${COD2_SRC_DIR}/web/engine_record.cmake"
+  BYPRODUCTS "${CMAKE_BINARY_DIR}/cod2-build.txt" VERBATIM)
 # export-begin: app
 include(src/web/launcher/assets.cmake)
 # export-else

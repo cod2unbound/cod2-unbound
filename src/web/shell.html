@@ -21,6 +21,7 @@
     <button id="forgetPlayerKey" type="button">Forget my key</button>
     <output id="keyStorageStatus" aria-live="polite"></output>
   </aside>
+  <output id="buildNotice" hidden>A new build is available. Reload after your match to update.</output>
   <output id="hostError" hidden></output>
   <output id="frameMeter" hidden></output>
   <div id="overlay">
@@ -1101,8 +1102,61 @@
         });
       }
     };
+
+    const engineRecord = 'COD2_ENGINE_RECORD';
+    async function currentBuild() {
+      const response = await fetch('cod2-build.txt', {
+        cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(10000)
+      });
+      if (!response.ok) throw Error('Could not check the game build. Reload to try again.');
+      const record = (await response.text()).trim();
+      if (!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(record))
+        throw Error('The game build record is incomplete. Reload to try again.');
+      return record === engineRecord;
+    }
+
+    async function verifiedFile(name, expected) {
+      const response = await fetch(name, {cache:'no-cache', credentials:'omit', redirect:'error'});
+      if (!response.ok) throw Error('Could not load ' + name + '. Reload to try again.');
+      const bytes = await response.arrayBuffer();
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const actual = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+      if (actual !== expected) throw Error(name + ' does not match this build. Reload to get the current files.');
+      return bytes;
+    }
+
+    async function loadEngine() {
+      if (!globalThis.crypto?.subtle)
+        throw Error('Game file verification requires HTTPS or localhost.');
+      if (!await currentBuild()) throw Error('This page is out of date. Reload to get the current game.');
+      const [js, wasm] = engineRecord.split('.');
+      const [script, binary] = await Promise.all([
+        verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
+      ]);
+      // A second URL fetch for a pthread could straddle a site update.
+      // All workers use the same verified script as the page.
+      const source = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));
+      Module.mainScriptUrlOrBlob = source;
+      Module.wasmBinary = new Uint8Array(binary);
+      const element = document.createElement('script');
+      element.src = source;
+      document.head.appendChild(element);
+      let checked = performance.now();
+      document.addEventListener('visibilitychange', async function checkBuild() {
+        if (document.hidden || performance.now() - checked < 60000) return;
+        checked = performance.now();
+        try {
+          if (!await currentBuild()) {
+            document.getElementById('buildNotice').hidden = false;
+            document.removeEventListener('visibilitychange', checkBuild);
+          }
+        } catch { /* An offline check must never end a match. */ }
+      });
+    }
+    loadEngine().catch(startupError);
   })();
   </script>
-  {{{ SCRIPT }}}
+  <!-- The generated script stays inert. Start only the verified bytes below. -->
+  <template>{{{ SCRIPT }}}</template>
 </body>
 </html>

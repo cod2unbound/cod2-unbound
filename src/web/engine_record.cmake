@@ -1,0 +1,11 @@
+# Keep the page, the worker script and the wasm binary in the same release.
+file(SHA256 "${ROOT}/cod2.js" script)
+file(SHA256 "${ROOT}/cod2.wasm" wasm)
+set(record "${script}.${wasm}")
+file(READ "${ROOT}/cod2.html" page)
+if(NOT page MATCHES "COD2_ENGINE_RECORD")
+  message(FATAL_ERROR "Missing engine record marker in cod2.html")
+endif()
+string(REPLACE "COD2_ENGINE_RECORD" "${record}" page "${page}")
+file(WRITE "${ROOT}/cod2.html" "${page}")
+file(WRITE "${ROOT}/cod2-build.txt" "${record}\n")

@@ -4,6 +4,14 @@ Serve the Emscripten output directory on localhost. The launcher, JavaScript,
 Wasm, stylesheet and map image must come from the same build. Choose a licensed
 installation containing the multiplayer IWD archives.
 
+Deploy each edition’s `cod2.html`, `cod2-build.txt`, `cod2.js` and `cod2.wasm`
+together. The build records the two SHA-256 digests on the game page and in
+the text file. The page checks the record and both downloads before starting
+the game. The page and its workers use the same verified script. Allow blob
+scripts and workers when configuring a content security policy. A tab returning
+to the foreground checks for a newer build at most once a minute. It leaves a
+running match alone.
+
 Browsers connect through a WebSocket relay. The relay lists approved UDP endpoints and forwards each packet to the address selected by the game. Install the Python
 `aiohttp` package in a virtual environment. For a local
 server listening on UDP port 28979 and a client served on port 18743, run
