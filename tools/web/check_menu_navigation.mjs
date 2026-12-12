@@ -1,4 +1,5 @@
 // Click through the retail menu on a provisioned site using an isolated Chrome profile.
+import {checkGraphicsPrograms} from './check_graphics_programs.mjs';
 import assert from 'node:assert/strict';
 import {checkKeyStorage} from './check_key_storage.mjs';
 import {createSocket} from 'node:dgram';
@@ -21,6 +22,7 @@ const {values} = parseArgs({options: {
   'check-latin': {type: 'boolean'},
   'check-fullscreen': {type: 'boolean'},
   'check-wheel': {type: 'boolean'},
+  'check-vote-previews': {type: 'boolean'},
   'check-pointer-lock': {type: 'boolean'},
   site: {type: 'string'}, port: {type: 'string'}, edition: {type: 'string', default: 'stock'},
 }});
@@ -37,6 +39,7 @@ assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requi
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
 assert(!values['check-latin'] || values['check-pointer-lock'], 'Latin check requires --check-pointer-lock');
 assert(!values['check-fullscreen'] || values['check-pointer-lock'], 'Fullscreen check requires --check-pointer-lock');
+assert(!values['check-vote-previews'] || values['check-pointer-lock'], 'Vote previews require --check-pointer-lock');
 assert(!values['check-wheel'] || values['check-pointer-lock'], 'Wheel check requires --check-pointer-lock');
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
@@ -777,6 +780,33 @@ async function checkEscapePress(held, waitForGameCapture, locked) {
   assert(await locked(), 'Gameplay did not recapture after Escape');
 }
 
+// Both vote panels draw the selected map behind the list. Sample only
+// the picture to the right of the list, excluding headings and highlights.
+async function verifyVotePreviews(waitForGameCapture) {
+  const preview = menuRegion(123,25,77,76);
+  let reference;
+  for (const [label,buttonY,rowY] of [['Change Map',119,77],['Change Game Type/Map',139,116]]) {
+    await click(234,139); // Call Vote
+    await click(234,buttonY);
+    const first = await capture();
+    await click(234,rowY+20);
+    const next = await verifyScreen(label+' Brecourt',first,false,preview);
+    await click(234,rowY);
+    await verifyScreen(label+' Beltot restored',first,true,preview);
+    if (reference) {
+      assert(difference(preview(first),reference.first)<1, 'Beltot differs between vote panels');
+      assert(difference(preview(next),reference.next)<1, 'Brecourt differs between vote panels');
+    } else {
+      reference = {first:preview(first),next:preview(next)};
+    }
+    await key('Escape','Escape',27); // Return to gameplay without calling a vote.
+    await waitForGameCapture(true);
+    await key('Escape','Escape',27);
+    await waitForGameCapture(false);
+    console.log(label+' preview changed and returned to Beltot');
+  }
+}
+
 async function verifyPointerLock() {
   // Continue past server info, join the American team and select the first rifle on Beltot.
   await click(560,354);
@@ -831,6 +861,7 @@ async function verifyPointerLock() {
 
     await evaluate('document.exitPointerLock()');
     await waitForGameCapture(false);
+    if (values['check-vote-previews']) await verifyVotePreviews(waitForGameCapture);
     const pauseMenu = await capture();
     await click(220,354);
     const inMatchMain = await verifyScreen('Main Menu during a match',pauseMenu,false);
@@ -934,14 +965,13 @@ async function verifyLoadingStages() {
     ' - textures', ' - models', ' - items', ' - inline models', ' - server models',
     ' - game media done', 'sounds', 'clients'
   ];
-  const {stages, shaders, programs} = await evaluate(`({
+  const {stages, shaders} = await evaluate(`({
     stages: window.testLoadingStages,
     shaders: document.getElementById('shaders').textContent,
-    programs: document.getElementById('gpuStatus').textContent
   })`);
   assert.deepEqual(stages, expected.map(stage => [stage, 'Loading ' + stage.replace(/^ - /, '') + '…']));
   assert.match(shaders, /[1-9]\d* loaded · 0 failed/);
-  assert.match(programs, /^10\/10 linked/);
+  const programs = await checkGraphicsPrograms(evaluate);
   console.log('All 13 Farmhouse loading stages and messages matched');
   console.log(shaders, programs);
 }

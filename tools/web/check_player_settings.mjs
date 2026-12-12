@@ -1,4 +1,5 @@
 // Exercise the directory picker and two starts with one isolated browser profile.
+import {checkGraphicsPrograms} from './check_graphics_programs.mjs';
 import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -202,9 +203,7 @@ try {
       await until('first multisample resolve', () => evaluate('!!globalThis.settingsResolve', false, graphicsSession));
       assert.equal(await evaluate('settingsResolve.error', false, graphicsSession), 0);
       assert.equal(await samples(), 4);
-      assert.deepEqual(await evaluate("[gpuProgress.value, gpuProgress.max]"), [10, 10]);
-      const programs = await evaluate("document.querySelector('#gpuStatus').textContent");
-      assert(['surface', 'sky', 'eye-offset effects', 'Gaussian filter', 'glow setup', 'bloom', 'sky bleed', 'scene depth', 'soft particles', 'debug normals'].every(name => programs.includes(name)));
+      await checkGraphicsPrograms(evaluate);
       assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_picmip "2"')`));
       assert(await evaluate(`Module.FS.readFile(settingsHome + '/main/settingsprobe.cfg',{encoding:'utf8'}).includes('seta r_zFeather "0"')`));
       if (values['profile-contention']) {

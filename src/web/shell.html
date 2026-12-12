@@ -51,7 +51,7 @@
         <div id="shaders" hidden></div>
         <div id="gpuPrograms" hidden>
           <label for="gpuProgress">Graphics programs</label>
-          <progress id="gpuProgress" max="10" value="0"></progress>
+          <progress id="gpuProgress"></progress>
           <span id="gpuStatus"></span>
         </div>
         <button id="retry" type="button" class="secondary" hidden>Restart client</button>
@@ -509,10 +509,11 @@
       });
     }
     const gpuResults = new Map();
-    function gpuProgramResult(name, linked) {
+    function gpuProgramResult(name, linked, total) {
       gpuResults.set(name, linked);
       const linkedPrograms = [...gpuResults.values()].filter(Boolean).length;
       const progress = document.getElementById('gpuProgress');
+      progress.max = total;
       progress.value = linkedPrograms;
       document.getElementById('gpuStatus').textContent = linkedPrograms + '/' + progress.max +
         ' linked · ' + [...gpuResults].map(([program, ok]) => program + (ok ? '' : ' failed')).join(', ');

@@ -495,6 +495,11 @@ Add `--check-pointer-lock` to that run in a foreground browser with the default
 Beltot match settings. The check joins a team, captures the mouse, releases it,
 and verifies that one Escape resumes play and the next click recaptures it.
 
+Add `--check-vote-previews` with `--check-pointer-lock` on a fresh Beltot
+host with voting enabled. It opens both map voting panels from the pause
+menu, switches the picture to Brecourt and back, and compares the two
+panels outside the highlighted rows. It exits without submitting a vote.
+
 Add `--check-fullscreen` with `--check-pointer-lock` and `--host-port` on a
 fresh English profile in a browser that grants Keyboard Lock. The check runs
 `r_fullscreen 1` and `vid_restart`, clicks Enter fullscreen and verifies the
