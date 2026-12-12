@@ -37,7 +37,13 @@ with the Windows build VM already running. Pass
 `--publisher-rules "$(cat /path/to/publisher-rules.txt)"` when publishing the
 Public launcher with self-update enabled. The rules pin the accepted trust
 root and the publisher's certificate-profile EKU. Use the same rules in the
-publisher verification step below. The wrapper runs the portable core tests,
+publisher verification step below. A publish with publisher rules is a release
+publish and refuses to start unless `COD2_SENTRY_DSN` and `COD2_POSTHOG_KEY`
+are set, from the same two files the Mac package reads, through the shell and
+never printed. The wrapper hands them to the guest as files it deletes after
+reading and publishes with `CrashReportDsn`, `UsagePostHogKey` and
+`EnableLocalReportReceivers=false`, so Setup asks both report questions and
+Settings › Privacy shows both switches, as on the Mac. The wrapper runs the portable core tests,
 publishes x64 and ARM64, and prints the path of `launcher-win-x64.zip` on the
 Mac. Give that ZIP directly to the Docker release command. The wrapper
 compares its SHA-256 before and after transfer. Docker verifies every file

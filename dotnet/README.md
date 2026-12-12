@@ -266,8 +266,10 @@ launcher. The loopback feed uses cache-only revocation retrieval.
 
 ### Windows reporting configuration
 
-Pass the two optional MSBuild properties alongside `UpdatePublisherRules` when
-publishing the launcher.
+Pass the two MSBuild properties alongside `UpdatePublisherRules` when
+publishing the launcher. A release publish always passes both:
+`tools/windows/vm-build.sh` refuses a publish with publisher rules unless
+`COD2_SENTRY_DSN` and `COD2_POSTHOG_KEY` are set.
 
 | Property | Release value |
 | --- | --- |

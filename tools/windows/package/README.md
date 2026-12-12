@@ -73,7 +73,9 @@ verify /pa`, `verify-publishers.ps1`, the launcher's updater).
 
 A production Setup needs a Public launcher whose updater trusts the
 publisher: published with `UpdatePublisherRules=<ROOT_SHA256>=<PROFILE_OID>`
-(`tools/windows/vm-build.sh --export-x64 --publisher-rules "$(cat RULES_FILE)"`).
+(`tools/windows/vm-build.sh --export-x64 --publisher-rules "$(cat RULES_FILE)"`,
+with `COD2_SENTRY_DSN` and `COD2_POSTHOG_KEY` set from their files so the
+launcher keeps its two report questions; the wrapper refuses without them).
 The profile usage is in every production signature, so read it from any
 production-signed file into a private rules file outside the checkout:
 

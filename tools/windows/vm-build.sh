@@ -22,6 +22,16 @@ while [ "$#" -gt 0 ]; do
     esac
     shift
 done
+# A release publish (one with publisher rules) carries the crash-report and
+# usage keys, as the Mac package does: without them the launcher drops Setup's
+# two questions and both Privacy switches. Set COD2_SENTRY_DSN and
+# COD2_POSTHOG_KEY from their files through the shell; never print them.
+if [ -n "$publisher_rules" ]; then
+    if [ -z "${COD2_SENTRY_DSN:-}" ] || [ -z "${COD2_POSTHOG_KEY:-}" ]; then
+        echo 'A release publish needs COD2_SENTRY_DSN and COD2_POSTHOG_KEY set.' >&2
+        exit 2
+    fi
+fi
 mkdir -p "$out"
 
 bounded() {
@@ -154,12 +164,23 @@ try {
     } else {
         Set-Location (Join-Path $work 'src\dotnet')
         $project = 'CoD2Unbound.Windows\CoD2Unbound.Windows.csproj'
+        $reportKeys = @()
+        if ($PublisherRules) {
+            # The host pushed the two report keys as files; read and remove them at once.
+            $dsn = (Get-Content -LiteralPath (Join-Path $work 'crash-dsn.tmp') -Raw).Trim()
+            $usage = (Get-Content -LiteralPath (Join-Path $work 'usage-key.tmp') -Raw).Trim()
+            Remove-Item -LiteralPath (Join-Path $work 'crash-dsn.tmp'), (Join-Path $work 'usage-key.tmp') -Force
+            if (!$dsn -or !$usage) { throw 'A release publish needs both report keys.' }
+            $reportKeys = @("-p:CrashReportDsn=$dsn", "-p:UsagePostHogKey=$usage", '-p:EnableLocalReportReceivers=false')
+        }
         foreach ($platform in 'ARM64', 'x64') {
             $rid = "win-$($platform.ToLowerInvariant())"
             $output = Join-Path $work $rid
             Invoke-DotNet restore $project --locked-mode "-p:Platform=$platform" --source $source '-p:NuGetAudit=false' '-m:4'
             Invoke-DotNet publish $project --no-restore -c Release "-p:Platform=$platform" `
-                '-p:UpdateBuildProfile=Public' '-p:EnableLocalUpdateFeed=false' "-p:UpdatePublisherRules=$PublisherRules" -o $output '-m:4'
+                '-p:UpdateBuildProfile=Public' '-p:EnableLocalUpdateFeed=false' "-p:UpdatePublisherRules=$PublisherRules" @reportKeys -o $output '-m:4' |
+                ForEach-Object { if ($dsn) { "$_".Replace($dsn, '[crash-report key]').Replace($usage, '[usage key]') } else { $_ } }
+            if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited $LASTEXITCODE" }
             $assembly = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $output 'CoD2Unbound.Windows.dll')))
             if ($assembly.Contains('CoD2Unbound.UpdateFixture')) { throw "Fixture launcher in public $rid publish." }
             foreach ($name in 'CoD2Unbound.Windows.exe', 'CoD2Unbound.Windows.pri') {
@@ -230,6 +251,10 @@ fi
 
 utm 210 file push --hide cod2-win11 "$vmroot\source.zip" < "$scratch/source.zip"
 utm 20 file push --hide cod2-win11 "$vmroot\build.ps1" < "$scratch/build.ps1"
+if [ -n "$publisher_rules" ]; then
+    printf '%s' "$COD2_SENTRY_DSN" | utm 20 file push --hide cod2-win11 "$vmroot\crash-dsn.tmp"
+    printf '%s' "$COD2_POSTHOG_KEY" | utm 20 file push --hide cod2-win11 "$vmroot\usage-key.tmp"
+fi
 
 run_phase() {
     phase=$1
