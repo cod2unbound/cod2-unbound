@@ -309,7 +309,7 @@ extern struct materialCommands_t tess;
 extern struct r_backEndGlobals_t backEnd;
 extern const GfxBackEndData *backEndData;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Track the receiver depth views represented by the copied shadow texture. */
 static struct {
     const GfxViewParms *view[4];
@@ -707,7 +707,7 @@ void (*const RB_RenderCommandTable[34])(GfxRenderCommandExecState *execState) = 
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_SetShadowCookieCmd,
 #else
     NULL,
@@ -730,7 +730,7 @@ void (*const RB_RenderCommandTable[34])(GfxRenderCommandExecState *execState) = 
     RB_ApplyEarlyPostEffectsCmd,
     RB_ApplyLatePostEffectsCmd,
     RB_DrawSunPostEffectsCmd,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_BlurShadowCookieCmd,
 #else
     NULL,
@@ -1385,7 +1385,7 @@ static void RB_ClearScreenCmd(GfxRenderCommandExecState *execState)
 {
     byte *cmd = (byte *)execState->cmd;
     unsigned int byteCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Float depth is also the shadow receiver prepass. Its later color-only
      * shadow-target clear must preserve these view tags. */
     if ((dxState.renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS ||
@@ -2110,7 +2110,7 @@ static void RB_SetRenderTargetCmd(GfxRenderCommandExecState *execState)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int copiedShadows = dxState.renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS &&
         ((GfxCmdSetRenderTarget *)cmd)->renderTargetId == R_RENDERTARGET_FRAME_BUFFER;
 #endif
@@ -2124,7 +2124,7 @@ static void RB_SetRenderTargetCmd(GfxRenderCommandExecState *execState)
         RB_SceneTargetBind(1); /* without anti-aliasing, only in the frames glow reads the scene, or with a render scale */
 #endif
     RB_SetRenderTarget(((GfxCmdSetRenderTarget *)cmd)->renderTargetId);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (copiedShadows) shadowCookieViews.copied = 1;
 #endif
 
@@ -2804,7 +2804,7 @@ static void RB_DrawSurfsCmd(GfxRenderCommandExecState *execState)
         ((GfxCmdDrawSurfs *)cmd)->drawSurfCount,
         ((GfxCmdDrawSurfs *)cmd)->techType,
         ((GfxCmdDrawSurfs *)cmd)->order);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     MaterialTechniqueType prepass = ((GfxCmdDrawSurfs *)cmd)->techType;
     if (((dxs->renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS &&
           prepass == TECHNIQUE_DEPTH_PREPASS) ||
@@ -3160,7 +3160,7 @@ static void RB_SaveScreenCmd(GfxRenderCommandExecState *execState)
         RB_EndSurface();
 
     dx = (char *)dx_g;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&shadowCookieViews, 0, sizeof(shadowCookieViews));
 #endif
     imageSurface = Image_GetSurface(((DxGlobals *)dx)->renderTargets[7].image);
@@ -3199,7 +3199,7 @@ static void RB_ApplyEarlyPostEffectsCmd(GfxRenderCommandExecState *execState)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&shadowCookieViews, 0, sizeof(shadowCookieViews));
 #endif
     backEnd.resolvedPostSunTarget = (GfxRenderTargetId)(0xe);
@@ -4097,7 +4097,7 @@ void RB_ExecuteRenderCommands(const void *data)
     GfxRenderCommandExecState execState;
 
     backEndData = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&shadowCookieViews, 0, sizeof(shadowCookieViews));
 #endif
 
@@ -4723,7 +4723,7 @@ static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)
 
         RB_DrawStretchPic(blurMaterial,
                           1.0f, 1.0f, screenWidth - 2.0f, screenHeight - 2.0f,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                           0.01171875f, 0.98828125f, 0.99609375f, 0.00390625f,
 #else
                           0.01171875f, 0.01171875f, 0.99609375f, 0.99609375f,
@@ -4740,7 +4740,7 @@ static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)
 
         RB_DrawStretchPic(blurMaterial,
                           1.0f, 1.0f, screenWidth - 2.0f, screenHeight - 2.0f,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                           0.00390625f, 0.99609375f, 0.98828125f, 0.01171875f,
 #else
                           0.00390625f, 0.00390625f, 0.98828125f, 0.98828125f,

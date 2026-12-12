@@ -7,6 +7,8 @@ void webgl2_upload_surface(unsigned int target, int level, int internalFormat, i
                            int depth, unsigned int format, unsigned int type, const void *pixels, int allocate);
 int webgl2_copy_backbuffer(unsigned texture, int level,
                            int srcWidth, int srcHeight, int width, int height, int linear);
+int webgl2_set_cookie_texture(unsigned texture);
+void webgl2_set_shadow_pass(unsigned texture, const float *matrix);
 int webgl2_set_filter_texture(unsigned texture);
 int webgl2_set_float_z_texture(unsigned texture, int width, int height);
 void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels);

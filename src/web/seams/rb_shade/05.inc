@@ -27,8 +27,24 @@
                 }
             }
             webgl2_set_material_shaders(vertName, name, backEnd->codeConsts);
-            if (name && !strncmp(name, "zfeather", 8)) {
-                extern unsigned Web_GetImageTexture(GfxImage *image);
+            extern unsigned Web_GetImageTexture(GfxImage *image);
+            extern void webgl2_set_shadow_pass(unsigned texture, const float *matrix);
+            if (name && !strncmp(name, "shadowcookie_", 13)) {
+                const char *role = name + 13;
+                int caster = !strncmp(role, "caster", 6);
+                int receiver = !strncmp(role, "receiver", 8);
+                GfxImage *image = !strncmp(role, "blur", 4) ? backEnd->currentFeedbackImage :
+                    dx.renderTargets[R_RENDERTARGET_SHADOWCOOKIE].image;
+                webgl2_set_shadow_pass(caster ? 0 : Web_GetImageTexture(image),
+                    caster || receiver ? RB_GetCodeMatrix_impl(0xE4, 0) : NULL);
+            } else if (name && (!strncmp(name, "lmap", 4) || !strncmp(name, "lprobe", 6))) {
+                /* Match the engine's per-view validity and per-entity exclusions. */
+                void *image;
+                byte state;
+                RB_GetTextureFromCode_impl(19, &image, &state);
+                if (image == dx.renderTargets[R_RENDERTARGET_DYNAMICSHADOWS].image)
+                    webgl2_set_shadow_pass(Web_GetImageTexture(image), NULL);
+            } else if (name && !strncmp(name, "zfeather", 8)) {
                 extern void webgl2_set_feather_pass(unsigned depth, unsigned diffuse, float scale,
                     unsigned outdoor, const float *matrix, float outdoorScale, int fogged);
                 const Material *particle = ((materialCommands_t *)RB_TessBase())->material;

@@ -1395,7 +1395,7 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     dxState.viewport.MinZ = 0.0f;
     dxState.viewport.MaxZ = 1.0f;
 #if COD2_HOSTED
-    if (floatDepth || wasFloatDepth || filterTarget || wasFilterTarget)
+    if (offscreen || wasOffscreen)
         RB_SetViewportDx7(&dxState.viewport);
 #endif
 

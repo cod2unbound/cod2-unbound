@@ -1,4 +1,4 @@
-"""Check which menu and chat input paths the configured browser compiler selects."""
+"""Check the menu, chat and rendering paths selected by the browser compiler."""
 import argparse
 import ast
 import json
@@ -47,6 +47,29 @@ def check_key_labels(keys, edition):
         raise ValueError(f"{edition}: unexpected French number key labels")
 
 
+def check_shadow_commands(producers, backend, edition):
+    # The render loop calls the table directly. A NULL entry compiles and
+    # only fails when the scene contains a character casting a shadow.
+    def code(source):
+        return re.sub(r"^\s*#.*$", "", source, flags=re.MULTILINE)
+
+    table = re.search(r"\bRB_RenderCommandTable\s*\[\d*\][^;{}]*=\s*\{([^{}]+)\}", code(backend))
+    if not table:
+        raise ValueError(f"{edition}: missing render command table")
+    slots = [entry.strip() for entry in table[1].split(",")]
+    for name, allocation, handler in (
+        ("R_AddCmdShadowCookie", r"R_AllocCriticalCmd\s*\(sizeof\(\*cmd\),\s*(\d+)\)", "RB_SetShadowCookieCmd"),
+        ("R_AddCmdBlurShadowCookie", r"R_AllocCmd\s*\(sizeof\(GfxCmdHeader\),\s*0,\s*(\d+)\)", "RB_BlurShadowCookieCmd"),
+    ):
+        body = re.search(rf"\b{name}\s*\([^;{{}}]*\)\s*\{{([^{{}}]*)\}}", code(producers))
+        match = body and re.search(allocation, body[1])
+        if not match:
+            raise ValueError(f"{edition}: missing {name} command allocation")
+        command = int(match[1])
+        if command >= len(slots) or slots[command] != handler:
+            raise ValueError(f"{edition}: {name} issues command {command}, expected {handler} in that slot")
+
+
 def check(build, edition):
     database = json.loads((build / "compile_commands.json").read_text())
     keys = preprocess(database, "src/PC/client_mp/cl_keys_mp.c")
@@ -64,7 +87,9 @@ def check(build, edition):
     if (len(protected), len(stock)) != ((1, 0) if edition == "cod2x" else (0, 1)):
         raise ValueError(f"{edition}: unexpected protected/direct chat localization counts "
                          f"{len(protected)}/{len(stock)}")
-    print(f"{edition}: retail menu key routing, key labels and chat localization passed")
+    check_shadow_commands(preprocess(database, "src/PC/gfx_d3d/r_rendercmds.c"),
+                          preprocess(database, "src/PC/gfx_d3d/rb_backend.c"), edition)
+    print(f"{edition}: retail menu key routing, key labels, chat localization and shadow dispatch passed")
 
 
 if __name__ == "__main__":

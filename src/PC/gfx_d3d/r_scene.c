@@ -754,7 +754,7 @@ extern void R_AddCmdDrawFullScreenColoredQuad(float x, float y, float w, float h
 #endif
 extern void R_AddCmdSetViewport(int x, int y, int w, int h);
 extern void Com_Printf(const char *fmt, ...);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const dvar_t *sc_enable;
 extern void R_GenerateShadowCookies(const GfxViewParms *view, const GfxViewParms *camera, ShadowCookieList *list);
 extern void R_DrawShadowCookies(int viewIndex, const GfxViewParms *view, ShadowCookieList *list);
@@ -785,7 +785,7 @@ void R_RenderScene(const refdef_t *refdef)
     PointLightPartition pointLightPartitions[256];
     int pointLightCount;
     int debugEntIndices[2048];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ShadowCookieList shadowCookies;
     int dynamicShadowType;
 #endif
@@ -937,7 +937,7 @@ void R_RenderScene(const refdef_t *refdef)
     drawSurfStart = scene.drawSurfs;
     drawSurfCount = scene.drawSurfCount;
     qsortDrawSurfs(drawSurfStart, drawSurfCount);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     dynamicShadowType = r_rendererInUse->current.integer != 2 && sc_enable->current.enabled;
     if (dynamicShadowType)
         R_GenerateShadowCookies(viewParmsDraw, viewParms, &shadowCookies);
@@ -1021,9 +1021,6 @@ void R_RenderScene(const refdef_t *refdef)
             R_AddCmdDrawSurfs(drawSurfStart, drawSurfCount, (MaterialTechniqueType)0x21);
         } else {
 #if COD2_RECONCILED
-#if COD2_HOSTED
-            const int dynamicShadowType = 0;
-#endif
             /* Windows 10024e80: float depth replaces the receiver-only prepass.
              * Both targets share its single-sample depth/stencil surface. */
             int feather = R_UseZFeather();
@@ -1066,7 +1063,7 @@ void R_RenderScene(const refdef_t *refdef)
                 R_EndDrawGroupLoop(0, viewIndex);
                 R_EndDrawGroupSection(0);
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (dynamicShadowType) {
                 R_DrawShadowCookies(viewIndex, viewParms, &shadowCookies);
             }
@@ -1077,7 +1074,7 @@ void R_RenderScene(const refdef_t *refdef)
                 {
                     R_AddCmdSetViewport(0, 0, ((const vidConfig_t *)imp_vidConfig)->width, ((const vidConfig_t *)imp_vidConfig)->height);
                 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 R_AddClearCommandsForFrameBuffer(dynamicShadowType);
 #else
                 R_AddClearCommandsForFrameBuffer(0);
@@ -1158,7 +1155,7 @@ void R_RenderScene(const refdef_t *refdef)
         }
 
         R_UnlockSkinnedCache();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         extern const dvar_t *sc_showOverlay;
         extern void R_DrawShadowCookieOverlay(void);
         if (dynamicShadowType && sc_showOverlay->current.enabled)

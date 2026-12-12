@@ -218,6 +218,7 @@ static GLuint bound_vertex, bound_fragment;
 static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
+    GLint shadow_matrix, shadow_fade, receive_shadows;
     GLint feather, outdoor_matrix, depth_mode, depth_scroll, tap_count, taps, glow_params, near_plane, sample_step;
     GLint debug_weights, directional, fog, fog_color, view, multiply, opaque_lighting;
     GLint cached_probe, volume_probe, volume_base, volume_scale;
@@ -226,7 +227,8 @@ typedef struct {
     GLint texture_matrix, stage_scale, view_origin;
     GLint linked, mvp, tex0, tex1, alpha_test, alpha_func, alpha_ref;
 } CompatProgram;
-enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_DEBUG_NORMALS, PROGRAM_COUNT };
+enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_DEBUG_NORMALS,
+    PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -256,6 +258,27 @@ static enum SurfaceProgramKind pixel_program;
 enum FloatDepthMode { DEPTH_OPAQUE, DEPTH_CLEAR, DEPTH_CUTOUT };
 static enum FloatDepthMode depth_mode;
 static float depth_scroll;
+
+static GLuint shadow_texture;
+static const float *shadow_matrix;
+static GLuint bound_lookup;
+
+void webgl2_set_shadow_pass(unsigned texture, const float *matrix)
+{
+    shadow_texture = texture;
+    shadow_matrix = matrix;
+}
+
+/* Shadow passes and soft particles never run together. Both read a clamped,
+ * bilinear texture on unit 14. Keep this binding out of the D3D stage cache. */
+static void bind_lookup(GLuint texture)
+{
+    if (bound_lookup == texture) return;
+    glActiveTexture(GL_TEXTURE14);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glActiveTexture(GL_TEXTURE0);
+    bound_lookup = texture;
+}
 
 static struct {
     GLuint depth, diffuse, outdoor;
@@ -289,7 +312,16 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
 {
     pixel_program = PROGRAM_SURFACE;
     material_constants = constants;
+    webgl2_set_shadow_pass(0, NULL);
     if (!shader) return;
+    if (!strncmp(shader, "shadowcookie_", 13)) {
+        const char *name = shader + 13;
+        if (shader_named(name, "caster")) pixel_program = PROGRAM_CASTER;
+        else if (shader_named(name, "receiver")) pixel_program = PROGRAM_RECEIVER;
+        else if (shader_named(name, "blur")) pixel_program = PROGRAM_COOKIE_BLUR;
+        else if (shader_named(name, "display")) pixel_program = PROGRAM_COOKIE_DISPLAY;
+        return;
+    }
     if (shader_named(shader, "debug_normals") && constants) {
         pixel_program = PROGRAM_DEBUG_NORMALS;
         return;
@@ -408,6 +440,8 @@ void webgl2_bind_material_sampler(int stage, unsigned state, unsigned min_filter
 
 void webgl2_forget_material_texture(unsigned texture)
 {
+    if (bound_lookup == texture) bound_lookup = 0;
+    if (shadow_texture == texture) shadow_texture = 0;
     /* Deleting a bound GL texture restores the zero binding on every unit. */
     for (int i = 0; i < 8; ++i) {
         if (gl2.bound_material_textures[i] == texture)
@@ -519,6 +553,11 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "uniform int u_multiply; uniform bool u_opaque_lighting;\n"
         "uniform bool u_directional;\n"
         "uniform vec3 u_fog_color;\n"
+        "uniform highp sampler2D u_shadow; uniform bool u_receive_shadows;\n"
+        "highp float sunlightMask() {\n"
+        "  if (!u_receive_shadows) return 1.0;\n"
+        "  return texelFetch(u_shadow,ivec2(gl_FragCoord.xy),0).r;\n"
+        "}\n"
         "uniform sampler2D u_coeff_g, u_coeff_b, u_visibility, u_weights, u_gloss;\n"
         "uniform vec2 u_detail_scale;\n"
         "uniform sampler2D u_normal, u_specular, u_detail;\n"
@@ -570,7 +609,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "      vec2 uv = u_maps.x ? texture(u_normal,v_tex0).ag : vec2(0.5);\n"
         "      vec4 weights = texture(u_weights,uv);\n"
         "      vec3 indirect = vec3(dot(bake,weights),dot(texture(u_coeff_g,v_tex1),weights),dot(texture(u_coeff_b,v_tex1),weights));\n"
-        "      float visibility = texture(u_visibility,v_tex1).r;\n"
+        "      float visibility = texture(u_visibility,v_tex1).r * sunlightMask();\n"
         "      vec3 N = normalize(cross(dFdx(v_world),dFdy(v_world)));\n"
         "      vec2 slope = uv*2.0-1.0;\n"
         "      vec3 bump = u_tangent_frame ? normalize(v_probe_normal + slope.x*v_tangent + slope.y*v_binormal) : surfaceNormal(N,uv);\n"
@@ -606,6 +645,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "      }\n"
         "      indirect=vec3(dot(lo,u_probe_colors[0])+dot(hi,u_probe_colors[1]),dot(lo,u_probe_colors[2])+dot(hi,u_probe_colors[3]),dot(lo,u_probe_colors[4])+dot(hi,u_probe_colors[5]));\n"
         "    }\n"
+        "    visibility *= sunlightMask();\n"
         "    c.rgb *= indirect + u_sun_color.rgb*visibility*max(dot(n,u_sun),0.0);\n"
         "    if (u_maps.y) {\n"
         "      vec4 mask=texture(u_specular,v_tex0); vec3 H=normalize(v_half_angle);\n"
@@ -674,6 +714,29 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "layout(location=0) in vec4 a_pos; layout(location=2) in vec2 a_tex0;\n"
         "uniform mat4 u_mvp; out vec2 v_tex0;\n"
         "void main() { gl_Position = " COMPAT_POSITION "; v_tex0 = a_tex0; }\n";
+    /* The caster stores projected depth in RGB and coverage in alpha. The
+     * receiver statemap multiplies the white target by one minus this mask. */
+    static const char *cookie_vs =
+        "invariant gl_Position;\n"
+        "layout(location=0) in vec4 a_pos; uniform mat4 u_mvp, u_shadow_matrix; out vec3 v_cookie;\n"
+        "void main() { gl_Position = " COMPAT_POSITION "; v_cookie = (u_shadow_matrix*a_pos).xyz; }\n";
+    static const char *caster_fs =
+        "precision highp float; in vec3 v_cookie; out vec4 fragColor;\n"
+        "void main() { fragColor = vec4(v_cookie.zzz, 1.0); }\n";
+    static const char *receiver_fs =
+        "precision highp float; in vec3 v_cookie; out vec4 fragColor;\n"
+        "uniform highp sampler2D u_shadow; uniform float u_shadow_fade;\n"
+        "void main() { vec4 caster = texture(u_shadow, v_cookie.xy);\n"
+        "  float clip = clamp((v_cookie.z - caster.b)*64.0 + 0.5, 0.0, 1.0);\n"
+        "  fragColor = vec4(caster.a * u_shadow_fade * clip); }\n";
+    static const char *cookie_blur_fs =
+        "precision highp float; in vec2 v_tex0; out vec4 fragColor; uniform highp sampler2D u_shadow;\n"
+        "void main() { fragColor = 0.25 * (textureOffset(u_shadow,v_tex0,ivec2(-1,0))\n"
+        "  + textureOffset(u_shadow,v_tex0,ivec2(1,0)) + textureOffset(u_shadow,v_tex0,ivec2(0,-1))\n"
+        "  + textureOffset(u_shadow,v_tex0,ivec2(0,1))); }\n";
+    static const char *cookie_display_fs =
+        "precision highp float; in vec2 v_tex0; out vec4 fragColor; uniform highp sampler2D u_shadow;\n"
+        "void main() { fragColor = vec4(texture(u_shadow, v_tex0).rgb, 1.0); }\n";
     static const char *gaussian_fs =
         "precision highp float; in vec2 v_tex0; out vec4 fragColor;\n"
         "uniform sampler2D u_tex0; uniform int u_tap_count; uniform vec4 u_taps[8];\n"
@@ -738,6 +801,12 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     } else if (kind == PROGRAM_FLOAT_Z) {
         vertex_source = float_z_vs;
         fragment_source = float_z_fs;
+    } else if (kind == PROGRAM_CASTER || kind == PROGRAM_RECEIVER) {
+        vertex_source = cookie_vs;
+        fragment_source = kind == PROGRAM_CASTER ? caster_fs : receiver_fs;
+    } else if (kind == PROGRAM_COOKIE_BLUR || kind == PROGRAM_COOKIE_DISPLAY) {
+        vertex_source = gaussian_vs;
+        fragment_source = kind == PROGRAM_COOKIE_BLUR ? cookie_blur_fs : cookie_display_fs;
     } else if (kind >= PROGRAM_GAUSSIAN) {
         vertex_source = gaussian_vs;
         fragment_source = kind == PROGRAM_GAUSSIAN ? gaussian_fs :
@@ -752,7 +821,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glLinkProgram(program->name);
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals"][$0], !!$1); }, kind, ok);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display"][$0], !!$1); }, kind, ok);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -762,6 +831,9 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glDeleteShader(vert);
     glDeleteShader(frag);
 
+    program->shadow_matrix = glGetUniformLocation(program->name, "u_shadow_matrix");
+    program->shadow_fade = glGetUniformLocation(program->name, "u_shadow_fade");
+    program->receive_shadows = glGetUniformLocation(program->name, "u_receive_shadows");
     program->debug_weights = glGetUniformLocation(program->name, "u_debug_weights");
     program->feather = glGetUniformLocation(program->name, "u_feather");
     program->outdoor_matrix = glGetUniformLocation(program->name, "u_outdoor_matrix");
@@ -819,6 +891,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         glBindSampler(10, gl2.lookup_sampler);
         glBindSampler(11, gl2.lookup_sampler);
         glBindSampler(12, gl2.lookup_sampler);
+        glBindSampler(14, gl2.lookup_sampler);
         glBindSampler(8, gl2.lookup_sampler);
         glBindSampler(9, gl2.lookup_sampler);
         glGenVertexArrays(3, gl2.vao);
@@ -850,6 +923,7 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     glUseProgram(program->name);
     glUniform1i(glGetUniformLocation(program->name, "u_scene_depth"), 13);
     glUniform1i(glGetUniformLocation(program->name, "u_outdoor"), 14);
+    glUniform1i(glGetUniformLocation(program->name, "u_shadow"), 14);
     glUniform1i(glGetUniformLocation(program->name, "u_particle_color"), 15);
     glUniform1i(glGetUniformLocation(program->name, "u_tex0"), 0);
     glUniform1i(glGetUniformLocation(program->name, "u_tex1"), 1);
@@ -872,7 +946,7 @@ static GLuint scene_copy_framebuffer;
 static GLuint filter_framebuffer;
 static GLint filter_previous_read, filter_previous_draw;
 static GLuint filter_texture, attached_depth;
-static GLuint float_z_depth;
+static GLuint float_z_depth, cookie_depth;
 static int float_z_width, float_z_height;
 
 static int bind_target_texture(GLuint texture, GLuint depth)
@@ -926,6 +1000,23 @@ int webgl2_supports_float_target(void)
     });
 }
 
+/* A caster clear must never discard the receiver prepass, even for a
+ * 128 by 128 scene. Only the float-Z and dynamic-shadow targets share depth. */
+int webgl2_set_cookie_texture(unsigned texture)
+{
+    if (!texture) return 0;
+    if (!cookie_depth) {
+        GLint previous;
+        glGetIntegerv(GL_RENDERBUFFER_BINDING, &previous);
+        glGenRenderbuffers(1, &cookie_depth);
+        if (!cookie_depth) return 0;
+        glBindRenderbuffer(GL_RENDERBUFFER, cookie_depth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, 128, 128);
+        glBindRenderbuffer(GL_RENDERBUFFER, previous);
+    }
+    return bind_target_texture(texture, cookie_depth);
+}
+
 int webgl2_set_float_z_texture(unsigned texture, int width, int height)
 {
     if (!texture || width <= 0 || height <= 0) return 0;
@@ -958,6 +1049,8 @@ int webgl2_set_float_z_texture(unsigned texture, int width, int height)
 void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
 {
     webgl2_set_filter_texture(0);
+    glDeleteRenderbuffers(1, &cookie_depth);
+    cookie_depth = 0;
     if (float_z_depth) {
         glDeleteRenderbuffers(1, &float_z_depth);
         float_z_depth = 0;
@@ -1092,7 +1185,8 @@ int webgl2_copy_backbuffer(unsigned texture, int level,
     GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
     if (scissor) glDisable(GL_SCISSOR_TEST);
 
-    GLuint source = resolved_scene();
+    /* Both blur passes copy the currently bound caster, even with MSAA. */
+    GLuint source = cookie_depth && attached_depth == cookie_depth ? filter_framebuffer : resolved_scene();
     glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, scene_copy_framebuffer);
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, level);
@@ -1184,9 +1278,7 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     } else if (pixel_program == PROGRAM_FEATHER) {
         glActiveTexture(GL_TEXTURE13);
         glBindTexture(GL_TEXTURE_2D, particle_feather.depth);
-        glActiveTexture(GL_TEXTURE14);
-        glBindTexture(GL_TEXTURE_2D, particle_feather.outdoor);
-        glBindSampler(14, gl2.lookup_sampler);
+        bind_lookup(particle_feather.outdoor);
         glActiveTexture(GL_TEXTURE15);
         glBindTexture(GL_TEXTURE_2D, particle_feather.diffuse);
         glActiveTexture(GL_TEXTURE0);
@@ -1200,6 +1292,13 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
         else
             glUniform4f(program->fog, 0, 0, 0, 0);
         glUniform3fv(program->fog_color, 1, world_material.fog_color);
+    } else if (pixel_program >= PROGRAM_CASTER) {
+        if (shadow_matrix)
+            glUniformMatrix4fv(program->shadow_matrix, 1, GL_FALSE, shadow_matrix);
+        if (pixel_program == PROGRAM_RECEIVER)
+            glUniform1f(program->shadow_fade, material_constants[45][3]);
+        if (pixel_program != PROGRAM_CASTER)
+            bind_lookup(shadow_texture);
     } else if (pixel_program == PROGRAM_FLOAT_Z) {
         glUniform1i(program->depth_mode, depth_mode);
         glUniform1f(program->depth_scroll, depth_scroll);
@@ -1218,6 +1317,9 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     } else if (!sky) {
         const unsigned *maps = world_material.maps;
         int lit = use_tex1 || model_probe.active;
+        GLuint mask = lit ? shadow_texture : 0;
+        bind_lookup(mask);
+        glUniform1i(program->receive_shadows, mask != 0);
         int model_detail = detail_pass && model_probe.active && model_probe.ambient[3] < 0.0f;
         glUniform3i(program->maps, lit && maps[0], lit && maps[1] && maps[7], maps[2] && (use_tex1 || model_detail));
         glUniform1i(program->opaque_lighting, opaque_lighting_pass);

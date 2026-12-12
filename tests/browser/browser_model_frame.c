@@ -36,9 +36,21 @@ int main(void)
     glTexCoordPointer(2,GL_FLOAT,0,texcoords);
     webgl2_set_world_material(maps,zero,sun,white,1,zero,zero);
 
+    /* One quarter sunlight in the lower half only, in framebuffer row order. */
+    GLuint shadow;
+    GLubyte visibility[16][16][4];
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x)
+            for (int c = 0; c < 4; ++c) visibility[y][x][c] = y < 8 ? 64 : 255;
+    glGenTextures(1, &shadow);
+    glBindTexture(GL_TEXTURE_2D, shadow);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 16, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, visibility);
+    glBindTexture(GL_TEXTURE_2D, maps[0]);
+
     /* The UV gradient points along +X. The mesh rotates its tangent to +Y
        and binormal to -X. Both draws must source the frame from vertex 1. */
-    for (int pass = 0; pass < 5; ++pass) {
+    for (int pass = 0; pass < 7; ++pass) {
+        webgl2_set_shadow_pass(pass == 5 ? shadow : 0, NULL);
         const int authored = pass != 0 && pass != 3;
         if (pass == 4) {
             const GLubyte binormalSample[] = {0, 255, 0, 128};
@@ -59,6 +71,12 @@ int main(void)
             webgl2_glDrawArrays(GL_TRIANGLES, 1, 3);
         GLubyte pixel[4];
         glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        if (pass >= 5) {
+            GLubyte lower[4];
+            glReadPixels(8, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lower);
+            int expected = pass == 5 ? 45 : 180;
+            if (lower[0] < expected - 2 || lower[0] > expected + 2) return 1;
+        }
         printf("pass %d: %u %u %u\n", pass, pixel[0], pixel[1], pixel[2]);
         if (glGetError() != GL_NO_ERROR || pixel[0] != pixel[1] || pixel[1] != pixel[2] ||
             (authored ? pixel[0] < 178 || pixel[0] > 182 : pixel[0] > 2))
@@ -84,18 +102,24 @@ int main(void)
     glClientActiveTextureARB(GL_TEXTURE0);
     glActiveTextureARB(GL_TEXTURE0);
     webgl2_set_world_material(worldMaps, zero, sun, white, 1, zero, zero);
-    for (int draw = 0; draw < 3; ++draw) {
+    for (int draw = 0; draw < 5; ++draw) {
+        webgl2_set_shadow_pass(draw == 2 ? shadow : 0, NULL);
         webgl2_set_model_probe(NULL, 0, 0, NULL, NULL, 0, NULL, NULL, NULL);
-        if (draw == 1)
+        if (draw >= 1 && draw <= 3)
             webgl2_set_world_frame(tangents[0], binormals[0], normals[0], sizeof(normals[0]), identity);
         webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
         GLubyte pixel[4];
         glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
         printf("world frame %d: %u %u %u\n", draw, pixel[0], pixel[1], pixel[2]);
-        int expected = draw == 1 ? 255 : 0;
+        int expected = draw >= 1 && draw <= 3 ? 255 : 0;
+        GLubyte lower[4];
+        glReadPixels(8, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lower);
+        if (lower[0] != (draw == 2 ? 64 : expected)) return 1;
         if (glGetError() != GL_NO_ERROR || pixel[0] != expected || pixel[1] != expected || pixel[2] != expected)
             return 1;
     }
+    webgl2_forget_material_texture(shadow);
+    glDeleteTextures(1, &shadow);
     glActiveTextureARB(GL_TEXTURE1);
     webgl2_glDisable(GL_TEXTURE_2D);
     glClientActiveTextureARB(GL_TEXTURE1);

@@ -92,8 +92,8 @@ cmake --build build/web/cod2x-release --parallel
 ```
 
 Configure both builds with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` to check the
-compiled menu input, extended key labels, French number keys and edition-specific
-chat paths. Run the check in the same Emscripten environment and filesystem
+compiled menu input, extended key labels, French number keys, edition-specific
+chat paths and both shadow command handlers. Run the check in the same Emscripten environment and filesystem
 used to configure the builds.
 
 ```sh
@@ -151,6 +151,17 @@ on either side of that draw move off screen and leave the center black.
 mkdir -p build/web/model-check
 emcc -O2 -flto -Isrc/web tests/browser/browser_model_frame.c src/web/webgl2_compat.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
+```
+
+The model check also verifies that shadows attenuate direct sunlight on models
+and world geometry and that disabling them restores the original brightness.
+Run the shadow check over HTTP to verify caster depth, the four blur taps,
+receiver coverage and the depth buffer with and without soft particles and MSAA.
+
+```sh
+mkdir -p build/web/shadow-check
+emcc -O2 -flto -Isrc/web tests/browser/browser_shadows.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/shadow-check/shadows.html
 ```
 
 To check the image-filter targets, build the readback fixture and open the

@@ -631,7 +631,7 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
     }
 
     case 19: {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         extern int RB_ShadowCookiesValid(void);
         int sc_on = RB_ShadowCookiesValid();
 #else
@@ -1163,7 +1163,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
         RB_GetViewport(&viewport);
         MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(OGLProjection,
                                                           (float)viewport.width, (float)viewport.height);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Cookie view Y already follows texture rows. Its D3D integer center
          * maps to GL +0.5 in both axes, unlike the onscreen/2D Y direction. */
         if (tess.techType == 31 && !((r_backEndGlobals_t *)imp_backEnd)->projection2D)

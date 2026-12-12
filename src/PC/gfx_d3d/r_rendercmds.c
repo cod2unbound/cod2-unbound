@@ -1180,7 +1180,7 @@ void R_AddCmdLightProperties(int lightIndex, const GfxLight *light)
     cmd->lightDef = light->def;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac 1.3 0xb0fb0: command 9 carries the lookup matrix and fade. */
 void R_AddCmdShadowCookie(const D3DMATRIX *lookup, float fade)
 {
