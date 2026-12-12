@@ -6,6 +6,7 @@ import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const {values} = parseArgs({options: {
+  'check-recommended': {type: 'boolean'},
   'check-nested-menus': {type: 'boolean'},
   'check-dx9-shadows': {type: 'boolean'},
   'check-host-failure': {type: 'boolean'},
@@ -27,6 +28,8 @@ assert(!values['check-dx9-shadows'] || values['check-nested-menus'], 'DX9 Shadow
 const checkFailure = values['check-host-failure'];
 const checkHost = checkFailure || values['host-port'];
 assert(!checkFailure || !values['host-port'], 'Use separate runs for a working and a refused hosting relay');
+assert(!values['check-recommended'] || !(checkHost || values['check-quit-input'] || values['check-game-link']),
+       'Optimal System Settings changes the video mode. Run it separately from hosting and Quit checks.');
 assert(!values['check-game-link'] || !checkHost, 'Game link check needs the Quit flow without hosting');
 assert(!values['check-quit-input'] || !checkHost, 'Quit input check requires a run without hosting');
 assert(!values['check-loading-stages'] || checkHost, 'Loading check requires a host check');
@@ -50,6 +53,7 @@ let receivedChat = false;
 let serverDisconnected = false;
 let lastSnapshot;
 const wheelCommands = [];
+let recommended;
 const pending = new Map();
 socket.onmessage = ({data}) => {
   const event = JSON.parse(data);
@@ -58,6 +62,13 @@ socket.onmessage = ({data}) => {
   if (event.method === 'Runtime.consoleAPICalled') {
     const line = String(event.params.args[0]?.value);
     const match = line.match(/"shortversion" is: "([\d.]+)\^7"/);
+    if (recommended) {
+      const row = line.match(/configure_mp\.csv: using CPU configuration (\d+) GHz (\d+) MB/);
+      if (row) recommended.row = [Number(row[1]), Number(row[2])];
+      if (recommended.row && line.includes('Using Direct3D')) recommended.restarted = true;
+      const setting = line.match(/"(sys_cpuGHz|sys_sysMB|fx_sort|ai_corpseCount|g_useGear|mss_khz)" is: "([^"^]+)/i);
+      if (setting) recommended.readings.set(setting[1].toLowerCase(), Number(setting[2]));
+    }
     if (values['check-background-host'] || checkFailure) {
       const renderer = line.match(/Using Direct3D (7|9) code path/);
       if (renderer) console.log(renderer[0]);
@@ -232,6 +243,47 @@ async function savedSetting(select) {
       return (${select})(new TextDecoder('windows-1252').decode(bytes));
     }
   })()`);
+}
+
+// Start at Options on a disposable profile. Yes changes saved settings and
+// restarts the renderer, so this is the last action in its navigation run.
+async function verifyRecommended() {
+  const options = await capture();
+  await click(482,265);
+  await verifyScreen('Optimal System Settings',options,false,panelTitle);
+  recommended = {readings:new Map()};
+  await click(262,195); // Yes
+  for (let i=0; i<300 && !recommended.restarted; ++i) {
+    if (exception) throw exception;
+    await delay(100);
+  }
+  assert(recommended.row, 'No configuration row selected after Yes');
+  assert(recommended.restarted, 'No video restart after choosing the recommended settings');
+  await delay(1000);
+  await key('`','Backquote',192);
+  const settings = recommended.readings;
+  for (const name of ['sys_cpughz','sys_sysmb','fx_sort','ai_corpsecount','g_usegear','mss_khz']) {
+    await paste('/'+name);
+    await delay(150);
+    await key('Enter','Enter',13,'\r');
+    for (let i=0; i<30 && !settings.has(name); ++i) {
+      if (exception) throw exception;
+      await delay(100);
+    }
+    assert(settings.has(name),'Missing readback for '+name);
+  }
+  await key('`','Backquote',192);
+  const memory = settings.get('sys_sysmb');
+  assert(memory > 0);
+  const tier = memory + 8 >= 512 ? 512 : memory + 8 >= 256 ? 256 : 128;
+  console.log('Optimal System Settings',recommended.row,Object.fromEntries(settings));
+  assert.deepEqual(recommended.row,[2,tier]);
+  assert.equal(settings.get('sys_cpughz'),0,'Keep the unavailable clock unset');
+  assert.equal(settings.get('fx_sort'),1);
+  assert.equal(settings.get('ai_corpsecount'),10);
+  assert.equal(settings.get('g_usegear'),1);
+  assert.equal(settings.get('mss_khz'),tier===512 ? 44 : tier===256 ? 22 : 11);
+  console.log('Optimal System Settings selected the retail quality and memory rows after Yes');
 }
 
 async function verifyReloadBindings(wheel) {
@@ -1145,6 +1197,8 @@ try {
       assert.equal(await savedFullscreen(), '0');
       console.log('Leaving fullscreen restored the archived video setting');
     }
+  } else if (values['check-recommended']) {
+    await verifyRecommended();
   } else {
     await click(466,300);
     await verifyScreen('Options return before Quit',main,true);

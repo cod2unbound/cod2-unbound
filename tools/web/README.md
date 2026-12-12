@@ -340,6 +340,17 @@ filters, game type settings and the new profile dialog. It also checks
 Texture Settings and cancels both reset prompts. With `--host-port` and
 `--check-pointer-lock`, it repeats the settings checks during a local match.
 
+On a fresh DX9 profile, add `--check-dx9-shadows` to `--check-nested-menus`
+to toggle Shadows and restore the original value before Apply.
+
+Use `--check-recommended` on a separate disposable profile with the original
+settings table. It accepts Optimal System Settings, which replaces player
+settings and restarts the renderer. The check reads back the CPU and memory
+values, effects sorting, corpse count, gear and sound quality. With no
+reported CPU clock, the browser keeps `sys_cpuGHz` at zero and chooses the
+highest CPU row that fits the memory estimate. Run this check separately
+from hosting, game links and Quit input.
+
 Use `--check-startup-recovery` to block the game runtime script on the first load. The check requires a visible error, unblocks the request and clicks Restart client before exercising the retail menus.
 
 Use `--check-bindings` with a fresh player profile to exercise Reload Weapon in the Shoot menu. The check assigns a second key, cancels an edit, replaces the full pair, clears the binding and restores R. It reads the saved profile after each edit.
