@@ -72,12 +72,17 @@ def main():
     with (out / 'listbox_scroll.h').open('w') as header:
         header.writelines(functions(flags, controls, 'Item_ListBox_ThumbPosition '
                                    'Item_ListBox_HitRect Item_ListBox_OverLB'))
+    with (out / 'numeric_fields_source.h').open('w') as header:
+        header.writelines(functions(flags, 'src/PC/qcommon/common.c',
+                                    'Com_GetDecimalDelimiter Com_LocalizedFloatToString'))
+        header.writelines(functions([*flags, '-DCOD2_PORT_DEBUG=0'], controls,
+                                    'LerpColor Item_TextField_Paint'))
     if args.wasm:
         flags += ['-sSINGLE_FILE=1', '-sWASM_ASYNC_COMPILATION=0', '-sASSERTIONS=1']
     else:
         flags += ['-fsanitize=address,undefined']
     for test in ('browser/server_list', 'browser/connect_screen', 'lp64/ui/listbox_test',
-                 'browser/listbox_scroll'):
+                 'browser/listbox_scroll', 'fixes13/numeric_fields'):
         exe = out / (Path(test).name + ('.js' if args.wasm else ''))
         subprocess.run([*flags, f'tests/{test}.c', '-o', exe], cwd=ROOT, check=True)
         subprocess.run(['node', exe] if args.wasm else [exe], check=True)

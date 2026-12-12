@@ -1082,7 +1082,7 @@ int Com_AddToString(const char *add, char *msg, int len, int maxlen, qboolean ma
 char Com_GetDecimalDelimiter(void)
 {
     int lang = (loc_language)->current.integer;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)(lang - 1) <= 3 || lang == 6 || lang == 7 || lang == 14)
 #else
     if ((unsigned int)(lang - 1) <= 3 || lang == 6 || lang == 7)
@@ -1607,7 +1607,7 @@ void Com_LocalizedFloatToString(float f, char *buffer, unsigned int maxlen, unsi
     buffer[maxlen - 1] = '\0';
 
     lang = (loc_language)->current.integer;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)(lang - 1) > 3 && lang != 6 && lang != 7 && lang != 14)
 #else
     if ((unsigned int)(lang - 1) > 3 && lang != 6 && lang != 7)
