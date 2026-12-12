@@ -29,7 +29,7 @@ const HostedAssets = (() => {
     const name = '.pending-' + handle.name;
     const staged = await disk.getFileHandle(name, {create:true});
     let worker, offset = 0, workerError;
-    function request(operation, payload = {}) {
+    function request(operation, payload = {}, transfer = []) {
       return new Promise((resolve, reject) => {
         worker.onerror = worker.onmessageerror = event => {
           workerError = new Error(event.message || 'Archive worker failed.');
@@ -37,7 +37,7 @@ const HostedAssets = (() => {
         };
         worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data);
         if (workerError) reject(workerError);
-        else worker.postMessage({operation, ...payload});
+        else worker.postMessage({operation, ...payload}, transfer);
       });
     }
     async function abort() {
@@ -60,8 +60,11 @@ const HostedAssets = (() => {
     }
     return {
       async write(bytes) {
-        await request('write', {bytes, offset});
-        offset += bytes.byteLength;
+        const size = bytes.byteLength;
+        const reply = await request('write', {bytes, offset}, [bytes]);
+        offset += size;
+        // A cached older worker acknowledges the write without returning storage.
+        return reply.bytes ?? new ArrayBuffer(size);
       },
       async close() {
         await request('close');
@@ -74,8 +77,17 @@ const HostedAssets = (() => {
 
   // The verifier controls publication for both the staged and writable-stream paths.
   async function streamToDisk(file, response, disk, handle, progress) {
-    const reader = response.body.getReader();
-    const block = new Uint8Array(256 * 1024);
+    // A default fetch reader can hand us most of an archive in one chunk.
+    // Ask byte streams to fill our verification block directly instead.
+    let reader, byob = false;
+    try {
+      reader = response.body.getReader({mode: 'byob'});
+      byob = true;
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      reader = response.body.getReader();
+    }
+    let block = new Uint8Array(256 * 1024);
     let used = 0, offset = 0, writer, hash;
     try {
       writer = disk ? await archiveWriter(disk, handle) : await handle.createWritable();
@@ -85,23 +97,30 @@ const HostedAssets = (() => {
         const bytes = block.subarray(0, used);
         Module.ccall('cod2_archive_hash_update', null, ['number', 'array', 'number'], [hash, bytes, used]);
         // Safari writes the entire backing buffer for a shorter typed-array view.
-        await writer.write(used === block.length ? block.buffer : block.buffer.slice(0, used));
+        const returned = await writer.write(used === block.length ? block.buffer : block.buffer.slice(0, used));
+        if (returned) block = new Uint8Array(returned);
         used = 0;
       }
       for (;;) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        if (chunk.value.length > file.size - offset)
+        const chunk = byob
+          ? await reader.read(block.subarray(used), {min: block.length - used})
+          : await reader.read();
+        // A short final BYOB read can return bytes and done together. Record
+        // their length before the worker takes ownership of the buffer.
+        if (byob && chunk.value) block = new Uint8Array(chunk.value.buffer);
+        const length = chunk.value?.byteLength ?? 0;
+        if (length > file.size - offset)
           throw new ArchiveIntegrityError('Unexpected archive size for ' + file.path);
-        for (let cursor = 0; cursor < chunk.value.length;) {
-          const n = Math.min(block.length - used, chunk.value.length - cursor);
-          block.set(chunk.value.subarray(cursor, cursor + n), used);
+        for (let cursor = 0; cursor < length;) {
+          const n = Math.min(block.length - used, length - cursor);
+          if (!byob) block.set(chunk.value.subarray(cursor, cursor + n), used);
           cursor += n;
           used += n;
           if (used === block.length) await flush();
         }
-        offset += chunk.value.length;
-        progress(offset);
+        offset += length;
+        if (length) progress(offset);
+        if (chunk.done) break;
       }
       if (offset !== file.size) throw new ArchiveIntegrityError('Incomplete download of ' + file.path);
       if (used) await flush();

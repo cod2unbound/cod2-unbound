@@ -19,7 +19,13 @@ async function checkArchive() {
   const cache = await caches.open('cod2-hosted-iwd-v1');
   const key = new URL('/game-data/' + digest, document.baseURI);
   const fetchOriginal = globalThis.fetch;
-  let payload, mounts = 0, requests = 0;
+  const postMessage = Worker.prototype.postMessage;
+  let payload, mounts = 0, requests = 0, clonedWrites = 0;
+  Worker.prototype.postMessage = function(message, ...args) {
+    const result = postMessage.call(this, message, ...args);
+    if (message?.operation === 'write' && message.bytes?.byteLength) ++clonedWrites;
+    return result;
+  };
   globalThis.fetch = (url, ...args) => {
     if (!String(url).endsWith('/' + digest)) return fetchOriginal(url, ...args);
     ++requests;
@@ -39,7 +45,7 @@ async function checkArchive() {
       payload = new Uint8Array(size);
       let message;
       try { await load(); } catch (error) { message = error.message; }
-      require(message?.includes(reason) && mounts === 0, 'Expected ' + reason);
+      require(message?.includes(reason) && mounts === 0, 'Expected ' + reason + ', received ' + message);
       require(await (await handle.getFile()).text() === 'prior', 'Failed transfer replaced existing bytes');
     }
     await cache.put(key, new Response(new Uint8Array(bytes.length)));
@@ -66,8 +72,53 @@ async function checkArchive() {
               'Retry published stale staging bytes');
       for await (const name of disk.keys()) require(name !== pending, 'Staging file survived publication');
     }
+    // A fast origin can queue an entire archive before the first disk write.
+    // Require a bounded destination even if all the bytes are already available.
+    if (typeof ReadableStreamBYOBReader === 'function') {
+      await disk.removeEntry(digest);
+      await cache.delete(key);
+      let offset = 0, largest = 0;
+      payload = new ReadableStream({
+        type: 'bytes',
+        pull(controller) {
+          const request = controller.byobRequest;
+          require(request, 'Archive reader requested an unbounded chunk');
+          const view = request.view;
+          largest = Math.max(largest, view.byteLength);
+          const size = Math.min(view.byteLength, bytes.length - offset);
+          view.set(bytes.subarray(offset, offset + size));
+          offset += size;
+          request.respond(size);
+          if (offset === bytes.length) {
+            controller.close();
+            controller.byobRequest?.respond(0);
+          }
+        }
+      });
+      await load();
+      require(offset === bytes.length && largest <= 256 * 1024, 'Archive read exceeded one verification block');
+      const published = await (await disk.getFileHandle(digest)).getFile();
+      require(hex(await crypto.subtle.digest('SHA-256', await published.arrayBuffer())) === digest,
+              'Bounded read changed the archive');
+    }
+    // A Response backed by an ordinary stream cannot supply a BYOB reader.
+    await disk.removeEntry(digest);
+    await cache.delete(key);
+    payload = new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes.subarray(0, 17));
+        controller.enqueue(bytes.subarray(17));
+        controller.close();
+      }
+    });
+    await load();
+    const fallback = await (await disk.getFileHandle(digest)).getFile();
+    require(hex(await crypto.subtle.digest('SHA-256', await fallback.arrayBuffer())) === digest,
+            'Default stream reader changed the archive');
+    require(clonedWrites === 0, 'Worker write copied the archive block');
     result.textContent = 'PASS hosted archive verification';
   } finally {
+    Worker.prototype.postMessage = postMessage;
     globalThis.fetch = fetchOriginal;
     await cache.delete(key);
     await disk.removeEntry(digest);

@@ -197,6 +197,19 @@ home directory. Hosted installations store each verified archive once on disk.
 The stock and CoD2x launchers share those archives on the same origin and
 load the files listed in their respective manifests.
 
+The hosted WasmFS loader reads byte streams into 256 KiB verification blocks.
+When the browser supports staged writes, the loader transfers each block to
+the disk worker and reuses the buffer returned after the write. Ordinary
+streams and browsers without staged writes still verify the complete archive
+before publishing it.
+
+To check the loader, serve `tests/browser/hosted_archive.html` beside the
+WasmFS release files on a fresh isolated loopback origin. Open the test page
+and check for `PASS hosted archive verification`. The fixture covers bounded
+reads, ordinary streams, worker transfers, partial blocks, size and digest
+failures, cache repair and warm reuse. It also checks concurrent publication
+and interrupted staging when the browser supports moving files.
+
 Open the host root for the in-game menu. Add `?perf` to display submitted FPS and p95
 frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.
 The CoD2x build supports native identity on loopback with the helper below.

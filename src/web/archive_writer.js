@@ -18,7 +18,9 @@ self.onmessage = async ({data}) => {
       case 'write':
         if (access.write(data.bytes, {at:data.offset}) !== data.bytes.byteLength)
           throw new Error('Incomplete archive write.');
-        break;
+        // The synchronous write is finished. Give the loader its block back.
+        self.postMessage({bytes: data.bytes}, [data.bytes]);
+        return;
       case 'close':
         access.flush();
         access.close();
