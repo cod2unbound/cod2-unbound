@@ -221,6 +221,17 @@ emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/
 node build/web/cube-check/cubes.js
 ```
 
+Check that all nine renderer commands call the intended handlers and are
+removed on shutdown. Add `-DCOD2_CODX=1` to check the CoD2x configuration.
+
+```sh
+mkdir -p build/web/commands
+emcc -O2 -flto -Isrc -Isrc/headers src/PC/gfx_d3d/r_cmds.c \
+  tests/browser/renderer_commands.c -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+  -o build/web/commands/check.js
+node build/web/commands/check.js
+```
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).

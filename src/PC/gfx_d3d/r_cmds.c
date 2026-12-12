@@ -6,7 +6,7 @@ extern void Material_UpdatePicmipAll(void);
 
 extern refimport_t ri;
 extern void R_ImageList_f(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void R_Cmd_ReloadMaterialTextures(void);
 extern void R_Cmd_LoadSun(void);
 extern void R_Cmd_SaveSun(void);
