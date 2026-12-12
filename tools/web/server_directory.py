@@ -11,16 +11,35 @@ MAX_SERVERS = 20000
 MASTER_GRACE_SECONDS = 60
 
 
-def parse_servers(packet):
+def _parse_reply(packet):
+    """Return the usable addresses and end marker, or None for an incomplete reply."""
     if not packet.startswith(RESPONSE):
-        return
-    pos = packet.find(b'\\', len(RESPONSE))
-    while pos >= 0 and pos + 7 < len(packet) and packet[pos + 7] == 92:
+        return None
+    start = packet.find(b'\\', len(RESPONSE))
+    if start < 0:
+        return None
+    servers = []
+    pos = start
+    while pos + 7 < len(packet) and packet[pos + 7] == ord('\\'):
         ip = ipaddress.IPv4Address(packet[pos + 1:pos + 5])
         port = struct.unpack_from('!H', packet, pos + 5)[0]
         if ip.is_global and not ip.is_multicast and port:
-            yield str(ip), port
+            servers.append((str(ip), port))
         pos += 7
+    # A complete record can be filtered out. Only an explicit end marker
+    # makes a packet with no complete records an authoritative empty list.
+    tail = packet[pos:].rstrip(b'\0')
+    if tail == b'\\EOT':
+        return servers, True
+    if tail == b'\\' and pos != start:
+        return servers, False
+    return None
+
+
+def parse_servers(packet):
+    reply = _parse_reply(packet)
+    if reply is not None:
+        yield from reply[0]
 
 
 async def ipv4(host, port):
@@ -52,11 +71,13 @@ class ServerDirectory:
                     packet = await asyncio.wait_for(loop.sock_recv(udp, 65535), deadline - loop.time())
                 except asyncio.TimeoutError:
                     break
-                if not packet.startswith(RESPONSE) or packet.find(b'\\', len(RESPONSE)) < 0:
+                reply = _parse_reply(packet)
+                if reply is None:
                     continue
+                servers, final = reply
                 received_reply = True
-                found.update(parse_servers(packet))
-                if packet.rstrip(b'\0').endswith(b'\\EOT'):
+                found.update(servers)
+                if final:
                     break
         if not received_reply:
             raise TimeoutError("No master directory reply")

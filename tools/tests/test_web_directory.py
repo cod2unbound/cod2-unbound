@@ -12,7 +12,7 @@ from server_directory import RESPONSE, ServerDirectory, parse_servers
 
 def master_response(*servers):
     records = (socket.inet_aton(host) + struct.pack('!H', port) for host, port in servers)
-    return RESPONSE + b'\\' + b'\\'.join(records) + b'\\EOT'
+    return RESPONSE + b''.join(b'\\' + row for row in records) + b'\\EOT'
 
 
 class DirectoryTests(unittest.IsolatedAsyncioTestCase):
@@ -23,8 +23,15 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(parse_servers(RESPONSE + b'\\abc')), [])
         self.assertEqual(list(parse_servers(b'invalid' + packet)), [])
 
-    async def test_master_protocols_and_seed_ports_survive_cached_refresh(self):
+    def test_continuation_packet_must_end_at_a_record_boundary(self):
+        first = ('8.8.8.8', 28960)
+        continuation = master_response(first)[:-3]
+        self.assertEqual(list(parse_servers(continuation)), [first])
+        self.assertEqual(list(parse_servers(continuation + b'abc')), [])
+
+    async def start_master(self, replies):
         queries = []
+
         class Master(asyncio.DatagramProtocol):
             def connection_made(self, transport):
                 self.transport = transport
@@ -32,19 +39,52 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
             def datagram_received(self, data, peer):
                 protocol = int(data.split()[1])
                 queries.append(protocol)
-                self.transport.sendto(master_response(('8.8.8.8', protocol)), peer)
+                for packet in replies[protocol]:
+                    self.transport.sendto(packet, peer)
 
         loop = asyncio.get_running_loop()
         transport, _ = await loop.create_datagram_endpoint(Master, local_addr=('127.0.0.1', 0))
-        try:
-            directory = ServerDirectory([('127.0.0.1', 28960), ('127.0.0.1', 28961)],
-                                        [transport.get_extra_info('sockname')])
-            await asyncio.gather(directory.refresh(), directory.refresh())
-            self.assertCountEqual(queries, [118, 120])
-            self.assertEqual(directory.servers, {('127.0.0.1', 28960), ('127.0.0.1', 28961),
-                                                  ('8.8.8.8', 118), ('8.8.8.8', 120)})
-        finally:
-            transport.close()
+        self.addCleanup(transport.close)
+        return transport.get_extra_info('sockname'), queries
+
+    async def test_master_protocols_and_seed_ports_survive_cached_refresh(self):
+        replies = {p: [master_response(('8.8.8.8', p))] for p in (118, 120)}
+        master, queries = await self.start_master(replies)
+        directory = ServerDirectory([('127.0.0.1', 28960), ('127.0.0.1', 28961)], [master])
+        await asyncio.gather(directory.refresh(), directory.refresh())
+        self.assertCountEqual(queries, [118, 120])
+        self.assertEqual(directory.servers, {('127.0.0.1', 28960), ('127.0.0.1', 28961),
+                                             ('8.8.8.8', 118), ('8.8.8.8', 120)})
+
+    async def test_truncated_reply_preserves_recent_listing_but_empty_reply_withdraws_it(self):
+        first = ('8.8.8.8', 28960)
+        second = ('1.1.1.1', 28961)
+        replies = {118: [master_response(first)], 120: [master_response(second)]}
+        master, _ = await self.start_master(replies)
+        directory = ServerDirectory([], [master])
+        await directory.refresh()
+        self.assertEqual(directory.servers, {first, second})
+        cached = directory.master_replies[master, 118]
+
+        # An address with no port must not clear the list or extend its lifetime.
+        replies[118] = [RESPONSE + b'\\' + socket.inet_aton(first[0])]
+        directory.next_refresh = 0
+        await directory.refresh()
+        self.assertEqual(directory.servers, {first, second})
+        self.assertEqual(directory.master_replies[master, 118], cached)
+
+        replies[118] = [master_response() + b'\0']
+        directory.next_refresh = 0
+        await directory.refresh()
+        self.assertEqual(directory.servers, {second})
+
+        # A later reply may span multiple datagrams. Ignore private records.
+        third = ('8.8.8.8', 28962)
+        replies[118] = [master_response(first)[:-3], master_response(third)]
+        replies[120] = [master_response(('127.0.0.1', 28960))]
+        directory.next_refresh = 0
+        await directory.refresh()
+        self.assertEqual(directory.servers, {first, third})
 
     async def test_full_directory_keeps_configured_server_reachable(self):
         seed = ('127.0.0.1', 28960)
