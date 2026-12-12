@@ -1103,12 +1103,12 @@ MaterialHandle Material_Duplicate(MaterialHandle mtlCopy, const char *name)
     existing = (byte *)rgg->materialHashTable[hash];
     while (existing) {
         if (strcmp(*(const char **)existing, name) == 0) {
-
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+            /* The hash table still indexes this entry by its alias. */
             const char *existingName = ((Material *)existing)->info.name;
 #endif
             memcpy(existing, (void *)mtlCopy, sizeof(Material));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ((Material *)existing)->info.name = existingName;
 #endif
             rgpg->materialLoaded = 1;

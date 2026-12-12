@@ -378,6 +378,17 @@ emcc -O2 -flto -Isrc -Isrc/headers src/PC/gfx_d3d/r_cmds.c \
 node build/web/commands/check.js
 ```
 
+Check that repeated level briefing updates replace the image and reuse the
+registered alias and handle.
+
+```sh
+mkdir -p build/web/material-alias
+emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
+  src/PC/gfx_d3d/r_material.c tests/browser/material_alias.c \
+  -sENVIRONMENT=node -sEXIT_RUNTIME=1 -o build/web/material-alias/check.js
+node build/web/material-alias/check.js
+```
+
 For draw measurements, configure a separate build with
 `-DCOD2_WEB_DRAW_TIMING=ON`. Each `[draw]` line in the browser console
 reports calls and total CPU milliseconds spent submitting indexed draws
