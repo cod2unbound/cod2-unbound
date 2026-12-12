@@ -122,6 +122,17 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_filter_targets.c src/web/webgl2_c
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
 ```
 
+To check texture memory accounting, run the adapter and device fixture.
+It checks equal, unknown and constrained video memory, including large byte
+counts. Add `-DCOD2_CODX=1` for CoD2x.
+
+```sh
+mkdir -p build/web/texture-check
+emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
+  tests/browser/texture_memory.c -sENVIRONMENT=node -o build/web/texture-check/memory.js
+node build/web/texture-check/memory.js
+```
+
 To check multiplayer archive installation, run the Wasm fixture. It exercises
 rename and copy, verifies existing file contents and checks that a failed
 install keeps the staged archive available to the client.
