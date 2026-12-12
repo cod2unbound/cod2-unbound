@@ -103,15 +103,23 @@ configure the builds.
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
 ```
 
-Run the voice playback fixture with Emscripten, its SDL2 port, Python
-and Node. No game files or audio devices are required. The fixture sends
-synthetic Speex packets through the client receive function, playback
-queues and SDL mixer callback. It checks a 512 Hz tone lasting 1.25 seconds,
-all 64 talker slots, muting, the HUD timeout, restart and output failure.
-CoD2x must leave voice disabled. The fixture does not test physical audio
-output or microphone capture.
+Original uses the game's push-to-talk binding while the page has focus
+and pointer lock in an active voice-enabled match. Microphone permission
+requires a secure context such as localhost. If the prompt takes focus,
+return to the match and press the binding again. Release, focus loss,
+leaving the match or quitting stops input. CoD2x keeps voice disabled.
+
+Run the device-free voice tests with Node, Emscripten, its SDL2 port
+and Python. The Node tests provide synthetic microphone data and check
+the worklet, permission races and cleanup. The wasm32 fixture feeds
+generated samples through the stock Speex encoder and checks the outgoing
+voice packets in memory. It also checks all three mixer rates, a 512 Hz
+received tone lasting 1.25 seconds, 64 talker slots, muting, the HUD timeout,
+restart and output failure. These tests leave physical devices and the
+network untouched. They do not prove browser permission or device behavior.
 
 ```sh
+node --test --test-concurrency=1 tests/browser/voice_input.mjs tests/browser/fullscreen.mjs
 python3 tests/browser/voice_playback.py build/web/voice-stock
 python3 tests/browser/voice_playback.py build/web/voice-cod2x --cod2x
 ```

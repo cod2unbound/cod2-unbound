@@ -213,7 +213,7 @@ float Voice_GetVoiceLevel(void)
 
     if (!g_voice_initialized)
         return 0.0f;
-#if VOICE_OPTIONAL_CAPTURE
+#if VOICE_OPTIONAL_CAPTURE && !COD2_HOSTED
     if (!voice_recording_initialized)
         return 0.0f;
 #endif
@@ -332,7 +332,9 @@ void Voice_Shutdown(void)
         Sound_DestroySample((dsound_sample_t *)s_clientSamples[i]);
     }
 
-#if !COD2_HOSTED
+#if COD2_HOSTED
+    Host_StopVoice();
+#else
     if (recording) {
         Record_Stop(currentRecordingSample);
         Record_DestroySample(currentRecordingSample);
@@ -366,6 +368,7 @@ int Voice_GetLocalVoiceData(ClientVoicePacket_t *voiceData)
 {
 #if COD2_HOSTED
     (void)voiceData;
+    if (g_voice_initialized) Host_VoiceFrame();
     return 0;
 #else
     float scaler;

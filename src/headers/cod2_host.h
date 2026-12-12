@@ -24,6 +24,8 @@ void *Host_AlignedZeroAlloc(size_t size);
 void Host_StartupError(const char *text);
 void Host_RunMainLoop(void);
 void Host_StopFrames(void);
+void Host_VoiceFrame(void);
+void Host_StopVoice(void);
 void Host_Quit(int exitCode);
 #endif
 

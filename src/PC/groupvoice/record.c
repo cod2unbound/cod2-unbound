@@ -30,7 +30,7 @@ extern void Com_Printf(const char *msg, ...);
 extern byte *encode_vol_ptr;
 extern byte *voice_scale_ptr;
 extern byte *record_callback_ptr;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern float voice_current_voicelevel;
 extern float voice_current_scaler;
 #endif
@@ -88,7 +88,7 @@ int Record_QueueAudioDataForEncoding(audioSample_t *sample)
     int channels;
     int partial;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     p_vol = &voice_current_voicelevel;
 #else
     p_vol = *(float **)&encode_vol_ptr;
@@ -100,7 +100,7 @@ int Record_QueueAudioDataForEncoding(audioSample_t *sample)
     channels = sample->bytesPerSample;
 
     if (channels == 2 && numSamples > 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float scale = voice_current_scaler;
 #else
         float scale = **(float **)&voice_scale_ptr;
@@ -148,7 +148,7 @@ int Record_QueueAudioDataForEncoding(audioSample_t *sample)
             if (samplesProcessed < numSamples) {
                 int remaining = numSamples - samplesProcessed;
                 memcpy(partial_audio_buffer + partial,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                        (byte *)data + samplesProcessed * channels,
 #else
                        data + samplesProcessed * channels,
@@ -176,7 +176,7 @@ int Record_QueueAudioDataForEncoding(audioSample_t *sample)
             int src_take = encode_frame_size - partial;
             samplesProcessed = sample->sampleOffset;
             memcpy((byte *)audio_buffer + partial * 2,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                    (byte *)data + samplesProcessed * channels,
 #else
                    data + samplesProcessed * channels,
@@ -201,7 +201,7 @@ int Record_AudioCallback(audioSample_t *sample)
 
 int Record_Init(int callInit, const void *handle)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *(int (**)(audioSample_t *))imp_current_audioCallback = Record_AudioCallback;
 #else
     *(void **)record_callback_ptr = (void *)Record_AudioCallback;

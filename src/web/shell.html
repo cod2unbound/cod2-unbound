@@ -63,6 +63,7 @@
   <script src="hosted_assets.js"></script>
   <script src="player_key.js"></script>
   <script src="game_transport.js"></script>
+  <script src="voice_input.js"></script>
   <script src="cod2_fs.js"></script>
   <script>
   (function () {
@@ -405,7 +406,11 @@
     }
 
     let failed = false;
+    const voiceInput = typeof CoD2VoiceInput === 'undefined' ? null :
+      new CoD2VoiceInput(() => acceptsGameInput() && connectionState === 8 &&
+        document.hasFocus() && !document.hidden && document.pointerLockElement === canvas);
     function startupError(reason) {
+      voiceInput?.reset();
       if (failed) return;
       failed = true;
       overlay.style.display = 'grid';
@@ -415,7 +420,7 @@
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';
     if (typeof HostedAssets === 'undefined' || typeof PlayerKeyStore === 'undefined' ||
-        typeof CoD2GameTransport === 'undefined' || typeof Cod2Fs === 'undefined') {
+        typeof CoD2GameTransport === 'undefined' || !voiceInput || typeof Cod2Fs === 'undefined') {
       window.Module = {noInitialRun: true};
       startupError(loadError);
       return;
@@ -799,6 +804,7 @@
     }
     window.addEventListener('pageshow', enableBackgroundHost);
     window.addEventListener('pagehide', () => {
+      voiceInput.reset();
       stopBackgroundClock();
       if (!failed && connectionState >= 3 && transport.socket?.readyState === WebSocket.OPEN) {
         Module._cod2_web_connection_event(1);
@@ -807,6 +813,7 @@
       transport.close();
     });
     transport.onDisconnect = () => {
+      voiceInput.reset();
       stopBackgroundClock();
       // A listen server and its local player communicate through engine loopback.
       if (!failed && connectionState >= 3 && !localServerRunning)
@@ -826,6 +833,9 @@
     let hadPointerLock = false;
     let escapePressed = false;
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
+    for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) {
+      window.addEventListener(type, event => voiceInput.input(event, type.endsWith('down')), true);
+    }
     document.addEventListener('keydown', event => {
       // SDL receives Tab, but the browser can move focus before the game handles it.
       if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&
@@ -843,11 +853,13 @@
     }, true);
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
+      if (!locked) voiceInput.reset();
       if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && acceptsGameInput())
         Module._cod2_web_escape();
       hadPointerLock = locked;
     });
     function clearGameKeys() {
+      voiceInput.reset();
       escapePressed = false;
       if (acceptsGameInput()) Module._cod2_web_input_blur();
     }
@@ -889,6 +901,7 @@
 
     // ---- emscripten Module ---------------------------------------------
     window.Module = {
+      voiceInput,
       noInitialRun: true,
       enableBackgroundHost,
       backgroundFrameComplete() { backgroundClock?.postMessage(null); },
@@ -933,6 +946,7 @@
         link.hidden = false;
       },
       gameQuit() {
+        voiceInput.reset();
         failed = true;
         fullscreenButton.hidden = true;
         stopBackgroundClock();
@@ -958,6 +972,7 @@
       loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
       clientState: function (state) {
         connectionState = state;
+        if (state !== 8) voiceInput.reset();
         enableBackgroundHost();
         if (failed) return;
         if (transport.socket && state >= 3 && state < 8) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a device-free wasm32 voice receive and mixer test for Node or a page."""
+"""Build a device-free wasm32 voice send, receive and mixer test for Node or a page."""
 import argparse
 import json
 from pathlib import Path
@@ -32,6 +32,14 @@ def main():
             ('src/PC/client_mp/cl_input.c', 'IN_KeyDown IN_KeyUp IN_TalkDown IN_TalkUp IsTalking'),
         ]:
             header.writelines(functions(flags, path, names))
+    with (out / 'client_send.h').open('w') as header:
+        for path, names in [
+            ('src/PC/client_mp/cl_input.c', 'CL_WriteVoicePacket'),
+            ('src/PC/client_mp/cl_main_mp.c',
+             'CL_VoiceTransmit Client_SendVoiceData Voice_SendVoiceData CL_GetKeyCatchers'),
+            ('src/PC/groupvoice/record.c', 'Record_QueueAudioDataForEncoding'),
+        ]:
+            header.writelines(functions(flags, path, names))
     with (out / 'tone.h').open('w') as header:
         header.writelines(functions(flags, 'tests/voice/playback_rate.c', 'TonePower DominantFrequency'))
         tone = json.loads((ROOT / 'tests/voice/tone_packets.json').read_text())
@@ -46,6 +54,7 @@ def main():
     sources = ['src/PC/win32/win_voice.c', 'src/platform/macos_voice.c',
                'src/PC/groupvoice/play.c', 'src/PC/groupvoice/decode.c', 'src/PC/groupvoice/encode.c',
                'src/PC/qcommon/msg_mp.c', 'src/PC/universal/com_random.c',
+               'src/PC/qcommon/huffman.c', 'src/PC/universal/q_shared.c', 'src/web/voice_input.c',
                'tests/browser/voice_render.c', 'tests/browser/voice_playback.c']
     sources.extend(str(p.relative_to(ROOT)) for p in sorted((ROOT / 'src/PC/speex').glob('*.c')))
     program = out / 'voice.js'

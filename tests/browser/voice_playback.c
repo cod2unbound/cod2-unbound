@@ -16,6 +16,8 @@ float voice_current_voicelevel, voice_current_scaler, levelSamples[6];
 extern int DSOUNDRecord_DestroySample(void *sample);
 int Record_DestroySample(recordingSample_t *sample) { return DSOUNDRecord_DestroySample(sample); }
 
+#include "voice_capture.h"
+
 extern void CheckSoundQuality(void);
 
 int main(void)
@@ -26,6 +28,7 @@ int main(void)
     voiceEnabled.current.enabled = 1;
     Com_CrtSrand(17);
     Voice_Init();
+    CheckCapture();
 #if defined(COD2_CODX) && COD2_CODX
     assert(!g_voice_initialized && !driverCalls && !dvarCount);
     assert(!g_decoder && !g_speex_initialized);

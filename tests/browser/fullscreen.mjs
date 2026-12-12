@@ -26,15 +26,19 @@ function shell(keyboard) {
       document.dispatchEvent(new Event('fullscreenchange'));
     },
   });
-  const Module = {_cod2_web_exit_fullscreen() { calls.push('game exit'); }};
+  const Module = {
+    _cod2_web_exit_fullscreen() { calls.push('game exit'); },
+    _cod2_web_input_blur() { calls.push('blur'); },
+  };
+  const voiceInput = {resets:0, reset() { ++this.resets; }, input() {}};
   const scope = {
-    canvas, document, Module, navigator:{keyboard}, window:new EventTarget(),
+    canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
     overlay:{style:{display:'none'}}, started:true, failed:false,
     stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
   runInNewContext(input+'\nObject.assign(Module, {configureFullscreen, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module};
+  return {button, document, calls, Module, voiceInput, window:scope.window};
 }
 
 test('one Escape reaches SDL without cancelling the browser exit gesture', () => {
@@ -99,4 +103,17 @@ test('the game keeps focus when the browser declines Keyboard Lock', async () =>
   await button.onclick();
   assert(document.fullscreenElement && button.hidden);
   assert.equal(document.activeElement, canvas);
+});
+
+test('focus loss, hidden page, pointer release and Quit clear held voice input', () => {
+  const {document,window,Module,voiceInput}=shell();
+  window.dispatchEvent(new Event('blur'));
+  assert.equal(voiceInput.resets,1);
+  document.hidden=true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(voiceInput.resets,2);
+  document.dispatchEvent(new Event('pointerlockchange'));
+  assert.equal(voiceInput.resets,3);
+  Module.gameQuit();
+  assert.equal(voiceInput.resets,4);
 });

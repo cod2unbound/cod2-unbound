@@ -158,7 +158,7 @@ list(APPEND WEB_C
   src/PC/zlib/adler32.c src/PC/zlib/infblock.c src/PC/zlib/infcodes.c src/PC/zlib/inffast.c
   src/PC/zlib/inflate.c src/PC/zlib/inftrees.c src/PC/zlib/infutil.c src/PC/zlib/zutil.c
   src/web/web_download.c src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c
-  src/web/host_main_loop.c src/web/host_system.c)
+  src/web/host_main_loop.c src/web/host_system.c src/web/voice_input.c)
 
 # export-begin: codx
 if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
@@ -215,7 +215,7 @@ set_target_properties(cod2 PROPERTIES SUFFIX ".html"
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # the browser-side loader sits next to cod2.html (shell.html loads it as a sibling).
-set(WEB_ASSETS archive_writer.js player_key.js host_clock.js hosted_assets.js cod2_fs.js game_transport.js launcher.css carentan.webp)
+set(WEB_ASSETS archive_writer.js player_key.js host_clock.js hosted_assets.js cod2_fs.js game_transport.js voice_input.js launcher.css carentan.webp)
 foreach(asset IN LISTS WEB_ASSETS)
   configure_file("${COD2_SRC_DIR}/web/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
