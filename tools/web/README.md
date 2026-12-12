@@ -220,7 +220,9 @@ zPAM and server-provided map archives.
 
 ### Compare the server list in native and browser builds
 
-Run the same five server replies through the production list builder, sorting code and status parser. The fixture checks all 8,640 combinations of the ten filter controls, game types, the mod directory, ping order, player rows and the fallback message. It needs no game data. On a Mac with Clang, Emscripten and Node available, run each command from the repository root.
+Run the same five server replies through the production list builder, sorting code and status parser. The fixture checks all 8,640 combinations of the ten filter controls, game types, the mod directory, ping order, player rows and the fallback message. It also simulates 64 fast replies across clock rollover. It checks that the browser waits for relay capacity before starting a ping, finishes the refresh, and allocates the same ping records the client declares. The native run checks the original dispatch timing.
+
+The fixture needs no game data. On a Mac with Clang, Emscripten and Node available, run each command from the repository root.
 
 ```sh
 python3 tests/browser/server_list.py build/server-list/native

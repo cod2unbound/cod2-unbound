@@ -68,7 +68,50 @@ static int LAN_GetServerStatus(char *address, char *out, int size)
     return 1;
 }
 
+/* Simulate fast replies to a full directory through the real slot scheduler. */
+static clientConnection_t connection, *clc = &connection;
+static ping_t cl_pinglist[16];
+static int now, sent, starts[64];
+static int Sys_Milliseconds(void) { return now; }
+static int NET_CompareAdr(netadr_t a, netadr_t b) { return a.port == b.port; }
+
+static void NET_OutOfBandPrint(int source, netadr_t adr, const char *request)
+{
+    assert(source == NS_CLIENT1 && !strcmp(request, "getinfo xxx"));
+    assert(sent < 64 && adr.port == sent + 1);
+    starts[sent++] = now;
+}
+
+static void CL_GetPing(int slot, char *buf, int size, int *time)
+{
+    ping_t *ping = &cl_pinglist[slot];
+    assert(ping->start == now);
+    cls.globalServers[ping->adr.port - 1].ping = *time = 1;
+}
+
 #include "server_list_source.h"
+
+static void check_refresh(void)
+{
+    cls.numglobalservers = 64;
+    for (int i = 0; i < 64; ++i) {
+        cls.globalServers[i].adr.port = i + 1;
+        cls.globalServers[i].dirty = 1;
+        cls.globalServers[i].ping = -1;
+    }
+    /* Cross unsigned clock rollover while an entire batch is waiting. */
+    for (now = -500; CL_UpdateDirtyPings_f(1); now += 10)
+        assert(now < 3000);
+    assert(sent == 64 && starts[15] == -500);
+#if COD2_HOSTED
+    for (int i = 28; i < sent; ++i)
+        assert(starts[i] - starts[i - 28] >= 1050);
+#else
+    assert(starts[63] == -470);
+#endif
+    memset(&cls, 0, sizeof(cls));
+    puts("PASS 64 server refresh, slot timing and completion");
+}
 
 static const struct {
     const char *name, *mode, *fields;
@@ -128,6 +171,7 @@ static unsigned displayed(void)
 
 int main(void)
 {
+    check_refresh();
     ui_netSource->current.integer = 1;
     sharedUiInfo.serverStatus.sortKey = 10;
     sharedUiInfo.joinGameTypes[0].gameTypeName = "";

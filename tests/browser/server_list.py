@@ -33,9 +33,17 @@ def main():
         flags.append('-DCOD2_X64=1')
     if args.cod2x:
         flags.append('-DCOD2_CODX=1')
+    client = 'src/PC/client_mp/cl_main_mp.c'
+    if args.wasm:
+        # The linker does not check the size of an extern against a byte array.
+        source = subprocess.check_output([*flags, '-E', '-P', client], cwd=ROOT, text=True)
+        declaration, = re.findall(r'^extern ping_t cl_pinglist\[\d+\];', source, re.M)
+        subprocess.run([*flags, '-x', 'c', '-fsyntax-only', '-'], cwd=ROOT, check=True,
+                       input='#include "build/web_gen/bss.c"\n' + declaration + '\n', text=True)
     ui = 'src/PC/ui_mp/ui_main_mp.c'
     with (out / 'server_list_source.h').open('w') as header:
         for path, names in [
+            (client, 'Host_TakeServerPing CL_UpdateDirtyPings_f' if args.wasm else 'CL_UpdateDirtyPings_f'),
             ('src/PC/universal/q_shared.c', 'Info_ValueForKey'),
             ('src/PC/client_mp/cl_main_pc_mp.c', 'CL_SetServerInfo'),
             (ui, 'UI_GetMapDisplayName'),

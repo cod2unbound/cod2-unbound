@@ -2334,6 +2334,9 @@ qboolean CL_UpdateDirtyPings_f(int source)
                 if (duplicate)
                     continue;
 
+#if COD2_HOSTED
+#include "cl_main_mp/03.inc"
+#endif
                 pingSlot = 0;
                 while (pingSlot < 16 && cl_pinglist[pingSlot].adr.port)
                     ++pingSlot;
