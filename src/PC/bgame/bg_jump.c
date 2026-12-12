@@ -201,7 +201,7 @@ Bool Jump_Check(pmove_t *pm, pml_t *pml)
             pushOffDir[2] = flatForward[2];
         } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 1.3 0x9d241: reflect the normalized horizontal direction. */
             dot = ps->vLadderVec[0] * flatForward[0] +
                   ps->vLadderVec[1] * flatForward[1] +

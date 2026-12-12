@@ -351,7 +351,7 @@ static int PM_AbsInt(int value)
 
 static float PM_CmdScale(const playerState_t *ps, const usercmd_t *cmd)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float total = sqrtf((float)(cmd->forwardmove * cmd->forwardmove + cmd->rightmove * cmd->rightmove));
     int maxMove = PM_AbsInt(cmd->forwardmove);
     if (PM_AbsInt(cmd->rightmove) > maxMove)
@@ -458,7 +458,7 @@ static float PM_StanceScale(const pmove_t *pm)
 
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static float PM_CmdScale_Walk(const pmove_t *pm, const usercmd_t *cmd)
 {
     const playerState_t *ps = pm->ps;
@@ -804,7 +804,7 @@ prone_check:
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float lastProneDelta;
 #endif
         {
@@ -856,13 +856,13 @@ prone_check:
                     proneBlocked = 1;
                 }
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             lastProneDelta = proneDelta2;
 #endif
         }
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 0x6c77d keeps the last delta, even after proneDirection moved. */
             float proneDelta3 = lastProneDelta;
 #else
@@ -1003,7 +1003,7 @@ static void PM_ACCELERATE_ABI PM_Accelerate(playerState_t *ps, pml_t *pml, const
     if (addspeed <= 0.0f)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Original MAXSS selects wishspeed on equal operands, including signed zero. */
     float speed = stopspeed->current.value > wishspeed ? stopspeed->current.value : wishspeed;
 #if COD2_APPLE_SDK
@@ -1016,7 +1016,7 @@ static void PM_ACCELERATE_ABI PM_Accelerate(playerState_t *ps, pml_t *pml, const
     accelspeed = fminf(addspeed, fmaxf(stopspeed->current.value, wishspeed) * (accel * pml->frametime));
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Original JAE/JP gates admit unordered inertia comparisons. */
     if (ps->pm_type != 2 && !(inertiaMax->current.value >= accelspeed)
         && !((ps->oldVelocity[0] * ps->oldVelocity[0] + ps->oldVelocity[1] * ps->oldVelocity[1]) < 0.0001)) {
@@ -1033,7 +1033,7 @@ static void PM_ACCELERATE_ABI PM_Accelerate(playerState_t *ps, pml_t *pml, const
         Vec2Normalize(oldVel);
         Vec2Normalize(newVel);
         dot = oldVel[0] * newVel[0] + oldVel[1] * newVel[1];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(dot >= inertiaAngle->current.value)) {
 #else
         if (dot < inertiaAngle->current.value) {
@@ -1080,7 +1080,7 @@ static void PM_REGPARM2_ABI PM_Friction(playerState_t *ps, pml_t *pml)
 
     if (pml->walking && !(pml->groundTrace.surfaceFlags & 2) &&
         !(ps->pm_flags & 0x400)
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         && ps->pm_type != 4) {
 #else
         ) {
@@ -1089,7 +1089,7 @@ static void PM_REGPARM2_ABI PM_Friction(playerState_t *ps, pml_t *pml)
         if (PM_DvarFloat(stopspeed, 100.0f) > control)
             control = PM_DvarFloat(stopspeed, 100.0f);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (ps->pm_flags & 0x200)
             control *= 0.3f;
         else if (ps->pm_flags & PMF_JUMPING)
@@ -1226,7 +1226,7 @@ static void PM_REGPARM2_ABI PM_CheckDuck(pmove_t *pm, pml_t *pml)
         if (ps->pm_flags & 0x1) {
 
             pm->maxs[2] = 50.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             PM_trace(pm, &trace, ps->origin, pm->mins, pm->maxs,
 #else
             PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs,
@@ -1256,7 +1256,7 @@ static void PM_REGPARM2_ABI PM_CheckDuck(pmove_t *pm, pml_t *pml)
     if (ps->pm_flags & 0x1) {
 
         pm->maxs[2] = ps->maxs[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         PM_trace(pm, &trace, ps->origin, pm->mins, pm->maxs,
 #else
         PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs,
@@ -1271,7 +1271,7 @@ static void PM_REGPARM2_ABI PM_CheckDuck(pmove_t *pm, pml_t *pml)
             ps->pm_flags &= ~0x3;
         } else {
             pm->maxs[2] = 50.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             PM_trace(pm, &trace, ps->origin, pm->mins, pm->maxs,
 #else
             PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs,
@@ -1288,7 +1288,7 @@ static void PM_REGPARM2_ABI PM_CheckDuck(pmove_t *pm, pml_t *pml)
     if (ps->pm_flags & 0x2) {
 
         pm->maxs[2] = ps->maxs[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         PM_trace(pm, &trace, ps->origin, pm->mins, pm->maxs,
 #else
         PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs,
@@ -1353,7 +1353,7 @@ compute_target:
         return;
 
     if (pm->cmd.forwardmove != 0 || pm->cmd.rightmove != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ps->pm_flags &= ~0x800;
 #else
         ps->pm_flags &= ~0x8;
@@ -1365,7 +1365,7 @@ compute_target:
     vEnd[1] = ps->origin[1];
     vEnd[2] = ps->origin[2] + 10.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     PM_trace(pm, &trace, ps->origin, pm->mins, pm->maxs, vEnd,
 #else
     PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs, vEnd,
@@ -1376,7 +1376,7 @@ compute_target:
     vEnd[1] = ps->origin[1] + (vEnd[1] - ps->origin[1]) * frac;
     vEnd[2] = ps->origin[2] + (vEnd[2] - ps->origin[2]) * frac;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     PM_trace(pm, &trace, vEnd, pm->mins, pm->maxs, ps->origin,
 #else
     PM_playerTrace(pm, &trace, vEnd, pm->mins, pm->maxs, ps->origin,
@@ -1393,7 +1393,7 @@ compute_target:
     vPoint[1] = ps->origin[1];
     vPoint[2] = ps->origin[2] - 0.25f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     PM_trace(pm, &trace, ps->origin, pm->mins, pm->maxs, vPoint,
 #else
     PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs, vPoint,
@@ -1452,7 +1452,7 @@ static void PM_REGPARM2_ABI PM_SetMovementDir(pmove_t *pm, pml_t *pml)
     }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int yaw;
     if ((ps->pm_flags & 1) && !(ps->eFlags & 0x300)) {
         yaw = (int)AngleDelta(ps->proneDirection, ps->viewangles[1]);
@@ -1515,7 +1515,7 @@ static void PM_ApplyGroundPlane(playerState_t *ps, pml_t *pml)
 
 static void PM_WalkMove(pmove_t *pm, pml_t *pml)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     if (ps->pm_flags & PMF_JUMPING)
         Jump_ApplySlowdown(ps);
@@ -1671,7 +1671,7 @@ static void PM_REGPARM2_ABI PM_AirMove(pmove_t *pm, pml_t *pml)
 
 static void PM_NoclipMove(pmove_t *pm, pml_t *pml)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     ps->viewHeightTarget = 60;
     float fmove = (float)pm->cmd.forwardmove, rmove = (float)pm->cmd.rightmove;
@@ -1751,7 +1751,7 @@ static void PM_NoclipMove(pmove_t *pm, pml_t *pml)
 
 static void PM_REGPARM2_ABI PM_LadderMove(pmove_t *pm, pml_t *pml)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     if (Jump_Check(pm, pml)) {
         PM_AirMove(pm, pml);
@@ -1877,7 +1877,7 @@ static void PM_REGPARM2_ABI PM_ViewHeightAdjust(pmove_t *pm, pml_t *pml)
     float fOffset;
     const viewLerpWaypoint_t *table;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (target == 0 || current == 0.0f) {
 #else
     if (target == 0) {
@@ -1943,7 +1943,7 @@ static void PM_REGPARM2_ABI PM_ViewHeightAdjust(pmove_t *pm, pml_t *pml)
 
             if (fabsf(ps->viewHeightLerpPosAdj - fOffset) > 0.05f) {
                 vec3_t vFlatForward;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float savedX = ps->velocity[0];
 #endif
                 float savedY = ps->velocity[1];
@@ -1966,7 +1966,7 @@ static void PM_REGPARM2_ABI PM_ViewHeightAdjust(pmove_t *pm, pml_t *pml)
 
                 PM_StepSlideMove(pm, pml, 1);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ps->velocity[0] = savedX;
 #endif
                 ps->velocity[1] = savedY;
@@ -2067,7 +2067,7 @@ restart_lerp: {
 
 void PM_UpdatePronePitch(pmove_t *pm, pml_t *pml)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     if (!(ps->pm_flags & 1))
         return;
@@ -2357,7 +2357,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
 
     pml->groundTrace = trace;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac keeps the first trace end at -0x30 for the start-solid retry at 0x702fb. */
     vec3_t firstEnd;
     PM_VectorCopy(point, firstEnd);
@@ -2409,7 +2409,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
 
         start[2] = ps->origin[2] - 0.001f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         PM_playerTrace(pm, &trace, start, pm->mins, pm->maxs, firstEnd,
 #else
         PM_playerTrace(pm, &trace, start, pm->mins, pm->maxs, point,
@@ -2433,7 +2433,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
             point[1] = ps->origin[1];
             point[2] = ps->origin[2] - 1.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             PM_trace(pm, &trace, ps->origin, pm->mins, pm->maxs, point,
 #else
             PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs, point,
@@ -2446,7 +2446,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
             point[1] = ps->origin[1];
             point[2] = ps->origin[2] - 64.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             PM_trace(pm, &trace, ps->origin, pm->mins, pm->maxs, point,
 #else
             PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs, point,
@@ -2683,7 +2683,7 @@ static void PM_REGPARM2_ABI PM_GroundTrace(pmove_t *pm, pml_t *pml)
         }
     }
 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Mantle_ClearHint(playerState_t *ps);
 extern void Mantle_Check(pmove_t *pm, pml_t *pml);
 extern void Mantle_Move(pmove_t *pm, playerState_t *ps, pml_t *pml);
@@ -2942,11 +2942,13 @@ static void PmoveSingle(pmove_t *pm)
         PM_UpdatePlayerWalkingFlag(pm);
         PM_CheckDuck(pm, &pml);
         Mantle_Move(pm, ps, &pml);
+#if defined(COD2_X64)
         if (COD2_NATIVE_TRACE_ENABLED())
             Com_Printf("[move-mantle] handler=%d time=%d msec=%d timer=%d trans=%d flags=%x origin=%.6f,%.6f,%.6f\n",
                        pm->handler, pm->cmd.serverTime, pml.msec, ps->mantleState.timer,
                        ps->mantleState.transIndex, ps->pm_flags,
                        (double)ps->origin[0], (double)ps->origin[1], (double)ps->origin[2]);
+#endif
         PM_Weapon(pm, &pml);
         return;
     }
@@ -2993,7 +2995,7 @@ static void PmoveSingle(pmove_t *pm)
 
 void Pmove(pmove_t *pm)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     int finalTime = pm->cmd.serverTime;
     if (finalTime < ps->commandTime)
@@ -3053,16 +3055,6 @@ void Pmove(pmove_t *pm)
         pm->cmd.serverTime = ps->commandTime + msec;
 
         BG_AnimUpdatePlayerStateConditions(pm);
-
-#if COD2_RECONCILED
-        /* Match PmoveSingle when a script freezes the player. Apply this
-         * to each movement step before any of the input is consumed. */
-        if (ps->pm_flags & 0x8000) {
-            pm->cmd.buttons &= 0x2300;
-            pm->cmd.forwardmove = pm->cmd.rightmove = 0;
-            PM_VectorClear(ps->velocity);
-        }
-#endif
 
         {
             extern int PM_WeaponAmmoAvailable(playerState_t * ps);
