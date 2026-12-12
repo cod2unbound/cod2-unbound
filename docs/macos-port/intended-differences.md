@@ -157,6 +157,8 @@ The main-based release check matches both revisions of each caller and checks th
 
 The page fetches the directory and signals the game thread to populate the Internet list. The game still queries the selected servers for their details. In 1.3 the browser packs voice and the advertised PunkBuster flag into bits 0 and 1 of byte 32. This keeps the cache record at 144 bytes and preserves old voice-only entries. The browser sorts maps by display name and uses separate columns for the server flag and ping. The 1.0 layout keeps ping in column 9.
 
+The browser reserves the same 16 typed ping records as the native client. It starts up to 28 directory queries in 1,050 ms, leaving space for other requests within the relay’s limit. Waiting for a slot keeps the refresh active and does not count towards a server’s ping. Both editions listed all 64 local test servers on two consecutive refreshes in headless Chrome 156 on macOS.
+
 The fallback for an empty directory message uses the engine patch version. Both editions passed the cache and sorting tests. The Mac arm64 and wasm32 list builders agreed on the results of all 8,640 combinations of ten filter settings for five test servers. Chrome on macOS showed the expected players, scores and pings for each server in both editions. A favourite saved from Internet remained selectable after a full browser restart and returned the same dedicated server details.
 
 ## Browser multiplayer scoreboard
@@ -187,7 +189,7 @@ Browser-hosted chat checks all configured player slots. A wasm32 test followed g
 
 ## Browser arena game modes
 
-The browser reads the retail arena field `gametype` used by the native port. In the retail Create Server menu, both browser editions showed a Deathmatch-only test map when Deathmatch was selected and hid it for the other four modes. Sixteen map filtering cases per edition covered retained selections, fallback to the first visible map and an empty list.
+The browser reads the retail arena field `gametype` used by the native port. In the retail Create Server menu, both browser editions showed a Deathmatch-only test map when Deathmatch was selected and hid it for the other four modes. Sixteen map filtering cases per edition covered retained selections, fallback to the first visible map and an empty list. A separate comparison exercised 480 combinations of visibility, game mode and current selection per edition on Mac arm64, Node and headless Chrome 156. The hosted list count and the game’s selection logic agreed for all five game modes.
 
 ## Browser CoD2x map-change callbacks
 
@@ -354,11 +356,14 @@ the known upstream build failures.
   "wasm_source_reviews": [
     {
       "label": "Browser player profile storage",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "ab11908d3da17e148d9560de5ef74fc3062b63ba",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
       "dependencies": [
         "src/web/dvar_register.h",
-        "src/Mac/Main/mac_common.c"
+        "src/Mac/Main/mac_common.c",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/seams/com_playerprofile/01.inc"
       ],
       "sources": [
         "src/Mac/Tools/MacFiles.c",
@@ -463,11 +468,12 @@ the known upstream build failures.
     },
     {
       "label": "Browser menu field declarations",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "8b8939c470558ef98abc0d0103fa4fc679bda302",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
       "dependencies": [
         "src/headers/common_types.h",
-        "src/PC/ui_mp/ui_shared_mp.c"
+        "src/PC/ui_mp/ui_shared_mp.c",
+        "src/headers/cod2_platform.h"
       ],
       "sources": [
         "src/PC/ui/ui_shared_obj.c"
@@ -475,11 +481,15 @@ the known upstream build failures.
     },
     {
       "label": "Browser voice settings",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "383723a4cf8606eb320d46626eb5a628121aa719",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
       "dependencies": [
         "src/PC/snd.c",
-        "src/web/dvar_register.h"
+        "src/web/dvar_register.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/seams/snd/01.inc",
+        "src/web/seams/win_voice/01.inc"
       ],
       "sources": [
         "src/PC/win32/win_voice.c"
@@ -529,12 +539,18 @@ the known upstream build failures.
     },
     {
       "label": "Browser host chat recipients and status replies",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "75757bc8d6904745a836b8a39d69ad0d2e2cf098",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
-        "src/PC/server_mp/sv_game_mp.c"
+        "src/PC/server_mp/sv_game_mp.c",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/g_main_mp/01.inc",
+        "src/web/seams/g_main_mp/02.inc",
+        "src/web/seams/sv_game_mp/01.inc"
       ],
       "sources": [
         "src/PC/game_mp/g_cmds_mp.c",
@@ -556,9 +572,15 @@ the known upstream build failures.
     },
     {
       "label": "Browser arena game modes",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "a4536047b85fe2e24f496d0339e047e864c5fd88",
-      "dependencies": ["src/PC/ui_mp/ui_main_mp.c"],
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
+      "dependencies": [
+        "src/PC/ui_mp/ui_main_mp.c",
+        "src/headers/cod2_platform.h",
+        "src/web/seams/ui_main_mp/01.inc",
+        "src/web/seams/ui_main_mp/02.inc",
+        "src/web/seams/ui_main_mp/03.inc"
+      ],
       "sources": ["src/PC/ui_mp/ui_gameinfo_mp.c"]
     },
     {
@@ -617,14 +639,22 @@ the known upstream build failures.
     },
     {
       "label": "Browser CoD2x profile and archive selection",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "d8b5c0293c611771f0c48b4499dd3ffc2ab6642e",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
         "src/PC/client_mp/cl_parse_mp.c",
         "src/PC/client_mp/cl_main_mp.c",
-        "src/PC/qcommon/cod2x_runtime.c"
+        "src/PC/qcommon/cod2x_runtime.c",
+        "src/headers/cod2_platform.h",
+        "src/web/seams/com_files/01.inc",
+        "src/web/seams/com_files/02.inc",
+        "src/web/seams/com_files/03.inc",
+        "src/web/seams/cl_main_mp/01.inc",
+        "src/web/seams/cl_main_mp/02.inc",
+        "src/web/seams/cl_main_mp/03.inc",
+        "src/web/seams/cod2x_runtime/01.inc"
       ],
       "sources": [
         "src/PC/qcommon/cod2x_policy.c"
@@ -876,12 +906,20 @@ the known upstream build failures.
     },
     {
       "label": "Browser console toggle and menu keyboard input",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "271640f5e94124c69c9ddcc5c2fb19f55839795b",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/PC/client_mp/cl_console_mp.c",
-        "src/web/shell.html"
+        "src/web/shell.html",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc",
+        "src/web/seams/linux_input/03.inc",
+        "src/web/seams/linux_input/04.inc",
+        "src/web/seams/cl_console_mp/01.inc"
       ],
       "sources": ["src/PC/client_mp/cl_keys_mp.c"]
     },
@@ -955,7 +993,7 @@ the known upstream build failures.
     {
       "label": "Browser server list and cached flags",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "5e65f626031edc20d4a934087d6827bec1ebeec0",
+      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
@@ -964,7 +1002,11 @@ the known upstream build failures.
         "src/PC/universal/dvar.c",
         "src/web/seams/cl_main_pc_mp/01.inc",
         "src/web/seams/cl_main_pc_mp/02.inc",
-        "src/web/seams/ui_main_mp/03.inc"
+        "src/web/seams/ui_main_mp/03.inc",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/web/seams/cl_main_mp/01.inc",
+        "src/web/seams/cl_main_mp/02.inc",
+        "src/web/seams/cl_main_mp/03.inc"
       ],
       "sources": [
         "src/PC/client_mp/cl_main_pc_mp.c",
