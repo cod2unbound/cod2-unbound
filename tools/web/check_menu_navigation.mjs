@@ -359,6 +359,35 @@ async function verifyJoinGameTypes() {
   console.log('Six visible Game Type values cycled back to All');
 }
 
+async function verifySoundOptions() {
+  // Cycle the pending quality without applying it. The software mixer has
+  // just one provider, so its label must survive a click unchanged.
+  const quality = {x:478,y:176,width:200,height:18,scale:1};
+  const provider = {...quality,y:196};
+  async function sample(clip) {
+    await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:62,y:410});
+    await delay(250);
+    const pixels = await capture(clip);
+    let bright = 0;
+    for (let i=0; i<pixels.length; i+=4)
+      if (Math.min(pixels[i],pixels[i+1],pixels[i+2])>150) ++bright;
+    assert(bright>20, 'Empty Sound option');
+    return pixels;
+  }
+  const seen = [await sample(quality)];
+  for (let i=1; i<=3; ++i) {
+    await click(330,116);
+    const next = await sample(quality);
+    if (i===3) assert(difference(next,seen[0])<.9, 'Sound Quality did not wrap');
+    else assert(seen.every(other => difference(other,next)>1), 'Repeated Sound Quality');
+    seen.push(next);
+  }
+  const first = await sample(provider);
+  await click(330,128);
+  assert(difference(first,await sample(provider))<.9, 'Sound Provider offered an unavailable choice');
+  console.log('Three Sound Quality choices cycled and Sound Provider stayed on the software mixer');
+}
+
 async function verifyShadowSwitch() {
   // The DX9 Shadows value sits between SLI and Dynamic Lights. Exclude
   // the label, the pointer, and the Apply button that appears on change.
@@ -484,6 +513,7 @@ async function verifySettingsNavigation(main, exit, wheel = false) {
                            ['Graphics',215],['Sound',227],['Voice Chat',240],['Game Options',252]]) {
     await click(483,y);
     const panel = await verifyScreen(label,options,false);
+    if (values['check-nested-menus'] && label === 'Sound' && exit === 'Escape') await verifySoundOptions();
     if (values['check-nested-menus'] && label === 'Graphics') {
       await click(217,264);
       await verifyScreen('Texture Settings',panel,false,panelTitle);

@@ -919,6 +919,10 @@ void *AIL_open_digital_driver(int frequency, int bits, int channels, int flags)
     memset(&room_reverb, 0, sizeof(room_reverb));
     ConfigureReverb(0);
     SDL_AudioSpec want = { .freq = AUDIO_RATE, .format = AUDIO_F32SYS, .channels = 2, .samples = 1024, .callback = Render };
+#if COD2_HOSTED
+    /* SDL converts from the callback rate to the device rate. */
+    want.freq = driver_rate;
+#endif
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) || !(output_device = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0))) {
         snprintf(last_error, sizeof(last_error), "SDL audio: %s", SDL_GetError());
         return NULL;

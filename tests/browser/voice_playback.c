@@ -16,8 +16,11 @@ float voice_current_voicelevel, voice_current_scaler, levelSamples[6];
 extern int DSOUNDRecord_DestroySample(void *sample);
 int Record_DestroySample(recordingSample_t *sample) { return DSOUNDRecord_DestroySample(sample); }
 
+extern void CheckSoundQuality(void);
+
 int main(void)
 {
+    CheckSoundQuality();
     imp_speex_nb_mode = (void *)&speex_nb_mode;
     g_encoder_samplerate = 0; /* browser data image */
     voiceEnabled.current.enabled = 1;
