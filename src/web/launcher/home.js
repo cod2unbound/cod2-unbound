@@ -17,21 +17,43 @@
   const mapName = key => key.replace(/^mp_/, '').replaceAll('_',' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
   const art = key => /toujane|matmata|decoy|elalamein|desert/.test(key) ? 'desert.svg'
     : /leningrad|stalingrad|moscow|railyard|harbor/.test(key) ? 'winter.svg' : 'village.svg';
-  const extended = byId('edition').textContent === 'CoD2x';
+  const paired = document.body.dataset.layout === 'paired';
+  const extended = paired || byId('edition').textContent === 'CoD2x';
+  const folder = useExtended => useExtended ? 'cod2x' : 'stock';
+  byId('edition').hidden = paired;
+  for (const id of ['version','versionRow','versionHelp','versionFilter']) byId(id).hidden = !paired;
   let preferences = GameLaunch.settings();
   try {
     preferences = GameLaunch.settings(JSON.parse(localStorage.getItem(configKey) || '{}'));
   } catch { put('notice', 'Saved settings are unavailable. Using your game profile.'); }
 
   function chips() {
+    byId('version').value = folder(preferences.preferExtended);
     put('player', preferences.name || 'Game profile');
     put('display', {window:'This tab', fullscreen:'Full screen'}[preferences.display] || 'Game display');
   }
+  function saveSettings(options) {
+    const next = GameLaunch.settings(options);
+    localStorage.setItem(configKey, JSON.stringify(next));
+    preferences = next;
+    chips();
+  }
   chips();
+  byId('version').onchange = () => {
+    try {
+      saveSettings({...preferences, preferExtended:byId('version').value === 'cod2x'});
+      put('notice','');
+    } catch {
+      chips();
+      put('notice','Could not save your game version.');
+    }
+  };
   document.querySelectorAll('[data-settings]').forEach(button => {
     button.onclick = () => {
       byId('name').value = preferences.name;
       byId('screen').value = preferences.display;
+      byId('graphics').value = preferences.renderer;
+      byId('preferred').value = folder(preferences.preferExtended);
       put('problem', '');
       byId('settings').showModal();
     };
@@ -42,10 +64,8 @@
   byId('options').onsubmit = event => {
     event.preventDefault();
     try {
-      const next = GameLaunch.settings({name:byId('name').value.trim(), display:byId('screen').value});
-      localStorage.setItem(configKey, JSON.stringify(next));
-      preferences = next;
-      chips();
+      saveSettings({name:byId('name').value.trim(), display:byId('screen').value,
+        renderer:byId('graphics').value, preferExtended:byId('preferred').value === 'cod2x'});
       byId('settings').close();
     } catch (error) { put('problem', error.message); }
   };
@@ -64,7 +84,8 @@
       put('notice', 'Refresh the server list before joining.');
       return;
     }
-    try { GameLaunch.launch(address, preferences); }
+    const useExtended = address ? list.servers.get(address).extended : preferences.preferExtended;
+    try { GameLaunch.launch(address, preferences, paired ? folder(useExtended) : ''); }
     catch (error) { put('notice', error.message); }
   }
   byId('launch').onclick = () => start(null);
@@ -159,6 +180,9 @@
       if (page === 'favorites' && !favorites.has(s.address)) return false;
       if (page === 'recent' && !recent.includes(s.address)) return false;
       if (mode.value && mode.value !== s.mode) return false;
+      const versionFilter = byId('versionFilter').value;
+      if (paired && versionFilter && versionFilter !== folder(s.extended)) return false;
+      if (byId('ping').value && s.ping >= Number(byId('ping').value)) return false;
       if (byId('open').checked && s.capacity && s.players >= s.capacity) return false;
       if (byId('active').checked && !s.players) return false;
       if (byId('public').checked && s.locked) return false;
@@ -184,7 +208,7 @@
 
   function resetFilters() {
     for (const id of ['public','active','open']) byId(id).checked = false;
-    byId('mode').value = '';
+    for (const id of ['mode','versionFilter','ping']) byId(id).value = '';
     byId('search').value = '';
   }
   function stop() {
@@ -219,7 +243,10 @@
     render();
     let relay = new URLSearchParams(location.search).get('relay');
     try {
-      if (!relay) relay = (await HostedAssets.manifest())?.relay;
+      if (!relay) {
+        const directory = paired ? new URL('stock/game-data/', document.baseURI) : undefined;
+        relay = (await HostedAssets.manifest(directory))?.relay;
+      }
     } catch { /* The same error as an absent operator configuration. */ }
     if (id !== refreshId) return;
     if (relay) await list.refresh(relay);

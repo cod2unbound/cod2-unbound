@@ -1,8 +1,8 @@
 /* Operator-provisioned stock archives. Cache keys are immutable content hashes. */
 const HostedAssets = (() => {
   const base = new URL('game-data/', document.baseURI);
-  async function manifest() {
-    const response = await fetch(new URL('manifest.json', base), { cache: 'no-store' });
+  async function manifest(directory = base) {
+    const response = await fetch(new URL('manifest.json', directory), { cache: 'no-store' });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('Could not read the multiplayer file list (HTTP ' + response.status + ').');
     const data = await response.json();

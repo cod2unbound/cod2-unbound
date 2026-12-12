@@ -12,7 +12,7 @@
   <script defer src="launcher_servers.js"></script>
   <script defer src="home.js"></script>
 </head>
-<body>
+<body data-layout="single">
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
     <symbol id="house" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M6 9v11h4v-7h4v7h4V9"/></symbol>
     <symbol id="radio" viewBox="0 0 24 24"><path d="M5 5a10 10 0 0 0 0 14m3-11a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8m3-3a10 10 0 0 1 0 14M12 12v.2"/></symbol>
@@ -39,6 +39,9 @@
     <div class="chips">
       <button data-settings id="player"></button>
       <span id="edition">@WEB_EDITION@</span>
+      <select id="version" aria-label="Game version for Launch" hidden>
+        <option value="cod2x">CoD2x 1.4.6.8</option><option value="stock">Original 1.3</option>
+      </select>
       <button data-settings id="display"></button>
     </div>
     <div class="cards">
@@ -71,6 +74,14 @@
       <button id="direct">＋ Connect to Address…</button>
     </div>
     <div class="tools" id="choices" hidden>
+      <select id="versionFilter" aria-label="Server version" hidden>
+        <option value="">All versions</option><option value="cod2x">CoD2x</option><option value="stock">Original 1.3</option>
+      </select>
+      <select id="ping" aria-label="Ping">
+        <option value="">Any ping</option><option value="50">Under 50 ms</option>
+        <option value="100">Under 100 ms</option><option value="150">Under 150 ms</option>
+        <option value="250">Under 250 ms</option>
+      </select>
       <select id="mode" aria-label="Game type"><option value="">All game types</option></select>
       <label><input id="open" type="checkbox"> Has room</label>
       <label><input id="active" type="checkbox"> Has players</label>
@@ -103,6 +114,14 @@
     <form id="options">
       <h2>Settings</h2>
       <label>Player name<input id="name" autocomplete="off" maxlength="31" placeholder="Use game profile"></label>
+      <label id="versionRow" hidden>Game version<select id="preferred">
+        <option value="cod2x">CoD2x 1.4.6.8</option><option value="stock">Original 1.3</option>
+      </select></label>
+      <p id="versionHelp" hidden>Launch uses this version. Join uses the server’s version.</p>
+      <label>Graphics<select id="graphics">
+        <option value="">Use game profile</option><option value="dx9">DirectX 9</option>
+        <option value="dx7">DirectX 7</option>
+      </select></label>
       <label>Display<select id="screen">
         <option value="">Use game profile</option><option value="window">This tab</option>
         <option value="fullscreen">Offer full screen</option>

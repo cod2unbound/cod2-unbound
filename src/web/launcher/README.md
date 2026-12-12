@@ -1,0 +1,32 @@
+# Two editions on one local site
+
+Build Original 1.3 and CoD2x from the same checkout, one at a time. Use
+`-DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1` for the CoD2x configuration. Run this
+from the repository root with the two completed output directories and a new
+destination.
+
+```sh
+python3 tools/web/pair_site.py build/web/stock build/web/cod2x build/web/site
+```
+
+Serve the resulting directory on loopback with the isolation headers described
+in [the web build notes](../README.md). Only the launcher and game runtime
+files are copied. The player supplies the installation at launch.
+
+For a provisioned local fixture, use [the multiplayer testing instructions](../../../tools/web/README.md)
+to provision the two subdirectories separately. Use the same relay in both
+manifests. Include the supplied community IWD only under `site/cod2x`. The
+launcher reads the relay setting from `site/stock/game-data/manifest.json`
+on Refresh. The query options `relay` and `hostRelay` take precedence.
+
+Open the root URL. The default is CoD2x. Choose Original 1.3 under the title
+or in Settings. Launch should open Original. Join a listed CoD2x server and
+quit from the game menu. Home should still show Original, with the server
+in Recent once a match has actually started. Repeat with the versions reversed.
+Favorites and Recent belong to this launcher. Both versions use the same
+browser profile storage and take turns holding its write lock.
+
+The direct test pages are `stock/cod2.html` and `cod2x/cod2.html`. Use
+`python3 -B tests/browser/pair_site.py` for packaging tests with synthetic
+files and `node --test --test-concurrency=1 tests/browser/*.mjs` for browser
+script tests. These checks do not start a game.

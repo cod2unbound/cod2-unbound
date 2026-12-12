@@ -117,3 +117,42 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     assert.deepEqual(calls, [['+set','com_introPlayed','1', ...(address ? ['+connect',address] : [])]]);
   }
 });
+
+// export-begin: app
+test('both game paths return to the same launcher and contribute to one Recent list', () => {
+  const {page,location} = tab();
+  for (const [edition,address,renderer] of [
+    ['stock','192.0.2.1:28960','dx9'], ['cod2x','192.0.2.2:28960','dx7'],
+  ]) {
+    page().launch(address,{renderer},edition);
+    assert.equal(location.pathname, '/original/'+edition+'/cod2.html');
+    const game = page();
+    const launch = game.consume();
+    assert.deepEqual([...launch.args], ['+set','r_rendererPreference',renderer,'+connect',address]);
+    assert.equal(launch.home,home);
+    assert.equal(page().consume(),null);
+    game.remember(address);
+    location.href = launch.home;
+  }
+  assert.deepEqual([...page().readList('recent')], ['192.0.2.2:28960','192.0.2.1:28960']);
+});
+
+test('paired Launch always opens the preferred game menu without a server command', () => {
+  for (const edition of ['stock','cod2x']) {
+    const {page,location} = tab();
+    page().launch(null,{},edition);
+    assert.equal(location.pathname,'/original/'+edition+'/cod2.html');
+    assert.deepEqual([...page().consume().args],[]);
+  }
+});
+
+test('only packaged game folders and known renderer settings can be selected', () => {
+  const {page,location} = tab();
+  const url = location.href;
+  for (const path of ['../stock','https://other.invalid','/stock','cod2x/..','constructor',null])
+    assert.throws(() => page().launch(null,{},path));
+  for (const renderer of ['foo','dx7+quit','dx9\nquit',null])
+    assert.throws(() => page().launch(null,{renderer}));
+  assert.equal(location.href,url);
+});
+// export-end

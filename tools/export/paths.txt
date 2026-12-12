@@ -14,6 +14,8 @@ CMakePresets.json
 [exclude]
 # This project's app, packaging and names
 src/web/launcher/
+tools/web/pair_site.py
+tests/browser/pair_site.py
 src/Mac/Metal/
 src/platform/mac_d3d9*
 src/platform/macos_metal_present.*
