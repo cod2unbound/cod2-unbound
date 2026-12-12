@@ -525,7 +525,7 @@ the known upstream build failures.
     {
       "label": "Browser retail menu controls",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "895ae7d86763cebd71f759bee8583f1c51419339",
+      "reviewed": "85ec4a3b791b52a9fbe432a0bde649b1e035ac07",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -659,7 +659,7 @@ the known upstream build failures.
     {
       "label": "Browser arena game modes",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "8905be10ad50850ea574b0317ae8cba648d13184",
+      "reviewed": "85ec4a3b791b52a9fbe432a0bde649b1e035ac07",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -1108,7 +1108,7 @@ the known upstream build failures.
     {
       "label": "Browser server list and cached flags",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "8905be10ad50850ea574b0317ae8cba648d13184",
+      "reviewed": "85ec4a3b791b52a9fbe432a0bde649b1e035ac07",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
