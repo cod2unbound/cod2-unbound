@@ -71,7 +71,7 @@ extern qboolean UI_ClientIsInGame(void);
 extern void UI_Pause(qboolean pause);
 extern void UI_DrawHandlePic(float x, float y, float w, float h, int horzAlign, int vertAlign, const vec_t *color, MaterialHandle hMaterial);
 extern void UI_DrawRect(float x, float y, float w, float h, int horzAlign, int vertAlign, float size, const vec_t *color);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void UI_FillRect(float, float, float, float, int, int, const vec_t *);
 #else
 extern float UI_FillRect(float x, float y, float w, float h, int horzAlign, int vertAlign, const vec_t *color);

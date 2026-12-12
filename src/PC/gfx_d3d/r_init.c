@@ -26,7 +26,7 @@ extern void Material_FinishLoading(void);
 extern void R_AddCmdTouchAllImages(void);
 extern void R_InitImages(void);
 extern void Material_Init(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void R_InitFonts(void);
 #else
 extern int R_InitFonts(void);

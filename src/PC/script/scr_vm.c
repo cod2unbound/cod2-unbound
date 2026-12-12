@@ -289,7 +289,7 @@ extern struct XAnim_s *Scr_GetAnims(int index);
 extern XAnim *XAnimGetAnims(const XAnimTree *tree);
 extern const char *XAnimGetAnimTreeDebugName(const XAnim *anims);
 extern const char *XAnimGetAnimDebugName(const XAnim *anims, unsigned int animIndex);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_CompileShutdown(void);
 #else
 extern unsigned int Scr_CompileShutdown(void);

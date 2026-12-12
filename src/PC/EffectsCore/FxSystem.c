@@ -8,7 +8,7 @@ extern refexport_t re;
 extern float sinf(float x);
 extern float cosf(float x);
 extern double tan(double x);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int CM_BoxTrace(trace_t *, const vec_t *, const vec_t *, const vec_t *, const vec_t *, clipHandle_t, int);
 #else
 extern void CM_BoxTrace(trace_t *results, const vec_t *start, const vec_t *end, const vec_t *mins, const vec_t *maxs, unsigned int model, int brushmask);
@@ -18,7 +18,7 @@ extern GfxEntity * R_AddRefEntityToScene(const GfxEntity *, GfxModel, const stru
 #else
 extern GfxEntity *R_AddRefEntityToScene(GfxEntity *ent, const struct XModel *model, int unk);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void FX_AddScheduledEffects(const vec_t *, const vec_t *);
 #else
 extern void FX_AddScheduledEffects(void);
@@ -137,7 +137,7 @@ void FxHelper_WarpTime(const FxHelper *_this, int intime)
     while (frameTime > 200) {
         self->mFrameTime = 200;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         FX_AddScheduledEffects(NULL, NULL);
 #else
         FX_AddScheduledEffects();
@@ -151,7 +151,7 @@ void FxHelper_WarpTime(const FxHelper *_this, int intime)
 
     self->mFrameTime = frameTime;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     FX_AddScheduledEffects(NULL, NULL);
 #else
     FX_AddScheduledEffects();

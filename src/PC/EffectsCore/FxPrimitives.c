@@ -187,7 +187,7 @@ void Cylinder_Cylinder(const Cylinder *_this);
 void OrientedParticle_OrientedParticle(const OrientedParticle *_this);
 void ZN16OrientedParticleD1Ev(void *_this);
 void ZN16OrientedParticleD0Ev(void *_this);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Cloud_Cloud(const Cloud *_this);
 #else
 void Cloud_Cloud(const Cloud *_this, const Cloud *_this_1);
@@ -3706,7 +3706,7 @@ void ZN16OrientedParticleD0Ev(void *_this)
 }
 
 extern const vec_t Vec3Normalize(vec_t *v);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Cloud_Cloud(const Cloud *_this)
 #else
 void Cloud_Cloud(const Cloud *_this, const Cloud *_this_1)
@@ -3716,7 +3716,7 @@ void Cloud_Cloud(const Cloud *_this, const Cloud *_this_1)
     byte *p = (byte *)_this;
     float *dir = (float *)&((Cloud *)p)->randomDirection[0];
     int attempts = 4;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac Cloud::Cloud() has only the implicit this argument. */
 #else
     (void)_this_1;

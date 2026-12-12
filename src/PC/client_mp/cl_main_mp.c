@@ -126,7 +126,7 @@ extern void FS_FCloseFile(fileHandle_t f);
 extern void MSG_WriteReliableCommandToBuffer(const char *cmd, char *buf, int bufSize);
 extern int FS_Write(const void *buffer, int len, int f);
 extern void CL_ShutdownCGame(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern qboolean CL_ShutdownUI(void);
 #else
 extern void CL_ShutdownUI(void);
@@ -227,7 +227,7 @@ extern qboolean FS_ConditionalRestart(int checksumFeed);
 extern void FS_Restart(int checksumFeed);
 extern const char *FS_ReferencedIwdPureChecksums(void);
 extern int FS_CompareIwds(char *buf, int bufLen, int flag);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern char * FS_ShiftStr(const char *, int);
 #else
 extern void FS_ShiftStr(const char *name, int shift);

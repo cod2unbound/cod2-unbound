@@ -26,23 +26,23 @@ int AdvanceKeyboardFocus()
 {
     return 0;
 }
-int AECoerceDesc()
+int AECoerceDesc(const void *source, int type, void *result)
 {
     return 0;
 }
-int AECreateAppleEvent()
+int AECreateAppleEvent(unsigned cls, unsigned id, const void *target, int reply, int transaction, void *event)
 {
     return 0;
 }
-int AECreateDesc()
+int AECreateDesc(int type, const void *data, int size, void *desc)
 {
     return 0;
 }
-int AEDisposeDesc()
+int AEDisposeDesc(void *desc)
 {
     return 0;
 }
-int AEGetDescData()
+int AEGetDescData(const void *desc, void *data, int size)
 {
     return 0;
 }
@@ -54,7 +54,7 @@ int AEGetParamPtr()
 {
     return 0;
 }
-int AEPutParamDesc()
+int AEPutParamDesc(void *event, unsigned keyword, const void *desc)
 {
     return 0;
 }
@@ -62,7 +62,7 @@ int AEPutParamPtr()
 {
     return 0;
 }
-int AESend()
+int AESend(const void *event, void *reply, int mode, int priority, int timeout, void *idle, void *filter)
 {
     return 0;
 }
@@ -142,7 +142,7 @@ int CFStringCompare()
 {
     return 0;
 }
-int CFStringCreateWithCharacters()
+int CFStringCreateWithCharacters(void *allocator, const unsigned short *characters, int count)
 {
     return 0;
 }
@@ -150,7 +150,7 @@ int CFStringCreateWithFormat()
 {
     return 0;
 }
-int CFStringGetPascalString()
+int CFStringGetPascalString(const void *string, void *data, int size, unsigned encoding)
 {
     return 0;
 }
@@ -179,7 +179,7 @@ int CGDisplayBounds()
 {
     return 0;
 }
-int CGDisplayCurrentMode()
+int CGDisplayCurrentMode(unsigned display)
 {
     return 0;
 }
@@ -195,11 +195,11 @@ int CGDisplayIOServicePort()
 {
     return 0;
 }
-int CGDisplayPixelsHigh()
+int CGDisplayPixelsHigh(unsigned display)
 {
     return 0;
 }
-int CGDisplayPixelsWide()
+int CGDisplayPixelsWide(unsigned display)
 {
     return 0;
 }
@@ -207,7 +207,7 @@ int CGGetActiveDisplayList()
 {
     return 0;
 }
-int CGGetDisplayTransferByTable()
+int CGGetDisplayTransferByTable(unsigned display, unsigned size, float *red, float *green, float *blue, unsigned *count)
 {
     return 0;
 }
@@ -312,7 +312,7 @@ int FSDeleteObject()
 {
     return 0;
 }
-int FSGetCatalogInfo()
+int FSGetCatalogInfo(const void *ref, unsigned flags, void *info, void *name, void *spec, void *parent)
 {
     return 0;
 }
@@ -332,11 +332,11 @@ int FSOpenIterator()
 {
     return 0;
 }
-int FSPathMakeRef()
+int FSPathMakeRef(const unsigned char *path, void *ref, void *isDirectory)
 {
     return 0;
 }
-int FSpMakeFSRef()
+int FSpMakeFSRef(const void *spec, void *ref)
 {
     return 0;
 }
@@ -350,15 +350,15 @@ int FSSetCatalogInfo()
 {
     return 0;
 }
-int GetControlBounds()
+int GetControlBounds(void *control, void *bounds)
 {
     return 0;
 }
-int GetControlByID()
+int GetControlByID(void *window, const void *id, void *control)
 {
     return 0;
 }
-int GetControlData()
+int GetControlData(void *control, int part, unsigned tag, unsigned size, void *data, void *actual)
 {
     return 0;
 }
@@ -366,7 +366,7 @@ int GetControlDataSize()
 {
     return 0;
 }
-int GetControlKind()
+int GetControlKind(void *control, void *kind)
 {
     return 0;
 }
@@ -443,12 +443,12 @@ char commandsList[64] __attribute__((aligned(4))) = { 0 };
 char com_statmon_ptr[64] __attribute__((aligned(4))) = { 0 };
 char CreateEvent[64] __attribute__((aligned(4))) = { 0 };
 char CreateNibReferenceWithCFBundle[64] __attribute__((aligned(4))) = { 0 };
-int CreateObjSpecifier() { return 0; }
+int CreateObjSpecifier(unsigned cls, const void *container, unsigned form, const void *data, int dispose, void *desc) { return 0; }
 char CreateStandardAlert[64] __attribute__((aligned(4))) = { 0 };
 char CreateWindowFromNib[64] __attribute__((aligned(4))) = { 0 };
 char d3d_context[64] __attribute__((aligned(4))) = { 0 };
 
-int DisableControl() { return 0; }
+int DisableControl(void *control) { return 0; }
 void *download_ui_ptr __attribute__((aligned(4))) = (void *)legacyHacks;
 
 int dvar_ptr_195ee78() { return 0; }
@@ -552,7 +552,7 @@ char GetMovieTime[64] __attribute__((aligned(4))) = { 0 };
 char GetMovieTimeScale[64] __attribute__((aligned(4))) = { 0 };
 char GetNextProcess[64] __attribute__((aligned(4))) = { 0 };
 char GetPixRowBytes[64] __attribute__((aligned(4))) = { 0 };
-int GetPort() { return 0; }
+int GetPort(void *port) { return 0; }
 int GetProcessBundleLocation(void *psn, FSRef *location)
 {
     (void)psn;
@@ -564,7 +564,7 @@ char GetQDGlobalsArrow[64] __attribute__((aligned(4))) = { 0 };
 char GetStandardAlertDefaultParams[64] __attribute__((aligned(4))) = { 0 };
 char GetTrackMedia[64] __attribute__((aligned(4))) = { 0 };
 char GetWindowResizeLimits[64] __attribute__((aligned(4))) = { 0 };
-int GetWRefCon() { return 0; }
+int GetWRefCon(void *window) { return 0; }
 char g_friendlylookDist[64] __attribute__((aligned(4))) = { 0 };
 
 char gfxBuf[64] __attribute__((aligned(4))) = { 0 };
@@ -594,7 +594,7 @@ char g_vidConfig[64] __attribute__((aligned(4))) = { 0 };
 char g_voiceChatsAllowed_ptr[64] __attribute__((aligned(4))) = { 0 };
 char g_voiceChatTalkingDuration_ptr[64] __attribute__((aligned(4))) = { 0 };
 char HandleControlKey[64] __attribute__((aligned(4))) = { 0 };
-int HideControl() { return 0; }
+int HideControl(void *control) { return 0; }
 char HITextViewGetTXNObject[64] __attribute__((aligned(4))) = { 0 };
 char HIViewGetRoot[64] __attribute__((aligned(4))) = { 0 };
 char HIViewGetViewForMouseEvent[64] __attribute__((aligned(4))) = { 0 };
@@ -619,9 +619,9 @@ char name[64] __attribute__((aligned(4))) = { 0 };
 
 char NewControlEditTextValidationUPP[64] __attribute__((aligned(4))) = { 0 };
 char NewControlKeyFilterUPP[64] __attribute__((aligned(4))) = { 0 };
-int NewControlUserPaneDrawUPP() { return 0; }
-int NewControlUserPaneHitTestUPP() { return 0; }
-int NewControlUserPaneTrackingUPP() { return 0; }
+int NewControlUserPaneDrawUPP(void *draw) { return 0; }
+int NewControlUserPaneHitTestUPP(void *test) { return 0; }
+int NewControlUserPaneTrackingUPP(void *track) { return 0; }
 char NewGWorld[64] __attribute__((aligned(4))) = { 0 };
 char NewHandle[64] __attribute__((aligned(4))) = { 0 };
 char NewMovieFromFile[64] __attribute__((aligned(4))) = { 0 };
@@ -666,7 +666,7 @@ char R_SaveSun_f[64] __attribute__((aligned(4))) = { 0 };
 char R_SmcFlush_f[64] __attribute__((aligned(4))) = { 0 };
 char R_SmcStats_f[64] __attribute__((aligned(4))) = { 0 };
 
-int RunAppModalLoopForWindow() { return 0; }
+int RunAppModalLoopForWindow(void *window) { return 0; }
 char RunStandardAlert[64] __attribute__((aligned(4))) = { 0 };
 
 void Scr_BeginLoadAnimScripts(void) {}
@@ -674,8 +674,8 @@ void Scr_BeginLoadAnimScripts(void) {}
 void Scr_EndLoadAnimScripts(void) {}
 
 char scrPlace[64] __attribute__((aligned(4))) = { 0 };
-int SetControlData() { return 0; }
-int SetControlFontStyle() { return 0; }
+int SetControlData(void *control, int part, unsigned tag, unsigned size, const void *data) { return 0; }
+int SetControlFontStyle(void *control, const void *style) { return 0; }
 char SetControlMaximum[64] __attribute__((aligned(4))) = { 0 };
 char SetControlReference[64] __attribute__((aligned(4))) = { 0 };
 int SetCursor() { return 0; }
@@ -689,12 +689,12 @@ int SetKeyboardFocus(void *window, void *control, int part)
 }
 char SetMovieRate[64] __attribute__((aligned(4))) = { 0 };
 char SetMovieTimeValue[64] __attribute__((aligned(4))) = { 0 };
-int SetPort() { return 0; }
+void SetPort(void *port) { }
 char SetThemeCursor[64] __attribute__((aligned(4))) = { 0 };
 char SetTrackVolume[64] __attribute__((aligned(4))) = { 0 };
 char SetWindowResizeLimits[64] __attribute__((aligned(4))) = { 0 };
 char SetWRefCon[64] __attribute__((aligned(4))) = { 0 };
-int ShowControl() { return 0; }
+int ShowControl(void *control) { return 0; }
 
 char _snd_local_listener[64] __attribute__((aligned(4))) = { 0 };
 char speex_nb_mode_ptr[64] __attribute__((aligned(4))) = { 0 };

@@ -110,7 +110,7 @@ COD2_ASSERT_FIELD(gclient_t, buttons,              0x27bc);
 COD2_ASSERT_FIELD(gclient_t, oldbuttons,           0x27c0);
 COD2_ASSERT_FIELD(gclient_t, buttonsSinceLastFrame, 0x27c8);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Com_Printf(const char *fmt, ...);
 #endif
 

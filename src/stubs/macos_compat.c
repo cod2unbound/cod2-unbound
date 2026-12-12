@@ -1,3 +1,4 @@
+#include "cod2_platform.h"
 #include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
@@ -66,7 +67,7 @@ int pthread_main_np(void)
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 typedef struct AbsoluteTime {
     unsigned int lo;
     unsigned int hi;

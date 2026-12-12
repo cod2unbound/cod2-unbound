@@ -63,13 +63,13 @@ extern void MatrixTranspose44(const float *in, float *out);
 extern void MatrixMultiply44(const float (*a)[4], const float (*b)[4], float (*out)[4]);
 extern void MatrixTransformVector44(const float *vec, const float (*mat)[4], float *out);
 extern Bool RB_GetViewport(GfxViewport *viewport);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(float *, float, float);
 #else
 extern void MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(void *proj, float width, float height);
 #endif
 extern void RB_UpdateViewport(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void RB_SetIteratorFog(void);
 #else
 extern int RB_SetIteratorFog(void);

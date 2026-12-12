@@ -123,13 +123,13 @@ extern void MSG_WriteDeltaEntity(msg_t *msg, byte *from, byte *to, int force);
 extern void MSG_WriteDeltaClient(msg_t *msg, byte *from, byte *to, int force);
 extern void MSG_WriteDeltaPlayerstate(msg_t *msg, byte *from, byte *to);
 extern void MSG_WriteDeltaArchivedEntity(msg_t *msg, byte *from, byte *to, int force);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern qboolean MSG_ReadDeltaClient(msg_t *, clientState_t *, clientState_t *, int);
 #else
 extern void MSG_ReadDeltaClient(msg_t *msg, byte *from, byte *to, int clientNum);
 #endif
 extern void MSG_ReadDeltaPlayerstate(msg_t *msg, byte *from, byte *to);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern qboolean MSG_ReadDeltaArchivedEntity(msg_t *, archivedEntity_t *, archivedEntity_t *, int);
 #else
 extern void MSG_ReadDeltaArchivedEntity(msg_t *msg, byte *from, byte *to, int entNum);

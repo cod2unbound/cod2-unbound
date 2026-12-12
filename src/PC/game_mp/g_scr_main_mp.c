@@ -43,7 +43,7 @@ extern unsigned int Scr_AllocString(const char *s, int user);
 extern void Scr_AddString(const char *);
 extern void Scr_AddInt(int);
 extern void Scr_AddArray(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_MakeArray(void);
 #else
 extern unsigned int Scr_MakeArray(void);
@@ -76,7 +76,7 @@ extern void Dvar_SetFromStringByName(const char *dvarName, const char *string);
 extern void Scr_AddFloat(float);
 extern void Scr_AddBool(int);
 extern const char *Scr_GetDebugString(unsigned int index);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern scr_anim_t Scr_GetAnim(unsigned int, struct XAnimTree_s *);
 #else
 extern unsigned int Scr_GetAnim(unsigned int index, int treeIndex);
@@ -914,7 +914,7 @@ void Scr_GetWeaponModel(void)
     return;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static unsigned int GScr_GetPackedAnim(void)
 {
     scr_anim_t anim = Scr_GetAnim(0, NULL);
@@ -924,7 +924,7 @@ static unsigned int GScr_GetPackedAnim(void)
 
 void GScr_GetAnimLength(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     unsigned int anim = GScr_GetPackedAnim();
 #else
     unsigned int anim = Scr_GetAnim(0, 0);
@@ -939,7 +939,7 @@ void GScr_GetAnimLength(void)
 
 void GScr_AnimHasNotetrack(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     unsigned int anim = GScr_GetPackedAnim();
 #else
     unsigned int anim = Scr_GetAnim(0, 0);
@@ -1892,7 +1892,7 @@ void GScr_GetMoveDelta(void)
     vec3_t trans;
 
     GScr_GetAnimDeltaTimes(&startTime, &endTime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
     anim = GScr_GetPackedAnim();
 #else
@@ -1913,7 +1913,7 @@ void GScr_GetAngleDelta(void)
     vec3_t trans;
 
     GScr_GetAnimDeltaTimes(&startTime, &endTime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
     anim = GScr_GetPackedAnim();
 #else

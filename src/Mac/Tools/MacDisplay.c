@@ -103,7 +103,11 @@ int MacDisplay_GetNumModes(void);
 short unsigned int UserPaneDrawProc(ControlRef theControl);
 static ControlPartCode UserPaneTrackingProc(ControlRef theControl, Point theStartPt);
 void ZN16OpaqueContextRefD1Ev(char *this_ptr);
+#if COD2_HOSTED
+uint16_t MacDisplay_ReleaseContext(void **ioContextRef);
+#else
 short unsigned int MacDisplay_ReleaseContext(int *ioContextRef);
+#endif
 void MacDisplay_ReleaseDisplay(void);
 static ContextRef MacDisplay_CreateScreenContext_orig(int inDepthSize, int inUseStencil, int inMultiSampleType, int inMultiSampleQuality, int inPresentationInterval, Boolean *outHasAuxBuffer);
 short unsigned int MacDisplay_GetCurrentMode(int *outWidth, int *outHeight, int *outDepth, int *outRefreshRate);
@@ -470,9 +474,15 @@ void ZN16OpaqueContextRefD1Ev(char *this_ptr)
     *(int *)this_ptr = 0;
 }
 
+#if COD2_HOSTED
+uint16_t MacDisplay_ReleaseContext(void **ioContextRef)
+{
+    uintptr_t ctx = (uintptr_t)*ioContextRef;
+#else
 short unsigned int MacDisplay_ReleaseContext(int *ioContextRef)
 {
     int ctx = *ioContextRef;
+#endif
 
     if (ctx == sScreenContext)
         sScreenContext = 0;
@@ -482,6 +492,9 @@ short unsigned int MacDisplay_ReleaseContext(int *ioContextRef)
         __ZdlPv((void *)ctx);
     }
     *ioContextRef = 0;
+#if COD2_HOSTED
+    return 0;
+#endif
 }
 
 void MacDisplay_ReleaseDisplay(void)

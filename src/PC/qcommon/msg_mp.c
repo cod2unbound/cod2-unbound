@@ -350,7 +350,7 @@ void MSG_WriteShort(msg_t *msg, int c);
 void MSG_WriteLong(msg_t *msg, int c);
 void MSG_Init(msg_t *buf, byte *data, int length);
 void MSG_WriteString(msg_t *sb, const char *s);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void MSG_WriteBigString(msg_t *sb, const char *s);
 #else
 void MSG_WriteBigString(msg_t *sb, const char *s, msg_t *msg, int key, int oldV, int bits);
@@ -976,7 +976,7 @@ void MSG_WriteString(msg_t *sb, const char *s)
     MSG_WriteData_core(sb, string, l + 1);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void MSG_WriteBigString(msg_t *sb, const char *s)
 #else
 void MSG_WriteBigString(msg_t *sb, const char *s, msg_t *msg, int key, int oldV, int bits)
@@ -986,7 +986,7 @@ void MSG_WriteBigString(msg_t *sb, const char *s, msg_t *msg, int key, int oldV,
     int l = strlen(s);
     int i;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     (void)msg;
     (void)key;
     (void)oldV;

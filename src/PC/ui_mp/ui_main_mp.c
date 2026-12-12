@@ -245,7 +245,7 @@ extern void LAN_MarkServerDirty(int source, int index, int dirty);
 extern int LAN_UpdateDirtyPings(int source);
 extern void LAN_GetServerAddressString(int source, int index, char *addr, int addrSize);
 extern void LAN_RemoveServer(int source, const char *addr);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void LAN_LoadCachedServers(void);
 #else
 extern int LAN_LoadCachedServers(void);

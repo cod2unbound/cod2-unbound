@@ -20,7 +20,7 @@ extern void *imp___ZN7COpenGL7sOpenGLE;
 extern void *imp___ZTV15CColorConverter;
 
 extern int MacDisplay_GetCardType(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern Boolean MacFeatures_IsAltiVecAvailable(UInt8 *, UInt8 *, UInt8 *);
 #else
 extern Boolean MacFeatures_IsAltiVecAvailable(void);
@@ -366,7 +366,7 @@ void ATI4CompsConverterARGB_ArrayConvert4f4ubG3(const ATI4CompsConverterARGB *_t
 void ATI4CompsConverterARGB_ArrayConvert4f4ub(const ATI4CompsConverterARGB *_this, const void *pRawDst, const float *pSrc, UINT32 NumVertices)
 {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!MacFeatures_IsAltiVecAvailable(NULL, NULL, NULL)) {
 #else
     if (!MacFeatures_IsAltiVecAvailable()) {
@@ -378,7 +378,7 @@ void ATI4CompsConverterARGB_ArrayConvert4f4ub(const ATI4CompsConverterARGB *_thi
 void StdConverterARGB_ArrayConvert4f4ub(const StdConverterARGB *_this, const void *pRawDst, const float *pSrc, UINT32 NumVertices)
 {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!MacFeatures_IsAltiVecAvailable(NULL, NULL, NULL)) {
 #else
     if (!MacFeatures_IsAltiVecAvailable()) {

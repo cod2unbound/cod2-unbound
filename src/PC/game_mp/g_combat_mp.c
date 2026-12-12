@@ -27,7 +27,7 @@ extern const vec_t Vec3Normalize(vec_t *v);
 extern const vec_t Vec3NormalizeTo(const vec_t *v, vec_t *out);
 extern int G_LocationalTracePassed(const vec_t *start, const vec_t *end, int entityNum, int contentmask);
 extern void Scr_AddEntity(gentity_t *ent);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddInt(int);
 #else
 extern unsigned int Scr_AddInt(int value);
@@ -43,7 +43,7 @@ extern struct DObj_s * Com_GetServerDObj(int);
 extern int Com_GetServerDObj(int clientNum);
 #endif
 extern int BG_AnimScriptEvent(playerState_t *ps, scriptAnimEventTypes_t event, qboolean isContinue, qboolean force);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_PlayerKilled(gentity_t *, gentity_t *, gentity_t *, int, int, int, const vec_t *, const hitLocation_t, int, int);
 #else
 extern void Scr_PlayerKilled(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int meansOfDeath, int iWeapon, const vec_t *vDir, hitLocation_t hitLoc, int psTimeOffset);
@@ -736,7 +736,7 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 
     animResult = BG_AnimScriptEvent(&cl->ps, ANIM_ET_DEATH, 0, 1);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_PlayerKilled(self, inflictor, attacker, damage, meansOfDeath,
                      iWeapon, vDir, hitLoc, psTimeOffset, animResult);
 #else

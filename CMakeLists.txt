@@ -149,7 +149,7 @@ set(WEB_C ${WEB_PC_C} ${WEB_MAC_C} ${WEB_STUBS_C} ${WEB_ROOT_C})
 list(FILTER WEB_C EXCLUDE REGEX "^src/(data|import_pointers|literals|bss|rodata|strings)\\.c$")
 list(FILTER WEB_C EXCLUDE REGEX "^src/stubs/(link_stubs|missing_c_syms)\\.c$")
 # the Linux platform layer + bundled zlib + web glue are added explicitly.
-list(REMOVE_ITEM WEB_C src/Mac/Tools/MacMSS.c src/PC/qcommon/dl_main.c
+list(REMOVE_ITEM WEB_C src/stubs/cpp_trampoline.c src/Mac/Tools/MacMSS.c src/PC/qcommon/dl_main.c
   src/Mac/Main/mac_play_dsound.c src/Mac/Main/mac_record_dsound.c)
 list(APPEND WEB_C
   src/win32/win_jpeg.c
@@ -176,14 +176,21 @@ target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H COD2
 target_include_directories(cod2 PRIVATE
   ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR}/PC/zlib ${COD2_SRC_DIR}
   ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR} ${COD2_SRC_DIR}/web/seams)
-target_compile_options(cod2 PRIVATE -sUSE_SDL=2 -w -flto ${COD2_WNO}
+# Separate object files let wasm-ld compare the actual caller and callee types.
+option(COD2_WEB_CHECK_SIGNATURES "Diagnose wasm function signature mismatches without LTO" OFF)
+set(WEB_LTO -flto)
+if(COD2_WEB_CHECK_SIGNATURES)
+  set(WEB_LTO "")
+  target_link_options(cod2 PRIVATE -Wl,--fatal-warnings)
+endif()
+target_compile_options(cod2 PRIVATE -sUSE_SDL=2 -w ${WEB_LTO} ${COD2_WNO}
   -fno-strict-aliasing -fwrapv
   "$<$<NOT:$<CONFIG:Release>>:-gsource-map>")
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
   COMPILE_DEFINITIONS "COD2_GIT_HASH=\"${COD2_GIT_HASH}\"")
 
 set(WEB_LINK
-  -flto -sUSE_SDL=2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
+  ${WEB_LTO} -sUSE_SDL=2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=256MB -sSTACK_SIZE=5242880
   -sFORCE_FILESYSTEM=1 "$<$<NOT:$<CONFIG:Release>>:-sASSERTIONS=1>" -sEXIT_RUNTIME=0 -sERROR_ON_UNDEFINED_SYMBOLS=0
   -sEXPORTED_RUNTIME_METHODS=callMain,FS,ccall

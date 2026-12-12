@@ -180,7 +180,7 @@ extern void Window_AddDynamicFlags(Window *window, int flags);
 /* Declared int here, but the real function returns void and takes a Window*. A caller
    does `return Window_RemoveDynamicFlags(..)`, so correcting the signature would change
    that caller's return value -- needs care. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Window_RemoveDynamicFlags(Window *, const int);
 #else
 extern int Window_RemoveDynamicFlags(void *window, int flags);
@@ -904,7 +904,7 @@ after_health_fade:
     if (!menu) {
         return 0;
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Window_RemoveDynamicFlags(menu, 4);
     return 0;
 #else

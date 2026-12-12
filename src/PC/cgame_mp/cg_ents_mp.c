@@ -14,7 +14,7 @@ extern WeaponDef * BG_GetWeaponDef(int iWeapon);
 extern XAnimTree *XAnimCreateTree(XAnim *anims, Alloc_t Alloc);
 extern struct XAnim_s *XAnimCreateAnims(const char *debugName, int size, void *Alloc);
 extern void XAnimBlend(XAnim *anims, unsigned int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern XAnimParts * XAnimPrecache(const char *, Alloc_t);
 #else
 extern void XAnimPrecache(const char *name, void *Alloc);
@@ -31,7 +31,7 @@ extern const float AngleSubtract(const float a1, const float a2);
 extern const float LerpAngle(const float from, const float to, const float frac);
 extern int DObjSetControlTagAngles(const struct DObj_s *obj, int *partBits, unsigned int tagName, float *angles);
 extern struct XAnimTree_s *DObjGetTree(const struct DObj_s *obj);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int XAnimSetCompleteGoalWeightKnobAll(XAnimTree *, unsigned int, unsigned int, float, float, float, unsigned int, int);
 #else
 extern void XAnimSetCompleteGoalWeightKnobAll(void *tree, int animIndex, float goalWeight, float goalTime, float rate, int notifyType, int notifyClient);
@@ -217,7 +217,7 @@ static void CG_mg42_DoControllers(const centity_t *cent, int *partBits)
         float goalTime = 0.1f;
         float rate = 1.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         XAnimSetCompleteGoalWeightKnobAll(tree, animIndex, 0, goalWeight, goalTime, rate, 0, 0);
 #else
         XAnimSetCompleteGoalWeightKnobAll(tree, animIndex, goalWeight, goalTime, rate, 0, 0);

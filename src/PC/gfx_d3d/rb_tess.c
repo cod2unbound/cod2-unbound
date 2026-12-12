@@ -30,7 +30,7 @@ extern void RB_ChangedWorldMatrix(float worldScale);
 extern void Com_Memcpy(void *dest, const void *src, int count);
 extern int XSurfaceGetNumVerts(const XSurface *surface);
 extern int XSurfaceGetNumTris(const XSurface *surface);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void XSurfaceGetTris(const XSurface *, r_index_t *, int);
 #else
 extern long unsigned int XSurfaceGetTris(const XSurface *surface, r_index_t *dstIndices, int offset);

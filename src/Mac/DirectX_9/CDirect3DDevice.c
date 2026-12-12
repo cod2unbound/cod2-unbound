@@ -129,10 +129,12 @@ extern int MacDisplay_GetSupportsAnisotropicFiltering(void);
 extern float MacDisplay_GetMaxSupportedAnisotropy(void);
 extern int MacDisplay_GetMaxTextureImageUnits(void);
 extern int MacDisplay_GetMaxTextureUnits(void);
-#if !COD2_APPLE_SDK
+#if COD2_HOSTED
+extern uint16_t MacDisplay_ReleaseContext(void **ctx);
+#elif !COD2_APPLE_SDK
 extern void MacDisplay_ReleaseContext(void *ctx);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern uint16_t MacDisplay_SetGammaRamp(const unsigned short *);
 #else
 extern void MacDisplay_SetGammaRamp(const D3DGAMMARAMP *pRamp);
@@ -163,7 +165,7 @@ extern const char *MacDisplay_GetGLRenderer(void);
 extern const char *MacDisplay_GetGLExtensions(void);
 extern void game_dprintf(const char *fmt, ...);
 extern void COpenGLMatrix_SetIdentity(float *m);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern D3DXMATRIX * D3DXMatrixMultiply(D3DXMATRIX *, const D3DXMATRIX *, const D3DXMATRIX *);
 #else
 extern void D3DXMatrixMultiply(float *out, const float *a, const float *b);

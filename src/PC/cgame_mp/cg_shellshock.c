@@ -69,12 +69,12 @@ extern void SND_SetEnvironmentEffects(int type, const char *name, float drylevel
 extern void SND_DeactivateChannelVolumes(int type, int flags);
 extern void SND_DeactivateEnvironmentEffects(int type, int flags);
 extern snd_alias_t * CL_PickSoundAlias(const char *aliasname);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int SND_PlayBlendedSoundAliases(const snd_alias_t *, const snd_alias_t *, float, int, const vec_t *, int, snd_alias_system_t);
 #else
 extern void SND_PlayBlendedSoundAliases(void *alias0, void *alias1, float fade, int channel, int entity, int flags, int loop);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int SND_PlaySoundAlias(const snd_alias_t *, int, const vec_t *, int, snd_alias_system_t);
 #else
 extern void SND_PlaySoundAlias(void *alias, int channel, int entity, int duration, int loop);

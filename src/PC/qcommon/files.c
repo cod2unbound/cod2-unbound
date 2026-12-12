@@ -60,7 +60,7 @@ extern int Cmd_Argc(void);
 extern char *Cmd_Argv(int arg);
 extern char **FS_ListFiles(const char *path, const char *extension, int wantSubs, int *numfiles, int flags);
 extern void FS_FreeFileList(const char **list, int flags);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const char ** FS_ListFilteredFiles(searchpath_t *, const char *, const char *, const char *, FsListBehavior, int *, int);
 #else
 extern char **FS_ListFilteredFiles(void *searchPath, const char *path, const char *extension, const char *filter, int *numfiles, int flags);
@@ -378,7 +378,7 @@ void FS_NewDir_f(void)
     {
         void *searchpaths = *(void **)imp_fs_searchpaths;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         dirnames = (char **)FS_ListFilteredFiles(searchpaths, "", "", filter, FS_LIST_PURE_ONLY, &ndirs, 10);
 #else
         dirnames = FS_ListFilteredFiles(searchpaths, "", "", filter, &ndirs, 10);

@@ -16,7 +16,7 @@ extern void SND_StopSounds(snd_stopsounds_arg_t);
 extern void SND_EndRawSamples(void);
 extern void Sys_EndStreamedFile(fileHandle_t);
 extern void Sys_BeginStreamedFile(fileHandle_t, int);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int Sys_StreamedRead(void *, int, int, fileHandle_t);
 #else
 extern void Sys_StreamedRead(void *, int, int, fileHandle_t);

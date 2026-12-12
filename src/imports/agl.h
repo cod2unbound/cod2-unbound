@@ -11,6 +11,10 @@ int aglSetCurrentContext();
 int aglSetDrawable();
 int aglSetFullScreen();
 int aglSetInteger();
+#if COD2_HOSTED
+void aglSwapBuffers(AGLContext ctx);
+#else
 int aglSwapBuffers();
+#endif
 
 #endif

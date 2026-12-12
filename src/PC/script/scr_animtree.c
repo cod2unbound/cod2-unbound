@@ -80,7 +80,7 @@ extern Bool Scr_IsIdentifier(const char *token);
 extern unsigned int Scr_AllocArray(void);
 extern void *XAnimCreateAnims(const char *debugName, int size, Alloc_t Alloc);
 extern void XAnimBlend(XAnim *anims, unsigned int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern XAnimParts * XAnimPrecache(const char *, Alloc_t);
 #else
 extern void XAnimPrecache(const char *name, Alloc_t Alloc);

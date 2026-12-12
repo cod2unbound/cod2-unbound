@@ -13,7 +13,7 @@ static unsigned int g_end;
 extern void SL_RemoveRefToString(unsigned int stringValue);
 extern void SL_AddRefToString(unsigned int stringValue);
 extern const char *SL_ConvertToString(unsigned int stringValue);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddConstString(unsigned int);
 #else
 extern unsigned int Scr_AddConstString(unsigned int value);

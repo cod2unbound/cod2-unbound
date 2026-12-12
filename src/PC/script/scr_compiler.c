@@ -31,7 +31,7 @@ extern unsigned int GetArray(unsigned int id);
 extern void SetVariableValue(unsigned int id, VariableValue *value);
 extern void Com_Error(int code, const char *fmt, ...);
 extern void CompileError(unsigned int sourcePos, const char *fmt, ...);
-#if defined(COD2_X64) && (defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
+#if COD2_RECONCILED && (COD2_HOSTED || defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
 extern void CompileError2(const char *codePos, const char *msg, ...);
 #else
 extern void CompileError2(int codePos, const char *msg);
@@ -211,7 +211,7 @@ static unsigned int __attribute_regparm__(3)
 
         if (pos->type == SCRCOMP_VAR_DEVELOPER_CODEPOS) {
             if (type == SCRCOMP_VAR_CODEPOS) {
-#    if defined(COD2_X64) && (defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
+#    if COD2_RECONCILED && (COD2_HOSTED || defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
                 CompileError2(codePtr, "normal script cannot reference a function in a /# ... #/ comment");
 #    else
                 CompileError2( (int)(codePtr), "normal script cannot reference a function in a /# ... #/ comment");
@@ -228,7 +228,7 @@ static unsigned int __attribute_regparm__(3)
                 fprintf(stderr, "[UNKFN-LINKTHREAD-169 nodef] threadId=%u count=%d i=%d valueId=%u progoff=%d\n",
                         threadId, count, i, valueId, (int)(codePtr - SCRVP->programBuffer));
 #    endif
-#    if defined(COD2_X64) && (defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
+#    if COD2_RECONCILED && (COD2_HOSTED || defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
                 CompileError2(codePtr, "unknown function");
 #    else
                 CompileError2( (int)(codePtr), "unknown function");
@@ -252,7 +252,7 @@ static unsigned int __attribute_regparm__(3)
                 fprintf(stderr, "[UNKFN-LINKTHREAD-174 farcall] threadId=%u progoff=%d\n",
                         threadId, (int)(codePtr - SCRVP->programBuffer));
 #    endif
-#    if defined(COD2_X64) && (defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
+#    if COD2_RECONCILED && (COD2_HOSTED || defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
                 CompileError2(codePtr, "unknown function");
 #    else
                 CompileError2( (int)(codePtr), "unknown function");

@@ -10,7 +10,7 @@ int AUGraphOpen();
 int AUGraphStart();
 int AUGraphStop();
 int AUGraphUpdate();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 AbsoluteTime AddDurationToAbsolute(int duration, AbsoluteTime base);
 #else
 long long AddDurationToAbsolute(int duration, long long base);
@@ -81,7 +81,11 @@ int DisposeHandle();
 int DisposeMovie();
 int DisposeNibReference();
 int DisposeRgn();
+#if COD2_HOSTED
+void DisposeWindow(WindowRef window);
+#else
 int DisposeWindow();
+#endif
 int DrawThemeFocusRect();
 int DrawThemeMenuBarBackground();
 int EnableControl(void *control);
@@ -163,7 +167,11 @@ int HandleControlKey();
 int HideControl();
 int HideCursor();
 int HideMenuBar();
+#if COD2_HOSTED
+void HideWindow(WindowRef window);
+#else
 int HideWindow();
+#endif
 int InitCursor();
 int InsertMediaIntoTrack();
 int InsertMenu();
@@ -176,7 +184,7 @@ int IsWindowVisible();
 int LSCopyItemInfoForRef();
 int LSOpenFSRef();
 int LockPixels();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int MPDelayUntil(AbsoluteTime *expiration);
 #else
 int MPDelayUntil();
@@ -216,8 +224,16 @@ Boolean PtInRect();
 int PtrAndHand();
 int QDBeginCGContext();
 int QDEndCGContext();
+#if COD2_HOSTED
+void QDGlobalToLocalPoint(CGrafPtr port, Point *point);
+#else
 int QDGlobalToLocalPoint();
+#endif
+#if COD2_HOSTED
+void QDLocalToGlobalPoint(CGrafPtr port, Point *point);
+#else
 int QDLocalToGlobalPoint();
+#endif
 int QDRegisterNamedPixMapCursor();
 int QDSetNamedPixMapCursor();
 int QuitAppModalLoopForWindow();
@@ -256,7 +272,11 @@ int SetWindowTitleWithCFString();
 int ShowControl();
 int ShowCursor();
 int ShowMenuBar();
+#if COD2_HOSTED
+void ShowWindow(WindowRef window);
+#else
 int ShowWindow();
+#endif
 int SizeWindow();
 int StartMovie();
 int StopMovie();
@@ -266,7 +286,7 @@ int TXNSetSelection();
 int TXNSetTypeAttributes();
 int TXNShowSelection();
 int TickCount();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 AbsoluteTime UpTime(void);
 #else
 long long UpTime(void);

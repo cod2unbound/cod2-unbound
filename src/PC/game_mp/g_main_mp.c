@@ -83,7 +83,7 @@ static const dvar_t *sv_playerBroadcastLimit;
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 const dvar_t *g_shotgun_spread_fix;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void G_setfog(const char *fogstring);
 extern void G_InitObjectives(void);
 #endif
@@ -177,7 +177,7 @@ extern void Scr_ShutdownSystem(int inst, qboolean freeScripts);
 extern void SV_FreeClientScriptPers(void);
 extern void Z_FreeInternal(void *ptr);
 extern void Mantle_ShutdownAnims(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Mantle_CreateAnims(MantleAnimAlloc xanimAlloc);
 extern void GScr_FreeScripts(void);
 #else
