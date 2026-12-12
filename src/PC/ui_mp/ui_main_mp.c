@@ -793,7 +793,7 @@ qboolean UI_CheckExecKey(int key)
     if (!menu)
         return 0;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
     if ((key >= 0xc8 && key <= 0xce) ||
         key == 0x0d || key == 0xbf ||
         key == 0x09 ||
@@ -831,12 +831,11 @@ static void UI_VerifyLanguage(void)
 
 extern void *imp_loc_warnings;
 extern void *imp_loc_warningsAsErrors;
-#if !COD2_HOSTED
 const char *UI_SafeTranslateString(const char *reference)
 {
     const char *ref = reference;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     const char *translated = 0;
     if (ref[0] == 0x15)
         ref++;
@@ -867,7 +866,6 @@ const char *UI_SafeTranslateString(const char *reference)
     strcpy(errorString, ref);
     return errorString;
 }
-#endif
 
 #if !COD2_HOSTED
 static void UI_AddServerToFavoritesList(const char *name, const char *address)
@@ -2064,7 +2062,6 @@ void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, floa
     CL_DrawTextPhysicalWithCursor(text, maxChars, font, x, y, xScale, yScale, color, style, cursorPos, (signed char)cursor);
 }
 
-#if !COD2_HOSTED
 static void UI_StartServerRefresh(qboolean full)
 {
     qtime_t q;
@@ -2113,14 +2110,13 @@ static void UI_StartServerRefresh(qboolean full)
         if (debugProtocol[0])
             Cbuf_ExecuteText(0, va("globalservers %d %s full empty\n", 0, debugProtocol));
         else
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
             Cbuf_ExecuteText(0, va("globalservers %d %d full empty\n", 0, 118));
 #else
             Cbuf_ExecuteText(0, va("globalservers %d %d full empty\n", 0, 0x73));
 #endif
     }
 }
-#endif
 
 static void UI_InsertServerAtPosition(int serverIndex, int position)
 {

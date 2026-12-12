@@ -72,6 +72,8 @@ def main():
     with (out / 'listbox_scroll.h').open('w') as header:
         header.writelines(functions(flags, controls, 'Item_ListBox_ThumbPosition '
                                    'Item_ListBox_HitRect Item_ListBox_OverLB'))
+    with (out / 'menu_refresh_source.h').open('w') as header:
+        header.writelines(functions(flags, ui, 'UI_CheckExecKey UI_SafeTranslateString UI_StartServerRefresh'))
     with (out / 'menu_text_source.h').open('w') as header:
         header.writelines(functions(flags, ui, 'UI_DrawText UI_DrawTextWithCursor'))
     with (out / 'menu_pointer.h').open('w') as header:
@@ -90,6 +92,7 @@ def main():
         flags += ['-fsanitize=address,undefined']
     for test in ('browser/server_list', 'browser/connect_screen', 'lp64/ui/listbox_test',
                  'browser/listbox_scroll', 'browser/menu_pointer', 'browser/menu_text',
+                 'browser/menu_refresh',
                  # export-begin: codx
                  'browser/profile_limits',
                  # export-end
