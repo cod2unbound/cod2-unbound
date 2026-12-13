@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "cod2_host.h"
 extern dvar_t *r_rendererInUse;
 #include "imports.h"
 extern refimport_t ri;
@@ -179,6 +180,9 @@ IDirect3DVertexBuffer9 *R_CreateWorldVertexBuffer(GfxWorldVertex *vertices, int 
     }
 #endif
     R_FinishStaticVertexBuffer(worldVb);
+#if COD2_HOSTED
+    Host_SetWorldVertices(dataPtr, vertexCount, sizeVerts);
+#endif
     return (IDirect3DVertexBuffer9 *)worldVb;
 }
 

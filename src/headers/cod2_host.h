@@ -13,6 +13,9 @@ int Host_AskYesNo(const char *text);
 unsigned int Host_MemorySizeInMB(void);
 /* A zeroed block aligned for the engine's SIMD-sized vertex copies. */
 void *Host_AlignedZeroAlloc(size_t size);
+/* The static world copy remains valid until its next lock or destruction. */
+void Host_SetWorldVertices(const void *data, int count, int bytes);
+void Host_ForgetVertexBuffer(const void *data);
 /* The Direct3D 9 device's texture uploads and deletions. The browser maps
  * these names onto its WebGL2 layer in src/web/webgl2_compat.h:
  *   Host_UploadTexture(target, level, internalFormat, width, height, depth,

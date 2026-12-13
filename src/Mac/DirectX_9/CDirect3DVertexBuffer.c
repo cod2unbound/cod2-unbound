@@ -191,6 +191,9 @@ HRESULT CDirect3DVertexBuffer_Lock(const CDirect3DVertexBuffer *_this, UINT Offs
 #else
     (void)SizeToLock;
     (void)Flags;
+#if COD2_HOSTED
+    Host_ForgetVertexBuffer(vb->data);
+#endif
     *ppbData = vb->data + OffsetToLock;
 #endif
     return 0;
@@ -237,6 +240,9 @@ void ZN21CDirect3DVertexBufferD1Ev(void *_this)
 #endif
 
     CDirect3DVertexBufferClean *vb = (CDirect3DVertexBufferClean *)_this;
+#if COD2_HOSTED
+    Host_ForgetVertexBuffer(vb->data);
+#endif
     vb->vtable = vtbl_CDirect3DVertexBuffer;
 #if defined(COD2_X64)
     if (vb->memory.vptr) {

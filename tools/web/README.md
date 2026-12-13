@@ -255,6 +255,16 @@ cc -std=c11 -O2 tests/browser/vertex_remap.c -o build/web/draw-check/vertex_rema
 build/web/draw-check/vertex_remap
 ```
 
+Check the static world buffer on a WebGL 2 canvas. The test compares DX7
+and DX9 vertex colors with the streamed path, switches base vertices and
+color sources, and reuses a released map address.
+
+```sh
+emcc -O2 -flto -Isrc/web -DCOD2_HOSTED=1 tests/browser/browser_world_vertices.c \
+  src/web/webgl2_compat.c -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 \
+  -o build/web/draw-check/world_vertices.html
+```
+
 To check the image-filter targets, build the readback fixture and open the
 generated page over HTTP. It writes distinct colors to two textures, switches
 back to the scene and checks a backbuffer copy with a separate read binding

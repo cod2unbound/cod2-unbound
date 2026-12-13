@@ -1289,7 +1289,7 @@ static int tangent_frame_enabled(void)
     return maps[3] && maps[4] && maps[5] && maps[6];
 }
 
-static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, int use_tex1, int tangent_frame)
+static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
 {
     float mvp[16];
 
@@ -1429,10 +1429,142 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
     Web_SetInt(&program->alpha_test, gl2.alpha_test);
     Web_SetInt(&program->alpha_func, gl2.alpha_func);
     Web_SetFloat(&program->alpha_ref, gl2.alpha_ref);
+}
+
+static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, int use_tex1, int tangent_frame)
+{
+    bind_compat_program(use_tex0, use_tex1, tangent_frame);
 
     glBindVertexArray(gl2.vao[tangent_frame ? 2 : model_probe.active]);
     glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vert_count * (tangent_frame ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex))), verts, GL_STREAM_DRAW);
+}
+
+/* R_CreateWorldVertexBuffer produces two immutable layouts. Keep the
+ * lighting frame in map order, but expand RGBA with the exact same float
+ * division as read_component. Normalized GPU bytes can round differently. */
+typedef struct {
+    float xyz[3], color[4], uv[2], lightmap[2];
+    float normal[3], binormal[3], tangent[3];
+} WorldVertex;
+
+static struct {
+    const unsigned char *data;
+    unsigned count, stride, base;
+    GLuint vao, vbo;
+} world_buffer;
+
+void Host_ForgetVertexBuffer(const void *data)
+{
+    if (!data || data != world_buffer.data) return;
+    if (world_buffer.vao) glDeleteVertexArrays(1, &world_buffer.vao);
+    if (world_buffer.vbo) glDeleteBuffers(1, &world_buffer.vbo);
+    memset(&world_buffer, 0, sizeof(world_buffer));
+}
+
+void Host_SetWorldVertices(const void *data, int count, int bytes)
+{
+    Host_ForgetVertexBuffer(world_buffer.data);
+    if (!data || count <= 0 || bytes <= 0 || bytes % count) return;
+    unsigned stride = bytes / count;
+    if (stride != 32 && stride != 68) return;
+    world_buffer.data = data;
+    world_buffer.stride = stride;
+    world_buffer.count = count;
+}
+
+static int upload_world_vertices(void)
+{
+    /* Bound temporary memory even for large maps. */
+    enum { capacity = 1024 };
+    static unsigned char batch[capacity * sizeof(WorldVertex)];
+    int full = world_buffer.stride == 68;
+    unsigned stride = full ? sizeof(WorldVertex) : offsetof(WorldVertex, normal);
+    if (world_buffer.count > INT32_MAX / stride) return 0;
+    GLint bytes = world_buffer.count * stride, allocated = 0;
+    glGenVertexArrays(1, &world_buffer.vao);
+    glGenBuffers(1, &world_buffer.vbo);
+    if (!world_buffer.vao || !world_buffer.vbo) return 0;
+    glBindBuffer(GL_ARRAY_BUFFER, world_buffer.vbo);
+    glBufferData(GL_ARRAY_BUFFER, bytes, NULL, GL_STATIC_DRAW);
+    glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &allocated);
+    if (allocated != bytes) return 0;
+    for (unsigned first = 0; first < world_buffer.count; ) {
+        unsigned n = world_buffer.count - first;
+        if (n > capacity) n = capacity;
+        for (unsigned i = 0; i < n; ++i) {
+            const unsigned char *src = world_buffer.data + (first + i) * world_buffer.stride;
+            const unsigned char *color = src + (full ? 24 : 12);
+            WorldVertex v;
+            memcpy(v.xyz, src, sizeof(v.xyz));
+            for (int c = 0; c < 4; ++c) v.color[c] = color[c] / 255.0f;
+            memcpy(v.uv, color + 4, sizeof(v.uv));
+            memcpy(v.lightmap, color + 12, sizeof(v.lightmap));
+            if (full) {
+                memcpy(v.normal, src + 12, sizeof(v.normal));
+                memcpy(v.binormal, src + 44, sizeof(v.binormal));
+                memcpy(v.tangent, src + 56, sizeof(v.tangent));
+            }
+            memcpy(batch + i * stride, &v, stride);
+        }
+        glBufferSubData(GL_ARRAY_BUFFER, first * stride, n * stride, batch);
+        first += n;
+    }
+    glBindVertexArray(world_buffer.vao);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
+    for (int i = 0; i < (full ? 7 : 4); ++i) glEnableVertexAttribArray(i);
+    world_buffer.base = UINT32_MAX;
+    return 1;
+}
+
+static int world_attribute(const WebGL2ClientArray *array, int size, GLenum type, const unsigned char *p)
+{
+    return array->enabled && array->size == size && array->type == type &&
+           array->stride == (int)world_buffer.stride && array->pointer == p;
+}
+
+static int bind_world_vertices(unsigned max_index, int use_tex0, int use_tex1, int tangent_frame)
+{
+    if (!world_buffer.data || model_probe.active || max_index == UINT16_MAX) return 0;
+    const unsigned char *p = gl2.vertex_array.pointer;
+    uintptr_t offset = (uintptr_t)p - (uintptr_t)world_buffer.data;
+    unsigned src_stride = world_buffer.stride;
+    if (offset >= world_buffer.count * src_stride || offset % src_stride) return 0;
+    unsigned base = offset / src_stride;
+    if (max_index >= world_buffer.count - base) return 0;
+    int full = src_stride == 68;
+    const unsigned char *color = p + (full ? 24 : 12);
+    if (!world_attribute(&gl2.vertex_array, 3, GL_FLOAT, p) ||
+        !world_attribute(&gl2.color_array, 4, GL_UNSIGNED_BYTE, color) || gl2.color_array.bgra ||
+        !world_attribute(&gl2.texcoord_array[0], 2, GL_FLOAT, color + 4) ||
+        !world_attribute(&gl2.texcoord_array[1], 2, GL_FLOAT, color + 12))
+        return 0;
+    if (pixel_program == PROGRAM_DEBUG_NORMALS && !tangent_frame) return 0;
+    if (tangent_frame && (!full || vertex_frame.stride != src_stride ||
+        vertex_frame.normals != p + 12 || vertex_frame.tangents != p + 56 ||
+        vertex_frame.binormals != p + 44)) return 0;
+
+    bind_compat_program(use_tex0, use_tex1, tangent_frame);
+    if (!world_buffer.vao && !upload_world_vertices()) {
+        Host_ForgetVertexBuffer(world_buffer.data);
+        return 0;
+    }
+    glBindVertexArray(world_buffer.vao);
+    if (world_buffer.base != base) {
+        static const unsigned offsets[] = {
+            offsetof(WorldVertex, xyz), offsetof(WorldVertex, color),
+            offsetof(WorldVertex, uv), offsetof(WorldVertex, lightmap),
+            offsetof(WorldVertex, normal), offsetof(WorldVertex, tangent), offsetof(WorldVertex, binormal)
+        };
+        static const int sizes[] = {3, 4, 2, 2, 3, 3, 3};
+        unsigned stride = full ? sizeof(WorldVertex) : offsetof(WorldVertex, normal);
+        glBindBuffer(GL_ARRAY_BUFFER, world_buffer.vbo);
+        for (int i = 0; i < (full ? 7 : 4); ++i)
+            glVertexAttribPointer(i, sizes[i], GL_FLOAT, GL_FALSE, stride,
+                                  (void *)(uintptr_t)(base * stride + offsets[i]));
+        world_buffer.base = base;
+    }
+    return 1;
 }
 
 static int component_size(GLenum type)
@@ -1707,12 +1839,21 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         return;
     }
 
+    use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
+    use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
+    int tangent_frame = tangent_frame_enabled();
     if (type == GL_UNSIGNED_SHORT && mode == GL_TRIANGLES) {
         const uint16_t *source = indices;
         min_index = UINT16_MAX;
         for (i = 0; i < count; ++i) {
             if (source[i] < min_index) min_index = source[i];
             if (source[i] > max_index) max_index = source[i];
+        }
+        if (bind_world_vertices(max_index, use_tex0, use_tex1, tangent_frame)) {
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * sizeof(uint16_t), indices, GL_STREAM_DRAW);
+            glDrawElements(mode, count, type, 0);
+            glBindVertexArray(0);
+            return;
         }
         /* A world batch can reference a few clusters far apart in the
          * same vertex buffer. Pack only if even the worst case is smaller
@@ -1748,7 +1889,6 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         return;
 
     size_t needed = source_vertices ? packed_count : max_index - min_index + 1;
-    int tangent_frame = tangent_frame_enabled();
     size_t bytes = needed * (tangent_frame ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex));
     if (bytes > capacity) {
         size_t next = capacity ? capacity * 2 : 256;
@@ -1762,8 +1902,6 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     if ((mode == GL_QUADS || mode == GL_QUAD_STRIP) && !legacy_indices) return;
     fill_draw_vertices(verts, min_index, needed, tangent_frame, source_vertices);
 
-    use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
-    use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
     bind_compat_arrays(verts, (int)needed, use_tex0, use_tex1, tangent_frame);
     if (legacy_indices) {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
