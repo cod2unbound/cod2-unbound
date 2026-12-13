@@ -412,9 +412,10 @@ WeaponDef *BG_LoadWeaponDefInternal(const char *folder, const char *name)
         return 0;
     }
 
-    FS_Read(szBuffer, 10, hFile);
-    szBuffer[10] = '\0';
-    if (memcmp(szBuffer, "WEAPONFILE", 10) != 0) {
+    /* A file shorter than its header is not a weapon file: the compare would
+     * also read bytes the file did not fill, and the length below would go
+     * negative. */
+    if (FS_Read(szBuffer, 10, hFile) != 10 || memcmp(szBuffer, "WEAPONFILE", 10) != 0) {
         Com_Printf("^3WARNING: \"%s\" does not appear to be a weapon file\n", szFileName);
         FS_FCloseFile(hFile);
         return 0;
