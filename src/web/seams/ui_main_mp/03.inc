@@ -145,16 +145,17 @@ void UI_FeederSelection(float feederID, int index)
 {
     if (feederID == 4.0f) {
         int mapVal = (ui_currentNetMap)->current.integer;
-        int offset = mapVal * 164;
-        int cinHandle = *(int *)((byte *)&sharedUiInfo + 4972 + offset);
-        int numMaps, visCount, actual, i;
+        int numMaps = sharedUiInfo.mapCount;
+        int visCount, actual, i;
 
-        if (cinHandle >= 0) {
-            CIN_StopCinematic(cinHandle);
-            *(int *)((byte *)&sharedUiInfo + 4960 + 12 + offset) = -1;
+        if (mapVal >= 0 && mapVal < numMaps) {
+            int cinHandle = sharedUiInfo.mapList[mapVal].cinematic;
+            if (cinHandle >= 0) {
+                CIN_StopCinematic(cinHandle);
+                sharedUiInfo.mapList[mapVal].cinematic = -1;
+            }
         }
 
-        numMaps = sharedUiInfo.mapCount;
         visCount = 0;
         actual = 0;
         for (i = 0; i < numMaps; i++) {

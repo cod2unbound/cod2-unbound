@@ -5,7 +5,7 @@ Settings such as ui_joinGametype are saved and accept any non-negative number, s
 value past the end of the list can come from a config file or the console. This
 compiles, out of the real source and with the sanitizers, the server list's game-type
 filter (both copies), the Join Server Game Type header, the game-type label owner draw
-and its width, and the map list selection, then drives each with values inside and
+and its width, and both copies of map list selection, then drives each with values inside and
 outside the list. Each case runs in its own process, so a baseline shows every case
 that reads past a list.
 """
@@ -72,8 +72,14 @@ header = block(owner_draw, owner_draw.index('{', owner_draw.index('case 253:')))
 label = block(owner_draw, owner_draw.index('{', owner_draw.index('case 205:')))
 width_fn = function(s, 'UI_OwnerDrawWidth')
 width = width_fn[width_fn.index('case 0xcd:'):width_fn.index('case 0xdc:')]
-feeder_fn = function(s, 'UI_FeederSelection')
-feeder = block(feeder_fn, feeder_fn.index('{', feeder_fn.index('if (feederID == 4.0f)')))
+
+
+def map_selection(body):
+    return block(body, body.index('{', body.index('if (feederID == 4.0f)')))
+
+
+feeder = map_selection(function(s, 'UI_FeederSelection'))
+browser_feeder = map_selection(function(raw, 'UI_FeederSelection', 1))
 
 code = r'''#include "common_types.h"
 #include <stdio.h>
@@ -124,6 +130,9 @@ static const char *label_width(void) {
 }
 static void feeder(int index) {
 ''' + feeder + r'''
+}
+static void browser_feeder(int index) {
+''' + browser_feeder + r'''
 }
 
 static const char *join_types[][2] = {
@@ -192,16 +201,22 @@ static void game_type_label(int value, const char *shown, const char *measured) 
 }
 
 /* Selecting a map in the Create Server list stops the old map's preview cinematic. */
-static void map_selection(int value, int cinematic, int expect_stopped) {
+static void select_map(void (*select_fn)(int), int value, int cinematic, int expect_stopped) {
     if (value >= 0 && value < 3)
         sharedUiInfo.mapList[value].cinematic = cinematic;
     net_map_state.current.integer = value;
     stopped = -100;
-    feeder(1);
+    map_state.current.integer = -1;
+    select_fn(1);
     expect(stopped == expect_stopped, "cinematic stopped");
     if (value >= 0 && value < 3)
         expect(sharedUiInfo.mapList[value].cinematic == (cinematic >= 0 ? -1 : cinematic), "cinematic cleared");
     expect(net_map_state.current.integer == 1 && map_state.current.integer == 1, "selected map");
+}
+
+static void map_selection(int value, int cinematic, int expect_stopped) {
+    select_map(feeder, value, cinematic, expect_stopped);
+    select_map(browser_feeder, value, cinematic, expect_stopped);
 }
 
 int main(int argc, char **argv) {
