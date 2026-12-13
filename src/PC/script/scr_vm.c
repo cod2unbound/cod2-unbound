@@ -2249,7 +2249,7 @@ int Scr_GetInt(unsigned int index)
 
     return value->u.intValue;
 }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_HTTP) && defined(COD2_CODX) && COD2_CODX
 
 /* A function reference parameter (::name) as a handle for Scr_ExecThread. */
 int Scr_GetFunc(unsigned int index)
@@ -2262,7 +2262,12 @@ int Scr_GetFunc(unsigned int index)
         Scr_ParamTypeError(index, "type %s is not a function", value->type);
         return 0;
     }
+#if COD2_X64
     return (int)value->u.codePosValue; /* already an offset into the program here */
+#else
+    /* A 32-bit VM stores the instruction pointer. Scr_ExecThread takes an offset. */
+    return (int)(value->u.codePosValue - ((struct scrVarPub_t *)imp_scrVarPub)->programBuffer);
+#endif
 }
 #endif
 

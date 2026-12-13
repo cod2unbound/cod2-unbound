@@ -142,6 +142,30 @@ Use the same command after an archive update or to repair a damaged copy
 on the host. Clients verify new downloads by SHA-256 before caching. The
 game still asks for the player's multiplayer key.
 
+### CoD2x mod services
+
+The worker build supports the server script function `http_fetch`. A site
+operator can allow a dedicated service origin by adding a tag inside the
+`head` of the deployed CoD2x `cod2.html`. Use one tag per trusted origin.
+
+```html
+<meta name="cod2x-mod-service" content="https://match.example">
+```
+
+By default no service is enabled. Every hosted mod can send requests to
+any path on an enabled origin. Use HTTPS or loopback HTTP. Requests omit
+browser credentials and referrers and reject redirects. Browser CORS
+rules apply, including preflight and which response headers scripts see.
+Fetch normalizes header names and can report several connection failures
+as `Failed to connect`. There are 16 concurrent slots. The 3 MiB limit
+counts the exposed headers and decoded response body.
+
+On normal shutdown the game allows up to one second for final script
+callbacks and cancels outstanding requests. A vetoed restart leaves
+requests active. Run `node --test tests/browser/cod2x_script_http.mjs`
+to check the transport with in-memory responses.
+
+### Build both editions
 
 The stock release and the CoD2x protocol build use separate output directories.
 With an activated Emscripten SDK, build each from the repository root:

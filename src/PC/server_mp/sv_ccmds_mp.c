@@ -97,13 +97,15 @@ qboolean SV_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
        are among those the shutdown waits for. */
     if (!GScr_Cod2xBeforeMapChange(shutdown, source))
         return 0;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_X64 || COD2_FEATURE_SCRIPT_HTTP
     {
         extern void GScr_Cod2xNetBeforeMapChange(int shutdown);
         extern void GScr_Cod2xDropCallbacks(void);
-        extern void SV_Cod2xMatchBeforeMapChange(int shutdown);
         GScr_Cod2xNetBeforeMapChange(shutdown);
+#if COD2_X64
+        extern void SV_Cod2xMatchBeforeMapChange(int shutdown);
         SV_Cod2xMatchBeforeMapChange(shutdown);
+#endif
         /* Only now: the match's last posts can still answer the mod. */
         if (shutdown)
             GScr_Cod2xDropCallbacks();
