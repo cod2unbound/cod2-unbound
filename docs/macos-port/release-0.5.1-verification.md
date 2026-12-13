@@ -1,0 +1,134 @@
+# CoD2 Unbound 0.5.1 verification
+
+Recorded on 13 and 14 December 2026. See the
+[release notes](../../CHANGELOG.md#051---2026-12-14). The fixes were seen
+on an Apple silicon Mac (Metal and OpenGL builds of both editions), on a
+Windows 11 x64 virtual machine that draws in software, and on a Windows 10
+22H2 PC with integrated Intel graphics. Each check used made-up game
+folders, profiles, names and servers on loopback; nothing joined an
+internet server.
+
+## For players
+
+**On Windows, the game's resolution list now comes from your display, as in
+the original game.** On the Windows 10 PC the console's `r_mode` list was
+exactly the 17 sizes the display adapter reports from 640×480 up, and both
+`vid_restart`s applied. In the virtual machine the list started at
+1024×768, matching its adapter; an unlisted 1600×900 became 1440×900 and a
+listed 1312×848 was accepted.
+
+**On Windows, keypad Page Up and Page Down scroll the scoreboard.** On the
+PC, in both editions on a listen server with 40 test clients, keypad 9 and
+3 scrolled the open scoreboard like Page Up and Page Down, with Num Lock on
+and off; a bind on those keys ran with the board closed and was swallowed
+with it open. The virtual machine showed the same in both editions.
+
+**On Windows, the `r_gpuSync` setting works, as in the original game.** A
+renderer trace on the PC showed no query at 0, a query before the scene at
+1, and a query between the end of the scene and the swap at 2 and 3. At the
+default setting, 3, Direct3D 9 in exclusive full screen averaged 4.03 ms a
+frame in Original and 7.06 ms in CoD2x, against 4.00 and 6.85 ms at 0.
+Three exclusive switches away and back each recovered the device, followed
+by two clean `vid_restart`s.
+
+**On Windows, Ctrl+Enter and Ctrl+Shift+Enter work right after Settings
+closes.** In the virtual machine, on the Windows 11 and the forced
+Windows 10 launcher paths, both shortcuts pressed 50, 100, 250 and 500 ms
+after Settings closed each started the expected command. The launcher's
+own trace shows its window back in front about 40 ms after Settings
+closes; nothing is pressed before that.
+
+**On Windows, Setup and Settings refuse a game folder whose path is too
+long for the game to open, and say what to do.** In the virtual machine,
+on both launcher paths, Setup refused a 161-byte folder with the Mac's
+sentence and accepted 160 bytes. With a 161-byte folder saved earlier,
+Settings showed "Path too long", and Launch, Join and a hosted-server
+start each refused with the same sentence; no game or server process
+started. Both clients reached the menu and loaded Toujane from a real
+game copy at 160 bytes.
+
+**On Windows, Setup's Continue becomes available as soon as the config
+step shows Ready.** In the virtual machine, Continue was enabled at the
+first sample showing Ready, in dark and light, on both launcher paths, and
+Setup finished.
+
+**Join Server: a saved Game Type filter outside the list no longer crashes
+the game.** On the Mac, a build of the commit before the fix crashed on
+opening Join Server with `ui_joinGametype` at 6. With the fix, both
+editions opened Join Server at 6 and at 2147483647 with the header reading
+All and both local test servers listed. The menu test built from the game's
+own code passed its 19 cases in both editions.
+
+**Join Server: servers on your local network appear on the first refresh.**
+On the Mac, with three local dedicated servers answering, the 0.5.0 game
+listed none after the first refresh and all three only after a second; the
+fixed game listed all three after the first, in both editions. In the
+Windows virtual machine both editions listed both local test servers on the
+first refresh. A broadcast over a real network card was not tried.
+
+**Create Server: a saved map choice outside the list no longer crashes the
+game, and after switching to a mod with fewer game types, the game type
+and map stay within their lists.** On the Mac, a build of the commit
+before the fix crashed on opening Create Server with `ui_currentNetMap` at
+1000000; with the fix it opened with the first map selected, and Start
+Server at that value started nothing while a listed map started a listen
+server, in both editions. The mod switch was checked with the menu test
+built from the game's own code: 32 cases pass in both editions, where the
+commit before the fix kept the old game type limit and failed 8. The
+switch between two mods was not done in a game window.
+
+**A damaged recording is refused instead of crashing the game.** On the
+Mac, a recording with one message length set to -2 crashed a build of the
+commit before the fix; with the fix both editions showed the error over the
+main menu, stayed up, and played a genuine recording afterwards. The
+genuine recording played the same 1015 frames before and after the fix.
+
+## Known limitations
+
+**The first update the Windows launcher installs by itself.** A launcher
+in players' hands accepts only an update signed by the project and checks
+its revocation online, so before the release the whole in-app update could
+only be run with test builds and a test signature.
+
+**Anti-aliasing quality and the window's display.** The PC's driver offers
+one quality level for 2×, 4× and 8×; the game logged `1 color quality
+levels, 1 usable, using quality 0` at 2× and 4×, windowed and exclusive,
+the same level as 0.5.0. The virtual machine's driver also offers one. Both
+have one display, so the choice of display for a window was seen only as
+the window opening at the saved position on that display.
+
+## Technical
+
+**On Windows, the game log names the graphics card, and a dedicated server
+says it has no display.** On the PC both clients named the Intel adapter
+at ordinal 0, matching the adapter probe; both dedicated servers logged `No
+display (dedicated server)`. The virtual machine named its software
+adapter.
+
+**On Windows, models skinned outside the skin cache keep their vertex
+colours, and static-model buffers are locked as the original locks them.**
+On the PC, with `r_skinCache` 1 and 0 in both renderers, the cached and
+uncached paths drew the same materials and the hands' colour matched (mean
+difference 0.3 of 255). `r_smc_flush` on Carentan in both renderers logged
+no buffer-lock error.
+
+**On Windows, a 1 ms wait in the game lasts about 1 ms instead of a whole
+system clock tick.** On the PC a 1 ms wait through the C library's
+`nanosleep` took 15.5 ms and through Windows' own `Sleep` 1.25 ms. With the
+change, `r_gpuSync 3` in Direct3D 9 dropped from 14.75 to 4.03 ms a frame
+in Original and from 15.10 to 7.06 ms in CoD2x; a dedicated server idle on
+Toujane for 30 seconds used no measurable processor time, as before.
+
+**Reading a file: a negative byte count reads nothing, and weapon, sound
+and damage tables shorter than their header are refused.** The file read
+test built from the game's own code passed 26 cases in both editions; the
+commit before the fix failed 10 with memory errors.
+
+**The Windows server download's README shows how to check the download.**
+In the virtual machine its first step, run as written in Windows
+PowerShell 5.1 on a test package, matched both SHA-256 values; the
+catalogue signature check needs the release's own signature to read Valid.
+Steps 2 and 3, run as written, started both editions' servers and answered
+a status request with mp_toujane.
+
+**Mac and Windows packages are built from the same release commit.**

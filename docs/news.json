@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-14",
+      "title": "Fixes for Windows and Mac",
+      "summary": "Join Server, Create Server and damaged recordings no longer crash the game. On Windows, the resolution list comes from your display, keypad paging scrolls the scoreboard and r_gpuSync works as in the original.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-12",
       "title": "CoD2 Unbound for Windows",
       "summary": "0.5.0 brings CoD2 Unbound to Windows 10 and 11: one signed installer, the same launcher and both editions, Original 1.3 and CoD2x.",
