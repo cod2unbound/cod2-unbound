@@ -474,7 +474,10 @@ void SV_VoicePacket(netadr_t from, msg_t *msg)
     int i;
     client_t *cl;
 
-    qport = MSG_ReadShort(msg);
+    /* Match the unsigned channel number used by SV_PacketEvent. */
+    qport = (unsigned short)MSG_ReadShort(msg);
+    if (msg->overflowed)
+        return;
     cl = svs.clients;
 
     for (i = 0; i < sv_maxclients->current.integer; i++, cl++) {

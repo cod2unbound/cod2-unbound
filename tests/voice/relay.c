@@ -166,6 +166,8 @@ int main(int argc, char **argv)
     Voice_Init();
     assert(g_voice_initialized && g_frame_size == 160);
     ResetRouting();
+    /* The channel keeps the full unsigned value, as for game traffic. */
+    clientConnections[0].qport = serverClients[0].netchan.qport = 45000;
     clients[0].serverTime = 1000;
     clients[0].voicePacketLastTransmit = 1000;
     for (int i = 0; i < 9; i++)
