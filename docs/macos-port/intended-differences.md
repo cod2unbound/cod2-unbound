@@ -733,7 +733,7 @@ the known upstream build failures.
     {
       "label": "Browser world vertex colors",
       "base": "d865f32fece885eeaa7a9c53506a80d9a0b3885e",
-      "reviewed": "1c21f9455210bc3fa1938eaa5439aa6f7df6e310",
+      "reviewed": "db9eda706e17902ab913a79b222dcb6b5d3d54a9",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -743,6 +743,8 @@ the known upstream build failures.
         "src/web/seams/CDirect3DDevice/10.inc",
         "src/web/seams/CDirect3DDevice/11.inc",
         "src/web/seams/CDirect3DDevice/13.inc",
+        "src/web/texture_state.h",
+        "src/web/webgl2_compat.h",
         "src/web/webgl2_compat.c"
       ],
       "sources": ["src/PC/gfx_d3d/r_bsp.c"]
