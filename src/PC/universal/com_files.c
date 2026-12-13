@@ -649,7 +649,10 @@ int FS_Read(void *buffer, int len, fileHandle_t h)
     int remaining;
     int tries;
 
-    if (!h) {
+    /* A count below zero reads nothing. The loop below and the archive read
+     * take the count as unsigned, so it used to read the rest of the file
+     * into the caller's buffer. */
+    if (!h || len <= 0) {
         return 0;
     }
 
@@ -660,9 +663,6 @@ int FS_Read(void *buffer, int len, fileHandle_t h)
 
     file = entry->handleFiles.file.o;
     buf = (byte *)buffer;
-    if (!len) {
-        return len;
-    }
 
     remaining = len;
     tries = 0;

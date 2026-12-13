@@ -89,11 +89,19 @@ int main(int argc, char **argv)
         CHECK(cls.numlocalservers == 1);
         CHECK(NET_CompareAdr(s->adr, address()));
         CHECK(s->clients == 0 && s->maxClients == 0 && s->consoleDisabled == 0);
-        CHECK(s->dirty == 0 && s->ping == -1 && s->requestCount == 0);
+        CHECK(s->dirty == 0x55 && s->ping == -1 && s->requestCount == 0);
         CHECK(s->hostName[0] == 0 && s->mapName[0] == 0 && s->game[0] == 0 && s->gameType[0] == 0);
         CHECK(s->minPing == 0 && s->maxPing == 0 && s->netType == NA_IP);
         CHECK(s->bPassword == 0x55 && s->allowAnonymous == 0x55 && s->punkbuster == 0x55);
         announce(118, "ignored"); CHECK(cls.numlocalservers == 1 && output[0] == 0);
+    } else if (!strcmp(test, "lan-refresh")) {
+        /* A refresh marks every local slot before "localservers" clears them
+         * (both keep the mark). A server found then keeps it, so the refresh
+         * pings it (CL_UpdateDirtyPings_f) and lists it. */
+        for (int i = 0; i < 128; ++i) cls.localServers[i].dirty = 1;
+        announce(118, "");
+        CHECK(cls.numlocalservers == 1);
+        CHECK(cls.localServers[0].dirty == 1 && cls.localServers[0].ping == -1);
     } else if (!strcmp(test, "announcement-line")) {
         announce(118, "ready\n"); CHECK(!strcmp(output, "203.0.113.7:28960: ready\n"));
         reset(); announce(118, "ready"); CHECK(!strcmp(output, "203.0.113.7:28960: ready\n"));

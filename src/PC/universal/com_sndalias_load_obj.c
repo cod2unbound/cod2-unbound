@@ -660,6 +660,7 @@ Bool Com_LoadVolumeFalloffCurve(const char *name, SndCurve *curve)
     fileHandle_t fileHandle;
     int fileLength;
     int payloadLength;
+    int headerLength;
     int knotIndex;
 
     Com_sprintf(fileName, sizeof(fileName), "soundaliases/%s.vfcurve", name);
@@ -676,10 +677,13 @@ Bool Com_LoadVolumeFalloffCurve(const char *name, SndCurve *curve)
         return 0;
     }
 
-    FS_Read(buffer, 8, fileHandle);
+    /* A file shorter than its header is not a curve: the compare would also
+     * read bytes the file did not fill, and the length below would go
+     * negative. */
+    headerLength = FS_Read(buffer, 8, fileHandle);
     buffer[8] = '\0';
 
-    if (memcmp(buffer, "SNDCURVE", 8)) {
+    if (headerLength != 8 || memcmp(buffer, "SNDCURVE", 8)) {
         FS_FCloseFile(fileHandle);
         Com_Printf("^1ERROR: \"%s\" does not appear to be a sndcurve file\n", fileName);
         return 0;
@@ -1986,7 +1990,10 @@ void Com_LoadSoundAliasFile(const char *loadspec, const char *loadspecCurGame, c
             FS_FCloseFile(fileHandle);
             Com_Error(1, "ERROR: '%s' is empty\n", volumeModFileName);
         } else {
-            FS_Read(buffer, 15, fileHandle);
+            /* A file shorter than its header is refused, as the curve
+             * files are. */
+            if (FS_Read(buffer, 15, fileHandle) != 15)
+                buffer[0] = 0;
             buffer[15] = 0;
             if (strcmp(buffer, "VOLUMEMODGROUPS")) {
                 FS_FCloseFile(fileHandle);

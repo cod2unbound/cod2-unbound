@@ -153,10 +153,10 @@ void G_ParseHitLocDmgTable(void)
 #endif
     }
 
-    FS_Read(buffer, 11, hFile);
-    buffer[11] = '\0';
-
-    if (memcmp(buffer, "LOCDMGTABLE", 11) != 0) {
+    /* A file shorter than its header is not a damage table: the compare would
+     * also read bytes the file did not fill, and the length below would go
+     * negative. */
+    if (FS_Read(buffer, 11, hFile) != 11 || memcmp(buffer, "LOCDMGTABLE", 11) != 0) {
 #if defined(COD2_X64)
         Com_Error(1, "\x15" "\"%s\" does not appear to be a hitloc damage table\n", "info/mp_lochit_dmgtable");
 #else

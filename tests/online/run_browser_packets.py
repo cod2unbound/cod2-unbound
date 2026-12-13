@@ -45,7 +45,7 @@ subprocess.run([*flags, '-I' + str(a.output), '-iquote', str((ROOT / path).paren
                 '-Wl,-dead_strip', str(ROOT / 'tests/online/browser_packets.c'), *objects,
                 '-o', str(exe)], cwd=ROOT, check=True)
 failed = []
-for case in ['lan-source', 'lan-reset', 'announcement-line', 'announcement-short',
+for case in ['lan-source', 'lan-reset', 'lan-refresh', 'announcement-line', 'announcement-short',
              'announcement-limit', 'ping', 'protocol', 'status', 'status-key', 'status-limit']:
     result = subprocess.run([str(exe), case], capture_output=True, text=True,
                             env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0', 'UBSAN_OPTIONS': 'halt_on_error=1'})

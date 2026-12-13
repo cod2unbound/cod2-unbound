@@ -146,10 +146,10 @@ Bool G_ParseWeaponAccurayGraphs(WeaponDef *weaponDef)
         }
 
         char buffer[8192];
-        FS_Read(buffer, 14, fileHandle);
-        buffer[14] = '\0';
-
-        if (memcmp(buffer, "WEAPONACCUFILE", 14) != 0) {
+        /* A file shorter than its header is refused: the compare would also
+         * read bytes the file did not fill, and the length below would go
+         * negative. */
+        if (FS_Read(buffer, 14, fileHandle) != 14 || memcmp(buffer, "WEAPONACCUFILE", 14) != 0) {
             Com_Printf("^3WARNING: \"%s\" does not appear to be an ai weapon accuracy file\n", fileName);
             FS_FCloseFile(fileHandle);
             return 0;
