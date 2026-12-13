@@ -31,6 +31,7 @@ temporary folder outside the repository and loads each through `Com_LoadBsp`.
 | `commands` | `g_cmds_mp.c`, whole file | `printentities` needs cheats. |
 | `menu_source` | `l_precomp.c`, `l_script.c`, `l_memory.c`, whole files | Menu includes, pasted tokens, long menu names and doubled path separators stay in their buffers; ordinary menus read the same tokens. Set `MENU_DEBUG=1` to see the precompiler's messages. |
 | `format_text` | String table line reader, `SEH_LocalizeTextMessage`, `DeathmatchScoreboardMessage` | Progress after a clipped line, localized argument order, clipping to output capacity, the developer warnings-as-errors error, complete scoreboard rows, and game-type menu names. |
+| `demo` | `CL_ReadDemoMessage`, `FS_Read`, `FS_FileRead`, `MSG_ReadLong` | A negative message length in a recording, other than the end marker, is refused with the too-long error before anything is read; a recording as the game writes it, the longest message, a too-long length, a file that ends early and a message shorter than its acknowledgement read as before. Each case runs in its own process. |
 | `format_compat` | `CStringEdPackage_ReadLine`, `SEH_LocalizeTextMessage`, `UI_ReplaceConversions`, current and at `7cac1520` | Identical output for every stock string-table line and value and for generated messages with one to nine insertions in and out of order. |
 
 `format_compat` needs local Git history containing `7cac1520` (it is skipped
