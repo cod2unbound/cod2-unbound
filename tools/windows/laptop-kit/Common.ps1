@@ -106,10 +106,28 @@ function Assert-KitPlainFixturePath([string]$Path) {
     }
 }
 
-function Initialize-KitLauncherPictureData([string]$HomePath, [string]$State = 'yours-config', [switch]$GameArchives) {
+# The launcher refuses a game folder longer than 160 UTF-8 bytes, the most the game can open. A made-up folder
+# inside a deep launcher home passes that, so it goes under a short folder of the kit profile instead, named
+# from the home so each home keeps its own. -InHome keeps it in the home, for the length checks themselves.
+function Get-KitLauncherFixtureRoots([string]$HomePath) {
+    $inHome = Join-Path $HomePath 'kit-game-folders'
+    $roots = @($inHome)
+    if ($KitProfile) {
+        $digest = [Security.Cryptography.SHA256]::Create()
+        try { $bytes = $digest.ComputeHash([Text.Encoding]::UTF8.GetBytes($HomePath.TrimEnd('\').ToLowerInvariant())) }
+        finally { $digest.Dispose() }
+        $roots += Join-Path $KitProfile ('gf\' + (-join ($bytes[0..3] | ForEach-Object { $_.ToString('x2') })))
+    }
+    $roots
+}
+
+function Initialize-KitLauncherPictureData([string]$HomePath, [string]$State = 'yours-config', [switch]$GameArchives,
+    [switch]$InHome) {
     Assert-KitPlainFixturePath $HomePath
     $root = if ($GameArchives) { Join-Path $KitProfile 'launcher-picture-archives' } else {
-        Join-Path $HomePath 'kit-game-folders'
+        $roots = @(Get-KitLauncherFixtureRoots $HomePath)
+        $fits = [Text.Encoding]::UTF8.GetByteCount((Get-KitSetupGamePath $roots[0])) -le 160
+        if ($InHome -or $fits -or $roots.Count -eq 1) { $roots[0] } else { $roots[1] }
     }
     $folder = Get-KitSetupGamePath $root
     $stamp = Join-Path $root 'kit-fixture.txt'
@@ -167,10 +185,11 @@ function Assert-KitLauncherPictureData([string]$HomePath, [string]$PreviewRoot) 
         Assert-KitPlainFixturePath $selected
         # Setup writes the folder followed by a line break when it finishes (SetupSession in the core).
         $folder = [IO.File]::ReadAllText($selected).TrimEnd([char[]]"`r`n")
-        $setupRoot = Join-Path $HomePath 'kit-game-folders'
-        $roots = @($setupRoot)
+        $setupRoots = @(Get-KitLauncherFixtureRoots $HomePath)
+        $roots = $setupRoots
         if ($PreviewRoot) {
-            if ($PreviewRoot -ine $setupRoot) { throw $reason }
+            if (!($setupRoots | Where-Object { $_ -ieq $PreviewRoot })) { throw $reason }
+            $roots = @($PreviewRoot)
         } elseif ($KitProfile) {
             $roots += Join-Path $KitProfile 'launcher-picture-archives'
         }
