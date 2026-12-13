@@ -622,6 +622,12 @@ the browser with the same profile, origin and mod before running
 `timedemo loopcheck`. Disconnect can reset the active game directory to
 `main`. These checks use local recordings only.
 
+Run `--check-context-loss` separately with `--host-port`, an isolated Chrome
+profile and a working local hosting relay. During a live match the test
+loses the drawing context via `WEBGL_lose_context`. It checks the visible
+graphics error, stopped frames and audio, and released relay. It clicks
+Reload and starts a second match on the same port.
+
 Run `--check-host-failure` separately with a fresh English profile. Serve the
 page and a working game relay on `127.0.0.1`. Set `hostRelay` in the manifest
 to a loopback WebSocket URL with a closed port, such as

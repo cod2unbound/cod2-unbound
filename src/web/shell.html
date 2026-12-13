@@ -1104,11 +1104,15 @@
         link.hidden = false;
       },
       gameQuit() {
+        const preserveError = failed;
         voiceEvents.abort();
         voiceInput.reset();
         failed = true;
         fullscreenButton.hidden = true;
         stopBackgroundClock();
+        ++hostGeneration;
+        document.getElementById('hostError').hidden = true;
+        document.getElementById('frameMeter').hidden = true;
         transport.suspended = true;
         if (disconnectPending) finishDisconnect();
         else transport.close();
@@ -1117,6 +1121,7 @@
         canvas.style.display = 'none';
         overlay.style.display = 'grid';
         showBar(false);
+        if (preserveError) return;
         if (gameLaunch) {
           setMsg('Saving your profile…');
           return returnHome();

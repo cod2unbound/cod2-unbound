@@ -34,7 +34,7 @@ function shell(keyboard) {
   const scope = {
     AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
     overlay:{style:{display:'none'}}, started:true, failed:false,
-    disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
+    hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
   runInNewContext(input+'\nObject.assign(Module, {configureFullscreen, '+quit+'});', scope);
   Module.configureFullscreen(true);

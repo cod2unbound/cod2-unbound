@@ -8,6 +8,7 @@
 #include <emscripten/emscripten.h>
 #include <emscripten/threading.h>
 #include <emscripten/html5.h>
+#include <emscripten/html5_webgl.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
@@ -18,6 +19,7 @@
 #include "web/frame_clock.h"
 
 extern void Com_Frame(void);
+extern void Com_Quit_f(void);
 extern int Web_TakeHandledConnectionEvent(void);
 extern const char *NET_AdrToString(netadr_t a);
 extern void Sys_Error(const char *error, ...);
@@ -180,8 +182,31 @@ void Host_StartupError(const char *text)
     MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, text);
 }
 
+static void Web_QuitAfterGraphicsLoss(void *unused)
+{
+    (void)unused;
+    Com_Quit_f();
+}
+
+EMSCRIPTEN_KEEPALIVE void Sys_WebGraphicsLost(void)
+{
+    if (!atomic_exchange(&webFramesRunning, 0)) return;
+    emscripten_cancel_main_loop();
+    Host_StartupError("The browser lost the graphics context. Reload to restart the game.");
+    /* Use the normal client, sound and server shutdown on the game thread.
+     * Emscripten handles exit from a scheduled callback. */
+    emscripten_async_call(Web_QuitAfterGraphicsLoss, NULL, 0);
+}
+
 void Host_RunMainLoop(void)
 {
+    /* The threaded build transfers the canvas. Listen on the actual WebGL
+     * surface and leave the separate GPU detection probe alone. */
+    EM_ASM({
+        GLctx?.canvas.addEventListener('webglcontextlost', () => {
+            Module['_Sys_WebGraphicsLost']();
+        }, {once: true});
+    });
     if (emscripten_is_main_browser_thread()) {
         EM_ASM({ Module['enableBackgroundHost']?.(); });
     }
@@ -211,6 +236,12 @@ void Host_StopFrames(void)
 void Host_Quit(int exitCode)
 {
     emscripten_cancel_main_loop();
+    /* SDL resizes the canvas when it destroys the window. Emscripten reads
+     * GL_VIEWPORT on resize, which returns null for a lost context. Detach
+     * it after the engine has finished using GL and before that resize. */
+    EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context = emscripten_webgl_get_current_context();
+    if (context && emscripten_is_webgl_context_lost(context))
+        emscripten_webgl_destroy_context(context);
     /* Remove SDL's page listeners while the worker they target is alive. */
     SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
     if (!exitCode)

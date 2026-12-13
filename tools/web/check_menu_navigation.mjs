@@ -14,6 +14,7 @@ const {values} = parseArgs({options: {
   'check-rehost': {type: 'boolean'},
   'check-host-failure': {type: 'boolean'},
   'check-background-host': {type: 'boolean'},
+  'check-context-loss': {type: 'boolean'},
   'check-startup-recovery': {type: 'boolean'},
   'host-port': {type: 'string'},
   'check-loading-stages': {type: 'boolean'},
@@ -48,7 +49,12 @@ assert(!values['check-wheel'] || values['check-pointer-lock'], 'Wheel check requ
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
 const site = new URL(values.site);
-if (values['check-background-host']) site.searchParams.set('perf', '1');
+if (values['check-context-loss']) {
+  assert(values['host-port'], 'Context loss requires --host-port');
+  assert(!Object.keys(values).some(key => key.startsWith('check-') && key !== 'check-context-loss'),
+         'Run the context loss check separately because it reloads the game');
+}
+if (values['check-background-host'] || values['check-context-loss']) site.searchParams.set('perf', '1');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname));
 const debug = new URL('http://127.0.0.1');
 debug.port = values.port;
@@ -63,8 +69,11 @@ let lastSnapshot, lastDelta;
 const wheelCommands = [];
 let recommended;
 const pending = new Map();
+const workers = new Set();
 socket.onmessage = ({data}) => {
   const event = JSON.parse(data);
+  if (event.method === 'Target.attachedToTarget') workers.add(event.params.sessionId);
+  if (event.method === 'Target.detachedFromTarget') workers.delete(event.params.sessionId);
   if (event.method === 'Runtime.exceptionThrown')
     exception = Error(event.params.exceptionDetails.exception?.description || 'Browser exception');
   if (event.method === 'Runtime.consoleAPICalled') {
@@ -78,7 +87,7 @@ socket.onmessage = ({data}) => {
       const setting = line.match(/"(sys_cpuGHz|sys_sysMB|fx_sort|ai_corpseCount|g_useGear|mss_khz)" is: "([^"^]+)/i);
       if (setting) recommended.readings.set(setting[1].toLowerCase(), Number(setting[2]));
     }
-    if (values['check-background-host'] || checkFailure) {
+    if (values['check-background-host'] || values['check-context-loss'] || checkFailure) {
       const renderer = line.match(/Using Direct3D (7|9) code path/);
       if (renderer) console.log(renderer[0]);
       const snapshot = line.match(/^\s*snapshot:(\d+)\s+delta:(-?\d+)/);
@@ -98,7 +107,7 @@ socket.onmessage = ({data}) => {
   }
   pending.get(event.id)?.(event);
 };
-function call(method, params = {}, timeoutMs = 60000) {
+function call(method, params = {}, timeoutMs = 60000, sessionId) {
   if (exception) throw exception;
   const id = ++sequence;
   return new Promise((resolve, reject) => {
@@ -108,7 +117,7 @@ function call(method, params = {}, timeoutMs = 60000) {
       pending.delete(id);
       event.error ? reject(Error(event.error.message)) : resolve(event.result);
     });
-    socket.send(JSON.stringify({id, method, params}));
+    socket.send(JSON.stringify({id, method, params, sessionId}));
   });
 }
 async function evaluate(expression, timeoutMs) {
@@ -1151,6 +1160,76 @@ async function replayDemo(main) {
   console.log('Recorded',size,'bytes and replayed',demo.frames,'frames after Disconnect');
 }
 
+// A transferred WebGL canvas lives in the game worker. Find the context
+// actually drawing the match, excluding startup probes and helper canvases.
+async function verifyContextLoss(port) {
+  await call('Target.setAutoAttach', {autoAttach:true, waitForDebuggerOnStart:false,
+    flatten:true, filter:[{type:'worker'}, {exclude:true}]});
+  try {
+    const targets = [undefined, ...workers];
+    const results = await Promise.all(targets.map(async sessionId => {
+      const probe = await call('Runtime.evaluate', {awaitPromise:true, expression:`(async () => {
+        if (typeof WebGL2RenderingContext === 'undefined') return false;
+        const proto = WebGL2RenderingContext.prototype;
+        const draw = proto.drawElements;
+        let context;
+        proto.drawElements = function (...args) {
+          context = this;
+          proto.drawElements = draw;
+          return draw.apply(this, args);
+        };
+        await new Promise(resolve => setTimeout(resolve, 500));
+        proto.drawElements = draw;
+        if (!context) return false;
+        const extension = context.getExtension('WEBGL_lose_context');
+        if (!extension) throw Error('WEBGL_lose_context required');
+        extension.loseContext();
+        return true;
+      })()`}, 10000, sessionId);
+      assert(!probe.exceptionDetails, 'Could not trigger WebGL context loss');
+      return probe.result.value;
+    }));
+    assert.equal(results.filter(Boolean).length, 1, 'Expected one active graphics context');
+    console.log('Context loss requested on ' + (results[0] ? 'page' : 'worker'));
+  } finally {
+    await call('Target.setAutoAttach', {autoAttach:false,waitForDebuggerOnStart:false,flatten:true});
+  }
+  const stopped = `(() => {
+    const audio = Module.SDL2?.audio;
+    const retry = document.getElementById('retry');
+    const transport = Module.gameTransport;
+    return document.getElementById('overlay').checkVisibility() &&
+      /graphics|WebGL/i.test(document.getElementById('msg').textContent) &&
+      retry.checkVisibility() && retry.textContent === 'Reload' &&
+      !transport.socket && !transport.authSocket &&
+      !audio?.scriptProcessorNode?.onaudioprocess && !audio?.silenceTimer &&
+      !document.pointerLockElement && !document.fullscreenElement;
+  })()`;
+  for (let i=0; i<50 && !await evaluate(stopped); ++i) await delay(100);
+  assert(await evaluate(stopped), 'Expected a visible graphics error, Reload and a stopped game');
+  const frames = await evaluate('window.testDraws');
+  await delay(800);
+  assert.equal(await evaluate('window.testDraws'), frames, 'Game continued drawing');
+  assert.equal(await hostResponds(port), false, 'UDP server still answers after context loss');
+  console.log('Graphics error and Reload visible, rendering, audio and hosting stopped');
+  const stamp = await evaluate('performance.timeOrigin');
+  await clickPixel(await evaluate(`(() => {
+    const r = document.getElementById('retry').getBoundingClientRect();
+    return {x:r.x+r.width/2, y:r.y+r.height/2};
+  })()`));
+  for (let i=0; i<600; ++i) {
+    await delay(200);
+    if (exception) throw exception;
+    try {
+      if (await evaluate(`performance.timeOrigin !== ${stamp} && document.getElementById('overlay')?.style.display === 'none'`))
+        return;
+    } catch (e) {
+      if (!/context|navigat/i.test(e.message)) throw e;
+    }
+  }
+  throw Error('Reload did not restore the game');
+}
+
 async function verifyHosting() {
   const port = values['host-port'] && Number(values['host-port']);
   serverDisconnected = false;
@@ -1220,6 +1299,18 @@ async function verifyHostedMatch(main,port,second) {
   }
   console.log(checkFailure ? 'Local client reached active gameplay with the hosting warning visible'
                            : 'Host returned a UDP status and its local client reached active gameplay');
+  if (values['check-context-loss']) {
+    await evaluate(`(() => {
+      window.testDraws = 0;
+      const frame = Module.renderFrame;
+      Module.renderFrame = () => { ++window.testDraws; frame(); };
+    })()`);
+    await delay(500);
+    assert(await evaluate('window.testDraws > 0 && !!Module.SDL2?.audio?.scriptProcessorNode?.onaudioprocess'),
+           'Need a live renderer and audio device in the hosted match');
+    await checkGraphicsPrograms(evaluate);
+    return;
+  }
   if (second) {
     assert(await hostResponds(port,'mp_brecourt'),'Second host did not report Brecourt over UDP');
     console.log('Second match on the same page reached active gameplay on mp_brecourt');
@@ -1369,7 +1460,7 @@ async function verifyStartupRecovery() {
   console.log('Missing runtime reported, clicked Restart client');
 }
 
-try {
+async function runChecks() {
   await new Promise((resolve,reject) => { socket.onopen=resolve; socket.onerror=reject; });
   await call('Runtime.enable');
   if (values['check-pointer-lock']) await call('Page.bringToFront');
@@ -1386,6 +1477,14 @@ try {
   assert(await evaluate("!Module.arguments.includes('+connect') && !Module.arguments.includes('+map')"),
          'Default startup bypassed the retail main menu');
   await delay(1500);
+  if (values['check-context-loss']) {
+    await verifyHosting();
+    await verifyContextLoss(Number(values['host-port']));
+    await delay(1500);
+    await verifyHosting();
+    console.log('Second match active after reload');
+    return;
+  }
   const main=await capture();
   await key('`','Backquote',192);
   await verifyScreen('Console',main,false);
@@ -1489,6 +1588,10 @@ try {
     if (values['check-quit-input']) await verifyQuitInput();
     if (values['check-game-link']) await checkDeferredLink(deferred);
   }
+}
+
+try {
+  await runChecks();
 } finally {
   socket.close();
   await fetch(new URL('/json/close/'+tab.id,debug));
