@@ -529,11 +529,15 @@ void webgl2_glGetIntegerv(GLenum name, GLint *value)
 static GLuint compile_shader(GLenum type, const char *src, const char *defines)
 {
     GLuint shader = glCreateShader(type);
-    GLint ok = 0;
-
     const char *parts[] = {"#version 300 es\n", defines, src};
     glShaderSource(shader, 3, parts, NULL);
     glCompileShader(shader);
+    return shader;
+}
+
+static void report_shader_error(GLuint shader)
+{
+    GLint ok = 0;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
     if (!ok) {
         char log[1024];
@@ -541,14 +545,15 @@ static GLuint compile_shader(GLenum type, const char *src, const char *defines)
         glGetShaderInfoLog(shader, sizeof(log), &len, log);
         fprintf(stderr, "webgl2 compat shader compile failed: %.*s\n", (int)len, log);
     }
-    return shader;
 }
+
+typedef struct { GLuint name, vert, frag; } PendingProgram;
 
 /* Keep the native position instruction order. Reassociation can move
  * interpolated texture coordinates across the retail foliage alpha cutoff. */
 #define COMPAT_POSITION "(((a_pos.x*u_mvp[0] + a_pos.y*u_mvp[1]) + a_pos.z*u_mvp[2]) + a_pos.w*u_mvp[3])"
 
-static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
+static PendingProgram submit_program(enum SurfaceProgramKind kind)
 {
     static const char *vs =
         "invariant gl_Position;\n"
@@ -840,15 +845,6 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         "#endif\n"
         "}\n";
     int sky = kind == PROGRAM_SKY;
-    CompatProgram *program = &surface_programs[kind];
-    GLuint vert;
-    GLuint frag;
-    GLint ok = 0;
-
-    gl2_init_state();
-    if (program->name)
-        return program;
-
     const char *vertex_source = sky ? sky_vs : vs;
     const char *fragment_source = sky ? sky_fs : fs;
     if (kind == PROGRAM_DEBUG_NORMALS) {
@@ -870,24 +866,36 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
         fragment_source = kind == PROGRAM_GAUSSIAN ? gaussian_fs :
                           kind == PROGRAM_GLOW_SETUP ? glow_setup_fs : glow_apply_fs;
     }
-    vert = compile_shader(GL_VERTEX_SHADER, vertex_source,
-                          kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" : "");
-    frag = compile_shader(GL_FRAGMENT_SHADER, fragment_source, kind == PROGRAM_GLOW_SKY ? "#define SKY_BLEED\n" : "");
-    program->name = glCreateProgram();
-    glAttachShader(program->name, vert);
-    glAttachShader(program->name, frag);
-    glLinkProgram(program->name);
+    GLuint vert = compile_shader(GL_VERTEX_SHADER, vertex_source,
+                                 kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" : "");
+    GLuint frag = compile_shader(GL_FRAGMENT_SHADER, fragment_source,
+                                 kind == PROGRAM_GLOW_SKY ? "#define SKY_BLEED\n" : "");
+    GLuint name = glCreateProgram();
+    glAttachShader(name, vert);
+    glAttachShader(name, frag);
+    glLinkProgram(name);
+    return (PendingProgram){name, vert, frag};
+}
+
+static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgram pending)
+{
+    CompatProgram *program = &surface_programs[kind];
+    program->name = pending.name;
+    GLint ok = 0;
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
     MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
+        report_shader_error(pending.vert);
+        report_shader_error(pending.frag);
         glGetProgramInfoLog(program->name, sizeof(log), &len, log);
         fprintf(stderr, "webgl2 compat program link failed: %.*s\n", (int)len, log);
     }
-    glDeleteShader(vert);
-    glDeleteShader(frag);
+    glDeleteShader(pending.vert);
+    glDeleteShader(pending.frag);
+    if (!ok) return program;
 
     program->shadow_matrix.location = glGetUniformLocation(program->name, "u_shadow_matrix");
     program->shadow_fade.location = glGetUniformLocation(program->name, "u_shadow_fade");
@@ -994,6 +1002,14 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
     const char *lookup[] = {"u_coeff_g","u_coeff_b","u_visibility","u_weights","u_gloss"};
     for (int i = 0; i < 5; ++i) glUniform1i(glGetUniformLocation(program->name, lookup[i]), 5+i);
     return program;
+}
+
+static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
+{
+    CompatProgram *program = &surface_programs[kind];
+    if (program->name) return program;
+    gl2_init_state();
+    return finish_program(kind, submit_program(kind));
 }
 
 static GLuint scene_target, scene_color, scene_depth;
@@ -1282,14 +1298,22 @@ void webgl2_read_pixels_rgba(int x, int y, int width, int height, void *pixels)
     if (scissor) glEnable(GL_SCISSOR_TEST);
 }
 
-/* Link the shared programs during loading, before the first gameplay draw. */
+/* A status query can wait for compilation. Give the driver all the work
+ * before checking the first link, including on browsers without KHR polling. */
 int webgl2_prepare_programs(void)
 {
+    PendingProgram pending[PROGRAM_COUNT];
     GLint previous;
+    gl2_init_state();
     glGetIntegerv(GL_CURRENT_PROGRAM, &previous);
-    int ready = 1;
     for (int kind = PROGRAM_SURFACE; kind < PROGRAM_COUNT; ++kind)
-        if (!ensure_program(kind)->linked) ready = 0;
+        if (!surface_programs[kind].name) pending[kind] = submit_program(kind);
+    int ready = 1;
+    for (int kind = PROGRAM_SURFACE; kind < PROGRAM_COUNT; ++kind) {
+        CompatProgram *program = &surface_programs[kind];
+        if (!program->name) finish_program(kind, pending[kind]);
+        if (!program->linked) ready = 0;
+    }
     glUseProgram(previous);
     return ready;
 }

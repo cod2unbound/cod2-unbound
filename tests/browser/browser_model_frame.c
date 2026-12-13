@@ -1,8 +1,33 @@
 /* Compile with webgl2_compat.c and run on a 16x16 WebGL 2 canvas. */
 #include <GLES3/gl3.h>
+#include <emscripten.h>
 #include <emscripten/html5.h>
 #include <stdio.h>
 #include "webgl2_compat.h"
+
+/* Check the actual WebGL calls, including any status reads made by the SDK. */
+EM_JS(void, observe_programs, (), {
+    const gl = document.querySelector('#canvas').getContext('webgl2');
+    let links = 0, firstCheck = -1;
+    const ready = new Set();
+    const link = gl.linkProgram;
+    gl.linkProgram = function(program) {
+        ++links;
+        return link.call(this, program);
+    };
+    for (const [name, status] of [['getShaderParameter', gl.COMPILE_STATUS],
+                                  ['getProgramParameter', gl.LINK_STATUS]]) {
+        const get = gl[name];
+        gl[name] = function(object, parameter) {
+            if (parameter === status && firstCheck < 0) firstCheck = links;
+            return get.call(this, object, parameter);
+        };
+    }
+    Module['gpuProgramResult'] = (name, ok, count) => {
+        if (ok && count === links) ready.add(name);
+    };
+    Module['checkPrograms'] = () => firstCheck === 14 && links === 14 && ready.size === 14;
+});
 
 int main(void)
 {
@@ -12,6 +37,11 @@ int main(void)
     attrs.antialias = 0;
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
     if (ctx <= 0 || emscripten_webgl_make_context_current(ctx) != EMSCRIPTEN_RESULT_SUCCESS)
+        return 1;
+
+    observe_programs();
+    if (!webgl2_prepare_programs() || !webgl2_prepare_programs() ||
+        !EM_ASM_INT({ return Module['checkPrograms'](); }) || glGetError() != GL_NO_ERROR)
         return 1;
 
     /* Vertex zero is padding: an indexed draw rebases indices 1 through 3. */

@@ -3,6 +3,7 @@
 
 #ifdef __EMSCRIPTEN__
 
+int webgl2_prepare_programs(void);
 void webgl2_upload_surface(unsigned int target, int level, int internalFormat, int width, int height,
                            int depth, unsigned int format, unsigned int type, const void *pixels, int allocate);
 int webgl2_copy_backbuffer(unsigned texture, int level,
