@@ -3,9 +3,38 @@ CoD2 Unbound dedicated server for x64 PCs running Windows 10 (22H2) or Windows 1
 
 On Arm PCs: CoD2 Unbound has not been tested on Arm PCs. It runs here through Windows' x64 emulation and may not work as well as on an x64 PC.
 
-1. Verify the downloaded ZIP, then extract it to a folder you manage. Keep the
-   extracted binaries separate from your licensed Call of Duty 2 installation
-   and from your writable server files.
+1. Put the server ZIP, its matching .cat file and SHA256SUMS from the same
+   official release in one folder. Open Windows PowerShell in that folder
+   and run these commands before extracting the ZIP.
+
+   $zips = @(Get-ChildItem -File 'CoD2-Unbound-*-windows-x64-server.zip')
+   if ($zips.Count -ne 1) { throw 'Keep exactly one server ZIP in this folder.' }
+   $zip = $zips[0].Name
+   $cat = [IO.Path]::ChangeExtension($zip, '.cat')
+   foreach ($file in $zip, $cat) {
+       $entry = @(Get-Content -LiteralPath SHA256SUMS |
+           Where-Object { $_ -match ('^[a-f0-9]{64}  ' + [regex]::Escape($file) + '$') })
+       $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+       if ($entry.Count -ne 1 -or $actual -ine $entry[0].Substring(0, 64)) {
+           throw "SHA-256 does not match for $file"
+       }
+       "SHA-256 matches for $file"
+   }
+   $signature = Get-AuthenticodeSignature -LiteralPath $cat
+   $signature.Status
+   if ($signature.Status -ne 'Valid' -or !$signature.SignerCertificate) {
+       throw 'Windows could not verify the server catalogue.'
+   }
+   $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
+
+   A good result prints “SHA-256 matches” for both files, then “Valid” and
+   the signer’s name. The name must match the signer shown on the same
+   release’s Setup file under Properties > Digital Signatures. Stop if a
+   checksum or the signature check fails, or if the signer differs.
+
+   Extract the verified ZIP to a folder you manage. Keep the binaries
+   separate from your licensed Call of Duty 2 installation and from your
+   writable server files.
 2. Make a folder under "%LOCALAPPDATA%\CoD2 Unbound\servers" for each instance.
    Within it create "main" and copy the supplied server.cfg there. Edit that
    copy to change the hostname, rotation or other settings.

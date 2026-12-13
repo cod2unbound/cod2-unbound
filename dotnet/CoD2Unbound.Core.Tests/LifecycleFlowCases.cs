@@ -173,6 +173,30 @@ internal static partial class Program
             Sequence(match.After.Config, restoredAfter.After.Config);
         });
 
+        Check("A long saved game folder blocks a new client or hosted server", () =>
+        {
+            const string message = "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder.";
+            string dataPath = "C:/" + new string('a', 158);
+            var files = new MemoryPlatform(dataPath);
+            foreach (string archive in GameArchives.Required)
+                files.PutFile(archive);
+            var processes = new TestProcessSupervisor();
+            var clock = new AdvancingClock();
+            var game = new GameLifecycle(processes, new TestGameHost(processes, clock), files, clock);
+            var launch = new ClientLaunchRequest(GameEdition.Original, new(), dataPath, "C:/home");
+            Equal(GameStartState.MissingData, game.StartAsync(launch, true).GetAwaiter().GetResult());
+            Equal(GameStartState.MissingData, game.StartAsync(launch with
+                { Link = LaunchLink.Direct("127.0.0.1:28960") }, true).GetAwaiter().GetResult());
+
+            var hosting = new HostingSession(processes, new TestHostingFiles(), files, new StatusUdp(), clock, _ => true, "127.0.0.1");
+            var server = HostedServer.New("lan", "Kit Lantern Room");
+            var binary = new GameBinary(server.Engine, EngineRole.Dedicated, "C:/engine.exe");
+            var stopped = hosting.StartAsync(server, binary, dataPath, "C:/hosting").GetAwaiter().GetResult();
+            Equal(HostedPhase.Failed, stopped.Phase);
+            Equal(message, stopped.Problem);
+            Equal(0, processes.Starts.Count);
+        });
+
         Check("Hosting exports the saved settings without changing a running server", () =>
         {
             var processes = new TestProcessSupervisor();

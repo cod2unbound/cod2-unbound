@@ -511,18 +511,20 @@ function Select-KitServerRow([IntPtr]$Window, [string]$ServerName, [switch]$Pass
     if ($PassThru) { $row }
 }
 
-function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')][string]$Target) {
+function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')][string]$Target,
+    [int]$SettingsCloseDelay = -1, [switch]$Rejoin) {
     Stop-KitIfNoGame
     Stop-KitIfMissing $KeyMarker 'The sample key check was skipped.'
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
     $LauncherHome = New-KitLauncherTestHome $LauncherHome $Private
-    Set-KitLauncherProfile 'original' 'dx9' -GameArchives
+    $timed = $SettingsCloseDelay -ge 0
+    Set-KitLauncherProfile 'original' 'dx9' -GameArchives:(!$timed) -UseGamePath:$timed
     $prefsPath = Join-Path $LauncherHome 'launcher\launcher-settings.json'
     $prefs = [IO.File]::ReadAllText($prefsPath) | ConvertFrom-Json
     $prefs | Add-Member -NotePropertyName refreshServersOnOpen -NotePropertyValue $false -Force
     $prefs | ConvertTo-Json | Set-Content -LiteralPath $prefsPath -Encoding ASCII
-    if ($Target -ne 'settings') {
+    if ($Target -ne 'settings' -or $timed) {
         $address = '127.0.0.1:9'
         $name = 'Kit Lantern Room'
         $cache = @{address=$address; ping=0; players=@()
@@ -544,13 +546,23 @@ function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')]
             $focus = Find-KitControl $app 'SettingsItem'
             $focus.SetFocus()
             $settingsWindow = Open-KitSettings $app
-            [KitDesktop]::CloseOwnedWindow($settingsWindow)
-            Wait-KitCondition {
-                $settingsWindow -notin [KitDesktop]::VisibleProcessWindows($run.Process.Id)
-            } 12 'the separate Settings window to close' | Out-Null
-            $focus = Find-KitControl $app 'SettingsItem'
-            $picture = 'settings-before-launch.png'
-            $context = 'the Settings sidebar item immediately after Settings closed'
+            if ($timed) {
+                [long]$actualDelay = 0
+                $sent = [KitDesktop]::PressAfterSettingsClose($app, $settingsWindow, $SettingsCloseDelay,
+                    $Rejoin.IsPresent, [ref]$actualDelay)
+                $stamp = if ($null -ne $sent) { $sent.ToString('O') }
+                "Requested delay $SettingsCloseDelay ms, observed $actualDelay ms, sent $($null -ne $sent), UTC $stamp" |
+                    Set-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
+                if ($null -eq $sent) { throw 'The launcher was not foreground at the scheduled press.' }
+            } else {
+                [KitDesktop]::CloseOwnedWindow($settingsWindow)
+                Wait-KitCondition {
+                    $settingsWindow -notin [KitDesktop]::VisibleProcessWindows($run.Process.Id)
+                } 12 'the separate Settings window to close' | Out-Null
+                $focus = Find-KitControl $app 'SettingsItem'
+                $picture = 'settings-before-launch.png'
+                $context = 'the Settings sidebar item immediately after Settings closed'
+            }
         } else {
             Invoke-KitControl $app 'ServersItem'
             $scopes = Wait-KitCondition { Find-KitControl $app 'Scopes' } 12 'the server lists'
@@ -574,31 +586,43 @@ function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')]
             $picture = 'servers-before-launch.png'
             $context = "the Servers $Target with a server selected"
         }
-        $focusId = $focus.GetRuntimeId() -join ','
-        Wait-KitCondition {
-            $current = [Windows.Automation.AutomationElement]::FocusedElement
-            $current -and ($current.GetRuntimeId() -join ',') -eq $focusId
-        } 5 "focus on $context" | Out-Null
-        Save-KitWindow $app (Join-Path $Results $picture)
-        if ($row -and !$row.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
-            throw 'The server row lost its selection before Ctrl+Enter.'
+        if ($timed) {
+            $since = $sent.LocalDateTime
+        } else {
+            $focusId = $focus.GetRuntimeId() -join ','
+            Wait-KitCondition {
+                $current = [Windows.Automation.AutomationElement]::FocusedElement
+                $current -and ($current.GetRuntimeId() -join ',') -eq $focusId
+            } 5 "focus on $context" | Out-Null
+            Save-KitWindow $app (Join-Path $Results $picture)
+            if ($row -and !$row.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
+                throw 'The server row lost its selection before Ctrl+Enter.'
+            }
+            if ([KitDesktop]::GetForegroundWindow() -ne $app -or -not $focus.Current.HasKeyboardFocus) {
+                throw 'The target lost keyboard focus before Ctrl+Enter.'
+            }
+            "Ctrl+Enter from $context ($($focus.Current.ClassName))." |
+                Set-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
+            $since = Get-Date
+            [KitDesktop]::Chord(17,13)
         }
-        if ([KitDesktop]::GetForegroundWindow() -ne $app -or -not $focus.Current.HasKeyboardFocus) {
-            throw 'The target lost keyboard focus before Ctrl+Enter.'
-        }
-        "Ctrl+Enter from $context ($($focus.Current.ClassName))." |
-            Set-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
-        $since = Get-Date
-        [KitDesktop]::Chord(17,13)
-        $candidate = Get-KitOwnedGame 'original' $since $run.Process.SessionId
+        $candidate = Get-KitOwnedGame 'original' $since $run.Process.SessionId -Seconds $(if ($timed) { 15 } else { 45 })
         $process = Get-CimInstance Win32_Process -Filter "ProcessId=$($candidate.Id)" -Property ParentProcessId,CommandLine -OperationTimeoutSec 6
         if (!$process -or $process.ParentProcessId -ne $run.Process.Id) {
             throw 'Could not verify that the game belongs to this kit launcher.'
         }
         $game = $candidate
         if (!$process.CommandLine) { throw 'Could not read the kit game launch arguments.' }
-        if ($process.CommandLine -match '(?:^|\s)"?\+connect"?(?:\s|$)') {
+        if ($Rejoin) {
+            if ($process.CommandLine -notmatch '(?:^|\s)"?\+connect"?\s+"?127\.0\.0\.1:9"?(?:\s|$)') {
+                throw 'Ctrl+Shift+Enter did not rejoin the seeded server address.'
+            }
+        } elseif ($process.CommandLine -match '(?:^|\s)"?\+connect"?(?:\s|$)') {
             throw 'Ctrl+Enter sent a connect command.'
+        }
+        if ($timed) {
+            'The launcher started the expected game command.' | Add-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
+            return
         }
         $gameWindow = Get-KitGameWindow $game
         Enable-KitGameConsole $gameWindow $LauncherHome $Results | Out-Null
@@ -606,8 +630,34 @@ function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')]
         'The launcher started the game with no connect command.' | Add-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
     } finally {
         try { Stop-KitOwnedGame $game $gameWindow }
-        finally { Stop-KitLauncher $run $Results -RequireCleanExit }
+        finally {
+            try { Stop-KitLauncher $run $Results -RequireCleanExit }
+            finally {
+                if ($timed) {
+                    Save-Text (Join-Path $LauncherHome 'startup-timing.log') (Join-Path $Results 'startup-timing.log')
+                }
+            }
+        }
     }
+}
+
+function Invoke-KitSettingsShortcutTimings {
+    $reports = $Results
+    $profiles = $Private
+    $failures = @()
+    foreach ($command in 'launch','rejoin') {
+        foreach ($delay in 0,50,100,250,500) {
+            $label = "$command-$delay"
+            $Results = New-Folder (Join-Path $reports $label)
+            $Private = New-Folder (Join-Path $profiles $label)
+            try { Invoke-KitLaunchShortcut 'settings' -SettingsCloseDelay $delay -Rejoin:($command -eq 'rejoin') }
+            catch {
+                $failures += $label
+                Protect-KitText $_.Exception.Message | Set-Content -LiteralPath (Join-Path $Results 'error.txt')
+            }
+        }
+    }
+    if ($failures.Count) { throw ('Settings shortcut trials failed: ' + ($failures -join ', ')) }
 }
 
 function Complete-KitJoinPassword([IntPtr]$Window, [string]$Name, [string]$Password) {

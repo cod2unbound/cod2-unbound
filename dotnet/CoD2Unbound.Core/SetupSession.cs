@@ -3,7 +3,7 @@ using System.Text;
 namespace CoD2Unbound.Core;
 
 public enum SetupStep { Welcome, Data, Key, Personalize, CrashReports, Ready, Complete, UsageData }
-public enum SetupDataState { Missing, Damaged, Found, UnfinishedSteam }
+public enum SetupDataState { Missing, Damaged, Found, UnfinishedSteam, PathTooLong }
 public enum CrashConsentQuestion { Nothing, Answered, Ask }
 public sealed record SetupDataChoice(string Path, SetupDataState State, GameArchiveSurvey Survey, string? Problem);
 public sealed record SetupPersonalization(string? Name, string Display);
