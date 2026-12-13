@@ -622,6 +622,9 @@ function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')]
         }
         if ($timed) {
             'The launcher started the expected game command.' | Add-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
+            # Quit the game from its console once its window is up. Killing it before then made the launcher
+            # report the closed game in a dialog, which held the launcher's own close and failed the trial.
+            $gameWindow = Get-KitGameWindow $game
             return
         }
         $gameWindow = Get-KitGameWindow $game
