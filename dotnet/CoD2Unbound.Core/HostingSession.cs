@@ -49,6 +49,8 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
 
             var slot = new Slot(server);
             slots[server.Id] = slot;
+            if (SetupDiscovery.DataPathProblem(dataRoot) is { } pathProblem)
+                return slot.State = new(HostedPhase.Failed, Problem: pathProblem);
             if (binary is null || binary.Role != EngineRole.Dedicated || binary.Edition != server.Engine)
                 return slot.State = new(HostedPhase.Failed, Problem: server.Engine == GameEdition.Cod2x
                     ? "This copy of CoD2 Unbound doesn’t include the CoD2x server. Reinstall CoD2 Unbound to restore it."
