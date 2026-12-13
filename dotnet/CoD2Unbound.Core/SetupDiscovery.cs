@@ -1,17 +1,32 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace CoD2Unbound.Core;
 
 public static partial class SetupDiscovery
 {
+    private const int MaximumDataPathBytes = 160;
+    private const string DataPathTooLong =
+        "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder.";
+
+    // WinMain reads the selected folder from the UTF-8 command tail before binding the @data root.
+    internal static string? DataPathProblem(string path) =>
+        Encoding.UTF8.GetByteCount(path) > MaximumDataPathBytes ? DataPathTooLong : null;
+
     public static ImmutableArray<GameInstallation> Complete(IGameFiles files, string? preferred,
         IEnumerable<GameInstallation> installations, Func<string, bool>? unfinishedSteam = null) =>
         [.. installations.Where(copy => GameSettings.SafeEngineText(copy.DataPath) &&
                 Inspect(files, copy.DataPath, unfinishedSteam).State == SetupDataState.Found)
             .DistinctBy(copy => copy.DataPath, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(copy => string.Equals(copy.DataPath, preferred, StringComparison.OrdinalIgnoreCase))];
+
+    public static GameInstallation? FirstCompleteOverlongCopy(IGameFiles files, IEnumerable<GameInstallation> installations,
+        Func<string, bool>? unfinishedSteam = null) =>
+        installations.FirstOrDefault(copy => DataPathProblem(copy.DataPath) is not null &&
+            GameSettings.SafeEngineText(copy.DataPath) && unfinishedSteam?.Invoke(copy.DataPath) != true &&
+            GameArchives.Survey(files, copy.DataPath).IsComplete);
 
     public static async Task<GameInstallation> WaitForSteamAsync(IGameFiles files,
         Func<CancellationToken, ValueTask<ImmutableArray<GameInstallation>>> discover,
@@ -20,10 +35,13 @@ public static partial class SetupDiscovery
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var copies = await discover(cancellationToken).ConfigureAwait(false);
-            if (Complete(files, null, copies.Where(copy => copy.Source == GameInstallSource.Steam), unfinishedSteam)
-                    .FirstOrDefault() is { } ready)
+            var copies = (await discover(cancellationToken).ConfigureAwait(false))
+                .Where(copy => copy.Source == GameInstallSource.Steam);
+            if (Complete(files, null, copies, unfinishedSteam).FirstOrDefault() is { } ready)
                 return ready;
+            // End the watch with the path error once Steam has finished and Setup can show the folder.
+            if (FirstCompleteOverlongCopy(files, copies, unfinishedSteam) is { } tooLong)
+                return tooLong;
             await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -33,6 +51,8 @@ public static partial class SetupDiscovery
         var empty = new GameArchiveSurvey(0, GameArchives.Required);
         if (string.IsNullOrWhiteSpace(path))
             return new(path, SetupDataState.Missing, empty, null);
+        if (DataPathProblem(path) is { } problem)
+            return new(path, SetupDataState.PathTooLong, empty, problem);
         if (unfinishedSteam?.Invoke(path) == true)
             return new(path, SetupDataState.UnfinishedSteam, empty, SetupSession.SteamUnfinishedMessage);
         var survey = GameArchives.Survey(files, path);

@@ -115,10 +115,14 @@ The shared `va()` limit and its error behavior remain in place.
 | Entry | Source and functions | Reconciled behavior | Windows Direct3D 9 behavior | Evidence |
 | --- | --- | --- | --- | --- |
 | Dynamic vertex colours | [`rb_shade.c`](../../src/PC/gfx_d3d/rb_shade.c), `RB_CopyVerticesWithColorConvert` | The byte converter reverses the mark's A, R, G, B bytes. The native OpenGL path rotates them to R, G, B, A for two vertex layouts. | Strides `0x20` and `0x44` use the byte converter and supply B, G, R, A to Direct3D. | Mark producer and vertex upload source. |
+| Uncached skinned vertex colours | [`rb_tess.c`](../../src/PC/gfx_d3d/rb_tess.c), `RB_TessXModelSkinned`, and [`rb_shade.c`](../../src/PC/gfx_d3d/rb_shade.c), `RB_CopyVerticesWithColorConvert` | Cached skinned colours reach the device unchanged. The dynamic upload converted colours for the same skinned data when the cache was bypassed. | Skinned vertices retain the colour bytes emitted by skinning in both paths. Other vertices in a mixed draw batch keep their existing conversion. | Skinning output, cache binding and dynamic upload source. |
+| Adapter video modes | [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), `R_InitNativeDisplayModes` | The Windows menu took a shared list that included fixed sizes. | Lists unique sizes of at least 640 × 480 from the selected Direct3D adapter and enumerates its refresh rates. A window uses the adapter under its saved position. | Mode enumeration, enum registration and adapter selection source. |
 | JPEG texture colours | [`win_jpeg.c`](../../src/win32/win_jpeg.c), `WinJpeg_Decode` | Widens the JPEG library's R, G, B rows with an opaque alpha channel. | Widens to B, G, R, A for `D3DFMT_A8R8G8B8`, preserving the picture's red and blue channels. | JPEG component definitions and the raw image upload format. |
 | Saved-screen blur | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_BlendSavedScreenCmd` | The quad reverses the vertical coordinates for a bottom-row-first screen copy. | Uses top-to-bottom coordinates for the top-row-first Direct3D copy and the existing half-pixel-biased 2D projection. | The `StretchRect` copy, saved target dimensions and `RB_Set2D` projection. |
 | Hardware gamma opt-out | [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), `R_SetColorMappings`, and [`win_d3d9.c`](../../src/win32/win_d3d9.c) | The reconciled backend skips setting gamma when `r_ignorehwgamma` is on. The native backend bypassed that check and forced gamma support. | Respects the device capability and the dvar for startup and live changes. Restores the saved ramp when the player opts out or closes the device. | Native startup, dvar update and shutdown paths. |
 | Hardware gamma recovery | [`win_d3d9.c`](../../src/win32/win_d3d9.c), `Win_D3D9_CheckGammaRamp`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device recovery | Submits a ramp without reading back the result. | Checks the swap-chain ramp after a gamma change, renderer restart, device reset or focus return. Reapplies a mismatched ramp and bounds retries when the driver declines it. | Direct3D ramp readback and renderer lifecycle source. |
+| Multisample quality | [`win_d3d9.c`](../../src/win32/win_d3d9.c), `Win_D3D9_MultisampleLevels`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device creation and reset | Uses the highest quality level reported for the back-buffer format. The Windows build previously always selected index zero. | Uses the highest level supported by both the back buffer and its depth-stencil surface on the selected adapter. A driver that reports fewer depth levels can limit the selection. Device reset uses the quality selected at creation. | Startup logs the reported color level count, the usable count and the selected index. Physical driver results are pending. |
+| GPU synchronization | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_IsGpuFenceFinished` and `RB_ExecuteRenderCommands`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device creation and reset | The Windows build polled a stand-in that always completed. | A device-owned event query implements the beginning-of-scene and before-present waits. Explicit waits stop if a driver keeps returning pending past the signed cycle limit. If the driver cannot create an event query, the renderer logs that and continues. | Query lifecycle and frame call sites. Hardware timing and device recovery checks are pending. |
 
 ## Native dedicated server privacy
 
@@ -153,7 +157,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "e6f75e5ca3126fe5f108baa8e012a224cb013f0e",
+  "reviewed": "7218c2f2dd1e00849a430eb35cc087623c9f82e1",
   "entries": [
     {
       "id": "Query allocation",

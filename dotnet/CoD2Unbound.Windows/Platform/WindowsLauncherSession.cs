@@ -520,10 +520,11 @@ internal sealed partial class WindowsLauncherSession
     private async Task<SetupSession> CreateSetupAsync(string? remembered, bool hasKey, SetupStep step,
         bool wizard = false, bool review = false)
     {
-        var candidates = await FindGameDataAsync(remembered);
+        var (candidates, overlong) = await FindGameDataAsync(remembered);
         if (wizard)
             SetupCopies = candidates;
-        string initialPath = SetupSession.InitialDataPath(candidates.FirstOrDefault()?.DataPath, remembered, SetupComplete);
+        string? found = candidates.FirstOrDefault()?.DataPath ?? overlong?.DataPath;
+        string initialPath = SetupSession.InitialDataPath(found, remembered, SetupComplete);
         return new SetupSession(files, folder, credentials, initialPath, hasKey, canCancel: review, step: step,
             hasReportService: Reports.CrashAvailable && (review || (!Settings.Working.CrashReportsAsked && !SetupComplete)),
             hasUsageService: review ? Reports.Usage.Available : Reports.Usage.ShouldAsk && !SetupComplete,

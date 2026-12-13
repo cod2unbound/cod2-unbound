@@ -319,6 +319,7 @@ $Steps = @(
     }
     Add-KitStep 'launcher-settings-launch-after-close' 'Launch the game menu with Ctrl+Enter from the sidebar after closing Settings' {
         Invoke-KitLaunchShortcut 'settings'
+        Invoke-KitSettingsShortcutTimings
     }
     Add-KitStep 'launcher-settings-tooltip' 'Find the Settings shortcut tooltip at both launcher sizes' { Invoke-KitSettingsTooltip }
     Add-KitStep 'launcher-bind-inputs' 'Capture keyboard and mouse binds, resolve a conflict and reopen the saved DPI' { Invoke-KitBindInputs }

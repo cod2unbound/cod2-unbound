@@ -740,6 +740,10 @@ function Invoke-KitSetupConfigPictures {
                     Save-KitWindow $sheet (Join-Path $pictures 'review-sheet.png')
                     Invoke-KitControl $sheet 'Use This Config' -Name -AllowOffscreen
                     Wait-KitCondition { Find-KitControl $window 'SetupConfigReady' -AllowOffscreen } 12 'the reviewed config badge' | Out-Null
+                    $next = Find-KitControl $window 'SetupNext' -AllowDisabled
+                    "Continue enabled at the first Ready sample: $($next -and $next.Current.IsEnabled)" |
+                        Set-Content -LiteralPath (Join-Path $pictures 'ready-continue.txt')
+                    if (!$next -or !$next.Current.IsEnabled) { throw 'Continue was disabled when Setup first showed Ready.' }
                     Focus-KitPictureWindow $window $run.Process.Id
                     Save-KitWindow $window (Join-Path $pictures 'review-accepted.png')
                     Invoke-KitControl $window 'SetupNext'
