@@ -124,10 +124,10 @@ void CG_MapRestart(qboolean savepersist);
 void CG_ServerCommand(void);
 void CG_ExecuteNewServerCommands(int latestSequence);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int CG_SoundFadeTime(float seconds)
 {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     float rounded = __builtin_rintf(seconds * 1000.0f);
 #else
     float rounded = floorf(seconds * 1000.0f + 0.5f);
@@ -715,7 +715,7 @@ static void CG_DeactivateChannelVolCmd(void)
     }
 
     prio = atoi(CG_Argv(1));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     fadeTime = CG_SoundFadeTime((float)atof(CG_Argv(2)));
 #else
     fval = (float)(int)floorf((float)atof(CG_Argv(2)) * 1000.0f + 0.5f);
@@ -741,7 +741,7 @@ static void CG_SetChannelVolCmd(void)
 
     prio = atoi(CG_Argv(1));
     shockIndex = atoi(CG_Argv(2));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     fadeTime = CG_SoundFadeTime((float)atof(CG_Argv(3)));
 #else
     fval = (float)(int)floorf((float)atof(CG_Argv(3)) * 1000.0f + 0.5f);
@@ -765,7 +765,7 @@ static void CG_DeactivateReverbCmd(void)
     }
 
     prio = atoi(CG_Argv(1));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     fadeTime = CG_SoundFadeTime((float)atof(CG_Argv(2)));
 #else
     fval = (float)(int)floorf((float)atof(CG_Argv(2)) * 1000.0f + 0.5f);
@@ -876,7 +876,7 @@ void CG_MapRestart(qboolean savepersist)
 
 static int CG_ParseFadeTimeArg(int argIndex)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return CG_SoundFadeTime((float)atof(CG_Argv(argIndex)));
 #else
     int fadeTime;

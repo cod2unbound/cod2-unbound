@@ -7179,13 +7179,13 @@ static unsigned int VM_CandidateWaitTimeFromValue(VariableValue *value)
 #endif
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #if COD2_APPLE_SDK && COD2_WINDOWS_NATIVE
         /* WinMain and Com_Frame select 24-bit x87 precision, including on a
            dedicated server. At 0x47e862 the VM scales and rounds ties to even. */
         ticks = Q_WindowsScaleDoubleToInt(seconds, 20);
 #else
-#if COD2_APPLE_SDK && !defined(DEDICATED)
+#if COD2_SYSTEM_SDK && !defined(DEDICATED)
         float rounded = __builtin_rintf(seconds * 20.0f);
 #else
         /* Linux and Mac dedicated servers round waits half up. */

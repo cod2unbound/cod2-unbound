@@ -2336,7 +2336,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             msec = rawMsec;
             useTimescale = 0;
         } else {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
             /* Windows Com_ModifyMsec 0x434cb0 uses nearest-even conversion. */
             msec = (int)__builtin_rintf((float)rawMsec * com_codeTimeScale * ts);
 #else

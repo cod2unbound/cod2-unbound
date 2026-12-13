@@ -341,7 +341,7 @@ static void PM_ApplyStepEvent(pmove_t *pm, pml_t *pml, playerState_t *ps,
         }
     }
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows 1.3 0x531081 rounds the signed step to nearest-even. */
     rounded = (int)__builtin_rintf(stepDelta);
 #else
