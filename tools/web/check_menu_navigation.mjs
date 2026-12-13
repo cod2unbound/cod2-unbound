@@ -909,10 +909,10 @@ async function verifyPointerLock() {
     const escape = Module._cod2_web_escape;
     const capture = Module.setGameMouseCapture;
     Module._cod2_web_escape = (...args) => { probe.escapes++; return escape(...args); };
-    Module.setGameMouseCapture = wanted => {
+    Module.setGameMouseCapture = (wanted, raw) => {
       if (probe.wantsMouse !== wanted) probe.changes.push(wanted);
       probe.wantsMouse = wanted;
-      return capture(wanted);
+      return capture(wanted, raw);
     };
     probe.restore = () => {
       Module._cod2_web_escape = escape;

@@ -847,18 +847,18 @@ void IN_Frame(void)
         extern SDL_Window *sdl_gl_window;
         byte *cl = imp_cl ? *(byte **)imp_cl : NULL;
         int keyCatchers = cl ? *(int *)(cl + 4) : -1;
-        static int grabbed = -1;
         int wantGrab = (cl && keyCatchers == 0) ? 1 : 0;
-        if (wantGrab != grabbed) {
 #if COD2_HOSTED
-            MAIN_THREAD_EM_ASM({ Module['setGameMouseCapture']?.(!!$0); }, wantGrab);
+        WebInput_UpdateCapture(wantGrab);
 #else
+        static int grabbed = -1;
+        if (wantGrab != grabbed) {
             if (sdl_gl_window)
                 SDL_SetWindowGrab(sdl_gl_window, wantGrab ? SDL_TRUE : SDL_FALSE);
             SDL_SetRelativeMouseMode(wantGrab ? SDL_TRUE : SDL_FALSE);
-#endif
             grabbed = wantGrab;
         }
+#endif
     }
 
 #if COD2_HOSTED

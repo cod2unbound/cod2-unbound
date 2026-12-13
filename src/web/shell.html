@@ -1031,12 +1031,48 @@
     };
 
     let gameWantsMouse = false;
+    let rawMouse = false;
+    let captureAttempt = null;
+    function cancelCaptureAttempt() {
+      if (captureAttempt?.timer != null) clearTimeout(captureAttempt.timer);
+      captureAttempt = null;
+    }
+    function requestCapture(attempt, raw) {
+      if (attempt !== captureAttempt || !gameWantsMouse || !acceptsGameInput() ||
+          document.hidden || document.pointerLockElement || !canvas.requestPointerLock) return;
+      function refused() {
+        if (attempt !== captureAttempt) return;
+        attempt.onError = null;
+        if (raw) return requestCapture(attempt, false);
+        if (attempt.retried) return cancelCaptureAttempt();
+        // After Escape the browser can refuse even a fresh click for a second.
+        attempt.retried = true;
+        attempt.timer = setTimeout(() => {
+          if (attempt === captureAttempt && canvas.matches(':hover') && document.hasFocus())
+            requestCapture(attempt, rawMouse);
+        }, 1100);
+      }
+      try {
+        const result = raw ? canvas.requestPointerLock({unadjustedMovement:true}) : canvas.requestPointerLock();
+        if (result) result.catch(refused);
+        else attempt.onError = refused; // Event-only implementations.
+      } catch {
+        refused();
+      }
+    }
     canvas.addEventListener('pointerdown', event => {
-      if (!event.isTrusted || !gameWantsMouse || document.pointerLockElement === canvas) return;
-      canvas.requestPointerLock?.()?.catch(() => {});
+      if (!event.isTrusted || !gameWantsMouse || document.pointerLockElement) return;
+      cancelCaptureAttempt();
+      captureAttempt = {};
+      requestCapture(captureAttempt, rawMouse);
     });
-    function setGameMouseCapture(wanted) {
+    canvas.addEventListener('pointerleave', cancelCaptureAttempt);
+    document.addEventListener('pointerlockerror', () => captureAttempt?.onError?.());
+    inputEvents.signal.addEventListener('abort', cancelCaptureAttempt);
+    function setGameMouseCapture(wanted, raw) {
       gameWantsMouse = wanted;
+      rawMouse = raw;
+      if (!wanted) cancelCaptureAttempt();
       if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
     }
 
@@ -1053,6 +1089,7 @@
           !event.altKey && !event.ctrlKey && !event.metaKey)
         event.preventDefault();
       if (event.key === 'Escape') {
+        cancelCaptureAttempt();
         // SDL listens on window. Keep repeats out of the game while leaving
         // the browser's own hold-to-exit action available.
         if (event.repeat && acceptsGameInput()) event.stopPropagation();
@@ -1063,13 +1100,19 @@
       if (event.key === 'Escape') escapePressed = false;
     }, true);
     document.addEventListener('pointerlockchange', () => {
+      cancelCaptureAttempt();
       const locked = document.pointerLockElement === canvas;
+      if (locked && (!gameWantsMouse || !acceptsGameInput())) {
+        document.exitPointerLock();
+        return;
+      }
       if (!locked) voiceInput.reset();
       if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && acceptsGameInput())
         Module._cod2_web_escape();
       hadPointerLock = locked;
     });
     function clearGameKeys() {
+      cancelCaptureAttempt();
       voiceInput.reset();
       escapePressed = false;
       if (acceptsGameInput()) Module._cod2_web_input_blur();

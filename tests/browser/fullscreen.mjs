@@ -16,7 +16,15 @@ const quit = section('gameQuit() {', 'archiveProgress:');
 function shell(keyboard) {
   const button = {hidden:true}, calls = [];
   const canvas = Object.assign(new EventTarget(), {style:{}, focus() { document.activeElement = canvas; }});
+  const timers = new Map();
+  let click;
+  canvas.addEventListener = (name, fn, options) => {
+    if (name === 'pointerdown') click = fn;
+    else EventTarget.prototype.addEventListener.call(canvas,name,fn,options);
+  };
+  canvas.matches = selector => selector === ':hover';
   const document = Object.assign(new EventTarget(), {
+    hasFocus:()=>true,
     fullscreenEnabled:true, activeElement:canvas,
     getElementById(id) { return id === 'enterFullscreen' ? button : {}; },
     documentElement: {async requestFullscreen() { document.fullscreenElement = this; }},
@@ -32,14 +40,67 @@ function shell(keyboard) {
   };
   const voiceInput = {resets:0, reset() { ++this.resets; }, input() {}};
   const scope = {
+    setTimeout(fn,ms) { timers.set(fn,ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
     AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
     overlay:{style:{display:'none'}}, started:true, failed:false,
     hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
-  runInNewContext(input+'\nObject.assign(Module, {configureFullscreen, '+quit+'});', scope);
+  runInNewContext(input+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module, voiceInput, window:scope.window};
+  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click};
 }
+
+test('raw mouse requests unadjusted movement and falls back on refusal', async () => {
+  for (const kind of ['supported','throw','promise','event']) {
+    const {canvas,document,Module,click,timers}=shell();
+    const calls=[];
+    canvas.requestPointerLock = options => {
+      calls.push(!!options?.unadjustedMovement);
+      if (!options || kind==='supported') return Promise.resolve();
+      if (kind==='throw') throw Error('unavailable');
+      if (kind==='promise') return Promise.reject(Error('unavailable'));
+    };
+    Module.setGameMouseCapture(true,true);
+    click({isTrusted:false});
+    assert.deepEqual(calls,[]);
+    click({isTrusted:true});
+    if (kind==='event') document.dispatchEvent(new Event('pointerlockerror'));
+    await Promise.resolve();
+    assert.deepEqual(calls,kind==='supported'?[true]:[true,false]);
+    assert.equal(timers.size,0);
+  }
+});
+
+test('plain capture retries once after Escape and only while the player still wants it', async () => {
+  for (const action of ['retry','leave','blur','menu','quit','away','success']) {
+    const {canvas,document,Module,window,click,timers}=shell();
+    let requests=0;
+    canvas.requestPointerLock = (...args) => {
+      assert.equal(args.length,0);
+      requests++;
+      return Promise.reject(Error('cooldown'));
+    };
+    Module.setGameMouseCapture(true,false);
+    click({isTrusted:true});
+    await Promise.resolve();
+    assert.equal(requests,1);
+    assert.deepEqual([...timers.values()],[1100]);
+    if (action==='leave') canvas.dispatchEvent(new Event('pointerleave'));
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='menu') Module.setGameMouseCapture(false,false);
+    if (action==='quit') Module.gameQuit();
+    if (action==='away') canvas.matches=()=>false;
+    if (action==='success') {
+      document.pointerLockElement=canvas;
+      document.dispatchEvent(new Event('pointerlockchange'));
+    }
+    for (const fn of [...timers.keys()]) { timers.delete(fn); fn(); }
+    await Promise.resolve();
+    assert.equal(requests,action==='retry'?2:1,action);
+    assert.equal(timers.size,0);
+  }
+});
 
 test('one Escape reaches SDL without cancelling the browser exit gesture', () => {
   const {document, Module} = shell();

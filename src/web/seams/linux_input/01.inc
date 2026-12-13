@@ -1,4 +1,32 @@
 /* Included by src/unix/linux_input.c in the browser build (COD2_HOSTED). */
+static void WebInput_UpdateCapture(int wanted)
+{
+    extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
+    extern const dvar_t *Dvar_FindVar(const char *);
+    extern Bool Dvar_GetBool(const char *);
+    static const dvar_t *rawMouse;
+    static int lastWanted = -1, lastRaw = -1;
+    if (!rawMouse)
+        rawMouse = Dvar_RegisterBool("in_rawmouse", 1, 0x1001);
+    /* Accept the Windows config spelling when explicitly supplied. */
+    int raw = Dvar_FindVar("m_rawinput") ? Dvar_GetBool("m_rawinput") : rawMouse->current.enabled;
+#if defined(COD2_CODX) && COD2_CODX
+    extern const dvar_t *Dvar_RegisterInt(const char *, int, int, int, unsigned short);
+    extern void Dvar_SetInt(const dvar_t *, int);
+    static const dvar_t *mode;
+    if (!mode)
+        mode = Dvar_RegisterInt("m_rinput", 0, 0, 2, 0x1021);
+    if (mode->latched.integer != mode->current.integer)
+        Dvar_SetInt(mode, mode->latched.integer);
+    raw = raw && mode->latched.integer > 0;
+#endif
+    if (wanted != lastWanted || raw != lastRaw) {
+        MAIN_THREAD_EM_ASM({ Module['setGameMouseCapture']?.(!!$0, !!$1); }, wanted, raw);
+        lastWanted = wanted;
+        lastRaw = raw;
+    }
+}
+
 EMSCRIPTEN_KEEPALIVE void cod2_web_input_blur(void)
 {
     extern void Key_ClearStates(void);

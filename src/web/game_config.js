@@ -10,7 +10,7 @@ const GameConfig = (() => {
   // identity, free-form strings, file locations and downloads stay outside it.
   register('bool', `
     cg_blood cg_brass cg_descriptiveText cg_drawBreathHint cg_drawCrosshair cg_drawCrosshairNames
-    cg_drawLagometer cg_drawMantleHint cg_drawSnapshot cg_drawTurretCrosshair
+    cg_drawLagometer cg_drawMantleHint cg_drawSnapshot cg_drawTurretCrosshair m_rawinput
     cg_hudCompassSpringyPointers cg_hudStanceHintPrints cg_marks cg_noTaunt cg_predictItems
     cg_subtitles cg_teamChatsOnly cl_freelook con_minicon fx_sort hud_enable in_rawmouse m_filter
     r_depthPrepassModels r_distortion r_drawSun r_filmTweakEnable r_fullscreen r_glow r_inGameVideo

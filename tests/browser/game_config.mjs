@@ -16,6 +16,13 @@ function fixture() {
   return {api, values};
 }
 
+test('keeps raw mouse preferences from both editions', () => {
+  const {api} = fixture();
+  const config = 'seta m_rawinput "0"\nseta in_rawmouse "1"\nseta m_rinput "2"\n';
+  assert.equal(api.parse(config).script,config);
+  assert.throws(()=>api.parse('seta m_rawinput "2"'));
+});
+
 test('rebuilds only typed settings and known bindings from a PC file', () => {
   const {api} = fixture();
   const parsed = api.parse([
@@ -120,7 +127,7 @@ test('first launch preserves imported graphics settings and hands the game clean
   const start = runInNewContext(block + '\nstartGame', {
     started:false, GameConfig:api, gameLaunch:{scope,args:['+set','r_rendererPreference','dx9']},
     document:{getElementById:() => ({})}, canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {},
-    requestAnimationFrame:cb => cb(), hasActiveProfile:async () => false, watchDisplayRate() {},
+    requestAnimationFrame:cb => cb(), hasActiveProfile:async () => false, watchDisplayRate() {}, watchCanvasSize() {},
     playerKeys:{load:async () => null}, GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/install', Module,
   });
   await start();
