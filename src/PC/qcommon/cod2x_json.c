@@ -1,4 +1,4 @@
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_json.h"
 #include <stdarg.h>
 #include <stdio.h>

@@ -102,10 +102,8 @@ qboolean SV_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
         extern void GScr_Cod2xNetBeforeMapChange(int shutdown);
         extern void GScr_Cod2xDropCallbacks(void);
         GScr_Cod2xNetBeforeMapChange(shutdown);
-#if COD2_X64
         extern void SV_Cod2xMatchBeforeMapChange(int shutdown);
         SV_Cod2xMatchBeforeMapChange(shutdown);
-#endif
         /* Only now: the match's last posts can still answer the mod. */
         if (shutdown)
             GScr_Cod2xDropCallbacks();

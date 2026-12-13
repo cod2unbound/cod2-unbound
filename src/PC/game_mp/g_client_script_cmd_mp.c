@@ -5,6 +5,7 @@
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/server_mp/cod2x_client_identity.h"
 #endif
+extern int I_stricmp(const char *s1, const char *s2);
 extern char *getenv(const char *name);
 extern scr_const_t scr_const;
 /* File-scope alias: bound where no local can shadow `scr_const`, so uses below
@@ -1569,7 +1570,6 @@ void PlayerCmd_GetWeaponSlotAmmo(scr_entref_t entref)
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 extern void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
-extern int I_stricmp(const char *s1, const char *s2);
 
 extern playerState_t *SV_GameClientNum(int num);
 extern void Scr_AddUndefined(void);
@@ -1653,12 +1653,15 @@ static void PlayerCmd_Cod2xIsUsingTurret(scr_entref_t entref)
         Scr_AddBool((PlayerCmd_Cod2xEntity(entref)->s.eFlags & 0x300) != 0);
 }
 
+#endif
+
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 /* The match service's player methods (cod2x_match.c). */
 extern void GScr_Cod2xMatchPlayerGetData(scr_entref_t entref);
 extern void GScr_Cod2xMatchPlayerSetData(scr_entref_t entref);
 extern void GScr_Cod2xMatchPlayerIsAllowed(scr_entref_t entref);
 
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
 extern void GScr_Cod2xTestPlayerGetName(scr_entref_t entref);
 #endif
 
@@ -1666,6 +1669,7 @@ extern void GScr_Cod2xTestPlayerGetName(scr_entref_t entref);
 BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
 {
     static const BuiltinMethodDef extensionMethods[] = {
+#if COD2_X64
 #if defined(DEBUG) && DEBUG
         { "test_playerGetName", (BuiltinMethod)GScr_Cod2xTestPlayerGetName, 0 },
 #endif
@@ -1676,6 +1680,7 @@ BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
         { "getViewOrigin", (BuiltinMethod)PlayerCmd_Cod2xGetViewOrigin, 0 },
         { "getStance", (BuiltinMethod)PlayerCmd_Cod2xGetStance, 0 },
         { "isUsingTurret", (BuiltinMethod)PlayerCmd_Cod2xIsUsingTurret, 0 },
+#endif
         { "matchPlayerGetData", (BuiltinMethod)GScr_Cod2xMatchPlayerGetData, 0 },
         { "matchPlayerSetData", (BuiltinMethod)GScr_Cod2xMatchPlayerSetData, 0 },
         { "matchPlayerIsAllowed", (BuiltinMethod)GScr_Cod2xMatchPlayerIsAllowed, 0 },

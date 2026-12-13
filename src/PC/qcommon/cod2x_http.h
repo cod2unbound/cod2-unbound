@@ -20,6 +20,9 @@ typedef struct {
     int connectTimeoutMs;        /* until connected; 0 waits for ever */
     size_t maxBody;              /* longer responses fail with "Response too large"; 0 = any */
     size_t maxReceive;           /* bounded CoD2x parser: headers + wire body; 0 uses curl HTTP */
+#if COD2_FEATURE_SCRIPT_NET
+    int matchService;            /* separate permission for league requests */
+#endif
 } Cod2xHttpRequest;
 
 typedef struct {

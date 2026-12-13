@@ -16,7 +16,7 @@ extern scr_const_t scr_const;
    always reach the global even inside functions that declare their own `scr_const`. */
 static scr_const_t * const scr_const_g = &scr_const;
 extern BuiltinMethod Player_GetMethod(const char **pName);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 extern BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type);
 #endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
@@ -2752,7 +2752,7 @@ BuiltinMethod Scr_GetMethod(const char **pName, int *type)
         }
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
     return Player_Cod2xGetMethod(pName, type);
 #else
     return (BuiltinMethod)0;
@@ -2952,15 +2952,15 @@ static void GScr_Cod2xTestPlayerConnect(int number)
 void Scr_StartupGameType(void)
 {
     unsigned int handle = g_scr_data.gametype.startupgametype;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
     {
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
         GScr_Cod2xTestStartGameType();
 #endif
         /* A match's first map starts the match before the mod's callback runs. */
         extern void SV_Cod2xMatchStartGameType(void);
         SV_Cod2xMatchStartGameType();
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
         if (cod2xTestMatchStart && Scr_IsSystemActive(1))
             Scr_FreeThread(Scr_ExecThread(cod2xTestMatchStart, 0));
 #endif

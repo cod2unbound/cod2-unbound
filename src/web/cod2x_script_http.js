@@ -1,11 +1,39 @@
 // The page owns transfers. Publish lengths first and the completion order
 // last. The game worker allocates the result only once the size is known.
 addToLibrary({
-  $modHttp: { jobs: {}, serial: 0 },
+  $modHttp: { jobs: {}, serial: 0, matchURL: '' },
+
+  Cod2x_ApproveMatch__deps: ['$modHttp', '$UTF8ToString'],
+  Cod2x_ApproveMatch__proxy: 'sync',
+  Cod2x_ApproveMatch: function(address) {
+    modHttp.matchURL = '';
+    try {
+      var endpoint = UTF8ToString(address);
+      var url = new URL(endpoint);
+      if (url.href !== endpoint || url.username || url.password || /[?#]/.test(endpoint) ||
+          !(url.protocol === 'https:' || (url.protocol === 'http:' &&
+            ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)))) return 0;
+      if (!Array.from(document.querySelectorAll('meta[name="cod2x-match-service"]'))
+          .some(entry => entry.content === endpoint)) return 0;
+      if (!window.confirm('Allow this match to exchange data with ' + endpoint + '?\n\n' +
+          'This can send player names and IDs, teams, mod results, cancellation reasons ' +
+          'and server shutdown errors. Continue only if all players agree.')) return 0;
+      modHttp.matchURL = endpoint;
+      return 1;
+    } catch (e) {
+      return 0;
+    }
+  },
+
+  Cod2x_EndMatch__deps: ['$modHttp'],
+  Cod2x_EndMatch__proxy: 'sync',
+  Cod2x_EndMatch: function() {
+    modHttp.matchURL = '';
+  },
 
   Web_HttpStart__deps: ['$modHttp', '$UTF8ToString'],
   Web_HttpStart__proxy: 'sync',
-  Web_HttpStart: function(ready, lengths, address, verb, data, size, lines, timeout, limit) {
+  Web_HttpStart: function(ready, lengths, address, verb, data, size, lines, timeout, limit, matchService) {
     var url, init, controller = new AbortController();
     try {
       url = new URL(UTF8ToString(address));
@@ -14,8 +42,10 @@ addToLibrary({
       if (url.username || url.password ||
           !(url.protocol === 'https:' || (url.protocol === 'http:' &&
             ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)))) return 0;
-      if (!Array.from(document.querySelectorAll('meta[name="cod2x-mod-service"]'))
-          .some(entry => entry.content === url.origin)) return 0;
+      if (matchService) {
+        if (url.href !== modHttp.matchURL) return 0;
+      } else if (!Array.from(document.querySelectorAll('meta[name="cod2x-mod-service"]'))
+                 .some(entry => entry.content === url.origin)) return 0;
       var headers = new Headers();
       for (var line of UTF8ToString(lines).split(/\r?\n/)) {
         if (!line) continue;

@@ -177,6 +177,25 @@ callbacks and cancels outstanding requests. A vetoed restart leaves
 requests active. Run `node --test tests/browser/cod2x_script_http.mjs`
 to check the transport with in-memory responses.
 
+For a hosted CoD2x league match, allow the exact match URL separately.
+Use a dedicated endpoint on a trusted service. Leave this out to keep
+league requests disabled.
+
+```html
+<meta name="cod2x-match-service" content="https://league.example/match/42">
+```
+
+The host runs `match create "https://league.example/match/42"` and
+confirms the destination for that match. Only proceed with the players'
+agreement. The league supplies the roster and maps. It can receive player
+names and IDs, team data, mod results, cancellation reasons and server
+shutdown errors. Use a canonical HTTPS URL or loopback HTTP, without
+credentials, query or fragment. Keep secrets out of the URL and commands.
+The same Fetch limits apply as above. An ordinary map change retains
+the match. Ending it revokes permission for new requests. On shutdown
+the server gives final match reports up to one second to finish.
+Closing the tab can interrupt delivery.
+
 The same build exposes `websocket_connect`, `websocket_sendText` and
 `websocket_close`. WebSockets have a separate permission. Enable each
 exact endpoint in the deployed page, including its path.

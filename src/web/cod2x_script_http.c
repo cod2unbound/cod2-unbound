@@ -2,9 +2,11 @@
  * mod's shutdown callbacks. Only the game runs script code. */
 #include "PC/qcommon/cod2x_http.h"
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 #include <unistd.h>
 
 enum { MAX_REQUESTS = 16, MAX_RECEIVE = 3 * 1024 * 1024 };
@@ -20,7 +22,7 @@ static Request requests[MAX_REQUESTS];
 
 extern int Web_HttpStart(_Atomic unsigned *ready, int *lengths, const char *url,
                          const char *method, const void *body, size_t length,
-                         const char *headers, int timeout, size_t limit);
+                         const char *headers, int timeout, size_t limit, int matchService);
 extern void Web_HttpCancel(_Atomic unsigned *ready);
 extern int Web_HttpTake(_Atomic unsigned *ready, char *bytes);
 
@@ -39,7 +41,8 @@ int Cod2x_HttpValidUrl(const char *url)
 
 int Cod2x_HttpStart(const Cod2xHttpRequest *r, Cod2xHttpDone done, void *context)
 {
-    if (!done || !r->maxReceive || r->maxReceive > MAX_RECEIVE || !Cod2x_HttpValidUrl(r->url))
+    size_t limit = r->matchService ? MAX_RECEIVE : r->maxReceive;
+    if (!done || !limit || limit > MAX_RECEIVE || !Cod2x_HttpValidUrl(r->url))
         return 0;
     for (int i = 0; i < MAX_REQUESTS; ++i) {
         Request *job = &requests[i];
@@ -47,7 +50,7 @@ int Cod2x_HttpStart(const Cod2xHttpRequest *r, Cod2xHttpDone done, void *context
             continue;
         atomic_store(&job->ready, 0);
         if (!Web_HttpStart(&job->ready, job->lengths, r->url, r->method, r->body,
-                           r->bodyLength, r->headers, r->timeoutMs, r->maxReceive))
+                           r->bodyLength, r->headers, r->timeoutMs, limit, r->matchService))
             return 0;
         job->done = done;
         job->context = context;
@@ -115,4 +118,31 @@ void Cod2x_HttpFrameFor(Cod2xHttpDone done)
 void Cod2x_Sleep(int msec)
 {
     usleep((unsigned)msec * 1000);
+}
+
+static uint64_t ClockMilliseconds(clockid_t clock)
+{
+    struct timespec now;
+    clock_gettime(clock, &now);
+    return (uint64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+uint64_t Cod2x_Milliseconds64(void)
+{
+    return ClockMilliseconds(CLOCK_MONOTONIC);
+}
+
+long long Cod2x_UtcMsec(void)
+{
+    return ClockMilliseconds(CLOCK_REALTIME);
+}
+
+void Cod2x_Iso8601(long long msec, char *out, size_t size)
+{
+    time_t seconds = msec / 1000;
+    struct tm utc;
+    gmtime_r(&seconds, &utc);
+    snprintf(out, size, "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
+             utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday, utc.tm_hour,
+             utc.tm_min, utc.tm_sec, (int)(msec % 1000));
 }

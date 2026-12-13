@@ -920,7 +920,7 @@ static void Com_SkipConfigureBlankLines(const char **text)
         Com_SkipRestOfLine(text);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 /* The message of the error being handled, NULL when there is none (the match
    service reports it when the server goes down with it). */
 const char *Com_Cod2xErrorMessage(void)

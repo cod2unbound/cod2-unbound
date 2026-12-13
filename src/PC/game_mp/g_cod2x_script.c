@@ -606,7 +606,6 @@ static const ScriptFunction scriptFunctions[] = {
     {"websocket_connect", GScr_Cod2xWebSocketConnect, 0},
     {"websocket_sendText", GScr_Cod2xWebSocketSendText, 0},
     {"websocket_close", GScr_Cod2xWebSocketClose, 0},
-#if COD2_X64
     {"matchUploadData", GScr_Cod2xMatchUploadData, 0},
     {"matchSetData", GScr_Cod2xMatchSetData, 0},
     {"matchGetData", GScr_Cod2xMatchGetData, 0},
@@ -615,7 +614,6 @@ static const ScriptFunction scriptFunctions[] = {
     {"matchIsActivated", GScr_Cod2xMatchIsActivated, 0},
     {"matchCancel", GScr_Cod2xMatchCancel, 0},
     {"matchFinish", GScr_Cod2xMatchFinish, 0},
-#endif
 };
 
 void *GScr_Cod2xGetFunction(const char **name, int *type)

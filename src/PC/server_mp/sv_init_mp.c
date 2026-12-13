@@ -448,6 +448,11 @@ void SV_Init(void)
     Cod2x_ServerInit(com_dedicated->current.integer != 0);
     SV_Cod2xUdpInit();
     SV_Cod2xServerInit();
+#elif COD2_FEATURE_SCRIPT_NET && defined(COD2_CODX) && COD2_CODX
+    extern void SV_Cod2xMatchInit(void);
+    Dvar_RegisterBool("sv_hideServerIp", 0, 0x1004);
+    Dvar_RegisterString("match_login", "", 0x12);
+    SV_Cod2xMatchInit();
 #endif
     SV_AddOperatorCommands();
 
