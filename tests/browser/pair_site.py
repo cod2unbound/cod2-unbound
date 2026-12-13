@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'web'))
 import pair_site
+from check_release_input import check_reporting
 
 
 class PairedSite(unittest.TestCase):
@@ -57,6 +58,34 @@ class PairedSite(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.pair()
         self.assertFalse(self.output.exists())
+
+    def reject_report(self, src, file, route):
+        data = b'\x00https://master.cod2x.me/api/telemetry/cod2x-' + route.encode()
+        (src / file).write_bytes(data)
+        if file in pair_site.HOME:
+            (self.cod2x / file).write_bytes(data)
+        with self.assertRaisesRegex(ValueError, 'native report'):
+            self.pair()
+        self.assertFalse(self.output.exists())
+
+    def test_report_in_original_binary(self):
+        self.reject_report(self.stock, 'cod2.wasm', 'errors')
+
+    def test_report_in_optional_worker(self):
+        self.reject_report(self.cod2x, 'cod2.worker.js', 'exceptions')
+
+    def test_report_in_game_page(self):
+        self.reject_report(self.cod2x, 'cod2.html', 'errors')
+
+    def test_report_in_shared_launcher(self):
+        self.reject_report(self.stock, 'home.js', 'exceptions')
+
+    def test_native_uploader_excluded_before_link(self):
+        db = [{'file': '/build/src/web/cod2x_script_http.c'}]
+        check_reporting(self.cod2x, db, 'cod2x')
+        db.append({'file': '/build/src/PC/qcommon/cod2x_report.c'})
+        with self.assertRaisesRegex(ValueError, 'native report uploader'):
+            check_reporting(self.cod2x, db, 'cod2x')
 
 
 if __name__ == '__main__':

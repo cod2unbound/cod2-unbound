@@ -142,7 +142,19 @@ Use the same command after an archive update or to repair a damaged copy
 on the host. Clients verify new downloads by SHA-256 before caching. The
 game still asks for the player's multiplayer key.
 
-### CoD2x mod services
+### Crash reports and CoD2x mod services
+
+Browser releases leave out the desktop crash and error uploader. There
+is no browser consent flow for those reports. Enabling a mod service
+does not opt a player into diagnostic reporting. Match results belong
+to the separate match service.
+
+The release check rejects the native uploader in the compile commands.
+It also checks the built HTML, JavaScript and wasm for the native error
+and exception routes. The paired launcher checks the files it is about
+to serve before installing the site directory. These checks cover known
+destinations. A new reporting implementation would need its own disclosure,
+consent and network checks.
 
 The worker build supports the server script function `http_fetch`. A site
 operator can allow a dedicated service origin by adding a tag inside the

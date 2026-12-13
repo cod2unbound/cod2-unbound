@@ -5,6 +5,11 @@ from pathlib import Path
 import shutil
 import tempfile
 
+if __package__:
+    from .check_release_input import check_report_files
+else:
+    from check_release_input import check_report_files
+
 
 SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js', 'cod2_fs.js')
 HOME = SHARED + (
@@ -55,6 +60,7 @@ def pair(stock, cod2x, output):
             worker = src / 'cod2.worker.js'
             if worker.is_file():
                 shutil.copyfile(worker, dest / worker.name)
+        check_report_files(site.rglob('*'))
         site.rename(output)
 
 

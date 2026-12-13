@@ -2,11 +2,35 @@
 import argparse
 import ast
 import json
+import mmap
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
+
+
+def check_report_files(paths):
+    """Reject the native crash and error destinations in the actual runtime files."""
+    for path in paths:
+        if path.suffix not in (".html", ".js", ".wasm") or not path.is_file():
+            continue
+        # A release wasm binary can be large. Search it without decoding it or
+        # allocating another copy. This also covers a statically linked uploader.
+        with path.open("rb") as stream:
+            if not stream.read(1):
+                continue
+            with mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                if data.find(b"/api/telemetry/cod2x-") >= 0:
+                    raise ValueError(f"{path}: native report destination in browser release")
+
+
+def check_reporting(build, database, edition):
+    # Native consent can default to on. Keep that implementation out even if
+    # this particular link would discard its entry points.
+    if any(Path(row["file"]).name == "cod2x_report.c" for row in database):
+        raise ValueError(f"{edition}: native report uploader in browser compile commands")
+    check_report_files(build.iterdir())
 
 
 def preprocess(database, source):
@@ -188,6 +212,7 @@ def check_profile_settings(client, renderer, edition):
 
 def check(build, edition):
     database = json.loads((build / "compile_commands.json").read_text())
+    check_reporting(build, database, edition)
     keys = preprocess(database, "src/PC/client_mp/cl_keys_mp.c")
     if not re.search(r"^#define __EMSCRIPTEN__ 1$", keys, re.MULTILINE):
         raise ValueError(f"{edition}: expected an Emscripten compile command")
