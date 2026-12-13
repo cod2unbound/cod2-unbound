@@ -1,8 +1,8 @@
 /* Operator-provisioned stock archives. Cache keys are immutable content hashes. */
 const HostedAssets = (() => {
   const base = new URL('game-data/', document.baseURI);
-  async function download(url) {
-    const response = await fetch(url, {cache:'no-store'});
+  async function download(url, options = {cache:'no-store'}) {
+    const response = await fetch(url, options);
     if (response.status === 429)
       throw new Error('The game host is receiving too many requests. Wait a moment, then reload.');
     return response;
@@ -292,5 +292,5 @@ const HostedAssets = (() => {
     }
   }
 
-  return { manifest, load, diskDirectory };
+  return { manifest, load, diskDirectory, download };
 })();

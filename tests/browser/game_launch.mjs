@@ -271,6 +271,16 @@ test('hosted install checks only missing archives before starting a download', a
   assert.equal(requests, 2);
 });
 
+test('rate limits on the build record and engine files explain when to reload', async () => {
+  const code = shell.slice(shell.indexOf('    async function currentBuild('), shell.indexOf('    function checkGraphics('));
+  const {currentBuild, verifiedFile} = runInNewContext(load('hosted_assets.js') + code + '\n({currentBuild, verifiedFile})', {
+    URL, document:{baseURI:home}, AbortSignal, fetch:async () => ({status:429, ok:false})
+  });
+  await assert.rejects(currentBuild(), /too many requests.*reload/);
+  for (const file of ['cod2.js','cod2.wasm'])
+    await assert.rejects(verifiedFile(file), /too many requests.*reload/);
+});
+
 test('startup checks WebGL before fetching the engine or consuming a pending Join', async () => {
   const {page,location,sessionStorage} = tab();
   page().launch('192.0.2.2:28960');

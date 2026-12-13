@@ -88,7 +88,7 @@ test('a reopened transfer starts with its validator and recovers from a stale ra
   assert.equal(stale.result,1);
 });
 
-test('download failures remain visible after joining from inside the game', () => {
+test('download failures remain visible after joining from inside the game', async () => {
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const notice = {hidden:true}, overlay = {style:{display:'none'}}, timers = new Set();
   const messages = [];
@@ -105,6 +105,10 @@ test('download failures remain visible after joining from inside the game', () =
     setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); },
   });
   const report = status => Module.archiveProgress('/opfs/home/mod/map-test.iwd.tmp',status);
+  const limited = await transfer([{status:429}]);
+  assert.equal(limited.calls.length,1);
+  report(limited.result);
+  assert.match(notice.textContent,/map-test[.]iwd.*too many requests/);
   report(-503);
   assert.equal(notice.hidden,false);
   assert.equal(notice.textContent,'Could not download map-test.iwd. HTTP 503');
