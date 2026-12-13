@@ -89,5 +89,7 @@ int main(void)
         assert(!source.offset);
     }
     assert(DL_BeginDownload(file, url, 0));
+    int initial = MAIN_THREAD_EM_ASM_INT({ return Module['firstPercent'] ?? -1; });
+    assert(initial == source.offset * 100 / 262144);
     emscripten_set_main_loop(inspect, 20, 1);
 }

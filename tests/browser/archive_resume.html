@@ -6,6 +6,7 @@ var Module = {
  gameTransport:{archiveURL:()=>location.origin+(location.search==='?other'?'/b':'/a')+'/map.iwd'},
  printErr:text=>event(text),onAbort:text=>event('abort '+text),
  archiveProgress(path,percent){
+   Module.firstPercent ??= percent;
    if(percent<0) event('failed '+percent);
    if(!location.search && percent===50) setTimeout(()=>location.replace('?other'),150);
  },

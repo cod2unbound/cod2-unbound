@@ -339,9 +339,9 @@ int DL_BeginDownload(const char *path, const char *url, int debug)
     }
     if (legacyHacks) legacyHacks->cl_downloadCount = saved;
     pending = 1;
-    last_percent = 0;
+    last_percent = expected ? (int)((int64_t)saved * 100 / expected) : 0;
     download_status = DL_STATUS_IN_PROGRESS;
-    Web_ArchiveProgress(download_path, 0);
+    Web_ArchiveProgress(download_path, last_percent);
     Web_FetchArchive(archive_url, chunk, sizeof(chunk), saved, expected, tag);
     return 1;
 }

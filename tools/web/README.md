@@ -431,8 +431,9 @@ node build/web/archive-check/install.js
 
 The browser fixture interrupts a transfer, installs another server’s
 same-named file, then reloads and resumes the first transfer with a
-checksum-suffixed destination. It checks the range, validator and both
-installed files. With `--ignore-range` the host returns the full file on
+checksum-suffixed destination. It checks the first progress percentage
+against the saved byte count, the range, the validator and both installed
+files. With `--ignore-range` the host returns the full file on
 resume and drops the connection before reaching the saved offset. The next
 request must keep that offset and both installed files must still match.
 Use Chrome or Chromium with a fresh temporary profile created by the script.
