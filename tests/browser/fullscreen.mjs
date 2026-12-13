@@ -166,6 +166,35 @@ test('the game keeps focus when the browser declines Keyboard Lock', async () =>
   assert.equal(document.activeElement, canvas);
 });
 
+test('side buttons pair once on canvas, including release outside and loss of focus', () => {
+  const {window, canvas, document, Module} = shell();
+  const calls = [];
+  Module._cod2_web_side_button = (button, down) => calls.push([button,down]);
+  function mouse(type, button, target = canvas, isTrusted = true) {
+    const event = new Event(type, {cancelable:true});
+    Object.defineProperties(event, {button:{value:button}, target:{value:target}, isTrusted:{value:isTrusted}});
+    return window.dispatchEvent(event);
+  }
+  for (const button of [0,1,2,5]) assert(mouse('mousedown', button));
+  assert(mouse('mousedown', 3, document));
+  assert(mouse('mousedown', 4, canvas, false));
+  assert(!mouse('mousedown', 3));
+  assert(!mouse('mousedown', 3));
+  assert(!mouse('mousedown', 4));
+  assert(!mouse('mouseup', 4, document));
+  assert(!mouse('auxclick', 4));
+  window.dispatchEvent(new Event('blur'));
+  mouse('mouseup', 3);
+  assert.deepEqual(calls, [[3,1],[4,1],[4,0],[3,0]]);
+  mouse('mousedown', 4);
+  document.dispatchEvent(new Event('pointerlockchange'));
+  mouse('mouseup', 4);
+  assert.deepEqual(calls.slice(4), [[4,1],[4,0]]);
+  Module.gameQuit();
+  assert(mouse('mousedown', 3));
+  assert.equal(calls.length, 6);
+});
+
 test('focus loss, hidden page, pointer release and Quit clear held voice input', () => {
   const {document,window,Module,voiceInput}=shell();
   window.dispatchEvent(new Event('blur'));

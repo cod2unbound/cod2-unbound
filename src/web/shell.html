@@ -1091,6 +1091,29 @@
     let hadPointerLock = false;
     let escapePressed = false;
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
+    // Keep side-button navigation outside the game. A release can be off canvas.
+    const sideButtons = new Set();
+    function sideButton(event) {
+      const {button, type} = event;
+      if (!event.isTrusted || (button !== 3 && button !== 4)) return;
+      const release = type === 'mouseup' && sideButtons.has(button);
+      if (!release && (event.target !== canvas || !acceptsGameInput())) return;
+      event.preventDefault();
+      if (type === 'mousedown' && !sideButtons.has(button)) {
+        sideButtons.add(button);
+        Module._cod2_web_side_button(button, 1);
+      } else if (release) {
+        sideButtons.delete(button);
+        Module._cod2_web_side_button(button, 0);
+      }
+    }
+    function releaseSideButtons() {
+      for (const button of sideButtons) Module._cod2_web_side_button(button, 0);
+      sideButtons.clear();
+    }
+    inputEvents.signal.addEventListener('abort', () => sideButtons.clear());
+    for (const type of ['mousedown', 'mouseup', 'auxclick'])
+      window.addEventListener(type, sideButton, {capture:true, signal:inputEvents.signal});
     for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) {
       window.addEventListener(type, event => voiceInput.input(event, type.endsWith('down')),
         {capture:true, signal:inputEvents.signal});
@@ -1118,13 +1141,17 @@
         document.exitPointerLock();
         return;
       }
-      if (!locked) voiceInput.reset();
+      if (!locked) {
+        releaseSideButtons();
+        voiceInput.reset();
+      }
       if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && acceptsGameInput())
         Module._cod2_web_escape();
       hadPointerLock = locked;
     });
     function clearGameKeys() {
       cancelCaptureAttempt();
+      releaseSideButtons();
       voiceInput.reset();
       escapePressed = false;
       if (acceptsGameInput()) Module._cod2_web_input_blur();

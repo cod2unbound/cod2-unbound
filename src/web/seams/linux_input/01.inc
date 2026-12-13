@@ -27,6 +27,18 @@ static void WebInput_UpdateCapture(int wanted)
     }
 }
 
+/* SDL 2.32.8's Emscripten backend ignores DOM buttons 3 and 4. Queue
+ * them with other input so the game thread applies its usual bindings. */
+EMSCRIPTEN_KEEPALIVE void cod2_web_side_button(int button, int down)
+{
+    if (button != 3 && button != 4) return;
+    SDL_Event event = {0};
+    event.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    event.button.button = button == 3 ? SDL_BUTTON_X1 : SDL_BUTTON_X2;
+    event.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+    SDL_PushEvent(&event);
+}
+
 EMSCRIPTEN_KEEPALIVE void cod2_web_input_blur(void)
 {
     extern void Key_ClearStates(void);

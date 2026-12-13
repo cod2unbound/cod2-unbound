@@ -775,11 +775,13 @@ separately. Run `node --test tests/browser/fullscreen.mjs` for the shell
 checks without game data, including Quit and unavailable Keyboard Lock.
 
 Use a fresh disposable profile for `--check-wheel` with `--check-pointer-lock`
-and `--host-port`. This changes the wheel bindings. The test assigns both
+and `--host-port`. This changes the wheel and side button bindings. The test assigns both
 directions in the retail controls menu, checks the saved map selection after
 wheel and arrow input in Start New Server, then counts commands during play.
 Each vertical wheel message must trigger one action, even for a fractional
 movement or a large jump. Horizontal and zero-motion messages must do nothing.
+During play, two clicks each on Mouse 4 and Mouse 5 must trigger the matching
+command once per press and leave the pointer captured.
 
 Use `--check-latin` with `--check-pointer-lock` and `--host-port` on a fresh
 English profile. The check changes the player name in Multiplayer Options,

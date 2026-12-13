@@ -68,7 +68,8 @@ const expectedChat = values.edition === 'cod2x' ? 'Browser chat ^7&^7&^71 check'
 let receivedChat = false;
 let serverDisconnected = false, translatedDisconnect = false;
 let lastSnapshot, lastDelta;
-const wheelCommands = [];
+const mouseBindings = {MWHEELUP:'shortversion', MWHEELDOWN:'sys_gpu', MOUSE4:'sys_sysMB', MOUSE5:'mss_khz'};
+const mouseCommands = [];
 let recommended;
 const pending = new Map();
 const workers = new Set();
@@ -102,8 +103,8 @@ socket.onmessage = ({data}) => {
     if (checkFailure && /Server Disconnected/i.test(line)) translatedDisconnect = true;
     if (match) reportedVersion = match[1];
     if (values['check-wheel']) {
-      if (match) wheelCommands.push('MWHEELUP');
-      if (line.includes('"sys_gpu" is:')) wheelCommands.push('MWHEELDOWN');
+      for (const [button, command] of Object.entries(mouseBindings))
+        if (line.includes('"'+command+'" is:')) mouseCommands.push(button);
     }
     if (line.endsWith(': ^7' + expectedChat)) receivedChat = true;
   }
@@ -784,11 +785,22 @@ async function verifyLatinChat() {
 async function verifyGameWheel() {
   // Each test binding prints a distinct dvar once.
   for (const [x,y,name] of wheelCases) {
-    wheelCommands.length = 0;
+    mouseCommands.length = 0;
     await sendWheel(x,y);
-    assert.deepEqual(wheelCommands, name ? [name] : [], 'Game commands for wheel event '+[x,y]);
+    assert.deepEqual(mouseCommands, name ? [name] : [], 'Game commands for wheel event '+[x,y]);
   }
   console.log('One game command per vertical wheel event, none for horizontal or zero motion');
+  for (const [button, name] of [['back','MOUSE4'],['forward','MOUSE5']]) {
+    mouseCommands.length = 0;
+    for (let i=0; i<2; ++i) {
+      for (const type of ['mousePressed','mouseReleased'])
+        await call('Input.dispatchMouseEvent', {type, button, clickCount:1, x:400, y:198});
+      await delay(350);
+      assert.deepEqual(mouseCommands, Array(i+1).fill(name), 'Game commands for '+name);
+    }
+    assert(await evaluate('document.pointerLockElement === Module.canvas'), name+' lost capture');
+  }
+  console.log('Both side buttons triggered their own game command once per click');
 }
 
 async function enterFullscreen(main) {
@@ -1611,8 +1623,8 @@ async function runChecks() {
     if (values['check-wheel']) {
       await key('`','Backquote',192);
       await verifyScreen('Console before wheel check',main,false);
-      for (const command of ['/bind MWHEELUP shortversion','/bind MWHEELDOWN sys_gpu']) {
-        await paste(command);
+      for (const [button, command] of Object.entries(mouseBindings)) {
+        await paste('/bind '+button+' '+command);
         await delay(250);
         await key('Enter','Enter',13,'\r');
         await delay(250);
