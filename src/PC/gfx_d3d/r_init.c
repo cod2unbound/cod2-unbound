@@ -1255,7 +1255,8 @@ static Bool R_InitNativeHardware(void)
         }
     }
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-    dx.adapterIndex = Win_D3D9_SelectAdapter(dx.d3d9, Dvar_GetInt("r_monitor"));
+    dx.adapterIndex = Win_D3D9_SelectAdapter(
+        dx.d3d9, r_fullscreen->current.enabled ? Dvar_GetInt("r_monitor") : 0);
 #else
     dx.adapterIndex = 0;
 #endif
