@@ -97,8 +97,8 @@ static int JoinLink_ParsePayload(const char *payload, JoinLink *parsed)
     }
     if (length && decoded[length - 1] == '/') --length;
     decoded[length] = 0;
-    /* Also accept the app's simple server-link path alongside CoD2x's
-     * existing percent-encoded command links. */
+    /* Accept a simple server-link path alongside percent-encoded
+     * command links. */
     if (!strncmp(decoded, "connect/", 8)) decoded[7] = ' ';
     cursor = decoded;
     while (*cursor) {

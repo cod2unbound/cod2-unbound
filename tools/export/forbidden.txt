@@ -1,11 +1,14 @@
-# What exported text must not contain. Entries are regular expressions, one per line.
+# What exported paths and text must not contain. Entries are regular expressions.
 
 [names]
-# This project's own names, anywhere in any exported file.
+# This project's own names, in exported paths and text.
 (?i)cod2[-_ ]?unbound
 (?i)cod2[-_ ]?silicon
 (?i)cod2-native
+(?i)\bunbound\b
 CoD2Launcher|cod2_launcher
+(?i)win_launcher_(?:join|crash)|Win_LauncherJoin|Win_WriteLauncherCrash|LauncherJoin\.1
+Cod2x_ParseLauncherURL|JOIN_LINK_REQUIRE_BARE_COMMANDS
 
 [plain engine code]
 # The plain export carries nothing of the CoD2x layer. Checked in the engine (not in
@@ -15,6 +18,9 @@ CoD2Launcher|cod2_launcher
 
 [allowed]
 # Exact lines that may stay, as "path: line".
+src/PC/client_mp/cl_keys_mp.c: Com_Printf("%s is unbound, use controls menu to set.\n", Key_KeynumToString(key, 0));
+src/PC/ui_mp/ui_shared_mp.c: * empty one draws the label and the unbound text; a missing one draws
+tests/hud/README.md: bindings check primary command preference, alternative bindings, unbound-key
 src/PC/universal/com_files.c: if (!I_strnicmp(iwdfiles[i], "iw_CoD2x_", 9))
 src/platform/macos_input_policy.h: static inline int MacInput_CaptureMouse(int fullscreen, int active, int keyCatchers, int codx)
 src/platform/macos_input_policy.h: return fullscreen || (codx ? active && !(keyCatchers & ~16) : !(keyCatchers & 1));

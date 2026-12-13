@@ -30,7 +30,7 @@ extern void MacServer_CheckQuit(void);
 /* The Windows CoD2x client has the same hooks, in src/win32/win_cod2x.c. */
 #if COD2_WINDOWS_NATIVE
 #include "win32/win_paths.h"
-#if COD2_X64 && !defined(DEDICATED)
+#if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
 #include "win32/win_launcher_join.h"
 #endif
 #endif
@@ -516,7 +516,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     char cwd[256];
 
 #if COD2_WINDOWS_NATIVE
-#if COD2_X64 && !defined(DEDICATED)
+#if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
     Win_LauncherJoinStartup();
 #endif
     lpCmdLine = Win_CommandLine();
@@ -555,7 +555,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
                             COD2_VERSION_DATE, lpCmdLine);
 #endif
 #if COD2_WIN_CODX_CLIENT
-    /* Set up Unbound’s CoD2x state and handle links. */
+    /* Set up CoD2x state and handle links. */
     lpCmdLine = Win_Cod2xStartup(lpCmdLine);
 #endif
 #endif
@@ -657,7 +657,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 
     getcwd(cwd, sizeof(cwd));
     Com_Printf("Working directory: %s\n", cwd);
-#if COD2_WINDOWS_NATIVE && COD2_X64 && !defined(DEDICATED)
+#if COD2_WINDOWS_NATIVE && COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
     Win_LauncherJoinInit();
 #endif
 
@@ -694,7 +694,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
         }
 #endif
 #endif
-#if COD2_WINDOWS_NATIVE && COD2_X64 && !defined(DEDICATED)
+#if COD2_WINDOWS_NATIVE && COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
         Win_LauncherJoinFrame();
 #endif
         Com_Frame();

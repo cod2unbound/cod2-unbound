@@ -3328,7 +3328,10 @@ void CL_ReadDemoMessage(void)
         return;
     }
 
-    if (buf.cursize > buf.maxsize)
+    /* A negative length other than the end marker is refused as one past the
+       buffer: read as a byte count, it would fill the buffer with the rest of
+       the file. */
+    if ((unsigned int)buf.cursize > (unsigned int)buf.maxsize)
         Com_Error(1, (const char *)"\x15"
                                    "CL_ReadDemoMessage: demoMsglen > MAX_MSGLEN");
 

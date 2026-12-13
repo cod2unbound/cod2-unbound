@@ -96,9 +96,12 @@ def projections(sources, preserve_literals, configurations, wasm_sources=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', default='4802e924f22b15beacc5139a1ac8e239940f7272')
+    parser.add_argument('--release-gate', action='store_true',
+                        help='check edits against the reviewed record, as --base main does; '
+                             'for a base given as a commit id')
     args = parser.parse_args()
     upstream_mode = git('rev-parse', args.base + '^{commit}').strip() == UPSTREAM
-    release_gate = args.base == 'main'
+    release_gate = args.release_gate or args.base == 'main'
     configurations = guards.CONFIGURATIONS.copy()
     del configurations['linux-x86_64-port-on']
     if release_gate:

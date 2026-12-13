@@ -37,7 +37,10 @@ cod2_generate_typed_blobs(WIN_GEN_C)
 if(COD2_WIN32_CLIENT)
   set(WIN_TARGET cod2_win32)
   set(WIN_TARGET_C ${WIN_C} ${WIN_GEN_C} src/unix/linux_input.c src/win32/gl_loader.c
-    src/win32/win_jpeg.c src/win32/win_launcher_crash.c src/win32/win_launcher_join.c
+    src/win32/win_jpeg.c
+    # export-begin: app
+    src/win32/win_launcher_crash.c src/win32/win_launcher_join.c
+    # export-end
     src/platform/macos_display.c)
   # Sound is the macOS mixer over SDL, in place of the Mac Miles layer.
   list(FILTER WIN_TARGET_C EXCLUDE REGEX "/Mac/Tools/(MacDisplay|CAudioRecorder|MacMSS[^/]*)\\.c$")
@@ -123,7 +126,11 @@ set(COD2_WIN_C_OPTIONS -msse -mno-ms-bitfields -fcommon -ffp-contract=off -fno-s
   -fno-strict-overflow -fno-delete-null-pointer-checks -fno-aggressive-loop-optimizations
   -include ${COD2_SRC_DIR}/headers/win32_compat.h ${COD2_WNO})
 
+# export-begin: app
 add_executable(${WIN_TARGET} ${WIN_TARGET_C} src/win32/unbound.rc)
+# export-else
+#| add_executable(${WIN_TARGET} ${WIN_TARGET_C})
+# export-end
 # export-begin: app
 set(COD2_PRODUCT_VERSION "" CACHE STRING "Product version from tools/build-version.py")
 file(STRINGS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" WIN_RELEASE_VERSION LIMIT_COUNT 1)
@@ -146,10 +153,10 @@ if(DEFINED COD2_WINDOWS_COMPANY)
   target_sources(${WIN_TARGET} PRIVATE "${CMAKE_BINARY_DIR}/unbound-version.rc")
   target_link_options(${WIN_TARGET} PRIVATE -Wl,--no-insert-timestamp)
 endif()
-# export-end
 set_source_files_properties(src/win32/unbound.rc PROPERTIES
   COMPILE_OPTIONS "-I${COD2_SRC_DIR}/win32"
   OBJECT_DEPENDS "${COD2_SRC_DIR}/win32/unbound.manifest")
+# export-end
 target_include_directories(${WIN_TARGET} PRIVATE
   ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR} ${COD2_SRC_DIR}/headers ${COD2_SRC_DIR}/win32/shims
   ${COD2_SRC_DIR}/win32/sdl2/include ${CMAKE_SOURCE_DIR})

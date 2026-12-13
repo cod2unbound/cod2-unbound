@@ -1137,17 +1137,19 @@ void UI_FeederSelection(float feederID, int index)
     if (feederID == 4.0f) {
 
         int mapVal = (ui_currentNetMap)->current.integer;
-#if defined(COD2_X64)
-        int cinHandle = sharedUiInfo.mapList[mapVal].cinematic;
+        /* A saved or typed map position past the list has no cinematic to stop. */
+        int inList = mapVal >= 0 && mapVal < sharedUiInfo.mapCount;
+#if COD2_RECONCILED_UI
+        int cinHandle = inList ? sharedUiInfo.mapList[mapVal].cinematic : -1;
 #else
         int offset = mapVal * 164;
-        int cinHandle = *(int *)((byte *)&sharedUiInfo + 4972 + offset);
+        int cinHandle = inList ? *(int *)((byte *)&sharedUiInfo + 4972 + offset) : -1;
 #endif
         int numMaps, visCount, actual, i;
 
         if (cinHandle >= 0) {
             CIN_StopCinematic(cinHandle);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             sharedUiInfo.mapList[mapVal].cinematic = -1;
 #else
             *(int *)((byte *)&sharedUiInfo + 4960 + 12 + offset) = -1;
@@ -2378,7 +2380,11 @@ static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
 
         {
             int joinGTIdx = (ui_joinGameType)->current.integer;
-            const char *joinGTName = sharedUiInfo.joinGameTypes[joinGTIdx].gameTypeName;
+            const char *joinGTName;
+            /* A saved or typed value past the list filters as All (entry 0). */
+            if (joinGTIdx < 0 || joinGTIdx >= sharedUiInfo.numJoinGameTypes)
+                joinGTIdx = 0;
+            joinGTName = sharedUiInfo.joinGameTypes[joinGTIdx].gameTypeName;
             if (joinGTName[0] != '\0') {
                 const char *joinGTShort = sharedUiInfo.joinGameTypes[joinGTIdx].gameType;
                 if (I_stricmp(Info_ValueForKey(info_buf, "gametype"), joinGTShort) != 0)
@@ -2875,9 +2881,12 @@ int UI_OwnerDrawWidth(int ownerDraw, FontHandle font, float scale)
     case 0x32:
         s = CG_GetKillerText();
         break;
-    case 0xcd:
-        s = sharedUiInfo.gameTypes[(ui_gametype)->current.integer].gameTypeName;
+    case 0xcd: {
+        int gtIdx = (ui_gametype)->current.integer;
+        /* A value past the list reads as an entry with no name. */
+        s = (gtIdx >= 0 && gtIdx < sharedUiInfo.numGameTypes) ? sharedUiInfo.gameTypes[gtIdx].gameTypeName : "";
         break;
+    }
     case 0xdc: {
         int netSrcVal = (ui_netSource)->current.integer;
         if (netSrcVal > sharedUiInfo.numJoinGameTypes) {
@@ -2939,7 +2948,9 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     switch (ownerDraw) {
     case 205:
     {
-        const char *gtName = sharedUiInfo.gameTypes[(ui_gametype)->current.integer].gameTypeName;
+        int gtIdx = (ui_gametype)->current.integer;
+        /* A value past the list reads as an entry with no name. */
+        const char *gtName = (gtIdx >= 0 && gtIdx < sharedUiInfo.numGameTypes) ? sharedUiInfo.gameTypes[gtIdx].gameTypeName : "";
         if (gtName[0] == '\0')
             gtName = "EXE_ALL";
         text = UI_SafeTranslateString(gtName);
@@ -3172,7 +3183,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
 #endif
     {
         int jgtIdx = (ui_joinGameType)->current.integer;
-        if (jgtIdx > sharedUiInfo.numJoinGameTypes) {
+        if (jgtIdx < 0 || jgtIdx >= sharedUiInfo.numJoinGameTypes) {
             Dvar_SetInt(ui_joinGameType, 0);
             jgtIdx = (ui_joinGameType)->current.integer;
         }
