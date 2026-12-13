@@ -42,6 +42,7 @@ function shell(keyboard) {
   const Module = {
     _cod2_web_exit_fullscreen() { calls.push('game exit'); },
     _cod2_web_input_blur() { calls.push('blur'); },
+    _cod2_web_escape() { calls.push('escape'); },
   };
   const voiceInput = {resets:0, reset() { ++this.resets; }, input() {}};
   const scope = {
@@ -104,6 +105,35 @@ test('plain capture retries once after Escape and only while the player still wa
     await Promise.resolve();
     assert.equal(requests,action==='retry'?2:1,action);
     assert.equal(timers.size,0);
+  }
+});
+
+test('tab changes can drop pointer lock before blur without opening the game menu', () => {
+  for (const action of ['unlock','blur','hidden','unfocused','relock','key','quit']) {
+    const {canvas, document, Module, window, timers, calls} = shell();
+    Module.setGameMouseCapture(true, false);
+    function lock(value) {
+      document.pointerLockElement = value;
+      document.dispatchEvent(new Event('pointerlockchange'));
+    }
+    lock(canvas);
+    lock(null);
+    if (action === 'blur') window.dispatchEvent(new Event('blur'));
+    if (action === 'hidden') {
+      document.hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.hidden = false;
+    }
+    if (action === 'unfocused') document.hasFocus = () => false;
+    if (action === 'relock') lock(canvas);
+    if (action === 'key') {
+      for (const type of ['keydown', 'keyup'])
+        document.dispatchEvent(Object.assign(new Event(type), {key:'Escape'}));
+    }
+    if (action === 'quit') Module.gameQuit();
+    for (const fn of [...timers.keys()]) fn();
+    assert.equal(calls.filter(c => c === 'escape').length, action === 'unlock' ? 1 : 0, action);
+    if (action === 'blur' || action === 'hidden') assert(calls.includes('blur'));
   }
 });
 

@@ -1083,12 +1083,20 @@
     function setGameMouseCapture(wanted, raw) {
       gameWantsMouse = wanted;
       rawMouse = raw;
-      if (!wanted) cancelCaptureAttempt();
+      if (!wanted) {
+        cancelCaptureAttempt();
+        cancelUnlockEscape();
+      }
       if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
     }
 
     let hadPointerLock = false;
     let escapePressed = false;
+    let unlockEscape;
+    function cancelUnlockEscape() {
+      if (unlockEscape != null) clearTimeout(unlockEscape);
+      unlockEscape = null;
+    }
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
     // Keep side-button navigation outside the game. A release can be off canvas.
     const sideButtons = new Set();
@@ -1124,6 +1132,7 @@
         event.preventDefault();
       if (event.key === 'Escape') {
         cancelCaptureAttempt();
+        cancelUnlockEscape();
         // SDL listens on window. Keep repeats out of the game while leaving
         // the browser's own hold-to-exit action available.
         if (event.repeat && acceptsGameInput()) event.stopPropagation();
@@ -1135,6 +1144,7 @@
     }, true);
     document.addEventListener('pointerlockchange', () => {
       cancelCaptureAttempt();
+      cancelUnlockEscape();
       const locked = document.pointerLockElement === canvas;
       if (locked && (!gameWantsMouse || !acceptsGameInput())) {
         document.exitPointerLock();
@@ -1144,12 +1154,21 @@
         releaseSideButtons();
         voiceInput.reset();
       }
-      if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && acceptsGameInput())
-        Module._cod2_web_escape();
+      if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && acceptsGameInput()) {
+        // Chrome may unlock just before blur on a tab switch. Let that
+        // event clear held keys without also opening the game menu.
+        unlockEscape = setTimeout(() => {
+          unlockEscape = null;
+          if (!document.hidden && document.hasFocus() && !document.pointerLockElement &&
+              gameWantsMouse && acceptsGameInput())
+            Module._cod2_web_escape();
+        }, 0);
+      }
       hadPointerLock = locked;
     });
     function clearGameKeys() {
       cancelCaptureAttempt();
+      cancelUnlockEscape();
       releaseSideButtons();
       voiceInput.reset();
       escapePressed = false;
