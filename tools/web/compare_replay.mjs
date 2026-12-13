@@ -105,6 +105,8 @@ const graphicsDvars = [
   "r_rendererInUse", "r_mode", "r_picmip_manual", "r_picmip",
   "r_picmip_bump", "r_picmip_spec", "r_normalMap", "r_specularMap",
   "r_gamma", ...allowedGraphics.keys(),
+  // Loading the map before a demo runs its script and can change glow strength.
+  "r_glowBloomIntensity0", "r_glowBloomIntensity1", "r_glowSkyBleedIntensity0",
 ];
 const shots = [];
 const captureConfig = "set qa_replayCaptureTime 1\n" + config.replace(/^\s*screenshot\s+(\w+)\s*$/gm, (command, shot) => {

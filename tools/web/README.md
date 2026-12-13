@@ -797,6 +797,12 @@ Use `--resolution WIDTHxHEIGHT` to match the native reference. The default is
 1920x1080. The runner checks each image against the requested dimensions. Each PNG has a matching `.settings.json`
 with the graphics dvar values queried just before that frame. Compare these
 values with the native console capture after profile autoconfiguration.
+Use the same map startup sequence on both clients. Loading a map before
+`timedemo` can leave its scripted glow settings active during playback.
+For example, Burgundy sets `r_glowSkyBleedIntensity0` to 0.25 while a fresh
+replay can use 0.5. When comparing skies and bright edges, check this value
+along with `r_glowBloomIntensity0` and `r_glowBloomIntensity1` in each frame.
+
 The runner checks the active renderer and waits
 for the timedemo to finish. Use `--timeout SECONDS` to set the replay deadline
 (default 600 seconds). The replay starts offline and needs no player key.
