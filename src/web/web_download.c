@@ -100,12 +100,13 @@ static void Web_DropStage(int keep_partial)
     remove(stage);
 }
 
-EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result)
+EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
 {
     if (!archive) return;
     int success = result == 1;
     if (fclose(archive) != 0) {
         success = 0;
+        keep_partial = 0;
         result = -2;
     }
     archive = NULL;
@@ -117,7 +118,7 @@ EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result)
         if (file) fclose(file);
     }
     if (success) Web_ReportArchiveProgress(100);
-    else Web_DropStage(result < 0 && result != -2);
+    else Web_DropStage(result < 0 && keep_partial);
     if (success) Web_ArchiveProgress(NULL, 0);
     else Web_ArchiveProgress(download_path, result < 0 ? result : -1);
     download_status = success ? DL_STATUS_DONE : DL_STATUS_FAILED;
@@ -137,7 +138,9 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
     };
     let timer = setTimeout(checkActivity, 30000);
     (async () => {
-        let result = -1;
+        // A quota estimate can refuse a resume without touching its saved
+        // prefix. Only an actual write or close failure invalidates those bytes.
+        let result = -1, keepPartial = 1;
         let received = saved, total = expected, tag = UTF8ToString(etag);
         const signal = controller.signal;
         try {
@@ -203,6 +206,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                         const bytes = part.value.subarray(offset, offset + capacity);
                         HEAPU8.set(bytes, buffer);
                         if (!_Web_WriteArchiveChunk(bytes.length)) {
+                            keepPartial = 0;
                             result = -2;
                             return;
                         }
@@ -223,7 +227,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
             if (Module.cod2ArchiveRequest === controller) {
                 Module.cod2ArchiveRequest = null;
                 if (result !== 1) controller.abort();
-                _Web_FinishArchive(result);
+                _Web_FinishArchive(result, keepPartial);
             }
         }
     })();

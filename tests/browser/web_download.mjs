@@ -7,10 +7,10 @@ import {runInNewContext} from 'node:vm';
 const source = readFileSync(new URL('../../src/web/web_download.c',import.meta.url),'utf8');
 const body = source.slice(source.indexOf('    const controller ='),source.indexOf('\n});',source.indexOf('EM_JS(void, Web_FetchArchive')));
 
-async function transfer(responses, quota=100, prefix='') {
+async function transfer(responses, quota=100, prefix='', writeOK=true) {
   const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
-  let finish;
+  let finish, keepPartial;
   const done = new Promise(resolve => {finish=resolve;});
   runInNewContext(body,{
     saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
@@ -23,11 +23,11 @@ async function transfer(responses, quota=100, prefix='') {
       return new Response(data,{status,headers:{ETag:tag,'Content-Length':length,'Content-Range':range}});
     },
     _Web_ResetArchive() { writes.length=0; return 1; },
-    _Web_WriteArchiveChunk(n) { writes.push(...heap.slice(0,n)); return 1; },
+    _Web_WriteArchiveChunk(n) { if (!writeOK) return 0; writes.push(...heap.slice(0,n)); return 1; },
     _Web_ReportArchiveProgress(n) { progress.push(n); },
-    _Web_FinishArchive:finish,
+    _Web_FinishArchive(result, keep) { keepPartial = keep; finish(result); },
   });
-  return {result:await done, calls, bytes:String.fromCharCode(...writes), progress};
+  return {result:await done, keepPartial, calls, bytes:String.fromCharCode(...writes), progress};
 }
 
 test('resume appends only the exact range of the same archive', async () => {
@@ -60,6 +60,20 @@ test('one retry for a temporary outage, no retry for a missing file or full stor
   const full = await transfer([{data:'PKab'}],3);
   assert.equal(full.result,-2);
   assert.equal(full.bytes,'');
+});
+
+test('low space before a resumed transfer preserves the prefix, a failed write discards it', async () => {
+  const part = {status:206, data:'ab', length:2, range:'bytes 2-3/4'};
+  const refused = await transfer([part],1,'PK');
+  assert.equal(refused.result,-2);
+  assert.equal(refused.bytes,'PK');
+  assert.equal(refused.keepPartial,1);
+  const failed = await transfer([part],2,'PK',false);
+  assert.equal(failed.result,-2);
+  assert.equal(failed.keepPartial,0);
+  const resumed = await transfer([part],2,refused.bytes);
+  assert.deepEqual(resumed.calls,[{Range:'bytes=2-', 'If-Range':'"one"'}]);
+  assert.equal(resumed.bytes,'PKab');
 });
 
 test('a reopened transfer starts with its validator and recovers from a stale range', async () => {
