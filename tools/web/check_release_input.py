@@ -118,6 +118,16 @@ def check_server_fields(client, host, replies, edition):
                 "game sv_allowAnonymous con_disabled pswrd ff kc hw mod voice pb").split()
     if keys != expected:
         raise ValueError(f"{edition}: unexpected server info fields {keys!r}")
+    # Server Info reads the host's protocol dvar via getstatus. The initial
+    # list query is separate and always uses the stock connection protocol.
+    if 'Info_SetValueForKey(infostring,"protocol",va("%i",0x76))' not in re.sub(r"\s+", "", info[1]):
+        raise ValueError(f"{edition}: getinfo must report protocol 118")
+    init = re.sub(r"\s+", "", host)
+    registration = ('intprotocol=Cod2x_HostRevision()>=6?120:118;'
+                    'Dvar_RegisterInt("protocol",protocol,protocol,protocol,0x1044)'
+                    if edition == "cod2x" else 'Dvar_RegisterInt("protocol",0x76,0x76,0x76,0x1044)')
+    if registration not in init:
+        raise ValueError(f"{edition}: unexpected server status protocol")
     for source, name, flags in ((client, 'cl_punkbuster', '0x1053'), (host, 'sv_punkbuster', '0x1055')):
         if not re.search(rf'Dvar_RegisterBool\s*\(\s*"{name}"\s*,\s*0\s*,\s*{flags}\s*\)', source):
             raise ValueError(f"{edition}: expected a read-only {name} setting")

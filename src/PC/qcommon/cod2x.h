@@ -67,16 +67,17 @@ void Cod2x_Init(void);
 /* The local client and a listen server share the active game revision. */
 int Cod2x_HostRevision(void);
 #define COD2X_HOST_REVISION Cod2x_HostRevision()
+/* From revision 6 a host reports 120 in status. The server list's
+   getinfo response and the connection still use 118. */
+#define COD2X_HOST_REVISION_MIN 6
 void Cod2x_ServerSpawn(void);
 void Cod2x_ServerShutdown(void);
 int Cod2x_SetClientDvar(const char *name, const char *value);
 #endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-/* A host runs as a CoD2x server of this layer's revision: g_cod2x is forced to it, the
-   protocol dvar is 120 and that revision's admission rules apply. CoD2x refuses a client
-   older than its server and takes one that is newer (CoD2x src/shared/server.cpp, "Older
-   client can not connect newer server"), so players on the release can join. */
-#define COD2X_HOST_REVISION_MIN 6
+/* CoD2x refuses a client older than its server and takes one that is newer
+   (CoD2x src/shared/server.cpp, "Older client can not connect newer server"),
+   so players on the release can join. */
 /* The release a host of that revision names to players it turns away. */
 const char *Cod2x_HostRelease(void);
 void Cod2x_ServerInit(int dedicated);
