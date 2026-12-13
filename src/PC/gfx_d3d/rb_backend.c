@@ -4547,9 +4547,10 @@ post_render:
             int32_t elapsed = (int32_t)(rdtsc_lo() - startTime);
             if (elapsed >= 0) {
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+                DxGlobals *globals = (DxGlobals *)dx_g;
                 int growth = elapsed / 32;
-                dx.gpuSyncDelay = dx.gpuSyncDelay <= INT32_MAX - growth
-                    ? dx.gpuSyncDelay + growth : INT32_MAX;
+                globals->gpuSyncDelay = globals->gpuSyncDelay <= INT32_MAX - growth
+                    ? globals->gpuSyncDelay + growth : INT32_MAX;
 #else
                 ((DxGlobals *)dx_g)->gpuSyncDelay =
                     (int32_t)((uint32_t)((DxGlobals *)dx_g)->gpuSyncDelay +
