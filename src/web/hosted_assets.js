@@ -82,8 +82,7 @@ const HostedAssets = (() => {
     };
   }
 
-  // The disk cache and incoming transfers share the same bounded verifier.
-  // With no destination, read the existing archive without rewriting it.
+  // Downloads and cached files without a block index use the whole-file hash.
   async function verifyStream(file, body, progress, disk, handle) {
     // A default fetch reader can hand us most of an archive in one chunk.
     // Ask byte streams to fill our verification block directly instead.
@@ -95,29 +94,15 @@ const HostedAssets = (() => {
       if (!(error instanceof TypeError)) throw error;
       reader = body.getReader();
     }
-    // Web Crypto has no streaming digest. For installed files with block
-    // hashes, feed one reusable buffer to the browser's native SHA-256.
-    // Downloads and old manifests always use the whole-file digest.
-    const stride = 4 * 1024 * 1024;
-    const blocks = file.sha256_4mib;
-    const independent = !handle && Array.isArray(blocks) && blocks.length === Math.ceil(file.size / stride) &&
-      blocks.every(value => /^[a-f0-9]{64}$/.test(value)) && crypto.subtle;
-    let block = new Uint8Array(independent ? stride : 256 * 1024);
-    let used = 0, offset = 0, index = 0, writer, hash;
+    let block = new Uint8Array(256 * 1024);
+    let used = 0, offset = 0, writer, hash;
     try {
       if (handle) writer = disk ? await archiveWriter(disk, handle) : await handle.createWritable();
-      if (!independent) {
-        hash = Module._cod2_archive_hash_begin();
-        if (!hash) throw new Error('Insufficient memory to verify ' + file.path);
-      }
+      hash = Module._cod2_archive_hash_begin();
+      if (!hash) throw new Error('Insufficient memory to verify ' + file.path);
       async function flush() {
         const bytes = block.subarray(0, used);
-        if (independent) {
-          if (!await matchesDigest(bytes, blocks[index++]))
-            throw new ArchiveIntegrityError('Checksum mismatch for ' + file.path);
-        } else {
-          Module.ccall('cod2_archive_hash_update', null, ['number', 'array', 'number'], [hash, bytes, used]);
-        }
+        Module.ccall('cod2_archive_hash_update', null, ['number', 'array', 'number'], [hash, bytes, used]);
         // Safari writes the entire backing buffer for a shorter typed-array view.
         const returned = await writer?.write(used === block.length ? block.buffer : block.buffer.slice(0, used));
         if (returned) block = new Uint8Array(returned);
@@ -167,6 +152,20 @@ const HostedAssets = (() => {
 
   async function validOnDisk(file, stored, report) {
     if (stored.size !== file.size) return false;
+    // Chrome can stall on the first stream read after an interrupted install.
+    // Read each indexed range directly, including the short final block.
+    const stride = 4 * 1024 * 1024;
+    const blocks = file.sha256_4mib;
+    if (Array.isArray(blocks) && blocks.length === Math.ceil(file.size / stride) &&
+        blocks.every(value => /^[a-f0-9]{64}$/.test(value)) && crypto.subtle) {
+      for (let i = 0; i < blocks.length; ++i) {
+        const start = i * stride, end = Math.min(file.size, start + stride);
+        const bytes = await stored.slice(start, end).arrayBuffer();
+        if (bytes.byteLength !== end - start || !await matchesDigest(bytes, blocks[i])) return false;
+        report(end);
+      }
+      return true;
+    }
     try {
       await verifyStream(file, stored.stream(), report);
       return true;

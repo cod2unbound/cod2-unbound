@@ -244,6 +244,13 @@ test('hosted install checks only missing archives before starting a download', a
   const installed = {sha256:sha(contents), path:'main/old.iwd', size:contents.length,
     sha256_4mib:[sha(contents.subarray(0,4*mb)),sha(contents.subarray(4*mb))]};
   const stored = new Blob([contents]);
+  // A cached OPFS file can be readable by range while its stream stalls.
+  stored.stream = () => { throw Error('Unexpected stream read of indexed archive'); };
+  const reads = [];
+  stored.slice = (start, end) => {
+    reads.push([start, end]);
+    return Blob.prototype.slice.call(stored, start, end);
+  };
   const next = {sha256:'new', path:'main/new.iwd', size:3*mb};
   let requests = 0, quota = 6*mb;
   const disk = {
@@ -264,11 +271,15 @@ test('hosted install checks only missing archives before starting a download', a
   assert.equal(requests, 0);
   quota = installed.size;
   await install([installed]);
+  assert.deepEqual(reads, [[0, 4*mb], [4*mb, 5*mb]]);
   assert.equal(requests, 0);
   quota += next.size;
   await assert.rejects(install([installed,next]), /too many requests/);
   await assert.rejects(assets.manifest(), /too many requests/);
   assert.equal(requests, 2);
+  const damaged = {...installed, sha256_4mib:[installed.sha256_4mib[0], '0'.repeat(64)]};
+  await assert.rejects(install([damaged]), /too many requests/);
+  assert.equal(requests, 3);
 });
 
 test('rate limits on the build record and engine files explain when to reload', async () => {
