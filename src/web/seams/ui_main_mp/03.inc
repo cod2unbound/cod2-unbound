@@ -386,6 +386,14 @@ void UI_Init(void)
     UI_GetGameTypesList();
 
     ui_netGameType = Dvar_RegisterInt("ui_netGametype", 0, 0, sharedUiInfo.numGameTypes - 1, 0x1001);
+    /* A mod can change the list on reload. Re-registering the setting
+     * alone keeps the old limit, so update it before restoring the choice. */
+    if (sharedUiInfo.numGameTypes > 0) {
+        dvar_t *netGameType = (dvar_t *)ui_netGameType;
+        netGameType->domain.integer.max = sharedUiInfo.numGameTypes - 1;
+        if (netGameType->current.integer > netGameType->domain.integer.max)
+            Dvar_SetInt(ui_netGameType, netGameType->domain.integer.max);
+    }
 
     UI_LoadArenas();
 

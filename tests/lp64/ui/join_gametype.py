@@ -89,6 +89,8 @@ vote_type_map = block(scripts, scripts.index('{', scripts.index('if (I_stricmp(n
 # that registration up to the arena list that follows it.
 register_at = s.index('ui_netGameType = (const dvar_t *)(Dvar_RegisterInt("ui_netGametype"')
 register = s[register_at:s.index('UI_LoadArenas();', register_at)]
+browser_at = raw.index('ui_netGameType = Dvar_RegisterInt("ui_netGametype"')
+browser_register = raw[browser_at:raw.index('UI_LoadArenas();', browser_at)]
 
 code = r'''#include "common_types.h"
 #include <stdarg.h>
@@ -197,6 +199,9 @@ static void vote_type_map(void) {
 static void register_net_type(void) {
 ''' + register + r'''
 }
+static void register_browser_net_type(void) {
+''' + browser_register + r'''
+}
 
 static const char *join_types[][2] = {
     {"All", ""}, {"ctf", "MPUI_CAPTURE_THE_FLAG"}, {"dm", "MPUI_DEATHMATCH"}, {"hq", "MPUI_HEADQUARTERS"},
@@ -299,7 +304,7 @@ static void net_type_draw(int value, const char *shown, int after) {
 }
 
 /* The menus load again with `count` game types, for example after a switch of mod. */
-static void reregister(int registered_max, int value, int count, int expect_max, int expect_value) {
+static void check_registration(void (*reg)(void), int registered_max, int value, int count, int expect_max, int expect_value) {
     int i;
     net_type_state.domain.integer.max = registered_max;
     net_type_state.current.integer = value;
@@ -308,7 +313,7 @@ static void reregister(int registered_max, int value, int count, int expect_max,
         sharedUiInfo.gameTypes[i].gameType = "dm";
         sharedUiInfo.gameTypes[i].gameTypeName = "MPUI_DEATHMATCH";
     }
-    register_net_type();
+    reg();
     expect(net_type_state.domain.integer.max == expect_max, "game type limit");
     expect(net_type_state.current.integer == expect_value, "game type after loading");
     /* The last game type of the new list can be chosen, and nothing past it. */
@@ -316,6 +321,11 @@ static void reregister(int registered_max, int value, int count, int expect_max,
     expect(net_type_state.current.integer == count - 1, "last game type can be chosen");
     Dvar_SetInt(ui_netGameType, count);
     expect(net_type_state.current.integer == count - 1, "nothing past the list can be chosen");
+}
+
+static void reregister(int registered_max, int value, int count, int expect_max, int expect_value) {
+    check_registration(register_net_type, registered_max, value, count, expect_max, expect_value);
+    check_registration(register_browser_net_type, registered_max, value, count, expect_max, expect_value);
 }
 
 /* Start Server and the vote menu's map type with the map position as saved. */
