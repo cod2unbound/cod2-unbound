@@ -6,6 +6,16 @@
 static atomic_int webPacketsReady;
 #ifdef __EMSCRIPTEN_PTHREADS__
 extern int Web_HostOnGameThread(void);
+extern int Web_RouteOnGameThread(void);
+extern int Web_UseWorkerRoute(void);
+extern int Web_RouteSuspended(void);
+
+static int webRoutePacketsReady;
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_route_packet(void)
+{
+    webRoutePacketsReady = 1;
+}
 #endif
 
 EMSCRIPTEN_KEEPALIVE void cod2_web_packet_ready(void)
@@ -15,6 +25,17 @@ EMSCRIPTEN_KEEPALIVE void cod2_web_packet_ready(void)
 
 static int Web_ReadDatagram(byte *out, int capacity, byte *ip, unsigned short *port)
 {
+#ifdef __EMSCRIPTEN_PTHREADS__
+    if (webRoutePacketsReady) {
+        webRoutePacketsReady = 0;
+        if (Web_RouteOnGameThread()) {
+            int length = EM_ASM_INT({
+                return Module['workerRoute'].readDatagram(HEAPU8, $0, $1, $2, $3);
+            }, out, capacity, ip, port);
+            if (length) return length;
+        }
+    }
+#endif
     if (!atomic_load(&webPacketsReady))
         return 0;
     atomic_store(&webPacketsReady, 0);
@@ -43,6 +64,12 @@ static int Web_SendPeerDatagram(const void *data, int length, const byte *ip, co
         return EM_ASM_INT({
             return Module['workerHost'].sendDatagram(HEAPU8, $0, $1, $2, $3) ? 1 : 0;
         }, data, length, ip, port);
+    if (Web_UseWorkerRoute())
+        return EM_ASM_INT({
+            const route = Module['workerRoute'];
+            route.suspended = !!$4;
+            return route.sendDatagram(HEAPU8, $0, $1, $2, $3) ? 1 : 0;
+        }, data, length, ip, port, Web_RouteSuspended());
 #endif
     return MAIN_THREAD_EM_ASM_INT({
         return Module['gameTransport']?.sendDatagram(HEAPU8, $0, $1, $2, $3) ? 1 : 0;

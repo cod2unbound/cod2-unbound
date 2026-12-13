@@ -109,6 +109,75 @@ static atomic_int webExtraFramePending;
  * Page notifications are scoped to one match, including late closes. */
 static int webHostGeneration;
 
+/* Keep the receive queue and the socket on the thread that runs Com_Frame.
+ * The page still owns the tab lifecycle and the separate authorization socket. */
+static int webRouteGeneration;
+static atomic_int webRouteCommand;
+
+static void Web_CloseRoute(void *request)
+{
+    int generation = (int)(intptr_t)request;
+    if (!webRouteGeneration || (generation && webRouteGeneration != generation)) return;
+    webRouteGeneration = 0;
+    EM_ASM({
+        Module['workerRoute'].close();
+        Module['workerRoute'] = null;
+    });
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_control_route(int generation, int command)
+{
+    atomic_store(&webRouteCommand, command);
+    if (command < 0 && webFrameQueue)
+        emscripten_proxy_async(webFrameQueue, webFrameThread, Web_CloseRoute, (void *)(intptr_t)generation);
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_route_event(int generation, int state)
+{
+    if (generation == webRouteGeneration)
+        MAIN_THREAD_EM_ASM({ Module['gameTransport'].routeState($0, $1); }, generation, state);
+}
+
+int Web_RouteOnGameThread(void)
+{
+    return webRouteGeneration && atomic_load(&webRouteCommand) >= 0;
+}
+
+int Web_UseWorkerRoute(void)
+{
+    if (!webFrameQueue || webHostGeneration) return 0;
+    if (webRouteGeneration && !Web_RouteOnGameThread()) Web_CloseRoute(NULL);
+    if (!webRouteGeneration) {
+        if (!EM_ASM_INT({
+            return typeof WebSocket === 'function' && typeof globalThis.CoD2GameTransport === 'function';
+        })) return 0;
+        char url[2048];
+        atomic_store(&webRouteCommand, 0);
+        webRouteGeneration = MAIN_THREAD_EM_ASM_INT({
+            const page = Module['gameTransport'];
+            const address = page?.routeURL?.href;
+            if (!address || lengthBytesUTF8(address) >= $1) return 0;
+            stringToUTF8(address, $0, $1);
+            return page.delegateRoute(Module._cod2_web_control_route);
+        }, url, sizeof(url));
+        if (!webRouteGeneration) return 0;
+        EM_ASM({
+            const id = $1;
+            const route = Module['workerRoute'] = new globalThis.CoD2GameTransport();
+            route.configureRuntime(UTF8ToString($0), Module);
+            route.onPacket = Module._cod2_web_route_packet;
+            route.onRouteOpen = files => Module._cod2_web_route_event(id, files ? 2 : 1);
+            route.onDisconnect = () => Module._cod2_web_route_event(id, 0);
+        }, url, webRouteGeneration);
+    }
+    return 1;
+}
+
+int Web_RouteSuspended(void)
+{
+    return atomic_load(&webRouteCommand) != 0;
+}
+
 int Web_HostOnGameThread(void)
 {
     return webHostGeneration != 0;
@@ -157,6 +226,7 @@ static void Web_LocalServerState(int hosting)
             return id;
         }, url, sizeof(url));
         if (webHostGeneration) {
+            Web_CloseRoute(NULL);
             EM_ASM({
                 var id = $1;
                 var host = Module['workerHost'] = new globalThis.CoD2GameTransport();
@@ -304,6 +374,7 @@ void Host_Quit(int exitCode)
 {
 #ifdef __EMSCRIPTEN_PTHREADS__
     Web_CloseHost(NULL);
+    Web_CloseRoute(NULL);
 #endif
     emscripten_cancel_main_loop();
     /* SDL resizes the canvas when it destroys the window. Emscripten reads

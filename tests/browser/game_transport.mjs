@@ -27,7 +27,7 @@ function fixture(location = new URL('http://127.0.0.1/')) {
     close() { this.readyState = 3; queueMicrotask(() => this.onclose()); }
   }
   const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
-    WebSocket, URL, location, setTimeout, clearTimeout, Uint8Array, ArrayBuffer,
+    WebSocket, URL, URLSearchParams, location, setTimeout, clearTimeout, Uint8Array, ArrayBuffer,
     fetch: async () => ({ok:true, json:async () => [['127.0.0.1',28960]]}), AbortSignal,
   });
   if (location.protocol !== 'blob:') transport.configure('/route');
@@ -351,4 +351,61 @@ test('page exit waits for the worker host disconnect frame, then closes it once'
   assert(!transport.hosting && !transport.connected);
   transport.close();
   assert.equal(stopped,1);
+});
+
+test('the game worker imports the directory with its address table and cached details', async () => {
+  const {transport} = fixture(new URL('blob:https://example.org/game-worker'));
+  assert.throws(() => transport.configureRuntime('wss://another.example/route', {}), /Invalid/);
+  transport.configureRuntime('wss://example.org/route', {});
+  let ready = 0;
+  const refresh = transport.refreshServers(() => ++ready);
+  transport.socket.open();
+  await refresh;
+  assert.equal(ready, 1);
+  const heap = new Uint8Array(20);
+  transport.directoryDetails = Uint8Array.of(1,2,3);
+  assert.equal(transport.readDirectory(heap, 4, 6, 3), 6);
+  assert.deepEqual([...heap.slice(4,17)], [3,0,0,0,...server,1,2,3]);
+  assert.equal(transport.readDirectory(heap, 4, 6, 3), -2);
+  transport.directoryReply = new Uint8Array(12);
+  assert.equal(transport.readDirectory(heap, 4, 6, 3), -1);
+  transport.close();
+});
+
+test('one worker route owns the match through page exit and ignores stale notifications', async () => {
+  const {transport, events, Module, requests} = lifecycle();
+  const commands = [];
+  const control = (id, command) => commands.push([id,command]);
+  const first = transport.delegateRoute(control);
+  assert(first > 0);
+  assert.equal(transport.delegateRoute(control),0);
+  assert.equal(transport.sendAddressed(query('getinfo'),server),false);
+  await assert.rejects(transport.ensureRoute());
+  assert.equal(transport.socket,null);
+  assert(!transport.connected);
+  const file = 'https://example.org/map.iwd';
+  assert.equal(transport.archiveURL(file),file);
+  transport.routeState(first,2);
+  assert(transport.connected && !transport.hosting);
+  assert.equal(new URL(transport.archiveURL(file)).pathname,'/archive');
+  Module.clientState(8);
+  events.pagehide();
+  assert.deepEqual(requests,[1]);
+  assert.deepEqual(commands,[[first,1]]);
+  Module.clientState(0);
+  Module.connectionEventComplete();
+  assert.deepEqual(commands,[[first,1],[first,-1]]);
+  assert.equal(transport.delegateRoute(control),0);
+  events.pageshow();
+  const second = transport.delegateRoute(control);
+  assert(second > first);
+  transport.routeState(second,1);
+  Module.clientState(8);
+  transport.routeState(first,0);
+  assert(transport.connected);
+  assert.equal(transport.archiveURL(file),file);
+  transport.routeState(second,0);
+  assert(!transport.connected);
+  assert.deepEqual(requests,[1,0]);
+  Module.connectionEventComplete();
 });

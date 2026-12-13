@@ -7,15 +7,51 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     this.incoming = [];
   }
 
+  // The verified worker script runs from a blob URL with the page's origin.
+  get pageHost() {
+    return location.protocol === 'blob:' ? new URL(location.origin).hostname : location.hostname;
+  }
+
+  configureRuntime(endpoint, runtime) {
+    this.configure(endpoint, runtime._cod2_set_local_identity &&
+      (value => runtime.ccall('cod2_set_local_identity', 'number', ['string'], [value])));
+  }
+
   configure(endpoint, acceptIdentity) {
     if (!endpoint) return;
     const url = new URL(endpoint, location.href);
     if (url.protocol === 'http:') url.protocol = 'ws:';
     if (url.protocol === 'https:') url.protocol = 'wss:';
-    if (!['ws:', 'wss:'].includes(url.protocol) || url.hostname !== location.hostname ||
+    if (!['ws:', 'wss:'].includes(url.protocol) || url.hostname !== this.pageHost ||
         url.username || url.password) throw Error('Invalid game relay endpoint');
     this.routeURL = new URL('/route', url);
     this.acceptIdentity = acceptIdentity;
+  }
+
+  // The page keeps lifecycle and file routing information only. Each handoff
+  // has its own id so a delayed close cannot disconnect the next match.
+  delegateRoute(control) {
+    if (this.suspended || this.socket || this.workerHost || this.workerRoute || !this.routeURL) return 0;
+    const id = this.routeGeneration = (this.routeGeneration || 0) + 1;
+    this.workerRoute = {id, control, ready:false, files:false, url:this.routeURL.href};
+    return id;
+  }
+
+  routeState(id, state) {
+    const route = this.workerRoute;
+    if (route?.id !== id) return;
+    route.ready = state > 0;
+    route.files = state === 2;
+    if (!route.ready) this.onDisconnect?.();
+  }
+
+  get suspended() { return this.paused; }
+
+  set suspended(value) {
+    if (this.paused === value) return;
+    this.paused = value;
+    const route = this.workerRoute;
+    if (route) route.control(route.id, value ? 1 : 0);
   }
 
   async checkJoin(address) {
@@ -93,8 +129,20 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     ready();
   }
 
+  readDirectory(heap, block, capacity, limit) {
+    const result = this.directoryReply, details = this.directoryDetails;
+    if (result === undefined) return -2;
+    this.directoryReply = this.directoryDetails = undefined;
+    if (result === null || result.length > capacity) return -1;
+    const size = details && details.length <= limit ? details.length : 0;
+    new DataView(heap.buffer).setUint32(block, size, true);
+    heap.set(result, block + 4);
+    if (size) heap.set(details, block + 4 + result.length);
+    return result.length;
+  }
+
   sendAddressed(bytes, address) {
-    if (this.workerHost) return false;
+    if (this.workerHost || this.workerRoute) return false;
     if (this.hosting) return this.sendToPeer(bytes, address);
     if (!this.routeURL || !bytes.length || bytes.length > 2048) return false;
     const packet = new Uint8Array(6 + bytes.length);
@@ -126,12 +174,12 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   ensureRoute() {
-    if (this.suspended) return Promise.reject(Error('Game connection is closing.'));
+    if (this.suspended || this.workerRoute) return Promise.reject(Error('Game connection is closing.'));
     if (this.routeReady && this.socket?.readyState === WebSocket.OPEN) return Promise.resolve();
     if (!this.openingRoute) {
       const protocols = ['cod2.route.files.v1', 'cod2.route.v1'];
       // export-begin: codx
-      if (this.acceptIdentity && location.hostname === '127.0.0.1' && this.routeURL.hostname === '127.0.0.1')
+      if (this.acceptIdentity && this.pageHost === '127.0.0.1' && this.routeURL.hostname === '127.0.0.1')
         protocols.unshift('cod2x.local.route.files.v1', 'cod2x.local.route.v1');
       // export-end
       this.pendingRoute = [];
@@ -142,6 +190,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
           throw Error('Addressed game transport required.');
         }
         this.routeReady = true;
+        this.onRouteOpen?.(socket.protocol.endsWith('.files.v1'));
         for (const p of this.pendingRoute) socket.send(p);
       }).finally(() => {
         if (this.openingRoute === opening) { this.openingRoute = null; this.pendingRoute = []; }
@@ -175,9 +224,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   async host(url) {
     if (this.suspended) throw Error('Game connection is closing.');
     this.close();
-    // The verified worker script runs from a blob URL. Its origin is the page origin.
-    const host = location.protocol === 'blob:' ? new URL(location.origin).hostname : location.hostname;
-    if (host !== '127.0.0.1' || url.hostname !== '127.0.0.1')
+    if (this.pageHost !== '127.0.0.1' || url.hostname !== '127.0.0.1')
       throw new Error('Hosting requires a relay on this computer.');
     const socket = await this.open(url, ['cod2.host.v1']);
     if (socket !== this.socket) throw new Error('Hosting was interrupted.');
@@ -192,7 +239,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   get connected() {
-    return this.workerHost?.ready || this.socket?.readyState === WebSocket.OPEN;
+    return this.workerRoute?.ready || this.workerHost?.ready || this.socket?.readyState === WebSocket.OPEN;
   }
 
   readDatagram(heap, out, capacity, ip, port) {
@@ -289,8 +336,8 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   archiveURL(url) {
-    if (!this.socket?.protocol.endsWith('.files.v1')) return url;
-    const endpoint = new URL(this.socket.url);
+    if (!(this.workerRoute?.files || this.socket?.protocol.endsWith('.files.v1'))) return url;
+    const endpoint = new URL((this.workerRoute || this.socket).url);
     endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
     endpoint.pathname = '/archive';
     endpoint.search = new URLSearchParams({ url });
@@ -299,7 +346,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
 
   sendAuthorization(bytes) {
     if (this.suspended) return false;
-    const url = new URL(this.socket.url);
+    const url = new URL((this.workerRoute || this.socket).url);
     const local = location.hostname === '127.0.0.1' && url.hostname === '127.0.0.1';
     if (!local && (location.protocol !== 'https:' || url.protocol !== 'wss:' || location.hostname !== url.hostname))
       return false;
@@ -331,7 +378,9 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   send(bytes, authorize = false) {
-    if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 262144) return false;
+    if (this.workerRoute) {
+      if (!authorize || !this.workerRoute.ready) return false;
+    } else if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 262144) return false;
     if (this.hosting) return false;
     // A threaded Wasm heap is shared. WebSocket.send only accepts ordinary
     // ArrayBuffer views, so copy just this datagram before handing it off.
@@ -343,6 +392,10 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   close() {
+    if (this.workerRoute) {
+      this.workerRoute.control(this.workerRoute.id, -1);
+      this.workerRoute = null;
+    }
     if (this.workerHost) {
       this.workerHost.stop();
       this.workerHost = null;

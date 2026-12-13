@@ -36,7 +36,13 @@ static void CL_WebApplyDirectoryInfo(const byte *data, size_t size)
     }
 }
 
-/* The page owns the WebSocket and fetch. Only the game thread updates cls. */
+#ifdef __EMSCRIPTEN_PTHREADS__
+extern int Web_UseWorkerRoute(void);
+extern int Web_RouteOnGameThread(void);
+extern int Web_RouteSuspended(void);
+#endif
+
+/* Consume both buffers on the thread that fetched the directory. */
 void CL_WebPollDirectory(void)
 {
     if (!atomic_load(&webDirectoryReady))
@@ -48,20 +54,19 @@ void CL_WebPollDirectory(void)
     const int limit = 1024 * 1024;
     byte *block = malloc(4 + capacity + limit);
     byte *addresses = block ? block + 4 : NULL;
-    int bytes = addresses ? MAIN_THREAD_EM_ASM_INT({
-        const transport = Module['gameTransport'];
-        const result = transport.directoryReply;
-        if (result === undefined) return -2;
-        transport.directoryReply = undefined;
-        if (result === null || result.length > $1) return -1;
-        const details = transport.directoryDetails;
-        transport.directoryDetails = undefined;
-        const size = details && details.length <= $2 ? details.length : 0;
-        HEAPU32[($0 - 4) >> 2] = size;
-        HEAPU8.set(result, $0);
-        if (size) HEAPU8.set(details, $0 + result.length);
-        return result.length;
-    }, addresses, capacity, limit) : -1;
+    int bytes = -1;
+    if (block) {
+#ifdef __EMSCRIPTEN_PTHREADS__
+        if (Web_RouteOnGameThread())
+            bytes = EM_ASM_INT({
+                return Module['workerRoute'].readDirectory(HEAPU8, $0, $1, $2);
+            }, block, capacity, limit);
+        else
+#endif
+            bytes = MAIN_THREAD_EM_ASM_INT({
+                return Module['gameTransport'].readDirectory(HEAPU8, $0, $1, $2);
+            }, block, capacity, limit);
+    }
     if (bytes != -2) {
         cls.waitglobalserverresponse = 0;
         if (bytes < 0) {
