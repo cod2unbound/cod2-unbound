@@ -54,7 +54,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     if (route) route.control(route.id, value ? 1 : 0);
   }
 
-  async checkJoin(address) {
+  async checkJoin(address, refused) {
     if (!this.routeURL) throw Error('This game has no multiplayer relay configured.');
     const url = new URL('/servers', this.routeURL);
     url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
@@ -67,13 +67,21 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       const reply = await response.json();
       // Earlier operators return their full directory even with a query.
       if (Array.isArray(reply)) {
+        // A legacy list may be incomplete. Never interrupt a running
+        // connection attempt unless the relay explicitly refuses it.
+        if (refused) return;
         const [ip, port] = address.split(':');
         const matches = reply.filter(row => Array.isArray(row) && row[0] === ip);
         result = matches.some(row => row[1] === +port) ? 'listed' : matches.length ? 'port' : 'address';
       } else result = reply.result;
       if (!['listed', 'port', 'address'].includes(result)) throw Error();
     } catch {
+      if (refused) return; // A failed directory check says nothing about the game socket.
       throw Error('Could not check the server with the relay. Check your connection and try again.');
+    }
+    if (refused) {
+      if (result !== 'listed') refused(result);
+      return;
     }
     if (result === 'port') throw Error('This relay does not list that port. Check the server port.');
     if (result === 'address') throw Error('This server is not on the list this relay can reach.');

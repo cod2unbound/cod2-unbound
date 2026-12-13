@@ -10,6 +10,7 @@
 #include <emscripten/html5.h>
 #include <emscripten/html5_webgl.h>
 #include <stdatomic.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
@@ -241,6 +242,49 @@ static void Web_LocalServerState(int hosting)
     }
 #endif
     MAIN_THREAD_EM_ASM({ Module['localServerState']?.(!!$0); }, hosting);
+}
+
+/* Only an explicit refusal of the current attempt may interrupt a join.
+ * The page can reply after the game has changed targets or left the menu. */
+static atomic_int webJoinCheck;
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_join_refused(int request, int port)
+{
+    if (request > 0)
+        atomic_compare_exchange_strong(&webJoinCheck, &request, port ? -2 : -1);
+}
+
+const char *Web_JoinRefusal(void)
+{
+    extern const clientConnection_t *clc;
+    static netadr_t target;
+    static int sequence;
+    if (!clc || clc->state != CA_CONNECTING || clc->serverAddress.type != NA_IP) {
+        if (target.type == NA_IP) {
+            target = (netadr_t){0};
+            atomic_store(&webJoinCheck, 0);
+        }
+        return NULL;
+    }
+    const netadr_t *peer = &clc->serverAddress;
+    if (target.type != NA_IP || peer->port != target.port ||
+        memcmp(peer->ip, target.ip, sizeof(target.ip))) {
+        target = *peer;
+        sequence = sequence == INT_MAX ? 1 : sequence + 1;
+        atomic_store(&webJoinCheck, sequence);
+        MAIN_THREAD_EM_ASM({
+            const relay = Module['gameTransport'];
+            if (relay?.routeURL && !relay.suspended && !relay.hosting) {
+                relay.checkJoin(UTF8ToString($0), reason =>
+                    Module._cod2_web_join_refused($1, reason === 'port' ? 1 : 0));
+            }
+        }, NET_AdrToString(target), sequence);
+    }
+    int result = atomic_load(&webJoinCheck);
+    if (result >= 0) return NULL;
+    atomic_store(&webJoinCheck, 0);
+    return result == -2 ? "This relay does not list that port. Check the server port."
+                        : "This server is not on the list this relay can reach.";
 }
 
 static void WebGameFrame(void)

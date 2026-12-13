@@ -16,3 +16,6 @@
             else
                 Com_Error(1, "EXE_SERVER_DISCONNECTED");
         }
+        extern const char *Web_JoinRefusal(void);
+        const char *refusal = Web_JoinRefusal();
+        if (refusal) Com_Error(1, "%s", refusal);

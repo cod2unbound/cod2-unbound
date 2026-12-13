@@ -162,6 +162,12 @@ test('Join checks the selected relay before starting and explains refusals', asy
   for (reply of [{result:'address'}, []]) await assert.rejects(check(), /not on the list/);
   reply = {result:'broken'};
   await assert.rejects(check(), /Could not check/);
+  // An in-game connection may already have a working socket. A directory
+  // outage or a legacy list must never disconnect it.
+  const denied = [];
+  for (reply of [{result:'listed'}, [], {result:'broken'}, null, {result:'port'}, {result:'address'}])
+    await transport.checkJoin('192.0.2.1:28960', reason => denied.push(reason));
+  assert.deepEqual(denied, ['port', 'address']);
   assert.equal(transport.socket,null);
 });
 
