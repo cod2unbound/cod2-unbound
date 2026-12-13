@@ -93,21 +93,8 @@ extern int Linux_PollInputEvent(LinuxInputEvent *event);
 #endif
 
 
-#if defined(__EMSCRIPTEN__)
-static unsigned int MacInput_DecodeUTF8(const unsigned char **cursor)
-{
-    const unsigned char *p = *cursor;
-    unsigned int value = *p++;
-    int trailing = value < 0x80 ? 0 : ((value & 0xe0) == 0xc0 ? 1 : ((value & 0xf0) == 0xe0 ? 2 : ((value & 0xf8) == 0xf0 ? 3 : -1)));
-    if (trailing < 0) { *cursor = p; return 0; }
-    value &= trailing == 0 ? 0x7f : ((1u << (6 - trailing)) - 1);
-    for (int i = 0; i < trailing; ++i) {
-        if ((*p & 0xc0) != 0x80) { *cursor = p; return 0; }
-        value = (value << 6) | (*p++ & 0x3f);
-    }
-    *cursor = p;
-    return value;
-}
+#if COD2_HOSTED
+#include "linux_input/05.inc"
 #endif
 
 #if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
@@ -647,15 +634,8 @@ int SDL_PumpInputEvents(void)
                         }
                 free(bytes);
             }
-#elif defined(__EMSCRIPTEN__)
-            for (const unsigned char *p = (const unsigned char *)ev.text.text; *p;) {
-                unsigned int character = MacInput_DecodeUTF8(&p);
-                character = Input_EncodeTextByte(character);
-                if (character >= 0x20 && character != 0x7f) {
-                    Sys_QueEvent(0, SE_CHAR, (int)character, 0, 0, NULL);
-                    ++inputEventCount;
-                }
-            }
+#elif COD2_HOSTED
+#include "linux_input/06.inc"
 #else
             if (ev.text.text[0]) {
                 CCallOfDutyEngine_DoTextInput(get_engine(),

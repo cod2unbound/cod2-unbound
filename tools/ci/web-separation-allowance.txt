@@ -56,9 +56,8 @@
 1 src/headers/www_download.h
 11 src/imports/opengl.h
 1 src/stubs/audio_stubs.c
-27 src/stubs/macos_compat.c
+3 src/stubs/macos_compat.c
 5 src/unix/linux_common.c
-2 src/unix/linux_input.c
 1 src/win32/sdl2/include/SDL2/SDL_atomic.h
 1 src/win32/sdl2/include/SDL2/SDL_egl.h
 1 src/win32/sdl2/include/SDL2/SDL_stdinc.h

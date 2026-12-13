@@ -15,12 +15,8 @@
 #if !((defined(__APPLE__) || defined(__linux__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64) && defined(DEDICATED))
 #if !defined(_WIN32) || defined(W32_CLIENT)
 #    include <SDL2/SDL.h>
-#    ifdef __EMSCRIPTEN__
-#        include <GLES3/gl3.h>
-#        ifdef __EMSCRIPTEN_PTHREADS__
-#            include <emscripten/html5.h>
-#            include <emscripten/threading.h>
-#        endif
+#if COD2_HOSTED
+#include "macos_compat/01.inc"
 #    elif defined(__APPLE__) && defined(COD2_X64)
 #        include <OpenGL/gl.h>
 #        include <OpenGL/glext.h>
@@ -544,41 +540,15 @@ int Linux_PollInputEvent(LinuxInputEvent *out)
 
 #    endif
 
-#    ifdef __EMSCRIPTEN_PTHREADS__
-/* SDL's EGL path creates the context on the page even when the canvas has
- * transferred to the game worker. WebGL must create and use it on its owner. */
-static EMSCRIPTEN_WEBGL_CONTEXT_HANDLE worker_gl_context;
-
-static int CreateWorkerContext(int stencil)
-{
-    EmscriptenWebGLContextAttributes attrs;
-    emscripten_webgl_init_context_attributes(&attrs);
-    attrs.majorVersion = 2;
-    attrs.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
-    attrs.alpha = 0;
-    attrs.depth = 1;
-    attrs.stencil = stencil != 0;
-    attrs.antialias = 0;
-    EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
-    if (ctx <= 0)
-        return 0;
-    if (emscripten_webgl_make_context_current(ctx) != EMSCRIPTEN_RESULT_SUCCESS) {
-        emscripten_webgl_destroy_context(ctx);
-        return 0;
-    }
-    worker_gl_context = ctx;
-    return 1;
-}
-#    endif
+#if COD2_HOSTED
+#include "macos_compat/02.inc"
+#endif
 
 void SDL_GL_SwapWindowDirect(void)
 {
-#    ifdef __EMSCRIPTEN_PTHREADS__
-    if (worker_gl_context) {
-        glFlush();
-        return;
-    }
-#    endif
+#if COD2_HOSTED
+#include "macos_compat/03.inc"
+#endif
 #    if defined(__APPLE__) && defined(COD2_X64)
     if (sdl_gl_window)
         SDL_GL_SwapWindow(sdl_gl_window);
@@ -657,7 +627,7 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
-#    elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -745,21 +715,11 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
         SDL_WarpMouseInWindow(sdl_gl_window, sdl_gl_width / 2, sdl_gl_height / 2);
     }
 
-#    ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
     SDL_SetWindowSize(sdl_gl_window, sdl_gl_width, sdl_gl_height);
 #    endif
-#    ifdef __EMSCRIPTEN__
-    /* The canvas and its shared program cache live through vid_restart. */
-    if (!sdl_gl_context) {
-#        ifdef __EMSCRIPTEN_PTHREADS__
-        if (!emscripten_is_main_runtime_thread()) {
-            if (!CreateWorkerContext(inUseStencil))
-                return (ContextRef)0;
-            sdl_gl_context = (void *)(uintptr_t)worker_gl_context;
-        } else
-#        endif
-            sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
-    }
+#if COD2_HOSTED
+#include "macos_compat/04.inc"
 #    else
     sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
 #    endif
@@ -769,19 +729,15 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
     {
         int got_depth = -1, got_stencil = -1, got_db = -1;
         const char *glver, *glrend;
-#    ifdef __EMSCRIPTEN_PTHREADS__
-        if (worker_gl_context) {
-            glGetIntegerv(GL_DEPTH_BITS, &got_depth);
-            glGetIntegerv(GL_STENCIL_BITS, &got_stencil);
-            got_db = 1;
-        } else {
-#    endif
+#if COD2_HOSTED
+#include "macos_compat/05.inc"
+#endif
             SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &got_depth);
             SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &got_stencil);
             SDL_GL_GetAttribute(SDL_GL_DOUBLEBUFFER, &got_db);
-#    ifdef __EMSCRIPTEN_PTHREADS__
-        }
-#    endif
+#if COD2_HOSTED
+#include "macos_compat/06.inc"
+#endif
         extern void Com_Printf(const char *fmt, ...);
         /* glGetString returns a pointer; without a prototype it defaults to int
          * return -> the 8-byte pointer is truncated to 32 bits on x64. */
@@ -802,10 +758,8 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
                     got_depth);
     }
 
-#    ifdef __EMSCRIPTEN__
-    extern int webgl2_prepare_programs(void);
-    if (!webgl2_prepare_programs())
-        return (ContextRef)0;
+#if COD2_HOSTED
+#include "macos_compat/07.inc"
 #    endif
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -815,7 +769,7 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
     SDL_GL_SwapWindow(sdl_gl_window);
 #    endif
 
-#    ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 
     {
         float fogBlack[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -833,7 +787,7 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
     return (ContextRef)ctx;
 }
 
-#    ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 #    endif
 
 void MacDisplay_FadeIn(float duration)
@@ -844,7 +798,7 @@ void MacDisplay_FadeOut(float duration)
 {
 }
 
-#    ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 #    endif
 
 #endif
