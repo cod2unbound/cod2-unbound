@@ -394,6 +394,9 @@ int SDL_PumpInputEvents(void)
 #endif
 #endif
         switch (ev.type) {
+#if COD2_HOSTED
+#include "linux_input/07.inc"
+#endif
 #if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
         case SDL_QUIT:
             { extern void Cbuf_AddText(const char *text); Cbuf_AddText("quit\n"); }

@@ -39,16 +39,29 @@ EMSCRIPTEN_KEEPALIVE void cod2_web_side_button(int button, int down)
     SDL_PushEvent(&event);
 }
 
+/* The page runs concurrently with the game worker. Only the game thread
+ * may change held keys, read the current language or write the engine
+ * event ring. Keep page input in order with the other SDL events. */
+enum { INPUT_BLUR = -1, INPUT_ESCAPE = -2 };
+static char pageInputTag;
+
+static void WebInput_Queue(int code)
+{
+    SDL_Event event = {0};
+    event.type = SDL_USEREVENT;
+    event.user.data1 = &pageInputTag;
+    event.user.code = code;
+    SDL_PushEvent(&event);
+}
+
 EMSCRIPTEN_KEEPALIVE void cod2_web_input_blur(void)
 {
-    extern void Key_ClearStates(void);
-    Key_ClearStates();
+    WebInput_Queue(INPUT_BLUR);
 }
 
 EMSCRIPTEN_KEEPALIVE void cod2_web_escape(void)
 {
-    Sys_QueEvent(0, SE_KEY, 27, 1, 0, NULL);
-    Sys_QueEvent(0, SE_KEY, 27, 0, 0, NULL);
+    WebInput_Queue(INPUT_ESCAPE);
 }
 
 /* Each supported single-byte page maps bytes 128..255 to one UTF-16 unit
@@ -89,7 +102,6 @@ static unsigned int Input_EncodeTextByte(unsigned int character)
 
 EMSCRIPTEN_KEEPALIVE void cod2_web_paste_char(int character)
 {
-    character = Input_EncodeTextByte(character);
-    if (character >= 32 && character != 127)
-        Sys_QueEvent(0, SE_CHAR, character, 0, 0, NULL);
+    if (character >= 32 && character != 127 && character <= 0x10ffff)
+        WebInput_Queue(character);
 }

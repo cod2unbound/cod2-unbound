@@ -789,8 +789,10 @@ closes the menu and checks the saved profile. It also checks the typed and
 pasted messages in the local server log after Disconnect. Its synthetic
 paste event leaves the system clipboard untouched.
 
-For a game-data-free check of wheel events and typed and pasted text, run
-the SDL2 event pump under Node. Add `-DCOD2_CODX=1` for CoD2x.
+For a game-data-free check of focus loss, Escape, wheel events and typed
+and pasted text, run the SDL2 event pump under Node. The page callbacks
+must leave key state and engine events untouched until the pump runs.
+Add `-DCOD2_CODX=1` for CoD2x.
 
 ```sh
 emcc -O2 -sUSE_SDL=2 -DWEB_BUILD=1 -Isrc -Isrc/headers -Isrc/web/seams \
