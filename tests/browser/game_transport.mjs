@@ -11,7 +11,7 @@ function query(text) {
   return Uint8Array.of(255,255,255,255,...new TextEncoder().encode(text));
 }
 
-function fixture() {
+function fixture(location = new URL('http://127.0.0.1/')) {
   const sent = [];
   class WebSocket {
     static OPEN = 1;
@@ -26,12 +26,11 @@ function fixture() {
     send(packet) { sent.push([...packet]); }
     close() { this.readyState = 3; queueMicrotask(() => this.onclose()); }
   }
-  const location = new URL('http://127.0.0.1/');
   const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
-    WebSocket, URL, location, setTimeout, clearTimeout, Uint8Array,
+    WebSocket, URL, location, setTimeout, clearTimeout, Uint8Array, ArrayBuffer,
     fetch: async () => ({ok:true, json:async () => [['127.0.0.1',28960]]}), AbortSignal,
   });
-  transport.configure('/route');
+  if (location.protocol !== 'blob:') transport.configure('/route');
   let drops = 0;
   transport.onDisconnect = () => ++drops;
   return {transport, sent, drops:() => drops};
@@ -295,4 +294,61 @@ test('cancelling a direct connection during negotiation suppresses the bare sock
   events.pageshow();
   await assert.rejects(connecting, /disconnected/);
   assert.equal(transport.socket,null);
+});
+
+test('addressed traffic survives worker delivery with exact port, payload and queue order', async () => {
+  const {transport, sent} = fixture(new URL('blob:http://127.0.0.1:8080/game-worker'));
+  let wakes = 0;
+  transport.onPacket = () => ++wakes;
+  const opened = transport.host(new URL('ws://127.0.0.1:18745/host'));
+  const socket = transport.socket;
+  socket.open('cod2.host.v1');
+  await opened;
+  assert(transport.hosting && transport.connected);
+  const heap = new Uint8Array(new SharedArrayBuffer(70000));
+  const packet = Uint8Array.from({length: 65507}, (_, i) => i & 255);
+  const deliver = (peer, data) => socket.onmessage({data: Uint8Array.of(...peer, ...data).buffer});
+  const large = new Uint8Array(6 + packet.length);
+  large.set(server);
+  large.set(packet, 6);
+  socket.onmessage({data:large.buffer});
+  deliver(other,[0, 0xff, 0x80, 5]);
+  assert.equal(wakes, 2);
+  assert.equal(transport.readDatagram(heap, 16, packet.length, 2, 8), packet.length);
+  assert.equal(wakes, 3);
+  assert.deepEqual(heap.slice(16, 16+packet.length), packet);
+  assert(transport.sendDatagram(heap,16,packet.length,2,8));
+  assert.deepEqual(sent[0], [...large]);
+  assert.equal(transport.readDatagram(heap, 16, 4, 2, 8), 4);
+  assert(transport.sendDatagram(heap,16,4,2,8));
+  assert.deepEqual(sent[1], [...other,0,255,128,5]);
+  assert.equal(transport.readDatagram(heap,16,4,2,8), 0);
+  deliver(server,[1]);
+  transport.close();
+  deliver(server,[2]);
+  assert.equal(transport.readDatagram(heap,16,4,2,8), 0);
+  assert(!transport.connected);
+});
+
+test('hosting from a worker still requires a local page and relay', async () => {
+  for (const [page, relay] of [['example.com','127.0.0.1'], ['127.0.0.1','example.com']]) {
+    const {transport} = fixture(new URL('blob:https://' + page + '/game-worker'));
+    await assert.rejects(transport.host(new URL('wss://' + relay + '/host')), /on this computer/);
+    assert.equal(transport.socket, null);
+  }
+});
+
+test('page exit waits for the worker host disconnect frame, then closes it once', () => {
+  const {transport, events, Module, requests} = lifecycle();
+  let stopped = 0;
+  transport.workerHost = {ready:true, stop() { ++stopped; }};
+  Module.clientState(8);
+  events.pagehide();
+  assert.deepEqual(requests,[1]);
+  assert.equal(stopped,0);
+  Module.connectionEventComplete();
+  assert.equal(stopped,1);
+  assert(!transport.hosting && !transport.connected);
+  transport.close();
+  assert.equal(stopped,1);
 });

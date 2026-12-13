@@ -110,6 +110,8 @@ Use `--host-relay ws://127.0.0.1:18745/host` when provisioning, or open
 `cod2.html?hostRelay=ws://127.0.0.1:18745/host`. Choose **Start New Server**
 in the game, set the match rules there and start the match. Native peers
 connect to the relay’s UDP port.
+The game worker owns the hosting socket and handles addressed packets
+directly when worker WebSockets are available. Other builds use the page.
 Disconnecting from a game hosted through the in-game menu releases the UDP port.
 For a LAN match, set `--host-bind` to the relay machine's LAN address and
 use that address for joining players. Host control stays on loopback.
@@ -627,6 +629,14 @@ profile and a working local hosting relay. During a live match the test
 loses the drawing context via `WEBGL_lose_context`. It checks the visible
 graphics error, stopped frames and audio, and released relay. It clicks
 Reload and starts a second match on the same port.
+
+Add `--check-host-packets` to a loopback `--host-port` check to compare
+54 numbered server queries during mouse input with a second 54 while the
+test keeps the page busy for 85 ms every 240 ms. It reports round trips
+and checks every reply for loss and reordering. With `--check-pointer-lock`
+the measurement runs during captured mouse movement. With
+`--check-background-host` the on-screen frame meter runs throughout.
+Use a fresh dedicated test profile. The page may stutter during this test.
 
 Run `--check-host-failure` separately with a fresh English profile. Serve the
 page and a working game relay on `127.0.0.1`. Set `hostRelay` in the manifest

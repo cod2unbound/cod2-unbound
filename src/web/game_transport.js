@@ -1,5 +1,5 @@
 /* Addressed game and host frames carry the IPv4 address, network-order port and UDP payload. */
-class CoD2GameTransport {
+globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   constructor() {
     this.socket = null;
     this.suspended = false;
@@ -94,6 +94,7 @@ class CoD2GameTransport {
   }
 
   sendAddressed(bytes, address) {
+    if (this.workerHost) return false;
     if (this.hosting) return this.sendToPeer(bytes, address);
     if (!this.routeURL || !bytes.length || bytes.length > 2048) return false;
     const packet = new Uint8Array(6 + bytes.length);
@@ -174,7 +175,9 @@ class CoD2GameTransport {
   async host(url) {
     if (this.suspended) throw Error('Game connection is closing.');
     this.close();
-    if (location.hostname !== '127.0.0.1' || url.hostname !== '127.0.0.1')
+    // The verified worker script runs from a blob URL. Its origin is the page origin.
+    const host = location.protocol === 'blob:' ? new URL(location.origin).hostname : location.hostname;
+    if (host !== '127.0.0.1' || url.hostname !== '127.0.0.1')
       throw new Error('Hosting requires a relay on this computer.');
     const socket = await this.open(url, ['cod2.host.v1']);
     if (socket !== this.socket) throw new Error('Hosting was interrupted.');
@@ -185,7 +188,38 @@ class CoD2GameTransport {
   }
 
   get hosting() {
-    return this.socket?.protocol === 'cod2.host.v1';
+    return this.workerHost?.ready || this.socket?.protocol === 'cod2.host.v1';
+  }
+
+  get connected() {
+    return this.workerHost?.ready || this.socket?.readyState === WebSocket.OPEN;
+  }
+
+  readDatagram(heap, out, capacity, ip, port) {
+    while (this.incoming.length) {
+      const packet = this.incoming.shift();
+      if (!packet.length || packet.length > capacity) continue;
+      if (packet.peer) {
+        heap.set(packet.peer.subarray(0, 4), ip);
+        heap.set(packet.peer.subarray(4, 6), port);
+      } else {
+        if (!packet.authorize) continue;
+        heap.set([192, 0, 2, 2], ip);
+        heap[port] = 20700 >> 8;
+        heap[port + 1] = 20700 & 255;
+      }
+      heap.set(packet, out);
+      if (this.incoming.length) this.onPacket?.();
+      return packet.length;
+    }
+    return 0;
+  }
+
+  sendDatagram(heap, data, length, ip, port) {
+    const address = new Uint8Array(6);
+    address.set(heap.subarray(ip, ip + 4));
+    address.set(heap.subarray(port, port + 2), 4);
+    return this.sendAddressed(heap.subarray(data, data + length), address);
   }
 
   sendToPeer(bytes, address) {
@@ -309,6 +343,10 @@ class CoD2GameTransport {
   }
 
   close() {
+    if (this.workerHost) {
+      this.workerHost.stop();
+      this.workerHost = null;
+    }
     this.directoryReply = undefined;
     this.directoryDetails = undefined;
     this.directoryGeneration = (this.directoryGeneration || 0) + 1;
@@ -321,4 +359,4 @@ class CoD2GameTransport {
     this.socket = null;
     this.incoming.length = 0;
   }
-}
+};

@@ -14,6 +14,7 @@ const {values} = parseArgs({options: {
   'check-rehost': {type: 'boolean'},
   'check-host-failure': {type: 'boolean'},
   'check-background-host': {type: 'boolean'},
+  'check-host-packets': {type: 'boolean'},
   'check-context-loss': {type: 'boolean'},
   'check-startup-recovery': {type: 'boolean'},
   'host-port': {type: 'string'},
@@ -41,6 +42,7 @@ assert(!values['check-game-link'] || !checkHost, 'Game link check needs the Quit
 assert(!values['check-quit-input'] || !checkHost, 'Quit input check requires a run without hosting');
 assert(!values['check-loading-stages'] || checkHost, 'Loading check requires a host check');
 assert(!values['check-pointer-lock'] || values['host-port'], 'Pointer lock requires --host-port');
+assert(!values['check-host-packets'] || values['host-port'], 'Packet timing requires --host-port');
 assert(!values['check-background-host'] || values['host-port'], 'Background check requires --host-port');
 assert(!values['check-latin'] || values['check-pointer-lock'], 'Latin check requires --check-pointer-lock');
 assert(!values['check-fullscreen'] || values['check-pointer-lock'], 'Fullscreen check requires --check-pointer-lock');
@@ -618,6 +620,65 @@ async function hostResponds(port, expectedMap) {
   }
 }
 
+// The UDP sender runs outside the game page. A different challenge per
+// request exposes late replies, duplicate responses and reordering.
+async function measureHostPackets(port) {
+  const count = 54;
+  const worker = await evaluate('!!Module.gameTransport.workerHost?.ready');
+  for (const busy of [false, true]) {
+    const udp = createSocket('udp4');
+    const sent = [], replies = [];
+    let error;
+    udp.on('error', e => { error = e; });
+    udp.on('message', data => {
+      const message = data.subarray(4).toString('latin1');
+      if (!message.startsWith('infoResponse\n')) return;
+      const match = message.match(/\\challenge\\pkt(\d+)(?=\\|\0|\r|\n|$)/);
+      if (match) replies.push({id:Number(match[1]), at:performance.now()});
+    });
+    let moving = false, moves = 0;
+    const timer = setInterval(async () => {
+      if (moving || error) return;
+      moving = true;
+      try {
+        await call('Input.dispatchMouseEvent', {type:'mouseMoved', x:640, y:317,
+          movementX:++moves%60 < 30 ? 5 : -5, movementY:0});
+      } catch (e) { error = e; }
+      finally { moving = false; }
+    },16);
+    try {
+      if (busy) await evaluate(`(() => {
+        window.testPauses = 0;
+        const timer = window.testPageLoad = setInterval(() => {
+          const until = performance.now() + 85;
+          while (performance.now() < until) {}
+          ++testPauses;
+        },240);
+        setTimeout(() => clearInterval(timer), 12000);
+      })()`);
+      for (let id=0; id<count; ++id) {
+        if (error) throw error;
+        sent.push(performance.now());
+        udp.send(Buffer.concat([Buffer.alloc(4,255), Buffer.from('getinfo pkt'+id+'\n')]),port,'127.0.0.1');
+        await delay(147);
+      }
+      await delay(360);
+      if (error) throw error;
+      if (busy) assert(await evaluate('testPauses >= 25'), 'Insufficient page load');
+      assert(await evaluate('window.testHostActive && Module.gameTransport.hosting'), 'Host disconnected');
+      assert.deepEqual(replies.map(r => r.id), sent.map((_,i) => i), 'Host replies lost or reordered');
+      const times = replies.map(({id,at}) => at-sent[id]).sort((a,b) => a-b);
+      console.log(worker ? 'Game worker' : 'Page', busy ? 'busy' : 'normal', count, 'host replies,',
+                  moves, 'mouse events, p50/p95/max ms',
+                  [times[26], times[51], times.at(-1)].map(n => n.toFixed(1)).join('/'));
+    } finally {
+      clearInterval(timer);
+      udp.close();
+      if (busy) await evaluate('clearInterval(window.testPageLoad)');
+    }
+  }
+}
+
 async function verifyScoreboard() {
   // Compare just inside and outside both sides of the panel, away from the gun and muzzle smoke.
   function panelContrast(frame) {
@@ -840,6 +901,7 @@ async function verifyPointerLock() {
   const locked = () => evaluate('document.pointerLockElement === Module.canvas');
   await click(400,198);
   assert(await locked(), 'Gameplay click did not capture the mouse in the foreground browser');
+  if (values['check-host-packets']) await measureHostPackets(Number(values['host-port']));
   await verifyScoreboard();
   if (values['check-wheel']) await verifyGameWheel();
   await evaluate(`(() => {
@@ -945,9 +1007,9 @@ async function verifyBackgroundHost(port) {
     const complete = Module.backgroundFrameComplete;
     const render = Module.renderFrame;
     window.testRendered = 0;
-    Module.renderFrame = () => {
+    Module.renderFrame = now => {
       ++window.testRendered;
-      render();
+      render(now);
     };
     window.testHiddenFrames = 0;
     Module.backgroundFrameComplete = () => {
@@ -1045,8 +1107,9 @@ async function verifyHostWarning() {
   assert(!serverDisconnected, 'Refused host socket disconnected the local player');
   assert(await evaluate(`(() => {
     const warning = document.getElementById('hostError');
-    const socket = Module.gameTransport.socket;
-    return window.testHostActive && socket?.readyState === WebSocket.CLOSED && !socket.protocol &&
+    const {socket, workerHost} = Module.gameTransport;
+    const refused = workerHost ? workerHost.failed : socket?.readyState === WebSocket.CLOSED && !socket.protocol;
+    return window.testHostActive && refused &&
       warning.checkVisibility() && warning.textContent.startsWith('Could not open the multiplayer port.');
   })()`), 'Expected active local play and a visible warning for the refused host socket');
 }
@@ -1201,7 +1264,7 @@ async function verifyContextLoss(port) {
     return document.getElementById('overlay').checkVisibility() &&
       /graphics|WebGL/i.test(document.getElementById('msg').textContent) &&
       retry.checkVisibility() && retry.textContent === 'Reload' &&
-      !transport.socket && !transport.authSocket &&
+      !transport.socket && !transport.workerHost && !transport.authSocket &&
       !audio?.scriptProcessorNode?.onaudioprocess && !audio?.silenceTimer &&
       !document.pointerLockElement && !document.fullscreenElement;
   })()`;
@@ -1291,7 +1354,7 @@ async function verifyHostedMatch(main,port,second) {
   if (checkFailure) {
     // The local client can reach active play before the handshake fails.
     for (let i=0; i<100 && !serverDisconnected && !exception; ++i) {
-      if (await evaluate('Module.gameTransport.socket?.readyState === WebSocket.CLOSED')) break;
+      if (await evaluate('Module.gameTransport.workerHost?.failed || Module.gameTransport.socket?.readyState === WebSocket.CLOSED')) break;
       await delay(100);
     }
     if (exception) throw exception;
@@ -1303,7 +1366,7 @@ async function verifyHostedMatch(main,port,second) {
     await evaluate(`(() => {
       window.testDraws = 0;
       const frame = Module.renderFrame;
-      Module.renderFrame = () => { ++window.testDraws; frame(); };
+      Module.renderFrame = now => { ++window.testDraws; frame(now); };
     })()`);
     await delay(500);
     assert(await evaluate('window.testDraws > 0 && !!Module.SDL2?.audio?.scriptProcessorNode?.onaudioprocess'),
@@ -1317,6 +1380,7 @@ async function verifyHostedMatch(main,port,second) {
   } else {
     if (values['check-loading-stages']) await verifyLoadingStages();
     if (values['check-pointer-lock']) await verifyPointerLock();
+    else if (values['check-host-packets']) await measureHostPackets(port);
     if (values['check-latin']) await sendLatinChat();
   }
   const gameView = await capture();
@@ -1343,8 +1407,8 @@ async function verifyHostedMatch(main,port,second) {
   for (const c of '/disconnect')
     await key(c,c==='/'?'Slash':'Key'+c.toUpperCase(),c==='/'?191:c.toUpperCase().charCodeAt(0),c);
   await key('Enter','Enter',13,'\r');
-  for (let i=0; i<50 && !await evaluate('Module.gameTransport.socket===null'); ++i) await delay(100);
-  assert(await evaluate('Module.gameTransport.socket===null'), 'Disconnect kept the relay open');
+  for (let i=0; i<50 && !await evaluate('!Module.gameTransport.workerHost && Module.gameTransport.socket===null'); ++i) await delay(100);
+  assert(await evaluate('!Module.gameTransport.workerHost && Module.gameTransport.socket===null'), 'Disconnect kept the relay open');
   if (checkFailure)
     assert(await evaluate("document.getElementById('hostError').hidden"), 'Hosting warning survived Disconnect');
   else

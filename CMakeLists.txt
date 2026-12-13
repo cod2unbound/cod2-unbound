@@ -236,6 +236,13 @@ elseif(COD2_WEB_WORKERFS)
 else()
   list(APPEND WEB_LINK -lidbfs.js)   # legacy MEMFS default (matches `make web`)
 endif()
+if(COD2_WEB_WASMFS_GAME_WORKER OR COD2_WEB_WORKERFS)
+  # The host socket belongs to the game worker. Include its implementation
+  # in the verified script so a worker cannot load a different release.
+  set(transport "${COD2_SRC_DIR}/web/game_transport.js")
+  set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${transport}")
+  list(APPEND WEB_LINK --pre-js "${transport}")
+endif()
 target_link_options(cod2 PRIVATE ${WEB_LINK})
 set_target_properties(cod2 PROPERTIES SUFFIX ".html"
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})

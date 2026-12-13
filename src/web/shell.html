@@ -856,8 +856,7 @@
       if (!new URLSearchParams(location.search).has('perf')) return;
       const label = document.getElementById('frameMeter');
       let last = 0, times = [];
-      return function () {
-        const now = performance.now();
+      return function (now = performance.timeOrigin + performance.now()) {
         if (document.hidden || overlay.style.display !== 'none') {
           last = 0; times = []; label.hidden = true; return;
         }
@@ -875,7 +874,22 @@
 
     let localServerRunning = false;
     let hostGeneration = 0;
-    async function localServerState(running) {
+    function hostRelayState(generation, state) {
+      const host = transport.workerHost;
+      if (!host || generation !== hostGeneration) return;
+      host.ready = state === 1;
+      host.failed = state < 0;
+      if (host.ready) {
+        enableBackgroundHost();
+        return;
+      }
+      transport.onDisconnect();
+      const notice = document.getElementById('hostError');
+      notice.textContent = state === 0 ? 'The hosting relay disconnected.' :
+        'Could not open the multiplayer port. Check that the local hosting relay is running.';
+      notice.hidden = false;
+    }
+    async function localServerState(running, startWorker) {
       localServerRunning = running;
       if (!hostedHostRelay) return;
       const generation = ++hostGeneration;
@@ -886,7 +900,15 @@
         return;
       }
       try {
-        await transport.host(new URL(hostedHostRelay, location.href));
+        const address = new URL(hostedHostRelay, location.href);
+        if (startWorker && !transport.suspended && location.hostname === '127.0.0.1' &&
+            address.hostname === '127.0.0.1' && /^wss?:$/.test(address.protocol) &&
+            startWorker(address.href, generation)) {
+          transport.close();
+          transport.workerHost = {ready:false, stop:() => Module._cod2_web_stop_host(generation)};
+          return;
+        }
+        await transport.host(address);
         if (generation !== hostGeneration) return;
         enableBackgroundHost();
         transport.socket.addEventListener('close', () => {
@@ -908,7 +930,7 @@
       backgroundClock = null;
     }
     function needsBackgroundClock() {
-      return document.hidden && !failed && !transport.suspended && transport.socket?.readyState === WebSocket.OPEN &&
+      return document.hidden && !failed && !transport.suspended && transport.connected &&
         (transport.hosting || connectionState >= 3);
     }
     function enableBackgroundHost() {
@@ -957,7 +979,7 @@
       stopBackgroundClock();
       transport.suspended = true;
       if (disconnectPending) return;
-      if (!failed && connectionState >= 3 && transport.socket?.readyState === WebSocket.OPEN)
+      if (!failed && connectionState >= 3 && transport.connected)
         requestDisconnect(true);
       else
         transport.close();
@@ -1064,6 +1086,7 @@
         } else backgroundClock?.postMessage(null);
       },
       localServerState,
+      hostRelayState,
       renderFrame: frameMeter(),
       setGameMouseCapture,
       configureFullscreen,

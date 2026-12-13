@@ -104,7 +104,74 @@ double Sys_WebFrameTime(int frameCap)
 static em_proxying_queue *webFrameQueue;
 static pthread_t webFrameThread;
 static atomic_int webExtraFramePending;
+
+/* Only the game thread owns the host transport and its packet queue.
+ * Page notifications are scoped to one match, including late closes. */
+static int webHostGeneration;
+
+int Web_HostOnGameThread(void)
+{
+    return webHostGeneration != 0;
+}
+
+static void Web_CloseHost(void *request)
+{
+    int generation = (int)(intptr_t)request;
+    if (!webHostGeneration || (generation && webHostGeneration != generation)) return;
+    webHostGeneration = 0;
+    EM_ASM({
+        Module['workerHost'].close();
+        Module['workerHost'] = null;
+    });
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_stop_host(int generation)
+{
+    if (webFrameQueue && generation)
+        emscripten_proxy_async(webFrameQueue, webFrameThread, Web_CloseHost, (void *)(intptr_t)generation);
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_host_event(int generation, int state)
+{
+    if (generation == webHostGeneration)
+        MAIN_THREAD_EM_ASM({ Module['hostRelayState']($0, $1); }, generation, state);
+}
 #endif
+
+static void Web_LocalServerState(int hosting)
+{
+#ifdef __EMSCRIPTEN_PTHREADS__
+    Web_CloseHost(NULL);
+    if (hosting && webFrameQueue && EM_ASM_INT({
+        return typeof WebSocket === 'function' && typeof globalThis.CoD2GameTransport === 'function';
+    })) {
+        char url[2048];
+        webHostGeneration = MAIN_THREAD_EM_ASM_INT({
+            var id = 0;
+            Module['localServerState'](true, (address, generation) => {
+                if (lengthBytesUTF8(address) >= $1) return false;
+                stringToUTF8(address, $0, $1);
+                id = generation;
+                return true;
+            });
+            return id;
+        }, url, sizeof(url));
+        if (webHostGeneration) {
+            EM_ASM({
+                var id = $1;
+                var host = Module['workerHost'] = new globalThis.CoD2GameTransport();
+                host.onPacket = Module._cod2_web_packet_ready;
+                host.host(new URL(UTF8ToString($0))).then(() => {
+                    host.onDisconnect = () => Module._cod2_web_host_event(id, 0);
+                    Module._cod2_web_host_event(id, 1);
+                }, () => Module._cod2_web_host_event(id, -1));
+            }, url, webHostGeneration);
+        }
+        return;
+    }
+#endif
+    MAIN_THREAD_EM_ASM({ Module['localServerState']?.(!!$0); }, hosting);
+}
 
 static void WebGameFrame(void)
 {
@@ -117,7 +184,7 @@ static void WebGameFrame(void)
     int hosting = com_sv_running && com_sv_running->current.enabled;
     if (hosting != wasHosting) {
         wasHosting = hosting;
-        MAIN_THREAD_EM_ASM({ Module['localServerState']?.(!!$0); }, hosting);
+        Web_LocalServerState(hosting);
     }
     static int lastState = -1;
     int state = clc ? (int)clc->state : CA_DISCONNECTED;
@@ -235,6 +302,9 @@ void Host_StopFrames(void)
 
 void Host_Quit(int exitCode)
 {
+#ifdef __EMSCRIPTEN_PTHREADS__
+    Web_CloseHost(NULL);
+#endif
     emscripten_cancel_main_loop();
     /* SDL resizes the canvas when it destroys the window. Emscripten reads
      * GL_VIEWPORT on resize, which returns null for a lost context. Detach
