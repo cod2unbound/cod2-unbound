@@ -110,7 +110,8 @@ async function checkArchivedSettings(file, expected = profileSettings) {
   assert.equal(entries.length, expected.size);
   assert.deepEqual(new Map(entries), expected);
 }
-let ownerTab;
+let ownerTab, checkInterruptedSave;
+const pendingConfig = 'players/default/config_mp.cfg.tmp.cod2-AbCdEf';
 async function createGameTab() {
   ({targetId} = await call('Target.createTarget', {url:'about:blank', browserContextId: contextId}, null));
   ({sessionId} = await call('Target.attachToTarget', {targetId, flatten:true}, null));
@@ -139,6 +140,10 @@ try {
     ] : ['writeconfig settingsprobe.cfg', 'wait 180', 'seta r_mode 1280x720', 'seta r_aaSamples 1', 'vid_restart'];
     if (!first && values['profile-contention']) {
       testConfig.unshift('seta snd_volume 0.375');
+      checkInterruptedSave = await evaluate('!!Module._cod2_mount_opfs');
+      if (checkInterruptedSave) {
+        await evaluate(`Module.FS.writeFile(settingsHome + '/main/${pendingConfig}', 'unfinished')`);
+      }
       ownerTab = targetId;
       await createGameTab();
     }
@@ -163,6 +168,14 @@ try {
         held.some(lock => lock.name === 'cod2-player-home') &&
         pending.some(lock => lock.name === 'cod2-player-home'))`));
       assert.equal(await evaluate('typeof settingsHome'), 'undefined');
+      if (checkInterruptedSave) {
+        assert(await evaluate(`(async () => {
+          let dir = await navigator.storage.getDirectory();
+          for (const part of ['home','main','players','default']) dir = await dir.getDirectoryHandle(part);
+          const file = await dir.getFileHandle('${pendingConfig.split('/').at(-1)}');
+          return await (await file.getFile()).text() === 'unfinished';
+        })()`));
+      }
       await call('Target.closeTarget', {targetId:ownerTab}, null);
       ownerTab = undefined;
     }
@@ -196,6 +209,7 @@ try {
       assert.deepEqual(await dimensions(), [2560,1440]);
     } else {
       await until('profile config', () => evaluate("window.hasSettingsFile?.('settingsprobe.cfg')"));
+      if (checkInterruptedSave) assert.equal(await evaluate(`hasSettingsFile('${pendingConfig}')`), false);
       await checkArchivedSettings('settingsprobe.cfg');
       assert.deepEqual(await dimensions(), [1024,768]);
       assert.deepEqual(await evaluate('[canvas.clientWidth, canvas.clientHeight]'), [960,720]);

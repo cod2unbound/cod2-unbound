@@ -276,6 +276,23 @@
       return install;
     },
     opfsHomeDir: opfsHomeDir,
+    // Called only while holding cod2-player-home, before the engine can write.
+    // Older .tmp.XXXXXX names are indistinguishable from user backups.
+    async discardAbandonedProfileWrites(home) {
+      try {
+        const players = await opfsDir(home, 'main/players', false);
+        for await (const profile of players.values()) {
+          if (profile.kind !== 'directory') continue;
+          for await (const file of profile.values()) {
+            if (file.kind === 'file' && /^config_mp\.cfg\.tmp\.cod2-[A-Za-z0-9]{6}$/.test(file.name)) {
+              await profile.removeEntry(file.name).catch(() => {});
+            }
+          }
+        }
+      } catch {
+        // A new home has no players yet. Cleanup must never prevent startup.
+      }
+    },
 
     async getCacheMeta() {
       var m = await idbGet(KEY_CACHE_META);

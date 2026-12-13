@@ -344,6 +344,7 @@
         if (status !== 0) throw new Error('Could not mount browser storage (' + status + ').');
         // A synchronous WasmFS call on the page can block Safari's OPFS worker.
         opfsHome = await root.getDirectoryHandle('home', {create: true});
+        await Cod2Fs.discardAbandonedProfileWrites(opfsHome);
       } else if (isWorkerfsBuild()) {
         await setupWorkerfsHome();
       } else {
@@ -382,6 +383,7 @@
 
     async function mirrorOpfsHomeIn() {
       var dir = await Cod2Fs.opfsHomeDir(true);
+      await Cod2Fs.discardAbandonedProfileWrites(dir);
       async function walk(handle, prefix) {
         for await (var entry of handle.values()) {
           var rel = prefix ? prefix + '/' + entry.name : entry.name;

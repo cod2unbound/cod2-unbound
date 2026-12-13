@@ -46,7 +46,8 @@ qboolean FS_WriteConfigAtomically(const char *filename, void (*writeConfig)(file
     FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, filename, path);
     if (FS_CreatePath(path))
         return 0;
-    snprintf(temporary, sizeof(temporary), "%s.tmp.XXXXXX", path);
+    /* Reserve a distinct suffix for crash recovery in cod2_fs.js. */
+    snprintf(temporary, sizeof(temporary), "%s.tmp.cod2-XXXXXX", path);
     fileHandle_t handle = FS_HandleForFile(0);
     int fd = mkstemp(temporary);
     if (fd < 0)
