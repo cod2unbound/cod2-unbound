@@ -109,9 +109,9 @@ const HostedAssets = (() => {
         used = 0;
       }
       for (;;) {
-        const chunk = byob
-          ? await reader.read(block.subarray(used), {min: block.length - used})
-          : await reader.read();
+        // Safari rejects a minimum read larger than the queued tail of a
+        // closed byte stream. Let short reads fill the same bounded block.
+        const chunk = byob ? await reader.read(block.subarray(used)) : await reader.read();
         // A short final BYOB read can return bytes and done together. Record
         // their length before the worker takes ownership of the buffer.
         if (byob && chunk.value) block = new Uint8Array(chunk.value.buffer);

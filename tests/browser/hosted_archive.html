@@ -77,6 +77,22 @@ async function checkArchive() {
     if (typeof ReadableStreamBYOBReader === 'function') {
       await disk.removeEntry(digest);
       await cache.delete(key);
+      // A completed fetch can have a short final block already queued.
+      // Safari rejects a minimum read larger than that tail after close.
+      payload = new ReadableStream({
+        type: 'bytes',
+        start(controller) {
+          controller.enqueue(bytes.slice());
+          controller.close();
+        }
+      });
+      await load();
+      const queued = await (await disk.getFileHandle(digest)).getFile();
+      require(hex(await crypto.subtle.digest('SHA-256', await queued.arrayBuffer())) === digest,
+              'A closed byte stream lost its final partial block');
+      await disk.removeEntry(digest);
+      await cache.delete(key);
+
       let offset = 0, largest = 0;
       payload = new ReadableStream({
         type: 'bytes',
