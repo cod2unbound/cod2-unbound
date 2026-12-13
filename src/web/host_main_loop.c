@@ -69,6 +69,11 @@ EMSCRIPTEN_KEEPALIVE void Sys_WebSetPageHidden(int hidden)
     atomic_store(&webPageHidden, hidden);
 }
 
+int Host_PageHidden(void)
+{
+    return atomic_load(&webPageHidden);
+}
+
 double Sys_WebFrameTime(int frameCap)
 {
     extern const dvar_t *r_swapInterval;
@@ -77,7 +82,7 @@ double Sys_WebFrameTime(int frameCap)
      * rate. Timers introduce visible jitter at e.g. 30 FPS on a 60 Hz screen. */
     int exceedsRefresh = Web_ExceedsRefresh(&webRefresh, frameCap);
     if (exceedsRefresh && r_swapInterval && !r_swapInterval->current.enabled &&
-        !atomic_load(&webPageHidden)) {
+        !Host_PageHidden()) {
         interval = frameCap > 0 ? 1000 / frameCap : 1;
         if (interval < 1) interval = 1;
     }

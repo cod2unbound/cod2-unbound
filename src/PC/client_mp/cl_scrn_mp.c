@@ -287,6 +287,9 @@ static void SCR_UpdateFrame(void)
             CL_SetCGameTime();
             cs = clc_check->state;
         }
+#if COD2_HOSTED
+#include "cl_scrn_mp/01.inc"
+#endif
     }
 
     RE_FUNC(re, 0xa8, re_void_func)();

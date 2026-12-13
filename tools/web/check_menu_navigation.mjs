@@ -48,6 +48,7 @@ assert(!values['check-wheel'] || values['check-pointer-lock'], 'Wheel check requ
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
 const site = new URL(values.site);
+if (values['check-background-host']) site.searchParams.set('perf', '1');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname));
 const debug = new URL('http://127.0.0.1');
 debug.port = values.port;
@@ -58,7 +59,7 @@ const chatMessage = 'Browser chat &&1 check';
 const expectedChat = values.edition === 'cod2x' ? 'Browser chat ^7&^7&^71 check' : chatMessage;
 let receivedChat = false;
 let serverDisconnected = false;
-let lastSnapshot;
+let lastSnapshot, lastDelta;
 const wheelCommands = [];
 let recommended;
 const pending = new Map();
@@ -80,8 +81,11 @@ socket.onmessage = ({data}) => {
     if (values['check-background-host'] || checkFailure) {
       const renderer = line.match(/Using Direct3D (7|9) code path/);
       if (renderer) console.log(renderer[0]);
-      const snapshot = line.match(/^\s*snapshot:(\d+)\s+delta:/);
-      if (snapshot) lastSnapshot = Number(snapshot[1]);
+      const snapshot = line.match(/^\s*snapshot:(\d+)\s+delta:(-?\d+)/);
+      if (snapshot) {
+        lastSnapshot = Number(snapshot[1]);
+        lastDelta = Number(snapshot[2]);
+      }
     }
     if (checkFailure && /Server Disconnected|EXE_SERVER_DISCONNECTED/i.test(line)) serverDisconnected = true;
     if (match) reportedVersion = match[1];
@@ -906,7 +910,7 @@ async function showNet(value) {
   await key('Enter','Enter',13,'\r');
 }
 async function startSnapshotTrace() {
-  lastSnapshot = undefined;
+  lastSnapshot = lastDelta = undefined;
   await showNet(3);
   for (let i=0; i<30 && lastSnapshot === undefined; ++i) await delay(100);
   assert(Number.isInteger(lastSnapshot), 'No foreground snapshots reported');
@@ -929,18 +933,28 @@ async function verifyBackgroundHost(port) {
   // animation frames in a hidden tab even if the worker clock has stalled.
   await evaluate(`(() => {
     const complete = Module.backgroundFrameComplete;
+    const render = Module.renderFrame;
+    window.testRendered = 0;
+    Module.renderFrame = () => {
+      ++window.testRendered;
+      render();
+    };
     window.testHiddenFrames = 0;
     Module.backgroundFrameComplete = () => {
       if (document.hidden) ++window.testHiddenFrames;
       complete();
     };
   })()`);
+  await delay(500);
+  assert(await evaluate('window.testRendered > 0'), 'Foreground render counter did not advance');
   const cover = await call('Target.createTarget', {url:'about:blank', background:false});
   try {
     await waitVisible(false);
     // Let queued foreground messages drain before measuring two intervals.
     await delay(1000);
     const samples = [lastSnapshot];
+    const deltas = [lastDelta];
+    const draws = [await evaluate('window.testRendered')];
     const frames = [await evaluate('window.testHiddenFrames')];
     for (let i=0; i<2; ++i) {
       await delay(2000);
@@ -949,18 +963,28 @@ async function verifyBackgroundHost(port) {
       assert(frames.at(-1) > frames.at(-2), 'Background clock stopped receiving frame acknowledgements');
       assert(await hostResponds(port), 'Hidden host stopped answering UDP');
       assert(lastSnapshot > samples.at(-1), 'Snapshot stream stalled in the background');
+      // A newer delta base means the server received the client's acknowledgement
+      // in a move packet after the previous observation.
+      assert(lastDelta > samples.at(-1), 'Server did not use a newly acknowledged snapshot');
       samples.push(lastSnapshot);
+      deltas.push(lastDelta);
+      draws.push(await evaluate('window.testRendered'));
     }
     console.log('Hidden host acknowledged frames ' + frames.join(' → '));
     console.log('Hidden host accepted snapshots ' + samples.join(' → '));
+    console.log('Hidden host delta bases ' + deltas.join(' → '));
+    console.log('Hidden host rendered frames ' + draws.join(' → '));
+    assert(draws.every(count => count === draws[0]), 'Game kept rendering while hidden');
   } finally {
     await fetch(new URL('/json/close/'+cover.targetId,debug));
   }
   await call('Page.bringToFront');
   await waitVisible(true);
   const restored = lastSnapshot;
+  const drawn = await evaluate('window.testRendered');
   await delay(1000);
   assert(lastSnapshot > restored, 'Snapshots stopped after returning to the game');
+  assert(await evaluate('window.testRendered') > drawn, 'Rendering did not resume on return');
   console.log('Foreground snapshots resumed at ' + restored + ' → ' + lastSnapshot);
   await showNet(0);
 }
