@@ -68,7 +68,8 @@ const expectedChat = values.edition === 'cod2x' ? 'Browser chat ^7&^7&^71 check'
 let receivedChat = false;
 let serverDisconnected = false, translatedDisconnect = false;
 let lastSnapshot, lastDelta;
-const mouseBindings = {MWHEELUP:'shortversion', MWHEELDOWN:'sys_gpu', MOUSE4:'sys_sysMB', MOUSE5:'mss_khz'};
+// Both editions print these values even before applying recommended settings.
+const mouseBindings = {MWHEELUP:'shortversion', MWHEELDOWN:'sys_gpu', MOUSE4:'sys_sysMB', MOUSE5:'sys_cpuGHz'};
 const mouseCommands = [];
 let recommended;
 const pending = new Map();
