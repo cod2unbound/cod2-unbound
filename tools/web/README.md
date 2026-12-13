@@ -138,8 +138,9 @@ Serve the resulting directory over HTTPS or loopback HTTP. Open `cod2.html`
 on the origin allowed by the relay. The provisioner writes a manifest and
 content-addressed copies of stock IWDs under `game-data/`. Original filenames
 and contents are restored in the game's filesystem for stock pure checks.
-Use the same command after an archive update. Clients verify new downloads by
-SHA-256 before caching. The game still asks for the player's multiplayer key.
+Use the same command after an archive update or to repair a damaged copy
+on the host. Clients verify new downloads by SHA-256 before caching. The
+game still asks for the player's multiplayer key.
 
 
 The stock release and the CoD2x protocol build use separate output directories.
@@ -463,6 +464,13 @@ When the browser supports staged writes, the loader transfers each block to
 the disk worker and reuses the buffer returned after the write. Ordinary
 streams and browsers without staged writes still verify the complete archive
 before publishing it.
+
+On later starts, the loader checks the cached bytes before mounting them.
+If an archive has changed, it tries another local copy and then downloads
+that archive again if needed. Run the provisioner again on existing sites
+to include SHA-256 hashes for each 4 MiB block in the manifest. These let
+the browser check installed files with Web Crypto using one reusable buffer.
+Older manifests still work with the streaming whole-file verifier.
 
 To check the loader, serve `tests/browser/hosted_archive.html` beside the
 WasmFS release files on a fresh isolated loopback origin. Open the test page

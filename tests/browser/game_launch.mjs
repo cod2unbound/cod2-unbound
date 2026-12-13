@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
@@ -238,18 +239,22 @@ test('an offline relay or cancelled refresh cannot keep polling', async () => {
 
 test('hosted install checks only missing archives before starting a download', async () => {
   const mb = 1024 * 1024;
-  const installed = {sha256:'cached', path:'main/old.iwd', size:5*mb};
+  const contents = new Uint8Array(5*mb);
+  const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+  const installed = {sha256:sha(contents), path:'main/old.iwd', size:contents.length,
+    sha256_4mib:[sha(contents.subarray(0,4*mb)),sha(contents.subarray(4*mb))]};
+  const stored = new Blob([contents]);
   const next = {sha256:'new', path:'main/new.iwd', size:3*mb};
   let requests = 0, quota = 6*mb;
   const disk = {
     async getFileHandle(name, options) {
       if (!options?.create && name !== installed.sha256)
         throw new DOMException('Missing', 'NotFoundError');
-      return {getFile:async () => ({size:name === installed.sha256 ? installed.size : 0})};
+      return {getFile:async () => name === installed.sha256 ? stored : new Blob()};
     }
   };
   const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
-    URL, document:{baseURI:home}, FileSystemFileHandle:class {},
+    URL, crypto, document:{baseURI:home}, FileSystemFileHandle:class {},
     navigator:{storage:{estimate:async () => ({quota, usage:installed.size}),
       getDirectory:async () => ({getDirectoryHandle:async () => disk})}},
     fetch:async () => { ++requests; return {status:429}; }

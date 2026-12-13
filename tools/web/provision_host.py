@@ -23,10 +23,22 @@ def provision(install, output, relay, cod2x_iwd=None, host_relay=None, servers=(
     dest.mkdir(parents=True, exist_ok=True)
     records = []
     for path in files:
+        # Browsers can check these independent blocks with Web Crypto on
+        # warm starts without holding a complete archive in memory.
+        blocks = []
+        archive = hashlib.sha256()
         with path.open('rb') as src:
-            digest = hashlib.file_digest(src, 'sha256').hexdigest()
+            while chunk := src.read(4 * 1024 * 1024):
+                archive.update(chunk)
+                blocks.append(hashlib.sha256(chunk).hexdigest())
+        digest = archive.hexdigest()
         target = dest / digest
-        if not target.exists():
+        if target.exists():
+            with target.open('rb') as check:
+                intact = hashlib.file_digest(check, 'sha256').hexdigest() == digest
+        else:
+            intact = False
+        if not intact:
             with tempfile.NamedTemporaryFile(dir=dest, delete=False) as tmp:
                 try:
                     with path.open('rb') as src:
@@ -38,7 +50,8 @@ def provision(install, output, relay, cod2x_iwd=None, host_relay=None, servers=(
                     os.replace(tmp.name, target)
                 finally:
                     Path(tmp.name).unlink(missing_ok=True)
-        records.append(dict(path='main/' + path.name, size=target.stat().st_size, sha256=digest))
+        records.append(dict(path='main/' + path.name, size=target.stat().st_size,
+                            sha256=digest, sha256_4mib=blocks))
     manifest = dict(version=1, files=records, relay=relay)
     if servers:
         choices = [dict(name=name, relay=endpoint) for name, endpoint in servers]

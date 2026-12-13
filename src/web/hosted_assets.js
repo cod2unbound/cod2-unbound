@@ -82,29 +82,44 @@ const HostedAssets = (() => {
     };
   }
 
-  // The verifier controls publication for both the staged and writable-stream paths.
-  async function streamToDisk(file, response, disk, handle, progress) {
+  // The disk cache and incoming transfers share the same bounded verifier.
+  // With no destination, read the existing archive without rewriting it.
+  async function verifyStream(file, body, progress, disk, handle) {
     // A default fetch reader can hand us most of an archive in one chunk.
     // Ask byte streams to fill our verification block directly instead.
     let reader, byob = false;
     try {
-      reader = response.body.getReader({mode: 'byob'});
+      reader = body.getReader({mode: 'byob'});
       byob = true;
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
-      reader = response.body.getReader();
+      reader = body.getReader();
     }
-    let block = new Uint8Array(256 * 1024);
-    let used = 0, offset = 0, writer, hash;
+    // Web Crypto has no streaming digest. For installed files with block
+    // hashes, feed one reusable buffer to the browser's native SHA-256.
+    // Downloads and old manifests always use the whole-file digest.
+    const stride = 4 * 1024 * 1024;
+    const blocks = file.sha256_4mib;
+    const independent = !handle && Array.isArray(blocks) && blocks.length === Math.ceil(file.size / stride) &&
+      blocks.every(value => /^[a-f0-9]{64}$/.test(value)) && crypto.subtle;
+    let block = new Uint8Array(independent ? stride : 256 * 1024);
+    let used = 0, offset = 0, index = 0, writer, hash;
     try {
-      writer = disk ? await archiveWriter(disk, handle) : await handle.createWritable();
-      hash = Module._cod2_archive_hash_begin();
-      if (!hash) throw new Error('Insufficient memory to verify ' + file.path);
+      if (handle) writer = disk ? await archiveWriter(disk, handle) : await handle.createWritable();
+      if (!independent) {
+        hash = Module._cod2_archive_hash_begin();
+        if (!hash) throw new Error('Insufficient memory to verify ' + file.path);
+      }
       async function flush() {
         const bytes = block.subarray(0, used);
-        Module.ccall('cod2_archive_hash_update', null, ['number', 'array', 'number'], [hash, bytes, used]);
+        if (independent) {
+          if (!await matchesDigest(bytes, blocks[index++]))
+            throw new ArchiveIntegrityError('Checksum mismatch for ' + file.path);
+        } else {
+          Module.ccall('cod2_archive_hash_update', null, ['number', 'array', 'number'], [hash, bytes, used]);
+        }
         // Safari writes the entire backing buffer for a shorter typed-array view.
-        const returned = await writer.write(used === block.length ? block.buffer : block.buffer.slice(0, used));
+        const returned = await writer?.write(used === block.length ? block.buffer : block.buffer.slice(0, used));
         if (returned) block = new Uint8Array(returned);
         used = 0;
       }
@@ -131,16 +146,34 @@ const HostedAssets = (() => {
       }
       if (offset !== file.size) throw new ArchiveIntegrityError('Incomplete download of ' + file.path);
       if (used) await flush();
-      const matches = Module.ccall('cod2_archive_hash_end', 'number', ['number', 'string'], [hash, file.sha256]);
-      hash = 0;
-      if (!matches) throw new ArchiveIntegrityError('Checksum mismatch for ' + file.path);
-      await writer.close();
+      if (hash) {
+        const matches = Module.ccall('cod2_archive_hash_end', 'number', ['number', 'string'], [hash, file.sha256]);
+        hash = 0;
+        if (!matches) throw new ArchiveIntegrityError('Checksum mismatch for ' + file.path);
+      }
+      await writer?.close();
     } catch (error) {
       if (hash) Module._cod2_archive_hash_end(hash, 0);
       if (writer) await writer.abort().catch(() => {});
       await reader.cancel().catch(() => {});
       throw error;
     } finally { reader.releaseLock(); }
+  }
+
+  async function matchesDigest(bytes, expected) {
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') === expected;
+  }
+
+  async function validOnDisk(file, stored, report) {
+    if (stored.size !== file.size) return false;
+    try {
+      await verifyStream(file, stored.stream(), report);
+      return true;
+    } catch (error) {
+      if (error instanceof ArchiveIntegrityError) return false;
+      throw error;
+    }
   }
 
   // Check only files still needed in OPFS. The same content can be mounted
@@ -178,10 +211,11 @@ const HostedAssets = (() => {
     const total = files.reduce((sum, file) => sum + file.size, 0);
     let done = 0;
     async function loadFile(file, staging) {
+      const report = offset => progress(done + offset, total, file.path);
       let handle;
       if (disk) {
         handle = await disk.getFileHandle(file.sha256, {create: true});
-        if ((await handle.getFile()).size === file.size) {
+        if (await validOnDisk(file, await handle.getFile(), report)) {
           await mount(file);
           done += file.size;
           progress(done, total, file.path);
@@ -203,9 +237,8 @@ const HostedAssets = (() => {
         }
       }
       if (disk) {
-        const report = offset => progress(done + offset, total, file.path);
         if (hit) {
-          try { await streamToDisk(file, hit, staging, handle, report); }
+          try { await verifyStream(file, hit.body, report, staging, handle); }
           catch (error) {
             if (!(error instanceof ArchiveIntegrityError)) throw error;
             hit = null;
@@ -214,7 +247,7 @@ const HostedAssets = (() => {
         if (!hit) {
           const response = await download(url);
           if (!response.ok) throw new Error('Download failed for ' + file.path + ' (HTTP ' + response.status + ').');
-          await streamToDisk(file, response, staging, handle, report);
+          await verifyStream(file, response.body, report, staging, handle);
         }
         await mount(file);
         done += file.size;
@@ -223,7 +256,7 @@ const HostedAssets = (() => {
       }
       let bytes;
       if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
-      if (!bytes || bytes.length !== file.size) {
+      if (!bytes || bytes.length !== file.size || !await matchesDigest(bytes, file.sha256)) {
         const response = await download(url);
         if (!response.ok) throw new Error('Download failed for ' + file.path + ' (HTTP ' + response.status + ').');
         bytes = new Uint8Array(file.size);
@@ -240,8 +273,7 @@ const HostedAssets = (() => {
           }
         } finally { reader.releaseLock(); }
         if (offset !== file.size) throw new Error('Incomplete download of ' + file.path);
-        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-        if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') !== file.sha256)
+        if (!await matchesDigest(bytes, file.sha256))
           throw new Error('Checksum mismatch for ' + file.path);
         if (cache) await cache.put(key, new Response(bytes)).catch(() => {});
       }

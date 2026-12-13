@@ -131,6 +131,34 @@ async function checkArchive() {
     const fallback = await (await disk.getFileHandle(digest)).getFile();
     require(hex(await crypto.subtle.digest('SHA-256', await fallback.arrayBuffer())) === digest,
             'Default stream reader changed the archive');
+    // Keep the length, path and digest key intact, changing one interior byte.
+    const damaged = bytes.slice();
+    damaged[bytes.length >> 1] ^= 1;
+    const overwrite = await (await disk.getFileHandle(digest)).createWritable();
+    await overwrite.write(damaged);
+    await overwrite.close();
+    await cache.delete(key);
+    const before = requests, priorMounts = mounts;
+    file.sha256_4mib = [digest];
+    payload = damaged;
+    let failure;
+    try { await load(); } catch (error) { failure = error.message; }
+    require(failure?.includes('Checksum mismatch') && mounts === priorMounts && requests === before + 1,
+            'Same-size disk corruption or a failed repair reached the game');
+    delete file.sha256_4mib;
+    payload = bytes;
+    await load();
+    await load();
+    const repaired = await (await disk.getFileHandle(digest)).getFile();
+    require(requests === before + 2 && hex(await crypto.subtle.digest('SHA-256',
+            await repaired.arrayBuffer())) === digest, 'Same-size disk corruption survived restart');
+    await cache.put(key, new Response(damaged));
+    const memoryLoad = () => HostedAssets.load([file], (_, archive) => {
+      require(archive.every((byte, i) => byte === bytes[i]), 'Same-size cache corruption reached the game');
+    }, () => {});
+    await memoryLoad();
+    await memoryLoad();
+    require(requests === before + 3, 'Expected exactly one repair of the in-memory cache');
     require(clonedWrites === 0, 'Worker write copied the archive block');
     result.textContent = 'PASS hosted archive verification';
   } finally {
