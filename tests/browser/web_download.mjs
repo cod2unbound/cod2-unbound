@@ -73,3 +73,44 @@ test('a reopened transfer starts with its validator and recovers from a stale ra
   assert.equal(stale.bytes,'PKcd');
   assert.equal(stale.result,1);
 });
+
+test('download failures remain visible after joining from inside the game', () => {
+  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
+  const notice = {hidden:true}, overlay = {style:{display:'none'}}, timers = new Set();
+  const messages = [];
+  const Module = runInNewContext(`
+    const Module = {
+      ${shell.slice(shell.indexOf('archiveProgress: function'),shell.indexOf('shaderResult: shaderResult'))}
+      ${shell.slice(shell.indexOf('clientState: function'),shell.indexOf('onAbort: startupError'))}
+    };
+    Module`, {
+    document:{getElementById:id=>id==='downloadError' ? notice : null},
+    overlay, fileLine:{}, canvas:{focus() {}}, failed:false, gameLaunch:null,
+    transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {},
+    setMsg:text=>messages.push(text), showBar() {}, setProgress() {},
+    setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); },
+  });
+  const report = status => Module.archiveProgress('/opfs/home/mod/map-test.iwd.tmp',status);
+  report(-503);
+  assert.equal(notice.hidden,false);
+  assert.equal(notice.textContent,'Could not download map-test.iwd. HTTP 503');
+  assert.equal(overlay.style.display,'none');
+  report(0);
+  assert.equal(notice.hidden,true);
+  report(-2);
+  assert.match(notice.textContent,/storage/);
+  Module.clientState(8);
+  assert.equal(notice.hidden,true);
+  report(-3);
+  assert.match(notice.textContent,/install/);
+  Module.clientState(3);
+  assert.equal(notice.hidden,true);
+  report(-1);
+  assert.equal(timers.size,1);
+  timers.values().next().value();
+  assert.equal(notice.hidden,true);
+  overlay.style.display='grid';
+  report(-1);
+  assert.equal(notice.hidden,true);
+  assert.match(messages.at(-1),/map-test\.iwd.*interrupted/);
+});

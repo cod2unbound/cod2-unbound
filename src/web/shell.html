@@ -23,6 +23,7 @@
   </aside>
   <output id="buildNotice" hidden>A new build is available. Reload after your match to update.</output>
   <output id="hostError" hidden></output>
+  <output id="downloadError" hidden></output>
   <output id="frameMeter" hidden></output>
   <div id="overlay">
     <div id="panel">
@@ -1210,6 +1211,7 @@
       },
       gameQuit() {
         const preserveError = failed;
+        Module.dismissDownloadError?.();
         inputEvents.abort();
         voiceInput.reset();
         failed = true;
@@ -1236,13 +1238,29 @@
       },
       archiveProgress: function (path, percent) {
         if (failed) return;
+        Module.dismissDownloadError?.();
         showBar(!!path && percent >= 0);
         if (percent < 0) {
           fileLine.textContent = '';
           const reason = percent === -2 ? 'Check free browser storage.' :
             percent === -3 ? 'Could not install the file. Check for an existing file or low storage.' :
             percent === -1 ? 'The transfer was interrupted or the file was invalid.' : 'HTTP ' + (-percent);
-          setMsg('Could not download ' + path.split('/').pop().replace(/\.tmp$/, '') + '. ' + reason, true);
+          const message = 'Could not download ' + path.split('/').pop().replace(/\.tmp$/, '') + '. ' + reason;
+          setMsg(message, true);
+          // Joining from the game hides the startup panel. Leave the game
+          // interactive while the server falls back to its own transfer.
+          if (overlay.style.display === 'none') {
+            const notice = document.getElementById('downloadError');
+            notice.textContent = message;
+            notice.hidden = false;
+            Module.dismissDownloadError = () => {
+              clearTimeout(timer);
+              notice.hidden = true;
+              notice.textContent = '';
+              Module.dismissDownloadError = null;
+            };
+            const timer = setTimeout(Module.dismissDownloadError, 8000);
+          }
           return;
         }
         if (!path) { fileLine.textContent = ''; return; }
@@ -1264,6 +1282,7 @@
       },
       clientState: function (state, address) {
         connectionState = state;
+        if (state === 3 || state === 8) Module.dismissDownloadError?.();
         if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address);
         if (state !== 8) voiceInput.reset();
         enableBackgroundHost();
