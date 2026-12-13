@@ -211,6 +211,8 @@ The browser CoD2x server uses the same map-change callback declarations as nativ
 
 The map stores vertex colors in BGRA order. The Mac GL and browser renderers upload those colors in RGBA order. A byte comparison on arm64 and both WebAssembly editions checked the 68-byte DX9 layout and the compact 32-byte DX7 layout with 0, 1 and 257 vertices. Both layouts preserved alpha, the other uploaded fields and the original map data.
 
+WebGL keeps a copy of the static map vertices until the buffer is locked, replaced or released. It expands each color channel with the same floating-point division used for streamed draws. A WebGL readback test checked both formats in Chrome and Firefox, including a separate color array and a new map buffer at the same address. In Chrome, five Toujane views per renderer and edition matched the streamed path byte for byte.
+
 ## Browser pixel centers and R32F texture mapping
 
 The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
@@ -729,11 +731,18 @@ the known upstream build failures.
     },
     {
       "label": "Browser world vertex colors",
-      "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "a4abba81028d38f48bafa8a017ce24743757ee65",
+      "base": "d865f32fece885eeaa7a9c53506a80d9a0b3885e",
+      "reviewed": "1c21f9455210bc3fa1938eaa5439aa6f7df6e310",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
-        "src/headers/common_types.h"
+        "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
+        "src/headers/common_types.h",
+        "src/headers/cod2_defs.h",
+        "src/headers/cod2_host.h",
+        "src/web/seams/CDirect3DDevice/10.inc",
+        "src/web/seams/CDirect3DDevice/11.inc",
+        "src/web/seams/CDirect3DDevice/13.inc",
+        "src/web/webgl2_compat.c"
       ],
       "sources": ["src/PC/gfx_d3d/r_bsp.c"]
     },
