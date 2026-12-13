@@ -152,6 +152,35 @@ unsigned Win_D3D9_MultisampleLevels(void *d3dInterface, unsigned adapter, int wi
     return colorLevels < depthLevels ? colorLevels : depthLevels;
 }
 
+HRESULT Win_D3D9_CreateGpuFence(void *deviceObject, void **out)
+{
+    IDirect3DDevice9 *device = deviceObject;
+    IDirect3DQuery9 *query = NULL;
+    HRESULT result = IDirect3DDevice9_CreateQuery(device, D3DQUERYTYPE_EVENT, &query);
+    *out = query;
+    return result;
+}
+
+void Win_D3D9_ReleaseGpuFence(void *queryObject)
+{
+    IDirect3DQuery9 *query = queryObject;
+    if (query)
+        IDirect3DQuery9_Release(query);
+}
+
+int Win_D3D9_IssueGpuFence(void *queryObject)
+{
+    IDirect3DQuery9 *query = queryObject;
+    return SUCCEEDED(IDirect3DQuery9_Issue(query, D3DISSUE_END));
+}
+
+int Win_D3D9_GpuFencePending(void *queryObject)
+{
+    IDirect3DQuery9 *query = queryObject;
+    /* A lost device or another error ends the wait, as does completion. */
+    return IDirect3DQuery9_GetData(query, NULL, 0, D3DGETDATA_FLUSH) == S_FALSE;
+}
+
 unsigned Win_D3D9_SelectAdapter(void *d3dInterface, int monitorNumber)
 {
     IDirect3D9 *d3d = d3dInterface;

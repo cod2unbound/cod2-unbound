@@ -64,6 +64,8 @@ extern void RB_SetGammaRamp(const GfxGammaRamp *gammaTable);
 extern void Win_D3D9_RestoreGammaRamp(void *deviceObject);
 extern unsigned Win_D3D9_MultisampleLevels(void *d3d, unsigned adapter, int windowed,
                                          int samples, unsigned *colorLevelCount);
+extern HRESULT Win_D3D9_CreateGpuFence(void *device, void **query);
+extern void Win_D3D9_ReleaseGpuFence(void *query);
 #endif
 extern double pow(double, double);
 extern float floorf(float);
@@ -253,7 +255,14 @@ static void R_ReleaseForShutdownOrReset(void)
         R_FreeStaticIndexBuffer(dx.particleCloudIndexBuffer);
         dx.particleCloudIndexBuffer = NULL;
     }
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    Win_D3D9_ReleaseGpuFence(dx.flushGpuQuery);
+    dx.flushGpuQuery = NULL;
+    dx.flushGpuQueryIssued = 0;
+    dx.gpuSyncDelay = 0;
+#else
     R_SafeRelease((void **)&dx.flushGpuQuery);
+#endif
     for (i = 0; i < 4; ++i)
         for (j = 0; j < 2; ++j)
             R_SafeRelease((void **)&flares[i].sunQuery[j]);
@@ -874,6 +883,11 @@ static Bool R_CreateForInitOrReset(void)
 #if defined(COD2_X64)
     dx.flushGpuQueryIssued = 0;
     dx.flushGpuQuery = NULL;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    HRESULT fenceResult = Win_D3D9_CreateGpuFence(dx.device, (void **)&dx.flushGpuQuery);
+    if (fenceResult < 0)
+        ri.Printf(0, "Direct3D 9 GPU event query unavailable: %s\n", R_ErrorDescription(fenceResult));
+#endif
 #endif
 
 #if defined(COD2_X64)
