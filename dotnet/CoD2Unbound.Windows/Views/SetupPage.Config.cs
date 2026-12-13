@@ -43,6 +43,8 @@ public sealed partial class SetupPage
     {
         if (setupConfigPanel is not { } panel)
             return;
+        // Publish the footer state before exposing the Ready badge to the visual and automation trees.
+        UpdateContinue();
         panel.Children.Clear();
         const string title = "Your config";
         var heading = new TextBlock { Text = title, Style = StyleFor("BodyStrongTextBlockStyle"), Margin = new Thickness(6, 0, 0, 0) };
@@ -85,7 +87,6 @@ public sealed partial class SetupPage
                 ResetSetupConfig();
                 RenderSetupConfig();
                 (focusTarget ?? defaults).Focus(FocusState.Programmatic);
-                UpdateContinue();
             }
         };
         ShareCells(options, columns, CrateGap);
@@ -222,6 +223,7 @@ public sealed partial class SetupPage
     {
         ResetSetupConfig();
         wantsConfig = true;
+        UpdateContinue();
         configFilename = filename;
         configSource = source;
         var store = session.SetupProfileStore();
@@ -253,7 +255,6 @@ public sealed partial class SetupPage
             session.ShowError(UsageProblem.Import);
         }
         RenderSetupConfig();
-        UpdateContinue();
         if (showReview && configDraft is not null)
             await ReviewSetupConfigAsync();
     }
@@ -289,7 +290,6 @@ public sealed partial class SetupPage
         }
         UpdateNameOrigin();
         RenderSetupConfig();
-        UpdateContinue();
         if (setupConfigPanel?.Children.LastOrDefault() is StackPanel actions && actions.Children.FirstOrDefault() is Button reviewButton)
             reviewButton.Focus(FocusState.Programmatic);
     }
