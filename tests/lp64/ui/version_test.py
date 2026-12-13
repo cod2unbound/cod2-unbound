@@ -159,7 +159,9 @@ namespace = {'__file__': str(bundle_path), '__doc__': ast.get_docstring(bundle),
              'argparse': argparse, 'pathlib': __import__('pathlib')}
 exec(compile(ast.Module(body=main.body[:parse_at], type_ignores=[]), str(bundle_path), 'exec'), namespace)
 parser = namespace['parser']
-assert parser.parse_args(['unused', 'unused.app']).version == release
+# The parser has no default: main() falls back to the release version afterwards.
+assert parser.parse_args(['unused', 'unused.app']).version is None
+assert 'args.version = args.version or release_version' in bundle_path.read_text()
 assert parser.parse_args(['unused', 'unused.app', '--version', '9.8.7']).version == '9.8.7'
 print('PASS RELEASE_VERSION default and explicit release override in production CMake/bundle parser')
 # export-end

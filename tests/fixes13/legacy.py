@@ -63,9 +63,12 @@ def projections(sources, preserve_literals):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', default='4802e924f22b15beacc5139a1ac8e239940f7272')
+    parser.add_argument('--release-gate', action='store_true',
+                        help='check edits against the reviewed record, as --base main does; '
+                             'for a base given as a commit id')
     args = parser.parse_args()
     upstream_mode = git('rev-parse', args.base + '^{commit}').strip() == UPSTREAM
-    release_gate = args.base == 'main'
+    release_gate = args.release_gate or args.base == 'main'
     options = ['--no-renames', '--diff-filter=DM'] if upstream_mode else ['--diff-filter=M']
     paths = git('diff', *options, '--name-only', args.base, '--', 'src').splitlines()
     reviewed, listed, _ = read_catalog(ROOT / CATALOG) if upstream_mode or release_gate else (None, {}, {})
