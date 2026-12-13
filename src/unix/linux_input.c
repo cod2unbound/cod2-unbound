@@ -847,11 +847,13 @@ void IN_Frame(void)
         extern SDL_Window *sdl_gl_window;
         byte *cl = imp_cl ? *(byte **)imp_cl : NULL;
         int keyCatchers = cl ? *(int *)(cl + 4) : -1;
+#if !COD2_HOSTED
+        static int grabbed = -1;
+#endif
         int wantGrab = (cl && keyCatchers == 0) ? 1 : 0;
 #if COD2_HOSTED
         WebInput_UpdateCapture(wantGrab);
 #else
-        static int grabbed = -1;
         if (wantGrab != grabbed) {
             if (sdl_gl_window)
                 SDL_SetWindowGrab(sdl_gl_window, wantGrab ? SDL_TRUE : SDL_FALSE);
