@@ -300,7 +300,10 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
             cls->numlocalservers = i + 1;
 
             server->adr = from;
-            server->dirty = 0;
+            /* The slot keeps the mark the refresh put on every local slot
+             * (LAN_MarkServerDirty before "localservers"), so the server is
+             * pinged and listed by the refresh that found it. Clearing it
+             * here left the list empty until a second refresh. */
             server->hostName[0] = '\0';
             server->mapName[0] = '\0';
             server->game[0] = '\0';
