@@ -87,11 +87,8 @@ typedef HRESULT(WINAPI *D3DCompileFn)(LPCVOID data, SIZE_T size, LPCSTR name, co
                                       ID3DInclude *include, LPCSTR entry, LPCSTR target, UINT flags1,
                                       UINT flags2, ID3DBlob **code, ID3DBlob **messages);
 
-void *Win_D3D9_Direct3DCreate9(void)
+static IDirect3D9 *Win_D3D9_CreateInterface(void)
 {
-#if COD2_WINDOWS_NATIVE
-    Win_FrameTraceInit();
-#endif
     static Direct3DCreate9Fn create;
     if (!create) {
         HMODULE module = LoadLibraryA("d3d9.dll");
@@ -105,6 +102,14 @@ void *Win_D3D9_Direct3DCreate9(void)
     return create(D3D_SDK_VERSION);
 }
 
+void *Win_D3D9_Direct3DCreate9(void)
+{
+#if COD2_WINDOWS_NATIVE
+    Win_FrameTraceInit();
+#endif
+    return Win_D3D9_CreateInterface();
+}
+
 #if COD2_WINDOWS_NATIVE
 const char *Win_D3D9_AdapterName(void *d3dInterface, unsigned adapter)
 {
@@ -113,6 +118,18 @@ const char *Win_D3D9_AdapterName(void *d3dInterface, unsigned adapter)
     if (FAILED(IDirect3D9_GetAdapterIdentifier(d3d, adapter, 0, &identifier)))
         return "unavailable";
     return identifier.Description;
+}
+
+void Win_D3D9_DetectVideoCard(int descLimit, char *description)
+{
+    if (descLimit <= 0)
+        return;
+
+    IDirect3D9 *d3d = Win_D3D9_CreateInterface();
+    const char *name = d3d ? Win_D3D9_AdapterName(d3d, D3DADAPTER_DEFAULT) : "unavailable";
+    snprintf(description, descLimit, "%s", name);
+    if (d3d)
+        IDirect3D9_Release(d3d);
 }
 
 unsigned Win_D3D9_SelectAdapter(void *d3dInterface, int monitorNumber)
