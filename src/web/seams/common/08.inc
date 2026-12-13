@@ -1,7 +1,9 @@
 /* Included by src/PC/qcommon/common.c in the browser build (COD2_HOSTED). */
-#if COD2_CODX && COD2_FEATURE_SCRIPT_HTTP
+#if COD2_CODX && COD2_FEATURE_SCRIPT_NET
         extern void GScr_Cod2xHttpFrame(void);
+        extern void GScr_Cod2xWebSocketFrame(void);
         GScr_Cod2xHttpFrame();
+        GScr_Cod2xWebSocketFrame();
 #endif
         int event = atomic_exchange(&webConnectionEvent, 0);
         if (event) {

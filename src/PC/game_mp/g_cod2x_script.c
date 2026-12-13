@@ -1,5 +1,5 @@
 #include "common_types.h"
-#if (COD2_X64 || COD2_FEATURE_SCRIPT_HTTP) && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 #include "imports.h"
 #include "g_cod2x_script.h"
 #include "../qcommon/cod2x_http.h"
@@ -257,7 +257,6 @@ static void GScr_Cod2xHttpFetch(void)
     }
 }
 
-#if COD2_X64
 /* ---- websocket_connect, websocket_sendText, websocket_close ---------------- */
 
 #define WEBSOCKET_MAX_CLIENTS 16
@@ -421,8 +420,6 @@ static void GScr_Cod2xWebSocketClose(void)
     Scr_AddBool(1);
 }
 
-#endif
-
 /* ---- map changes and shutdown --------------------------------------------- */
 
 /* After the mod's StopGameType callback. Answers to http_fetch still on their
@@ -432,9 +429,7 @@ static void GScr_Cod2xWebSocketClose(void)
    restart that keeps the players' data keeps them. */
 void GScr_Cod2xNetBeforeMapChange(int shutdown)
 {
-#if COD2_X64
     int complete = !level.savepersist, any;
-#endif
 
     for (int waited = 0; shutdown && fetchPending > 0 && waited < 1000; waited += 10) {
         Cod2x_HttpFrameFor(Fetch_Done);
@@ -445,7 +440,6 @@ void GScr_Cod2xNetBeforeMapChange(int shutdown)
         Cod2x_HttpFrameFor(Fetch_Done);
         Cod2x_HttpCancelFor(Fetch_Done);
     }
-#if COD2_X64
     if (!complete && !shutdown)
         return;
     for (int i = 0; i < WEBSOCKET_MAX_CLIENTS; ++i) {
@@ -472,14 +466,13 @@ void GScr_Cod2xNetBeforeMapChange(int shutdown)
     for (int i = 0; i < WEBSOCKET_MAX_CLIENTS; ++i)
         if (webSockets[i].ws)
             WebSocket_Free(i);
-#endif
 }
 
 void GScr_Cod2xDropCallbacks(void)
 {
     fetchPending = 0;
     ++scriptGeneration;
-#if COD2_FEATURE_SCRIPT_HTTP
+#if COD2_FEATURE_SCRIPT_NET
     /* Cancellation has completed. Free its contexts now, after invalidating
        the old handles, even if shutdown is the final frame. */
     Cod2x_HttpFrameFor(Fetch_Done);
@@ -610,10 +603,10 @@ static const ScriptFunction scriptFunctions[] = {
     {"test_allOk", GScr_Cod2xTestAllOk, 0},
 #endif
     {"http_fetch", GScr_Cod2xHttpFetch, 0},
-#if COD2_X64
     {"websocket_connect", GScr_Cod2xWebSocketConnect, 0},
     {"websocket_sendText", GScr_Cod2xWebSocketSendText, 0},
     {"websocket_close", GScr_Cod2xWebSocketClose, 0},
+#if COD2_X64
     {"matchUploadData", GScr_Cod2xMatchUploadData, 0},
     {"matchSetData", GScr_Cod2xMatchSetData, 0},
     {"matchGetData", GScr_Cod2xMatchGetData, 0},

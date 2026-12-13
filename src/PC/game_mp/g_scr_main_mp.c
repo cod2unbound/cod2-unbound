@@ -2710,7 +2710,7 @@ BuiltinFunction Scr_GetFunction(const char **pName, int *type)
         return (BuiltinFunction)GScr_Cod2xStripColorCodes;
     }
 #endif
-#if (COD2_X64 || COD2_FEATURE_SCRIPT_HTTP) && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
     {
         /* http_fetch, the websocket and match calls (g_cod2x_script.c). */
         extern void *GScr_Cod2xGetFunction(const char **name, int *type);

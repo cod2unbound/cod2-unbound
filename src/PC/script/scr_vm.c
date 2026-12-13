@@ -2249,7 +2249,7 @@ int Scr_GetInt(unsigned int index)
 
     return value->u.intValue;
 }
-#if (COD2_X64 || COD2_FEATURE_SCRIPT_HTTP) && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 
 /* A function reference parameter (::name) as a handle for Scr_ExecThread. */
 int Scr_GetFunc(unsigned int index)

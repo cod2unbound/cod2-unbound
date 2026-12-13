@@ -165,6 +165,29 @@ callbacks and cancels outstanding requests. A vetoed restart leaves
 requests active. Run `node --test tests/browser/cod2x_script_http.mjs`
 to check the transport with in-memory responses.
 
+The same build exposes `websocket_connect`, `websocket_sendText` and
+`websocket_close`. WebSockets have a separate permission. Enable each
+exact endpoint in the deployed page, including its path.
+
+```html
+<meta name="cod2x-mod-socket" content="wss://events.example/round">
+```
+
+Use a dedicated cookie-free service. The browser can attach cookies to
+the handshake and every hosted mod can use an enabled endpoint. Allow
+only the game site's Origin on that service. Use WSS or loopback WS.
+The client also maps HTTPS and HTTP URLs to WSS and WS respectively
+before comparing them to the configured endpoint. Requests with custom
+handshake headers return -1. The browser handles control frames and
+does not expose the native ping interval or pong timeout.
+
+The host retains connections during a persistent round restart. It closes
+them during full map changes and shutdown. Text messages reach the game
+thread in order. Each connection buffers up to 256 events and 3 MiB of
+text before disconnecting and retrying. Page departure and game abort
+stop retries. Run `node --test tests/browser/cod2x_script_websocket.mjs`
+for the transport checks.
+
 ### Build both editions
 
 The stock release and the CoD2x protocol build use separate output directories.

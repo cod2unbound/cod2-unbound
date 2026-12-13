@@ -1113,6 +1113,7 @@
     // ---- emscripten Module ---------------------------------------------
     window.Module = {
       voiceInput,
+      gameLifetime: inputEvents.signal,
       noInitialRun: true,
       enableBackgroundHost,
       connectionEventComplete: finishDisconnect,
