@@ -7,6 +7,7 @@ added the thread locals fix. The input hardening of issues 214, 215 and 216
 added eighteen files. The parser storage fix (issue 91) affects the same file
 as the Mach-O alias. The web download fix (issue 40) affects a file the input
 hardening already lists. The menu list bounds (issue 852) affect a file the
+record already lists. The demo message length (issue 893) affects a file the
 record already lists. Fifty-two catalogued files differ in all ten include-free
 configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
@@ -86,6 +87,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Server list request | [`cl_main_pc_mp.c`](../../src/PC/client_mp/cl_main_pc_mp.c), `CL_GlobalServers_f` | Appends every command argument with `sprintf`, so a long `globalservers` command, which a menu can run, writes past the 1,024-byte request. | Cuts the arguments to the request, keeping room for the suffix the command adds. | `format_calls` checks the source. |
 | Wrapped menu text lines | [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), `Item_Text_Wrapped_Paint`, `Item_Text_AutoWrapped_Paint` | Copies each line of a menu item's text into a 1,024-byte buffer without a bound; translated text from a downloaded language file can have longer lines or a longer run without a space. | Draws such a line cut to the buffer. | `format_calls` checks the source of both painters. |
 | Stock IWD names from a server | [`files.c`](../../src/PC/qcommon/files.c), `FS_iwIwd` (Original edition) | Copies each IWD name the server lists into a 64-byte buffer to test for stock localized files. | Treats a name whose folder part cannot fit as not stock, which is what the comparison concluded for such names, and cuts the copies to the buffer. | `format_calls` checks the source. |
+| Demo message length | [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_ReadDemoMessage` | Ends playback at a message length of -1 and raises "demoMsglen > MAX_MSGLEN" for a length past the message buffer, with a signed comparison. Any other negative length passed and became the byte count of the file read, which in the Mac and Windows builds reads the rest of the file into the 128 KB buffer on the stack. A recording is a file players pass around, and the launcher opens recordings directly. | A negative length other than -1 raises the same error before anything is read: the player sees the error and is back at the main menu, as for a length past the buffer. Recordings the game writes hold only -1 or a length that fits, and play as before. The browser build's file read already returned nothing for a negative count, so there such a recording ended as truncated; by its source it now shows the same error. | `demo` test: against `e85c0e4c` the three negative lengths (-2, -65536 and the most negative value) fail with a stack-buffer-overflow write of the rest of the file; all ten cases pass after the change, in both editions. Mac Metal game windows, with the shader cache built by the app's setup named and the game's shaders compiled in process: a 50-second recording made with this build on a local server with test clients, and an older one, give the same `timedemo` frame counts before and after the change (1015 and 672) in both editions. A copy with one message length made negative shows the error and returns to the menu, and the recording then plays again. At `e85c0e4c` the same copy printed "Demo file was truncated." and the game stopped with a stack buffer overflow abort in `CL_ReadDemoMessage`. |
 
 The shared `va()` limit and its error behavior remain in place.
 
@@ -144,7 +146,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "2cdccb78c373d33264c926f87febeb851319fefc",
+  "reviewed": "f05f2e9150c38b7cb08e3ce4b1442392469cc172",
   "entries": [
     {
       "id": "Query allocation",
