@@ -189,6 +189,7 @@
 
   function choose(address, automatic = false) {
     if (!automatic || address === restoreSelection) restoreSelection = null;
+    if (selected !== address) list.prioritize(address);
     selected = address;
     showDetails();
     for (const row of byId('rows').children) {

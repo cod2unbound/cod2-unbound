@@ -179,6 +179,37 @@ test('a join link contacts only its listed address and requires a matching reply
   assert.equal(joined,1);
 });
 
+test('a selected preview gets the next scheduled check without duplicating other checks', async () => {
+  const {servers,transport,sent,reply,run} = fixture();
+  const count = 430, last = '192.0.2.1:29389';
+  const peers = Array.from({length:count}, (_,i) => Uint8Array.of(192,0,2,1,(28960+i)>>8,28960+i));
+  transport.refreshServers = async ready => {
+    transport.directoryReply = Uint8Array.from(peers.flatMap(p => [...p]));
+    const info = Buffer.from('\\protocol\\118\\hostname\\Maple\\mapname\\mp_brecourt\\gametype\\dm\0');
+    transport.directoryDetails = Uint8Array.of((count-1)&255,(count-1)>>8,42,0,...info);
+    ready();
+  };
+  await servers.refresh('/route');
+  const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
+  const choose = runInNewContext(home.slice(home.indexOf('function choose('),home.indexOf('function entry(')) + '\nchoose',
+    {list:servers,selected:null,restoreSelection:null,showDetails(){},byId:()=>({children:[]})});
+  choose(last);
+  assert.equal(servers.servers.get(last).pending,true);
+  assert.equal(sent.length,2);
+  run(75);
+  assert.deepEqual(sent[2].to,peers.at(-1));
+  assert.deepEqual(sent[3].to,peers.at(-1));
+  reply(peers.at(-1),sent[2].id,'\\protocol\\118\\hostname\\Oak');
+  assert.equal(servers.servers.get(last).pending,true);
+  reply(peers.at(-1),sent[3].id,'','statusResponse');
+  assert.equal(servers.servers.get(last).pending,false);
+  for (let i=2;i<count;++i) run(75);
+  assert.equal(sent.length,2*count);
+  assert.deepEqual(sent.filter(q=>q.command==='getinfo').map(q=>q.to),
+    [peers[0],peers.at(-1),...peers.slice(1,-1)]);
+  servers.stop();
+});
+
 test('directory previews stay provisional until a fresh reply from the same address', async () => {
   const {servers,transport,sent,reply,run,timers} = fixture();
   const cached = name => Buffer.from('\\protocol\\118\\hostname\\'+name+'\\mapname\\mp_brecourt\\gametype\\dm\0','latin1');

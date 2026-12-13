@@ -15,12 +15,17 @@ class LauncherServers {
 
   stop(message = '') {
     this.run = null;
+    this.preferred = null;
     clearTimeout(this.timer);
     for (const query of this.waiting.values()) clearTimeout(query.timeout);
     this.transport.close();
     this.waiting.clear();
     this.servers.clear();
     this.changed(message);
+  }
+
+  prioritize(address) {
+    this.preferred = this.servers.get(address)?.pending && !this.waiting.has(address) ? address : null;
   }
 
   async refresh(endpoint, invite) {
@@ -51,7 +56,11 @@ class LauncherServers {
       const queue = invite ? [[invite.address, addresses.get(invite.address)]] : [...addresses].reverse();
       const next = () => {
         if (run !== this.run) return;
-        const [address, peer] = queue.pop();
+        // Check a selected preview at the next normal interval. Only move
+        // entries already in this refresh, preserving the other rows' order.
+        const index = this.preferred ? queue.findIndex(([key]) => key === this.preferred) : -1;
+        this.preferred = null;
+        const [address, peer] = index < 0 ? queue.pop() : queue.splice(index, 1)[0];
         const challenge = crypto.randomUUID().slice(0, 8);
         const query = {peer, challenge, start:performance.now(), invite};
         this.waiting.set(address, query);
