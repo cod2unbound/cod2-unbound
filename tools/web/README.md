@@ -717,6 +717,22 @@ button. The test reads aggregate levels from SDL's Web Audio output buffers.
 It leaves browser and system volume alone and cannot verify physical speakers.
 Close the isolated Firefox process and discard its profile after the run.
 
+### Check music streaming against full MP3 decoding
+
+Use Emscripten and Node with a local copy of the Original menu MP3. The test
+mixes the entire track and compares both output channels sample for sample.
+It also checks forward and backward seeks, loop boundaries and rate changes
+without opening an audio device. Run from the repository root.
+
+```sh
+out=$(mktemp -d)
+emcc -O3 -UNDEBUG -DCOD2_FEATURE_NET_HARDENING=1 -DSDL_DISABLE_IMMINTRIN_H \
+  -DWEB_BUILD=1 -DWEB_WASMFS -pthread -Isrc -Isrc/headers -Isrc/web/seams -I. \
+  -sUSE_SDL=2 -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 \
+  -sEXIT_RUNTIME=1 -sENVIRONMENT=node,worker tests/browser/music_stream.c -o "$out/music.js"
+node "$out/music.js" /path/to/menu_GRTEMP.mp3
+```
+
 ### Compare the browser with a native Mac replay
 
 Use the same multiplayer demo and camera configuration for both clients.

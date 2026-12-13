@@ -46,10 +46,9 @@ enum {
 #define AUDIO_PLAYING 4
 #define AUDIO_STOPPED 8
 #define STREAM_FRAMES 32768
-/* The browser decodes the complete track at open time. Other targets fill a
- * fixed-size ring from a decoder thread as the mixer advances. */
+/* A fully decoded host stream uses the whole track as its ring. */
 #if COD2_HOSTED
-#define STREAM_BUFFER_FRAMES(stream) ((stream)->length)
+#define STREAM_BUFFER_FRAMES(stream) ((stream)->mp3 ? STREAM_FRAMES : (stream)->length)
 #else
 #define STREAM_BUFFER_FRAMES(stream) STREAM_FRAMES
 #endif
@@ -79,6 +78,9 @@ struct MacAudioStream {
     ExtAudioFileRef decoder;
 #else
     float *decoded; /* the whole file, decoded when the stream opens */
+#endif
+#if COD2_HOSTED
+    struct CompressedStream *mp3;
 #endif
     FILE *disk;
     unsigned long handle;
@@ -1394,6 +1396,9 @@ static void DisposeStream(MacAudioStream *stream)
     if (stream->disk) fclose(stream->disk);
     else if (stream->close) stream->close(stream->handle);
     pthread_cond_destroy(&stream->wake);
+#if COD2_HOSTED
+    free(stream->mp3);
+#endif
     free(stream->ring);
     free(stream->encoded);
     free(stream);
@@ -1475,6 +1480,10 @@ static void *StreamWorker(void *context)
     return NULL;
 }
 
+#if COD2_HOSTED
+#include "macos_audio/06.inc"
+#endif
+
 /* Called under audio_mutex; an empty buffer pauses consumption until the worker
  * catches up. A finite stream stops at its media length; loop prefetch wraps
  * the decoder without inserting silence at the loop boundary. */
@@ -1488,6 +1497,9 @@ static int StreamFrame(MacAudioSample *sample, float *left, float *right)
     uint64_t current = (uint64_t)sample->cursor, next = current + 1;
     if (current % stream->length == stream->length - 1) next = current;
     if (sample->loops && next >= (uint64_t)stream->length * sample->loops) next = current;
+#if COD2_HOSTED
+    if (stream->mp3 && !EnsureStreamFrame(sample, current, next)) return 0;
+#endif
     if (current < stream->first || next >= stream->end) return 0;
     float fraction = (float)(sample->cursor - current);
     size_t a = (current % STREAM_BUFFER_FRAMES(stream)) * stream->channels;
@@ -1561,15 +1573,15 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
             }
         }
         error = kAudioFileUnsupportedDataFormatError;
-        if (used == stream->bytes && DecodeFile(encoded, used, &stream->decoded, &length, &stream->channels, &stream_rate) && length) {
-            stream->length = length;
 #if COD2_HOSTED
 #include "macos_audio/04.inc"
 #else
+        if (used == stream->bytes && DecodeFile(encoded, used, &stream->decoded, &length, &stream->channels, &stream_rate) && length) {
+            stream->length = length;
             stream->ring = malloc(STREAM_FRAMES * stream->channels * sizeof(float));
             error = stream->ring ? noErr : -ENOMEM;
-#endif
         }
+#endif
         free(encoded);
     }
     if (error) { AudioError("Stream open", error); DisposeStream(stream); return NULL; }
