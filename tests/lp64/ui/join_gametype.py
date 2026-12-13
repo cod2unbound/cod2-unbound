@@ -217,6 +217,10 @@ int main(int argc, char **argv) {
     else if (!strcmp(name, "label-valid")) game_type_label(3, "MPUI_SEARCH_AND_DESTROY", "MPUI_SEARCH_AND_DESTROY");
     else if (!strcmp(name, "label-count")) game_type_label(5, "EXE_ALL", "");
     else if (!strcmp(name, "label-large")) game_type_label(0x7fffffff, "EXE_ALL", "");
+    else if (!strcmp(name, "map-valid")) map_selection(2, 7, 7);
+    else if (!strcmp(name, "map-no-cinematic")) map_selection(0, -1, -100);
+    else if (!strcmp(name, "map-count")) map_selection(3, 0, -100);
+    else if (!strcmp(name, "map-large")) map_selection(0x7fffffff, 0, -100);
     else { printf("unknown case %s\n", name); return 2; }
     return failed;
 }

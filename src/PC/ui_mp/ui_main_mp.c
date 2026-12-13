@@ -1137,11 +1137,13 @@ void UI_FeederSelection(float feederID, int index)
     if (feederID == 4.0f) {
 
         int mapVal = (ui_currentNetMap)->current.integer;
+        /* A saved or typed map position past the list has no cinematic to stop. */
+        int inList = mapVal >= 0 && mapVal < sharedUiInfo.mapCount;
 #if defined(COD2_X64)
-        int cinHandle = sharedUiInfo.mapList[mapVal].cinematic;
+        int cinHandle = inList ? sharedUiInfo.mapList[mapVal].cinematic : -1;
 #else
         int offset = mapVal * 164;
-        int cinHandle = *(int *)((byte *)&sharedUiInfo + 4972 + offset);
+        int cinHandle = inList ? *(int *)((byte *)&sharedUiInfo + 4972 + offset) : -1;
 #endif
         int numMaps, visCount, actual, i;
 
