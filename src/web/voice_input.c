@@ -4,6 +4,7 @@
 #include "cod2_host.h"
 #include <emscripten/emscripten.h>
 #include <emscripten/threading.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -27,21 +28,84 @@ enum { VOICE_FRAME = 160, VOICE_BATCH = 10 };
 static int attempted, listening;
 static void *monitor;
 
+/* Only start and stop cross synchronously to the page. A busy page must
+ * never hold up a game frame. Neither side waits on the other for audio. */
+static int16_t pageFrame[VOICE_FRAME];
+static struct {
+    double time;
+    int16_t pcm[VOICE_FRAME];
+} frames[VOICE_BATCH];
+static unsigned head, queued;
+static atomic_flag busy = ATOMIC_FLAG_INIT;
+static atomic_int closed;
+static _Atomic double lastRead;
+
+/* Called on the page, with a negative age on cancellation or denial. */
+EMSCRIPTEN_KEEPALIVE void cod2_web_voice_submit(double age)
+{
+    if (age < 0) {
+        atomic_store(&closed, 1);
+        return;
+    }
+    const double time = emscripten_get_now() - age;
+    if (atomic_flag_test_and_set(&busy)) return;
+    if (queued == VOICE_BATCH) {
+        head = (head + 1) % VOICE_BATCH;
+        --queued;
+    }
+    const unsigned slot = (head + queued++) % VOICE_BATCH;
+    frames[slot].time = time;
+    memcpy(frames[slot].pcm, pageFrame, sizeof pageFrame);
+    atomic_flag_clear(&busy);
+}
+
+EMSCRIPTEN_KEEPALIVE double cod2_web_voice_remaining(void)
+{
+    return 1500.0 - (emscripten_get_now() - atomic_load(&lastRead));
+}
+
 static void StartInput(void)
 {
-    MAIN_THREAD_EM_ASM({ Module['voiceInput'].start(); });
+    atomic_store(&closed, 0);
+    atomic_store(&lastRead, emscripten_get_now());
+    MAIN_THREAD_EM_ASM({
+        Module['voiceInput'].start({
+            push(pcm, age) {
+                HEAP16.set(pcm, $0 >>> 1);
+                Module['_cod2_web_voice_submit'](age);
+            },
+            stop() { Module['_cod2_web_voice_submit'](-1); },
+            remaining() { return Module['_cod2_web_voice_remaining'](); }
+        });
+    }, pageFrame);
 }
 
 static void StopInput(void)
 {
     MAIN_THREAD_EM_ASM({ Module['voiceInput'].stop(); });
+    /* The page has detached this session. Late events cannot submit. */
+    head = queued = 0;
+    memset(pageFrame, 0, sizeof pageFrame);
+    memset(frames, 0, sizeof frames);
 }
 
 static int ReadInput(int16_t *pcm)
 {
-    return MAIN_THREAD_EM_ASM_INT({
-        return Module['voiceInput'].read(HEAP16, $0 >>> 1, $1);
-    }, pcm, VOICE_BATCH);
+    const double now = emscripten_get_now();
+    atomic_store(&lastRead, now);
+    if (atomic_load(&closed)) return -1;
+    if (atomic_flag_test_and_set(&busy)) return 0;
+    int count = 0;
+    while (queued) {
+        if (now - frames[head].time <= 200.0) {
+            memcpy(pcm + count * VOICE_FRAME, frames[head].pcm, sizeof pageFrame);
+            ++count;
+        }
+        head = (head + 1) % VOICE_BATCH;
+        --queued;
+    }
+    atomic_flag_clear(&busy);
+    return atomic_load(&closed) ? -1 : count;
 }
 
 static int TalkHeld(void)

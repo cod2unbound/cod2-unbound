@@ -101,32 +101,39 @@ function devices() {
   const press=(down=true,event={code:'KeyR'})=>input.input({isTrusted:true,...event},down);
   return {input,requests,contexts,timers,press,leave(){active=false;}};
 }
+function receiver() {
+  return {frames:[],stops:0,ms:1500,
+    push(pcm,age) { this.frames.push([pcm[0],age]); },
+    stop() { ++this.stops; },
+    remaining() { return this.ms; }};
+}
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
 test('no startup, synthetic key, repeat or inactive-game prompt',async () => {
   const {input,press,contexts,leave}=devices();
-  await input.start();
+  await input.start(receiver());
   press(true,{code:'KeyR',isTrusted:false});
-  await input.start();
+  await input.start(receiver());
   press(true,{code:'KeyR',repeat:true});
-  await input.start();
+  await input.start(receiver());
   leave();
   press();
-  await input.start();
+  await input.start(receiver());
   assert.equal(contexts.length,0);
 });
 
 test('release during permission and late device events cannot replace or stop a newer session',async () => {
   const {input,requests,contexts,press,timers}=devices();
   press();
-  const old=input.start();
+  const old=input.start(receiver());
   await tick();
-  await input.start();
+  await input.start(receiver());
   assert.equal(requests.length,1);
   press(false);
   assert(contexts[0].closed);
   press(true,{button:3});
-  const current=input.start();
+  const sink=receiver();
+  const current=input.start(sink);
   await tick();
   requests[1].grant();
   await current;
@@ -135,55 +142,63 @@ test('release during permission and late device events cannot replace or stop a 
   assert(requests[0].track.stopped && !requests[1].track.stopped);
   const node=contexts[1].node;
   node.send(123);
-  const heap=new Int16Array(162);
-  assert.equal(input.read(heap,1,1),1);
-  assert.equal(heap[0],0);
-  assert.equal(heap[161],0);
-  assert(heap.slice(1,161).every(x=>x===123));
+  assert.deepEqual(sink.frames,[[123,0]]);
   press(false,{button:3});
   assert(requests[1].track.stopped && contexts[1].closed && contexts[1].disconnected);
   assert(node.port.closed && node.disconnected);
   assert.equal(timers.size,0);
   node.send(42);
-  assert.equal(input.read(heap,1,1),-1);
+  assert.equal(sink.stops,1);
+  assert.deepEqual(sink.frames,[[123,0]]);
 });
 
-test('queue is bounded, drops stale audio and clears on focus loss',async () => {
-  const {input,requests,contexts,press}=devices();
+test('push fresh frames with their age and stop when the game stops reading',async () => {
+  const {input,requests,contexts,press,timers}=devices();
+  const sink=receiver();
+  await input.start(sink);
+  assert.equal(sink.stops,1);
   press();
-  const ready=input.start();
+  const ready=input.start(sink);
   await tick();
   requests[0].grant();
   await ready;
   const node=contexts[0].node;
-  for(let i=1;i<=16;++i) node.send(i);
-  const heap=new Int16Array(1600);
-  assert.equal(input.read(heap,0,10),10);
-  assert.equal(heap[0],7);
-  assert.equal(heap.at(-1),16);
   node.send(56,.5);
-  assert.equal(input.read(heap,0,10),0);
-  node.send(57);
-  input.reset();
-  assert.equal(input.read(heap,0,10),-1);
-  await input.start();
-  assert.equal(requests.length,1);
+  node.send(57,.875);
+  node.send(58,1.005);
+  assert.deepEqual(sink.frames,[[57,125],[58,0]]);
+  const fire=()=>{
+    assert.equal(timers.size,1);
+    const [timer]=timers;
+    timers.delete(timer);
+    timer();
+  };
+  sink.ms=200;
+  fire();
+  assert(!requests[0].track.stopped);
+  sink.ms=0;
+  fire();
+  assert(requests[0].track.stopped);
+  assert.equal(sink.stops,2);
+  assert.equal(timers.size,0);
 });
 
 for (const reason of ['denied','inactive','device','worklet','timeout']) {
   test('cleanup on '+reason,async () => {
     const {input,requests,contexts,timers,press,leave}=devices();
     press();
-    const ready=input.start();
+    const sink=receiver();
+    const ready=input.start(sink);
     await tick();
     const request=requests[0];
     if (reason==='denied') request.reject(Error());
     else request.grant();
     await ready;
-    if (reason==='inactive') {leave();input.read(new Int16Array(160),0,1);}
+    if (reason==='inactive') {leave();contexts[0].node.send(0);}
     if (reason==='device') request.track.onended();
     if (reason==='worklet') contexts[0].node.onprocessorerror();
-    if (reason==='timeout') [...timers][0]();
+    if (reason==='timeout') {sink.ms=0;[...timers][0]();}
+    assert.equal(sink.stops,1);
     assert(contexts[0].closed);
     assert(reason==='denied'||request.track.stopped);
     assert.equal(timers.size,0);

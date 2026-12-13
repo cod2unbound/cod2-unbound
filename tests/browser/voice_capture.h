@@ -75,13 +75,16 @@ static void CheckCapture(void)
     EM_ASM({
         Module['voiceInput'] = ({
             starts:0, stops:0, frames:1,
-            start() { ++this.starts; },
-            stop() { ++this.stops; },
-            read(heap, offset, limit) {
-                if (this.frames > limit) throw Error('voice frame limit');
-                for (let i=0; i<this.frames*160; ++i)
-                    heap[offset+i] = (i&8) ? 4096 : -4096;
-                return this.frames;
+            start(sink) {
+                ++this.starts;
+                this.sink = sink;
+                if (this.frames < 0) sink.stop();
+                else this.send(this.frames);
+            },
+            stop() { ++this.stops; this.sink.stop(); },
+            send(count, age = 0) {
+                const pcm = Int16Array.from({length:160}, (_,i) => (i&8) ? 4096 : -4096);
+                for (let i=0; i<count; ++i) this.sink.push(pcm, age);
             }
         });
     });
@@ -130,14 +133,16 @@ static void CheckCapture(void)
     ((dvar_t *)winvoice_mic_reclevel)->current.value = 32767.5f;
     ((dvar_t *)winvoice_mic_scaler)->current.value = 2;
     ((dvar_t *)winvoice_mic_mute)->current.enabled = 0;
-    EM_ASM({ Module['voiceInput'].frames = 9; });
+    EM_ASM({ /* Only the newest ten fit. One of those is already stale. */
+        Module['voiceInput'].send(4, 201);
+        Module['voiceInput'].send(9); });
     Voice_GetLocalVoiceData(&packet);
     assert(voice_current_voicelevel == 3072 && voice_current_scaler == 1.5f);
     assert(packetsSent == 1 && framesSent == 10 && !clients[0].voicePacketCount);
     assert(RenderVoice());
     ((dvar_t *)winvoice_mic_mute)->current.enabled = 1;
     ((dvar_t *)winvoice_mic_scaler)->current.value = .25f;
-    EM_ASM({ Module['voiceInput'].frames = 3; });
+    EM_ASM({ Module['voiceInput'].send(3); });
     Voice_GetLocalVoiceData(&packet);
     assert(voice_current_voicelevel == 1024 && voice_current_scaler == .5f);
     assert(clients[0].voicePacketCount == 3 && !RenderVoice());

@@ -90,7 +90,7 @@
       if (!session || session !== this.session) return;
       this.session = null;
       clearTimeout(session.timer);
-      session.frames.length = 0;
+      session.sink.stop();
       for (const track of session.stream?.getTracks() || []) track.stop();
       session.source?.disconnect();
       session.node?.port.close();
@@ -98,13 +98,19 @@
       session.context?.close().catch(() => {});
     }
 
-    async start() {
+    async start(sink) {
       if (this.session || !this.held.size || !this.allowed() ||
-          !navigator.mediaDevices?.getUserMedia || !globalThis.AudioWorkletNode) return;
-      const session = this.session = {frames:[]};
+          !navigator.mediaDevices?.getUserMedia || !globalThis.AudioWorkletNode) return sink.stop();
+      const session = this.session = {sink};
       const stop = () => this.stop(session);
       // A stalled worker must not leave the microphone open.
-      session.timer = setTimeout(stop, 1500);
+      const watchdog = () => {
+        if (this.session !== session) return;
+        const remaining = sink.remaining();
+        if (remaining > 0 && this.allowed()) session.timer = setTimeout(watchdog, remaining);
+        else stop();
+      };
+      session.timer = setTimeout(watchdog, 1500);
       try {
         const context = session.context = new AudioContext();
         await Promise.all([context.resume(), context.audioWorklet.addModule('voice_input.js')]);
@@ -129,8 +135,8 @@
           if (!this.allowed()) return stop();
           node.port.postMessage(null);
           if (data.pcm?.length !== frame) return;
-          if (session.frames.length === capacity) session.frames.shift();
-          session.frames.push(data);
+          const age = Math.max(0, context.currentTime - data.time);
+          if (age <= .2) sink.push(data.pcm, age * 1000);
         };
         session.source.connect(node);
         node.connect(context.destination);
@@ -138,24 +144,6 @@
         // Permission denied, unsupported device or a cancelled press.
         stop();
       }
-    }
-
-    read(heap, offset, limit) {
-      const session = this.session;
-      if (!session) return -1;
-      if (!this.allowed()) {
-        this.stop();
-        return -1;
-      }
-      clearTimeout(session.timer);
-      session.timer = setTimeout(() => this.stop(session), 1500);
-      let count = 0;
-      while (session.frames.length && count < limit) {
-        const {pcm,time} = session.frames.shift();
-        if (session.context.currentTime - time > .2) continue;
-        heap.set(pcm, offset + frame*count++);
-      }
-      return count;
     }
   };
 })();
