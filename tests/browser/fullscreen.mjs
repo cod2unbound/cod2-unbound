@@ -10,7 +10,7 @@ function section(start, end) {
   assert(a >= 0 && b > a, 'Missing shell section '+start);
   return html.slice(a,b);
 }
-const input = section('const voiceEvents =', 'const voiceInput =') + section('let gameWantsMouse', '// ---- emscripten Module');
+const input = section('const inputEvents =', 'const voiceInput =') + section('let gameWantsMouse', '// ---- emscripten Module');
 const quit = section('gameQuit() {', 'archiveProgress:');
 
 function shell(keyboard) {
@@ -130,4 +130,36 @@ test('Quit detaches voice input for both keyboard and mouse', () => {
   Module.gameQuit();
   send();
   assert.equal(events.length,4);
+});
+
+test('publish canvas layout in CSS pixels through resizing and stop on exit', () => {
+  const sizes = [], window = new EventTarget(), document = new EventTarget();
+  let rect = {width:845.328125, height:634}, observer, stopped = false;
+  const canvas = {style:{setProperty() {}}, getBoundingClientRect:() => rect};
+  const source = section('let publishCanvasSize;', 'fitCanvas(canvas.width, canvas.height);');
+  const inputEvents = new AbortController();
+  const scope = {
+    canvas, window, document, inputEvents,
+    Module:{_cod2_web_canvas_size:(...size) => sizes.push(size)},
+    ResizeObserver:class {
+      constructor(fn) { observer = fn; }
+      observe(target) { assert.equal(target,canvas); }
+      disconnect() { stopped = true; }
+    },
+  };
+  const fit = runInNewContext(source + 'watchCanvasSize(); fitCanvas', scope);
+  rect = {width:800,height:600};
+  window.dispatchEvent(new Event('resize'));
+  rect = {width:1920,height:1080};
+  document.dispatchEvent(new Event('fullscreenchange'));
+  rect = {width:1440,height:1080};
+  fit(800,600);
+  rect = {width:606.65625,height:455};
+  observer();
+  inputEvents.abort();
+  assert(stopped);
+  window.dispatchEvent(new Event('resize'));
+  document.dispatchEvent(new Event('fullscreenchange'));
+  fit(1280,720);
+  assert.deepEqual(sizes,[[845.328125,634],[800,600],[1920,1080],[1440,1080],[606.65625,455]]);
 });

@@ -238,11 +238,7 @@ else()
 endif()
 target_link_options(cod2 PRIVATE ${WEB_LINK})
 if((COD2_WEB_WASMFS AND COD2_WEB_WASMFS_GAME_WORKER) OR COD2_WEB_WORKERFS)
-  # The host socket belongs to the game worker. Include its implementation
-  # in the verified script so a worker cannot load a different release.
-  set(transport "${COD2_SRC_DIR}/web/game_transport.js")
-  set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${transport}")
-  target_link_options(cod2 PRIVATE --pre-js "${transport}")
+  include(src/web/game_worker.cmake)
 endif()
 set_target_properties(cod2 PROPERTIES SUFFIX ".html"
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})

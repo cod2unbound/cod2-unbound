@@ -109,7 +109,7 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     const start = runInNewContext(block + '\nstartGame', {
       started:false, GameConfig:{pending:() => null}, gameLaunch:page().consume(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
-      hasActiveProfile:async () => true, watchDisplayRate() {}, playerKeys:{load:async () => null},
+      hasActiveProfile:async () => true, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => calls.push([...args])},
     });
     await start();
@@ -275,7 +275,7 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
     let message, reloads = 0;
     const retry = {hidden:true};
     runInNewContext(code + '\nstartupError(failure)', {
-      failure, voiceEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
+      failure, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
       document:{getElementById:() => retry}, showBar() {}, setMsg:text => { message=text; },
       location:{reload:() => ++reloads}
     });

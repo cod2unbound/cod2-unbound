@@ -82,10 +82,31 @@
     guide.hidden = false;
     // export-end
     var canvas    = document.getElementById('canvas');
+    let publishCanvasSize;
+    function watchCanvasSize() {
+      const publish = Module._cod2_web_canvas_size;
+      if (!publish || typeof ResizeObserver !== 'function') return;
+      const signal = inputEvents.signal;
+      publishCanvasSize = () => {
+        const rect = canvas.getBoundingClientRect();
+        publish(rect.width, rect.height);
+      };
+      const observer = new ResizeObserver(publishCanvasSize);
+      observer.observe(canvas);
+      // Publish before SDL handles resize, even before the next layout callback.
+      window.addEventListener('resize', publishCanvasSize, {capture:true, signal});
+      document.addEventListener('fullscreenchange', publishCanvasSize, {capture:true, signal});
+      signal.addEventListener('abort', () => {
+        observer.disconnect();
+        publishCanvasSize = undefined;
+      }, {once:true});
+      publishCanvasSize();
+    }
     function fitCanvas(width, height) {
       const aspect = width / Math.max(1, height);
       canvas.style.setProperty('--canvas-width', (100 * aspect) + 'vh');
       canvas.style.setProperty('--canvas-height', (100 / aspect) + 'vw');
+      publishCanvasSize?.();
     }
     fitCanvas(canvas.width, canvas.height);
     var overlay   = document.getElementById('overlay');
@@ -493,7 +514,7 @@
     }
 
     let failed = false;
-    const voiceEvents = new AbortController();
+    const inputEvents = new AbortController();
     const voiceInput = typeof CoD2VoiceInput === 'undefined' ? null :
       new CoD2VoiceInput(() => acceptsGameInput() && connectionState === 8 &&
         document.hasFocus() && !document.hidden && document.pointerLockElement === canvas);
@@ -508,7 +529,7 @@
       return message;
     }
     function startupError(reason) {
-      voiceEvents.abort();
+      inputEvents.abort();
       voiceInput?.reset();
       if (failed) return;
       failed = true;
@@ -627,6 +648,7 @@
       started = true;
       document.getElementById('actions').hidden = true;
       canvas.style.display = 'block';
+      watchCanvasSize();
       showBar(false);
       fileLine.textContent = '';
       try {
@@ -1006,7 +1028,7 @@
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
     for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) {
       window.addEventListener(type, event => voiceInput.input(event, type.endsWith('down')),
-        {capture:true, signal:voiceEvents.signal});
+        {capture:true, signal:inputEvents.signal});
     }
     document.addEventListener('keydown', event => {
       // SDL receives Tab, but the browser can move focus before the game handles it.
@@ -1127,7 +1149,7 @@
       },
       gameQuit() {
         const preserveError = failed;
-        voiceEvents.abort();
+        inputEvents.abort();
         voiceInput.reset();
         failed = true;
         fullscreenButton.hidden = true;
