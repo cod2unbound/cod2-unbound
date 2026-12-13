@@ -271,6 +271,36 @@ test('hosted install checks only missing archives before starting a download', a
   assert.equal(requests, 2);
 });
 
+test('startup checks WebGL before fetching the engine or consuming a pending Join', async () => {
+  const {page,location,sessionStorage} = tab();
+  page().launch('192.0.2.2:28960');
+  const launch = page();
+  const requests = [];
+  let context, released = 0;
+  const code = shell.slice(shell.indexOf('    function checkGraphics('),shell.indexOf('      const source = URL.createObjectURL('));
+  const boot = runInNewContext(`
+    let gameLaunch;
+    ${code}
+      return gameLaunch;
+    }
+    loadEngine`, {
+    crypto, GameLaunch:launch, currentBuild:async()=>true, engineRecord:'js.wasm',
+    verifiedFile:async name=>requests.push(name),
+    document:{createElement:()=>({getContext:type=>type==='webgl2'?context:null})},
+  });
+  await assert.rejects(boot(), /WebGL 2/);
+  assert.deepEqual(requests, []);
+  assert.match(location.hash, /^#launch=/);
+  context = {isContextLost:()=>false, getExtension:()=>({loseContext:()=>++released})};
+  const read = sessionStorage.getItem;
+  sessionStorage.getItem = () => { throw new DOMException('Denied','SecurityError'); };
+  await assert.rejects(boot(), /Allow site storage/);
+  sessionStorage.getItem = read;
+  assert.equal((await boot()).address,'192.0.2.2:28960');
+  assert.equal(released,2);
+  assert.equal(launch.consume(),null);
+});
+
 test('fatal startup offers a reload and distinguishes memory from permanent storage', () => {
   const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
   for (const [failure, expected] of [[new DOMException('Full','QuotaExceededError'),/storage is full/],

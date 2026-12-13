@@ -90,9 +90,15 @@ const GameLaunch = (() => {
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
     const target = page(edition ? edition + '/cod2.html' : 'cod2.html');
     const id = crypto.randomUUID();
-    sessionStorage.setItem(scopeFor(target) + 'pending', JSON.stringify({
+    const request = JSON.stringify({
       id, address, edition, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
-    }));
+    });
+    try { sessionStorage.setItem(scopeFor(target) + 'pending', request); }
+    catch (error) {
+      if (error?.name === 'QuotaExceededError')
+        throw Error('Browser storage is full. Free some space, then try again.');
+      throw Error('Allow site storage in this browser to start the game.');
+    }
     target.hash = 'launch=' + id;
     location.replace(target.href);
   }
@@ -101,9 +107,15 @@ const GameLaunch = (() => {
     const id = new URLSearchParams(location.hash.slice(1)).get('launch');
     if (!id) return null;
     const ticket = scope + 'pending';
-    const data = JSON.parse(sessionStorage.getItem(ticket));
-    if (!data || id !== data.id) return null;
-    sessionStorage.removeItem(ticket);
+    let data;
+    try {
+      data = JSON.parse(sessionStorage.getItem(ticket));
+      if (!data || id !== data.id) return null;
+      sessionStorage.removeItem(ticket);
+    } catch (error) {
+      if (error?.name === 'SyntaxError') return null;
+      throw Error('Could not read the launch request. Allow site storage in this browser, then reload.');
+    }
     history.replaceState(null, '', page('cod2.html').href);
     if (data.address !== null && !endpoint(data.address)) return null;
     if (data.edition && (!editions.has(data.edition) || !root.pathname.endsWith('/' + data.edition + '/'))) return null;

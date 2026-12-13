@@ -74,7 +74,7 @@
   (function () {
     'use strict';
 
-    const gameLaunch = GameLaunch.consume();
+    let gameLaunch;
     const launchParams = new URLSearchParams(location.search);
     const setup = document.getElementById('setup');
     // export-begin: app
@@ -231,6 +231,8 @@
     // Must run once the runtime is up (Module._cod2_mount_opfs is then known).
     function configureFsBackend() {
       if (isWasmfsBuild()) {
+        if (!Cod2Fs.hasOpfs())
+          throw Error('Game files need browser storage. Allow site storage or try another browser, then reload.');
         FS_BASEPATH = '/opfs/cod2';
         FS_HOMEPATH = '/opfs/home';
       }
@@ -330,7 +332,8 @@
         try {
           root = await navigator.storage.getDirectory();
         } catch (error) {
-          throw new Error('Could not open browser storage for game files and profiles. ' + error.message);
+          if (error?.name === 'QuotaExceededError') throw error;
+          throw new Error('Could not open browser storage for game files and profiles. Allow site storage in this browser, then reload.');
         }
         const status = await new Promise(resolve => {
           Module['opfsMounted'] = resolve;
@@ -543,7 +546,7 @@
     }
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';
-    if (typeof HostedAssets === 'undefined' || typeof PlayerKeyStore === 'undefined' ||
+    if (typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' || typeof PlayerKeyStore === 'undefined' ||
         typeof CoD2GameTransport === 'undefined' || !voiceInput || typeof Cod2Fs === 'undefined') {
       window.Module = {noInitialRun: true};
       startupError(loadError);
@@ -1336,14 +1339,30 @@
       return bytes;
     }
 
+    function checkGraphics() {
+      // Getting a context on the game canvas would prevent transfer to the worker.
+      const probe = document.createElement('canvas');
+      probe.width = probe.height = 1;
+      let gl;
+      try {
+        gl = probe.getContext('webgl2', {alpha:false, antialias:false, powerPreference:'high-performance'});
+      } catch { /* A browser may throw instead of returning null. */ }
+      if (!gl || gl.isContextLost())
+        throw Error('WebGL 2 is unavailable. Enable graphics acceleration or use a browser with WebGL 2, then reload.');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+
     async function loadEngine() {
       if (!globalThis.crypto?.subtle)
         throw Error('Game file verification requires HTTPS or localhost.');
       if (!await currentBuild()) throw Error('This page is out of date. Reload to get the current game.');
+      checkGraphics();
       const [js, wasm] = engineRecord.split('.');
       const [script, binary] = await Promise.all([
         verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
       ]);
+      // Keep the launch request intact if an earlier check needs a reload.
+      gameLaunch = GameLaunch.consume();
       // A second URL fetch for a pthread could straddle a site update.
       // All workers use the same verified script as the page.
       const source = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));
