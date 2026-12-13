@@ -6,7 +6,8 @@ map loader and directory size fixes. The `mp_burgundy` load failure (issue 164)
 added the thread locals fix. The input hardening of issues 214, 215 and 216
 added eighteen files. The parser storage fix (issue 91) affects the same file
 as the Mach-O alias. The web download fix (issue 40) affects a file the input
-hardening already lists. Fifty-two catalogued files differ in all ten include-free
+hardening already lists. The menu list bounds (issue 852) affect a file the
+record already lists. Fifty-two catalogued files differ in all ten include-free
 configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
@@ -33,6 +34,7 @@ inspection. The compiler controls establish which objects change.
 | Effect attachment orientation | `FxPrimitives.c`, `FX_GetBoneOrientation` callers | Reads a Boolean result as an integer and casts the attachment record to an integer pointer. | Passes the attachment record with its declared type and uses the Boolean result when an effect loses its attachment. | `FxUtil.c` defines the function with a constant `FxBoltInfo` pointer and a `Bool` result. |
 | Script field and builtin callbacks | `g_client_fields_mp.c`, `g_client_script_cmd_mp.c`, `g_scr_main_mp.c`, `g_funcs.h` and `scr_vm.c` | Several script callbacks fabricate a C return value or forward a value from a void stack-writing helper. | Returns script values on the VM stack and uses a void callback at dispatch. The entity-method path supplies its entity reference and the field access path supplies the client and field. | `VM_CandidateCompleteCall` consumes the VM state after dispatch. The field table invokes void setters and getters. |
 | Boolean results read as integers | `common.c` (`QuitOnError`), `bg_weapons_load_obj.c` (`G_ParseWeaponAccurayGraphs`), `cl_console_mp.c` and `cl_scrn_mp.c` (`Sys_IsMainThread`) | Declares a function that returns a one-byte `Bool` as returning an integer and tests the whole result register, whose upper bits the function does not set. | Declares the `Bool` result, so the caller tests the byte the function returns. The Mac code is unchanged; the Windows build tests the byte. | `assertive.c`, `g_weapon_load_obj.c` and `win_threads.c` define the functions with a `Bool` result. |
+| Menu list bounds | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_BuildServerDisplayList` (both copies), `UI_OwnerDraw` and `UI_OwnerDrawWidth` for the Join Server Game Type header and the game type label, `UI_FeederSelection` for the Create Server map list | Reads the game type and map lists at the saved `ui_joinGametype`, `ui_gametype` and `ui_currentNetMap` settings, which accept any non-negative number. The Join Server filter has no check, and the Game Type header compares with `>` where `>=` is needed, so a value equal to the count passes. A value at or past the end of the list, from a config file or the console, read past it. Join Server crashed on opening, and choosing a map, which Create Server also does on opening, stopped the preview cinematic named past the map list and wrote over that entry or crashed. CoD2x already resets the Join Server game type when the client disconnects, so there a typed value reaches it but a saved one does not. | A Join Server game type past the list filters as All, and the header resets it to All, as it already did for larger values. A game type label past the list reads as an entry with no name, which the label shows as All. A map position past the list has no preview to stop. Valid values behave as before. | `tests/lp64/ui/join_gametype.py` compiles the filter (both copies), the header, the label and its width, and the map selection out of the source with the address and undefined-behaviour sanitizers. Against `eb30f239` ten of nineteen cases fail: a null read for a value equal to the count and an index outside the 32-entry or 128-entry array for larger ones. All pass after the change. Mac OpenGL game windows, original shader cache: at `eb30f239` the Original edition stopped with signal 11 in the owner draw on opening Join Server with the setting at 6, the count, and with a bus error in the map selection on opening Create Server with `ui_currentNetMap 1000000`. After the change both editions opened both menus, the header read All at 6 and 2147483647 and listed both local servers, and Deathmatch (5) still listed only the Deathmatch one. |
 
 ## Input hardening
 
@@ -142,7 +144,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
+  "reviewed": "2cdccb78c373d33264c926f87febeb851319fefc",
   "entries": [
     {
       "id": "Query allocation",
