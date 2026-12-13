@@ -913,7 +913,11 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
             int lockOffset = baseVertIndex * 0x40;
 
             hr = ((int(D3DVTCC *)(void *, int, int, void **, int))vtable[0x2c / 4])(
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+                vb, lockOffset, lockSize, &bufferData, 0x1000 /* D3DLOCK_NOOVERWRITE */);
+#else
                 vb, lockOffset, lockSize, &bufferData, 0x1001);
+#endif
             if (hr < 0) {
                 R_FatalLockError(hr);
             }
@@ -1111,7 +1115,11 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
             int lockOffset = baseVertIndex * 0x18;
 
             hr = ((int(D3DVTCC *)(void *, int, int, void **, int))vtable[0x2c / 4])(
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+                vb, lockOffset, lockSize, &bufferData, 0x1000 /* D3DLOCK_NOOVERWRITE */);
+#else
                 vb, lockOffset, lockSize, &bufferData, 0x1001);
+#endif
             if (hr < 0) {
                 R_FatalLockError(hr);
             }

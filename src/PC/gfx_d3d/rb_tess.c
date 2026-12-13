@@ -1315,6 +1315,10 @@ void RB_TessXModelSkinned(const surfaceType_t *surfType)
             Com_Memcpy(tess + vertBase * 64, (void *)skinSurf->skinnedVert.variant, vertexCount * 64);
         }
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        { extern void RB_MarkNativeVertexColors(int firstVertex, int vertexCount);
+          RB_MarkNativeVertexColors(vertBase, vertexCount); }
+#endif
         tess = RB_TessBase();
         ((materialCommands_t *)tess)->vertexCount += vertexCount;
 

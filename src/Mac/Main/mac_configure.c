@@ -77,11 +77,19 @@ int Sys_SystemMemoryMB(void)
 
 void Sys_DetectVideoCard(int descLimit, char *description)
 {
-
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    extern void Win_D3D9_DetectVideoCard(int descLimit, char *description);
+    Win_D3D9_DetectVideoCard(descLimit, description);
+#else
+#if COD2_WINDOWS_NATIVE && defined(DEDICATED)
+    const char *renderer = "No display (dedicated server)";
+#else
     const char *renderer = "Linux OpenGL";
+#endif
     strncpy(description, renderer, descLimit);
     description[descLimit - 1] = '\0';
     return 0;
+#endif
 }
 
 bool Sys_SupportsSSE(void)

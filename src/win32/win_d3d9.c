@@ -87,11 +87,12 @@ typedef HRESULT(WINAPI *D3DCompileFn)(LPCVOID data, SIZE_T size, LPCSTR name, co
                                       ID3DInclude *include, LPCSTR entry, LPCSTR target, UINT flags1,
                                       UINT flags2, ID3DBlob **code, ID3DBlob **messages);
 
-void *Win_D3D9_Direct3DCreate9(void)
-{
 #if COD2_WINDOWS_NATIVE
-    Win_FrameTraceInit();
+static IDirect3D9 *Win_D3D9_CreateInterface(void)
+#else
+void *Win_D3D9_Direct3DCreate9(void)
 #endif
+{
     static Direct3DCreate9Fn create;
     if (!create) {
         HMODULE module = LoadLibraryA("d3d9.dll");
@@ -106,6 +107,12 @@ void *Win_D3D9_Direct3DCreate9(void)
 }
 
 #if COD2_WINDOWS_NATIVE
+void *Win_D3D9_Direct3DCreate9(void)
+{
+    Win_FrameTraceInit();
+    return Win_D3D9_CreateInterface();
+}
+
 const char *Win_D3D9_AdapterName(void *d3dInterface, unsigned adapter)
 {
     static D3DADAPTER_IDENTIFIER9 identifier;
@@ -113,6 +120,67 @@ const char *Win_D3D9_AdapterName(void *d3dInterface, unsigned adapter)
     if (FAILED(IDirect3D9_GetAdapterIdentifier(d3d, adapter, 0, &identifier)))
         return "unavailable";
     return identifier.Description;
+}
+
+void Win_D3D9_DetectVideoCard(int descLimit, char *description)
+{
+    if (descLimit <= 0)
+        return;
+
+    IDirect3D9 *d3d = Win_D3D9_CreateInterface();
+    const char *name = d3d ? Win_D3D9_AdapterName(d3d, D3DADAPTER_DEFAULT) : "unavailable";
+    snprintf(description, descLimit, "%s", name);
+    if (d3d)
+        IDirect3D9_Release(d3d);
+}
+
+unsigned Win_D3D9_MultisampleLevels(void *d3dInterface, unsigned adapter, int windowed,
+                                  int samples, unsigned *colorLevelCount)
+{
+    IDirect3D9 *d3d = d3dInterface;
+    DWORD colorLevels = 0, depthLevels = 0;
+    D3DMULTISAMPLE_TYPE type = (D3DMULTISAMPLE_TYPE)samples;
+
+    *colorLevelCount = 0;
+    if (FAILED(IDirect3D9_CheckDeviceMultiSampleType(
+            d3d, adapter, D3DDEVTYPE_HAL, D3DFMT_A8R8G8B8, windowed, type, &colorLevels)))
+        return 0;
+    *colorLevelCount = colorLevels;
+    if (FAILED(IDirect3D9_CheckDeviceMultiSampleType(
+            d3d, adapter, D3DDEVTYPE_HAL, D3DFMT_D24S8, windowed, type, &depthLevels)))
+        return 0;
+
+    /* The back buffer and its depth-stencil surface use the same quality. */
+    return colorLevels < depthLevels ? colorLevels : depthLevels;
+}
+
+HRESULT Win_D3D9_CreateGpuFence(void *deviceObject, void **out)
+{
+    IDirect3DDevice9 *device = deviceObject;
+    IDirect3DQuery9 *query = NULL;
+    HRESULT result = IDirect3DDevice9_CreateQuery(device, D3DQUERYTYPE_EVENT, &query);
+    *out = query;
+    return result;
+}
+
+void Win_D3D9_ReleaseGpuFence(void *queryObject)
+{
+    IDirect3DQuery9 *query = queryObject;
+    if (query)
+        IDirect3DQuery9_Release(query);
+}
+
+int Win_D3D9_IssueGpuFence(void *queryObject)
+{
+    IDirect3DQuery9 *query = queryObject;
+    return SUCCEEDED(IDirect3DQuery9_Issue(query, D3DISSUE_END));
+}
+
+int Win_D3D9_GpuFencePending(void *queryObject)
+{
+    IDirect3DQuery9 *query = queryObject;
+    /* A lost device or another error ends the wait, as does completion. */
+    return IDirect3DQuery9_GetData(query, NULL, 0, D3DGETDATA_FLUSH) == S_FALSE;
 }
 
 unsigned Win_D3D9_SelectAdapter(void *d3dInterface, int monitorNumber)
