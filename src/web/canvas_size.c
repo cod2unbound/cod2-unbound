@@ -1,6 +1,6 @@
 /* SDL scales each mouse event using the CSS size of #canvas. Querying the DOM
  * from the game worker waits for the page, including any pending page work.
- * Keep SDL's conversion and fractional motion accumulation unchanged. */
+ * The cursor uses this conversion. mouse_motion.c preserves captured deltas. */
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
 #include <stdatomic.h>
