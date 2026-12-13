@@ -821,7 +821,13 @@ static void SDLCALL Render(void *userdata, Uint8 *stream, int bytes)
     float *pcm = (float *)stream;
     atomic_fetch_add_explicit(&output_callbacks, 1, memory_order_relaxed);
     atomic_fetch_add_explicit(&output_frames, frames, memory_order_relaxed);
+#if COD2_HOSTED
+    int busy = pthread_mutex_trylock(&audio_mutex);
+#include "macos_audio/07.inc"
+    if (busy) {
+#else
     if (pthread_mutex_trylock(&audio_mutex)) {
+#endif
         atomic_fetch_add_explicit(&lock_misses, 1, memory_order_relaxed);
         memset(stream, 0, (size_t)bytes);
         return;
