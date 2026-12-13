@@ -648,7 +648,10 @@ void R_RegisterDvars(void)
     ri.Dvar_RegisterBool("r_borderless", 0, 0x20);
 #endif
 
-#if COD2_APPLE_SDK
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    /* The Direct3D adapter supplies both enum domains during hardware init. */
+    MacPlatform_SelectMonitor(r_fullscreen->current.enabled ? r_monitor->current.integer : 0);
+#elif COD2_APPLE_SDK
     {
         /* Copy before refreshing the static names: r_mode retains their
          * addresses between renderer restarts, and its pending value wins. */
@@ -674,7 +677,9 @@ void R_RegisterDvars(void)
     r_mode = ri.Dvar_RegisterEnum("r_mode", s_displayModeNames, 0, 0x2021);
 #endif
 
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     r_displayRefresh = ri.Dvar_RegisterEnum("r_displayRefresh", s_displayRefreshNames, 0, 0x2021);
+#endif
 
     r_rendererPreference = ri.Dvar_RegisterEnum("r_rendererPreference", s_technologyNames, 1, 0x2021);
 

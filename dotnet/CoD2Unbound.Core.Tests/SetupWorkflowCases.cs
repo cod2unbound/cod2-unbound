@@ -320,6 +320,30 @@ internal static partial class Program
             Equal<string?>(null, SetupDiscovery.VirtualStoreCopy(@"C:\Local", @"\\server\share\Call of Duty 2"));
         });
 
+        Check("Setup refuses game folders over 160 UTF-8 bytes and keeps the saved folder", () =>
+        {
+            const string message = "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder.";
+            var files = new ArchiveFiles();
+            var storage = new MemoryPlatform("C:/home");
+            string atLimit = "C:/" + new string('é', 78) + "a";
+            string overLimit = atLimit + "b";
+            foreach (string archive in GameArchives.Required)
+            {
+                files.Present.Add((atLimit, archive));
+                files.Present.Add((overLimit, archive));
+            }
+            var setup = new SetupSession(files, storage, storage, atLimit, false, step: SetupStep.Data);
+            Equal(SetupDataState.Found, setup.Data.State);
+            Equal(message, setup.ChooseData(overLimit, picked: true).Problem);
+            Equal(atLimit, setup.DataPath);
+            Equal(false, Sync(setup.ContinueAsync()));
+            Equal(false, Sync(storage.ReadAsync(SetupSession.DataPathFile, default)).HasValue);
+            Sequence(new[] { atLimit }, SetupDiscovery.Complete(files, overLimit,
+                [new(overLimit, []), new(atLimit, [])]).Select(copy => copy.DataPath));
+            Equal(new LaunchRecovery(LaunchRecoveryKind.Folder, message, overLimit),
+                LaunchRecovery.Classify(overLimit, false, true, "Choose a complete game data folder before launching."));
+        });
+
         Check("Setup does not accept preallocated Steam archives through discovery or Continue", () =>
         {
             var files = new ArchiveChoices { Complete = true };

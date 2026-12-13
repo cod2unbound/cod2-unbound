@@ -68,6 +68,10 @@ extern void R_SyncRenderThread(void);
 extern void RB_SetGammaRamp(const GfxGammaRamp *gammaTable);
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 extern void Win_D3D9_RestoreGammaRamp(void *deviceObject);
+extern unsigned Win_D3D9_MultisampleLevels(void *d3d, unsigned adapter, int windowed,
+                                         int samples, unsigned *colorLevelCount);
+extern HRESULT Win_D3D9_CreateGpuFence(void *device, void **query);
+extern void Win_D3D9_ReleaseGpuFence(void *query);
 #endif
 extern double pow(double, double);
 extern float floorf(float);
@@ -257,7 +261,14 @@ static void R_ReleaseForShutdownOrReset(void)
         R_FreeStaticIndexBuffer(dx.particleCloudIndexBuffer);
         dx.particleCloudIndexBuffer = NULL;
     }
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    Win_D3D9_ReleaseGpuFence(dx.flushGpuQuery);
+    dx.flushGpuQuery = NULL;
+    dx.flushGpuQueryIssued = 0;
+    dx.gpuSyncDelay = 0;
+#else
     R_SafeRelease((void **)&dx.flushGpuQuery);
+#endif
     for (i = 0; i < 4; ++i)
         for (j = 0; j < 2; ++j)
             R_SafeRelease((void **)&flares[i].sunQuery[j]);
@@ -890,6 +901,11 @@ static Bool R_CreateForInitOrReset(void)
 #if defined(COD2_X64)
     dx.flushGpuQueryIssued = 0;
     dx.flushGpuQuery = NULL;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    HRESULT fenceResult = Win_D3D9_CreateGpuFence(dx.device, (void **)&dx.flushGpuQuery);
+    if (fenceResult < 0)
+        ri.Printf(0, "Direct3D 9 GPU event query unavailable: %s\n", R_ErrorDescription(fenceResult));
+#endif
 #endif
 
 #if defined(COD2_X64)
@@ -1067,6 +1083,42 @@ static HRESULT R_MacDisplayMode(UINT index, D3DDISPLAYMODE *mode)
 }
 #endif
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+static const dvar_t *R_SaveAdapterEnum(const char *name, char *value, size_t size)
+{
+    extern const dvar_t *Dvar_FindVar(const char *name);
+    const dvar_t *dvar = Dvar_FindVar(name);
+
+    /* A renderer restart restores the latched name as a string. Only an
+     * in-place adapter fallback has an enum whose backing table is reused. */
+    if (!dvar || dvar->type != 6 /* enum */)
+        return NULL;
+    snprintf(value, size, "%s", ri.Dvar_EnumToString((dvar_t *)dvar));
+    return dvar;
+}
+
+static const dvar_t *R_RegisterAdapterEnum(const char *name, const dvar_t *previous,
+                                          const char **names, int defaultIndex, const char *requested)
+{
+    if (!previous)
+        return ri.Dvar_RegisterEnum(name, names, defaultIndex, 0x2021);
+
+    DvarValue resetValue = {0};
+    resetValue.integer = defaultIndex;
+    ri.Dvar_ChangeResetValue(previous, resetValue);
+    ri.Dvar_UpdateEnumDomain(previous, names);
+    int selected = defaultIndex;
+    for (int i = 0; names[i]; ++i) {
+        if (!strcmp(names[i], requested)) {
+            selected = i;
+            break;
+        }
+    }
+    ri.Dvar_SetInt(previous, selected);
+    return previous;
+}
+#endif
+
 static Bool R_InitNativeDisplayModes(void)
 {
     extern const dvar_t *r_mode;
@@ -1081,10 +1133,19 @@ static Bool R_InitNativeDisplayModes(void)
     int refreshCount = 0;
     int defaultMode = 0;
     int defaultRefresh = 0;
+    int i;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    static char resolutionNames[256][24];
+    static char refreshNames[256][16];
+    char requestedMode[sizeof(resolutionNames[0])];
+    char requestedRefresh[sizeof(refreshNames[0])];
+    const dvar_t *previousMode = R_SaveAdapterEnum("r_mode", requestedMode, sizeof(requestedMode));
+    const dvar_t *previousRefresh = R_SaveAdapterEnum("r_displayRefresh", requestedRefresh, sizeof(requestedRefresh));
+#else
     int requestedRefresh = 60;
     int selectedRefresh;
-    int i;
     char *text = dx.modeText;
+#endif
 
 #if COD2_MAC_D3D9
     (void)methods;
@@ -1137,24 +1198,44 @@ static Bool R_InitNativeDisplayModes(void)
         }
     }
     if (!resolutionCount) {
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
         R_FatalInitError(va("No valid resolutions of %i x %i or above found", 640, 480));
+#endif
         return 0;
     }
     for (i = 0; i < resolutionCount; ++i) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        dx.resolutionNameTable[i] = resolutionNames[i];
+        snprintf(resolutionNames[i], sizeof(resolutionNames[i]), "%ix%i", resolutions[i][0], resolutions[i][1]);
+#else
         dx.resolutionNameTable[i] = text;
         text += sprintf(text, "%ix%i", resolutions[i][0], resolutions[i][1]) + 1;
         if (resolutions[i][0] < 640 || resolutions[i][1] < 480)
             defaultMode = i;
+#endif
     }
     dx.resolutionNameTable[resolutionCount] = NULL;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    r_mode = R_RegisterAdapterEnum("r_mode", previousMode, dx.resolutionNameTable, defaultMode, requestedMode);
+#else
     r_mode = ri.Dvar_RegisterEnum("r_mode", dx.resolutionNameTable, defaultMode, 0x2021);
+#endif
     for (i = 0; i < refreshCount; ++i) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        dx.refreshRateNameTable[i] = refreshNames[i];
+        snprintf(refreshNames[i], sizeof(refreshNames[i]), "%i Hz", refreshRates[i]);
+#else
         dx.refreshRateNameTable[i] = text;
         text += sprintf(text, "%i Hz", refreshRates[i]) + 1;
+#endif
         if (refreshRates[defaultRefresh] < 60)
             defaultRefresh = i;
     }
     dx.refreshRateNameTable[refreshCount] = NULL;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    r_displayRefresh = R_RegisterAdapterEnum(
+        "r_displayRefresh", previousRefresh, dx.refreshRateNameTable, defaultRefresh, requestedRefresh);
+#else
     /* Native registration supplies the sorted render sizes bounded by the
      * selected panel's native pixels, including Retina sizes absent from SDL's
      * point-size modes. Keep that domain. Refresh rates need an explicit update
@@ -1175,6 +1256,7 @@ static Bool R_InitNativeDisplayModes(void)
         ri.Dvar_ChangeResetValue(r_displayRefresh, resetValue);
     }
     ri.Dvar_SetInt(r_displayRefresh, selectedRefresh);
+#endif
     return 1;
 }
 
@@ -1257,7 +1339,9 @@ static Bool R_InitNativeHardware(void)
     extern const dvar_t *r_gamma;
     extern void *MacDisplay_GetMainWindow(void);
     void *d3d;
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     void **methods;
+#endif
 
     if (!dx.d3d9) {
         ri.Printf(0, "Getting Direct3D 9 interface...\n");
@@ -1273,23 +1357,29 @@ static Bool R_InitNativeHardware(void)
         }
     }
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-    dx.adapterIndex = Win_D3D9_SelectAdapter(dx.d3d9, Dvar_GetInt("r_monitor"));
+    dx.adapterIndex = Win_D3D9_SelectAdapter(
+        dx.d3d9, r_fullscreen->current.enabled ? Dvar_GetInt("r_monitor") : 0);
 #else
     dx.adapterIndex = 0;
 #endif
     if (!R_InitNativeDisplayModes()) {
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-        if (!dx.adapterIndex)
-            return 0;
+        unsigned previousAdapter = dx.adapterIndex;
         dx.adapterIndex = 0;
-        if (!R_InitNativeDisplayModes())
+        if (!previousAdapter || !R_InitNativeDisplayModes()) {
+            R_FatalInitError("No valid Direct3D display modes of 640 x 480 or above found");
             return 0;
+        }
 #else
         return 0;
 #endif
     }
     d3d = dx.d3d9;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    const int requestedSamples = r_aaSamples->current.integer;
+#else
     methods = *(void ***)d3d;
+#endif
     for (;;) {
         int width = 640;
         int height = 480;
@@ -1309,16 +1399,26 @@ static Bool R_InitNativeHardware(void)
         ri.Printf(0, "Game window successfully created.\n");
         dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
         dx.multiSampleQuality = 0;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        unsigned qualityLevels = 0;
+        unsigned colorLevels = 0;
+        for (samples = r_aaSamples->current.integer; samples > 1; --samples) {
+            qualityLevels = Win_D3D9_MultisampleLevels(
+                d3d, dx.adapterIndex, !fullscreen, samples, &colorLevels);
+            if (qualityLevels) {
+                dx.multiSampleType = (D3DMULTISAMPLE_TYPE)samples;
+                dx.multiSampleQuality = qualityLevels - 1;
+                break;
+            }
+        }
+#else
         for (samples = r_aaSamples->current.integer; samples > 1; --samples) {
             DWORD qualityLevels;
             dx.multiSampleType = (D3DMULTISAMPLE_TYPE)samples;
             hr = ((HRESULT(D3DVTCC *)(void *, UINT, int, int, int, int, DWORD *))methods[11])(
                 d3d, dx.adapterIndex, 1, 0x15, !fullscreen, samples, &qualityLevels);
             if (hr >= 0) {
-#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                 dx.multiSampleQuality = qualityLevels - 1;
-#endif
-                /* Windows 1.3 uses quality index zero for the selected sample count. */
                 break;
             }
         }
@@ -1326,6 +1426,7 @@ static Bool R_InitNativeHardware(void)
             dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
             dx.multiSampleQuality = 0;
         }
+#endif
 
         /* This is the existing native device/reset word contract: its SDL
          * provider owns the window pointer. It is not D3DPRESENT_PARAMETERS. */
@@ -1368,6 +1469,12 @@ static Bool R_InitNativeHardware(void)
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
                 ri.Printf(0, "Direct3D 9 adapter: %s (ordinal %u)\n",
                     Win_D3D9_AdapterName(d3d, dx.adapterIndex), dx.adapterIndex);
+                if (samples > 1) {
+                    ri.Printf(0, "Direct3D 9 anti-aliasing: %ix requested, %ix selected, %u color quality levels, %u usable, using quality %u\n",
+                        requestedSamples, samples, colorLevels, qualityLevels, (unsigned)dx.multiSampleQuality);
+                } else {
+                    ri.Printf(0, "Direct3D 9 anti-aliasing: %ix requested, multisampling off\n", requestedSamples);
+                }
 #endif
                 ri.Dvar_ClearModified(r_gamma);
                 R_InitSystems();
@@ -1395,8 +1502,10 @@ static Bool R_InitNativeHardware(void)
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
         } else if (dx.adapterIndex) {
             dx.adapterIndex = 0;
-            if (!R_InitNativeDisplayModes())
+            if (!R_InitNativeDisplayModes()) {
+                R_FatalInitError("No valid Direct3D display modes of 640 x 480 or above found");
                 return 0;
+            }
 #endif
         } else {
             R_FatalInitError("Couldn't initialize renderer");
@@ -1679,6 +1788,7 @@ Bool R_RecoverLostDevice(void)
 #endif
     int refreshRate = vidConfig.displayFrequency;
     int isFullscreen = vidConfig.isFullscreen != 0;
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
 #if defined(COD2_X64)
     int aaSamples = (*(const dvar_t **)imp_r_aaSamples)->current.integer;
     dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
@@ -1696,16 +1806,10 @@ Bool R_RecoverLostDevice(void)
         while (testSamples > 1) {
             dx.multiSampleType = (D3DMULTISAMPLE_TYPE)(testSamples);
             hr = ((CheckMultiSample_fn)d3dVtable[11])(d3d,
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-                dx.adapterIndex,
-#else
                 0,
-#endif
                 1, 0x15, !isFullscreen, testSamples, &qualityLevels);
             if (hr >= 0) {
-#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                 dx.multiSampleQuality = qualityLevels - 1;
-#endif
                 goto aa_done;
             }
             testSamples--;
@@ -1715,6 +1819,7 @@ Bool R_RecoverLostDevice(void)
     }
 
 aa_done:;
+#endif
 
     int d3dpp[14];
     memset(d3dpp, 0, sizeof(d3dpp));

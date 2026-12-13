@@ -836,6 +836,14 @@ static void RB_TouchAllImagesCmd(GfxRenderCommandExecState *execState)
 
 qboolean RB_IsGpuFenceFinished(void)
 {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    extern int Win_D3D9_GpuFencePending(void *query);
+    if (dx.flushGpuQueryIssued && dx.flushGpuQuery && !dx.deviceLost &&
+        Win_D3D9_GpuFencePending(dx.flushGpuQuery))
+        return 0;
+    dx.flushGpuQueryIssued = 0;
+    return 1;
+#else
     byte *dx = (byte *)dx_g;
     qboolean finished;
 
@@ -850,6 +858,7 @@ qboolean RB_IsGpuFenceFinished(void)
         return 1;
     }
     return 0;
+#endif
 }
 
 void RB_GpuWaited(int ticks)
@@ -1480,6 +1489,35 @@ static inline unsigned int rdtsc_lo(void)
 #endif
 }
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+static void RB_WaitForD3D9GpuFence(void)
+{
+    uint32_t start = rdtsc_lo();
+    while (!RB_IsGpuFenceFinished()) {
+        if (rdtsc_lo() - start >= INT32_MAX) {
+            dx.flushGpuQueryIssued = 0;
+            break;
+        }
+    }
+}
+
+static void RB_InsertD3D9GpuFence(void)
+{
+    extern int Win_D3D9_IssueGpuFence(void *query);
+    dx.flushGpuQueryIssued = dx.flushGpuQuery && !dx.deviceLost &&
+        Win_D3D9_IssueGpuFence(dx.flushGpuQuery);
+    if (dx.flushGpuQueryIssued)
+        R_LOG("dx.flushGpuQuery->Issue( D3DISSUE_END )\n");
+}
+
+static void RB_FinishD3D9Gpu(void)
+{
+    RB_WaitForD3D9GpuFence();
+    RB_InsertD3D9GpuFence();
+    RB_WaitForD3D9GpuFence();
+}
+#endif
+
 void RB_AdaptiveGpuSyncWait(void)
 {
 #if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
@@ -1548,6 +1586,10 @@ void RB_AdaptiveGpuSyncTarget(void)
     byte *dx = (byte *)dx_g;
     int val;
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    if (!RB_IsGpuFenceFinished())
+        return;
+#else
     if (((DxGlobals *)dx)->flushGpuQueryIssued) {
         qboolean finished = glTestFenceAPPLE(g_FenceID) != 0;
         if (finished)
@@ -1556,6 +1598,7 @@ void RB_AdaptiveGpuSyncTarget(void)
             return;
         ((DxGlobals *)dx)->flushGpuQueryIssued = 0;
     }
+#endif
 
 #if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
     /* Mac 0xd93c0-0xd93e7 truncates before multiplying by 127. */
@@ -1589,6 +1632,9 @@ static void RB_BACKEND_REGPARM1_ABI RB_EndBenchmarkGpu_impl(void *time)
     dx = (byte *)dx_g;
     ((DxGlobals *)dx)->inScene = 0;
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    RB_FinishD3D9Gpu();
+#else
     while (((DxGlobals *)dx)->flushGpuQueryIssued) {
         qboolean finished = glTestFenceAPPLE(g_FenceID) != 0;
         if (finished)
@@ -1618,6 +1664,7 @@ static void RB_BACKEND_REGPARM1_ABI RB_EndBenchmarkGpu_impl(void *time)
         }
         dx = (byte *)dx_g;
     }
+#endif
 
     QueryPerformanceCounter(time);
 }
@@ -1633,6 +1680,9 @@ static void RB_BACKEND_REGPARM1_ABI RB_BeginBenchmarkGpu_impl(void *time)
     void *device;
     void **vtable;
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    RB_FinishD3D9Gpu();
+#else
     dx = (byte *)dx_g;
     while (((DxGlobals *)dx)->flushGpuQueryIssued) {
         qboolean finished = glTestFenceAPPLE(g_FenceID) != 0;
@@ -1663,6 +1713,7 @@ static void RB_BACKEND_REGPARM1_ABI RB_BeginBenchmarkGpu_impl(void *time)
         }
         dx = (byte *)dx_g;
     }
+#endif
 
     QueryPerformanceCounter(time);
 
@@ -4213,6 +4264,10 @@ void RB_ExecuteRenderCommands(const void *data)
 #if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
     /* Mac 0xd8a04 waits before drawing only in mode 1. */
     if (deviceState == 1) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        RB_WaitForD3D9GpuFence();
+        RB_InsertD3D9GpuFence();
+#else
         while (!RB_IsGpuFenceFinished()) {
         }
         glGenFencesAPPLE(1, (unsigned int *)(&g_FenceID));
@@ -4221,6 +4276,7 @@ void RB_ExecuteRenderCommands(const void *data)
 #endif
         glSetFenceAPPLE(g_FenceID);
         ((DxGlobals *)dx_g)->flushGpuQueryIssued = 1;
+#endif
     }
 #else
     if (deviceState == 3) {
@@ -4490,25 +4546,40 @@ post_render:
             }
             int32_t elapsed = (int32_t)(rdtsc_lo() - startTime);
             if (elapsed >= 0) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+                DxGlobals *globals = (DxGlobals *)dx_g;
+                int growth = elapsed / 32;
+                globals->gpuSyncDelay = globals->gpuSyncDelay <= INT32_MAX - growth
+                    ? globals->gpuSyncDelay + growth : INT32_MAX;
+#else
                 ((DxGlobals *)dx_g)->gpuSyncDelay =
                     (int32_t)((uint32_t)((DxGlobals *)dx_g)->gpuSyncDelay +
                               (uint32_t)(elapsed / 32));
+#endif
             }
         }
     } else {
         ((DxGlobals *)dx_g)->gpuSyncDelay = 0;
         if (deviceState != 2)
             goto done;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        RB_WaitForD3D9GpuFence();
+#else
         while (!RB_IsGpuFenceFinished()) {
         }
+#endif
     }
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    RB_InsertD3D9GpuFence();
+#else
     glGenFencesAPPLE(1, (unsigned int *)(&g_FenceID));
 #if defined(COD2_X64)
     R_LOG("dx.flushGpuQuery->Issue( (1 << 0) )\n");
 #endif
     glSetFenceAPPLE(g_FenceID);
     ((DxGlobals *)dx_g)->flushGpuQueryIssued = 1;
+#endif
 #else
     if (deviceState == 3) {
         glGenFencesAPPLE(1, (unsigned int *)(&g_FenceID));

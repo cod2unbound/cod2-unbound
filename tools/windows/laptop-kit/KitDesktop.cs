@@ -133,6 +133,26 @@ public static class KitDesktop {
         if (window != IntPtr.Zero) PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
     }
 
+    public static DateTimeOffset? PressAfterSettingsClose(IntPtr main, IntPtr settings, int delay, bool rejoin, out long actualDelay)
+    {
+        var timer = Stopwatch.StartNew();
+        CloseOwnedWindow(settings);
+        while (IsWindowVisible(settings)) {
+            if (timer.ElapsedMilliseconds >= 12000)
+                throw new InvalidOperationException("The Settings window did not close.");
+            Thread.Sleep(1);
+        }
+        timer.Restart();
+        while (timer.ElapsedMilliseconds < delay) Thread.Sleep(1);
+        actualDelay = timer.ElapsedMilliseconds;
+        if (GetForegroundWindow() != main) return null;
+
+        DateTimeOffset sent = DateTimeOffset.UtcNow;
+        if (rejoin) Chord(17, 16, 13);
+        else Chord(17, 13);
+        return sent;
+    }
+
     public static void SendGameConsole(IntPtr game, string command)
     {
         uint pid = WindowPid(game);

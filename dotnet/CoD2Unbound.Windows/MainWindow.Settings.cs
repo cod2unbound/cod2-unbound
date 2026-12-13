@@ -1,4 +1,7 @@
 using CoD2Unbound.Windows.Views;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace CoD2Unbound.Windows;
 
@@ -6,6 +9,8 @@ public sealed partial class MainWindow
 {
     private SettingsWindow? settingsWindow;
     private Task settingsClosed = Task.CompletedTask;
+    private Control? focusBeforeSettings;
+    private bool restoreFocusAfterSettings;
 
     /// Opens the one Settings window, or brings it forward on the given pane (a pane's visible name).
     internal void OpenSettingsWindow(string? pane)
@@ -20,15 +25,41 @@ public sealed partial class MainWindow
             open.Show(pane);
             return;
         }
+        focusBeforeSettings = DialogRoot is { } root ? FocusManager.GetFocusedElement(root) as Control : null;
+        restoreFocusAfterSettings = false;
         var window = new SettingsWindow(this, session, Root.RequestedTheme, pane);
         settingsWindow = window;
         window.Closed += (_, _) =>
         {
             if (ReferenceEquals(settingsWindow, window))
                 settingsWindow = null;
+            StartupTrace.Mark("settings window closed");
+            restoreFocusAfterSettings = true;
+            RestoreFocusAfterSettings();
             settingsClosed = FinishSettingsAsync(window, settingsClosed);
         };
         window.Activate();
+    }
+
+    private void OnMainActivated(object sender, WindowActivatedEventArgs args)
+    {
+        StartupTrace.Mark($"main activation state={args.WindowActivationState}");
+        if (args.WindowActivationState != WindowActivationState.Deactivated)
+            RestoreFocusAfterSettings();
+    }
+
+    private void RestoreFocusAfterSettings()
+    {
+        if (!restoreFocusAfterSettings || IsClosing || !CanRestoreMainFocus("settings-close"))
+            return;
+
+        restoreFocusAfterSettings = false;
+        var target = focusBeforeSettings;
+        focusBeforeSettings = null;
+        // Restore the keyboard route as soon as the shell is active, independently of Settings saves.
+        if (target is not { IsLoaded: true, IsEnabled: true } || target.XamlRoot != DialogRoot ||
+            !target.Focus(FocusState.Programmatic))
+            FocusPageAction();
     }
 
     private async Task FinishSettingsAsync(SettingsWindow window, Task earlier)

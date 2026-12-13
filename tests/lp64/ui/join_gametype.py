@@ -5,8 +5,9 @@ Settings such as ui_joinGametype are saved and accept any non-negative number, s
 value past the end of the list can come from a config file or the console. This
 compiles, out of the real source and with the sanitizers, the server list's game-type
 filter (both copies), the Join Server Game Type header, the game-type label owner draw
-and its width, and both copies of map list selection, then drives each with values inside and
-outside the list. Each case runs in its own process, so a baseline shows every case
+and its width, both copies of map list selection, and on Create Server the game type owner draw,
+the game type setting's registration when the menus load again, Start Server and the
+vote menu's map type, then drives each with values inside and outside the list. Each case runs in its own process, so a baseline shows every case
 that reads past a list.
 """
 import argparse, json, re, shlex, subprocess, sys
@@ -80,19 +81,65 @@ def map_selection(body):
 
 feeder = map_selection(function(s, 'UI_FeederSelection'))
 browser_feeder = map_selection(function(raw, 'UI_FeederSelection', 1))
+net_type = block(owner_draw, owner_draw.index('{', owner_draw.index('case 245:')))
+scripts = function(s, 'UI_RunMenuScript')
+start_server = block(scripts, scripts.index('{', scripts.index('if (I_stricmp(name, "StartServer") == 0)')))
+vote_type_map = block(scripts, scripts.index('{', scripts.index('if (I_stricmp(name, "voteTypeMap") == 0)')))
+# The game type setting is registered again each time the menus load (UI_Init): from
+# that registration up to the arena list that follows it.
+register_at = s.index('ui_netGameType = (const dvar_t *)(Dvar_RegisterInt("ui_netGametype"')
+register = s[register_at:s.index('UI_LoadArenas();', register_at)]
 
 code = r'''#include "common_types.h"
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 sharedUiInfo_t sharedUiInfo;
-static dvar_t join_state, gametype_state, net_map_state, map_state;
+static dvar_t join_state, gametype_state, net_map_state, map_state, net_type_state, net_type_name_state;
+static dvar_t dedicated_state;
 static const dvar_t *ui_joinGameType = &join_state, *ui_gametype = &gametype_state;
 static const dvar_t *ui_currentNetMap = &net_map_state, *ui_currentMap = &map_state;
+static const dvar_t *ui_netGameType = &net_type_state, *ui_netGameTypeName = &net_type_name_state;
+static const dvar_t *ui_dedicated = &dedicated_state;
+static uiInfo_t ui_info_storage;
+static uiInfo_t *uiInfo = &ui_info_storage;
 static const char *drawn;
 static int stopped;
-static void Dvar_SetInt(const dvar_t *dvar, int value) { ((dvar_t *)dvar)->current.integer = value; }
+static char executed[256];
+static char gametype_set[64];
+/* As Dvar_SetInt does: a value outside the setting's limits is refused. */
+static void Dvar_SetInt(const dvar_t *dvar, int value) {
+    dvar_t *d = (dvar_t *)dvar;
+    if (value < d->domain.integer.min || value > d->domain.integer.max) return;
+    d->current.integer = value;
+}
+static void Dvar_SetString(const dvar_t *dvar, const char *value) { (void)dvar; (void)value; }
+/* Registering a setting that already exists returns it unchanged: its limits stay
+ * those of the first registration (Dvar_RegisterVariant_impl in dvar.c). */
+static const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned short flags) {
+    (void)name; (void)value; (void)min; (void)max; (void)flags;
+    return &net_type_state;
+}
+static Bool Dvar_GetBool(const char *name) { (void)name; return 0; }
+static qboolean Menus_OpenByName(displayContextDef_t *dc, const char *name) { (void)dc; (void)name; return 0; }
+static void Dvar_SetBoolByName(const char *name, Bool value) { (void)name; (void)value; }
+static void Dvar_SetFromStringByNameFromSource(const char *name, const char *value, int source) {
+    (void)name; (void)value; (void)source;
+}
+static void Dvar_SetStringByName(const char *dvar, const char *value) {
+    if (!strcmp(dvar, "g_gametype")) snprintf(gametype_set, sizeof(gametype_set), "%s", value ? value : "(null)");
+}
+static const char *va(const char *fmt, ...) {
+    static char text[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof(text), fmt, ap);
+    va_end(ap);
+    return text;
+}
+static void Cbuf_ExecuteText(int when, const char *text) { (void)when; snprintf(executed, sizeof(executed), "%s", text); }
 static const char *UI_SafeTranslateString(const char *reference) { return reference; }
 static void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, int horzAlign,
                         int vertAlign, float scale, const vec_t *color, int style) { drawn = text; }
@@ -134,6 +181,22 @@ static void feeder(int index) {
 static void browser_feeder(int index) {
 ''' + browser_feeder + r'''
 }
+static void net_type(void) {
+    float rect[6] = {0}; FontHandle font = 0; float scale = 1; vec_t color[4] = {0}; int textStyle = 0;
+    const char *text;
+''' + net_type + r'''
+}
+static void start_server(void) {
+    const char *name = "StartServer";
+''' + start_server + r'''
+}
+static void vote_type_map(void) {
+    const char *name = "voteTypeMap";
+''' + vote_type_map + r'''
+}
+static void register_net_type(void) {
+''' + register + r'''
+}
 
 static const char *join_types[][2] = {
     {"All", ""}, {"ctf", "MPUI_CAPTURE_THE_FLAG"}, {"dm", "MPUI_DEATHMATCH"}, {"hq", "MPUI_HEADQUARTERS"},
@@ -159,6 +222,14 @@ static void setup(void) {
         sharedUiInfo.mapList[i].cinematic = -1;
         sharedUiInfo.mapList[i].active = 1;
     }
+    sharedUiInfo.mapList[0].mapLoadName = "mp_toujane";
+    sharedUiInfo.mapList[1].mapLoadName = "mp_burgundy";
+    sharedUiInfo.mapList[2].mapLoadName = "mp_dawnville";
+    /* The limits the settings are registered with (UI_Init); the Create Server
+     * game type's is fixed by its first registration, here for five game types. */
+    join_state.domain.integer.max = gametype_state.domain.integer.max = 0x7fffffff;
+    net_map_state.domain.integer.max = map_state.domain.integer.max = 0x7fffffff;
+    net_type_state.domain.integer.max = 4;
 }
 
 static int failed;
@@ -218,6 +289,52 @@ static void map_selection(int value, int cinematic, int expect_stopped) {
     select_map(feeder, value, cinematic, expect_stopped);
     select_map(browser_feeder, value, cinematic, expect_stopped);
 }
+/* Create Server's game type owner draw, as it draws with the setting already saved. */
+static void net_type_draw(int value, const char *shown, int after) {
+    net_type_state.current.integer = value;
+    drawn = NULL;
+    net_type();
+    expect(drawn && !strcmp(drawn, shown), "game type text");
+    expect(net_type_state.current.integer == after, "game type after the draw");
+}
+
+/* The menus load again with `count` game types, for example after a switch of mod. */
+static void reregister(int registered_max, int value, int count, int expect_max, int expect_value) {
+    int i;
+    net_type_state.domain.integer.max = registered_max;
+    net_type_state.current.integer = value;
+    sharedUiInfo.numGameTypes = count;
+    for (i = 0; i < count; i++) {
+        sharedUiInfo.gameTypes[i].gameType = "dm";
+        sharedUiInfo.gameTypes[i].gameTypeName = "MPUI_DEATHMATCH";
+    }
+    register_net_type();
+    expect(net_type_state.domain.integer.max == expect_max, "game type limit");
+    expect(net_type_state.current.integer == expect_value, "game type after loading");
+    /* The last game type of the new list can be chosen, and nothing past it. */
+    Dvar_SetInt(ui_netGameType, count - 1);
+    expect(net_type_state.current.integer == count - 1, "last game type can be chosen");
+    Dvar_SetInt(ui_netGameType, count);
+    expect(net_type_state.current.integer == count - 1, "nothing past the list can be chosen");
+}
+
+/* Start Server and the vote menu's map type with the map position as saved. */
+static void start(int map, const char *command) {
+    net_map_state.current.integer = map;
+    net_type_state.current.integer = 1;
+    executed[0] = gametype_set[0] = 0;
+    start_server();
+    expect(!strcmp(executed, command), "start command");
+    expect(!strcmp(gametype_set, command[0] ? "dm" : ""), "game type set only with a map");
+}
+
+static void vote(int map, const char *command) {
+    net_map_state.current.integer = map;
+    net_type_state.current.integer = 1;
+    executed[0] = 0;
+    vote_type_map();
+    expect(!strcmp(executed, command), "vote command");
+}
 
 int main(int argc, char **argv) {
     const char *name = argc > 1 ? argv[1] : "";
@@ -241,6 +358,19 @@ int main(int argc, char **argv) {
     else if (!strcmp(name, "map-no-cinematic")) map_selection(0, -1, -100);
     else if (!strcmp(name, "map-count")) map_selection(3, 0, -100);
     else if (!strcmp(name, "map-large")) map_selection(0x7fffffff, 0, -100);
+    else if (!strcmp(name, "net-type-last")) net_type_draw(4, "MPUI_TEAM_DEATHMATCH", 4);
+    else if (!strcmp(name, "net-type-count")) net_type_draw(5, "MPUI_CAPTURE_THE_FLAG", 0);
+    else if (!strcmp(name, "net-type-large")) net_type_draw(0x7fffffff, "MPUI_CAPTURE_THE_FLAG", 0);
+    else if (!strcmp(name, "register-same")) reregister(4, 3, 5, 4, 3);
+    else if (!strcmp(name, "register-fewer")) reregister(8, 6, 3, 2, 2);
+    else if (!strcmp(name, "register-fewer-kept")) reregister(8, 1, 3, 2, 1);
+    else if (!strcmp(name, "register-more")) reregister(4, 2, 9, 8, 2);
+    else if (!strcmp(name, "start-valid")) start(2, "wait ; wait ; map mp_dawnville\n");
+    else if (!strcmp(name, "start-count")) start(3, "");
+    else if (!strcmp(name, "start-large")) start(0x7fffffff, "");
+    else if (!strcmp(name, "vote-valid")) vote(0, "callvote typemap dm mp_toujane\n");
+    else if (!strcmp(name, "vote-count")) vote(3, "");
+    else if (!strcmp(name, "vote-large")) vote(0x7fffffff, "");
     else { printf("unknown case %s\n", name); return 2; }
     return failed;
 }
@@ -264,5 +394,5 @@ for case in cases:
     else:
         print(f'pass {case}')
 if failures:
-    sys.exit(f'FAIL Join Server game type and map list bounds: {len(failures)} of {len(cases)} cases: {" ".join(failures)}')
-print(f'PASS Join Server game type and map list bounds: {len(cases)} cases')
+    sys.exit(f'FAIL Join Server and Create Server game type and map list bounds: {len(failures)} of {len(cases)} cases: {" ".join(failures)}')
+print(f'PASS Join Server and Create Server game type and map list bounds: {len(cases)} cases')

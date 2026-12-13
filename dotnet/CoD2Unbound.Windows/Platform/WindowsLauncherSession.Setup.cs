@@ -107,12 +107,17 @@ internal sealed partial class WindowsLauncherSession
             throw new ConfigProfileException(ConfigProfileFailure.GameRunning);
     }
 
-    private Task<ImmutableArray<GameInstallation>> FindGameDataAsync(string? preferred) => Task.Run(async () =>
+    private Task<(ImmutableArray<GameInstallation> Usable, GameInstallation? Overlong)> FindGameDataAsync(string? preferred) => Task.Run(async () =>
     {
         var installs = await discovery.DiscoverAsync(default);
         if (!string.IsNullOrEmpty(preferred) && !installs.Any(copy => SamePath(copy.DataPath, preferred)))
             installs = installs.Insert(0, new(preferred, []));
-        return SetupDiscovery.Complete(files, preferred, installs, WindowsGameDiscovery.SteamDownloadUnfinished);
+        var usable = SetupDiscovery.Complete(files, preferred, installs, WindowsGameDiscovery.SteamDownloadUnfinished);
+        var overlong = usable.IsEmpty
+            ? SetupDiscovery.FirstCompleteOverlongCopy(files, installs.OrderByDescending(copy => SamePath(copy.DataPath, preferred ?? "")),
+                WindowsGameDiscovery.SteamDownloadUnfinished)
+            : null;
+        return (usable, overlong);
     });
 
     internal static bool SamePath(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);

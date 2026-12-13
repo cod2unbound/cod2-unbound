@@ -33,14 +33,19 @@ public sealed partial class SetupPage
         bool found = data.State == SetupDataState.Found;
         Grid panel;
         dropZone = null;
-        if (data.State is SetupDataState.Damaged or SetupDataState.UnfinishedSteam && data.Path.Length > 0)
+        if (data.State is SetupDataState.Damaged or SetupDataState.UnfinishedSteam or SetupDataState.PathTooLong && data.Path.Length > 0)
         {
             bool unfinished = data.State == SetupDataState.UnfinishedSteam;
+            string detail = data.State switch
+            {
+                SetupDataState.UnfinishedSteam => "An unfinished Steam download",
+                SetupDataState.PathTooLong => "Path too long",
+                _ => $"{data.Survey.Found} of 16 game archives found"
+            };
             var choose = FolderButton("Choose Folder…");
             var items = new List<UIElement>
             {
-                Group(Row("folder", data.Path, unfinished ? "An unfinished Steam download" : $"{data.Survey.Found} of 16 game archives found",
-                    trailing: choose, mono: true, negative: true)),
+                Group(Row("folder", data.Path, detail, trailing: choose, mono: true, negative: true)),
                 Banner(SetupBannerTone.Error, "warning", (data.Problem ?? SetupSession.SteamUnfinishedMessage).Replace("main/", @"main\", StringComparison.Ordinal))
             };
             if (unfinished)
@@ -297,7 +302,7 @@ public sealed partial class SetupPage
         dropProblem = null;
         steamUnavailable = false;
         steamRoomNeeded = null;
-        if (Setup.ChooseData(path, picked: true).State == SetupDataState.Damaged)
+        if (Setup.ChooseData(path, picked: true).State is SetupDataState.Damaged or SetupDataState.PathTooLong)
             session.ShowError(UsageProblem.GameData);
         focusPending = true;
         await RefreshAsync();

@@ -81,9 +81,7 @@ public sealed partial class MainWindow : Window
         gameWatcher.Tick += OnWatchGame;
         session.ClientStarted += OnClientStarted;
         session.Updates.Changed += OnUpdateChanged;
-#if UPDATE_FIXTURES
-        Activated += (_, args) => StartupTrace.Mark($"main activation state={args.WindowActivationState}");
-#endif
+        Activated += OnMainActivated;
         AppWindow.Closing += OnClosing;
         Closed += (_, _) =>
         {

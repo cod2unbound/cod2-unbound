@@ -34,6 +34,7 @@ public sealed partial class MainWindow
             return;
 
         var command = KeyDown(VirtualKey.Shift) ? ShellCommand.RejoinLastServer : ShellCommand.Launch;
+        StartupTrace.Mark($"launch shortcut received command={command}");
         if (jumpOpen)
             CloseJumpTo(restoreFocus: true);
         if (DeferHomeShortcut(command) || !CanRunShellCommand(command))
@@ -42,6 +43,7 @@ public sealed partial class MainWindow
         // Settings has its own XamlRoot. Bring the shell forward for launch or join questions.
         if (sender is UIElement { XamlRoot: { } sourceRoot } && sourceRoot != DialogRoot)
             Activate();
+        StartupTrace.Mark($"launch shortcut dispatched command={command}");
         await RunShellCommandAsync(command);
     }
 

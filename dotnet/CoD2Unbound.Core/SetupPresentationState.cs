@@ -21,6 +21,8 @@ public sealed record LaunchRecovery(LaunchRecoveryKind Kind, string Message, str
 {
     public static LaunchRecovery Classify(string path, bool dataComplete, bool gameInstalled, string message)
     {
+        if (SetupDiscovery.DataPathProblem(path) is { } pathProblem)
+            return new(LaunchRecoveryKind.Folder, pathProblem, path);
         if (!dataComplete)
             return new(LaunchRecoveryKind.Folder, "The game data folder has moved or its drive isn’t connected.", path);
         if (!gameInstalled)

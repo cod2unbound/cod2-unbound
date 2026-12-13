@@ -24,7 +24,7 @@ from tools.game_data import require_archives
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message',
-         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo']
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -217,6 +217,14 @@ if selected('demo'):
     generated += function(msg, 'MSG_ReadLong_core') + function(msg, 'MSG_ReadLong')
     generated += function('src/PC/client_mp/cl_main_mp.c', 'CL_ReadDemoMessage')
     results.append(compile_and_run('demo', generated))
+
+if selected('file_read'):
+    generated = function('src/PC/qcommon/com_fileaccess.c', 'FS_FileRead')
+    generated += function('src/PC/universal/com_files.c', 'FS_Read')
+    results.append(compile_and_run('file_read', generated, ['src/PC/universal/com_sndalias_load_obj.c',
+                                                             'src/PC/game_mp/g_combat_mp.c',
+                                                             'src/PC/bgame/bg_weapons_load_obj.c',
+                                                             'src/PC/game/g_weapon_load_obj.c']))
 
 if selected('format_text'):
     if args.baseline:
