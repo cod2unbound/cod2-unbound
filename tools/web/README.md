@@ -425,8 +425,10 @@ node build/web/archive-check/install.js
 The browser fixture interrupts a transfer, installs another server’s
 same-named file, then reloads and resumes the first transfer with a
 checksum-suffixed destination. It checks the range, validator and both
-installed files. Use Chrome
-or Chromium with a fresh temporary profile created by the script.
+installed files. With `--ignore-range` the host returns the full file on
+resume and drops the connection before reaching the saved offset. The next
+request must keep that offset and both installed files must still match.
+Use Chrome or Chromium with a fresh temporary profile created by the script.
 
 ```sh
 mkdir -p build/web/archive-check
@@ -437,6 +439,7 @@ emcc -O2 -I. -Isrc -Isrc/headers -DCOD2_FEATURE_WWW_DOWNLOAD=1 -DWEB_WASMFS \
   -sPROXY_TO_PTHREAD=1 -sASSERTIONS=1 -o build/web/archive-check/check.js
 cp tests/browser/archive_resume.html build/web/archive-check/
 python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check
+python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check --ignore-range
 ```
 
 To check the console's version string and scrollback, run the two production

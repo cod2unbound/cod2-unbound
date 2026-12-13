@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 from check_browser import LoopbackSite, stop
 
 
-def check(browser, build):
+def check(browser, build, ignore_range=False):
     result = queue.Queue()
     requests = []
     finished = threading.Event()
@@ -36,13 +36,20 @@ def check(browser, build):
             span = self.headers.get('Range')
             data = archives[self.path]
             requests.append((self.path, span, self.headers.get('If-Range')))
-            start = int(span[6:-1]) if span else 0
-            self.send_response(206 if span else 200)
+            partial = span and not ignore_range
+            start = int(span[6:-1]) if partial else 0
+            self.send_response(206 if partial else 200)
             self.send_header('ETag', '"map-v1"')
             self.send_header('Content-Length', str(len(data)-start))
-            if span:
+            if partial:
                 self.send_header('Content-Range', f'bytes {start}-262143/262144')
             self.end_headers()
+            if ignore_range and len(requests) == 3:
+                # The host sends the whole file, but the connection drops
+                # before the reply reaches the prefix saved by the first page.
+                self.wfile.write(data[:1024])
+                self.close_connection = True
+                return
             interrupt = len(requests) == 1
             self.wfile.write(data[:131072] if interrupt else data[start:])
             self.wfile.flush()
@@ -60,9 +67,11 @@ def check(browser, build):
             message = result.get(timeout=30)
             assert message == 'verified', message
             assert requests[:2] == [('/a/map.iwd', None, None), ('/b/map.iwd', None, None)], requests
-            assert len(requests) == 3 and requests[2][0] == '/a/map.iwd', requests
+            assert len(requests) == (4 if ignore_range else 3) and requests[2][0] == '/a/map.iwd', requests
             _, span, tag = requests[2]
             assert span and span.startswith('bytes=') and tag == '"map-v1"', requests
+            if ignore_range:
+                assert int(span[6:-1]) > 1024 and requests[3] == requests[2], requests
             print('Download resumed and installed correctly', requests)
         finally:
             finished.set()
@@ -74,5 +83,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('browser')
     parser.add_argument('build', type=Path)
+    parser.add_argument('--ignore-range', action='store_true',
+                        help='interrupt a full reply and verify the retry keeps the original offset')
     args = parser.parse_args()
-    check(args.browser, args.build)
+    check(args.browser, args.build, args.ignore_range)
