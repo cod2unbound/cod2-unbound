@@ -18,6 +18,7 @@
 #include "web/frame_clock.h"
 
 extern void Com_Frame(void);
+extern int Web_TakeHandledConnectionEvent(void);
 extern const char *NET_AdrToString(netadr_t a);
 extern void Sys_Error(const char *error, ...);
 
@@ -118,14 +119,16 @@ static void WebGameFrame(void)
     }
     static int lastState = -1;
     int state = clc ? (int)clc->state : CA_DISCONNECTED;
-    if (lastState != state) {
+    int handled = Web_TakeHandledConnectionEvent();
+    if (lastState != state || handled) {
         lastState = state;
         /* Only a real active connection belongs in the launcher's recent list. */
         const char *peer = state == CA_ACTIVE && !hosting && clc->serverAddress.type == NA_IP
                          ? NET_AdrToString(clc->serverAddress) : NULL;
         MAIN_THREAD_EM_ASM({
             Module['clientState']?.($0, $1 ? UTF8ToString($1) : null);
-        }, state, peer);
+            if ($2) Module['connectionEventComplete']?.();
+        }, state, peer, handled);
     }
 }
 

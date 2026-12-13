@@ -57,7 +57,13 @@ protocol’s listing immediately. Run the loopback tests with
 While the relay opens, the browser queues up to 32 packets. If the queue is
 full, a join challenge can replace the last queued server list or status
 query. Run `node --test tests/browser/game_transport.mjs` to check the queue,
-route failures and retries without a game key.
+route failures, page exit and retries without a game key.
+
+On page exit the game thread gets a chance to send its normal disconnect
+over the original socket. The page closes the socket after the frame, or
+after two seconds if the worker stalls. A browser can destroy the worker
+before that frame runs. Only a separate server observing a joined client
+leave can confirm that the player slot was released.
 
 Voice uses the same server list and outgoing packet limits as the rest of
 the game. The addressed relay accepts larger replies from contacted servers
@@ -622,9 +628,11 @@ to a loopback WebSocket URL with a closed port, such as
 `ws://127.0.0.1:18746/host` if that port is unused. Omit `--host-port`.
 The warning must stay visible as snapshots advance and chat arrives, then
 clear on Disconnect. A separate control opens a real route socket, supplies
-the page's connecting state and closes the socket. It checks that the game
-reports a disconnect and returns to the menu on dismissal. A licensed
-remote match still needs its own interruption test.
+the page's connecting state and closes the socket while the tab is hidden.
+It checks that the game processes the loss before returning to the tab,
+reports Server Disconnected, returns to the menu on dismissal and opens a
+fresh relay connection. A licensed remote match still needs its own
+interruption test.
 
 With a fresh profile and the default Beltot map, add `--check-loading-stages`
 to the host check. It compares all 13 engine notifications and page messages

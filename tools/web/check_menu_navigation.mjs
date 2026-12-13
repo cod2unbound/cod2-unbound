@@ -58,7 +58,7 @@ let sequence = 0, exception, reportedVersion;
 const chatMessage = 'Browser chat &&1 check';
 const expectedChat = values.edition === 'cod2x' ? 'Browser chat ^7&^7&^71 check' : chatMessage;
 let receivedChat = false;
-let serverDisconnected = false;
+let serverDisconnected = false, translatedDisconnect = false;
 let lastSnapshot, lastDelta;
 const wheelCommands = [];
 let recommended;
@@ -88,6 +88,7 @@ socket.onmessage = ({data}) => {
       }
     }
     if (checkFailure && /Server Disconnected|EXE_SERVER_DISCONNECTED/i.test(line)) serverDisconnected = true;
+    if (checkFailure && /Server Disconnected/i.test(line)) translatedDisconnect = true;
     if (match) reportedVersion = match[1];
     if (values['check-wheel']) {
       if (match) wheelCommands.push('MWHEELUP');
@@ -917,15 +918,15 @@ async function startSnapshotTrace() {
   return lastSnapshot;
 }
 
-async function verifyBackgroundHost(port) {
-  async function waitVisible(visible) {
-    for (let i=0; i<30; ++i) {
-      if (await evaluate('!document.hidden') === visible) return;
-      await delay(100);
-    }
-    throw Error('Game tab did not become ' + (visible ? 'visible' : 'hidden'));
+async function waitVisible(visible) {
+  for (let i=0; i<30; ++i) {
+    if (await evaluate('!document.hidden') === visible) return;
+    await delay(100);
   }
+  throw Error('Game tab did not become ' + (visible ? 'visible' : 'hidden'));
+}
 
+async function verifyBackgroundHost(port) {
   await call('Page.bringToFront');
   await waitVisible(true);
   await startSnapshotTrace();
@@ -1044,22 +1045,41 @@ async function verifyHostWarning() {
 async function verifyRouteLoss(main) {
   // A fresh profile cannot join a licensed match. Supply only the connecting
   // state and let the real route socket close through the normal handler.
-  serverDisconnected = false;
+  serverDisconnected = translatedDisconnect = false;
   await evaluate(`(async () => {
     const transport = Module.gameTransport;
     await transport.ensureRoute();
     if (!transport.routeReady || transport.socket.readyState !== WebSocket.OPEN)
       throw Error('Expected a working game relay');
     Module.clientState(3);
-    transport.socket.close();
   })()`);
-  for (let i=0; i<50 && !serverDisconnected && !exception; ++i) await delay(100);
-  if (exception) throw exception;
-  assert(serverDisconnected, 'The engine did not report a lost remote connection');
+  const cover = await call('Target.createTarget', {url:'about:blank', background:false});
+  try {
+    await waitVisible(false);
+    await evaluate('Module.gameTransport.socket.close()');
+    for (let i=0; i<50; ++i) {
+      if (translatedDisconnect && await evaluate('Module.gameTransport.socket === null')) break;
+      await delay(100);
+    }
+    assert(translatedDisconnect, 'The engine did not translate the disconnect notice');
+    assert(await evaluate('document.hidden && Module.gameTransport.socket === null && !Module.gameTransport.suspended'),
+           'The hidden game did not finish handling the lost connection');
+  } finally {
+    await fetch(new URL('/json/close/'+cover.targetId,debug));
+  }
+  await call('Page.bringToFront');
+  await waitVisible(true);
   await verifyScreen('Lost connection notice',main,false);
   await click(400,248);
   await verifyScreen('Dismiss lost connection notice',main,true);
-  console.log('Closing the route while connecting reported a server disconnect');
+  await evaluate(`(async () => {
+    const transport = Module.gameTransport;
+    await transport.ensureRoute();
+    if (!transport.routeReady || transport.socket.readyState !== WebSocket.OPEN)
+      throw Error('Could not reconnect to the relay after a socket loss');
+    transport.close();
+  })()`);
+  console.log('Hidden game reported Server Disconnected and reopened the relay after dismissal');
 }
 
 // Only run on a fresh local profile. Check the actual arena size in play,

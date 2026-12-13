@@ -908,7 +908,7 @@
       backgroundClock = null;
     }
     function needsBackgroundClock() {
-      return document.hidden && !failed && transport.socket?.readyState === WebSocket.OPEN &&
+      return document.hidden && !failed && !transport.suspended && transport.socket?.readyState === WebSocket.OPEN &&
         (transport.hosting || connectionState >= 3);
     }
     function enableBackgroundHost() {
@@ -922,22 +922,52 @@
       };
       backgroundClock.postMessage(null);
     }
-    window.addEventListener('pageshow', enableBackgroundHost);
+    let leavingPage = false;
+    let disconnectPending = false;
+    let retryDisconnectFrame = false;
+    let disconnectTimeout;
+    function requestDisconnect(leaving) {
+      // The pthread build queues a frame. Keep the existing socket usable
+      // until the engine has written its own final packets on that frame.
+      transport.suspended = true;
+      disconnectPending = retryDisconnectFrame = true;
+      // Release a stalled socket, but only the game thread can allow a new
+      // route. Otherwise a late disconnect could go to a different peer.
+      disconnectTimeout = setTimeout(() => transport.close(), 2000);
+      Module._cod2_web_connection_event(leaving ? 1 : 0);
+      Module._Sys_WebFrame();
+    }
+    function finishDisconnect() {
+      if (!disconnectPending) return;
+      clearTimeout(disconnectTimeout);
+      disconnectPending = retryDisconnectFrame = false;
+      transport.close();
+      transport.suspended = leavingPage || failed;
+    }
+    window.addEventListener('pageshow', () => {
+      leavingPage = false;
+      transport.suspended = disconnectPending || failed;
+      if (disconnectPending && !failed) Module._Sys_WebFrame();
+      enableBackgroundHost();
+    });
     window.addEventListener('pagehide', () => {
+      if (leavingPage) return;
+      leavingPage = true;
       voiceInput.reset();
       stopBackgroundClock();
-      if (!failed && connectionState >= 3 && transport.socket?.readyState === WebSocket.OPEN) {
-        Module._cod2_web_connection_event(1);
-        Module._Sys_WebFrame();
-      }
-      transport.close();
+      transport.suspended = true;
+      if (disconnectPending) return;
+      if (!failed && connectionState >= 3 && transport.socket?.readyState === WebSocket.OPEN)
+        requestDisconnect(true);
+      else
+        transport.close();
     });
     transport.onDisconnect = () => {
       voiceInput.reset();
       stopBackgroundClock();
       // A listen server and its local player communicate through engine loopback.
-      if (!failed && connectionState >= 3 && !localServerRunning)
-        Module._cod2_web_connection_event(0);
+      if (!failed && !transport.suspended && connectionState >= 3 && !localServerRunning)
+        requestDisconnect(false);
     };
 
     let gameWantsMouse = false;
@@ -1025,7 +1055,14 @@
       voiceInput,
       noInitialRun: true,
       enableBackgroundHost,
-      backgroundFrameComplete() { backgroundClock?.postMessage(null); },
+      connectionEventComplete: finishDisconnect,
+      backgroundFrameComplete() {
+        // An older frame already past the event check can coalesce our wakeup.
+        if (retryDisconnectFrame) {
+          retryDisconnectFrame = false;
+          Module._Sys_WebFrame();
+        } else backgroundClock?.postMessage(null);
+      },
       localServerState,
       renderFrame: frameMeter(),
       setGameMouseCapture,
@@ -1072,7 +1109,9 @@
         failed = true;
         fullscreenButton.hidden = true;
         stopBackgroundClock();
-        transport.close();
+        transport.suspended = true;
+        if (disconnectPending) finishDisconnect();
+        else transport.close();
         if (document.pointerLockElement === canvas) document.exitPointerLock();
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         canvas.style.display = 'none';

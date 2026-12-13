@@ -2,6 +2,7 @@
 class CoD2GameTransport {
   constructor() {
     this.socket = null;
+    this.suspended = false;
     this.authSocket = null;
     this.incoming = [];
   }
@@ -103,6 +104,8 @@ class CoD2GameTransport {
       this.socket.send(packet);
       return true;
     }
+    // Only the original socket can carry the last packets of a match.
+    if (this.suspended || (this.socket && this.socket.readyState === WebSocket.CLOSING)) return false;
     this.ensureRoute().catch(() => {});
     if (this.pendingRoute.length >= 32) {
       // The relay allows 32 queries in a burst. Only a join can displace
@@ -122,6 +125,7 @@ class CoD2GameTransport {
   }
 
   ensureRoute() {
+    if (this.suspended) return Promise.reject(Error('Game connection is closing.'));
     if (this.routeReady && this.socket?.readyState === WebSocket.OPEN) return Promise.resolve();
     if (!this.openingRoute) {
       const protocols = ['cod2.route.files.v1', 'cod2.route.v1'];
@@ -147,6 +151,7 @@ class CoD2GameTransport {
   }
 
   async connect(url, acceptLocalIdentity) {
+    if (this.suspended) throw Error('Game connection is closing.');
     this.close();
     // export-begin: codx
     const local = acceptLocalIdentity && location.hostname === '127.0.0.1' && url.hostname === '127.0.0.1';
@@ -154,17 +159,20 @@ class CoD2GameTransport {
     // export-else
     //| const protocols = [];
     // export-end
+    const opening = this.open(url, [...protocols, 'cod2.files.v1', 'cod2.game.v1'], acceptLocalIdentity);
+    const socket = this.socket;
     try {
-      await this.open(url, [...protocols, 'cod2.files.v1', 'cod2.game.v1'], acceptLocalIdentity);
+      await opening;
     } catch (error) {
       // The first generation of stock relays accepts only a bare WebSocket.
-      if (this.socket?.protocol) throw error;
+      if (this.suspended || !socket || socket !== this.socket || socket.protocol) throw error;
       this.close();
       await this.open(url, [], acceptLocalIdentity);
     }
   }
 
   async host(url) {
+    if (this.suspended) throw Error('Game connection is closing.');
     this.close();
     if (location.hostname !== '127.0.0.1' || url.hostname !== '127.0.0.1')
       throw new Error('Hosting requires a relay on this computer.');
@@ -256,6 +264,7 @@ class CoD2GameTransport {
   }
 
   sendAuthorization(bytes) {
+    if (this.suspended) return false;
     const url = new URL(this.socket.url);
     const local = location.hostname === '127.0.0.1' && url.hostname === '127.0.0.1';
     if (!local && (location.protocol !== 'https:' || url.protocol !== 'wss:' || location.hostname !== url.hostname))

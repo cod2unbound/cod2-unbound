@@ -15,6 +15,7 @@ function fixture() {
   const sent = [];
   class WebSocket {
     static OPEN = 1;
+    static CLOSING = 2;
     readyState = 0;
     bufferedAmount = 0;
     open(protocol = 'cod2.route.v1') {
@@ -184,4 +185,114 @@ test('recent directory replies preserve the original bytes and leave cold addres
   assert.deepEqual([...transport.directoryDetails],[1,0,25,0,...Buffer.from(info,'latin1'),0]);
   transport.close();
   assert.equal(transport.directoryDetails,undefined);
+});
+
+// Exercise the page callbacks with the actual transport and a deferred game thread.
+function lifecycle(hidden = false, schedule = setTimeout) {
+  const {transport, sent} = fixture();
+  const events = {}, requests = [], frames = [];
+  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
+  const handlers = shell.slice(shell.indexOf('let connectionState ='), shell.indexOf('let gameWantsMouse'));
+  const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      localServerState,'));
+  const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  const Module = runInNewContext(handlers + `
+    const Module = {
+      _cod2_web_connection_event(n) { requests.push(n); },
+      _Sys_WebFrame() { frames.push(1); },
+      ${complete}
+      ${client}
+    };
+    Module`, {
+    window:{addEventListener(key, fn) { events[key] = fn; }}, document:{hidden},
+    Worker:class { postMessage() {} terminate() {} },
+    transport, WebSocket:{OPEN:1}, requests, frames, failed:false, localServerRunning:false,
+    voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{}}, gameLaunch:null,
+    setTimeout:schedule, clearTimeout
+  });
+  return {transport, sent, events, Module, requests, frames};
+}
+
+test('page exit keeps the same socket through the disconnect frame and forbids a replacement', async () => {
+  const {transport, sent, events, Module, requests, frames} = lifecycle();
+  const opened = transport.ensureRoute();
+  const original = transport.socket;
+  original.open();
+  await opened;
+  Module.clientState(8);
+  events.pagehide();
+  events.pagehide();
+  assert.deepEqual(requests,[1]);
+  assert.equal(transport.socket,original);
+  // A background frame may already have passed the event check.
+  Module.backgroundFrameComplete();
+  assert.equal(frames.length,2);
+  assert.equal(original.readyState,1);
+  for (let i=0; i<3; ++i) assert(transport.sendAddressed(Uint8Array.of(i),server));
+  assert.deepEqual(sent,[0,1,2].map(n => [...server,n]));
+  Module.clientState(0);
+  Module.connectionEventComplete();
+  Module.backgroundFrameComplete();
+  assert.equal(original.readyState,3);
+  assert.equal(transport.sendAddressed(Uint8Array.of(4),server),false);
+  assert.equal(transport.socket,null);
+  events.pageshow();
+  const next = transport.ensureRoute();
+  transport.socket.open();
+  await next;
+  assert.notEqual(transport.socket,original);
+  assert.deepEqual(requests,[1]);
+  transport.close();
+});
+
+test('socket loss wakes a hidden client and late datagrams are dropped during recovery', async () => {
+  const {transport, events, Module, requests, frames} = lifecycle(true);
+  const opened = transport.ensureRoute();
+  transport.socket.open();
+  await opened;
+  Module.clientState(8);
+  transport.socket.close();
+  await Promise.resolve();
+  assert.deepEqual(requests,[0]);
+  assert.equal(frames.length,1);
+  assert.equal(transport.sendAddressed(Uint8Array.of(5),server),false);
+  events.pagehide();
+  events.pageshow();
+  assert.equal(transport.sendAddressed(Uint8Array.of(6),server),false);
+  Module.clientState(0);
+  Module.connectionEventComplete();
+  const retry = transport.ensureRoute();
+  transport.socket.open();
+  await retry;
+  assert.deepEqual(requests,[0]);
+  transport.close();
+});
+
+test('a late disconnect after page restore cannot start a second route', async () => {
+  let timeout;
+  const {transport, events, Module} = lifecycle(false, fn => { timeout = fn; });
+  const opened = transport.ensureRoute();
+  transport.socket.open();
+  await opened;
+  Module.clientState(8);
+  events.pagehide();
+  timeout();
+  events.pageshow();
+  assert.equal(transport.socket,null);
+  assert.equal(transport.sendAddressed(Uint8Array.of(7),server),false);
+  await assert.rejects(transport.ensureRoute(), /closing/);
+  Module.clientState(0);
+  Module.connectionEventComplete();
+  const next = transport.ensureRoute();
+  transport.socket.open();
+  await next;
+  transport.close();
+});
+
+test('cancelling a direct connection during negotiation suppresses the bare socket retry', async () => {
+  const {transport, events} = lifecycle();
+  const connecting = transport.connect(new URL('ws://127.0.0.1/'));
+  events.pagehide();
+  events.pageshow();
+  await assert.rejects(connecting, /disconnected/);
+  assert.equal(transport.socket,null);
 });
