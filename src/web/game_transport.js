@@ -101,6 +101,11 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       const [response] = await Promise.all([
         fetch(url, {cache:'no-store', signal:AbortSignal.timeout(8000)}).then(reply => {
           relayMs = Math.max(0, Date.now() - started);
+          // Older relays report no processing time. Keep their round-trip
+          // estimate if the reported duration cannot fit this request.
+          const preparation = Number(reply.headers?.get('X-CoD2-Directory-Ms'));
+          if (Number.isInteger(preparation) && preparation > 0 && preparation <= relayMs)
+            relayMs -= preparation;
           return reply;
         }), this.ensureRoute()
       ]);

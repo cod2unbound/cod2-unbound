@@ -121,6 +121,8 @@ async def run(args):
     async def servers(request):
         if request.headers.get('Origin') not in (None, args.origin):
             raise web.HTTPForbidden()
+        loop = asyncio.get_running_loop()
+        started = loop.time()
         await directory.refresh()
         headers = {'Access-Control-Allow-Origin': args.origin, 'Cache-Control': 'no-store'}
         if 'check' in request.query:
@@ -141,7 +143,12 @@ async def run(args):
                 reason = 'address'
             return web.json_response({'result': reason}, headers=headers)
         if request.query.get('details') == '1':
-            return web.json_response(list(directory.rows(asyncio.get_running_loop().time())), headers=headers)
+            response = web.json_response(list(directory.rows(loop.time())), headers=headers)
+            # A slow directory refresh is shared by all rows, but adds no
+            # latency to a game packet. Let the client subtract this wait.
+            response.headers['X-CoD2-Directory-Ms'] = str(round(1000 * (loop.time() - started)))
+            response.headers['Access-Control-Expose-Headers'] = 'X-CoD2-Directory-Ms'
+            return response
         return web.json_response(sorted(directory.servers), headers=headers)
 
     async def route(request):

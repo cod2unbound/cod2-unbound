@@ -171,6 +171,33 @@ test('Join checks the selected relay before starting and explains refusals', asy
   assert.equal(transport.socket,null);
 });
 
+test('cached pings include the relay trip once and exclude directory preparation', async () => {
+  const info = '\\protocol\\118\\hostname\\Juniper\\mapname\\mp_toujane\\gametype\\tdm';
+  let now = 0, requests = 0, preparation;
+  const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
+    URL, AbortSignal, Date:{now:()=>now}, performance:{now:()=>now}, location:new URL('http://127.0.0.1/'),
+    fetch:async url => {
+      ++requests;
+      assert.equal(url.pathname, '/servers');
+      now += 2010;
+      return {ok:true, headers:new Headers(preparation == null ? {} : {'X-CoD2-Directory-Ms':preparation}),
+        json:async () => [['127.0.0.1',28960,15,info],['127.0.0.1',28961,35,info]]};
+    },
+  });
+  transport.configure('/route');
+  transport.ensureRoute = async () => {};
+  for (const [header, leg] of [['2000',10], [null,2010], ['-1',2010], ['bogus',2010], ['8000',2010]]) {
+    preparation = header;
+    await transport.refreshServers(() => {});
+    const heap = new Uint8Array(256);
+    assert.equal(transport.readDirectory(heap,0,12,240),12);
+    const view = new DataView(heap.buffer);
+    assert.equal(view.getUint16(18,true),leg+15);
+    assert.equal(view.getUint16(18+info.length+5,true),leg+35);
+  }
+  assert.equal(requests,5);
+});
+
 test('recent directory replies preserve the original bytes and leave cold addresses ready for ping', async () => {
   const info = '\\protocol\\118\\hostname\\München\\gametype\\dm';
   let now = 100;

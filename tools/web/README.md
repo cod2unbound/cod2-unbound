@@ -54,6 +54,13 @@ truncated reply or stays silent, its previous listing remains usable for up to
 protocol’s listing immediately. Run the loopback tests with
 `python3 -B -m unittest tools.tests.test_web_directory`.
 
+The launcher and in-game browser can use recent server replies in
+`/servers?details=1`. The initial ping adds the relay’s measured server
+ping to the time taken to reach the relay and back. Forward the response
+headers `X-CoD2-Directory-Ms` and `Access-Control-Expose-Headers` so clients
+can subtract time spent preparing the list. Older relays include that wait
+in the initial estimate. Live replies still use the full measured round trip.
+
 While the relay opens, the browser queues up to 32 packets. If the queue is
 full, a join challenge can replace the last queued server list or status
 query. Run `node --test tests/browser/game_transport.mjs` to check the queue,
