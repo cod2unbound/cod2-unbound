@@ -12,6 +12,7 @@ function section(start, end) {
 }
 const input = section('const inputEvents =', 'const voiceInput =') + section('let gameWantsMouse', '// ---- emscripten Module');
 const quit = section('gameQuit() {', 'archiveProgress:');
+const failure = section('function startupMessage(', 'const loadError');
 
 function shell(keyboard) {
   const button = {hidden:true}, calls = [];
@@ -26,6 +27,10 @@ function shell(keyboard) {
   const document = Object.assign(new EventTarget(), {
     hasFocus:()=>true,
     fullscreenEnabled:true, activeElement:canvas,
+    exitPointerLock() {
+      document.pointerLockElement = null;
+      queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')));
+    },
     getElementById(id) { return id === 'enterFullscreen' ? button : {}; },
     documentElement: {async requestFullscreen() { document.fullscreenElement = this; }},
     async exitFullscreen() {
@@ -46,7 +51,7 @@ function shell(keyboard) {
     overlay:{style:{display:'none'}}, started:true, failed:false,
     hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
-  runInNewContext(input+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, '+quit+'});', scope);
+  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
   return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click};
 }
@@ -139,6 +144,20 @@ test('Quit releases the keyboard without calling the stopped game', async () => 
   await Promise.resolve();
   assert.deepEqual(locks, ['Escape','unlock']);
   assert.deepEqual(calls, []);
+});
+
+test('a runtime abort frees the pointer and keyboard for Reload without a subsequent Quit', async () => {
+  const {button, canvas, document, Module, calls} = shell({unlock() { calls.push('unlock'); }});
+  await button.onclick();
+  Module.setGameMouseCapture(true, true);
+  document.pointerLockElement = canvas;
+  document.dispatchEvent(new Event('pointerlockchange'));
+  Module.onAbort('Game stopped unexpectedly');
+  await Promise.resolve();
+  assert.equal(document.pointerLockElement, null);
+  assert.equal(document.fullscreenElement, null);
+  assert(button.hidden);
+  assert.deepEqual(calls, ['unlock']);
 });
 
 test('Quit hides an unaccepted fullscreen request', () => {

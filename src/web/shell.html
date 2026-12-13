@@ -1080,7 +1080,6 @@
     });
     canvas.addEventListener('pointerleave', cancelCaptureAttempt);
     document.addEventListener('pointerlockerror', () => captureAttempt?.onError?.());
-    inputEvents.signal.addEventListener('abort', cancelCaptureAttempt);
     function setGameMouseCapture(wanted, raw) {
       gameWantsMouse = wanted;
       rawMouse = raw;
@@ -1171,6 +1170,11 @@
       fullscreenButton.hidden = failed || !wanted || !document.fullscreenEnabled || !!document.fullscreenElement;
       if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     }
+    // A runtime abort can show Reload without ever reaching gameQuit.
+    inputEvents.signal.addEventListener('abort', () => {
+      setGameMouseCapture(false, false);
+      configureFullscreen(false);
+    });
     fullscreenButton.onclick = async () => {
       try {
         await document.documentElement.requestFullscreen();
@@ -1253,7 +1257,6 @@
         inputEvents.abort();
         voiceInput.reset();
         failed = true;
-        fullscreenButton.hidden = true;
         stopBackgroundClock();
         ++hostGeneration;
         document.getElementById('hostError').hidden = true;
@@ -1261,8 +1264,6 @@
         transport.suspended = true;
         if (disconnectPending) finishDisconnect();
         else transport.close();
-        if (document.pointerLockElement === canvas) document.exitPointerLock();
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         canvas.style.display = 'none';
         overlay.style.display = 'grid';
         showBar(false);
