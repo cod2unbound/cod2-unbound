@@ -526,6 +526,8 @@
         document.hasFocus() && !document.hidden && document.pointerLockElement === canvas);
     function startupMessage(reason) {
       const message = String(reason?.message || reason);
+      if (!globalThis.crossOriginIsolated && /SharedArrayBuffer|crossOriginIsolated/.test(message))
+        return 'The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.';
       if (message.includes('EXE_ERR_INVALID_CD_KEY'))
         return 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.';
       if (reason?.name === 'QuotaExceededError' || /quota exceeded|disk full|no space left/i.test(message))
@@ -554,9 +556,12 @@
       startupError(loadError);
       return;
     }
-    // Script load failures reach the window during capture only.
+    // Load failures target the script element. Errors thrown while executing
+    // the verified engine target the window, even before runtime initialization.
     window.addEventListener('error', event => {
       if (!runtimeReady && event.target instanceof HTMLScriptElement) startupError(loadError);
+      else if (!runtimeReady && event.filename && event.filename === window.Module?.mainScriptUrlOrBlob)
+        startupError(event.error || loadError);
       else if (started && event.error) startupError(event.error);
     }, true);
 

@@ -301,10 +301,28 @@ test('startup checks WebGL before fetching the engine or consuming a pending Joi
   assert.equal(launch.consume(),null);
 });
 
+test('only the verified engine can report a runtime exception before startup', () => {
+  const code = shell.slice(shell.indexOf("window.addEventListener('error'"), shell.indexOf('    const shaderResults'));
+  let handler;
+  const messages = [];
+  const window = {Module:{mainScriptUrlOrBlob:'blob:game'}, addEventListener(type, cb) {
+    assert.equal(type,'error');
+    handler = cb;
+  }};
+  runInNewContext(code, {window, HTMLScriptElement:class {}, runtimeReady:false, started:false,
+    startupError:error => messages.push(error)});
+  const error = new Error('Cannot enlarge memory arrays');
+  handler({target:window, filename:'blob:other', error});
+  assert.deepEqual(messages,[]);
+  handler({target:window, filename:'blob:game', error});
+  assert.deepEqual(messages,[error]);
+});
+
 test('fatal startup offers a reload and distinguishes memory from permanent storage', () => {
   const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
   for (const [failure, expected] of [[new DOMException('Full','QuotaExceededError'),/storage is full/],
       ['Aborted(Cannot enlarge memory arrays)',/out of memory/],
+      [new DOMException('SharedArrayBuffer transfer requires self.crossOriginIsolated', 'DataCloneError'),/shared memory/],
       ['Error during initialization: EXE_ERR_INVALID_CD_KEY',/Multiplayer Options/],
       [new Error('Checksum mismatch'),/Checksum mismatch/]]) {
     let message, reloads = 0;
