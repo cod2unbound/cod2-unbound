@@ -1472,6 +1472,17 @@ void UI_Init(void)
     UI_GetGameTypesList();
 
     ui_netGameType = (const dvar_t *)(Dvar_RegisterInt("ui_netGametype", 0, 0, sharedUiInfo.numGameTypes - 1, 0x1001));
+    /* Registering again keeps the limit of the first registration. After a
+     * switch to a mod with fewer game types the saved choice could name an
+     * entry past the new list, and with more of them the new ones could not be
+     * chosen. The limit follows the list; a choice past it is clamped, as the
+     * first registration clamps a saved value. */
+    if (sharedUiInfo.numGameTypes > 0) {
+        dvar_t *netGameType = (dvar_t *)ui_netGameType;
+        netGameType->domain.integer.max = sharedUiInfo.numGameTypes - 1;
+        if (netGameType->current.integer > netGameType->domain.integer.max)
+            Dvar_SetInt(ui_netGameType, netGameType->domain.integer.max);
+    }
 
     UI_LoadArenas();
 
@@ -3025,7 +3036,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     case 245:
     {
         int gtIdx = (ui_netGameType)->current.integer;
-        if (gtIdx > sharedUiInfo.numGameTypes) {
+        if (gtIdx < 0 || gtIdx >= sharedUiInfo.numGameTypes) {
             Dvar_SetInt(ui_netGameType, 0);
             Dvar_SetString(ui_netGameTypeName, sharedUiInfo.gameTypes[0].gameType);
             gtIdx = (ui_netGameType)->current.integer;
@@ -3796,6 +3807,9 @@ void UI_RunMenuScript(const char **args)
             }
         }
 #endif
+        /* Only a map in the list is started, as voteMap below checks. */
+        if ((ui_currentNetMap)->current.integer < 0 || (ui_currentNetMap)->current.integer >= sharedUiInfo.mapCount)
+            return;
         Dvar_SetBoolByName("cg_thirdPerson", 0);
         Dvar_SetFromStringByNameFromSource("dedicated",
                                            va("%i", (ui_dedicated)->current.integer), 1);
@@ -3993,6 +4007,8 @@ void UI_RunMenuScript(const char **args)
 
     if (I_stricmp(name, "voteTypeMap") == 0) {
         int mapIdx = (ui_currentNetMap)->current.integer;
+        if (mapIdx < 0 || mapIdx >= sharedUiInfo.mapCount)
+            return;
 #if defined(COD2_X64)
         const char *mapName = sharedUiInfo.mapList[mapIdx].mapLoadName;
 #else
