@@ -254,6 +254,19 @@ EMSCRIPTEN_KEEPALIVE void cod2_web_join_refused(int request, int port)
         atomic_compare_exchange_strong(&webJoinCheck, &request, port ? -2 : -1);
 }
 
+/* Com_Frame uses setjmp. The wasm linker cannot lower inline JavaScript
+ * in that function, even when it arrives through link-time inlining. */
+static __attribute__((noinline)) void Web_CheckJoin(const char *address, int sequence)
+{
+    MAIN_THREAD_EM_ASM({
+        const relay = Module['gameTransport'];
+        if (relay?.routeURL && !relay.suspended && !relay.hosting) {
+            relay.checkJoin(UTF8ToString($0), reason =>
+                Module._cod2_web_join_refused($1, reason === 'port' ? 1 : 0));
+        }
+    }, address, sequence);
+}
+
 const char *Web_JoinRefusal(void)
 {
     extern const clientConnection_t *clc;
@@ -272,13 +285,7 @@ const char *Web_JoinRefusal(void)
         target = *peer;
         sequence = sequence == INT_MAX ? 1 : sequence + 1;
         atomic_store(&webJoinCheck, sequence);
-        MAIN_THREAD_EM_ASM({
-            const relay = Module['gameTransport'];
-            if (relay?.routeURL && !relay.suspended && !relay.hosting) {
-                relay.checkJoin(UTF8ToString($0), reason =>
-                    Module._cod2_web_join_refused($1, reason === 'port' ? 1 : 0));
-            }
-        }, NET_AdrToString(target), sequence);
+        Web_CheckJoin(NET_AdrToString(target), sequence);
     }
     int result = atomic_load(&webJoinCheck);
     if (result >= 0) return NULL;
