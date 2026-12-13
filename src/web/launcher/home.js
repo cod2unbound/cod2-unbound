@@ -130,12 +130,13 @@
   };
 
   let selected = null, restoreSelection = null, page, refreshId = 0, renderTimer, measuring, listedRelay;
+  let selectedByPlayer = false;
   const list = new LauncherServers(new CoD2GameTransport(), extended, message => {
     if (message !== undefined) {
       put('status', message);
       byId('refresh').disabled = message === 'Refreshing…';
     }
-    if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 120);
+    if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(true); }, 120);
   });
 
   function start(address, options = preferences) {
@@ -188,6 +189,7 @@
   }
 
   function choose(address, automatic = false) {
+    if (!automatic || selected !== address) selectedByPlayer = !automatic;
     if (!automatic || address === restoreSelection) restoreSelection = null;
     if (selected !== address) list.prioritize(address);
     selected = address;
@@ -242,13 +244,16 @@
     row.lastChild.setAttribute('aria-label', 'Favorite ' + server.name);
   }
 
-  function render() {
+  function render(updatingPings = false) {
     if (!page) return;
     const search = byId('search').value.toLowerCase().trim();
     const mode = byId('mode');
     const old = new Map(Array.from(byId('rows').children, row => [row.dataset.address, row]));
     const anchor = old.get(selected);
-    const top = anchor?.record?.pending && window.scrollY > 0 ? anchor.getBoundingClientRect().top : -1;
+    // Later replies can move a confirmed row too. Follow a player's choice
+    // only while visible, without scrolling away from the filters on entry.
+    const follow = selectedByPlayer || (anchor?.record?.pending && window.scrollY > 0);
+    const top = updatingPings && follow && anchor ? anchor.getBoundingClientRect().top : -1;
     const knownModes = new Set(Array.from(mode.options, o => o.value));
     const rows = [...list.servers.values()].filter(s => {
       if (s.mode && !knownModes.has(s.mode)) {
@@ -305,6 +310,7 @@
     clearTimeout(renderTimer);
     renderTimer = null;
     selected = restoreSelection = null;
+    selectedByPlayer = false;
     byId('rows').replaceChildren();
     byId('details').hidden = true;
   }
@@ -368,7 +374,7 @@
     choices.hidden = !choices.hidden;
     byId('filters').setAttribute('aria-expanded', String(!choices.hidden));
   };
-  byId('choices').onchange = byId('search').oninput = render;
+  byId('choices').onchange = byId('search').oninput = () => render();
   byId('direct').onclick = () => {
     put('missing','');
     byId('connect').showModal();
