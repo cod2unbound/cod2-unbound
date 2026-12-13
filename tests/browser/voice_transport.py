@@ -68,6 +68,33 @@ class VoiceRelay(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status, 403)
             refresh.assert_not_called()
 
+    async def test_cached_host_page_releases_only_its_match(self):
+        first = self.url + '/host?match=65e63482-b60b-4444-a6c8-884bbb68eb41'
+        second = self.url + '/host?match=d771be82-f599-451c-8a69-fff753772e15'
+        headers = {'Origin': ORIGIN}
+        async with self.http.ws_connect(first, origin=ORIGIN, protocols=['cod2.host.v1']) as host:
+            async with self.http.post(first, headers=headers) as response:
+                self.assertEqual(response.status, 204)
+                self.assertEqual(response.headers['Access-Control-Allow-Origin'], ORIGIN)
+            # The worker may still finish its final frame during the grace period.
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
+                peer.setblocking(False)
+                peer.sendto(b'last', (LOCAL, struct.unpack('!H', self.address[4:])[0]))
+                frame = await asyncio.wait_for(host.receive_bytes(), 2)
+                self.assertEqual(frame[6:], b'last')
+                await host.send_bytes(frame[:6] + b'done')
+                self.assertEqual(await asyncio.wait_for(
+                    asyncio.get_running_loop().sock_recv(peer, 32), 2), b'done')
+            await asyncio.wait_for(host.receive(), 3)
+            self.assertTrue(host.closed)
+        async with self.http.ws_connect(second, origin=ORIGIN, protocols=['cod2.host.v1']) as host:
+            async with self.http.post(first, headers=headers) as response:
+                self.assertEqual(response.status, 204)
+            async with self.http.post(second, headers={'Origin': 'https://other.invalid'}) as response:
+                self.assertEqual(response.status, 403)
+            with self.assertRaises(asyncio.TimeoutError):
+                await asyncio.wait_for(host.receive(), 1.25)
+
     async def exchange(self, path, protocol, header):
         async with self.http.ws_connect(self.url+'/host', origin=ORIGIN, protocols=['cod2.host.v1']) as host, \
                 self.http.ws_connect(self.url+path, origin=ORIGIN, protocols=[protocol]) as client:

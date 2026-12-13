@@ -923,11 +923,25 @@
       try {
         const address = new URL(hostedHostRelay, location.href);
         if (startWorker && !transport.suspended && location.hostname === '127.0.0.1' &&
-            address.hostname === '127.0.0.1' && /^wss?:$/.test(address.protocol) &&
-            startWorker(address.href, generation)) {
-          transport.close();
-          transport.workerHost = {ready:false, stop:() => Module._cod2_web_stop_host(generation)};
-          return;
+            address.hostname === '127.0.0.1' && /^wss?:$/.test(address.protocol)) {
+          const workerURL = new URL(address);
+          const match = address.pathname === '/host' && crypto.randomUUID?.();
+          if (match) workerURL.searchParams.set('match', match);
+          if (startWorker(workerURL.href, generation)) {
+            transport.close();
+            transport.workerHost = {
+              ready:false, stop:() => Module._cod2_web_stop_host(generation),
+              leave() {
+                if (!match) return;
+                const endpoint = new URL('/host', address);
+                endpoint.protocol = address.protocol === 'wss:' ? 'https:' : 'http:';
+                endpoint.searchParams.set('match', match);
+                fetch(endpoint, {method:'POST', keepalive:true, credentials:'omit', redirect:'error'})
+                  .catch(() => {});
+              }
+            };
+            return;
+          }
         }
         await transport.host(address);
         if (generation !== hostGeneration) return;
@@ -993,9 +1007,12 @@
       if (disconnectPending && !failed) Module._Sys_WebFrame();
       enableBackgroundHost();
     });
-    window.addEventListener('pagehide', () => {
+    window.addEventListener('pagehide', event => {
       if (leavingPage) return;
       leavingPage = true;
+      // Safari can freeze both the worker and our timeout in its back/forward
+      // cache. Give the local relay its own deadline for this match only.
+      if (event?.persisted) transport.workerHost?.leave();
       voiceInput.reset();
       stopBackgroundClock();
       transport.suspended = true;

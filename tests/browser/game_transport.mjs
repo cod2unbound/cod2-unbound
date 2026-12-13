@@ -338,12 +338,14 @@ test('hosting from a worker still requires a local page and relay', async () => 
   }
 });
 
-test('page exit waits for the worker host disconnect frame, then closes it once', () => {
+test('a cached page arms the relay deadline once and keeps the host through the disconnect frame', () => {
   const {transport, events, Module, requests} = lifecycle();
-  let stopped = 0;
-  transport.workerHost = {ready:true, stop() { ++stopped; }};
+  let stopped = 0, deadlines = 0;
+  transport.workerHost = {ready:true, stop() { ++stopped; }, leave() { ++deadlines; }};
   Module.clientState(8);
-  events.pagehide();
+  events.pagehide({persisted:true});
+  events.pagehide({persisted:true});
+  assert.equal(deadlines,1);
   assert.deepEqual(requests,[1]);
   assert.equal(stopped,0);
   Module.connectionEventComplete();

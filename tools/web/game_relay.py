@@ -243,6 +243,18 @@ async def run(args):
                 await response.write(chunk)
             return response
 
+    # A cached page can freeze its worker before the socket closes. Only
+    # that page's match may retire the binding, even across a rapid restart.
+    host_exits = {}
+
+    async def leave_host(request):
+        if not local or request.headers.get('Origin') != args.origin:
+            raise web.HTTPForbidden()
+        leaving = host_exits.get(request.query.get('match'))
+        if leaving is not None:
+            leaving.set()
+        return web.Response(status=204, headers={'Access-Control-Allow-Origin': args.origin})
+
     async def host(request):
         if not local or request.headers.get('Origin') != args.origin:
             raise web.HTTPForbidden()
@@ -289,11 +301,23 @@ async def run(args):
                             peers.pop(header, None)
 
             tasks = [asyncio.create_task(receive_peers()), asyncio.create_task(send_replies())]
+            match = request.query.get('match')
+            if match:
+                leaving = host_exits[match] = asyncio.Event()
+
+                async def finish_frame():
+                    await leaving.wait()
+                    # Keep both directions live for the final disconnect packets.
+                    await asyncio.sleep(1)
+
+                tasks.append(asyncio.create_task(finish_frame()))
             try:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 for task in done:
                     task.result()
             finally:
+                if match:
+                    del host_exits[match]
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
@@ -366,6 +390,7 @@ async def run(args):
         if not local:
             raise ValueError('Hosting requires a loopback browser origin and control relay')
         app.router.add_get('/host', host)
+        app.router.add_post('/host', leave_host)
     if args.server:
         app.router.add_get('/game', session)
     app.router.add_get('/authorize', session)

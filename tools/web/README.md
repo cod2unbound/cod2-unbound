@@ -113,6 +113,11 @@ connect to the relay’s UDP port.
 The game worker owns the hosting socket and handles addressed packets
 directly when worker WebSockets are available. Other builds use the page.
 Disconnecting from a game hosted through the in-game menu releases the UDP port.
+When the browser saves a page for Back navigation, it can also freeze the
+game worker before its socket closes. The page then notifies the local relay
+with a match-specific POST to `/host`. The relay allows one second for final
+packets before releasing the port. Switching tabs leaves the match running.
+Update the local relay along with the page to enable this fallback.
 For a LAN match, set `--host-bind` to the relay machine's LAN address and
 use that address for joining players. Host control stays on loopback.
 
