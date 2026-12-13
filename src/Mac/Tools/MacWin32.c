@@ -202,7 +202,11 @@ DWORD GetCurrentThreadId(void)
 
 void WinSleep(DWORD dwMilliseconds)
 {
-#if COD2_APPLE_SDK
+    /* Windows: MinGW's nanosleep waits whole system-clock ticks (15.6 ms) even
+     * with the 1 ms timer period Sys_Init requests, so the r_gpuSync 3 poll's
+     * WinSleep(1) lasted a tick per frame. MinGW's usleep calls Sleep, which
+     * honours the period, as the original's Sleep(1) did. */
+#if COD2_APPLE_SDK && !COD2_WINDOWS_NATIVE
     struct timespec remaining;
     remaining.tv_sec = dwMilliseconds / 1000;
     remaining.tv_nsec = (dwMilliseconds % 1000) * 1000000;
