@@ -8,7 +8,7 @@ added eighteen files. The parser storage fix (issue 91) affects the same file
 as the Mach-O alias. The web download fix (issue 40) affects a file the input
 hardening already lists. The menu list bounds (issue 852) and demo message
 length check (issue 893) also affect files already in the record. The file read checks (issue 901)
-add two catalogued files, g_combat_mp.c and bg_weapons_load_obj.c. The
+add g_combat_mp.c and share the existing entry for bg_weapons_load_obj.c. The
 Create Server list bounds (issue 898) and the local server list (issue 853)
 affect files already in the record. The earlier review catalogued 52 files
 in ten include-free configurations.
@@ -1300,7 +1300,7 @@ the known upstream build failures.
   "entries": [
     {"id": "Effect attachment orientation", "source": "src/PC/EffectsCore/FxPrimitives.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxPrimitives.c.o"]},
     {"id": "Effect flag terminator", "source": "src/PC/EffectsCore/FxTemplate.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxTemplate.c.o"]},
-    {"id": "Weapon parser result", "source": "src/PC/bgame/bg_weapons_load_obj.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/bgame/bg_weapons_load_obj.c.o"]},
+    {"id": "Weapon parser result and file header check", "source": "src/PC/bgame/bg_weapons_load_obj.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/bgame/bg_weapons_load_obj.c.o"]},
     {"id": "Client setting registration", "source": "src/PC/cgame_mp/cg_main_mp.c"},
     {"id": "HUD setting registration", "source": "src/PC/cgame_mp/cg_newDraw_mp.c"},
     {"id": "Offhand setting registration", "source": "src/PC/cgame_mp/offhandweapons_mp.c"},
@@ -1479,7 +1479,6 @@ the known upstream build failures.
     {"id": "Depth target predicate", "source": "src/PC/gfx_d3d/rb_state.c"},
     {"id": "File handles and removal", "source": "src/PC/universal/com_files.c"},
     {"id": "Hit location table shorter than its header", "source": "src/PC/game_mp/g_combat_mp.c"},
-    {"id": "Weapon file shorter than its header", "source": "src/PC/bgame/bg_weapons_load_obj.c"},
     {"id": "Sound global expression", "source": "src/PC/win32/snd_driver.c"},
     {"id": "Ban-list symbol spelling and script parser counter size", "source": "src/blobs/bss.c"}
   ]
