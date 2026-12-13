@@ -132,6 +132,26 @@ void Win_D3D9_DetectVideoCard(int descLimit, char *description)
         IDirect3D9_Release(d3d);
 }
 
+unsigned Win_D3D9_MultisampleLevels(void *d3dInterface, unsigned adapter, int windowed,
+                                  int samples, unsigned *colorLevelCount)
+{
+    IDirect3D9 *d3d = d3dInterface;
+    DWORD colorLevels = 0, depthLevels = 0;
+    D3DMULTISAMPLE_TYPE type = (D3DMULTISAMPLE_TYPE)samples;
+
+    *colorLevelCount = 0;
+    if (FAILED(IDirect3D9_CheckDeviceMultiSampleType(
+            d3d, adapter, D3DDEVTYPE_HAL, D3DFMT_A8R8G8B8, windowed, type, &colorLevels)))
+        return 0;
+    *colorLevelCount = colorLevels;
+    if (FAILED(IDirect3D9_CheckDeviceMultiSampleType(
+            d3d, adapter, D3DDEVTYPE_HAL, D3DFMT_D24S8, windowed, type, &depthLevels)))
+        return 0;
+
+    /* The back buffer and its depth-stencil surface use the same quality. */
+    return colorLevels < depthLevels ? colorLevels : depthLevels;
+}
+
 unsigned Win_D3D9_SelectAdapter(void *d3dInterface, int monitorNumber)
 {
     IDirect3D9 *d3d = d3dInterface;

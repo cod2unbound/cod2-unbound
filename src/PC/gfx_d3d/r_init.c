@@ -62,6 +62,8 @@ extern void R_SyncRenderThread(void);
 extern void RB_SetGammaRamp(const GfxGammaRamp *gammaTable);
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 extern void Win_D3D9_RestoreGammaRamp(void *deviceObject);
+extern unsigned Win_D3D9_MultisampleLevels(void *d3d, unsigned adapter, int windowed,
+                                         int samples, unsigned *colorLevelCount);
 #endif
 extern double pow(double, double);
 extern float floorf(float);
@@ -1305,7 +1307,9 @@ static Bool R_InitNativeHardware(void)
     extern const dvar_t *r_gamma;
     extern void *MacDisplay_GetMainWindow(void);
     void *d3d;
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     void **methods;
+#endif
 
     if (!dx.d3d9) {
         ri.Printf(0, "Getting Direct3D 9 interface...\n");
@@ -1339,7 +1343,11 @@ static Bool R_InitNativeHardware(void)
 #endif
     }
     d3d = dx.d3d9;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    const int requestedSamples = r_aaSamples->current.integer;
+#else
     methods = *(void ***)d3d;
+#endif
     for (;;) {
         int width = 640;
         int height = 480;
@@ -1359,16 +1367,26 @@ static Bool R_InitNativeHardware(void)
         ri.Printf(0, "Game window successfully created.\n");
         dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
         dx.multiSampleQuality = 0;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        unsigned qualityLevels = 0;
+        unsigned colorLevels = 0;
+        for (samples = r_aaSamples->current.integer; samples > 1; --samples) {
+            qualityLevels = Win_D3D9_MultisampleLevels(
+                d3d, dx.adapterIndex, !fullscreen, samples, &colorLevels);
+            if (qualityLevels) {
+                dx.multiSampleType = (D3DMULTISAMPLE_TYPE)samples;
+                dx.multiSampleQuality = qualityLevels - 1;
+                break;
+            }
+        }
+#else
         for (samples = r_aaSamples->current.integer; samples > 1; --samples) {
             DWORD qualityLevels;
             dx.multiSampleType = (D3DMULTISAMPLE_TYPE)samples;
             hr = ((HRESULT(D3DVTCC *)(void *, UINT, int, int, int, int, DWORD *))methods[11])(
                 d3d, dx.adapterIndex, 1, 0x15, !fullscreen, samples, &qualityLevels);
             if (hr >= 0) {
-#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                 dx.multiSampleQuality = qualityLevels - 1;
-#endif
-                /* Windows 1.3 uses quality index zero for the selected sample count. */
                 break;
             }
         }
@@ -1376,6 +1394,7 @@ static Bool R_InitNativeHardware(void)
             dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
             dx.multiSampleQuality = 0;
         }
+#endif
 
         /* This is the existing native device/reset word contract: its SDL
          * provider owns the window pointer. It is not D3DPRESENT_PARAMETERS. */
@@ -1418,6 +1437,12 @@ static Bool R_InitNativeHardware(void)
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
                 ri.Printf(0, "Direct3D 9 adapter: %s (ordinal %u)\n",
                     Win_D3D9_AdapterName(d3d, dx.adapterIndex), dx.adapterIndex);
+                if (samples > 1) {
+                    ri.Printf(0, "Direct3D 9 anti-aliasing: %ix requested, %ix selected, %u color quality levels, %u usable, using quality %u\n",
+                        requestedSamples, samples, colorLevels, qualityLevels, (unsigned)dx.multiSampleQuality);
+                } else {
+                    ri.Printf(0, "Direct3D 9 anti-aliasing: %ix requested, multisampling off\n", requestedSamples);
+                }
 #endif
                 ri.Dvar_ClearModified(r_gamma);
                 R_InitSystems();
@@ -1723,6 +1748,7 @@ Bool R_RecoverLostDevice(void)
 #endif
     int refreshRate = vidConfig.displayFrequency;
     int isFullscreen = vidConfig.isFullscreen != 0;
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
 #if defined(COD2_X64)
     int aaSamples = (*(const dvar_t **)imp_r_aaSamples)->current.integer;
     dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
@@ -1740,16 +1766,10 @@ Bool R_RecoverLostDevice(void)
         while (testSamples > 1) {
             dx.multiSampleType = (D3DMULTISAMPLE_TYPE)(testSamples);
             hr = ((CheckMultiSample_fn)d3dVtable[11])(d3d,
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-                dx.adapterIndex,
-#else
                 0,
-#endif
                 1, 0x15, !isFullscreen, testSamples, &qualityLevels);
             if (hr >= 0) {
-#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                 dx.multiSampleQuality = qualityLevels - 1;
-#endif
                 goto aa_done;
             }
             testSamples--;
@@ -1759,6 +1779,7 @@ Bool R_RecoverLostDevice(void)
     }
 
 aa_done:;
+#endif
 
     int d3dpp[14];
     memset(d3dpp, 0, sizeof(d3dpp));
