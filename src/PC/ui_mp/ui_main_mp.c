@@ -2887,9 +2887,12 @@ int UI_OwnerDrawWidth(int ownerDraw, FontHandle font, float scale)
     case 0x32:
         s = CG_GetKillerText();
         break;
-    case 0xcd:
-        s = sharedUiInfo.gameTypes[(ui_gametype)->current.integer].gameTypeName;
+    case 0xcd: {
+        int gtIdx = (ui_gametype)->current.integer;
+        /* A value past the list reads as an entry with no name. */
+        s = (gtIdx >= 0 && gtIdx < sharedUiInfo.numGameTypes) ? sharedUiInfo.gameTypes[gtIdx].gameTypeName : "";
         break;
+    }
     case 0xdc: {
         int netSrcVal = (ui_netSource)->current.integer;
         if (netSrcVal > sharedUiInfo.numJoinGameTypes) {
@@ -2951,7 +2954,9 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     switch (ownerDraw) {
     case 205:
     {
-        const char *gtName = sharedUiInfo.gameTypes[(ui_gametype)->current.integer].gameTypeName;
+        int gtIdx = (ui_gametype)->current.integer;
+        /* A value past the list reads as an entry with no name. */
+        const char *gtName = (gtIdx >= 0 && gtIdx < sharedUiInfo.numGameTypes) ? sharedUiInfo.gameTypes[gtIdx].gameTypeName : "";
         if (gtName[0] == '\0')
             gtName = "EXE_ALL";
         text = UI_SafeTranslateString(gtName);

@@ -214,6 +214,9 @@ int main(int argc, char **argv) {
     else if (!strcmp(name, "header-last")) header_only(5, "MPUI_TEAM_DEATHMATCH", 5);
     else if (!strcmp(name, "header-count")) header_only(6, "EXE_ALL", 0);
     else if (!strcmp(name, "header-large")) header_only(0x7fffffff, "EXE_ALL", 0);
+    else if (!strcmp(name, "label-valid")) game_type_label(3, "MPUI_SEARCH_AND_DESTROY", "MPUI_SEARCH_AND_DESTROY");
+    else if (!strcmp(name, "label-count")) game_type_label(5, "EXE_ALL", "");
+    else if (!strcmp(name, "label-large")) game_type_label(0x7fffffff, "EXE_ALL", "");
     else { printf("unknown case %s\n", name); return 2; }
     return failed;
 }
