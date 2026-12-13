@@ -108,6 +108,8 @@ The shared `va()` limit and its error behavior remain in place.
 | Entry | Source and functions | Reconciled behavior | Windows Direct3D 9 behavior | Evidence |
 | --- | --- | --- | --- | --- |
 | Dynamic vertex colours | [`rb_shade.c`](../../src/PC/gfx_d3d/rb_shade.c), `RB_CopyVerticesWithColorConvert` | The byte converter reverses the mark's A, R, G, B bytes. The native OpenGL path rotates them to R, G, B, A for two vertex layouts. | Strides `0x20` and `0x44` use the byte converter and supply B, G, R, A to Direct3D. | Mark producer and vertex upload source. |
+| Uncached skinned vertex colours | [`rb_tess.c`](../../src/PC/gfx_d3d/rb_tess.c), `RB_TessXModelSkinned`, and [`rb_shade.c`](../../src/PC/gfx_d3d/rb_shade.c), `RB_CopyVerticesWithColorConvert` | Cached skinned colours reach the device unchanged. The dynamic upload converted colours for the same skinned data when the cache was bypassed. | Skinned vertices retain the colour bytes emitted by skinning in both paths. Other vertices in a mixed draw batch keep their existing conversion. | Skinning output, cache binding and dynamic upload source. |
+| Adapter video modes | [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), `R_InitNativeDisplayModes` | The Windows menu took a shared list that included fixed sizes. | Lists unique sizes of at least 640 × 480 from the selected Direct3D adapter and enumerates its refresh rates. A window uses the adapter under its saved position. | Mode enumeration, enum registration and adapter selection source. |
 | JPEG texture colours | [`win_jpeg.c`](../../src/win32/win_jpeg.c), `WinJpeg_Decode` | Widens the JPEG library's R, G, B rows with an opaque alpha channel. | Widens to B, G, R, A for `D3DFMT_A8R8G8B8`, preserving the picture's red and blue channels. | JPEG component definitions and the raw image upload format. |
 | Saved-screen blur | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_BlendSavedScreenCmd` | The quad reverses the vertical coordinates for a bottom-row-first screen copy. | Uses top-to-bottom coordinates for the top-row-first Direct3D copy and the existing half-pixel-biased 2D projection. | The `StretchRect` copy, saved target dimensions and `RB_Set2D` projection. |
 | Hardware gamma opt-out | [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), `R_SetColorMappings`, and [`win_d3d9.c`](../../src/win32/win_d3d9.c) | The reconciled backend skips setting gamma when `r_ignorehwgamma` is on. The native backend bypassed that check and forced gamma support. | Respects the device capability and the dvar for startup and live changes. Restores the saved ramp when the player opts out or closes the device. | Native startup, dvar update and shutdown paths. |
@@ -148,7 +150,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "f05f2e9150c38b7cb08e3ce4b1442392469cc172",
+  "reviewed": "7218c2f2dd1e00849a430eb35cc087623c9f82e1",
   "entries": [
     {
       "id": "Query allocation",

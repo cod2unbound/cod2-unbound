@@ -675,20 +675,20 @@ int CG_KeyInterceptEvent(int key, qboolean down)
         return 0;
     }
 
-    if (key == 0xce || key == 0xa4
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-        || key == 0xb8 /* KP_PGUP */
+    if (key == 0xce || key == 0xa4 || key == 0xb8 /* KP_PGUP */) {
+#else
+    if (key == 0xce || key == 0xa4) {
 #endif
-    ) {
         CG_ScrollScoreboardUp();
         return 1;
     }
 
-    if (key == 0xcd || key == 0xa3
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-        || key == 0xbe /* KP_PGDN */
+    if (key == 0xcd || key == 0xa3 || key == 0xbe /* KP_PGDN */) {
+#else
+    if (key == 0xcd || key == 0xa3) {
 #endif
-    ) {
         CG_ScrollScoreboardDown();
         return 1;
     }

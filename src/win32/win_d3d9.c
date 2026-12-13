@@ -87,7 +87,11 @@ typedef HRESULT(WINAPI *D3DCompileFn)(LPCVOID data, SIZE_T size, LPCSTR name, co
                                       ID3DInclude *include, LPCSTR entry, LPCSTR target, UINT flags1,
                                       UINT flags2, ID3DBlob **code, ID3DBlob **messages);
 
+#if COD2_WINDOWS_NATIVE
 static IDirect3D9 *Win_D3D9_CreateInterface(void)
+#else
+void *Win_D3D9_Direct3DCreate9(void)
+#endif
 {
     static Direct3DCreate9Fn create;
     if (!create) {
@@ -102,15 +106,13 @@ static IDirect3D9 *Win_D3D9_CreateInterface(void)
     return create(D3D_SDK_VERSION);
 }
 
+#if COD2_WINDOWS_NATIVE
 void *Win_D3D9_Direct3DCreate9(void)
 {
-#if COD2_WINDOWS_NATIVE
     Win_FrameTraceInit();
-#endif
     return Win_D3D9_CreateInterface();
 }
 
-#if COD2_WINDOWS_NATIVE
 const char *Win_D3D9_AdapterName(void *d3dInterface, unsigned adapter)
 {
     static D3DADAPTER_IDENTIFIER9 identifier;
