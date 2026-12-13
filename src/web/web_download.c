@@ -64,7 +64,7 @@ EMSCRIPTEN_KEEPALIVE void Web_ReportArchiveProgress(int percent)
     }
 }
 
-/* A full response replaces any previous bytes, including an old validator.
+/* Start over when a response cannot reuse the saved prefix.
  * Keep unverifiable files on the normal non-resumable path. */
 EMSCRIPTEN_KEEPALIVE int Web_ResetArchive(int total)
 {
@@ -169,6 +169,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 lastActivity = performance.now();
                 const length = Number(response.headers.get('Content-Length'));
                 const validator = response.headers.get('ETag') || '';
+                let skip = 0;
                 if (response.status === 206) {
                     const range = 'bytes ' + received + '-' + (total - 1) + '/' + total;
                     if (!resume || validator !== tag || response.headers.get('Content-Range') !== range ||
@@ -176,6 +177,10 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                         _Web_ResetArchive(0);
                         return;
                     }
+                } else if (resume && validator === tag && length === total) {
+                    // Some hosts ignore Range. The same strong ETag and size
+                    // let us keep the prefix and write only the missing bytes.
+                    skip = received;
                 } else {
                     received = 0;
                     total = length;
@@ -201,8 +206,12 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     if (signal.aborted) return;
                     if (part.done) break;
                     lastActivity = performance.now();
-                    if (total && received + part.value.length > total) return;
-                    for (let offset = 0; offset < part.value.length; offset += capacity) {
+                    const start = Math.min(skip, part.value.length);
+                    skip -= start;
+                    const count = part.value.length - start;
+                    if (!count) continue;
+                    if (total && received + count > total) return;
+                    for (let offset = start; offset < part.value.length; offset += capacity) {
                         const bytes = part.value.subarray(offset, offset + capacity);
                         HEAPU8.set(bytes, buffer);
                         if (!_Web_WriteArchiveChunk(bytes.length)) {
@@ -211,7 +220,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                             return;
                         }
                     }
-                    received += part.value.length;
+                    received += count;
                     if (total > 0) _Web_ReportArchiveProgress(Math.min(99, Math.floor(100 * received / total)));
                 }
                 if (!interrupted && (!total || received === total)) {

@@ -76,6 +76,36 @@ test('low space before a resumed transfer preserves the prefix, a failed write d
   assert.equal(resumed.bytes,'PKab');
 });
 
+test('a host ignoring Range cannot erase a matching partial map or charge for its bytes twice', async () => {
+  const full = {data:'PKab'};
+  const refused = await transfer([full], 1, 'PK');
+  assert.equal(refused.result, -2);
+  assert.equal(refused.keepPartial, 1);
+  assert.equal(refused.bytes, 'PK');
+
+  const request = {Range:'bytes=2-', 'If-Range':'"one"'};
+  // The repeated prefix can span chunks, even ending mid-chunk.
+  const data = new ReadableStream({start(controller) {
+    for (const chunk of ['P','Ka','b']) controller.enqueue(Buffer.from(chunk));
+    controller.close();
+  }});
+  const resumed = await transfer([{data}], 2, refused.bytes);
+  assert.equal(resumed.result, 1);
+  assert.deepEqual(resumed.calls, [request]);
+  assert.equal(resumed.bytes, 'PKab');
+  assert.deepEqual(resumed.progress, [75,99]);
+
+  const retry = await transfer([{data:'P'},full], 2, 'PK');
+  assert.deepEqual(retry.calls, [request,request]);
+  assert.equal(retry.bytes, 'PKab');
+  assert.equal(retry.result, 1);
+  for (const replacement of [{tag:'"two"'},{tag:'W/"one"'},{length:5,data:'XYabc'}]) {
+    const changed = await transfer([{data:'XYab',...replacement}], 8, 'PK');
+    assert.equal(changed.result, 1);
+    assert.equal(changed.bytes, replacement.data || 'XYab');
+  }
+});
+
 test('a reopened transfer starts with its validator and recovers from a stale range', async () => {
   const request = {Range:'bytes=2-', 'If-Range':'"one"'};
   const resumed = await transfer([{status:206, data:'ab', length:2, range:'bytes 2-3/4'}],2,'PK');
