@@ -1049,6 +1049,42 @@ static HRESULT R_MacDisplayMode(UINT index, D3DDISPLAYMODE *mode)
 }
 #endif
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+static const dvar_t *R_SaveAdapterEnum(const char *name, char *value, size_t size)
+{
+    extern const dvar_t *Dvar_FindVar(const char *name);
+    const dvar_t *dvar = Dvar_FindVar(name);
+
+    /* A renderer restart restores the latched name as a string. Only an
+     * in-place adapter fallback has an enum whose backing table is reused. */
+    if (!dvar || dvar->type != 6 /* enum */)
+        return NULL;
+    snprintf(value, size, "%s", ri.Dvar_EnumToString((dvar_t *)dvar));
+    return dvar;
+}
+
+static const dvar_t *R_RegisterAdapterEnum(const char *name, const dvar_t *previous,
+                                          const char **names, int defaultIndex, const char *requested)
+{
+    if (!previous)
+        return ri.Dvar_RegisterEnum(name, names, defaultIndex, 0x2021);
+
+    DvarValue resetValue = {0};
+    resetValue.integer = defaultIndex;
+    ri.Dvar_ChangeResetValue(previous, resetValue);
+    ri.Dvar_UpdateEnumDomain(previous, names);
+    int selected = defaultIndex;
+    for (int i = 0; names[i]; ++i) {
+        if (!strcmp(names[i], requested)) {
+            selected = i;
+            break;
+        }
+    }
+    ri.Dvar_SetInt(previous, selected);
+    return previous;
+}
+#endif
+
 static Bool R_InitNativeDisplayModes(void)
 {
     extern const dvar_t *r_mode;
@@ -1063,10 +1099,19 @@ static Bool R_InitNativeDisplayModes(void)
     int refreshCount = 0;
     int defaultMode = 0;
     int defaultRefresh = 0;
+    int i;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    static char resolutionNames[256][24];
+    static char refreshNames[256][16];
+    char requestedMode[sizeof(resolutionNames[0])];
+    char requestedRefresh[sizeof(refreshNames[0])];
+    const dvar_t *previousMode = R_SaveAdapterEnum("r_mode", requestedMode, sizeof(requestedMode));
+    const dvar_t *previousRefresh = R_SaveAdapterEnum("r_displayRefresh", requestedRefresh, sizeof(requestedRefresh));
+#else
     int requestedRefresh = 60;
     int selectedRefresh;
-    int i;
     char *text = dx.modeText;
+#endif
 
 #if COD2_MAC_D3D9
     (void)methods;
@@ -1119,24 +1164,44 @@ static Bool R_InitNativeDisplayModes(void)
         }
     }
     if (!resolutionCount) {
+#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
         R_FatalInitError(va("No valid resolutions of %i x %i or above found", 640, 480));
+#endif
         return 0;
     }
     for (i = 0; i < resolutionCount; ++i) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        dx.resolutionNameTable[i] = resolutionNames[i];
+        snprintf(resolutionNames[i], sizeof(resolutionNames[i]), "%ix%i", resolutions[i][0], resolutions[i][1]);
+#else
         dx.resolutionNameTable[i] = text;
         text += sprintf(text, "%ix%i", resolutions[i][0], resolutions[i][1]) + 1;
         if (resolutions[i][0] < 640 || resolutions[i][1] < 480)
             defaultMode = i;
+#endif
     }
     dx.resolutionNameTable[resolutionCount] = NULL;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    r_mode = R_RegisterAdapterEnum("r_mode", previousMode, dx.resolutionNameTable, defaultMode, requestedMode);
+#else
     r_mode = ri.Dvar_RegisterEnum("r_mode", dx.resolutionNameTable, defaultMode, 0x2021);
+#endif
     for (i = 0; i < refreshCount; ++i) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+        dx.refreshRateNameTable[i] = refreshNames[i];
+        snprintf(refreshNames[i], sizeof(refreshNames[i]), "%i Hz", refreshRates[i]);
+#else
         dx.refreshRateNameTable[i] = text;
         text += sprintf(text, "%i Hz", refreshRates[i]) + 1;
+#endif
         if (refreshRates[defaultRefresh] < 60)
             defaultRefresh = i;
     }
     dx.refreshRateNameTable[refreshCount] = NULL;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    r_displayRefresh = R_RegisterAdapterEnum(
+        "r_displayRefresh", previousRefresh, dx.refreshRateNameTable, defaultRefresh, requestedRefresh);
+#else
     /* Native registration supplies the sorted render sizes bounded by the
      * selected panel's native pixels, including Retina sizes absent from SDL's
      * point-size modes. Keep that domain. Refresh rates need an explicit update
@@ -1157,6 +1222,7 @@ static Bool R_InitNativeDisplayModes(void)
         ri.Dvar_ChangeResetValue(r_displayRefresh, resetValue);
     }
     ri.Dvar_SetInt(r_displayRefresh, selectedRefresh);
+#endif
     return 1;
 }
 
@@ -1262,11 +1328,12 @@ static Bool R_InitNativeHardware(void)
 #endif
     if (!R_InitNativeDisplayModes()) {
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-        if (!dx.adapterIndex)
-            return 0;
+        unsigned previousAdapter = dx.adapterIndex;
         dx.adapterIndex = 0;
-        if (!R_InitNativeDisplayModes())
+        if (!previousAdapter || !R_InitNativeDisplayModes()) {
+            R_FatalInitError("No valid Direct3D display modes of 640 x 480 or above found");
             return 0;
+        }
 #else
         return 0;
 #endif
@@ -1378,8 +1445,10 @@ static Bool R_InitNativeHardware(void)
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
         } else if (dx.adapterIndex) {
             dx.adapterIndex = 0;
-            if (!R_InitNativeDisplayModes())
+            if (!R_InitNativeDisplayModes()) {
+                R_FatalInitError("No valid Direct3D display modes of 640 x 480 or above found");
                 return 0;
+            }
 #endif
         } else {
             R_FatalInitError("Couldn't initialize renderer");
