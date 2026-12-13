@@ -256,15 +256,17 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_shadows.c src/web/webgl2_compat.c
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/shadow-check/shadows.html
 ```
 
-Check the per-program uniform values and triangle index mapping without
-game files or a graphics context. The first check counts uploads across
-HUD and world switches. The second reconstructs the original index stream
-from several consecutive draws that reuse vertex numbers.
+These checks run without game files or a graphics context. They count
+uniform uploads across HUD and world switches, check texture settings
+after a filter change or texture ID reuse, and reconstruct the original
+index stream from consecutive draws that reuse vertex numbers.
 
 ```sh
 mkdir -p build/web/draw-check
 cc -std=c11 -O2 tests/browser/uniform_cache.c -o build/web/draw-check/uniform_cache
 build/web/draw-check/uniform_cache
+cc -std=c11 -O2 tests/browser/texture_state.c -o build/web/draw-check/texture_state
+build/web/draw-check/texture_state
 cc -std=c11 -O2 tests/browser/vertex_remap.c -o build/web/draw-check/vertex_remap
 build/web/draw-check/vertex_remap
 ```

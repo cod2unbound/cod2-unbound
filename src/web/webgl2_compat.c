@@ -3,7 +3,9 @@
 #include <GLES3/gl3.h>
 #include <emscripten.h>
 #include "arb_program.h"
+#define WEBGL2_COMPAT_IMPLEMENTATION
 #include "webgl2_compat.h"
+#include "texture_state.h"
 #include "s3tc_decode.h"
 #include "uniform_cache.h"
 #include "vertex_remap.h"
@@ -474,8 +476,23 @@ static int target_complete(GLenum target, GLuint texture, GLuint depth)
     return 1;
 }
 
+static WebTextureCache texture_cache;
+
+void webgl2_glBindTexture(unsigned target, unsigned texture)
+{
+    glBindTexture(target, texture);
+    texture_cache.bound = target == GL_TEXTURE_2D ? texture : 0;
+}
+
+void webgl2_glTexParameteri(unsigned target, unsigned pname, int param)
+{
+    if (target != GL_TEXTURE_2D || Web_TextureParameterChanged(&texture_cache, pname, param))
+        glTexParameteri(target, pname, param);
+}
+
 void webgl2_forget_material_texture(unsigned texture)
 {
+    Web_ForgetTexture(&texture_cache, texture);
     complete_count = 0;
     if (bound_lookup == texture) bound_lookup = 0;
     if (shadow_texture == texture) shadow_texture = 0;
@@ -1999,6 +2016,7 @@ WEBGL2_WEAK void webgl2_glDisable(unsigned int cap)
 
 WEBGL2_WEAK void glActiveTextureARB(unsigned int texture)
 {
+    texture_cache.bound = 0;
     gl2_init_state();
     if (texture >= GL_TEXTURE0 && texture <= GL_TEXTURE1)
         gl2.active_tex_unit = (int)(texture - GL_TEXTURE0);

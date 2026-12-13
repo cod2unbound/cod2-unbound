@@ -74,6 +74,12 @@ void glVertexPointer(int size, unsigned int type, int stride, const void *pointe
 void glViewport(int x, int y, int width, int height);
 
 void webgl2_glGetIntegerv(unsigned int name, int *value);
+void webgl2_glBindTexture(unsigned target, unsigned texture);
+void webgl2_glTexParameteri(unsigned target, unsigned pname, int param);
+#ifndef WEBGL2_COMPAT_IMPLEMENTATION
+#define glBindTexture webgl2_glBindTexture
+#define glTexParameteri webgl2_glTexParameteri
+#endif
 void webgl2_glDisable(unsigned int cap);
 void webgl2_glDrawArrays(unsigned int mode, int first, int count);
 void webgl2_glDrawElements(unsigned int mode, int count, unsigned int type, const void *indices);
