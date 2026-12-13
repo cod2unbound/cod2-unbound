@@ -1302,6 +1302,8 @@
           fileLine.textContent = '';
           const reason = percent === -2 ? 'Check free browser storage.' :
             percent === -3 ? 'Could not install the file. Check for an existing file or low storage.' :
+            percent === -4 ? 'Could not reach the file host.' :
+            percent === -5 ? 'The transfer stalled for 30 seconds.' :
             percent === -429 ? 'The file host is receiving too many requests. Wait a moment before trying again.' :
             percent === -1 ? 'The transfer was interrupted or the file was invalid.' : 'HTTP ' + (-percent);
           const message = 'Could not download ' + path.split('/').pop().replace(/\.tmp$/, '') + '. ' + reason;

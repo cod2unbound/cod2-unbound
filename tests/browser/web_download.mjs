@@ -10,16 +10,26 @@ const body = source.slice(source.indexOf('    const controller ='),source.indexO
 async function transfer(responses, quota=100, prefix='', writeOK=true) {
   const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
-  let finish, keepPartial;
+  let finish, keepPartial, watchdog, now = 0;
   const done = new Promise(resolve => {finish=resolve;});
   runInNewContext(body,{
     saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
     AbortController, Module:{}, UTF8ToString:name=>name, url:'map.iwd', buffer:0, capacity:heap.length,
-    HEAPU8:heap, navigator:{storage:{estimate:async()=>({quota,usage:0})}}, performance,
-    setTimeout:(fn,delay)=>setTimeout(fn,delay===500?0:delay),clearTimeout,
-    fetch:async (url,{headers}) => {
+    HEAPU8:heap, navigator:{storage:{estimate:async()=>({quota,usage:0})}}, performance:{now:()=>now},
+    setTimeout(fn,delay) {
+      if (delay === 30000) watchdog = fn;
+      return setTimeout(fn,delay===500?0:delay);
+    },clearTimeout,
+    fetch:async (url,{headers,signal}) => {
       calls.push({...headers});
-      const {status=200,tag='"one"',data='',length=4,range=''}=responses.shift();
+      const response = responses.shift();
+      if (response === 'offline') throw new TypeError('Fetch failed');
+      if (response === 'stalled') {
+        now += 30000;
+        watchdog();
+        signal.throwIfAborted();
+      }
+      const {status=200,tag='"one"',data='',length=4,range=''}=response;
       return new Response(data,{status,headers:{ETag:tag,'Content-Length':length,'Content-Range':range}});
     },
     _Web_ResetArchive() { writes.length=0; return 1; },
@@ -135,6 +145,23 @@ test('download failures remain visible after joining from inside the game', asyn
     setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); },
   });
   const report = status => Module.archiveProgress('/opfs/home/mod/map-test.iwd.tmp',status);
+  const resumed = await transfer(['offline',{status:206, data:'ab', length:2, range:'bytes 2-3/4'}],2,'PK');
+  const request = {Range:'bytes=2-', 'If-Range':'"one"'};
+  assert.deepEqual(resumed.calls,[request,request]);
+  assert.equal(resumed.result,1);
+  assert.equal(resumed.bytes,'PKab');
+  const unavailable = await transfer(['offline','offline'],2,'PK');
+  assert.deepEqual(unavailable.calls,[request,request]);
+  assert.equal(unavailable.bytes,'PK');
+  assert.equal(unavailable.keepPartial,1);
+  report(unavailable.result);
+  assert.match(notice.textContent,/map-test[.]iwd.*reach the file host/);
+  const stalled = await transfer(['stalled'],2,'PK');
+  assert.deepEqual(stalled.calls,[request]);
+  assert.equal(stalled.bytes,'PK');
+  assert.equal(stalled.keepPartial,1);
+  report(stalled.result);
+  assert.match(notice.textContent,/map-test[.]iwd.*30 seconds/);
   const limited = await transfer([{status:429}]);
   assert.equal(limited.calls.length,1);
   report(limited.result);

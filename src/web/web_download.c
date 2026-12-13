@@ -149,7 +149,16 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 if (signal.aborted) return;
                 const resume = received > 0 && !!tag;
                 const headers = resume ? {Range:'bytes=' + received + '-', 'If-Range':tag} : {};
-                const response = await fetch(address, {signal, headers, cache:'no-store'});
+                let response;
+                try {
+                    response = await fetch(address, {signal, headers, cache:'no-store'});
+                } catch {
+                    // A connection can drop before any response arrives. Use
+                    // the same single retry as an interrupted response body.
+                    if (!attempt && !signal.aborted) continue;
+                    result = -4;
+                    return;
+                }
                 if (signal.aborted) return;
                 if (!attempt && resume && response.status === 416) {
                     await response.body?.cancel();
@@ -235,6 +244,8 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
             clearTimeout(timer);
             if (Module.cod2ArchiveRequest === controller) {
                 Module.cod2ArchiveRequest = null;
+                // Explicit cancellation already detached this request.
+                if (signal.aborted) result = -5;
                 if (result !== 1) controller.abort();
                 _Web_FinishArchive(result, keepPartial);
             }
