@@ -190,10 +190,14 @@ test('a selected preview gets the next scheduled check without duplicating other
     ready();
   };
   await servers.refresh('/route');
+  // export-begin: app
   const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
   const choose = runInNewContext(home.slice(home.indexOf('function choose('),home.indexOf('function entry(')) + '\nchoose',
-    {list:servers,selected:null,restoreSelection:null,showDetails(){},byId:()=>({children:[]})});
+    {list:servers,selected:null,selectedByPlayer:false,restoreSelection:null,showDetails(){},byId:()=>({children:[]})});
   choose(last);
+  // export-else
+  //| servers.prioritize(last);
+  // export-end
   assert.equal(servers.servers.get(last).pending,true);
   assert.equal(sent.length,2);
   run(75);
