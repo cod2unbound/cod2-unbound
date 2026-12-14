@@ -302,6 +302,84 @@ test('hosted install checks only missing archives before starting a download', a
   assert.equal(requests, 3);
 });
 
+test('indexed archives share one read buffer, verify the tail and release every handle', async () => {
+  const block = 4 * 1024 * 1024;
+  const bytes = new Uint8Array(block + 29);
+  bytes[block] = 42;
+  const sha = b => createHash('sha256').update(b).digest('hex');
+  const file = {path:'main/test.iwd', size:bytes.length, sha256:sha(bytes),
+    sha256_4mib:[sha(bytes.subarray(0, block)), sha(bytes.subarray(block))]};
+  const reads = [], progress = [], buffers = new Set();
+  let active = 0, workers = 0, closed = 0, mounts = 0, fallback = 0, behavior = 'normal';
+  const stored = new Blob([bytes]);
+  const handle = {
+    getFile: async () => ({size:bytes.length, slice(start, end) {
+      ++fallback;
+      return stored.slice(start, end);
+    }}),
+    async createSyncAccessHandle({mode}) {
+      assert.equal(mode, 'read-only');
+      if (behavior === 'busy') throw Error('busy');
+      ++active;
+      return {
+        getSize: () => bytes.length,
+        read(view, {at}) {
+          reads.push([at, view.length]);
+          buffers.add(view.buffer);
+          view.set(bytes.subarray(at, at + view.length));
+          return behavior === 'short' ? 0 : view.length;
+        },
+        close() { --active; }
+      };
+    }
+  };
+  class Worker {
+    constructor() {
+      ++workers;
+      this.self = {postMessage:data => queueMicrotask(() => this.onmessage({data}))};
+      runInNewContext(load('archive_writer.js'), {self:this.self, crypto});
+    }
+    postMessage(data) {
+      if (behavior === 'old') this.self.postMessage({});
+      else this.self.onmessage({data});
+    }
+    terminate() { ++closed; }
+  }
+  const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
+    URL, Worker, crypto, document:{baseURI:home}, FileSystemFileHandle:class {},
+    navigator:{storage:{getDirectory:async () => ({getDirectoryHandle:async () => ({
+      getFileHandle:async () => handle
+    })})}}, fetch:async () => ({status:429})
+  });
+  const install = files => assets.load(files, () => {
+    assert.equal(active, 0);
+    ++mounts;
+  }, offset => progress.push(offset), true);
+  await install([file, {...file, path:'main/second.iwd'}]);
+  assert.equal(workers, 1);
+  assert.equal(closed, 1);
+  assert.equal(mounts, 2);
+  assert.equal(fallback, 0);
+  assert.equal(buffers.size, 1);
+  assert.deepEqual(reads, [[0,block],[block,29],[0,block],[block,29]]);
+  assert.ok(progress.includes(block) && progress.includes(file.size + block));
+  for (const index of [0, block]) {
+    bytes[index] ^= 1;
+    await assert.rejects(install([file]), /too many requests/);
+    bytes[index] ^= 1;
+    assert.equal(active, 0);
+    assert.equal(mounts, 2);
+    assert.equal(workers, closed);
+  }
+  for (behavior of ['old','busy','short']) {
+    fallback = 0;
+    await install([file]);
+    assert.equal(fallback, 2);
+    assert.equal(active, 0);
+    assert.equal(workers, closed);
+  }
+});
+
 test('rate limits on the build record and engine files explain when to reload', async () => {
   const code = shell.slice(shell.indexOf('    async function currentBuild('), shell.indexOf('    function checkGraphics('));
   const {currentBuild, verifiedFile} = runInNewContext(load('hosted_assets.js') + code + '\n({currentBuild, verifiedFile})', {

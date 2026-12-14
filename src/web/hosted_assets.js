@@ -158,7 +158,39 @@ const HostedAssets = (() => {
     return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') === expected;
   }
 
-  async function validOnDisk(file, stored, report) {
+  // A fresh ArrayBuffer for every range can leave hundreds of MiB waiting
+  // for collection. Share a reader across the serial checks in one load.
+  function archiveReader() {
+    let worker, disabled = typeof Worker !== 'function';
+    function stop() {
+      worker?.terminate();
+      worker = undefined;
+      disabled = true;
+    }
+    async function check(handle, size, blocks, report) {
+      if (disabled) return;
+      try {
+        worker ||= new Worker(new URL('../archive_writer.js', base));
+        const valid = await new Promise((resolve, reject) => {
+          worker.onerror = worker.onmessageerror = reject;
+          worker.onmessage = ({data}) => {
+            if (data.progress !== undefined) report(data.progress);
+            else resolve(data.valid);
+          };
+          worker.postMessage({operation:'verify', handle, size, blocks});
+        });
+        if (typeof valid === 'boolean') return valid;
+      } catch {
+        // A locked file or unsupported worker can still be read by range.
+      }
+      // Older cached workers acknowledge unknown operations with {}.
+      stop();
+    }
+    return {check, stop};
+  }
+
+  async function validOnDisk(file, handle, report, reader) {
+    const stored = await handle.getFile();
     if (stored.size !== file.size) return false;
     // Chrome can stall on the first stream read after an interrupted install.
     // Read each indexed range directly, including the short final block.
@@ -166,6 +198,8 @@ const HostedAssets = (() => {
     const blocks = file.sha256_4mib;
     if (Array.isArray(blocks) && blocks.length === Math.ceil(file.size / stride) &&
         blocks.every(value => /^[a-f0-9]{64}$/.test(value)) && crypto.subtle) {
+      const valid = await reader.check(handle, file.size, blocks, report);
+      if (valid !== undefined) return valid;
       for (let i = 0; i < blocks.length; ++i) {
         const start = i * stride, end = Math.min(file.size, start + stride);
         const bytes = await stored.slice(start, end).arrayBuffer();
@@ -217,12 +251,13 @@ const HostedAssets = (() => {
     const cache = globalThis.caches && await caches.open('cod2-hosted-iwd-v1').catch(() => null);
     const total = files.reduce((sum, file) => sum + file.size, 0);
     let done = 0;
+    const reader = archiveReader();
     async function loadFile(file, staging) {
       const report = offset => progress(done + offset, total, file.path);
       let handle;
       if (disk) {
         handle = await disk.getFileHandle(file.sha256, {create: true});
-        if (await validOnDisk(file, await handle.getFile(), report)) {
+        if (await validOnDisk(file, handle, report, reader)) {
           await mount(file);
           done += file.size;
           progress(done, total, file.path);
@@ -288,14 +323,18 @@ const HostedAssets = (() => {
       done += bytes.length;
       progress(done, total, file.path);
     }
-    for (const file of files) {
-      if (disk && typeof FileSystemFileHandle.prototype.move === 'function' && navigator.locks) {
-        // Check the cache under the same lock as publication. Competing tabs reuse
-        // the winner's file. A retry truncates a staging file left by a closed tab.
-        await navigator.locks.request(diskDirectory + '/' + file.sha256, () => loadFile(file, disk));
-      } else {
-        await loadFile(file, null);
+    try {
+      for (const file of files) {
+        if (disk && typeof FileSystemFileHandle.prototype.move === 'function' && navigator.locks) {
+          // Check the cache under the same lock as publication. Competing tabs reuse
+          // the winner's file. A retry truncates a staging file left by a closed tab.
+          await navigator.locks.request(diskDirectory + '/' + file.sha256, () => loadFile(file, disk));
+        } else {
+          await loadFile(file, null);
+        }
       }
+    } finally {
+      reader.stop();
     }
   }
 
