@@ -50,11 +50,11 @@ function shell(keyboard) {
     clearTimeout(fn) { timers.delete(fn); },
     AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
     overlay:{style:{display:'none'}}, started:true, failed:false,
-    hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
+    connectionState:8, hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
   runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click};
+  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, scope};
 }
 
 test('raw mouse requests unadjusted movement and falls back on refusal', async () => {
@@ -75,6 +75,39 @@ test('raw mouse requests unadjusted movement and falls back on refusal', async (
     await Promise.resolve();
     assert.deepEqual(calls,kind==='supported'?[true]:[true,false]);
     assert.equal(timers.size,0);
+  }
+});
+
+test('the last menu click can capture the mouse when play starts on the next game frame', () => {
+  for (const action of ['play','fake','other button','outside match','expired','blur','hidden','leave',
+                        'escape','away','no focus','menu','disconnect','quit']) {
+    const {canvas,document,window,Module,click,timers,scope}=shell();
+    const requests=[];
+    canvas.requestPointerLock = options => { requests.push(options?.unadjustedMovement); };
+    if (action==='outside match') scope.connectionState=1;
+    click({isTrusted:action!=='fake',button:action==='other button'?2:0,pointerType:'mouse'});
+    assert.deepEqual(requests,[]);
+    scope.connectionState=action==='disconnect'?0:8;
+    if (action==='expired') {
+      assert.equal(timers.size,1);
+      for (const fn of [...timers.keys()]) { timers.delete(fn); fn(); }
+    }
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='hidden') {
+      document.hidden=true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.hidden=false;
+    }
+    if (action==='leave') canvas.dispatchEvent(new Event('pointerleave'));
+    if (action==='escape') document.dispatchEvent(Object.assign(new Event('keydown'),{key:'Escape'}));
+    if (action==='away') canvas.matches=()=>false;
+    if (action==='no focus') document.hasFocus=()=>false;
+    if (action==='menu') Module.setGameMouseCapture(false,false);
+    if (action==='quit') Module.gameQuit();
+    Module.setGameMouseCapture(true,true);
+    Module.setGameMouseCapture(true,false);
+    assert.deepEqual(requests,action==='play'?[true]:[],action);
+    assert.equal(timers.size,0,action);
   }
 });
 

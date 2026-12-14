@@ -1081,8 +1081,16 @@
       }
     }
     canvas.addEventListener('pointerdown', event => {
-      if (!event.isTrusted || !gameWantsMouse || document.pointerLockElement) return;
+      if (!event.isTrusted || document.pointerLockElement) return;
       cancelCaptureAttempt();
+      if (!gameWantsMouse) {
+        // The game worker handles the last spawn menu click on its next frame.
+        // Keep that gesture briefly, only while this match still has focus.
+        if (connectionState === 8 && event.button === 0 && event.pointerType === 'mouse' &&
+            acceptsGameInput() && document.hasFocus() && !document.hidden)
+          captureAttempt = {menu:true, timer:setTimeout(cancelCaptureAttempt, 500)};
+        return;
+      }
       captureAttempt = {};
       requestCapture(captureAttempt, rawMouse);
     });
@@ -1091,6 +1099,13 @@
     function setGameMouseCapture(wanted, raw) {
       gameWantsMouse = wanted;
       rawMouse = raw;
+      if (wanted && captureAttempt?.menu) {
+        cancelCaptureAttempt();
+        if (connectionState === 8 && document.hasFocus() && canvas.matches(':hover')) {
+          captureAttempt = {};
+          requestCapture(captureAttempt, rawMouse);
+        }
+      }
       if (!wanted) {
         cancelCaptureAttempt();
         cancelUnlockEscape();
