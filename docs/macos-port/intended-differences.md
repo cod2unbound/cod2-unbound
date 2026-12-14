@@ -435,6 +435,18 @@ The browser also uses the desktop rules for full-screen alignment, visibility an
 
 Stock registers its four archived mixer settings when sound starts. With a fresh Chrome profile, clicking the retail Record Level slider selected 0, 65535 and an intermediate value of 32638.3. The same profile restored the intermediate value after restarting the browser client. CoD2x follows its native early return before registration. Browser microphone capture and playback remain open in issue 272.
 
+## Browser speech codec
+
+The browser uses the Mac code for pitch, gain, clipping, noise and the Speex callbacks. Its decoder asks the decoder control function for the frame size. The native source calls the encoder control function on the decoder for that query. The browser decodes 160 samples and returns their size in bytes.
+
+For both editions and both patch settings, the five Speex files and the encoder matched the Mac source after preprocessing. The decoder differed only in that frame size query. In both Original builds the device-free test rendered 55,125 output frames at a measured tone frequency of 512 Hz. CoD2x skipped voice setup.
+
+## Browser voice capture and relay
+
+The browser selects the shared recording callback, microphone level and scaling code. The server checks its voice setting and sends the same voice command as the native Mac host. The recording and server source matched the preprocessed Mac code in both editions and both patch settings.
+
+In a local two-player match on macOS, the Chrome 156 guest used a synthetic input after a simulated permission denial. The Firefox 161 host received the tone in Original 1.3. One speaker icon and the guest name appeared during transmission and cleared after release. At 1280×634 that name overlapped the team score. A native frame comparison is still due. CoD2x made no capture request and showed no remote talker. Physical microphone and native peer checks remain open.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -631,6 +643,56 @@ the known upstream build failures.
       ],
       "sources": [
         "src/PC/win32/win_voice.c"
+      ]
+    },
+    {
+      "label": "Browser speech codec",
+      "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
+      "reviewed": "c5021be367d129b4d79495b607375adff2b24718",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/com_random.h",
+        "src/PC/universal/com_random.c",
+        "src/PC/speex/speex/speex.h",
+        "src/PC/speex/bits.c",
+        "src/PC/speex/modes.c",
+        "src/PC/speex/modes.h",
+        "src/PC/speex/nb_celp.h",
+        "src/PC/speex/filters.h",
+        "src/PC/speex/ltp.h",
+        "src/PC/speex/misc.h",
+        "src/PC/win32/win_voice.c",
+        "src/PC/groupvoice/play.c"
+      ],
+      "sources": [
+        "src/PC/speex/filters.c",
+        "src/PC/speex/ltp.c",
+        "src/PC/speex/misc.c",
+        "src/PC/speex/nb_celp.c",
+        "src/PC/speex/speex.c",
+        "src/PC/groupvoice/decode.c",
+        "src/PC/groupvoice/encode.c"
+      ]
+    },
+    {
+      "label": "Browser voice capture and relay",
+      "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
+      "reviewed": "c5021be367d129b4d79495b607375adff2b24718",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/win32/win_voice.c",
+        "src/PC/groupvoice/encode.c",
+        "src/PC/client_mp/cl_input.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/server_mp/sv_main_mp.c",
+        "src/PC/game_mp/g_client_mp.c",
+        "src/PC/qcommon/msg_mp.c",
+        "src/web/voice_input.c",
+        "src/web/voice_input.js"
+      ],
+      "sources": [
+        "src/PC/groupvoice/record.c",
+        "src/PC/server_mp/sv_voice_mp.c"
       ]
     },
     {
