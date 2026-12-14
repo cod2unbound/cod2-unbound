@@ -829,7 +829,7 @@ the known upstream build failures.
     {
       "label": "Browser world vertex colors",
       "base": "d865f32fece885eeaa7a9c53506a80d9a0b3885e",
-      "reviewed": "d0bfcdd277114ac9a55a12332d2dadc7b3e77ab6",
+      "reviewed": "c1aeec056aa54cdce7d86d28334fa100dfa2f75e",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
