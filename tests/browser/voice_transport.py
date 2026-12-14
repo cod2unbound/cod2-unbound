@@ -23,15 +23,15 @@ CLIENT = VOICE + struct.pack('<HB', 200, 10) + (bytes([len(FRAME)]) + FRAME) * 1
 SERVER = VOICE + bytes([40]) + b''.join(bytes([i, len(FRAME)]) + FRAME for i in range(40))
 
 
-class VoiceRelay(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
+class LoopbackRelay(unittest.IsolatedAsyncioTestCase):
+    async def start_relay(self, helper=None):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.bind((LOCAL, 0))
             port = sock.getsockname()[1]
         self.address = socket.inet_aton(LOCAL) + struct.pack('!H', port)
         args = SimpleNamespace(bind=LOCAL, listen=0, origin=ORIGIN, server=LOCAL,
                                host_bind=LOCAL, host_port=port, port=port,
-                               list_server=[], master=[], local_cod2x_identity=None,
+                               list_server=[], master=[], local_cod2x_identity=helper,
                                download_base=None, forward_authorization=False)
         ready = asyncio.get_running_loop().create_future()
         start = web.TCPSite.start
@@ -56,6 +56,31 @@ class VoiceRelay(unittest.IsolatedAsyncioTestCase):
         self.task.cancel()
         with suppress(asyncio.CancelledError):
             await self.task
+
+
+class LocalIdentity(LoopbackRelay):
+    async def test_only_the_local_cod2x_route_receives_the_identity(self):
+        value = 'a' * 32
+
+        async def communicate():
+            return value.encode(), None
+
+        provider = SimpleNamespace(communicate=communicate, returncode=0)
+        with patch.object(asyncio, 'create_subprocess_exec', return_value=provider):
+            await self.start_relay('test-helper')
+            for protocol in ('cod2.route.v1', 'cod2x.local.route.v1'):
+                async with self.http.ws_connect(self.url+'/route', origin=ORIGIN, protocols=[protocol]) as ws:
+                    self.assertEqual(ws.protocol, protocol)
+                    if protocol == 'cod2x.local.route.v1':
+                        self.assertEqual(await asyncio.wait_for(ws.receive_str(), 2), value)
+                    else:
+                        with self.assertRaises(asyncio.TimeoutError):
+                            await asyncio.wait_for(ws.receive(), .2)
+
+
+class VoiceRelay(LoopbackRelay):
+    async def asyncSetUp(self):
+        await self.start_relay()
 
     async def test_relay_delay_does_not_query_the_directory(self):
         with patch.object(relay.ServerDirectory, 'refresh') as refresh:

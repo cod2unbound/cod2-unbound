@@ -163,7 +163,8 @@ async def run(args):
             raise web.HTTPBadRequest(text='Addressed game transport required')
         loop = asyncio.get_running_loop()
         await ws.prepare(request)
-        if identity:
+        # A launcher or Original client can share this relay without requesting identity.
+        if identity and ws.ws_protocol.startswith('cod2x.local.'):
             await ws.send_str(identity.decode('ascii'))
         await directory.refresh()
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
