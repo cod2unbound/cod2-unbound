@@ -193,6 +193,30 @@ test('tab changes can drop pointer lock before blur without opening the game men
   }
 });
 
+test('a queued timer before Chrome reports blur must not inject Escape', () => {
+  for (const switchTabs of [true, false]) {
+    const {canvas, document, Module, window, timers, calls} = shell();
+    Module.setGameMouseCapture(true, false);
+    document.pointerLockElement = canvas;
+    document.dispatchEvent(new Event('pointerlockchange'));
+    document.pointerLockElement = null;
+    document.dispatchEvent(new Event('pointerlockchange'));
+    // A zero-delay task can run while the old tab still reports focus.
+    for (const [fn, ms] of [...timers]) {
+      if (ms <= 1) {
+        timers.delete(fn);
+        fn();
+      }
+    }
+    if (switchTabs) window.dispatchEvent(new Event('blur'));
+    for (const [fn, ms] of timers) {
+      assert(ms <= 20, 'Focused unlock should respond within 20 ms');
+      fn();
+    }
+    assert.deepEqual(calls, switchTabs ? ['blur'] : ['escape']);
+  }
+});
+
 test('one Escape reaches SDL without cancelling the browser exit gesture', () => {
   const {document, Module} = shell();
   function press(key, repeat) {
