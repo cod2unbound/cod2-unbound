@@ -302,6 +302,54 @@ test('hosted install checks only missing archives before starting a download', a
   assert.equal(requests, 3);
 });
 
+test('repairing a damaged tail keeps total progress and shows the replacement advancing', async () => {
+  const block = 4 * 1024 * 1024;
+  const bytes = new Uint8Array(block + 29);
+  const sha = b => createHash('sha256').update(b).digest('hex');
+  const file = {path:'main/test.iwd', size:bytes.length, sha256:sha(bytes),
+    sha256_4mib:[sha(bytes.subarray(0, block)), sha(bytes.subarray(block))]};
+  const damaged = bytes.slice();
+  damaged[damaged.length - 1] = 1;
+  let stored = new Blob([damaged]), hash, requests = 0;
+  const handle = {
+    getFile:async () => stored,
+    createWritable:async () => {
+      const parts = [];
+      return {
+        write(part) { parts.push(part.slice(0)); },
+        close() { stored = new Blob(parts); },
+        async abort() {}
+      };
+    }
+  };
+  const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
+    URL, crypto, document:{baseURI:home}, FileSystemFileHandle:class {},
+    navigator:{storage:{getDirectory:async () => ({getDirectoryHandle:async () => ({
+      getFileHandle:async () => handle
+    })})}},
+    Module:{
+      _cod2_archive_hash_begin() { hash = createHash('sha256'); return 1; },
+      ccall(name, type, args, [, value]) {
+        if (name === 'cod2_archive_hash_update') return hash.update(value);
+        assert.equal(name, 'cod2_archive_hash_end');
+        return hash.digest('hex') === value;
+      }
+    },
+    fetch:async () => { ++requests; return new Response(bytes); }
+  });
+  const events = [];
+  await assets.load([file, {...file, path:'main/next.iwd'}], () => {},
+    (done, total, label) => events.push({done, total, label}), true);
+  assert.equal(requests, 1);
+  assert.equal(sha(new Uint8Array(await stored.arrayBuffer())), file.sha256);
+  assert(events.every((e, i) => e.total === 2 * file.size && (!i || e.done >= events[i-1].done)));
+  const repairs = events.filter(e => e.label.startsWith('Repairing '));
+  assert(repairs.length > 1);
+  assert.equal(repairs[0].done, block);
+  assert.notEqual(repairs[0].label, repairs.at(-1).label);
+  assert.deepEqual(events.at(-1), {done:2*file.size, total:2*file.size, label:'main/next.iwd'});
+});
+
 test('indexed archives share one read buffer, verify the tail and release every handle', async () => {
   const block = 4 * 1024 * 1024;
   const bytes = new Uint8Array(block + 29);

@@ -253,7 +253,16 @@ const HostedAssets = (() => {
     let done = 0;
     const reader = archiveReader();
     async function loadFile(file, staging) {
-      const report = offset => progress(done + offset, total, file.path);
+      // A bad block can restart the same file from byte zero. Keep the
+      // overall bar steady while the replacement catches up.
+      let furthest = 0, repairing = false;
+      function report(offset) {
+        if (offset < furthest) repairing = true;
+        furthest = Math.max(furthest, offset);
+        const label = repairing ?
+          'Repairing ' + file.path + ' · ' + Math.floor(100 * offset / file.size) + '%' : file.path;
+        progress(done + furthest, total, label);
+      }
       let handle;
       if (disk) {
         handle = await disk.getFileHandle(file.sha256, {create: true});
