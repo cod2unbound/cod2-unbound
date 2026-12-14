@@ -991,7 +991,7 @@ void SL_Init(void)
                             SG_W0(0) = (unsigned short)hash3;
                         } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             /* The head inherits the successor's link before it is recycled. */
                             unsigned short new_w03 = (unsigned short)((ecx3_hash[0] & 0x3fff) | 0x8000);
 #else
