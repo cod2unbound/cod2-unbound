@@ -444,3 +444,34 @@ test('one worker route owns the match through page exit and ignores stale notifi
   assert.deepEqual(requests,[1,0]);
   Module.connectionEventComplete();
 });
+
+test('the local CoD2x identity is ready before startup and the worker can take the route', async () => {
+  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
+  const start = shell.indexOf('if (transport.acceptIdentity');
+  const end = shell.indexOf('Module.callMain(GAME_ARGS);');
+  assert(start > 0 && start < end);
+  const boot = shell.slice(start, end + 'Module.callMain(GAME_ARGS);'.length);
+  for (const localIdentity of [false, true]) {
+    const {transport,drops} = fixture();
+    const events = [];
+    const Module = {callMain() { events.push('main'); }};
+    if (localIdentity) {
+      Module._cod2_set_local_identity = true;
+      Module.ccall = name => { events.push(name); return 1; };
+    }
+    transport.configureRuntime('/route', Module);
+    const ready = runInNewContext('(async () => {' + boot + '})()', {
+      transport, Module, GAME_ARGS:[], watchDisplayRate() {},
+    });
+    if (localIdentity) {
+      const socket = transport.socket;
+      socket.open('cod2x.local.route.v1');
+      assert.deepEqual(events, []);
+      socket.onmessage({data:'a'.repeat(32)});
+    }
+    await ready;
+    assert.deepEqual(events, localIdentity ? ['cod2_set_local_identity','main'] : ['main']);
+    assert.equal(drops(),0);
+    assert(transport.delegateRoute(() => {}));
+  }
+});
