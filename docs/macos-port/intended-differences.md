@@ -406,6 +406,8 @@ Browser prediction uses the native argument types for command view angles and tr
 
 The browser builds and removes player profiles under the writable game home. The profile code uses the engine's declared dvar argument types. On a confirmed deletion the browser walks the selected directory depth first and reports filesystem errors to the menu. Both retail browser editions created two profiles, saved different graphics and control settings, and restored them after switching. Cancel preserved the inactive profile. Confirming deletion removed its nested files, and deleting the active profile left the other profile available after restart. Both installed Mac editions produced the same directory contents after restarting.
 
+The 14 December review at `d9501933` found one changed dependency, `mac_common.c`. Only the Windows build uses the new install path. With literals preserved, the browser code matched the previous review for both editions and both patch settings. The two profile sources and the other four dependencies were unchanged.
+
 ## Browser game links and startup arguments
 
 The game worker asks the page to open links. Confirming the CoD2x update opens the same HTTPS releases page as the desktop client and closes the prompt. The game stays available in the original tab. Only that fixed destination can open during an active user gesture. Other accepted links wait for a click and remain accessible after Quit. Chrome and Firefox tests checked the requested destination and substituted a local page for the new tab. They used a simulated update offer. The browser also keeps the CoD2x command line available to the console after startup. Chrome retained all 195 bytes and nine commands from a fresh launch.
@@ -476,7 +478,7 @@ the known upstream build failures.
     {
       "label": "Browser player profile storage",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "63fba3014c5a2702a03d66904194fc1730b96c0a",
+      "reviewed": "d950193371be60c5b1418075f1c929134fe92e6e",
       "dependencies": [
         "src/web/dvar_register.h",
         "src/Mac/Main/mac_common.c",
