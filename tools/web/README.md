@@ -741,8 +741,9 @@ Reload and starts a second match on the same port.
 Add `--check-host-packets` to a loopback `--host-port` check to compare
 54 numbered server queries during mouse input with a second 54 while the
 test keeps the page busy for 85 ms every 240 ms. It reports round trips
-and checks every reply for loss and reordering. With `--check-pointer-lock`
-the measurement runs during captured mouse movement. With
+and checks every reply for loss and reordering. Each pass requires the
+game canvas to receive both leftward and rightward mouse movement.
+With `--check-pointer-lock`, only movement during capture counts. With
 `--check-background-host` the on-screen frame meter runs throughout.
 Use a fresh dedicated test profile. The page may stutter during this test.
 

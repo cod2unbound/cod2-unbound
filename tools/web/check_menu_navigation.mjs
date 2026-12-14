@@ -638,13 +638,31 @@ async function measureHostPackets(port) {
       const match = message.match(/\\challenge\\pkt(\d+)(?=\\|\0|\r|\n|$)/);
       if (match) replies.push({id:Number(match[1]), at:performance.now()});
     });
-    let moving = false, moves = 0;
+    // Chrome derives movementX from successive positions, even under pointer
+    // lock. Count motion delivered to the game, not dispatch attempts.
+    await evaluate(`(() => {
+      const canvas = Module.canvas;
+      const motion = {left:0, right:0};
+      function record(e) {
+        if (${!!values['check-pointer-lock']} && document.pointerLockElement !== canvas) return;
+        if (e.movementX < 0) ++motion.left;
+        if (e.movementX > 0) ++motion.right;
+      }
+      canvas.addEventListener('mousemove', record, true);
+      window.endHostMotionCheck = () => {
+        canvas.removeEventListener('mousemove', record, true);
+        delete window.endHostMotionCheck;
+        return motion;
+      };
+    })()`);
+    let moving = false, moves = 0, x = 640;
+    let motion;
     const timer = setInterval(async () => {
       if (moving || error) return;
       moving = true;
       try {
-        await call('Input.dispatchMouseEvent', {type:'mouseMoved', x:640, y:317,
-          movementX:++moves%60 < 30 ? 5 : -5, movementY:0});
+        x += moves++ % 60 < 30 ? 5 : -5;
+        await call('Input.dispatchMouseEvent', {type:'mouseMoved', x, y:317});
       } catch (e) { error = e; }
       finally { moving = false; }
     },16);
@@ -669,15 +687,17 @@ async function measureHostPackets(port) {
       if (busy) assert(await evaluate('testPauses >= 25'), 'Insufficient page load');
       assert(await evaluate('window.testHostActive && Module.gameTransport.hosting'), 'Host disconnected');
       assert.deepEqual(replies.map(r => r.id), sent.map((_,i) => i), 'Host replies lost or reordered');
-      const times = replies.map(({id,at}) => at-sent[id]).sort((a,b) => a-b);
-      console.log(worker ? 'Game worker' : 'Page', busy ? 'busy' : 'normal', count, 'host replies,',
-                  moves, 'mouse events, p50/p95/max ms',
-                  [times[26], times[51], times.at(-1)].map(n => n.toFixed(1)).join('/'));
     } finally {
       clearInterval(timer);
       udp.close();
       if (busy) await evaluate('clearInterval(window.testPageLoad)');
+      motion = await evaluate('window.endHostMotionCheck()');
     }
+    const times = replies.map(({id,at}) => at-sent[id]).sort((a,b) => a-b);
+    assert(motion.left && motion.right, 'Host did not receive mouse movement in both directions');
+    console.log(worker ? 'Game worker' : 'Page', busy ? 'busy' : 'normal', count, 'host replies,',
+                motion.left, 'left and', motion.right, 'right mouse movements, p50/p95/max ms',
+                [times[26], times[51], times.at(-1)].map(n => n.toFixed(1)).join('/'));
   }
 }
 
