@@ -637,6 +637,9 @@ void CG_MenuShowNotify(int menuToShow)
 
 static void __attribute_regparm__(2) CG_SetClientDvarFromServer(const char *dvarname, const char *value)
 {
+    /* Keep the same player choice as CL_SystemInfoChanged on later updates. */
+    if (I_stricmp(dvarname, "cl_allowDownload") == 0)
+        return;
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_SetClientDvar(dvarname, value))
         return;

@@ -76,6 +76,7 @@ extern void *LargeLocal_GetBuf(const LargeLocal *_this);
 extern void ZN10LargeLocalD1Ev(LargeLocal *_this);
 
 extern char *Info_ValueForKey(const char *s, const char *key);
+extern int I_stricmp(const char *s1, const char *s2);
 extern void Info_NextPair(const char **head, char *key, char *value);
 extern void FS_PureServerSetLoadedIwds(const char *iwdSums, const char *iwdNames);
 extern void FS_PureServerSetReferencedIwds(const char *iwdSums, const char *iwdNames);
@@ -202,6 +203,9 @@ void CL_SystemInfoChanged(void)
             Info_NextPair(&s, key, value);
             if (key[0] == '\0')
                 break;
+            /* The server controls sv_allowDownload. The player owns the client preference. */
+            if (I_stricmp(key, "cl_allowDownload") == 0)
+                continue;
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
             if (Cod2x_SetClientDvar(key, value))
                 continue;
