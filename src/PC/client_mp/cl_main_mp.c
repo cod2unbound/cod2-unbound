@@ -1524,7 +1524,7 @@ const char *CL_GetServerIPAddress(void)
     clientConnection_t *connection = &clientConnections[0];
     netadr_t *serverAddress = &connection->serverAddress;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x cgame.cpp: the scoreboard leaves the address out while IPs are hidden. */
     if (Cod2x_HideServerIp())
         return "";
@@ -2816,6 +2816,7 @@ void CL_Frame(int msec)
 #if defined(COD2_CODX) && COD2_CODX && !defined(COD2_X64)
     Cod2x_Frame(clc_p->state >= CA_PRIMED, clc_p->demoplaying);
 #if COD2_HOSTED
+    Cod2x_HideServerIpFrame(clc_p->state >= CA_CONNECTED ? CL_GetConfigString(0) : NULL);
     CG_Cod2xRadarFrame();
     Cod2x_DemoClientFrame();
 #endif

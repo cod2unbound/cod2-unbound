@@ -2,10 +2,14 @@
 #include "cod2x_features.h"
 #if COD2X_HUD_CONTROLS
 #include "common_types.h"
+#include <strings.h>
+extern char *Info_ValueForKey(const char *, const char *);
 extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
 extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsigned short);
 static const dvar_t *drawSpectatedName, *drawCompass, *compassOffsetX, *compassOffsetY;
 static const dvar_t *messageOffsetX, *messageOffsetY, *messageScale;
+static const dvar_t *hideServerIp;
+static int ipHidden;
 
 #if COD2_HOSTED
 #include "cod2x_features/01.inc"
@@ -31,6 +35,7 @@ void Cod2x_InitMessageControls(void)
 void Cod2x_InitHudControls(void)
 {
 #if COD2_HOSTED
+    hideServerIp = Dvar_RegisterBool("cl_hideServerIp", 0, 0x1001);
     printDoubleColors = Dvar_RegisterBool("con_printDoubleColors", 1, 0x1000);
 #endif
     Cod2x_InitCompassControls();
@@ -84,7 +89,6 @@ void Cod2x_CompassOffset(float *x, float *y)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <sys/stat.h>
 #if defined(__linux__)
 #include <sched.h>
@@ -112,14 +116,11 @@ extern int Cmd_Argc(void);
 extern char *Cmd_Argv(int);
 extern void Com_Printf(const char *, ...);
 extern void Com_Error(int, const char *, ...);
-extern char *Info_ValueForKey(const char *, const char *);
 
 static const dvar_t *thirdPersonMode, *debugBullets;
 /* The CoD2x release whose client behaviour this implements. */
 #define COD2X_APP_VERSION COD2X_RELEASE
 
-static const dvar_t *hideServerIp;
-static int ipHidden;
 static int playingDemo, lastClientState = -1;
 /* The update prompt's dvars (the CoD2x update check below). */
 static const dvar_t *updateAvailable, *updateFiles, *updateVersion, *updateOldVersion;
@@ -675,7 +676,9 @@ const char *Cod2x_ResolveDoubleColors(const char *text, char *buffer, size_t siz
     buffer[length] = '\0';
     return changed ? buffer : text;
 }
+#endif
 
+#if COD2X_HUD_CONTROLS
 /* ---- Hidden IP addresses (CoD2x cgame.cpp and text.cpp) -------------------
    With cl_hideServerIp, or sv_hideServerIp "1" in the connected server's info,
    the scoreboard leaves the server address out and every IPv4 address drawn on
@@ -808,7 +811,9 @@ const short *Cod2x_HideIpCells(const short *cells, int count, short *buffer, int
     }
     return buffer;
 }
+#endif
 
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 int Cod2x_FeaturesDemo(void)
 {
     return playingDemo;

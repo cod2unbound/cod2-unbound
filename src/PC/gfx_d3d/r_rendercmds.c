@@ -956,7 +956,7 @@ void R_AddCmdDrawStretchRaw(int x, int y, int w, int h, int cols, int rows, cons
     cmd->dirty = dirty;
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
 /* CoD2x text.cpp: drawn text first has its IP addresses hidden (cl_hideServerIp),
    then text with CoD2x codes is drawn in pieces (r_font.c); the rest is one command. */
 extern const char *Cod2x_HideIpText(const char *text, char *buffer, size_t size);
@@ -968,8 +968,10 @@ void R_AddCmdDrawTextWithCursor(const char *text, int maxChars, FontHandle font,
 {
     char hidden[1024];
     text = Cod2x_HideIpText(text, hidden, sizeof(hidden));
+#if defined(COD2_X64) && COD2_X64
     if (R_Cod2xDrawText(text, maxChars, font, x, y, xScale, yScale, color, style, cursorPos, cursor))
         return;
+#endif
     R_AddCmdDrawTextCmd(text, maxChars, font, x, y, xScale, yScale, color, style, cursorPos, cursor);
 }
 

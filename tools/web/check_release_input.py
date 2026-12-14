@@ -232,6 +232,24 @@ def check_profile_settings(client, renderer, edition):
             raise ValueError(f"{edition}: unexpected {name} registration {found!r}, expected {registration!r}")
 
 
+def check_address_display(database, client, commands, edition):
+    # Both measurement and drawing must see the same display text.
+    font = preprocess(database, "src/PC/gfx_d3d/r_font.c")
+    checks = [
+        (client, r"Cod2x_HideServerIpFrame\s*\(\s*clc_p", 1),
+        (client, r"if\s*\(\s*Cod2x_HideServerIp\s*\(", 1),
+        (font, r"text\s*=\s*Cod2x_HideIpText\s*\(", 1),
+        (font, r"string\s*=\s*Cod2x_HideIpCells\s*\(", 2),
+        (commands, r"text\s*=\s*Cod2x_HideIpText\s*\(", 1),
+    ]
+    if edition == "cod2x":
+        features = preprocess(database, "src/PC/qcommon/cod2x_features.c")
+        checks.append((features, r'Dvar_RegisterBool\s*\(\s*"cl_hideServerIp"\s*,\s*0\s*,\s*0x1001\s*\)', 1))
+    for source, pattern, count in checks:
+        if len(re.findall(pattern, source)) != (count if edition == "cod2x" else 0):
+            raise ValueError(f"{edition}: unexpected server address display path {pattern}")
+
+
 def check(build, edition):
     database = json.loads((build / "compile_commands.json").read_text())
     check_reporting(build, database, edition)
@@ -261,8 +279,9 @@ def check(build, edition):
     if (len(protected), len(stock)) != ((1, 0) if edition == "cod2x" else (0, 1)):
         raise ValueError(f"{edition}: unexpected protected/direct chat localization counts "
                          f"{len(protected)}/{len(stock)}")
-    check_shadow_commands(preprocess(database, "src/PC/gfx_d3d/r_rendercmds.c"),
-                          preprocess(database, "src/PC/gfx_d3d/rb_backend.c"), edition)
+    commands = preprocess(database, "src/PC/gfx_d3d/r_rendercmds.c")
+    check_address_display(database, client, commands, edition)
+    check_shadow_commands(commands, preprocess(database, "src/PC/gfx_d3d/rb_backend.c"), edition)
     print(f"{edition}: network bounds, snapshots, retail menu drawing, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
 
 
