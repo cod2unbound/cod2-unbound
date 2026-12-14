@@ -125,7 +125,7 @@ test('first launch preserves imported graphics settings and hands the game clean
   const Module = {callMain:args => calls.push([...args])};
   const block = shell.slice(shell.indexOf('async function startGame()'),shell.indexOf('// ---- Buttons'));
   const start = runInNewContext(block + '\nstartGame', {
-    started:false, GameConfig:api, gameLaunch:{scope,args:['+set','r_rendererPreference','dx9']},
+    started:false, transport:{}, GameConfig:api, gameLaunch:{scope,args:['+set','r_rendererPreference','dx9']},
     document:{getElementById:() => ({})}, canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {},
     requestAnimationFrame:cb => cb(), hasActiveProfile:async () => false, watchDisplayRate() {}, watchCanvasSize() {},
     playerKeys:{load:async () => null}, GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/install', Module,

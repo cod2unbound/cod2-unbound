@@ -108,7 +108,7 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     page().launch(address);
     const calls = [];
     const start = runInNewContext(block + '\nstartGame', {
-      started:false, GameConfig:{pending:() => null}, gameLaunch:page().consume(), document:{getElementById:() => ({})},
+      started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().consume(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
       hasActiveProfile:async () => true, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => calls.push([...args])},
