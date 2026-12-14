@@ -180,8 +180,12 @@ function launcherSetup({paired, preferences, saveSettings}) {
     put('profileSummary',config ? 'Config queued for your next launch.' : 'Using the game profile’s settings.');
   }
 
-  function finish(servers) {
+  function rememberDismissal() {
     try { localStorage.setItem(complete,'1'); } catch { /* Continue without a saved preference. */ }
+  }
+
+  function finish(servers) {
+    rememberDismissal();
     dialog.close();
     if (servers) location.hash = 'servers';
   }
@@ -231,10 +235,12 @@ function launcherSetup({paired, preferences, saveSettings}) {
   }
   dialog.oncancel = event => {
     if (check) check = null;
-    else if (busy) event.preventDefault();
+    else if (busy) return event.preventDefault();
+    rememberDismissal();
   };
   el('reopenSetup').onclick = () => { el('settings').close(); open(); };
-  let first = !location.hash;
+  // The desktop shortcut opens #home. Only deep links bypass the walkthrough.
+  let first = !location.hash || location.hash === '#home';
   try { first = first && !localStorage.getItem(complete) && !localStorage.getItem(GameLaunch.scope+'preferences'); }
   catch { /* Allow setup even without persistent storage. */ }
   if (first) open();

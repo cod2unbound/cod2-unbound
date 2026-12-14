@@ -34,6 +34,18 @@ function page({paired=false,storage='cache',hash='',old={},fs={},manifest=async 
   return {e:elements,state,key,location,next:() => elements.walkthrough.onsubmit(event)};
 }
 
+test('Open Game presents setup on #home, never after skipping it and quitting', () => {
+  for (const dismiss of [e => e.later.onclick(), e => e.setup.oncancel(event)]) {
+    const {e,state} = page({paired:true,hash:'#home'});
+    assert(e.setup.open);
+    dismiss(e);
+    const old = Object.fromEntries(state);
+    assert(!page({paired:true,old}).e.setup.open);
+    assert(!page({paired:true,old,hash:'#home'}).e.setup.open);
+  }
+  assert(!page({paired:true,hash:'#join=127.0.0.1:28993'}).e.setup.open);
+});
+
 test('first visit checks both manifests only on request, then saves reviewed settings and opens Servers',async () => {
   const paths = [];
   const {e,state,key,location,next} = page({paired:true,manifest:async url => {paths.push(url.pathname);return {};}});
