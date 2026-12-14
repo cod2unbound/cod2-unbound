@@ -302,6 +302,8 @@ The browser uses the Mac wheel policy. Each SDL wheel event with vertical motion
 
 For languages with a single-byte encoding, the browser converts typed and pasted characters to the code page for the selected language. Both editions matched the Mac encoder for 1,068 character and language combinations across Windows-1252, 1250, 1251 and 874. In Chrome, the English profile and the local server retained all ten letters of `ZoéÅØÑŒŠžŸ`. The chat message kept the same letters. The sender label follows the game's existing ASCII filter. The paste check used a synthetic event. Double-byte language packs still need separate verification.
 
+The 14 December review at `afb878d8` checked the three changed guards in `cl_keys_mp.c`. Both browser editions now select the same twenty extended key labels and French number row as the Mac with either patch setting. The Mac selections are unchanged. Blur, Escape and paste now enter the SDL queue before the game thread processes them. The input test and all seven browser includes match the version that passed the typed and pasted character, wheel, blur and Escape checks in both editions. The Chrome multiplayer test also retained keyboard focus and pointer capture while switching spectator targets and returning to free movement.
+
 ## Browser console viewport height
 
 The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1. The browser follows the retail single-precision operation order for screen placement, including the reciprocal multiply used by Windows 1.3 to scale the height. All ten placement values matched the Mac across 384 viewport and alignment cases. At 800×600 the timer matched all 211 bright pixels in both editions and renderers.
@@ -1172,7 +1174,7 @@ the known upstream build failures.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "895ae7d86763cebd71f759bee8583f1c51419339",
+      "reviewed": "afb878d8beac39b7953bd9f7d0c76b9b132800e6",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/platform/macos_input_policy.h",
@@ -1186,6 +1188,9 @@ the known upstream build failures.
         "src/web/seams/linux_input/02.inc",
         "src/web/seams/linux_input/03.inc",
         "src/web/seams/linux_input/04.inc",
+        "src/web/seams/linux_input/05.inc",
+        "src/web/seams/linux_input/06.inc",
+        "src/web/seams/linux_input/07.inc",
         "src/web/seams/cl_console_mp/01.inc"
       ],
       "sources": ["src/PC/client_mp/cl_keys_mp.c"]
