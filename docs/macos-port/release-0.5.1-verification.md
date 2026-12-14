@@ -170,3 +170,44 @@ editions' servers and answered a status request with mp_toujane.
   recordings could not compare; the Start menu and Explorer "Open with"
   shell checks cannot run there; and one of three Alt+Tab attempts timed
   out. The PC lists 640×480.
+
+## Mac package
+
+- Apple accepted the app (submission `d8281c4f-f173-4cba-97e7-d19c9dcaaa77`)
+  and the disk image (submission `009091bb-58e9-4ea1-a2d7-6c9f9fb0fed1`).
+  Both were stapled. The app from each archive passed the strict signature,
+  Gatekeeper, staple and bundle checks, and the two apps are identical. The
+  launcher, its embedded metadata and the game helper report 0.5.1.
+- Both archives match `SHA256SUMS`. The app had 41 components and the disk
+  image 47, with zero unexpected or missing components. The final content
+  check passed for 89 files. The SDL, shader and Metal libraries match the
+  0.5.0 package byte for byte.
+- The only launcher change is the 0.5.1 text on Home and in What's New.
+  Both were captured again in dark and light at the standard and the
+  minimum window size: 80 shapes checked, no findings.
+
+## Packaged Mac app
+
+The app ran from the notarized disk image. Each run used a private home,
+made-up names and loopback servers on Toujane, and drew with the original
+shaders: on OpenGL from a cache built by the packaged shader generator
+(834 shader and constant files verified), on Metal compiled in the game.
+
+- All six packaged programs passed the smoke test; each client showed its
+  window title and loaded Toujane.
+- Launch opened the game's menu and Join reached the Toujane briefing with
+  the server logging the player as active, in both editions with both
+  renderers: eight runs.
+- What's New showed "CoD2 Unbound 0.5.1" with the release text.
+- Join Server with a saved Game Type of 7 showed All, and both local
+  servers appeared on the first Local refresh, in both editions. The CoD2x
+  edition resets that setting when it starts, so there the value was typed
+  after the start.
+- Create Server with a saved map position of 64 started nothing, and
+  choosing Toujane started a listen server, in both editions.
+- A damaged recording showed its error over the menu, the game stayed up,
+  and a genuine recording played afterwards, in both editions.
+- Not run: an update from the installed 0.5.0 app to 0.5.1. A released
+  launcher asks only the public release list, so this can be seen only
+  after the release. The launcher's own update tests against a local
+  release list passed.
