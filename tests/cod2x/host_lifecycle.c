@@ -242,6 +242,26 @@ static void systemInfo(const char *text, int demo)
     CL_SystemInfoChanged();
 }
 
+#ifndef DEDICATED
+static void checkDownloadPreference(void)
+{
+    const dvar_t *downloads = Dvar_RegisterBool("cl_allowDownload", 1, 0x1001);
+    Dvar_SetFromStringByName("cl_allowDownload", "0");
+    CHECK(!downloads->current.enabled);
+    systemInfo("\\cl_allowDownload\\1\\sv_allowDownload\\1\\sv_serverid\\21", 0);
+    CHECK(!downloads->current.enabled);
+    CHECK(client.serverId == 21 && Dvar_GetBool("sv_allowDownload"));
+    CG_SetClientDvarFromServer("CL_ALLOWDOWNLOAD", "1");
+    CHECK(!downloads->current.enabled);
+
+    Dvar_SetFromStringByName("cl_allowDownload", "1");
+    systemInfo("\\CL_ALLOWDOWNLOAD\\0\\sv_allowDownload\\0", 0);
+    CHECK(downloads->current.enabled && !Dvar_GetBool("sv_allowDownload"));
+    CG_SetClientDvarFromServer("cl_allowDownload", "0");
+    CHECK(downloads->current.enabled);
+}
+#endif
+
 static void checkHost(void)
 {
     CHECK(Cod2x_GameVersion() == EXPECTED_HOST_REVISION);
@@ -279,6 +299,9 @@ int main(void)
     svs.clients = NULL;
     SV_Shutdown("stock fixture shutdown");
     CHECK(identityReads == 0 && clientResets == 0 && allResets == 0);
+#ifndef DEDICATED
+    checkDownloadPreference();
+#endif
     Dvar_Shutdown();
     FINISH("stock native lifecycle control");
 #else
@@ -423,6 +446,9 @@ int main(void)
     CHECK(!Dvar_FindVar("g_competitive")->current.enabled);
     SV_Shutdown("fixture final shutdown");
     CHECK(identityClears == 2 * HOST_HAS_IDENTITY_CLEANUP);
+#endif
+#ifndef DEDICATED
+    checkDownloadPreference();
 #endif
     Dvar_Shutdown();
     FINISH("native host lifecycle, revision ownership, begin, restart and remote policy");
