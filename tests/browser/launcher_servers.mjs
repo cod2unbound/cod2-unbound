@@ -78,6 +78,26 @@ test('only Refresh sends discovery, once per listed address, at a bounded rate',
   assert.equal(timers.size,0);
 });
 
+test('Refresh finishes with the last reply, including out-of-order servers', async () => {
+  for (const slow of [peer,other]) {
+    const {servers,sent,run,reply,timers,messages} = fixture();
+    await servers.refresh('/route');
+    const info = '\\protocol\\118\\hostname\\Live';
+    reply(peer,sent[0].id,info);
+    if (slow===other) reply(peer,sent[0].id,'','statusResponse');
+    assert.deepEqual(messages.filter(Boolean),['Refreshing…']);
+    run(75);
+    reply(other,sent[2].id,info);
+    if (slow===peer) reply(other,sent[2].id,'','statusResponse');
+    assert.deepEqual(messages.filter(Boolean),['Refreshing…']);
+    reply(slow,sent[slow===peer ? 0 : 2].id,'','statusResponse');
+    assert.match(messages.at(-1),/^Updated at /);
+    assert.equal(timers.size,0);
+    assert.equal(servers.servers.size,2);
+    assert.equal(sent.length,4);
+  }
+});
+
 test('protocol selection follows the game edition and stale roster replies are ignored', async () => {
   for (const extended of [false,true]) {
     const {servers,sent,reply,timers} = fixture(extended);

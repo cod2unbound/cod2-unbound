@@ -62,17 +62,19 @@ class LauncherServers {
         this.preferred = null;
         const [address, peer] = index < 0 ? queue.pop() : queue.splice(index, 1)[0];
         const challenge = crypto.randomUUID().slice(0, 8);
-        const query = {peer, challenge, start:performance.now(), invite};
+        const query = {peer, challenge, start:performance.now(), invite, done};
         this.waiting.set(address, query);
         query.timeout = setTimeout(() => this.publish(address, query), 3000);
         // The two responses complement each other. A 1.4 server may still
         // report 118 in getinfo. Keep both requests within the relay budget.
         this.send('getinfo', peer, challenge);
         this.send('getstatus', peer, challenge);
-        this.timer = setTimeout(queue.length ? next : done, queue.length ? 75 : 3000);
+        if (queue.length) this.timer = setTimeout(next, 75);
       };
       const done = () => {
-        for (const [address, query] of this.waiting) this.publish(address, query);
+        // Each pending server has its own deadline. A complete reply can
+        // finish the refresh immediately once every address has been sent.
+        if (queue.length || this.waiting.size) return;
         if (invite && !this.servers.size) {
           this.stop('The linked server did not send a compatible reply. Check the address and game version.');
           return;
@@ -123,6 +125,7 @@ class LauncherServers {
     const accepted = this.store(address, query, false);
     if (accepted || previous) this.changed();
     if (accepted) query.invite?.join();
+    query.done();
   }
 
   store(address, query, pending) {
