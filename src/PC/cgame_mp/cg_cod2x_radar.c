@@ -233,6 +233,10 @@ static void CG_Cod2xRadarDrawCalibration(float x, float y)
     }
 }
 
+#if COD2_HOSTED
+#include "cg_cod2x_radar/01.inc"
+#endif
+
 void CG_Cod2xRadarDraw(void)
 {
     static const vec4_t white = {1, 1, 1, 1}, yellow = {1, 1, 0, 1}, background = {0, 0, 0, .9f};
@@ -259,7 +263,11 @@ void CG_Cod2xRadarDraw(void)
         color[i] = radarColor->current.vector[i];
     color[3] = 1;
     material = CL_RegisterMaterial(mapImage->current.string, 7);
+#if COD2_HOSTED
+    CG_DrawRadarMap(x, y, size, calibration ? 0 : rotation->current.integer, color, material);
+#else
     CG_DrawRotatedPic(x, y, size, size, 1, 1, calibration ? 0 : (float)rotation->current.integer, color, material);
+#endif
     if (calibration) {
         CG_Cod2xRadarDrawCalibration(x, y);
         return;
