@@ -422,6 +422,8 @@ The browser includes Czech at index 14 when registering and updating the languag
 
 The four browser configurations passed `tests/browser/hunk.c` with ordinary allocations before and after the reservation, heap growth, clearing and reuse. The native diagnostic for a failed allocation now refers to line 404 in place of line 400 in the previous revision.
 
+The 14 December review at `4319d136` found only Windows-specific edits in the changed dependency, `dvar.c`. Its preprocessed browser code matched the previous review in both editions with both patch settings. The allocation, growth, clear and reuse test passed again under Emscripten 4.0.16 and Node for both editions.
+
 The game reserves 160 MiB by default in Original 1.3 and a fixed 512 MiB in CoD2x. The wasm32 build reserves this process-lifetime arena from the zeroed linear heap with one call to `sbrk`. The Emscripten 4.0.16 allocator never trims the heap. This avoids writing the whole reservation during startup. The engine can clear and reuse the arena but must never pass its base to `free`. Recheck those assumptions when changing the allocator or SDK.
 
 The hosted CoD2x playback test checks that no upload marker is created and Quit returns immediately. Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
@@ -1279,7 +1281,7 @@ the known upstream build failures.
     {
       "label": "Browser game memory reservation",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "d1fe920bfb636508f00ec98f90cf9c060885eb48",
+      "reviewed": "4319d136005cb5ab957332a9bc136f36e2e3b188",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
