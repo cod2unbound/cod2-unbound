@@ -284,6 +284,12 @@ CoD2x reads and saves the active multiplayer profile in main when a mod is activ
 
 The browser reads the native unsigned grid keys and uses the preceding grid point when a lookup falls between entries. The light fitter uses the typed ambient material flag, reserves space for the sun light and derives the other lights from eight native basis directions. The original Wasm projection failed a grid sample between two points. The later projection with an empty direction table returned no diffuse component for a directional sample. An arm64 and wasm32 fixture checked exact points, samples before, between and after them, the ambient-only material, a one-light budget and all eight directional samples. Both browser editions produced the native direction and intensity values. In the 800×600 stock Farmhouse replay, the rifle and crate crops improved from 4.798 and 5.186 to 0.153 and 0.118 mean absolute RGB error against Mac. In the 1920×1080 Toujane replay, both editions improved the early Webley cylinder from 4.563 to 0.396.
 
+## Browser grass lighting in Carentan
+
+The DX9 renderer keeps both lighting contributions on cached grass models. In the Carentan street replay at 19,750 ms, the old browser image was visibly darker than the Windows reference between the truck and the shed. In the 230 × 150 region starting at (810, 640), the mean absolute RGB channel error fell from 13.35 to 0.22 on a 0–255 scale. Chrome on macOS produced the same pixels in this region for Original 1.3 and CoD2x at 1920 × 1080 with one sample per pixel. The corresponding DX7 error against Windows was 0.32.
+
+Keep the native alpha test for standing grass. In the Original DX9 replay, 223 of the 34,500 pixels differed from Windows by more than eight levels in at least one channel. Moving the cutoff from 128 to 127.5 or 128.5 increased that count to 250 or 240 respectively. Both changes also increased the difference from the Mac image. The cause of the remaining pixel differences is unresolved.
+
 ## Browser offhand HUD opacity
 
 The grenade name, icon and count use the alpha returned by the HUD fade function. The earlier Wasm draws initialized only the RGB components. In an 800×600 CoD2x Farmhouse replay, the grenade HUD crop's mean absolute RGB error against the Mac capture fell from 4.233 to 0.799 on a 0–255 scale. Both editions completed the replay in Chrome. The offhand dvar declaration retains the reviewed unsigned-short flags parameter.
