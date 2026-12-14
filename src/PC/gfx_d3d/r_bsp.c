@@ -301,7 +301,7 @@ void R_LoadWorld(const char *name, int *checksum)
 
     refimport = (refimport_t *)&ri;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3 reads fields relative to one sunParse base (0xe1d3c onward). */
     const SunLightParseParams *sun = &((GfxWorld *)world)->sunParse;
     refimport->Dvar_SetFloat(R_DvarFromImport(imp_r_lightTweakAmbient), sun->ambientScale);
@@ -335,8 +335,9 @@ void R_LoadWorld(const char *name, int *checksum)
                             ((GfxWorld *)worldData)->sunParse.ambientColor[1]);
 #endif
 
-#if defined(COD2_X64)
-    /* Mac 0xe1e36 refreshes each lighting dvar reset value from its current value. */
+#if COD2_RECONCILED
+    /* Mac 0xe1e36 saves the map values here. A fast restart can reset
+     * these dvars from systeminfo without reloading the world. */
     dvar = R_DvarFromImport(imp_r_lightTweakAmbient);
     refimport->Dvar_ChangeResetValue(dvar, dvar->current);
     dvar = R_DvarFromImport(imp_r_lightTweakDiffuseFraction);

@@ -277,7 +277,7 @@ if not args.test or 'world_lighting' in args.test:
     path = 'src/PC/gfx_d3d/r_bsp.c'
     source = function(path, 'R_LoadWorld')
     start = source.index('world = *(byte **)&rgp.world;')
-    end = source.index('dvar = R_DvarFromImport(imp_r_lightTweakAmbient);', start)
+    end = source.index('R_UpdateLightsFromDvars();', start)
     generated = function(path, 'R_DvarFromImport')
-    generated += 'static void initialize_world_lighting(void) { byte *world, *worldData; refimport_t *refimport;\n' + source[start:end] + '\n}\n'
+    generated += 'static void initialize_world_lighting(void) { byte *world, *worldData; refimport_t *refimport; dvar_t *dvar;\n' + source[start:end] + '\n}\n'
     run('world_lighting', generated)
