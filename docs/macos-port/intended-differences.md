@@ -348,6 +348,8 @@ The browser server includes the entity translation when converting a bone's poin
 
 The browser advances each snapshot model before prediction and processes its animation notes once. The player and corpse render paths use the updated model. Snapshot resets use the eight initialized corpse slots and the native clone flag. Arm64 and Wasm checks cover the timing, held-weapon flag and corpse slot boundaries in both editions. Matched Farmhouse demo frames show the same character pose on Mac and Chrome.
 
+When following a player, the browser checks the same snapshot flag as the desktop client (0x400000). The snapshot test also checks that 0x40 alone does not trigger the transition. Both editions read the player and viewer teams from the current client records. CoD2x 1.4.6.8 applies its icon scale and offset to the ordinary teammate sprites. On Farmhouse, Chrome and the Mac OpenGL client showed the icon for the followed player’s team and hid it when the server disabled teammate icons. The additional spectator labels require a later CoD2x revision.
+
 ## Browser graphics device and texture memory
 
 Device creation records the requested framebuffer dimensions and creates the browser GL context before initializing the device. Both multiplayer editions started in DX9, switched through the retail console to DX7, and hosted a match from the menu on hardware and software WebGL. DX9 draws use the program identifier stored in the vertex shader.
@@ -1119,7 +1121,7 @@ the known upstream build failures.
     {
       "label": "Browser player and corpse animation",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "7a0ce0258774933ec8666a16fcbdfd797e61e43e",
+      "reviewed": "a16a4a73e0357dcd6ff5ae426228051981f2f13b",
       "dependencies": [
         "src/PC/cgame_mp/cg_view_mp.c",
         "src/PC/cgame_mp/cg_ents_mp.c"
