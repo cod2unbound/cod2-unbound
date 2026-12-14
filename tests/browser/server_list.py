@@ -67,6 +67,9 @@ def main():
             header.writelines(functions(flags, path, names))
     with (out / 'connect_screen_source.h').open('w') as header:
         header.writelines(functions(flags, ui, 'UI_DrawConnectScreen'))
+    with (out / 'download_screen_source.h').open('w') as header:
+        header.writelines(functions(flags, ui, 'UI_ReadableSizeFraction UI_ReadableSize UI_ReadableSize_wrap '
+                                    'UI_DrawCenteredTextAt UI_DisplayDownloadInfo'))
     controls = 'src/PC/ui_mp/ui_shared_mp.c'
     with (out / 'listbox_production.h').open('w') as header:
         header.writelines(functions(flags, controls, 'Item_ListBox_HandleKey'))
@@ -114,7 +117,8 @@ def main():
         flags += ['-sSINGLE_FILE=1', '-sWASM_ASYNC_COMPILATION=0', '-sASSERTIONS=1']
     else:
         flags += ['-fsanitize=address,undefined']
-    for test in ('browser/server_list', 'browser/host_commands', 'browser/connect_screen', 'lp64/ui/listbox_test',
+    for test in ('browser/server_list', 'browser/host_commands', 'browser/connect_screen',
+                 'browser/download_screen', 'lp64/ui/listbox_test',
                  'browser/listbox_scroll', 'browser/menu_pointer', 'browser/menu_text',
                  'browser/menu_refresh', 'fixes13/locale_fonts', 'browser/language',
                  # export-begin: codx

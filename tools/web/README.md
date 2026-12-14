@@ -604,6 +604,8 @@ Run the same five server replies through the production list builder, sorting co
 
 The tests also exercise wheel selection, keypad navigation and double-clicks in a 25-row list. They check the arrows, thumb and page regions on both horizontal and vertical scrollbars.
 
+The download check compares row spacing, text scale, percentage, copied size and rate in both editions. It covers the 4,096-byte threshold and transfers without a known size.
+
 The same commands check the game type and map titles drawn while connecting. The check covers case-insensitive lookup, translation of the game type and fallback to the original ID for an unknown map or game type.
 
 Two overlapping panels check where a click lands, which control responds to hover after a modal closes, and whether one click can leave a name field and activate a button.
