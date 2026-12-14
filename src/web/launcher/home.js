@@ -132,7 +132,7 @@
   };
 
   let selected = null, restoreSelection = null, page, refreshId = 0, renderTimer, measuring, listedRelay;
-  let selectedByPlayer = false;
+  let selectedByPlayer = false, checkingInvite = false;
   const list = new LauncherServers(new CoD2GameTransport(), extended, message => {
     if (message !== undefined) {
       put('status', message);
@@ -306,6 +306,7 @@
   }
   function stop() {
     ++refreshId;
+    checkingInvite = false;
     measuring?.abort();
     measuring = listedRelay = null;
     list.stop('Refresh to check listed servers through the relay.');
@@ -317,7 +318,9 @@
     byId('details').hidden = true;
   }
   function navigate(find = false) {
-    const entering = !page;
+    // A link checks only its own server. Changing lists cancels that join
+    // and follows the normal refresh preference for the new list.
+    const entering = !page || checkingInvite;
     let invite;
     try { invite = GameLaunch.invitation(location.hash); }
     catch (error) { put('notice',error.message); }
@@ -333,12 +336,16 @@
     if (!page) stop();
     else if (invite) refresh(invite);
     else if (find || (entering && settings.saved.autoRefresh)) refresh();
-    else render();
+    else {
+      if (checkingInvite) stop();
+      render();
+    }
   }
 
   async function refresh(invite) {
     const previous = selected;
     stop();
+    checkingInvite = !!invite;
     if (!invite) restoreSelection = previous;
     const id = refreshId;
     put('notice','');

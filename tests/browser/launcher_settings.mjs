@@ -10,7 +10,7 @@ const event = {preventDefault() {}};
 
 function page({saved={},hash='home',fs={},fetch}={}) {
   const elements = {}, events = {}, calls = [];
-  let focus;
+  let focus, reply;
   for (const [,id] of form.matchAll(/\bid="([^"]+)"/g)) {
     assert(!elements[id],id);
     elements[id] = {
@@ -29,17 +29,24 @@ function page({saved={},hash='home',fs={},fetch}={}) {
   };
   const location = new URL('https://example.invalid/site/?relay=/route#'+hash);
   location.replace = () => {};
+  const history = {replaceState(_state,_title,hash) {location.hash=hash;}};
   const system = {matches:false,addEventListener(k,fn) {this[k]=fn;}};
   class LauncherServers {
     servers = new Map();
     stop() {}
-    async refresh(relay) { calls.push(relay); }
+    async refresh(relay,invite) {
+      calls.push(relay);
+      if (invite) reply = extended => {
+        this.servers.set(invite.address,{extended});
+        invite.join();
+      };
+    }
   }
-  runInNewContext(source,{URL,URLSearchParams,location,document,localStorage:storage,sessionStorage:storage,
+  runInNewContext(source,{URL,URLSearchParams,location,history,document,localStorage:storage,sessionStorage:storage,
     TextEncoder,TextDecoder,crypto,AbortController,setTimeout,clearTimeout,fetch,matchMedia:() => system,
     addEventListener:(k,fn) => events[k]=fn,CoD2GameTransport:class {},LauncherServers,
     Cod2Fs:fs,launcherSetup() {},navigator:{storage:{persisted:async () => false}}});
-  return {e:elements, data, key, system, events, calls, focus:() => focus, theme:() => document.body.dataset.theme,
+  return {e:elements, data, reply, key, system, events, calls, focus:() => focus, theme:() => document.body.dataset.theme,
     go(tab) {location.hash=tab;events.hashchange({type:'hashchange'});}};
 }
 
@@ -72,6 +79,31 @@ test('one refresh per visit, including restored pages, and no launcher flags in 
   e.launch.onclick();
   const ticket = JSON.parse(data.get('cod2:/site/cod2x/:pending'));
   for (const field of ['page','autoRefresh','appearance']) assert(!(field in ticket));
+});
+
+test('a late invitation reply cannot launch after the player changes lists', () => {
+  const hash = 'join=127.0.0.1:28993';
+  for (const edition of ['stock','cod2x']) {
+    const key = 'cod2:/site/' + edition + '/:pending';
+    for (const tab of ['favorites','recent','home']) {
+      const p = page({hash});
+      p.go(tab);
+      p.go('servers');
+      p.reply(edition === 'cod2x');
+      assert.equal(p.data.has(key), false, tab);
+      assert.deepEqual(p.calls, ['/route']);
+    }
+    const auto = page({hash, saved:{page:{autoRefresh:true}}});
+    auto.go('favorites');
+    auto.go('recent');
+    auto.reply(edition === 'cod2x');
+    assert.deepEqual(auto.calls, ['/route','/route']);
+    assert.equal(auto.data.has(key), false);
+
+    const p = page({hash});
+    p.reply(edition === 'cod2x');
+    assert.equal(JSON.parse(p.data.get(key)).address, '127.0.0.1:28993');
+  }
 });
 
 test('Cancel restores system appearance, tab keys wrap, and version selection keeps page settings',() => {
