@@ -690,7 +690,7 @@ the known upstream build failures.
     {
       "label": "Browser voice capture and relay",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "c5021be367d129b4d79495b607375adff2b24718",
+      "reviewed": "4c98cd6a43a94b1d074a624a183011ae99c20ed8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
