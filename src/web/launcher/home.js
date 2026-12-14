@@ -12,6 +12,8 @@
   const recent = GameLaunch.readList('recent');
   const modes = new Map([['tdm','Team Deathmatch'], ['sd','Search and Destroy'],
     ['hq','Headquarters'], ['ctf','Capture the Flag'], ['dm','Deathmatch']]);
+  const requirements = server => [server.locked && 'Password', server.punkbuster && 'PunkBuster']
+    .filter(Boolean).join(' + ');
   const version = server => server.extended ? 'CoD2x' : 'Original 1.3';
   const modeName = key => modes.get(key) || key || 'Unknown mode';
   const mapName = key => key.replace(/^mp_/, '').replaceAll('_',' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
@@ -169,7 +171,7 @@
     facts.replaceChildren();
     for (const [label, value] of [
       ['Version', version(server)], ['Mod', server.mod || 'None'],
-      ['Access', server.locked ? 'Password' : 'Open'], ['Ping with relay', server.ping + ' ms'],
+      ['Access', requirements(server) || 'Open'], ['Ping with relay', server.ping + ' ms'],
     ]) {
       const pair = make('div');
       pair.append(make('dt',label), make('dd',value));
@@ -236,7 +238,7 @@
     row.record = server;
     const [image, label, players, ping] = row.firstChild.children;
     image.src = art(server.map);
-    const info = [mapName(server.map), modeName(server.mode), version(server), server.mod, server.locked ? 'Password' : ''];
+    const info = [mapName(server.map), modeName(server.mode), version(server), server.mod, requirements(server)];
     label.firstChild.textContent = server.name;
     label.lastChild.textContent = info.filter(Boolean).join(' · ');
     players.textContent = server.players + ' / ' + (server.capacity || '–');

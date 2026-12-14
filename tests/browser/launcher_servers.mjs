@@ -238,3 +238,21 @@ test('directory previews stay provisional until a fresh reply from the same addr
   while (timers.size) run(3000);
   assert.equal(joined,false);
 });
+
+test('the launcher shows the advertised PunkBuster requirement independently of a password', async () => {
+  for (const [info, status, required] of [
+    ['\\pb\\1', '', true],
+    ['', '\\sv_punkbuster\\1', true],
+    ['\\pb\\0', '', false],
+    ['', '', false],
+  ]) {
+    const {servers,sent,reply} = fixture(true);
+    await servers.refresh('/route');
+    reply(peer,sent[0].id,'\\protocol\\118'+info);
+    reply(peer,sent[1].id,'\\protocol\\118'+status, 'statusResponse');
+    const server = servers.servers.get(address);
+    assert.equal(server.punkbuster,required);
+    assert.equal(server.locked,false);
+    servers.stop();
+  }
+});

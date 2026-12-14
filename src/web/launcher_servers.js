@@ -142,6 +142,7 @@ class LauncherServers {
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
       mod:this.clean(value('fs_game') || value('game')) || (value('mod') === '1' ? 'Modified' : ''),
       players:count('clients', query.roster?.length), capacity:count('sv_maxclients'),
+      punkbuster:value('pb') === '1' || value('sv_punkbuster') === '1',
       locked:value('pswrd') === '1' || value('g_password') === '1',
     });
     return true;
