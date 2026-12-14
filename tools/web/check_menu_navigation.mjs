@@ -902,6 +902,12 @@ async function verifyVotePreviews(waitForGameCapture) {
   }
 }
 
+async function verifyGameCursor() {
+  // SDL can restore an inline default cursor when it releases pointer lock.
+  assert.equal(await evaluate('getComputedStyle(Module.canvas).cursor'), 'none',
+               'The system pointer must stay hidden over the game cursor');
+}
+
 async function verifyPointerLock() {
   // Continue past server info, join the American team and select the first rifle on Beltot.
   await click(560,354);
@@ -949,6 +955,7 @@ async function verifyPointerLock() {
     await evaluate('document.exitPointerLock()');
     await waitForGameCapture(false);
     assert.equal(await locked(), false);
+    await verifyGameCursor();
     await key('Escape','Escape',27);
     await waitForGameCapture(true);
     await click(400,198);
@@ -1554,6 +1561,7 @@ async function runChecks() {
   assert(await evaluate("!Module.arguments.includes('+connect') && !Module.arguments.includes('+map')"),
          'Default startup bypassed the retail main menu');
   await delay(1500);
+  await verifyGameCursor();
   if (values['check-context-loss']) {
     await verifyHosting();
     await verifyContextLoss(Number(values['host-port']));
