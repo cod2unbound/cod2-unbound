@@ -7,7 +7,7 @@
 static LegacyHacks legacy, *legacyHacks = &legacy;
 static struct { struct { int realTime; } uiDC; } clockState, *uiInfo = &clockState;
 static int tleEstimates[80], tleIndex;
-static const char *dlText = "download", *etaText = "eta", *xferText = "rate";
+static const char *etaText = "EXE_EST_TIME_LEFT", *xferText = "EXE_TRANS_RATE";
 static const float imp_colorBlack[4], imp_colorRed[4], imp_colorLtGrey[4];
 static struct { char text[160]; float x, y; } rows[7];
 static int draws;
@@ -51,7 +51,7 @@ static void checkTransfer(int total, int count, const char *name, const char *co
 
     const int started = rate != NULL;
     assert(draws == 6 + started);
-    const char *labels[] = {dlText, etaText, xferText};
+    const char *labels[] = {"EXE_DOWNLOADING", etaText, xferText};
     for (int i = 0; i < 3; ++i) {
         assert(!strcmp(rows[i].text, labels[i]));
         assert(rows[i].x == 24 && rows[i].y == 299 + i * spacing);

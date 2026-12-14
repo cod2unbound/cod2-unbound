@@ -68,6 +68,11 @@ def main():
     with (out / 'connect_screen_source.h').open('w') as header:
         header.writelines(functions(flags, ui, 'UI_DrawConnectScreen'))
     with (out / 'download_screen_source.h').open('w') as header:
+        # Use the browser's real label even in the native harness. A stand-in
+        # hides truncated localization keys before the first draw call.
+        data = (ROOT / 'build/web_gen/data.c').read_text()
+        label, = re.findall(r'^(?:unsigned )?char dlText\[\d+\] = [^;]+;', data, re.M)
+        header.write(label + '\n')
         header.writelines(functions(flags, ui, 'UI_ReadableSizeFraction UI_ReadableSize UI_ReadableSize_wrap '
                                     'UI_DrawCenteredTextAt UI_DisplayDownloadInfo'))
     controls = 'src/PC/ui_mp/ui_shared_mp.c'
