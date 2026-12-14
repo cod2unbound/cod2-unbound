@@ -1,5 +1,6 @@
 // Hold the relay's opening event until the engine has handed off its datagrams.
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
@@ -271,24 +272,29 @@ function lifecycle(hidden = false, schedule = setTimeout) {
   const {transport, sent} = fixture();
   const events = {}, requests = [], frames = [];
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-  const handlers = shell.slice(shell.indexOf('let connectionState ='), shell.indexOf('let gameWantsMouse'));
-  const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      localServerState,'));
+  const notice = {hidden:true};
+  const stopped = [];
+  const handlers = shell.slice(shell.indexOf('let localServerRunning ='), shell.indexOf('let gameWantsMouse'));
+  const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: frameMeter()'));
   const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const Module = runInNewContext(handlers + `
     const Module = {
       _cod2_web_connection_event(n) { requests.push(n); },
+      _cod2_web_stop_host(id) { stopped.push(id); },
       _Sys_WebFrame() { frames.push(1); },
       ${complete}
       ${client}
     };
     Module`, {
-    window:{addEventListener(key, fn) { events[key] = fn; }}, document:{hidden},
+    window:{addEventListener(key, fn) { events[key] = fn; }},
+    document:{hidden, getElementById(id) { assert.equal(id,'hostError'); return notice; }},
+    location:new URL('http://127.0.0.1/'), URL, hostedHostRelay:'ws://127.0.0.1/host', crypto:{randomUUID},
     Worker:class { postMessage() {} terminate() {} },
-    transport, WebSocket:{OPEN:1}, requests, frames, failed:false, localServerRunning:false,
+    transport, WebSocket:{OPEN:1}, requests, frames, stopped, failed:false,
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{}}, gameLaunch:null,
     setTimeout:schedule, clearTimeout
   });
-  return {transport, sent, events, Module, requests, frames};
+  return {transport, sent, events, Module, requests, frames, notice, stopped};
 }
 
 test('page exit keeps the same socket through the disconnect frame and forbids a replacement', async () => {
@@ -416,6 +422,40 @@ test('hosting from a worker still requires a local page and relay', async () => 
     await assert.rejects(transport.host(new URL('wss://' + relay + '/host')), /on this computer/);
     assert.equal(transport.socket, null);
   }
+});
+
+test('a lost hosting relay leaves local play active and cannot close the next match', async () => {
+  const {transport, Module, requests, notice, stopped} = lifecycle();
+  async function host() {
+    let generation;
+    await Module.localServerState(true, (_url, id) => {
+      generation = id;
+      return true;
+    });
+    assert(generation > 0);
+    Module.hostRelayState(generation, 1);
+    Module.clientState(8);
+    assert(transport.hosting && transport.connected && notice.hidden);
+    return generation;
+  }
+  const first = await host();
+  Module.hostRelayState(first, 0);
+  assert(!transport.connected && !transport.hosting && !notice.hidden);
+  assert.equal(notice.textContent, 'The hosting relay disconnected.');
+  assert.deepEqual(requests, []);
+  assert(!transport.suspended);
+  await Module.localServerState(false);
+  Module.clientState(0);
+  assert(notice.hidden);
+  assert.deepEqual(stopped, [first]);
+
+  const second = await host();
+  assert.notEqual(second, first);
+  Module.hostRelayState(first, 0);
+  assert(transport.hosting && transport.connected && notice.hidden);
+  assert.deepEqual(requests, []);
+  await Module.localServerState(false);
+  assert.deepEqual(stopped, [first, second]);
 });
 
 test('a cached page arms the relay deadline once and keeps the host through the disconnect frame', () => {
