@@ -230,6 +230,8 @@ The map stores vertex colors in BGRA order. The Mac GL and browser renderers upl
 
 WebGL keeps a copy of the static map vertices until the buffer is locked, replaced or released. It expands each color channel with the same floating-point division used for streamed draws. A WebGL readback test checked both formats in Chrome and Firefox, including a separate color array and a new map buffer at the same address. In Chrome, five Toujane views per renderer and edition matched the streamed path byte for byte.
 
+The browser also uses the desktop map lighting fields and records all seven reset values on world load. A fast restart updates the server settings without loading the map again. Restoring the startup defaults there turned the sunlight green. The world lighting test checks the values passed to the renderer and the reset calls. In Chrome on Brecourt, the tree at the right edge of the frame kept its color after a restart vote in both editions with DX7 and DX9.
+
 ## Browser pixel centers and R32F texture mapping
 
 The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
@@ -829,7 +831,7 @@ the known upstream build failures.
     {
       "label": "Browser world vertex colors",
       "base": "d865f32fece885eeaa7a9c53506a80d9a0b3885e",
-      "reviewed": "c1aeec056aa54cdce7d86d28334fa100dfa2f75e",
+      "reviewed": "074ac7b758d68fa5a72d97de6b9e7df88e864c2d",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
