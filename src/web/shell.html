@@ -1080,15 +1080,17 @@
         refused();
       }
     }
+    function rememberMenuSelection() {
+      // The game worker handles the last menu selection on its next frame.
+      if (connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
+      cancelCaptureAttempt();
+      captureAttempt = {menu:true, timer:setTimeout(cancelCaptureAttempt, 500)};
+    }
     canvas.addEventListener('pointerdown', event => {
       if (!event.isTrusted || document.pointerLockElement) return;
       cancelCaptureAttempt();
       if (!gameWantsMouse) {
-        // The game worker handles the last spawn menu click on its next frame.
-        // Keep that gesture briefly, only while this match still has focus.
-        if (connectionState === 8 && event.button === 0 && event.pointerType === 'mouse' &&
-            acceptsGameInput() && document.hasFocus() && !document.hidden)
-          captureAttempt = {menu:true, timer:setTimeout(cancelCaptureAttempt, 500)};
+        if (event.button === 0 && event.pointerType === 'mouse') rememberMenuSelection();
         return;
       }
       captureAttempt = {};
@@ -1149,6 +1151,10 @@
         {capture:true, signal:inputEvents.signal});
     }
     document.addEventListener('keydown', event => {
+      if (!gameWantsMouse && !document.pointerLockElement && event.target === canvas &&
+          event.isTrusted && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey &&
+          !event.metaKey && !event.shiftKey && (event.key === 'Enter' || /^[0-9]$/.test(event.key)))
+        rememberMenuSelection();
       // SDL receives Tab, but the browser can move focus before the game handles it.
       if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&
           !event.altKey && !event.ctrlKey && !event.metaKey)

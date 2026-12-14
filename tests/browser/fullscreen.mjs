@@ -39,6 +39,11 @@ function shell(keyboard) {
       document.dispatchEvent(new Event('fullscreenchange'));
     },
   });
+  let keydown;
+  document.addEventListener = (name, fn, options) => {
+    if (name === 'keydown' && options === true) keydown = fn;
+    EventTarget.prototype.addEventListener.call(document, name, fn, options);
+  };
   const Module = {
     _cod2_web_exit_fullscreen() { calls.push('game exit'); },
     _cod2_web_input_blur() { calls.push('blur'); },
@@ -54,7 +59,7 @@ function shell(keyboard) {
   };
   runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, scope};
+  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, keydown, scope};
 }
 
 test('raw mouse requests unadjusted movement and falls back on refusal', async () => {
@@ -108,6 +113,24 @@ test('the last menu click can capture the mouse when play starts on the next gam
     Module.setGameMouseCapture(true,false);
     assert.deepEqual(requests,action==='play'?[true]:[],action);
     assert.equal(timers.size,0,action);
+  }
+});
+
+test('a keyboard menu selection can capture only when the game enters play', () => {
+  for (const [changes, allowed] of [
+    [{}, true], [{key:'Enter'}, true], [{key:'w'}, false], [{key:'Escape'}, false],
+    [{target:null}, false], [{repeat:true}, false], [{isTrusted:false}, false],
+    [{ctrlKey:true}, false], [{metaKey:true}, false], [{altKey:true}, false],
+    [{shiftKey:true}, false], [{isComposing:true}, false],
+  ]) {
+    const {canvas, keydown, Module, timers}=shell();
+    let requests=0;
+    canvas.requestPointerLock = () => { ++requests; };
+    keydown({key:'4', target:canvas, isTrusted:true, ...changes});
+    assert.equal(requests, 0);
+    Module.setGameMouseCapture(true, false);
+    assert.equal(requests, Number(allowed), JSON.stringify(changes));
+    assert.equal(timers.size, 0);
   }
 });
 
