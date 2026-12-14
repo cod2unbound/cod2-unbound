@@ -1,4 +1,4 @@
-/* Operator-provisioned stock archives. Cache keys are immutable content hashes. */
+/* Operator-provisioned stock archives and local player mods. Cache keys are immutable content hashes. */
 const HostedAssets = (() => {
   const base = new URL('game-data/', document.baseURI);
   async function download(url, options = {cache:'no-store'}) {
@@ -9,18 +9,26 @@ const HostedAssets = (() => {
   }
 
   async function manifest(directory = base) {
-    const response = await download(new URL('manifest.json', directory));
+    const url = new URL('manifest.json', directory);
+    const response = await download(url);
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('Could not read the multiplayer file list (HTTP ' + response.status + ').');
     const data = await response.json();
+    // Only the local launcher can include a player's mod folders. Keep
+    // remote manifests restricted to the stock game directory.
+    const local = base.hostname === '127.0.0.1' && url.origin === base.origin &&
+      location.origin === base.origin && !response.redirected;
+    const stock = /^main\/[\w.-]+\.iwd$/i;
+    const mod = /^(?!main\/)(?!.*\.\.)[\w-][\w.-]*\/[\w!+.-]+\.iwd$/i;
     const seen = new Set();
     if (!data || data.version !== 1 || !Array.isArray(data.files) || !data.files.length ||
         !data.files.every(f => {
-          if (!f || typeof f.path !== 'string' || !/^main\/[\w.-]+\.iwd$/i.test(f.path) || !/^[a-f0-9]{64}$/.test(f.sha256) ||
+          if (!f || typeof f.path !== 'string' || !(stock.test(f.path) || (local && mod.test(f.path))) ||
+              !/^[a-f0-9]{64}$/.test(f.sha256) ||
               !Number.isSafeInteger(f.size) || f.size <= 0 || seen.has(f.path.toLowerCase())) return false;
           seen.add(f.path.toLowerCase());
           return true;
-        })) throw new Error('Invalid multiplayer file list.');
+        }) || !data.files.some(f => stock.test(f.path))) throw new Error('Invalid multiplayer file list.');
     return data;
   }
 

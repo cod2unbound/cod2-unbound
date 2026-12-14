@@ -237,6 +237,26 @@ test('an offline relay or cancelled refresh cannot keep polling', async () => {
   assert.equal(await configured('8443,9443', async () => {throw Error('offline');}).page().siteRelay(),null);
 });
 
+test('local installs keep the same archive name in distinct mod folders', async () => {
+  const entry = (path, hash = 'a') => ({path, size:12, sha256:hash.repeat(64)});
+  const main = entry('main/iw_00.iwd');
+  const a = entry('maple/map-test.iwd','b'), b = entry('juniper/map-test.iwd','c');
+  const local = 'http://127.0.0.1:18781/stock/cod2.html';
+  function read(files, baseURI = local, directory) {
+    const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
+      URL, location:new URL(baseURI), document:{baseURI}, fetch:async () => ({ok:true, json:async () => ({version:1,files})})
+    });
+    return assets.manifest(directory);
+  }
+  assert.deepEqual((await read([main,a,b])).files, [main,a,b]);
+  await assert.rejects(read([main,a],home), /Invalid multiplayer file list/);
+  await assert.rejects(read([main,a],local,home), /Invalid multiplayer file list/);
+  await assert.rejects(read([a]), /Invalid multiplayer file list/);
+  await assert.rejects(read([main,a,entry('Maple/MAP-test.iwd')]), /Invalid multiplayer file list/);
+  for (const path of ['../map.iwd','mods/a/map.iwd','/a.iwd','maple/autoexec.cfg','maple/../a.iwd','main/!extra.iwd','map..le/a.iwd'])
+    await assert.rejects(read([main,entry(path)]), /Invalid multiplayer file list/);
+});
+
 test('hosted install checks only missing archives before starting a download', async () => {
   const mb = 1024 * 1024;
   const contents = new Uint8Array(5*mb);
