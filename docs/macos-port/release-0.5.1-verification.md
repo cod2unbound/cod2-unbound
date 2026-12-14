@@ -88,7 +88,16 @@ genuine recording played the same 1015 frames before and after the fix.
 **The first update the Windows launcher installs by itself.** A launcher
 in players' hands accepts only an update signed by the project and checks
 its revocation online, so before the release the whole in-app update could
-only be run with test builds and a test signature.
+only be run with test builds and a test signature. In the virtual machine,
+on both the Windows 11 and the Windows 10 launcher paths, a test launcher
+built from 0.5.0's code installed five updates in a row from its own
+shortcut, and an update interrupted by a Windows restart was resumed. On
+the Windows 10 path Setup with recovery then restored the earlier version
+with the sample key still readable. With the virtual machine online, the installed 0.5.0 launcher's
+own checks accepted the signed 0.5.1 Setup: the release list offered it,
+its `SHA256SUMS` line, size and version matched, and the publisher check
+passed with revocation checked for the whole chain. Offline, the same
+publisher check refused it because revocation could not be checked.
 
 **Anti-aliasing quality and the window's display.** The PC's driver offers
 one quality level for 2×, 4× and 8×; the game logged `1 color quality
@@ -126,9 +135,38 @@ commit before the fix failed 10 with memory errors.
 
 **The Windows server download's README shows how to check the download.**
 In the virtual machine its first step, run as written in Windows
-PowerShell 5.1 on a test package, matched both SHA-256 values; the
-catalogue signature check needs the release's own signature to read Valid.
-Steps 2 and 3, run as written, started both editions' servers and answered
-a status request with mp_toujane.
+PowerShell 5.1, matched both SHA-256 values; on a test package the
+catalogue signature check stopped, and on the release package it read
+Valid. Steps 2 and 3, run as written on a test package, started both
+editions' servers and answered a status request with mp_toujane.
 
 **Mac and Windows packages are built from the same release commit.**
+
+## Windows package
+
+- Setup, the server ZIP and its catalogue match `SHA256SUMS`. The build
+  made 287 signatures with one signer and found every signed file carrying
+  it. In the virtual machine 343 signatures in the downloads and the
+  installed copy were valid and time-stamped: 290 of the project's and 53
+  of the Windows App SDK's. The repository's publisher check passed.
+- Setup, the launcher, both clients and both dedicated servers report
+  0.5.1. A silent per-user install listed CoD2 Unbound 0.5.1 in Windows'
+  installed programs, Settings > About read Version 0.5.1, and both
+  editions started from the installed copy through the launcher and reached
+  the main menu with the Direct3D 9 renderer. With both report questions
+  declined, all three sharing switches read Off, no usage journal or crash
+  report was kept, and the virtual machine had no network. Uninstall removed the
+  install folder and the programs entry and kept the player's data.
+- 0.5.0's Setup and then 0.5.1's Setup run over it, as a player who
+  downloads Setup by hand would do: the second Setup installed into the
+  same folder with the same 566 files, left the 16 player-data files and
+  the saved CD key unchanged, and the launcher opened at Home without
+  asking Setup again. About read Version 0.5.1, Launch reached the Original
+  menu, and uninstall removed everything it had installed.
+- The whole test kit ran once on each launcher path, 156 steps each, with
+  the update steps above passing. The failures came from the virtual
+  machine: its display offers no 640×480, so the game ran at 1024×768 and
+  the kit's 640×480 picture checks for the Harbor water and saved
+  recordings could not compare; the Start menu and Explorer "Open with"
+  shell checks cannot run there; and one of three Alt+Tab attempts timed
+  out. The PC lists 640×480.
