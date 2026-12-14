@@ -1092,7 +1092,8 @@ void CL_ParseSnapshot(msg_t *msg)
         for (i = 1; i < 0x21; i++) {
             int idx = (parseEntNum - i) & 0x1f;
             outPacket_t *slot = &cla->outPackets[idx];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+            /* The snapshot only acknowledges commands through snapTime. */
             if (slot->p_serverTime <= snapTime) {
 #else
             if (slot->p_serverTime >= snapTime) {

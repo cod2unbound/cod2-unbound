@@ -1545,7 +1545,7 @@ void CL_SendCmdInternal(void)
         goto not_ready;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     connectElapsed = cls.realtime - clc->lastPacketSentTime;
     if (cls.downloadTempName[0]) {
 #else
@@ -1557,7 +1557,7 @@ void CL_SendCmdInternal(void)
         }
     } else if ((unsigned int)(clc->state - CA_PRIMED) > 1) {
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         if (connectElapsed <= 999)
 #else
         if (clc->serverAddress.type != NA_LOOPBACK && connectElapsed <= 999)
@@ -1565,7 +1565,7 @@ void CL_SendCmdInternal(void)
             goto not_ready;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (clc->netchan.remoteAddress.type == NA_LOOPBACK || Sys_IsLANAddress(clc->netchan.remoteAddress)) {
 #else
     if (clc->serverAddress.type == NA_LOOPBACK || Sys_IsLANAddress(clc->serverAddress)) {

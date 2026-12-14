@@ -2182,7 +2182,9 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
         if (cl->messageAcknowledge <= cl->gamestateMessageNum || cl->state == 4) {
             return;
         }
-#if !defined(COD2_X64)
+        /* Sending the first gamestate already sets CS_PRIMED. A primed
+           client can still have missed a fragment during the map change. */
+#if !COD2_RECONCILED
         if (cl->netchan.unsentFragments || cl->state == 3) {
             return;
         }

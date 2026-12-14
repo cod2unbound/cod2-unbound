@@ -136,6 +136,10 @@ def check_server_fields(client, host, replies, edition):
 def check_snapshot_paths(database, edition):
     # Test the selected code. Both versions coexist in the source files.
     checks = {
+        "client_mp/cl_parse_mp.c": ["slot->p_serverTime <= snapTime"],
+        "client_mp/cl_input.c": ["connectElapsed = cls.realtime - clc->lastPacketSentTime",
+                                 "if (cls.downloadTempName[0])",
+                                 "Sys_IsLANAddress(clc->netchan.remoteAddress)"],
         "cgame_mp/cg_snapshot_mp.c": ["nextSnap)->ps.pm_flags & 0x400000"],
         "cgame_mp/cg_playerstate_mp.c": ["i <= ops->eventSequence - 4"],
         "cgame_mp/cg_draw_mp.c": ["const float *fade = CG_FadeColor(cg->centerPrintTime, totalMsec, 100)",
@@ -153,6 +157,14 @@ def check_snapshot_paths(database, edition):
         for expression in expressions:
             if re.sub(r"\s+", "", expression) not in code:
                 raise ValueError(f"{edition}: missing {expression} in {path}")
+
+    # Sending a gamestate sets CS_PRIMED before the client receives it.
+    # A missing fragment must still allow a resend on the next map.
+    host = re.sub(r"\s+", "", preprocess(database, "src/PC/server_mp/sv_client_mp.c"))
+    if "cl->messageAcknowledge<=cl->gamestateMessageNum||cl->state==4" not in host:
+        raise ValueError(f"{edition}: missing active client check on gamestate resend")
+    if "cl->netchan.unsentFragments||cl->state==3" in host:
+        raise ValueError(f"{edition}: primed client cannot recover a lost gamestate")
 
 
 def check_voice_routing(client, edition):
