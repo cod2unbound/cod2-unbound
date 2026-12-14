@@ -379,11 +379,17 @@ The browser selects a one-shot map effect from the registered table and passes b
 
 The browser also uses the native event logic for sound selection, camera shake and obituary messages with the browser's own structure sizes. Both editions passed the ten Mac event cases on wasm32. These tests check dispatch and arguments. They do not compare the sound output or the entire rendered frame.
 
+At the December 14 review, the event source still matched the previous review. The changes in the script dependency affect declarations, animation arguments, CoD2x method lookup and debug logging. The fourteen script routines checked for effects, timing, shell shock and sound were unchanged. Both wasm32 editions passed the ten event cases again.
+
+In a local Beltot match, a Chrome 156 guest with extra logging received the same timing values from a Firefox 161 host and a native Mac dedicated server. Original and CoD2x both rounded a 562.5 ms camera shake to 562 ms and an 812.5 ms shell shock to 812 ms. The guest received the music start and a 312 ms stop fade. The ambience start and stop deadlines were 1062 ms and 562 ms after the respective script calls. Audible output requires a separate check.
+
 ## Browser moving platforms and looped effect dispatch
 
 A recurring map effect uses the distance from the predicted player to the emitter. At the cutoff it stops emitting. A zero cutoff keeps it active. In a local Farmhouse match, the spectator camera sat eight units above the player. With a five-unit cutoff, raising the player eight units exchanged the visible markers. Moving onto a third emitter confirmed that its absence at exactly five units was due to distance. Original 1.3 and CoD2x gave the same visibility results on native Mac and Chrome in both DX7 and DX9. Across the 16 full frames, mean absolute error per color channel ranged from 1.0211 to 1.3125 out of 255. Every pair exceeded the target of less than one.
 
 For moving platforms, the next state identifies the mover and the position difference is computed before adding the input position. The browser uses its own structure layout to find corpse records. The solid field identifies brush models for drawing and loop sound placement. The low byte of a packed light is red. Both wasm32 editions passed checks for mover transitions, rounding, corpse slots, sound origins and light channels.
+
+The browser now uses the animation definitions' return and argument types, including the root index between the animation index and the goal weight. The message dependency selects the two-argument big-string writer. The moving platform and looped effect routines are unchanged since the prior review. In the same Beltot comparison, both hosts sent a 312 ms repeat for a 312.5 ms interval in both editions. The guest recorded six consecutive intervals of 312 ms per match. The existing dispatch, orientation, distance and host timing checks also passed in both wasm32 editions.
 
 ## Browser player prediction
 
@@ -960,7 +966,7 @@ the known upstream build failures.
     {
       "label": "Browser multiplayer event dispatch",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "16820c7c3161217e1afd7b0bfd4fd6c7b55795de",
+      "reviewed": "3502611937c9b13b27de7c9375f255c5bc48ba06",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -978,7 +984,7 @@ the known upstream build failures.
     {
       "label": "Browser moving platforms and looped effect dispatch",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "99789677b7c076a675c527901c4a32f36446f063",
+      "reviewed": "3502611937c9b13b27de7c9375f255c5bc48ba06",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -986,6 +992,7 @@ the known upstream build failures.
         "src/PC/universal/com_math.c",
         "src/PC/game_mp/g_scr_main_mp.c",
         "src/PC/qcommon/msg_mp.c",
+        "src/PC/xanim/xanim.c",
         "src/PC/cgame_mp/cg_view_mp.c",
         "src/PC/EffectsCore/Fxexport.c",
         "src/PC/EffectsCore/FxScheduler.c"
