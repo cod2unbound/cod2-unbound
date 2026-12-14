@@ -877,6 +877,26 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
     return (PendingProgram){name, vert, frag};
 }
 
+static void bind_vertex_layout(GLuint vao, int layout, unsigned base)
+{
+    static const unsigned offsets[] = {
+        offsetof(WebGL2Vertex, xyzw), offsetof(WebGL2Vertex, color),
+        offsetof(WebGL2Vertex, tex0), offsetof(WebGL2Vertex, tex1),
+        offsetof(WebGL2Vertex, normal), offsetof(WebGL2TangentVertex, tangent),
+        offsetof(WebGL2TangentVertex, binormal)
+    };
+    static const int sizes[] = {4, 4, 2, 2, 3, 3, 3};
+    int attributes = layout == 2 ? 7 : 4 + layout;
+    GLsizei stride = layout == 2 ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex);
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
+    for (int i = 0; i < attributes; ++i) {
+        glVertexAttribPointer(i, sizes[i], GL_FLOAT, GL_FALSE, stride,
+                              (void *)(uintptr_t)(base + offsets[i]));
+        glEnableVertexAttribArray(i);
+    }
+}
+
 static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgram pending)
 {
     CompatProgram *program = &surface_programs[kind];
@@ -964,24 +984,8 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
         glGenBuffers(1, &gl2.vbo);
         glGenBuffers(1, &gl2.ibo);
         glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
-        for (int layout = 0; layout < 3; ++layout) {
-            GLsizei stride = layout == 2 ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex);
-            glBindVertexArray(gl2.vao[layout]);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
-            glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, xyzw));
-            glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, color));
-            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, tex0));
-            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, tex1));
-            if (layout >= 1)
-                glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, normal));
-            if (layout == 2) {
-                glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2TangentVertex, tangent));
-                glVertexAttribPointer(6, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2TangentVertex, binormal));
-            }
-            int attributes = layout == 2 ? 7 : 4 + layout;
-            for (int i = 0; i < attributes; ++i)
-                glEnableVertexAttribArray(i);
-        }
+        for (int layout = 0; layout < 3; ++layout)
+            bind_vertex_layout(gl2.vao[layout], layout, 0);
         glBindVertexArray(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
@@ -1472,13 +1476,86 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     Web_SetFloat(&program->alpha_ref, gl2.alpha_ref);
 }
 
+/* Multiple passes often draw the same packed model vertices. Compare every
+ * byte after packing, since both the source and scratch addresses are reused.
+ * Keep indices, transforms and material state live on each draw. */
+static int bind_repeated_vertices(const void *verts, unsigned bytes, int layout)
+{
+    enum { capacity = 2 * 1024 * 1024, slots = 32 };
+    static struct {
+        unsigned offset, size;
+        int layout;
+        GLuint vao;
+    } batch[slots];
+    static unsigned char *copy;
+    static GLuint buffer;
+    static unsigned cursor, next;
+    static int disabled;
+
+    if (disabled || bytes < 8192 || bytes > capacity / 2) return 0;
+    if (!buffer) {
+        GLint allocated = 0;
+        copy = malloc(capacity);
+        if (copy) glGenBuffers(1, &buffer);
+        if (buffer) {
+            glBindBuffer(GL_ARRAY_BUFFER, buffer);
+            glBufferData(GL_ARRAY_BUFFER, capacity, NULL, GL_DYNAMIC_DRAW);
+            glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &allocated);
+        }
+        if (allocated != capacity) {
+            if (buffer) glDeleteBuffers(1, &buffer);
+            free(copy);
+            disabled = 1;
+            return 0;
+        }
+    }
+
+    for (int i = 0; i < slots; ++i) {
+        if (batch[i].size == bytes && batch[i].layout == layout &&
+            !memcmp(copy + batch[i].offset, verts, bytes)) {
+            glBindVertexArray(batch[i].vao);
+            return 1;
+        }
+    }
+
+    /* A wrap can overwrite several earlier draws, even before slot reuse. */
+    if (cursor + bytes > capacity) cursor = 0;
+    for (int i = 0; i < slots; ++i) {
+        if (batch[i].offset < cursor + bytes && batch[i].offset + batch[i].size > cursor)
+            batch[i].size = 0;
+    }
+    unsigned slot = next;
+    next = (next + 1) % slots;
+    if (batch[slot].vao && batch[slot].layout != layout) {
+        glDeleteVertexArrays(1, &batch[slot].vao);
+        batch[slot].vao = 0;
+    }
+    if (!batch[slot].vao) glGenVertexArrays(1, &batch[slot].vao);
+    if (!batch[slot].vao) {
+        batch[slot].size = 0;
+        return 0;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    glBufferSubData(GL_ARRAY_BUFFER, cursor, bytes, verts);
+    bind_vertex_layout(batch[slot].vao, layout, cursor);
+    memcpy(copy + cursor, verts, bytes);
+    batch[slot].offset = cursor;
+    batch[slot].size = bytes;
+    batch[slot].layout = layout;
+    cursor += bytes;
+    return 1;
+}
+
 static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, int use_tex1, int tangent_frame)
 {
     bind_compat_program(use_tex0, use_tex1, tangent_frame);
 
-    glBindVertexArray(gl2.vao[tangent_frame ? 2 : model_probe.active]);
+    int layout = tangent_frame ? 2 : model_probe.active;
+    size_t bytes = vert_count * (tangent_frame ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex));
+    if (bind_repeated_vertices(verts, bytes, layout)) return;
+    glBindVertexArray(gl2.vao[layout]);
     glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vert_count * (tangent_frame ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex))), verts, GL_STREAM_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, bytes, verts, GL_STREAM_DRAW);
 }
 
 /* R_CreateWorldVertexBuffer produces two immutable layouts. Keep the
@@ -1663,6 +1740,8 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
 
     if (vertex_frame.normals)
         memcpy(dst->normal, vertex_frame.normals + index * vertex_frame.stride, sizeof(dst->normal));
+    else
+        memset(dst->normal, 0, sizeof(dst->normal));
     dst->xyzw[0] = 0.0f;
     dst->xyzw[1] = 0.0f;
     dst->xyzw[2] = 0.0f;
@@ -2132,6 +2211,7 @@ static void push_immediate_vertex(float x, float y, float z)
     }
 
     v = &gl2.immediate[gl2.immediate_count++];
+    memset(v->normal, 0, sizeof(v->normal));
     v->xyzw[0] = x;
     v->xyzw[1] = y;
     v->xyzw[2] = z;

@@ -368,6 +368,16 @@ emcc -O2 -flto -Isrc/web -DCOD2_HOSTED=1 tests/browser/browser_world_vertices.c 
   -o build/web/draw-check/world_vertices.html
 ```
 
+Check packed vertex reuse on WebGL 2. This test counts vertex uploads and
+reads the rendered color after index changes, vertex edits and buffer wrap.
+It should print `PASS stream vertex reuse`.
+
+```sh
+emcc -O2 -flto -Isrc/web -DCOD2_HOSTED=1 tests/browser/browser_vertex_reuse.c \
+  src/web/webgl2_compat.c -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 \
+  -o build/web/draw-check/vertex_reuse.html
+```
+
 To check the image-filter targets, build the readback fixture and open the
 generated page over HTTP. It writes distinct colors to two textures, switches
 back to the scene and checks a backbuffer copy with a separate read binding
