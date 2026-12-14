@@ -1129,7 +1129,12 @@ async function verifyHostWarning() {
     const warning = document.getElementById('hostError');
     const {socket, workerHost} = Module.gameTransport;
     const refused = workerHost ? workerHost.failed : socket?.readyState === WebSocket.CLOSED && !socket.protocol;
-    return window.testHostActive && refused &&
+    const rect = warning.getBoundingClientRect();
+    const canvas = Module.canvas.getBoundingClientRect();
+    const clearCorners = rect.left >= canvas.left + canvas.width / 4 &&
+      rect.right <= canvas.right - canvas.width / 4;
+    return window.testHostActive && refused && clearCorners &&
+      getComputedStyle(warning).pointerEvents === 'none' &&
       warning.checkVisibility() && warning.textContent.startsWith('Could not open the multiplayer port.');
   })()`), 'Expected active local play and a visible warning for the refused host socket');
 }

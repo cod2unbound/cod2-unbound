@@ -33,8 +33,10 @@ button:disabled { opacity: .48; cursor: wait; }
 #sessionKey { min-height: 46px; padding: 8px 12px; color: inherit; background: #19201b; border: 1px solid #899184; }
 
 #buildNotice { position: fixed; top: .5rem; left: .5rem; z-index: 3; padding: .5rem; background: #101510dc; color: #faf2ce; pointer-events: none; }
-#hostError, #downloadError { position: fixed; bottom: .5rem; left: .5rem; padding: .5rem; background: #101510dc; color: #ffc0a6; }
-#downloadError { pointer-events: none; max-width: calc(100vw - 1rem); overflow-wrap: anywhere; }
+#hostError, #downloadError { position: fixed; bottom: .5rem; padding: .5rem; background: #101510dc; color: #ffc0a6; pointer-events: none; overflow-wrap: anywhere; }
+/* A lost relay leaves the local match running. Keep both HUD corners clear. */
+#hostError { left: 50%; transform: translateX(-50%); width: max-content; max-width: min(50vw, 62vh); text-align: center; }
+#downloadError { left: .5rem; max-width: calc(100vw - 1rem); }
 #frameMeter { position: fixed; top: .5rem; right: .5rem; padding: .3rem .6rem; color: white; background: #101510dc; font: 13px monospace; pointer-events: none; }
 
 #panel select { margin: 0 0 16px 8px; padding: 8px 26px 8px 10px; font: inherit; color: #e7e8df; background: #202820; border: 1px solid #899184; }
