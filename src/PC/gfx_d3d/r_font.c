@@ -325,7 +325,8 @@ static __attribute_regparm__(3)
         unsigned short entry = (unsigned short)string[i];
         unsigned char value = (unsigned char)entry;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+        /* CL_WriteConsoleEncodedByte stores the command above its value. */
         switch ((unsigned char)(entry >> 8)) {
 #else
         switch (value) {
