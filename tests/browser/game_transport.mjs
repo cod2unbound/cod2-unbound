@@ -103,6 +103,53 @@ test('cancelling an opening drops stale datagrams without disconnecting the next
   assert.deepEqual(sent, [[...server,...query('getchallenge')]]);
 });
 
+test('a stalled route drops excess input and sends only fresh input when it drains', async () => {
+  const {transport, sent} = fixture();
+  const opening = transport.ensureRoute();
+  const socket = transport.socket;
+  socket.open();
+  await opening;
+  socket.bufferedAmount = 8192;
+  assert(transport.sendAddressed(Uint8Array.of(1), server));
+  socket.bufferedAmount = 8193;
+  assert.equal(transport.sendAddressed(Uint8Array.of(2), server), false);
+  socket.bufferedAmount = 0;
+  assert(transport.sendAddressed(Uint8Array.of(3), server));
+  assert.deepEqual(sent, [[...server, 1], [...server, 3]]);
+  transport.close();
+});
+
+test('only the newest 128 replies survive a stall and none carry over to another route', async () => {
+  const {transport, drops} = fixture();
+  const opening = transport.ensureRoute();
+  const old = transport.socket;
+  old.open();
+  await opening;
+  const deliver = (socket, peer, n) => socket.onmessage({data: Uint8Array.of(...peer, n).buffer});
+  const heap = new Uint8Array(32);
+  const read = () => transport.readDatagram(heap, 16, 1, 0, 4);
+  for (let n = 0; n < 140; ++n) deliver(old, server, n);
+  for (let n = 12; n < 140; ++n) {
+    assert.equal(read(), 1);
+    assert.equal(heap[16], n);
+  }
+  assert.equal(read(), 0);
+
+  deliver(old, server, 140);
+  transport.close();
+  const next = transport.ensureRoute();
+  transport.socket.open();
+  await next;
+  deliver(old, server, 141);
+  deliver(transport.socket, other, 1);
+  assert.equal(read(), 1);
+  assert.deepEqual([...heap.slice(0, 6)], other);
+  assert.equal(heap[16], 1);
+  assert.equal(read(), 0);
+  assert.equal(drops(), 0);
+  transport.close();
+});
+
 test('all 32 queries can open together when the player only browses', async () => {
   const {transport, sent} = fixture();
   const info = query('getinfo xxx');
