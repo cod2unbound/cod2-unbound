@@ -1383,7 +1383,13 @@
         if (state !== 8) voiceInput.reset();
         enableBackgroundHost();
         if (failed) return;
+        // A direct join borrows the canvas for the transfer. Restore its
+        // loading panel while the filesystem and renderer restart. A join
+        // from the game already owns the canvas throughout.
+        const restore = Module.restoreLoadingPanel;
+        Module.restoreLoadingPanel = downloading && (restore || overlay.style.display !== 'none');
         if (!downloading && (transport.socket || transport.workerRoute) && state >= 3 && state < 8) {
+          if (restore) overlay.style.display = 'grid';
           if (state === 3) setMsg('Waiting for server challenge…');
           if (state === 4) setMsg('Requesting a server slot…');
           if (state === 5) setMsg('Receiving game state…');

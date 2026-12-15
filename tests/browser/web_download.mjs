@@ -143,7 +143,15 @@ test('a direct join shows the game once its download screen is ready', () => {
   client.clientState(5,null,true);
   assert.equal(overlay.style.display,'none');
   assert.equal(focused,true);
+  client.clientState(5,null,false);
+  assert.equal(overlay.style.display,'grid');
   client.clientState(7,null,false);
+  assert.equal(overlay.style.display,'grid');
+  client.clientState(8,null,false);
+  assert.equal(overlay.style.display,'none');
+  // A later join from the game never used the launcher panel.
+  client.clientState(5,null,true);
+  client.clientState(5,null,false);
   assert.equal(overlay.style.display,'none');
 });
 

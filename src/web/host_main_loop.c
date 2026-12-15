@@ -315,7 +315,7 @@ static void WebGameFrame(void)
     /* Both redirected and in-band downloads can start several frames after
      * CA_CONNECTED. Reveal the same screen UI_DrawConnectScreen just drew. */
     bool downloading = state == CA_CONNECTED && legacyHacks && legacyHacks->cl_downloadName[0];
-    if (lastState != state || handled || (downloading && !wasDownloading)) {
+    if (lastState != state || handled || downloading != wasDownloading) {
         lastState = state;
         /* Only a real active connection belongs in the launcher's recent list. */
         const char *peer = state == CA_ACTIVE && !hosting && clc->serverAddress.type == NA_IP
