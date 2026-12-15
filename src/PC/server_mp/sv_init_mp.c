@@ -648,7 +648,7 @@ void SV_Shutdown(char *finalmsg)
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     Com_DPrintf("SV_Shutdown(%s)\n", finalmsg);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!com_sv_running || !com_sv_running->current.enabled)
         return;
 #else

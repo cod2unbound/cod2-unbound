@@ -123,6 +123,10 @@ def check_server_fields(client, host, replies, edition):
     if 'Info_SetValueForKey(infostring,"protocol",va("%i",0x76))' not in re.sub(r"\s+", "", info[1]):
         raise ValueError(f"{edition}: getinfo must report protocol 118")
     init = re.sub(r"\s+", "", host)
+    # com_sv_running already points to the dvar. Another dereference reads its name.
+    shutdown = re.search(r"\bvoid\s+SV_Shutdown\s*\([^;{}]*\)\s*\{(.*?)^\}", host, re.M | re.S)
+    if not shutdown or 'if(!com_sv_running||!com_sv_running->current.enabled)return;' not in re.sub(r"\s+", "", shutdown[1]):
+        raise ValueError(f"{edition}: shutdown must check the server running flag")
     registration = ('intprotocol=Cod2x_HostRevision()>=6?120:118;'
                     'Dvar_RegisterInt("protocol",protocol,protocol,protocol,0x1044)'
                     if edition == "cod2x" else 'Dvar_RegisterInt("protocol",0x76,0x76,0x76,0x1044)')
