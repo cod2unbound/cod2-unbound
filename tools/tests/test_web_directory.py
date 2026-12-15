@@ -134,3 +134,42 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
                                    r'\clients\3\sv_maxclients\12')
         self.assertEqual(second, other)
         self.assertEqual(list(directory.rows(17)), [peer, other])
+
+    async def test_warm_directory_shares_only_live_game_info_and_stops_with_relay(self):
+        class Game(asyncio.DatagramProtocol):
+            def connection_made(self, transport):
+                self.socket = transport
+
+            def datagram_received(self, data, sender):
+                requests.append(data)
+                prefix = b'\xff\xff\xff\xffgetinfo '
+                if not data.startswith(prefix):
+                    return
+                reply = (b'\xff\xff\xff\xffinfoResponse\n\\challenge\\' + data[len(prefix):] +
+                         br'\protocol\118\hostname\Juniper\mapname\mp_brecourt\gametype\dm'
+                         br'\clients\3\sv_maxclients\16\kc\1\hw\2\extra\omit')
+                self.socket.sendto(reply, sender)
+
+        requests = []
+        loop = asyncio.get_running_loop()
+        transport, _ = await loop.create_datagram_endpoint(Game, local_addr=('127.0.0.1', 0))
+        self.addCleanup(transport.close)
+        peer = transport.get_extra_info('sockname')
+        directory = ServerDirectory([peer], [])
+        worker = asyncio.create_task(directory.keep_fresh())
+        try:
+            async with asyncio.timeout(3):
+                while peer not in directory.details:
+                    await asyncio.sleep(.01)
+            row, = directory.rows(loop.time())
+            self.assertEqual(row[:2], peer)
+            self.assertGreaterEqual(row[2], 1)
+            self.assertEqual(row[3], r'\protocol\118\hostname\Juniper\mapname\mp_brecourt'
+                                     r'\gametype\dm\clients\3\sv_maxclients\16\kc\1\hw\2')
+            await directory.refresh()
+            await asyncio.sleep(.1)
+            self.assertEqual(len(requests), 1)
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+        self.assertTrue(worker.cancelled())

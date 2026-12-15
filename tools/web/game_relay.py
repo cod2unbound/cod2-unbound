@@ -6,7 +6,7 @@ import ipaddress
 import re
 import socket
 import struct
-from contextlib import closing
+from contextlib import closing, suppress
 from urllib.parse import quote, unquote, urlsplit
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
@@ -519,6 +519,17 @@ async def run(args):
         return client
 
     app = web.Application(middlewares=[limit_sockets])
+    if getattr(args, 'warm_directory', False):
+        async def warm_directory(app):
+            worker = asyncio.create_task(directory.keep_fresh())
+            try:
+                yield
+            finally:
+                worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker
+
+        app.cleanup_ctx.append(warm_directory)
     app.router.add_get('/ping', ping)
     app.router.add_get('/servers', servers)
     app.router.add_get('/route', route)
@@ -549,6 +560,8 @@ if __name__ == "__main__":
                         help="Include an operator-approved game server (repeatable)")
     parser.add_argument("--master", type=endpoint, action="append", default=[], metavar="HOST:PORT",
                         help="Discover public servers from a trusted UDP game master (repeatable)")
+    parser.add_argument("--warm-directory", action="store_true",
+                        help="Keep public game info ready for listed servers while this gateway runs")
     parser.add_argument("--host-port", type=int, help="UDP port for native peers joining the browser host")
     parser.add_argument("--host-bind", default="127.0.0.1", help="Game UDP listen address")
     parser.add_argument("--port", type=int, default=28960)

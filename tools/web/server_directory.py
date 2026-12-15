@@ -1,6 +1,7 @@
 """Discover CoD2 IPv4 servers from operator-selected UDP masters."""
 import asyncio
 import ipaddress
+import secrets
 import socket
 import struct
 from contextlib import closing
@@ -78,6 +79,19 @@ def public_info(packet, challenge):
     return b''.join(b'\\' + k + b'\\' + v for k, v in fields.items() if k in INFO_FIELDS).decode('latin1')
 
 
+class _GameInfoReplies(asyncio.DatagramProtocol):
+    def __init__(self, directory):
+        self.directory = directory
+        self.pending = {}
+
+    def datagram_received(self, packet, peer):
+        request = self.pending.get(peer)
+        if request and len(packet) <= 2048:
+            challenge, sent = request
+            if self.directory.record(peer, packet, challenge, sent, asyncio.get_running_loop().time()):
+                del self.pending[peer]
+
+
 class ServerDirectory:
     def __init__(self, seeds, masters):
         self.seeds = seeds
@@ -94,6 +108,7 @@ class ServerDirectory:
         info = public_info(packet, challenge)
         if info:
             self.details[sender] = (now, max(1, round(1000 * (now - start))), info)
+            return True
 
     def rows(self, now):
         for peer in sorted(self.servers):
@@ -102,6 +117,34 @@ class ServerDirectory:
                 yield (*peer, *detail[1:])
             else:
                 yield peer
+
+    async def keep_fresh(self):
+        """One optional operator task per gateway, independent of browser count."""
+        loop = asyncio.get_running_loop()
+        transport, replies = await loop.create_datagram_endpoint(
+            lambda: _GameInfoReplies(self), local_addr=('0.0.0.0', 0), family=socket.AF_INET)
+        try:
+            while True:
+                started = loop.time()
+                await self.refresh()
+                # A long directory can take more than one refresh interval.
+                # Replies from its tail still have the full three seconds.
+                replies.pending = {addr: request for addr, request in replies.pending.items()
+                                   if started - request[1] <= 3}
+                for peer in sorted(self.servers):
+                    if peer not in self.servers or peer in replies.pending:
+                        continue
+                    # Reuse a recent player reply if it will cover the next cycle.
+                    recent = self.details.get(peer)
+                    if recent and loop.time() - recent[0] < 2:
+                        continue
+                    challenge = secrets.token_hex(8).encode('ascii')
+                    replies.pending[peer] = (challenge, loop.time())
+                    transport.sendto(OOB + b'getinfo ' + challenge, peer)
+                    await asyncio.sleep(1 / 30)
+                await asyncio.sleep(max(0, started + 12 - loop.time()))
+        finally:
+            transport.close()
 
     async def query(self, master, protocol):
         loop = asyncio.get_running_loop()

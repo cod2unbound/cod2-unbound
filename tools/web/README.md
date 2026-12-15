@@ -61,6 +61,19 @@ headers `X-CoD2-Directory-Ms` and `Access-Control-Expose-Headers` so clients
 can subtract time spent preparing the list. Older relays include that wait
 in the initial estimate. Live replies still use the full measured round trip.
 
+A gateway operator can opt into `--warm-directory` to keep those replies
+ready before a player opens the server list. This starts one task per
+gateway and sends game info requests to the configured directory while
+the gateway runs, even with no players connected. Leave it off for a
+player's local relay. It uses only the approved directory entries and
+keeps public info fields for 15 seconds. It never requests player rosters.
+
+The gateway starts another pass after 12 seconds or when the previous
+pass finishes, whichever is later. It sends at most 30 requests per
+second. A newly started gateway or a large directory can have partial
+coverage. Missing or expired details follow the ordinary in-game ping
+path. Closing the gateway stops the task.
+
 The launcher asks for info and status together on priority checks and
 invitations. Once a full status reply arrives during a refresh, background
 rows try status first. A complete roster and zero reserved slots can
