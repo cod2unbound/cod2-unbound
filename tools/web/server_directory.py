@@ -92,6 +92,10 @@ class _GameInfoReplies(asyncio.DatagramProtocol):
                 del self.pending[peer]
 
 
+class _PartialReply(set):
+    """Addresses from continuation packets received without the end marker."""
+
+
 class ServerDirectory:
     def __init__(self, seeds, masters):
         self.seeds = seeds
@@ -167,10 +171,10 @@ class ServerDirectory:
                 received_reply = True
                 found.update(servers)
                 if final:
-                    break
+                    return found
         if not received_reply:
             raise TimeoutError("No master directory reply")
-        return found
+        return _PartialReply(found)
 
     async def refresh(self):
         async with self.lock:
@@ -186,16 +190,19 @@ class ServerDirectory:
             current = set(list(seeds)[:MAX_SERVERS])
             discovered = set()
             for query, result in zip(queries, replies):
-                if isinstance(result, set):
-                    self.master_replies[query] = now, set(sorted(result)[:MAX_SERVERS])
-                cached = self.master_replies.get(query)
-                if cached is None:
-                    continue
-                timestamp, endpoints = cached
-                if now - timestamp >= MASTER_GRACE_SECONDS:
-                    del self.master_replies[query]
-                    continue
-                discovered.update(endpoints - current)
+                # Only a final packet can withdraw omitted addresses. During
+                # loss, refresh the age of each address actually received.
+                if isinstance(result, BaseException):
+                    result = _PartialReply()
+                entries = dict.fromkeys(sorted(result)[:MAX_SERVERS], now)
+                if isinstance(result, _PartialReply):
+                    for peer, seen in self.master_replies.get(query, {}).items():
+                        if len(entries) >= MAX_SERVERS:
+                            break
+                        if now - seen < MASTER_GRACE_SECONDS:
+                            entries.setdefault(peer, seen)
+                self.master_replies[query] = entries
+                discovered.update(entries.keys() - current)
             current.update(sorted(discovered)[:MAX_SERVERS - len(current)])
             self.servers = current
             self.details = {addr: row for addr, row in self.details.items()

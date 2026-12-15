@@ -86,6 +86,32 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         await directory.refresh()
         self.assertEqual(directory.servers, {first, third})
 
+    async def test_missing_final_packet_keeps_recent_servers_without_extending_their_lifetime(self):
+        old, new, other = [('8.8.8.8', port) for port in (28960, 28961, 28962)]
+        replies = {118: [master_response(old)], 120: [master_response(other)]}
+        master, _ = await self.start_master(replies)
+        directory = ServerDirectory([], [master])
+        await directory.refresh()
+
+        # The next list starts with a new address, but the final packet never arrives.
+        replies[118] = [master_response(new)[:-3]]
+        replies[120] = [master_response()]
+        directory.next_refresh = 0
+        await directory.refresh()
+        self.assertEqual(directory.servers, {old, new})
+
+        # Only the address actually seen in the partial reply is still fresh.
+        replies[118] = [master_response(new)[:-3]]
+        directory.next_refresh = 0
+        with unittest.mock.patch('server_directory.MASTER_GRACE_SECONDS', 1):
+            await directory.refresh()
+        self.assertEqual(directory.servers, {new})
+
+        replies[118] = [master_response()]
+        directory.next_refresh = 0
+        await directory.refresh()
+        self.assertEqual(directory.servers, set())
+
     async def test_full_directory_keeps_configured_server_reachable(self):
         seed = ('127.0.0.1', 28960)
         discovered = {('1.1.1.1', port) for port in range(1, 20001)}

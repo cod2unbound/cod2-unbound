@@ -48,10 +48,11 @@ and renderer are ready, the engine opens its multiplayer main menu.
 Use **Join Game**, choose **Internet**, then **Refresh List**. Repeat
 `--list-server HOST:PORT` to include additional servers. Use `--master HOST:PORT`
 to discover public IPv4 servers from an operator-selected UDP master.
-The relay queries protocols 118 and 120 separately. When a master sends only a
-truncated reply or stays silent, its previous listing remains usable for up to
-60 seconds from the last successful query. An explicit empty reply clears that
-protocol’s listing immediately. Run the loopback tests with
+The relay queries protocols 118 and 120 separately. If a master stays silent
+or the last packet is lost, the relay retains previously listed servers for
+up to 60 seconds from their last observation. A partial response updates
+only the addresses it contains. A complete reply replaces that protocol’s
+listing immediately, even when empty. Run the loopback tests with
 `python3 -B -m unittest tools.tests.test_web_directory`.
 
 The launcher and in-game browser can use recent server replies in
