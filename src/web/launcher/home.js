@@ -276,7 +276,14 @@
     const follow = selectedByPlayer || (anchor?.record?.pending && window.scrollY > 0);
     const top = updatingPings && follow && anchor ? anchor.getBoundingClientRect().top : -1;
     const knownModes = new Set(Array.from(mode.options, o => o.value));
-    const rows = [...list.servers.values()].filter(s => {
+    const servers = [...list.servers.values()];
+    if (!byId('refresh').disabled && mode.options.length > 1) {
+      const current = new Set(servers.map(s => s.mode));
+      for (const option of [...mode.options]) {
+        if (option.value && !option.selected && !current.has(option.value)) option.remove();
+      }
+    }
+    const rows = servers.filter(s => {
       if (s.mode && !knownModes.has(s.mode)) {
         mode.add(new Option(modeName(s.mode), s.mode));
         knownModes.add(s.mode);
@@ -323,14 +330,15 @@
     for (const id of ['mode','versionFilter','ping']) byId(id).value = '';
     byId('search').value = '';
   }
-  function stop() {
+  function stop(keepRows = false) {
     ++refreshId;
     checkingInvite = false;
     measuring?.abort();
     measuring = listedRelay = null;
-    list.stop('Refresh to check listed servers through the relay.');
+    list.stop('Refresh to check listed servers through the relay.', keepRows);
     clearTimeout(renderTimer);
     renderTimer = null;
+    if (keepRows) return;
     selected = restoreSelection = null;
     selectedByPlayer = false;
     byId('rows').replaceChildren();
@@ -338,7 +346,7 @@
   }
   function priorityAddresses() {
     const saved = page === 'favorites' ? favorites : page === 'recent' ? recent : [...recent, ...favorites];
-    return [byId('search').value.trim(), restoreSelection, ...saved];
+    return [byId('search').value.trim(), restoreSelection || selected, ...saved];
   }
 
   function navigate(find = false) {
@@ -369,14 +377,14 @@
 
   async function refresh(invite) {
     const previous = selected;
-    stop();
+    stop(!invite && !checkingInvite);
     checkingInvite = !!invite;
     if (!invite) restoreSelection = previous;
     const id = refreshId;
     put('notice','');
     put('status','Refreshing…');
     byId('refresh').disabled = true;
-    byId('mode').options.length = 1;
+    if (invite) byId('mode').options.length = 1;
     render();
     let relay = new URLSearchParams(location.search).get('relay');
     try {

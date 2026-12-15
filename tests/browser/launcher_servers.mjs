@@ -320,3 +320,37 @@ test('cold refresh checks a requested saved row first without sending to an unli
   assert.equal(timers.size,1);
   servers.stop();
 });
+
+test('refresh keeps old rows provisional until the directory and fresh replies arrive', async () => {
+  const {servers,transport,sent,reply,run,timers} = fixture();
+  const confirm = (from, index, name) => {
+    reply(from,sent[index].id,'\\protocol\\118\\hostname\\'+name+'\\mapname\\mp_brecourt\\gametype\\tdm');
+    reply(from,sent[index+1].id,'\\clients\\1\n3 47 "Player"', 'statusResponse');
+  };
+  await servers.refresh('/route');
+  confirm(peer,0,'Oak');
+  run(75);
+  confirm(other,2,'Pine');
+  assert.equal(servers.servers.get(address).roster.length,1);
+  transport.refreshServers = async ready => {
+    transport.directoryReply = peer;
+    ready();
+  };
+  const again = servers.refresh('/route');
+  assert.equal(servers.servers.size,2);
+  assert.equal(servers.servers.get(address).pending,true);
+  assert.equal(servers.servers.get(address).roster,null);
+  await again;
+  assert.equal(servers.servers.size,1);
+  assert.equal(servers.servers.get(address).name,'Oak');
+  confirm(peer,0,'Yesterday');
+  assert.equal(servers.servers.get(address).pending,true);
+  confirm(peer,4,'Maple');
+  assert.equal(servers.servers.get(address).pending,false);
+  assert.equal(servers.servers.get(address).name,'Maple');
+  await servers.refresh('/route');
+  run(3000);
+  assert.equal(servers.servers.size,0);
+  assert.equal(timers.size,0);
+  assert.equal(sent.length,8);
+});

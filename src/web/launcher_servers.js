@@ -13,7 +13,7 @@ class LauncherServers {
     transport.onDisconnect = () => this.stop('Relay disconnected. Refresh to try again.');
   }
 
-  stop(message = '') {
+  stop(message = '', keepRows = false) {
     this.run = null;
     this.preferred = null;
     this.first = [];
@@ -21,7 +21,13 @@ class LauncherServers {
     for (const query of this.waiting.values()) clearTimeout(query.timeout);
     this.transport.close();
     this.waiting.clear();
-    this.servers.clear();
+    if (keepRows) {
+      // Preserve the visible list while resolving the relay. No previous
+      // reply may enable Join or supply a player roster for this refresh.
+      for (const [address, server] of this.servers) {
+        if (!server.pending) this.servers.set(address, {...server, pending:true, roster:null});
+      }
+    } else this.servers.clear();
     this.changed(message);
   }
 
@@ -35,7 +41,7 @@ class LauncherServers {
   }
 
   async refresh(endpoint, invite, first = []) {
-    this.stop('Refreshing…');
+    this.stop('Refreshing…', !invite);
     this.preferList(first);
     const run = this.run = crypto.randomUUID();
     try {
@@ -59,7 +65,13 @@ class LauncherServers {
       }
       // A recent public reply can populate a row immediately. It never
       // satisfies the challenge for a Join or a link.
-      if (!invite) this.preview(bytes, this.transport.directoryDetails);
+      if (!invite) {
+        for (const address of this.servers.keys()) {
+          if (!addresses.has(address)) this.servers.delete(address);
+        }
+        this.preview(bytes, this.transport.directoryDetails);
+        this.changed();
+      }
       const queue = invite ? new Map([[invite.address, addresses.get(invite.address)]]) : addresses;
       const remaining = queue.keys();
       const next = () => {
@@ -115,7 +127,6 @@ class LauncherServers {
       if (!info?.get('hostname') || !info.get('mapname') || !info.get('gametype')) continue;
       this.store(this.address(addresses.subarray(offset,offset+6)), {info, ping}, true);
     }
-    if (this.servers.size) this.changed();
   }
 
   address(bytes) {

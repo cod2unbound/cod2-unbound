@@ -94,6 +94,17 @@ test('changing lists during a refresh gives priority to the visible saved addres
   assert.deepEqual(p.priorities,[[...recent,...favorites],favorites,recent]);
 });
 
+test('manual refresh keeps the chosen game type even if no matching rows have replied', async () => {
+  const {e,calls} = page({hash:'servers'});
+  const selected = {value:'tdm',selected:true};
+  e.mode.options.push(selected);
+  e.mode.value = selected.value;
+  await e.refresh.onclick();
+  assert.deepEqual(calls,['/route']);
+  assert.equal(e.mode.options[1],selected);
+  assert.equal(e.mode.value,'tdm');
+});
+
 test('a late invitation reply cannot launch after the player changes lists', () => {
   const hash = 'join=127.0.0.1:28993';
   for (const edition of ['stock','cod2x']) {
