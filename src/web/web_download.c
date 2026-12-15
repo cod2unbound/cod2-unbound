@@ -7,6 +7,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+
+static unsigned char chunk[65536];
+
+#if COD2_FEATURE_WWW_DOWNLOAD
 #ifdef WEB_WASMFS
 #include "download_cache.h"
 extern void *clc_ptr;
@@ -16,7 +20,6 @@ static DownloadPart part;
 extern LegacyHacks *legacyHacks;
 extern qboolean FS_CreatePath(char *path);
 static FILE *archive;
-static unsigned char chunk[65536];
 static int last_percent;
 static int pending;
 static char download_path[1024];
@@ -254,6 +257,8 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
     })();
 });
 
+#endif
+
 /* Some OPFS backends cannot move a file. Copy only into a new destination.
  * A completed prior installation may be reused if its bytes match. */
 static int Web_InstallFile(const char *source, const char *destination)
@@ -285,6 +290,7 @@ static int Web_InstallFile(const char *source, const char *destination)
 
 int DL_InstallArchive(const char *source, const char *destination)
 {
+#if COD2_FEATURE_WWW_DOWNLOAD
     int current = download_status == DL_STATUS_DONE && !strcmp(source, download_path);
     int ok = Web_InstallFile(current ? stage : source, destination);
     if (current) {
@@ -292,8 +298,12 @@ int DL_InstallArchive(const char *source, const char *destination)
         else Web_ArchiveProgress(download_path, -3);
     }
     return ok;
+#else
+    return Web_InstallFile(source, destination);
+#endif
 }
 
+#if COD2_FEATURE_WWW_DOWNLOAD
 void DL_InitDownload(void) {}
 
 void DL_CancelDownload(void)
@@ -353,3 +363,4 @@ int DL_InProgress(void) { return pending; }
 void DL_DownloadLoop(void) { pending = archive != NULL; }
 dlStatus_t DL_GetStatus(void) { return download_status; }
 int DL_DLIsMotd(void) { return 0; }
+#endif

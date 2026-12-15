@@ -11,11 +11,12 @@ typedef enum {
     DL_STATUS_CANCELLED
 } dlStatus_t;
 
-#if COD2_FEATURE_WWW_DOWNLOAD
-
 #ifdef __EMSCRIPTEN__
+/* The game connection installs archives even without HTTP redirects. */
 int        DL_InstallArchive(const char *source, const char *destination);
 #endif
+
+#if COD2_FEATURE_WWW_DOWNLOAD
 
 void       DL_InitDownload(void);
 
