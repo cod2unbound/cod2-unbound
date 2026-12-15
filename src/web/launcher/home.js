@@ -14,8 +14,12 @@
     ['hq','Headquarters'], ['ctf','Capture the Flag'], ['dm','Deathmatch']]);
   const requirements = server => [server.locked && 'Password', server.punkbuster && 'PunkBuster']
     .filter(Boolean).join(' + ');
-  const version = server => server.checkingEdition ? 'Checking version…' :
-    server.lastKnownEdition ? 'CoD2x (last confirmed)' : server.extended ? 'CoD2x' : 'Original 1.3';
+  const editionName = extended => extended ? 'CoD2x' : 'Original 1.3';
+  function version(server) {
+    if (server.checkingEdition) return 'Checking version…';
+    if (server.extended === null) return 'Unknown';
+    return editionName(server.extended) + (server.lastKnownEdition ? ' (last confirmed)' : '');
+  }
   const modeName = key => modes.get(key) || key || 'Unknown mode';
   // The server sends an ID. Show the English titles from mp/CoD2maps.arena.
   const maps = new Map([
@@ -111,6 +115,7 @@
     preferences = next;
     settings.apply(page);
     chips();
+    if (list.servers.get(selected)?.extended === null && !byId('join').disabled) showDetails();
   }
   chips();
   byId('version').onchange = () => {
@@ -175,7 +180,7 @@
       put('notice', 'Waiting for a fresh reply from this server.');
       return;
     }
-    const useExtended = address ? list.servers.get(address).extended : preferences.preferExtended;
+    const useExtended = list.servers.get(address)?.extended ?? options.preferExtended;
     try { GameLaunch.launch(address, options, paired ? folder(useExtended) : '', listedRelay); }
     catch (error) { put('notice', error.message); }
   }
@@ -187,7 +192,8 @@
     byId('details').hidden = !server && !unavailable;
     byId('join').disabled = !server || server.pending;
     if (!server && !unavailable) return;
-    byId('join').textContent = unavailable ? 'Unavailable' : server.pending ? 'Checking server…' : '▶ Join';
+    byId('join').textContent = unavailable ? 'Unavailable' : server.pending ? 'Checking server…' :
+      paired && server.extended === null ? '▶ Join with ' + editionName(preferences.preferExtended) : '▶ Join';
     put('address', selected);
     byId('scene').hidden = unavailable || !!server.unresolved;
     if (unavailable || server.unresolved) {
@@ -284,7 +290,8 @@
       return;
     }
     image.src = art(server.map);
-    const info = [mapName(server.map), modeName(server.mode), version(server), server.mod, requirements(server)];
+    const info = [mapName(server.map), modeName(server.mode),
+      server.extended === null && !server.pending ? 'Version unknown' : version(server), server.mod, requirements(server)];
     label.firstChild.textContent = server.name;
     label.lastChild.textContent = info.filter(Boolean).join(' · ');
     players.textContent = (server.players ?? '–') + ' / ' + (server.capacity || '–');
@@ -331,7 +338,7 @@
       }
       if (!inList(s.address)) return false;
       if (mode.value && mode.value !== s.mode) return false;
-      if (versionFilter && (s.checkingEdition || versionFilter !== folder(s.extended))) return false;
+      if (versionFilter && (s.extended === null || versionFilter !== folder(s.extended))) return false;
       if (byId('ping').value && s.ping >= Number(byId('ping').value)) return false;
       if (byId('open').checked && s.capacity && s.players >= s.capacity) return false;
       if (byId('active').checked && !s.players) return false;

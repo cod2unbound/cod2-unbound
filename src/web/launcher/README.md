@@ -26,6 +26,12 @@ in Recent once a match has actually started. Repeat with the versions reversed.
 Favorites and Recent belong to this launcher. Both versions use the same
 browser profile storage and take turns holding its write lock.
 
+Both editions can report protocol 118. If a live server omits its version,
+the launcher can reuse a confirmation from the past minute for the same
+address and name. Otherwise the server appears as Unknown under All versions.
+Join and invitation links then use the selected game version. A fresh server
+version always takes precedence.
+
 The direct test pages are `stock/cod2.html` and `cod2x/cod2.html`. Use
 `python3 -B tests/browser/pair_site.py` for packaging tests with synthetic
 files and `node --test --test-concurrency=1 tests/browser/*.mjs` for browser

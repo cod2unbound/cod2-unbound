@@ -176,7 +176,7 @@ test('one valid response suffices after the other times out', async () => {
   const [a,b] = servers.servers.values();
   assert.equal(a.roster,null);
   assert.equal(a.players,0);
-  assert(!a.extended);
+  assert.equal(a.extended,null);
   assert(b.extended);
   assert.equal(b.players,1);
   assert.equal(b.mode,'dm');
@@ -409,6 +409,32 @@ test('Find Server advances a cold directory entry and waits for its own reply', 
   servers.stop();
 });
 
+test('protocol 118 alone leaves a first visit unresolved and cannot overwrite a confirmed Original server', async () => {
+  const {servers,transport,sent,reply,advance,timers} = fixture(true);
+  transport.refreshServers = async ready => { transport.directoryReply = peer; ready(); };
+  const info = '\\protocol\\118\\hostname\\Maple\\gametype\\tdm\\mapname\\mp_autumn\\game\\league';
+  for (const [version, extended, lastKnown] of [
+    [null, null, false],
+    ['1.3', false, false],
+    [null, false, true],
+    ['1.4.6.8', true, false],
+  ]) {
+    await servers.refresh('/route');
+    const id = sent.at(-1).id;
+    reply(peer,id,info);
+    if (version) reply(peer,id,'\\shortversion\\'+version,'statusResponse');
+    advance(3000);
+    const row=servers.servers.get(address);
+    assert.equal(row.extended,extended);
+    assert.equal(row.lastKnownEdition,lastKnown);
+    assert.equal(row.pending,false);
+    assert.equal(row.mod,'league');
+    assert.equal(row.map,'mp_autumn');
+    assert.equal(timers.size,0);
+  }
+  assert.equal(sent.length,10);
+});
+
 test('a live 118 refresh without a version can reuse only a recent CoD2x confirmation for the same server', async () => {
   for (const change of ['none','new name','explicit stock','expired','no reply','preview only']) {
     const {servers,transport,sent,reply,advance,timers} = fixture(true);
@@ -438,7 +464,7 @@ test('a live 118 refresh without a version can reuse only a recent CoD2x confirm
       assert.equal(servers.checkAddress(address),'unavailable');
       continue;
     }
-    assert.equal(row.extended,change==='none',change);
+    assert.equal(row.extended,change==='none' ? true : change==='explicit stock' ? false : null,change);
     assert.equal(row.lastKnownEdition,change==='none',change);
     assert.equal(row.players,6);
     assert.equal(row.map,'mp_autumn');
@@ -451,7 +477,7 @@ test('a live 118 refresh without a version can reuse only a recent CoD2x confirm
       await servers.refresh('/route');
       reply(peer,sent.at(-1).id,fresh);
       advance(3000);
-      assert(!servers.servers.get(address).extended);
+      assert.equal(servers.servers.get(address).extended,null);
     }
     servers.stop();
   }

@@ -276,22 +276,26 @@ class LauncherServers {
     const protocol = value('protocol');
     if (!['118','120'].includes(protocol)) return;
     const name = this.clean(value('sv_hostname') || value('hostname'));
-    const confirmedExtended = [info,status].some(reply =>
-      reply?.get('protocol') === '120' || reply?.get('shortversion')?.startsWith('1.4'));
-    // Both editions advertise 118. If status is lost, a fresh reply from
-    // the same address and hostname can use the last minute's confirmation.
-    // Never carry over the roster, mod, map or ping, or renew on a preview.
+    // Both editions advertise 118. Only an explicit version or protocol
+    // 120 identifies the edition. Keep an ambiguous result as null.
     const now = performance.now();
-    const lastKnownEdition = !confirmedExtended && protocol === '118' && !value('shortversion') &&
-      !!name && previous?.name === name && previous.extendedUntil > now;
-    const extended = confirmedExtended || lastKnownEdition;
+    const cod2x = [info,status].some(reply =>
+      reply?.get('protocol') === '120' || reply?.get('shortversion')?.startsWith('1.4'));
+    let extended = null;
+    if (cod2x) extended = true;
+    else if (value('shortversion')) extended = false;
+    // A live reply can reuse a recent confirmation for the same address
+    // and name. Never renew a confirmation on a partial reply or preview.
+    const lastKnownEdition = extended === null && !!name && previous?.name === name &&
+      previous.editionUntil > now;
+    if (lastKnownEdition) extended = previous.extended;
     if (extended && !this.extended) return;
     const count = (key, fallback = 0) => /^\d{1,3}$/.test(value(key)) ? +value(key) : fallback;
     this.servers.set(address, {
       address, protocol, extended, pending, ping:query.ping, roster:query.roster ?? null,
-      checkingEdition:pending && !extended,
+      checkingEdition:pending && extended === null,
       name:name || address, lastKnownEdition,
-      extendedUntil:confirmedExtended && !pending ? now + 60000 : lastKnownEdition ? previous.extendedUntil : 0,
+      editionUntil:lastKnownEdition ? previous.editionUntil : !pending && extended !== null ? now + 60000 : 0,
       map:this.clean(value('mapname')),
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
       mod:this.clean(value('fs_game') || value('game')) || (value('mod') === '1' ? 'Modified' : ''),

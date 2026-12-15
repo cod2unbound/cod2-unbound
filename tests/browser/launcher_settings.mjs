@@ -107,6 +107,20 @@ test('manual refresh keeps the chosen game type even if no matching rows have re
   assert.equal(e.mode.value,'tdm');
 });
 
+test('a join link uses the saved client only when the server version is unknown', () => {
+  for (const preferExtended of [false,true]) {
+    for (const extended of [null,false,true]) {
+      const p=page({hash:'join=127.0.0.1:28993', saved:{preferExtended}});
+      p.reply(extended);
+      const edition=(extended ?? preferExtended) ? 'cod2x' : 'stock';
+      const ticket=JSON.parse(p.data.get('cod2:/site/'+edition+'/:pending'));
+      assert.equal(ticket.address,'127.0.0.1:28993');
+      assert.equal(ticket.edition,edition);
+      assert.equal(JSON.parse(p.data.get(p.key)).preferExtended,preferExtended);
+    }
+  }
+});
+
 test('a late invitation reply cannot launch after the player changes lists', () => {
   const hash = 'join=127.0.0.1:28993';
   for (const edition of ['stock','cod2x']) {
