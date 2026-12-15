@@ -62,7 +62,7 @@ test('only Refresh sends discovery, once per listed address, at a bounded rate',
   reply(peer,'old',fields);
   assert.equal(servers.servers.size,0);
   reply(peer,sent[0].id,fields);
-  assert(!servers.servers.has(address));
+  assert.equal(servers.servers.get(address).pending,true);
   reply(peer,sent[1].id,'','statusResponse');
   const row = servers.servers.get(address);
   assert.equal(row.name,'München');
@@ -252,6 +252,7 @@ test('directory previews stay provisional until a fresh reply from the same addr
   await servers.refresh('/route');
   assert.equal(servers.servers.size,2);
   assert.equal(servers.servers.get(address).name,'Juniper');
+  assert.equal(servers.servers.get(address).players,null);
   assert.equal(servers.servers.get(address).ping,45);
   assert.equal(servers.servers.get(address).pending,true);
   reply(peer,'expired','\\protocol\\118\\hostname\\Stale');
@@ -458,5 +459,44 @@ test('cold directory rows can be selected before any details arrive', async () =
   await servers.refresh('/route', {address:last});
   assert.equal(servers.unresolved.size,0);
   assert.deepEqual(sent[6].to,target);
+  servers.stop();
+});
+
+test('cold server details appear while the roster is pending without assuming the edition', async () => {
+  const info = '\\protocol\\118\\hostname\\Maple\\mapname\\mp_brecourt\\gametype\\tdm\\clients\\3\\sv_maxclients\\16';
+  const {servers,sent,reply,run,timers} = fixture(true);
+  await servers.refresh('/route');
+  reply(peer,sent[0].id,info);
+  const preview = servers.servers.get(address);
+  assert(preview?.pending);
+  assert.equal(servers.unresolved.has(address),false);
+  assert.equal(preview.name,'Maple');
+  assert.equal(preview.players,3);
+  assert.equal(preview.capacity,16);
+  assert.equal(preview.mode,'tdm');
+  assert.equal(preview.map,'mp_brecourt');
+  assert.equal(preview.roster,null);
+  assert.equal(preview.checkingEdition,true);
+  assert.equal(servers.checkAddress(address),'checking');
+  reply(peer,sent[1].id,'\\shortversion\\1.4.6.8\\fs_game\\league','statusResponse');
+  assert.equal(servers.checkAddress(address),'ready');
+  assert.equal(servers.servers.get(address).extended,true);
+  assert.equal(servers.servers.get(address).checkingEdition,false);
+  assert.equal(servers.servers.get(address).mod,'league');
+  run(75);
+  reply(other,sent[2].id,info);
+  run(3000);
+  assert.equal(servers.servers.size,2);
+  assert.equal(timers.size,0);
+  assert.equal(sent.length,4);
+  servers.stop();
+
+  let joins = 0;
+  await servers.refresh('/route',{address,join:()=>joins++});
+  reply(peer,sent[4].id,info);
+  assert.equal(servers.servers.size,0);
+  assert.equal(joins,0);
+  reply(peer,sent[5].id,'\\shortversion\\1.3','statusResponse');
+  assert.equal(joins,1);
   servers.stop();
 });

@@ -150,14 +150,17 @@ class LauncherServers {
       const raw = details.subarray(cursor, end);
       cursor = end + 1;
       if (!ping || offset+6 > addresses.length) continue;
-      // A getinfo preview can say 118 even when the last status reply
-      // confirmed CoD2x. Keep that row provisional until publish replaces it.
       const address = this.address(addresses.subarray(offset,offset+6));
-      if (this.servers.has(address)) continue;
-      const info = this.fields(this.decode(raw));
-      if (!info?.get('hostname') || !info.get('mapname') || !info.get('gametype')) continue;
-      this.store(address, {info, ping}, true);
+      this.previewInfo(address, this.fields(this.decode(raw)), ping);
     }
+  }
+
+  previewInfo(address, info, ping) {
+    // A prior status reply can identify CoD2x and its mod even when
+    // getinfo reports 118. Only the final result replaces an existing row.
+    if (this.servers.has(address) || !info?.get('hostname') ||
+        !info.get('mapname') || !info.get('gametype')) return false;
+    return this.store(address, {info, ping}, true);
   }
 
   address(bytes) {
@@ -195,11 +198,12 @@ class LauncherServers {
     const count = (key, fallback = 0) => /^\d{1,3}$/.test(value(key)) ? +value(key) : fallback;
     this.servers.set(address, {
       address, protocol, extended, pending, ping:query.ping, roster:query.roster ?? null,
+      checkingEdition:pending && !extended,
       name:this.clean(value('sv_hostname') || value('hostname')) || address,
       map:this.clean(value('mapname')),
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
       mod:this.clean(value('fs_game') || value('game')) || (value('mod') === '1' ? 'Modified' : ''),
-      players:count('clients', query.roster?.length), capacity:count('sv_maxclients'),
+      players:count('clients', pending ? null : query.roster?.length), capacity:count('sv_maxclients'),
       punkbuster:value('pb') === '1' || value('sv_punkbuster') === '1',
       locked:value('pswrd') === '1' || value('g_password') === '1',
     });
@@ -254,5 +258,10 @@ class LauncherServers {
     } else return;
     query.ping ??= Math.round(ping);
     if (query.info && query.status) this.publish(address, query);
+    else if (!query.invite && this.previewInfo(address, query.info, query.ping)) {
+      // Keep the status deadline and Join checks while showing known details.
+      this.unresolved.delete(address);
+      this.changed();
+    }
   }
 }

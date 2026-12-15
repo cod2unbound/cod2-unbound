@@ -14,7 +14,7 @@
     ['hq','Headquarters'], ['ctf','Capture the Flag'], ['dm','Deathmatch']]);
   const requirements = server => [server.locked && 'Password', server.punkbuster && 'PunkBuster']
     .filter(Boolean).join(' + ');
-  const version = server => server.extended ? 'CoD2x' : 'Original 1.3';
+  const version = server => server.checkingEdition ? 'Checking version…' : server.extended ? 'CoD2x' : 'Original 1.3';
   const modeName = key => modes.get(key) || key || 'Unknown mode';
   // The server sends an ID. Show the English titles from mp/CoD2maps.arena.
   const maps = new Map([
@@ -205,18 +205,19 @@
     const facts = byId('facts');
     facts.replaceChildren();
     for (const [label, value] of [
-      ['Version', version(server)], ['Mod', server.mod || 'None'],
-      ['Access', requirements(server) || 'Open'], ['Ping with relay', server.ping + ' ms'],
+      ['Version', version(server)], ['Mod', server.mod || (server.pending ? '–' : 'None')],
+      ['Access', requirements(server) || (server.pending ? '–' : 'Open')], ['Ping with relay', server.ping + ' ms'],
     ]) {
       const pair = make('div');
       pair.append(make('dt',label), make('dd',value));
       facts.append(pair);
     }
-    put('rosterCount', server.players + ' / ' + (server.capacity || '–'));
+    put('rosterCount', (server.players ?? '–') + ' / ' + (server.capacity || '–'));
     const roster = byId('roster');
     roster.replaceChildren();
     if (!server.roster?.length) {
-      roster.textContent = server.roster === null ? 'Roster unavailable.' : 'No players listed.';
+      roster.textContent = server.pending ? 'Waiting for roster…' :
+        server.roster === null ? 'Roster unavailable.' : 'No players listed.';
     }
     for (const player of server.roster || []) {
       const row = make('div', player.name);
@@ -285,7 +286,7 @@
     const info = [mapName(server.map), modeName(server.mode), version(server), server.mod, requirements(server)];
     label.firstChild.textContent = server.name;
     label.lastChild.textContent = info.filter(Boolean).join(' · ');
-    players.textContent = server.players + ' / ' + (server.capacity || '–');
+    players.textContent = (server.players ?? '–') + ' / ' + (server.capacity || '–');
     ping.textContent = server.ping + ' ms';
     row.lastChild.setAttribute('aria-label', 'Favorite ' + server.name);
   }
@@ -329,7 +330,7 @@
       }
       if (!inList(s.address)) return false;
       if (mode.value && mode.value !== s.mode) return false;
-      if (versionFilter && versionFilter !== folder(s.extended)) return false;
+      if (versionFilter && (s.checkingEdition || versionFilter !== folder(s.extended))) return false;
       if (byId('ping').value && s.ping >= Number(byId('ping').value)) return false;
       if (byId('open').checked && s.capacity && s.players >= s.capacity) return false;
       if (byId('active').checked && !s.players) return false;
