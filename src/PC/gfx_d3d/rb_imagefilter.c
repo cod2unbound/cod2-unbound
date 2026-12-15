@@ -211,6 +211,10 @@ static int RB_GenerateGaussianFilterChain(float radiusX, float radiusY, int srcW
     int curDstWidth;
     int curDstHeight;
 
+    /* The downsample also consumes one of the caller's remaining passes. */
+    if (passLimit <= 0)
+        return 0;
+
     curDstWidth = dstWidth;
     curDstHeight = dstHeight;
 
@@ -241,7 +245,7 @@ static int RB_GenerateGaussianFilterChain(float radiusX, float radiusY, int srcW
 
     curPass = &filterPass[passCount];
 
-    while (passCount < 16) {
+    while (passCount < passLimit && passCount < 16) {
         float filterRadius;
         int dstRes;
 

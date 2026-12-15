@@ -198,6 +198,28 @@ static void CheckUnsignedHeight(int glow)
     assert(draws[0].material == &materials[7]);
 }
 
+static void CheckPassBudget(void)
+{
+    /* A large radius needs all the passes, with or without a downsample. */
+    for (int src = 256; src <= 512; src *= 2) {
+        GfxImageFilterPass full[16] = {0};
+        assert(RB_GenerateGaussianFilterChain(64, 64, src, src, 256, 256, 16, full) == 16);
+        for (int limit = 0; limit <= 16; ++limit) {
+            GfxImageFilterPass passes[16] = {0};
+            int count = RB_GenerateGaussianFilterChain(64, 64, src, src, 256, 256, limit, passes);
+            assert(count == limit);
+            for (int i = 0; i < count; ++i) {
+                assert(passes[i].material == full[i].material);
+                assert(passes[i].tapHalfCount == full[i].tapHalfCount);
+                assert(!memcmp(passes[i].tapOffsetsAndWeights, full[i].tapOffsetsAndWeights,
+                               sizeof(passes[i].tapOffsetsAndWeights)));
+            }
+            for (int i = count; i < 16; ++i)
+                assert(!passes[i].material && !passes[i].dstWidth && !passes[i].dstHeight);
+        }
+    }
+}
+
 static void CheckUnorderedDownsample(void)
 {
     GfxImageFilterPass passes[16] = {0};
@@ -237,6 +259,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "gaussian-height")) CheckUnsignedHeight(0);
     else if (!strcmp(argv[1], "glow-height")) CheckUnsignedHeight(1);
     else if (!strcmp(argv[1], "native-extent")) CheckNativeExtent();
+    else if (!strcmp(argv[1], "pass-budget")) CheckPassBudget();
     else if (!strcmp(argv[1], "unordered-downsample")) CheckUnorderedDownsample();
     else assert(0);
     printf("production imagefilter %s: passed\n", argv[1]);
