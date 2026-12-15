@@ -128,6 +128,25 @@ test('a reopened transfer starts with its validator and recovers from a stale ra
   assert.equal(stale.result,1);
 });
 
+test('a direct join shows the game once its download screen is ready', () => {
+  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
+  const overlay = {style:{display:'grid'}};
+  let focused = false;
+  const state = shell.slice(shell.indexOf('clientState: function'),shell.indexOf('onAbort: startupError'));
+  const client = runInNewContext('({' + state + '})', {
+    overlay, canvas:{focus() { focused = true; }}, Module:{}, failed:false, gameLaunch:{},
+    transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {}, setMsg() {},
+  });
+  for (const phase of [3,4,5]) client.clientState(phase,null,false);
+  assert.equal(overlay.style.display,'grid');
+  assert.equal(focused,false);
+  client.clientState(5,null,true);
+  assert.equal(overlay.style.display,'none');
+  assert.equal(focused,true);
+  client.clientState(7,null,false);
+  assert.equal(overlay.style.display,'none');
+});
+
 test('download failures remain visible after joining from inside the game', async () => {
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const notice = {hidden:true}, overlay = {style:{display:'none'}}, timers = new Set();

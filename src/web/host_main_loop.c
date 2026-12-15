@@ -307,19 +307,25 @@ static void WebGameFrame(void)
         wasHosting = hosting;
         Web_LocalServerState(hosting);
     }
+    extern LegacyHacks *legacyHacks;
     static int lastState = -1;
+    static bool wasDownloading;
     int state = clc ? (int)clc->state : CA_DISCONNECTED;
     int handled = Web_TakeHandledConnectionEvent();
-    if (lastState != state || handled) {
+    /* Both redirected and in-band downloads can start several frames after
+     * CA_CONNECTED. Reveal the same screen UI_DrawConnectScreen just drew. */
+    bool downloading = state == CA_CONNECTED && legacyHacks && legacyHacks->cl_downloadName[0];
+    if (lastState != state || handled || (downloading && !wasDownloading)) {
         lastState = state;
         /* Only a real active connection belongs in the launcher's recent list. */
         const char *peer = state == CA_ACTIVE && !hosting && clc->serverAddress.type == NA_IP
                          ? NET_AdrToString(clc->serverAddress) : NULL;
         MAIN_THREAD_EM_ASM({
-            Module['clientState']?.($0, $1 ? UTF8ToString($1) : null);
+            Module['clientState']?.($0, $1 ? UTF8ToString($1) : null, !!$3);
             if ($2) Module['connectionEventComplete']?.();
-        }, state, peer, handled);
+        }, state, peer, handled, (int)downloading);
     }
+    wasDownloading = downloading;
 }
 
 static bool WebSampleDisplayTime(double timestamp, void *unused)

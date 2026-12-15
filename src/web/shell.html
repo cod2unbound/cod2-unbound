@@ -1376,14 +1376,14 @@
           catch { setMsg('Could not clear the pending config import.', true); }
         }
       },
-      clientState: function (state, address) {
+      clientState: function (state, address, downloading) {
         connectionState = state;
         if (state === 3 || state === 8) Module.dismissDownloadError?.();
         if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address);
         if (state !== 8) voiceInput.reset();
         enableBackgroundHost();
         if (failed) return;
-        if ((transport.socket || transport.workerRoute) && state >= 3 && state < 8) {
+        if (!downloading && (transport.socket || transport.workerRoute) && state >= 3 && state < 8) {
           if (state === 3) setMsg('Waiting for server challenge…');
           if (state === 4) setMsg('Requesting a server slot…');
           if (state === 5) setMsg('Receiving game state…');
