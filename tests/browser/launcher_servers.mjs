@@ -199,6 +199,17 @@ test('a join link contacts only its listed address and requires a matching reply
   assert.equal(joined,1);
 });
 
+// export-begin: app
+test('server map titles use the in-game names and still handle custom maps', () => {
+  const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
+  const mapName = runInNewContext(home.slice(home.indexOf('const modes ='),home.indexOf('const art =')) + '\nmapName');
+  assert.equal(mapName('mp_farmhouse'), 'Beltot, France');
+  assert.equal(mapName('MP_DECOY'), 'El Alamein, Egypt');
+  assert.equal(mapName('mp_custom_park'), 'Custom Park');
+  assert.equal(mapName(''), 'Unknown map');
+});
+// export-end
+
 test('a selected preview gets the next scheduled check without duplicating other checks', async () => {
   const {servers,transport,sent,reply,run} = fixture();
   const count = 430, last = '192.0.2.1:29389';

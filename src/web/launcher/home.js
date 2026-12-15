@@ -16,7 +16,26 @@
     .filter(Boolean).join(' + ');
   const version = server => server.extended ? 'CoD2x' : 'Original 1.3';
   const modeName = key => modes.get(key) || key || 'Unknown mode';
-  const mapName = key => key.replace(/^mp_/, '').replaceAll('_',' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
+  // The server sends an ID. Show the English titles from mp/CoD2maps.arena.
+  const maps = new Map([
+    ['mp_breakout', 'Villers-Bocage, France'],
+    ['mp_brecourt', 'Brecourt, France'],
+    ['mp_burgundy', 'Burgundy, France'],
+    ['mp_carentan', 'Carentan, France'],
+    ['mp_dawnville', 'St. Mere Eglise, France'],
+    ['mp_decoy', 'El Alamein, Egypt'],
+    ['mp_downtown', 'Moscow, Russia'],
+    ['mp_farmhouse', 'Beltot, France'],
+    ['mp_harbor', 'Rostov, Russia'],
+    ['mp_leningrad', 'Leningrad, Russia'],
+    ['mp_matmata', 'Matmata, Tunisia'],
+    ['mp_railyard', 'Stalingrad, Russia'],
+    ['mp_rhine', 'Wallendar, Germany'],
+    ['mp_toujane', 'Toujane, Tunisia'],
+    ['mp_trainstation', 'Caen, France']
+  ]);
+  const mapName = key => maps.get(key.toLowerCase())
+    || key.replace(/^mp_/i, '').replaceAll('_',' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
   const art = key => /toujane|matmata|decoy|elalamein|desert/.test(key) ? 'desert.svg'
     : /leningrad|stalingrad|moscow|railyard|harbor/.test(key) ? 'winter.svg' : 'village.svg';
   const paired = document.body.dataset.layout === 'paired';
