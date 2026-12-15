@@ -336,6 +336,11 @@
     byId('rows').replaceChildren();
     byId('details').hidden = true;
   }
+  function priorityAddresses() {
+    const saved = page === 'favorites' ? favorites : page === 'recent' ? recent : [...recent, ...favorites];
+    return [byId('search').value.trim(), restoreSelection, ...saved];
+  }
+
   function navigate(find = false) {
     // A link checks only its own server. Changing lists cancels that join
     // and follows the normal refresh preference for the new list.
@@ -357,6 +362,7 @@
     else if (find || (entering && settings.saved.autoRefresh)) refresh();
     else {
       if (checkingInvite) stop();
+      else if (byId('refresh').disabled) list.preferList(priorityAddresses());
       render();
     }
   }
@@ -393,7 +399,7 @@
         if (id !== refreshId) return;
         start(invite.address, invite.name ? {...preferences, name:invite.name} : preferences);
       },
-    });
+    }, invite ? [] : priorityAddresses());
     else list.stop('No relay configured. You can still launch the game from Home.');
   }
   byId('refresh').onclick = byId('first').onclick = () => refresh();

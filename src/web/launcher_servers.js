@@ -16,6 +16,7 @@ class LauncherServers {
   stop(message = '') {
     this.run = null;
     this.preferred = null;
+    this.first = [];
     clearTimeout(this.timer);
     for (const query of this.waiting.values()) clearTimeout(query.timeout);
     this.transport.close();
@@ -28,8 +29,14 @@ class LauncherServers {
     this.preferred = this.servers.get(address)?.pending && !this.waiting.has(address) ? address : null;
   }
 
-  async refresh(endpoint, invite) {
+  preferList(addresses) {
+    // Only the order changes. The relay directory still supplies every peer.
+    this.first = [...new Set(addresses)].reverse();
+  }
+
+  async refresh(endpoint, invite, first = []) {
     this.stop('Refreshing…');
+    this.preferList(first);
     const run = this.run = crypto.randomUUID();
     try {
       if (!endpoint) throw Error();
@@ -53,14 +60,18 @@ class LauncherServers {
       // A recent public reply can populate a row immediately. It never
       // satisfies the challenge for a Join or a link.
       if (!invite) this.preview(bytes, this.transport.directoryDetails);
-      const queue = invite ? [[invite.address, addresses.get(invite.address)]] : [...addresses].reverse();
+      const queue = invite ? new Map([[invite.address, addresses.get(invite.address)]]) : addresses;
+      const remaining = queue.keys();
       const next = () => {
         if (run !== this.run) return;
-        // Check a selected preview at the next normal interval. Only move
-        // entries already in this refresh, preserving the other rows' order.
-        const index = this.preferred ? queue.findIndex(([key]) => key === this.preferred) : -1;
+        // A selected preview goes first, then saved rows, then directory
+        // order. Removing each peer also skips it in the remaining iterator.
+        let address = this.preferred;
         this.preferred = null;
-        const [address, peer] = index < 0 ? queue.pop() : queue.splice(index, 1)[0];
+        while (!queue.has(address) && this.first.length) address = this.first.pop();
+        if (!queue.has(address)) address = remaining.next().value;
+        const peer = queue.get(address);
+        queue.delete(address);
         const challenge = crypto.randomUUID().slice(0, 8);
         const query = {peer, challenge, start:performance.now(), invite, done};
         this.waiting.set(address, query);
@@ -69,19 +80,19 @@ class LauncherServers {
         // report 118 in getinfo. Keep both requests within the relay budget.
         this.send('getinfo', peer, challenge);
         this.send('getstatus', peer, challenge);
-        if (queue.length) this.timer = setTimeout(next, 75);
+        if (queue.size) this.timer = setTimeout(next, 75);
       };
       const done = () => {
         // Each pending server has its own deadline. A complete reply can
         // finish the refresh immediately once every address has been sent.
-        if (queue.length || this.waiting.size) return;
+        if (queue.size || this.waiting.size) return;
         if (invite && !this.servers.size) {
           this.stop('The linked server did not send a compatible reply. Check the address and game version.');
           return;
         }
         this.changed(this.servers.size ? 'Updated at ' + new Date().toLocaleTimeString() : 'No compatible servers replied.');
       };
-      if (queue.length) next();
+      if (queue.size) next();
       else this.changed('No servers are listed.');
     } catch {
       if (run === this.run) this.stop('Server list unavailable. Check the relay and refresh.');

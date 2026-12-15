@@ -287,3 +287,36 @@ test('the launcher shows the advertised PunkBuster requirement independently of 
     servers.stop();
   }
 });
+
+test('cold refresh checks a requested saved row first without sending to an unlisted address', async () => {
+  const {servers,sent,run,reply,transport,timers} = fixture(true);
+  const peers = Array.from({length:430}, (_,i) => Uint8Array.of(192,0,2,1,(28960+i)>>8,28960+i));
+  transport.refreshServers = async ready => {
+    transport.directoryReply = Uint8Array.from(peers.flatMap(p => [...p]));
+    ready();
+  };
+  const last = '192.0.2.1:29389';
+  await servers.refresh('/route', null, ['192.0.2.2:30000',last,last,address]);
+  assert.equal(sent.length,2);
+  assert.deepEqual(sent[0].to,peers.at(-1));
+  assert.equal(servers.servers.size,0);
+  reply(peers.at(-1),sent[0].id,'\\protocol\\118\\hostname\\Maple');
+  reply(peers.at(-1),sent[1].id,'\\shortversion\\1.4.6.8','statusResponse');
+  assert.equal(servers.servers.get(last).extended,true);
+  assert.equal(servers.servers.get(last).pending,false);
+  run(75);
+  assert.deepEqual(sent[2].to,peer);
+  servers.preferList([last,'192.0.2.1:29388']);
+  run(75);
+  assert.deepEqual(sent[4].to,peers.at(-2));
+  for (let i=3;i<peers.length;i++) run(75);
+  assert.equal(sent.length,860);
+  assert.deepEqual(sent.filter(q=>q.command==='getinfo').map(q=>q.to),
+    [peers.at(-1),peer,peers.at(-2),...peers.slice(1,-2)]);
+  servers.stop();
+  assert.equal(timers.size,0);
+  await servers.refresh('/route',{address,join:()=>{}},[last]);
+  assert.deepEqual(sent.slice(-2).map(q=>q.to),[peer,peer]);
+  assert.equal(timers.size,1);
+  servers.stop();
+});

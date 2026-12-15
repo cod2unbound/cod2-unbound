@@ -8,8 +8,8 @@ const form = load('launcher/index.html');
 const source = ['game_launch.js','game_config.js','launcher/settings.js','launcher/home.js'].map(load).join('\n');
 const event = {preventDefault() {}};
 
-function page({saved={},hash='home',fs={},fetch}={}) {
-  const elements = {}, events = {}, calls = [];
+function page({saved={},recent=[],favorites=[],hash='home',fs={},fetch}={}) {
+  const elements = {}, events = {}, calls = [], priorities = [];
   let focus, reply;
   for (const [,id] of form.matchAll(/\bid="([^"]+)"/g)) {
     assert(!elements[id],id);
@@ -21,9 +21,11 @@ function page({saved={},hash='home',fs={},fetch}={}) {
   }
   const key = 'cod2:/site/:preferences';
   const data = new Map([[key,JSON.stringify(saved)]]);
+  data.set('cod2:/site/:recent',JSON.stringify(recent));
+  data.set('cod2:/site/:favorites',JSON.stringify(favorites));
   const storage = {getItem:k => data.get(k),setItem:(k,v) => data.set(k,v)};
   const document = {
-    getElementById:id => elements[id], createElement:() => ({}),
+    getElementById:id => elements[id], createElement:() => ({append() {}}),
     body:{dataset:{layout:'paired',revision:'a'.repeat(64)},classList:{toggle(){}}},
     querySelectorAll:selector => selector === '[data-settings]' ? [elements.player,elements.configChip] : [],
   };
@@ -34,7 +36,9 @@ function page({saved={},hash='home',fs={},fetch}={}) {
   class LauncherServers {
     servers = new Map();
     stop() {}
-    async refresh(relay,invite) {
+    preferList(first) { priorities.push([...first].filter(Boolean)); }
+    async refresh(relay,invite,first) {
+      this.preferList(first);
       calls.push(relay);
       if (invite) reply = extended => {
         this.servers.set(invite.address,{extended});
@@ -46,7 +50,7 @@ function page({saved={},hash='home',fs={},fetch}={}) {
     TextEncoder,TextDecoder,crypto,AbortController,setTimeout,clearTimeout,fetch,matchMedia:() => system,
     addEventListener:(k,fn) => events[k]=fn,CoD2GameTransport:class {},LauncherServers,
     Cod2Fs:fs,launcherSetup() {},navigator:{storage:{persisted:async () => false}}});
-  return {e:elements, data, reply, key, system, events, calls, focus:() => focus, theme:() => document.body.dataset.theme,
+  return {e:elements, data, reply, key, system, events, calls, priorities, focus:() => focus, theme:() => document.body.dataset.theme,
     go(tab) {location.hash=tab;events.hashchange({type:'hashchange'});}};
 }
 
@@ -79,6 +83,15 @@ test('one refresh per visit, including restored pages, and no launcher flags in 
   e.launch.onclick();
   const ticket = JSON.parse(data.get('cod2:/site/cod2x/:pending'));
   for (const field of ['page','autoRefresh','appearance']) assert(!(field in ticket));
+});
+
+test('changing lists during a refresh gives priority to the visible saved addresses', () => {
+  const recent = ['192.0.2.1:28960'], favorites = ['192.0.2.2:28960'];
+  const p = page({recent,favorites,hash:'servers',saved:{page:{autoRefresh:true}}});
+  p.go('favorites');
+  p.go('recent');
+  assert.deepEqual(p.calls,['/route']);
+  assert.deepEqual(p.priorities,[[...recent,...favorites],favorites,recent]);
 });
 
 test('a late invitation reply cannot launch after the player changes lists', () => {
