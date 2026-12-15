@@ -236,6 +236,12 @@ Browser-hosted chat checks all configured player slots. A wasm32 test followed g
 
 In Chrome on El Alamein, the browser host called two restart votes in each edition. The guest pressed F2 first. Both screens showed “Vote failed” and the server ID stayed at 16. The guest then pressed F1. Both screens showed “Vote passed” and the ID advanced to 17. The guest returned to play and the host still answered after the guest left. These were separate browser processes on one Mac using loopback. The server’s 1.3 information reply also includes the same final setting as the desktop build. The separate voice channel change described above still requires the legacy build comparison.
 
+## Browser stream playback and Web Audio
+
+The browser opens the SDL audio device on the page and detaches its callbacks before shutdown. The mixer briefly retries a busy lock without blocking the page. The page mixes resident audio without waiting for a decoder thread. Long regular MP3s use a packet index and a bounded ring of decoded samples. Other supported streams use their full decoded length. Seeking retains the cached audio but starts the downsampling history at the requested frame, as the desktop stream worker does.
+
+On December 15 the first frame after a pitched seek matched the desktop minimp3 path on all 71 local tracks. The comparison used the Windows port's decoder and worker code compiled on macOS. Chrome and Firefox matched the WebAssembly test hashes for all seven playback windows per track. The Mac Core Audio timing difference remains open in #950. Both installed editions produced stereo output in Chrome and quit normally. The compiled native mixer code was unchanged in four Mac and two Windows configurations.
+
 ## Browser archive installation
 
 The browser declares `DL_InstallArchive` for both direct and redirected downloads. The game connection still needs to install files when HTTP redirects are disabled. The browser uses a copy fallback when browser storage cannot rename an archive. Mac and Windows keep their existing declarations and installation paths.
@@ -537,6 +543,26 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser stream playback and Web Audio",
+      "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
+      "reviewed": "0adf3287547e7e66e631d9e9039f2822fd69606b",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/platform/macos_audio.h",
+        "src/PC/win32/snd_driver.c",
+        "src/web/seams/macos_audio/01.inc",
+        "src/web/seams/macos_audio/02.inc",
+        "src/web/seams/macos_audio/03.inc",
+        "src/web/seams/macos_audio/04.inc",
+        "src/web/seams/macos_audio/05.inc",
+        "src/web/seams/macos_audio/06.inc",
+        "src/web/seams/macos_audio/07.inc"
+      ],
+      "sources": [
+        "src/platform/macos_audio.c"
+      ]
+    },
     {
       "label": "Browser archive installation",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
