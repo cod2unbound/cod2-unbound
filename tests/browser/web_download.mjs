@@ -216,6 +216,16 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.equal(notice.hidden,false);
   assert.equal(notice.textContent,'Could not download map-test.iwd. HTTP 503');
   assert.equal(overlay.style.display,'none');
+  // A requested file alone is no proof that the server took over.
+  Module.clientState(5,null,true,false);
+  assert.equal(notice.hidden,false);
+  Module.clientState(5,null,true,true);
+  assert.equal(notice.hidden,true);
+  assert.equal(notice.textContent,'');
+  assert.equal(timers.size,0);
+  assert.equal(overlay.style.display,'none');
+  report(-404);
+  assert.equal(notice.hidden,false);
   report(0);
   assert.equal(notice.hidden,true);
   report(-2);

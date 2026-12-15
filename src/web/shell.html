@@ -1377,9 +1377,9 @@
           catch { setMsg('Could not clear the pending config import.', true); }
         }
       },
-      clientState: function (state, address, downloading) {
+      clientState: function (state, address, downloading, receivingFromServer) {
         connectionState = state;
-        if (state === 3 || state === 8) Module.dismissDownloadError?.();
+        if (receivingFromServer || state === 3 || state === 8) Module.dismissDownloadError?.();
         if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address);
         if (state !== 8) voiceInput.reset();
         enableBackgroundHost();

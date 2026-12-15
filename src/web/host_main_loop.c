@@ -309,23 +309,27 @@ static void WebGameFrame(void)
     }
     extern LegacyHacks *legacyHacks;
     static int lastState = -1;
-    static bool wasDownloading;
+    static bool wasDownloading, wasReceiving;
     int state = clc ? (int)clc->state : CA_DISCONNECTED;
     int handled = Web_TakeHandledConnectionEvent();
     /* Both redirected and in-band downloads can start several frames after
      * CA_CONNECTED. Reveal the same screen UI_DrawConnectScreen just drew. */
     bool downloading = state == CA_CONNECTED && legacyHacks && legacyHacks->cl_downloadName[0];
-    if (lastState != state || handled || downloading != wasDownloading) {
+    /* The UI counter also includes HTTP bytes. Only the connection's
+     * own counter confirms a block arrived over the game connection. */
+    bool receiving = downloading && clc->downloadCount > 0;
+    if (lastState != state || handled || downloading != wasDownloading || receiving != wasReceiving) {
         lastState = state;
         /* Only a real active connection belongs in the launcher's recent list. */
         const char *peer = state == CA_ACTIVE && !hosting && clc->serverAddress.type == NA_IP
                          ? NET_AdrToString(clc->serverAddress) : NULL;
         MAIN_THREAD_EM_ASM({
-            Module['clientState']?.($0, $1 ? UTF8ToString($1) : null, !!$3);
+            Module['clientState']?.($0, $1 ? UTF8ToString($1) : null, !!$3, !!$4);
             if ($2) Module['connectionEventComplete']?.();
-        }, state, peer, handled, (int)downloading);
+        }, state, peer, handled, (int)downloading, (int)receiving);
     }
     wasDownloading = downloading;
+    wasReceiving = receiving;
 }
 
 static bool WebSampleDisplayTime(double timestamp, void *unused)
