@@ -49,7 +49,11 @@ enum {
 /* A fully decoded host stream uses the whole track as its ring. */
 #if COD2_HOSTED
 #define STREAM_BUFFER_FRAMES(stream) ((stream)->mp3 ? STREAM_FRAMES : (stream)->length)
+/* The browser retains decoded data across seeks. Only history at or
+ * after the seek belongs to the new playback interval. */
+#define STREAM_HISTORY_START(stream) ((stream)->seekFrame > (stream)->first ? (stream)->seekFrame : (stream)->first)
 #else
+#define STREAM_HISTORY_START(stream) ((stream)->first)
 #define STREAM_BUFFER_FRAMES(stream) STREAM_FRAMES
 #endif
 #define STREAM_READ_BYTES (64u * 1024u)
@@ -81,6 +85,7 @@ struct MacAudioStream {
 #endif
 #if COD2_HOSTED
     struct CompressedStream *mp3;
+    uint64_t seekFrame;
 #endif
     FILE *disk;
     unsigned long handle;
@@ -606,7 +611,7 @@ static int DownsampleFrame(MacAudioSample *sample, double step, float *left, flo
         if (sample->stream) {
             MacAudioStream *stream = sample->stream;
             uint64_t limit = sample->loops ? (uint64_t)stream->length * sample->loops : UINT64_MAX;
-            if (frame >= 0 && (uint64_t)frame >= stream->first && (uint64_t)frame < limit) {
+            if (frame >= 0 && (uint64_t)frame >= STREAM_HISTORY_START(stream) && (uint64_t)frame < limit) {
                 if ((uint64_t)frame >= stream->end) return 0;
                 size_t at = ((uint64_t)frame % STREAM_BUFFER_FRAMES(stream)) * stream->channels;
                 value[0] = stream->ring[at];
@@ -1652,6 +1657,8 @@ void AIL_set_stream_ms_position(void *stream, int ms)
             ++sample->stream->serial;
             pthread_cond_signal(&sample->stream->wake);
         }
+#else
+        if (sample->stream) sample->stream->seekFrame = (uint64_t)sample->cursor;
 #endif
     }
     pthread_mutex_unlock(&audio_mutex);

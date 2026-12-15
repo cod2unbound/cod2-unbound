@@ -54,6 +54,9 @@ int main(int argc, char **argv)
         AIL_set_stream_playback_rate(sample, rates[r]);
         for (size_t i = 0; i < sizeof(positions) / sizeof(*positions); ++i) {
             AIL_set_stream_ms_position(sample, positions[i]);
+            /* A native worker begins decoding at the requested position.
+             * Downsampling must not include earlier PCM, even on a warm seek. */
+            ref.first = (uint64_t)sample->cursor;
             AIL_pause_stream(sample, 0);
             CompareMix(sample, &ref, STREAM_FRAMES * 2);
             assert(sample->status == AUDIO_PLAYING);
