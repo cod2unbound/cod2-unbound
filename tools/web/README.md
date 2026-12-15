@@ -937,6 +937,16 @@ Use `--resolution WIDTHxHEIGHT` to match the native reference. The default is
 1920x1080. The runner checks each image against the requested dimensions. Each PNG has a matching `.settings.json`
 with the graphics dvar values queried just before that frame. Compare these
 values with the native console capture after profile autoconfiguration.
+
+Match the rendered scene time before comparing pixels. Read `sceneTimeMs`
+from each browser capture and compare it with the native scene time at
+screenshot readback. Run the same replay script at startup on both clients.
+In the outdoor Farmhouse demo, `wait 30` in the startup script captured
+12,050 ms in both clients. Sending the same command from the Mac console
+after startup captured 12,100 ms. That single frame changed the apparent
+position of the first-person model. If the timestamps differ, recapture
+with matched timing before reporting a rendering defect.
+
 Use the same map startup sequence on both clients. Loading a map before
 `timedemo` can leave its scripted glow settings active during playback.
 For example, Burgundy sets `r_glowSkyBleedIntensity0` to 0.25 while a fresh

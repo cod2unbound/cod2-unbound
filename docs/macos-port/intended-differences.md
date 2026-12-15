@@ -200,6 +200,17 @@ The browser allocates separate full-size images for the post-sun and saved-scree
 
 WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
 
+## Browser Farmhouse DX9 replay
+
+At 12,050 ms in the outdoor CoD2x demo, the 800×600 Chrome 156 WebGL 2
+capture on macOS and the Mac OpenGL capture with the original shaders
+differed by 0.01855 RGB levels out of 255 on average. No patch was visible
+at normal size. In the 232×206 first-person crop at (398, 324), one pixel
+at (405, 453) differed by eight levels in its largest channel. Two hedge
+pixels at (40, 248) and (163, 264) differed by 45 and nine levels with
+glow enabled. These isolated differences remain in this view. Switching
+glow off left the same three locations above or at the eight-level threshold.
+
 ## Browser scripted multiplayer HUD
 
 The browser shares the port's scripted HUD placement, timing, snapshot selection and draw order. Separate stock and CoD2x Farmhouse matches each recorded overlapping server-created HUD elements. At 800×600 in DX9, each browser replay and its Mac counterpart drew exactly 5,000 magenta and 10,000 cyan pixels at the reference coordinates. The compiled HUD checks also cover the clock needle, player names, fractional countdown, fade and waypoints.
