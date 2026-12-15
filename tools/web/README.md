@@ -109,7 +109,16 @@ relay supports the exchange on loopback. A shared operator can opt in with
 `--forward-authorization` behind a same-host WSS endpoint and an HTTPS client
 origin. The relay forwards the UDP exchange to `cod2master.activision.com:20700`.
 
-For modded servers, pass
+### Joining servers with custom maps and mods
+
+Both Original 1.3 and CoD2x can fetch missing IWDs during Join. You can
+select a server before installing its map. Both `cl_allowDownload` and
+`cl_wwwDownload` default to `1`. The game keeps saved preferences. If you
+previously disabled downloads, set `/cl_allowDownload 1` and
+`/cl_wwwDownload 1` in the game console and rejoin. The server must offer
+the files through the game connection or a working HTTP(S) download host.
+
+For a fixed server, pass
 `--download-base` with the server’s advertised HTTP(S) IWD directory and its
 trailing slash. The relay streams archives from that directory to browsers
 when the file host does not supply cross-origin headers. A remote
