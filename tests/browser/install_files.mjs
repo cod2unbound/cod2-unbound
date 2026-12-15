@@ -112,6 +112,37 @@ test('cache writes skip PC profiles before opening any selected file', async () 
   assert.deepEqual((await api.getCacheMeta()).files,meta.files);
 });
 
+test('selecting the same folder repairs a damaged archive of the right size', async () => {
+  const files = new Map();
+  let writes = 0;
+  const disk = {
+    getDirectoryHandle:async () => disk,
+    async getFileHandle(name,{create}) {
+      if (!create && !files.has(name)) throw new DOMException('missing','NotFoundError');
+      return {
+        getFile:async () => files.get(name),
+        createWritable:async () => {
+          const chunks = [];
+          return new WritableStream({
+            write:chunk => chunks.push(chunk),
+            close() { ++writes; files.set(name,new Blob(chunks)); },
+          });
+        },
+      };
+    },
+  };
+  const api = fixture(null,{getDirectory:async () => disk});
+  const input = [{path:inMain(core[0]),file:new Blob([new Uint8Array(4*1024*1024),'A'])}];
+  await api.cacheFolderFiles(input);
+  const [key] = files.keys();
+  files.set(key,new Blob([new Uint8Array(4*1024*1024),'B']));
+  await api.cacheFolderFiles(input);
+  assert.equal(await files.get(key).slice(-1).text(),'A');
+  assert.equal(writes,2);
+  await api.cacheFolderFiles(input);
+  assert.equal(writes,2);
+});
+
 test('first launch checks the browser home even if an old installation has a profile', async () => {
   const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const code = html.slice(html.indexOf('async function hasActiveProfile()'),html.indexOf('function setupHome()'));

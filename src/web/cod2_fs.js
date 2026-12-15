@@ -189,12 +189,15 @@
     var meta = { ready: false, files: [] };
     for (var j = 0; j < entries.length; j++) {
       var e = entries[j];
-      var storagePath = '.objects/' + await objectKey(e.file);
+      var key = await objectKey(e.file);
+      var storagePath = '.objects/' + key;
       var fh;
       var skip = false;
       try {
         fh = await opfsFileHandle(base, storagePath, false);
-        skip = (await fh.getFile()).size === e.size;
+        // A reselected folder can repair a damaged copy even when its size is unchanged.
+        var cached = await fh.getFile();
+        skip = cached.size === e.size && (await objectKey(cached)) === key;
       } catch (error) {
         if (error.name !== 'NotFoundError') throw error;
       }
