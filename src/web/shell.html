@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+#if PTHREADS
+  <meta name="cod2-threads" content="required">
+#endif
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Call of Duty 2 (Web)</title>
   <link rel="stylesheet" href="launcher.css">
@@ -1446,6 +1449,9 @@
       if (!globalThis.crypto?.subtle)
         throw Error('Game file verification requires HTTPS or localhost.');
       if (!await currentBuild()) throw Error('This page is out of date. Reload to get the current game.');
+      // A rejected worker transfer can leave the runtime waiting forever.
+      if (!globalThis.crossOriginIsolated && document.querySelector('meta[name="cod2-threads"]'))
+        throw Error('This build needs shared memory. The host must enable cross-origin isolation before you reload.');
       checkGraphics();
       const [js, wasm] = engineRecord.split('.');
       const [script, binary] = await Promise.all([

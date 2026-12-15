@@ -501,23 +501,35 @@ test('rate limits on the build record and engine files explain when to reload', 
     await assert.rejects(verifiedFile(file), /too many requests.*reload/);
 });
 
-test('startup checks WebGL before fetching the engine or consuming a pending Join', async () => {
+test('startup checks thread isolation and WebGL before fetching the engine or consuming a pending Join', async () => {
   const {page,location,sessionStorage} = tab();
   page().launch('192.0.2.2:28960');
   const launch = page();
   const requests = [];
-  let context, released = 0;
+  let context, released = 0, threaded = true;
   const code = shell.slice(shell.indexOf('    function checkGraphics('),shell.indexOf('      const source = URL.createObjectURL('));
+  const globals = {
+    crypto, GameLaunch:launch, currentBuild:async()=>true, engineRecord:'js.wasm',
+    verifiedFile:async name=>requests.push(name),
+    crossOriginIsolated:false,
+    document:{
+      querySelector:selector=>threaded && selector==='meta[name="cod2-threads"]' ? {} : null,
+      createElement:()=>({getContext:type=>type==='webgl2'?context:null})
+    }
+  };
   const boot = runInNewContext(`
     let gameLaunch;
     ${code}
       return gameLaunch;
     }
-    loadEngine`, {
-    crypto, GameLaunch:launch, currentBuild:async()=>true, engineRecord:'js.wasm',
-    verifiedFile:async name=>requests.push(name),
-    document:{createElement:()=>({getContext:type=>type==='webgl2'?context:null})},
-  });
+    loadEngine`, globals);
+  await assert.rejects(boot(), /shared memory.*cross-origin isolation/i);
+  assert.deepEqual(requests, []);
+  assert.match(location.hash, /^#launch=/);
+  threaded = false;
+  await assert.rejects(boot(), /WebGL 2/);
+  threaded = true;
+  globals.crossOriginIsolated = true;
   await assert.rejects(boot(), /WebGL 2/);
   assert.deepEqual(requests, []);
   assert.match(location.hash, /^#launch=/);
