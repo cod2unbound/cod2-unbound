@@ -223,7 +223,7 @@ static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
     GLint linked, feather, tap_count, taps, glow_params, near_plane, sample_step, debug_weights, probe_colors;
-    WebIntUniform receive_shadows, depth_mode, directional, multiply, opaque_lighting;
+    WebIntUniform receive_shadows, depth_mode, directional, multiply, alpha_source;
     WebIntUniform cached_probe, volume_probe, cube_probe, probe, tangent_frame;
     WebIntUniform tex0, tex1, alpha_test, alpha_func;
     WebInt3Uniform maps;
@@ -254,7 +254,7 @@ static struct {
 } model_probe;
 
 static int multiply_pass, detail_pass, eye_offset_pass, opaque_lighting_pass;
-static int plain_vertcol_pass;
+static int plain_vertcol_pass, vertex_alpha_pass;
 
 /* Valid until the current material pass finishes submitting its geometry. */
 static const float *gaussian_taps;
@@ -329,6 +329,7 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
     /* Even a fogged technique can bind the plain vertex-color pair for
      * particles. Only its fog variants supply a fog coordinate. */
     plain_vertcol_pass = shader_named(vertex, "vertcol_simple") && shader_named(shader, "vertcol_simple");
+    vertex_alpha_pass = shader_named(shader, "vertcol_notexalpha");
     if (!shader) return;
     if (!strncmp(shader, "shadowcookie_", 13)) {
         const char *name = shader + 13;
@@ -611,7 +612,7 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "uniform bool u_volume_probe; uniform highp sampler3D u_volume; uniform highp vec3 u_volume_scale; in highp vec3 v_volume_base, v_ambient_sun;\n"
         "uniform bool u_cube_probe; uniform samplerCube u_weight0, u_weight1;\n"
         "in vec3 v_probe_normal; uniform bool u_probe; uniform vec4 u_ambient_probe; uniform vec4 u_probe_colors[6]; uniform float u_probe_visibility;\n"
-        "uniform int u_multiply; uniform bool u_opaque_lighting;\n"
+        "uniform int u_multiply; uniform int u_alpha_source;\n"
         "uniform bool u_directional;\n"
         "uniform vec3 u_fog_color;\n"
         "uniform highp sampler2D u_shadow; uniform bool u_receive_shadows;\n"
@@ -716,7 +717,9 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "  }\n"
         /* D3DTOP_BLENDCURRENTALPHA uses both texture and vertex opacity. */
         "  if (u_multiply==3) c.rgb=mix(vec3(1.0),c.rgb,c.a);\n"
-        "  if (u_opaque_lighting) c.a = 1.0;\n"
+        /* Feedback blends use vertex opacity even where the scene texture is translucent. */
+        "  if (u_alpha_source == 1) c.a = 1.0;\n"
+        "  else if (u_alpha_source == 2) c.a = v_color.a;\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
         "  float fogVisibility = clamp(v_visibility,0.0,1.0);\n"
         "  if (u_multiply==1) fragColor=vec4(mix(vec3(1.0),c.rgb,v_color.a),1.0);\n"
@@ -924,7 +927,7 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     program->probe_colors = glGetUniformLocation(program->name, "u_probe_colors[0]");
     program->probe_matrix.location = glGetUniformLocation(program->name, "u_probe_matrix");
     program->probe_visibility.location = glGetUniformLocation(program->name, "u_probe_visibility");
-    program->opaque_lighting.location = glGetUniformLocation(program->name, "u_opaque_lighting");
+    program->alpha_source.location = glGetUniformLocation(program->name, "u_alpha_source");
     program->multiply.location = glGetUniformLocation(program->name, "u_multiply");
     program->directional.location = glGetUniformLocation(program->name, "u_directional");
     program->maps.location = glGetUniformLocation(program->name, "u_maps");
@@ -1411,7 +1414,7 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         Web_SetInt(&program->receive_shadows, mask != 0);
         int model_detail = detail_pass && model_probe.active && model_probe.ambient[3] < 0.0f;
         Web_SetInt3(&program->maps, lit && maps[0], lit && maps[1] && maps[7], maps[2] && (use_tex1 || model_detail));
-        Web_SetInt(&program->opaque_lighting, opaque_lighting_pass);
+        Web_SetInt(&program->alpha_source, vertex_alpha_pass ? 2 : !!opaque_lighting_pass);
         Web_SetInt(&program->multiply, multiply_pass);
         Web_SetInt(&program->directional, use_tex1 && maps[3] && maps[4] && maps[5] && maps[6]);
         Web_SetMatrix(&program->view, gl2.modelview);

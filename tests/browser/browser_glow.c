@@ -8,6 +8,7 @@
 
 extern void glBegin(unsigned mode);
 extern void glEnd(void);
+extern void glColor4f(float r, float g, float b, float a);
 extern void glTexCoord2f(float s, float t);
 extern void glVertex2f(float x, float y);
 
@@ -99,6 +100,12 @@ int main(void)
     draw("lmap", constants, (int[]){64, 128, 192, 255});
     webgl2_set_material_pass(0, 0, 0, 0);
     draw("lmap_a", constants, (int[]){64, 128, 192, 64});
+    /* Scene coverage must not attenuate the feedback blend a second time. */
+    glColor4f(1, 1, 1, 0.5f);
+    draw("vertcol_notexalpha.hlsl", constants, (int[]){64, 128, 192, 128});
+    draw("vertcol_simple", constants, (int[]){64, 128, 192, 32});
+    glColor4f(1, 1, 1, 1);
+    draw("vertcol_notexalpha", constants, (int[]){64, 128, 192, 255});
     puts("three glow materials passed");
     return 0;
 }
