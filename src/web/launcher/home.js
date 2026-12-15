@@ -181,9 +181,8 @@
   byId('launch').onclick = () => start(null);
   byId('join').onclick = () => { if (selected) start(selected); };
 
-  function showDetails() {
-    const server = list.servers.get(selected) || list.unresolved.get(selected);
-    const unavailable = !server && list.unanswered.has(selected);
+  function showDetails(unavailable = false) {
+    const server = !unavailable && (list.servers.get(selected) || list.unresolved.get(selected));
     byId('details').hidden = !server && !unavailable;
     byId('join').disabled = !server || server.pending;
     if (!server && !unavailable) return;
@@ -191,7 +190,9 @@
     put('address', selected);
     byId('scene').hidden = unavailable || !!server.unresolved;
     if (unavailable || server.unresolved) {
-      put('hostname', unavailable ? 'No compatible reply' : 'Waiting for reply…');
+      const reason = list.unanswered.has(selected) ? 'No compatible reply' :
+        list.servers.has(selected) ? 'No longer matches filters' : 'Server unavailable';
+      put('hostname', unavailable ? reason : 'Waiting for reply…');
       put('map', '');
       byId('facts').replaceChildren();
       put('rosterCount', '–');
@@ -295,7 +296,7 @@
   let visibleLimit = pageSize;
   byId('more').onclick = () => {
     visibleLimit += pageSize;
-    render();
+    render(true);
   };
 
   function render(updatingPings = false) {
@@ -368,9 +369,13 @@
     const retained = rows.find(s => s.address === previous);
     // Never let an unanswered address displace a usable automatic choice.
     const first = rows.find(s => !s.unresolved);
-    // A timeout must not redirect a player's Join button to a different server.
-    const unavailable = updatingPings && selectedByPlayer && list.unanswered.has(previous);
-    choose(unavailable ? previous : restored?.address || retained?.address || first?.address || null, true);
+    // A refresh can remove a server or change its filter match. Keep the
+    // player's target until it returns or the player chooses a different one.
+    if (updatingPings && selectedByPlayer && !retained) {
+      showDetails(true);
+      return;
+    }
+    choose(restored?.address || retained?.address || first?.address || null, true);
     // Keep a visible selection in view as its measured ping changes the sort.
     if (previous === selected && top >= 0 && top < window.innerHeight && anchor.isConnected) {
       const shift = anchor.getBoundingClientRect().top - top;
@@ -442,7 +447,7 @@
     put('status','Refreshing…');
     byId('refresh').disabled = true;
     if (invite) byId('mode').options.length = 1;
-    render();
+    render(true);
     let relay = new URLSearchParams(location.search).get('relay');
     try {
       if (!relay) {
