@@ -7,7 +7,8 @@ const source = readFileSync(new URL('../../src/web/cod2_fs.js', import.meta.url)
 const core = ['iw_00.iwd', 'default_mp.cfg', 'language.cfg', 'english/localized.str'];
 const privateFiles = ['PlAyErS/active.txt','players/Test/config_mp.cfg','PLAYERS/Test/savegame/mission.dat',
   'config.cfg','CONFIG_MP.CFG','config_mp_server.cfg','autoexec.cfg','AUTOEXEC_MP.CFG'];
-const mods = ['modA/maps.iwd','modA/rules.cfg','zone/localized.txt'];
+const mods = ['modA/maps.iwd','modA/rules.cfg','zone/localized.txt',
+  'mods/checkmod/zzz_~[league]!.iwd','mods/checkmod/rules.cfg','mods/other/maps.iwd'];
 const inMain = path => 'main/' + path;
 
 function fixture(cache, storage) {
@@ -57,7 +58,8 @@ for (const root of [true,false]) {
   const label = root ? 'installation root' : 'main folder';
   const paths = [...core,...privateFiles];
   const input = root ? [...paths.map(path => 'MaIn/'+path),...mods,
-    'modA/Players/active.txt','players/test.iwd','misc/random.txt'] : paths;
+    'modA/Players/active.txt','players/test.iwd','misc/random.txt','mods/notes.txt','mods/ignored/readme.txt',
+    'mods/Players/bad.iwd','mods/checkmod/players/active.txt','mods/checkmod/autoexec.cfg'] : paths;
   const expected = [...core.map(inMain),...(root ? mods : [])].sort();
 
   test('folder input keeps game assets separate from profiles at the '+label, () => {

@@ -728,7 +728,7 @@
             FS_BASEPATH = '/hosted';
             buildArgs();
           }
-          const folders = new Set(hosted.files.map(file => file.path.split('/')[0]));
+          const folders = new Set(hosted.files.map(file => file.path.slice(0, file.path.lastIndexOf('/'))));
           for (const folder of folders) mkdirTree(FS_BASEPATH + '/' + folder);
           if (!diskBacked) mkdirTree(FS_HOMEPATH);
           await HostedAssets.load(hosted.files, (file, bytes) => {

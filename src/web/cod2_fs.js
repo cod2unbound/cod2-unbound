@@ -99,11 +99,12 @@
     return false;
   }
 
-  // The engine searches each mod directory separately from main. A mod's
-  // top-level IWD identifies that directory in both folder-picker APIs.
-  function archiveDirectory(path) {
-    var parts = path.split('/');
-    return parts.length === 2 && /\.iwd$/i.test(parts[1]) ? parts[0] : null;
+  // Some servers use a nested fs_game such as mods/league. Only include
+  // the directory containing the IWD, not its unrelated siblings.
+  function installDirectory(path, directories) {
+    var parts = path.toLowerCase().split('/');
+    return parts.length === 1 || directories.has(parts[0]) ||
+      (parts.length > 2 && directories.has(parts[0] + '/' + parts[1]));
   }
 
   function folderFiles(files) {
@@ -114,11 +115,12 @@
     var hasMain = entries.some(e => /^main\//i.test(e.path));
     var directories = new Set(WANTED_DIRS);
     for (var entry of entries) {
-      var mod = archiveDirectory(entry.path);
-      if (mod) directories.add(mod.toLowerCase());
+      var parts = entry.path.toLowerCase().split('/');
+      if ((parts.length === 2 || parts.length === 3) && /\.iwd$/.test(parts.pop()))
+        directories.add(parts.join('/'));
     }
     var selected = entries.filter(e => isWantedFile(e.file.name) &&
-      (!hasMain || !e.path.includes('/') || directories.has(e.path.split('/')[0].toLowerCase())))
+      (!hasMain || installDirectory(e.path, directories)))
       .map(e => ({file: e.file, path: hasMain ? e.path.replace(/^main\//i, 'main/') : 'main/' + e.path}));
     if (!selected.some(e => /^main\/[^/]+\.iwd$/i.test(e.path))) return [];
     return selected;
@@ -130,6 +132,21 @@
     for await (var child of pickedHandle.values()) children.push(child);
     var hasMain = children.some(e => e.kind === 'directory' && e.name.toLowerCase() === 'main');
 
+    async function findMod(dir, path, nested) {
+      var children = [];
+      for await (var item of dir.values()) {
+        if (!isInstallPath(path + '/' + item.name)) continue;
+        children.push(item);
+      }
+      if (children.some(item => item.kind === 'file' && /\.iwd$/i.test(item.name))) {
+        await walk(children, path + '/');
+      } else if (!nested) {
+        for (var child of children) {
+          if (child.kind === 'directory') await findMod(child, path + '/' + child.name, true);
+        }
+      }
+    }
+
     async function walk(contents, prefix) {
       for await (var entry of contents) {
         var rel = prefix + entry.name;
@@ -139,14 +156,8 @@
           entries.push({rel: rel, size: file.size, file: file});
         } else if (entry.kind === 'directory') {
           if (hasMain && !prefix && !WANTED_DIRS.includes(entry.name.toLowerCase())) {
-            var isMod = false;
-            for await (var item of entry.values()) {
-              if (item.kind === 'file' && archiveDirectory(rel + '/' + item.name)) {
-                isMod = true;
-                break;
-              }
-            }
-            if (!isMod) continue;
+            await findMod(entry, rel, false);
+            continue;
           }
           if (hasMain && !prefix && rel.toLowerCase() === 'main') rel = 'main';
           await walk(entry.values(), rel + '/');
