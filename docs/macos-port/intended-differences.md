@@ -408,7 +408,9 @@ The browser now uses the animation definitions' return and argument types, inclu
 
 ## Browser player prediction
 
-Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates. Temporary player and solid box models retain their entity contents across both capsule argument values. Tests exercise matching and excluded masks. In live games both editions stopped against another player and moved forward after the path cleared. Issue 779 tracks a one-unit difference in the displayed contact position.
+Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates. Temporary player and solid box models retain their entity contents across both capsule argument values. Tests exercise matching and excluded masks. In live games both editions stopped against another player and moved forward after the path cleared.
+
+On Farmhouse, the camera coordinates on both the Mac client and Chrome truncated to -2507 and -2506 during a single stop against another player (issue 779). Both editions used a local listen server at 20 Hz and a 30 fps limit. The comparison used normal timing and a separate run with fixedtime set to 33. At each movement command time during contact, the server stopped near -2508.13 and the client predicted about -2507.13. The camera applied a correction that faded over 100 ms. The viewpos command truncates the camera coordinate toward zero, so sampling at different points during the correction can change the integer by one. Both clients reached -2473.26 after the other player moved away.
 
 ## Browser player profile storage
 
@@ -1159,7 +1161,7 @@ the known upstream build failures.
     {
       "label": "Browser player prediction",
       "base": "d7fac37ace123d7ba7cbadf244674a93d681486f",
-      "reviewed": "e80baf79185bf603a2bb5fc6b26f79614a0d605d",
+      "reviewed": "126574a59cf8adc1c00fe6abe1b787c7b20a88c5",
       "dependencies": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ],
