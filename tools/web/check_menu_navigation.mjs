@@ -197,6 +197,8 @@ async function checkInputListeners(active) {
 
 async function verifyQuitInput() {
   await checkInputListeners(false);
+  assert.equal(await evaluate('getComputedStyle(document.elementFromPoint(2, 2)).cursor'), 'auto',
+               'Quit must restore the system pointer over the launcher');
   await evaluate(`(() => {
     window.testQuitEvents = {};
     for (const type of ['mousemove','mousedown','mouseup','wheel','keydown','keyup']) {
@@ -1014,6 +1016,8 @@ async function verifyGameCursor() {
   // SDL can restore an inline default cursor when it releases pointer lock.
   assert.equal(await evaluate('getComputedStyle(Module.canvas).cursor'), 'none',
                'The system pointer must stay hidden over the game cursor');
+  assert.equal(await evaluate('getComputedStyle(document.documentElement).cursor'), 'none',
+               'The system pointer must stay hidden in the game margins');
 }
 
 async function verifyPointerLock() {

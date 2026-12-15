@@ -1,6 +1,10 @@
 :root { color-scheme: dark; font-family: "Helvetica Neue", Arial, sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; color: #f5f2e7; background: #101210; }
+/* The game arrow stays at the canvas edge when the pointer enters a letterbox bar. */
+:root { cursor: none; }
+#overlay, #keyPrivacy { cursor: auto; }
+#openGameLink { cursor: pointer; }
 /* SDL restores an inline default pointer when leaving relative mouse mode. */
 #canvas { cursor: none !important; position: fixed; inset: 0; margin: auto; width: min(100vw, var(--canvas-width, 100vw)); height: min(100vh, var(--canvas-height, 100vh)); display: none; background: #000; outline: none; }
 #overlay { position: fixed; inset: 0; z-index: 5; overflow: auto; display: grid; align-items: end;
