@@ -7,7 +7,7 @@ import re
 import socket
 import struct
 from contextlib import closing
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
 from yarl import URL
@@ -82,6 +82,15 @@ def public_file_socket(address):
     return socket.socket(family, kind, proto)
 
 
+def iwd_name(name):
+    # Mod authors use punctuation for sort order and clan tags. Check the
+    # decoded components and extension, independent of how a URL escaped them.
+    parts = name.split('/')
+    return (len(parts[-1]) > 4 and parts[-1].lower().endswith('.iwd') and
+            all(part.strip('.') and part.isprintable() for part in parts) and
+            not any(c in name for c in ':\\'))
+
+
 def file_url(value, previous=None):
     if not value or len(value) > 4096 or any(ord(c) < 32 for c in value):
         raise ValueError
@@ -90,7 +99,7 @@ def file_url(value, previous=None):
         url = previous.join(url)
     if (url.scheme not in ('http', 'https') or not url.host or url.user is not None or
             url.password is not None or url.fragment or not url.port or
-            not re.fullmatch(r'/[a-zA-Z0-9_./ +()-]+[.]iwd', url.path, re.I)):
+            not iwd_name(url.path.lstrip('/'))):
         raise ValueError
     return url
 
@@ -103,6 +112,84 @@ async def open_public_file(http, target, headers):
         result.close()
         target = file_url(result.headers.get('Location'), target)
     raise ValueError
+
+
+def archive_session(public_files, archive_socket=None):
+    if archive_socket:
+        from aiohttp import UnixConnector
+        connector = UnixConnector(path=archive_socket, limit=2)
+    elif public_files:
+        connector = TCPConnector(socket_factory=public_file_socket, limit=2)
+    else:
+        connector = None
+    return ClientSession(connector=connector, cookie_jar=DummyCookieJar() if public_files else None,
+                         timeout=ClientTimeout(total=None, sock_connect=10, sock_read=30),
+                         auto_decompress=False, headers={'Accept-Encoding': 'identity'})
+
+
+async def stream_archive(request, http, target, headers, public_files, archive_socket=None):
+    resume = {}
+    if 'Range' in request.headers or 'If-Range' in request.headers:
+        offset = request.headers.get('Range', '')
+        validator = request.headers.get('If-Range', '')
+        if not re.fullmatch(r'bytes=[0-9]{1,15}-', offset) or not re.fullmatch(r'"[!#-~]{1,256}"', validator):
+            raise web.HTTPBadRequest(headers=headers)
+        resume = {'Range': offset, 'If-Range': validator}
+    try:
+        if archive_socket:
+            upstream = await http.get('http://localhost/archive', params={'url': str(target)},
+                                      allow_redirects=False, headers=resume)
+        elif public_files:
+            upstream = await open_public_file(http, target, resume)
+        else:
+            upstream = await http.get(target, allow_redirects=False, headers=resume)
+    except (ClientError, OSError, ValueError):
+        return web.Response(status=502, headers=headers)
+    async with upstream:
+        if upstream.status in (502, 503, 504, 429, 416):
+            return web.Response(status=upstream.status, headers=headers)
+        if upstream.status != 200 and not (resume and upstream.status == 206):
+            return web.Response(status=404, headers=headers)
+        if public_files and (upstream.content_length or 0) > 2147483647:
+            return web.Response(status=413, headers=headers)
+        for field in ('Content-Length', 'Content-Range', 'ETag'):
+            if field in upstream.headers:
+                headers[field] = upstream.headers[field]
+        response = web.StreamResponse(status=upstream.status, headers=headers)
+        await response.prepare(request)
+        sent = 0
+        try:
+            async for chunk in upstream.content.iter_chunked(65536):
+                sent += len(chunk)
+                if public_files and sent > 2147483647:
+                    raise ConnectionError
+                await response.write(chunk)
+        except (ClientError, OSError):
+            # Never finish a truncated response as a successful download.
+            if request.transport is not None:
+                request.transport.close()
+        return response
+
+
+async def archive_worker(path):
+    """Serve the Internet relay over a private Unix socket in a separate process."""
+    async def download(request):
+        try:
+            target = file_url(request.query.get('url'))
+        except ValueError:
+            raise web.HTTPNotFound()
+        return await stream_archive(request, http, target, {}, True)
+
+    app = web.Application()
+    app.router.add_get('/archive', download, allow_head=False)
+    runner = web.AppRunner(app, access_log=None, handler_cancellation=True)
+    async with archive_session(True) as http:
+        await runner.setup()
+        try:
+            await web.UnixSite(runner, path).start()
+            await asyncio.Future()
+        finally:
+            await runner.cleanup()
 
 
 async def run(args):
@@ -126,6 +213,9 @@ async def run(args):
     if public_files and (not local or base or not args.master or args.server or args.list_server or
                          args.host_port is not None or urlsplit(args.origin).scheme not in ('http', 'https')):
         raise ValueError('Public downloads require a local directory-only game relay')
+    archive_socket = getattr(args, 'archive_socket', None)
+    if archive_socket and not public_files:
+        raise ValueError('An archive worker requires the local Internet file route')
     joined = set()
     seeds = list(args.list_server)
     if args.server:
@@ -277,55 +367,17 @@ async def run(args):
             if not url.path.startswith(base.path):
                 raise web.HTTPNotFound()
             name = unquote(url.path[len(base.path):]).lstrip('/')
-            if not re.fullmatch(r'[a-zA-Z0-9_./ -]+\.iwd', name, re.I) or any(
-                    part in ('', '.', '..') for part in name.split('/')):
+            if not iwd_name(name):
                 raise web.HTTPNotFound()
             # Construct the URL from the operator's directory. Redirects require
             # their own configured base and may never change the upstream host.
-            target = base.geturl() + name
+            target = base.geturl() + quote(name)
         headers = {'Access-Control-Allow-Origin': args.origin, 'Content-Type': 'application/octet-stream',
                    'Access-Control-Expose-Headers': 'Content-Range, ETag', 'Cache-Control': 'no-store'}
         if request.method == 'OPTIONS':
             return web.Response(status=204, headers={**headers, 'Access-Control-Allow-Methods': 'GET',
                                                       'Access-Control-Allow-Headers': 'Range, If-Range'})
-        resume = {}
-        if 'Range' in request.headers or 'If-Range' in request.headers:
-            offset = request.headers.get('Range', '')
-            validator = request.headers.get('If-Range', '')
-            if not re.fullmatch(r'bytes=[0-9]{1,15}-', offset) or not re.fullmatch(r'"[!#-~]{1,256}"', validator):
-                raise web.HTTPBadRequest(headers=headers)
-            resume = {'Range': offset, 'If-Range': validator}
-        try:
-            if public_files:
-                upstream = await open_public_file(http, target, resume)
-            else:
-                upstream = await http.get(target, allow_redirects=False, headers=resume)
-        except (ClientError, OSError, ValueError):
-            return web.Response(status=502, headers=headers)
-        async with upstream:
-            if upstream.status in (502, 503, 504, 429, 416):
-                return web.Response(status=upstream.status, headers=headers)
-            if upstream.status != 200 and not (resume and upstream.status == 206):
-                return web.Response(status=404, headers=headers)
-            if public_files and (upstream.content_length or 0) > 2147483647:
-                return web.Response(status=413, headers=headers)
-            for field in ('Content-Length', 'Content-Range', 'ETag'):
-                if field in upstream.headers:
-                    headers[field] = upstream.headers[field]
-            response = web.StreamResponse(status=upstream.status, headers=headers)
-            await response.prepare(request)
-            sent = 0
-            try:
-                async for chunk in upstream.content.iter_chunked(65536):
-                    sent += len(chunk)
-                    if public_files and sent > 2147483647:
-                        raise ConnectionError
-                    await response.write(chunk)
-            except (ClientError, OSError):
-                # Never finish a truncated response as a successful download.
-                if request.transport is not None:
-                    request.transport.close()
-            return response
+        return await stream_archive(request, http, target, headers, public_files, archive_socket)
 
     # A cached page can freeze its worker before the socket closes. Only
     # that page's match may retire the binding, even across a rapid restart.
@@ -481,10 +533,7 @@ async def run(args):
     app.router.add_get('/archive', archive)
     app.router.add_options('/archive', archive)
     runner = web.AppRunner(app, access_log=None)
-    connector = TCPConnector(socket_factory=public_file_socket, limit=2) if public_files else None
-    async with ClientSession(connector=connector, cookie_jar=DummyCookieJar() if public_files else None,
-                             timeout=ClientTimeout(total=None, sock_connect=10, sock_read=30),
-                             auto_decompress=False, headers={'Accept-Encoding': 'identity'}) as http:
+    async with archive_session(public_files, archive_socket) as http:
         await runner.setup()
         try:
             await web.TCPSite(runner, args.bind, args.listen).start()

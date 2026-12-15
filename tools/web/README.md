@@ -98,9 +98,14 @@ with `--master` and an exact loopback origin (aiohttp 3.12 or newer).
 This option works on the addressed route for both Original and CoD2x.
 After a listed server accepts a connection, the game can request custom
 maps and mods from different public HTTP(S) hosts, including the CoD2x
-zPAM service. Each redirect must still name an IWD. The relay checks
-the actual socket destination, sends no cookies and preserves range
-requests. The player’s download settings and the normal in-game UDP
+zPAM service. The file host may specify its own port. Names with clan
+tags or punctuation such as `~[league]!.iwd` work in both the directory
+and fixed-base modes. Each redirect must still name an IWD. The relay
+checks the actual socket destination, sends no cookies and preserves range
+requests. On macOS a launcher can run `archive_worker` separately from
+the UDP relay. Pass its Unix socket in a private session directory as
+`archive_socket` when calling `run`. Only the relay handles game traffic.
+The player’s download settings and the normal in-game UDP
 transfer still apply. Keep using `--download-base` for a fixed directory
 or a shared relay. Run `python3 -B tests/browser/server_downloads.py`
 in the relay environment for a local transfer test.
