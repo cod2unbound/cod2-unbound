@@ -236,6 +236,10 @@ Browser-hosted chat checks all configured player slots. A wasm32 test followed g
 
 In Chrome on El Alamein, the browser host called two restart votes in each edition. The guest pressed F2 first. Both screens showed “Vote failed” and the server ID stayed at 16. The guest then pressed F1. Both screens showed “Vote passed” and the ID advanced to 17. The guest returned to play and the host still answered after the guest left. These were separate browser processes on one Mac using loopback. The server’s 1.3 information reply also includes the same final setting as the desktop build. The separate voice channel change described above still requires the legacy build comparison.
 
+## Browser mod selection
+
+The mod list keeps a terminating zero after each folder name and description. The browser uses the same base game title and mod records as the desktop clients. The December 15 review of the host and arena dependencies found changes only in the mod list writer, display and selection. Host chat, status replies and arena mode handling are unchanged. In Chrome, both editions launched a mod from the second row, hosted Beltot and transferred the required archive to a guest. CoD2x opens the list with Mods. Original 1.3 exposes it through `/openmenu mods_menu`.
+
 ## Browser arena game modes
 
 The browser reads the retail arena field `gametype` used by the native port. In the retail Create Server menu, both browser editions showed a Deathmatch-only test map when Deathmatch was selected and hid it for the other four modes. Sixteen map filtering cases per edition covered retained selections, fallback to the first visible map and an empty list. A separate comparison exercised 480 combinations of visibility, game mode and current selection per edition on Mac arm64, Node and headless Chrome 156. The hosted list count and the game’s selection logic agreed for all five game modes.
@@ -819,7 +823,7 @@ the known upstream build failures.
     {
       "label": "Browser host chat recipients and status replies",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "700a9c529429b7c1a2d7d5378fe75745d8a47085",
+      "reviewed": "88aa37110d55cd7aeaa4977e0c2ca86c6abce4b2",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
@@ -862,7 +866,7 @@ the known upstream build failures.
     {
       "label": "Browser arena game modes",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "89eee2384d2305cbc53c8928e5c6f808c797a494",
+      "reviewed": "88aa37110d55cd7aeaa4977e0c2ca86c6abce4b2",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
