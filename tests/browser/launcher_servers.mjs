@@ -11,9 +11,23 @@ const address = '192.0.2.1:28960';
 function fixture(extended = false) {
   const timers = new Map(), sent = [], messages = [];
   let now = 0;
+  function advance(ms) {
+    const end = now + ms;
+    while (timers.size) {
+      let next;
+      for (const fn of timers.keys()) {
+        if (!next || timers.get(fn).due < timers.get(next).due) next = fn;
+      }
+      if (timers.get(next).due>end) break;
+      now = timers.get(next).due;
+      timers.delete(next);
+      next();
+    }
+    now = end;
+  }
   const Servers = runInNewContext(source + '\nLauncherServers', {
     TextDecoder, TextEncoder, crypto, Uint8Array, performance:{now:() => now},
-    setTimeout(fn,ms) { timers.set(fn,ms); return fn; }, clearTimeout(fn) { timers.delete(fn); },
+    setTimeout(fn,ms) { timers.set(fn,{delay:ms, due:now+ms}); return fn; }, clearTimeout(fn) { timers.delete(fn); },
   });
   const transport = {
     incoming:[], close() {}, configure() {},
@@ -30,7 +44,7 @@ function fixture(extended = false) {
   };
   const servers = new Servers(transport,extended,message => messages.push(message));
   function run(ms) {
-    const pair = [...timers].find(([,delay]) => delay === ms);
+    const pair = [...timers].find(([,timer]) => timer.delay === ms);
     assert(pair, 'no timer for '+ms);
     timers.delete(pair[0]);
     now += ms;
@@ -43,7 +57,7 @@ function fixture(extended = false) {
     transport.incoming.push(packet);
     transport.onPacket();
   }
-  return {servers, timers, messages, sent, transport, run, reply};
+  return {servers, timers, messages, sent, transport, run, reply, advance};
 }
 
 test('only Refresh sends discovery, once per listed address, at a bounded rate', async () => {
@@ -517,24 +531,48 @@ test('one missed status reply does not route a CoD2x invitation to Original', as
   assert.equal(timers.size,0);
 });
 
-test('missing version retries share the relay allowance and stop at the original deadline', async () => {
-  const {servers,sent,reply,run,timers} = fixture(true);
+test('a busy list retries each missing version before its own deadline within the relay limit', async () => {
+  const {servers,sent,reply,transport,timers,advance} = fixture(true);
+  const peers = Array.from({length:48}, (_,i) => Uint8Array.of(192,0,2,1,(28960+i)>>8,28960+i));
+  transport.refreshServers = async () => { transport.directoryReply = Uint8Array.from(peers.flatMap(p => [...p])); };
   await servers.refresh('/route');
-  run(75);
-  for (const i of [0,2]) reply(sent[i].to,sent[i].id,'\\protocol\\118\\hostname\\Maple');
-  const pending = [...timers].filter(([,ms]) => ms===1000);
-  assert.equal(pending.length,2);
-  // Both replies went missing at the same time.
-  for (const [retry] of pending) {
-    timers.delete(retry);
-    retry();
+  const times = [], first = new Map();
+  for (let ms=0; ms<9000; ms++) {
+    advance(1);
+    while (times.length < sent.length) {
+      const {to,id,command} = sent[times.length];
+      times.push(ms);
+      if (command==='getinfo') {
+        reply(to,id,'\\protocol\\118\\hostname\\Maple');
+      } else if (!first.has(id)) {
+        first.set(id,ms);
+      } else {
+        assert(ms-first.get(id)<3000);
+        reply(to,id,'\\protocol\\120\\fs_game\\league','statusResponse');
+      }
+    }
   }
-  assert.equal(sent.length,5);
-  run(260);
-  assert.deepEqual(sent.slice(4),[sent[1],sent[3]]);
-  run(3000);
-  run(3000);
+  assert.equal(first.size,48);
+  assert.equal(servers.servers.size,48);
+  assert.equal([...servers.servers.values()].filter(row => row.extended && !row.pending).length,48);
+  assert.equal(times.length,3*48);
+  assert(times.every((ms,i) => i<32 || ms-times[i-32]>=1000));
   assert.equal(timers.size,0);
-  assert.equal(sent.length,6);
-  assert.equal(servers.servers.get(address).pending,false);
+});
+
+test('queued status retries stop on a late answer, refresh cancellation or the original deadline', async () => {
+  for (const reason of ['answer','stop','deadline']) {
+    const {servers,sent,reply,timers,advance} = fixture(true);
+    await servers.refresh('/route');
+    advance(75);
+    for (const i of [0,2]) reply(sent[i].to,sent[i].id,'\\protocol\\118\\hostname\\Maple');
+    advance(1000);
+    assert.deepEqual(sent.slice(4),[sent[1]]);
+    if (reason==='answer') reply(other,sent[3].id,'\\protocol\\120','statusResponse');
+    if (reason==='stop') servers.stop();
+    advance(2000);
+    assert.equal(sent.length,reason==='deadline'?6:5);
+    assert.equal(timers.size,0);
+    if (reason!=='stop') assert.equal(servers.servers.get(address).pending,false);
+  }
 });

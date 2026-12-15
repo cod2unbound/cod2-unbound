@@ -10,7 +10,7 @@ class LauncherServers {
     // count. Keep it out of the server records used for joining.
     this.unresolved = new Map();
     this.waiting = new Map();
-    this.nextStatusRetry = 0;
+    this.retries = new Set();
     this.unanswered = new Set();
     transport.onPacket = () => {
       while (transport.incoming.length) this.receive(transport.incoming.shift());
@@ -27,6 +27,8 @@ class LauncherServers {
     this.preferred = null;
     this.first = [];
     clearTimeout(this.timer);
+    this.timer = null;
+    this.retries.clear();
     for (const query of this.waiting.values()) {
       clearTimeout(query.timeout);
       clearTimeout(query.retry);
@@ -102,8 +104,7 @@ class LauncherServers {
       const queue = invite ? new Map([[invite.address, addresses.get(invite.address)]]) : addresses;
       this.queue = queue;
       const remaining = queue.keys();
-      const next = () => {
-        if (run !== this.run) return;
+      const discover = () => {
         // Try a direct lookup, then the selected row, saved rows and
         // directory order. Only queued peers can take a slot.
         let address = this.lookup;
@@ -116,14 +117,41 @@ class LauncherServers {
         const peer = queue.get(address);
         queue.delete(address);
         const challenge = crypto.randomUUID().slice(0, 8);
-        const query = {peer, challenge, start:performance.now(), invite, done};
+        const query = {peer, challenge, start:performance.now(), invite, done, sendNext};
         this.waiting.set(address, query);
         query.timeout = setTimeout(() => this.publish(address, query), 3000);
         // The two responses complement each other. A 1.4 server may still
         // report 118 in getinfo. Keep both requests within the relay budget.
         this.send('getinfo', peer, challenge);
         this.send('getstatus', peer, challenge);
-        if (queue.size) this.timer = setTimeout(next, 75);
+      };
+      // Spend the same relay allowance on discovery pairs and status
+      // retries. An outstanding version check has a deadline, so give it
+      // the next available slot before starting another pair.
+      let available = 0;
+      const sendNext = () => {
+        if (run !== this.run || this.timer != null || (!queue.size && !this.retries.size)) return;
+        const now = performance.now();
+        if (now >= available) {
+          const retry = this.retries.values().next().value;
+          if (retry) {
+            this.retries.delete(retry);
+            // A suspended tab may wake up after the query deadline.
+            if (now < retry.start + 3000) {
+              available = now + 38;
+              this.send('getstatus', retry.peer, retry.challenge);
+            }
+          } else {
+            available = now + 75;
+            discover();
+          }
+        }
+        if (queue.size || this.retries.size) {
+          this.timer = setTimeout(() => {
+            this.timer = null;
+            sendNext();
+          }, Math.max(0, Math.ceil(available - now)));
+        }
       };
       const done = () => {
         // Each pending server has its own deadline. A complete reply can
@@ -135,7 +163,7 @@ class LauncherServers {
         }
         this.changed(this.servers.size ? 'Updated at ' + new Date().toLocaleTimeString() : 'No compatible servers replied.');
       };
-      if (queue.size) next();
+      if (queue.size) sendNext();
       else this.changed('No servers are listed.');
     } catch {
       if (run === this.run) this.stop('Server list unavailable. Check the relay and refresh.');
@@ -176,26 +204,12 @@ class LauncherServers {
     this.transport.sendAddressed(Uint8Array.of(255,255,255,255,...message), peer);
   }
 
-  // Both editions can report 118. Give a missing version reply one more
-  // chance without moving the deadline. Discovery uses at most 28 of the
-  // relay's 32 queries per second, leaving four for these retries.
-  retryStatus(query) {
-    const now = performance.now();
-    const delay = Math.ceil(this.nextStatusRetry - now);
-    if (now + Math.max(0, delay) >= query.start + 3000) return;
-    if (delay > 0) {
-      query.retry = setTimeout(() => this.retryStatus(query), delay);
-      return;
-    }
-    this.nextStatusRetry = now + 260;
-    this.send('getstatus', query.peer, query.challenge);
-  }
-
   publish(address, query) {
     if (this.waiting.get(address) !== query) return;
     this.waiting.delete(address);
     clearTimeout(query.timeout);
     clearTimeout(query.retry);
+    this.retries.delete(query);
     this.unresolved.delete(address);
     const previous = this.servers.get(address);
     if (previous?.pending) this.servers.delete(address);
@@ -276,7 +290,10 @@ class LauncherServers {
     } else if (command === 'infoResponse' && !query.info) {
       query.info = fields;
       if (!query.status && fields.get('protocol') === '118' && !fields.get('shortversion')) {
-        query.retry = setTimeout(() => this.retryStatus(query), 1000);
+        query.retry = setTimeout(() => {
+          this.retries.add(query);
+          query.sendNext();
+        }, 1000);
       }
     } else return;
     query.ping ??= Math.round(ping);
