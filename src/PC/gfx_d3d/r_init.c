@@ -1551,7 +1551,8 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
     }
     R_InitBackendData();
     R_InitDrawGroups();
-#if defined(COD2_X64) && !COD2_APPLE_SDK
+#if COD2_RECONCILED && !COD2_APPLE_SDK
+    /* Map changes keep the device and its render targets and buffer pools. */
     Bool createResources = dx.device == NULL;
 #endif
 #if defined(COD2_X64)
@@ -1656,8 +1657,10 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
 #endif
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (createResources) {
+#endif
+#if defined(COD2_X64)
         dx.windows[0].width = vidConfig.width;
         dx.windows[0].height = vidConfig.height;
         dx.windowCount = 1;
@@ -1665,11 +1668,13 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
         R_UpdateGpuSyncType();
         RB_InitSceneViewport();
 #endif
-    if (!R_CreateForInitOrReset()) {
-        ri_printf(0, "R_CreateForInitOrReset failed\n");
-    }
+        if (!R_CreateForInitOrReset()) {
+            ri_printf(0, "R_CreateForInitOrReset failed\n");
+        }
 #if defined(COD2_X64)
         R_InitSystems();
+#endif
+#if COD2_RECONCILED
     }
 #endif
 #endif
