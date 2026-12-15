@@ -139,10 +139,17 @@ async def stream_archive(request, http, target, headers, public_files, archive_s
         resume = {'Range': offset, 'If-Range': validator}
     try:
         if archive_socket:
-            upstream = await http.get('http://localhost/archive', params={'url': str(target)},
+            params = {'url': str(target)}
+            if request.query.get('edition') == 'cod2x':
+                params['edition'] = 'cod2x'
+            upstream = await http.get('http://localhost/archive', params=params,
                                       allow_redirects=False, headers=resume)
         elif public_files:
-            upstream = await open_public_file(http, target, resume)
+            # Match DL_BeginDownload for the original URL across redirects.
+            # Only the game edition selects the fixed product name.
+            cod2x = target.scheme == 'https' and request.query.get('edition') == 'cod2x'
+            agent = 'CoD2x' if cod2x else 'CoD2 wwwdl'
+            upstream = await open_public_file(http, target, {**resume, 'User-Agent': agent})
         else:
             upstream = await http.get(target, allow_redirects=False, headers=resume)
     except (ClientError, OSError, ValueError):

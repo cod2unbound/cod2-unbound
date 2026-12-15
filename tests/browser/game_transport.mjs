@@ -494,6 +494,22 @@ test('the game worker imports the directory with its address table and cached de
   transport.close();
 });
 
+test('archive relay distinguishes CoD2x HTTPS from ordinary game downloads', () => {
+  for (const extended of [false,true]) {
+    const {transport} = fixture();
+    transport.configureRuntime('/route', extended ? {_cod2_set_local_identity() {}} : {});
+    const route = transport.delegateRoute(() => {});
+    transport.routeState(route,2);
+    for (const scheme of ['http','https','HTTPS']) {
+      const file = scheme + '://files.example/mods/tag.iwd';
+      const endpoint = new URL(transport.archiveURL(file));
+      assert.equal(endpoint.searchParams.get('url'),file);
+      assert.equal(endpoint.searchParams.get('edition'),extended && scheme !== 'http' ? 'cod2x' : null);
+    }
+    transport.close();
+  }
+});
+
 test('one worker route owns the match through page exit and ignores stale notifications', async () => {
   const {transport, events, Module, requests} = lifecycle();
   const commands = [];
@@ -548,7 +564,7 @@ test('the local CoD2x identity is ready before startup and the worker can take t
     }
     transport.configureRuntime('/route', Module);
     const ready = runInNewContext('(async () => {' + boot + '})()', {
-      transport, Module, GAME_ARGS:[], watchDisplayRate() {},
+      transport, Module, GAME_ARGS:[], gameLaunch:null, watchDisplayRate() {},
     });
     if (localIdentity) {
       const socket = transport.socket;

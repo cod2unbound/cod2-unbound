@@ -71,8 +71,10 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
 
     async def join_and_resume(self, directory='/mods/'):
         requests = []
+        agents = []
 
         async def origin(request):
+            agents.append(request.headers.get('User-Agent'))
             requests.append((request.path, request.headers.get('Range'), request.headers.get('If-Range')))
             if request.path.startswith(directory):
                 raise web.HTTPFound('/cdn/~[league]!.iwd')
@@ -114,6 +116,26 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(reply.headers['Content-Range'], 'bytes 4-7/8')
                     self.assertEqual(requests, [(directory + '~[league]!.iwd', 'bytes=4-', '"one"'),
                                                 ('/cdn/~[league]!.iwd', 'bytes=4-', '"one"')])
+
+                    self.assertEqual(agents, ['CoD2 wwwdl'] * 2)
+
+                    # Exercise the HTTPS edition choice without leaving loopback.
+                    # Only the test origin uses cleartext, after header selection.
+                    agents.clear()
+                    original = relay.open_public_file
+
+                    async def local_https(http, target, headers):
+                        self.assertEqual(target.scheme, 'https')
+                        return await original(http, target.with_scheme('http'), headers)
+
+                    params['url'] = params['url'].replace('http:', 'https:')
+                    with patch.object(relay, 'open_public_file', local_https):
+                        for edition in ('cod2x', 'stock', 'unknown'):
+                            params['edition'] = edition
+                            async with self.client.get(url, params=params, headers=headers) as reply:
+                                self.assertEqual(reply.status, 206)
+                                self.assertEqual(await reply.read(), b'tail')
+                    self.assertEqual(agents, ['CoD2x'] * 2 + ['CoD2 wwwdl'] * 4)
 
     async def test_archive_errors_without_host_page(self):
         async def error(request):
