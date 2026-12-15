@@ -248,6 +248,8 @@ The browser declares `DL_InstallArchive` for both direct and redirected download
 
 On December 15 the installer passed move, copy, existing-file and failed-install checks with redirects compiled out in both editions. With redirects enabled, Chrome verified two different maps with the same name after an interruption. Original 1.3 and CoD2x also reached a local match after restarting Chrome when a host omitted its file validator. Both installed files matched their server digests.
 
+The follow-up review at `25e0db14` found one change among the installer dependencies. The browser retries HTTP 408 and 500 once. With the relay timeout handling in `b8e439b3`, both editions recovered in Chrome from a temporary error at byte 131,072 after a browser restart. When the file host stayed unavailable, both accepted the archive over the game connection and rejoined without another transfer. The installed files matched the server digests. See #960.
+
 ## Browser mod selection
 
 The mod list keeps a terminating zero after each folder name and description. The browser uses the same base game title and mod records as the desktop clients. The December 15 review of the host and arena dependencies found changes only in the mod list writer, display and selection. Host chat, status replies and arena mode handling are unchanged. In Chrome, both editions launched a mod from the second row, hosted Beltot and transferred the required archive to a guest. CoD2x opens the list with Mods. Original 1.3 exposes it through `/openmenu mods_menu`.
@@ -566,7 +568,7 @@ the known upstream build failures.
     {
       "label": "Browser archive installation",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "5bcf394cdeb42ccd91eec4977364f4718ff68110",
+      "reviewed": "25e0db1486eb0140e5affc6b3f1a6545d8cac5f6",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",
