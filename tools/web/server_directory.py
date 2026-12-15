@@ -4,12 +4,15 @@ import ipaddress
 import secrets
 import socket
 import struct
+from collections import deque
 from contextlib import closing
 
 OOB = b'\xff' * 4
 RESPONSE = OOB + b'getserversResponse'
 MAX_SERVERS = 20000
 MASTER_GRACE_SECONDS = 60
+MASTER_INTERVAL = 15
+MASTER_TIMEOUT = 2
 
 
 def _parse_reply(packet):
@@ -54,6 +57,8 @@ async def ipv4(host, port):
 INFO_FIELDS = set(b'protocol hostname mapname clients sv_maxclients gametype pure minping maxping '
                   b'game sv_allowanonymous con_disabled pswrd ff kc hw mod voice pb'.split())
 INFO_LIFETIME = 15
+INFO_RATE = 30
+INFO_WINDOW = 1.01  # Leave 10 ms for timer and delivery jitter per 30 sends.
 
 
 def public_info(packet, challenge):
@@ -105,6 +110,8 @@ class ServerDirectory:
         self.master_replies = {}
         self.lock = asyncio.Lock()
         self.next_refresh = 0
+        self.snapshot_deadline = 0
+        self.listing_task = None
 
     def record(self, sender, packet, challenge, start, now):
         if sender not in self.servers or not 0 <= now - start <= 3:
@@ -122,33 +129,60 @@ class ServerDirectory:
             else:
                 yield peer
 
-    async def keep_fresh(self):
-        """One optional operator task per gateway, independent of browser count."""
+    async def _refresh_listings(self):
         loop = asyncio.get_running_loop()
+        while True:
+            await asyncio.sleep(max(0, self.next_refresh - loop.time()))
+            await self._refresh()
+
+    async def keep_fresh(self):
+        """One operator sweep per gateway, independent of browser count."""
+        loop = asyncio.get_running_loop()
+        await self.refresh()
         transport, replies = await loop.create_datagram_endpoint(
             lambda: _GameInfoReplies(self), local_addr=('0.0.0.0', 0), family=socket.AF_INET)
+        # A master can take longer to answer than the spare time in a
+        # game info sweep. Keep querying the current list while it answers.
+        sent = deque(maxlen=INFO_RATE)
+        next_send = loop.time()
+        self.listing_task = asyncio.create_task(self._refresh_listings())
         try:
             while True:
                 started = loop.time()
-                await self.refresh()
                 # A long directory can take more than one refresh interval.
                 # Replies from its tail still have the full three seconds.
                 replies.pending = {addr: request for addr, request in replies.pending.items()
                                    if started - request[1] <= 3}
+                # Long lists take almost the whole cache lifetime. Only
+                # skip a player reply if it can cover the next pass.
+                reuse = max(0, INFO_LIFETIME - max(12, len(self.servers) * INFO_WINDOW / INFO_RATE) - 1)
                 for peer in sorted(self.servers):
-                    if peer not in self.servers or peer in replies.pending:
+                    if peer in replies.pending:
                         continue
-                    # Reuse a recent player reply if it will cover the next cycle.
+                    # Schedule against the clock so timer rounding does not
+                    # accumulate across hundreds of servers. Also enforce
+                    # the limit over every rolling second, even after stalls.
+                    if len(sent) == INFO_RATE:
+                        next_send = max(next_send, sent[0] + INFO_WINDOW)
+                    if next_send > loop.time():
+                        await asyncio.sleep(next_send - loop.time())
+                    if peer not in self.servers:
+                        continue
                     recent = self.details.get(peer)
-                    if recent and loop.time() - recent[0] < 2:
+                    if recent and loop.time() - recent[0] < reuse:
                         continue
                     challenge = secrets.token_hex(8).encode('ascii')
-                    replies.pending[peer] = (challenge, loop.time())
+                    now = loop.time()
+                    replies.pending[peer] = (challenge, now)
                     transport.sendto(OOB + b'getinfo ' + challenge, peer)
-                    await asyncio.sleep(1 / 30)
+                    sent.append(loop.time())
+                    next_send = max(next_send + 1 / INFO_RATE, now + 0.9 / INFO_RATE)
                 await asyncio.sleep(max(0, started + 12 - loop.time()))
         finally:
             transport.close()
+            self.listing_task.cancel()
+            await asyncio.gather(self.listing_task, return_exceptions=True)
+            self.listing_task = None
 
     async def query(self, master, protocol):
         loop = asyncio.get_running_loop()
@@ -158,7 +192,7 @@ class ServerDirectory:
             udp.setblocking(False)
             await loop.sock_connect(udp, master)
             await loop.sock_sendall(udp, OOB + f'getservers {protocol} full empty'.encode())
-            deadline = loop.time() + 2
+            deadline = loop.time() + MASTER_TIMEOUT
             for _ in range(128):
                 try:
                     packet = await asyncio.wait_for(loop.sock_recv(udp, 65535), deadline - loop.time())
@@ -177,6 +211,14 @@ class ServerDirectory:
         return _PartialReply(found)
 
     async def refresh(self):
+        # Only a running operator sweep can serve the last complete snapshot
+        # during the next lookup. Cold starts and local relays wait as usual.
+        if (self.listing_task and not self.listing_task.done() and self.servers and
+                asyncio.get_running_loop().time() < self.snapshot_deadline):
+            return
+        await self._refresh()
+
+    async def _refresh(self):
         async with self.lock:
             now = asyncio.get_running_loop().time()
             if now < self.next_refresh:
@@ -207,4 +249,10 @@ class ServerDirectory:
             self.servers = current
             self.details = {addr: row for addr, row in self.details.items()
                             if addr in current and now - row[0] < INFO_LIFETIME}
-            self.next_refresh = now + 15
+            self.next_refresh = now + MASTER_INTERVAL
+            # A slow query must never extend the life of an omitted address.
+            deadline = self.next_refresh + MASTER_TIMEOUT
+            for entries in self.master_replies.values():
+                if entries:
+                    deadline = min(deadline, min(entries.values()) + MASTER_GRACE_SECONDS)
+            self.snapshot_deadline = deadline

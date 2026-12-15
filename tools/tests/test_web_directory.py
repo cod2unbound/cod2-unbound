@@ -161,6 +161,45 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second, other)
         self.assertEqual(list(directory.rows(17)), [peer, other])
 
+    async def test_warm_directory_serves_current_list_while_master_is_waiting(self):
+        peer = ('127.0.0.1', 28960)
+        directory = ServerDirectory([], [('127.0.0.1', 27950)])
+        started, finish = asyncio.Event(), asyncio.Event()
+
+        async def query(master, protocol):
+            if protocol == 120:
+                return set()
+            if not directory.servers:
+                return {peer}
+            started.set()
+            await finish.wait()
+            return set()
+
+        directory.query = query
+        endpoint = unittest.mock.Mock(), unittest.mock.Mock(pending={})
+        with (unittest.mock.patch('server_directory.MASTER_INTERVAL', .05),
+              unittest.mock.patch.object(asyncio.get_running_loop(), 'create_datagram_endpoint',
+                                         return_value=endpoint)):
+            worker = asyncio.create_task(directory.keep_fresh())
+            try:
+                await asyncio.wait_for(started.wait(), 1)
+                await asyncio.wait_for(directory.refresh(), .5)
+                self.assertEqual(directory.servers, {peer})
+                # Once the snapshot expires, callers wait for a fresh listing.
+                directory.snapshot_deadline = 0
+                waiting = asyncio.create_task(directory.refresh())
+                await asyncio.sleep(0)
+                self.assertFalse(waiting.done())
+                finish.set()
+                await asyncio.wait_for(waiting, 1)
+                self.assertFalse(directory.servers)
+            finally:
+                worker.cancel()
+                await asyncio.gather(worker, return_exceptions=True)
+            self.assertTrue(worker.cancelled())
+            self.assertIsNone(directory.listing_task)
+            endpoint[0].close.assert_called_once()
+
     async def test_warm_directory_shares_only_live_game_info_and_stops_with_relay(self):
         class Game(asyncio.DatagramProtocol):
             def connection_made(self, transport):
