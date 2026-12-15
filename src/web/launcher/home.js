@@ -14,7 +14,8 @@
     ['hq','Headquarters'], ['ctf','Capture the Flag'], ['dm','Deathmatch']]);
   const requirements = server => [server.locked && 'Password', server.punkbuster && 'PunkBuster']
     .filter(Boolean).join(' + ');
-  const version = server => server.checkingEdition ? 'Checking version…' : server.extended ? 'CoD2x' : 'Original 1.3';
+  const version = server => server.checkingEdition ? 'Checking version…' :
+    server.lastKnownEdition ? 'CoD2x (last confirmed)' : server.extended ? 'CoD2x' : 'Original 1.3';
   const modeName = key => modes.get(key) || key || 'Unknown mode';
   // The server sends an ID. Show the English titles from mp/CoD2maps.arena.
   const maps = new Map([

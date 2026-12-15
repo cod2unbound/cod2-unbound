@@ -262,27 +262,36 @@ class LauncherServers {
     this.unresolved.delete(address);
     const previous = this.servers.get(address);
     if (previous?.pending) this.servers.delete(address);
-    const accepted = this.store(address, query, false);
+    const accepted = this.store(address, query, false, previous);
     if (!accepted) this.unanswered.add(address);
     this.changed();
     if (accepted) query.invite?.join();
     query.done();
   }
 
-  store(address, query, pending) {
+  store(address, query, pending, previous) {
     const {info, status} = query;
     if (!info && !status) return;
     const value = key => info?.get(key) || status?.get(key) || '';
     const protocol = value('protocol');
     if (!['118','120'].includes(protocol)) return;
-    const extended = [info,status].some(reply =>
+    const name = this.clean(value('sv_hostname') || value('hostname'));
+    const confirmedExtended = [info,status].some(reply =>
       reply?.get('protocol') === '120' || reply?.get('shortversion')?.startsWith('1.4'));
+    // Both editions advertise 118. If status is lost, a fresh reply from
+    // the same address and hostname can use the last minute's confirmation.
+    // Never carry over the roster, mod, map or ping, or renew on a preview.
+    const now = performance.now();
+    const lastKnownEdition = !confirmedExtended && protocol === '118' && !value('shortversion') &&
+      !!name && previous?.name === name && previous.extendedUntil > now;
+    const extended = confirmedExtended || lastKnownEdition;
     if (extended && !this.extended) return;
     const count = (key, fallback = 0) => /^\d{1,3}$/.test(value(key)) ? +value(key) : fallback;
     this.servers.set(address, {
       address, protocol, extended, pending, ping:query.ping, roster:query.roster ?? null,
       checkingEdition:pending && !extended,
-      name:this.clean(value('sv_hostname') || value('hostname')) || address,
+      name:name || address, lastKnownEdition,
+      extendedUntil:confirmedExtended && !pending ? now + 60000 : lastKnownEdition ? previous.extendedUntil : 0,
       map:this.clean(value('mapname')),
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
       mod:this.clean(value('fs_game') || value('game')) || (value('mod') === '1' ? 'Modified' : ''),

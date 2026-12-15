@@ -409,6 +409,54 @@ test('Find Server advances a cold directory entry and waits for its own reply', 
   servers.stop();
 });
 
+test('a live 118 refresh without a version can reuse only a recent CoD2x confirmation for the same server', async () => {
+  for (const change of ['none','new name','explicit stock','expired','no reply','preview only']) {
+    const {servers,transport,sent,reply,advance,timers} = fixture(true);
+    transport.refreshServers = async ready => { transport.directoryReply = peer; ready(); };
+    const info = '\\protocol\\118\\hostname\\Maple\\gametype\\tdm\\mapname\\mp_brecourt\\clients\\1';
+    if (change==='preview only') {
+      transport.directoryDetails = Uint8Array.of(0,0,42,0,...Buffer.from(info.replace('118','120')+'\0'));
+    } else {
+      await servers.refresh('/route');
+      reply(peer,sent[0].id,info);
+      reply(peer,sent[1].id,'\\shortversion\\1.4.6.8\\fs_game\\oldmod\n5 44 "Guest"', 'statusResponse');
+      assert(servers.servers.get(address).extended);
+    }
+
+    if (change==='expired') advance(60001);
+    await servers.refresh('/route');
+    assert(servers.servers.get(address).pending);
+    assert.equal(servers.checkAddress(address),'checking');
+    const fresh = info.replace('mp_brecourt','mp_autumn').replace('clients\\1','clients\\6')+'\\game\\league';
+    if (change!=='no reply') reply(peer,sent.at(-1).id,change==='new name'?fresh.replace('Maple','Birch'):fresh);
+    if (change==='explicit stock') reply(peer,sent.at(-1).id,'\\shortversion\\1.3','statusResponse');
+    advance(3000);
+    const row=servers.servers.get(address);
+    assert.equal(timers.size,0);
+    if (change==='no reply') {
+      assert(!row);
+      assert.equal(servers.checkAddress(address),'unavailable');
+      continue;
+    }
+    assert.equal(row.extended,change==='none',change);
+    assert.equal(row.lastKnownEdition,change==='none',change);
+    assert.equal(row.players,6);
+    assert.equal(row.map,'mp_autumn');
+    assert.equal(row.mod,'league');
+    assert.equal(row.roster?.length??0,0);
+    assert.equal(servers.checkAddress(address),'ready');
+    if (change==='none') {
+      // A partial refresh cannot renew its own edition evidence.
+      advance(57500);
+      await servers.refresh('/route');
+      reply(peer,sent.at(-1).id,fresh);
+      advance(3000);
+      assert(!servers.servers.get(address).extended);
+    }
+    servers.stop();
+  }
+});
+
 test('a partial directory preview cannot demote a confirmed CoD2x row during refresh', async () => {
   const {servers,transport,sent,reply} = fixture(true);
   transport.refreshServers = async ready => {
