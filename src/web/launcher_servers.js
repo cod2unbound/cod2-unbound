@@ -131,6 +131,15 @@ class LauncherServers {
           this.send('getinfo', peer, challenge);
         }
         this.send('getstatus', peer, challenge);
+        // An invitation checks just one peer. A brief interruption can lose
+        // both requests together. Retry once within the original deadline.
+        if (invite) query.retry = setTimeout(() => {
+          const now = performance.now();
+          if (query.info || query.status || now >= query.start + 3000) return;
+          query.retryStart = query.infoStart = now;
+          this.send('getinfo', peer, challenge);
+          this.send('getstatus', peer, challenge);
+        }, 1000);
         return statusFirst ? 38 : 75;
       };
       // A single query takes half a discovery pair's slot. Existing rows
@@ -217,7 +226,7 @@ class LauncherServers {
   }
 
   followUp(query, command, delay) {
-    if (this.followups.has(query)) return;
+    if (query.retryStart != null || this.followups.has(query)) return;
     clearTimeout(query.retry);
     query.command = command;
     query.retry = setTimeout(() => {
@@ -314,8 +323,9 @@ class LauncherServers {
     const address = this.address(packet.peer);
     const query = this.waiting.get(address);
     if (!query) return;
-    const ping = performance.now() - query.start;
-    if (ping > 3000) return;
+    const now = performance.now();
+    if (now - query.start > 3000) return;
+    const ping = now - (query.retryStart ?? query.start);
     const lines = this.decode(packet.subarray(4)).split('\0',1)[0].split(/\r?\n/);
     const [command, info] = lines;
     const fields = this.fields(info);
@@ -342,7 +352,7 @@ class LauncherServers {
         this.followUp(query, 'getinfo', 1000);
       }
     } else if (command === 'infoResponse' && !query.info && query.infoStart != null) {
-      query.ping ??= Math.round(performance.now() - query.infoStart);
+      query.ping ??= Math.round(now - query.infoStart);
       query.info = fields;
       if (!query.status && fields.get('protocol') === '118' && !fields.get('shortversion')) {
         this.followUp(query, 'getstatus', 1000);

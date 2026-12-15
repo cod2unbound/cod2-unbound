@@ -332,8 +332,11 @@ test('cold refresh checks a requested saved row first without sending to an unli
   assert.equal(timers.size,0);
   await servers.refresh('/route',{address,join:()=>{}},[last]);
   assert.deepEqual(sent.slice(-2).map(q=>q.to),[peer,peer]);
-  assert.equal(timers.size,1);
+  assert.deepEqual([...timers.values()].map(t=>t.delay).sort(),[1000,3000]);
+  run(1000);
+  assert.deepEqual(sent.slice(860).map(q=>q.to),[peer,peer,peer,peer]);
   servers.stop();
+  assert.equal(timers.size,0);
 });
 
 test('refresh keeps old rows provisional until the directory and fresh replies arrive', async () => {
@@ -690,4 +693,44 @@ test('lost public counts never turn reserved slots into public capacity', async 
   assert(!row.pending && row.extended);
   assert.deepEqual(sent.slice(2).map(s=>s.command),['getstatus','getinfo','getinfo']);
   assert.equal(timers.size,0);
+});
+
+test('a silent invitation gets one more pair within the same three-second deadline', async () => {
+  for (const outcome of ['reply','stop','silent','partial']) {
+    const {servers,sent,reply,advance,timers,messages} = fixture(true);
+    let joined = 0;
+    await servers.refresh('/route',{address,join:() => ++joined});
+    advance(900);
+    assert.equal(sent.length,2);
+    if (outcome==='stop') {
+      servers.stop();
+      advance(3000);
+      assert.equal(sent.length,2);
+      assert.equal(timers.size,0);
+      continue;
+    }
+    advance(100);
+    assert.deepEqual(sent.slice(2),sent.slice(0,2));
+    advance(20);
+    const id = sent[2].id;
+    if (outcome==='reply') {
+      reply(peer,id,fullStatus,'statusResponse');
+      reply(peer,id,'\\protocol\\118\\hostname\\Maple');
+      reply(peer,id,fullStatus,'statusResponse');
+      assert.equal(joined,1);
+      const row = servers.servers.get(address);
+      assert(row.extended);
+      assert.equal(row.ping,20);
+    } else {
+      if (outcome==='partial') reply(peer,id,'\\protocol\\118\\hostname\\Maple');
+      advance(1979);
+      assert.equal(joined,0);
+      assert.equal(servers.waiting.size,1);
+      advance(1);
+      assert.equal(joined,Number(outcome==='partial'));
+      if (outcome==='silent') assert.match(messages.at(-1),/linked server did not send/);
+    }
+    assert.equal(sent.length,4);
+    assert.equal(timers.size,0);
+  }
 });
