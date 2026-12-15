@@ -93,6 +93,18 @@ trailing slash. The relay streams archives from that directory to browsers
 when the file host does not supply cross-origin headers. A remote
 HTTPS deployment needs a same-host WSS endpoint forwarding to the relay.
 
+For a local player using the Internet directory, use `--public-downloads`
+with `--master` and an exact loopback origin (aiohttp 3.12 or newer).
+This option works on the addressed route for both Original and CoD2x.
+After a listed server accepts a connection, the game can request custom
+maps and mods from different public HTTP(S) hosts, including the CoD2x
+zPAM service. Each redirect must still name an IWD. The relay checks
+the actual socket destination, sends no cookies and preserves range
+requests. The player’s download settings and the normal in-game UDP
+transfer still apply. Keep using `--download-base` for a fixed directory
+or a shared relay. Run `python3 -B tests/browser/server_downloads.py`
+in the relay environment for a local transfer test.
+
 WasmFS keeps incomplete HTTP downloads with a strong ETag and a known
 length in a private OPFS directory. The server address, port and original
 URL identify a partial file. Another server can install an archive with

@@ -2,13 +2,15 @@
 import argparse
 import asyncio
 import errno
+import ipaddress
 import re
 import socket
 import struct
 from contextlib import closing
 from urllib.parse import unquote, urlsplit
 
-from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
+from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
+from yarl import URL
 
 from server_directory import OOB, ServerDirectory
 
@@ -70,6 +72,39 @@ class GamePacketBudget:
         return command in (b'getinfo', b'getstatus', b'getchallenge', b'connect')
 
 
+def public_file_socket(address):
+    # Check the numeric destination used for this very connection, including
+    # literal hosts, every DNS result and any later CDN redirect.
+    family, kind, proto, _, peer = address
+    ip = ipaddress.ip_address(peer[0])
+    if not ip.is_global or ip.is_multicast or ip.is_reserved or getattr(ip, "is_site_local", False):
+        raise OSError('Expected a public file host')
+    return socket.socket(family, kind, proto)
+
+
+def file_url(value, previous=None):
+    if not value or len(value) > 4096 or any(ord(c) < 32 for c in value):
+        raise ValueError
+    url = URL(value)
+    if previous is not None:
+        url = previous.join(url)
+    if (url.scheme not in ('http', 'https') or not url.host or url.user is not None or
+            url.password is not None or url.fragment or not url.port or
+            not re.fullmatch(r'/[a-zA-Z0-9_./ +()-]+[.]iwd', url.path, re.I)):
+        raise ValueError
+    return url
+
+
+async def open_public_file(http, target, headers):
+    for _ in range(6):
+        result = await http.get(target, headers=headers, allow_redirects=False)
+        if result.status not in (301, 302, 303, 307, 308):
+            return result
+        result.close()
+        target = file_url(result.headers.get('Location'), target)
+    raise ValueError
+
+
 async def run(args):
     local = args.bind == '127.0.0.1' and urlsplit(args.origin).hostname == '127.0.0.1'
     identity = None
@@ -87,6 +122,11 @@ async def run(args):
                  base.password or base.query or base.fragment or not base.path.endswith('/')):
         raise ValueError('The download base must be an HTTP(S) directory URL ending in /')
 
+    public_files = getattr(args, 'public_downloads', False)
+    if public_files and (not local or base or not args.master or args.server or args.list_server or
+                         args.host_port is not None or urlsplit(args.origin).scheme not in ('http', 'https')):
+        raise ValueError('Public downloads require a local directory-only game relay')
+    joined = set()
     seeds = list(args.list_server)
     if args.server:
         seeds.append((args.server, args.port))
@@ -154,10 +194,10 @@ async def run(args):
     async def route(request):
         if request.headers.get('Origin') != args.origin:
             raise web.HTTPForbidden()
-        protocols = ['cod2.route.files.v1'] if base else []
+        protocols = ['cod2.route.files.v1'] if base or public_files else []
         protocols.append('cod2.route.v1')
         if identity:
-            protocols.insert(0, 'cod2x.local.route.files.v1' if base else 'cod2x.local.route.v1')
+            protocols.insert(0, 'cod2x.local.route.files.v1' if base or public_files else 'cod2x.local.route.v1')
         ws = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=2054, heartbeat=20)
         if not ws.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Addressed game transport required')
@@ -171,6 +211,7 @@ async def run(args):
             udp.bind(('0.0.0.0', 0))
             udp.setblocking(False)
             contacted = set()
+            joining = None
             # Reuse replies from ordinary player refreshes on this route.
             pending_info = {}
 
@@ -179,12 +220,15 @@ async def run(args):
                     data, sender = await loop.sock_recvfrom(udp, 65535)
                     # Up to 40 voice frames can share one server datagram.
                     if sender in contacted and (0 < len(data) <= 2048 or voice_packet(data, from_server=True)):
+                        if public_files and sender == joining and data.startswith(OOB + b'connectResponse'):
+                            joined.add(ws)
                         if sender in pending_info and data.startswith(OOB + b'infoResponse'):
                             challenge, start = pending_info.pop(sender)
                             directory.record(sender, data, challenge, start, loop.time())
                         await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
 
             async def transmit():
+                nonlocal joining
                 budget = GamePacketBudget()
                 async for msg in ws:
                     if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 2054:
@@ -197,6 +241,9 @@ async def run(args):
                         challenge = data[12:].rstrip(b'\x00\r\n')
                         if re.fullmatch(br'[A-Za-z0-9_-]{1,32}', challenge):
                             pending_info[addr] = (challenge, loop.time())
+                    if public_files and data.startswith(OOB + b'connect '):
+                        joined.discard(ws)
+                        joining = addr
                     contacted.add(addr)
                     await loop.sock_sendto(udp, data, addr)
 
@@ -206,6 +253,7 @@ async def run(args):
                 for task in done:
                     task.result()
             finally:
+                joined.discard(ws)
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
@@ -214,17 +262,27 @@ async def run(args):
     async def archive(request):
         if request.headers.get('Origin') not in (args.origin, None):
             raise web.HTTPForbidden()
-        url = urlsplit(request.query.get('url', ''))
-        if not base or (url.scheme, url.netloc) != (base.scheme, base.netloc) or url.query or url.fragment:
-            raise web.HTTPNotFound()
-        if not url.path.startswith(base.path):
-            raise web.HTTPNotFound()
-        name = unquote(url.path[len(base.path):]).lstrip('/')
-        if not re.fullmatch(r'[a-zA-Z0-9_./ -]+\.iwd', name, re.I) or any(
-                part in ('', '.', '..') for part in name.split('/')):
-            raise web.HTTPNotFound()
-        # Construct the URL from the operator's directory. Redirects require
-        # their own configured base and may never change the upstream host.
+        raw = request.query.get('url', '')
+        if public_files:
+            if request.headers.get('Origin') != args.origin or not joined or request.method == 'HEAD':
+                raise web.HTTPForbidden()
+            try:
+                target = file_url(raw)
+            except ValueError:
+                raise web.HTTPNotFound()
+        else:
+            url = urlsplit(raw)
+            if not base or (url.scheme, url.netloc) != (base.scheme, base.netloc) or url.query or url.fragment:
+                raise web.HTTPNotFound()
+            if not url.path.startswith(base.path):
+                raise web.HTTPNotFound()
+            name = unquote(url.path[len(base.path):]).lstrip('/')
+            if not re.fullmatch(r'[a-zA-Z0-9_./ -]+\.iwd', name, re.I) or any(
+                    part in ('', '.', '..') for part in name.split('/')):
+                raise web.HTTPNotFound()
+            # Construct the URL from the operator's directory. Redirects require
+            # their own configured base and may never change the upstream host.
+            target = base.geturl() + name
         headers = {'Access-Control-Allow-Origin': args.origin, 'Content-Type': 'application/octet-stream',
                    'Access-Control-Expose-Headers': 'Content-Range, ETag', 'Cache-Control': 'no-store'}
         if request.method == 'OPTIONS':
@@ -237,18 +295,36 @@ async def run(args):
             if not re.fullmatch(r'bytes=[0-9]{1,15}-', offset) or not re.fullmatch(r'"[!#-~]{1,256}"', validator):
                 raise web.HTTPBadRequest(headers=headers)
             resume = {'Range': offset, 'If-Range': validator}
-        async with http.get(base.geturl() + name, allow_redirects=False, headers=resume) as upstream:
+        try:
+            if public_files:
+                upstream = await open_public_file(http, target, resume)
+            else:
+                upstream = await http.get(target, allow_redirects=False, headers=resume)
+        except (ClientError, OSError, ValueError):
+            return web.Response(status=502, headers=headers)
+        async with upstream:
             if upstream.status in (502, 503, 504, 429, 416):
                 return web.Response(status=upstream.status, headers=headers)
             if upstream.status != 200 and not (resume and upstream.status == 206):
                 return web.Response(status=404, headers=headers)
+            if public_files and (upstream.content_length or 0) > 2147483647:
+                return web.Response(status=413, headers=headers)
             for field in ('Content-Length', 'Content-Range', 'ETag'):
                 if field in upstream.headers:
                     headers[field] = upstream.headers[field]
             response = web.StreamResponse(status=upstream.status, headers=headers)
             await response.prepare(request)
-            async for chunk in upstream.content.iter_chunked(65536):
-                await response.write(chunk)
+            sent = 0
+            try:
+                async for chunk in upstream.content.iter_chunked(65536):
+                    sent += len(chunk)
+                    if public_files and sent > 2147483647:
+                        raise ConnectionError
+                    await response.write(chunk)
+            except (ClientError, OSError):
+                # Never finish a truncated response as a successful download.
+                if request.transport is not None:
+                    request.transport.close()
             return response
 
     # A cached page can freeze its worker before the socket closes. Only
@@ -405,7 +481,9 @@ async def run(args):
     app.router.add_get('/archive', archive)
     app.router.add_options('/archive', archive)
     runner = web.AppRunner(app, access_log=None)
-    async with ClientSession(timeout=ClientTimeout(total=None, sock_connect=10, sock_read=30),
+    connector = TCPConnector(socket_factory=public_file_socket, limit=2) if public_files else None
+    async with ClientSession(connector=connector, cookie_jar=DummyCookieJar() if public_files else None,
+                             timeout=ClientTimeout(total=None, sock_connect=10, sock_read=30),
                              auto_decompress=False, headers={'Accept-Encoding': 'identity'}) as http:
         await runner.setup()
         try:
@@ -431,6 +509,8 @@ if __name__ == "__main__":
                         help="Forward the retail key exchange for the approved HTTPS client origin")
     parser.add_argument("--origin", required=True, help="Exact origin of the browser client")
     parser.add_argument("--download-base", help="Server's HTTP(S) IWD directory, including the trailing slash")
+    parser.add_argument("--public-downloads", action="store_true",
+                        help="Allow server IWD redirects for a local player joining master-listed servers")
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",
                         help="Use the local player's native identity for the configured CoD2x server")
     args = parser.parse_args()
