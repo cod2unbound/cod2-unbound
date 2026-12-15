@@ -234,6 +234,18 @@ WebGL keeps a copy of the static map vertices until the buffer is locked, replac
 
 The browser also uses the desktop map lighting fields and records all seven reset values on world load. A fast restart updates the server settings without loading the map again. Restoring the startup defaults there turned the sunlight green. The world lighting test checks the values passed to the renderer and the reset calls. In Chrome on Brecourt, the tree at the right edge of the frame kept its color after a restart vote in both editions with DX7 and DX9.
 
+The static DXT upload declaration added to the host header has no effect on the world buffer calls. The vertex data, light settings and their upload functions are unchanged.
+
+## Browser static 2D textures
+
+The browser loads each compressed 2D mip level directly from its image file. It checks the block count against the file length and restores the previous texture binding after upload. The previous browser path first filled a second buffer with zeroes, then replaced each level through a lock. A file supplies the complete level before the texture can be drawn. The browser can release those bytes with the file. Dynamic textures, cube maps and volume slices keep their own storage.
+
+The browser sets the last available mip level just as the native GL renderer does. It removes deleted names from its material bindings so a later image cannot inherit a cached binding. A synthetic chain checks DXT1, DXT3 and DXT5 on WebGL with S3TC and with software decoding. The two paths produced the same colors on all 48 sampled levels in Chrome, including single levels and reduced chains.
+
+In Chrome for Testing 156 on an Apple silicon Mac, the two editions each loaded 7,345 compressed levels through spawn on Beltot. The old and new texture payload checksums agreed at six points from the main menu through disconnect. On the Carentan replay, five frames per edition and renderer matched the saved browser frames byte for byte at 1920 × 1080 in DX7 and DX9.
+
+The file loader shares the desktop header length check, BGR channel order and generated image calculations for the light grid, sun, water and specular maps. The earlier native and WebAssembly comparison matched 24 generated faces byte for byte. The browser also accounts for the depth of each volume mip and checks all slices before upload. The volume fixture checks two slices and a smaller level in nine formats.
+
 ## Browser pixel centers and R32F texture mapping
 
 The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
@@ -837,7 +849,7 @@ the known upstream build failures.
     {
       "label": "Browser world vertex colors",
       "base": "d865f32fece885eeaa7a9c53506a80d9a0b3885e",
-      "reviewed": "074ac7b758d68fa5a72d97de6b9e7df88e864c2d",
+      "reviewed": "1506076fa36878351b53e58bbda03d839e7619cf",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1026,6 +1038,34 @@ the known upstream build failures.
       "reviewed": "7b962ef9b0ba75b935434316dbf92183d32b7f5f",
       "dependencies": ["src/PC/qcommon/cod2x.h"],
       "sources": ["src/PC/gfx_d3d/r_font.c"]
+    },
+    {
+      "label": "Browser static 2D textures",
+      "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
+      "reviewed": "1506076fa36878351b53e58bbda03d839e7619cf",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/cod2_host.h",
+        "src/headers/PC/gfx_d3d/gfx_types.h",
+        "src/PC/gfx_d3d/r_image_load_common.c",
+        "src/PC/gfx_d3d/r_image.c",
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/Mac/DirectX_9/CDirect3DSurface.c",
+        "src/Mac/DirectX_9/MacOpenGLUtils.c",
+        "src/web/seams/CDirect3DTexture/01.inc",
+        "src/web/seams/r_image_load_obj/01.inc",
+        "src/web/seams/r_image_load_obj/02.inc",
+        "src/web/seams/r_image_load_obj/03.inc",
+        "src/web/seams/r_image_load_obj/04.inc",
+        "src/web/seams/r_image_load_obj/05.inc",
+        "src/web/webgl2_compat.c",
+        "src/web/webgl2_compat.h",
+        "src/web/texture_state.h"
+      ],
+      "sources": [
+        "src/Mac/DirectX_9/CDirect3DTexture.c",
+        "src/PC/gfx_d3d/r_image_load_obj.c"
+      ]
     },
     {
       "label": "Browser volume image mip and slice upload dispatch",
