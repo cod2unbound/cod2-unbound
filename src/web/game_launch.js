@@ -103,24 +103,23 @@ const GameLaunch = (() => {
     location.replace(target.href);
   }
 
-  function consume() {
+  function prepare() {
     const id = new URLSearchParams(location.hash.slice(1)).get('launch');
     if (!id) return null;
     const ticket = scope + 'pending';
-    let data;
+    let request, data;
     try {
-      data = JSON.parse(sessionStorage.getItem(ticket));
+      request = sessionStorage.getItem(ticket);
+      data = JSON.parse(request);
       if (!data || id !== data.id) return null;
-      sessionStorage.removeItem(ticket);
     } catch (error) {
       if (error?.name === 'SyntaxError') return null;
       throw Error('Could not read the launch request. Allow site storage in this browser, then reload.');
     }
-    history.replaceState(null, '', page('cod2.html').href);
     if (data.address !== null && !endpoint(data.address)) return null;
     if (data.edition && (!editions.has(data.edition) || !root.pathname.endsWith('/' + data.edition + '/'))) return null;
     const home = page(data.edition ? '../index.html' : 'index.html');
-    recentScope = scopeFor(home);
+    const homeScope = scopeFor(home);
     const {name, display, renderer} = settings(data);
     const args = [];
     if (name) args.push('+set', 'name', '"' + name + '"');
@@ -128,10 +127,25 @@ const GameLaunch = (() => {
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
     if (data.address) args.push('+connect', data.address);
     const relay = data.address && relays.includes(data.relay) ? data.relay : null;
-    // A server link can start a game before the first visit to Home.
-    // Avoid opening Setup on Quit without dismissing it for later visits.
-    try { sessionStorage.setItem(recentScope+'launched','1'); } catch { /* Optional hint. */ }
-    return {args, home:home.href, scope:recentScope, relay, address:data.address};
+    // Archive and profile preparation can fail before the engine runs. Leave
+    // the request in this tab until a reload would actually repeat the Join.
+    function commit() {
+      if (sessionStorage.getItem(ticket) !== request)
+        throw Error('The launch request changed. Start again from the launcher.');
+      sessionStorage.removeItem(ticket);
+      history.replaceState(null, '', page('cod2.html').href);
+      recentScope = homeScope;
+      // A server link can start a game before the first visit to Home.
+      try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }
+    }
+    return {args, home:home.href, scope:homeScope, relay, address:data.address, commit};
+  }
+
+  // Older game pages consume the launch in one step.
+  function consume() {
+    const launch = prepare();
+    launch?.commit();
+    return launch;
   }
 
   function readList(key, prefix = scope) {
@@ -150,5 +164,5 @@ const GameLaunch = (() => {
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
-  return {launch, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay};
+  return {launch, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay};
 })();

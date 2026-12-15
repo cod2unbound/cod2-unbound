@@ -533,7 +533,7 @@
         return 'The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.';
       if (message.includes('EXE_ERR_INVALID_CD_KEY'))
         return 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.';
-      if (reason?.name === 'QuotaExceededError' || /quota exceeded|disk full|no space left/i.test(message))
+      if (reason?.name === 'QuotaExceededError' || /quota exceeded|disk full|no space (?:left|available)/i.test(message))
         return 'Browser storage is full. Free some space, then reload. Your profile will be kept.';
       if (/out of memory|allocation failed|cannot enlarge memory|failed to allocate|memory allocation failed/i.test(message))
         return 'The game ran out of memory. Close other tabs or apps, then reload.';
@@ -697,6 +697,7 @@
           finally { transport.close(); }
         }
         watchDisplayRate();
+        gameLaunch?.commit();
         Module.callMain(GAME_ARGS);
       } catch (error) {
         if (error !== 'unwind') {
@@ -1463,8 +1464,7 @@
       const [script, binary] = await Promise.all([
         verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
       ]);
-      // Keep the launch request intact if an earlier check needs a reload.
-      gameLaunch = GameLaunch.consume();
+      gameLaunch = GameLaunch.prepare();
       // A second URL fetch for a pthread could straddle a site update.
       // All workers use the same verified script as the page.
       const source = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));

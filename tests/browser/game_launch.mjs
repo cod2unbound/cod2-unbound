@@ -108,10 +108,10 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     page().launch(address);
     const calls = [];
     const start = runInNewContext(block + '\nstartGame', {
-      started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().consume(), document:{getElementById:() => ({})},
+      started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
       hasActiveProfile:async () => true, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
-      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => calls.push([...args])},
+      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => { assert.equal(page().prepare(),null); calls.push([...args]); }},
     });
     await start();
     await start();
@@ -538,8 +538,15 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   sessionStorage.getItem = () => { throw new DOMException('Denied','SecurityError'); };
   await assert.rejects(boot(), /Allow site storage/);
   sessionStorage.getItem = read;
-  assert.equal((await boot()).address,'192.0.2.2:28960');
-  assert.equal(released,2);
+  const first = await boot();
+  assert.equal(first.address,'192.0.2.2:28960');
+  assert.match(location.hash, /^#launch=/);
+  // A quota failure while loading the archives leads to a page reload.
+  globals.GameLaunch = page();
+  const next = await boot();
+  assert.deepEqual([...next.args],['+connect','192.0.2.2:28960']);
+  next.commit();
+  assert.equal(released,3);
   assert.equal(launch.consume(),null);
 });
 
@@ -563,6 +570,7 @@ test('only the verified engine can report a runtime exception before startup', (
 test('fatal startup offers a reload and distinguishes memory from permanent storage', () => {
   const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
   for (const [failure, expected] of [[new DOMException('Full','QuotaExceededError'),/storage is full/],
+      [new Error("Failed to execute 'write' on 'FileSystemSyncAccessHandle': No space available for this operation"),/storage is full/],
       ['Aborted(Cannot enlarge memory arrays)',/out of memory/],
       [new DOMException('SharedArrayBuffer transfer requires self.crossOriginIsolated', 'DataCloneError'),/shared memory/],
       ['Error during initialization: EXE_ERR_INVALID_CD_KEY',/Multiplayer Options/],
@@ -622,4 +630,17 @@ test('invites accept one literal game endpoint and an optional validated player 
     assert.throws(() => api.invitation('#join=192.0.2.1:28960'+suffix));
   for (const target of ['example.invalid:28960','192.0.2.1:0','256.0.1.1:80','192.0.2.1:65536'])
     assert.throws(() => api.invitation('#join='+target));
+});
+
+test('a late launch cannot clear a newer selection in the same tab', () => {
+  const {page,location} = tab();
+  page().launch(null,{renderer:'dx7'});
+  const first = page().prepare();
+  location.href = home;
+  page().launch(null,{renderer:'dx9'});
+  assert.throws(() => first.commit(),/launch request changed/);
+  const next = page().prepare();
+  assert.deepEqual([...next.args],['+set','r_rendererPreference','dx9']);
+  next.commit();
+  assert.equal(page().prepare(),null);
 });
