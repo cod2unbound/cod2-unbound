@@ -8,6 +8,9 @@ const HostedAssets = (() => {
     return response;
   }
 
+  // Keep the launcher's request with this list, even if a second manifest
+  // is fetched before the first one has finished loading.
+  const pacedLists = new WeakSet();
   async function manifest(directory = base) {
     const url = new URL('manifest.json', directory);
     const response = await download(url);
@@ -29,6 +32,7 @@ const HostedAssets = (() => {
           seen.add(f.path.toLowerCase());
           return true;
         }) || !data.files.some(f => stock.test(f.path))) throw new Error('Invalid multiplayer file list.');
+    if (local && data.paceArchiveReads === true) pacedLists.add(data.files);
     return data;
   }
 
@@ -160,7 +164,7 @@ const HostedAssets = (() => {
 
   // A fresh ArrayBuffer for every range can leave hundreds of MiB waiting
   // for collection. Share a reader across the serial checks in one load.
-  function archiveReader() {
+  function archiveReader(paceReads) {
     let worker, disabled = typeof Worker !== 'function';
     function stop() {
       worker?.terminate();
@@ -177,7 +181,7 @@ const HostedAssets = (() => {
             if (data.progress !== undefined) report(data.progress);
             else resolve(data.valid);
           };
-          worker.postMessage({operation:'verify', handle, size, blocks});
+          worker.postMessage({operation:'verify', handle, size, blocks, paceReads});
         });
         if (typeof valid === 'boolean') return valid;
       } catch {
@@ -251,7 +255,7 @@ const HostedAssets = (() => {
     const cache = globalThis.caches && await caches.open('cod2-hosted-iwd-v1').catch(() => null);
     const total = files.reduce((sum, file) => sum + file.size, 0);
     let done = 0;
-    const reader = archiveReader();
+    const reader = archiveReader(pacedLists.has(files));
     async function loadFile(file, staging) {
       // A bad block can restart the same file from byte zero. Keep the
       // overall bar steady while the replacement catches up.

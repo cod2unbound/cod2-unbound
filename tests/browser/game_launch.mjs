@@ -350,6 +350,54 @@ test('repairing a damaged tail keeps total progress and shows the replacement ad
   assert.deepEqual(events.at(-1), {done:2*file.size, total:2*file.size, label:'main/next.iwd'});
 });
 
+test('only an opted-in local archive list paces fast cache reads and checks every block', async () => {
+  const block = 4 * 1024 * 1024;
+  const digest = createHash('sha256').update(new Uint8Array(block)).digest('hex');
+  const size = 9 * block;
+  const local = 'http://127.0.0.1:18781/stock/cod2.html';
+  async function check(baseURI, paceArchiveReads, cost, redirected = false) {
+    const waits = [], reads = [];
+    let time = 0, mounted = 0, closed = 0;
+    const handle = {
+      getFile: async () => ({size}),
+      createSyncAccessHandle: async () => ({
+        getSize: () => size,
+        read(view, {at}) { reads.push(at); time += cost; return view.length; },
+        close() { ++closed; }
+      })
+    };
+    class Worker {
+      constructor() {
+        this.self = {postMessage:data => queueMicrotask(() => this.onmessage({data}))};
+        runInNewContext(load('archive_writer.js'), {self:this.self, crypto,
+          performance:{now:() => time},
+          setTimeout(fn, ms) { waits.push(ms); time += ms; queueMicrotask(fn); }});
+      }
+      postMessage(data) { this.self.onmessage({data}); }
+      terminate() {}
+    }
+    const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
+      URL, Worker, crypto, location:new URL(baseURI), document:{baseURI}, FileSystemFileHandle:class {},
+      navigator:{storage:{getDirectory:async () => ({getDirectoryHandle:async () => ({
+        getFileHandle:async () => handle
+      })})}},
+      fetch:async () => ({ok:true, redirected, json:async () => ({version:1, paceArchiveReads,
+        files:[{path:'main/test.iwd', size, sha256:'b'.repeat(64), sha256_4mib:Array(9).fill(digest)}]})})
+    });
+    const files = (await assets.manifest()).files;
+    await assets.load(files, () => ++mounted, () => {}, true);
+    assert.deepEqual(reads, Array.from({length:9}, (_, i) => i * block));
+    assert.equal(closed, 1);
+    assert.equal(mounted, 1);
+    return waits;
+  }
+  assert.deepEqual(await check(local, true, 3), [76]);
+  assert.deepEqual(await check(local, true, 15), []);
+  assert.deepEqual(await check(local, undefined, 3), []);
+  assert.deepEqual(await check(local, true, 3, true), []);
+  assert.deepEqual(await check(home, true, 3), []);
+});
+
 test('indexed archives share one read buffer, verify the tail and release every handle', async () => {
   const block = 4 * 1024 * 1024;
   const bytes = new Uint8Array(block + 29);

@@ -4,12 +4,13 @@ let readBuffer;
 
 // Verification runs in its own worker, separate from pending writes.
 // Reuse the same 4 MiB across every archive in this launch.
-async function verify({handle, size, blocks}) {
+async function verify({handle, size, blocks, paceReads}) {
   const reader = await handle.createSyncAccessHandle({mode:'read-only'});
   try {
     if (reader.getSize() !== size) return false;
     readBuffer ||= new Uint8Array(4 * 1024 * 1024);
     let at = 0;
+    let burst = 0, start = paceReads ? performance.now() : 0;
     for (const expected of blocks) {
       const bytes = readBuffer.subarray(0, Math.min(size - at, readBuffer.length));
       if (reader.read(bytes, {at}) !== bytes.length) throw Error('Short archive read.');
@@ -17,6 +18,15 @@ async function verify({handle, size, blocks}) {
       if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') !== expected) return false;
       at += bytes.length;
       self.postMessage({progress:at});
+      // Limit bursts of file cache activity on a memory-constrained local host.
+      // Reading and hashing count toward the 100 ms budget per 32 MiB.
+      burst += bytes.length;
+      if (paceReads && burst >= 32 * 1024 * 1024) {
+        const delay = 100 - (performance.now() - start);
+        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+        start = performance.now();
+        burst = 0;
+      }
     }
     return at === size;
   } finally {
