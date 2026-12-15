@@ -121,7 +121,7 @@ async function verifyMatch() {
     return true;
   })()`);
   await click(480, 190); // Start New Server
-  await click(600, 350); // Default Beltot game
+  await click(628, 350); // Default Beltot game
   await waitFor('window.matchActive === true && Module.gameTransport.hosting', 'local match');
   await delay(1700);
   await measure('Beltot ambience', true);

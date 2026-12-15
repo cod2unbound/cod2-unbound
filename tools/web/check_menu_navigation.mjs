@@ -1445,7 +1445,7 @@ async function verifyHostedMatch(main,port,second) {
     await key('ArrowDown','ArrowDown',40);
     await delay(250);
   } else if (values['check-wheel']) await verifyMapList();
-  await click(600,350);
+  await click(628,350);
   if (!checkFailure) {
     const deadline = Date.now()+60000;
     while (!await hostResponds(port)) {
