@@ -1,4 +1,5 @@
 #include "com_random.h"
+#include "crt_vectors.h"
 /* Native primitive creation/update/draw uses the real FX implementations. */
 #include "common_types.h"
 #include "PC/EffectsCore/fx_memory.h"
@@ -334,12 +335,21 @@ static void CheckParticlePhysics(void)
 }
 
 extern void Emitter_UpdateEmitFx(const Emitter *, vec_t *, const orientation_t *);
-extern float crandom(void);
 static int emitterFailures;
 #define EMITTER_CHECK(condition) do { if (!(condition)) { fprintf(stderr, "FAIL emitter line %d: %s\n", __LINE__, #condition); ++emitterFailures; } } while (0)
 
 static void CheckEmitterMotion(void)
 {
+    /* Seed 17, 100 units/s, 12 ms samples. The third draw makes the next
+       step longer than one sample, so the fourth child arrives at 8.4. */
+    const int *draws = crtVectors[1].draws;
+    assert(crtVectors[1].seed == 17);
+    static const float uniformX[] = {4.2f, 5.2f, 6.2f};
+    static const float jitterX[] = {
+        4.2f, 5.2f, 6, 8.4f, 8.7f, 9.7f, 10.8f, 11.8f,
+        13, 14, 15.2f, 16.3f, 17.2f, 18.4f, 19.4f
+    };
+    enum { jitterCount = sizeof(jitterX) / sizeof(jitterX[0]) };
     PrimitiveTemplate pt = {0};
     for (int i = 0; i < 24; ++i)
         pt.mFxChannels[i].curve = (FxCurve *)&scalar;
@@ -347,16 +357,19 @@ static void CheckEmitterMotion(void)
         float speed, step, bindOffset;
         int priorTime, now, bolted, count, finalTime;
         float firstX, finalX;
+        float spacing, variance;
         int pauseClock;
+        const float *positions;
     } cases[] = {
-        {100, 1, 0, 1000, 1001, 0, 1, 1010, 4.2f, 4},
-        {0, 0, 0, 1012, 1013, 0, 1, 1024, 3, 3},
-        {100, 1, 0, 1000, 1001, 1, 1, 1010, 4.2f, 4},
-        {100, 10, 0, 1000, 1013, 0, 0, 1000, 0, 3},
-        {100, 1.1999998f, 0, 1000, 1001, 0, 1, 1012, 4.2f, 4.2f},
-        {100, 1, 0, 1000, 1030, 0, 3, 1030, 4.2f, 6},
-        {100, 1, 2, 1000, 1025, 0, 1, 1024, 6.6f, 5.4f},
-        {.01f, 10, 1200, 1000, 1001, 1, 1, 1000, 3.00012f, 3, 1}
+        {100, 1, 0, 1000, 1001, 0, 1, 1010, 4.2f, 4, 10, .25f},
+        {0, 0, 0, 1012, 1013, 0, 1, 1024, 3, 3, 10, .25f},
+        {100, 1, 0, 1000, 1001, 1, 1, 1010, 4.2f, 4, 10, .25f},
+        {100, 10, 0, 1000, 1013, 0, 0, 1000, 0, 3, 10, .25f},
+        {100, 1.1999998f, 0, 1000, 1001, 0, 1, 1012, 4.2f, 4.2f, 10, .25f},
+        {100, 1, 0, 1000, 1030, 0, 3, 1030, 4.2f, 6, 1, 0, 0, uniformX},
+        {100, 1, 2, 1000, 1025, 0, 1, 1024, 6.6f, 5.4f, 10, .25f},
+        {.01f, 10, 1200, 1000, 1001, 1, 1, 1000, 3.00012f, 3, 10, .25f, 1},
+        {100, 1, 0, 1000, 1158, 0, jitterCount, 1163, 4.2f, 19.3f, 1, .25f, 0, jitterX}
     };
     for (unsigned test = 0; test < sizeof(cases) / sizeof(cases[0]); ++test) {
         Emitter emitter = {0};
@@ -380,16 +393,18 @@ static void CheckEmitterMotion(void)
         emitter.velocityDelta[0] = cases[test].bindOffset;
         emitter.emitLastTime = cases[test].priorTime;
         emitter.emitStep = cases[test].step;
-        /* Keep the repeated-spacing case deterministic; other cases test jitter. */
-        emitter.spawnVariance = test == 5 ? 1 : 10;
-        float variance = test == 5 ? 0 : .25f;
+        const int count = cases[test].count;
+        assert((unsigned)count < sizeof(crtVectors[1].draws) / sizeof(draws[0]));
+        emitter.spawnVariance = cases[test].spacing;
+        float variance = cases[test].variance;
         memcpy(emitter._tail, &variance, sizeof(variance));
+        float expectedStep = !count ? emitter.emitStep :
+            emitter.spawnVariance + (draws[count - 1] / 16384.0f - 1.0f) * variance;
+#if defined(__EMSCRIPTEN__)
+        Com_WebSeedRandom(17);
+#else
         Com_CrtSrand(17);
-        float expectedStep = emitter.emitStep;
-        for (int i = 0; i < cases[test].count; ++i)
-            expectedStep = emitter.spawnVariance + crandom() * variance;
-        int expectedNextRandom = Com_CrtRand();
-        Com_CrtSrand(17);
+#endif
         theFxHelper->mTime = cases[test].now;
         theFxHelper->mFrameTime = 16;
         emissionCount = 0;
@@ -403,7 +418,7 @@ static void CheckEmitterMotion(void)
         EMITTER_CHECK(fabsf(emitter.emitPos[0] - cases[test].finalX) < .00001f);
         EMITTER_CHECK(emitter.emitPos[1] == 4 && emitter.emitPos[2] == 5);
         EMITTER_CHECK(emitter.emitStep == expectedStep);
-        EMITTER_CHECK(Com_CrtRand() == expectedNextRandom);
+        EMITTER_CHECK(Com_CrtRand() == draws[count]);
         EMITTER_CHECK(emitter.velocityDelta[0] == cases[test].bindOffset);
         EMITTER_CHECK(fabsf(emitter.velocityDelta[1] - (cases[test].bolted && !cases[test].pauseClock ? .2f : 0)) < .00001f);
         EMITTER_CHECK(emitter.velocityDelta[2] == 0);
@@ -428,9 +443,11 @@ static void CheckEmitterMotion(void)
                 EMITTER_CHECK(!memcmp(emissions[0].axis, orientation.axis, sizeof(orientation.axis)));
             }
         }
-        if (test == 5 && emissionCount == 3) {
-            EMITTER_CHECK(fabsf(emissions[1].origin[0] - 5.2f) < .00001f);
-            EMITTER_CHECK(fabsf(emissions[2].origin[0] - 6.2f) < .00001f);
+        if (cases[test].positions && emissionCount == count) {
+            for (int i = 0; i < count; ++i) {
+                EMITTER_CHECK(fabsf(emissions[i].origin[0] - cases[test].positions[i]) < .00001f);
+                EMITTER_CHECK(emissions[i].origin[1] == 4 && emissions[i].origin[2] == 5);
+            }
         }
     }
 }

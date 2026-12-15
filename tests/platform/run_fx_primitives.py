@@ -36,7 +36,7 @@ with (contextlib.nullcontext(str(a.output.resolve())) if a.output else tempfile.
     (out / 'fx_orientation_source.h').write_text('\n'.join(function(orientation, name) for name in [
         'OrientationPosToWorldPos', 'OrientationDirToWorldDir', 'OrientationPosFromWorldPos', 'OrientationDirFromWorldDir']))
     scheduler = (root / 'src/PC/EffectsCore/FxScheduler.c').read_text()
-    native_scheduler = subprocess.run(['unifdef', '-DCOD2_X64=1'], input=scheduler,
+    native_scheduler = subprocess.run(['unifdef', '-DCOD2_X64=1', '-DCOD2_RECONCILED=1'], input=scheduler,
                                       capture_output=True, text=True)
     if native_scheduler.returncode not in (0, 1):
         native_scheduler.check_returncode()
