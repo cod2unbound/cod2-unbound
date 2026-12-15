@@ -207,6 +207,8 @@ The browser allocates separate full-size images for the post-sun and saved-scree
 
 WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
 
+The 15 December review at `2e80224b` includes the shared pass limit from #557. The other changes since the prior review select the native Windows orientation for Direct3D 9. The WebGL path and its dependencies are unchanged by those Windows edits. The filter test checks capacities zero through sixteen with and without downsampling. Both wasm32 editions and the Mac test passed. In live Firefox DX9 matches, Original with one sample and CoD2x with four retained every byte in the three full scene copies checked per edition.
+
 ## Browser Farmhouse DX9 replay
 
 At 12,050 ms in the outdoor CoD2x demo, the 800×600 Chrome 156 WebGL 2
@@ -975,8 +977,8 @@ the known upstream build failures.
     },
     {
       "label": "Browser Gaussian and glow pass construction",
-      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "17aa68e1b2bd9fe76648f9e58aafddd627188d23",
+      "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
+      "reviewed": "2e80224b440941e9bf249e993a11e537e8868664",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
