@@ -51,7 +51,9 @@ test('first visit checks both manifests only on request, then saves reviewed set
   const {e,state,key,location,next} = page({paired:true,manifest:async url => {paths.push(url.pathname);return {};}});
   assert(e.setup.open);
   assert.deepEqual(paths,[]);
+  e.setupContent.scrollTop = 120;
   await next();
+  assert.equal(e.setupContent.scrollTop,0);
   assert.deepEqual(paths,['/play/stock/game-data/','/play/cod2x/game-data/']);
   assert(e.pickInstall.hidden && !e.next.disabled && e.later.hidden);
   next();

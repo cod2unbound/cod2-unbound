@@ -159,12 +159,16 @@ body:has(#setup[open]) { overflow: hidden }
   padding: 0; border: 0; border-radius: 0; margin: 0;
   background: linear-gradient(#090c0ac9, #100e08a8), url(dusk.svg) center / cover;
 }
-#walkthrough { display: flex; flex-direction: column; min-height: 100%; padding: 26px 18px 22px }
-.setupContent { margin: auto; width: min(660px,100%); text-align: center; padding-bottom: 48px }
+/* Let long steps scroll independently of the navigation buttons. */
+#walkthrough { display: flex; flex-direction: column; height: 100%; padding-bottom: min(3vh,22px) }
+#setupContent {
+  margin: auto; width: 100%; overflow-y: auto; text-align: center;
+  padding: 26px max(18px, (100% - 660px) / 2) 48px;
+}
 #welcomeMark { margin-bottom: 22px; filter: drop-shadow(0 12px 24px #0006) }
 #setup h2 { font-size: 30px; letter-spacing: -.03em; margin: 12px 0; outline: none; line-height: 1.2 }
 #welcomeMark:not([hidden]) ~ h2 { font-size: clamp(29px,4vw,40px) }
-.setupContent > div > p { font-size: 15px; max-width: 555px; margin: 16px auto }
+#setupContent > div > p { font-size: 15px; max-width: 555px; margin: 16px auto }
 #setup section, .summary, #setup footer {
   background: #141711ee; border: 1px solid #ffffff20; border-radius: 22px;
   box-shadow: inset 0 1px 0 #ffffff25, 0 14px 36px #0005;
@@ -173,6 +177,7 @@ body:has(#setup[open]) { overflow: hidden }
 #setup button { padding: 8px 18px }
 #setup p { overflow-wrap: anywhere }
 #setup .summary { padding: 6px }
+.summary p { margin: 0 }
 .summary > div {
   padding: 10px 14px; display: grid; align-items: center; grid-template-columns: 30px 1fr;
   gap: 2px 14px; border-bottom: 1px solid var(--edge); background: #0003;
@@ -193,7 +198,7 @@ body:has(#setup[open]) { overflow: hidden }
 #setupProblem:not(:empty) { margin-top: 14px }
 #setup footer {
   margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-  padding: 8px; width: min(860px,100%); border-radius: 30px;
+  flex: none; padding: 8px; width: min(860px,100% - 36px); border-radius: 30px;
 }
 #steps { width: 86px; height: 6px; margin: 0 6px; accent-color: var(--accent) }
 #stepCount { color: var(--muted); font-size: 12px; margin-right: auto }
@@ -204,6 +209,16 @@ body:has(#setup[open]) { overflow: hidden }
   #setup button { padding: 8px 12px }
   .configChoices { grid-template-columns: 1fr }
   #welcomeMark { width: 82px; height: 82px }
+}
+
+@media (max-height: 680px) {
+  #setupContent { padding-block: 14px 18px }
+  #welcomeMark { width: min(13vh,82px); height: auto; margin-bottom: 8px }
+}
+@media (max-height: 520px) {
+  #setup h2, #setupContent > div > p { margin-block: 6px }
+  #setup section, #setup .summary { margin-top: 12px }
+  .summary > div { padding-block: 6px }
 }
 
 /* The title, tabs and Save button stay put on shorter displays. */

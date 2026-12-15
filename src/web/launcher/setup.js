@@ -38,7 +38,7 @@ function launcherSetup({paired, preferences, saveSettings}) {
     el('previous').hidden = index === 0;
     put('setupProblem','');
     controls(false);
-    dialog.scrollTop = 0;
+    el('setupContent').scrollTop = 0;
     el('setupHeading').focus({preventScroll:true});
   }
 
