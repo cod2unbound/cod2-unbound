@@ -478,6 +478,22 @@ emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -Isrc/web/seams 
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/volume-check/volume.html
 ```
 
+For static 2D DXT files, serve the output directory over loopback and open
+`static.html`. The test samples a texel at every mip for DXT1, DXT3 and DXT5,
+including a single level and a reduced chain. It always exercises software
+decoding and also tests compressed uploads if the context supports S3TC.
+Expect `errors 0` and `copies 0` in the title. With the old loader the colors
+still match, but the control makes 48 copies on an S3TC host or 24 without it.
+
+```sh
+mkdir -p build/web/static-check
+emcc -O2 -flto -Isrc -Isrc/headers -Isrc/PC/speex -Isrc/PC/zlib -Isrc/web/seams -I. \
+  -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
+  tests/browser/static_dxt.c src/Mac/DirectX_9/CDirect3DSurface.c \
+  src/Mac/DirectX_9/MacOpenGLUtils.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/static-check/static.html
+```
+
 To check the static-model atlas generator, run the renderer fixture with Node.
 It verifies eight BGRA texels, the untouched part of the atlas, and the model's
 lookup coordinates. It uses the same expected bytes as the native renderer test.

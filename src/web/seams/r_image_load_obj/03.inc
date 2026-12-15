@@ -1,7 +1,7 @@
 /* Included by src/PC/gfx_d3d/r_image_load_obj.c in the browser build (COD2_HOSTED). */
-/* Volume uploads consume all depth slices. Check their file extent and the
- * expanded staging size before entering loaders with signed byte counts. */
-static Bool Image_ValidVolumeFile(const GfxImageFileHeader *header, int payloadBytes)
+/* Check the extent of all volume slices and directly uploaded DXT levels
+ * before consuming their bytes. Expanded staging uses signed byte counts. */
+static Bool Image_ValidMipPayload(const GfxImageFileHeader *header, int payloadBytes)
 {
     static const byte unitBytes[] = { 0, 4, 3, 2, 1, 1, 0, 0, 0, 0, 0, 8, 16, 16 };
     unsigned format = header->format;

@@ -1,6 +1,9 @@
 #include "Mac/Metal/shim_dispatch.h"
 #include "common_types.h"
 #include "imports.h"
+#if COD2_HOSTED
+#include "cod2_host.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
 typedef void (*fnptr_t)(void);
@@ -573,7 +576,12 @@ void CDirect3DTexture_CDirect3DTexture(const CDirect3DTexture *_this, UINT32 Wid
         w >>= 1;
         h >>= 1;
     }
-    tex->pixelData = (byte *)calloc(1, totalSize ? totalSize : 1);
+#if COD2_HOSTED
+    if (Usage == HOST_STATIC_DXT)
+        createGL = 0;
+    else
+#endif
+        tex->pixelData = (byte *)calloc(1, totalSize ? totalSize : 1);
 
     tex->surfaces = (void **)calloc(tex->levelCount, sizeof(void *));
     offset = 0;
@@ -585,7 +593,7 @@ void CDirect3DTexture_CDirect3DTexture(const CDirect3DTexture *_this, UINT32 Wid
         UINT32 levelSize = MacOpenGLUtils_GetLevelSizeInBytes(levelW, levelH, 1, &Format);
         void *surf = calloc(1, 128);
         CDirect3DSurface_CDirect3DSurface((CDirect3DSurface *)surf, 0, 0, i,
-                                          levelW, levelH, Format, tex->pixelData + offset, NULL);
+                                          levelW, levelH, Format, tex->pixelData ? tex->pixelData + offset : NULL, NULL);
 
         {   /* set surface->owner = tex via typed setter (was surf+40, an x86
              * offset; on x64 that's surfaceMemory -> corrupted the pixel ptr). */
@@ -605,6 +613,10 @@ void CDirect3DTexture_CDirect3DTexture(const CDirect3DTexture *_this, UINT32 Wid
     glBindTexture(GL_TEXTURE_2D, prevTex);
 #endif
 }
+
+#if COD2_HOSTED
+#include "CDirect3DTexture/01.inc"
+#endif
 
 void CDirect3DTexture_UpdateOpenGLSurfaces(const CDirect3DTexture *_this)
 {

@@ -16,6 +16,11 @@ void *Host_AlignedZeroAlloc(size_t size);
 /* The static world copy remains valid until its next lock or destruction. */
 void Host_SetWorldVertices(const void *data, int count, int bytes);
 void Host_ForgetVertexBuffer(const void *data);
+/* Private usage for full 2D mip chains loaded synchronously from one file.
+ * No CPU locks, render targets, cube faces or volume slices. */
+#define HOST_STATIC_DXT 0x40000000u
+void Host_UploadDxtLevel(void *texture, unsigned int level, const void *data, unsigned int bytes);
+
 /* The Direct3D 9 device's texture uploads and deletions. The browser maps
  * these names onto its WebGL2 layer in src/web/webgl2_compat.h:
  *   Host_UploadTexture(target, level, internalFormat, width, height, depth,
