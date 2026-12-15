@@ -500,3 +500,41 @@ test('cold server details appear while the roster is pending without assuming th
   assert.equal(joins,1);
   servers.stop();
 });
+
+test('one missed status reply does not route a CoD2x invitation to Original', async () => {
+  const {servers,sent,reply,run,timers} = fixture(true);
+  const joined = [];
+  await servers.refresh('/route', {address, join:() => joined.push(servers.servers.get(address).extended)});
+  reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Maple');
+  run(1000);
+  assert.deepEqual(sent[2],sent[1]);
+  assert.deepEqual(joined,[]);
+  reply(peer,'old','\\protocol\\120','statusResponse');
+  assert.deepEqual(joined,[]);
+  reply(peer,sent[2].id,'\\protocol\\120\\shortversion\\1.4.6.8\\fs_game\\league','statusResponse');
+  assert.deepEqual(joined,[true]);
+  assert.equal(servers.servers.get(address).mod,'league');
+  assert.equal(timers.size,0);
+});
+
+test('missing version retries share the relay allowance and stop at the original deadline', async () => {
+  const {servers,sent,reply,run,timers} = fixture(true);
+  await servers.refresh('/route');
+  run(75);
+  for (const i of [0,2]) reply(sent[i].to,sent[i].id,'\\protocol\\118\\hostname\\Maple');
+  const pending = [...timers].filter(([,ms]) => ms===1000);
+  assert.equal(pending.length,2);
+  // Both replies went missing at the same time.
+  for (const [retry] of pending) {
+    timers.delete(retry);
+    retry();
+  }
+  assert.equal(sent.length,5);
+  run(260);
+  assert.deepEqual(sent.slice(4),[sent[1],sent[3]]);
+  run(3000);
+  run(3000);
+  assert.equal(timers.size,0);
+  assert.equal(sent.length,6);
+  assert.equal(servers.servers.get(address).pending,false);
+});

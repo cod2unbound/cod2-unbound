@@ -10,6 +10,7 @@ class LauncherServers {
     // count. Keep it out of the server records used for joining.
     this.unresolved = new Map();
     this.waiting = new Map();
+    this.nextStatusRetry = 0;
     this.unanswered = new Set();
     transport.onPacket = () => {
       while (transport.incoming.length) this.receive(transport.incoming.shift());
@@ -26,7 +27,10 @@ class LauncherServers {
     this.preferred = null;
     this.first = [];
     clearTimeout(this.timer);
-    for (const query of this.waiting.values()) clearTimeout(query.timeout);
+    for (const query of this.waiting.values()) {
+      clearTimeout(query.timeout);
+      clearTimeout(query.retry);
+    }
     this.transport.close();
     this.waiting.clear();
     if (keepRows) {
@@ -172,10 +176,26 @@ class LauncherServers {
     this.transport.sendAddressed(Uint8Array.of(255,255,255,255,...message), peer);
   }
 
+  // Both editions can report 118. Give a missing version reply one more
+  // chance without moving the deadline. Discovery uses at most 28 of the
+  // relay's 32 queries per second, leaving four for these retries.
+  retryStatus(query) {
+    const now = performance.now();
+    const delay = Math.ceil(this.nextStatusRetry - now);
+    if (now + Math.max(0, delay) >= query.start + 3000) return;
+    if (delay > 0) {
+      query.retry = setTimeout(() => this.retryStatus(query), delay);
+      return;
+    }
+    this.nextStatusRetry = now + 260;
+    this.send('getstatus', query.peer, query.challenge);
+  }
+
   publish(address, query) {
     if (this.waiting.get(address) !== query) return;
     this.waiting.delete(address);
     clearTimeout(query.timeout);
+    clearTimeout(query.retry);
     this.unresolved.delete(address);
     const previous = this.servers.get(address);
     if (previous?.pending) this.servers.delete(address);
@@ -255,6 +275,9 @@ class LauncherServers {
       }
     } else if (command === 'infoResponse' && !query.info) {
       query.info = fields;
+      if (!query.status && fields.get('protocol') === '118' && !fields.get('shortversion')) {
+        query.retry = setTimeout(() => this.retryStatus(query), 1000);
+      }
     } else return;
     query.ping ??= Math.round(ping);
     if (query.info && query.status) this.publish(address, query);
