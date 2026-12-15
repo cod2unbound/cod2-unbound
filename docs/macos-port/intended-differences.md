@@ -345,6 +345,8 @@ The 15 December startup check at `2de805f5` adds a marker for threaded builds an
 
 The 15 December review at `dce45a4f` covers the download panel handoff in #936 and #937. Only the page’s connection callback changed among the keyboard dependencies. A direct join gives the canvas focus during the transfer and restores loading feedback when it ends. In Chrome 156, both editions accepted movement and console reconnect after HTTP and in-game downloads. The key handlers, labels and bindings are unchanged.
 
+The 15 December review at `2de4b4b4` covers launch recovery in #940. The page recognizes Chrome's storage error and consumes the launch request just before entering the engine. The input handlers and all other keyboard dependencies are unchanged. In Chrome 156, both editions accepted movement and showed the scoreboard after an interrupted Join and Reload.
+
 ## Browser console viewport height
 
 The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1. The browser follows the retail single-precision operation order for screen placement, including the reciprocal multiply used by Windows 1.3 to scale the height. All ten placement values matched the Mac across 384 viewport and alignment cases. At 800×600 the timer matched all 211 bright pixels in both editions and renderers.
@@ -1261,7 +1263,7 @@ the known upstream build failures.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "dce45a4fee192b3d6fbb9404804789effe350105",
+      "reviewed": "2de4b4b4cc5e7315efd1f3002005072e0d09be14",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/platform/macos_input_policy.h",
