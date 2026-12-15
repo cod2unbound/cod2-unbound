@@ -220,6 +220,8 @@ In Chrome on El Alamein, the browser host called two restart votes in each editi
 
 The browser reads the retail arena field `gametype` used by the native port. In the retail Create Server menu, both browser editions showed a Deathmatch-only test map when Deathmatch was selected and hid it for the other four modes. Sixteen map filtering cases per edition covered retained selections, fallback to the first visible map and an empty list. A separate comparison exercised 480 combinations of visibility, game mode and current selection per edition on Mac arm64, Node and headless Chrome 156. The hosted list count and the game’s selection logic agreed for all five game modes.
 
+The launcher now uses the same 15 English titles as the stock arena file. Both the title and map ID found the same server in Chrome for Original 1.3 on Beltot and CoD2x on El Alamein. The arena loader, map visibility, first visible selection, map count and title lookup still match the tested code. After the saved selection and game type limit fixes, both editions passed four registration cases each in Chrome.
+
 The browser connection screen matches game type and map IDs against the same fields as the native menu. It draws the translated game type and the map title, keeping unknown IDs for custom content. In both editions the DX7 and DX9 Beltot loading screens showed “Team Deathmatch” and “Beltot, France”. The rest of each captured frame matched the earlier browser build pixel for pixel.
 
 ## Browser CoD2x map-change callbacks
@@ -818,7 +820,7 @@ the known upstream build failures.
     {
       "label": "Browser arena game modes",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "85ec4a3b791b52a9fbe432a0bde649b1e035ac07",
+      "reviewed": "89eee2384d2305cbc53c8928e5c6f808c797a494",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
