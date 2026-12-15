@@ -168,6 +168,12 @@ integer union member directly stored bits from the string pointer as the
 checksum. A saved zero or a checksum from an Original session now survives a
 CoD2x start unchanged. CoD2x continues to skip the recommended settings table.
 
+## Browser legacy effect channel scale
+
+In #923 the browser normalized the keys of older effects and then applied the same inverse scale a second time. At `505938ad`, the browser takes the Mac and Windows calculation in `FxChannel_CreateViaMigration`. The curve keys use the inverse and the scale range retains the original magnitude. The pointer layout and the legacy native paths are unchanged.
+
+The heavy smoke size channel on macOS grew from 18.5 to 45 at the midpoint of the range. In Chrome 156 the previous browser path produced 0.00514 to 0.0125. All 601 samples in each edition now match the Mac within 0.00001. The regression test in `tests/browser/fx_migration.c` also covers constant, decreasing and unit scales. All four WebAssembly configurations passed. Eight Mac and two Windows cross-build object comparisons preserved the native code sections.
+
 ## Browser function declarations
 
 Browser callers use the shared prototypes in `headers/dvar_register.h`, either directly or through `web/dvar_register.h`. Five callers in the shared registration review matched their preprocessed bodies on main after excluding the registration declarations and giving the compiler the same source file names. Clang targeting wasm32 checked the shared declarations against the registry and both Mac wrappers in Original and CoD2x with both patch settings. The server command file also changes CoD2x behavior and needs a separate review.
@@ -512,6 +518,20 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser legacy effect channel scale",
+      "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
+      "reviewed": "505938ad2fe7d8e755c0bbd6458d33257b8d62cb",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/EffectsCore/FxTemplate.c",
+        "src/PC/EffectsCore/FxCurve_load_obj.c",
+        "src/PC/EffectsCore/FxPrimitives.c"
+      ],
+      "sources": [
+        "src/PC/EffectsCore/FxChannel.c"
+      ]
+    },
     {
       "label": "Browser player profile storage",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
