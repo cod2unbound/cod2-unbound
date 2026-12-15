@@ -8,7 +8,7 @@ const form = load('launcher/index.html');
 const source = ['game_launch.js','game_config.js','launcher/setup.js'].map(load).join('\n');
 const event = {preventDefault() {}};
 
-function page({paired=false,storage='cache',hash='',old={},fs={},manifest=async () => null}={}) {
+function page({paired=false,storage='cache',hash='',old={},sessionStorage,fs={},manifest=async () => null}={}) {
   const elements = {};
   for (const [,id] of form.matchAll(/\bid="([^"]+)"/g)) {
     assert(!elements[id],id);
@@ -22,7 +22,7 @@ function page({paired=false,storage='cache',hash='',old={},fs={},manifest=async 
   const document = {getElementById:id => elements[id],body:{dataset:{storage}},baseURI:'https://site.test/play/'};
   const location = new URL(document.baseURI+hash);
   const api = runInNewContext(source+'\n;({launcherSetup,GameLaunch,GameConfig})',{
-    document,localStorage,location,URL,HostedAssets:{manifest},
+    document,localStorage,sessionStorage,location,URL,HostedAssets:{manifest},
     Cod2Fs:{hasFsAccess:() => false,hasOpfs:() => true,getCacheMeta:async () => null,...fs},
   });
   const key = api.GameLaunch.scope+'preferences';
@@ -44,6 +44,29 @@ test('Open Game presents setup on #home, never after skipping it and quitting', 
     assert(!page({paired:true,old,hash:'#home'}).e.setup.open);
   }
   assert(!page({paired:true,hash:'#join=127.0.0.1:28993'}).e.setup.open);
+});
+
+test('returning from a server link skips setup only in the tab that launched the game', () => {
+  for (const edition of ['', 'stock', 'cod2x']) {
+    const values = new Map();
+    const sessionStorage = {getItem:k => values.get(k), setItem:(k,v) => values.set(k,v), removeItem:k => values.delete(k)};
+    const location = new URL('https://site.test/play/index.html#servers');
+    const replace = url => { location.href = url; };
+    location.replace = replace;
+    const game = () => runInNewContext(load('game_launch.js')+'\nGameLaunch', {
+      URL, URLSearchParams, location, sessionStorage, crypto, history:{replaceState:(_,__,url) => replace(url)},
+    });
+    const paired = !!edition;
+    assert(!page({paired,hash:'#servers',sessionStorage}).e.setup.open);
+    game().launch('127.0.0.1:28993',{},edition);
+    assert(page({paired,sessionStorage}).e.setup.open);
+    location.href = game().consume().home;
+    const returned = page({paired,hash:location.hash,sessionStorage});
+    assert(!returned.e.setup.open);
+    returned.e.reopenSetup.onclick();
+    assert(returned.e.setup.open);
+    assert(page({paired,hash:'#home'}).e.setup.open);
+  }
 });
 
 test('first visit checks both manifests only on request, then saves reviewed settings and opens Servers',async () => {

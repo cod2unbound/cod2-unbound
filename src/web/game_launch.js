@@ -128,6 +128,9 @@ const GameLaunch = (() => {
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
     if (data.address) args.push('+connect', data.address);
     const relay = data.address && relays.includes(data.relay) ? data.relay : null;
+    // A server link can start a game before the first visit to Home.
+    // Avoid opening Setup on Quit without dismissing it for later visits.
+    try { sessionStorage.setItem(recentScope+'launched','1'); } catch { /* Optional hint. */ }
     return {args, home:home.href, scope:recentScope, relay, address:data.address};
   }
 

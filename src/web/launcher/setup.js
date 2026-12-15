@@ -241,7 +241,10 @@ function launcherSetup({paired, preferences, saveSettings}) {
   el('reopenSetup').onclick = () => { el('settings').close(); open(); };
   // The desktop shortcut opens #home. Only deep links bypass the walkthrough.
   let first = !location.hash || location.hash === '#home';
-  try { first = first && !localStorage.getItem(complete) && !localStorage.getItem(GameLaunch.scope+'preferences'); }
-  catch { /* Allow setup even without persistent storage. */ }
+  try {
+    first = first && !localStorage.getItem(complete) && !localStorage.getItem(GameLaunch.scope+'preferences');
+  } catch { /* Allow setup even without persistent storage. */ }
+  try { first = first && !sessionStorage.getItem(GameLaunch.scope+'launched'); }
+  catch { /* Tab storage can also be unavailable. */ }
   if (first) open();
 }
