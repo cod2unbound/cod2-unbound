@@ -333,6 +333,35 @@ void CL_ParseGamestate(msg_t *msg)
     Dvar_SetInt(cl_paused, 0);
 }
 
+#if COD2_HOSTED && COD2_IS_PATCH_13
+extern FILE *FS_FileForHandle(fileHandle_t f);
+
+/* A direct transfer has no HTTP fallback. Only acknowledge the last block
+ * after the buffered bytes have reached storage and the archive is in place. */
+static int CL_SaveDownloadBlock(clientConnection_t *conn, const byte *data, int size)
+{
+    char stage[256], destination[256];
+    const char *home;
+    FILE *file = FS_FileForHandle(conn->download);
+    int ok = size ? FS_Write(data, size, conn->download) == size : fflush(file) == 0;
+    ok = ok && !ferror(file);
+    if (ok && size) return 1;
+
+    FS_FCloseFile(conn->download);
+    conn->download = 0;
+    home = Dvar_GetString("fs_homepath");
+    FS_BuildOSPath(home, conn->downloadTempName, "", stage);
+    stage[strlen(stage) - 1] = 0;
+    if (ok && conn->downloadCount == conn->downloadSize) {
+        FS_BuildOSPath(home, conn->downloadName, "", destination);
+        destination[strlen(destination) - 1] = 0;
+        if (DL_InstallArchive(stage, destination)) return 1;
+    }
+    remove(stage);
+    return 0;
+}
+#endif
+
 void CL_ParseDownload(msg_t *msg)
 {
     LargeLocal data_large_local;
@@ -443,6 +472,7 @@ void CL_ParseDownload(msg_t *msg)
         }
 
         clc->download = FS_SV_FOpenFileWrite(clc->downloadTempName);
+#if !COD2_HOSTED || !COD2_IS_PATCH_13
         if (clc->download == 0) {
 
             Com_Printf("Could not create %s\n", clc->downloadTempName);
@@ -451,12 +481,22 @@ void CL_ParseDownload(msg_t *msg)
             ZN10LargeLocalD1Ev(&data_large_local);
             return;
         }
+#endif
     }
 
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    if (!clc->download || !CL_SaveDownloadBlock(clc, data, size)) {
+        ZN10LargeLocalD1Ev(&data_large_local);
+        Com_Error(1, "\x15" "Could not save %s. Check free browser storage and rejoin the server.",
+                  clc->downloadName);
+        return;
+    }
+#else
     if (size != 0) {
 
         FS_Write(data, size, ((clientConnection_t *)*clc_ptr)->download);
     }
+#endif
 
 #if COD2_RECONCILED
     /* Mac 1.3 0x1d5b27 updates UI progress before queuing nextdl. */
