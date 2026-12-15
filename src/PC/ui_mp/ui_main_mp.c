@@ -2836,7 +2836,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
         if (index < 0 || index >= sharedUiInfo.modCount)
             return "";
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *desc = sharedUiInfo.modList[index].modDescr;
             if (desc && desc[0] != '\0')
                 return desc;
@@ -3985,7 +3985,7 @@ void UI_RunMenuScript(const char **args)
             modName = namePtr;
             modDesc = namePtr + nameLen;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             sharedUiInfo.modList[modCount].modName = String_Alloc(modName);
 
             modCount = sharedUiInfo.modCount;
@@ -4392,7 +4392,7 @@ void UI_RunMenuScript(const char **args)
     }
 
     if (I_stricmp(name, "RunMod") == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Dvar_SetStringByName("fs_game", sharedUiInfo.modList[sharedUiInfo.modIndex].modName);
 #else
         Dvar_SetStringByName("fs_game",

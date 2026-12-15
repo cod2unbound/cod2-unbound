@@ -1078,7 +1078,8 @@ int FS_GetModList(char *listbuf, int bufsize)
             }
         }
 
-#if defined(COD2_X64)
+        /* LoadMods reads two consecutive NUL-terminated strings per folder. */
+#if COD2_RECONCILED
         nameLen = (int)strlen(name) + 1;
 #else
         nameLen = (int)strlen(name);
@@ -1100,7 +1101,7 @@ int FS_GetModList(char *listbuf, int bufsize)
             FS_FCloseFile(descHandle);
         } else if (I_stricmp(name, "main") == 0) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             strcpy(descPath, "Call of Duty 2 Multiplayer");
 #else
             strcpy(descPath, "Call of 2 Multiplayer");
@@ -1110,7 +1111,7 @@ int FS_GetModList(char *listbuf, int bufsize)
             strcpy(descPath, name);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         descLen = (int)strlen(descPath) + 1;
 #else
         descLen = (int)strlen(descPath);
