@@ -182,13 +182,23 @@
   byId('join').onclick = () => { if (selected) start(selected); };
 
   function showDetails() {
-    const server = list.servers.get(selected);
-    byId('details').hidden = !server;
-    if (!server) return;
-    byId('join').disabled = server.pending;
-    byId('join').textContent = server.pending ? 'Checking server…' : '▶ Join';
-    put('hostname', server.name);
+    const server = list.servers.get(selected) || list.unresolved.get(selected);
+    const unavailable = !server && list.unanswered.has(selected);
+    byId('details').hidden = !server && !unavailable;
+    byId('join').disabled = !server || server.pending;
+    if (!server && !unavailable) return;
+    byId('join').textContent = unavailable ? 'Unavailable' : server.pending ? 'Checking server…' : '▶ Join';
     put('address', selected);
+    byId('scene').hidden = unavailable || !!server.unresolved;
+    if (unavailable || server.unresolved) {
+      put('hostname', unavailable ? 'No compatible reply' : 'Waiting for reply…');
+      put('map', '');
+      byId('facts').replaceChildren();
+      put('rosterCount', '–');
+      put('roster', '');
+      return;
+    }
+    put('hostname', server.name);
     put('map', mapName(server.map) + ' · ' + modeName(server.mode));
     byId('scene').src = art(server.map);
     const facts = byId('facts');
@@ -217,11 +227,12 @@
   function choose(address, automatic = false) {
     if (!automatic || selected !== address) selectedByPlayer = !automatic;
     if (!automatic || address === restoreSelection) restoreSelection = null;
-    if (selected !== address) list.prioritize(address);
+    if (!automatic || selected !== address) list.prioritize(address);
     selected = address;
     showDetails();
     for (const row of byId('rows').children) {
       const current = row.dataset.address === address;
+      if (row.firstChild.getAttribute('aria-pressed') === String(current)) continue;
       row.classList.toggle('current', current);
       row.firstChild.setAttribute('aria-pressed', String(current));
     }
@@ -261,6 +272,14 @@
     if (row.record === server) return;
     row.record = server;
     const [image, label, players, ping] = row.firstChild.children;
+    image.style.visibility = server.unresolved ? 'hidden' : '';
+    if (server.unresolved) {
+      label.firstChild.textContent = server.address;
+      label.lastChild.textContent = 'Waiting for reply…';
+      players.textContent = ping.textContent = '–';
+      row.lastChild.setAttribute('aria-label', 'Favorite ' + server.address);
+      return;
+    }
     image.src = art(server.map);
     const info = [mapName(server.map), modeName(server.mode), version(server), server.mod, requirements(server)];
     label.firstChild.textContent = server.name;
@@ -269,6 +288,15 @@
     ping.textContent = server.ping + ' ms';
     row.lastChild.setAttribute('aria-label', 'Favorite ' + server.name);
   }
+
+  // Bound initial DOM work even for an unusually large directory. Search
+  // and saved lists still see all addresses before the first reply.
+  const pageSize = 512;
+  let visibleLimit = pageSize;
+  byId('more').onclick = () => {
+    visibleLimit += pageSize;
+    render();
+  };
 
   function render(updatingPings = false) {
     if (!page) return;
@@ -288,16 +316,19 @@
         if (option.value && !option.selected && !current.has(option.value)) option.remove();
       }
     }
+    const versionFilter = paired && byId('versionFilter').value;
+    const needsDetails = mode.value || versionFilter || byId('ping').value ||
+      byId('open').checked || byId('active').checked || byId('public').checked;
+    const inList = address => (page !== 'favorites' || favorites.has(address)) &&
+      (page !== 'recent' || recent.includes(address));
     const rows = servers.filter(s => {
       if (s.mode && !knownModes.has(s.mode)) {
         mode.add(new Option(modeName(s.mode), s.mode));
         knownModes.add(s.mode);
       }
-      if (page === 'favorites' && !favorites.has(s.address)) return false;
-      if (page === 'recent' && !recent.includes(s.address)) return false;
+      if (!inList(s.address)) return false;
       if (mode.value && mode.value !== s.mode) return false;
-      const versionFilter = byId('versionFilter').value;
-      if (paired && versionFilter && versionFilter !== folder(s.extended)) return false;
+      if (versionFilter && versionFilter !== folder(s.extended)) return false;
       if (byId('ping').value && s.ping >= Number(byId('ping').value)) return false;
       if (byId('open').checked && s.capacity && s.players >= s.capacity) return false;
       if (byId('active').checked && !s.players) return false;
@@ -305,24 +336,41 @@
       return [s.name, s.address, s.mode, modeName(s.mode), s.map, mapName(s.map), s.mod]
         .some(value => value.toLowerCase().includes(search));
     });
-    rows.sort((a,b) => page === 'recent' ? recent.indexOf(a.address)-recent.indexOf(b.address) : a.ping-b.ping);
-    put('count', rows.length ? String(rows.length) : '');
+    if (page !== 'recent') rows.sort((a,b) => a.ping-b.ping);
+    let waiting = 0, hidden = 0;
+    if (!needsDetails) {
+      for (const [address, row] of list.unresolved) {
+        if (!inList(address) || !address.includes(search)) continue;
+        if (++waiting <= visibleLimit || address === selected || address === restoreSelection) rows.push(row);
+        else hidden++;
+      }
+    }
+    if (page === 'recent') rows.sort((a,b) => recent.indexOf(a.address)-recent.indexOf(b.address));
+    put('count', rows.length ? String(rows.length + hidden) : '');
     byId('empty').hidden = rows.length > 0;
     byId('first').hidden = byId('refresh').disabled || list.servers.size > 0;
     put('noServers', list.servers.size ? 'No matching servers' : byId('refresh').disabled ? 'Checking servers' : 'Find a server');
     const container = byId('rows');
+    byId('more').hidden = !hidden;
     rows.forEach((s,i) => {
       const row = old.get(s.address) || entry(s);
       updateEntry(row, s);
       const favorite = favorites.has(s.address);
-      row.lastChild.textContent = favorite ? '★' : '☆';
-      row.lastChild.setAttribute('aria-pressed', String(favorite));
+      if (row.lastChild.getAttribute('aria-pressed') !== String(favorite)) {
+        row.lastChild.textContent = favorite ? '★' : '☆';
+        row.lastChild.setAttribute('aria-pressed', String(favorite));
+      }
       if (row !== container.children[i]) container.insertBefore(row,container.children[i] || null);
     });
     while (container.children.length > rows.length) container.lastChild.remove();
     const previous = selected;
     const restored = restoreSelection && rows.find(s => s.address === restoreSelection);
-    choose(restored?.address || rows.find(s => s.address === previous)?.address || rows[0]?.address || null, true);
+    const retained = rows.find(s => s.address === previous);
+    // Never let an unanswered address displace a usable automatic choice.
+    const first = rows.find(s => !s.unresolved);
+    // A timeout must not redirect a player's Join button to a different server.
+    const unavailable = updatingPings && selectedByPlayer && list.unanswered.has(previous);
+    choose(unavailable ? previous : restored?.address || retained?.address || first?.address || null, true);
     // Keep a visible selection in view as its measured ping changes the sort.
     if (previous === selected && top >= 0 && top < window.innerHeight && anchor.isConnected) {
       const shift = anchor.getBoundingClientRect().top - top;
@@ -338,6 +386,7 @@
   function stop(keepRows = false) {
     ++refreshId;
     checkingInvite = false;
+    visibleLimit = pageSize;
     measuring?.abort();
     measuring = listedRelay = null;
     list.stop('Refresh to check listed servers through the relay.', keepRows);

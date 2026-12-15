@@ -35,6 +35,8 @@ function page({saved={},recent=[],favorites=[],hash='home',fs={},fetch}={}) {
   const system = {matches:false,addEventListener(k,fn) {this[k]=fn;}};
   class LauncherServers {
     servers = new Map();
+    unresolved = new Map();
+    unanswered = new Set();
     stop() {}
     preferList(first) { priorities.push([...first].filter(Boolean)); }
     async refresh(relay,invite,first) {

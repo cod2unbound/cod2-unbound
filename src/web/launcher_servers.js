@@ -6,6 +6,9 @@ class LauncherServers {
     this.extended = extended;
     this.changed = changed;
     this.servers = new Map();
+    // An address from the directory has no known edition, ping or player
+    // count. Keep it out of the server records used for joining.
+    this.unresolved = new Map();
     this.waiting = new Map();
     this.unanswered = new Set();
     transport.onPacket = () => {
@@ -18,6 +21,7 @@ class LauncherServers {
     this.run = null;
     this.queue = null;
     this.unanswered.clear();
+    this.unresolved.clear();
     this.lookup = null;
     this.preferred = null;
     this.first = [];
@@ -48,7 +52,7 @@ class LauncherServers {
   }
 
   prioritize(address) {
-    this.preferred = this.servers.get(address)?.pending && !this.waiting.has(address) ? address : null;
+    this.preferred = (this.unresolved.has(address) || this.servers.get(address)?.pending) && !this.waiting.has(address) ? address : null;
   }
 
   preferList(addresses) {
@@ -86,6 +90,9 @@ class LauncherServers {
           if (!addresses.has(address)) this.servers.delete(address);
         }
         this.preview(bytes, this.transport.directoryDetails);
+        for (const address of addresses.keys()) {
+          if (!this.servers.has(address)) this.unresolved.set(address, {address, pending:true, unresolved:true});
+        }
         this.changed();
       }
       const queue = invite ? new Map([[invite.address, addresses.get(invite.address)]]) : addresses;
@@ -93,7 +100,7 @@ class LauncherServers {
       const remaining = queue.keys();
       const next = () => {
         if (run !== this.run) return;
-        // Try a direct lookup, then the selected preview, saved rows and
+        // Try a direct lookup, then the selected row, saved rows and
         // directory order. Only queued peers can take a slot.
         let address = this.lookup;
         if (!queue.has(address)) {
@@ -166,11 +173,12 @@ class LauncherServers {
     if (this.waiting.get(address) !== query) return;
     this.waiting.delete(address);
     clearTimeout(query.timeout);
+    this.unresolved.delete(address);
     const previous = this.servers.get(address);
     if (previous?.pending) this.servers.delete(address);
     const accepted = this.store(address, query, false);
     if (!accepted) this.unanswered.add(address);
-    if (accepted || previous || this.lookup === address) this.changed();
+    this.changed();
     if (accepted) query.invite?.join();
     query.done();
   }

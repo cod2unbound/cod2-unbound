@@ -425,3 +425,38 @@ test('a partial directory preview cannot demote a confirmed CoD2x row during ref
   assert.equal(sent.length,6);
   servers.stop();
 });
+
+test('cold directory rows can be selected before any details arrive', async () => {
+  const {servers,transport,sent,reply,run} = fixture(true);
+  const target = Uint8Array.of(192,0,2,3,113,32);
+  const last = '192.0.2.3:28960';
+  transport.refreshServers = async ready => {
+    transport.directoryReply = Uint8Array.of(...peer,...peer,...other,...target);
+    ready();
+  };
+  await servers.refresh('/route');
+  assert.deepEqual([...servers.unresolved.keys()], [address,'192.0.2.2:28960',last]);
+  assert.equal(servers.servers.size,0);
+  servers.prioritize(last);
+  assert.equal(sent.length,2);
+  run(75);
+  assert.deepEqual(sent[2].to,target);
+  reply(target,sent[2].id,'\\protocol\\118\\hostname\\Oak');
+  assert(servers.unresolved.has(last));
+  assert(!servers.servers.has(last));
+  reply(target,sent[3].id,'\\protocol\\120','statusResponse');
+  assert(!servers.unresolved.has(last));
+  assert(servers.servers.get(last).extended);
+  assert.equal(servers.servers.get(last).pending,false);
+  run(75);
+  assert.deepEqual(sent[4].to,other);
+  run(3000);
+  assert(!servers.unresolved.has(address));
+  assert.equal(servers.unresolved.size,1);
+  servers.stop();
+  assert.equal(servers.unresolved.size,0);
+  await servers.refresh('/route', {address:last});
+  assert.equal(servers.unresolved.size,0);
+  assert.deepEqual(sent[6].to,target);
+  servers.stop();
+});
