@@ -163,7 +163,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     return;
                 }
                 if (signal.aborted) return;
-                if (!attempt && [502, 503, 504].includes(response.status)) {
+                if (!attempt && [408, 500, 502, 503, 504].includes(response.status)) {
                     await response.body?.cancel();
                     continue;
                 }

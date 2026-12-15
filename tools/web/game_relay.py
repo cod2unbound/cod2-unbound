@@ -148,7 +148,8 @@ async def stream_archive(request, http, target, headers, public_files, archive_s
     except (ClientError, OSError, ValueError):
         return web.Response(status=502, headers=headers)
     async with upstream:
-        if upstream.status in (502, 503, 504, 429, 416):
+        # Preserve file host errors for the client retry policy, without forwarding error pages.
+        if 400 <= upstream.status < 600:
             return web.Response(status=upstream.status, headers=headers)
         if upstream.status != 200 and not (resume and upstream.status == 206):
             return web.Response(status=404, headers=headers)

@@ -58,7 +58,7 @@ test('resume appends only the exact range of the same archive', async () => {
 });
 
 test('one retry for a temporary outage, no retry for a missing file or full storage', async () => {
-  for (const status of [502,503,504]) {
+  for (const status of [408,500,502,503,504]) {
     const ok = await transfer([{status},{data:'PKab'}]);
     assert.equal(ok.result,1);
     assert.equal(ok.calls.length,2);
@@ -66,7 +66,11 @@ test('one retry for a temporary outage, no retry for a missing file or full stor
     assert.equal(failed.result,-status);
     assert.equal(failed.calls.length,2);
   }
-  assert.equal((await transfer([{status:404}])).result,-404);
+  for (const status of [403,404,413,429]) {
+    const refused = await transfer([{status},{data:'PKab'}]);
+    assert.equal(refused.result,-status);
+    assert.equal(refused.calls.length,1);
+  }
   const full = await transfer([{data:'PKab'}],3);
   assert.equal(full.result,-2);
   assert.equal(full.bytes,'');
