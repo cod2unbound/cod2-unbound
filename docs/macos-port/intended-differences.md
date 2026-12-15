@@ -884,7 +884,7 @@ the known upstream build failures.
     {
       "label": "Browser world vertex colors",
       "base": "d865f32fece885eeaa7a9c53506a80d9a0b3885e",
-      "reviewed": "1506076fa36878351b53e58bbda03d839e7619cf",
+      "reviewed": "9bd3f833f965e4fb692e233eb7c4cb082370c240",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1077,7 +1077,7 @@ the known upstream build failures.
     {
       "label": "Browser static 2D textures",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "1506076fa36878351b53e58bbda03d839e7619cf",
+      "reviewed": "9bd3f833f965e4fb692e233eb7c4cb082370c240",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_host.h",
