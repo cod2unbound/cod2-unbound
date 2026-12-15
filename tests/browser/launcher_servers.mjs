@@ -576,3 +576,77 @@ test('queued status retries stop on a late answer, refresh cancellation or the o
     if (reason!=='stop') assert.equal(servers.servers.get(address).pending,false);
   }
 });
+
+const fullStatus = '\\protocol\\120\\shortversion\\1.4.6.8\\sv_hostname\\Maple\\mapname\\mp_brecourt' +
+  '\\g_gametype\\tdm\\sv_maxclients\\16\\sv_privateClients\\0\\sv_punkbuster\\0\\pswrd\\1\\mod\\1\\fs_game\\league\n5 42 "Guest"\n';
+
+async function statusList() {
+  const f = fixture(true);
+  await f.servers.refresh('/route');
+  f.reply(peer,f.sent[0].id,'\\protocol\\118\\hostname\\First');
+  f.reply(peer,f.sent[1].id,fullStatus,'statusResponse');
+  f.advance(75);
+  return f;
+}
+
+test('complete status supplies a background row without a second request', async () => {
+  const {servers,sent,reply,timers} = await statusList();
+  assert.deepEqual(sent.map(q=>q.command),['getinfo','getstatus','getstatus']);
+  reply(other,sent[2].id,fullStatus,'statusResponse');
+  const row=servers.servers.get('192.0.2.2:28960');
+  assert.equal(row.name,'Maple');
+  assert.equal(row.map,'mp_brecourt');
+  assert.equal(row.mode,'tdm');
+  assert.equal(row.players,1);
+  assert.equal(row.capacity,16);
+  assert.equal(row.roster[0].name,'Guest');
+  assert(row.locked && row.extended && !row.pending);
+  assert.equal(row.mod,'league');
+  assert.equal(timers.size,0);
+});
+
+test('private slots, incomplete fields and broken rosters still need public info', async () => {
+  for (const status of [fullStatus.replace('Clients\\0','Clients\\2'),
+                        fullStatus.replace('\\sv_privateClients\\0',''),
+                        fullStatus.replace('\\pswrd\\1',''),fullStatus.replace('"Guest"','Guest')]) {
+    const {servers,sent,reply,advance,timers} = await statusList();
+    reply(other,sent[2].id,status,'statusResponse');
+    advance(300);
+    assert.deepEqual(sent.slice(2).map(q=>q.command),['getstatus','getinfo']);
+    assert.equal(servers.checkAddress('192.0.2.2:28960'),'checking');
+    reply(other,sent[3].id,'\\protocol\\118\\hostname\\Maple\\clients\\1\\sv_maxclients\\14');
+    const row=servers.servers.get('192.0.2.2:28960');
+    assert.equal(row.capacity,14);
+    assert(row.extended && !row.pending);
+    assert.equal(timers.size,0);
+  }
+});
+
+test('missing status falls back to timed info and one version retry without inflating ping', async () => {
+  const {servers,sent,reply,advance,timers} = await statusList();
+  advance(250);
+  assert.equal(sent[3].command,'getinfo');
+  advance(30);
+  reply(other,sent[3].id,'\\protocol\\118\\hostname\\Maple\\gametype\\tdm\\mapname\\mp_brecourt');
+  advance(1000);
+  assert.deepEqual(sent[4],sent[2]);
+  reply(other,sent[4].id,fullStatus,'statusResponse');
+  const row=servers.servers.get('192.0.2.2:28960');
+  assert(row.extended && !row.pending);
+  assert.equal(row.ping,30);
+  assert.equal(timers.size,0);
+});
+
+test('an empty Original roster supplies zero players and no mod, with no delayed query', async () => {
+  const {servers,sent,reply,advance,timers} = await statusList();
+  const stock=fullStatus.split('\n')[0].replace('120','118').replace('1.4.6.8','1.3')
+    .replace('\\mod\\1\\fs_game\\league','\\mod\\0')+'\n';
+  reply(other,sent[2].id,stock,'statusResponse');
+  advance(3000);
+  const row=servers.servers.get('192.0.2.2:28960');
+  assert.equal(row.players,0);
+  assert.equal(row.mod,'');
+  assert(!row.extended && !row.pending);
+  assert.equal(sent.length,3);
+  assert.equal(timers.size,0);
+});

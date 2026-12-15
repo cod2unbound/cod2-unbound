@@ -10,7 +10,7 @@ class LauncherServers {
     // count. Keep it out of the server records used for joining.
     this.unresolved = new Map();
     this.waiting = new Map();
-    this.retries = new Set();
+    this.followups = new Set();
     this.unanswered = new Set();
     transport.onPacket = () => {
       while (transport.incoming.length) this.receive(transport.incoming.shift());
@@ -28,7 +28,8 @@ class LauncherServers {
     this.first = [];
     clearTimeout(this.timer);
     this.timer = null;
-    this.retries.clear();
+    this.followups.clear();
+    this.statusReady = false;
     for (const query of this.waiting.values()) {
       clearTimeout(query.timeout);
       clearTimeout(query.retry);
@@ -113,6 +114,7 @@ class LauncherServers {
           this.preferred = null;
         }
         while (!queue.has(address) && this.first.length) address = this.first.pop();
+        const statusFirst = this.statusReady && !invite && !queue.has(address);
         if (!queue.has(address)) address = remaining.next().value;
         const peer = queue.get(address);
         queue.delete(address);
@@ -120,33 +122,38 @@ class LauncherServers {
         const query = {peer, challenge, start:performance.now(), invite, done, sendNext};
         this.waiting.set(address, query);
         query.timeout = setTimeout(() => this.publish(address, query), 3000);
-        // The two responses complement each other. A 1.4 server may still
-        // report 118 in getinfo. Keep both requests within the relay budget.
-        this.send('getinfo', peer, challenge);
+        // Keep priority checks parallel. Once the directory is returning
+        // full status replies, ordinary rows often need just that one packet.
+        if (statusFirst) {
+          this.followUp(query, 'getinfo', 250);
+        } else {
+          query.infoStart = query.start;
+          this.send('getinfo', peer, challenge);
+        }
         this.send('getstatus', peer, challenge);
+        return statusFirst ? 38 : 75;
       };
-      // Spend the same relay allowance on discovery pairs and status
-      // retries. An outstanding version check has a deadline, so give it
-      // the next available slot before starting another pair.
+      // A single query takes half a discovery pair's slot. Existing rows
+      // have a deadline, so finish them before starting another row.
       let available = 0;
       const sendNext = () => {
-        if (run !== this.run || this.timer != null || (!queue.size && !this.retries.size)) return;
+        if (run !== this.run || this.timer != null || (!queue.size && !this.followups.size)) return;
         const now = performance.now();
         if (now >= available) {
-          const retry = this.retries.values().next().value;
-          if (retry) {
-            this.retries.delete(retry);
+          const pending = this.followups.values().next().value;
+          if (pending) {
+            this.followups.delete(pending);
             // A suspended tab may wake up after the query deadline.
-            if (now < retry.start + 3000) {
+            if (now < pending.start + 3000) {
               available = now + 38;
-              this.send('getstatus', retry.peer, retry.challenge);
+              if (pending.command === 'getinfo') pending.infoStart = now;
+              this.send(pending.command, pending.peer, pending.challenge);
             }
           } else {
-            available = now + 75;
-            discover();
+            available = now + discover();
           }
         }
-        if (queue.size || this.retries.size) {
+        if (queue.size || this.followups.size) {
           this.timer = setTimeout(() => {
             this.timer = null;
             sendNext();
@@ -204,12 +211,36 @@ class LauncherServers {
     this.transport.sendAddressed(Uint8Array.of(255,255,255,255,...message), peer);
   }
 
+  followUp(query, command, delay) {
+    if (this.followups.has(query)) return;
+    clearTimeout(query.retry);
+    query.command = command;
+    query.retry = setTimeout(() => {
+      this.followups.add(query);
+      query.sendNext();
+    }, delay);
+  }
+
+  completeStatus(fields, lines, players) {
+    // Status advertises total slots. Only getinfo subtracts unoccupied
+    // private slots, so never infer public capacity when any are reserved.
+    return ['118','120'].includes(fields.get('protocol')) &&
+      fields.get('shortversion') && fields.get('sv_hostname') &&
+      fields.get('mapname') && fields.get('g_gametype') &&
+      fields.get('sv_privateclients') === '0' &&
+      /^[1-9]\d?$/.test(fields.get('sv_maxclients')) &&
+      ['pswrd','sv_punkbuster','mod'].every(key => /^[01]$/.test(fields.get(key))) &&
+      lines.at(-1) === '' && lines.length === players + 3 &&
+      (!fields.has('clients') || fields.get('clients') === String(players)) &&
+      players <= Number(fields.get('sv_maxclients'));
+  }
+
   publish(address, query) {
     if (this.waiting.get(address) !== query) return;
     this.waiting.delete(address);
     clearTimeout(query.timeout);
     clearTimeout(query.retry);
-    this.retries.delete(query);
+    this.followups.delete(query);
     this.unresolved.delete(address);
     const previous = this.servers.get(address);
     if (previous?.pending) this.servers.delete(address);
@@ -287,13 +318,21 @@ class LauncherServers {
         const row = /^(-?\d+) +(-?\d+) +"(.*)"$/.exec(line);
         if (row) query.roster.push({score:row[1], ping:row[2], name:this.clean(row[3])});
       }
-    } else if (command === 'infoResponse' && !query.info) {
+      if (this.completeStatus(fields, lines, query.roster.length)) {
+        this.statusReady = true;
+        if (query.infoStart == null) {
+          query.ping = Math.round(ping);
+          this.publish(address, query);
+          return;
+        }
+      } else if (query.infoStart == null) {
+        this.followUp(query, 'getinfo', 0);
+      }
+    } else if (command === 'infoResponse' && !query.info && query.infoStart != null) {
+      query.ping ??= Math.round(performance.now() - query.infoStart);
       query.info = fields;
       if (!query.status && fields.get('protocol') === '118' && !fields.get('shortversion')) {
-        query.retry = setTimeout(() => {
-          this.retries.add(query);
-          query.sendNext();
-        }, 1000);
+        this.followUp(query, 'getstatus', 1000);
       }
     } else return;
     query.ping ??= Math.round(ping);

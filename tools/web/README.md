@@ -61,6 +61,15 @@ headers `X-CoD2-Directory-Ms` and `Access-Control-Expose-Headers` so clients
 can subtract time spent preparing the list. Older relays include that wait
 in the initial estimate. Live replies still use the full measured round trip.
 
+The launcher asks for info and status together on priority checks and
+invitations. Once a full status reply arrives during a refresh, background
+rows try status first. A complete roster and zero reserved slots can
+supply the player count and public capacity directly. Private slots,
+missing fields or a delayed response trigger a separate info request.
+Only info replies populate the relay's shared preview cache. A status-only
+row stays local to the launcher. Run
+`node --test tests/browser/launcher_servers.mjs` to check both paths.
+
 While the relay opens, the browser queues up to 32 packets. If the queue is
 full, a join challenge can replace the last queued server list or status
 query. Run `node --test tests/browser/game_transport.mjs` to check the queue,
