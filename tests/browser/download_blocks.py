@@ -1,0 +1,29 @@
+"""Compile the production download block reader and parser in isolation."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+parser = (root / 'src/PC/client_mp/cl_parse_mp.c').read_text()
+reader = (root / 'src/PC/qcommon/msg_mp.c').read_text()
+web = (root / 'src/web/web_download.c').read_text()
+
+
+def function(text, signature):
+    start = text.index(signature + '\n{')
+    return text[start:text.index('\n}', start) + 2] + '\n'
+
+
+with tempfile.TemporaryDirectory() as temp:
+    header = Path(temp) / 'download_blocks_source.h'
+    with header.open('w') as stream:
+        for name in ('Short', 'Long'):
+            stream.write(function(reader, f'static inline __attribute__((always_inline)) int MSG_Read{name}_core(msg_t *msg)'))
+            stream.write(function(reader, f'int MSG_Read{name}(msg_t *msg)'))
+        stream.write(function(reader, 'void MSG_WriteShort(msg_t *msg, int c)'))
+        stream.write(function(web, 'int DL_DownloadBlock(int wire, int expected)'))
+        stream.write(function(parser, 'void CL_ParseDownload(msg_t *msg)'))
+    exe = Path(temp) / 'blocks'
+    subprocess.run(['cc', '-std=c11', '-O2', '-fsanitize=undefined', '-fno-sanitize-recover=all',
+                    '-I', temp, str(Path(__file__).with_suffix('.c')), '-o', exe], check=True)
+    subprocess.run([exe], check=True)

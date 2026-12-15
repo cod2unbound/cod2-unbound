@@ -374,6 +374,11 @@ void CL_ParseDownload(msg_t *msg)
     data = (byte *)LargeLocal_GetBuf(&data_large_local);
 
     block = MSG_ReadShort(msg);
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    clc = (clientConnection_t *)*clc_ptr;
+    if (clc->download && !msg->overflowed)
+        block = DL_DownloadBlock(block, clc->downloadBlock);
+#endif
 
 #if COD2_IS_PATCH_13
 

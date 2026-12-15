@@ -259,6 +259,18 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
 
 #endif
 
+/* The server writes the low 16 bits of its block counter but expects the
+ * full number in nextdl and retransdl. Once the file is open, 0xffff and
+ * 0 are data block numbers too. Use the nearest sequence number so that
+ * duplicates and the next few blocks stay ordered across a wrap. */
+int DL_DownloadBlock(int wire, int expected)
+{
+    int delta = ((unsigned)wire - (unsigned)expected) & 0xffffu;
+    if (delta >= 0x8000) delta -= 0x10000;
+    if (delta > 0 && expected > INT_MAX - delta) return wire;
+    return expected + delta;
+}
+
 /* Some OPFS backends cannot move a file. Copy only into a new destination.
  * A completed prior installation may be reused if its bytes match. */
 static int Web_InstallFile(const char *source, const char *destination)

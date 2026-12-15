@@ -1,0 +1,113 @@
+/* Run the game's direct download parser against the dedicated server's
+ * 2 KiB block sequence. No sockets, file writes or game archives. */
+#include <assert.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define COD2_IS_PATCH_13 1
+#define COD2_HOSTED 1
+#define COD2_RECONCILED 1
+typedef unsigned char byte;
+typedef struct { int overflowed, readcount, cursize, maxsize; byte *data; } msg_t;
+typedef struct {
+    int download, downloadBlock, downloadCount, downloadSize, wwwDlInProgress;
+    char downloadTempName[32], downloadName[32];
+} clientConnection_t;
+typedef struct { int pad[4], cl_downloadSize, cl_downloadCount, tail[2]; } LegacyHacks;
+typedef byte LargeLocal;
+static clientConnection_t conn, cls, *client = &conn;
+static clientConnection_t **clc_ptr = &client;
+static LegacyHacks ui;
+static byte *uiBase = (byte *)&ui, **download_ui_ptr = &uiBase;
+static int redirects, completed, written;
+static char command[64], formatted[64];
+static byte payload[2048];
+#define LargeLocal_LargeLocal(p,n) ((void)(p))
+#define LargeLocal_GetBuf(p) payload
+#define ZN10LargeLocalD1Ev(p) ((void)(p))
+#define CL_ParseWWWDownload(msg) (++redirects)
+#define MSG_ReadString(msg) ""
+#define MSG_ReadData(msg,data,n) (assert((n) <= 2048), (msg)->readcount += (n))
+#define Com_Printf(...) ((void)0)
+#define Com_DPrintf(...) ((void)0)
+#define Com_Error(...) abort()
+#define CL_AddReliableCommand(s) strcpy(command,s)
+#define va(...) (snprintf(formatted,sizeof formatted,__VA_ARGS__),formatted)
+#define NetHardening_ValidDownloadName(s,n) 1
+#define FS_SV_FOpenFileWrite(s) 1
+#define FS_FCloseFile(n) abort()
+#define FS_SV_Rename(a,b) abort()
+#define CL_WritePacket() ((void)0)
+#define CL_NextDownload() (++completed)
+static int CL_SaveDownloadBlock(clientConnection_t *c, const byte *data, int n)
+{
+    assert(n >= 0 && n <= 2048 && data == payload);
+    written += n;
+    if (!n) c->download = 0;
+    return 1;
+}
+#include "download_blocks_source.h"
+
+static void deliver(int block, int count, int total)
+{
+    /* Only the first block carries the total, even after the wire number wraps. */
+    _Alignas(4) byte bytes[2060] = {0};
+    msg_t msg = {.maxsize = sizeof bytes - 2, .data = bytes + 2};
+    MSG_WriteShort(&msg, block);
+    if (!block) {
+        memcpy(msg.data + 2, &total, 4);
+        msg.cursize += 4;
+    }
+    MSG_WriteShort(&msg, count);
+    msg.cursize += count;
+    command[0] = 0;
+    CL_ParseDownload(&msg);
+    assert(!msg.overflowed && msg.readcount == msg.cursize);
+}
+
+static void transfer(int total)
+{
+    memset(&conn, 0, sizeof conn);
+    memset(&ui, 0, sizeof ui);
+    strcpy(conn.downloadTempName, "main/test.iwd.tmp");
+    strcpy(conn.downloadName, "main/test.iwd");
+    completed = written = 0;
+    for (int i = 0, left = total; ; ++i) {
+        char expected[64];
+        int n = left < 2048 ? left : 2048;
+        if (i && (i % 32768 == 0 || i % 32768 == 32767) && left > 2048) {
+            deliver(i - 1, 2048, total);
+            assert(!command[0] && written == total - left);
+            deliver(i + 1, 2048, total);
+            snprintf(expected, sizeof expected, "retransdl %d", i);
+            assert(!strcmp(command, expected) && written == total - left);
+        }
+        deliver(i, n, total);
+        snprintf(expected, sizeof expected, "nextdl %d", i);
+        if (strcmp(command, expected)) {
+            fprintf(stderr, "block %d expected %s, got '%s' after %d bytes\n", i, expected, command, written);
+            exit(1);
+        }
+        left -= n;
+        assert(conn.downloadSize == total && written == total - left && conn.downloadCount == written);
+        assert(ui.cl_downloadCount == written && redirects == 1);
+        if (!n) break;
+    }
+    assert(completed == 1 && written == total && !conn.download);
+    printf("PASS %d bytes, %d acknowledgements\n", total, conn.downloadBlock);
+}
+
+int main(void)
+{
+    short marker = -1;
+    msg_t redirect = {.cursize = 2, .data = (byte *)&marker};
+    CL_ParseDownload(&redirect);
+    assert(redirects == 1);
+    transfer(211490);
+    transfer(32768 * 2048);
+    transfer(65535 * 2048);
+    transfer(65536 * 2048);
+    transfer(178090148);
+    transfer(2 * 65536 * 2048 + 1);
+}
