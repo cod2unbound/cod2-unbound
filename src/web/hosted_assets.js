@@ -22,7 +22,7 @@ const HostedAssets = (() => {
     const local = base.hostname === '127.0.0.1' && url.origin === base.origin &&
       location.origin === base.origin && !response.redirected;
     const stock = /^main\/[\w.-]+\.iwd$/i;
-    const mod = /^(?!main\/)(?!.*\.\.)[\w-][\w.-]*\/[\w!+.-]+\.iwd$/i;
+    const mod = /^(?!main\/)(?!.*\.\.)[\w-][\w.-]*\/[\w!+.~\[\]-]+\.iwd$/i;
     const seen = new Set();
     if (!data || data.version !== 1 || !Array.isArray(data.files) || !data.files.length ||
         !data.files.every(f => {

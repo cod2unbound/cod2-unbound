@@ -249,11 +249,16 @@ test('local installs keep the same archive name in distinct mod folders', async 
     return assets.manifest(directory);
   }
   assert.deepEqual((await read([main,a,b])).files, [main,a,b]);
+  const tagged = entry('maple/zzz_~[league]!.iwd','d');
+  assert.deepEqual((await read([main,tagged])).files, [main,tagged]);
+  await assert.rejects(read([main,tagged],home), /Invalid multiplayer file list/);
+  await assert.rejects(read([main,tagged],local,home), /Invalid multiplayer file list/);
   await assert.rejects(read([main,a],home), /Invalid multiplayer file list/);
   await assert.rejects(read([main,a],local,home), /Invalid multiplayer file list/);
   await assert.rejects(read([a]), /Invalid multiplayer file list/);
   await assert.rejects(read([main,a,entry('Maple/MAP-test.iwd')]), /Invalid multiplayer file list/);
-  for (const path of ['../map.iwd','mods/a/map.iwd','/a.iwd','maple/autoexec.cfg','maple/../a.iwd','main/!extra.iwd','map..le/a.iwd'])
+  for (const path of ['../map.iwd','mods/a/map.iwd','/a.iwd','maple/autoexec.cfg','maple/../a.iwd','main/!extra.iwd','map..le/a.iwd',
+    'main/zzz_~[league]!.iwd','maple/../[map].iwd','maple/zzz?.iwd','maple/a:b.iwd'])
     await assert.rejects(read([main,entry(path)]), /Invalid multiplayer file list/);
 });
 
