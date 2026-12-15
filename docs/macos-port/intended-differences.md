@@ -333,6 +333,8 @@ For languages with a single-byte encoding, the browser converts typed and pasted
 
 The 14 December review at `afb878d8` checked the three changed guards in `cl_keys_mp.c`. Both browser editions now select the same twenty extended key labels and French number row as the Mac with either patch setting. The Mac selections are unchanged. Blur, Escape and paste now enter the SDL queue before the game thread processes them. The input test and all seven browser includes match the version that passed the typed and pasted character, wheel, blur and Escape checks in both editions. The Chrome multiplayer test also retained keyboard focus and pointer capture while switching spectator targets and returning to free movement.
 
+The 15 December review at `39cb4688` covers the page change for #922. The console key now uses the same brief capture window as a keyboard menu selection. The game must request mouse look again while the canvas still has focus and the pointer is over it. In Chrome 156 on macOS, both editions stayed unlocked for five seconds before the change. The next click also switched the player being followed. After the change, closing the console restored mouse look without a click and kept the same player selected. Closing it over Options left the pointer free. Both input translation units compiled for all four browser configurations. The other dependencies and the keyboard handler match the prior review.
+
 ## Browser console viewport height
 
 The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1. The browser follows the retail single-precision operation order for screen placement, including the reciprocal multiply used by Windows 1.3 to scale the height. All ten placement values matched the Mac across 384 viewport and alignment cases. At 800×600 the timer matched all 211 bright pixels in both editions and renderers.
@@ -1235,7 +1237,7 @@ the known upstream build failures.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "afb878d8beac39b7953bd9f7d0c76b9b132800e6",
+      "reviewed": "39cb4688f0c2588927725706ff47953bb2aa1f1c",
       "dependencies": [
         "src/unix/linux_input.c",
         "src/platform/macos_input_policy.h",
