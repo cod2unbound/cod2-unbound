@@ -1080,8 +1080,8 @@
         refused();
       }
     }
-    function rememberMenuSelection() {
-      // The game worker handles the last menu selection on its next frame.
+    function rememberPlayGesture() {
+      // Wait for the game worker to confirm that the menu or console closed.
       if (connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
       cancelCaptureAttempt();
       captureAttempt = {menu:true, timer:setTimeout(cancelCaptureAttempt, 500)};
@@ -1090,7 +1090,7 @@
       if (!event.isTrusted || document.pointerLockElement) return;
       cancelCaptureAttempt();
       if (!gameWantsMouse) {
-        if (event.button === 0 && event.pointerType === 'mouse') rememberMenuSelection();
+        if (event.button === 0 && event.pointerType === 'mouse') rememberPlayGesture();
         return;
       }
       captureAttempt = {};
@@ -1153,8 +1153,10 @@
     document.addEventListener('keydown', event => {
       if (!gameWantsMouse && !document.pointerLockElement && event.target === canvas &&
           event.isTrusted && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey &&
-          !event.metaKey && !event.shiftKey && (event.key === 'Enter' || /^[0-9]$/.test(event.key)))
-        rememberMenuSelection();
+          !event.metaKey && !event.shiftKey &&
+          (event.key === 'Enter' || /^[0-9]$/.test(event.key) ||
+           event.code === 'Backquote' || event.key === '`' || event.key === '~'))
+        rememberPlayGesture();
       // SDL receives Tab, but the browser can move focus before the game handles it.
       if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&
           !event.altKey && !event.ctrlKey && !event.metaKey)

@@ -134,6 +134,36 @@ test('a keyboard menu selection can capture only when the game enters play', () 
   }
 });
 
+test('closing the console restores mouse look only when play resumes', () => {
+  for (const action of ['resume','layout','shift','menu','blur','away','hidden','expired']) {
+    const {canvas,document,window,Module,keydown,timers}=shell();
+    let requests=0;
+    canvas.requestPointerLock = () => { ++requests; };
+    Module.setGameMouseCapture(true, false);
+    const toggle = () => keydown({key:action==='layout'?'Dead':'`',code:'Backquote',
+      target:canvas, isTrusted:true, shiftKey:action==='shift'});
+    toggle();
+    Module.setGameMouseCapture(false, false);
+    assert.equal(timers.size, 0);
+    toggle();
+    assert.equal(requests, 0);
+    if (action==='menu') Module.setGameMouseCapture(false, false);
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='away') canvas.matches=()=>false;
+    if (action==='hidden') {
+      document.hidden=true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.hidden=false;
+    }
+    if (action==='expired') {
+      for (const fn of [...timers.keys()]) { timers.delete(fn); fn(); }
+    }
+    Module.setGameMouseCapture(true, false);
+    assert.equal(requests, Number(action==='resume'||action==='layout'), action);
+    assert.equal(timers.size, 0);
+  }
+});
+
 test('plain capture retries once after Escape and only while the player still wants it', async () => {
   for (const action of ['retry','leave','blur','menu','quit','away','success']) {
     const {canvas,document,Module,window,click,timers}=shell();
