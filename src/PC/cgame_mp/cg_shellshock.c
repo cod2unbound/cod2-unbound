@@ -115,7 +115,7 @@ static inline int float_seconds_to_ms(float val)
 }
 
 /* migrated from the ILP32 data blob to typed C (x64 port Stage 2). */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 const char *cg_shock_dvar_names[29] = {
 #else
 const char *cg_shock_dvar_names[30] = {
@@ -124,7 +124,7 @@ const char *cg_shock_dvar_names[30] = {
     "cg_shock_screenBlendFadeTime",
     "cg_shock_viewKickPeriod",
     "cg_shock_viewKickRadius",
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     "cg_shock_viewKickFadeTime",
 #endif
     "cg_shock_sound",
