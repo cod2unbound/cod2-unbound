@@ -390,3 +390,38 @@ test('Find Server advances a cold directory entry and waits for its own reply', 
   assert.equal(sent.length,12);
   servers.stop();
 });
+
+test('a partial directory preview cannot demote a confirmed CoD2x row during refresh', async () => {
+  const {servers,transport,sent,reply} = fixture(true);
+  transport.refreshServers = async ready => {
+    transport.directoryReply = peer;
+    ready();
+  };
+  const info = '\\protocol\\118\\hostname\\Maple\\mapname\\mp_brecourt\\gametype\\tdm';
+  const status = '\\shortversion\\1.4.6.8\\fs_game\\league\n3 47 "Player"';
+  await servers.refresh('/route');
+  reply(peer,sent[0].id,info);
+  reply(peer,sent[1].id,status,'statusResponse');
+  assert.equal(servers.servers.get(address).extended,true);
+
+  transport.directoryDetails = Uint8Array.of(0,0,42,0,...Buffer.from(info+'\0'));
+  await servers.refresh('/route');
+  const preview = servers.servers.get(address);
+  assert.equal(preview.extended,true);
+  assert.equal(preview.mod,'league');
+  assert.equal(preview.pending,true);
+  assert.equal(preview.roster,null);
+  reply(peer,sent[2].id,info);
+  assert.equal(servers.checkAddress(address),'checking');
+  reply(peer,sent[3].id,status,'statusResponse');
+  assert.equal(servers.servers.get(address).extended,true);
+  assert.equal(servers.checkAddress(address),'ready');
+
+  await servers.refresh('/route');
+  reply(peer,sent[4].id,info);
+  reply(peer,sent[5].id,'\\shortversion\\1.3','statusResponse');
+  assert.equal(servers.servers.get(address).extended,false);
+  assert.equal(servers.servers.get(address).mod,'');
+  assert.equal(sent.length,6);
+  servers.stop();
+});

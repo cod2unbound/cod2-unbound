@@ -143,9 +143,13 @@ class LauncherServers {
       const raw = details.subarray(cursor, end);
       cursor = end + 1;
       if (!ping || offset+6 > addresses.length) continue;
+      // A getinfo preview can say 118 even when the last status reply
+      // confirmed CoD2x. Keep that row provisional until publish replaces it.
+      const address = this.address(addresses.subarray(offset,offset+6));
+      if (this.servers.has(address)) continue;
       const info = this.fields(this.decode(raw));
       if (!info?.get('hostname') || !info.get('mapname') || !info.get('gametype')) continue;
-      this.store(this.address(addresses.subarray(offset,offset+6)), {info, ping}, true);
+      this.store(address, {info, ping}, true);
     }
   }
 
