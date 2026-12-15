@@ -160,37 +160,38 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     return;
                 }
                 if (signal.aborted) return;
-                if (!attempt && resume && response.status === 416) {
-                    await response.body?.cancel();
-                    if (signal.aborted || !_Web_ResetArchive(0)) return;
-                    received = total = 0;
-                    tag = '';
-                    continue;
-                }
                 if (!attempt && [502, 503, 504].includes(response.status)) {
                     await response.body?.cancel();
                     continue;
                 }
-                if (![200,206].includes(response.status) || !response.body) {
+                const length = Number(response.headers.get('Content-Length'));
+                const validator = response.headers.get('ETag') || '';
+                const partial = response.status === 206;
+                if (partial && !resume) return;
+                const range = 'bytes ' + received + '-' + (total - 1) + '/' + total;
+                const invalidRange = partial && (validator !== tag ||
+                    response.headers.get('Content-Range') !== range || (length && length !== total - received));
+                // A host can serve a full file even when it cannot confirm
+                // a saved prefix. Never append an unverified partial reply.
+                if (resume && (response.status === 416 || invalidRange)) {
+                    await response.body?.cancel();
+                    if (signal.aborted || !_Web_ResetArchive(0)) return;
+                    if (attempt) return;
+                    received = total = 0;
+                    tag = '';
+                    continue;
+                }
+                if ((response.status !== 200 && !partial) || !response.body) {
                     result = -response.status;
                     return;
                 }
                 lastActivity = performance.now();
-                const length = Number(response.headers.get('Content-Length'));
-                const validator = response.headers.get('ETag') || '';
                 let skip = 0;
-                if (response.status === 206) {
-                    const range = 'bytes ' + received + '-' + (total - 1) + '/' + total;
-                    if (!resume || validator !== tag || response.headers.get('Content-Range') !== range ||
-                        (length && length !== total - received)) {
-                        _Web_ResetArchive(0);
-                        return;
-                    }
-                } else if (resume && validator === tag && length === total) {
+                if (!partial && resume && validator === tag && length === total) {
                     // Some hosts ignore Range. The same strong ETag and size
                     // let us keep the prefix and write only the missing bytes.
                     skip = received;
-                } else {
+                } else if (!partial) {
                     received = 0;
                     total = length;
                     tag = Number.isSafeInteger(total) && total > 0 && total <= 2147483647 && /^"[!#-~]{1,256}"$/.test(validator) ? validator : '';

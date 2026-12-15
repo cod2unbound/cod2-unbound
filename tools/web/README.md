@@ -465,6 +465,7 @@ emcc -O2 -I. -Isrc -Isrc/headers -DCOD2_FEATURE_WWW_DOWNLOAD=1 -DWEB_WASMFS \
 cp tests/browser/archive_resume.html build/web/archive-check/
 python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check
 python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check --ignore-range
+python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check --omit-tag
 ```
 
 To check the console's version string and scrollback, run the two production

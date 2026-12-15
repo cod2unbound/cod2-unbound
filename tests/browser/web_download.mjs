@@ -128,6 +128,21 @@ test('a reopened transfer starts with its validator and recovers from a stale ra
   assert.equal(stale.result,1);
 });
 
+test('a reopened map retries from zero when the host cannot validate the partial response', async () => {
+  const request = {Range:'bytes=2-', 'If-Range':'"one"'};
+  const rest = {status:206, data:'ab', length:2, range:'bytes 2-3/4'};
+  for (const change of [{tag:''}, {tag:'"two"'}, {range:'bytes 1-2/4'}, {length:3}]) {
+    const result = await transfer([{...rest,...change}, {data:'PKcd'}],4,'PK');
+    assert.deepEqual(result.calls,[request,{}]);
+    assert.equal(result.result,1);
+    assert.equal(result.bytes,'PKcd');
+  }
+  const rejected = await transfer([{...rest,tag:''}, rest],4,'PK');
+  assert.equal(rejected.result,-1);
+  assert.equal(rejected.bytes,'');
+  assert.deepEqual(rejected.calls,[request,{}]);
+});
+
 test('a direct join shows the game once its download screen is ready', () => {
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const overlay = {style:{display:'grid'}};
