@@ -25,7 +25,7 @@ extern WeaponDef *BG_LoadDefaultWeaponDef(void);
 extern WeaponDef *BG_LoadWeaponDefInternal(const char *folder, const char *name);
 extern void BG_LoadPlayerAnimTypes(void);
 extern void BG_InitWeaponStrings(void);
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 extern void SetConfigString(char **dest, const char *value);
 #endif
 extern int I_stricmp(const char *, const char *);
@@ -3135,7 +3135,7 @@ void PM_Weapon(pmove_t *pm, pml_t *pml)
 
 WeaponDef *BG_LoadWeaponDef(const char *folder, const char *name)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     WeaponDef *weapDef;
     if (!name[0])
         return NULL;
