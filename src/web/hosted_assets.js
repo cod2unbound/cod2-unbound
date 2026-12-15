@@ -175,22 +175,25 @@ const HostedAssets = (() => {
       if (disabled) return;
       try {
         worker ||= new Worker(new URL('../archive_writer.js', base));
-        const valid = await new Promise((resolve, reject) => {
+        const result = await new Promise((resolve, reject) => {
           worker.onerror = worker.onmessageerror = reject;
           worker.onmessage = ({data}) => {
             if (data.progress !== undefined) report(data.progress);
-            else resolve(data.valid);
+            else resolve(data);
           };
           worker.postMessage({operation:'verify', handle, size, blocks, paceReads});
         });
-        if (typeof valid === 'boolean') return valid;
+        if (typeof result.valid === 'boolean') return result.valid;
+        // A busy handle affects this file only. Keep the worker and its
+        // reusable buffer available for the next archive.
+        if (result.error) return;
       } catch {
-        // A locked file or unsupported worker can still be read by range.
+        // A failed worker can still be replaced by range reads.
       }
       // Older cached workers acknowledge unknown operations with {}.
       stop();
     }
-    return {check, stop};
+    return {check, stop, paceReads};
   }
 
   async function validOnDisk(file, handle, report, reader) {
@@ -204,8 +207,16 @@ const HostedAssets = (() => {
         blocks.every(value => /^[a-f0-9]{64}$/.test(value)) && crypto.subtle) {
       const valid = await reader.check(handle, file.size, blocks, report);
       if (valid !== undefined) return valid;
+      // Apply the same 32 MiB / 100 ms limit as archive_writer.js when
+      // synchronous reads are unavailable. Count hashing time as well.
+      let startTime = reader.paceReads ? performance.now() : 0;
       for (let i = 0; i < blocks.length; ++i) {
         const start = i * stride, end = Math.min(file.size, start + stride);
+        if (reader.paceReads && start && start % (32 * 1024 * 1024) === 0) {
+          const delay = 100 - (performance.now() - startTime);
+          if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+          startTime = performance.now();
+        }
         const bytes = await stored.slice(start, end).arrayBuffer();
         if (bytes.byteLength !== end - start || !await matchesDigest(bytes, blocks[i])) return false;
         report(end);

@@ -355,29 +355,38 @@ test('only an opted-in local archive list paces fast cache reads and checks ever
   const digest = createHash('sha256').update(new Uint8Array(block)).digest('hex');
   const size = 9 * block;
   const local = 'http://127.0.0.1:18781/stock/cod2.html';
-  async function check(baseURI, paceArchiveReads, cost, redirected = false) {
+  async function check(baseURI, paceArchiveReads, cost, redirected = false, busy = false) {
     const waits = [], reads = [];
-    let time = 0, mounted = 0, closed = 0;
+    let time = 0, mounted = 0, closed = 0, attempts = 0;
+    const clock = {
+      performance:{now:() => time},
+      setTimeout(fn, ms) { waits.push(ms); time += ms; queueMicrotask(fn); }
+    };
     const handle = {
-      getFile: async () => ({size}),
-      createSyncAccessHandle: async () => ({
-        getSize: () => size,
-        read(view, {at}) { reads.push(at); time += cost; return view.length; },
-        close() { ++closed; }
-      })
+      getFile: async () => ({size, slice(start, end) {
+        reads.push(start);
+        time += cost;
+        return {arrayBuffer: async () => new ArrayBuffer(end-start)};
+      }}),
+      async createSyncAccessHandle() {
+        if (++attempts === 1 && busy) throw Error('busy');
+        return {
+          getSize: () => size,
+          read(view, {at}) { reads.push(at); time += cost; return view.length; },
+          close() { ++closed; }
+        };
+      }
     };
     class Worker {
       constructor() {
         this.self = {postMessage:data => queueMicrotask(() => this.onmessage({data}))};
-        runInNewContext(load('archive_writer.js'), {self:this.self, crypto,
-          performance:{now:() => time},
-          setTimeout(fn, ms) { waits.push(ms); time += ms; queueMicrotask(fn); }});
+        runInNewContext(load('archive_writer.js'), {self:this.self, crypto, ...clock});
       }
       postMessage(data) { this.self.onmessage({data}); }
       terminate() {}
     }
     const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
-      URL, Worker, crypto, location:new URL(baseURI), document:{baseURI}, FileSystemFileHandle:class {},
+      URL, Worker, crypto, ...clock, location:new URL(baseURI), document:{baseURI}, FileSystemFileHandle:class {},
       navigator:{storage:{getDirectory:async () => ({getDirectoryHandle:async () => ({
         getFileHandle:async () => handle
       })})}},
@@ -385,10 +394,13 @@ test('only an opted-in local archive list paces fast cache reads and checks ever
         files:[{path:'main/test.iwd', size, sha256:'b'.repeat(64), sha256_4mib:Array(9).fill(digest)}]})})
     });
     const files = (await assets.manifest()).files;
+    if (busy) files.push({...files[0], path:'main/second.iwd', sha256:'c'.repeat(64)});
     await assets.load(files, () => ++mounted, () => {}, true);
-    assert.deepEqual(reads, Array.from({length:9}, (_, i) => i * block));
+    const offsets = Array.from({length:9}, (_, i) => i * block);
+    assert.deepEqual(reads, busy ? offsets.concat(offsets) : offsets);
+    assert.equal(attempts, files.length);
     assert.equal(closed, 1);
-    assert.equal(mounted, 1);
+    assert.equal(mounted, files.length);
     return waits;
   }
   assert.deepEqual(await check(local, true, 3), [76]);
@@ -396,6 +408,9 @@ test('only an opted-in local archive list paces fast cache reads and checks ever
   assert.deepEqual(await check(local, undefined, 3), []);
   assert.deepEqual(await check(local, true, 3, true), []);
   assert.deepEqual(await check(home, true, 3), []);
+  assert.deepEqual(await check(local, true, 3, false, true), [76, 76]);
+  assert.deepEqual(await check(local, true, 15, false, true), []);
+  assert.deepEqual(await check(home, true, 3, false, true), []);
 });
 
 test('indexed archives share one read buffer, verify the tail and release every handle', async () => {
