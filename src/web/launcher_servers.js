@@ -7,6 +7,7 @@ class LauncherServers {
     this.changed = changed;
     this.servers = new Map();
     this.waiting = new Map();
+    this.unanswered = new Set();
     transport.onPacket = () => {
       while (transport.incoming.length) this.receive(transport.incoming.shift());
     };
@@ -15,6 +16,9 @@ class LauncherServers {
 
   stop(message = '', keepRows = false) {
     this.run = null;
+    this.queue = null;
+    this.unanswered.clear();
+    this.lookup = null;
     this.preferred = null;
     this.first = [];
     clearTimeout(this.timer);
@@ -29,6 +33,18 @@ class LauncherServers {
       }
     } else this.servers.clear();
     this.changed(message);
+  }
+
+  // Find Server can run before the directory arrives, while the address
+  // is queued, or between its info and status replies. Reuse that check.
+  checkAddress(address) {
+    this.lookup = null;
+    if (this.servers.get(address)?.pending === false) return 'ready';
+    if (this.unanswered.has(address)) return 'unavailable';
+    if (!address || !this.run ||
+        (this.queue && !this.queue.has(address) && !this.waiting.has(address))) return 'missing';
+    this.lookup = address;
+    return 'checking';
   }
 
   prioritize(address) {
@@ -73,13 +89,17 @@ class LauncherServers {
         this.changed();
       }
       const queue = invite ? new Map([[invite.address, addresses.get(invite.address)]]) : addresses;
+      this.queue = queue;
       const remaining = queue.keys();
       const next = () => {
         if (run !== this.run) return;
-        // A selected preview goes first, then saved rows, then directory
-        // order. Removing each peer also skips it in the remaining iterator.
-        let address = this.preferred;
-        this.preferred = null;
+        // Try a direct lookup, then the selected preview, saved rows and
+        // directory order. Only queued peers can take a slot.
+        let address = this.lookup;
+        if (!queue.has(address)) {
+          address = this.preferred;
+          this.preferred = null;
+        }
         while (!queue.has(address) && this.first.length) address = this.first.pop();
         if (!queue.has(address)) address = remaining.next().value;
         const peer = queue.get(address);
@@ -145,7 +165,8 @@ class LauncherServers {
     const previous = this.servers.get(address);
     if (previous?.pending) this.servers.delete(address);
     const accepted = this.store(address, query, false);
-    if (accepted || previous) this.changed();
+    if (!accepted) this.unanswered.add(address);
+    if (accepted || previous || this.lookup === address) this.changed();
     if (accepted) query.invite?.join();
     query.done();
   }

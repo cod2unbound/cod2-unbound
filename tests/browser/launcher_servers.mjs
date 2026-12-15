@@ -354,3 +354,39 @@ test('refresh keeps old rows provisional until the directory and fresh replies a
   assert.equal(timers.size,0);
   assert.equal(sent.length,8);
 });
+
+test('Find Server advances a cold directory entry and waits for its own reply', async () => {
+  const {servers,transport,sent,reply,run} = fixture(true);
+  const last = '192.0.2.3:28960', target = Uint8Array.of(192,0,2,3,113,32);
+  transport.refreshServers = async ready => {
+    transport.directoryReply = Uint8Array.of(...peer,...other,...target);
+    ready();
+  };
+  const refresh = servers.refresh('/route');
+  assert.equal(servers.checkAddress(last),'checking');
+  await refresh;
+  assert.deepEqual(sent[0].to,target);
+  assert.equal(servers.checkAddress(last),'checking');
+  assert.equal(servers.checkAddress('192.0.2.4:28960'),'missing');
+  reply(target,sent[0].id,'\\protocol\\118\\hostname\\Maple');
+  assert.equal(servers.checkAddress(last),'checking');
+  reply(target,sent[1].id,'\\shortversion\\1.4.6.8','statusResponse');
+  assert.equal(servers.checkAddress(last),'ready');
+  assert.equal(servers.servers.get(last).extended,true);
+  run(75);
+  run(75);
+  assert.deepEqual(sent.filter(q=>q.command==='getinfo').map(q=>q.to),[target,peer,other]);
+  servers.stop();
+  assert.equal(servers.checkAddress(last),'missing');
+
+  await servers.refresh('/route');
+  assert.equal(servers.checkAddress(last),'checking');
+  run(75);
+  assert.deepEqual(sent.at(-1).to,target);
+  run(75);
+  run(3000);
+  run(3000);
+  assert.equal(servers.checkAddress(last),'unavailable');
+  assert.equal(sent.length,12);
+  servers.stop();
+});

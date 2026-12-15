@@ -152,12 +152,17 @@
 
   let selected = null, restoreSelection = null, page, refreshId = 0, renderTimer, measuring, listedRelay;
   let selectedByPlayer = false, checkingInvite = false;
+  let pendingAddress = null;
   const list = new LauncherServers(new CoD2GameTransport(), extended, message => {
     if (message !== undefined) {
       put('status', message);
       byId('refresh').disabled = message === 'Refreshing…';
     }
-    if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(true); }, 120);
+    if (!renderTimer) renderTimer = setTimeout(() => {
+      renderTimer = null;
+      render(true);
+      if (pendingAddress) findAddress();
+    }, 120);
   });
 
   function start(address, options = preferences) {
@@ -346,7 +351,7 @@
   }
   function priorityAddresses() {
     const saved = page === 'favorites' ? favorites : page === 'recent' ? recent : [...recent, ...favorites];
-    return [byId('search').value.trim(), restoreSelection || selected, ...saved];
+    return [pendingAddress, byId('search').value.trim(), restoreSelection || selected, ...saved];
   }
 
   function navigate(find = false) {
@@ -365,7 +370,10 @@
     byId('homeTab').setAttribute('aria-current', page ? 'false' : 'page');
     byId('serversTab').setAttribute('aria-current', page ? 'page' : 'false');
     document.querySelectorAll('.tools a').forEach(a => a.setAttribute('aria-current', a.hash === location.hash ? 'page' : 'false'));
-    if (!page) stop();
+    if (!page) {
+      if (byId('connect').open) byId('connect').close();
+      stop();
+    }
     else if (invite) refresh(invite);
     else if (find || (entering && settings.saved.autoRefresh)) refresh();
     else {
@@ -421,11 +429,32 @@
     put('missing','');
     byId('connect').showModal();
   };
+  function cancelLookup() {
+    pendingAddress = null;
+    list.lookup = null;
+    put('missing','');
+  }
+  byId('connect').onclose = byId('target').oninput = cancelLookup;
   byId('lookup').onsubmit = event => {
     event.preventDefault();
-    const address = byId('target').value.trim();
-    if (!list.servers.has(address)) {
-      put('missing','No matching server. Refresh the list and check the address.');
+    pendingAddress = byId('target').value.trim();
+    findAddress();
+  };
+  function findAddress() {
+    const address = pendingAddress;
+    if (!byId('connect').open || byId('target').value.trim() !== address) return cancelLookup();
+    // Refresh can still be choosing a relay before the directory request.
+    const resolving = !list.run && byId('refresh').disabled;
+    const result = resolving && address ? 'checking' : list.checkAddress(address);
+    if (result === 'checking') {
+      if (byId('missing').textContent !== 'Checking server…') put('missing','Checking server…');
+      return;
+    }
+    pendingAddress = null;
+    if (result !== 'ready') {
+      put('missing', result === 'unavailable'
+        ? 'No compatible reply from this server. Refresh to try again.'
+        : 'No matching server. Refresh the list and check the address.');
       return;
     }
     byId('connect').close();
@@ -434,7 +463,7 @@
     navigate();
     choose(address);
     byId('join').focus();
-  };
+  }
   if (recent.length) put('greeting', 'Welcome back');
   byId('noHistory').hidden = recent.length > 0;
   for (const address of recent.slice(0,3)) {
