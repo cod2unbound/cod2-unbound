@@ -155,3 +155,29 @@ test('first launch checks the browser home even if an old installation has a pro
   existing.add('/home/main/players/active.txt');
   assert.equal(await hasProfile(),true);
 });
+
+test('a pending storage permission does not hold a completed folder import open', async () => {
+  let decision = 'unrequested';
+  const disk = {
+    getDirectoryHandle:async () => disk,
+    async getFileHandle(name,{create}) {
+      if (!create) throw new DOMException('missing','NotFoundError');
+      return {createWritable:async () => new WritableStream()};
+    },
+  };
+  const api = fixture(null,{
+    getDirectory:async () => disk,
+    persist() {
+      decision = 'pending';
+      return new Promise(resolve => setImmediate(() => {
+        decision = 'declined';
+        resolve(false);
+      }));
+    },
+  });
+  const input = [{path:inMain(core[0]),file:new Blob(['data'])}];
+  const meta = await api.cacheFolderFiles(input);
+  assert.equal(decision,'pending');
+  assert.equal(meta.ready,true);
+  assert.deepEqual((await api.getCacheMeta()).files,meta.files);
+});

@@ -227,7 +227,8 @@
       else store.delete(KEY_DIR_HANDLE);
     });
     if (typeof navigator.storage.persist === 'function') {
-      try { await navigator.storage.persist(); } catch (e) {  }
+      // The cache is committed. Firefox may leave the eviction protection prompt open.
+      Promise.resolve().then(() => navigator.storage.persist()).catch(() => {});
     }
     return meta;
   }
