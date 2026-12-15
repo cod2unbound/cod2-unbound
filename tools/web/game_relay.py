@@ -148,7 +148,11 @@ async def stream_archive(request, http, target, headers, public_files, archive_s
     except (ClientError, OSError, ValueError):
         return web.Response(status=502, headers=headers)
     async with upstream:
-        # Preserve file host errors for the client retry policy, without forwarding error pages.
+        # Chrome can repeat a 408 before fetch sees it. Report an upstream
+        # timeout as 504 so the game alone controls its single retry.
+        if upstream.status == 408:
+            return web.Response(status=504, headers=headers)
+        # Preserve other host errors without forwarding error pages.
         if 400 <= upstream.status < 600:
             return web.Response(status=upstream.status, headers=headers)
         if upstream.status != 200 and not (resume and upstream.status == 206):

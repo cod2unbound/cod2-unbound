@@ -115,7 +115,7 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(requests, [(directory + '~[league]!.iwd', 'bytes=4-', '"one"'),
                                                 ('/cdn/~[league]!.iwd', 'bytes=4-', '"one"')])
 
-    async def test_archive_errors_preserve_status_without_host_page(self):
+    async def test_archive_errors_without_host_page(self):
         async def error(request):
             return web.Response(status=int(request.match_info['status']), text='file host error')
 
@@ -131,7 +131,7 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
             with self.subTest(status=status):
                 params = {'url': self.args.download_base + str(status) + '.iwd'}
                 async with self.client.get(self.url + '/archive', params=params) as reply:
-                    self.assertEqual(reply.status, status)
+                    self.assertEqual(reply.status, 504 if status == 408 else status)
                     self.assertEqual(await reply.read(), b'')
 
     async def test_fixed_directory(self):
