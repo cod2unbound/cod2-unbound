@@ -302,12 +302,36 @@ async function verifyRecommended(main) {
   assert(recommended.restarted, 'No video restart after choosing the recommended settings');
   // A renderer message precedes UI initialization. Wait for the game to
   // draw its main menu and consume the console key before pasting text.
-  // The preset can change resolution and add side bars. Compare the
-  // seven menu labels in the middle, allowing for text resampling.
-  const menuLabels = frame => frame.slice(49*256*4,105*256*4)
-      .filter((_,i) => i%(256*4) >= 144*4 && i%(256*4) < 189*4);
-  const restarted = await verifyScreen('Main menu after restart',main,true,menuLabels,
-                                      {attempts:60,tolerance:6});
+  // The preset can switch a widescreen canvas to 640x480 with side bars.
+  // The seven labels keep their vertical spacing, but the glyphs shift
+  // horizontally. Look for each line of light text and its dark gap.
+  function menuLabelsVisible(frame) {
+    for (let top = 49; top < 105; top += 8) {
+      let text = 0, gap = 0;
+      for (let y = top; y < top + 8; ++y) {
+        for (let x = 144; x < 189; ++x) {
+          const i = (y * 256 + x) * 4;
+          if (Math.min(frame[i], frame[i+1], frame[i+2]) <= 112) continue;
+          if (y < top + 2) ++gap;
+          else ++text;
+        }
+      }
+      if (text < 3 || text <= gap * 3) return false;
+    }
+    return true;
+  }
+  assert(menuLabelsVisible(main), 'Main menu labels missing before restart');
+  let restarted;
+  for (let attempt = 0; attempt < 60; ++attempt) {
+    if (exception) throw exception;
+    const frame = await capture();
+    if (menuLabelsVisible(frame)) {
+      restarted = frame;
+      break;
+    }
+    await delay(150);
+  }
+  assert(restarted, 'Main menu labels missing after restart');
   const callbacks = await evaluate(`(() => {
     const old = window.previousOutput;
     delete window.previousOutput;
