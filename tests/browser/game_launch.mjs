@@ -77,26 +77,28 @@ test('only active matches contribute to a bounded, per-edition recent list', () 
 });
 
 test('Quit awaits the last profile write and offers a retry on storage failure', async () => {
-  const block = shell.slice(shell.indexOf('var homeSyncTimer'), shell.indexOf('var homeReady'));
-  for (const worker of [false,true]) {
+  const block = shell.slice(shell.indexOf('function finishConfigImport'), shell.indexOf('var homeReady'));
+  for (const wasmfs of [false,true]) {
     const retry = {};
     let moved, finish;
-    const save = () => new Promise((ok,fail) => { finish = err => err ? fail(err) : ok(); });
-    const ctx = {gameLaunch:{home}, Module:{}, clearInterval, window:{removeEventListener() {}},
-      isWorkerfsBuild:() => worker, isWasmfsBuild:() => false, mirrorOpfsHomeOut:save,
-      FS:{syncfs(read,cb) { assert(!read); save().then(() => cb(), cb); }},
+    const ctx = {gameLaunch:{home}, Module:{}, isWasmfsBuild:() => wasmfs,
+      FS:{syncfs(read,cb) { assert(!read); finish = cb; }},
       setMsg() {}, document:{getElementById:() => retry}, location:{replace(url) { moved = url; }}};
     const quit = runInNewContext(block + '\nreturnHome', ctx);
     const pending = quit();
-    await new Promise(resolve => setImmediate(resolve));
-    assert(!moved);
-    finish(Error('storage full'));
-    await pending;
-    assert(!moved && retry.hidden === false);
-    const next = retry.onclick();
-    await new Promise(resolve => setImmediate(resolve));
-    finish();
-    await next;
+    if (wasmfs) {
+      // Both WasmFS builds write directly to OPFS.
+      await pending;
+      assert.equal(finish, undefined);
+    } else {
+      assert(!moved);
+      finish(Error('storage full'));
+      await pending;
+      assert(!moved && retry.hidden === false);
+      const next = retry.onclick();
+      finish();
+      await next;
+    }
     assert.equal(moved, home);
   }
 });

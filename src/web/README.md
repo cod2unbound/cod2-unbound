@@ -59,68 +59,26 @@ Non-Chromium browsers (no File System Access API) fall back to a
 `<input webkitdirectory>` picker that streams the selected assets straight into
 the engine FS for that session (no folder memory — that needs Chromium).
 
-### Zero-copy direct read (preferred): `make web WORKERFS=1`
+### Reading a selected folder directly
 
-This variant reads the iwd archives **directly from the picked disk folder** —
-**no copy into OPFS, no full-RAM load**. The folder is the live source; bytes are
-sliced on demand as the engine seeks the ZIP central directory and per-file data.
+Build with `-DCOD2_WEB_WORKERFS=ON` in a fresh CMake build directory.
+Leave `COD2_WEB_WASMFS` off in the cache. Enabling it explicitly selects
+the disk-backed installation described below.
 
-How it works:
+For a local folder the page enumerates the selected files, creates read-only
+WasmFS entries at `/install` and passes the File references to the pthread
+pool before starting the game. The worker reads slices with FileReaderSync
+and keeps a 16 KiB window per file for nearby ZIP reads. Larger requests
+read the requested range. No full IWD is staged in the browser file store.
+Profiles, saves and downloaded mods use the writable `/opfs/home` tree.
+A hosted manifest still selects the hosted asset loader.
 
-1. The shell (`src/web/shell.html`) calls `Cod2Fs.enumerateInstall(handle)`, which
-   validates the folder and returns live `File` objects from the picked
-   `FileSystemDirectoryHandle` (it also remembers the handle in IndexedDB). No
-   bytes are read or copied at this point.
-2. It mounts those File objects read-only with **WORKERFS**:
-   `FS.mount(WORKERFS, { files: [{name:'main/iw_00.iwd', data:File}, …] }, '/cod2')`.
-   WORKERFS serves **synchronous** slice reads via `FileReaderSync`, which only
-   exists on a **Worker** thread — so `main()` must run on a worker.
-3. `-sPROXY_TO_PTHREAD=1` (+ `-pthread`, SharedArrayBuffer) moves `main()` to a
-   worker; SDL2's canvas/GL then uses **OffscreenCanvas**
-   (`-sOFFSCREENCANVAS_SUPPORT=1`, `-sOFFSCREENCANVASES_TO_PTHREAD=#canvas` to
-   transfer `#canvas` at startup).
-4. The game launches with `+set fs_basepath /cod2 +set fs_homepath /cod2home`.
-   `/cod2/main/*.iwd` resolves to the WORKERFS-mounted File objects.
-5. **OPFS is used ONLY for `/cod2home`** (savegames, config, `players/`): the
-   shell mirrors the small OPFS `home/` subtree into the writable FS on boot and
-   flushes it back on an interval + at `pagehide`. The read-only assets are never
-   duplicated.
+The option retains its historical name. Emscripten's JS WORKERFS mount
+requires a worker even for setup, while the folder picker runs on the page.
+The direct build uses the WasmFS JavaScript file backend instead. It needs
+a cross-origin isolated page, browser storage and OffscreenCanvas.
 
-On reload the remembered handle is restored from IndexedDB and re-granted
-(silent if `granted`, one click if `prompt`), then re-mounted — **no re-pick, no
-copy**. There is no "play from cached assets" because nothing is cached.
-
-Because of `-pthread`, the page **must be served cross-origin isolated** with the
-COOP/COEP headers shown below. `make web-serve` (Python's `http.server`) does NOT
-send them — use a server that does.
-
-```text
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
-
-Build:
-
-```sh
-source /tmp/emsdk/emsdk_env.sh
-EM_CACHE=/tmp/emscripten_cache TMPDIR=/tmp make web WORKERFS=1
-```
-
-> **Status / honesty note.** The `WORKERFS=1` build links and produces the
-> artifacts with the WORKERFS + `PROXY_TO_PTHREAD` + OffscreenCanvas flags. The
-> mount wiring matches the emscripten WORKERFS API for the bundled emsdk.
-> **In-browser verification (does SDL2's GL renderer run correctly on the worker
-> with OffscreenCanvas, and do the synchronous WORKERFS reads satisfy
-> `FS_Startup`'s random-access ZIP seeks) is the user's test — it has not been
-> run in a real browser here.** If the SDL+GL+OffscreenCanvas combination misbehaves
-> in your browser, the default `make web` (MEMFS) and `make web WASMFS=1` paths
-> remain available as fallbacks, but those DO copy assets (into RAM / OPFS
-> respectively).
-
-### Filesystem mount: MEMFS (default) vs WASMFS+OPFS vs WORKERFS
-
-There are three ways assets reach the C filesystem. **WORKERFS (above) is the
-only true zero-copy path.** The two below copy the assets:
+### Other filesystem options
 
 * **Default `make web` — legacy MEMFS.** On boot the OPFS-cached files are
   streamed once into the in-memory FS at `/cod2`. Works on **any** static
@@ -171,16 +129,16 @@ only true zero-copy path.** The two below copy the assets:
 8. For the WASMFS on-demand variant: `make web WASMFS=1`, serve with COOP/COEP
    headers, and confirm it boots without copying the iwds into RAM.
 
-### Manual browser test — WORKERFS zero-copy (`make web WORKERFS=1`)
+### Manual browser test for a local folder
 
-This is the no-copy path. The page must be **cross-origin isolated** (COOP/COEP).
+1. Build with the project's Emscripten SDK and generated web inputs.
 
-1. Build:
    ```sh
-   source /tmp/emsdk/emsdk_env.sh
-   EM_CACHE=/tmp/emscripten_cache TMPDIR=/tmp make web WORKERFS=1
+   emcmake cmake -S . -B build/direct -DCMAKE_BUILD_TYPE=Release -DCOD2_WEB_WORKERFS=ON
+   cmake --build build/direct
    ```
-2. Serve `build/web/` over HTTP **with COOP/COEP headers** (plain `http.server`
+
+2. Serve `build/direct/` over HTTP with COOP/COEP headers (plain `http.server`
    will not work — pthreads need cross-origin isolation). For example a tiny
    Python server that adds:
    ```text

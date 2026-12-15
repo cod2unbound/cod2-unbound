@@ -132,8 +132,8 @@
     let hostedHostRelay = launchParams.get('hostRelay');
 
     // Mount roots differ by FS backend:
-    //   WORKERFS (zero-copy): picked folder's File objects mounted read-only at
-    //           /cod2/main; writable /cod2home backed by OPFS. No asset copy.
+    //   Direct files: WasmFS mounts selected Files at /install and writes
+    //           profiles and downloaded content under /opfs/home.
     //   WASMFS: OPFS root mounted at /opfs; assets under /opfs/cod2, saves /opfs/home.
     //   MEMFS:  assets streamed into /cod2; saves under /cod2home (IDBFS-persisted).
     var FS_BASEPATH = '/cod2';
@@ -224,10 +224,7 @@
     }
 
     function isWorkerfsBuild() {
-      // The WORKERFS zero-copy build links -lworkerfs.js (WORKERFS global) and
-      // runs main() on a worker (PROXY_TO_PTHREAD). WORKERFS provides the
-      // synchronous on-demand reads of the picked folder's File objects.
-      return Boolean(FS.filesystems?.WORKERFS);
+      return typeof Module.mountPickedFiles === 'function';
     }
 
     // Pick mount roots + (MEMFS) persistent home, then build the launch args.
@@ -242,13 +239,6 @@
       buildArgs();
     }
 
-    var homeSyncTimer = 0;
-    let writingHome = Promise.resolve();
-    function queueHomeWrite() {
-      writingHome = writingHome.catch(() => {}).then(mirrorOpfsHomeOut);
-      return writingHome;
-    }
-
     function finishConfigImport() {
       if (!Module.importedConfig?.saved) return;
       Module.importedConfig.applied();
@@ -258,14 +248,8 @@
     async function returnHome() {
       try {
         if (!isWasmfsBuild()) {
-          if (isWorkerfsBuild()) {
-            clearInterval(homeSyncTimer);
-            window.removeEventListener('pagehide', saveOnHide);
-            await queueHomeWrite();
-          } else {
-            await new Promise((resolve, reject) =>
-              FS.syncfs(false, error => error ? reject(error) : resolve()));
-          }
+          await new Promise((resolve, reject) =>
+            FS.syncfs(false, error => error ? reject(error) : resolve()));
         }
         finishConfigImport();
         location.replace(gameLaunch.home);
@@ -278,9 +262,6 @@
       }
     }
 
-    function saveOnHide() {
-      queueHomeWrite().catch(() => {});
-    }
     var homeReady;
     let opfsHome;
 
@@ -308,7 +289,6 @@
     }
 
     function acquireHome() {
-      if (isWorkerfsBuild() && !isWasmfsBuild() && !Cod2Fs.hasOpfs()) return mountHome();
       if (!navigator.locks) {
         return Promise.reject(new Error('This browser needs Web Locks to protect saved player profiles.'));
       }
@@ -348,8 +328,6 @@
         // A synchronous WasmFS call on the page can block Safari's OPFS worker.
         opfsHome = await root.getDirectoryHandle('home', {create: true});
         await Cod2Fs.discardAbandonedProfileWrites(opfsHome);
-      } else if (isWorkerfsBuild()) {
-        await setupWorkerfsHome();
       } else {
         mkdirTree(FS_HOMEPATH);
         FS.mount(FS.filesystems.IDBFS, {autoPersist: true}, FS_HOMEPATH);
@@ -363,83 +341,13 @@
       }
     }
 
-    // ---- Zero-copy WORKERFS mount (the preferred no-copy path) ----------
-    // Mount the picked folder's File objects read-only via WORKERFS so the
-    // engine reads iwd bytes on demand straight off disk -- NO copy to OPFS,
-    // NO full-RAM load. /cod2home is an OPFS-backed writable tree (savegames,
-    // config, players/) -- the only thing that is persisted.
-    async function setupWorkerfsHome() {
-      // WORKERFS is read-only, so /cod2home cannot be WORKERFS. Use the regular
-      // (MEMFS) writable FS for the home tree and seed/persist it via OPFS.
-      mkdirTree(FS_HOMEPATH);
-      if (!Cod2Fs.hasOpfs()) return;        // RAM-only home (not persisted)
-      try {
-        // Mirror the small OPFS "home/" tree into MEMFS on boot, then flush it
-        // back on an interval and at exit. (Home is tiny -- config + saves.)
-        await mirrorOpfsHomeIn();
-        if (!homeSyncTimer) {
-          homeSyncTimer = setInterval(saveOnHide, 15000);
-        }
-        window.addEventListener('pagehide', saveOnHide);
-      } catch (e) { /* best-effort persistence */ }
-    }
-
-    async function mirrorOpfsHomeIn() {
-      var dir = await Cod2Fs.opfsHomeDir(true);
-      await Cod2Fs.discardAbandonedProfileWrites(dir);
-      async function walk(handle, prefix) {
-        for await (var entry of handle.values()) {
-          var rel = prefix ? prefix + '/' + entry.name : entry.name;
-          if (entry.kind === 'directory') { mkdirTree(FS_HOMEPATH + '/' + rel); await walk(entry, rel); }
-          else {
-            var f = await entry.getFile();
-            FS.writeFile(FS_HOMEPATH + '/' + rel, new Uint8Array(await f.arrayBuffer()));
-          }
-        }
-      }
-      await walk(dir, '');
-    }
-
-    async function mirrorOpfsHomeOut() {
-      if (!Cod2Fs.hasOpfs()) return;
-      var dir = await Cod2Fs.opfsHomeDir(true);
-      function listFs(path, prefix, out) {
-        var ents;
-        try { ents = FS.readdir(path); } catch (e) { return; }
-        for (var i = 0; i < ents.length; i++) {
-          var n = ents[i]; if (n === '.' || n === '..') continue;
-          var p = path + '/' + n, rel = prefix ? prefix + '/' + n : n;
-          var st = FS.stat(p);
-          if (FS.isDir(st.mode)) listFs(p, rel, out);
-          else out.push({ rel: rel, data: FS.readFile(p) });
-        }
-      }
-      var files = [];
-      listFs(FS_HOMEPATH, '', files);
-      for (var i = 0; i < files.length; i++) {
-        var rel = files[i].rel, slash = rel.lastIndexOf('/');
-        var d = dir;
-        if (slash >= 0) {
-          var parts = rel.slice(0, slash).split('/');
-          for (var j = 0; j < parts.length; j++) d = await d.getDirectoryHandle(parts[j], { create: true });
-        }
-        var fh = await d.getFileHandle(rel.slice(slash + 1), { create: true });
-        var w = await fh.createWritable();
-        await w.write(files[i].data); await w.close();
-      }
-    }
-
-    // Mount the picked folder's live File objects (no copy) at /cod2.
-    async function mountDirect(install) {
-      mkdirTree(FS_BASEPATH);
-      // WORKERFS keys each node by its `name` (full '/'-separated rel path).
-      // install.files[i].path is "main/iw_00.iwd" etc.
-      var wf = install.files.map(function (rec) {
-        return { name: rec.path, data: rec.file };
-      });
-      setMsg('Mounting ' + wf.length + ' files (read-only, no copy)…');
-      FS.mount(FS.filesystems.WORKERFS, { files: wf }, FS_BASEPATH);
+    // The game worker reads the selected files. Only the player home uses OPFS.
+    async function mountDirect(files) {
       await setupHome();
+      FS_BASEPATH = '/install';
+      buildArgs();
+      setMsg('Mounting ' + files.length + ' files (read-only, no copy)…');
+      Module.mountPickedFiles(FS_BASEPATH, files);
     }
 
     // Mount the cached assets so FS_Startup sees <fs_basepath>/main/*.iwd.
@@ -496,12 +404,12 @@
       setBusy(true);
       try {
         if (isWorkerfsBuild()) {
-          // Zero-copy: enumerate the picked folder's File objects and mount
+          // Enumerate the picked folder's File objects and mount
           // them directly. The handle is remembered (inside enumerateInstall)
           // so reloads re-mount with no re-pick and no copy.
           setMsg('Reading your install…'); showBar(false);
           var install = await Cod2Fs.enumerateInstall(handle);
-          await mountDirect(install);
+          await mountDirect(install.files);
           setMsg('Starting…');
           startGame();
           return;
@@ -726,7 +634,7 @@
         if (!handle) return;
         var perm = await Cod2Fs.requestHandlePermission(handle);
         if (perm !== 'granted') {
-          // WORKERFS zero-copy has no asset cache: the folder is required.
+          // The direct-file build has no asset cache: the folder is required.
           if (!isWorkerfsBuild()) {
             var meta = await Cod2Fs.getCacheMeta();
             if (meta) { setBusy(true); await bootFromCache(meta); return; }
@@ -766,6 +674,12 @@
         setBusy(true);
         var wanted = Cod2Fs.folderFiles(files);
         if (!wanted.length) { setMsg('No game assets found in that folder.', true); setBusy(false); return; }
+        if (isWorkerfsBuild()) {
+          await mountDirect(wanted);
+          setMsg('Starting…');
+          await startGame();
+          return;
+        }
         if (isWasmfsBuild()) {
           await bootFromCache(await Cod2Fs.cacheFolderFiles(wanted, onProgress));
           return;
@@ -840,7 +754,7 @@
         setMsg('Folder memory needs a Chromium browser. You can still load a ' +
                'folder each session below.', true);
       }
-      // The WORKERFS zero-copy build persists only the directory handle (in
+      // The direct-file build persists only the directory handle (in
       // IndexedDB), not an OPFS asset cache -- so it resumes from the handle
       // alone and never offers "play from cache".
       var meta = workerfs ? null : (opfs ? await Cod2Fs.getCacheMeta() : null);
