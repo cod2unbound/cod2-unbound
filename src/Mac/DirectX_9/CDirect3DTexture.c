@@ -592,8 +592,13 @@ void CDirect3DTexture_CDirect3DTexture(const CDirect3DTexture *_this, UINT32 Wid
         UINT32 levelH = h ? h : 1;
         UINT32 levelSize = MacOpenGLUtils_GetLevelSizeInBytes(levelW, levelH, 1, &Format);
         void *surf = calloc(1, 128);
+#if COD2_HOSTED
         CDirect3DSurface_CDirect3DSurface((CDirect3DSurface *)surf, 0, 0, i,
                                           levelW, levelH, Format, tex->pixelData ? tex->pixelData + offset : NULL, NULL);
+#else
+        CDirect3DSurface_CDirect3DSurface((CDirect3DSurface *)surf, 0, 0, i,
+                                          levelW, levelH, Format, tex->pixelData + offset, NULL);
+#endif
 
         {   /* set surface->owner = tex via typed setter (was surf+40, an x86
              * offset; on x64 that's surfaceMemory -> corrupted the pixel ptr). */

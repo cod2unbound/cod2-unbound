@@ -189,14 +189,13 @@ static void __attribute_regparm__(3) Image_LoadDxtc(GfxImage *image, const GfxIm
     int faceCount, mipLevel;
     int picmip;
     const byte *srcPtr = data;
-    int usage = 0;
-#if COD2_HOSTED
-    if (!(fileHeader->flags & (4 | 8)) && fileHeader->dimensions[2] == 1)
-        usage = HOST_STATIC_DXT;
-#endif
 
+#if COD2_HOSTED
+#include "r_image_load_obj/05.inc"
+#else
     Image_Setup(image, fileHeader->dimensions[0], fileHeader->dimensions[1], fileHeader->dimensions[2],
-                fileHeader->flags, usage, format);
+                fileHeader->flags, 0, format);
+#endif
 
     faceCount = (image->mapType == 5) ? 6 : 1;
 
