@@ -146,7 +146,12 @@ class LauncherServers {
             // A suspended tab may wake up after the query deadline.
             if (now < pending.start + 3000) {
               available = now + 38;
-              if (pending.command === 'getinfo') pending.infoStart = now;
+              if (pending.command === 'getinfo') {
+                if (pending.infoStart == null && this.hasPrivateSlots(pending)) {
+                  this.followUp(pending, 'getinfo', 1000);
+                }
+                pending.infoStart = now;
+              }
               this.send(pending.command, pending.peer, pending.challenge);
             }
           } else {
@@ -221,6 +226,10 @@ class LauncherServers {
     }, delay);
   }
 
+  hasPrivateSlots(query) {
+    return Number(query.status?.get('sv_privateclients')) > 0;
+  }
+
   completeStatus(fields, lines, players) {
     // Status advertises total slots. Only getinfo subtracts unoccupied
     // private slots, so never infer public capacity when any are reserved.
@@ -268,7 +277,8 @@ class LauncherServers {
       map:this.clean(value('mapname')),
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
       mod:this.clean(value('fs_game') || value('game')) || (value('mod') === '1' ? 'Modified' : ''),
-      players:count('clients', pending ? null : query.roster?.length), capacity:count('sv_maxclients'),
+      players:count('clients', pending ? null : query.roster?.length),
+      capacity:this.hasPrivateSlots(query) && !info?.has('sv_maxclients') ? null : count('sv_maxclients'),
       punkbuster:value('pb') === '1' || value('sv_punkbuster') === '1',
       locked:value('pswrd') === '1' || value('g_password') === '1',
     });
@@ -327,6 +337,9 @@ class LauncherServers {
         }
       } else if (query.infoStart == null) {
         this.followUp(query, 'getinfo', 0);
+      } else if (!query.info && this.hasPrivateSlots(query)) {
+        // The parallel or fallback info request may have been lost.
+        this.followUp(query, 'getinfo', 1000);
       }
     } else if (command === 'infoResponse' && !query.info && query.infoStart != null) {
       query.ping ??= Math.round(performance.now() - query.infoStart);

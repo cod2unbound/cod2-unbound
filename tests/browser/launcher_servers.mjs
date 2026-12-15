@@ -650,3 +650,44 @@ test('an empty Original roster supplies zero players and no mod, with no delayed
   assert.equal(sent.length,3);
   assert.equal(timers.size,0);
 });
+
+test('one lost public count is retried for reserved slots, including join links', async () => {
+  const reserved = fullStatus.replace('Clients\\0','Clients\\2');
+  for (const link of [false,true]) {
+    const f = link ? fixture(true) : await statusList();
+    let joined = 0;
+    if (link) await f.servers.refresh('/route',{address,join:() => ++joined});
+    const from = link ? peer : other;
+    const target = link ? address : '192.0.2.2:28960';
+    const id = f.sent.at(-1).id;
+    f.advance(10);
+    f.reply(from,id,reserved,'statusResponse');
+    f.advance(500);
+    const info = () => f.sent.filter(q => q.command==='getinfo' && q.id===id);
+    assert.equal(info().length,1);
+    f.advance(700);
+    assert.deepEqual(info(),[info()[0],info()[0]]);
+    assert.equal(joined,0);
+    // One of the two private slots is occupied. Total minus reserved is wrong.
+    f.reply(from,id,'\\protocol\\118\\hostname\\Maple\\clients\\1\\sv_maxclients\\15');
+    const row = f.servers.servers.get(target);
+    assert.equal(row.capacity,15);
+    assert.equal(row.ping,10);
+    assert.equal(row.roster.length,1);
+    assert(row.extended && !row.pending);
+    assert.equal(joined,Number(link));
+    assert.equal(f.timers.size,0);
+  }
+});
+
+test('lost public counts never turn reserved slots into public capacity', async () => {
+  const {servers,sent,reply,advance,timers} = await statusList();
+  reply(other,sent[2].id,fullStatus.replace('Clients\\0','Clients\\2'),'statusResponse');
+  advance(4000);
+  const row=servers.servers.get('192.0.2.2:28960');
+  assert.equal(row.capacity,null);
+  assert.equal(row.players,1);
+  assert(!row.pending && row.extended);
+  assert.deepEqual(sent.slice(2).map(s=>s.command),['getstatus','getinfo','getinfo']);
+  assert.equal(timers.size,0);
+});
