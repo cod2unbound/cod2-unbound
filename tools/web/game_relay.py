@@ -85,9 +85,11 @@ def public_file_socket(address):
 def iwd_name(name):
     # Mod authors use punctuation for sort order and clan tags. Check the
     # decoded components and extension, independent of how a URL escaped them.
+    # SV_WWWRedirectClient appends a slash even to a base ending in '/'.
+    # Check nonempty components without rewriting the path sent to the host.
     parts = name.split('/')
     return (len(parts[-1]) > 4 and parts[-1].lower().endswith('.iwd') and
-            all(part.strip('.') and part.isprintable() for part in parts) and
+            all(part.strip('.') and part.isprintable() for part in parts if part) and
             not any(c in name for c in ':\\'))
 
 

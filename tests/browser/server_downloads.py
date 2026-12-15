@@ -63,23 +63,28 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.args.archive_socket = str(Path(tmp.name) / 'files')
-        await self.join_and_resume()
+        await self.join_and_resume('/files//mods/')
 
-    async def join_and_resume(self):
+    async def test_trailing_slash_in_server_base(self):
+        # SV_WWWRedirectClient adds '/' even when sv_wwwBaseURL ends with it.
+        await self.join_and_resume('/files//mods/')
+
+    async def join_and_resume(self, directory='/mods/'):
         requests = []
 
         async def origin(request):
             requests.append((request.path, request.headers.get('Range'), request.headers.get('If-Range')))
-            if request.path.startswith('/mods/'):
+            if request.path.startswith(directory):
                 raise web.HTTPFound('/cdn/~[league]!.iwd')
             return web.Response(status=206, body=b'tail', headers={'ETag': '"one"', 'Content-Range': 'bytes 4-7/8'})
 
         app = web.Application()
-        app.router.add_get('/{dir}/{name}', origin)
+        app.router.add_get(directory + '{name}', origin)
+        app.router.add_get('/cdn/{name}', origin)
         files = TestServer(app)
         await files.start_server()
         self.addAsyncCleanup(files.close)
-        params = {'url': str(files.make_url('/mods/~[league]!.iwd'))}
+        params = {'url': str(files.make_url(directory + '~[league]!.iwd'))}
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as game:
             game.bind((LOCAL, 0))
             game.setblocking(False)
@@ -107,7 +112,7 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(reply.status, 206)
                         self.assertEqual(await reply.read(), b'tail')
                         self.assertEqual(reply.headers['Content-Range'], 'bytes 4-7/8')
-                    self.assertEqual(requests, [('/mods/~[league]!.iwd', 'bytes=4-', '"one"'),
+                    self.assertEqual(requests, [(directory + '~[league]!.iwd', 'bytes=4-', '"one"'),
                                                 ('/cdn/~[league]!.iwd', 'bytes=4-', '"one"')])
 
     async def test_fixed_directory(self):
