@@ -236,6 +236,12 @@ Browser-hosted chat checks all configured player slots. A wasm32 test followed g
 
 In Chrome on El Alamein, the browser host called two restart votes in each edition. The guest pressed F2 first. Both screens showed “Vote failed” and the server ID stayed at 16. The guest then pressed F1. Both screens showed “Vote passed” and the ID advanced to 17. The guest returned to play and the host still answered after the guest left. These were separate browser processes on one Mac using loopback. The server’s 1.3 information reply also includes the same final setting as the desktop build. The separate voice channel change described above still requires the legacy build comparison.
 
+## Browser archive installation
+
+The browser declares `DL_InstallArchive` for both direct and redirected downloads. The game connection still needs to install files when HTTP redirects are disabled. The browser uses a copy fallback when browser storage cannot rename an archive. Mac and Windows keep their existing declarations and installation paths.
+
+On December 15 the installer passed move, copy, existing-file and failed-install checks with redirects compiled out in both editions. With redirects enabled, Chrome verified two different maps with the same name after an interruption. Original 1.3 and CoD2x also reached a local match after restarting Chrome when a host omitted its file validator. Both installed files matched their server digests.
+
 ## Browser mod selection
 
 The mod list keeps a terminating zero after each folder name and description. The browser uses the same base game title and mod records as the desktop clients. The December 15 review of the host and arena dependencies found changes only in the mod list writer, display and selection. Host chat, status replies and arena mode handling are unchanged. In Chrome, both editions launched a mod from the second row, hosted Beltot and transferred the required archive to a guest. CoD2x opens the list with Mods. Original 1.3 exposes it through `/openmenu mods_menu`.
@@ -531,6 +537,19 @@ the known upstream build failures.
   "reviewed": "f41680d64cab74a71b40aad3039188cfc9d41567",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser archive installation",
+      "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
+      "reviewed": "5bcf394cdeb42ccd91eec4977364f4718ff68110",
+      "dependencies": [
+        "src/headers/cod2_feature_config.h",
+        "src/web/web_download.c",
+        "src/PC/client_mp/cl_parse_mp.c"
+      ],
+      "sources": [
+        "src/headers/www_download.h"
+      ]
+    },
     {
       "label": "Browser legacy effect channel scale",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
