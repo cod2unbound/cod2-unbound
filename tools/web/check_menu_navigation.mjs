@@ -1,4 +1,5 @@
 // Click through the retail menu on a provisioned site using an isolated Chrome profile.
+import {observeOutput} from './observe_audio.mjs';
 import {checkGraphicsPrograms} from './check_graphics_programs.mjs';
 import assert from 'node:assert/strict';
 import {checkKeyStorage} from './check_key_storage.mjs';
@@ -7,6 +8,7 @@ import {parseArgs} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const {values} = parseArgs({options: {
+  'check-sound-restart': {type: 'boolean'},
   'check-recommended': {type: 'boolean'},
   'check-nested-menus': {type: 'boolean'},
   'check-dx9-shadows': {type: 'boolean'},
@@ -51,6 +53,10 @@ assert(!values['check-wheel'] || values['check-pointer-lock'], 'Wheel check requ
 assert(['stock','cod2x'].includes(values.edition));
 const expectedVersion = values.edition === 'cod2x' ? '1.4.6.8' : '1.3';
 const site = new URL(values.site);
+if (values['check-sound-restart']) {
+  assert(!checkHost && !Object.keys(values).some(key => key.startsWith('check-') && key !== 'check-sound-restart'),
+         'Run the sound restart check alone with autoplay blocked and a fresh profile');
+}
 if (values['check-context-loss']) {
   assert(values['host-port'], 'Context loss requires --host-port');
   assert(!Object.keys(values).some(key => key.startsWith('check-') && key !== 'check-context-loss'),
@@ -408,33 +414,91 @@ async function verifyJoinGameTypes() {
   console.log('Six visible Game Type values cycled back to All');
 }
 
+const soundQuality = {x:478,y:176,width:200,height:18,scale:1};
+async function soundLabel(clip) {
+  await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:62,y:410});
+  await delay(250);
+  const pixels = await capture(clip);
+  let bright = 0;
+  for (let i=0; i<pixels.length; i+=4)
+    if (Math.min(pixels[i],pixels[i+1],pixels[i+2])>150) ++bright;
+  assert(bright>20, 'Empty Sound option');
+  return pixels;
+}
+
 async function verifySoundOptions() {
   // Cycle the pending quality without applying it. The software mixer has
   // just one provider, so its label must survive a click unchanged.
-  const quality = {x:478,y:176,width:200,height:18,scale:1};
+  const quality = soundQuality;
   const provider = {...quality,y:196};
-  async function sample(clip) {
-    await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:62,y:410});
-    await delay(250);
-    const pixels = await capture(clip);
-    let bright = 0;
-    for (let i=0; i<pixels.length; i+=4)
-      if (Math.min(pixels[i],pixels[i+1],pixels[i+2])>150) ++bright;
-    assert(bright>20, 'Empty Sound option');
-    return pixels;
-  }
-  const seen = [await sample(quality)];
+  const seen = [await soundLabel(quality)];
   for (let i=1; i<=3; ++i) {
     await click(330,116);
-    const next = await sample(quality);
+    const next = await soundLabel(quality);
     if (i===3) assert(difference(next,seen[0])<.9, 'Sound Quality did not wrap');
     else assert(seen.every(other => difference(other,next)>1), 'Repeated Sound Quality');
     seen.push(next);
   }
-  const first = await sample(provider);
+  const first = await soundLabel(provider);
   await click(330,128);
-  assert(difference(first,await sample(provider))<.9, 'Sound Provider offered an unavailable choice');
+  assert(difference(first,await soundLabel(provider))<.9, 'Sound Provider offered an unavailable choice');
   console.log('Three Sound Quality choices cycled and Sound Provider stayed on the software mixer');
+}
+
+async function verifySoundRestart() {
+  const initial = await evaluate('window.takeLevels()');
+  assert.equal(initial.state, 'suspended', 'Expected autoplay to be blocked');
+  assert.equal(await evaluate('navigator.userActivation.hasBeenActive'), false);
+
+  // The CoD2x menu has no idle music. Measure the button sound itself.
+  async function openOptions(audible) {
+    await evaluate('window.takeLevels()');
+    await click(480,264);
+    await delay(1100);
+    const {state, rate, channels} = await evaluate('window.takeLevels()');
+    assert.equal(state, 'running');
+    assert.equal(channels?.length, 2, 'Expected stereo output');
+    for (const {frames, nonzero, peak} of channels) {
+      assert(frames >= rate / 2 && Number.isFinite(peak), 'Missing or invalid output samples');
+      assert.equal(nonzero > 0, audible, 'Unexpected Options sound level');
+    }
+    console.log('Options', {audible, rate, channels});
+    await click(483,227);
+  }
+
+  await openOptions(true);
+  const original = await soundLabel(soundQuality);
+  await click(302,105); // Minimum volume
+  await click(466,300); // Back
+  await delay(700);
+  await openOptions(false);
+  await click(380,105); // Fresh profile volume
+
+  for (const steps of [1, 2]) {
+    for (let i=0; i<steps; ++i) await click(330,116);
+    const pending = await soundLabel(soundQuality);
+    if (steps === 1) assert(difference(pending,original)>1, 'Sound Quality did not change');
+    else assert(difference(pending,original)<.9, 'Initial Sound Quality was not restored');
+    await evaluate('window.beforeRestart = Module.SDL2.audio.scriptProcessorNode; true');
+    await click(270,187); // Apply
+    await click(403,162); // Yes
+    let restarted = false;
+    for (let i=0; i<60 && !restarted; ++i) {
+      await delay(150);
+      restarted = await evaluate(`(() => {
+        const previous = window.beforeRestart;
+        const current = Module.SDL2?.audio?.scriptProcessorNode;
+        return previous !== current && previous.onaudioprocess === null &&
+               typeof current?.onaudioprocess === 'function' && current.context.state === 'running';
+      })()`);
+    }
+    assert(restarted, 'Sound restart did not replace the active callback');
+    await evaluate('delete window.beforeRestart');
+    await delay(1200);
+    await openOptions(true);
+    assert(difference(pending,await soundLabel(soundQuality))<.9, 'Applied Sound Quality did not survive restart');
+  }
+  console.log('Blocked autoplay, stereo output, mute and both Sound Quality restarts passed');
 }
 
 async function verifyShadowSwitch() {
@@ -1572,6 +1636,11 @@ async function verifyStartupRecovery() {
 async function runChecks() {
   await new Promise((resolve,reject) => { socket.onopen=resolve; socket.onerror=reject; });
   await call('Runtime.enable');
+  if (values['check-sound-restart']) {
+    await call('Page.bringToFront');
+    await call('Page.enable');
+    await call('Page.addScriptToEvaluateOnNewDocument', {source: '(' + observeOutput.toString() + ')()'});
+  }
   if (values['check-pointer-lock']) await call('Page.bringToFront');
   await call('Emulation.setDeviceMetricsOverride', {width:1280,height:634,deviceScaleFactor:1,mobile:false});
   if (values['check-startup-recovery']) await verifyStartupRecovery();
@@ -1587,6 +1656,7 @@ async function runChecks() {
          'Default startup bypassed the retail main menu');
   await delay(1500);
   await verifyGameCursor();
+  if (values['check-sound-restart']) return verifySoundRestart();
   if (values['check-context-loss']) {
     await verifyHosting();
     await verifyContextLoss(Number(values['host-port']));

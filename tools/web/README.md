@@ -709,6 +709,17 @@ the page's handling of links without game data.
 node tools/web/check_menu_navigation.mjs --port 9222 --site http://127.0.0.1:18747/
 ```
 
+To check sound startup and restart in isolation, launch Chrome with
+`--autoplay-policy=document-user-activation-required` in a fresh test profile.
+Run the command above with `--check-sound-restart` and use the provisioned
+`cod2.html` URL for `--site`. Include the site's `relay` and `hostRelay`
+query parameters when configured. Quote the URL to preserve both parameters.
+Repeat with `--edition cod2x` on the CoD2x page. The first click
+must start stereo output. The check mutes Master Volume, restores it, changes
+Sound Quality, clicks Apply and Yes, and repeats to restore the initial
+quality. It checks the game’s audio buffers before the browser and system
+volume controls. Use a disposable profile because the check changes settings.
+
 On a site provisioned with a host relay, add `--host-port <udp-port>` to test
 starting a server from the in-game menu, receiving player chat containing a literal
 `&&1`, and disconnecting. Use the relay's

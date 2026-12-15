@@ -1,4 +1,5 @@
 // Exercise the retail sound controls in an isolated Firefox over WebDriver BiDi.
+import {observeOutput} from './observe_audio.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {parseArgs} from 'node:util';
@@ -11,35 +12,6 @@ const url = new URL('cod2.html', site);
 assert(['http:', 'https:'].includes(url.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
 assert(['stock', 'cod2x'].includes(edition));
 assert(/^\d+$/.test(port) && Number(port) > 0 && Number(port) <= 65535);
-
-// The game registers SDL's callback synchronously. Read its output afterwards.
-// Only return aggregate levels, never the sample buffers.
-function observeOutput() {
-  const create = AudioContext.prototype.createScriptProcessor;
-  let context, channels;
-  window.takeLevels = () => {
-    const result = {state: context?.state, rate: context?.sampleRate, channels};
-    channels = undefined;
-    return result;
-  };
-  AudioContext.prototype.createScriptProcessor = function(...args) {
-    const node = create.apply(this, args);
-    context = this;
-    queueMicrotask(() => node.addEventListener('audioprocess', ({outputBuffer}) => {
-      channels ??= Array.from({length: outputBuffer.numberOfChannels}, () => ({frames: 0, nonzero: 0, peak: 0}));
-      for (let i = 0; i < outputBuffer.numberOfChannels; i++) {
-        const channel = channels[i];
-        const data = outputBuffer.getChannelData(i);
-        channel.frames += data.length;
-        for (const sample of data) {
-          if (sample !== 0) channel.nonzero++;
-          channel.peak = Math.max(channel.peak, Math.abs(sample));
-        }
-      }
-    }));
-    return node;
-  };
-}
 
 const socket = new WebSocket('ws://127.0.0.1:' + port + '/session');
 await new Promise((resolve, reject) => {
