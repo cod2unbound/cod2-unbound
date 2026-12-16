@@ -30,6 +30,7 @@ class LauncherServers {
     this.timer = null;
     this.followups.clear();
     this.statusReady = false;
+    this.infoDelay = 250;
     for (const query of this.waiting.values()) {
       clearTimeout(query.timeout);
       clearTimeout(query.retry);
@@ -152,7 +153,7 @@ class LauncherServers {
         // Keep priority checks parallel. Once the directory is returning
         // full status replies, ordinary rows often need just that one packet.
         if (statusFirst) {
-          this.followUp(query, 'getinfo', 250);
+          this.followUp(query, 'getinfo', this.infoDelay);
         } else {
           query.infoStart = query.start;
           this.send('getinfo', peer, challenge);
@@ -383,6 +384,12 @@ class LauncherServers {
       }
       if (this.completeStatus(fields, lines, query.roster.length)) {
         this.statusReady = true;
+        // Don't spend a second discovery slot just before a complete status
+        // arrives. Allow for jitter, then taper back on faster replies.
+        // Leave time for info and an edition retry within the 3 s deadline.
+        if (query.retryStart == null && query.command !== 'getstatus') {
+          this.infoDelay = Math.max(250, this.infoDelay - 10, Math.min(500, Math.ceil(ping * 1.25)));
+        }
         // A saved row or invitation also sends getinfo in parallel. A
         // complete status already supplies every field needed for Join.
         query.ping ??= Math.round(ping);

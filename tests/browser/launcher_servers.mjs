@@ -976,3 +976,59 @@ test('a late invitation can identify its edition after only the repeated info ar
     assert.equal(timers.size,0);
   }
 });
+
+test('slow complete status replies avoid redundant background requests without delaying a selection', async () => {
+  const {servers,sent,reply,transport,timers,advance} = fixture(true);
+  const peers = Array.from({length:50}, (_,i) => Uint8Array.of(192,0,2,i+1,113,32));
+  transport.refreshServers = async () => { transport.directoryReply = Uint8Array.from(peers.flatMap(p => [...p])); };
+  await servers.refresh('/route');
+  const times = [], arrivals = new Map();
+  for (let ms=0;ms<5000;ms++) {
+    if (ms===620) servers.prioritize('192.0.2.50:28960');
+    advance(1);
+    for (const {to,id} of arrivals.get(ms) || []) reply(to,id,fullStatus,'statusResponse');
+    while (times.length<sent.length) {
+      const q = sent[times.length];
+      times.push(ms);
+      if (q.command==='getstatus') arrivals.set(ms+320,[q]);
+    }
+  }
+  assert.equal(servers.servers.size,50);
+  assert([...servers.servers.values()].every(row => !row.pending && row.extended));
+  assert.equal(sent.filter(q=>q.command==='getstatus').length,50);
+  assert.deepEqual(sent.filter(q=>q.command==='getinfo').map(q=>q.to[3]),[1,2,3,4,5,50]);
+  assert(times.every((ms,i) => i<32 || ms-times[i-32]>=1000));
+  assert.equal(timers.size,0);
+});
+
+test('a late reply leaves time for fallback and a version retry, and refresh resets the wait', async () => {
+  const {servers,sent,reply,transport,advance,timers} = fixture(true);
+  const peers = Array.from({length:10}, (_,i) => Uint8Array.of(192,0,2,i+1,113,32));
+  transport.refreshServers = async () => { transport.directoryReply = Uint8Array.from(peers.flatMap(p => [...p])); };
+  await servers.refresh('/route');
+  advance(650);
+  reply(peer,sent[1].id,fullStatus,'statusResponse');
+  advance(25);
+  const last = sent.at(-1);
+  assert.equal(last.to[3],10);
+  assert.equal(last.command,'getstatus');
+  advance(499);
+  assert.equal(sent.at(-1),last);
+  advance(1);
+  assert.deepEqual(sent.at(-1),{...last,command:'getinfo'});
+  advance(400);
+  reply(last.to,last.id,'\\protocol\\118\\hostname\\Maple');
+  advance(1000);
+  assert.deepEqual(sent.at(-1),last);
+  advance(400);
+  reply(last.to,last.id,fullStatus,'statusResponse');
+  assert.equal(servers.servers.get('192.0.2.10:28960').pending,false);
+  await servers.refresh('/route');
+  reply(peer,sent.at(-1).id,fullStatus,'statusResponse');
+  advance(75);
+  const next = sent.at(-1);
+  advance(250 + 38);
+  assert(sent.some(q=>q.id===next.id && q.command==='getinfo'));
+  servers.stop();
+  assert.equal(timers.size,0);
+});
