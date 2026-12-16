@@ -217,6 +217,37 @@ test('closing the console restores mouse look only when play resumes', () => {
   }
 });
 
+test('a keyboard spawn retains focus through a browser capture cooldown', async () => {
+  for (const action of ['retry','change focus','blur','menu','hidden','leave','escape','expired']) {
+    const {scope,canvas,document,window,keydown,Module,timers}=shell();
+    canvas.matches=()=>false;
+    scope.navigator.userActivation={isActive:true};
+    const requests=[];
+    canvas.requestPointerLock=options=>{
+      requests.push(options?.unadjustedMovement ?? false);
+      return Promise.reject(Error('cooldown'));
+    };
+    keydown({key:'1',target:canvas,isTrusted:true});
+    Module.setGameMouseCapture(true,true);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.deepEqual(requests,[true,false]);
+    assert.deepEqual([...timers.values()],[1100]);
+    if (action==='change focus') document.activeElement=null;
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='menu') Module.setGameMouseCapture(false,true);
+    if (action==='hidden') document.hidden=true;
+    if (action==='leave') canvas.dispatchEvent(new Event('pointerleave'));
+    if (action==='escape') keydown({key:'Escape',target:canvas,isTrusted:true});
+    if (action==='expired') scope.navigator.userActivation.isActive=false;
+    for (const fn of [...timers.keys()]) { timers.delete(fn); fn(); }
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.deepEqual(requests,action==='retry'?[true,false,true,false]:[true,false],action);
+    assert.equal(timers.size,0);
+  }
+});
+
 test('plain capture retries once after Escape and only while the player still wants it', async () => {
   for (const action of ['retry','leave','blur','menu','quit','away','success']) {
     const {canvas,document,Module,window,click,timers}=shell();

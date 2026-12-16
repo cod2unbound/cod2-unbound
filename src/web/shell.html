@@ -975,6 +975,11 @@
       if (captureAttempt?.timer != null) clearTimeout(captureAttempt.timer);
       captureAttempt = null;
     }
+    function captureFocused(selectionKey) {
+      // Keyboard spawns can precede the first pointer event, even on retry.
+      return document.hasFocus() &&
+        (selectionKey ? document.activeElement === canvas : canvas.matches(':hover'));
+    }
     function requestCapture(attempt, raw) {
       if (attempt !== captureAttempt || !gameWantsMouse || !acceptsGameInput() ||
           document.hidden || document.pointerLockElement || !canvas.requestPointerLock) return;
@@ -986,8 +991,10 @@
         // After Escape the browser can refuse even a fresh click for a second.
         attempt.retried = true;
         attempt.timer = setTimeout(() => {
-          if (attempt === captureAttempt && canvas.matches(':hover') && document.hasFocus())
-            requestCapture(attempt, rawMouse);
+          if (attempt !== captureAttempt) return;
+          if (!captureFocused(attempt.selectionKey) || (attempt.activation && !attempt.activation.isActive))
+            return cancelCaptureAttempt();
+          requestCapture(attempt, rawMouse);
         }, 1100);
       }
       try {
@@ -1027,11 +1034,8 @@
         const {activation, selectionKey} = captureAttempt;
         cancelCaptureAttempt();
         if (activation && !activation.isActive) return;
-        // A player can spawn with the keyboard before the first pointer event.
-        // For those choices, keep keyboard focus through the menu transition.
-        const focused = selectionKey ? document.activeElement === canvas : canvas.matches(':hover');
-        if (connectionState === 8 && document.hasFocus() && focused) {
-          captureAttempt = {};
+        if (connectionState === 8 && captureFocused(selectionKey)) {
+          captureAttempt = {selectionKey, activation};
           requestCapture(captureAttempt, rawMouse);
         }
       }
