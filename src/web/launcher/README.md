@@ -77,9 +77,10 @@ and size of each installed archive, oldest modification first. Select one and
 confirm **Remove** to free space immediately. The next server that needs the
 file will have to supply it again. Keep files you need offline.
 
-The launcher looks only at IWD files directly inside the game home’s main and
-mod folders. Imported game files, player profiles and incomplete transfers stay
-separate. If another tab is running the game, close it before reviewing files.
+Review includes IWD files in the game home’s main and mod folders, including
+nested mods such as `mods/league`. Check the full path when two servers use
+the same filename. Imported game files, player profiles and incomplete transfers
+stay separate. Close the game in other tabs before reviewing files.
 The 512 MiB automatic limit applies to resumable partial downloads.
 
 ## First visit

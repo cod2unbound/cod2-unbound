@@ -52,8 +52,8 @@ function launcherSettings(paired) {
     } catch { put('storageInfo','This browser does not report whether storage is persistent.'); }
   }
 
-  // Setup caches the installation separately. The game places server archives
-  // directly under home/main or home/<mod>, alongside other player data.
+  // Setup caches the installation separately. Match its one- and two-level
+  // game folders, including nested server mods such as mods/league.
   const list = el('downloadList');
   let review;
   function resetDownloads() {
@@ -86,7 +86,8 @@ function launcherSettings(paired) {
         try { home = await Cod2Fs.opfsHomeDir(false); }
         catch (error) { if (error.name === 'NotFoundError') return []; throw error; }
         if (remove) {
-          const dir = await home.getDirectoryHandle(remove.folder);
+          let dir = home;
+          for (const name of remove.folders) dir = await dir.getDirectoryHandle(name);
           const handle = await dir.getFileHandle(remove.handle.name);
           const file = await handle.getFile();
           if (!await handle.isSameEntry(remove.handle) || file.size !== remove.bytes ||
@@ -95,16 +96,21 @@ function launcherSettings(paired) {
           await dir.removeEntry(handle.name);
         }
         const entries = [];
-        for await (const dir of home.values()) {
-          if (current !== review) return;
-          if (dir.kind !== 'directory' || /^(players|profiles|save|saves|demos|screenshots)$/i.test(dir.name)) continue;
+        async function collect(dir, folders) {
           for await (const handle of dir.values()) {
             if (current !== review) return;
-            if (handle.kind !== 'file' || !/\.iwd$/i.test(handle.name)) continue;
+            if (handle.kind === 'directory') {
+              if (folders.length < 2 && !/^(players|profiles|save|saves|demos|screenshots)$/i.test(handle.name))
+                await collect(handle, [...folders,handle.name]);
+              continue;
+            }
+            if (!folders.length || handle.kind !== 'file' || !/\.iwd$/i.test(handle.name)) continue;
             const file = await handle.getFile();
-            entries.push({folder:dir.name,handle,path:dir.name+'/'+handle.name,bytes:file.size,time:file.lastModified});
+            const path = [...folders,handle.name].join('/');
+            entries.push({folders,handle,path,bytes:file.size,time:file.lastModified});
           }
         }
+        await collect(home, []);
         return entries;
       });
       if (current !== review) return;

@@ -328,6 +328,41 @@ test('Game Data reviews only installed game-home archives under the player lock'
   assert.equal(held,false);
 });
 
+test('nested server mods count separately and removal uses the reviewed folder',async () => {
+  const file = (size) => ({
+    kind:'file',name:'map.iwd',
+    async getFile() { return {size,lastModified:size}; },
+    async isSameEntry(other) { return this===other; },
+  });
+  const dir = (name,...entries) => ({
+    name,kind:'directory',
+    async *values() { yield* entries; },
+    async getDirectoryHandle(key) { return entries.find(entry => entry.name===key); },
+    async getFileHandle(key) { assert.equal(key,'map.iwd'); return entries[0]; },
+    async removeEntry(key) {
+      assert.equal(name,'cup');
+      assert.equal(key,'map.iwd');
+      entries.shift();
+    },
+  });
+  const home=dir('home',dir('mods',dir('league',file(100)),dir('cup',file(200)),
+      dir('Players',file(300)),dir('profiles',file(400)),dir('demos',file(500)),
+      dir('extra',dir('too-deep',file(600)))));
+  const {e} = page({
+    fs:{hasOpfs:() => true,opfsHomeDir:async () => home},
+    locks:{request:async (key,options,fn) => fn({})},
+    confirm(message) { assert.match(message,/mods\/cup\/map\.iwd/); return true; },
+  });
+  await e.reviewDownloads.onclick();
+  assert.match(e.downloadInfo.textContent,/2 files.*300 B/);
+  assert.deepEqual(e.downloadList.children.map(x => x.textContent),
+    ['mods/league/map.iwd · 100 B','mods/cup/map.iwd · 200 B']);
+  e.downloadList.selectedIndex=1;
+  await e.removeDownload.onclick();
+  assert.match(e.downloadInfo.textContent,/1 file.*100 B/);
+  assert.equal(e.downloadList.children[0].textContent,'mods/league/map.iwd · 100 B');
+});
+
 test('removing a download requires confirmation, exclusive access and the same file',async () => {
   let allow = false, busy = false, changed = false, gone = false, held = false;
   const file = {
