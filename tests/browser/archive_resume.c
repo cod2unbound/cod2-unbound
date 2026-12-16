@@ -44,7 +44,25 @@ static void inspect(void)
     DL_DownloadLoop();
     if (DL_InProgress()) return;
     emscripten_cancel_main_loop();
-    assert(DL_GetStatus() == DL_STATUS_DONE);
+    if (phase == 2 && DL_GetStatus() == DL_STATUS_FAILED) {
+        /* After wwwdl fail the game clears the HTTP state before the
+         * game connection supplies the complete file under the same name. */
+        DL_CancelDownload();
+        FILE *f = fopen(file, "wb");
+        assert(f);
+        for (int i = 0; i < 262144; ++i)
+            assert(fputc(i == 0 ? 'P' : i == 1 ? 'K' : i % 251, f) != EOF);
+        assert(!fclose(f));
+        assert(!DL_InstallArchive(file, normal)); /* existing, different contents */
+        assert(Part_Read(&source));
+        connection.serverAddress.port++;
+        assert(DL_InstallArchive(file, alternate));
+        assert(Part_Read(&source));
+        connection.serverAddress.port--;
+        assert(!rename(alternate, file));
+    } else {
+        assert(DL_GetStatus() == DL_STATUS_DONE);
+    }
     assert(DL_InstallArchive(file, phase == 1 ? normal : alternate));
     verify(normal, 1);
     if (phase == 2) verify(alternate, 0);

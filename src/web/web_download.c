@@ -381,6 +381,17 @@ int DL_InstallArchive(const char *source, const char *destination)
         if (ok) Web_DropStage(0);
         else Web_ArchiveProgress(download_path, -3);
     }
+#ifdef WEB_WASMFS
+    /* A failed redirect can leave a resumable prefix. Once the game
+     * connection installs that file, it no longer needs the prefix.
+     * Another server can use the same local filename. */
+    if (ok && !current && stage == part.path && part.offset && !strcmp(source, download_path)) {
+        const clientConnection_t *conn = clc_ptr ? *(clientConnection_t **)clc_ptr : NULL;
+        if (conn && conn->serverAddress.port == part.server.port &&
+            !memcmp(conn->serverAddress.ip, part.server.ip, sizeof(part.server.ip)))
+            Part_Discard(&part);
+    }
+#endif
     return ok;
 #else
     return Web_InstallFile(source, destination);

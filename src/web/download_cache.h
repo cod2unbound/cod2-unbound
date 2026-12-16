@@ -24,6 +24,7 @@ typedef struct {
     char path[128], meta[128];
     PartInfo info;
     int offset;
+    netadr_t server;
 } DownloadPart;
 
 static void Part_Paths(DownloadPart *part, const char *key)
@@ -71,6 +72,7 @@ static void Part_Select(DownloadPart *part, const netadr_t *server, const char *
 {
     *part = (DownloadPart){0};
     if (!server || !server->port || (mkdir(PART_DIR, 0700) && errno != EEXIST)) return;
+    part->server = *server;
     Sha256 hash;
     unsigned char digest[32];
     char key[65];

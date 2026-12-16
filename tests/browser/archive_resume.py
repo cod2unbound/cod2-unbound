@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 from check_browser import LoopbackSite, stop
 
 
-def check(browser, build, ignore_range=False, omit_tag=False):
+def check(browser, build, ignore_range=False, omit_tag=False, fallback=False):
     result = queue.Queue()
     requests = []
     finished = threading.Event()
@@ -36,6 +36,9 @@ def check(browser, build, ignore_range=False, omit_tag=False):
             span = self.headers.get('Range')
             data = archives[self.path]
             requests.append((self.path, span, self.headers.get('If-Range')))
+            if fallback and span:
+                self.send_error(404)
+                return
             partial = span and not ignore_range
             start = int(span[6:-1]) if partial else 0
             self.send_response(206 if partial else 200)
@@ -65,6 +68,8 @@ def check(browser, build, ignore_range=False, omit_tag=False):
                                  f'http://127.0.0.1:{server.server_port}/archive_resume.html'],
                                 start_new_session=True)
         try:
+            if fallback:
+                assert result.get(timeout=30) == 'failed -404'
             message = result.get(timeout=30)
             assert message == 'verified', message
             assert requests[:2] == [('/a/map.iwd', None, None), ('/b/map.iwd', None, None)], requests
@@ -75,7 +80,7 @@ def check(browser, build, ignore_range=False, omit_tag=False):
                 assert int(span[6:-1]) > 1024 and requests[3] == requests[2], requests
             if omit_tag:
                 assert requests[3] == ('/a/map.iwd', None, None), requests
-            print('Download resumed and installed correctly', requests)
+            print('Game fallback released the partial' if fallback else 'Download resumed and installed correctly', requests)
         finally:
             finished.set()
             stop(proc)
@@ -91,5 +96,7 @@ if __name__ == '__main__':
                       help='omit the ETag on a partial reply and require a complete retry')
     mode.add_argument('--ignore-range', action='store_true',
                       help='interrupt a full reply and verify the retry keeps the original offset')
+    mode.add_argument('--fallback', action='store_true',
+                      help='return HTTP 404 on resume and install the archive over the game connection')
     args = parser.parse_args()
-    check(args.browser, args.build, args.ignore_range, args.omit_tag)
+    check(args.browser, args.build, args.ignore_range, args.omit_tag, args.fallback)
