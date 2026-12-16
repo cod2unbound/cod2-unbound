@@ -246,6 +246,8 @@ On December 15 the first frame after a pitched seek matched the desktop minimp3 
 
 The browser declares `DL_InstallArchive` for both direct and redirected downloads. The game connection still needs to install files when HTTP redirects are disabled. The browser uses a copy fallback when browser storage cannot rename an archive. Mac and Windows keep their existing declarations and installation paths.
 
+The 16 December review at `071b0cf2` covers the three Emscripten declarations in `www_download.h`. The client reconstructs the server’s full download block number when the wire counter wraps (#967). Both download routes install through the same function. The browser checks redirected archives against the requested version (#972) and releases the matching partial after a successful transfer through the game connection (#973). The client also handles the CoD2x source and rebuilds the list on reconnect (#975, #976). A new game state can arrive before the last download completes. The filesystem now checks for completed installs before comparing the required archives again (#980). It clears the marker on startup after rebuilding the search paths. Mac and Windows do not use these declarations.
+
 On December 15 the installer passed move, copy, existing-file and failed-install checks with redirects compiled out in both editions. With redirects enabled, Chrome verified two different maps with the same name after an interruption. Original 1.3 and CoD2x also reached a local match after restarting Chrome when a host omitted its file validator. Both installed files matched their server digests.
 
 The follow-up review at `25e0db14` found one change among the installer dependencies. The browser retries HTTP 408 and 500 once. With the relay timeout handling in `b8e439b3`, both editions recovered in Chrome from a temporary error at byte 131,072 after a browser restart. When the file host stayed unavailable, both accepted the archive over the game connection and rejoined without another transfer. The installed files matched the server digests. See #960.
@@ -572,11 +574,12 @@ the known upstream build failures.
     {
       "label": "Browser archive installation",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "25e0db1486eb0140e5affc6b3f1a6545d8cac5f6",
+      "reviewed": "071b0cf220afbd0bb37a123ff296b9a452cea9e6",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",
-        "src/PC/client_mp/cl_parse_mp.c"
+        "src/PC/client_mp/cl_parse_mp.c",
+        "src/PC/universal/com_files.c"
       ],
       "sources": [
         "src/headers/www_download.h"
