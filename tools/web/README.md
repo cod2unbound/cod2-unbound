@@ -12,6 +12,15 @@ scripts and workers when configuring a content security policy. A tab returning
 to the foreground checks for a newer build at most once a minute. It leaves a
 running match alone.
 
+The standard build does not require WebAssembly SIMD. In six short
+Chrome 156 runs of an 88-frame Original DX9 replay on an Apple silicon Mac,
+the standard build reached a median of 145.0 fps and the `-msimd128` build
+reached 145.5 fps. The ranges overlapped and the SIMD module was 87,435
+bytes larger. Both builds produced the same image at the sampled frame.
+Keep the standard build compatible with browsers without SIMD. A future
+release that requires SIMD should check support before downloading the
+engine and explain the requirement to the player.
+
 Browsers connect through a WebSocket relay. The relay lists approved UDP endpoints and forwards each packet to the address selected by the game. Install the Python
 `aiohttp` package in a virtual environment. For a local
 server listening on UDP port 28979 and a client served on port 18743, run
