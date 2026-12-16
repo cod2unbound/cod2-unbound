@@ -214,6 +214,15 @@ test('a join link contacts only its listed address and requires a matching reply
 });
 
 // export-begin: app
+test('Has room requires a known player count below the public capacity', () => {
+  const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
+  const hasRoom = runInNewContext(home.slice(home.indexOf('const modes ='),home.indexOf('const art =')) + '\nhasRoom');
+  for (const [players,capacity,expected] of [
+    [0,4,true], [3,4,true], [4,4,false], [5,4,false],
+    [0,0,false], [0,null,false], [2,null,false], [null,4,false],
+  ]) assert.equal(hasRoom({players,capacity}),expected,players+' / '+capacity);
+});
+
 test('server map titles use the in-game names and still handle custom maps', () => {
   const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
   const mapName = runInNewContext(home.slice(home.indexOf('const modes ='),home.indexOf('const art =')) + '\nmapName');

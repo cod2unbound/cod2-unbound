@@ -21,6 +21,10 @@
     return editionName(server.extended) + (server.lastKnownEdition ? ' (last confirmed)' : '');
   }
   const modeName = key => modes.get(key) || key || 'Unknown mode';
+  // A missing public count can mean every slot is reserved. A preview
+  // without a player count also cannot confirm a free slot.
+  const hasRoom = ({players, capacity}) =>
+    Number.isInteger(players) && Number.isInteger(capacity) && players < capacity;
   // The server sends an ID. Show the English titles from mp/CoD2maps.arena.
   const maps = new Map([
     ['mp_breakout', 'Villers-Bocage, France'],
@@ -340,7 +344,7 @@
       if (mode.value && mode.value !== s.mode) return false;
       if (versionFilter && (s.extended === null || versionFilter !== folder(s.extended))) return false;
       if (byId('ping').value && s.ping >= Number(byId('ping').value)) return false;
-      if (byId('open').checked && s.capacity && s.players >= s.capacity) return false;
+      if (byId('open').checked && !hasRoom(s)) return false;
       if (byId('active').checked && !s.players) return false;
       if (byId('public').checked && s.locked) return false;
       return [s.name, s.address, s.mode, modeName(s.mode), s.map, mapName(s.map), s.mod]
