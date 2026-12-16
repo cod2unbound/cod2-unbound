@@ -1269,15 +1269,23 @@
           // interactive while the server falls back to its own transfer.
           if (overlay.style.display === 'none') {
             const notice = document.getElementById('downloadError');
-            notice.textContent = message;
-            notice.hidden = false;
-            Module.dismissDownloadError = () => {
+            let timer;
+            const dismiss = Module.dismissDownloadError = () => {
               clearTimeout(timer);
               notice.hidden = true;
               notice.textContent = '';
               Module.dismissDownloadError = null;
             };
-            const timer = setTimeout(Module.dismissDownloadError, 8000);
+            const show = () => {
+              if (failed || overlay.style.display !== 'none') return dismiss();
+              notice.textContent = message;
+              notice.hidden = false;
+              timer = setTimeout(dismiss, 8000);
+            };
+            // A second host or the game connection can take over immediately.
+            // New progress cancels the pending notice as well as a visible one.
+            if (percent === -2 || percent === -3) show();
+            else timer = setTimeout(show, 1000);
           }
           return;
         }

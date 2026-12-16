@@ -176,7 +176,7 @@ test('a direct join shows the game once its download screen is ready', () => {
 
 test('download failures remain visible after joining from inside the game', async () => {
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-  const notice = {hidden:true}, overlay = {style:{display:'none'}}, timers = new Set();
+  const notice = {hidden:true}, overlay = {style:{display:'none'}}, timers = new Map();
   const messages = [];
   const Module = runInNewContext(`
     const Module = {
@@ -188,9 +188,32 @@ test('download failures remain visible after joining from inside the game', asyn
     overlay, fileLine:{}, canvas:{focus() {}}, failed:false, gameLaunch:null,
     transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {},
     setMsg:text=>messages.push(text), showBar() {}, setProgress() {},
-    setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); },
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; }, clearTimeout(fn) { timers.delete(fn); },
   });
   const report = status => Module.archiveProgress('/opfs/home/mod/map-test.iwd.tmp',status);
+  function elapse(ms) {
+    assert.equal(timers.size,1);
+    const [[callback,delay]] = timers;
+    assert.equal(delay,ms);
+    timers.delete(callback);
+    callback();
+  }
+  // The direct host failed, but the game server immediately supplied the file.
+  report(-4);
+  assert.equal(notice.hidden,true);
+  report(0);
+  assert.equal(timers.size,0);
+  assert.equal(notice.hidden,true);
+  report(-404);
+  Module.clientState(5,null,true,true);
+  assert.equal(timers.size,0);
+  assert.equal(notice.hidden,true);
+  report(-503);
+  Module.clientState(3);
+  assert.equal(timers.size,0);
+  report(-4);
+  Module.clientState(8);
+  assert.equal(timers.size,0);
   const resumed = await transfer(['offline',{status:206, data:'ab', length:2, range:'bytes 2-3/4'}],2,'PK');
   const request = {Range:'bytes=2-', 'If-Range':'"one"'};
   assert.deepEqual(resumed.calls,[request,request]);
@@ -201,18 +224,23 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.equal(unavailable.bytes,'PK');
   assert.equal(unavailable.keepPartial,1);
   report(unavailable.result);
+  elapse(1000);
   assert.match(notice.textContent,/map-test[.]iwd.*reach the file host/);
   const stalled = await transfer(['stalled'],2,'PK');
   assert.deepEqual(stalled.calls,[request]);
   assert.equal(stalled.bytes,'PK');
   assert.equal(stalled.keepPartial,1);
   report(stalled.result);
+  elapse(1000);
   assert.match(notice.textContent,/map-test[.]iwd.*30 seconds/);
   const limited = await transfer([{status:429}]);
   assert.equal(limited.calls.length,1);
   report(limited.result);
+  elapse(1000);
   assert.match(notice.textContent,/map-test[.]iwd.*too many requests/);
   report(-503);
+  Module.clientState(5,null,true,false);
+  elapse(1000);
   assert.equal(notice.hidden,false);
   assert.equal(notice.textContent,'Could not download map-test.iwd. HTTP 503');
   assert.equal(overlay.style.display,'none');
@@ -225,6 +253,7 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.equal(timers.size,0);
   assert.equal(overlay.style.display,'none');
   report(-404);
+  elapse(1000);
   assert.equal(notice.hidden,false);
   report(0);
   assert.equal(notice.hidden,true);
@@ -237,11 +266,13 @@ test('download failures remain visible after joining from inside the game', asyn
   Module.clientState(3);
   assert.equal(notice.hidden,true);
   report(-1);
-  assert.equal(timers.size,1);
-  timers.values().next().value();
+  elapse(1000);
+  assert.equal(notice.hidden,false);
+  elapse(8000);
   assert.equal(notice.hidden,true);
   overlay.style.display='grid';
   report(-1);
   assert.equal(notice.hidden,true);
+  assert.equal(timers.size,0);
   assert.match(messages.at(-1),/map-test\.iwd.*interrupted/);
 });
