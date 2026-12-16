@@ -2891,7 +2891,7 @@ Lmain1:
         Com_Printf("No game state after download. Reconnecting.\n");
         downloadDoneSequence = 0;
         Cbuf_ExecuteText(2, "reconnect\n");
-    } else if (Host_DownloadRequestExpired(clc_p, &cls, legacyHacks)) {
+    } else if (Host_DownloadRequestExpired(clc_p, &cls, legacyHacks, cl_p)) {
         if (!Host_RetryDownloadRequest()) {
             Com_Error(1, "The server did not start the download of %s after reconnecting.",
                       clc_p->downloadName);

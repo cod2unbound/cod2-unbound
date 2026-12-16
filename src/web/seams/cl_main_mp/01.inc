@@ -54,6 +54,20 @@ static int Host_WaitForDownloadAck(const clientConnection_t *conn)
            downloadDoneSequence && conn->reliableAcknowledge < downloadDoneSequence;
 }
 
+/* A round restart can leave requests for the old server id unanswered
+ * while fresh snapshots arrive for the new round. Allow three normal
+ * sends before retrying. Keep the full wait for ordinary slow replies. */
+static int Host_DownloadWaitExpired(const clientConnection_t *conn, const clientActive_t *active,
+                                    unsigned now, unsigned start, int pending)
+{
+    unsigned elapsed = now - start;
+    if (elapsed >= 15000u)
+        return 1;
+    return elapsed >= 3000u && pending && active && active->snap.valid &&
+           active->snap.messageNum == conn->serverMessageSequence &&
+           now - (unsigned)conn->lastPacketTime < 1000u && Host_DownloadRoundRestart(conn);
+}
+
 /* Acknowledging donedl is not the same as delivering a usable game state.
  * Keep the existing fast retry on a sequence gap, then allow one reconnect
  * if neither copy arrives. CL_InitDownloads clears this on a new state. */
@@ -65,17 +79,8 @@ static int Host_DownloadStateExpired(const clientConnection_t *conn, const clien
         waitingForDownloadState = 0;
         return 0;
     }
-    unsigned elapsed = now - downloadStateStart;
-    if (elapsed < 15000u) {
-        /* After a fast restart the server can start sending snapshots for
-         * the new round while ignoring donedl for the old server id. Give
-         * it three normal one-second sends. Neither snapshots alone nor a
-         * restart before this batch should shorten the normal timeout. */
-        if (elapsed < 3000u || !downloadDoneSequence || !active || !active->snap.valid ||
-            active->snap.messageNum != conn->serverMessageSequence ||
-            now - (unsigned)conn->lastPacketTime >= 1000u || !Host_DownloadRoundRestart(conn))
-            return 0;
-    }
+    if (!Host_DownloadWaitExpired(conn, active, now, downloadStateStart, downloadDoneSequence))
+        return 0;
     waitingForDownloadState = 0;
     return 1;
 }
@@ -84,6 +89,7 @@ static int Host_DownloadStateExpired(const clientConnection_t *conn, const clien
  * Carry one retry across the disconnect performed by reconnect. A normal
  * disconnect or advancing to another file gives a fresh attempt. */
 static enum { DOWNLOAD_READY, DOWNLOAD_RECONNECT, DOWNLOAD_RETRIED } downloadRetry;
+static int nextDownloadSequence;
 
 static void Host_DownloadDisconnect(void)
 {
@@ -97,6 +103,7 @@ static void Host_WatchDownloadRequest(const clientStatic_t *state, const clientC
     else
         downloadFirstCommand = conn->serverCommandSequence;
     waitingForNextDownload = !state->wwwDlInProgress;
+    nextDownloadSequence = state->downloadRestart ? conn->reliableSequence : 0;
 }
 
 static int Host_RetryDownloadRequest(void)
@@ -110,7 +117,7 @@ static int Host_RetryDownloadRequest(void)
 /* A redirect replaces the local name with a URL even on HTTP failure.
  * Leave that fallback and any in-band transfer to their own handlers. */
 static int Host_DownloadRequestExpired(const clientConnection_t *conn, const clientStatic_t *state,
-                                       const LegacyHacks *ui)
+                                       const LegacyHacks *ui, const clientActive_t *active)
 {
     if (!waitingForNextDownload)
         return 0;
@@ -120,7 +127,8 @@ static int Host_DownloadRequestExpired(const clientConnection_t *conn, const cli
         waitingForNextDownload = 0;
         return 0;
     }
-    if ((unsigned)state->realtime - (unsigned)ui->cl_downloadTime < 15000u)
+    int pending = nextDownloadSequence && conn->reliableAcknowledge < nextDownloadSequence;
+    if (!Host_DownloadWaitExpired(conn, active, state->realtime, ui->cl_downloadTime, pending))
         return 0;
     waitingForNextDownload = 0;
     return 1;

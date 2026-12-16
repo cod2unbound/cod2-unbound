@@ -20,7 +20,7 @@ typedef struct {
 } clientStatic_t;
 typedef struct { int overflowed, readcount, cursize, maxsize; byte *data; } msg_t;
 typedef struct {
-    int state, reliableAcknowledge, serverCommandSequence, serverMessageSequence, lastPacketTime;
+    int state, reliableSequence, reliableAcknowledge, serverCommandSequence, serverMessageSequence, lastPacketTime;
     char serverCommands[128][16];
     struct { int dropped; } netchan;
     int download, downloadBlock, downloadCount, downloadSize, wwwDlInProgress;
@@ -223,24 +223,55 @@ static void check_round_restart(void)
     puts("PASS round restart while downloading");
 }
 
+static void check_next_after_restart(void)
+{
+    clientConnection_t c = {.state = CA_CONNECTED, .downloadName = "next.iwd",
+                            .reliableSequence = 10, .serverMessageSequence = 42, .lastPacketTime = 3050};
+    clientStatic_t s = {.downloadName = "next.iwd", .realtime = 3100};
+    clientActive_t active = {.snap = {.valid = 1, .messageNum = 42}};
+    LegacyHacks u = {.cl_downloadTime = 100};
+
+    Host_WatchDownloadRequest(&s, &c);
+    s.downloadRestart = 1;
+    strcpy(c.serverCommands[++c.serverCommandSequence], "B");
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, &active)); /* first file */
+    ++c.reliableSequence;
+    Host_WatchDownloadRequest(&s, &c);
+    c.reliableAcknowledge = 10;
+    --s.realtime;
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, &active));
+    ++s.realtime;
+    active.snap.valid = 0;
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, &active));
+    active.snap.valid = 1;
+    assert(Host_DownloadRequestExpired(&c, &s, &u, &active)); /* unacknowledged second file */
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, &active));
+    Host_WatchDownloadRequest(&s, &c);
+    c.reliableAcknowledge = 11;
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, &active));
+    s.realtime = 15100;
+    assert(Host_DownloadRequestExpired(&c, &s, &u, &active));
+    puts("PASS interrupted next request after round restart");
+}
+
 static void check_next_file(void)
 {
     clientConnection_t c = {.state = CA_CONNECTED, .downloadName = "next.iwd"};
     clientStatic_t s = {.downloadRestart = 1, .downloadName = "next.iwd", .realtime = 15000};
     LegacyHacks u = {.cl_downloadTime = 1};
-    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
     s.downloadRestart = 0;
     Host_WatchDownloadRequest(&s, &c); /* first file */
     s.downloadRestart = 1;
-    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
     ++s.realtime;
-    assert(Host_DownloadRequestExpired(&c, &s, &u));
+    assert(Host_DownloadRequestExpired(&c, &s, &u, NULL));
     assert(Host_RetryDownloadRequest());
     Host_DownloadDisconnect();
     s.downloadRestart = 0;
     Host_WatchDownloadRequest(&s, &c);
     s.downloadRestart = 1;
-    assert(Host_DownloadRequestExpired(&c, &s, &u));
+    assert(Host_DownloadRequestExpired(&c, &s, &u, NULL));
     assert(!Host_RetryDownloadRequest()); /* stop after one reconnect */
     Host_DownloadDisconnect();
     assert(Host_RetryDownloadRequest()); /* fresh join */
@@ -249,24 +280,24 @@ static void check_next_file(void)
     assert(Host_RetryDownloadRequest());
     Host_DownloadDisconnect();
     Host_DownloadDisconnect();
-    assert(Host_DownloadRequestExpired(&c, &s, &u));
-    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    assert(Host_DownloadRequestExpired(&c, &s, &u, NULL));
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
     waitingForNextDownload = 1;
     s.wwwDlInProgress = 1;
-    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
     s.wwwDlInProgress = 0;
     waitingForNextDownload = 1;
     strcpy(s.downloadName, "https://example.invalid/next.iwd");
-    assert(!Host_DownloadRequestExpired(&c, &s, &u)); /* waiting on fallback */
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL)); /* waiting on fallback */
     strcpy(s.downloadName, c.downloadName);
     waitingForNextDownload = 1;
     c.downloadBlock = 1;
-    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
     c.downloadBlock = 0;
-    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
     waitingForNextDownload = 1;
     c.state = CA_ACTIVE;
-    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
     puts("PASS unanswered first and next downloads");
 }
 
@@ -310,6 +341,7 @@ int main(void)
 {
     check_detached_retry();
     check_next_file();
+    check_next_after_restart();
     check_map_change_at_completion();
     check_state_timeout();
     check_round_restart();

@@ -143,6 +143,9 @@ If the server does not start the first file or a later file within 15
 seconds, the browser reconnects once. It keeps completed files. A second
 unanswered request returns you to the menu with the file name. This timer
 does not interrupt a file already transferring or a web redirect.
+If a round restarts during a transfer and the server keeps sending fresh
+game updates without acknowledging the next file request, the browser
+reconnects after three seconds. The first file keeps the normal timeout.
 
 If the map changes as the final file arrives, the browser waits for the
 server to acknowledge the completed download before loading the new map.
