@@ -17,16 +17,17 @@ const HostedAssets = (() => {
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('Could not read the multiplayer file list (HTTP ' + response.status + ').');
     const data = await response.json();
-    // Only the local launcher can include a player's mod folders. Keep
+    // Only the local launcher can include a player's maps and mod folders. Keep
     // remote manifests restricted to the stock game directory.
     const local = base.hostname === '127.0.0.1' && url.origin === base.origin &&
       location.origin === base.origin && !response.redirected;
     const stock = /^main\/[\w.-]+\.iwd$/i;
+    const localMap = /^main\/(?!\.)(?!.*\.\.)[\w!+.~\[\]-]+\.iwd$/i;
     const mod = /^(?!main\/)(?!.*\.\.)(?:(?!players\/)[\w-][\w.-]*\/){1,2}[\w!+.~\[\]-]+\.iwd$/i;
     const seen = new Set();
     if (!data || data.version !== 1 || !Array.isArray(data.files) || !data.files.length ||
         !data.files.every(f => {
-          if (!f || typeof f.path !== 'string' || !(stock.test(f.path) || (local && mod.test(f.path))) ||
+          if (!f || typeof f.path !== 'string' || !(stock.test(f.path) || (local && (localMap.test(f.path) || mod.test(f.path)))) ||
               !/^[a-f0-9]{64}$/.test(f.sha256) ||
               !Number.isSafeInteger(f.size) || f.size <= 0 || seen.has(f.path.toLowerCase())) return false;
           seen.add(f.path.toLowerCase());

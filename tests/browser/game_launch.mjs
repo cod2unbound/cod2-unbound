@@ -281,9 +281,9 @@ test('local installs keep the same archive name in distinct mod folders', async 
   const main = entry('main/iw_00.iwd');
   const a = entry('maple/map-test.iwd','b'), b = entry('juniper/map-test.iwd','c');
   const local = 'http://127.0.0.1:18781/stock/cod2.html';
-  function read(files, baseURI = local, directory) {
+  function read(files, baseURI = local, directory, redirected = false) {
     const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
-      URL, location:new URL(baseURI), document:{baseURI}, fetch:async () => ({ok:true, json:async () => ({version:1,files})})
+      URL, location:new URL(baseURI), document:{baseURI}, fetch:async () => ({ok:true, redirected, json:async () => ({version:1,files})})
     });
     return assets.manifest(directory);
   }
@@ -296,14 +296,21 @@ test('local installs keep the same archive name in distinct mod folders', async 
   await assert.rejects(read([main,a],local,home), /Invalid multiplayer file list/);
   await assert.rejects(read([a]), /Invalid multiplayer file list/);
   await assert.rejects(read([main,a,entry('Maple/MAP-test.iwd')]), /Invalid multiplayer file list/);
+  const map = entry('main/zzz_~[league]!.iwd','e');
+  assert.deepEqual((await read([main,map,tagged])).files, [main,map,tagged]);
+  await assert.rejects(read([map]), /Invalid multiplayer file list/);
+  await assert.rejects(read([main,map],home), /Invalid multiplayer file list/);
+  await assert.rejects(read([main,map],local,home), /Invalid multiplayer file list/);
+  await assert.rejects(read([main,map],local,undefined,true), /Invalid multiplayer file list/);
+  await assert.rejects(read([main,map,entry(map.path.toUpperCase())]), /Invalid multiplayer file list/);
   const nested = entry('mods/a/zzz_~[league]!.iwd','e');
   const sibling = entry('mods/b/zzz_~[league]!.iwd','f');
   assert.deepEqual((await read([main,nested,sibling])).files, [main,nested,sibling]);
   await assert.rejects(read([main,nested],home), /Invalid multiplayer file list/);
   await assert.rejects(read([main,nested],local,home), /Invalid multiplayer file list/);
   await assert.rejects(read([main,nested,entry(nested.path.toUpperCase())]), /Invalid multiplayer file list/);
-  for (const path of ['../map.iwd','mods/../map.iwd','mods//map.iwd','main/a/map.iwd','players/map.iwd','mods/Players/a.iwd','/a.iwd','maple/autoexec.cfg','maple/../a.iwd','main/!extra.iwd','map..le/a.iwd',
-    'main/zzz_~[league]!.iwd','maple/../[map].iwd','maple/zzz?.iwd','maple/a:b.iwd'])
+  for (const path of ['../map.iwd','mods/../map.iwd','mods//map.iwd','main/a/map.iwd','players/map.iwd','mods/Players/a.iwd','/a.iwd','maple/autoexec.cfg','maple/../a.iwd','main/!extra.cfg','map..le/a.iwd',
+    'main/zzz..[league].iwd','main/a/zzz_[league].iwd','maple/../[map].iwd','maple/zzz?.iwd','maple/a:b.iwd'])
     await assert.rejects(read([main,entry(path)]), /Invalid multiplayer file list/);
 });
 
