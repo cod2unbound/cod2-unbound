@@ -172,6 +172,10 @@ def check_snapshot_paths(database, edition):
 
 
 def check_zpam_download(client, parser, edition):
+    parser = re.sub(r"^#.*$", "", parser, flags=re.M)
+    detached = re.search(r'if\s*\(cls\.wwwDlDisconnected\)\s*\{([^{}]*"reconnect\\n"[^{}]*)\}', parser)
+    if not detached or not re.search(r"cls\.downloadList\[0\]\s*=\s*'\\0';\s*Cbuf_ExecuteText", detached[1]):
+        raise ValueError(f"{edition}: a disconnected download can start another file before reconnect")
     # A direct file has no server redirect to acknowledge. A failed
     # attempt must restart the normal server download with the remote name.
     for source, pattern in (

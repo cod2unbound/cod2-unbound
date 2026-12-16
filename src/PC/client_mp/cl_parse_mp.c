@@ -687,8 +687,14 @@ void CL_WWWDownload(void)
 #endif
         *(char *)((*download_ui_ptr) + 0x1c) = 0;
 
-        if (cls.wwwDlDisconnected)
+        if (cls.wwwDlDisconnected) {
+#if COD2_HOSTED
+            /* Finish this batch. The next game state rebuilds the list.
+             * Starting a direct download now would lose it on reconnect. */
+            cls.downloadList[0] = '\0';
+#endif
             Cbuf_ExecuteText(2, "reconnect\n");
+        }
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         /* CoD2x: the server did not redirect a zPAM download from CoD2x's site, so it gets
            no "wwwdl done"; the client's next "donedl" is enough. */
