@@ -164,7 +164,7 @@ static int Part_Reserve(const DownloadPart *active, int total)
 
 static int Part_Begin(DownloadPart *part, int total, const char *tag)
 {
-    if (!part->path[0] || !Part_ValidTag(tag) || !Part_Reserve(part, total)) return 0;
+    if (!part->path[0] || !Part_ValidTag(tag) || total <= 0 || total > PART_LIMIT) return 0;
     FILE *meta = fopen(part->meta, "wb");
     if (!meta) return 0;
     part->info = (PartInfo){.started = time(NULL), .total = total};

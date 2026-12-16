@@ -34,6 +34,29 @@ static DownloadPart source;
  * interrupted map. Only the storage estimate is simulated. */
 static DownloadPart oldest;
 
+/* A and the oldest partial already occupy two slots. Fill the rest with
+ * newer partials. Reclaiming the oldest alone satisfies both the slot
+ * limit and the 4096-byte shortage, even when the estimate lags. */
+static void check_slots(int create)
+{
+    for (int i = 0; i < PART_COUNT - 2; ++i) {
+        char name[64];
+        DownloadPart slot;
+        snprintf(name, sizeof(name), "http://127.0.0.1/extra-%d.iwd", i);
+        Part_Select(&slot, &connection.serverAddress, name);
+        if (create) {
+            assert(!slot.offset);
+            slot.info = oldest.info;
+            slot.info.started = 2 + i;
+            FILE *f = fopen(slot.meta, "wb");
+            assert(f && fwrite(&slot.info, sizeof(slot.info), 1, f) == 1 && !fclose(f));
+            f = fopen(slot.path, "wb");
+            assert(f && fputs("PK", f) >= 0 && !fclose(f));
+        }
+        assert(Part_Read(&slot) && slot.offset == 2);
+    }
+}
+
 static void low_space(void)
 {
     Part_Select(&oldest, &connection.serverAddress, "http://127.0.0.1/old.iwd");
@@ -44,6 +67,7 @@ static void low_space(void)
     f = fopen(oldest.path, "wb");
     assert(f && fseek(f, 4095, SEEK_SET) == 0 && fputc(1, f) == 1 && !fclose(f));
     assert(Part_Read(&oldest) && oldest.offset == 4096);
+    check_slots(1);
     EM_ASM({
         navigator.storage.estimate = async () => ({quota:262144, usage:4096});
     });
@@ -84,8 +108,10 @@ static void inspect(void)
         assert(DL_GetStatus() == DL_STATUS_DONE);
     }
     assert(DL_InstallArchive(file, phase == 1 ? normal : alternate));
-    if (phase == 1)
+    if (phase == 1) {
+        check_slots(0);
         assert(access(oldest.path, F_OK) != 0 && access(oldest.meta, F_OK) != 0);
+    }
     verify(normal, 1);
     if (phase == 2) verify(alternate, 0);
     assert(access(source.path, F_OK) != 0 && access(source.meta, F_OK) != 0);

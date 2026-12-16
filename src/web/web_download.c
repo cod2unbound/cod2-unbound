@@ -15,6 +15,7 @@ static unsigned char chunk[65536];
 #include "download_cache.h"
 extern void *clc_ptr;
 static DownloadPart part;
+static int reserve_pending;
 #endif
 
 extern LegacyHacks *legacyHacks;
@@ -64,6 +65,15 @@ static void Web_ArchiveProgress(const char *name, int percent)
 EMSCRIPTEN_KEEPALIVE int Web_WriteArchiveChunk(int size)
 {
     if (!archive || size <= 0 || (size_t)size > sizeof(chunk)) return 0;
+#ifdef WEB_WASMFS
+    /* Reclaim any measured shortage first. A quota estimate can still
+     * include files we just evicted for the slot or byte limit. Wait
+     * for actual data so a failed request costs no slots either. */
+    if (reserve_pending) {
+        if (!Part_Reserve(&part, part.info.total)) return -1;
+        reserve_pending = 0;
+    }
+#endif
     if (fwrite(chunk, 1, size, archive) != (size_t)size) return 0;
     if (legacyHacks) {
         int count = legacyHacks->cl_downloadCount;
@@ -93,6 +103,7 @@ EMSCRIPTEN_KEEPALIVE int Web_ResetArchive(int total)
         Part_Discard(&part);
         if (total && Part_Begin(&part, total, (const char *)chunk)) stage = part.path;
     }
+    reserve_pending = stage == part.path;
 #endif
     archive = fopen(stage, "wb");
     if (!archive) {
@@ -348,8 +359,9 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     for (let offset = start; offset < part.value.length; offset += capacity) {
                         const bytes = part.value.subarray(offset, offset + capacity);
                         HEAPU8.set(bytes, buffer);
-                        if (!_Web_WriteArchiveChunk(bytes.length)) {
-                            keepPartial = 0;
+                        const written = _Web_WriteArchiveChunk(bytes.length);
+                        if (written <= 0) {
+                            keepPartial = written < 0 ? 1 : 0; // Reservation failed before writing.
                             result = -2;
                             return;
                         }
@@ -500,7 +512,8 @@ int DL_BeginDownload(const char *path, const char *url, int debug)
 #ifdef WEB_WASMFS
     const clientConnection_t *conn = clc_ptr ? *(clientConnection_t **)clc_ptr : NULL;
     Part_Select(&part, conn ? &conn->serverAddress : NULL, url);
-    if (part.offset && Part_Reserve(&part, part.info.total)) {
+    reserve_pending = part.offset != 0;
+    if (part.offset) {
         stage = part.path;
         saved = part.offset;
         expected = part.info.total;
