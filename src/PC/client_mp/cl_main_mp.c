@@ -2892,6 +2892,11 @@ Lmain1:
         downloadDoneSequence = 0;
         Cbuf_ExecuteText(2, "reconnect\n");
     } else if (Host_DownloadRequestExpired(clc_p, &cls, legacyHacks)) {
+        if (!Host_RetryDownloadRequest()) {
+            Com_Error(1, "The server did not start the download of %s after reconnecting.",
+                      clc_p->downloadName);
+            return;
+        }
         Com_Printf("No reply for the next download. Reconnecting.\n");
         cls.downloadList[0] = 0;
         FS_Restart(clc_p->checksumFeed);
@@ -3074,6 +3079,9 @@ void CL_Disconnect(void)
     int sequence;
 #if COD2_HOSTED
     int wasPlayingDemo = conn->demoplaying;
+#if COD2_IS_PATCH_13
+    Host_DownloadDisconnect();
+#endif
 #endif
 #if defined(COD2_CODX) && COD2_CODX
     Cod2x_Disconnect();
@@ -3719,8 +3727,7 @@ void CL_NextDownload(void)
     conn = (clientConnection_t *)clc;
 #if COD2_RECONCILED && COD2_IS_PATCH_13
 #if COD2_HOSTED
-    /* The first file after reconnect cannot trigger another reconnect. */
-    waitingForNextDownload = cls.downloadRestart && !cls.wwwDlInProgress;
+    Host_WatchDownloadRequest(&cls);
 #endif
     cls.downloadRestart = 1;
     memmove(cls.downloadList, next, strlen(next) + 1);
@@ -3747,11 +3754,6 @@ void CL_InitDownloads(void)
 #endif
     FS_ShiftStr((const char *)"ni]Zm^l", 7);
 #if COD2_RECONCILED && COD2_IS_PATCH_13
-#if COD2_HOSTED
-    /* A new map can interrupt a connected redirect. Older servers may
-     * still consider the client busy and ignore its next request. */
-    int interruptedWebDownload = cls.wwwDlInProgress && !cls.wwwDlDisconnected;
-#endif
     CL_ClearStaticDownload();
 #endif
 
@@ -3786,10 +3788,6 @@ void CL_InitDownloads(void)
 
     conn->state = CA_CONNECTED;
     CL_NextDownload();
-#if COD2_HOSTED && COD2_RECONCILED && COD2_IS_PATCH_13
-    if (interruptedWebDownload && !cls.wwwDlInProgress)
-        waitingForNextDownload = 1;
-#endif
 }
 
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX

@@ -47,10 +47,32 @@ static int Host_DownloadStateExpired(const clientConnection_t *conn, unsigned no
     return 1;
 }
 
-/* A server can keep the connection alive without answering the next file
- * request. Watch the next request after installing a file or changing
- * maps during a connected transfer. A redirect replaces the local name
- * with a URL, even on HTTP failure.
+/* A server may stay connected without answering even the first request.
+ * Carry one retry across the disconnect performed by reconnect. A normal
+ * disconnect or advancing to another file gives a fresh attempt. */
+static enum { DOWNLOAD_READY, DOWNLOAD_RECONNECT, DOWNLOAD_RETRIED } downloadRetry;
+
+static void Host_DownloadDisconnect(void)
+{
+    downloadRetry = downloadRetry == DOWNLOAD_RECONNECT ? DOWNLOAD_RETRIED : DOWNLOAD_READY;
+}
+
+static void Host_WatchDownloadRequest(const clientStatic_t *state)
+{
+    if (state->downloadRestart)
+        downloadRetry = DOWNLOAD_READY;
+    waitingForNextDownload = !state->wwwDlInProgress;
+}
+
+static int Host_RetryDownloadRequest(void)
+{
+    if (downloadRetry != DOWNLOAD_READY)
+        return 0;
+    downloadRetry = DOWNLOAD_RECONNECT;
+    return 1;
+}
+
+/* A redirect replaces the local name with a URL even on HTTP failure.
  * Leave that fallback and any in-band transfer to their own handlers. */
 static int Host_DownloadRequestExpired(const clientConnection_t *conn, const clientStatic_t *state,
                                        const LegacyHacks *ui)

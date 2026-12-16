@@ -162,9 +162,26 @@ static void check_next_file(void)
     clientStatic_t s = {.downloadRestart = 1, .downloadName = "next.iwd", .realtime = 15000};
     LegacyHacks u = {.cl_downloadTime = 1};
     assert(!Host_DownloadRequestExpired(&c, &s, &u));
-    waitingForNextDownload = 1;
+    s.downloadRestart = 0;
+    Host_WatchDownloadRequest(&s); /* first file */
+    s.downloadRestart = 1;
     assert(!Host_DownloadRequestExpired(&c, &s, &u));
     ++s.realtime;
+    assert(Host_DownloadRequestExpired(&c, &s, &u));
+    assert(Host_RetryDownloadRequest());
+    Host_DownloadDisconnect();
+    s.downloadRestart = 0;
+    Host_WatchDownloadRequest(&s);
+    s.downloadRestart = 1;
+    assert(Host_DownloadRequestExpired(&c, &s, &u));
+    assert(!Host_RetryDownloadRequest()); /* stop after one reconnect */
+    Host_DownloadDisconnect();
+    assert(Host_RetryDownloadRequest()); /* fresh join */
+    Host_DownloadDisconnect();
+    Host_WatchDownloadRequest(&s); /* previous file installed */
+    assert(Host_RetryDownloadRequest());
+    Host_DownloadDisconnect();
+    Host_DownloadDisconnect();
     assert(Host_DownloadRequestExpired(&c, &s, &u));
     assert(!Host_DownloadRequestExpired(&c, &s, &u));
     waitingForNextDownload = 1;
@@ -183,7 +200,7 @@ static void check_next_file(void)
     waitingForNextDownload = 1;
     c.state = CA_ACTIVE;
     assert(!Host_DownloadRequestExpired(&c, &s, &u));
-    puts("PASS unanswered next download");
+    puts("PASS unanswered first and next downloads");
 }
 
 static void check_detached_retry(void)
