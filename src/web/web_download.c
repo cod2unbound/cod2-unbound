@@ -191,30 +191,35 @@ done:
 }
 #endif
 
+/* A mirror may answer 200 with a web page. A completed response without
+ * the IWD signature is a wrong file, just like a checksum mismatch. */
+static int Web_ArchiveHeader(FILE *file)
+{
+    unsigned char magic[2];
+    if (!file) return -2;
+    size_t n = fread(magic, 1, sizeof(magic), file);
+    if (ferror(file)) return -2;
+    return n == sizeof(magic) && magic[0] == 'P' && magic[1] == 'K' ? 1 : -6;
+}
+
 EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
 {
     if (!archive) return;
-    int success = result == 1;
     if (fclose(archive) != 0) {
-        success = 0;
         keep_partial = 0;
         result = -2;
     }
     archive = NULL;
-    if (success) {
-        unsigned char magic[2];
+    if (result == 1) {
         FILE *file = fopen(stage, "rb");
-        success = file && fread(magic, 1, sizeof(magic), file) == sizeof(magic) &&
-                  magic[0] == 'P' && magic[1] == 'K';
+        result = Web_ArchiveHeader(file);
         if (file) fclose(file);
-    }
 #if WEB_BUILD
-    if (success && have_checksum && !Web_MatchesIwdVersion(stage)) {
-        success = 0;
-        keep_partial = 0;
-        result = -6;
-    }
+        if (result == 1 && have_checksum && !Web_MatchesIwdVersion(stage)) result = -6;
 #endif
+        if (result != 1) keep_partial = 0;
+    }
+    int success = result == 1;
     if (success) Web_ReportArchiveProgress(100);
     else Web_DropStage(result < 0 && keep_partial);
     if (success) Web_ArchiveProgress(NULL, 0);

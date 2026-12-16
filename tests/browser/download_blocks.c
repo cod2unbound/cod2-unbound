@@ -1,5 +1,5 @@
 /* Run the game's direct download parser against the dedicated server's
- * 2 KiB block sequence. No sockets, file writes or game archives. */
+ * 2 KiB block sequence. Only temporary files, no sockets or game archives. */
 #include <assert.h>
 #include <limits.h>
 #include <stdio.h>
@@ -333,6 +333,24 @@ static void check_next_file(void)
     puts("PASS unanswered first and next downloads");
 }
 
+static void check_mirror_response(void)
+{
+    download_status = DL_STATUS_FAILED;
+    archive_error = Web_ArchiveHeader(NULL);
+    assert(archive_error == -2 && !DL_CanRetryFromServer());
+    const char *bodies[] = {"", "P", "<html>Map moved</html>", "PK"};
+    for (int i = 0; i < 4; ++i) {
+        FILE *file = tmpfile();
+        assert(file && fputs(bodies[i], file) >= 0);
+        rewind(file);
+        archive_error = Web_ArchiveHeader(file);
+        assert(fclose(file) == 0);
+        assert(archive_error == (i == 3 ? 1 : -6));
+        assert(DL_CanRetryFromServer() == (i != 3));
+    }
+    puts("PASS completed mirror response and local read failure");
+}
+
 static void check_detached_retry(void)
 {
     strcpy(cls.servername, "example.invalid:28960");
@@ -374,6 +392,7 @@ static void check_detached_retry(void)
 
 int main(void)
 {
+    check_mirror_response();
     check_detached_retry();
     check_next_file();
     check_next_after_restart();

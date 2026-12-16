@@ -30,6 +30,7 @@ with tempfile.TemporaryDirectory() as temp:
         stream.write(function(client, 'static int Host_DownloadRequestExpired('))
         stream.write(function(client, 'static int Host_WaitForDownloadAck('))
         stream.write(function(client, 'static int Host_DownloadStateExpired('))
+        stream.write(function(web, 'static int Web_ArchiveHeader(FILE *file)'))
         stream.write(function(web, 'int DL_CanRetryFromServer(void)'))
         stream.write((root / 'src/web/seams/cl_parse_mp/01.inc').read_text())
         stream.write(function(web, 'int DL_DownloadBlock(int wire, int expected)'))
