@@ -277,6 +277,8 @@ On December 16 at `cb9a1769`, the four declarations were unchanged from `d52068a
 
 In Chrome 156 and Firefox 161 on macOS, a simulated shortage of 4,096 bytes with real browser storage removed one older partial. The second server's map installed and the first resumed at byte 131,072. Both maps matched their expected contents. With regular storage estimates, both Chrome game editions resumed a 3,146,004-byte mod after restarting the browser, entered a local match and verified its digest after Quit. The Mac and Windows client parser object comparisons matched. All four WebAssembly download configurations compiled.
 
+On 16 December, the review at `7a2a9d0b` found one changed dependency since `cb9a1769`. A completed response without an IWD signature now takes the same recovery path as a mismatched archive. Local read errors still stop the download. The four browser declarations and the retry limit are unchanged. In Chrome 156 on macOS, both editions recovered from an HTTP 200 error page on Brecourt and again on Toujane after the server replaced its mod under the same filename. Each join used one direct transfer. Both stored versions matched their expected SHA-256 digests after Quit.
+
 ## Browser mod selection
 
 The mod list keeps a terminating zero after each folder name and description. The browser uses the same base game title and mod records as the desktop clients. The December 15 review of the host and arena dependencies found changes only in the mod list writer, display and selection. Host chat, status replies and arena mode handling are unchanged. In Chrome, both editions launched a mod from the second row, hosted Beltot and transferred the required archive to a guest. CoD2x opens the list with Mods. Original 1.3 exposes it through `/openmenu mods_menu`.
@@ -605,7 +607,7 @@ the known upstream build failures.
     {
       "label": "Browser archive installation",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "cb9a176903a51b64874a12c565338bf838777bc2",
+      "reviewed": "7a2a9d0bad7d051fdda03b7df1dd4533c55bc5b1",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",
