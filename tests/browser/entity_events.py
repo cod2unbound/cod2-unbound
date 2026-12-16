@@ -42,6 +42,19 @@ def link(cmd, out, program, *objects):
                     '-o', program], cwd=out, check=True)
 
 
+def zoom_timing(database, out):
+    # Exercise the loader immediately after config parsing, without game assets.
+    loader = 'src/PC/bgame/bg_weapons_load_obj.c'
+    source = (ROOT / loader).read_text()
+    parsed = source.index('return weapDef;', source.index('if (!ParseConfigStringToStruct('))
+    start = source.index('\n#if', parsed)
+    end = source.index('\n#endif', start) + len('\n#endif')
+    (out / 'zoom_fields.inc').write_text(source[start:end])
+    cmd = compile_object(database, loader, ROOT / 'tests/browser/zoom_timing.c', out / 'zoom.o')
+    link(cmd, out, 'zoom.js', 'zoom.o')
+    subprocess.run(['node', 'zoom.js'], cwd=out, check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', type=Path, help='CMake build with compile_commands.json')
@@ -49,6 +62,7 @@ def main():
     database = json.loads((args.build / 'compile_commands.json').read_text())
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
+        zoom_timing(database, out)
         # Reuse the Mac test's stubs, inputs and assertions with the wasm32 layout.
         (out / 'events_source.h').write_text(f'#include "{ROOT / EVENTS}"\n')
         cmd = compile_object(database, EVENTS, ROOT / 'tests/camera/events.c', out / 'events.o')

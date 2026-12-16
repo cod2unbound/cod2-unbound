@@ -451,7 +451,8 @@ WeaponDef *BG_LoadWeaponDefInternal(const char *folder, const char *name)
         return weapDef;
     }
 
-#if defined(COD2_X64)
+/* The wasm32 field table also supplies the two zoom transition times. */
+#if COD2_RECONCILED
     if (weapDef->iAdsTransInTime > 0) {
         weapDef->fOOPosAnimLength[0] = 1.0f / (float)weapDef->iAdsTransInTime;
     } else {
@@ -463,15 +464,6 @@ WeaponDef *BG_LoadWeaponDefInternal(const char *folder, const char *name)
     } else {
         weapDef->fOOPosAnimLength[1] = BM_I2F(0x3b03126f); /* was 0x1.0624dep-9f (C99 hex float) */
     }
-
-    if (weapDef->fMaxDamageRange <= 0.0f) {
-        weapDef->fMaxDamageRange = BM_I2F(0x497423f0); /* was 0x1.e847ep+19f (C99 hex float) */
-    }
-
-    if (weapDef->fMinDamageRange <= 0.0f) {
-        weapDef->fMinDamageRange = BM_I2F(0x497423f2); /* was 0x1.e847e4p+19f (C99 hex float) */
-    }
-
 #else
     if (weapDef->iFireTime > 0) {
         weapDef->fOOPosAnimLength[0] = 1.0f / (float)weapDef->iFireTime;
@@ -484,7 +476,18 @@ WeaponDef *BG_LoadWeaponDefInternal(const char *folder, const char *name)
     } else {
         weapDef->fOOPosAnimLength[1] = BM_I2F(0x3b03126f); /* was 0x1.0624dep-9f (C99 hex float) */
     }
+#endif
 
+#if defined(COD2_X64)
+    if (weapDef->fMaxDamageRange <= 0.0f) {
+        weapDef->fMaxDamageRange = BM_I2F(0x497423f0); /* was 0x1.e847ep+19f (C99 hex float) */
+    }
+
+    if (weapDef->fMinDamageRange <= 0.0f) {
+        weapDef->fMinDamageRange = BM_I2F(0x497423f2); /* was 0x1.e847e4p+19f (C99 hex float) */
+    }
+
+#else
     if (weapDef->destabilizationBaseTime <= 0.0f) {
         weapDef->destabilizationBaseTime = BM_I2F(0x497423f0); /* was 0x1.e847ep+19f (C99 hex float) */
     }
