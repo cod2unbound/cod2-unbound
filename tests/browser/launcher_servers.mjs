@@ -283,6 +283,74 @@ test('a selected preview gets the next scheduled check without duplicating other
   servers.stop();
 });
 
+test('refresh checks the closest previously occupied row per edition after player choices', async () => {
+  const {servers,sent,transport,advance,reply} = fixture(true);
+  const peers = Array.from({length:11}, (_,i) => Uint8Array.of(192,0,2,i+1,113,32));
+  const key = i => servers.address(peers[i]);
+  transport.refreshServers = async ready => {
+    transport.directoryReply = Uint8Array.from(peers.flatMap(p => [...p]));
+    ready();
+  };
+  function previous(i, fields) {
+    servers.servers.set(key(i), {address:key(i), players:2, capacity:12, extended:false,
+      pending:false, ping:10, ...fields});
+  }
+  previous(0,{players:0});
+  previous(1,{locked:true});
+  previous(2,{players:12});
+  previous(3,{punkbuster:true});
+  previous(4,{capacity:null});
+  previous(5,{ping:95});
+  previous(6,{ping:63});
+  previous(7,{extended:true,ping:81});
+  previous(8,{extended:true,ping:45});
+  previous(9,{players:0});
+  previous(10,{players:0});
+  await servers.refresh('/route', null, [key(10)]);
+  servers.prioritize(key(9));
+  advance(225);
+  const order = () => sent.filter(q => q.command==='getstatus').map(q => q.to[3]-1);
+  assert.deepEqual(order(),[10,9,6,8]);
+  assert.equal(servers.servers.get(key(8)).pending,true);
+  reply(peers[8],sent.at(-1).id,'\\protocol\\118\\hostname\\Changed\\clients\\0');
+  reply(peers[8],sent.at(-1).id,'\\shortversion\\1.3','statusResponse');
+  assert.equal(servers.servers.get(key(8)).players,0);
+  assert.equal(servers.servers.get(key(8)).extended,false);
+  advance(800);
+  assert.deepEqual(order(),[10,9,6,8,0,1,2,3,4,5,7]);
+  servers.stop();
+});
+
+test('a busy gateway preview can move up without authorizing Join', async () => {
+  const {servers,transport,sent,advance} = fixture(true);
+  const cached = Buffer.from('\\protocol\\118\\hostname\\Maple\\mapname\\mp_brecourt\\gametype\\dm\\clients\\3\\sv_maxclients\\12\0');
+  transport.directoryDetails = Uint8Array.of(2,0,35,0,...cached);
+  await servers.refresh('/route');
+  assert.deepEqual(sent[0].to,other);
+  assert.equal(servers.servers.get(servers.address(other)).pending,true);
+  advance(75);
+  assert.deepEqual(sent[2].to,peer);
+  servers.stop();
+});
+
+test('selecting the next occupied preview during discovery never repeats its check', async () => {
+  const {servers,sent,transport,advance} = fixture(true);
+  const last = Uint8Array.of(192,0,2,3,113,32);
+  transport.refreshServers = async ready => {
+    transport.directoryReply = Uint8Array.of(...peer,...other,...last);
+    ready();
+  };
+  for (const [to,extended] of [[other,false],[last,true]]) {
+    const address = servers.address(to);
+    servers.servers.set(address,{address,extended,ping:50,players:2,capacity:8});
+  }
+  await servers.refresh('/route');
+  servers.prioritize(servers.address(last));
+  advance(150);
+  assert.deepEqual(sent.filter(q=>q.command==='getstatus').map(q=>q.to),[other,last,peer]);
+  servers.stop();
+});
+
 test('directory previews stay provisional until a fresh reply from the same address', async () => {
   const {servers,transport,sent,reply,run,timers} = fixture();
   const cached = name => Buffer.from('\\protocol\\118\\hostname\\'+name+'\\mapname\\mp_brecourt\\gametype\\dm\0','latin1');

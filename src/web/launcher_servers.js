@@ -67,6 +67,25 @@ class LauncherServers {
     this.first = [...new Set(addresses)].reverse();
   }
 
+  *discoveryOrder(queue) {
+    // After direct and saved choices, recheck one promising match per
+    // edition, including one whose version is still unknown. Old replies
+    // only affect the order. The normal live checks still decide Join.
+    const closest = new Map();
+    for (const address of queue.keys()) {
+      const row = this.servers.get(address);
+      if (!row || row.locked || row.punkbuster ||
+          !(row.players > 0 && row.players < row.capacity)) continue;
+      const best = closest.get(row.extended);
+      if (!best || row.ping < best.ping) closest.set(row.extended, row);
+    }
+    for (const row of closest.values()) {
+      // A player can select a row while this generator is suspended.
+      if (queue.has(row.address)) yield row.address;
+    }
+    yield* queue.keys();
+  }
+
   async refresh(endpoint, invite, first = []) {
     this.stop('Refreshing…', !invite);
     this.preferList(first);
@@ -104,7 +123,7 @@ class LauncherServers {
       }
       const queue = invite ? new Map([[invite.address, addresses.get(invite.address)]]) : addresses;
       this.queue = queue;
-      const remaining = queue.keys();
+      const remaining = this.discoveryOrder(queue);
       const discover = () => {
         // Try a direct lookup, then the selected row, saved rows and
         // directory order. Only queued peers can take a slot.
