@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 from check_browser import LoopbackSite, stop
 
 
-def check(browser, build, ignore_range=False, omit_tag=False, fallback=False):
+def check(browser, build, ignore_range=False, omit_tag=False, fallback=False, split_range=False):
     result = queue.Queue()
     requests = []
     finished = threading.Event()
@@ -41,12 +41,13 @@ def check(browser, build, ignore_range=False, omit_tag=False, fallback=False):
                 return
             partial = span and not ignore_range
             start = int(span[6:-1]) if partial else 0
+            end = min(start + 49152, len(data)) if partial and split_range else len(data)
             self.send_response(206 if partial else 200)
             if not (omit_tag and partial):
                 self.send_header('ETag', '"map-v1"')
-            self.send_header('Content-Length', str(len(data)-start))
+            self.send_header('Content-Length', str(end-start))
             if partial:
-                self.send_header('Content-Range', f'bytes {start}-262143/262144')
+                self.send_header('Content-Range', f'bytes {start}-{end-1}/{len(data)}')
             self.end_headers()
             if ignore_range and len(requests) == 3:
                 # The host sends the whole file, but the connection drops
@@ -55,7 +56,7 @@ def check(browser, build, ignore_range=False, omit_tag=False, fallback=False):
                 self.close_connection = True
                 return
             interrupt = len(requests) == 1
-            self.wfile.write(data[:131072] if interrupt else data[start:])
+            self.wfile.write(data[:131072] if interrupt else data[start:end])
             self.wfile.flush()
             if interrupt:
                 finished.wait(30)
@@ -73,7 +74,12 @@ def check(browser, build, ignore_range=False, omit_tag=False, fallback=False):
             message = result.get(timeout=30)
             assert message == 'verified', message
             assert requests[:2] == [('/a/map.iwd', None, None), ('/b/map.iwd', None, None)], requests
-            assert len(requests) == (4 if ignore_range or omit_tag else 3) and requests[2][0] == '/a/map.iwd', requests
+            if split_range:
+                assert requests[2:] == [('/a/map.iwd', f'bytes={i}-', '"map-v1"')
+                                        for i in range(131072, 262144, 49152)], requests
+            else:
+                assert len(requests) == (4 if ignore_range or omit_tag else 3), requests
+            assert requests[2][0] == '/a/map.iwd', requests
             _, span, tag = requests[2]
             assert span and span.startswith('bytes=') and tag == '"map-v1"', requests
             if ignore_range:
@@ -96,7 +102,9 @@ if __name__ == '__main__':
                       help='omit the ETag on a partial reply and require a complete retry')
     mode.add_argument('--ignore-range', action='store_true',
                       help='interrupt a full reply and verify the retry keeps the original offset')
+    mode.add_argument('--split-range', action='store_true',
+                      help='serve the saved map tail in several consecutive partial responses')
     mode.add_argument('--fallback', action='store_true',
                       help='return HTTP 404 on resume and install the archive over the game connection')
     args = parser.parse_args()
-    check(args.browser, args.build, args.ignore_range, args.omit_tag, args.fallback)
+    check(args.browser, args.build, args.ignore_range, args.omit_tag, args.fallback, args.split_range)

@@ -57,6 +57,34 @@ test('resume appends only the exact range of the same archive', async () => {
   assert.equal(weak.bytes,'PKxy');
 });
 
+test('a range-limited file host can finish a map without using the one retry', async () => {
+  const byte = (offset, data) => ({status:206, range:'bytes '+offset+'-'+offset+'/4', length:1, data});
+  const request = n => ({Range:'bytes='+n+'-', 'If-Range':'"one"'});
+  const tail = [byte(1,'K'),byte(2,'a'),byte(3,'b')];
+  for (const at of [0,1,2]) {
+    const replies = [...tail], calls = [request(1),request(2),request(3)];
+    replies.splice(at,0,{status:503});
+    calls.splice(at,0,request(at+1));
+    const map = await transfer(replies,3,'P');
+    assert.deepEqual(map.calls,calls);
+    assert.equal(map.result,1);
+    assert.equal(map.bytes,'PKab');
+    assert.deepEqual(map.progress,[50,75,99]);
+  }
+  const short = await transfer([{status:503},tail[0],{status:503},...tail.slice(1)],3,'P');
+  assert.equal(short.result,-503);
+  assert.equal(short.bytes,'PK');
+  assert.deepEqual(short.calls,[request(1),request(1),request(2)]);
+
+  const oversized = await transfer([byte(2,'ab')],2,'PK');
+  assert.equal(oversized.result,-1);
+  assert.equal(oversized.bytes,'PK');
+  const changed = await transfer([tail[0],{...tail[1],tag:'"two"'},{data:'PKcd'}],4,'P');
+  assert.deepEqual(changed.calls,[request(1),request(2),{}]);
+  assert.equal(changed.bytes,'PKcd');
+  assert.equal(changed.result,1);
+});
+
 test('one retry for a temporary outage, no retry for a missing file or full storage', async () => {
   for (const status of [408,500,502,503,504]) {
     const ok = await transfer([{status},{data:'PKab'}]);

@@ -529,6 +529,8 @@ against the saved byte count, the range, the validator and both installed
 files. With `--ignore-range` the host returns the full file on
 resume and drops the connection before reaching the saved offset. The next
 request must keep that offset and both installed files must still match.
+With `--split-range`, the host limits each reply to 48 KiB. The browser
+requests the next offset with the same strong ETag until the map is complete.
 With `--fallback`, a 404 on resume exercises the game connection's install
 path. A failed install or a different server keeps the saved prefix. A
 successful install from the original server releases it.
@@ -545,6 +547,7 @@ cp tests/browser/archive_resume.html build/web/archive-check/
 python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check
 python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check --ignore-range
 python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check --omit-tag
+python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check --split-range
 python3 tests/browser/archive_resume.py "$CHROME" build/web/archive-check --fallback
 ```
 

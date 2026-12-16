@@ -232,10 +232,15 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
         let result = -1, keepPartial = 1;
         let received = saved, total = expected, tag = UTF8ToString(etag);
         const signal = controller.signal;
+        let retried = false;
+        const retry = async () => {
+            if (retried || signal.aborted) return false;
+            retried = true;
+            await new Promise(resolve => setTimeout(resolve, 500));
+            return !signal.aborted;
+        };
         try {
-            for (let attempt = 0; attempt < 2; ++attempt) {
-                if (attempt) await new Promise(resolve => setTimeout(resolve, 500));
-                if (signal.aborted) return;
+            for (;;) {
                 const resume = received > 0 && !!tag;
                 const headers = resume ? {Range:'bytes=' + received + '-', 'If-Range':tag} : {};
                 let response;
@@ -244,28 +249,33 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 } catch {
                     // A connection can drop before any response arrives. Use
                     // the same single retry as an interrupted response body.
-                    if (!attempt && !signal.aborted) continue;
+                    if (await retry()) continue;
                     result = -4;
                     return;
                 }
                 if (signal.aborted) return;
-                if (!attempt && [408, 500, 502, 503, 504].includes(response.status)) {
+                if (!retried && [408, 500, 502, 503, 504].includes(response.status)) {
                     await response.body?.cancel();
-                    continue;
+                    if (await retry()) continue;
+                    return;
                 }
                 const length = Number(response.headers.get('Content-Length'));
                 const validator = response.headers.get('ETag') || '';
                 const partial = response.status === 206;
                 if (partial && !resume) return;
-                const range = 'bytes ' + received + '-' + (total - 1) + '/' + total;
-                const invalidRange = partial && (validator !== tag ||
-                    response.headers.get('Content-Range') !== range || (length && length !== total - received));
+                // A file host may cap each range. Accept only the next contiguous
+                // bytes of this version, and stop writing at the advertised end.
+                const range = partial && /^bytes ([0-9]+)-([0-9]+)[/]([0-9]+)$/i.exec(response.headers.get('Content-Range'));
+                const end = range && Number(range[2]) + 1;
+                const invalidRange = partial && (validator !== tag || !range ||
+                    Number(range[1]) !== received || Number(range[3]) !== total ||
+                    end <= received || end > total || (length && length !== end - received));
                 // A host can serve a full file even when it cannot confirm
                 // a saved prefix. Never append an unverified partial reply.
                 if (resume && (response.status === 416 || invalidRange)) {
                     await response.body?.cancel();
                     if (signal.aborted || !_Web_ResetArchive(0)) return;
-                    if (attempt) return;
+                    if (!await retry()) return;
                     received = total = 0;
                     tag = '';
                     continue;
@@ -309,7 +319,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     skip -= start;
                     const count = part.value.length - start;
                     if (!count) continue;
-                    if (total && received + count > total) return;
+                    if (total && received + count > (partial ? end : total)) return;
                     for (let offset = start; offset < part.value.length; offset += capacity) {
                         const bytes = part.value.subarray(offset, offset + capacity);
                         HEAPU8.set(bytes, buffer);
@@ -326,7 +336,9 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     result = 1;
                     break;
                 }
-                // Retry a short transfer once. Only append with a strong ETag.
+                if (!interrupted && partial && received === end) continue;
+                // Only a short or interrupted body consumes the retry.
+                if (!await retry()) return;
             }
         } catch {
             result = -1;
