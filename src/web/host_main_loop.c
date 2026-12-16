@@ -294,10 +294,43 @@ const char *Web_JoinRefusal(void)
                         : "This server is not on the list this relay can reach.";
 }
 
+/* A saturated renderer can queue seconds of identical menu backgrounds
+ * before WebGL blocks the game thread. Poll the previous menu submission
+ * without waiting. Com_EventLoop still runs on every callback, including
+ * while Join Server is waiting for replies. */
+static bool drewMenu;
+
+int Host_MenuFrameReady(void)
+{
+    drewMenu = EM_ASM_INT({
+        const gl = GLctx;
+        if (!gl || !gl.cod2MenuFence) return 1;
+        const fence = gl.cod2MenuFence;
+        // Bound deferral even if a driver stops signalling its fences.
+        if (performance.now() - gl.cod2MenuTime < 200 &&
+            gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return 0;
+        gl.deleteSync(fence);
+        gl.cod2MenuFence = null;
+        return 1;
+    });
+    return drewMenu;
+}
+
 static void WebGameFrame(void)
 {
     if (atomic_load(&webDisplayRate) != appliedDisplayRate) Web_ApplyDisplayRate();
+    drewMenu = false;
     Com_Frame();
+    if (drewMenu) {
+        EM_ASM({
+            const gl = GLctx;
+            if (gl && gl.fenceSync && !gl.cod2MenuFence && !gl.isContextLost()) {
+                gl.cod2MenuFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+                gl.cod2MenuTime = performance.now();
+                gl.flush();
+            }
+        });
+    }
     webAnimationTime = -1.0;
     extern const clientConnection_t *clc;
     extern const dvar_t *com_sv_running;
