@@ -83,6 +83,21 @@ test('raw mouse requests unadjusted movement and falls back on refusal', async (
   }
 });
 
+test('the click to regain mouse capture does not also activate the primary binding', () => {
+  for (const state of ['released','locked','menu','unsupported','synthetic']) {
+    const {canvas,document,Module,click}=shell();
+    let requests=0, prevented=0;
+    if (state!=='unsupported') canvas.requestPointerLock=()=>{ requests++; };
+    Module.setGameMouseCapture(state!=='menu',false);
+    if (state==='locked') document.pointerLockElement=canvas;
+    if (state==='released') document.activeElement=null;
+    click({isTrusted:state!=='synthetic',button:0,pointerType:'mouse',preventDefault(){ prevented++; }});
+    assert.equal(prevented,state==='released'?1:0,state);
+    assert.equal(requests,state==='released'?1:0,state);
+    if (state==='released') assert.equal(document.activeElement,canvas);
+  }
+});
+
 test('the last menu click can capture the mouse when play starts on the next game frame', () => {
   for (const action of ['play','fake','other button','outside match','expired','blur','hidden','leave',
                         'escape','away','no focus','menu','disconnect','quit']) {
