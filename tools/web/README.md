@@ -135,6 +135,11 @@ profile. The next launch still starts with the base profile, so turning
 downloads on only inside the match can leave them off on the next join.
 CoD2x saves the active player's setting in the base profile in both cases.
 
+If the server does not start the first file or a later file within 15
+seconds, the browser reconnects once. It keeps completed files. A second
+unanswered request returns you to the menu with the file name. This timer
+does not interrupt a file already transferring or a web redirect.
+
 Some servers disconnect you while a separate site sends a map or mod.
 If that site is unavailable, returns a missing file error or sends the
 wrong version, the browser can reconnect once to request the file from
