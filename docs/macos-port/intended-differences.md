@@ -557,6 +557,8 @@ The 16 December reviews cover game state recovery at `b9697c44` and `68b37f0b` (
 
 The follow-up review at `ddeaed6d` covers the round restart timer (#986) and the map change at the end of a download (#987). The only changes to `cl_main_mp.c` pass connection state to the download checks and send pending commands before loading a replacement map. The extra call to `CL_WritePacket` runs while connected, before play. Voice uses the separate `CL_WriteVoicePacket` path. Both reviewed sources and the other nine dependencies match `e9575d7a` byte for byte. The release checks for voice routing and relay passed in both editions.
 
+At `7cf61fae` (#995) the next-file timeout check in `cl_main_mp.c` also receives the current client state. After a round restart during a download, it checks that the latest snapshot is current before retrying early. This was the only change among the ten voice dependencies. Both voice sources are unchanged. The Mac and Windows client object comparisons matched in both editions.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -836,7 +838,7 @@ the known upstream build failures.
     {
       "label": "Browser voice capture and relay",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "ddeaed6d0167aa0e412575297b97a6a6d4c86507",
+      "reviewed": "7cf61fae451ba3340bd4c89d203fbaddbeb0f05d",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
