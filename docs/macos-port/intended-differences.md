@@ -309,6 +309,8 @@ The browser also uses the desktop map lighting fields and records all seven rese
 
 The static DXT upload declaration added to the host header has no effect on the world buffer calls. The vertex data, light settings and their upload functions are unchanged.
 
+DX9 point lights read the same vertex color, tangent frame and texture coordinates as the directional pass. The browser now preserves the alpha-only write mask when clearing the destination before a light. The next pass uses the light's position, color, radius and attenuation texture, including fog and blended layers. The WebGL pixel check covers the clear, two opacity values and the edge of the light. On three Carentan views with a controlled light the change in RGB matched the Mac exactly on 99.37% to 99.999% of pixels per view, rounded. Smaller differences remain under #345. DX7 skips the pass on both platforms.
+
 ## Browser static 2D textures
 
 The browser loads each compressed 2D mip level directly from its image file. It checks the block count against the file length and restores the previous texture binding after upload. The previous browser path first filled a second buffer with zeroes, then replaced each level through a lock. A file supplies the complete level before the texture can be drawn. The browser can release those bytes with the file. Dynamic textures, cube maps and volume slices keep their own storage.
@@ -318,6 +320,8 @@ The browser sets the last available mip level just as the native GL renderer doe
 In Chrome for Testing 156 on an Apple silicon Mac, the two editions each loaded 7,345 compressed levels through spawn on Beltot. The old and new texture payload checksums agreed at six points from the main menu through disconnect. On the Carentan replay, five frames per edition and renderer matched the saved browser frames byte for byte at 1920 × 1080 in DX7 and DX9.
 
 The file loader shares the desktop header length check, BGR channel order and generated image calculations for the light grid, sun, water and specular maps. The earlier native and WebAssembly comparison matched 24 generated faces byte for byte. The browser also accounts for the depth of each volume mip and checks all slices before upload. The volume fixture checks two slices and a smaller level in nine formats.
+
+For wavelet images the browser now shares the native staging size at every mip level, six zero bytes of lookahead and cube detection after texture setup. The loader test compares small one-channel and two-channel mip levels and six distinct cube faces. The native and wasm32 decoders also agreed on the upload checksums for 244 levels in 25 stock images. The point-light programs leave compressed texture upload, mip bounds and vertex color conversion unchanged.
 
 ## Browser pixel centers and R32F texture mapping
 
@@ -990,7 +994,7 @@ the known upstream build failures.
     {
       "label": "Browser world vertex colors",
       "base": "d865f32fece885eeaa7a9c53506a80d9a0b3885e",
-      "reviewed": "9bd3f833f965e4fb692e233eb7c4cb082370c240",
+      "reviewed": "f2fc48780b39595a44f3efddb0e97e2b198debfc",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1183,7 +1187,7 @@ the known upstream build failures.
     {
       "label": "Browser static 2D textures",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "9bd3f833f965e4fb692e233eb7c4cb082370c240",
+      "reviewed": "f2fc48780b39595a44f3efddb0e97e2b198debfc",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_host.h",
