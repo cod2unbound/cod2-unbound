@@ -29,7 +29,12 @@
             webgl2_set_material_shaders(vertName, name, backEnd->codeConsts);
             extern unsigned Web_GetImageTexture(GfxImage *image);
             extern void webgl2_set_shadow_pass(unsigned texture, const float *matrix);
-            if (name && !strncmp(name, "shadowcookie_", 13)) {
+            if (techType >= TECHNIQUE_POINTLIGHT && techType <= TECHNIQUE_POINTLIGHT_FOG_EXP) {
+                extern void webgl2_set_point_pass(unsigned attenuation, int blend);
+                const GfxLightDef *def = backEnd->light[0].def;
+                webgl2_set_point_pass(def ? Web_GetImageTexture(def->attenuation.image) : 0,
+                                      name && strstr(name, "_blend") != NULL);
+            } else if (name && !strncmp(name, "shadowcookie_", 13)) {
                 const char *role = name + 13;
                 int caster = !strncmp(role, "caster", 6);
                 int receiver = !strncmp(role, "receiver", 8);

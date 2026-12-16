@@ -3096,7 +3096,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             (dev->colorWriteEnable & 2) != 0,
             (dev->colorWriteEnable & 4) != 0,
             (dev->colorWriteEnable & 8) != 0);
-        if (is2D) {
+        /* Full-screen passes can write just alpha, including the point-light clear. */
+        if (is2D && !COD2_HOSTED) {
             glColorMask(1, 1, 1, 1);
         }
         glColor4f(1.0f, 1.0f, 1.0f, 1.0f);

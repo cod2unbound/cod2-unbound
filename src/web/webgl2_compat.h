@@ -31,6 +31,7 @@ void webgl2_forget_material_texture(unsigned texture);
 int webgl2_glow_uses_second_sampler(void);
 void webgl2_set_feather_pass(unsigned depth, unsigned diffuse, float scale,
                              unsigned outdoor, const float *matrix, float outdoor_scale, int fogged);
+void webgl2_set_point_pass(unsigned attenuation, int blend);
 void webgl2_set_material_shaders(const char *vertex, const char *shader, const float (*constants)[4]);
 void webgl2_set_gaussian_pass(int count, const float *taps);
 enum { WEBGL2_MULTIPLY_CURRENT_ALPHA = 3 };

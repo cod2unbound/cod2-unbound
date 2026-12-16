@@ -34,8 +34,10 @@
                     }
                 }
             }
+            int pointLight = !dx7 && batch->techType >= TECHNIQUE_POINTLIGHT &&
+                             batch->techType <= TECHNIQUE_POINTLIGHT_FOG_EXP;
             int debugNormals = !dx7 && batch->techType == TECHNIQUE_DEBUG_BUMPMAP;
-            const GfxVertex *modelVertices = (colors || debugNormals) && stride == sizeof(GfxVertex) &&
+            const GfxVertex *modelVertices = (colors || debugNormals || pointLight) && stride == sizeof(GfxVertex) &&
                 normalOffset == offsetof(GfxVertex, normal) ? (const GfxVertex *)vertBase : NULL;
             const GfxSModelCachedVertex *cached = !dx7 && !is2D && !usesLightmap &&
                 (void *)dev->streams[0] == (void *)dx.smodelCacheVb &&
@@ -84,7 +86,7 @@
                 const GfxWorldVertex *vertex = (const GfxWorldVertex *)vertBase;
                 webgl2_set_world_frame(vertex->normal, vertex->tangent, vertex->binormal, stride, webWorldMatrix);
             }
-            if (debugNormals && tangent && binormal && webWorldMatrix)
+            if ((debugNormals || pointLight) && tangent && binormal && webWorldMatrix)
                 webgl2_set_world_frame((const float *)(vertBase + normalOffset), tangent, binormal, stride, webWorldMatrix);
             enum { D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6 };
             int additive = dev->alphaBlendEnable && dev->destBlend == D3DBLEND_ONE &&
@@ -98,13 +100,13 @@
                 /* RB_DrawSpriteCmd selects plain unlit even in a foggy scene.
                  * World surfaces select separate linear and exponential fog variants. */
                 fogged = !is2D && batch->techType != TECHNIQUE_UNLIT &&
-                    (!dev->alphaBlendEnable || additive ||
+                    (pointLight || !dev->alphaBlendEnable || additive ||
                      (dev->srcBlend == D3DBLEND_SRCALPHA && dev->destBlend == D3DBLEND_INVSRCALPHA));
                 int lightmapPass = batch->techType >= TECHNIQUE_LIGHTMAP &&
                                    batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
                 /* The DX9 multiply shader reads scene fog in its color calculation. */
                 usePassFog = lightmapPass || (additive && !webgl2_uses_multiply_fog());
             }
-            Web_SetWorldMaterial(debugNormals || (usesLightmap && !dx7World) || colors || lighting.volume ? batch->material : NULL,
+            Web_SetWorldMaterial(pointLight || debugNormals || (usesLightmap && !dx7World) || colors || lighting.volume ? batch->material : NULL,
                                  usesLightmap && !dx7World ? batch->lmapIndex : -1, dx7, fogged,
                                  usePassFog ? &dev->fogColor : NULL);

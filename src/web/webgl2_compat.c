@@ -229,11 +229,11 @@ typedef struct {
     WebInt3Uniform maps;
     WebVectorUniform shadow_fade, depth_scroll, fog, fog_color, volume_base, volume_scale;
     WebVectorUniform ambient_probe, probe_visibility, detail_scale, sun, sun_color;
-    WebVectorUniform stage_scale, view_origin, alpha_ref;
+    WebVectorUniform stage_scale, view_origin, alpha_ref, point_position, point_color;
     WebMatrixUniform shadow_matrix, outdoor_matrix, view, probe_matrix, texture_matrix, mvp;
 } CompatProgram;
 enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_DEBUG_NORMALS,
-    PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_COUNT };
+    PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_NULL, PROGRAM_POINT, PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -281,7 +281,7 @@ void webgl2_set_shadow_pass(unsigned texture, const float *matrix)
     shadow_matrix = matrix;
 }
 
-/* Shadow passes and soft particles never run together. Both read a clamped,
+/* Shadow, particle and light falloff passes share a clamped,
  * bilinear texture on unit 14. Keep this binding out of the D3D stage cache. */
 static void bind_lookup(GLuint texture)
 {
@@ -319,6 +319,15 @@ static int shader_named(const char *name, const char *base)
         (!name[length] || !strcmp(name + length, ".hlsl"));
 }
 static const float (*material_constants)[4];
+static GLuint point_attenuation;
+static int point_blend;
+
+void webgl2_set_point_pass(unsigned attenuation, int blend)
+{
+    point_attenuation = attenuation;
+    point_blend = blend;
+    pixel_program = PROGRAM_POINT;
+}
 
 void webgl2_set_material_shaders(const char *vertex, const char *shader, const float (*constants)[4])
 {
@@ -331,6 +340,10 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
     plain_vertcol_pass = shader_named(vertex, "vertcol_simple") && shader_named(shader, "vertcol_simple");
     vertex_alpha_pass = shader_named(shader, "vertcol_notexalpha");
     if (!shader) return;
+    if (shader_named(shader, "null")) {
+        pixel_program = PROGRAM_NULL;
+        return;
+    }
     if (!strncmp(shader, "shadowcookie_", 13)) {
         const char *name = shader + 13;
         if (shader_named(name, "caster")) pixel_program = PROGRAM_CASTER;
@@ -736,6 +749,29 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "void main() { gl_Position = " COMPAT_POSITION ";"
         " v_uv = a_tex0 - vec2(0.0, u_depth_scroll); v_alpha = a_color.a;"
         " v_depth = 0.5 * (gl_Position.z + gl_Position.w); }\n";
+    /* The stencil clear must leave zero destination alpha for the first
+     * inverse-destination-alpha blend, independent of the last texture. */
+    static const char *null_fs =
+        "precision highp float; out vec4 fragColor; void main() { fragColor=vec4(0.0); }\n";
+    static const char *point_fs =
+        "precision highp float; in vec4 v_color; in vec2 v_tex0; in vec3 v_world; in float v_visibility;\n"
+        "in vec3 v_probe_normal, v_tangent, v_binormal; uniform bool u_tangent_frame;\n"
+        "uniform sampler2D u_tex0, u_normal, u_detail, u_attenuation; uniform bvec3 u_maps;\n"
+        "uniform vec4 u_point_position, u_point_color; uniform vec2 u_detail_scale; out vec4 fragColor;\n"
+        "void main() {\n"
+        "  vec4 diffuse=texture(u_tex0,v_tex0);\n"
+        "  if (u_maps.z) diffuse.rgb+=texture(u_detail,v_tex0*u_detail_scale).rgb-0.5;\n"
+        "  diffuse*=v_color;\n"
+        "  vec2 slope=u_maps.x ? texture(u_normal,v_tex0).ag*2.0-1.0 : vec2(0.0);\n"
+        "  vec3 n=u_tangent_frame ? normalize(v_probe_normal+slope.x*v_tangent+slope.y*v_binormal)"
+        " : normalize(cross(dFdx(v_world),dFdy(v_world)));\n"
+        "  vec3 delta=(u_point_position.xyz-v_world)/u_point_position.w;\n"
+        "  float distanceToLight=length(delta);\n"
+        "  vec3 falloff=texture(u_attenuation,vec2(min(distanceToLight,1.0))).rgb;\n"
+        "  float strength=max(0.0,dot(n,delta)/max(distanceToLight,1e-8))*clamp(v_visibility,0.0,1.0);\n"
+        "  float alpha=u_maps.y ? diffuse.a : 1.0;\n"
+        "  fragColor=vec4(diffuse.rgb*u_point_color.rgb*strength*falloff*alpha,alpha);\n"
+        "}\n";
     static const char *debug_normals_fs =
         "precision highp float; in vec2 v_tex0; in vec3 v_probe_normal, v_tangent, v_binormal;\n"
         "uniform highp sampler2D u_normal; uniform bvec3 u_maps; uniform vec4 u_debug_weights; out vec4 fragColor;\n"
@@ -850,7 +886,11 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
     int sky = kind == PROGRAM_SKY;
     const char *vertex_source = sky ? sky_vs : vs;
     const char *fragment_source = sky ? sky_fs : fs;
-    if (kind == PROGRAM_DEBUG_NORMALS) {
+    if (kind == PROGRAM_NULL) {
+        fragment_source = null_fs;
+    } else if (kind == PROGRAM_POINT) {
+        fragment_source = point_fs;
+    } else if (kind == PROGRAM_DEBUG_NORMALS) {
         fragment_source = debug_normals_fs;
     } else if (kind == PROGRAM_FEATHER) {
         vertex_source = feather_vs;
@@ -887,7 +927,7 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     GLint ok = 0;
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display", "alpha clear", "point light"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -932,7 +972,9 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     program->directional.location = glGetUniformLocation(program->name, "u_directional");
     program->maps.location = glGetUniformLocation(program->name, "u_maps");
     program->detail_scale.location = glGetUniformLocation(program->name, "u_detail_scale");
+    program->point_position.location = glGetUniformLocation(program->name, "u_point_position");
     program->sun.location = glGetUniformLocation(program->name, "u_sun");
+    program->point_color.location = glGetUniformLocation(program->name, "u_point_color");
     program->sun_color.location = glGetUniformLocation(program->name, "u_sun_color");
     program->view_origin.location = glGetUniformLocation(program->name, "u_view_origin");
     program->stage_scale.location = glGetUniformLocation(program->name, "u_stage_scale");
@@ -993,6 +1035,7 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     glUniform1i(glGetUniformLocation(program->name, "u_scene_depth"), 13);
     glUniform1i(glGetUniformLocation(program->name, "u_outdoor"), 14);
     glUniform1i(glGetUniformLocation(program->name, "u_shadow"), 14);
+    glUniform1i(glGetUniformLocation(program->name, "u_attenuation"), 14);
     glUniform1i(glGetUniformLocation(program->name, "u_particle_color"), 15);
     glUniform1i(glGetUniformLocation(program->name, "u_tex0"), 0);
     glUniform1i(glGetUniformLocation(program->name, "u_tex1"), 1);
@@ -1325,7 +1368,7 @@ static int tangent_frame_enabled(void)
 {
     if (!vertex_frame.normals || !vertex_frame.tangents || !vertex_frame.binormals)
         return 0;
-    if (pixel_program == PROGRAM_DEBUG_NORMALS) return 1;
+    if (pixel_program == PROGRAM_DEBUG_NORMALS || pixel_program == PROGRAM_POINT) return 1;
     if (model_probe.active)
         return world_material.maps[0] != 0;
     /* Only directional lightmaps consume the world vertex frame. */
@@ -1355,7 +1398,26 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
-    if (pixel_program == PROGRAM_DEBUG_NORMALS) {
+    if (pixel_program == PROGRAM_NULL) return;
+    if (pixel_program == PROGRAM_POINT) {
+        const unsigned *maps = world_material.maps;
+        bind_lookup(point_attenuation);
+        for (int i = 0; i <= 2; i += 2) {
+            if (gl2.bound_material_textures[i] == maps[i]) continue;
+            glActiveTexture(GL_TEXTURE2 + i);
+            glBindTexture(GL_TEXTURE_2D, maps[i]);
+            gl2.bound_material_textures[i] = maps[i];
+        }
+        glActiveTexture(GL_TEXTURE0);
+        Web_SetInt3(&program->maps, maps[0] != 0, point_blend, detail_pass && maps[2]);
+        Web_SetVec2(&program->detail_scale, world_material.scale);
+        Web_SetVec4(&program->point_position, material_constants[3]);
+        Web_SetVec4(&program->point_color, material_constants[5]);
+        Web_SetMatrix(&program->view, gl2.modelview);
+        Web_SetVec4(&program->fog, world_material.fog);
+        Web_SetInt(&program->tangent_frame, tangent_frame);
+        if (tangent_frame) Web_SetMatrix(&program->probe_matrix, vertex_frame.matrix);
+    } else if (pixel_program == PROGRAM_DEBUG_NORMALS) {
         GLuint normal = world_material.maps[0];
         if (gl2.bound_material_textures[0] != normal) {
             glActiveTexture(GL_TEXTURE2);

@@ -26,7 +26,7 @@ EM_JS(void, observe_programs, (), {
     Module['gpuProgramResult'] = (name, ok, count) => {
         if (ok && count === links) ready.add(name);
     };
-    Module['checkPrograms'] = () => firstCheck === 14 && links === 14 && ready.size === 14;
+    Module['checkPrograms'] = () => firstCheck === 16 && links === 16 && ready.size === 16;
 });
 
 int main(void)
@@ -156,6 +156,50 @@ int main(void)
     glDisableClientState(0x8078);
     glClientActiveTextureARB(GL_TEXTURE0);
     glActiveTextureARB(GL_TEXTURE0);
+
+    /* A stale texture must not tint the alpha clear. Reuse the same surface
+       for two lights and test the edge of a two-texel falloff ramp. */
+    {
+        const GLubyte ramp[] = {255,255,255,255, 0,0,0,255};
+        const GLubyte diffuse[] = {128,192,64,128};
+        GLuint textures[2];
+        glGenTextures(2, textures);
+        for (int i = 0; i < 2; ++i) {
+            glBindTexture(GL_TEXTURE_2D, textures[i]);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, i ? 1 : 2, 1, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, i ? diffuse : ramp);
+        }
+        unsigned empty[8] = {0};
+        webgl2_set_world_material(empty, zero, sun, white, 1, zero, zero);
+        webgl2_set_world_frame(normals[0], tangents[0], binormals[0], sizeof(normals[0]), identity);
+        float constants[6][4] = {[3] = {0.0625f,0.0625f,1,4}, [5] = {1,0.5f,0,1}};
+        for (int i = 0; i < 3; ++i) {
+            glClearColor(0,0,0,1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glColorMask(0,0,0,1);
+            webgl2_set_material_shaders(NULL, "null.hlsl", constants);
+            webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+            glColorMask(1,1,1,0);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+            constants[3][3] = i == 2 ? 1 : 4;
+            webgl2_set_material_shaders(NULL, "l_point.hlsl", constants);
+            webgl2_set_point_pass(textures[0], i == 1);
+            webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+            glDisable(GL_BLEND);
+            glColorMask(1,1,1,1);
+            GLubyte rgb[4];
+            glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgb);
+            printf("point light %d: %u %u %u\n", i, rgb[0], rgb[1], rgb[2]);
+            if (glGetError() != GL_NO_ERROR || rgb[0] != (i == 0 ? 128 : i == 1 ? 64 : 0) ||
+                rgb[1] != (i == 0 ? 96 : i == 1 ? 48 : 0) || rgb[2] != 0) return 1;
+        }
+        webgl2_set_material_shaders(NULL, NULL, NULL);
+        webgl2_forget_material_texture(textures[0]);
+        glDeleteTextures(2, textures);
+        glBindTexture(GL_TEXTURE_2D, maps[0]);
+    }
 
     /* Only the +Z faces contain light. Independent channels exercise both samplers. */
     struct WebModelLightingTextures lighting = {0};
