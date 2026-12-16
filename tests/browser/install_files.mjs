@@ -142,6 +142,47 @@ function objectStore(failAfter = Infinity) {
   return {files, get writes() { return writes; }, getDirectory:async () => disk};
 }
 
+test('empty archives cannot qualify a folder or replace a working install', async () => {
+  const storage = objectStore();
+  const api = fixture(null,storage);
+  const empty = {path:'main/IW_00.IWD',file:new Blob()};
+  const cfg = {path:'main/empty.cfg',file:new Blob()};
+  const good = {path:'main/iw_01.iwd',file:new Blob(['usable'])};
+  const select = (...entries) => entries.map(({path,file}) =>
+    ({...fileList([path])[0],size:file.size}));
+  assert.equal(api.folderFiles(select(empty,cfg)).length,0);
+  assert.equal(api.folderFiles(select(empty,{...good,path:'outside.iwd'})).length,0);
+  assert.deepEqual(Array.from(api.folderFiles(select(empty,cfg,good)),e=>e.path),[cfg.path,good.path]);
+  const prior = await api.cacheFolderFiles([empty,cfg,good]);
+  assert.deepEqual(Array.from(prior.files,e=>e.path),[cfg.path,good.path]);
+  const writes = storage.writes;
+  await assert.rejects(api.cacheFolderFiles([empty,cfg]),/archive|iwd/i);
+  assert.equal(storage.writes,writes);
+  assert.deepEqual((await api.getCacheMeta()).files,prior.files);
+});
+
+test('rejecting an empty IWD leaves the last directory handle intact', async () => {
+  const api = fixture();
+  const prior = directory(core.map(inMain));
+  await api.enumerateInstall(prior);
+  const picked = {kind:'directory',name:'main',async *values(){
+    yield {kind:'file',name:'map.IWD',getFile:async()=>new Blob()};
+  }};
+  await assert.rejects(api.enumerateInstall(picked),/iwd/i);
+  await assert.rejects(api.ingestHandle(picked),/iwd/i);
+  assert.equal(await api.getSavedHandle(),prior);
+});
+
+test('old empty archives stay off the mount even when the cache was marked ready', async () => {
+  const empty = {path:'main/empty.IWD',size:0};
+  const cfg = {path:'main/empty.cfg',size:0};
+  const good = {path:'main/iw_00.iwd',size:32};
+  const api = fixture({ready:true,files:[empty,cfg,good]});
+  assert.deepEqual(Array.from((await api.getCacheMeta()).files,e=>e.path),[cfg.path,good.path]);
+  await assert.rejects(api.readCached(empty),{name:'NotFoundError'});
+  assert.equal(await fixture({ready:true,files:[empty,cfg]}).getCacheMeta(),null);
+});
+
 test('selecting the same folder repairs a damaged archive of the right size', async () => {
   const storage = objectStore();
   const api = fixture(null,storage);

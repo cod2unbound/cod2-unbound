@@ -91,6 +91,12 @@
       !/(^|\/)(config(_mp(_server)?)?|autoexec(_mp)?)\.cfg$/i.test(path);
   }
 
+  // Unfinished archives can appear while a game folder is still copying.
+  // Empty config files are valid and must stay in the installation.
+  function emptyArchive(path, size) {
+    return size === 0 && /\.iwd$/i.test(path);
+  }
+
   function isWantedFile(name) {
     var lower = name.toLowerCase();
     for (var i = 0; i < WANTED_EXT.length; i++) {
@@ -113,6 +119,8 @@
       path: file.webkitRelativePath.split('/').slice(1).join('/')
     })).filter(e => isInstallPath(e.path));
     var hasMain = entries.some(e => /^main\//i.test(e.path));
+    // Detect main before dropping unfinished files so a root IWD cannot take its place.
+    entries = entries.filter(e => !emptyArchive(e.path, e.file.size));
     var directories = new Set(WANTED_DIRS);
     for (var entry of entries) {
       var parts = entry.path.toLowerCase().split('/');
@@ -122,8 +130,7 @@
     var selected = entries.filter(e => isWantedFile(e.file.name) &&
       (!hasMain || installDirectory(e.path, directories)))
       .map(e => ({file: e.file, path: hasMain ? e.path.replace(/^main\//i, 'main/') : 'main/' + e.path}));
-    if (!selected.some(e => /^main\/[^/]+\.iwd$/i.test(e.path))) return [];
-    return selected;
+    return looksLikeInstall(selected) ? selected : [];
   }
 
   async function scanInstall(pickedHandle) {
@@ -153,6 +160,7 @@
         if (!isInstallPath(rel)) continue;
         if (entry.kind === 'file' && isWantedFile(entry.name)) {
           var file = await entry.getFile();
+          if (emptyArchive(rel, file.size)) continue;
           entries.push({rel: rel, size: file.size, file: file});
         } else if (entry.kind === 'directory') {
           if (hasMain && !prefix && !WANTED_DIRS.includes(entry.name.toLowerCase())) {
@@ -169,11 +177,7 @@
   }
 
   function looksLikeInstall(entries) {
-    for (var i = 0; i < entries.length; i++) {
-      var r = entries[i].rel.toLowerCase();
-      if (/^main\/[^/]+\.iwd$/.test(r)) return true;
-    }
-    return false;
+    return entries.some(e => /^main\/[^/]+\.iwd$/i.test(e.rel || e.path));
   }
 
   // Hash bounded slices so large mod archives do not need a full-size JS buffer.
@@ -344,9 +348,10 @@
     hasOpfs: hasOpfs,
 
     folderFiles: folderFiles,
-    cacheFolderFiles(files, onProgress) {
-      const entries = files.filter(e => isInstallPath(e.path))
+    async cacheFolderFiles(files, onProgress) {
+      const entries = files.filter(e => isInstallPath(e.path) && !emptyArchive(e.path, e.file.size))
         .map(e => ({rel: e.path, file: e.file, size: e.file.size}));
+      if (!looksLikeInstall(entries)) throw new Error('No nonempty main/*.iwd archive found.');
       return copyToOpfs(entries, onProgress);
     },
     inspectInstall,
@@ -378,7 +383,8 @@
       var m = await idbGet(KEY_CACHE_META);
       if (!m || !m.ready) return null;
       // Do not mount player files copied by older versions of the picker.
-      return {...m, files:m.files.filter(entry => isInstallPath(entry.path))};
+      const files = m.files.filter(e => isInstallPath(e.path) && !emptyArchive(e.path, e.size));
+      return looksLikeInstall(files) ? {...m, files} : null;
     },
 
     getSavedHandle() { return idbGet(KEY_DIR_HANDLE); },
@@ -411,7 +417,7 @@
       const record = typeof file === 'string'
         ? (await this.getCacheMeta())?.files.find(entry => entry.path === file)
         : file;
-      if (!record || !isInstallPath(record.path))
+      if (!record || !isInstallPath(record.path) || emptyArchive(record.path, record.size))
         throw new DOMException('File is absent from the cached installation', 'NotFoundError');
       return opfsRead(record.storagePath || record.path);
     },
