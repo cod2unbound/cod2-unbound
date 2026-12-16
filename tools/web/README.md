@@ -239,6 +239,32 @@ hosting tab continues processing native players' packets at the stock server
 tick rate while the browser allows the page to run. Closing the host tab ends
 the match. Internet players need a reachable UDP port on the relay.
 
+### Join a LAN match from a second browser
+
+On the guest computer, use Python 3.11 or later with `aiohttp`, an existing
+paired site from `pair_site.py` and the player's own game installation.
+Use the address and port from the host's `connect` line. For example, run
+this from the project root on the guest computer.
+
+```sh
+python tools/web/game_relay.py --join-site build/web/paired --list-server 192.168.1.5:28993 --listen 18784
+```
+
+Replace `build/web/paired` with the paired site directory. The relay serves
+both editions locally on the guest computer. Open **First run** in a new
+browser profile to complete Setup. Once the host has a map open, use the
+**Join** link in the same profile. It checks the host's edition and launches
+that client. Keep the same listen port on future visits to retain the
+browser's storage for this site.
+
+The game can transfer missing maps and mods directly. If the host uses a
+separate file service, pass its exact directory with `--download-base` as
+described above. Keep the terminal open through the match, then quit the
+game and press Ctrl+C in the terminal. Run `python tests/browser/guest_site.py`
+to check the paired site with disposable files.
+
+### Provision a site with game archives
+
 On a provisioned site the game loads its archives when you launch it. Run this with Python 3.11 or newer, using an installation whose archives
 you are authorized to serve. For example, on the loopback test host:
 

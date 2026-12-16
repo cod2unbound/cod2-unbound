@@ -232,6 +232,10 @@ async def archive_worker(path):
 
 
 async def run(args):
+    guest = None
+    if getattr(args, 'join_site', None):
+        from lan_guest import prepare
+        guest = prepare(args)
     local = args.bind == '127.0.0.1' and urlsplit(args.origin).hostname == '127.0.0.1'
     identity = None
     if args.local_cod2x_identity:
@@ -567,6 +571,8 @@ async def run(args):
         return client
 
     app = web.Application(middlewares=[limit_sockets])
+    if guest:
+        app.add_routes(guest.routes)
     if getattr(args, 'warm_directory', False):
         async def warm_directory(app):
             worker = asyncio.create_task(directory.keep_fresh())
@@ -596,6 +602,8 @@ async def run(args):
         await runner.setup()
         try:
             await web.TCPSite(runner, args.bind, args.listen).start()
+            if guest:
+                print(guest.links, flush=True)
             await asyncio.Future()
         finally:
             await runner.cleanup()
@@ -617,7 +625,9 @@ if __name__ == "__main__":
     parser.add_argument("--listen", type=int, default=28961)
     parser.add_argument("--forward-authorization", action="store_true",
                         help="Forward the retail key exchange for the approved HTTPS client origin")
-    parser.add_argument("--origin", required=True, help="Exact origin of the browser client")
+    client = parser.add_mutually_exclusive_group(required=True)
+    client.add_argument("--origin", help="Exact origin of the browser client")
+    client.add_argument("--join-site", metavar="SITE", help="Serve a paired site locally for one LAN guest")
     parser.add_argument("--download-base", help="Server's HTTP(S) IWD directory, including the trailing slash")
     parser.add_argument("--public-downloads", action="store_true",
                         help="Allow server IWD redirects for a local player joining master-listed servers")
@@ -625,5 +635,10 @@ if __name__ == "__main__":
                         help="Use the local player's native identity for the configured CoD2x server")
     args = parser.parse_args()
     if not (args.server or args.list_server or args.master) and args.host_port is None:
-        parser.error("select an upstream --server or a browser --host-port")
-    asyncio.run(run(args))
+        parser.error("select --server, --list-server, --master or --host-port")
+    try:
+        asyncio.run(run(args))
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+    except KeyboardInterrupt:
+        pass
