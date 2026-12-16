@@ -255,7 +255,16 @@ both editions locally on the guest computer. Open **First run** in a new
 browser profile to complete Setup. Once the host has a map open, use the
 **Join** link in the same profile. It checks the host's edition and launches
 that client. Keep the same listen port on future visits to retain the
-browser's storage for this site.
+browser's storage for this site. If you skipped the folder step in Setup,
+choose your installation when the game asks for it. Select the directory
+containing `main`.
+
+Original 1.3 reached active play with a native loopback server in Chrome
+on macOS. A CoD2x server can require the player's native identity. In the
+same environment, the standalone command above opened CoD2x but the server
+reported “You have invalid HWID2” before any mod transfer. See [#1001](https://github.com/cod2unbound/cod2-unbound/issues/1001)
+and [Local CoD2x multiplayer on macOS](#local-cod2x-multiplayer-on-macos).
+The CoD2x install used in this check included its `iw_CoD2x_01.iwd`.
 
 The game can transfer missing maps and mods directly. If the host uses a
 separate file service, pass its exact directory with `--download-base` as
