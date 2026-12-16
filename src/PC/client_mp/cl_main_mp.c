@@ -3747,6 +3747,11 @@ void CL_InitDownloads(void)
 #endif
     FS_ShiftStr((const char *)"ni]Zm^l", 7);
 #if COD2_RECONCILED && COD2_IS_PATCH_13
+#if COD2_HOSTED
+    /* A new map can interrupt a connected redirect. Older servers may
+     * still consider the client busy and ignore its next request. */
+    int interruptedWebDownload = cls.wwwDlInProgress && !cls.wwwDlDisconnected;
+#endif
     CL_ClearStaticDownload();
 #endif
 
@@ -3781,6 +3786,10 @@ void CL_InitDownloads(void)
 
     conn->state = CA_CONNECTED;
     CL_NextDownload();
+#if COD2_HOSTED && COD2_RECONCILED && COD2_IS_PATCH_13
+    if (interruptedWebDownload && !cls.wwwDlInProgress)
+        waitingForNextDownload = 1;
+#endif
 }
 
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX

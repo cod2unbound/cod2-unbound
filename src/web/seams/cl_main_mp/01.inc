@@ -48,8 +48,9 @@ static int Host_DownloadStateExpired(const clientConnection_t *conn, unsigned no
 }
 
 /* A server can keep the connection alive without answering the next file
- * request. Only wait for a first reply after another file was installed.
- * A redirect replaces the local name with a URL, even on HTTP failure.
+ * request. Watch the next request after installing a file or changing
+ * maps during a connected transfer. A redirect replaces the local name
+ * with a URL, even on HTTP failure.
  * Leave that fallback and any in-band transfer to their own handlers. */
 static int Host_DownloadRequestExpired(const clientConnection_t *conn, const clientStatic_t *state,
                                        const LegacyHacks *ui)
