@@ -99,6 +99,7 @@ int CL_ClearStaticDownload(void)
 #if COD2_HOSTED
     downloadDoneSequence = 0;
     waitingForNextDownload = 0;
+    waitingForDownloadState = 0;
 #endif
     cls.downloadRestart = 0;
     cls.downloadTempName[0] = 0;
@@ -2886,7 +2887,11 @@ Lmain1:
     if (DL_InProgress())
         CL_WWWDownload();
 #if COD2_HOSTED
-    else if (Host_DownloadRequestExpired(clc_p, &cls, legacyHacks)) {
+    else if (Host_DownloadStateExpired(clc_p, cls.realtime)) {
+        Com_Printf("No game state after download. Reconnecting.\n");
+        downloadDoneSequence = 0;
+        Cbuf_ExecuteText(2, "reconnect\n");
+    } else if (Host_DownloadRequestExpired(clc_p, &cls, legacyHacks)) {
         Com_Printf("No reply for the next download. Reconnecting.\n");
         cls.downloadList[0] = 0;
         FS_Restart(clc_p->checksumFeed);
@@ -3520,6 +3525,8 @@ void CL_DownloadsComplete(void)
         CL_ClearStaticDownload();
 #if COD2_HOSTED
         downloadDoneSequence = doneSequence;
+        waitingForDownloadState = doneSequence != 0;
+        downloadStateStart = cls.realtime;
 #endif
 #else
         CL_AddReliableCommand_core((const char *)"donedl");

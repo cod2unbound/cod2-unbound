@@ -27,6 +27,25 @@ static int Host_TakeServerPing(unsigned int now)
 #if COD2_IS_PATCH_13
 static int downloadDoneSequence;
 static int waitingForNextDownload;
+static int waitingForDownloadState;
+static unsigned downloadStateStart;
+
+/* Acknowledging donedl is not the same as delivering a usable game state.
+ * Keep the existing fast retry on a sequence gap, then allow one reconnect
+ * if neither copy arrives. CL_InitDownloads clears this on a new state. */
+static int Host_DownloadStateExpired(const clientConnection_t *conn, unsigned now)
+{
+    if (!waitingForDownloadState)
+        return 0;
+    if (conn->state != CA_CONNECTED) {
+        waitingForDownloadState = 0;
+        return 0;
+    }
+    if (now - downloadStateStart < 15000u)
+        return 0;
+    waitingForDownloadState = 0;
+    return 1;
+}
 
 /* A server can keep the connection alive without answering the next file
  * request. Only wait for a first reply after another file was installed.

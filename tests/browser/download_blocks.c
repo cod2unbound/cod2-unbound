@@ -10,7 +10,8 @@
 #define COD2_RECONCILED 1
 typedef unsigned char byte;
 enum { CA_CONNECTED = 5, CA_ACTIVE = 8 };
-static int downloadDoneSequence, waitingForNextDownload;
+static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
+static unsigned downloadStateStart;
 typedef struct {
     int realtime, downloadRestart, wwwDlDisconnected, wwwDlInProgress;
     char downloadName[64];
@@ -131,6 +132,24 @@ static void check_game_state_retry(void)
     puts("PASS post-download gamestate retry");
 }
 
+static void check_state_timeout(void)
+{
+    clientConnection_t c = {.state = CA_CONNECTED};
+    assert(!Host_DownloadStateExpired(&c, 20000));
+    downloadStateStart = 0u - 5000u;
+    waitingForDownloadState = 1;
+    assert(!Host_DownloadStateExpired(&c, 9999));
+    assert(Host_DownloadStateExpired(&c, 10000));
+    assert(!Host_DownloadStateExpired(&c, 30000));
+
+    waitingForDownloadState = 1;
+    c.state = CA_ACTIVE;
+    assert(!Host_DownloadStateExpired(&c, 10000));
+    c.state = CA_CONNECTED;
+    assert(!Host_DownloadStateExpired(&c, 30000));
+    puts("PASS missing game state after download");
+}
+
 static void check_next_file(void)
 {
     clientConnection_t c = {.state = CA_CONNECTED, .downloadName = "next.iwd"};
@@ -164,6 +183,7 @@ static void check_next_file(void)
 int main(void)
 {
     check_next_file();
+    check_state_timeout();
     check_game_state_retry();
     short marker = -1;
     msg_t redirect = {.cursize = 2, .data = (byte *)&marker};
