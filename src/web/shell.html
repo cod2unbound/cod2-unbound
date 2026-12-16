@@ -1002,7 +1002,11 @@
       // Wait for the game worker to confirm that the menu or console closed.
       if (connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
       cancelCaptureAttempt();
-      captureAttempt = {menu:true, timer:setTimeout(cancelCaptureAttempt, 500)};
+      // A slow first frame can delay the worker for seconds. Keep the gesture
+      // only while the browser grants transient activation, with a hard cap.
+      const activation = navigator.userActivation;
+      captureAttempt = {menu:true, activation,
+        timer:setTimeout(cancelCaptureAttempt, activation?.isActive ? 5000 : 500)};
     }
     canvas.addEventListener('pointerdown', event => {
       if (!event.isTrusted || document.pointerLockElement) return;
@@ -1020,7 +1024,9 @@
       gameWantsMouse = wanted;
       rawMouse = raw;
       if (wanted && captureAttempt?.menu) {
+        const {activation} = captureAttempt;
         cancelCaptureAttempt();
+        if (activation && !activation.isActive) return;
         if (connectionState === 8 && document.hasFocus() && canvas.matches(':hover')) {
           captureAttempt = {};
           requestCapture(captureAttempt, rawMouse);

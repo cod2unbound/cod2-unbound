@@ -116,6 +116,37 @@ test('the last menu click can capture the mouse when play starts on the next gam
   }
 });
 
+test('a slow spawn can use the original menu gesture only while it is still active', () => {
+  for (const action of ['mouse','key','expired','consumed','unsupported','blur','escape','leave','hidden']) {
+    const {scope,Module,canvas,document,window,click,keydown,timers}=shell();
+    let locks=0;
+    canvas.requestPointerLock=()=>{ ++locks; };
+    if (action!=='unsupported') scope.navigator.userActivation={isActive:true};
+    if (action==='key') keydown({key:'4',target:canvas,isTrusted:true});
+    else click({button:0,pointerType:'mouse',isTrusted:true});
+    for (const [fn,ms] of [...timers]) {
+      if (ms <= (action==='expired' ? 5100 : 2275)) {
+        timers.delete(fn);
+        fn();
+      }
+    }
+    if (action==='consumed') scope.navigator.userActivation.isActive=false;
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='escape') keydown({key:'Escape',target:canvas,isTrusted:true});
+    if (action==='leave') canvas.dispatchEvent(new Event('pointerleave'));
+    if (action==='hidden') {
+      document.hidden=true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.hidden=false;
+    }
+    assert.equal(locks,0);
+    Module.setGameMouseCapture(true,false);
+    Module.setGameMouseCapture(true,true);
+    assert.equal(locks,Number(action==='mouse'||action==='key'),action);
+    assert.equal(timers.size,0);
+  }
+});
+
 test('a keyboard menu selection can capture only when the game enters play', () => {
   for (const [changes, allowed] of [
     [{}, true], [{key:'Enter'}, true], [{key:'w'}, false], [{key:'Escape'}, false],
