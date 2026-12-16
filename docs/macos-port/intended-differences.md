@@ -175,6 +175,23 @@ In #923 the browser normalized the keys of older effects and then applied the sa
 
 The heavy smoke size channel on macOS grew from 18.5 to 45 at the midpoint of the range. In Chrome 156 the previous browser path produced 0.00514 to 0.0125. All 601 samples in each edition now match the Mac within 0.00001. The regression test in `tests/browser/fx_migration.c` also covers constant, decreasing and unit scales. All four WebAssembly configurations passed. Eight Mac and two Windows cross-build object comparisons preserved the native code sections.
 
+## Browser menu macro expansion
+
+A mod can form a button label's setting name by joining a quoted prefix to a
+quoted number with `##`. The old wasm32 path treated both `#` and `##` as
+requests to turn a parameter into text. The four buttons in issue #983 had
+outlines but no labels. The browser now uses the desktop `PC_ExpandDefine`
+implementation, which leaves `##` for `PC_MergeTokenPaste`. Token layout and
+the legacy i386 path stay unchanged.
+
+The menu source regression covers quoted suffixes, identifier pasting and a
+single `#`. It failed on the old wasm32 code and passed on the updated code
+and Mac arm64. An offline comparison with the same mod popup showed all four
+test labels on Mac and in both browser editions. On the occupied Original
+server, all four downloaded archives matched by SHA-256 across the two runs.
+Chrome showed the four server labels after the change. Eight Mac objects
+and two Windows client objects matched the previous build.
+
 ## Browser function declarations
 
 Browser callers use the shared prototypes in `headers/dvar_register.h`, either directly or through `web/dvar_register.h`. Five callers in the shared registration review matched their preprocessed bodies on main after excluding the registration declarations and giving the compiler the same source file names. Clang targeting wasm32 checked the shared declarations against the registry and both Mac wrappers in Original and CoD2x with both patch settings. The server command file also changes CoD2x behavior and needs a separate review.
@@ -1521,6 +1538,19 @@ the known upstream build failures.
         "src/PC/client_mp/cl_main_pc_mp.c",
         "src/PC/client_mp/cl_ui_mp.c",
         "src/headers/cod2_defs.h"
+      ]
+    },
+    {
+      "label": "Browser menu macro expansion",
+      "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
+      "reviewed": "aaaa9d20610a5ceef61f40123163b5c18bfecfda",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/botlib/l_script.c",
+        "src/PC/botlib/l_memory.c"
+      ],
+      "sources": [
+        "src/PC/botlib/l_precomp.c"
       ]
     },
     {
