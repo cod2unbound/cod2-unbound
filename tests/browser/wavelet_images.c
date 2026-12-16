@@ -64,7 +64,7 @@ void Hunk_FreeTempMemory(void *data)
     free(data);
 }
 
-#if COD2_X64
+#if __SIZEOF_POINTER__ == 8
 void *__Znam(size_t size)
 #else
 void *__Znam(unsigned int size)
