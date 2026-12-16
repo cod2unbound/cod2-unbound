@@ -140,6 +140,30 @@ static void check_game_state_retry(void)
     puts("PASS post-download gamestate retry");
 }
 
+static void check_map_change_at_completion(void)
+{
+    clientConnection_t c = {.state = CA_CONNECTED, .reliableAcknowledge = 10};
+    downloadDoneSequence = 11;
+    assert(!Host_WaitForDownloadAck(&c));
+    waitingForDownloadState = 1;
+    downloadStateStart = 100;
+    assert(Host_WaitForDownloadAck(&c));
+    assert(!Host_RetryDownloadGameState(&c));
+    assert(Host_WaitForDownloadAck(&c));
+    c.state = CA_ACTIVE;
+    assert(!Host_WaitForDownloadAck(&c));
+    c.state = CA_CONNECTED;
+    c.reliableAcknowledge = 11;
+    assert(!Host_WaitForDownloadAck(&c));
+    c.reliableAcknowledge = 12;
+    assert(!Host_WaitForDownloadAck(&c));
+    c.reliableAcknowledge = 10;
+    assert(Host_DownloadStateExpired(&c, NULL, 15100));
+    assert(!Host_WaitForDownloadAck(&c));
+    downloadDoneSequence = 0;
+    puts("PASS map change before download acknowledgement");
+}
+
 static void check_state_timeout(void)
 {
     clientConnection_t c = {.state = CA_CONNECTED};
@@ -281,6 +305,7 @@ int main(void)
 {
     check_detached_retry();
     check_next_file();
+    check_map_change_at_completion();
     check_state_timeout();
     check_round_restart();
     check_game_state_retry();

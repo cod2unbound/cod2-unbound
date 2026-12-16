@@ -25,6 +25,7 @@ with tempfile.TemporaryDirectory() as temp:
         stream.write(function(client, 'static int Host_RetryDownloadGameState(const clientConnection_t *conn)'))
         stream.write(client[client.index('static enum { DOWNLOAD_READY'):client.index('static int Host_DownloadRequestExpired(')])
         stream.write(function(client, 'static int Host_DownloadRequestExpired('))
+        stream.write(function(client, 'static int Host_WaitForDownloadAck('))
         stream.write(function(client, 'static int Host_DownloadRoundRestart('))
         stream.write(function(client, 'static int Host_DownloadStateExpired('))
         stream.write(function(web, 'int DL_CanRetryFromServer(void)'))

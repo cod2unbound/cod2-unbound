@@ -45,6 +45,15 @@ static int Host_DownloadRoundRestart(const clientConnection_t *conn)
     return 0;
 }
 
+/* The new map can arrive before the server sees donedl. Its reply
+ * will carry another game state. Keep sending the pending command on
+ * the new map instead of loading twice across the first snapshot. */
+static int Host_WaitForDownloadAck(const clientConnection_t *conn)
+{
+    return waitingForDownloadState && conn->state == CA_CONNECTED &&
+           downloadDoneSequence && conn->reliableAcknowledge < downloadDoneSequence;
+}
+
 /* Acknowledging donedl is not the same as delivering a usable game state.
  * Keep the existing fast retry on a sequence gap, then allow one reconnect
  * if neither copy arrives. CL_InitDownloads clears this on a new state. */

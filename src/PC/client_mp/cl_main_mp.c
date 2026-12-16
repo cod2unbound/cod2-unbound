@@ -3752,6 +3752,12 @@ void CL_InitDownloads(void)
         return;
     }
 #endif
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    if (Host_WaitForDownloadAck(clc)) {
+        CL_WritePacket();
+        return;
+    }
+#endif
     FS_ShiftStr((const char *)"ni]Zm^l", 7);
 #if COD2_RECONCILED && COD2_IS_PATCH_13
     CL_ClearStaticDownload();
