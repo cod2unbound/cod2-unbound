@@ -212,6 +212,10 @@ The browser reserves the same 16 typed ping records as the native client. It sta
 
 The fallback for an empty directory message uses the engine patch version. Both editions passed the cache and sorting tests. The Mac arm64 and wasm32 list builders agreed on the results of all 8,640 combinations of ten filter settings for five test servers. Chrome on macOS showed the expected players, scores and pings for each server in both editions. A favourite saved from Internet remained selectable after a full browser restart and returned the same dedicated server details.
 
+## Browser multiplayer compass markers
+
+The browser reads teammates and packed compass positions from the next snapshot, as the native client does. A teammate action marker fades over the direction arrow. Free-for-all skips the teammate pass. The previous browser code read the older snapshot and kept the action marker opaque through the fade. The draw-call test in `tests/browser/compass_markers.c` checks both ways of receiving a position, the fade endpoints and midpoint, and filtering of local players and spectators.
+
 ## Browser multiplayer scoreboard
 
 The browser uses the native client-info array, scoreboard column order and widths, team ping column, six border rectangles and expired-fade return. The original Mac 1.3 column table is at 0x36e6e0, the team ping placement at 0x1c5a0a and the expired-fade return at 0x1c76cb. A draw-call comparison on arm64 and wasm32 checked both editions, all 64 client slots and row widths of 374 and 382. The keyless Beltot match check holds and releases the scores binding and verifies the panel and return to gameplay. In both editions, the DX7 panel showed the two team flags, the local player and separate score, deaths and ping columns.
@@ -1396,6 +1400,13 @@ the known upstream build failures.
       "sources": [
         "src/PC/client_mp/screen_placement_mp.c"
       ]
+    },
+    {
+      "label": "Browser multiplayer compass markers",
+      "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
+      "reviewed": "963f65e81f963c855cb94fc807be3f330a350257",
+      "dependencies": ["src/headers/cod2_platform.h"],
+      "sources": ["src/PC/cgame_mp/cg_compassfriendlies_mp.c"]
     },
     {
       "label": "Browser multiplayer scoreboard",
