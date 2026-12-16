@@ -1392,7 +1392,8 @@ int SND_StartAlias3DSample(const snd_alias_t *pAlias0, const snd_alias_t *pAlias
 
     playbackRate = AIL_3D_sample_playback_rate(handle);
     sndGlob = SND_GLOB_PTR;
-#if defined(COD2_X64)
+    /* The channel and compass timers must use the rate sent to the mixer. */
+#if COD2_RECONCILED
 #if COD2_APPLE_SDK
     playbackRate = SND_WindowsRate(playbackRate, sndGlob->timescale, pitch);
 #else
@@ -1407,7 +1408,7 @@ int SND_StartAlias3DSample(const snd_alias_t *pAlias0, const snd_alias_t *pAlias
     AIL_set_3D_sample_loop_count(handle, ((byte)(pAlias0->flags) & 1) ^ 1);
     AIL_set_3D_sample_effects_level(handle, sndGlob->effect->wetlevel);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
 #if COD2_APPLE_SDK
         /* Windows 0x4b6f99 wraps samples * 1000, preserves the FILD

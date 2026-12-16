@@ -5,9 +5,14 @@ import json
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tests/audio'))
+from output import extract_function
+
+DRIVER = 'src/PC/win32/snd_driver.c'
 EVENTS = 'src/PC/cgame_mp/cg_event_mp.c'
 CLIENT = 'src/PC/cgame_mp/cg_main_mp.c'
 ENTITIES = 'src/PC/cgame_mp/cg_ents_mp.c'
@@ -56,6 +61,12 @@ def main():
         compile_object(database, CLIENT, ROOT / 'tests/browser/local_sound.c', out / 'sound.o')
         link(cmd, out, 'sound.js', 'client.o', 'sound.o')
         subprocess.run(['node', 'sound.js'], cwd=out, check=True)
+
+        body = extract_function((ROOT / DRIVER).read_text(), 'SND_StartAlias3DSample')
+        (out / 'sample_body.h').write_text(body + '\n')
+        cmd = compile_object(database, DRIVER, ROOT / 'tests/browser/spatial_duration.c', out / 'duration.o')
+        link(cmd, out, 'duration.js', 'duration.o')
+        subprocess.run(['node', 'duration.js'], cwd=out, check=True)
 
         cmd = compile_object(database, ENTITIES, ROOT / 'tests/camera/looped_fx.c', out / 'looped.o')
         link(cmd, out, 'looped.js', 'looped.o')
