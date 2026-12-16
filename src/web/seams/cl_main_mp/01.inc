@@ -29,11 +29,26 @@ static int downloadDoneSequence;
 static int waitingForNextDownload;
 static int waitingForDownloadState;
 static unsigned downloadStateStart;
+static unsigned downloadFirstCommand;
+
+/* CG_MapRestart handles these two commands. Only consider commands
+ * accepted since the first file of this batch was requested. */
+static int Host_DownloadRoundRestart(const clientConnection_t *conn)
+{
+    unsigned last = conn->serverCommandSequence;
+    unsigned count = last - downloadFirstCommand;
+    for (unsigned i = 0; i < count && i < 128; ++i) {
+        const char *cmd = conn->serverCommands[(last - i) & 127];
+        if ((cmd[0] == 'B' || cmd[0] == 'n') && !cmd[1])
+            return 1;
+    }
+    return 0;
+}
 
 /* Acknowledging donedl is not the same as delivering a usable game state.
  * Keep the existing fast retry on a sequence gap, then allow one reconnect
  * if neither copy arrives. CL_InitDownloads clears this on a new state. */
-static int Host_DownloadStateExpired(const clientConnection_t *conn, unsigned now)
+static int Host_DownloadStateExpired(const clientConnection_t *conn, const clientActive_t *active, unsigned now)
 {
     if (!waitingForDownloadState)
         return 0;
@@ -41,8 +56,17 @@ static int Host_DownloadStateExpired(const clientConnection_t *conn, unsigned no
         waitingForDownloadState = 0;
         return 0;
     }
-    if (now - downloadStateStart < 15000u)
-        return 0;
+    unsigned elapsed = now - downloadStateStart;
+    if (elapsed < 15000u) {
+        /* After a fast restart the server can start sending snapshots for
+         * the new round while ignoring donedl for the old server id. Give
+         * it three normal one-second sends. Neither snapshots alone nor a
+         * restart before this batch should shorten the normal timeout. */
+        if (elapsed < 3000u || !downloadDoneSequence || !active || !active->snap.valid ||
+            active->snap.messageNum != conn->serverMessageSequence ||
+            now - (unsigned)conn->lastPacketTime >= 1000u || !Host_DownloadRoundRestart(conn))
+            return 0;
+    }
     waitingForDownloadState = 0;
     return 1;
 }
@@ -57,10 +81,12 @@ static void Host_DownloadDisconnect(void)
     downloadRetry = downloadRetry == DOWNLOAD_RECONNECT ? DOWNLOAD_RETRIED : DOWNLOAD_READY;
 }
 
-static void Host_WatchDownloadRequest(const clientStatic_t *state)
+static void Host_WatchDownloadRequest(const clientStatic_t *state, const clientConnection_t *conn)
 {
     if (state->downloadRestart)
         downloadRetry = DOWNLOAD_READY;
+    else
+        downloadFirstCommand = conn->serverCommandSequence;
     waitingForNextDownload = !state->wwwDlInProgress;
 }
 

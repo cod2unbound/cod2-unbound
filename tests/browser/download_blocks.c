@@ -11,18 +11,20 @@
 typedef unsigned char byte;
 enum { CA_CONNECTED = 5, CA_ACTIVE = 8 };
 static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
-static unsigned downloadStateStart;
+static unsigned downloadStateStart, downloadFirstCommand;
 typedef struct {
     int realtime, downloadRestart, wwwDlDisconnected, wwwDlInProgress;
     char downloadName[64], downloadTempName[64], servername[256], originalDownloadName[64], downloadList[128];
 } clientStatic_t;
 typedef struct { int overflowed, readcount, cursize, maxsize; byte *data; } msg_t;
 typedef struct {
-    int state, reliableAcknowledge;
+    int state, reliableAcknowledge, serverCommandSequence, serverMessageSequence, lastPacketTime;
+    char serverCommands[128][16];
     struct { int dropped; } netchan;
     int download, downloadBlock, downloadCount, downloadSize, wwwDlInProgress;
     char downloadTempName[32], downloadName[32];
 } clientConnection_t;
+typedef struct { struct { int valid, messageNum; } snap; } clientActive_t;
 typedef struct { int pad[4], cl_downloadSize, cl_downloadCount, cl_downloadTime, tail; } LegacyHacks;
 typedef byte LargeLocal;
 static clientConnection_t conn, *client = &conn;
@@ -141,19 +143,55 @@ static void check_game_state_retry(void)
 static void check_state_timeout(void)
 {
     clientConnection_t c = {.state = CA_CONNECTED};
-    assert(!Host_DownloadStateExpired(&c, 20000));
+    assert(!Host_DownloadStateExpired(&c, NULL, 20000));
     downloadStateStart = 0u - 5000u;
     waitingForDownloadState = 1;
-    assert(!Host_DownloadStateExpired(&c, 9999));
-    assert(Host_DownloadStateExpired(&c, 10000));
-    assert(!Host_DownloadStateExpired(&c, 30000));
+    assert(!Host_DownloadStateExpired(&c, NULL, 9999));
+    assert(Host_DownloadStateExpired(&c, NULL, 10000));
+    assert(!Host_DownloadStateExpired(&c, NULL, 30000));
 
     waitingForDownloadState = 1;
     c.state = CA_ACTIVE;
-    assert(!Host_DownloadStateExpired(&c, 10000));
+    assert(!Host_DownloadStateExpired(&c, NULL, 10000));
     c.state = CA_CONNECTED;
-    assert(!Host_DownloadStateExpired(&c, 30000));
+    assert(!Host_DownloadStateExpired(&c, NULL, 30000));
     puts("PASS missing game state after download");
+}
+
+static void check_round_restart(void)
+{
+    clientStatic_t s = {0};
+    clientConnection_t c = {.state = CA_CONNECTED, .serverCommandSequence = 127};
+    clientActive_t active = {.snap = {.valid = 1, .messageNum = 32}};
+    c.serverMessageSequence = 32;
+    c.lastPacketTime = 3070;
+    strcpy(c.serverCommands[127], "B");
+    Host_WatchDownloadRequest(&s, &c);
+    s.downloadRestart = 1;
+    c.serverCommandSequence++;
+    strcpy(c.serverCommands[0], "notice");
+    Host_WatchDownloadRequest(&s, &c);
+    downloadStateStart = 100;
+    downloadDoneSequence = 12;
+    waitingForDownloadState = 1;
+    assert(!Host_DownloadStateExpired(&c, &active, 3100)); /* old restart, unrelated command */
+    strcpy(c.serverCommands[0], "n");
+    assert(!Host_DownloadStateExpired(&c, NULL, 3100)); /* no live snapshot */
+    active.snap.messageNum = 31;
+    assert(!Host_DownloadStateExpired(&c, &active, 3100));
+    active.snap.messageNum = 32;
+    assert(!Host_DownloadStateExpired(&c, &active, 4070)); /* stale */
+    assert(!Host_DownloadStateExpired(&c, &active, 3099));
+    assert(Host_DownloadStateExpired(&c, &active, 3100));
+    assert(!Host_DownloadStateExpired(&c, &active, 3101)); /* only once */
+    waitingForDownloadState = 1;
+    strcpy(c.serverCommands[0], "B");
+    downloadDoneSequence = 0;
+    assert(!Host_DownloadStateExpired(&c, &active, 3100)); /* acknowledged */
+    downloadDoneSequence = 13;
+    assert(Host_DownloadStateExpired(&c, &active, 3100));
+    downloadDoneSequence = 0;
+    puts("PASS round restart while downloading");
 }
 
 static void check_next_file(void)
@@ -163,7 +201,7 @@ static void check_next_file(void)
     LegacyHacks u = {.cl_downloadTime = 1};
     assert(!Host_DownloadRequestExpired(&c, &s, &u));
     s.downloadRestart = 0;
-    Host_WatchDownloadRequest(&s); /* first file */
+    Host_WatchDownloadRequest(&s, &c); /* first file */
     s.downloadRestart = 1;
     assert(!Host_DownloadRequestExpired(&c, &s, &u));
     ++s.realtime;
@@ -171,14 +209,14 @@ static void check_next_file(void)
     assert(Host_RetryDownloadRequest());
     Host_DownloadDisconnect();
     s.downloadRestart = 0;
-    Host_WatchDownloadRequest(&s);
+    Host_WatchDownloadRequest(&s, &c);
     s.downloadRestart = 1;
     assert(Host_DownloadRequestExpired(&c, &s, &u));
     assert(!Host_RetryDownloadRequest()); /* stop after one reconnect */
     Host_DownloadDisconnect();
     assert(Host_RetryDownloadRequest()); /* fresh join */
     Host_DownloadDisconnect();
-    Host_WatchDownloadRequest(&s); /* previous file installed */
+    Host_WatchDownloadRequest(&s, &c); /* previous file installed */
     assert(Host_RetryDownloadRequest());
     Host_DownloadDisconnect();
     Host_DownloadDisconnect();
@@ -244,6 +282,7 @@ int main(void)
     check_detached_retry();
     check_next_file();
     check_state_timeout();
+    check_round_restart();
     check_game_state_retry();
     short marker = -1;
     msg_t redirect = {.cursize = 2, .data = (byte *)&marker};

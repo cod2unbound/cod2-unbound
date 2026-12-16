@@ -2887,7 +2887,7 @@ Lmain1:
     if (DL_InProgress())
         CL_WWWDownload();
 #if COD2_HOSTED
-    else if (Host_DownloadStateExpired(clc_p, cls.realtime)) {
+    else if (Host_DownloadStateExpired(clc_p, cl_p, cls.realtime)) {
         Com_Printf("No game state after download. Reconnecting.\n");
         downloadDoneSequence = 0;
         Cbuf_ExecuteText(2, "reconnect\n");
@@ -3727,7 +3727,7 @@ void CL_NextDownload(void)
     conn = (clientConnection_t *)clc;
 #if COD2_RECONCILED && COD2_IS_PATCH_13
 #if COD2_HOSTED
-    Host_WatchDownloadRequest(&cls);
+    Host_WatchDownloadRequest(&cls, conn);
 #endif
     cls.downloadRestart = 1;
     memmove(cls.downloadList, next, strlen(next) + 1);
