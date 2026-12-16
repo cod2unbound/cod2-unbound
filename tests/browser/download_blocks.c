@@ -10,7 +10,11 @@
 #define COD2_RECONCILED 1
 typedef unsigned char byte;
 enum { CA_CONNECTED = 5, CA_ACTIVE = 8 };
-static int downloadDoneSequence;
+static int downloadDoneSequence, waitingForNextDownload;
+typedef struct {
+    int realtime, downloadRestart, wwwDlDisconnected, wwwDlInProgress;
+    char downloadName[64];
+} clientStatic_t;
 typedef struct { int overflowed, readcount, cursize, maxsize; byte *data; } msg_t;
 typedef struct {
     int state, reliableAcknowledge;
@@ -18,7 +22,7 @@ typedef struct {
     int download, downloadBlock, downloadCount, downloadSize, wwwDlInProgress;
     char downloadTempName[32], downloadName[32];
 } clientConnection_t;
-typedef struct { int pad[4], cl_downloadSize, cl_downloadCount, tail[2]; } LegacyHacks;
+typedef struct { int pad[4], cl_downloadSize, cl_downloadCount, cl_downloadTime, tail; } LegacyHacks;
 typedef byte LargeLocal;
 static clientConnection_t conn, cls, *client = &conn;
 static clientConnection_t **clc_ptr = &client;
@@ -127,8 +131,39 @@ static void check_game_state_retry(void)
     puts("PASS post-download gamestate retry");
 }
 
+static void check_next_file(void)
+{
+    clientConnection_t c = {.state = CA_CONNECTED, .downloadName = "next.iwd"};
+    clientStatic_t s = {.downloadRestart = 1, .downloadName = "next.iwd", .realtime = 15000};
+    LegacyHacks u = {.cl_downloadTime = 1};
+    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    waitingForNextDownload = 1;
+    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    ++s.realtime;
+    assert(Host_DownloadRequestExpired(&c, &s, &u));
+    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    waitingForNextDownload = 1;
+    s.wwwDlInProgress = 1;
+    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    s.wwwDlInProgress = 0;
+    waitingForNextDownload = 1;
+    strcpy(s.downloadName, "https://example.invalid/next.iwd");
+    assert(!Host_DownloadRequestExpired(&c, &s, &u)); /* waiting on fallback */
+    strcpy(s.downloadName, c.downloadName);
+    waitingForNextDownload = 1;
+    c.downloadBlock = 1;
+    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    c.downloadBlock = 0;
+    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    waitingForNextDownload = 1;
+    c.state = CA_ACTIVE;
+    assert(!Host_DownloadRequestExpired(&c, &s, &u));
+    puts("PASS unanswered next download");
+}
+
 int main(void)
 {
+    check_next_file();
     check_game_state_retry();
     short marker = -1;
     msg_t redirect = {.cursize = 2, .data = (byte *)&marker};

@@ -98,6 +98,7 @@ int CL_ClearStaticDownload(void)
 {
 #if COD2_HOSTED
     downloadDoneSequence = 0;
+    waitingForNextDownload = 0;
 #endif
     cls.downloadRestart = 0;
     cls.downloadTempName[0] = 0;
@@ -2884,6 +2885,15 @@ Lmain1:
 
     if (DL_InProgress())
         CL_WWWDownload();
+#if COD2_HOSTED
+    else if (Host_DownloadRequestExpired(clc_p, &cls, legacyHacks)) {
+        Com_Printf("No reply for the next download. Reconnecting.\n");
+        cls.downloadList[0] = 0;
+        FS_Restart(clc_p->checksumFeed);
+        CL_ClearStaticDownload();
+        Cbuf_ExecuteText(2, "reconnect\n");
+    }
+#endif
 #endif
     CL_CheckForResend();
     if (clc_p->state == 8)
@@ -3701,6 +3711,10 @@ void CL_NextDownload(void)
     CL_BeginDownload(localName, remoteName);
     conn = (clientConnection_t *)clc;
 #if COD2_RECONCILED && COD2_IS_PATCH_13
+#if COD2_HOSTED
+    /* The first file after reconnect cannot trigger another reconnect. */
+    waitingForNextDownload = cls.downloadRestart && !cls.wwwDlInProgress;
+#endif
     cls.downloadRestart = 1;
     memmove(cls.downloadList, next, strlen(next) + 1);
 #else

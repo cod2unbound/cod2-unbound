@@ -3,6 +3,7 @@
 #include "PC/qcommon/cod2x_features.h"
 #endif
 #include "web/dvar_register.h"
+#include <string.h>
 extern const dvar_t *Dvar_FindVar(const char *name);
 
 /* The relay accepts 32 queries per second. Leave room for status and
@@ -25,6 +26,28 @@ static int Host_TakeServerPing(unsigned int now)
 
 #if COD2_IS_PATCH_13
 static int downloadDoneSequence;
+static int waitingForNextDownload;
+
+/* A server can keep the connection alive without answering the next file
+ * request. Only wait for a first reply after another file was installed.
+ * A redirect replaces the local name with a URL, even on HTTP failure.
+ * Leave that fallback and any in-band transfer to their own handlers. */
+static int Host_DownloadRequestExpired(const clientConnection_t *conn, const clientStatic_t *state,
+                                       const LegacyHacks *ui)
+{
+    if (!waitingForNextDownload)
+        return 0;
+    if (conn->state != CA_CONNECTED || !state->downloadRestart || state->wwwDlDisconnected ||
+        state->wwwDlInProgress || conn->download || conn->downloadBlock ||
+        !conn->downloadName[0] || strcmp(conn->downloadName, state->downloadName)) {
+        waitingForNextDownload = 0;
+        return 0;
+    }
+    if ((unsigned)state->realtime - (unsigned)ui->cl_downloadTime < 15000u)
+        return 0;
+    waitingForNextDownload = 0;
+    return 1;
+}
 
 /* The server can acknowledge donedl after a fragment of its gamestate
  * was lost. Once a later message is accepted the missing sequence cannot
