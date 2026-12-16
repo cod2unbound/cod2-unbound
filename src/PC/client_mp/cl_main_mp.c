@@ -106,7 +106,7 @@ int CL_ClearStaticDownload(void)
     cls.wwwDlInProgress = 0;
     cls.wwwDlDisconnected = 0;
     cls.downloadFlags = 0;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     Cod2x_ZpamDirectEnd(1);
 #endif
     DL_CancelDownload();
@@ -3577,9 +3577,11 @@ void CL_DownloadsComplete(void)
     CL_WritePacket();
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED) && \
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED) && \
     COD2_FEATURE_WWW_DOWNLOAD
+#if !COD2_HOSTED
 extern void DL_Cod2xExpectZip(void);
+#endif
 extern const dvar_t *com_developer;
 extern char *Dvar_GetString(const char *dvarName);
 
@@ -3604,7 +3606,12 @@ static int CL_Cod2xDirectDownload(const char *localName, const char *remoteName)
     legacyHacks->cl_downloadCount = 0;
     legacyHacks->cl_downloadTime = cls.realtime;
     Com_Printf("Downloading '%s'\n", url);
+#if COD2_HOSTED
+    /* The browser checks the staged IWD against the server's remote name. */
+    I_strncpyz(legacyHacks->cl_downloadName, remoteName, sizeof(legacyHacks->cl_downloadName));
+#else
     DL_Cod2xExpectZip();
+#endif
     if (!DL_BeginDownload(cls.downloadTempName, url, com_developer->current.integer)) {
         /* Not started: the server is asked instead. */
         Cod2x_ZpamDirectEnd(0);
@@ -3621,7 +3628,7 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
     const char *cmd;
     int sequence;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED) && \
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED) && \
     COD2_FEATURE_WWW_DOWNLOAD
     if (CL_Cod2xDirectDownload(localName, remoteName))
         return;

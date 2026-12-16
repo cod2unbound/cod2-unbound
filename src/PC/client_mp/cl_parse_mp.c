@@ -6,7 +6,7 @@
 #include "../qcommon/cod2x.h"
 #if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__))
 #include "../qcommon/cod2x_policy.h"
-#if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
+#if !defined(DEDICATED)
 #include "../qcommon/cod2x_features.h"
 #endif
 #endif
@@ -689,7 +689,7 @@ void CL_WWWDownload(void)
 
         if (cls.wwwDlDisconnected)
             Cbuf_ExecuteText(2, "reconnect\n");
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         /* CoD2x: the server did not redirect a zPAM download from CoD2x's site, so it gets
            no "wwwdl done"; the client's next "donedl" is enough. */
         else if (!Cod2x_ZpamDirectActive())
@@ -703,7 +703,7 @@ void CL_WWWDownload(void)
         cls.wwwDlInProgress = 0;
         CL_NextDownload();
     } else {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         if (Cod2x_ZpamDirectActive()) {
             /* CoD2x: the download from CoD2x's site failed, so the game server is asked. */
             char localName[64], remoteName[64];

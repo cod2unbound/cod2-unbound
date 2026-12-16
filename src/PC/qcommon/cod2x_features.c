@@ -1148,6 +1148,10 @@ static void Cod2x_UpdateFrame(int state)
     Cod2x_HttpFrameFor(Cod2x_UpdateDone);
 }
 
+#endif
+
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+#include <ctype.h>
 /* ---- zPAM from CoD2x's web site (CoD2x downloading.cpp, zpam.cpp) -------------
    With cl_wwwDownload on, a missing main/zpamNNN.iwd or main/zpam_maps_vNNN.iwd is
    fetched from CoD2x's web site instead of the game server, once per name. A failed
@@ -1172,7 +1176,6 @@ static int Cod2x_ZpamVersion(const char *name, const char *prefix)
 
 int Cod2x_ZpamDirectURL(const char *remoteName, int wwwDownload, char *url, size_t size)
 {
-    char address[1024], stand[1024];
     size_t i;
     zpamActive = 0;
     if (!wwwDownload || !remoteName || strncasecmp(remoteName, "main/", 5) ||
@@ -1187,8 +1190,13 @@ int Cod2x_ZpamDirectURL(const char *remoteName, int wwwDownload, char *url, size
     zpamTried = grown;
     zpamTried[zpamTriedCount++] = name;
     zpamRemote = name;
+#if COD2_HOSTED
+    snprintf(url, size, "%s/%s", COD2X_ZPAM_URL, remoteName);
+#else
+    char address[1024], stand[1024];
     snprintf(address, sizeof(address), "%s/%s", COD2X_ZPAM_URL, remoteName);
     snprintf(url, size, "%s", Cod2x_ServiceURL(address, stand, sizeof(stand)));
+#endif
     zpamActive = 1;
     return 1;
 }

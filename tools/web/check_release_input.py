@@ -171,6 +171,19 @@ def check_snapshot_paths(database, edition):
         raise ValueError(f"{edition}: primed client cannot recover a lost gamestate")
 
 
+def check_zpam_download(client, parser, edition):
+    # A direct file has no server redirect to acknowledge. A failed
+    # attempt must restart the normal server download with the remote name.
+    for source, pattern in (
+        (client, r'if\s*\(CL_Cod2xDirectDownload\(localName,\s*remoteName\)\)'),
+        (client, r'Cod2x_ZpamDirectEnd\(1\)'),
+        (parser, r'if\s*\(!Cod2x_ZpamDirectActive\(\)\)\s*CL_AddReliableCommand\("wwwdl done"\)'),
+        (parser, r'Cod2x_ZpamDirectRemote\(\)[^{}]*CL_BeginDownload\(localName,\s*remoteName\)'),
+    ):
+        if len(re.findall(pattern, source)) != int(edition == 'cod2x'):
+            raise ValueError(f"{edition}: unexpected zPAM download path {pattern}")
+
+
 def check_voice_routing(client, edition):
     # Both clients consume the voice command. Only stock opens a decoder.
     branch = re.search(r'\bif\s*\([^;{}]*\bcmd\s*,[^;{}]*"v"\s*\)\s*==\s*0\s*\)\s*\{([^{}]*)\}', client)
@@ -274,6 +287,7 @@ def check(build, edition):
     check_server_fields(client, preprocess(database, "src/PC/server_mp/sv_init_mp.c"),
                         preprocess(database, "src/PC/server_mp/sv_main_mp.c"), edition)
     check_snapshot_paths(database, edition)
+    check_zpam_download(client, preprocess(database, "src/PC/client_mp/cl_parse_mp.c"), edition)
     check_voice_routing(client, edition)
     check_voice_host(preprocess(database, "src/PC/server_mp/sv_voice_mp.c"), edition)
     chat = preprocess(database, "src/PC/cgame_mp/cg_servercmds_mp.c")
