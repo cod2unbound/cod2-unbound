@@ -998,14 +998,14 @@
         refused();
       }
     }
-    function rememberPlayGesture() {
+    function rememberPlayGesture(selectionKey = false) {
       // Wait for the game worker to confirm that the menu or console closed.
       if (connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
       cancelCaptureAttempt();
       // A slow first frame can delay the worker for seconds. Keep the gesture
       // only while the browser grants transient activation, with a hard cap.
       const activation = navigator.userActivation;
-      captureAttempt = {menu:true, activation,
+      captureAttempt = {menu:true, activation, selectionKey,
         timer:setTimeout(cancelCaptureAttempt, activation?.isActive ? 5000 : 500)};
     }
     canvas.addEventListener('pointerdown', event => {
@@ -1024,10 +1024,13 @@
       gameWantsMouse = wanted;
       rawMouse = raw;
       if (wanted && captureAttempt?.menu) {
-        const {activation} = captureAttempt;
+        const {activation, selectionKey} = captureAttempt;
         cancelCaptureAttempt();
         if (activation && !activation.isActive) return;
-        if (connectionState === 8 && document.hasFocus() && canvas.matches(':hover')) {
+        // A player can spawn with the keyboard before the first pointer event.
+        // For those choices, keep keyboard focus through the menu transition.
+        const focused = selectionKey ? document.activeElement === canvas : canvas.matches(':hover');
+        if (connectionState === 8 && document.hasFocus() && focused) {
           captureAttempt = {};
           requestCapture(captureAttempt, rawMouse);
         }
@@ -1077,10 +1080,11 @@
     document.addEventListener('keydown', event => {
       if (!gameWantsMouse && !document.pointerLockElement && event.target === canvas &&
           event.isTrusted && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey &&
-          !event.metaKey && !event.shiftKey &&
-          (event.key === 'Enter' || /^[0-9]$/.test(event.key) ||
-           event.code === 'Backquote' || event.key === '`' || event.key === '~'))
-        rememberPlayGesture();
+          !event.metaKey && !event.shiftKey) {
+        const selectionKey = event.key === 'Enter' || /^[0-9]$/.test(event.key);
+        if (selectionKey || event.code === 'Backquote' || event.key === '`' || event.key === '~')
+          rememberPlayGesture(selectionKey);
+      }
       // SDL receives Tab, but the browser can move focus before the game handles it.
       if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&
           !event.altKey && !event.ctrlKey && !event.metaKey)

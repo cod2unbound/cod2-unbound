@@ -165,6 +165,28 @@ test('a keyboard menu selection can capture only when the game enters play', () 
   }
 });
 
+test('a keyboard spawn can capture before the first mouse movement while the canvas keeps focus', () => {
+  for (const action of ['number','enter','leave','change focus','blur','menu','escape','inactive']) {
+    const {scope,canvas,document,window,keydown,Module,timers}=shell();
+    canvas.matches=()=>false;
+    scope.navigator.userActivation={isActive:true};
+    let requests=0;
+    canvas.requestPointerLock=()=>{ ++requests; };
+    keydown({key:action==='enter'?'Enter':'1',target:canvas,isTrusted:true});
+    assert.equal(requests,0);
+    if (action==='leave') canvas.dispatchEvent(new Event('pointerleave'));
+    if (action==='change focus') document.activeElement=null;
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='menu') Module.setGameMouseCapture(false,false);
+    if (action==='escape') keydown({key:'Escape',target:canvas,isTrusted:true});
+    if (action==='inactive') scope.navigator.userActivation.isActive=false;
+    Module.setGameMouseCapture(true,false);
+    Module.setGameMouseCapture(true,false);
+    assert.equal(requests,Number(action==='number'||action==='enter'),action);
+    assert.equal(timers.size,0);
+  }
+});
+
 test('closing the console restores mouse look only when play resumes', () => {
   for (const action of ['resume','layout','shift','menu','blur','away','hidden','expired']) {
     const {canvas,document,window,Module,keydown,timers}=shell();
