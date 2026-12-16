@@ -25,6 +25,8 @@ with tempfile.TemporaryDirectory() as temp:
         stream.write(function(client, 'static int Host_RetryDownloadGameState(const clientConnection_t *conn)'))
         stream.write(function(client, 'static int Host_DownloadRequestExpired('))
         stream.write(function(client, 'static int Host_DownloadStateExpired('))
+        stream.write(function(web, 'int DL_CanRetryFromServer(void)'))
+        stream.write((root / 'src/web/seams/cl_parse_mp/01.inc').read_text())
         stream.write(function(web, 'int DL_DownloadBlock(int wire, int expected)'))
         stream.write(function(parser, 'void CL_ParseDownload(msg_t *msg)'))
     exe = Path(temp) / 'blocks'

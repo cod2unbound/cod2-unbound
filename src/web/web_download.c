@@ -25,6 +25,19 @@ static int pending;
 static char download_path[1024];
 static const char *stage;
 static dlStatus_t download_status = DL_STATUS_IDLE;
+static int archive_error;
+
+int DL_CanRetryFromServer(void)
+{
+    if (download_status != DL_STATUS_FAILED) return 0;
+    switch (archive_error) {
+    case -4: case -5: case -6: /* unreachable, stalled or stale file */
+    case -404: case -408: case -410: case -500: case -502: case -503: case -504:
+        return 1;
+    default:
+        return 0;
+    }
+}
 
 /* The network connection and loading UI belong to the page. The game
  * calls the downloader on its pthread. Keep both hooks on the page thread. */
@@ -196,6 +209,7 @@ EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
     else Web_DropStage(result < 0 && keep_partial);
     if (success) Web_ArchiveProgress(NULL, 0);
     else Web_ArchiveProgress(download_path, result < 0 ? result : -1);
+    archive_error = success ? 0 : result;
     download_status = success ? DL_STATUS_DONE : DL_STATUS_FAILED;
 }
 
@@ -428,6 +442,7 @@ void DL_CancelDownload(void)
         Web_ArchiveProgress(NULL, 0);
     }
     pending = 0;
+    archive_error = 0;
     download_status = DL_STATUS_CANCELLED;
 }
 

@@ -14,7 +14,7 @@ static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState
 static unsigned downloadStateStart;
 typedef struct {
     int realtime, downloadRestart, wwwDlDisconnected, wwwDlInProgress;
-    char downloadName[64];
+    char downloadName[64], downloadTempName[64], servername[256], originalDownloadName[64], downloadList[128];
 } clientStatic_t;
 typedef struct { int overflowed, readcount, cursize, maxsize; byte *data; } msg_t;
 typedef struct {
@@ -25,7 +25,10 @@ typedef struct {
 } clientConnection_t;
 typedef struct { int pad[4], cl_downloadSize, cl_downloadCount, cl_downloadTime, tail; } LegacyHacks;
 typedef byte LargeLocal;
-static clientConnection_t conn, cls, *client = &conn;
+static clientConnection_t conn, *client = &conn;
+static clientStatic_t cls;
+enum { DL_STATUS_CANCELLED, DL_STATUS_FAILED };
+static int archive_error, download_status;
 static clientConnection_t **clc_ptr = &client;
 static LegacyHacks ui;
 static byte *uiBase = (byte *)&ui, **download_ui_ptr = &uiBase;
@@ -48,6 +51,9 @@ static byte payload[2048];
 #define FS_FCloseFile(n) abort()
 #define FS_SV_Rename(a,b) abort()
 #define CL_WritePacket() ((void)0)
+#define I_strncpyz(to, from, size) snprintf(to, size, "%s", from)
+#define CL_ClearStaticDownload() (cls.wwwDlDisconnected = cls.wwwDlInProgress = 0)
+#define Cbuf_ExecuteText(mode, text) (assert((mode) == 2), strcpy(command, text))
 #define CL_NextDownload() (++completed)
 static int CL_SaveDownloadBlock(clientConnection_t *c, const byte *data, int n)
 {
@@ -180,8 +186,45 @@ static void check_next_file(void)
     puts("PASS unanswered next download");
 }
 
+static void check_detached_retry(void)
+{
+    strcpy(cls.servername, "example.invalid:28960");
+    strcpy(cls.originalDownloadName, "main/test.iwd");
+    strcpy(cls.downloadList, "@other.iwd@other.iwd");
+    archive_error = -404;
+    download_status = DL_STATUS_CANCELLED;
+    assert(!Host_RetryDetachedDownload());
+    download_status = DL_STATUS_FAILED;
+    for (int i = 0; i < 4; ++i) {
+        archive_error = (int[]){-2, -3, -403, -429}[i];
+        assert(!Host_RetryDetachedDownload());
+    }
+    archive_error = -404;
+    cls.realtime = -200;
+    assert(Host_RetryDetachedDownload());
+    assert(!strcmp(command, "reconnect\n") && !cls.downloadList[0]);
+    cls.realtime = 100;
+    cls.wwwDlInProgress = 1;
+    assert(Host_ReportRedirectFailure());
+    assert(!strcmp(command, "wwwdl fail") && !cls.wwwDlInProgress);
+    assert(!Host_ReportRedirectFailure() && !Host_RetryDetachedDownload());
+
+    cls.realtime += 60000;
+    assert(Host_RetryDetachedDownload());
+    cls.realtime += 60000;
+    assert(!Host_ReportRedirectFailure());
+    assert(Host_RetryDetachedDownload());
+    strcpy(cls.servername, "other.invalid:28960");
+    assert(!Host_ReportRedirectFailure());
+    assert(Host_RetryDetachedDownload());
+    strcpy(cls.originalDownloadName, "main/other.iwd");
+    assert(!Host_ReportRedirectFailure());
+    puts("PASS disconnected download retry, cancellation, expiry, server and file scope");
+}
+
 int main(void)
 {
+    check_detached_retry();
     check_next_file();
     check_state_timeout();
     check_game_state_retry();

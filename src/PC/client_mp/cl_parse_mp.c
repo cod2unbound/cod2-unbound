@@ -554,6 +554,10 @@ void CL_ParseDownload(msg_t *msg)
 
 #if COD2_IS_PATCH_13
 
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+#include "cl_parse_mp/01.inc"
+#endif
+
 void CL_ParseWWWDownload(msg_t *msg)
 {
     char toOSPath[256];
@@ -605,6 +609,9 @@ void CL_ParseWWWDownload(msg_t *msg)
     Com_DPrintf("Server redirected download: %s\n", cls.downloadName);
     cls.wwwDlInProgress = 1;
     CL_AddReliableCommand("wwwdl ack");
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+    if (Host_ReportRedirectFailure()) return;
+#endif
 
     FS_BuildOSPath(fs_homepath, cls.downloadTempName, "", toOSPath);
     I_strncpyz(cls.downloadTempName, toOSPath, sizeof(cls.downloadTempName));
@@ -724,6 +731,9 @@ void CL_WWWDownload(void)
         }
 #endif
         if (cls.wwwDlDisconnected) {
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+            if (Host_RetryDetachedDownload()) return;
+#endif
             char *err = va("Download failure while getting '%s'\n", cls.downloadName);
             cls.wwwDlDisconnected = 0;
             CL_ClearStaticDownload();
