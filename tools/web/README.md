@@ -278,12 +278,19 @@ browser's storage for this site. If you skipped the folder step in Setup,
 choose your installation when the game asks for it. Select the directory
 containing `main`.
 
-Original 1.3 reached active play with a native loopback server in Chrome
-on macOS. A CoD2x server can require the player's native identity. In the
-same environment, the standalone command above opened CoD2x but the server
-reported “You have invalid HWID2” before any mod transfer. See [#1001](https://github.com/cod2unbound/cod2-unbound/issues/1001)
-and [Local CoD2x multiplayer on macOS](#local-cod2x-multiplayer-on-macos).
-The CoD2x install used in this check included its `iw_CoD2x_01.iwd`.
+**CoD2x on macOS** can require the player's native identity before the
+server offers any downloads. If you see “You have invalid HWID2”, use
+the [local Mac helper](#local-cod2x-multiplayer-on-macos) on the guest's
+own machine. Build it once as described below, then start the guest relay
+with the same site, address and port and the additional option shown here.
+
+```sh
+python tools/web/game_relay.py --join-site build/web/paired --list-server 192.168.1.5:28993 --listen 18784 --local-cod2x-identity build/web/local-cod2x-identity
+```
+
+Original 1.3 does not require this option. The Mac check used the player's
+CoD2x installation including `iw_CoD2x_01.iwd`. The two joins, direct mod
+download and cache reuse are recorded in [#1001](https://github.com/cod2unbound/cod2-unbound/issues/1001).
 
 The game can transfer missing maps and mods directly. If the host uses a
 separate file service, pass its exact directory with `--download-base` as
@@ -765,8 +772,10 @@ shader pass.
 ### Local CoD2x multiplayer on macOS
 
 For a browser running on the player’s Mac, compile the identity helper against
-the same implementation as the native client. Configure the
-CoD2x site's asset manifest to use this relay when provisioning the site.
+the same implementation as the native client. For a [paired LAN guest](#join-a-lan-match-from-a-second-browser),
+run the compiler command below, then use the guest command above. For a
+provisioned site, use the second command and configure the CoD2x site's
+asset manifest to use this relay.
 
 ```sh
 clang -O2 -DCOD2_CODX=1 -DCOD2_X64=1 tools/web/local_cod2x_identity.c src/PC/qcommon/cod2x_identity.c -framework CoreFoundation -framework IOKit -o build/web/local-cod2x-identity
@@ -775,7 +784,7 @@ python3 tools/web/game_relay.py --server 127.0.0.1 --port 28980 --listen 18749 -
 
 The relay negotiates a local CoD2x WebSocket subprotocol with the CoD2x client.
 It transmits the native identity digest in memory before forwarding game
-datagrams. Keep the launcher origin and relay listener on loopback. The relay
+datagrams. Keep the launcher origin and relay listener on loopback. The second command
 uses the one dedicated server supplied with `--server` and `--port`. For a LAN
 or internet match, use that server’s address there. Every player runs their
 own helper and relay. Public CoD2x 1.4.6.8 gameplay has been verified with

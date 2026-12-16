@@ -18,7 +18,8 @@ class LanSite(unittest.IsolatedAsyncioTestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        self.args = SimpleNamespace(join_site=root, host_site=None, invite=[], list_server=[('192.168.1.5', 28993)],
+        self.args = SimpleNamespace(join_site=root, host_site=None, invite=[], local_cod2x_identity=None,
+                                    list_server=[('192.168.1.5', 28993)],
                                     server=None, master=[], host_port=None, bind='127.0.0.1', listen=18745)
         for name in ('index.html', *HOME, 'debug.log'):
             (root / name).write_bytes(name.encode())
@@ -53,6 +54,16 @@ class LanSite(unittest.IsolatedAsyncioTestCase):
             for path in ('/debug.log', '/stock/', '/cod2x/cod2.worker.js'):
                 async with client.get(path) as response:
                     self.assertEqual(response.status, 404)
+
+    def test_guest_mentions_native_option_only_when_needed(self):
+        help_text = lan_site.prepare(self.args).links
+        self.assertIn('--local-cod2x-identity', help_text)
+        self.assertIn('CoD2x', help_text)
+        self.args.local_cod2x_identity = 'test-helper'
+        configured = lan_site.prepare(self.args).links
+        self.assertNotIn('--local-cod2x-identity', configured)
+        self.assertNotIn('test-helper', configured)
+        self.assertEqual(configured.splitlines(), help_text.splitlines()[:2])
 
     def host(self):
         self.args.host_site, self.args.join_site = self.args.join_site, None

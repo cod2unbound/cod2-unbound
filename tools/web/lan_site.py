@@ -44,6 +44,9 @@ def prepare(args):
         raise ValueError('--join-site needs one --list-server IPv4:port')
     host, port = args.list_server[0]
     links = f'First run  {launcher}#home\nJoin  {launcher}#join={lan_address(host)}:{port}'
+    if not args.local_cod2x_identity:
+        links += ('\nSome CoD2x servers require native identity. On macOS, use '
+                  '--local-cod2x-identity as described in tools/web/README.md.')
     return LanSite(links, pages(args.join_site))
 
 
