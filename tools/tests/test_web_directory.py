@@ -142,6 +142,29 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
             await directory.refresh()
         self.assertEqual(directory.servers, set())
 
+    async def test_cold_rows_mix_listing_sources_and_preserve_details(self):
+        # The second master overlaps the first. Its own addresses would
+        # otherwise wait for every lower address to answer first.
+        a, b = ('127.0.0.1', 1), ('127.0.0.1', 2)
+        directory = ServerDirectory([], [a, b])
+        peers = [('192.0.2.1', 28000 + i) for i in range(24)]
+        replies = {(a, 118): set(peers[:20]), (b, 118): set(peers[16:22]),
+                   (b, 120): set(peers[22:])}
+        directory.query = AsyncMock(side_effect=lambda m, p: replies.get((m, p), set()))
+        await directory.refresh()
+        directory.details[peers[20]] = (1, 23, 'current')
+        rows = list(directory.rows(2))
+        order = [row[:2] for row in rows]
+        self.assertCountEqual(order, peers)
+        self.assertEqual(order[:8], [peers[i] for i in (0, 16, 20, 22, 1, 17, 21, 23)])
+        self.assertEqual(rows[2], (*peers[20], 23, 'current'))
+        self.assertEqual(list(directory.rows(17)), order)
+        directory.next_refresh = 0
+        replies.clear()
+        replies[a, 118] = set(peers[1:9])
+        await directory.refresh()
+        self.assertEqual(list(directory.rows(18)), peers[1:9])
+
     def test_only_recent_matching_public_info_is_shared(self):
         directory = ServerDirectory([], [])
         peer, other = ('192.0.2.1', 28960), ('192.0.2.2', 28960)

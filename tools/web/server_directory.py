@@ -121,8 +121,31 @@ class ServerDirectory:
             self.details[sender] = (now, max(1, round(1000 * (now - start))), info)
             return True
 
+    def _discovery_order(self):
+        # The launcher checks rows in order. Interleave different master
+        # and protocol listings so one address range cannot occupy every
+        # early slot. Shared addresses form their own group. Only the
+        # game's reply determines the edition.
+        peers = sorted(self.servers)
+        if len(self.master_replies) < 2:
+            yield from peers
+            return
+        groups = {}
+        listings = tuple(self.master_replies.values())
+        for peer in peers:
+            sources = tuple(i for i, listing in enumerate(listings) if peer in listing)
+            if sources not in groups:
+                groups[sources] = deque()
+            groups[sources].append(peer)
+        pending = deque(groups.values())
+        while pending:
+            group = pending.popleft()
+            yield group.popleft()
+            if group:
+                pending.append(group)
+
     def rows(self, now):
-        for peer in sorted(self.servers):
+        for peer in self._discovery_order():
             detail = self.details.get(peer)
             if detail and now - detail[0] < INFO_LIFETIME:
                 yield (*peer, *detail[1:])
@@ -156,7 +179,7 @@ class ServerDirectory:
                 # Long lists take almost the whole cache lifetime. Only
                 # skip a player reply if it can cover the next pass.
                 reuse = max(0, INFO_LIFETIME - max(12, len(self.servers) * INFO_WINDOW / INFO_RATE) - 1)
-                for peer in sorted(self.servers):
+                for peer in self._discovery_order():
                     if peer in replies.pending:
                         continue
                     # Schedule against the clock so timer rounding does not
