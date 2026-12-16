@@ -29,6 +29,25 @@ static const char url[] = "http://127.0.0.1/map.iwd";
 static int phase;
 static DownloadPart source;
 
+/* One older partial can make room for server B without losing server A's
+ * interrupted map. Only the storage estimate is simulated. */
+static DownloadPart oldest;
+
+static void low_space(void)
+{
+    Part_Select(&oldest, &connection.serverAddress, "http://127.0.0.1/old.iwd");
+    assert(Part_Begin(&oldest, 8192, "\"old\""));
+    oldest.info.started = 1;
+    FILE *f = fopen(oldest.meta, "wb");
+    assert(f && fwrite(&oldest.info, sizeof(oldest.info), 1, f) == 1 && !fclose(f));
+    f = fopen(oldest.path, "wb");
+    assert(f && fseek(f, 4095, SEEK_SET) == 0 && fputc(1, f) == 1 && !fclose(f));
+    assert(Part_Read(&oldest) && oldest.offset == 4096);
+    EM_ASM({
+        navigator.storage.estimate = async () => ({quota:262144, usage:4096});
+    });
+}
+
 static void verify(const char *path, int marker)
 {
     FILE *f = fopen(path, "rb");
@@ -64,6 +83,8 @@ static void inspect(void)
         assert(DL_GetStatus() == DL_STATUS_DONE);
     }
     assert(DL_InstallArchive(file, phase == 1 ? normal : alternate));
+    if (phase == 1)
+        assert(access(oldest.path, F_OK) != 0 && access(oldest.meta, F_OK) != 0);
     verify(normal, 1);
     if (phase == 2) verify(alternate, 0);
     assert(access(source.path, F_OK) != 0 && access(source.meta, F_OK) != 0);
@@ -101,11 +122,16 @@ int main(void)
         assert(Part_Begin(&other, 100, "\"old\""));
         FILE *f = fopen(other.path, "wb");
         assert(f && fputs("PK", f) >= 0 && !fclose(f));
+        assert(!Part_Trim(&source, 0, 3));
+        assert(Part_Read(&other) && other.offset == 2);
+        assert(!Part_Trim(&other, 0, 1));
+        assert(Part_Read(&other) && other.offset == 2);
         assert(Part_Reserve(&source, PART_LIMIT));
         assert(access(other.path, F_OK) != 0 && access(other.meta, F_OK) != 0);
     } else {
         assert(!source.offset);
     }
+    if (phase == 1) low_space();
     assert(DL_BeginDownload(file, url, 0));
     int initial = MAIN_THREAD_EM_ASM_INT({ return Module['firstPercent'] ?? -1; });
     assert(initial == source.offset * 100 / 262144);

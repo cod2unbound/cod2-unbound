@@ -7,7 +7,7 @@ import {runInNewContext} from 'node:vm';
 const source = readFileSync(new URL('../../src/web/web_download.c',import.meta.url),'utf8');
 const body = source.slice(source.indexOf('    const controller ='),source.indexOf('\n});',source.indexOf('EM_JS(void, Web_FetchArchive')));
 
-async function transfer(responses, quota=100, prefix='', writeOK=true) {
+async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=()=>0) {
   const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
   let finish, keepPartial, watchdog, now = 0;
@@ -32,6 +32,7 @@ async function transfer(responses, quota=100, prefix='', writeOK=true) {
       const {status=200,tag='"one"',data='',length=4,range=''}=response;
       return new Response(data,{status,headers:{ETag:tag,'Content-Length':length,'Content-Range':range}});
     },
+    _Web_ReclaimDownloadSpace:reclaim,
     _Web_ResetArchive() { writes.length=0; return 1; },
     _Web_WriteArchiveChunk(n) { if (!writeOK) return 0; writes.push(...heap.slice(0,n)); return 1; },
     _Web_ReportArchiveProgress(n) { progress.push(n); },
@@ -118,6 +119,17 @@ test('one retry for a temporary outage, no retry for a missing file or full stor
   const full = await transfer([{data:'PKab'}],3);
   assert.equal(full.result,-2);
   assert.equal(full.bytes,'');
+});
+
+test('a resumed map can reclaim just its missing space from other partials', async () => {
+  const calls = [];
+  const reclaim = shortage => { calls.push(shortage); return 1; };
+  const first = {status:206, data:'a', length:1, range:'bytes 2-2/4'};
+  const last = {status:206, data:'b', length:1, range:'bytes 3-3/4'};
+  const ok = await transfer([first,last],0,'PK',true,reclaim);
+  assert.equal(ok.result,1);
+  assert.equal(ok.bytes,'PKab');
+  assert.deepEqual(calls,[2]);
 });
 
 test('low space before a resumed transfer preserves the prefix, a failed write discards it', async () => {

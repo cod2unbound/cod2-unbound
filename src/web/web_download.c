@@ -105,6 +105,16 @@ EMSCRIPTEN_KEEPALIVE int Web_ResetArchive(int total)
     return 1;
 }
 
+EMSCRIPTEN_KEEPALIVE int Web_ReclaimDownloadSpace(int shortage)
+{
+#ifdef WEB_WASMFS
+    return archive && part.path[0] && shortage > 0 && Part_Trim(&part, 0, shortage);
+#else
+    (void)shortage;
+    return 0;
+#endif
+}
+
 static void Web_DropStage(int keep_partial)
 {
 #ifdef WEB_WASMFS
@@ -232,7 +242,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
         let result = -1, keepPartial = 1;
         let received = saved, total = expected, tag = UTF8ToString(etag);
         const signal = controller.signal;
-        let retried = false;
+        let retried = false, reclaimedFor = 0;
         const retry = async () => {
             if (retried || signal.aborted) return false;
             retried = true;
@@ -297,13 +307,19 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     if (tag) stringToUTF8(tag, buffer, capacity);
                     if (!_Web_ResetArchive(tag ? total : 0)) return;
                 }
-                if (total > 0) {
+                if (total > reclaimedFor) {
                     let space;
                     try { space = await navigator.storage.estimate(); } catch {}
                     if (signal.aborted) return;
                     if (space && total - received > space.quota - space.usage) {
-                        result = -2;
-                        return;
+                        const shortage = Math.ceil(total - received - (space.quota - space.usage));
+                        // Estimates may lag across ranges. Never evict a second
+                        // batch of partials for the same transfer.
+                        if (reclaimedFor || shortage > 2147483647 || !_Web_ReclaimDownloadSpace(shortage)) {
+                            result = -2;
+                            return;
+                        }
+                        reclaimedFor = total;
                     }
                 }
                 const reader = response.body.getReader();

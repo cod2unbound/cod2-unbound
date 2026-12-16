@@ -99,15 +99,15 @@ static int Part_OldestFirst(const void *lhs, const void *rhs)
     return strcmp(a->key, b->key);
 }
 
-/* Reserve space for all remaining bytes, even after reopening a tab.
- * Only our own digest-named entries are eligible for removal. */
-static int Part_Reserve(const DownloadPart *active, int total)
+/* Reserve a slot and its full size, or reclaim a measured shortage from
+ * other interrupted transfers. Never include the active file in the pool. */
+static int Part_Trim(const DownloadPart *active, int reserve, int shortage)
 {
-    if (total <= 0 || total > PART_LIMIT) return 0;
+    if (reserve < 0 || reserve > PART_LIMIT || shortage < 0 || shortage > PART_LIMIT) return 0;
     DIR *dir = opendir(PART_DIR);
     if (!dir) return 0;
     PartEntry entries[PART_COUNT];
-    int64_t used = total;
+    int64_t used = 0;
     int count = 0;
     struct dirent *entry;
     for (;;) {
@@ -143,9 +143,11 @@ static int Part_Reserve(const DownloadPart *active, int total)
     }
     int failed = errno;
     closedir(dir);
-    if (failed) return 0;
+    /* Keep valid prefixes if clearing all of them still would not help. */
+    if (failed || used < shortage) return 0;
+    int64_t limit = shortage ? used - shortage : PART_LIMIT - reserve;
     qsort(entries, count, sizeof(entries[0]), Part_OldestFirst);
-    for (int i = 0; i < count && (used > PART_LIMIT || count-i >= PART_COUNT); ++i) {
+    for (int i = 0; i < count && (used > limit || (reserve && count-i >= PART_COUNT)); ++i) {
         DownloadPart old = {0};
         Part_Paths(&old, entries[i].key);
         if (remove(old.path)) return 0;
@@ -153,6 +155,11 @@ static int Part_Reserve(const DownloadPart *active, int total)
         used -= entries[i].bytes;
     }
     return 1;
+}
+
+static int Part_Reserve(const DownloadPart *active, int total)
+{
+    return total > 0 && Part_Trim(active, total, 0);
 }
 
 static int Part_Begin(DownloadPart *part, int total, const char *tag)
