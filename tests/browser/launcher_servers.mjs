@@ -214,6 +214,21 @@ test('a join link contacts only its listed address and requires a matching reply
 });
 
 // export-begin: app
+test('a complete Recent address excludes other servers with the same prefix', () => {
+  const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
+  const filter = home.slice(home.indexOf('const inList ='),home.indexOf('const rows = servers.filter'));
+  const saved = '192.0.2.1:2981', longer = saved+'0';
+  const recent = [longer,saved], favorites = new Set([longer]);
+  const matches = (search,page='recent') =>
+    runInNewContext(filter+'\ninList',{page,search,recent,favorites});
+  assert.deepEqual(recent.filter(matches(saved)),[saved]);
+  assert.deepEqual([longer].filter(matches(saved)),[]);
+  assert.deepEqual(recent.filter(matches('192.0.2.1:29')),recent);
+  assert.deepEqual(recent.filter(matches('')),recent);
+  assert.deepEqual(recent.filter(matches(saved,'favorites')),[longer]);
+  assert.deepEqual(recent.filter(matches(saved,'servers')),recent);
+});
+
 test('Has room requires a known player count below the public capacity', () => {
   const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
   const hasRoom = runInNewContext(home.slice(home.indexOf('const modes ='),home.indexOf('const art =')) + '\nhasRoom');

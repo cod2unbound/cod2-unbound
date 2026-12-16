@@ -333,8 +333,13 @@
     const versionFilter = paired && byId('versionFilter').value;
     const needsDetails = mode.value || versionFilter || byId('ping').value ||
       byId('open').checked || byId('active').checked || byId('public').checked;
-    const inList = address => (page !== 'favorites' || favorites.has(address)) &&
-      (page !== 'recent' || recent.includes(address));
+    const inList = address => {
+      if (page === 'favorites') return favorites.has(address);
+      if (page !== 'recent') return true;
+      // Jump back in supplies a complete saved address. Never substitute
+      // another server that happens to contain it in its port or title.
+      return recent.includes(search) ? address === search : recent.includes(address);
+    };
     const rows = servers.filter(s => {
       if (s.mode && !knownModes.has(s.mode)) {
         mode.add(new Option(modeName(s.mode), s.mode));
