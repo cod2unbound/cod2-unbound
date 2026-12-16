@@ -11,7 +11,7 @@ const mods = ['modA/maps.iwd','modA/rules.cfg','zone/localized.txt',
   'mods/checkmod/zzz_~[league]!.iwd','mods/checkmod/rules.cfg','mods/other/maps.iwd'];
 const inMain = path => 'main/' + path;
 
-function fixture(cache, storage) {
+function fixture(cache, storage, locks) {
   const values = new Map([['opfs-cache-meta',cache]]);
   function request(result) {
     const req = {result};
@@ -29,7 +29,7 @@ function fixture(cache, storage) {
     return tx;
   }};
   const indexedDB = {open:() => request(db)};
-  return runInNewContext(source + '\nCod2Fs', {indexedDB, DOMException, crypto, navigator:{storage}});
+  return runInNewContext(source + '\nCod2Fs', {indexedDB, DOMException, crypto, navigator:{storage,locks}});
 }
 
 function fileList(paths) {
@@ -114,35 +114,92 @@ test('cache writes skip PC profiles before opening any selected file', async () 
   assert.deepEqual((await api.getCacheMeta()).files,meta.files);
 });
 
-test('selecting the same folder repairs a damaged archive of the right size', async () => {
+function objectStore(failAfter = Infinity) {
   const files = new Map();
   let writes = 0;
   const disk = {
     getDirectoryHandle:async () => disk,
+    async removeEntry(name) { files.delete(name); },
     async getFileHandle(name,{create}) {
       if (!create && !files.has(name)) throw new DOMException('missing','NotFoundError');
+      if (!files.has(name)) files.set(name,new Blob());
       return {
         getFile:async () => files.get(name),
         createWritable:async () => {
           const chunks = [];
           return new WritableStream({
             write:chunk => chunks.push(chunk),
-            close() { ++writes; files.set(name,new Blob(chunks)); },
+            close() {
+              if (writes === failAfter) throw new DOMException('full','QuotaExceededError');
+              ++writes;
+              files.set(name,new Blob(chunks));
+            },
           });
         },
       };
     },
   };
-  const api = fixture(null,{getDirectory:async () => disk});
+  return {files, get writes() { return writes; }, getDirectory:async () => disk};
+}
+
+test('selecting the same folder repairs a damaged archive of the right size', async () => {
+  const storage = objectStore();
+  const api = fixture(null,storage);
+  const {files} = storage;
   const input = [{path:inMain(core[0]),file:new Blob([new Uint8Array(4*1024*1024),'A'])}];
   await api.cacheFolderFiles(input);
   const [key] = files.keys();
   files.set(key,new Blob([new Uint8Array(4*1024*1024),'B']));
   await api.cacheFolderFiles(input);
   assert.equal(await files.get(key).slice(-1).text(),'A');
-  assert.equal(writes,2);
+  assert.equal(storage.writes,2);
   await api.cacheFolderFiles(input);
-  assert.equal(writes,2);
+  assert.equal(storage.writes,2);
+});
+
+test('folder import checks distinct missing bytes before writing when space is low', async () => {
+  const storage = objectStore();
+  let free = 1;
+  storage.estimate = async () => ({quota:free+3,usage:3});
+  const api = fixture(null,storage);
+  const input = ['A','B','B','C'].map((data, i) => ({
+    path:'main/part'+i+'.iwd',file:new Blob([data]),
+  }));
+  const first = await api.cacheFolderFiles(input.slice(0,1));
+  assert.equal(storage.writes,1);
+  await assert.rejects(api.cacheFolderFiles(input),/browser storage/);
+  assert.equal(storage.writes,1);
+  assert.deepEqual((await api.getCacheMeta()).files,first.files);
+  free = 2;
+  const all = await api.cacheFolderFiles(input);
+  assert.equal(all.files.length,4);
+  assert.equal(storage.writes,3);
+  assert.equal(all.files[1].storagePath,all.files[2].storagePath);
+  free = 0;
+  await api.cacheFolderFiles(input);
+  assert.equal(storage.writes,3);
+  storage.files.set(all.files[1].storagePath.split('/').pop(),new Blob(['X']));
+  await assert.rejects(api.cacheFolderFiles(input),/browser storage/);
+  assert.equal(storage.writes,3);
+});
+
+test('a quota failure under the install lock rolls back only new objects', async () => {
+  const storage = objectStore(2);
+  storage.estimate = async () => ({quota:1000,usage:0});
+  const locks = {request:async (name, task) => {
+    assert.equal(name,'cod2-folder-install');
+    return task();
+  }};
+  const api = fixture(null,storage,locks);
+  const input = ['A','B','C'].map((data, i) => ({
+    path:'main/part'+i+'.iwd',file:new Blob([data]),
+  }));
+  const first = await api.cacheFolderFiles(input.slice(0,1));
+  const saved = new Map(storage.files);
+  await assert.rejects(api.cacheFolderFiles(input),{name:'QuotaExceededError'});
+  assert.equal(storage.writes,2);
+  assert.deepEqual(storage.files,saved);
+  assert.deepEqual((await api.getCacheMeta()).files,first.files);
 });
 
 test('first launch checks the browser home even if an old installation has a profile', async () => {

@@ -190,28 +190,92 @@
     return Array.from(key, byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
-  async function copyToOpfs(entries, onProgress, installHandle) {
+  async function inspectObject(base, entry, seen) {
+    const key = await objectKey(entry.file);
+    const storagePath = '.objects/' + key;
+    // The first occurrence is always installed before later paths use it.
+    if (seen.has(key)) return { storagePath, skip: true };
+    seen.add(key);
+    try {
+      const fh = await opfsFileHandle(base, storagePath, false);
+      const cached = await fh.getFile();
+      // A damaged copy of the right size still needs a replacement.
+      if (cached.size === entry.size && (await objectKey(cached)) === key)
+        return { storagePath, skip: true };
+    } catch (error) {
+      if (error.name !== 'NotFoundError') throw error;
+      return { storagePath, skip: false, missing: true };
+    }
+    return { storagePath, skip: false };
+  }
+
+  async function availableSpace() {
+    try {
+      const space = await navigator.storage.estimate();
+      if (Number.isFinite(space?.quota) && Number.isFinite(space.usage))
+        return Math.max(0, space.quota - space.usage);
+    } catch { /* Storage estimates are optional, including in private windows. */ }
+    return Infinity;
+  }
+
+  function withInstallLock(task) {
+    if (!navigator.locks?.request) return task(false);
+    return navigator.locks.request('cod2-folder-install', () => task(true));
+  }
+
+  function copyToOpfs(entries, onProgress, installHandle) {
+    return withInstallLock(async locked => {
+      const created = new Set();
+      try {
+        return await importFolder(entries, onProgress, installHandle, created);
+      } catch (error) {
+        // A browser may report more free space than it permits. Only undo
+        // new writes made under the lock, never an old install or a repair.
+        if (locked && created.size && error.name === 'QuotaExceededError') {
+          try {
+            const previous = await idbGet(KEY_CACHE_META);
+            for (const file of previous?.files || []) created.delete(file.storagePath);
+            const dir = await opfsDir(await opfsRoot(), OPFS_ROOT + '/.objects', false);
+            for (const path of created)
+              await dir.removeEntry(path.slice('.objects/'.length)).catch(() => {});
+          } catch { /* Preserve the original storage error. */ }
+        }
+        throw error;
+      }
+    });
+  }
+
+  async function importFolder(entries, onProgress, installHandle, created) {
     var root = await opfsRoot();
     var base = await opfsDir(root, OPFS_ROOT, true);
 
     var bytesTotal = 0, bytesDone = 0;
     for (var i = 0; i < entries.length; i++) bytesTotal += entries[i].size;
 
+    // Usually we can hash and write one file at a time. If the whole folder
+    // might not fit, count only distinct missing objects before the first write.
+    const free = await availableSpace();
+    const seen = new Set();
+    const plan = [];
+    if (bytesTotal > free) {
+      let needed = 0;
+      for (const entry of entries) {
+        if (onProgress) onProgress({phase: 'scan', fileName: entry.rel});
+        const item = await inspectObject(base, entry, seen);
+        plan.push(item);
+        if (!item.skip) needed += entry.size;
+      }
+      if (needed > free) {
+        const mb = 1024 * 1024;
+        throw new Error('Game files need ' + Math.ceil(needed / mb) + ' MiB of browser storage. ' +
+          Math.floor(free / mb) + ' MiB available. Free some space and choose the folder again.');
+      }
+    }
+
     var meta = { ready: false, files: [] };
     for (var j = 0; j < entries.length; j++) {
       var e = entries[j];
-      var key = await objectKey(e.file);
-      var storagePath = '.objects/' + key;
-      var fh;
-      var skip = false;
-      try {
-        fh = await opfsFileHandle(base, storagePath, false);
-        // A reselected folder can repair a damaged copy even when its size is unchanged.
-        var cached = await fh.getFile();
-        skip = cached.size === e.size && (await objectKey(cached)) === key;
-      } catch (error) {
-        if (error.name !== 'NotFoundError') throw error;
-      }
+      const { storagePath, skip, missing } = plan[j] || await inspectObject(base, e, seen);
 
       if (onProgress) onProgress({
         phase: skip ? 'skip' : 'copy', fileIndex: j + 1, fileCount: entries.length,
@@ -219,7 +283,8 @@
       });
 
       if (!skip) {
-        fh = await opfsFileHandle(base, storagePath, true);
+        const fh = await opfsFileHandle(base, storagePath, true);
+        if (missing) created.add(storagePath);
         var writable = await fh.createWritable();
 
         await e.file.stream().pipeTo(writable);
@@ -351,7 +416,7 @@
       return opfsRead(record.storagePath || record.path);
     },
 
-    clearCache: opfsClearCache,
+    clearCache() { return withInstallLock(opfsClearCache); },
     forgetHandle() { return idbWrite(store => store.delete(KEY_DIR_HANDLE)); }
   };
 
