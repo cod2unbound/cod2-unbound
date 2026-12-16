@@ -553,6 +553,8 @@ In a local two-player match on macOS, the Chrome 156 guest used a synthetic inpu
 
 The 16 December reviews cover game state recovery at `b9697c44` and `68b37f0b` (#974), zPAM source selection at `629d9b31` (#975), and unanswered download requests between files at `ea024b71` (#977) and after a map change at `c3f3dfb8` (#979). Only `cl_main_mp.c` changed among the ten dependencies. The first-request retry at `e9575d7a` (#982) now covers every unanswered file request, including a rebuilt list after a map change. The retry resets on progress or a new join. It leaves the voice command branch unchanged. Both voice sources match the earlier review byte for byte. The release checks for client voice routing and server relay passed in both editions.
 
+The follow-up review at `ddeaed6d` covers the round restart timer (#986) and the map change at the end of a download (#987). The only changes to `cl_main_mp.c` pass connection state to the download checks and send pending commands before loading a replacement map. The extra call to `CL_WritePacket` runs while connected, before play. Voice uses the separate `CL_WriteVoicePacket` path. Both reviewed sources and the other nine dependencies match `e9575d7a` byte for byte. The release checks for voice routing and relay passed in both editions.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -832,7 +834,7 @@ the known upstream build failures.
     {
       "label": "Browser voice capture and relay",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "e9575d7aacab8d8ef1ffed371541c884c98327d7",
+      "reviewed": "ddeaed6d0167aa0e412575297b97a6a6d4c86507",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",

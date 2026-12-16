@@ -140,6 +140,12 @@ seconds, the browser reconnects once. It keeps completed files. A second
 unanswered request returns you to the menu with the file name. This timer
 does not interrupt a file already transferring or a web redirect.
 
+If the map changes as the final file arrives, the browser waits for the
+server to acknowledge the completed download before loading the new map.
+If a round restarts during a download and the server keeps sending current
+snapshots without acknowledging completion, the browser reconnects after
+three seconds. The usual wait for a missing game state is 15 seconds.
+
 Some servers disconnect you while a separate site sends a map or mod.
 If that site is unavailable, returns a missing file error or sends the
 wrong version, the browser can reconnect once to request the file from
