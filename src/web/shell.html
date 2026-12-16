@@ -1052,6 +1052,15 @@
       if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
     }
 
+    // SDL can turn an absolute cursor position into a large relative delta
+    // between pointer release and the game opening its menu. Once capture
+    // works, keep free movement in menus and captured movement in play.
+    let usedPointerLock = false;
+    window.addEventListener('mousemove', event => {
+      if (usedPointerLock && gameWantsMouse && event.target === canvas && document.pointerLockElement !== canvas)
+        event.stopPropagation();
+    }, {capture:true, passive:true, signal:inputEvents.signal});
+
     let hadPointerLock = false;
     let escapePressed = false;
     let unlockEscape;
@@ -1119,7 +1128,8 @@
         document.exitPointerLock();
         return;
       }
-      if (!locked) {
+      if (locked) usedPointerLock = true;
+      else {
         releaseSideButtons();
         voiceInput.reset();
       }

@@ -83,6 +83,39 @@ test('raw mouse requests unadjusted movement and falls back on refusal', async (
   }
 });
 
+test('free cursor movement after capture cannot turn the view while play wants the mouse', () => {
+  const {canvas,document,window,Module}=shell();
+  const move=(target=canvas,dx=0)=>{
+    const event=new Event('mousemove');
+    Object.defineProperties(event,{target:{value:target},movementX:{value:dx}});
+    window.dispatchEvent(event);
+    return event.cancelBubble;
+  };
+  const lock=element=>{
+    document.pointerLockElement=element;
+    document.dispatchEvent(new Event('pointerlockchange'));
+  };
+  Module.setGameMouseCapture(true,false);
+  assert(!move(), 'preserve the fallback on a browser that has never captured');
+  lock(canvas);
+  assert(!move(canvas,850), 'keep fast captured movements');
+  document.pointerLockElement=null;
+  assert(move(), 'released before pointerlockchange');
+  lock(null);
+  assert(move(), 'released before the Options menu opens');
+  assert(!move(document));
+  Module.setGameMouseCapture(false,false);
+  assert(!move(), 'the menu needs absolute cursor positions');
+  Module.setGameMouseCapture(true,false);
+  assert(move(canvas,180), 'resumed before the click to recapture');
+  lock(canvas);
+  assert(!move(canvas,1));
+  assert(!move(canvas,850));
+  lock(null);
+  Module.gameQuit();
+  assert(!move(), 'listener detached');
+});
+
 test('the click to regain mouse capture does not also activate the primary binding', () => {
   for (const state of ['released','locked','menu','unsupported','synthetic']) {
     const {canvas,document,Module,click}=shell();
