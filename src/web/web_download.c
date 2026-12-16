@@ -229,7 +229,7 @@ EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
 }
 
 EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capacity,
-                              int saved, int expected, const char *etag), {
+                              int saved, int expected, const char *etag, int advertised), {
     const controller = new AbortController();
     Module.cod2ArchiveRequest = controller;
     const address = UTF8ToString(url);
@@ -274,7 +274,8 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     if (await retry()) continue;
                     return;
                 }
-                const length = Number(response.headers.get('Content-Length'));
+                const header = response.headers.get('Content-Length');
+                const length = Number(header);
                 const validator = response.headers.get('ETag') || '';
                 const partial = response.status === 206;
                 if (partial && !resume) return;
@@ -301,9 +302,9 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 }
                 lastActivity = performance.now();
                 let skip = 0;
-                if (!partial && resume && validator === tag && length === total) {
-                    // Some hosts ignore Range. The same strong ETag and size
-                    // let us keep the prefix and write only the missing bytes.
+                if (!partial && resume && validator === tag && (header === null || length === total)) {
+                    // Some hosts ignore Range. The same strong ETag identifies
+                    // the saved version even if this reply omits its length.
                     skip = received;
                 } else if (!partial) {
                     received = 0;
@@ -312,19 +313,22 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     if (tag) stringToUTF8(tag, buffer, capacity);
                     if (!_Web_ResetArchive(tag ? total : 0)) return;
                 }
-                if (total > reclaimedFor) {
+                // A game redirect also gives a size. Use it for space planning
+                // only. A mirror may repack the archive without changing its IWD checksum.
+                const budget = total || (header === null ? advertised : 0);
+                if (budget > reclaimedFor) {
                     let space;
                     try { space = await navigator.storage.estimate(); } catch {}
                     if (signal.aborted) return;
-                    if (space && total - received > space.quota - space.usage) {
-                        const shortage = Math.ceil(total - received - (space.quota - space.usage));
+                    if (space && budget - received > space.quota - space.usage) {
+                        const shortage = Math.ceil(budget - received - (space.quota - space.usage));
                         // Estimates may lag across ranges. Never evict a second
                         // batch of partials for the same transfer.
                         if (reclaimedFor || shortage > 2147483647 || !_Web_ReclaimDownloadSpace(shortage)) {
                             result = -2;
                             return;
                         }
-                        reclaimedFor = total;
+                        reclaimedFor = budget;
                     }
                 }
                 const reader = response.body.getReader();
@@ -516,7 +520,8 @@ int DL_BeginDownload(const char *path, const char *url, int debug)
     last_percent = expected ? (int)((int64_t)saved * 100 / expected) : 0;
     download_status = DL_STATUS_IN_PROGRESS;
     Web_ArchiveProgress(download_path, last_percent);
-    Web_FetchArchive(archive_url, chunk, sizeof(chunk), saved, expected, tag);
+    Web_FetchArchive(archive_url, chunk, sizeof(chunk), saved, expected, tag,
+                     legacyHacks ? legacyHacks->cl_downloadSize : 0);
     return 1;
 }
 

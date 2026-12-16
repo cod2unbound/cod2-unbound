@@ -7,13 +7,13 @@ import {runInNewContext} from 'node:vm';
 const source = readFileSync(new URL('../../src/web/web_download.c',import.meta.url),'utf8');
 const body = source.slice(source.indexOf('    const controller ='),source.indexOf('\n});',source.indexOf('EM_JS(void, Web_FetchArchive')));
 
-async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=()=>0) {
+async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=()=>0, advertised=0) {
   const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
   let finish, keepPartial, watchdog, now = 0;
   const done = new Promise(resolve => {finish=resolve;});
   runInNewContext(body,{
-    saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
+    advertised, saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
     AbortController, Module:{}, UTF8ToString:name=>name, url:'map.iwd', buffer:0, capacity:heap.length,
     HEAPU8:heap, navigator:{storage:{estimate:async()=>({quota,usage:0})}}, performance:{now:()=>now},
     setTimeout(fn,delay) {
@@ -30,7 +30,9 @@ async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=(
         signal.throwIfAborted();
       }
       const {status=200,tag='"one"',data='',length=4,range=''}=response;
-      return new Response(data,{status,headers:{ETag:tag,'Content-Length':length,'Content-Range':range}});
+      const fields = {ETag:tag,'Content-Range':range};
+      if (length !== null) fields['Content-Length'] = length;
+      return new Response(data,{status,headers:fields});
     },
     _Web_ReclaimDownloadSpace:reclaim,
     _Web_ResetArchive() { writes.length=0; return 1; },
@@ -119,6 +121,33 @@ test('one retry for a temporary outage, no retry for a missing file or full stor
   const full = await transfer([{data:'PKab'}],3);
   assert.equal(full.result,-2);
   assert.equal(full.bytes,'');
+});
+
+test('a streamed map uses the game size for space only, and a known HTTP size takes precedence', async () => {
+  const stream = {length:null,data:'PKab'};
+  const refused = await transfer([stream],3,'',true,()=>0,4);
+  assert.equal(refused.result,-2);
+  assert.equal(refused.bytes,'');
+  const shortfalls = [];
+  const ok = await transfer([stream],3,'',true,n=>shortfalls.push(n),4);
+  assert.equal(ok.result,1);
+  assert.deepEqual(shortfalls,[1]);
+  assert.equal(ok.bytes,'PKab');
+  // A file host can repack an archive, so a redirect size cannot set its byte boundary.
+  for (const hint of [0,3,5]) {
+    assert.equal((await transfer([stream],6,'',true,undefined,hint)).result,1);
+    assert.equal((await transfer([{...stream,length:4}],4,'',true,undefined,hint)).result,1);
+  }
+});
+
+test('a full streamed reply with the same strong validator can keep the saved prefix', async () => {
+  const stream = {length:null,data:'PKab'};
+  const ok = await transfer([stream],2,'PK',true,undefined,4);
+  assert.equal(ok.result,1);
+  assert.equal(ok.bytes,'PKab');
+  assert.deepEqual(ok.progress,[99]);
+  const changed = await transfer([{...stream,tag:'"two"'}],2,'PK',true,undefined,4);
+  assert.equal(changed.result,-2);
 });
 
 test('a resumed map can reclaim just its missing space from other partials', async () => {

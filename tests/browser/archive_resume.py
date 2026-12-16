@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 from check_browser import LoopbackSite, stop
 
 
-def check(browser, build, ignore_range=False, omit_tag=False, fallback=False, split_range=False):
+def check(browser, build, ignore_range=False, omit_tag=False, fallback=False, split_range=False, streamed=False):
     result = queue.Queue()
     requests = []
     finished = threading.Event()
@@ -45,7 +45,8 @@ def check(browser, build, ignore_range=False, omit_tag=False, fallback=False, sp
             self.send_response(206 if partial else 200)
             if not (omit_tag and partial):
                 self.send_header('ETag', '"map-v1"')
-            self.send_header('Content-Length', str(end-start))
+            if not (streamed and self.path == '/b/map.iwd'):
+                self.send_header('Content-Length', str(end-start))
             if partial:
                 self.send_header('Content-Range', f'bytes {start}-{end-1}/{len(data)}')
             self.end_headers()
@@ -97,6 +98,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('browser')
     parser.add_argument('build', type=Path)
+    parser.add_argument('--streamed', action='store_true',
+                        help='omit Content-Length for the second server during the low-space check')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--omit-tag', action='store_true',
                       help='omit the ETag on a partial reply and require a complete retry')
@@ -107,4 +110,4 @@ if __name__ == '__main__':
     mode.add_argument('--fallback', action='store_true',
                       help='return HTTP 404 on resume and install the archive over the game connection')
     args = parser.parse_args()
-    check(args.browser, args.build, args.ignore_range, args.omit_tag, args.fallback, args.split_range)
+    check(args.browser, args.build, args.ignore_range, args.omit_tag, args.fallback, args.split_range, args.streamed)

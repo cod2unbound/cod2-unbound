@@ -16,7 +16,8 @@
 static clientConnection_t connection;
 static clientConnection_t *client = &connection;
 void *clc_ptr = &client;
-LegacyHacks *legacyHacks;
+static LegacyHacks ui;
+LegacyHacks *legacyHacks = &ui;
 
 qboolean FS_CreatePath(char *path) { return 0; }
 
@@ -132,6 +133,7 @@ int main(void)
         assert(!source.offset);
     }
     if (phase == 1) low_space();
+    ui.cl_downloadSize = 262144; /* Size in the game server redirect. */
     assert(DL_BeginDownload(file, url, 0));
     int initial = MAIN_THREAD_EM_ASM_INT({ return Module['firstPercent'] ?? -1; });
     assert(initial == source.offset * 100 / 262144);
