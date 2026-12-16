@@ -135,6 +135,10 @@ profile. The next launch still starts with the base profile, so turning
 downloads on only inside the match can leave them off on the next join.
 CoD2x saves the active player's setting in the base profile in both cases.
 
+If a server sends a malformed web address for a requested archive, the
+browser rejects the address and asks the game server to send the file
+directly. This works only if the server offers game downloads.
+
 If the server does not start the first file or a later file within 15
 seconds, the browser reconnects once. It keeps completed files. A second
 unanswered request returns you to the menu with the file name. This timer

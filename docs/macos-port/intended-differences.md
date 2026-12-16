@@ -267,6 +267,8 @@ The 16 December review at `071b0cf2` covers the three Emscripten declarations in
 
 In `d17c7c3e` the browser also declares `DL_CanRetryFromServer` (#981). The desktop client reports an error if a mirror fails after the server disconnected the player. For a missing, stale or unreachable file, the browser can reconnect once. It reports the failure on the next redirect only if the server and archive still match within 60 seconds. The game server decides whether to supply the file directly. This preserves the saved web download preference. Cancellation, storage errors, access denials and HTTP 429 do not trigger this recovery.
 
+The follow-up review at `d52068a9` (#989) found one change in the five dependencies since `d17c7c3e`. For a valid requested archive, the browser acknowledges a malformed redirect before reporting failure. This lets the server offer the game transfer without opening the address. The archive declarations, installer and file checks are unchanged. Chrome 156 on macOS received the file directly in Original 1.3 and CoD2x and verified the stored bytes in both cases.
+
 On December 15 the installer passed move, copy, existing-file and failed-install checks with redirects compiled out in both editions. With redirects enabled, Chrome verified two different maps with the same name after an interruption. Original 1.3 and CoD2x also reached a local match after restarting Chrome when a host omitted its file validator. Both installed files matched their server digests.
 
 The follow-up review at `25e0db14` found one change among the installer dependencies. The browser retries HTTP 408 and 500 once. With the relay timeout handling in `b8e439b3`, both editions recovered in Chrome from a temporary error at byte 131,072 after a browser restart. When the file host stayed unavailable, both accepted the archive over the game connection and rejoined without another transfer. The installed files matched the server digests. See #960.
@@ -595,7 +597,7 @@ the known upstream build failures.
     {
       "label": "Browser archive installation",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "d17c7c3e89de46b4fca232c9428f244cb8dc6454",
+      "reviewed": "d52068a9eadc090b4abe54c878c167ce3a7c0c0f",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",
