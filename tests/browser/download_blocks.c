@@ -7,12 +7,14 @@
 #include <string.h>
 #define COD2_IS_PATCH_13 1
 #define COD2_HOSTED 1
+#define COD2_FEATURE_WWW_DOWNLOAD 1
 #define COD2_RECONCILED 1
 typedef unsigned char byte;
 enum { CA_CONNECTED = 5, CA_ACTIVE = 8 };
 static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
 static unsigned downloadStateStart, downloadFirstCommand;
 typedef struct {
+    int downloadSize, downloadFlags;
     int realtime, downloadRestart, wwwDlDisconnected, wwwDlInProgress;
     char downloadName[64], downloadTempName[64], servername[256], originalDownloadName[64], downloadList[128];
 } clientStatic_t;
@@ -35,20 +37,23 @@ static clientConnection_t **clc_ptr = &client;
 static LegacyHacks ui;
 static byte *uiBase = (byte *)&ui, **download_ui_ptr = &uiBase;
 static int redirects, completed, written;
-static char command[64], formatted[64];
+static char command[64], previous[64], formatted[64];
 static byte payload[2048];
 #define LargeLocal_LargeLocal(p,n) ((void)(p))
 #define LargeLocal_GetBuf(p) payload
 #define ZN10LargeLocalD1Ev(p) ((void)(p))
-#define CL_ParseWWWDownload(msg) (++redirects)
-#define MSG_ReadString(msg) ""
+#define MSG_ReadString(msg) (++redirects, "http:/main/test.iwd")
+#define Dvar_GetString(name) ""
+#define DL_CancelDownload() ((void)0)
+#define Sys_OpenURL(url, mode) abort()
+#define FS_BuildOSPath(home, name, extra, path) abort()
+#define DL_BeginDownload(path, url, debug) (abort(), 0)
 #define MSG_ReadData(msg,data,n) (assert((n) <= 2048), (msg)->readcount += (n))
 #define Com_Printf(...) ((void)0)
 #define Com_DPrintf(...) ((void)0)
 #define Com_Error(...) abort()
-#define CL_AddReliableCommand(s) strcpy(command,s)
+#define CL_AddReliableCommand(s) (strcpy(previous,command), strcpy(command,s))
 #define va(...) (snprintf(formatted,sizeof formatted,__VA_ARGS__),formatted)
-#define NetHardening_ValidDownloadName(s,n) 1
 #define FS_SV_FOpenFileWrite(s) 1
 #define FS_FCloseFile(n) abort()
 #define FS_SV_Rename(a,b) abort()
@@ -309,10 +314,19 @@ int main(void)
     check_state_timeout();
     check_round_restart();
     check_game_state_retry();
-    short marker = -1;
-    msg_t redirect = {.cursize = 2, .data = (byte *)&marker};
+    /* The URL string is supplied by MSG_ReadString above. Only the marker,
+       size and flags are read from the buffer. */
+    _Alignas(4) byte data[12] = {0};
+    msg_t redirect = {.data = data + 2, .maxsize = 10};
+    MSG_WriteShort(&redirect, -1);
+    redirect.cursize += 8;
+    strcpy(cls.downloadName, "main/test.iwd");
+    previous[0] = command[0] = 0;
     CL_ParseDownload(&redirect);
-    assert(redirects == 1);
+    assert(redirects == 1 && !redirect.overflowed && redirect.readcount == redirect.cursize);
+    assert(!strcmp(previous, "wwwdl ack") && !strcmp(command, "wwwdl fail"));
+    assert(!cls.wwwDlInProgress && !cls.wwwDlDisconnected);
+    puts("PASS rejected redirect requests game transfer without opening URL");
     transfer(211490);
     transfer(32768 * 2048);
     transfer(65535 * 2048);

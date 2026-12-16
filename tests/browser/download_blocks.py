@@ -5,6 +5,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = (root / 'src/PC/client_mp/cl_parse_mp.c').read_text()
+checks = (root / 'src/PC/qcommon/net_hardening.c').read_text()
 reader = (root / 'src/PC/qcommon/msg_mp.c').read_text()
 web = (root / 'src/web/web_download.c').read_text()
 client = (root / 'src/web/seams/cl_main_mp/01.inc').read_text()
@@ -31,6 +32,11 @@ with tempfile.TemporaryDirectory() as temp:
         stream.write(function(web, 'int DL_CanRetryFromServer(void)'))
         stream.write((root / 'src/web/seams/cl_parse_mp/01.inc').read_text())
         stream.write(function(web, 'int DL_DownloadBlock(int wire, int expected)'))
+        for name in ('static int NetHardening_Lower', 'static int NetHardening_EndsWith',
+                     'int NetHardening_ValidDownloadName', 'static int NetHardening_HasScheme',
+                     'int NetHardening_ValidUrl'):
+            stream.write(function(checks, name + '('))
+        stream.write(function(parser, 'void CL_ParseWWWDownload(msg_t *msg)'))
         stream.write(function(parser, 'void CL_ParseDownload(msg_t *msg)'))
     exe = Path(temp) / 'blocks'
     subprocess.run(['cc', '-std=c11', '-O2', '-fsanitize=undefined', '-fno-sanitize-recover=all',

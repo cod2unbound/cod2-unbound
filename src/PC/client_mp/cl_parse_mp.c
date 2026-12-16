@@ -573,6 +573,12 @@ void CL_ParseWWWDownload(msg_t *msg)
     if (!(cls.downloadFlags & 0x2) && !NetHardening_ValidUrl(cls.downloadName)) {
         Com_Printf("WARNING: refusing wwwdl redirect to non-http(s) URL '%s'\n",
                    cls.downloadName);
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+        /* The server expects receipt of the redirect before it will accept
+           failure and offer the requested archive over the game connection. */
+        if (NetHardening_ValidDownloadName(cls.originalDownloadName, 1))
+            CL_AddReliableCommand("wwwdl ack");
+#endif
         CL_AddReliableCommand("wwwdl fail");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
