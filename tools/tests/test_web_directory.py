@@ -165,6 +165,40 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         await directory.refresh()
         self.assertEqual(list(directory.rows(18)), peers[1:9])
 
+    async def test_complete_status_only_supplies_a_temporary_launcher_preview(self):
+        directory = ServerDirectory([], [])
+        peer = ('192.0.2.1', 28960)
+        directory.servers = {peer}
+        packet = (b'\xff\xff\xff\xffstatusResponse\n' +
+                  br'\challenge\xyz\protocol\118\sv_hostname\Juniper\mapname\mp_toujane\g_gametype\sd'
+                  br'\sv_maxclients\16\sv_privateClients\0\sv_punkbuster\0\pswrd\1\mod\1'
+                  br'\sv_pure\1\shortversion\1.4.6\fs_game\testmod\extra\omit'
+                  b'\n1 22 "Alpha"\n-1 35 "Beta"\n')
+        for bad in (packet[:-1], packet.replace(b'xyz', b'wrong'), packet.replace(b'Beta"', b'Beta'),
+                    packet.replace(br'Clients\0', br'Clients\1'), packet.replace(br'\16', br'\1'),
+                    packet.replace(br'\extra\omit', br'\clients\3'),
+                    packet.replace(br'\extra\omit', br'\protocol\120')):
+            directory.record_status(peer, bad, b'xyz', 1, 1.1)
+        directory.record_status(peer, packet, b'xyz', 1, 5)
+        directory.record_status(peer, packet.replace(b'xyz', b''), b'', 1, 1.1)
+        self.assertEqual(list(directory.rows(5, launcher=True)), [peer])
+        directory.record_status(peer, packet, b'xyz', 5, 5.031)
+        self.assertEqual(list(directory.rows(6)), [peer])
+        row, = directory.rows(6, launcher=True)
+        self.assertEqual(row[:3], (*peer, 31))
+        parts = row[3][1:].split('\\')
+        self.assertEqual(dict(zip(parts[::2], parts[1::2])), {
+            'protocol': '118', 'hostname': 'Juniper', 'mapname': 'mp_toujane',
+            'gametype': 'sd', 'sv_maxclients': '16', 'pb': '0', 'pswrd': '1',
+            'mod': '1', 'pure': '1', 'shortversion': '1.4.6', 'game': 'testmod', 'clients': '2'})
+        self.assertEqual(list(directory.rows(20.031, launcher=True)), [peer])
+        info = (b'\xff\xff\xff\xffinfoResponse\n' +
+                br'\challenge\xyz\protocol\118\hostname\Cedar\mapname\mp_toujane\gametype\dm')
+        directory.record(peer, info, b'xyz', 6, 6.01)
+        self.assertEqual(list(directory.rows(7, launcher=True)), list(directory.rows(7)))
+        await directory.refresh()
+        self.assertFalse(directory.launcher_details)
+
     def test_only_recent_matching_public_info_is_shared(self):
         directory = ServerDirectory([], [])
         peer, other = ('192.0.2.1', 28960), ('192.0.2.2', 28960)

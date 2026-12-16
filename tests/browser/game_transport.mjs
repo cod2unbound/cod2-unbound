@@ -249,10 +249,12 @@ test('cached pings include the relay trip once and exclude directory preparation
 test('recent directory replies preserve the original bytes and leave cold addresses ready for ping', async () => {
   const info = '\\protocol\\118\\hostname\\München\\gametype\\dm';
   let now = 100;
+  const modes = [];
   const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
     URL, AbortSignal, Date:{now:()=>now}, location:new URL('http://127.0.0.1/'),
     fetch:async url => {
       assert.equal(url.searchParams.get('details'),'1');
+      modes.push(url.searchParams.get('launcher'));
       now += 10;
       return {ok:true, json:async () => [['127.0.0.1',28960], ['127.0.0.1',28961,15,info],
         ['127.0.0.1',28962,2,info+'\0junk']]};
@@ -263,6 +265,9 @@ test('recent directory replies preserve the original bytes and leave cold addres
   await transport.refreshServers(() => {});
   assert.deepEqual([...transport.directoryReply],[...server,...other,127,0,0,1,113,34]);
   assert.deepEqual([...transport.directoryDetails],[1,0,25,0,...Buffer.from(info,'latin1'),0]);
+  await transport.refreshServers(() => {}, {launcher:true});
+  await transport.refreshServers(() => {});
+  assert.deepEqual(modes,[null,'1',null]);
   transport.close();
   assert.equal(transport.directoryDetails,undefined);
 });

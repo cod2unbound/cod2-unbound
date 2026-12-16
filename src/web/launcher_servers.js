@@ -101,7 +101,7 @@ class LauncherServers {
     try {
       if (!endpoint) throw Error();
       this.transport.configure(endpoint);
-      await this.transport.refreshServers(() => {});
+      await this.transport.refreshServers(() => {}, {launcher:true});
       if (run !== this.run) return;
       const bytes = this.transport.directoryReply;
       if (!bytes) throw Error();

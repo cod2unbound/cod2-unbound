@@ -87,7 +87,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     if (result === 'address') throw Error('This server is not on the list this relay can reach.');
   }
 
-  async refreshServers(ready) {
+  async refreshServers(ready, {launcher = false} = {}) {
     const generation = this.directoryGeneration = (this.directoryGeneration || 0) + 1;
     this.directoryReply = undefined;
     this.directoryDetails = undefined;
@@ -96,6 +96,8 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       const url = new URL('/servers', this.routeURL);
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
       url.searchParams.set('details', '1');
+      // Status previews lack some of the native game's filter fields.
+      if (launcher) url.searchParams.set('launcher', '1');
       const started = Date.now();
       let relayMs;
       const [response] = await Promise.all([

@@ -1,6 +1,7 @@
 """Discover CoD2 IPv4 servers from operator-selected UDP masters."""
 import asyncio
 import ipaddress
+import re
 import secrets
 import socket
 import struct
@@ -61,11 +62,7 @@ INFO_RATE = 30
 INFO_WINDOW = 1.01  # Leave 10 ms for timer and delivery jitter per 30 sends.
 
 
-def public_info(packet, challenge):
-    prefix = OOB + b'infoResponse\n'
-    if not packet.startswith(prefix):
-        return None
-    raw = packet[len(prefix):].rstrip(b'\x00\r\n')
+def _public_fields(raw, challenge):
     if not raw.startswith(b'\\') or len(raw) >= 1024 or any(c < 32 or c == 127 for c in raw):
         return None
     parts = raw[1:].split(b'\\')
@@ -79,9 +76,51 @@ def public_info(packet, challenge):
         fields[key] = value
     if fields.get(b'challenge') != challenge or fields.get(b'protocol') not in (b'118', b'120'):
         return None
+    return fields
+
+
+def public_info(packet, challenge):
+    prefix = OOB + b'infoResponse\n'
+    if not packet.startswith(prefix):
+        return None
+    raw = packet[len(prefix):].rstrip(b'\x00\r\n')
+    fields = _public_fields(raw, challenge)
+    if not fields:
+        return None
     if not all(fields.get(k) for k in (b'hostname', b'mapname', b'gametype')):
         return None
     return b''.join(b'\\' + k + b'\\' + v for k, v in fields.items() if k in INFO_FIELDS).decode('latin1')
+
+
+def launcher_status(packet, challenge):
+    """Only complete, unreserved status replies can stand in for launcher fields."""
+    if not challenge or len(packet) >= len(OOB) + 8192:
+        return None
+    lines = packet.rstrip(b'\0').replace(b'\r\n', b'\n').split(b'\n')
+    if not 3 <= len(lines) <= 67 or lines[0] != OOB + b'statusResponse' or lines[-1]:
+        return None
+    fields = _public_fields(lines[1], challenge)
+    if not fields or fields.get(b'sv_privateclients') != b'0':
+        return None
+    if not all(fields.get(k) for k in (b'sv_hostname', b'mapname', b'g_gametype', b'shortversion')):
+        return None
+    if any(fields.get(k) not in (b'0', b'1') for k in (b'pswrd', b'sv_punkbuster', b'mod', b'sv_pure')):
+        return None
+    # Count complete player lines, without retaining or returning their contents.
+    count = len(lines) - 3
+    players = str(count).encode()
+    capacity = fields.get(b'sv_maxclients', b'')
+    if (not re.fullmatch(br'[1-9][0-9]?', capacity) or count > int(capacity) or
+            fields.get(b'clients', players) != players or
+            any(not re.fullmatch(br'-?\d+ +-?\d+ +"[^\x00\r\n]*"', line) for line in lines[2:-1])):
+        return None
+    preview = {b'hostname': fields[b'sv_hostname'], b'gametype': fields[b'g_gametype'],
+               b'clients': players, b'pb': fields[b'sv_punkbuster'], b'pure': fields[b'sv_pure']}
+    if fields.get(b'fs_game'):
+        preview[b'game'] = fields[b'fs_game']
+    for key in (b'protocol', b'shortversion', b'mapname', b'sv_maxclients', b'pswrd', b'mod'):
+        preview[key] = fields[key]
+    return b''.join(b'\\' + k + b'\\' + v for k, v in preview.items()).decode('latin1')
 
 
 class _GameInfoReplies(asyncio.DatagramProtocol):
@@ -107,6 +146,7 @@ class ServerDirectory:
         self.masters = masters
         self.servers = set()
         self.details = {}
+        self.launcher_details = {}
         self.master_replies = {}
         self.lock = asyncio.Lock()
         self.next_refresh = 0
@@ -120,6 +160,12 @@ class ServerDirectory:
         if info:
             self.details[sender] = (now, max(1, round(1000 * (now - start))), info)
             return True
+
+    def record_status(self, sender, packet, challenge, start, now):
+        if sender in self.servers and 0 <= now - start <= 3:
+            info = launcher_status(packet, challenge)
+            if info:
+                self.launcher_details[sender] = (now, max(1, round(1000 * (now - start))), info)
 
     def _discovery_order(self):
         # The launcher checks rows in order. Interleave different master
@@ -144,9 +190,13 @@ class ServerDirectory:
             if group:
                 pending.append(group)
 
-    def rows(self, now):
+    def rows(self, now, *, launcher=False):
         for peer in self._discovery_order():
             detail = self.details.get(peer)
+            if launcher:
+                status = self.launcher_details.get(peer)
+                if status and (not detail or status[0] > detail[0]):
+                    detail = status
             if detail and now - detail[0] < INFO_LIFETIME:
                 yield (*peer, *detail[1:])
             else:
@@ -272,6 +322,8 @@ class ServerDirectory:
             self.servers = current
             self.details = {addr: row for addr, row in self.details.items()
                             if addr in current and now - row[0] < INFO_LIFETIME}
+            self.launcher_details = {addr: row for addr, row in self.launcher_details.items()
+                                     if addr in current and now - row[0] < INFO_LIFETIME}
             self.next_refresh = now + MASTER_INTERVAL
             # A slow query must never extend the life of an omitted address.
             deadline = self.next_refresh + MASTER_TIMEOUT

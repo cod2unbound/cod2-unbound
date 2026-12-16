@@ -48,28 +48,27 @@ def voice_packet(data, *, from_server):
 
 
 def requested_status(data, pending, sender, now):
-    """Match one SVC_Status reply to a recent request on this route."""
+    """Return the matching request and send time for one SVC_Status reply."""
     # The server builds an 8192-byte C string, then prepends the OOB marker.
     if sender not in pending or len(data) >= len(OOB) + 8192:
-        return False
+        return None
     challenge, sent = pending[sender]
     if now - sent > 3:
         del pending[sender]
-        return False
+        return None
     header = data.split(b'\n', 2)
     if len(header) != 3 or header[0].rstrip(b'\r') != OOB + b'statusResponse':
-        return False
+        return None
     if not header[1].startswith(b'\\'):
-        return False
+        return None
     parts = header[1][1:].rstrip(b'\r').split(b'\\')
     if len(parts) % 2:
-        return False
+        return None
     echoes = [v for k, v in zip(parts[::2], parts[1::2]) if k.lower() == b'challenge']
     # The in-game Server Info command sends getstatus without an argument.
     if len(echoes) > 1 or (echoes[0] if echoes else b'') != challenge:
-        return False
-    del pending[sender]
-    return True
+        return None
+    return pending.pop(sender)
 
 
 class GamePacketBudget:
@@ -316,7 +315,8 @@ async def run(args):
                 reason = 'address'
             return web.json_response({'result': reason}, headers=headers)
         if request.query.get('details') == '1':
-            response = web.json_response(list(directory.rows(loop.time())), headers=headers)
+            rows = directory.rows(loop.time(), launcher=request.query.get('launcher') == '1')
+            response = web.json_response(list(rows), headers=headers)
             # A slow directory refresh is shared by all rows, but adds no
             # latency to a game packet. Let the client subtract this wait.
             response.headers['X-CoD2-Directory-Ms'] = str(round(1000 * (loop.time() - started)))
@@ -360,6 +360,9 @@ async def run(args):
                     if sender in contacted and (0 < len(data) <= 2048 or status or voice_packet(data, from_server=True)):
                         if public_files and sender == joining and data.startswith(OOB + b'connectResponse'):
                             joined.add(ws)
+                        if status:
+                            challenge, start = status
+                            directory.record_status(sender, data, challenge, start, loop.time())
                         if sender in pending_info and data.startswith(OOB + b'infoResponse'):
                             challenge, start = pending_info.pop(sender)
                             directory.record(sender, data, challenge, start, loop.time())
