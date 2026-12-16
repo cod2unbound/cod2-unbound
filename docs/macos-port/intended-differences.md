@@ -279,6 +279,8 @@ In Chrome 156 and Firefox 161 on macOS, a simulated shortage of 4,096 bytes with
 
 On 16 December, the review at `7a2a9d0b` found one changed dependency since `cb9a1769`. A completed response without an IWD signature now takes the same recovery path as a mismatched archive. Local read errors still stop the download. The four browser declarations and the retry limit are unchanged. In Chrome 156 on macOS, both editions recovered from an HTTP 200 error page on Brecourt and again on Toujane after the server replaced its mod under the same filename. Each join used one direct transfer. Both stored versions matched their expected SHA-256 digests after Quit.
 
+The 16 December review at `cddcf846` covers the downloader change since `7a2a9d0b`. When a file host omits Content-Length, the worker can use the size from the game redirect to check available space. This estimate does not determine the archive checksum or the end of the stream. A full reply with a matching strong ETag can keep the previously verified prefix and length. The four declarations, native code and retry count are unchanged. Chrome 156 and Firefox 161 on macOS retained the same 131,072 bytes across two full replies to a range request, including an interruption before that offset. Both editions in Chrome joined Brecourt and then Toujane after a mod changed under the same name. Both stored hashes matched after Quit.
+
 ## Browser mod selection
 
 The mod list keeps a terminating zero after each folder name and description. The browser uses the same base game title and mod records as the desktop clients. The December 15 review of the host and arena dependencies found changes only in the mod list writer, display and selection. Host chat, status replies and arena mode handling are unchanged. In Chrome, both editions launched a mod from the second row, hosted Beltot and transferred the required archive to a guest. CoD2x opens the list with Mods. Original 1.3 exposes it through `/openmenu mods_menu`.
@@ -607,7 +609,7 @@ the known upstream build failures.
     {
       "label": "Browser archive installation",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "7a2a9d0bad7d051fdda03b7df1dd4533c55bc5b1",
+      "reviewed": "cddcf84634bcad199dcc664c8203f8dc3befbd32",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",

@@ -45,7 +45,9 @@ def check(browser, build, ignore_range=False, omit_tag=False, fallback=False, sp
             self.send_response(206 if partial else 200)
             if not (omit_tag and partial):
                 self.send_header('ETag', '"map-v1"')
-            if not (streamed and self.path == '/b/map.iwd'):
+            # The first response supplies a known size. A later full reply
+            # can still identify the same file by its strong ETag alone.
+            if not (streamed and (self.path == '/b/map.iwd' or (span and ignore_range))):
                 self.send_header('Content-Length', str(end-start))
             if partial:
                 self.send_header('Content-Range', f'bytes {start}-{end-1}/{len(data)}')
@@ -99,7 +101,7 @@ if __name__ == '__main__':
     parser.add_argument('browser')
     parser.add_argument('build', type=Path)
     parser.add_argument('--streamed', action='store_true',
-                        help='omit Content-Length for the second server during the low-space check')
+                        help='omit Content-Length for the second server and full replies to Range')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--omit-tag', action='store_true',
                       help='omit the ETag on a partial reply and require a complete retry')
