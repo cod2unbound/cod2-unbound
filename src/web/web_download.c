@@ -372,6 +372,18 @@ static int Web_InstallFile(const char *source, const char *destination)
     return ok;
 }
 
+/* A redirect failure can replace the game state before the normal
+ * end-of-batch filesystem restart. Keep completed installs visible to
+ * the next archive comparison, even if the server list is unchanged. */
+static int archives_changed;
+
+int DL_ArchivesChanged(int clear)
+{
+    int changed = archives_changed;
+    if (clear) archives_changed = 0;
+    return changed;
+}
+
 int DL_InstallArchive(const char *source, const char *destination)
 {
 #if COD2_FEATURE_WWW_DOWNLOAD
@@ -392,10 +404,11 @@ int DL_InstallArchive(const char *source, const char *destination)
             Part_Discard(&part);
     }
 #endif
-    return ok;
 #else
-    return Web_InstallFile(source, destination);
+    int ok = Web_InstallFile(source, destination);
 #endif
+    if (ok) archives_changed = 1;
+    return ok;
 }
 
 #if COD2_FEATURE_WWW_DOWNLOAD

@@ -42,6 +42,9 @@ int main(void)
     for (force_copy = 0; force_copy <= 1; ++force_copy) {
         write_archive(stage, 'A');
         assert(DL_InstallArchive(stage, installed));
+        assert(DL_ArchivesChanged(0));
+        assert(DL_ArchivesChanged(1));
+        assert(!DL_ArchivesChanged(0));
         assert(access(stage, F_OK) != 0);
         check_archive(installed, 'A');
         assert(remove(installed) == 0);
@@ -51,6 +54,7 @@ int main(void)
     write_archive(stage, 'B');
     write_archive(installed, 'A');
     assert(!DL_InstallArchive(stage, installed));
+    assert(!DL_ArchivesChanged(0));
     check_archive(stage, 'B');
     check_archive(installed, 'A');
 
@@ -61,6 +65,7 @@ int main(void)
 
     write_archive(stage, 'C');
     assert(!DL_InstallArchive(stage, "/missing/server.iwd"));
+    assert(DL_ArchivesChanged(1)); /* failure did not forget the prior install */
     check_archive(stage, 'C');
     puts("Archive move, copy, existing contents and failed installation passed");
     return 0;

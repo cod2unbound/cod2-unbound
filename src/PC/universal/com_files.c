@@ -4,6 +4,7 @@
 #include "common_types.h"
 #if COD2_HOSTED
 #include "com_files/01.inc"
+#include "www_download.h"
 #endif
 #include "imports.h"
 #include "PC/qcommon/com_fileaccess.h"
@@ -2714,6 +2715,9 @@ void FS_Startup(const char *gameName)
     }
     Cod2x_IwdDirty(1);
 #endif
+#if COD2_HOSTED
+    DL_ArchivesChanged(1);
+#endif
     FS_DisplayPath(1);
     Dvar_ClearModified(fs_gameDirVar);
     Com_Printf("----------------------\n");
@@ -2787,6 +2791,12 @@ qboolean FS_ConditionalRestart(int checksumFeed)
     }
 #endif
 
+#if COD2_HOSTED
+    if (DL_ArchivesChanged(0)) {
+        FS_Restart(checksumFeed);
+        return 1;
+    }
+#endif
     if (fs_gameDirVar->modified || fs_checksumFeed != checksumFeed) {
         FS_Restart(checksumFeed);
         return 1;

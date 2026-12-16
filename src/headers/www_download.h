@@ -14,6 +14,7 @@ typedef enum {
 #ifdef __EMSCRIPTEN__
 /* The game connection installs archives even without HTTP redirects. */
 int        DL_DownloadBlock(int wire, int expected);
+int        DL_ArchivesChanged(int clear);
 int        DL_InstallArchive(const char *source, const char *destination);
 #endif
 
