@@ -186,7 +186,7 @@ function launcherSetup({paired, preferences, saveSettings}) {
 
   function finish(servers) {
     rememberDismissal();
-    dialog.close();
+    dialog.close('finish');
     if (servers) location.hash = 'servers';
   }
 
@@ -230,6 +230,7 @@ function launcherSetup({paired, preferences, saveSettings}) {
     put('fileHelp',direct ? 'The game reads the folder directly. Keep it available while you play.' :
       'The browser keeps a local copy. Your original folder stays unchanged. Player profiles are skipped.');
     resetPlayer();
+    dialog.returnValue = '';
     dialog.showModal();
     show(0);
   }

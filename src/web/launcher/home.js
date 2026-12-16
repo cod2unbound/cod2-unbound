@@ -162,6 +162,7 @@
 
   let selected = null, restoreSelection = null, page, refreshId = 0, renderTimer, measuring, listedRelay;
   let selectedByPlayer = false, activeInvite = null;
+  const setup = byId('setup');
   let pendingAddress = null;
   const list = new LauncherServers(new CoD2GameTransport(), extended, message => {
     if (message !== undefined) {
@@ -412,6 +413,7 @@
   function stop(keepRows = false) {
     ++refreshId;
     activeInvite = null;
+    setup.onclose = null;
     visibleLimit = pageSize;
     measuring?.abort();
     measuring = listedRelay = null;
@@ -458,7 +460,23 @@
     }
   }
 
+  // Never leave an open walkthrough, even if a link was already resolving
+  // when Setup opened. Recheck the latest invitation with the saved settings.
+  function waitForSetup(invite) {
+    stop();
+    activeInvite = invite;
+    setup.onclose = () => {
+      if (setup.open) return;
+      if (setup.returnValue === 'finish' && location.hash === '#servers') refresh(invite);
+      else {
+        stop();
+        render();
+      }
+    };
+  }
+
   async function refresh(invite) {
+    if (invite && setup.open) return waitForSetup(invite);
     const previous = selected;
     stop(!invite && !activeInvite);
     activeInvite = invite;
@@ -488,6 +506,7 @@
       address:invite.address,
       join() {
         if (id !== refreshId) return;
+        if (setup.open) return waitForSetup(invite);
         start(invite.address, invite.name ? {...preferences, name:invite.name} : preferences);
       },
     }, invite ? [] : priorityAddresses());

@@ -16,7 +16,7 @@ function page({saved={},recent=[],favorites=[],hash='home',fs={},fetch}={}) {
     elements[id] = {
       id,value:'',children:[],options:[{value:''}],
       setAttribute(k,v) {this[k]=v;}, focus() {focus=id;}, append(...nodes) {this.children.push(...nodes);},
-      replaceChildren() {this.children=[];}, showModal() {this.open=true;}, close() {this.open=false;this.onclose?.();},
+      replaceChildren() {this.children=[];}, showModal() {this.open=true;}, close(value = '') {this.returnValue=value;this.open=false;this.onclose?.();},
     };
   }
   const key = 'cod2:/site/:preferences';
@@ -37,7 +37,7 @@ function page({saved={},recent=[],favorites=[],hash='home',fs={},fetch}={}) {
     servers = new Map();
     unresolved = new Map();
     unanswered = new Set();
-    stop() {}
+    stop(_message, keepRows) { if (!keepRows) this.servers.clear(); }
     preferList(first) { priorities.push([...first].filter(Boolean)); }
     async refresh(relay,invite,first) {
       this.preferList(first);
@@ -118,6 +118,41 @@ test('a join link uses the saved client only when the server version is unknown'
       assert.equal(ticket.edition,edition);
       assert.equal(JSON.parse(p.data.get(p.key)).preferExtended,preferExtended);
     }
+  }
+});
+
+test('a same-tab invite waits for Setup and only the latest target launches', () => {
+  const p = page();
+  p.e.setup.showModal();
+  p.go('join=127.0.0.1:28993');
+  p.go('join=127.0.0.1:28994&name=Lee');
+  assert.deepEqual(p.calls,[]);
+  p.e.setup.close('finish');
+  assert.deepEqual(p.calls,['/route']);
+  p.reply(true);
+  const ticket = JSON.parse(p.data.get('cod2:/site/cod2x/:pending'));
+  assert.equal(ticket.address,'127.0.0.1:28994');
+  assert.equal(ticket.name,'Lee');
+});
+
+test('Setup protects against a late reply and dropping the invitation prevents a launch', () => {
+  for (const action of ['finish','cancel','home','favorites','pagehide']) {
+    const p = page({hash:'join=127.0.0.1:28993'});
+    const stale = p.reply;
+    p.e.setup.showModal();
+    stale(false);
+    const key = 'cod2:/site/stock/:pending';
+    assert(!p.data.has(key));
+    if (action === 'pagehide') p.events.pagehide();
+    if (['home','favorites'].includes(action)) p.go(action);
+    p.e.setup.close(action === 'cancel' ? '' : 'finish');
+    stale(false);
+    assert(!p.data.has(key));
+    if (action === 'finish') {
+      assert.equal(p.calls.length,2);
+      p.reply(false);
+      assert.equal(JSON.parse(p.data.get(key)).address,'127.0.0.1:28993');
+    } else assert.equal(p.calls.length,1);
   }
 });
 
