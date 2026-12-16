@@ -46,6 +46,35 @@ test('Join carries one address into the right game with bounded player settings'
   assert.equal(page().consume(), null);
 });
 
+function checkMenuReload(edition) {
+  const {page, location, history, sessionStorage} = tab();
+  history.replaceState = (state, _, url) => { history.state = state; location.replace(url); };
+  page().launch('192.0.2.2:28960', {name:'Blue', renderer:'dx7'}, edition);
+  const game = page();
+  const launch = game.prepare();
+  launch.commit();
+  assert.equal(location.hash,'');
+  assert.equal(sessionStorage.getItem(game.scope+'pending'),null);
+  assert.equal(game.prepare(),null);
+  assert.deepEqual({...history.state},{cod2Launcher:edition});
+  const reloaded = page();
+  const menu = reloaded.prepare();
+  assert.equal(menu.home,home);
+  assert.equal(menu.address,null);
+  assert.deepEqual([...menu.args],[]);
+  menu.commit();
+  assert.equal(reloaded.prepare(),null);
+  assert.equal(page().prepare().home, home);
+  history.state = null;
+  assert.equal(page().prepare(),null);
+  history.state = {cod2Launcher:'../elsewhere'};
+  assert.equal(page().prepare(),null);
+}
+
+test('Reload after a consumed Join keeps Quit routed to the launcher without replaying Join', () => {
+  checkMenuReload('');
+});
+
 test('rejects command separators and malformed destinations before navigating', () => {
   const {page, location} = tab();
   const api = page();
@@ -122,6 +151,14 @@ test('the actual shell passes Join to callMain once, after startup settings', as
 });
 
 // export-begin: app
+test('Reload after Join returns to the paired launcher in either edition', () => {
+  for (const edition of ['stock','cod2x']) checkMenuReload(edition);
+  const {page, history, location} = tab();
+  history.state = {cod2Launcher:'stock'};
+  location.pathname = '/original/cod2x/cod2.html';
+  assert.equal(page().prepare(),null);
+});
+
 test('both game paths return to the same launcher and contribute to one Recent list', () => {
   const {page,location} = tab();
   for (const [edition,address,renderer] of [

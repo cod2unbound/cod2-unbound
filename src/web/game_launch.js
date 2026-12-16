@@ -103,9 +103,25 @@ const GameLaunch = (() => {
     location.replace(target.href);
   }
 
+  // Reload can be the way back to the menu after a failed Join. Keep only
+  // the launcher layout on this history entry, never the invitation or args.
+  let reloadEdition = globalThis.history?.state?.cod2Launcher;
+  function menuAfterReload() {
+    if (location.hash || location.pathname !== page('cod2.html').pathname) return null;
+    if (reloadEdition !== '' && !(editions.has(reloadEdition) &&
+        root.pathname.endsWith('/' + reloadEdition + '/'))) return null;
+    const home = page(reloadEdition ? '../index.html' : 'index.html');
+    const homeScope = scopeFor(home);
+    return {args:[], address:null, relay:null, home:home.href, scope:homeScope,
+      commit() {
+        reloadEdition = undefined;
+        recentScope = homeScope;
+      }};
+  }
+
   function prepare() {
     const id = new URLSearchParams(location.hash.slice(1)).get('launch');
-    if (!id) return null;
+    if (!id) return menuAfterReload();
     const ticket = scope + 'pending';
     let request, data;
     try {
@@ -133,7 +149,7 @@ const GameLaunch = (() => {
       if (sessionStorage.getItem(ticket) !== request)
         throw Error('The launch request changed. Start again from the launcher.');
       sessionStorage.removeItem(ticket);
-      history.replaceState(null, '', page('cod2.html').href);
+      history.replaceState({cod2Launcher:data.edition || ''}, '', page('cod2.html').href);
       recentScope = homeScope;
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }

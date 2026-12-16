@@ -50,6 +50,10 @@ that server. A matching reply selects the edition on paired sites. The game
 checks the relay again before it starts a connection. An address or port
 outside the directory gives a message instead of a connection timeout.
 
+If the game asks you to reload after opening an invitation, **Reload**
+opens the game menu. **Quit** returns to the launcher. To try that server
+again, reopen its invitation or select it in Servers.
+
 ## Import a multiplayer config
 
 Choose **Load Config**, select a text `.cfg` file up to 1 MiB and review the
