@@ -12,7 +12,8 @@
 typedef unsigned char byte;
 enum { CA_CONNECTED = 5, CA_ACTIVE = 8 };
 static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
-static unsigned downloadStateStart, downloadFirstCommand;
+static unsigned downloadStateStart, downloadCheckedCommand;
+static int downloadRoundRestarted;
 typedef struct {
     int downloadSize, downloadFlags;
     int realtime, downloadRestart, wwwDlDisconnected, wwwDlInProgress;
@@ -199,12 +200,14 @@ static void check_round_restart(void)
     s.downloadRestart = 1;
     c.serverCommandSequence++;
     strcpy(c.serverCommands[0], "notice");
+    Host_TrackDownloadCommands(&c);
     Host_WatchDownloadRequest(&s, &c);
     downloadStateStart = 100;
     downloadDoneSequence = 12;
     waitingForDownloadState = 1;
     assert(!Host_DownloadStateExpired(&c, &active, 3100)); /* old restart, unrelated command */
-    strcpy(c.serverCommands[0], "n");
+    strcpy(c.serverCommands[++c.serverCommandSequence & 127], "n");
+    Host_TrackDownloadCommands(&c);
     assert(!Host_DownloadStateExpired(&c, NULL, 3100)); /* no live snapshot */
     active.snap.messageNum = 31;
     assert(!Host_DownloadStateExpired(&c, &active, 3100));
@@ -214,13 +217,41 @@ static void check_round_restart(void)
     assert(Host_DownloadStateExpired(&c, &active, 3100));
     assert(!Host_DownloadStateExpired(&c, &active, 3101)); /* only once */
     waitingForDownloadState = 1;
-    strcpy(c.serverCommands[0], "B");
     downloadDoneSequence = 0;
     assert(!Host_DownloadStateExpired(&c, &active, 3100)); /* acknowledged */
     downloadDoneSequence = 13;
     assert(Host_DownloadStateExpired(&c, &active, 3100));
     downloadDoneSequence = 0;
     puts("PASS round restart while downloading");
+}
+
+static void check_long_download_restart(void)
+{
+    clientStatic_t s = {0};
+    clientConnection_t c = {.state = CA_CONNECTED, .lastPacketTime = 3050, .serverMessageSequence = 42};
+    clientActive_t active = {.snap = {.valid = 1, .messageNum = 42}};
+    Host_WatchDownloadRequest(&s, &c);
+    s.downloadRestart = 1;
+    strcpy(c.serverCommands[++c.serverCommandSequence], "B");
+    Host_TrackDownloadCommands(&c);
+    assert(downloadRoundRestarted);
+    for (int i = 0; i < 140; ++i) {
+        strcpy(c.serverCommands[++c.serverCommandSequence & 127], "notice");
+        Host_TrackDownloadCommands(&c);
+    }
+    Host_WatchDownloadRequest(&s, &c); /* same batch, another file */
+    downloadStateStart = 100;
+    downloadDoneSequence = 12;
+    waitingForDownloadState = 1;
+    assert(Host_DownloadStateExpired(&c, &active, 3100));
+
+    s.downloadRestart = 0;
+    Host_WatchDownloadRequest(&s, &c); /* a new batch must wait normally */
+    waitingForDownloadState = 1;
+    assert(!Host_DownloadStateExpired(&c, &active, 3100));
+    assert(Host_DownloadStateExpired(&c, &active, 15100));
+    downloadDoneSequence = 0;
+    puts("PASS round restart survives command history rollover for one download batch");
 }
 
 static void check_next_after_restart(void)
@@ -234,6 +265,7 @@ static void check_next_after_restart(void)
     Host_WatchDownloadRequest(&s, &c);
     s.downloadRestart = 1;
     strcpy(c.serverCommands[++c.serverCommandSequence], "B");
+    Host_TrackDownloadCommands(&c);
     assert(!Host_DownloadRequestExpired(&c, &s, &u, &active)); /* first file */
     ++c.reliableSequence;
     Host_WatchDownloadRequest(&s, &c);
@@ -345,6 +377,7 @@ int main(void)
     check_map_change_at_completion();
     check_state_timeout();
     check_round_restart();
+    check_long_download_restart();
     check_game_state_retry();
     /* The URL string is supplied by MSG_ReadString above. Only the marker,
        size and flags are read from the buffer. */

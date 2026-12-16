@@ -29,20 +29,26 @@ static int downloadDoneSequence;
 static int waitingForNextDownload;
 static int waitingForDownloadState;
 static unsigned downloadStateStart;
-static unsigned downloadFirstCommand;
+static unsigned downloadCheckedCommand;
+static int downloadRoundRestarted;
 
-/* CG_MapRestart handles these two commands. Only consider commands
- * accepted since the first file of this batch was requested. */
-static int Host_DownloadRoundRestart(const clientConnection_t *conn)
+/* A long transfer can outlast the 128 saved commands. Check only new
+ * commands after each accepted packet and retain a restart for this batch.
+ * CG_MapRestart handles these two commands. */
+static void Host_TrackDownloadCommands(const clientConnection_t *conn)
 {
+    if (downloadRoundRestarted)
+        return;
     unsigned last = conn->serverCommandSequence;
-    unsigned count = last - downloadFirstCommand;
+    unsigned count = last - downloadCheckedCommand;
+    downloadCheckedCommand = last;
     for (unsigned i = 0; i < count && i < 128; ++i) {
         const char *cmd = conn->serverCommands[(last - i) & 127];
-        if ((cmd[0] == 'B' || cmd[0] == 'n') && !cmd[1])
-            return 1;
+        if ((cmd[0] == 'B' || cmd[0] == 'n') && !cmd[1]) {
+            downloadRoundRestarted = 1;
+            return;
+        }
     }
-    return 0;
 }
 
 /* The new map can arrive before the server sees donedl. Its reply
@@ -65,7 +71,7 @@ static int Host_DownloadWaitExpired(const clientConnection_t *conn, const client
         return 1;
     return elapsed >= 3000u && pending && active && active->snap.valid &&
            active->snap.messageNum == conn->serverMessageSequence &&
-           now - (unsigned)conn->lastPacketTime < 1000u && Host_DownloadRoundRestart(conn);
+           now - (unsigned)conn->lastPacketTime < 1000u && downloadRoundRestarted;
 }
 
 /* Acknowledging donedl is not the same as delivering a usable game state.
@@ -100,8 +106,10 @@ static void Host_WatchDownloadRequest(const clientStatic_t *state, const clientC
 {
     if (state->downloadRestart)
         downloadRetry = DOWNLOAD_READY;
-    else
-        downloadFirstCommand = conn->serverCommandSequence;
+    else {
+        downloadCheckedCommand = conn->serverCommandSequence;
+        downloadRoundRestarted = 0;
+    }
     waitingForNextDownload = !state->wwwDlInProgress;
     nextDownloadSequence = state->downloadRestart ? conn->reliableSequence : 0;
 }

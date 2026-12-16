@@ -2721,6 +2721,8 @@ CL_PacketEvent_real(netadr_t from, msg_t *msg, int time)
     }
 
 #if COD2_HOSTED && COD2_IS_PATCH_13
+    if (cls.downloadRestart || waitingForDownloadState)
+        Host_TrackDownloadCommands(conn);
     if (Host_RetryDownloadGameState(conn))
         CL_AddReliableCommand_core("donedl");
 #endif
