@@ -288,6 +288,13 @@ test('local installs keep the same archive name in distinct mod folders', async 
     return assets.manifest(directory);
   }
   assert.deepEqual((await read([main,a,b])).files, [main,a,b]);
+  for (const name of ['main/mp_farm(test).iwd','checkmod/zzz_(league).iwd','mods/cup/a(2).IWD']) {
+    const file = entry(name,'d');
+    assert.deepEqual((await read([main,file])).files, [main,file]);
+    await assert.rejects(read([main,file],home), /Invalid multiplayer file list/);
+    await assert.rejects(read([main,file],local,home), /Invalid multiplayer file list/);
+    await assert.rejects(read([main,file],local,undefined,true), /Invalid multiplayer file list/);
+  }
   const tagged = entry('maple/zzz_~[league]!.iwd','d');
   assert.deepEqual((await read([main,tagged])).files, [main,tagged]);
   await assert.rejects(read([main,tagged],home), /Invalid multiplayer file list/);
