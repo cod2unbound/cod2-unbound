@@ -1007,9 +1007,12 @@ For example, Burgundy sets `r_glowSkyBleedIntensity0` to 0.25 while a fresh
 replay can use 0.5. When comparing skies and bright edges, check this value
 along with `r_glowBloomIntensity0` and `r_glowBloomIntensity1` in each frame.
 
-The runner checks the active renderer and waits
-for the timedemo to finish. Use `--timeout SECONDS` to set the replay deadline
-(default 600 seconds). The replay starts offline and needs no player key.
+The runner checks the active renderer and writes each captured PNG and its
+settings as the demo runs. Archive preparation has a separate 900-second limit.
+The replay deadline starts when the game starts (`--timeout SECONDS`, default
+600 seconds). The log reports both durations and the number of saved frames.
+A timeout fails the check and leaves the completed captures in the output
+directory. The replay starts offline and needs no player key.
 
 ```sh
 node tools/web/compare_replay.mjs --site http://127.0.0.1:18747/ --port 9222 \

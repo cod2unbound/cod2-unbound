@@ -246,10 +246,10 @@ try {
     }});
     `,
   });
-  await call("Page.navigate", { url: site.href });
-  await until(() => evaluate("window.replayStarted === true"), 900, "offline archive preparation");
   const saved = new Set();
-  await until(async () => {
+  const started = performance.now();
+  let replayStart;
+  async function collectFrames() {
     for (const shot of written) {
       if (saved.has(shot)) continue;
       const captured = settings.get(shot);
@@ -271,7 +271,21 @@ try {
       console.log("Captured " + shot);
     }
     return timedemoSummary && saved.size === shots.length;
-  }, timeoutSeconds, "replay completion");
+  }
+  try {
+    await call("Page.navigate", { url: site.href });
+    await until(() => evaluate("window.replayStarted === true"), 900, "offline archive preparation");
+    replayStart = performance.now();
+    console.log("Archive preparation: %d ms", Math.round(replayStart - started));
+    await until(collectFrames, timeoutSeconds, "replay completion");
+  } finally {
+    const ended = performance.now();
+    if (replayStart === undefined) {
+      console.log("Archive preparation incomplete after %d ms", Math.round(ended - started));
+    } else {
+      console.log("Replay: %d ms, saved %d/%d frames", Math.round(ended - replayStart), saved.size, shots.length);
+    }
+  }
   if (!correctRenderer) throw Error("Requested renderer did not start");
   console.log(
     values.renderer,

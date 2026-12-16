@@ -54,6 +54,10 @@ def probe(browser, flags, script, args, folder, timeout):
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=5) as response:
                 (folder / "browser.json").write_bytes(response.read())
             cmd = ["node", str(Path(__file__).with_name(script)), "--port", port, *map(str, args)]
+            if script == "compare_replay.mjs":
+                # The Node checker starts its replay timer after provisioning.
+                # Allow its archive phase and one outstanding DevTools call.
+                timeout += 900 + 120
             result = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
             if result.returncode:
                 raise RuntimeError(f"Checker exited {result.returncode}")
