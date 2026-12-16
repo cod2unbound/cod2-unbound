@@ -157,7 +157,7 @@
   };
 
   let selected = null, restoreSelection = null, page, refreshId = 0, renderTimer, measuring, listedRelay;
-  let selectedByPlayer = false, checkingInvite = false;
+  let selectedByPlayer = false, activeInvite = null;
   let pendingAddress = null;
   const list = new LauncherServers(new CoD2GameTransport(), extended, message => {
     if (message !== undefined) {
@@ -359,7 +359,10 @@
     put('count', rows.length ? String(rows.length + hidden) : '');
     byId('empty').hidden = rows.length > 0;
     byId('first').hidden = byId('refresh').disabled || list.servers.size > 0;
-    put('noServers', list.servers.size ? 'No matching servers' : byId('refresh').disabled ? 'Checking servers' : 'Find a server');
+    const retry = activeInvite && !byId('first').hidden;
+    put('first', retry ? 'Retry Join' : 'Refresh Server List');
+    put('noServers', retry ? 'Couldn’t join ' + activeInvite.address :
+      list.servers.size ? 'No matching servers' : byId('refresh').disabled ? 'Checking servers' : 'Find a server');
     const container = byId('rows');
     byId('more').hidden = !hidden;
     rows.forEach((s,i) => {
@@ -399,7 +402,7 @@
   }
   function stop(keepRows = false) {
     ++refreshId;
-    checkingInvite = false;
+    activeInvite = null;
     visibleLimit = pageSize;
     measuring?.abort();
     measuring = listedRelay = null;
@@ -420,7 +423,7 @@
   function navigate(find = false) {
     // A link checks only its own server. Changing lists cancels that join
     // and follows the normal refresh preference for the new list.
-    const entering = !page || checkingInvite;
+    const entering = !page || activeInvite;
     let invite;
     try { invite = GameLaunch.invitation(location.hash); }
     catch (error) { put('notice',error.message); }
@@ -440,7 +443,7 @@
     else if (invite) refresh(invite);
     else if (find || (entering && settings.saved.autoRefresh)) refresh();
     else {
-      if (checkingInvite) stop();
+      if (activeInvite) stop();
       else if (byId('refresh').disabled) list.preferList(priorityAddresses());
       render();
     }
@@ -448,8 +451,8 @@
 
   async function refresh(invite) {
     const previous = selected;
-    stop(!invite && !checkingInvite);
-    checkingInvite = !!invite;
+    stop(!invite && !activeInvite);
+    activeInvite = invite;
     if (!invite) restoreSelection = previous;
     const id = refreshId;
     put('notice','');
@@ -481,7 +484,10 @@
     }, invite ? [] : priorityAddresses());
     else list.stop('No relay configured. You can still launch the game from Home.');
   }
-  byId('refresh').onclick = byId('first').onclick = () => refresh();
+  // Keep the address and optional name only for an explicit retry. The
+  // toolbar refresh and list changes still cancel the invitation.
+  byId('first').onclick = () => refresh(activeInvite);
+  byId('refresh').onclick = () => refresh();
   byId('filters').onclick = () => {
     const choices = byId('choices');
     choices.hidden = !choices.hidden;

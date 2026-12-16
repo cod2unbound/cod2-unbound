@@ -52,7 +52,7 @@ function page({saved={},recent=[],favorites=[],hash='home',fs={},fetch}={}) {
     TextEncoder,TextDecoder,crypto,AbortController,setTimeout,clearTimeout,fetch,matchMedia:() => system,
     addEventListener:(k,fn) => events[k]=fn,CoD2GameTransport:class {},LauncherServers,
     Cod2Fs:fs,launcherSetup() {},navigator:{storage:{persisted:async () => false}}});
-  return {e:elements, data, reply, key, system, events, calls, priorities, focus:() => focus, theme:() => document.body.dataset.theme,
+  return {e:elements, data, get reply() { return reply; }, key, system, events, calls, priorities, focus:() => focus, theme:() => document.body.dataset.theme,
     go(tab) {location.hash=tab;events.hashchange({type:'hashchange'});}};
 }
 
@@ -118,6 +118,44 @@ test('a join link uses the saved client only when the server version is unknown'
       assert.equal(ticket.edition,edition);
       assert.equal(JSON.parse(p.data.get(p.key)).preferExtended,preferExtended);
     }
+  }
+});
+
+test('a guest can retry a timed-out invitation until leaving the list or refreshing all', async () => {
+  const address = '127.0.0.1:28993', hash = 'join=' + address + '&name=Lee%20Smith';
+  for (const extended of [false,true]) {
+    const p = page({hash,saved:{name:'Pat'}});
+    assert(p.e.first.hidden);
+    // The failed check ends with an empty list and enables Refresh.
+    p.e.refresh.disabled = false;
+    p.e.search.oninput();
+    assert.equal(p.e.first.hidden,false);
+    assert.equal(p.e.first.textContent,'Retry Join');
+    assert(p.e.noServers.textContent.includes(address));
+    const stale = p.reply;
+    await p.e.first.onclick();
+    assert(p.e.first.hidden);
+    assert.notEqual(p.reply,stale);
+    const key = 'cod2:/site/' + (extended ? 'cod2x' : 'stock') + '/:pending';
+    stale(extended);
+    assert(!p.data.has(key));
+    p.reply(extended);
+    const ticket = JSON.parse(p.data.get(key));
+    assert.equal(ticket.address,address);
+    assert.equal(ticket.name,'Lee Smith');
+    assert.equal(JSON.parse(p.data.get(p.key)).name,'Pat');
+  }
+  for (const action of ['refresh','recent','home']) {
+    const p = page({hash});
+    if (action === 'refresh') await p.e.refresh.onclick();
+    else { p.go(action); p.go('servers'); }
+    p.e.refresh.disabled = false;
+    p.e.search.oninput();
+    assert.equal(p.e.first.textContent,'Refresh Server List');
+    assert(!p.e.noServers.textContent.includes(address));
+    const previous = p.reply;
+    await p.e.first.onclick();
+    assert.equal(p.reply,previous);
   }
 });
 
