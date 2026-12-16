@@ -273,6 +273,10 @@ On December 15 the installer passed move, copy, existing-file and failed-install
 
 The follow-up review at `25e0db14` found one change among the installer dependencies. The browser retries HTTP 408 and 500 once. With the relay timeout handling in `b8e439b3`, both editions recovered in Chrome from a temporary error at byte 131,072 after a browser restart. When the file host stayed unavailable, both accepted the archive over the game connection and rejoined without another transfer. The installed files matched the server digests. See #960.
 
+On December 16 at `cb9a1769`, the four declarations were unchanged from `d52068a9`. They appear only in the two WebAssembly editions for both patch settings. The block counter, installation and archive change tracking implementations are unchanged. The retry decision now also accepts an interrupted response after the web host's retry failed (#996). The worker continues matching partial responses without using the retry (#994). The review now includes the partial cache header because the worker can reclaim older incomplete files when they cover a browser storage shortfall (#999).
+
+In Chrome 156 and Firefox 161 on macOS, a simulated shortage of 4,096 bytes with real browser storage removed one older partial. The second server's map installed and the first resumed at byte 131,072. Both maps matched their expected contents. With regular storage estimates, both Chrome game editions resumed a 3,146,004-byte mod after restarting the browser, entered a local match and verified its digest after Quit. The Mac and Windows client parser object comparisons matched. All four WebAssembly download configurations compiled.
+
 ## Browser mod selection
 
 The mod list keeps a terminating zero after each folder name and description. The browser uses the same base game title and mod records as the desktop clients. The December 15 review of the host and arena dependencies found changes only in the mod list writer, display and selection. Host chat, status replies and arena mode handling are unchanged. In Chrome, both editions launched a mod from the second row, hosted Beltot and transferred the required archive to a guest. CoD2x opens the list with Mods. Original 1.3 exposes it through `/openmenu mods_menu`.
@@ -601,10 +605,11 @@ the known upstream build failures.
     {
       "label": "Browser archive installation",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "d52068a9eadc090b4abe54c878c167ce3a7c0c0f",
+      "reviewed": "cb9a176903a51b64874a12c565338bf838777bc2",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",
+        "src/web/download_cache.h",
         "src/PC/client_mp/cl_parse_mp.c",
         "src/web/seams/cl_parse_mp/01.inc",
         "src/PC/universal/com_files.c"
