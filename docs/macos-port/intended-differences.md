@@ -261,6 +261,8 @@ In Chrome on El Alamein, the browser host called two restart votes in each editi
 
 The browser opens the SDL audio device on the page and detaches its callbacks before shutdown. The mixer briefly retries a busy lock without blocking the page. The page mixes resident audio without waiting for a decoder thread. Long regular MP3s use a packet index and a bounded ring of decoded samples. Other supported streams use their full decoded length. Seeking retains the cached audio but starts the downsampling history at the requested frame, as the desktop stream worker does.
 
+The spatial audio driver uses the adjusted playback rate for both the mixer and the duration it reports to the compass. The previous wasm32 path used the original rate for the timer. The spatial duration test in `tests/browser/entity_events.py` checks the channel and compass times with a synthetic sample at three playback rates. This change leaves stream decoding and the Web Audio output path untouched.
+
 On December 15 the first frame after a pitched seek matched the desktop minimp3 path on all 71 local tracks. The comparison used the Windows port's decoder and worker code compiled on macOS. Chrome and Firefox matched the WebAssembly test hashes for all seven playback windows per track. The Mac Core Audio timing difference remains open in #950. Both installed editions produced stereo output in Chrome and quit normally. The compiled native mixer code was unchanged in four Mac and two Windows configurations.
 
 ## Browser archive installation
@@ -599,7 +601,7 @@ the known upstream build failures.
     {
       "label": "Browser stream playback and Web Audio",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "0adf3287547e7e66e631d9e9039f2822fd69606b",
+      "reviewed": "a467ca80ad1c05a719122d9dda37c18fafda07d3",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/platform/macos_audio.h",
