@@ -1020,6 +1020,29 @@ emcc -O2 -sUSE_SDL=2 -DWEB_BUILD=1 -Isrc -Isrc/headers -Isrc/web/seams \
 node /tmp/sdl-input.js
 ```
 
+### Check Safari archive workers on macOS
+
+Wrap a single cold-start WebDriver test in the worker check. Pass the test
+command and its arguments after `--`. The test supplies its own time limit,
+disposable Safari origin, session teardown and disk checks.
+
+```sh
+python3 tools/web/check_safari_workers.py -- python3 "$SAFARI_STARTUP_TEST" stock
+```
+
+The check records WebContent process IDs and start times while Safari opens
+files in a new automation origin's `hosted-iwd-v1` directory. A successful
+test must identify at least one archive worker. The check waits up to 15
+seconds for every identified worker to exit, including after a failed test.
+It reports other new WebContent processes separately and waits for three
+seconds of unchanged CPU time if any remain. Avoid running other Safari tests
+at the same time. The check never sends signals to WebKit or Safari.
+
+On interruption, serve a blank cleanup page at the game URL for the next
+WebDriver refresh. Check the origin and page before removing the disposable
+files. A normal navigation can keep the previous page's archive writer open.
+Verify the origin's storage is empty before deleting the WebDriver session.
+
 ### Verify stereo output and Master Volume in Firefox
 
 Start Firefox with a fresh disposable profile, `--no-remote` and
