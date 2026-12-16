@@ -72,15 +72,23 @@ class LauncherServers {
     // edition, including one whose version is still unknown. Old replies
     // only affect the order. The normal live checks still decide Join.
     const closest = new Map();
+    const unknown = [];
     for (const address of queue.keys()) {
       const row = this.servers.get(address);
       if (!row || row.locked || row.punkbuster ||
           !(row.players > 0 && row.players < row.capacity)) continue;
+      if (row.extended === null) unknown.push(row);
       const best = closest.get(row.extended);
       if (!best || row.ping < best.ping) closest.set(row.extended, row);
     }
     for (const row of closest.values()) {
       // A player can select a row while this generator is suspended.
+      if (queue.has(row.address)) yield row.address;
+    }
+    // Protocol 118 can mean either edition. Check the other occupied
+    // previews before empty servers. A prior choice may have consumed
+    // any of these addresses while the generator was suspended.
+    for (const row of unknown.sort((a,b) => a.ping-b.ping)) {
       if (queue.has(row.address)) yield row.address;
     }
     yield* queue.keys();

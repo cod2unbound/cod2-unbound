@@ -333,6 +333,28 @@ test('a busy gateway preview can move up without authorizing Join', async () => 
   servers.stop();
 });
 
+test('shared protocol previews check other occupied matches before empty rows', async () => {
+  const {servers,sent,transport,advance} = fixture(true);
+  const peers = Array.from({length:8}, (_,i) => Uint8Array.of(192,0,2,i+1,113,32));
+  const preview = (index,ping,players,flags='') => [index,0,ping,0,...Buffer.from(
+    '\\protocol\\118\\hostname\\Tree\\mapname\\mp_brecourt\\gametype\\dm\\clients\\'+players+
+    '\\sv_maxclients\\12'+flags+'\0')];
+  transport.refreshServers = async ready => {
+    transport.directoryReply = Uint8Array.from(peers.flatMap(p => [...p]));
+    transport.directoryDetails = Uint8Array.of(
+      ...preview(0,5,0), ...preview(1,6,12), ...preview(2,7,5,'\\pswrd\\1'),
+      ...preview(3,8,2,'\\pb\\1'), ...preview(4,44,2), ...preview(5,32,1),
+      ...preview(6,87,9), ...preview(7,40,1));
+    ready();
+  };
+  await servers.refresh('/route');
+  servers.prioritize(servers.address(peers[6]));
+  advance(550);
+  assert.deepEqual(sent.filter(q=>q.command==='getstatus').map(q=>q.to[3]-1),[5,6,7,4,0,1,2,3]);
+  assert.ok([...servers.servers.values()].every(s => s.pending && s.extended === null));
+  servers.stop();
+});
+
 test('selecting the next occupied preview during discovery never repeats its check', async () => {
   const {servers,sent,transport,advance} = fixture(true);
   const last = Uint8Array.of(192,0,2,3,113,32);
