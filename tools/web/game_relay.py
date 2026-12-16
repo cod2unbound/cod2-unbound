@@ -47,6 +47,31 @@ def voice_packet(data, *, from_server):
     return pos == len(data)
 
 
+def requested_status(data, pending, sender, now):
+    """Match one SVC_Status reply to a recent request on this route."""
+    # The server builds an 8192-byte C string, then prepends the OOB marker.
+    if sender not in pending or len(data) >= len(OOB) + 8192:
+        return False
+    challenge, sent = pending[sender]
+    if now - sent > 3:
+        del pending[sender]
+        return False
+    header = data.split(b'\n', 2)
+    if len(header) != 3 or header[0].rstrip(b'\r') != OOB + b'statusResponse':
+        return False
+    if not header[1].startswith(b'\\'):
+        return False
+    parts = header[1][1:].rstrip(b'\r').split(b'\\')
+    if len(parts) % 2:
+        return False
+    echoes = [v for k, v in zip(parts[::2], parts[1::2]) if k.lower() == b'challenge']
+    # The in-game Server Info command sends getstatus without an argument.
+    if len(echoes) > 1 or (echoes[0] if echoes else b'') != challenge:
+        return False
+    del pending[sender]
+    return True
+
+
 class GamePacketBudget:
     def __init__(self):
         self.start = self.packets = self.size = self.queries = 0
@@ -318,12 +343,17 @@ async def run(args):
             joining = None
             # Reuse replies from ordinary player refreshes on this route.
             pending_info = {}
+            pending_status = {}
 
             async def receive():
                 while True:
                     data, sender = await loop.sock_recvfrom(udp, 65535)
-                    # Up to 40 voice frames can share one server datagram.
-                    if sender in contacted and (0 < len(data) <= 2048 or voice_packet(data, from_server=True)):
+                    # A full scoreboard and up to 40 voice frames can each
+                    # exceed the ordinary datagram size. Consume a matching
+                    # request even if this particular roster is small.
+                    status = (data.startswith(OOB + b'statusResponse') and
+                              requested_status(data, pending_status, sender, loop.time()))
+                    if sender in contacted and (0 < len(data) <= 2048 or status or voice_packet(data, from_server=True)):
                         if public_files and sender == joining and data.startswith(OOB + b'connectResponse'):
                             joined.add(ws)
                         if sender in pending_info and data.startswith(OOB + b'infoResponse'):
@@ -345,6 +375,10 @@ async def run(args):
                         challenge = data[12:].rstrip(b'\x00\r\n')
                         if re.fullmatch(br'[A-Za-z0-9_-]{1,32}', challenge):
                             pending_info[addr] = (challenge, loop.time())
+                    elif data.startswith(OOB + b'getstatus'):
+                        query = data[len(OOB):].rstrip(b'\x00\r\n')
+                        if re.fullmatch(br'getstatus(?: [A-Za-z0-9_-]{1,32})?', query):
+                            pending_status[addr] = (query.partition(b' ')[2], loop.time())
                     if public_files and data.startswith(OOB + b'connect '):
                         joined.discard(ws)
                         joining = addr

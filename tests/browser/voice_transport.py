@@ -141,6 +141,32 @@ class VoiceRelay(LoopbackRelay):
             self.assertEqual(await client.receive_bytes(timeout=2), header + SERVER)
             self.assertEqual(await client.receive_bytes(timeout=2), header + marker)
 
+    async def test_full_server_roster_on_directory_route(self):
+        # Both editions can advertise protocol 118. The launcher needs the
+        # version from status even when a long player list follows it.
+        roster = b''.join(b'105 124 "PlayerNumber%02dABCD"\n' % i for i in range(63))
+        fields = br'\protocol\118\shortversion\1.4.6.8\sv_hostname\Maple\sv_maxclients\64'
+        fields += br'\mapname\mp_brecourt\g_gametype\tdm\sv_privateclients\0\sv_pure\1'
+        fields += br'\sv_allowDownload\1\sv_voice\1\sv_maxRate\25000\scr_friendlyfire\0'
+        fields += br'\scr_tdm_timelimit\30\scr_tdm_scorelimit\300\gamename\Call of Duty 2'
+        async with self.http.ws_connect(self.url+'/host', origin=ORIGIN, protocols=['cod2.host.v1']) as host, \
+                self.http.ws_connect(self.url+'/route', origin=ORIGIN, protocols=['cod2.route.v1']) as client:
+            for suffix, echo in [(b' 1234abcd', br'\challenge\1234abcd'), (b'', b'')]:
+                request = relay.OOB + b'getstatus' + suffix
+                response = relay.OOB + b'statusResponse\n' + fields + echo + b'\n' + roster
+                self.assertGreater(len(response), 2048)
+                await client.send_bytes(self.address + request)
+                frame = await host.receive_bytes(timeout=2)
+                self.assertEqual(frame[6:], request)
+                peer = frame[:6]
+                if echo:
+                    await host.send_bytes(peer + response.replace(echo, br'\challenge\late'))
+                await host.send_bytes(peer + response)
+                await host.send_bytes(peer + response)
+                await host.send_bytes(peer + b'end')
+                self.assertEqual(await client.receive_bytes(timeout=2), self.address + response)
+                self.assertEqual(await client.receive_bytes(timeout=2), self.address + b'end')
+
     async def test_directory_route(self):
         await self.exchange('/route', 'cod2.route.v1', self.address)
 
