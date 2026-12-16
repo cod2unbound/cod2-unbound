@@ -257,7 +257,7 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
     int height = *(short *)(fileHeader + 8);
     int depth = *(short *)(fileHeader + 10);
     int mipmapCount = *(byte *)(fileHeader + 5);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int isCubemap;
     int faceCount;
 #else
@@ -274,7 +274,7 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
 
     Image_Setup(image, width, height, depth, mipmapCount, 0, format);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     isCubemap = image->mapType == 5;
     faceCount = isCubemap ? 6 : 1;
 #endif
@@ -318,7 +318,7 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
         if (faceCount <= 0)
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac rounds down before copying sizeForLevel bytes. Keep the native
            allocation defined for the one- and two-byte smallest mip levels. */
         int allocSize = sizeForLevel;
@@ -637,7 +637,7 @@ Bool Image_LoadFromFile(GfxImage *image)
 #if COD2_HOSTED
 #include "r_image_load_obj/04.inc"
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (fileData[4] >= 6 && fileData[4] <= 10) {
         /* The wavelet reservoir refills four bytes beyond its two-byte lead.
            FS_ReadFile promises only one trailing NUL, not this lookahead. */

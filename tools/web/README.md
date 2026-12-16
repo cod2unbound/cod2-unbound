@@ -682,6 +682,19 @@ emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/
 node build/web/model-check/atlas.js
 ```
 
+To check small wavelet mip levels, input padding and all six cube faces,
+run the loader and decoder with synthetic images. The fixture checks each
+upload before the texture reaches the GPU.
+
+```sh
+mkdir -p build/web/wavelet-check
+emcc -O2 -flto -ffp-contract=off -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams -I. \
+  -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types \
+  tests/browser/wavelet_images.c src/PC/gfx_d3d/r_image_wavelet.c \
+  -sEXIT_RUNTIME=1 -sENVIRONMENT=node -o build/web/wavelet-check/fixture.js
+node build/web/wavelet-check/fixture.js
+```
+
 To compare all six generated faces of the light-grid, water and sun lighting
 cubes with the native upload data, run this asset-free check with Node.
 
