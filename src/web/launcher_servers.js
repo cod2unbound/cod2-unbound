@@ -226,7 +226,10 @@ class LauncherServers {
   }
 
   followUp(query, command, delay) {
-    if (query.retryStart != null || this.followups.has(query)) return;
+    // A silent invitation retries the pair. If only its versionless info
+    // arrives, the first accepted info can still request the edition once.
+    if (query.retryStart != null && command !== 'getstatus') return;
+    if (this.followups.has(query)) return;
     clearTimeout(query.retry);
     query.command = command;
     query.retry = setTimeout(() => {

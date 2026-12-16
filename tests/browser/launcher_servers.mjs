@@ -831,7 +831,33 @@ test('a silent invitation gets one more pair within the same three-second deadli
       assert.equal(joined,Number(outcome==='partial'));
       if (outcome==='silent') assert.match(messages.at(-1),/linked server did not send/);
     }
-    assert.equal(sent.length,4);
+    assert.equal(sent.length,outcome==='partial'?5:4);
+    assert.equal(timers.size,0);
+  }
+});
+
+test('a late invitation can identify its edition after only the repeated info arrives', async () => {
+  for (const version of ['1.3','1.4.6.8','cancel','known','late status']) {
+    const {servers,sent,reply,advance,timers} = fixture(true);
+    const joined=[];
+    await servers.refresh('/route',{address,join:()=>joined.push(servers.servers.get(address).extended)});
+    advance(1020);
+    const id=sent[2].id;
+    const info='\\protocol\\118\\hostname\\Maple'+(version==='known'?'\\shortversion\\1.3':'');
+    reply(peer,id,info);
+    reply(peer,id,info);
+    if (version==='cancel') servers.stop();
+    if (version==='late status') reply(peer,id,'\\shortversion\\1.3','statusResponse');
+    advance(1000);
+    if (version.startsWith('1.')) {
+      assert.deepEqual(sent[4],sent[1]);
+      assert.deepEqual(joined,[]);
+      reply(peer,id,'\\shortversion\\'+version,'statusResponse');
+      assert.deepEqual(joined,[version!=='1.3']);
+    }
+    advance(3000);
+    assert.deepEqual(joined,version==='cancel'?[]:[version==='1.4.6.8']);
+    assert.equal(sent.length,version.startsWith('1.')?5:4);
     assert.equal(timers.size,0);
   }
 });
