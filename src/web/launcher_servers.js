@@ -353,11 +353,11 @@ class LauncherServers {
       }
       if (this.completeStatus(fields, lines, query.roster.length)) {
         this.statusReady = true;
-        if (query.infoStart == null) {
-          query.ping = Math.round(ping);
-          this.publish(address, query);
-          return;
-        }
+        // A saved row or invitation also sends getinfo in parallel. A
+        // complete status already supplies every field needed for Join.
+        query.ping ??= Math.round(ping);
+        this.publish(address, query);
+        return;
       } else if (query.infoStart == null) {
         this.followUp(query, 'getinfo', 0);
       } else if (!query.info && this.hasPrivateSlots(query)) {

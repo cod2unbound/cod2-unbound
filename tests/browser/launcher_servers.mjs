@@ -657,6 +657,33 @@ test('queued status retries stop on a late answer, refresh cancellation or the o
 const fullStatus = '\\protocol\\120\\shortversion\\1.4.6.8\\sv_hostname\\Maple\\mapname\\mp_brecourt' +
   '\\g_gametype\\tdm\\sv_maxclients\\16\\sv_privateClients\\0\\sv_punkbuster\\0\\pswrd\\1\\mod\\1\\fs_game\\league\n5 42 "Guest"\n';
 
+test('a complete priority status finishes a saved row or invitation even if info is lost', async () => {
+  for (const link of [false,true]) {
+    const {servers,sent,reply,advance,timers} = fixture(true);
+    const target = '192.0.2.2:28960';
+    const joined = [];
+    const invite = link ? {address:target,join:() => joined.push(servers.servers.get(target).extended)} : null;
+    await servers.refresh('/route',invite,[target]);
+    assert.deepEqual(sent[1].to,other);
+    advance(18);
+    reply(other,sent[1].id,fullStatus.replace('120','118'),'statusResponse');
+    assert.equal(servers.checkAddress(target),'ready');
+    const row = servers.servers.get(target);
+    assert.equal(row.ping,18);
+    assert(row.extended && row.locked && !row.pending);
+    assert.equal(row.players,1);
+    assert.equal(row.capacity,16);
+    assert.equal(row.roster[0].name,'Guest');
+    // No second launch or overwrite when the paired info reaches us late.
+    reply(other,sent[0].id,'\\protocol\\118\\hostname\\Old');
+    advance(3100);
+    assert.equal(servers.servers.get(target),row);
+    assert.deepEqual(joined,link ? [true] : []);
+    if (link) assert.equal(sent.length,2);
+    assert.equal(timers.size,0);
+  }
+});
+
 async function statusList() {
   const f = fixture(true);
   await f.servers.refresh('/route');
