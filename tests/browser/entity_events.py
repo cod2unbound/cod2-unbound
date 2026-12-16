@@ -72,8 +72,16 @@ def main():
         link(cmd, out, 'looped.js', 'looped.o')
         subprocess.run(['node', 'looped.js'], cwd=out, check=True)
 
+        spawn = 'src/PC/game_mp/g_spawn_mp.c'
+        utils = 'src/PC/game_mp/g_utils_mp.c'
+        compile_object(database, spawn, ROOT / spawn, out / 'spawn.o')
+        compile_object(database, utils, ROOT / utils, out / 'utils.o')
+        compile_object(database, spawn, ROOT / 'tests/browser/entity_transforms.c', out / 'transforms.o')
         cmd = compile_object(database, SCRIPT, ROOT / SCRIPT, out / 'script.o')
         compile_object(database, SCRIPT, ROOT / 'tests/browser/looped_fx_host.c', out / 'host.o')
+        link(cmd, out, 'transforms.js', 'spawn.o', 'utils.o', 'script.o', 'transforms.o')
+        subprocess.run(['node', 'transforms.js'], cwd=out, check=True)
+
         link(cmd, out, 'host.js', 'script.o', 'host.o')
         subprocess.run(['node', 'host.js'], cwd=out, check=True)
 

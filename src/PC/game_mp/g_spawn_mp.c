@@ -121,9 +121,13 @@ extern const dvar_t *g_motd;
    reproduces the exact x86 numbers and is correct on x64. */
 #if defined(COD2_X64)
 static void Scr_ReadOnlyField(gentity_t *ent, int offset);
+extern void Scr_SetHealth(gentity_t *ent, int offset);
+#endif
+#if COD2_RECONCILED
+/* Scripted transforms must update the trajectory as well as the current
+ * coordinates. Scr_SetOrigin also relinks collision for linked entities. */
 extern void Scr_SetOrigin(gentity_t *ent, int offset);
 extern void Scr_SetAngles(gentity_t *ent, int offset);
-extern void Scr_SetHealth(gentity_t *ent, int offset);
 #endif
 static const ent_field_t fields[11] = {
 #if defined(COD2_X64)
@@ -131,7 +135,7 @@ static const ent_field_t fields[11] = {
 #else
     { "classname", (int)offsetof(struct gentity_s, classname), F_STRING, NULL },
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "origin", (int)offsetof(struct gentity_s, r.currentOrigin), F_VECTOR, (ScriptCallbackEnt)Scr_SetOrigin },
 #else
     { "origin", (int)offsetof(struct gentity_s, r.currentOrigin), F_VECTOR, NULL },
@@ -155,7 +159,7 @@ static const ent_field_t fields[11] = {
     { "health", (int)offsetof(struct gentity_s, health), F_INT, NULL },
 #endif
     { "dmg", (int)offsetof(struct gentity_s, damage), F_INT, NULL },
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "angles", (int)offsetof(struct gentity_s, r.currentAngles), F_VECTOR, (ScriptCallbackEnt)Scr_SetAngles },
 #else
     { "angles", (int)offsetof(struct gentity_s, r.currentAngles), F_VECTOR, NULL },
