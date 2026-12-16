@@ -116,12 +116,24 @@ origin. The relay forwards the UDP exchange to `cod2master.activision.com:20700`
 
 ### Joining servers with custom maps and mods
 
-Both Original 1.3 and CoD2x can fetch missing IWDs during Join. You can
-select a server before installing its map. Both `cl_allowDownload` and
-`cl_wwwDownload` default to `1`. The game keeps saved preferences. If you
-previously disabled downloads, set `/cl_allowDownload 1` and
-`/cl_wwwDownload 1` in the game console and rejoin. The server must offer
-the files through the game connection or a working HTTP(S) download host.
+You can select a server before installing its map or mod. Both Original 1.3
+and CoD2x enable downloads by default. The server must offer the files
+through the game connection or a working HTTP(S) download host.
+
+If a join skips a missing file, check **Allow Downloading** in the base game.
+
+1. Quit the modded game. Choose **Launch** on the launcher to open the
+   main menu without joining a server.
+2. Open **Multiplayer Options**, set **Allow Downloading** to **Yes** and
+   go back. If you also disabled web downloads, enter `/cl_wwwDownload 1`
+   in the main menu console. The console equivalent of **Allow Downloading**
+   is `/cl_allowDownload 1`.
+3. Quit normally to save the profile, then select the server and join again.
+
+Original 1.3 can save changes made during a modded match to that mod's
+profile. The next launch still starts with the base profile, so turning
+downloads on only inside the match can leave them off on the next join.
+CoD2x saves the active player's setting in the base profile in both cases.
 
 For a fixed server, pass
 `--download-base` with the server’s advertised HTTP(S) IWD directory and its
