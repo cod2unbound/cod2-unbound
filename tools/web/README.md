@@ -135,6 +135,12 @@ profile. The next launch still starts with the base profile, so turning
 downloads on only inside the match can leave them off on the next join.
 CoD2x saves the active player's setting in the base profile in both cases.
 
+If the server disconnects you for a web download and the file host fails,
+leave **Allow Downloading** on. In the console, enter `/cl_wwwDownload 0`
+and then `/reconnect` to try downloading directly from the game server.
+This requires the server to offer the file itself. Restore web downloads
+with `/cl_wwwDownload 1` after the attempt.
+
 For a fixed server, pass
 `--download-base` with the server’s advertised HTTP(S) IWD directory and its
 trailing slash. The relay streams archives from that directory to browsers

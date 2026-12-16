@@ -103,6 +103,71 @@ static void Web_DropStage(int keep_partial)
     remove(stage);
 }
 
+#if WEB_BUILD
+#include <stdlib.h>
+
+extern int fs_numServerReferencedIwds;
+extern int fs_serverReferencedIwds[1024];
+extern char *fs_serverReferencedIwdNames[1024];
+extern unzFile unzOpen(const char *path);
+extern int unzGetGlobalInfo(unzFile file, unz_global_info *info);
+extern int unzGoToFirstFile(unzFile file);
+extern int unzGoToNextFile(unzFile file);
+extern int unzGetCurrentFileInfo(unzFile file, unz_file_info *info, char *name, uLong nameSize,
+                                 double *extra, uLong extraSize, char *comment, uLong commentSize);
+extern int unzClose(unzFile file);
+extern unsigned int Com_BlockChecksum(const void *buffer, int length);
+
+static unsigned int requested_checksum;
+static int have_checksum;
+
+/* CL_BeginDownload preserves the remote name even when FS_CompareIwds adds
+ * a checksum suffix to the local file. A redirect can disconnect the client
+ * and clear the server list, so take a copy before starting the fetch. */
+static void Web_RememberIwdVersion(void)
+{
+    have_checksum = 0;
+    if (!legacyHacks) return;
+    const char *remote = legacyHacks->cl_downloadName;
+    size_t len = strlen(remote);
+    if (len <= 4 || strcmp(remote + len - 4, ".iwd")) return;
+    for (int i = 0; i < fs_numServerReferencedIwds; ++i) {
+        const char *name = fs_serverReferencedIwdNames[i];
+        if (name && strlen(name) == len - 4 && !memcmp(name, remote, len - 4)) {
+            requested_checksum = fs_serverReferencedIwds[i];
+            have_checksum = 1;
+            return;
+        }
+    }
+}
+
+/* Same directory checksum as FS_LoadIwd, without mounting the staged file.
+ * A mirror can serve an older IWD with the right name and byte count. */
+static int Web_MatchesIwdVersion(const char *path)
+{
+    unzFile file = unzOpen(path);
+    if (!file) return 0;
+    unz_global_info info;
+    unsigned int *crcs = NULL;
+    int count = 0, match = 0;
+    if (unzGetGlobalInfo(file, &info) || !info.number_entry ||
+        info.number_entry > INT_MAX / sizeof(*crcs) || unzGoToFirstFile(file)) goto done;
+    crcs = malloc(info.number_entry * sizeof(*crcs));
+    if (!crcs) goto done;
+    for (unsigned int i = 0; i < info.number_entry; ++i) {
+        unz_file_info entry;
+        if (i && unzGoToNextFile(file)) goto done;
+        if (unzGetCurrentFileInfo(file, &entry, NULL, 0, NULL, 0, NULL, 0)) goto done;
+        if (entry.uncompressed_size) crcs[count++] = entry.crc;
+    }
+    match = Com_BlockChecksum(crcs, count * sizeof(*crcs)) == requested_checksum;
+done:
+    free(crcs);
+    unzClose(file);
+    return match;
+}
+#endif
+
 EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
 {
     if (!archive) return;
@@ -120,6 +185,13 @@ EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
                   magic[0] == 'P' && magic[1] == 'K';
         if (file) fclose(file);
     }
+#if WEB_BUILD
+    if (success && have_checksum && !Web_MatchesIwdVersion(stage)) {
+        success = 0;
+        keep_partial = 0;
+        result = -6;
+    }
+#endif
     if (success) Web_ReportArchiveProgress(100);
     else Web_DropStage(result < 0 && keep_partial);
     if (success) Web_ArchiveProgress(NULL, 0);
@@ -361,6 +433,9 @@ int DL_BeginDownload(const char *path, const char *url, int debug)
         return 0;
     }
     if (legacyHacks) legacyHacks->cl_downloadCount = saved;
+#if WEB_BUILD
+    Web_RememberIwdVersion();
+#endif
     pending = 1;
     last_percent = expected ? (int)((int64_t)saved * 100 / expected) : 0;
     download_status = DL_STATUS_IN_PROGRESS;
