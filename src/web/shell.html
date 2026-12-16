@@ -1261,6 +1261,7 @@
             percent === -4 ? 'Could not reach the file host.' :
             percent === -5 ? 'The transfer stalled for 30 seconds.' :
             percent === -6 ? 'The file does not match the version requested by the game server.' :
+            percent === -7 ? 'The transfer was interrupted before the file finished downloading.' :
             percent === -429 ? 'The file host is receiving too many requests. Wait a moment before trying again.' :
             percent === -1 ? 'The transfer was interrupted or the file was invalid.' : 'HTTP ' + (-percent);
           const message = 'Could not download ' + path.split('/').pop().replace(/\.tmp$/, '') + '. ' + reason;

@@ -47,7 +47,7 @@ test('resume appends only the exact range of the same archive', async () => {
   assert.equal(ok.result,1);
   assert.deepEqual(ok.calls,[{}, {Range:'bytes=2-', 'If-Range':'"one"'}]);
   assert.equal(ok.bytes,'PKab');
-  for (const change of [{tag:'"two"'},{range:'bytes 1-2/4'},{data:'x'}])
+  for (const change of [{tag:'"two"'},{range:'bytes 1-2/4'}])
     assert.equal((await transfer([first,{...rest,...change}])).result,-1);
   const updated = await transfer([first,{data:'PKxy',tag:'"two"'}]);
   assert.equal(updated.bytes,'PKxy');
@@ -55,6 +55,22 @@ test('resume appends only the exact range of the same archive', async () => {
   const weak = await transfer([{...first,tag:'W/"one"'},{data:'PKxy'}]);
   assert.deepEqual(weak.calls,[{},{}]);
   assert.equal(weak.bytes,'PKxy');
+});
+
+test('two incomplete bodies leave the validated prefix for game server recovery', async () => {
+  const part = {status:206, range:'bytes 2-3/4', length:2};
+  for (const data of ['a', new ReadableStream({start(controller) {
+    controller.error(new TypeError('Connection closed'));
+  }})]) {
+    const short = await transfer([{data:'PK'}, {...part,data}]);
+    assert.deepEqual(short.calls,[{}, {Range:'bytes=2-', 'If-Range':'"one"'}]);
+    assert.equal(short.bytes,typeof data === 'string' ? 'PKa' : 'PK');
+    assert.equal(short.keepPartial,1);
+    assert.equal(short.result,-7);
+  }
+  const recovered = await transfer([{data:'PK'},{...part,data:'ab'}]);
+  assert.equal(recovered.result,1);
+  assert.equal(recovered.bytes,'PKab');
 });
 
 test('a range-limited file host can finish a map without using the one retry', async () => {
@@ -235,6 +251,11 @@ test('download failures remain visible after joining from inside the game', asyn
   report(-404);
   Module.clientState(5,null,true,true);
   assert.equal(timers.size,0);
+  assert.equal(notice.hidden,true);
+  report(-7);
+  elapse(1000);
+  assert.match(notice.textContent,/map-test.iwd.*interrupted/);
+  Module.clientState(3);
   assert.equal(notice.hidden,true);
   report(-503);
   Module.clientState(3);

@@ -346,7 +346,9 @@ static void check_detached_retry(void)
         archive_error = (int[]){-2, -3, -403, -429}[i];
         assert(!Host_RetryDetachedDownload());
     }
-    archive_error = -404;
+    archive_error = -1;
+    assert(!Host_RetryDetachedDownload());
+    archive_error = -7;
     cls.realtime = -200;
     assert(Host_RetryDetachedDownload());
     assert(!strcmp(command, "reconnect\n") && !cls.downloadList[0]);
@@ -356,6 +358,7 @@ static void check_detached_retry(void)
     assert(!strcmp(command, "wwwdl fail") && !cls.wwwDlInProgress);
     assert(!Host_ReportRedirectFailure() && !Host_RetryDetachedDownload());
 
+    archive_error = -404;
     cls.realtime += 60000;
     assert(Host_RetryDetachedDownload());
     cls.realtime += 60000;

@@ -31,7 +31,7 @@ int DL_CanRetryFromServer(void)
 {
     if (download_status != DL_STATUS_FAILED) return 0;
     switch (archive_error) {
-    case -4: case -5: case -6: /* unreachable, stalled or stale file */
+    case -4: case -5: case -6: case -7: /* unreachable, stalled, stale or interrupted */
     case -404: case -408: case -410: case -500: case -502: case -503: case -504:
         return 1;
     default:
@@ -337,8 +337,12 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     break;
                 }
                 if (!interrupted && partial && received === end) continue;
-                // Only a short or interrupted body consumes the retry.
-                if (!await retry()) return;
+                // A short body can still be fetched from the game server.
+                // Keep invalid ranges and local failures out of this path.
+                if (!await retry()) {
+                    result = -7;
+                    return;
+                }
             }
         } catch {
             result = -1;
