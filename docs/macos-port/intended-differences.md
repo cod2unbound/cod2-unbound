@@ -530,7 +530,7 @@ The browser selects the shared recording callback, microphone level and scaling 
 
 In a local two-player match on macOS, the Chrome 156 guest used a synthetic input after a simulated permission denial. The Firefox 161 host received the tone in Original 1.3. One speaker icon and the guest name appeared during transmission and cleared after release. At 1280×634 that name overlapped the team score. A native frame comparison is still due. CoD2x made no capture request and showed no remote talker. Physical microphone and native peer checks remain open.
 
-The 16 December reviews at `b9697c44` and `629d9b31` cover recovery after a download (#974) and the CoD2x zPAM download route (#975). Only `cl_main_mp.c` changed among the ten dependencies. The edits track the download completion command, request a replacement game state after a gap and select the source for missing zPAM files. They leave the voice command branch unchanged. Both voice sources match the earlier review byte for byte. The release checks for client voice routing and server relay passed in both editions.
+The 16 December reviews cover game state recovery after a download at `b9697c44` (#974), zPAM source selection at `629d9b31` (#975) and reconnecting when the next file request goes unanswered at `ea024b71` (#977). Only `cl_main_mp.c` changed among the ten dependencies. The latest change watches for the first reply between downloads while the client is still connecting. It leaves the voice command branch unchanged. Both voice sources match the earlier review byte for byte. The release checks for client voice routing and server relay passed in both editions.
 
 ## Checking the record
 
@@ -809,7 +809,7 @@ the known upstream build failures.
     {
       "label": "Browser voice capture and relay",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "629d9b3169db694a6c11b54ca2ebf034a1e08e55",
+      "reviewed": "ea024b71b6497ddba103fbb5702a1737f4974432",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
