@@ -1,4 +1,4 @@
-"""Exercise the local guest site without a game install or network peer."""
+"""Exercise the local LAN site without a game install or network peer."""
 from pathlib import Path
 import sys
 import tempfile
@@ -9,16 +9,16 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
-import lan_guest
+import lan_site
 from pair_site import GAME, HOME
 
 
-class GuestSite(unittest.IsolatedAsyncioTestCase):
+class LanSite(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        self.args = SimpleNamespace(join_site=root, list_server=[('192.168.1.5', 28993)],
+        self.args = SimpleNamespace(join_site=root, host_site=None, invite=[], list_server=[('192.168.1.5', 28993)],
                                     server=None, master=[], host_port=None, bind='127.0.0.1', listen=18745)
         for name in ('index.html', *HOME, 'debug.log'):
             (root / name).write_bytes(name.encode())
@@ -30,7 +30,7 @@ class GuestSite(unittest.IsolatedAsyncioTestCase):
         (root / 'stock/cod2.worker.js').write_bytes(b'worker')
 
     async def test_paired_site(self):
-        guest = lan_guest.prepare(self.args)
+        guest = lan_site.prepare(self.args)
         self.assertEqual(self.args.origin, 'http://127.0.0.1:18745')
         launcher = self.args.origin + '/?relay=ws://127.0.0.1:18745/route'
         self.assertIn(launcher + '#home', guest.links)
@@ -54,17 +54,40 @@ class GuestSite(unittest.IsolatedAsyncioTestCase):
                 async with client.get(path) as response:
                     self.assertEqual(response.status, 404)
 
+    def host(self):
+        self.args.host_site, self.args.join_site = self.args.join_site, None
+        self.args.list_server = []
+        self.args.host_bind = '192.168.1.5'
+        self.args.host_port = 28993
+        self.args.invite = ['192.168.1.6', '192.168.1.7']
+
+    def test_host_links(self):
+        self.host()
+        host = lan_site.prepare(self.args)
+        self.assertIn('http://127.0.0.1:18745/?relay=ws://127.0.0.1:18745/route'
+                      '&hostRelay=ws://127.0.0.1:18745/host#home', host.links)
+        self.assertIn('connect 192.168.1.5:28993', host.links)
+        self.assertEqual(host.invited, {'192.168.1.6', '192.168.1.7'})
+
+    def test_host_requires_local_listener_and_invited_players(self):
+        self.host()
+        for changes in (dict(bind='0.0.0.0'), dict(host_bind='0.0.0.0'), dict(host_port=None),
+                        dict(host_port=65536), dict(invite=[]), dict(invite=['192.0.2.1']),
+                        dict(list_server=[('192.168.1.8', 28993)])):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                lan_site.prepare(SimpleNamespace(**(vars(self.args) | changes)))
+
     def test_require_both_editions(self):
         (self.args.join_site / 'cod2x/cod2.wasm').unlink()
         with self.assertRaisesRegex(ValueError, 'cod2x/cod2.wasm'):
-            lan_guest.prepare(self.args)
+            lan_site.prepare(self.args)
 
     def test_one_invited_lan_server_only(self):
         for changes in (dict(bind='0.0.0.0'), dict(host_port=28993), dict(master=[('example.test', 1)]),
                         dict(list_server=[]), dict(list_server=self.args.list_server * 2),
                         dict(list_server=[('192.0.2.1', 28993)])):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
-                lan_guest.prepare(SimpleNamespace(**(vars(self.args) | changes)))
+                lan_site.prepare(SimpleNamespace(**(vars(self.args) | changes)))
 
 
 if __name__ == '__main__':

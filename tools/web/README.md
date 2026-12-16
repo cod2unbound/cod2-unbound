@@ -239,6 +239,25 @@ hosting tab continues processing native players' packets at the stock server
 tick rate while the browser allows the page to run. Closing the host tab ends
 the match. Internet players need a reachable UDP port on the relay.
 
+### Host a LAN match with a paired site
+
+Run the following on the host computer with Python 3.11 or later and
+`aiohttp`. Replace the site directory with the output from `pair_site.py`,
+the first address with this computer's LAN IPv4 address and the second
+with the invited player's address. Repeat `--invite` for more players.
+
+```sh
+python tools/web/game_relay.py --host-site build/web/paired --host-bind 192.168.1.5 --host-port 28993 --invite 192.168.1.6 --listen 18791
+```
+
+Open the **Host** link on this computer, choose the edition, launch and
+choose **Start New Server**. Select the local installation when prompted.
+Once the map opens, give the invited player the printed `connect` line.
+The page and controls stay on the host's loopback interface. The game
+listens on the selected LAN address and accepts packets from the invited
+addresses. Keep the tab and terminal open during play. Quit the game before
+pressing Ctrl+C in the terminal.
+
 ### Join a LAN match from a second browser
 
 On the guest computer, use Python 3.11 or later with `aiohttp`, an existing
@@ -269,7 +288,7 @@ The CoD2x install used in this check included its `iw_CoD2x_01.iwd`.
 The game can transfer missing maps and mods directly. If the host uses a
 separate file service, pass its exact directory with `--download-base` as
 described above. Keep the terminal open through the match, then quit the
-game and press Ctrl+C in the terminal. Run `python tests/browser/guest_site.py`
+game and press Ctrl+C in the terminal. Run `python tests/browser/test_lan_site.py`
 to check the paired site with disposable files.
 
 ### Provision a site with game archives

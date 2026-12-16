@@ -1,4 +1,4 @@
-"""Serve a paired browser build on the guest's loopback relay."""
+"""Serve a paired browser build on a local host or guest relay."""
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
@@ -9,24 +9,42 @@ from pair_site import GAME, HOME
 
 
 @dataclass
-class Guest:
+class LanSite:
     links: str
     routes: list
+    invited: frozenset[str] = frozenset()
+
+
+def lan_address(value):
+    address = IPv4Address(value)
+    networks = ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')
+    if not address.is_loopback and not any(address in IPv4Network(net) for net in networks):
+        raise ValueError('Use a private LAN IPv4 address')
+    return str(address)
 
 
 def prepare(args):
-    if (args.bind != '127.0.0.1' or not 1 <= args.listen <= 65535 or
-            len(args.list_server) != 1 or args.server or args.master or args.host_port is not None):
-        raise ValueError('--join-site needs a loopback listener and one --list-server IPv4:port')
-    host, port = args.list_server[0]
-    address = IPv4Address(host)
-    networks = ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')
-    if not address.is_loopback and not any(address in IPv4Network(net) for net in networks):
-        raise ValueError('Use the LAN address from the host’s connect line')
+    if args.bind != '127.0.0.1' or not 1 <= args.listen <= 65535 or args.server or args.master:
+        raise ValueError('A LAN site needs a loopback listener without --server or --master')
     args.origin = f'http://127.0.0.1:{args.listen}'
-    launcher = f'{args.origin}/?relay=ws://127.0.0.1:{args.listen}/route'
-    links = f'First run  {launcher}#home\nJoin  {launcher}#join={address}:{port}'
-    return Guest(links, pages(args.join_site))
+    relay = f'ws://127.0.0.1:{args.listen}'
+    launcher = f'{args.origin}/?relay={relay}/route'
+    if args.host_site:
+        if args.list_server or not args.host_port or not 1 <= args.host_port <= 65535 or not args.invite:
+            raise ValueError('--host-site needs --host-port and --invite, without --list-server')
+        address = lan_address(args.host_bind)
+        invited = frozenset(map(lan_address, args.invite))
+        if any(IPv4Address(ip).is_loopback != IPv4Address(address).is_loopback for ip in invited):
+            raise ValueError('Use --host-bind with the LAN address of the hosting computer')
+        links = (f'Host  {launcher}&hostRelay={relay}/host#home\n'
+                 f'After the map opens, invite players with this line\nconnect {address}:{args.host_port}')
+        return LanSite(links, pages(args.host_site), invited)
+
+    if len(args.list_server) != 1 or args.host_port is not None or args.invite:
+        raise ValueError('--join-site needs one --list-server IPv4:port')
+    host, port = args.list_server[0]
+    links = f'First run  {launcher}#home\nJoin  {launcher}#join={lan_address(host)}:{port}'
+    return LanSite(links, pages(args.join_site))
 
 
 def pages(directory):

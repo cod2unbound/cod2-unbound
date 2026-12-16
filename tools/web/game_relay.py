@@ -232,10 +232,10 @@ async def archive_worker(path):
 
 
 async def run(args):
-    guest = None
-    if getattr(args, 'join_site', None):
-        from lan_guest import prepare
-        guest = prepare(args)
+    lan = None
+    if getattr(args, 'join_site', None) or getattr(args, 'host_site', None):
+        from lan_site import prepare
+        lan = prepare(args)
     local = args.bind == '127.0.0.1' and urlsplit(args.origin).hostname == '127.0.0.1'
     identity = None
     if args.local_cod2x_identity:
@@ -462,7 +462,7 @@ async def run(args):
             async def receive_peers():
                 while True:
                     data, addr = await loop.sock_recvfrom(udp, 65535)
-                    if not data:
+                    if not data or (lan and addr[0] not in lan.invited):
                         continue
                     header = socket.inet_aton(addr[0]) + struct.pack('!H', addr[1])
                     if header not in peers and len(peers) >= 256:
@@ -571,8 +571,8 @@ async def run(args):
         return client
 
     app = web.Application(middlewares=[limit_sockets])
-    if guest:
-        app.add_routes(guest.routes)
+    if lan:
+        app.add_routes(lan.routes)
     if getattr(args, 'warm_directory', False):
         async def warm_directory(app):
             worker = asyncio.create_task(directory.keep_fresh())
@@ -602,8 +602,8 @@ async def run(args):
         await runner.setup()
         try:
             await web.TCPSite(runner, args.bind, args.listen).start()
-            if guest:
-                print(guest.links, flush=True)
+            if lan:
+                print(lan.links, flush=True)
             await asyncio.Future()
         finally:
             await runner.cleanup()
@@ -628,12 +628,17 @@ if __name__ == "__main__":
     client = parser.add_mutually_exclusive_group(required=True)
     client.add_argument("--origin", help="Exact origin of the browser client")
     client.add_argument("--join-site", metavar="SITE", help="Serve a paired site locally for one LAN guest")
+    client.add_argument("--host-site", metavar="SITE", help="Serve a paired site locally to host a LAN match")
+    parser.add_argument("--invite", action="append", default=[], metavar="IP",
+                        help="Allow this player address to join --host-site (repeatable)")
     parser.add_argument("--download-base", help="Server's HTTP(S) IWD directory, including the trailing slash")
     parser.add_argument("--public-downloads", action="store_true",
                         help="Allow server IWD redirects for a local player joining master-listed servers")
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",
                         help="Use the local player's native identity for the configured CoD2x server")
     args = parser.parse_args()
+    if args.invite and not args.host_site:
+        parser.error("--invite requires --host-site")
     if not (args.server or args.list_server or args.master) and args.host_port is None:
         parser.error("select --server, --list-server, --master or --host-port")
     try:
