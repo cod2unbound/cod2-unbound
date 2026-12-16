@@ -96,6 +96,24 @@ test('changing lists during a refresh gives priority to the visible saved addres
   assert.deepEqual(p.priorities,[[...recent,...favorites],favorites,recent]);
 });
 
+test('editing the address search during refresh updates priority without starting another refresh', async () => {
+  const favorites = ['192.0.2.1:28960'];
+  const {e, calls, priorities} = page({hash:'servers', favorites});
+  const target = '192.0.2.2:28960';
+  e.search.value = target;
+  e.search.oninput();
+  assert.deepEqual(calls, []);
+  await e.refresh.onclick();
+  assert.deepEqual(priorities.at(-1), [target, ...favorites]);
+  e.search.value = '';
+  e.search.oninput();
+  assert.deepEqual(priorities.at(-1), favorites);
+  e.search.value = '  192.0.2.3:28960  ';
+  e.search.oninput();
+  assert.deepEqual(priorities.at(-1), ['192.0.2.3:28960', ...favorites]);
+  assert.deepEqual(calls, ['/route']);
+});
+
 test('manual refresh keeps the chosen game type even if no matching rows have replied', async () => {
   const {e,calls} = page({hash:'servers'});
   const selected = {value:'tdm',selected:true};

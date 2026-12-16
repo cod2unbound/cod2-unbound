@@ -521,7 +521,13 @@
     choices.hidden = !choices.hidden;
     byId('filters').setAttribute('aria-expanded', String(!choices.hidden));
   };
-  byId('choices').onchange = byId('search').oninput = () => render();
+  byId('choices').onchange = () => render();
+  byId('search').oninput = () => {
+    render();
+    // The directory queue only accepts exact addresses. Give a search
+    // edited during refresh the same priority as one entered before it.
+    if (!activeInvite && byId('refresh').disabled) list.preferList(priorityAddresses());
+  };
   byId('direct').onclick = () => {
     put('missing','');
     byId('connect').showModal();
