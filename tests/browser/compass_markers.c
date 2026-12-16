@@ -37,7 +37,7 @@ const vec_t Vec2Normalize(vec_t *v)
 }
 
 static int arrows, friends, enemies;
-static float friendAlpha, enemyAlpha, friendY;
+static float friendAlpha, enemyAlpha, friendY, expectedAngle;
 void UI_DrawHandlePic(float x, float y, float w, float h, int ha, int va,
                       const vec_t *color, MaterialHandle mat)
 {
@@ -49,6 +49,7 @@ void UI_DrawHandlePic(float x, float y, float w, float h, int ha, int va,
 void CG_DrawRotatedPic(float x, float y, float w, float h, int ha, int va,
                        float angle, const vec_t *color, MaterialHandle mat)
 {
+    assert(angle == expectedAngle);
     assert(x == 45 && (mat == &friendly || mat == &direction));
     if (mat == &direction) arrows++;
     else {
@@ -68,12 +69,23 @@ static void draw(int time)
     CG_DrawCompassFriendlies(&area, NULL, color);
 }
 
-static void checkMarkers(int packed)
+static void checkMarkers(int packed, int heading)
 {
     memset(cg->compassActors, 0, sizeof(cg->compassActors));
     newSnap.numEntities = packed ? 0 : 1;
     newSnap.entities[0].number = 1;
     newSnap.ps.iCompassFriendInfo = packed ? (1 | (511 << 6) | (255 << 15)) : 0;
+    // A heading byte represents 1/256 turn. Pick a view that keeps the
+    // relative angle in [0, 360) even when the heading byte is negative.
+    cg->refdefViewAngles[1] = 179;
+    float yaw = heading * (360.0f / 256);
+    expectedAngle = cg->refdefViewAngles[1] - yaw;
+    if (packed)
+        newSnap.ps.iCompassFriendInfo |= (unsigned int)(unsigned char)heading << 24;
+    else
+        entities[1].lerpAngles[1] = yaw;
+    draw(9999);
+    assert(!friends && arrows == 1 && !enemies);
     cg->time = 10000;
     vec3_t pos = {320, 0, 0};
     for (int i = 0; i < 4; ++i)
@@ -82,6 +94,8 @@ static void checkMarkers(int packed)
     draw(10000);
     assert(friends == 1 && arrows == 0 && enemies == 1);
     assert(friendY == (packed ? 1.25f : 35.0f));
+    assert(friendAlpha == 1 && enemyAlpha == 1);
+    draw(10100);
     assert(friendAlpha == 1 && enemyAlpha == 1);
     draw(11100);
     assert(friends == 1 && arrows == 1 && enemies == 1);
@@ -112,8 +126,10 @@ int main(void)
         cg->bgs.clientinfo[i].team = i == 0 ? 1 : i;
     }
     entities[1].lerpOrigin[0] = 160;
-    checkMarkers(0);
-    checkMarkers(1);
+    for (int heading = -128; heading < 128; ++heading) {
+        checkMarkers(0, heading);
+        checkMarkers(1, heading);
+    }
     puts("PASS compass snapshot, teams, position and fade");
     return 0;
 }
