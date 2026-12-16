@@ -201,10 +201,16 @@ int main(void)
     CHECK(strlen(tokens[0]) == 1023 && tokens[0][0] == 'f' && tokens[0][1022] == 'g');
     CHECK(!strcmp(tokens[1], "after"));
 
-    /* An ordinary paste is unchanged. */
-    add_file("ui/paste2.menu", "#define CAT(a, b) a##b\nCAT(menu, Def)\n");
-    CHECK(read_all("ui/paste2.menu", tokens, 8) == 1);
+    /* Mod menus paste a quoted number onto a button's dvar name. */
+    add_file("ui/paste2.menu", "#define CAT(a, b) a##b\n"
+                               "#define BUTTON(id) dvar \"choice_\" ## id\n"
+                               "#define STRING(x) #x\n"
+                               "CAT(menu, Def) BUTTON(\"1\") BUTTON(\"4\") text STRING(label)\n");
+    CHECK(read_all("ui/paste2.menu", tokens, 8) == 7);
     CHECK(!strcmp(tokens[0], "menuDef"));
+    CHECK(!strcmp(tokens[1], "dvar") && !strcmp(tokens[2], "choice_1"));
+    CHECK(!strcmp(tokens[3], "dvar") && !strcmp(tokens[4], "choice_4"));
+    CHECK(!strcmp(tokens[5], "text") && !strcmp(tokens[6], "label"));
 
     free(quoted);
     free(angled);

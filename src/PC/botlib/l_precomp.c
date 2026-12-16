@@ -1962,7 +1962,7 @@ int PC_ExpandBuiltinDefine(source_t *source, token_t *deftoken, define_t *define
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_ExpandDefine(source_t *source, token_t *deftoken, define_t *define, token_t * *firsttoken, token_t * *lasttoken)
 {
     token_t *parms[128];
