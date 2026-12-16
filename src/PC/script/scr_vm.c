@@ -508,7 +508,7 @@ static unsigned int Scr_TimeoutMilliseconds(void)
 
 static inline __attribute__((always_inline)) void Scr_ResetTimeout_core(void)
 {
-#if defined(__GNUC__) && !defined(__clang__) && defined(__i386__) && !defined(__EMSCRIPTEN__) && !COD2_WINDOWS_NATIVE
+#if defined(__GNUC__) && !defined(__clang__) && defined(__i386__) && !COD2_HOSTED && !COD2_WINDOWS_NATIVE
 
     unsigned long long tsc;
     unsigned int tsc_low_raw, tsc_high_raw;
@@ -8169,6 +8169,10 @@ static void VM_CandidateEnterMethodThreadCall(const char **pos, unsigned int *lo
     VM_CandidateEnterScriptFrame(pos, localId, localVarCount, top, startTop, targetPos, newLocalId, returnPos);
 }
 
+#if COD2_HOSTED && !defined(COD2_X64)
+#include "web/seams/scr_vm/condition.inc"
+#endif
+
 static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 {
     struct scrVarPub_t *varPub = (struct scrVarPub_t *)imp_scrVarPub;
@@ -8209,6 +8213,8 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
     volatile unsigned int activeOpcode = 0;
     VariableValue *volatile incErrorTop = NULL;
     const char *volatile incErrorPos = NULL;
+#elif COD2_HOSTED
+    volatile HostCondition condition = {0};
 #endif
 
     (void)waitTime;
@@ -8404,12 +8410,20 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             --top;
             break;
         }
-    #else
+#else
+#if COD2_HOSTED
+        if (condition.frame.pos)
+            pos = condition.frame.pos;
+#endif
         RuntimeError(pos, varPub->error_index, varPub->error_message,
                      ((struct scrVmGlob_t *)scrVmGlob)->dialog_error_message);
         varPub->error_message = NULL;
         ((struct scrVmGlob_t *)scrVmGlob)->dialog_error_message = NULL;
         varPub->error_index = 0;
+#if COD2_HOSTED
+        if (condition.frame.pos)
+            Host_ResumeCondition(&condition, &pos, &top, &startTop, &localId, &localVarCount, &thread_count);
+#endif
 #endif
     }
 
@@ -8469,6 +8483,11 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
                 VM_CandidateRecoverScriptCall(continuation, &pos, &top);
                 continue;
             }
+        }
+#elif COD2_HOSTED
+        if (Host_InvalidCondition(opcode, top)) {
+            Host_FailCondition(&condition, &pos, &top, startTop, localId, localVarCount, thread_count);
+            continue;
         }
 #endif
         switch ((ScrVmOpcode)opcode) {
