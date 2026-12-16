@@ -9,8 +9,12 @@
 #define COD2_HOSTED 1
 #define COD2_RECONCILED 1
 typedef unsigned char byte;
+enum { CA_CONNECTED = 5, CA_ACTIVE = 8 };
+static int downloadDoneSequence;
 typedef struct { int overflowed, readcount, cursize, maxsize; byte *data; } msg_t;
 typedef struct {
+    int state, reliableAcknowledge;
+    struct { int dropped; } netchan;
     int download, downloadBlock, downloadCount, downloadSize, wwwDlInProgress;
     char downloadTempName[32], downloadName[32];
 } clientConnection_t;
@@ -98,8 +102,34 @@ static void transfer(int total)
     printf("PASS %d bytes, %d acknowledgements\n", total, conn.downloadBlock);
 }
 
+static void check_game_state_retry(void)
+{
+    clientConnection_t client = {.state = CA_CONNECTED, .netchan = {.dropped = 1}};
+    assert(!Host_RetryDownloadGameState(&client));
+    downloadDoneSequence = 12;
+    client.reliableAcknowledge = 11;
+    assert(!Host_RetryDownloadGameState(&client)); /* still waiting for the server */
+    client.reliableAcknowledge = 12;
+    assert(Host_RetryDownloadGameState(&client));
+    assert(!Host_RetryDownloadGameState(&client)); /* never request a third copy */
+
+    downloadDoneSequence = 13;
+    client.reliableAcknowledge = 13;
+    client.netchan.dropped = 0;
+    assert(!Host_RetryDownloadGameState(&client));
+    client.netchan.dropped = 1;
+    assert(!Host_RetryDownloadGameState(&client)); /* unrelated later gap */
+
+    downloadDoneSequence = 14;
+    client.reliableAcknowledge = 14;
+    client.state = CA_ACTIVE;
+    assert(!Host_RetryDownloadGameState(&client));
+    puts("PASS post-download gamestate retry");
+}
+
 int main(void)
 {
+    check_game_state_retry();
     short marker = -1;
     msg_t redirect = {.cursize = 2, .data = (byte *)&marker};
     CL_ParseDownload(&redirect);

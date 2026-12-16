@@ -96,6 +96,9 @@ extern struct clientStatic_t cls;
 
 int CL_ClearStaticDownload(void)
 {
+#if COD2_HOSTED
+    downloadDoneSequence = 0;
+#endif
     cls.downloadRestart = 0;
     cls.downloadTempName[0] = 0;
     cls.downloadName[0] = 0;
@@ -2715,6 +2718,11 @@ CL_PacketEvent_real(netadr_t from, msg_t *msg, int time)
         return 0;
     }
 
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    if (Host_RetryDownloadGameState(conn))
+        CL_AddReliableCommand_core("donedl");
+#endif
+
     if (conn->demorecording && !conn->demowaiting)
         CL_WriteDemoMessage(msg, headerBytes);
 
@@ -3496,7 +3504,13 @@ void CL_DownloadsComplete(void)
 #if COD2_RECONCILED && COD2_IS_PATCH_13
         if (!cls.wwwDlDisconnected)
             CL_AddReliableCommand_core((const char *)"donedl");
+#if COD2_HOSTED
+        int doneSequence = cls.wwwDlDisconnected ? 0 : clc->reliableSequence;
+#endif
         CL_ClearStaticDownload();
+#if COD2_HOSTED
+        downloadDoneSequence = doneSequence;
+#endif
 #else
         CL_AddReliableCommand_core((const char *)"donedl");
 #endif

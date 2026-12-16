@@ -22,3 +22,20 @@ static int Host_TakeServerPing(unsigned int now)
         ++used;
     return 1;
 }
+
+#if COD2_IS_PATCH_13
+static int downloadDoneSequence;
+
+/* The server can acknowledge donedl after a fragment of its gamestate
+ * was lost. Once a later message is accepted the missing sequence cannot
+ * be assembled. A received gamestate already cleared the marker through
+ * CL_InitDownloads. Consume it on the first acknowledgement so a lost
+ * replacement cannot trigger a retry loop. */
+static int Host_RetryDownloadGameState(const clientConnection_t *conn)
+{
+    if (!downloadDoneSequence || conn->reliableAcknowledge < downloadDoneSequence)
+        return 0;
+    downloadDoneSequence = 0;
+    return conn->state == CA_CONNECTED && conn->netchan.dropped > 0;
+}
+#endif

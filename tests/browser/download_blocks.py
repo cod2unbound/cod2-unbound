@@ -7,6 +7,7 @@ root = Path(__file__).resolve().parents[2]
 parser = (root / 'src/PC/client_mp/cl_parse_mp.c').read_text()
 reader = (root / 'src/PC/qcommon/msg_mp.c').read_text()
 web = (root / 'src/web/web_download.c').read_text()
+client = (root / 'src/web/seams/cl_main_mp/01.inc').read_text()
 
 
 def function(text, signature):
@@ -21,6 +22,7 @@ with tempfile.TemporaryDirectory() as temp:
             stream.write(function(reader, f'static inline __attribute__((always_inline)) int MSG_Read{name}_core(msg_t *msg)'))
             stream.write(function(reader, f'int MSG_Read{name}(msg_t *msg)'))
         stream.write(function(reader, 'void MSG_WriteShort(msg_t *msg, int c)'))
+        stream.write(function(client, 'static int Host_RetryDownloadGameState(const clientConnection_t *conn)'))
         stream.write(function(web, 'int DL_DownloadBlock(int wire, int expected)'))
         stream.write(function(parser, 'void CL_ParseDownload(msg_t *msg)'))
     exe = Path(temp) / 'blocks'
