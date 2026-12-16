@@ -559,6 +559,8 @@ The follow-up review at `ddeaed6d` covers the round restart timer (#986) and the
 
 At `7cf61fae` (#995) the next-file timeout check in `cl_main_mp.c` also receives the current client state. After a round restart during a download, it checks that the latest snapshot is current before retrying early. This was the only change among the ten voice dependencies. Both voice sources are unchanged. The Mac and Windows client object comparisons matched in both editions.
 
+At `ab4efe05` (#986) the only change among the ten voice dependencies is a browser-only call in `cl_main_mp.c` after the client accepts a server message. While a download is pending, the new helper reads recently accepted server commands and remembers whether a round restarted. It does not modify the commands or the voice path. Both voice sources are unchanged.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -838,7 +840,7 @@ the known upstream build failures.
     {
       "label": "Browser voice capture and relay",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "7cf61fae451ba3340bd4c89d203fbaddbeb0f05d",
+      "reviewed": "ab4efe059546f129329180bba8fa347ae7f8692f",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
