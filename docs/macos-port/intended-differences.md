@@ -530,6 +530,8 @@ The browser selects the shared recording callback, microphone level and scaling 
 
 In a local two-player match on macOS, the Chrome 156 guest used a synthetic input after a simulated permission denial. The Firefox 161 host received the tone in Original 1.3. One speaker icon and the guest name appeared during transmission and cleared after release. At 1280×634 that name overlapped the team score. A native frame comparison is still due. CoD2x made no capture request and showed no remote talker. Physical microphone and native peer checks remain open.
 
+The 16 December review at `b9697c44` covers the download recovery in #974. Of the ten dependencies, only `cl_main_mp.c` changed. The new code tracks download completion and requests a replacement game state after a gap. It leaves the voice command branch unchanged. Both voice sources match the previous review byte for byte. The release checks for client voice routing and server relay passed in both editions.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -807,7 +809,7 @@ the known upstream build failures.
     {
       "label": "Browser voice capture and relay",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "4c98cd6a43a94b1d074a624a183011ae99c20ed8",
+      "reviewed": "b9697c446b99da5fb1051d05512de01193c5be4b",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
