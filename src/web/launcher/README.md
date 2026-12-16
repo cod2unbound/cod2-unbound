@@ -69,6 +69,19 @@ and graphics choices in the launcher take precedence. Quit through the game
 menu so the browser can finish saving. The next launch should keep any changes
 made in the game. A direct visit to `cod2.html` skips the launcher import.
 
+## Review downloaded maps and mods
+
+After quitting the game, open **Settings → Game Data → Server downloads → Review**.
+Both editions share the same browser storage. The list shows the folder, filename
+and size of each installed archive, oldest modification first. Select one and
+confirm **Remove** to free space immediately. The next server that needs the
+file will have to supply it again. Keep files you need offline.
+
+The launcher looks only at IWD files directly inside the game home’s main and
+mod folders. Imported game files, player profiles and incomplete transfers stay
+separate. If another tab is running the game, close it before reviewing files.
+The 512 MiB automatic limit applies to resumable partial downloads.
+
 ## First visit
 
 Open the root URL without a fragment to start setup. **Skip Setup** opens

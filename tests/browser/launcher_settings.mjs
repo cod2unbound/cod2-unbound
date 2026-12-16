@@ -8,7 +8,7 @@ const form = load('launcher/index.html');
 const source = ['game_launch.js','game_config.js','launcher/settings.js','launcher/home.js'].map(load).join('\n');
 const event = {preventDefault() {}};
 
-function page({saved={},recent=[],favorites=[],hash='home',fs={},fetch}={}) {
+function page({saved={},recent=[],favorites=[],hash='home',fs={},fetch,locks,confirm}={}) {
   const elements = {}, events = {}, calls = [], priorities = [];
   let focus, reply;
   for (const [,id] of form.matchAll(/\bid="([^"]+)"/g)) {
@@ -51,7 +51,7 @@ function page({saved={},recent=[],favorites=[],hash='home',fs={},fetch}={}) {
   runInNewContext(source,{URL,URLSearchParams,location,history,document,localStorage:storage,sessionStorage:storage,
     TextEncoder,TextDecoder,crypto,AbortController,setTimeout,clearTimeout,fetch,matchMedia:() => system,
     addEventListener:(k,fn) => events[k]=fn,CoD2GameTransport:class {},LauncherServers,
-    Cod2Fs:fs,launcherSetup() {},navigator:{storage:{persisted:async () => false}}});
+    Cod2Fs:fs,launcherSetup() {},confirm,navigator:{locks,storage:{persisted:async () => false}}});
   return {e:elements, data, get reply() { return reply; }, key, system, events, calls, priorities, focus:() => focus, theme:() => document.body.dataset.theme,
     go(tab) {location.hash=tab;events.hashchange({type:'hashchange'});}};
 }
@@ -276,4 +276,81 @@ test('only a requested, valid launcher revision establishes update status',async
     assert.equal(calls,1);
     assert.match(e.updateInfo.textContent,expected);
   }
+});
+
+test('Game Data reviews only installed game-home archives under the player lock',async () => {
+  const values = async function* (...files) { yield* files; };
+  const makeFile = (name,size,lastModified) => ({
+    name,kind:'file',getFile:async () => ({size,lastModified}),
+  });
+  const dir = (name,...entries) => ({name,kind:'directory',values:() => values(...entries)});
+  const home = dir('home',
+    dir('mod',makeFile('map.iwd',100,20),makeFile('map.iwd.tmp',50,5)),
+    dir('main',makeFile('map.IWD',200,10),dir('players',makeFile('backup.iwd',33,4))),
+    dir('players',makeFile('private.iwd',70,2)),makeFile('unrelated.iwd',44,5));
+  let held = false, opens = 0;
+  const {e} = page({fs:{hasOpfs:() => true,async opfsHomeDir(create) {
+    assert.equal(create,false);
+    assert.ok(held);
+    opens++;
+    return home;
+  }},locks:{async request(key, options, fn) {
+    assert.equal(key,'cod2-player-home');
+    assert.equal(options.ifAvailable,true);
+    held = true;
+    try {return await fn({});} finally {held = false;}
+  }}});
+  e.player.onclick();
+  e.dataTab.onclick();
+  assert.equal(opens,0);
+  await e.reviewDownloads.onclick();
+  assert.equal(opens,1);
+  assert.deepEqual(e.downloadList.children.map(x => x.textContent),['main/map.IWD · 200 B','mod/map.iwd · 100 B']);
+  assert.match(e.downloadInfo.textContent,/2 files.*300 B/);
+  assert.equal(held,false);
+});
+
+test('removing a download requires confirmation, exclusive access and the same file',async () => {
+  let allow = false, busy = false, changed = false, gone = false, held = false;
+  const file = {
+    name:'map.iwd',kind:'file',
+    isSameEntry:async other => file === other,
+    getFile:async () => ({size:100,lastModified:changed ? 2 : 1}),
+  };
+  const mod = {
+    name:'mod',kind:'directory',
+    async *values() { if (!gone) yield file; },
+    async getFileHandle(name) { assert.equal(name,file.name); return file; },
+    async removeEntry(name) { assert.ok(held); assert.equal(name,file.name); gone=true; },
+  };
+  const home = {
+    async *values() { yield mod; },
+    async getDirectoryHandle(name) { assert.equal(name,mod.name); return mod; },
+  };
+  const {e} = page({
+    fs:{hasOpfs:() => true,opfsHomeDir:async () => home},
+    locks:{async request(key, options, fn) {
+      held = !busy;
+      try { return await fn(held ? {} : null); } finally { held = false; }
+    }},
+    confirm(message) { assert.match(message,/mod\/map\.iwd/); return allow; },
+  });
+  await e.reviewDownloads.onclick();
+  e.downloadList.selectedIndex=0;
+  await e.removeDownload.onclick();
+  assert.equal(gone,false);
+  allow = busy = true;
+  await e.removeDownload.onclick();
+  assert.match(e.downloadInfo.textContent,/other tab/);
+  assert.equal(gone,false);
+  busy = false;
+  await e.reviewDownloads.onclick();
+  changed = true;
+  await e.removeDownload.onclick();
+  assert.match(e.downloadInfo.textContent,/changed/);
+  assert.equal(gone,false);
+  await e.reviewDownloads.onclick();
+  await e.removeDownload.onclick();
+  assert.ok(gone);
+  assert.match(e.downloadInfo.textContent,/No downloaded/);
 });

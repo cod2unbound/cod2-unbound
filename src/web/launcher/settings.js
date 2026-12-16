@@ -52,6 +52,88 @@ function launcherSettings(paired) {
     } catch { put('storageInfo','This browser does not report whether storage is persistent.'); }
   }
 
+  // Setup caches the installation separately. The game places server archives
+  // directly under home/main or home/<mod>, alongside other player data.
+  const list = el('downloadList');
+  let review;
+  function resetDownloads() {
+    review = null;
+    list.replaceChildren();
+    el('downloadActions').hidden = true;
+    el('reviewDownloads').disabled = false;
+    put('downloadInfo','Review maps and mods saved by both editions.');
+  }
+  function downloadSize(bytes) {
+    if (bytes < 1024) return bytes+' B';
+    if (bytes < 1048576) return (bytes/1024).toFixed(1)+' KiB';
+    return (bytes/1048576).toFixed(1)+' MiB';
+  }
+  async function reviewDownloads(remove) {
+    const current = review = {};
+    const button = el('reviewDownloads');
+    button.disabled = true;
+    el('downloadActions').hidden = true;
+    list.replaceChildren();
+    put('downloadInfo','Checking downloads…');
+    try {
+      if (!navigator.locks || !Cod2Fs.hasOpfs()) {
+        put('downloadInfo','This browser cannot manage saved downloads.');
+        return;
+      }
+      const result = await navigator.locks.request('cod2-player-home',{ifAvailable:true},async lock => {
+        if (!lock || current !== review) return;
+        let home;
+        try { home = await Cod2Fs.opfsHomeDir(false); }
+        catch (error) { if (error.name === 'NotFoundError') return []; throw error; }
+        if (remove) {
+          const dir = await home.getDirectoryHandle(remove.folder);
+          const handle = await dir.getFileHandle(remove.handle.name);
+          const file = await handle.getFile();
+          if (!await handle.isSameEntry(remove.handle) || file.size !== remove.bytes ||
+              file.lastModified !== remove.time) return 'Downloads changed. Review the files again.';
+          if (current !== review) return;
+          await dir.removeEntry(handle.name);
+        }
+        const entries = [];
+        for await (const dir of home.values()) {
+          if (current !== review) return;
+          if (dir.kind !== 'directory' || /^(players|profiles|save|saves|demos|screenshots)$/i.test(dir.name)) continue;
+          for await (const handle of dir.values()) {
+            if (current !== review) return;
+            if (handle.kind !== 'file' || !/\.iwd$/i.test(handle.name)) continue;
+            const file = await handle.getFile();
+            entries.push({folder:dir.name,handle,path:dir.name+'/'+handle.name,bytes:file.size,time:file.lastModified});
+          }
+        }
+        return entries;
+      });
+      if (current !== review) return;
+      if (!result) return put('downloadInfo','Close the game in the other tab and try again.');
+      if (typeof result === 'string') return put('downloadInfo',result);
+      if (!result.length) return put('downloadInfo','No downloaded maps or mods.');
+      result.sort((a,b) => a.time-b.time || a.path.localeCompare(b.path));
+      const total = result.reduce((sum,f) => sum+f.bytes,0);
+      put('downloadInfo',result.length+(result.length === 1 ? ' file' : ' files')+' · '+downloadSize(total)+' · Oldest first');
+      for (const entry of result) {
+        const option = document.createElement('option');
+        option.textContent = entry.path+' · '+downloadSize(entry.bytes);
+        list.append(option);
+      }
+      current.entries = result;
+      el('downloadActions').hidden = false;
+    } catch {
+      if (current === review) put('downloadInfo','Could not update downloads. Review the files again.');
+    } finally {
+      if (current === review) button.disabled = false;
+    }
+  }
+  el('reviewDownloads').onclick = () => reviewDownloads();
+  el('removeDownload').onclick = () => {
+    const file = review?.entries?.[list.selectedIndex];
+    if (file && confirm('Remove '+file.path+' ('+downloadSize(file.bytes)+') from both editions?\n\nYou will need to download it again to play. This takes effect immediately.'))
+      return reviewDownloads(file);
+  };
+
   async function files(verify) {
     const current = checking = {};
     const active = () => current === checking;
@@ -129,6 +211,7 @@ function launcherSettings(paired) {
 
   function select(name, focus = false) {
     checking = null;
+    resetDownloads();
     for (const id of names) {
       const tab = el(id+'Tab');
       tab.setAttribute('aria-selected',String(name === id));
@@ -168,6 +251,7 @@ function launcherSettings(paired) {
       el(pane+'Tab').focus();
     },
     close() {
+      resetDownloads();
       checking = null;
       updating?.abort();
       updating = null;
