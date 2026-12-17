@@ -582,6 +582,18 @@ emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
 node build/web/health-check/health.js
 ```
 
+To check system memory recommendations, run the browser estimate fixture.
+It checks reported memory above and below the fallback, a missing or invalid
+estimate and a larger WebAssembly heap.
+
+```sh
+mkdir -p build/web/texture-check
+emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
+  tests/browser/system_memory.c -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=node \
+  -o build/web/texture-check/system.js
+node build/web/texture-check/system.js
+```
+
 To check texture memory accounting, run the adapter and device fixture.
 It checks equal, unknown and constrained video memory, including large byte
 counts. Add `-DCOD2_CODX=1` for CoD2x.

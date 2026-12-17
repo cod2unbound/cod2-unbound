@@ -75,8 +75,15 @@ unsigned int Host_MemorySizeInMB(void)
         const gib = typeof navigator === 'undefined' ? 0 : navigator['deviceMemory'];
         return Number.isFinite(gib) && gib > 0 ? Math.round(gib * 1024) : 0;
     });
-    /* With no device estimate, the current linear memory is a known lower bound. */
-    return estimatedMB > 0 ? (unsigned int)estimatedMB : (unsigned int)(emscripten_get_heap_size() >> 20);
+    if (estimatedMB > 0)
+        return (unsigned int)estimatedMB;
+
+    /* Firefox can omit deviceMemory. The initial 256 MiB Wasm heap excludes
+     * the browser and graphics allocations and selects the lowest retail
+     * texture tier. Use the 512 MiB recommendation row as a conservative
+     * fallback for the desktop game, keeping any larger known heap. */
+    unsigned int heapMB = (unsigned int)(emscripten_get_heap_size() >> 20);
+    return heapMB < 512 ? 512 : heapMB;
 }
 
 /* CDirect3DVertexBuffer (src/Mac/DirectX_9/CDirect3DVertexBuffer.c) */
