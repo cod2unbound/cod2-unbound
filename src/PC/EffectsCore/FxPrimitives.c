@@ -216,7 +216,7 @@ extern void * __Znam(size_t);
 extern void *__Znam(int size);
 #endif
 extern void OrientationDirFromWorldDir(const orientation_t *or_, const vec_t *dir, vec_t *out);
-#if COD2_RECONCILED
+#if defined(COD2_X64)
 extern void OrientationDirToWorldDir(const orientation_t *or_, const vec_t *dir, vec_t *out);
 static float FxNative_SampleChannel(FxChannelInstance *channel,
                                   FxChannelInstance *random, float blend,
@@ -2655,7 +2655,7 @@ Bool Cylinder_Update(const Cylinder *_this)
 
 Bool Tail_Update(const Tail *_this)
 {
-#if COD2_RECONCILED
+#if defined(COD2_X64)
     Tail *tail = (Tail *)_this;
     Particle *particle = &tail->base;
     Effect *effect = &particle->base;
