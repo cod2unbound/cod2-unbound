@@ -392,7 +392,11 @@ At that threshold the largest connected group in a crop contains three pixels. N
 
 The browser barrel table now points at the four script strings assigned on map load. The old table contained zeroes. The attachment transform also puts the axes before the translation when passing a pose to the matrix routines. A rotated pose at (10, 20, 30) with a bone at local (2, 3, 4) now gives world (7, 22, 34). The same transform already ran on Mac and Windows.
 
-In the 800×600 Farmhouse MG42 replay, Chrome 156 on macOS and native Mac OpenGL processed ten firing events in Original 1.3 and nine in CoD2x. In both DX7 and DX9 the flash and trailing smoke reappeared. Mean absolute RGB error at frame 100 fell from 9.65–11.50 to 0.012–0.035 levels out of 255 across the four comparisons. The bright center of the flash at frame 70 remained weaker in the browser. This is an open rendering discrepancy under #291.
+In the 800×600 Farmhouse MG42 replay, Chrome 156 on macOS and native Mac OpenGL processed ten firing events in Original 1.3 and nine in CoD2x. In both DX7 and DX9 the flash and trailing smoke reappeared. Mean absolute RGB error at frame 100 fell from 9.65–11.50 to 0.012–0.035 levels out of 255 across the four comparisons. The flash center was still faint at frame 70.
+
+At `01908499` the browser uses the preceding position to draw a moving streak, converts its endpoint to world coordinates once and reads the material’s columns across the texture. The MG42 uses four images in a single row. The former line renderer sampled a horizontal slice of all four images at once.
+
+At frame 70 the mean absolute RGB error in the flash region (334–465, 517–599) fell from 3.59–8.04 to 0.0017–0.075 levels out of 255. No visible streaks remained in the four paired views. The browser and Mac agreed on every pixel above red 155 and green 45 except (380, 587) in CoD2x DX7, where the browser measured (155, 110, 67) and Mac (156, 110, 68). The largest DX9 difference in this region was nine levels at (339, 596), outside the pixels changed by the fix. The other eight sampled frames per combination were unchanged from the preceding browser build.
 
 ## Browser DX9 sleeve threads
 
