@@ -1,4 +1,4 @@
-/* Link with EffectsCore/FxUtil.c and universal/com_math.c on wasm32.
+/* Run with tests/browser/fx_attachment.py against a wasm32 build.
  * Use the same rotated entity and translated bone as macos_fx_primitives. */
 #include "common_types.h"
 #include <assert.h>
@@ -6,6 +6,18 @@
 #include <stdlib.h>
 
 extern Bool FX_GetBoneOrientation(const FxBoltInfo *, orientation_t *);
+extern scr_string_t *s_barrelTags[4];
+scr_const_t scr_const;
+
+static void check_barrel_tags(void)
+{
+    /* These point to script strings that are assigned after startup. */
+    assert(s_barrelTags[0] == &scr_const.tag_flash);
+    assert(s_barrelTags[1] == &scr_const.tag_flash_11);
+    assert(s_barrelTags[2] == &scr_const.tag_flash_2);
+    assert(s_barrelTags[3] == &scr_const.tag_flash_22);
+}
+
 static const orientation_t pose = {
     .origin = {10, 20, 30},
     .axis = {{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}
@@ -42,6 +54,7 @@ void CL_AddDebugLine(const vec_t *a, const vec_t *b, const vec_t *color, int dep
 
 int main(void)
 {
+    check_barrel_tags();
     FxBoltInfo bolt = {557, 0};
     orientation_t out;
     int failures = 0;
