@@ -325,6 +325,12 @@ The DX9 browser renderer applies the projected shadow mask to lightmaps and movi
 
 Moving shadows still differ slightly from Mac OpenGL (#289). In the 600 × 315 player region starting at (800, 540), the shadow centers differed by 0.49 to 0.75 pixels across seven views from 14,950 to 16,450 ms. The two masks overlapped by 96.07% to 97.32% of their union, counting pixels darkened by more than 16 levels in mean RGB. Total darkening in that region differed by at most 0.53%. At 16,700 ms both shadows fell below the threshold and a faint difference remained. Both were gone at 16,950 and 17,200 ms. Original 1.3 and CoD2x gave the same measurements in Chrome on macOS at 1920 × 1080 with two samples.
 
+## Browser DX9 model detail
+
+On Breakout at 39,750 ms, the directional model detail pass left the entire third-person image unchanged in Original 1.3 (#468). In the 7 × 6 region starting at (1138, 398), the mean absolute channel difference from the Windows DX9 capture under Wine with DXVK was 0.83 of 255. The maximum was 3 with or without model detail. In the full 1920 × 1080 image the mean was 0.097. An earlier draw trace showed no model detail lookup there. The last smoke layer covered all 42 pixels. The same test changed 95,118 pixels across the overview, road and first-person images, bringing each closer to Windows.
+
+On Toujane the detail pass improved all five views against the Windows reference (#467). At 39,800 ms the third-person mean fell from 0.41016 to 0.40945. The sandbag material uses the burlap texture at 32 × 32 scale. Across the 262 affected sandbag pixels the mean fell from 3.08 to 1.81 with detail enabled. Comparing the earlier browser draw before the mist layer with the finished Windows image gives 22.90 instead. The saved Windows image does not show its intermediate layers. At the lower weapon edge (1032, 1055), a channel still differs by 138 levels. Toggling detail changes that pixel by just one level.
+
 ## Browser static 2D textures
 
 The browser loads each compressed 2D mip level directly from its image file. It checks the block count against the file length and restores the previous texture binding after upload. The previous browser path first filled a second buffer with zeroes, then replaced each level through a lock. A file supplies the complete level before the texture can be drawn. The browser can release those bytes with the file. Dynamic textures, cube maps and volume slices keep their own storage.
