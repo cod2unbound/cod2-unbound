@@ -301,6 +301,8 @@ The launcher now uses the same 15 English titles as the stock arena file. Both t
 
 The browser connection screen matches game type and map IDs against the same fields as the native menu. It draws the translated game type and the map title, keeping unknown IDs for custom content. In both editions the DX7 and DX9 Beltot loading screens showed “Team Deathmatch” and “Beltot, France”. The rest of each captured frame matched the earlier browser build pixel for pixel.
 
+At `7f7682e5` (#862), the two dependencies changed since `88aa3711` handle Internet server rows, sorting, selection, joining and refresh timing. The arena loader, game type registration, map feeder and game type filter predicate are unchanged. The browser server list test passed all five game types and 8,640 filter combinations.
+
 ## Browser CoD2x map-change callbacks
 
 The browser CoD2x server uses the same map-change callback declarations as native CoD2x. In keyless local matches, the two hosts agreed on the source, flags, player count, veto or allow result and number of game initializations for fast restart, map restart, map, map rotation and shutdown. A mod with no callback restarted normally. The stock browser builds omit the four declarations with either patch setting.
@@ -973,7 +975,7 @@ the known upstream build failures.
     {
       "label": "Browser arena game modes",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "88aa37110d55cd7aeaa4977e0c2ca86c6abce4b2",
+      "reviewed": "7f7682e572e393e457be4a37de8ade794a2e19fe",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
