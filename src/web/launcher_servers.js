@@ -237,7 +237,7 @@ class LauncherServers {
   }
 
   previewInfo(address, info, ping) {
-    // A prior status reply can identify CoD2x and its mod even when
+    // A prior status reply can identify the extended edition and mod even when
     // getinfo reports 118. Only the final result replaces an existing row.
     if (this.servers.has(address) || !info?.get('hostname') ||
         !info.get('mapname') || !info.get('gametype')) return false;
@@ -310,10 +310,10 @@ class LauncherServers {
     // Both editions advertise 118. Only an explicit version or protocol
     // 120 identifies the edition. Keep an ambiguous result as null.
     const now = performance.now();
-    const cod2x = [info,status].some(reply =>
+    const reportsExtended = [info,status].some(reply =>
       reply?.get('protocol') === '120' || reply?.get('shortversion')?.startsWith('1.4'));
     let extended = null;
-    if (cod2x) extended = true;
+    if (reportsExtended) extended = true;
     else if (value('shortversion')) extended = false;
     // A live reply can reuse a recent confirmation for the same address
     // and name. Never renew a confirmation on a partial reply or preview.

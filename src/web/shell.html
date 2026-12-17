@@ -597,6 +597,7 @@
           const savedKey = await playerKeys.load();
           if (savedKey) Module.ccall('cod2_set_session_key', 'number', ['string'], [savedKey]);
         } catch { keyStatus.textContent = 'The saved key could not be loaded.'; }
+        // export-begin: codx
         // CoD2x registers its read-only identity during engine startup. Waiting
         // for the first game packet is too late. Leave the play socket to the worker.
         if (transport.acceptIdentity && transport.routeURL && transport.pageHost === '127.0.0.1') {
@@ -604,6 +605,7 @@
           catch { console.warn('Local CoD2x relay unavailable. Continuing offline.'); }
           finally { transport.close(); }
         }
+        // export-end
         watchDisplayRate();
         gameLaunch?.commit();
         Module.callMain(GAME_ARGS);

@@ -305,8 +305,8 @@ python tools/web/game_relay.py --join-site build/web/paired --list-server 192.16
 ```
 
 Original 1.3 does not require this option. The Mac check used the player's
-CoD2x installation including `iw_CoD2x_01.iwd`. The two joins, direct mod
-download and cache reuse are recorded in [#1001](https://github.com/cod2unbound/cod2-unbound/issues/1001).
+CoD2x installation including `iw_CoD2x_01.iwd`. The second join reused the mod
+files that the game downloaded on the first join.
 
 The game can transfer missing maps and mods directly. If the host uses a
 separate file service, pass its exact directory with `--download-base` as

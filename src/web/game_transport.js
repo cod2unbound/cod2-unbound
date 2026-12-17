@@ -356,9 +356,11 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
     endpoint.pathname = '/archive';
     endpoint.search = new URLSearchParams({ url });
+    // export-begin: codx
     // Only the CoD2x runtime exports the local identity callback. The file
     // worker needs the downloader variant, never the identity itself.
     if (this.acceptIdentity && /^https:/i.test(url)) endpoint.searchParams.set('edition', 'cod2x');
+    // export-end
     return endpoint.href;
   }
 
