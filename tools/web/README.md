@@ -1157,6 +1157,12 @@ exit means at least one check failed or could not run. Replay success means
 the renderer completed the requested captures. Compare those frames with
 their matching native references before drawing a visual parity conclusion.
 
+For software rendering on a single CPU, allow more time with
+`--timeout 1650`. The 600-second default can expire before all five
+1920 × 1080 Toujane captures finish. The replay timer starts after archive
+preparation. Check the saved frame count and the container's
+`memory.events` counters separately when diagnosing a timeout.
+
 For a paired character shadow comparison, record the same demo twice in separate
 output directories with the same camera config. Use `--graphics sc_enable=0`
 and `--graphics sc_enable=1`. Repeat `--graphics` for `sc_blur` (0 through 4),
