@@ -1204,8 +1204,17 @@ Start Chrome with remote debugging on loopback using a dedicated test profile.
 The capture tool opens a fresh tab and converts each named engine TGA into a PNG.
 Use `--resolution WIDTHxHEIGHT` to match the native reference. The default is
 1920x1080. The runner checks each image against the requested dimensions. Each PNG has a matching `.settings.json`
-with the graphics dvar values queried just before that frame. Compare these
-values with the native console capture after profile autoconfiguration.
+with the graphics settings queried at the screenshot command, including
+`r_debugShader`. Compare these values with the native console capture after
+profile autoconfiguration.
+
+A screenshot stays queued for several frames. Keep the settings stable
+until readback. The checker queries tracked settings again after individual
+`set`, `seta` or direct assignments on their own lines. It rejects a frame
+if the console reports a change while that screenshot is pending. It cannot
+detect silent changes inside another script. When switching views, put
+the wait before the change and reduce the following wait by the same amount
+to preserve the next scene time. Verify the resulting times on both clients.
 
 Match the rendered scene time before comparing pixels. Read `sceneTimeMs`
 from each browser capture and compare it with the native scene time at

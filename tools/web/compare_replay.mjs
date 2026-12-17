@@ -113,15 +113,23 @@ const graphicsDvars = [
   // Playback can ignore protected camera and model commands in play.cfg.
   "cg_draw2D", "cg_drawGun", "cg_thirdPerson", "cg_drawCrosshair", "cg_crosshairAlpha",
   "r_drawSModels", "r_drawXModels", "r_lightMap", "r_specularColorScale",
-  "r_gamma", ...allowedGraphics.keys(),
+  "r_gamma", "r_debugShader", ...allowedGraphics.keys(),
   // Loading the map before a demo runs its script and can change glow strength.
   "r_glowBloomIntensity0", "r_glowBloomIntensity1", "r_glowSkyBleedIntensity0",
 ];
 const shots = [];
-const captureConfig = "set qa_replayCaptureTime 1\n" + config.replace(/^\s*screenshot\s+(\w+)\s*$/gm, (command, shot) => {
-  shots.push(shot);
-  return ["set qa_replayShot " + shot, "qa_replayShot", ...graphicsDvars, command].join("\n");
-});
+// The renderer can read a queued screenshot several frames later. Re-query
+// explicit changes in the script so a stale setting never labels that image.
+const captureConfig = "set qa_replayCaptureTime 1\n" + config.split(/\r?\n/).map((command) => {
+  const shot = /^\s*screenshot\s+(\w+)\s*$/i.exec(command)?.[1];
+  if (shot) {
+    shots.push(shot);
+    return ["set qa_replayShot " + shot, "qa_replayShot", ...graphicsDvars, command].join("\n");
+  }
+  const assignment = /^\s*(?:seta?\s+)?(\w+)\s+\S/i.exec(command)?.[1];
+  const name = shots.length && assignment && graphicsDvars.find(key => key.toLowerCase() === assignment.toLowerCase());
+  return name ? command + "\n" + name : command;
+}).join("\n");
 if (!shots.length || new Set(shots).size !== shots.length)
   throw Error("Expected uniquely named screenshot commands");
 await fs.mkdir(values.output, { recursive: true });
@@ -173,12 +181,19 @@ try {
       if (marker && shots.includes(marker[1])) {
         querying = new Map();
         settings.set(marker[1], querying);
-      } else if (querying) {
-        const dvar = /^"(\w+)" is: "([^"]*)"/.exec(line);
-        if (dvar && graphicsDvars.includes(dvar[1])) {
-          querying.set(dvar[1], dvar[2]);
-          if (querying.size === graphicsDvars.length) querying = undefined;
+      }
+      const dvar = /^"(\w+)" is: "([^"]*)"/.exec(line);
+      if (dvar && graphicsDvars.includes(dvar[1])) {
+        const [, name, value] = dvar;
+        for (const [shot, recorded] of settings) {
+          if (sceneTimes.has(shot) || !recorded.has(name)) continue;
+          if (recorded.get(name) !== value) {
+            failure ??= Error(shot + " changed " + name + " from " + recorded.get(name) +
+              " to " + value + " before readback. Wait after the screenshot before changing settings.");
+          }
         }
+        querying?.set(name, value);
+        if (querying?.size === graphicsDvars.length) querying = undefined;
       }
       const capture = /^\[replay-capture\] screenshots\/(\w+)\.tga sceneTime=(-?\d+)$/.exec(line);
       if (capture && shots.includes(capture[1])) sceneTimes.set(capture[1], Number(capture[2]));
@@ -265,6 +280,7 @@ try {
   let replayStart;
   async function collectFrames() {
     for (const shot of written) {
+      if (failure) throw failure;
       if (saved.has(shot)) continue;
       const captured = settings.get(shot);
       const missing = graphicsDvars.filter(name => !captured?.has(name));
