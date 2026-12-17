@@ -746,7 +746,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
                     up[2] = 0;
                 }
                 float *axf2 = (float *)ax;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Vec3Cross(up, (vec_t *)ax, (vec_t *)(axf2 + 3));
 #else
                 Vec3Cross((vec_t *)ax, up, (vec_t *)(axf2 + 3));

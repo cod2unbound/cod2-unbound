@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check wasm32 muzzle attachments and line texture coordinates."""
+"""Check wasm32 muzzle attachments, cylinder particle axes and line texture coordinates."""
 import argparse
 import json
 from pathlib import Path
@@ -21,7 +21,17 @@ def main():
         objects = []
         for source in sources:
             obj = out / (Path(source).stem + '.o')
-            compile_object(database, source, ROOT / source, obj)
+            unit = ROOT / source
+            if source == fx:
+                # The initializer is static. Expose it only in this test translation unit.
+                unit = out / 'particle.c'
+                unit.write_text(f'''#include "{ROOT / fx}"
+void test_particle_axis(EffectPrimitive *prim, vec_t *out, const vec_t *origin, vec3_t *axis)
+{{
+    FX_CalcOriginAndAxis(prim, out, origin, axis);
+}}
+''')
+            compile_object(database, source, unit, obj)
             objects.append(obj.name)
         cmd = compile_object(database, fx, ROOT / 'tests/browser/fx_attachment.c', out / 'test.o')
         link(cmd, out, 'attachment.js', 'test.o', *objects)

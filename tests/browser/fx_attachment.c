@@ -2,6 +2,7 @@
  * Use the same rotated entity and translated bone as macos_fx_primitives. */
 #include "common_types.h"
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -16,6 +17,31 @@ static void check_barrel_tags(void)
     assert(s_barrelTags[1] == &scr_const.tag_flash_11);
     assert(s_barrelTags[2] == &scr_const.tag_flash_2);
     assert(s_barrelTags[3] == &scr_const.tag_flash_22);
+}
+
+extern void test_particle_axis(EffectPrimitive *, vec_t *, const vec_t *, vec3_t *);
+extern void AxisTransformVector(vec3_t *, float, float, float, vec_t *);
+
+float FxRange_GetVal(const FxRange *range) { assert(range->mMin == range->mMax); return range->mMin; }
+const orientation_t *FxBoltFrame_GetOrientation(const FxBoltFrame *bolt) { abort(); }
+void OrientationPosFromWorldPos(const orientation_t *pose, const vec_t *pos, vec_t *out) { abort(); }
+
+static void check_debris_axis(void)
+{
+    /* Radial emission around a vertical cylinder. Local Z must point up. */
+    PrimitiveTemplate pt = {0};
+    pt.mSpawnFlags = 4 | 2;  /* orgOnCylinder and axisFromSphere */
+    pt.mRadius = (FxRange){12, 12};
+    EffectPrimitive prim = {.primTemp = &pt};
+    vec3_t origin = {10, 20, 30}, position, velocity;
+    vec3_t axis[3] = {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}};
+    test_particle_axis(&prim, position, origin, axis);
+    AxisTransformVector(axis, 90, 0, 400, velocity);
+    printf("debris z velocity %g\n", velocity[2]);
+    float dx = position[0] - origin[0], dy = position[1] - origin[1];
+    assert(fabsf(dx * dx + dy * dy - 144.0f) < 0.001f);
+    assert(fabsf(position[2] - 30.0f) < 0.001f);
+    assert(fabsf(velocity[2] - 400.0f) < 0.001f);
 }
 
 static const orientation_t pose = {
@@ -55,6 +81,7 @@ void CL_AddDebugLine(const vec_t *a, const vec_t *b, const vec_t *color, int dep
 int main(void)
 {
     check_barrel_tags();
+    check_debris_axis();
     FxBoltInfo bolt = {557, 0};
     orientation_t out;
     int failures = 0;
