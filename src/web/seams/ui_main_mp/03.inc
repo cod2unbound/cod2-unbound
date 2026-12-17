@@ -571,7 +571,9 @@ static void UI_BuildServerDisplayList(qboolean force)
         sharedUiInfo.serverStatus.numDisplayServers = 0;
         sharedUiInfo.serverStatus.numPlayersOnServers = 0;
         sharedUiInfo.serverStatus.serverCount = LAN_GetServerCount((ui_netSource)->current.integer);
-        sharedUiInfo.serverStatus.nextDisplayRefresh = uiInfo->uiDC.realTime + 500;
+        /* Internet discovery signals completion on the game thread. Only
+           an empty LAN scan needs the polling delay. */
+        status->nextDisplayRefresh = uiInfo->uiDC.realTime + (netSource == 0 ? 500 : 0);
         return;
     }
 

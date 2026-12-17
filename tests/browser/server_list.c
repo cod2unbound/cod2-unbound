@@ -277,7 +277,15 @@ int main(void)
     cls.globalServers[5].ping = -1;
     cls.globalServers[6].ping = 0;
     status->currentServer = -1;
+    /* RefreshServers starts before the asynchronous list arrives. The first
+       frame after handoff should display it even with outstanding pings. */
+    uiInfo->uiDC.realTime = 1000;
+    cls.waitglobalserverresponse = 1;
     UI_BuildServerDisplayList(1);
+    assert(status->numDisplayServers == 0);
+    cls.waitglobalserverresponse = 0;
+    uiInfo->uiDC.realTime += 16;
+    UI_BuildServerDisplayList(0);
     assert(status->numDisplayServers == 6 && status->numPlayersOnServers == 9);
     assert(status->displayServers[4] == 5 && status->displayServers[5] == 6);
     assert(LAN_ServerIsDirty(1, 5) && LAN_ServerIsDirty(1, 6));
