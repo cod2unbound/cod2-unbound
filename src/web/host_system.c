@@ -69,12 +69,22 @@ int Host_AskYesNo(const char *text)
 }
 
 /* MacFeatures_GetMemorySizeInMB (src/Mac/Tools/MacFeatures.c) */
+/* Keep the old estimate only when this startup used the new fallback.
+ * A reported device memory change must still reach the retail prompt. */
+static unsigned int previousHeapEstimateMB;
+
+int Host_IsPreviousHeapEstimate(int savedMB)
+{
+    return savedMB > 0 && (unsigned int)savedMB == previousHeapEstimateMB;
+}
+
 unsigned int Host_MemorySizeInMB(void)
 {
     int estimatedMB = EM_ASM_INT({
         const gib = typeof navigator === 'undefined' ? 0 : navigator['deviceMemory'];
         return Number.isFinite(gib) && gib > 0 ? Math.round(gib * 1024) : 0;
     });
+    previousHeapEstimateMB = 0;
     if (estimatedMB > 0)
         return (unsigned int)estimatedMB;
 
@@ -83,7 +93,10 @@ unsigned int Host_MemorySizeInMB(void)
      * texture tier. Use the 512 MiB recommendation row as a conservative
      * fallback for the desktop game, keeping any larger known heap. */
     unsigned int heapMB = (unsigned int)(emscripten_get_heap_size() >> 20);
-    return heapMB < 512 ? 512 : heapMB;
+    if (heapMB >= 512)
+        return heapMB;
+    previousHeapEstimateMB = heapMB;
+    return 512;
 }
 
 /* CDirect3DVertexBuffer (src/Mac/DirectX_9/CDirect3DVertexBuffer.c) */
