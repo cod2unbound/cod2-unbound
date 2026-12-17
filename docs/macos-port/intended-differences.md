@@ -373,6 +373,21 @@ When the page receives Escape, the browser shell passes the first press to the g
 
 The browser reserves program image 12 for the full-size DX9 float-depth target. The image list uses the expanded table length. A wasm32 allocation check in each edition registered distinct raw and float-depth images under their expected names. The scene depth shader reproduces the retail far clear, interpolated D3D clip-space depth and alpha-tested coverage, including scrolling textures. R32F readbacks passed on Chrome, Edge, Firefox and Safari on the Mac. Both browser editions rendered the Farmhouse depth prepass into an 800×600 float target and bound that depth texture for feathered smoke draws. Issue #614 tracks the remaining visual comparison.
 
+## Browser decal depth and surface slope
+
+The browser uses both WebGL 2 polygon offset terms. With the default settings, the Farmhouse decal pass now uses a slope factor of −1 and a constant offset of −128. Previously the browser omitted slope support during device setup. The shared renderer then doubled the constant bias and used a zero slope. The existing clip-depth conversion still applies.
+
+In nine 800×600 DX9 Farmhouse captures per edition (#746), Chrome on macOS and Mac OpenGL showed the same four debug views and the disabled control at matching scene times. Enabling slope support reduced the number of pixels differing by more than 32 levels in any channel from 2,843 to 130 per edition. The 24-pixel discrepancy on row 305 at 13,650 ms disappeared. Remaining differences above that threshold formed groups of at most two adjacent pixels. Individual channels at edges can still differ by 255 levels. Mean absolute RGB error stayed below 0.014 levels in each full frame.
+
+For ordinary movement with the default bob limit of 1.25, the same nine scene times in Original 1.3 and CoD2x gave the following results per edition. The reference was Mac OpenGL and the browser was Chrome 156 on macOS. Each scene crop measures 700×250. The last column counts pixels across all nine crops where a channel differs by at least 8 levels.
+
+| Renderer | Mean absolute RGB error in full frames (0–255) | Mean in scene crops | Pixels before → after |
+| --- | ---: | ---: | ---: |
+| DX7 (#745) | 0.04333 | 0.02302 | 292 → 87 |
+| DX9 (#693) | 0.00844 | 0.00141 | 166 → 52 |
+
+At that threshold the largest connected group in a crop contains three pixels. No patch was visible at normal size in the reviewed frames. Foliage edges can still differ by up to 57 levels. At (280, 295) in frame 20, DX7 shows the brighter leaf in Chrome and DX9 shows it on Mac. The two triangles tie in the isolated draw on both systems, so the last triangle wins there. The final native draw order in the game remains unconfirmed. Reordering the entire batch corrected one edge while introducing a difference elsewhere, so the browser retains the game’s ordering.
+
 ## Browser DX7 smoke intensity
 
 In the Farmhouse replay at 800×600 with 128-unit fog, glow on and the crosshair off, the Original and CoD2x frames agreed with each other. Against native Mac, Chrome 156 on macOS averaged 0.02051 levels of absolute RGB error out of 255 with smoke and 0.02020 without. No patch stood out at normal size. Both had the same smoke bounds and peak change of 162. Of 98,432 affected pixels, 690 differed in smoke contribution by one level and two by two levels.
