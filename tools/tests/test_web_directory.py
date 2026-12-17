@@ -218,6 +218,83 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second, other)
         self.assertEqual(list(directory.rows(17)), [peer, other])
 
+    async def test_cold_gateway_prepares_early_replies_without_publishing_a_partial_directory(self):
+        loop = asyncio.get_running_loop()
+        received, finish = asyncio.Event(), asyncio.Event()
+        requests = []
+
+        class Game(asyncio.DatagramProtocol):
+            def connection_made(self, transport):
+                self.socket = transport
+
+            def datagram_received(self, data, sender):
+                requests.append(data)
+                challenge = data.removeprefix(b'\xff\xff\xff\xffgetinfo ')
+                self.socket.sendto(b'\xff\xff\xff\xffinfoResponse\n\\challenge\\' + challenge +
+                                   br'\protocol\118\hostname\Cedar\mapname\mp_brecourt\gametype\dm',
+                                   sender)
+                received.set()
+
+        transport, _ = await loop.create_datagram_endpoint(Game, local_addr=('127.0.0.1', 0))
+        self.addCleanup(transport.close)
+        peer = transport.get_extra_info('sockname')
+        directory = ServerDirectory([], [('127.0.0.1', 27950)])
+
+        async def query(master, protocol):
+            if protocol == 120:
+                await finish.wait()
+            return {peer}
+
+        directory.query = query
+        worker = asyncio.create_task(directory.keep_fresh())
+        try:
+            await asyncio.wait_for(received.wait(), 1)
+            async with asyncio.timeout(1):
+                while peer not in directory.details:
+                    await asyncio.sleep(.01)
+            self.assertEqual(list(directory.rows(loop.time())), [])
+            self.assertNotIn(peer, directory.servers)
+            finish.set()
+            await asyncio.wait_for(directory.refresh(), 1)
+            row, = directory.rows(loop.time())
+            self.assertEqual(row[:2], peer)
+            self.assertIn('Cedar', row[3])
+            await asyncio.sleep(.1)
+            self.assertEqual(len(requests), 1)
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+        self.assertTrue(worker.cancelled())
+
+    async def test_cancel_during_first_lookup_discards_unpublished_details(self):
+        peer = ('127.0.0.1', 28960)
+        directory = ServerDirectory([], [('127.0.0.1', 27950)])
+        sent = asyncio.Event()
+
+        async def query(master, protocol):
+            if protocol == 120:
+                await asyncio.Future()
+            return {peer}
+
+        directory.query = query
+        endpoint = unittest.mock.Mock(), unittest.mock.Mock(pending={})
+        endpoint[0].sendto.side_effect = lambda *_: sent.set()
+        with unittest.mock.patch.object(asyncio.get_running_loop(), 'create_datagram_endpoint',
+                                        return_value=endpoint):
+            worker = asyncio.create_task(directory.keep_fresh())
+            try:
+                await asyncio.wait_for(sent.wait(), 1)
+                directory.details[peer] = (1, 1, 'preview')
+            finally:
+                worker.cancel()
+                await asyncio.gather(worker, return_exceptions=True)
+        self.assertTrue(worker.cancelled())
+        self.assertFalse(directory.details)
+        self.assertFalse(directory.servers)
+        self.assertFalse(directory.lock.locked())
+        self.assertIsNone(directory.listing_task)
+        endpoint[0].close.assert_called_once()
+
     async def test_warm_directory_serves_current_list_while_master_is_waiting(self):
         peer = ('127.0.0.1', 28960)
         directory = ServerDirectory([], [('127.0.0.1', 27950)])

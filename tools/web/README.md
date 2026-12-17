@@ -80,7 +80,10 @@ keeps public info fields for 15 seconds. It never requests player rosters.
 The gateway refreshes the master list every 15 seconds independently
 of game info requests. During a lookup it can serve the previous nonempty
 list for up to two extra seconds, subject to the 60-second address limit.
-The first lookup still has to finish before the list is available.
+On startup the gateway can ask configured servers and servers from
+complete master replies for details while it waits for the other replies.
+Only the merged list is published. The first lookup still has to finish
+before the list is available.
 
 The gateway starts another game info pass after 12 seconds or when the previous
 pass finishes, whichever is later. It sends at most 30 requests per

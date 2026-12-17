@@ -152,9 +152,11 @@ class ServerDirectory:
         self.next_refresh = 0
         self.snapshot_deadline = 0
         self.listing_task = None
+        self._opening = None
+        self._early = set()
 
     def record(self, sender, packet, challenge, start, now):
-        if sender not in self.servers or not 0 <= now - start <= 3:
+        if (sender not in self.servers and sender not in self._early) or not 0 <= now - start <= 3:
             return
         info = public_info(packet, challenge)
         if info:
@@ -202,8 +204,51 @@ class ServerDirectory:
             else:
                 yield peer
 
+    def _offer(self, peers):
+        # Only the gateway's first sweep may start on a completed source
+        # while other masters are pending. It cannot publish a route.
+        limit = min(MAX_SERVERS, INFO_RATE * MASTER_TIMEOUT)
+        if self._opening is None or len(self._early) >= limit:
+            return
+        for peer in sorted(peers):
+            if peer not in self._early:
+                self._early.add(peer)
+                self._opening.put_nowait(peer)
+                if len(self._early) >= limit:
+                    break
+
+    async def _listing(self, master, protocol):
+        result = await self.query(master, protocol)
+        if not isinstance(result, _PartialReply):
+            self._offer(result)
+        return result
+
+    async def _sweep_order(self):
+        sent = set()
+        if self._opening is not None:
+            opening = self._opening
+            while self._opening is not None:
+                peer = await opening.get()
+                if peer is None or self._opening is None:
+                    break
+                sent.add(peer)
+                yield peer
+        for peer in self._discovery_order():
+            if peer not in sent:
+                yield peer
+
     async def _refresh_listings(self):
         loop = asyncio.get_running_loop()
+        if self._opening is not None:
+            try:
+                await self._refresh()
+            finally:
+                # Switch to the merged order even if the lookup was cancelled.
+                self._opening.put_nowait(None)
+                self._opening = None
+                for peer in self._early - self.servers:
+                    self.details.pop(peer, None)
+                self._early.clear()
         while True:
             await asyncio.sleep(max(0, self.next_refresh - loop.time()))
             await self._refresh()
@@ -211,51 +256,60 @@ class ServerDirectory:
     async def keep_fresh(self):
         """One operator sweep per gateway, independent of browser count."""
         loop = asyncio.get_running_loop()
-        await self.refresh()
+        cold = self.masters and not self.servers
+        if not cold:
+            await self.refresh()
         transport, replies = await loop.create_datagram_endpoint(
             lambda: _GameInfoReplies(self), local_addr=('0.0.0.0', 0), family=socket.AF_INET)
         # A master can take longer to answer than the spare time in a
         # game info sweep. Keep querying the current list while it answers.
-        sent = deque(maxlen=INFO_RATE)
-        next_send = loop.time()
-        self.listing_task = asyncio.create_task(self._refresh_listings())
+        if cold:
+            self._opening = asyncio.Queue()
         try:
-            while True:
-                started = loop.time()
-                # A long directory can take more than one refresh interval.
-                # Replies from its tail still have the full three seconds.
-                replies.pending = {addr: request for addr, request in replies.pending.items()
-                                   if started - request[1] <= 3}
-                # Long lists take almost the whole cache lifetime. Only
-                # skip a player reply if it can cover the next pass.
-                reuse = max(0, INFO_LIFETIME - max(12, len(self.servers) * INFO_WINDOW / INFO_RATE) - 1)
-                for peer in self._discovery_order():
-                    if peer in replies.pending:
-                        continue
-                    # Schedule against the clock so timer rounding does not
-                    # accumulate across hundreds of servers. Also enforce
-                    # the limit over every rolling second, even after stalls.
-                    if len(sent) == INFO_RATE:
-                        next_send = max(next_send, sent[0] + INFO_WINDOW)
-                    if next_send > loop.time():
-                        await asyncio.sleep(next_send - loop.time())
-                    if peer not in self.servers:
-                        continue
-                    recent = self.details.get(peer)
-                    if recent and loop.time() - recent[0] < reuse:
-                        continue
-                    challenge = secrets.token_hex(8).encode('ascii')
-                    now = loop.time()
-                    replies.pending[peer] = (challenge, now)
-                    transport.sendto(OOB + b'getinfo ' + challenge, peer)
-                    sent.append(loop.time())
-                    next_send = max(next_send + 1 / INFO_RATE, now + 0.9 / INFO_RATE)
-                await asyncio.sleep(max(0, started + 12 - loop.time()))
+            async with asyncio.TaskGroup() as tasks:
+                self.listing_task = tasks.create_task(self._refresh_listings())
+                await self._sweep(transport, replies)
         finally:
             transport.close()
-            self.listing_task.cancel()
-            await asyncio.gather(self.listing_task, return_exceptions=True)
             self.listing_task = None
+            self._opening = None
+            self._early.clear()
+
+    async def _sweep(self, transport, replies):
+        loop = asyncio.get_running_loop()
+        sent = deque(maxlen=INFO_RATE)
+        next_send = loop.time()
+        while True:
+            started = loop.time()
+            # A long directory can take more than one refresh interval.
+            # Replies from its tail still have the full three seconds.
+            replies.pending = {addr: request for addr, request in replies.pending.items()
+                               if started - request[1] <= 3}
+            # Long lists take almost the whole cache lifetime. Only
+            # skip a player reply if it can cover the next pass.
+            reuse = max(0, INFO_LIFETIME - max(12, len(self.servers) * INFO_WINDOW / INFO_RATE) - 1)
+            async for peer in self._sweep_order():
+                if peer in replies.pending:
+                    continue
+                # Schedule against the clock so timer rounding does not
+                # accumulate across hundreds of servers. Also enforce
+                # the limit over every rolling second, even after stalls.
+                if len(sent) == INFO_RATE:
+                    next_send = max(next_send, sent[0] + INFO_WINDOW)
+                if next_send > loop.time():
+                    await asyncio.sleep(next_send - loop.time())
+                if peer not in self.servers and peer not in self._early:
+                    continue
+                recent = self.details.get(peer)
+                if recent and loop.time() - recent[0] < reuse:
+                    continue
+                challenge = secrets.token_hex(8).encode('ascii')
+                now = loop.time()
+                replies.pending[peer] = (challenge, now)
+                transport.sendto(OOB + b'getinfo ' + challenge, peer)
+                sent.append(loop.time())
+                next_send = max(next_send + 1 / INFO_RATE, now + 0.9 / INFO_RATE)
+            await asyncio.sleep(max(0, started + 12 - loop.time()))
 
     async def query(self, master, protocol):
         loop = asyncio.get_running_loop()
@@ -297,12 +351,13 @@ class ServerDirectory:
             if now < self.next_refresh:
                 return
             seed_results = await asyncio.gather(*(ipv4(*s) for s in self.seeds), return_exceptions=True)
-            queries = [(master, protocol) for master in self.masters for protocol in (118, 120)]
-            replies = await asyncio.gather(*(self.query(*query) for query in queries),
-                                           return_exceptions=True)
-            # Reserve slots for configured endpoints before filling from the masters.
             seeds = dict.fromkeys(s for s in seed_results if isinstance(s, tuple))
             current = set(list(seeds)[:MAX_SERVERS])
+            self._offer(current)
+            queries = [(master, protocol) for master in self.masters for protocol in (118, 120)]
+            replies = await asyncio.gather(*(self._listing(*query) for query in queries),
+                                           return_exceptions=True)
+            # Reserve slots for configured endpoints before filling from the masters.
             discovered = set()
             for query, result in zip(queries, replies):
                 # Only a final packet can withdraw omitted addresses. During
