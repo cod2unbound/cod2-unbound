@@ -2722,6 +2722,17 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
         if (index < 0 || index >= sharedUiInfo.serverStatus.numDisplayServers)
             return "";
 
+#if COD2_HOSTED
+        if (ui_netSource->current.integer == 1 && LAN_ServerIsDirty(1, sharedUiInfo.serverStatus.displayServers[index])) {
+            /* The directory supplied only an address. Never show cached
+               details from another row while this one awaits its reply. */
+            if (column == 2) {
+                LAN_GetServerAddressString(1, sharedUiInfo.serverStatus.displayServers[index], clientBuff, sizeof(clientBuff));
+                return clientBuff;
+            }
+            return column == (COD2_IS_PATCH_13 ? 10 : 9) ? "..." : "";
+        }
+#endif
         if (column != lastColumn ||
             uiInfo->uiDC.realTime + 5000 < lastTime) {
             LAN_GetServerInfo((ui_netSource)->current.integer,
@@ -4480,6 +4491,10 @@ void UI_RunMenuScript(const char **args)
             int selectedServer = sharedUiInfo.serverStatus.currentServer;
             if (selectedServer < 0 || selectedServer >= sharedUiInfo.serverStatus.numDisplayServers)
                 return;
+#if COD2_HOSTED
+            if (ui_netSource->current.integer == 1 && LAN_ServerIsDirty(1, sharedUiInfo.serverStatus.displayServers[selectedServer]))
+                return;
+#endif
 
 #if defined(COD2_X64) && COD2_IS_PATCH_13
             if (LAN_GetServerPunkBuster(ui_netSource->current.integer,

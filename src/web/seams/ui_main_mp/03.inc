@@ -176,18 +176,19 @@ void UI_FeederSelection(float feederID, int index)
         char *name;
         char *p;
 
-        if (sharedUiInfo.serverStatus.numDisplayServers >= 1)
-            sharedUiInfo.serverStatus.currentServer = index;
-
-        LAN_GetServerInfo((ui_netSource)->current.integer,
-                          sharedUiInfo.serverStatus.displayServers[index],
-                          info, 0x400);
-        name = (char *)va("levelshots/%s", Info_ValueForKey(info, "mapname"));
-
-        for (p = name; *p; p++)
-            *p = ___tolower((int)(signed char)*p);
-
-        sharedUiInfo.serverStatus.currentServerPreview = CL_RegisterMaterialNoMip(name, 3);
+        serverStatus_t *status = &sharedUiInfo.serverStatus;
+        if (index < 0 || index >= status->numDisplayServers)
+            return;
+        status->currentServer = index;
+        if (ui_netSource->current.integer == 1 && LAN_GetServerPing(1, status->displayServers[index]) <= 0) {
+            status->currentServerPreview = 0;
+        } else {
+            LAN_GetServerInfo(ui_netSource->current.integer, status->displayServers[index], info, 0x400);
+            name = (char *)va("levelshots/%s", Info_ValueForKey(info, "mapname"));
+            for (p = name; *p; p++)
+                *p = ___tolower((int)(signed char)*p);
+            status->currentServerPreview = CL_RegisterMaterialNoMip(name, 3);
+        }
         if (sharedUiInfo.serverStatus.currentServerCinematic >= 0) {
             CIN_StopCinematic(sharedUiInfo.serverStatus.currentServerCinematic);
             sharedUiInfo.serverStatus.currentServerCinematic = -1;
@@ -474,6 +475,16 @@ static int UI_ServersQsortCompare(const void *arg1, const void *arg2)
     int s1 = *(const int *)arg1;
     int s2 = *(const int *)arg2;
 
+    /* Keep unanswered Internet addresses at the end in either sort direction.
+       A reply may have arrived since the last pass through the filters. */
+    if (ui_netSource->current.integer == 1) {
+        int pending1 = LAN_ServerIsDirty(1, s1);
+        int pending2 = LAN_ServerIsDirty(1, s2);
+        if (pending1 != pending2)
+            return pending1 - pending2;
+        if (pending1)
+            return s1 - s2;
+    }
     return LAN_CompareServers(
         (ui_netSource)->current.integer,
         sharedUiInfo.serverStatus.sortKey,
@@ -508,6 +519,9 @@ static void UI_BuildServerDisplayList(qboolean force)
 {
     char info_buf[0x400];
     int count, i, clients, ping;
+    serverStatus_t *status = &sharedUiInfo.serverStatus;
+    int selected = -1;
+    qboolean wasPending = 0;
     int netSource;
 
     if (!force) {
@@ -561,7 +575,23 @@ static void UI_BuildServerDisplayList(qboolean force)
         return;
     }
 
-    qsort(sharedUiInfo.serverStatus.displayServers, sharedUiInfo.serverStatus.numDisplayServers, 4, UI_ServersQsortCompare);
+    if (netSource == 1) {
+        /* Only confirmed rows participate in the normal sorted insertion.
+           Leave the others dirty so the client still queries them. */
+        int kept = 0;
+        if (status->currentServer >= 0 && status->currentServer < status->numDisplayServers) {
+            selected = status->displayServers[status->currentServer];
+            wasPending = LAN_ServerIsDirty(1, selected);
+        }
+        for (i = 0; i < status->numDisplayServers; ++i) {
+            int id = status->displayServers[i];
+            if (id < count && !LAN_ServerIsDirty(1, id))
+                status->displayServers[kept++] = id;
+        }
+        status->numDisplayServers = kept;
+    }
+
+    qsort(status->displayServers, status->numDisplayServers, sizeof(int), UI_ServersQsortCompare);
 
     for (i = 0; i < count; i++) {
         if (!LAN_ServerIsDirty((ui_netSource)->current.integer, i))
@@ -648,6 +678,29 @@ static void UI_BuildServerDisplayList(qboolean force)
            dirty flag to decide which entries still need a query. */
         if (netSource != 2 || ping >= 0)
             LAN_MarkServerDirty(netSource, i, 0);
+    }
+
+    if (netSource == 1) {
+        const int capacity = sizeof(status->displayServers) / sizeof(status->displayServers[0]);
+        for (i = 0; i < count && status->numDisplayServers < capacity; ++i) {
+            if (LAN_ServerIsDirty(1, i))
+                status->displayServers[status->numDisplayServers++] = i;
+        }
+        /* Follow the directory entry, even when its first measured ping
+           moves it ahead of the selection or a filter removes it. */
+        if (selected >= 0) {
+            status->currentServer = -1;
+            for (i = 0; i < status->numDisplayServers; ++i) {
+                if (status->displayServers[i] == selected) {
+                    status->currentServer = i;
+                    if (wasPending && !LAN_ServerIsDirty(1, selected))
+                        UI_FeederSelection(2.0f, i);
+                    break;
+                }
+            }
+            if (status->currentServer < 0)
+                status->currentServerPreview = 0;
+        }
     }
 
     sharedUiInfo.serverStatus.refreshtime = uiInfo->uiDC.realTime;

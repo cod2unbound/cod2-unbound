@@ -115,6 +115,14 @@ static int FS_GetFileList(const char *path, const char *ext, int flags, char *ou
 #define Dvar_SetInt(setting, value) ((setting)->current.integer = (value))
 #endif
 
+#if COD2_HOSTED
+static int previewIndex = -1;
+static void UI_FeederSelection(float feeder, int index)
+{
+    assert(feeder == 2.0f);
+    previewIndex = index;
+}
+#endif
 #include "server_list_source.h"
 
 #if COD2_HOSTED
@@ -261,6 +269,38 @@ int main(void)
         combinations *= filters[i].last - filters[i].first + 1;
     }
     assert(combinations == 8640);
+#if COD2_HOSTED
+    /* One directory answer, two outstanding pings. A timeout is still an
+       address, and a late answer must go through the ordinary filters. */
+    serverStatus_t *status = &sharedUiInfo.serverStatus;
+    cls.numglobalservers = 7;
+    cls.globalServers[5].ping = -1;
+    cls.globalServers[6].ping = 0;
+    status->currentServer = -1;
+    UI_BuildServerDisplayList(1);
+    assert(status->numDisplayServers == 6 && status->numPlayersOnServers == 9);
+    assert(status->displayServers[4] == 5 && status->displayServers[5] == 6);
+    assert(LAN_ServerIsDirty(1, 5) && LAN_ServerIsDirty(1, 6));
+    status->currentServer = 4;
+    status->sortDir = 1;
+    qsort(status->displayServers, 6, sizeof(int), UI_ServersQsortCompare);
+    assert(status->displayServers[4] == 5 && status->displayServers[5] == 6);
+    status->sortDir = 0;
+    UI_BuildServerDisplayList(2);
+    assert(status->numDisplayServers == 6 && status->numPlayersOnServers == 9);
+    CL_SetServerInfo(&cls.globalServers[5], "\\hostname\\Late\\pure\\1\\clients\\2\\sv_maxclients\\4", 1);
+    UI_BuildServerDisplayList(2);
+    assert(status->currentServer == 0 && status->displayServers[0] == 5 && previewIndex == 0);
+    assert(status->numDisplayServers == 6 && status->numPlayersOnServers == 11);
+    status->currentServer = 5;
+    CL_SetServerInfo(&cls.globalServers[6], "\\hostname\\Filtered\\pure\\0\\clients\\1", 8);
+    UI_BuildServerDisplayList(2);
+    UI_BuildServerDisplayList(2);
+    assert(status->currentServer == -1 && status->numDisplayServers == 5);
+    assert(status->numPlayersOnServers == 12 && !LAN_ServerIsDirty(1, 6));
+    cls.numglobalservers = 5;
+    puts("PASS unanswered addresses, late replies, selection, filtering and totals");
+#endif
     assert(displayed() == (ALL ^ ELM));
     printf("Fallback %s\n", sharedUiInfo.serverStatus.motd);
     assert(!strcmp(sharedUiInfo.serverStatus.motd, "Multiplayer - 1.3"));
