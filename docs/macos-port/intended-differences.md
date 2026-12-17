@@ -373,6 +373,12 @@ When the page receives Escape, the browser shell passes the first press to the g
 
 The browser reserves program image 12 for the full-size DX9 float-depth target. The image list uses the expanded table length. A wasm32 allocation check in each edition registered distinct raw and float-depth images under their expected names. The scene depth shader reproduces the retail far clear, interpolated D3D clip-space depth and alpha-tested coverage, including scrolling textures. R32F readbacks passed on Chrome, Edge, Firefox and Safari on the Mac. Both browser editions rendered the Farmhouse depth prepass into an 800×600 float target and bound that depth texture for feathered smoke draws. Issue #614 tracks the remaining visual comparison.
 
+## Browser DX7 smoke intensity
+
+In the Farmhouse replay at 800×600 with 128-unit fog, glow on and the crosshair off, the Original and CoD2x frames agreed with each other. Against native Mac, Chrome 156 on macOS averaged 0.02051 levels of absolute RGB error out of 255 with smoke and 0.02020 without. No patch stood out at normal size. Both had the same smoke bounds and peak change of 162. Of 98,432 affected pixels, 690 differed in smoke contribution by one level and two by two levels.
+
+At a threshold of 12 levels, six pixels counted only on Mac and one only in Chrome (#688). Four crossed because the clear background differed by one red level. Three had the same background and differed by one blue level after smoke. Replaying Chrome’s two layers on the same backgrounds in native OpenGL reproduced Chrome’s RGB values at all nine sampled positions with dithering on and off. The remaining small differences in the original frames do not justify adjusting blend strength.
+
 ## Browser rotation around an axis
 
 The browser uses the Mac perpendicular basis, angle conversion and component summation in `RotatePointAroundVector`. The previous basis reversed the direction of rotation. Of 240 rotated points, 134 differed from the Mac by more than 0.000003 units in each browser edition. The corrected stock and CoD2x results each matched within 0.000001 units. In the Farmhouse grenade-smoke replay the previously mirrored cylinder positions matched the Mac within 0.001 units across all fully captured samples.
