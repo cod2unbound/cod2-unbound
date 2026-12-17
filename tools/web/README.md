@@ -1181,6 +1181,17 @@ and manual mode, including defaults. Compare the saved camera, HUD and model
 settings with the native capture too. Demo playback can ignore protected
 commands, so a screenshot named `third` can still show a first-person view.
 
+The material shadow test runs without game archives. It checks that a DX9
+pass samples the screen shadow mask only when its pixel arguments request
+it. It covers a static probe between two shadowed passes and a disabled
+shadow target.
+
+```sh
+emcc -O1 -std=gnu11 -Isrc/headers -Isrc -Isrc/web/seams \
+  tests/browser/shadow_sampler.c -o /tmp/cod2-shadow-sampler.js
+node /tmp/cod2-shadow-sampler.js
+```
+
 For a paired character shadow comparison, record the same demo twice in separate
 output directories with the same camera config. Use `--graphics sc_enable=0`
 and `--graphics sc_enable=1`. Repeat `--graphics` for `sc_blur` (0 through 4),
