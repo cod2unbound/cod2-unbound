@@ -398,6 +398,14 @@ At `01908499` the browser uses the preceding position to draw a moving streak, c
 
 At frame 70 the mean absolute RGB error in the flash region (334–465, 517–599) fell from 3.59–8.04 to 0.0017–0.075 levels out of 255. No visible streaks remained in the four paired views. The browser and Mac agreed on every pixel above red 155 and green 45 except (380, 587) in CoD2x DX7, where the browser measured (155, 110, 67) and Mac (156, 110, 68). The largest DX9 difference in this region was nine levels at (339, 596), outside the pixels changed by the fix. The other eight sampled frames per combination were unchanged from the preceding browser build.
 
+## Browser grenade debris
+
+At `8cac2156` the browser uses the same axis order as the desktop clients for debris emitted around a cylinder. The reversed cross product sent dirt into the ground. The wasm32 regression case now measures +400 units per second vertically where it previously measured −400.
+
+In the Farmhouse replay, a fixed third-person view at 345 degrees and range 300 shows the fireball, dirt and smoke against the tank. Chrome Headless Shell 156 on macOS with ANGLE Metal and native Mac OpenGL used 800×600, with depth feathering and distortion both enabled for DX9. At frame 185 in Original 1.3, mean absolute RGB error fell from 3.84772 to 0.05528 in DX7 and from 3.67521 to 0.01520 in DX9. No patch was visible in the fireball or smoke at normal size.
+
+Across eleven frame pairs per configuration, the highest full-frame means out of 255 were 0.05977 and 0.01804 for Original DX7 and DX9, and 0.13703 and 0.10338 for CoD2x DX7 and DX9. The 500×520 region starting at (300, 0) peaked at 0.06782. Small DX7 differences remain near the lower tank edge. The largest CoD2x differences occur around the compass even before detonation, up to 101 levels in one channel. Excluding the lower-left 150×148 pixels, the largest mean was 0.06257. The comparison for #291 covers the effects. The cause of the compass difference is unresolved.
+
 ## Browser DX9 sleeve threads
 
 The translucent threads on the first-person uniform retain a small edge difference (#689). In the controlled Farmhouse replay at 10,000 ms, Chrome 156 on macOS and Mac OpenGL differed by more than one level at five of the 185 high-contrast thread pixels in both Original 1.3 and CoD2x. The maximum difference in a channel was 13 out of 255. Mean absolute RGB error was 0.1622 on those 185 pixels, 0.0054 over the 98×92 sleeve region, and 0.0073 over the full 800×600 image. No patch was visible at normal size.
