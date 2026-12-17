@@ -49,12 +49,19 @@
                 webgl2_set_shadow_pass(caster ? 0 : Web_GetImageTexture(image),
                     caster || receiver ? RB_GetCodeMatrix_impl(0xE4, 0) : NULL);
             } else if (name && (!strncmp(name, "lmap", 4) || !strncmp(name, "lprobe", 6))) {
-                /* Match the engine's per-view validity and per-entity exclusions. */
-                void *image;
-                byte state;
-                RB_GetTextureFromCode_impl(19, &image, &state);
-                if (image == dx.renderTargets[R_RENDERTARGET_DYNAMICSHADOWS].image)
-                    webgl2_set_shadow_pass(Web_GetImageTexture(image), NULL);
+                /* Only passes that request dynamic shadows sample the screen mask.
+                 * Static light probes can otherwise pick up shadows behind them. */
+                for (int i = 0; i < dx9Pass->pixelArgCount; ++i) {
+                    const MaterialShaderArgument *arg = &dx9Pass->pixelArgs[i];
+                    if (arg->type != 3 || arg->u.codeSampler != TEXTURE_SRC_CODE_DYNAMIC_SHADOWS)
+                        continue;
+                    void *image;
+                    byte state;
+                    RB_GetTextureFromCode_impl(arg->u.codeSampler, &image, &state);
+                    if (image == dx.renderTargets[R_RENDERTARGET_DYNAMICSHADOWS].image)
+                        webgl2_set_shadow_pass(Web_GetImageTexture(image), NULL);
+                    break;
+                }
             } else if (name && !strncmp(name, "zfeather", 8)) {
                 extern void webgl2_set_feather_pass(unsigned depth, unsigned diffuse, float scale,
                     unsigned outdoor, const float *matrix, float outdoorScale, int fogged);
