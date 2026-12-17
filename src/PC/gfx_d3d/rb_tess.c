@@ -1751,7 +1751,7 @@ void RB_TessEntity(const GfxEntity *re)
 
         {
             byte *texInfo = (*(byte **)&((GfxEntity *)ent)->customMaterial);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int cols = ((Material *)texInfo)->info.textureAtlasColumnCount;
             int rows = ((Material *)texInfo)->info.textureAtlasRowCount;
 #else

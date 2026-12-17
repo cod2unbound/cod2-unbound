@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Check wasm32 muzzle tag pointers and the world transform of a weapon attachment."""
+"""Check wasm32 muzzle attachments and line texture coordinates."""
 import argparse
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 
-from entity_events import ROOT, compile_object, link
+from entity_events import ROOT, compile_object, extract_function, link
 
 
 def main():
@@ -26,6 +26,13 @@ def main():
         cmd = compile_object(database, fx, ROOT / 'tests/browser/fx_attachment.c', out / 'test.o')
         link(cmd, out, 'attachment.js', 'test.o', *objects)
         subprocess.run(['node', 'attachment.js'], cwd=out, check=True)
+
+        tess = 'src/PC/gfx_d3d/rb_tess.c'
+        entity = extract_function((ROOT / tess).read_text(), 'RB_TessEntity')
+        (out / 'sprite_entity_source.h').write_text(entity + '\n')
+        cmd = compile_object(database, tess, ROOT / 'tests/online/sprite_entity.c', out / 'line.o')
+        link(cmd, out, 'line.js', 'line.o')
+        subprocess.run(['node', 'line.js'], cwd=out, check=True)
 
 
 if __name__ == '__main__':
