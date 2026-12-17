@@ -47,21 +47,24 @@ static void apply(const MaterialPassDx9 *pass, int present)
 int main(void)
 {
     dx.renderTargets[R_RENDERTARGET_DYNAMICSHADOWS].image = &shadows;
-    MaterialShader pixel = {.name = "lmap_a.hlsl"};
-    MaterialShaderArgument args[] = {
-        {.type = 4, .dest = 1, .u.codeSampler = TEXTURE_SRC_CODE_DYNAMIC_SHADOWS},
-        {.type = 3, .dest = 0, .u.codeSampler = 5},
-        {.type = 3, .dest = 6, .u.codeSampler = TEXTURE_SRC_CODE_DYNAMIC_SHADOWS}
-    };
-    MaterialPassDx9 pass = {.pixelShader = &pixel, .pixelArgs = args, .pixelArgCount = 3};
+    /* The compatibility loader has no constant table. It retains explicit
+     * material arguments but omits the implicit dynamicShadowSampler. */
+    MaterialShader pixel = {.name = "lmap_s_dtl.hlsl"};
+    MaterialShaderArgument color = {.type = 4, .dest = 0, .u.name = "colorMap"};
+    MaterialPassDx9 pass = {.pixelShader = &pixel, .pixelArgs = &color, .pixelArgCount = 1};
     enabled = 1;
     apply(&pass, 1);
     pixel.name = "lprobe_smc_a.hlsl";
-    pass.pixelArgCount = 2;
     apply(&pass, 0);
-    pixel.name = "lprobe_a";
-    args[2].dest = 3;
-    pass.pixelArgCount = 3;
+    pass.pixelArgCount = 0;
+    pass.pixelArgs = NULL;
+    pixel.name = "lprobe_s_dtl.hlsl";
+    apply(&pass, 1);
+    pixel.name = "lprobe_sm";
+    apply(&pass, 0);
+    pixel.name = "lprobe_sm_amb_a.hlsl";
+    apply(&pass, 0);
+    pixel.name = "lmap";
     apply(&pass, 1);
     enabled = 0;
     apply(&pass, 1);

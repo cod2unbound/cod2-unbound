@@ -1181,10 +1181,10 @@ and manual mode, including defaults. Compare the saved camera, HUD and model
 settings with the native capture too. Demo playback can ignore protected
 commands, so a screenshot named `third` can still show a first-person view.
 
-The material shadow test runs without game archives. It checks that a DX9
-pass samples the screen shadow mask only when its pixel arguments request
-it. It covers a static probe between two shadowed passes and a disabled
-shadow target.
+The material shadow test runs without game archives. It checks DX9
+lightmaps and moving models with the browser's fallback material arguments,
+which omit the implicit shadow sampler. It also checks that static models
+receive no projected mask and that disabling shadows clears the binding.
 
 ```sh
 emcc -O1 -std=gnu11 -Isrc/headers -Isrc -Isrc/web/seams \
