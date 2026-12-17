@@ -511,6 +511,8 @@ For moving platforms, the next state identifies the mover and the position diffe
 
 The browser now uses the animation definitions' return and argument types, including the root index between the animation index and the goal weight. The message dependency selects the two-argument big-string writer. The moving platform and looped effect routines are unchanged since the prior review. In the same Beltot comparison, both hosts sent a 312 ms repeat for a 312.5 ms interval in both editions. The guest recorded six consecutive intervals of 312 ms per match. The existing dispatch, orientation, distance and host timing checks also passed in both wasm32 editions.
 
+At `29c79e53` (#491), the only change among the dependencies since `35026119` is in `MSG_WriteDeltaUsercmdKey`. The client now includes changed buttons and slots even when the time delta fits in a byte. Entity processing, snapshot decoding and effect dispatch are unchanged. In a live Toujane match, both browser editions matched the Mac for all 303 samples of position, ground contact, active slot and count.
+
 ## Browser player prediction
 
 Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates. Temporary player and solid box models retain their entity contents across both capsule argument values. Tests exercise matching and excluded masks. In live games both editions stopped against another player and moved forward after the path cleared.
@@ -580,6 +582,8 @@ The follow-up review at `ddeaed6d` covers the round restart timer (#986) and the
 At `7cf61fae` (#995) the next-file timeout check in `cl_main_mp.c` also receives the current client state. After a round restart during a download, it checks that the latest snapshot is current before retrying early. This was the only change among the ten voice dependencies. Both voice sources are unchanged. The Mac and Windows client object comparisons matched in both editions.
 
 At `ab4efe05` (#986) the only change among the ten voice dependencies is a browser-only call in `cl_main_mp.c` after the client accepts a server message. While a download is pending, the new helper reads recently accepted server commands and remembers whether a round restarted. It does not modify the commands or the voice path. Both voice sources are unchanged.
+
+At `29c79e53` (#491), the only change among the ten voice dependencies since `ab4efe05` is the input field selection in `MSG_WriteDeltaUsercmdKey`. Its caller is `CL_WritePacket`. Voice uses `CL_WriteVoicePacket` and sends its own message. Both reviewed voice sources and the voice packet path are unchanged. The voice routing and host checks passed in both release builds.
 
 ## Checking the record
 
@@ -861,7 +865,7 @@ the known upstream build failures.
     {
       "label": "Browser voice capture and relay",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
-      "reviewed": "ab4efe059546f129329180bba8fa347ae7f8692f",
+      "reviewed": "29c79e53d90bc0399bdb04fac7cf5cadc90f785a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
@@ -1258,7 +1262,7 @@ the known upstream build failures.
     {
       "label": "Browser moving platforms and looped effect dispatch",
       "base": "27efeecb20aed3a7b43bb18884fd23f5f4d778e3",
-      "reviewed": "3502611937c9b13b27de7c9375f255c5bc48ba06",
+      "reviewed": "29c79e53d90bc0399bdb04fac7cf5cadc90f785a",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
