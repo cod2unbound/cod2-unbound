@@ -1,6 +1,6 @@
 """Loopback only. Exercise real relay WebSockets, UDP and binary voice payloads."""
 import asyncio
-from contextlib import suppress
+from contextlib import AsyncExitStack, suppress
 from pathlib import Path
 import socket
 import struct
@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from aiohttp import ClientSession, web
+from aiohttp import ClientSession, WSServerHandshakeError, web
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 import game_relay as relay
@@ -167,11 +167,66 @@ class VoiceRelay(LoopbackRelay):
                 self.assertEqual(await client.receive_bytes(timeout=2), self.address + response)
                 self.assertEqual(await client.receive_bytes(timeout=2), self.address + b'end')
 
+    async def test_directory_routes_only_to_the_listed_port(self):
+        async with self.http.ws_connect(self.url+'/host', origin=ORIGIN, protocols=['cod2.host.v1']) as host, \
+                self.http.ws_connect(self.url+'/route', origin=ORIGIN, protocols=['cod2.route.v1']) as client:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as unlisted:
+                unlisted.bind((LOCAL, 0))
+                unlisted.setblocking(False)
+                other = self.address[:4] + struct.pack('!H', unlisted.getsockname()[1])
+                await client.send_bytes(other + relay.OOB + b'getinfo test')
+                await client.send_bytes(self.address + relay.OOB + b'unknown')
+                # A valid request and reply finish the round trip before we check
+                # the other socket. No timed wait for a missing datagram.
+                request = relay.OOB + b'getchallenge'
+                await client.send_bytes(self.address + request)
+                frame = await host.receive_bytes(timeout=2)
+                self.assertEqual(frame[6:], request)
+                reply = relay.OOB + b'challengeResponse 42'
+                await host.send_bytes(frame[:6] + reply)
+                self.assertEqual(await client.receive_bytes(timeout=2), self.address + reply)
+                with self.assertRaises(BlockingIOError):
+                    unlisted.recv(2048)
+
+    async def test_game_socket_limit_per_peer(self):
+        async with AsyncExitStack() as stack:
+            for _ in range(8):
+                await stack.enter_async_context(self.http.ws_connect(
+                    self.url+'/route', origin=ORIGIN, protocols=['cod2.route.v1']))
+            with self.assertRaises(WSServerHandshakeError) as refused:
+                await stack.enter_async_context(self.http.ws_connect(
+                    self.url+'/game', origin=ORIGIN, protocols=['cod2.game.v1']))
+            self.assertEqual(refused.exception.status, 429)
+        async with self.http.ws_connect(self.url+'/game', origin=ORIGIN, protocols=['cod2.game.v1']) as game:
+            self.assertEqual(game.protocol, 'cod2.game.v1')
+
     async def test_directory_route(self):
         await self.exchange('/route', 'cod2.route.v1', self.address)
 
     async def test_fixed_game(self):
         await self.exchange('/game', 'cod2.game.v1', b'')
+
+
+class GameBudget(unittest.TestCase):
+    def test_game_packet_and_byte_limits_reset_independently_per_connection(self):
+        for size, limit in [(64, 400), (2048, 128)]:
+            with self.subTest(size=size):
+                budget = relay.GamePacketBudget()
+                for _ in range(limit):
+                    self.assertTrue(budget.accepts(bytes(size), 10))
+                self.assertFalse(budget.accepts(b'x', 10.999))
+                self.assertTrue(relay.GamePacketBudget().accepts(bytes(size), 10.999))
+                self.assertTrue(budget.accepts(bytes(size), 11))
+
+    def test_queries_share_a_limit_but_do_not_crowd_out_game_updates(self):
+        budget = relay.GamePacketBudget()
+        for packet in [b'', bytes(2049)]:
+            self.assertFalse(budget.accepts(packet, 10))
+        for command in [b'getinfo test', b'getstatus', b'getchallenge', b'connect'] * 8:
+            self.assertTrue(budget.accepts(relay.OOB + command, 10))
+        self.assertFalse(budget.accepts(relay.OOB + b'getinfo test', 10.999))
+        self.assertTrue(budget.accepts(bytes(1200), 10.999))
+        self.assertTrue(budget.accepts(relay.OOB + b'getchallenge', 11))
 
 
 class VoiceBudget(unittest.TestCase):

@@ -114,6 +114,14 @@ after two seconds if the worker stalls. A browser can destroy the worker
 before that frame runs. Only a separate server observing a joined client
 leave can confirm that the player slot was released.
 
+The addressed relay sends game packets only to an exact address and port
+in its directory. The fixed route uses the configured server. Each game
+connection has a one-second budget of 400 outgoing packets and 256 KiB,
+including up to 32 connectionless packets for queries, joins and voice.
+The game payload limit is 2,048 bytes. The relay allows eight simultaneous
+WebSockets per peer address and 128 overall across its game, host and
+authorization routes.
+
 Voice uses the same server list and outgoing packet limits as the rest of
 the game. The addressed relay accepts larger replies from contacted servers
 when the complete payload is a batch of up to 40 voice frames. Run
