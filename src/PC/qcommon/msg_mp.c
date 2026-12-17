@@ -1606,7 +1606,7 @@ void MSG_WriteDeltaUsercmdKey(msg_t *msg, int key, usercmd_t *from, usercmd_t *t
     int fromMoveBits;
     int toMoveBits;
     int fieldKey;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     qboolean hasExtra;
 #endif
 
@@ -1615,18 +1615,19 @@ void MSG_WriteDeltaUsercmdKey(msg_t *msg, int key, usercmd_t *from, usercmd_t *t
     if ((unsigned int)serverTimeDelta <= 0xff) {
         MSG_WriteBit1_core(msg);
         MSG_WriteByte_core(msg, serverTimeDelta);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         fieldKey = key ^ to->serverTime;
 #endif
     } else {
         MSG_WriteBit0_core(msg);
         MSG_WriteLong_core(msg, to->serverTime);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         fieldKey = key;
 #endif
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+    /* A short time delta can still carry new buttons and slot changes. */
     hasExtra = (from->buttons >> 1) != (to->buttons >> 1) ||
                from->weapon != to->weapon ||
                from->offHandIndex != to->offHandIndex ||
@@ -1637,7 +1638,7 @@ void MSG_WriteDeltaUsercmdKey(msg_t *msg, int key, usercmd_t *from, usercmd_t *t
     toMoveBits = MSG_UsercmdMoveBits(to->forwardmove, to->rightmove);
     fromMoveBits = MSG_UsercmdMoveBits(from->forwardmove, from->rightmove);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!hasExtra &&
 #else
     if ((from->buttons >> 1) == (to->buttons >> 1) &&
@@ -1655,7 +1656,7 @@ void MSG_WriteDeltaUsercmdKey(msg_t *msg, int key, usercmd_t *from, usercmd_t *t
 
     MSG_WriteBits_core(msg, key ^ 1, 1);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (hasExtra) {
 #else
     if ((unsigned int)serverTimeDelta > 0xff) {
@@ -1669,7 +1670,7 @@ void MSG_WriteDeltaUsercmdKey(msg_t *msg, int key, usercmd_t *from, usercmd_t *t
     MSG_WriteDeltaKeyShort(msg, fieldKey, from->angles[1], to->angles[1]);
     MSG_WriteDeltaKeyBits(msg, fieldKey, fromMoveBits, toMoveBits, 4);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (hasExtra) {
 #else
     if ((unsigned int)serverTimeDelta > 0xff) {

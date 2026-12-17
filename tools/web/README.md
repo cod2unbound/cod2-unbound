@@ -461,6 +461,8 @@ snapshot slots and verifies the player number and origin passed to the mixer
 for playback by name and by alias list.
 
 ```sh
+python3 tests/browser/usercmds.py build/web/release
+python3 tests/browser/usercmds.py build/web/cod2x-release
 python3 tests/browser/entity_events.py build/web/release
 python3 tests/browser/entity_events.py build/web/cod2x-release
 ```
