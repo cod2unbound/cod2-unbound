@@ -319,6 +319,10 @@ The static DXT upload declaration added to the host header has no effect on the 
 
 DX9 point lights read the same vertex color, tangent frame and texture coordinates as the directional pass. The browser now preserves the alpha-only write mask when clearing the destination before a light. The next pass uses the light's position, color, radius and attenuation texture, including fog and blended layers. The WebGL pixel check covers the clear, two opacity values and the edge of the light. On three Carentan views with a controlled light the change in RGB matched the Mac exactly on 99.37% to 99.999% of pixels per view, rounded. Smaller differences remain under #345. DX7 skips the pass on both platforms.
 
+In 40 DX9 comparisons on Carentan and Toujane (#290), Chrome and Mac OpenGL showed the same baked brightness and highlight shape at normal size. Both editions used 800 × 600, one sample, gamma 1 and glow off. A separate Mac run without static models identified the affected pixels. Over those pixels the mean absolute RGB channel difference at full detail was 0.0195 of 255 in Original 1.3 and 0.0365 in CoD2x. Some edge pixels differed by up to 85. Reducing the specular texture detail by one level changed the measured static scenery by the same amount on both platforms to within one channel level.
+
+One cast shadow remains under #289. At 38,800 and 39,800 ms on Toujane, CoD2x in Chrome darkened part of the palm trunk at the right edge. In the 25 × 11 region starting at (775, 441), switching shadows off removed all 204 differing pixels. Mac OpenGL left that region unchanged. This comparison does not establish which shadow matches Windows.
+
 ## Browser static 2D textures
 
 The browser loads each compressed 2D mip level directly from its image file. It checks the block count against the file length and restores the previous texture binding after upload. The previous browser path first filled a second buffer with zeroes, then replaced each level through a lock. A file supplies the complete level before the texture can be drawn. The browser can release those bytes with the file. Dynamic textures, cube maps and volume slices keep their own storage.
