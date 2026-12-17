@@ -388,6 +388,12 @@ For ordinary movement with the default bob limit of 1.25, the same nine scene ti
 
 At that threshold the largest connected group in a crop contains three pixels. No patch was visible at normal size in the reviewed frames. Foliage edges can still differ by up to 57 levels. At (280, 295) in frame 20, DX7 shows the brighter leaf in Chrome and DX9 shows it on Mac. The two triangles tie in the isolated draw on both systems, so the last triangle wins there. The final native draw order in the game remains unconfirmed. Reordering the entire batch corrected one edge while introducing a difference elsewhere, so the browser retains the game’s ordering.
 
+## Browser DX9 sleeve threads
+
+The translucent threads on the first-person uniform retain a small edge difference (#689). In the controlled Farmhouse replay at 10,000 ms, Chrome 156 on macOS and Mac OpenGL differed by more than one level at five of the 185 high-contrast thread pixels in both Original 1.3 and CoD2x. The maximum difference in a channel was 13 out of 255. Mean absolute RGB error was 0.1622 on those 185 pixels, 0.0054 over the 98×92 sleeve region, and 0.0073 over the full 800×600 image. No patch was visible at normal size.
+
+At (404, 452), overlapping triangles cover the same pixel. Replaying the captured browser geometry one triangle at a time in Mac OpenGL and WebGL gave matching texture coordinates, derivatives and mip choices for the six samples at the five positions. This isolated check did not reproduce the difference in the complete draw. The earlier full-game texture controls showed mip choices differing in both directions. The original filter and texture levels are retained.
+
 ## Browser DX7 smoke intensity
 
 In the Farmhouse replay at 800×600 with 128-unit fog, glow on and the crosshair off, the Original and CoD2x frames agreed with each other. Against native Mac, Chrome 156 on macOS averaged 0.02051 levels of absolute RGB error out of 255 with smoke and 0.02020 without. No patch stood out at normal size. Both had the same smoke bounds and peak change of 162. Of 98,432 affected pixels, 690 differed in smoke contribution by one level and two by two levels.
