@@ -1165,6 +1165,14 @@ For software rendering on a single CPU, allow more time with
 preparation. Check the saved frame count and the container's
 `memory.events` counters separately when diagnosing a timeout.
 
+Replay captures use manual texture detail at full resolution by default.
+Use `--graphics r_picmip_spec=1` to drop the highest specular mip level.
+The color, normal and specular settings (`r_picmip`, `r_picmip_bump` and
+`r_picmip_spec`) accept 0 through 3. Each capture checks all three levels
+and manual mode, including defaults. Compare the saved camera, HUD and model
+settings with the native capture too. Demo playback can ignore protected
+commands, so a screenshot named `third` can still show a first-person view.
+
 For a paired character shadow comparison, record the same demo twice in separate
 output directories with the same camera config. Use `--graphics sc_enable=0`
 and `--graphics sc_enable=1`. Repeat `--graphics` for `sc_blur` (0 through 4),

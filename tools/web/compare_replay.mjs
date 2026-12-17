@@ -76,6 +76,7 @@ const allowedGraphics = new Map([
   ["sc_enable", /^[01]$/], ["sc_blur", /^[0-4]$/],
   ["r_aaSamples", /^[124]$/], ["r_zFeather", /^[01]$/],
   ["r_glow", /^[01]$/], ["r_distortion", /^[01]$/],
+  ["r_picmip", /^[0-3]$/], ["r_picmip_bump", /^[0-3]$/], ["r_picmip_spec", /^[0-3]$/],
 ]);
 const requestedGraphics = new Map();
 for (const setting of values.graphics) {
@@ -85,6 +86,12 @@ for (const setting of values.graphics) {
   if (requestedGraphics.has(name)) throw Error("Repeated graphics setting " + name);
   requestedGraphics.set(name, value);
 }
+// Keep full detail unless the comparison explicitly asks for a lower tier.
+// Check the defaults too. A changed texture tier invalidates a lighting comparison.
+for (const name of ["r_picmip", "r_picmip_bump", "r_picmip_spec"]) {
+  if (!requestedGraphics.has(name)) requestedGraphics.set(name, "0");
+}
+requestedGraphics.set("r_picmip_manual", "1");
 const graphicsArgs = [...requestedGraphics].flatMap(([name, value]) => ["+set", name, value]);
 const mode = /^([1-9]\d{0,4})x([1-9]\d{0,4})$/.exec(values.resolution);
 if (!mode || Number(mode[1]) > 65535 || Number(mode[2]) > 65535)
@@ -102,8 +109,10 @@ if (!/^[\w-]+\.dm_1$/.test(demoName)) throw Error("Expected a .dm_1 replay");
 // Query the live dvars immediately before each screenshot. A new profile can
 // run hardware autoconfiguration after the launcher supplies its arguments.
 const graphicsDvars = [
-  "r_rendererInUse", "r_mode", "r_picmip_manual", "r_picmip",
-  "r_picmip_bump", "r_picmip_spec", "r_normalMap", "r_specularMap",
+  "r_rendererInUse", "r_mode", "r_picmip_manual", "r_normalMap", "r_specularMap",
+  // Playback can ignore protected camera and model commands in play.cfg.
+  "cg_draw2D", "cg_drawGun", "cg_thirdPerson", "cg_drawCrosshair", "cg_crosshairAlpha",
+  "r_drawSModels", "r_drawXModels", "r_lightMap", "r_specularColorScale",
   "r_gamma", ...allowedGraphics.keys(),
   // Loading the map before a demo runs its script and can change glow strength.
   "r_glowBloomIntensity0", "r_glowBloomIntensity1", "r_glowSkyBleedIntensity0",
@@ -133,6 +142,7 @@ try {
   const written = new Set();
   const sceneTimes = new Map();
   const settings = new Map();
+  const rejectedSettings = new Set();
   let querying;
   ws.onmessage = (event) => {
     const m = JSON.parse(event.data);
@@ -154,6 +164,11 @@ try {
       )
         correctRenderer = true;
       const line = msg.replace(/\^[0-9]/g, "").trim();
+      const rejected = /^(\w+) is cheat protected\.$/.exec(line)?.[1];
+      if (graphicsDvars.includes(rejected) && !rejectedSettings.has(rejected)) {
+        rejectedSettings.add(rejected);
+        console.warn("Replay ignored " + rejected + ". Check the saved frame settings before comparing images.");
+      }
       const marker = /^"qa_replayShot" is: "(\w+)"/i.exec(line);
       if (marker && shots.includes(marker[1])) {
         querying = new Map();
@@ -237,8 +252,7 @@ try {
           if(home<0) throw Error('Replay requires a game home directory');
           replayArgs[home+1]='/replayhome';
           window.replayStarted = true;
-          return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode',${JSON.stringify(values.resolution)},'+set','r_picmip_manual','1',
-            '+set','r_picmip','0','+set','r_picmip_bump','0','+set','r_picmip_spec','0',
+          return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode',${JSON.stringify(values.resolution)},
             '+set','r_gamma','1',...${JSON.stringify(graphicsArgs)},'+exec','compare.cfg']);
         };
         return initialize.apply(this, initArgs);
