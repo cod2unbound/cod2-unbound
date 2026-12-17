@@ -207,7 +207,9 @@ URL identify a partial file. Another server can install an archive with
 the same name without losing the first server’s download progress.
 The shared player home lock covers this directory. The cache holds up to
 64 partial files and 512 MiB of payload. Oldest partial files go first.
-Installed files, profiles and stock archives are outside the eviction set.
+This cache never evicts installed files, profiles or stock archives.
+Players can separately [limit installed server downloads](../../src/web/launcher/README.md#review-downloaded-maps-and-mods)
+in the launcher. Automatic cleanup of installed files is off by default.
 Larger downloads and responses without a strong validator start fresh on
 the next visit.
 

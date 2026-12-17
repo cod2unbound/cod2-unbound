@@ -407,3 +407,96 @@ test('removing a download requires confirmation, exclusive access and the same f
   assert.ok(gone);
   assert.match(e.downloadInfo.textContent,/No downloaded/);
 });
+
+function downloads({limit,accept = true,busy = false} = {}) {
+  const MiB = 1024*1024;
+  const removed = [], prompts = [];
+  let held = false, finish;
+  const file = (name,mb,time) => ({
+    name,kind:'file',getFile:async () => ({size:mb*MiB,lastModified:time}),
+    async isSameEntry(other) { return this===other; },
+  });
+  const dir = (name,...entries) => ({
+    name,kind:'directory',
+    async *values() { yield* entries; },
+    async getDirectoryHandle(key) { return entries.find(e=>e.name===key); },
+    async getFileHandle(key) { return entries.find(e=>e.name===key); },
+    async removeEntry(key) {
+      assert(held);
+      const index = entries.findIndex(e=>e.name===key);
+      assert(index>=0);
+      entries.splice(index,1);
+      removed.push(name+'/'+key);
+    },
+  });
+  const home=dir('home',dir('main',file('map.iwd',100,2),file('map.iwd.tmp',800,0),
+    dir('players',file('saved.iwd',800,0))),dir('mods',dir('league',file('map.iwd',101,1))),
+    dir('other',file('new.IWD',450,3)));
+  const p=page({saved:{page:{downloadLimit:limit}},
+    confirm(message) { prompts.push(message); return accept; },
+    fs:{hasOpfs:() => true,opfsHomeDir:async () => home},
+    locks:{request(key,options,fn) {
+      assert.equal(key,'cod2-player-home');
+      assert.equal(options.ifAvailable,true);
+      held=!busy;
+      return finish=Promise.resolve(fn(held ? {} : null)).finally(()=>{held=false;});
+    }},
+  });
+  return {...p,removed,prompts,async done() { await finish; await new Promise(resolve=>setImmediate(resolve)); }};
+}
+
+test('automatic download cleanup is off unless a player selects and confirms a limit',async () => {
+  for (const limit of [undefined,0,-1,true,'512',513]) {
+    const p=downloads({limit,accept:false});
+    p.e.player.onclick();
+    assert.equal(p.e.downloadLimit.value,'0');
+    p.e.downloadLimit.value='512';
+    p.e.options.onsubmit(event);
+    await p.done();
+    assert.equal(p.e.settings.open,true);
+    assert.match(p.prompts[0],/oldest/i);
+    assert.match(p.prompts[0],/both editions/i);
+    assert.deepEqual(p.removed,[]);
+    assert.equal(JSON.parse(p.data.get(p.key)).page.downloadLimit,limit);
+  }
+});
+
+test('confirmed download limit removes only the oldest installed archives and is independent of edition',async () => {
+  const p=downloads();
+  p.e.player.onclick();
+  p.e.downloadLimit.value='512';
+  p.e.options.onsubmit(event);
+  await p.done();
+  assert.equal(p.e.settings.open,false);
+  assert.equal(p.prompts.length,1);
+  assert.deepEqual(p.removed,['league/map.iwd','main/map.iwd']);
+  assert.match(p.e.notice.textContent,/2 files/);
+  p.e.version.onchange();
+  assert.equal(JSON.parse(p.data.get(p.key)).page.downloadLimit,512);
+  p.e.player.onclick();
+  assert.equal(p.e.downloadLimit.value,'512');
+  p.e.downloadLimit.value='0';
+  p.e.options.onsubmit(event);
+  assert.equal(JSON.parse(p.data.get(p.key)).page.downloadLimit,0);
+  assert.equal(p.prompts.length,1);
+});
+
+test('saved download limits apply on return, respect a busy game and ignore stale tab choices',async () => {
+  const enabled=downloads({limit:512});
+  await enabled.done();
+  assert.deepEqual(enabled.removed,['league/map.iwd','main/map.iwd']);
+  const busy=downloads({limit:512,busy:true});
+  await busy.done();
+  assert.deepEqual(busy.removed,[]);
+  assert.match(busy.e.notice.textContent,/game/i);
+  const roomy=downloads({limit:1024});
+  await roomy.done();
+  assert.deepEqual(roomy.removed,[]);
+  const stale=downloads({limit:512});
+  stale.e.player.onclick();
+  stale.data.set(stale.key,JSON.stringify({page:{downloadLimit:0}}));
+  stale.e.options.onsubmit(event);
+  await stale.done();
+  assert.deepEqual(stale.removed,[]);
+  assert.equal(JSON.parse(stale.data.get(stale.key)).page.downloadLimit,0);
+});

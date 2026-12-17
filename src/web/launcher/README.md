@@ -81,7 +81,17 @@ Review includes IWD files in the game home’s main and mod folders, including
 nested mods such as `mods/league`. Check the full path when two servers use
 the same filename. Imported game files, player profiles and incomplete transfers
 stay separate. Close the game in other tabs before reviewing files.
-The 512 MiB automatic limit applies to resumable partial downloads.
+**Download storage limit** defaults to **Keep all downloads**. To enable automatic
+cleanup, select a limit from 512 MiB to 16 GiB, save settings and confirm.
+The launcher checks the total when you save settings and each time it opens.
+It removes installed downloads in order of oldest modification until the total
+fits. A single file larger than the limit will also be removed. You may need
+to download maps again, and a server may no longer offer them.
+
+The game can exceed this limit during play. If another tab holds the game
+files, close the game and reopen the launcher to retry cleanup. Selecting
+**Keep all downloads** and saving stops future cleanup. It cannot restore
+deleted files. Resumable partial transfers have a separate 512 MiB limit.
 
 ## First visit
 

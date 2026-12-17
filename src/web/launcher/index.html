@@ -254,6 +254,16 @@
             <div id="downloadActions" hidden>
               <select id="downloadList" aria-label="Downloaded map or mod"></select>
               <button id="removeDownload" type="button">Remove…</button></div>
+            <label><span>Download storage limit<small>When you save settings or return here, the launcher removes the oldest maps and mods until they fit. Both editions share these downloads.</small></span>
+              <select id="downloadLimit">
+                <option value="0">Keep all downloads</option>
+                <option value="512">512 MiB</option>
+                <option value="1024">1 GiB</option>
+                <option value="2048">2 GiB</option>
+                <option value="4096">4 GiB</option>
+                <option value="8192">8 GiB</option>
+                <option value="16384">16 GiB</option>
+              </select></label>
           </div>
           <h4>Game setup</h4>
           <div class="group">

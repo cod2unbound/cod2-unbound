@@ -52,7 +52,7 @@
   const folder = useExtended => useExtended ? 'cod2x' : 'stock';
   byId('edition').hidden = paired;
   for (const id of ['version','versionRow','versionHelp','versionFilter']) byId(id).hidden = !paired;
-  const settings = launcherSettings(paired);
+  const settings = launcherSettings(paired, configKey);
   let preferences = GameLaunch.settings();
   settings.apply();
   try {
@@ -115,6 +115,8 @@
   }
   function saveSettings(options, config = GameConfig.pending(GameLaunch.scope), page = settings.saved) {
     const next = GameLaunch.settings(options);
+    // A version change or an old settings window must not re-enable cleanup.
+    if (page.downloadLimit === undefined) page = {...page,downloadLimit:settings.storedLimit()};
     localStorage.setItem(configKey, JSON.stringify({...next, page, pending:config?.script}));
     preferences = next;
     settings.apply(page);
@@ -154,9 +156,12 @@
     event.preventDefault();
     if (reading) return;
     try {
+      const page = settings.choices();
+      if (!page) return;
       saveSettings({name:byId('name').value.trim(), display:byId('screen').value,
-        renderer:byId('graphics').value, preferExtended:byId('preferred').value === 'cod2x'}, edited ? draft : undefined, settings.choices());
+        renderer:byId('graphics').value, preferExtended:byId('preferred').value === 'cod2x'}, edited ? draft : undefined, page);
       byId('settings').close();
+      settings.trimDownloads();
     } catch (error) { put('problem', error.message); }
   };
 
@@ -583,7 +588,13 @@
   }
   addEventListener('hashchange', () => navigate());
   addEventListener('pagehide', () => { page = null; stop(); });
-  addEventListener('pageshow', event => { if (event.persisted) navigate(); });
+  addEventListener('pageshow', event => {
+    if (event.persisted) {
+      navigate();
+      settings.trimDownloads();
+    }
+  });
   navigate();
+  settings.trimDownloads();
   launcherSetup({paired, preferences:() => preferences, saveSettings});
 })();

@@ -1,5 +1,5 @@
 /* Launcher preferences stay out of the one-use game ticket. */
-function launcherSettings(paired) {
+function launcherSettings(paired, configKey) {
   const el = id => document.getElementById(id);
   const put = (id, value) => { el(id).textContent = value; };
   const names = ['general','config','data','privacy','updates','about'];
@@ -68,6 +68,91 @@ function launcherSettings(paired) {
     if (bytes < 1048576) return (bytes/1024).toFixed(1)+' KiB';
     return (bytes/1048576).toFixed(1)+' MiB';
   }
+  async function downloadHome() {
+    try { return await Cod2Fs.opfsHomeDir(false); }
+    catch (error) { if (error.name !== 'NotFoundError') throw error; }
+  }
+  async function installedArchives(home, active = () => true) {
+    const entries = [];
+    async function collect(dir, folders) {
+      for await (const handle of dir.values()) {
+        if (!active()) return;
+        if (handle.kind === 'directory') {
+          if (folders.length < 2 && !/^(players|profiles|save|saves|demos|screenshots)$/i.test(handle.name))
+            await collect(handle, [...folders,handle.name]);
+          continue;
+        }
+        if (!folders.length || handle.kind !== 'file' || !/\.iwd$/i.test(handle.name)) continue;
+        const file = await handle.getFile();
+        const path = [...folders,handle.name].join('/');
+        entries.push({folders,handle,path,bytes:file.size,time:file.lastModified});
+      }
+    }
+    await collect(home, []);
+    return entries.sort((a,b) => a.time-b.time || a.path.localeCompare(b.path));
+  }
+  async function removeArchive(home, entry, active) {
+    let dir = home;
+    for (const name of entry.folders) dir = await dir.getDirectoryHandle(name);
+    const handle = await dir.getFileHandle(entry.handle.name);
+    const file = await handle.getFile();
+    if (!await handle.isSameEntry(entry.handle) || file.size !== entry.bytes ||
+        file.lastModified !== entry.time || !active()) return false;
+    await dir.removeEntry(handle.name);
+    return true;
+  }
+
+  const limit = el('downloadLimit');
+  let openedLimit;
+  function validLimit(value) {
+    return [512,1024,2048,4096,8192,16384].includes(value) ? value : 0;
+  }
+  function storedLimit() {
+    try { return validLimit(JSON.parse(localStorage.getItem(configKey))?.page?.downloadLimit); }
+    catch { return 0; }
+  }
+  function choices() {
+    const page = {appearance:el('appearance').value, autoRefresh:el('autoRefresh').checked};
+    const selected = validLimit(Number(limit.value));
+    if (selected !== openedLimit) {
+      if (selected && !confirm('Limit server downloads to '+(selected < 1024 ? selected+' MiB' : selected/1024+' GiB')+
+          ' for both editions?\n\nThe launcher will automatically remove the oldest downloaded maps and mods until they fit, starting now. Even a new file will be removed if it exceeds the limit. Removed files may no longer be available to download.')) return;
+      page.downloadLimit = selected;
+    }
+    return page;
+  }
+  // Never evict a mounted archive. If a game holds the lock, retry on
+  // the next launcher visit. Check again before each removal in case
+  // another tab has turned off cleanup or raised the limit.
+  async function trimDownloads() {
+    const budget = storedLimit();
+    if (!budget) return;
+    const active = () => storedLimit() === budget;
+    try {
+      if (!navigator.locks || !Cod2Fs.hasOpfs()) throw Error();
+      const count = await navigator.locks.request('cod2-player-home',{ifAvailable:true},async lock => {
+        if (!lock) return null;
+        const home = await downloadHome();
+        if (!home) return 0;
+        const entries = await installedArchives(home);
+        let excess = entries.reduce((sum,f) => sum+f.bytes,0) - budget*1024*1024;
+        let removed = 0;
+        for (const entry of entries) {
+          if (excess <= 0 || !active()) break;
+          if (!entry.bytes) continue;
+          if (!await removeArchive(home, entry, active)) throw Error();
+          excess -= entry.bytes;
+          ++removed;
+        }
+        return removed;
+      });
+      if (count === null) put('notice','Downloads are in use. Close the game and reopen the launcher to retry cleanup.');
+      else if (count) put('notice','Removed '+count+(count === 1 ? ' file' : ' files')+' to meet your download storage limit.');
+    } catch {
+      put('notice','Could not finish download cleanup. Review server downloads in Game Data.');
+    }
+  }
+
   async function reviewDownloads(remove) {
     const current = review = {};
     const button = el('reviewDownloads');
@@ -82,42 +167,17 @@ function launcherSettings(paired) {
       }
       const result = await navigator.locks.request('cod2-player-home',{ifAvailable:true},async lock => {
         if (!lock || current !== review) return;
-        let home;
-        try { home = await Cod2Fs.opfsHomeDir(false); }
-        catch (error) { if (error.name === 'NotFoundError') return []; throw error; }
-        if (remove) {
-          let dir = home;
-          for (const name of remove.folders) dir = await dir.getDirectoryHandle(name);
-          const handle = await dir.getFileHandle(remove.handle.name);
-          const file = await handle.getFile();
-          if (!await handle.isSameEntry(remove.handle) || file.size !== remove.bytes ||
-              file.lastModified !== remove.time) return 'Downloads changed. Review the files again.';
-          if (current !== review) return;
-          await dir.removeEntry(handle.name);
-        }
-        const entries = [];
-        async function collect(dir, folders) {
-          for await (const handle of dir.values()) {
-            if (current !== review) return;
-            if (handle.kind === 'directory') {
-              if (folders.length < 2 && !/^(players|profiles|save|saves|demos|screenshots)$/i.test(handle.name))
-                await collect(handle, [...folders,handle.name]);
-              continue;
-            }
-            if (!folders.length || handle.kind !== 'file' || !/\.iwd$/i.test(handle.name)) continue;
-            const file = await handle.getFile();
-            const path = [...folders,handle.name].join('/');
-            entries.push({folders,handle,path,bytes:file.size,time:file.lastModified});
-          }
-        }
-        await collect(home, []);
-        return entries;
+        const home = await downloadHome();
+        if (!home) return [];
+        const active = () => current === review;
+        if (remove && !await removeArchive(home, remove, active))
+          return 'Downloads changed. Review the files again.';
+        return installedArchives(home, active);
       });
       if (current !== review) return;
       if (!result) return put('downloadInfo','Close the game in the other tab and try again.');
       if (typeof result === 'string') return put('downloadInfo',result);
       if (!result.length) return put('downloadInfo','No downloaded maps or mods.');
-      result.sort((a,b) => a.time-b.time || a.path.localeCompare(b.path));
       const total = result.reduce((sum,f) => sum+f.bytes,0);
       put('downloadInfo',result.length+(result.length === 1 ? ' file' : ' files')+' · '+downloadSize(total)+' · Oldest first');
       for (const entry of result) {
@@ -246,8 +306,10 @@ function launcherSettings(paired) {
   return {
     apply,
     get saved() { return saved; },
-    choices:() => ({appearance:el('appearance').value, autoRefresh:el('autoRefresh').checked}),
+    choices, storedLimit, trimDownloads,
     open(pane) {
+      openedLimit = storedLimit();
+      limit.value = String(openedLimit);
       el('appearance').value = saved.appearance;
       el('autoRefresh').checked = saved.autoRefresh;
       refreshHint();
