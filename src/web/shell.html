@@ -530,7 +530,7 @@
         requestAnimationFrame(sample);
         const dt = now - last;
         last = now;
-        if (document.hidden || !(dt > 0 && dt < 100)) {
+        if (document.hidden || !(dt > 0)) {
           elapsed = intervals.length = candidate = uncertain = 0;
           return;
         }
@@ -538,18 +538,23 @@
         elapsed += dt;
         if (elapsed < 1000) return;
 
-        // Average a full second to tolerate millisecond timestamps. Discard
-        // isolated missed callbacks and reject windows with mixed rates.
+        // Only whole-millisecond clocks need a full millisecond of tolerance.
+        // On precise clocks that would blend nearby rates like 144 and 165 Hz.
         intervals.sort((a,b) => a-b);
         const median = intervals[intervals.length >> 1];
+        const coarse = intervals.every(ms => Math.abs(ms - Math.round(ms)) < .001);
+        const tolerance = coarse ? 1.05 : .25;
         let count = 0, total = 0;
         for (const ms of intervals) {
-          if (Math.abs(ms-median) <= 1.05) {
+          if (Math.abs(ms-median) <= tolerance) {
             total += ms;
             ++count;
           }
         }
-        const hz = count >= intervals.length * .95 ? Math.round(1000 * count / total) : 0;
+        // A long gap spoils this window. Repeated gaps must still advance
+        // the unstable-window count so an old reading can expire.
+        const usable = intervals[intervals.length - 1] < 100 && count >= intervals.length * .95;
+        const hz = usable ? Math.round(1000 * count / total) : 0;
         elapsed = intervals.length = 0;
         // A monitor change needs two matching windows. Return to Auto if
         // the page stops receiving a stable cadence.

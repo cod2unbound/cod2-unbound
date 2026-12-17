@@ -1270,8 +1270,10 @@ monitor's advertised maximum.
 Open Graphics on a visible tab and wait for two matching one-second samples.
 Compare Screen Refresh Rate with the console value of `r_displayRefresh`.
 Move the window between monitors with Graphics open and check both values
-again after Apply and a video restart. An unstable cadence should show Auto
-until it settles. A hidden tab should retain the last reading. Run
+again after Apply and a video restart. Three consecutive unsettled samples
+should show Auto, including when callbacks keep stalling for 100 ms or
+longer. A single stall should leave a stable reading in place. A hidden tab
+should retain the last reading. Run
 `node --test tests/browser/display_refresh.mjs` for the synthetic timing
 cases and record physical display tests separately.
 

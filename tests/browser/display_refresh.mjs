@@ -59,3 +59,22 @@ test('does not present an arbitrary average of variable intervals as a fixed mod
   c.display(90);
   assert.deepEqual(c.rates,[60,0,90]);
 });
+
+test('nearby variable rates do not produce a fictional fixed refresh rate', () => {
+  const c = clock();
+  c.display(120);
+  for (let i=0; i<900; ++i) c.frame(1000/(i%2 ? 165 : 144));
+  c.display(144);
+  assert.deepEqual(c.rates,[120,0,144]);
+});
+
+test('repeated long gaps clear a stale rate while a single gap does not', () => {
+  const c = clock();
+  c.display(144);
+  c.frame(250);
+  c.display(144);
+  assert.deepEqual(c.rates,[144]);
+  for (let i=0; i<120; ++i) c.frame(i%3 === 2 ? 118 : 1000/60);
+  c.display(60);
+  assert.deepEqual(c.rates,[144,0,60]);
+});
