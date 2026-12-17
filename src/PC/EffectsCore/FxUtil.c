@@ -380,9 +380,9 @@ Bool FX_GetBoneOrientation(const FxBoltInfo *bolt, orientation_t *orient)
     int boneIndex = b->boneIndex;
 
     float axis[12];
-    /* The math below expects axis first, while CG writes origin first. Native
-       callers explicitly pack that order; the legacy cast remains unchanged. */
-#if defined(COD2_X64)
+    /* CG writes origin first. MatrixTransformVector43 expects the three
+       axis rows followed by the origin on both native and wasm32. */
+#if COD2_RECONCILED
     orientation_t entityOrientation;
     CG_GetDObjOrientation(entityNum, &entityOrientation);
     memcpy(axis, entityOrientation.axis, sizeof(entityOrientation.axis));
