@@ -7,14 +7,14 @@ import {runInNewContext} from 'node:vm';
 const source = readFileSync(new URL('../../src/web/web_download.c',import.meta.url),'utf8');
 const body = source.slice(source.indexOf('    const controller ='),source.indexOf('\n});',source.indexOf('EM_JS(void, Web_FetchArchive')));
 
-async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=()=>0, advertised=0) {
+async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=()=>0, advertised=0, url='https://game.example/map.iwd') {
   const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
   let finish, keepPartial, watchdog, now = 0;
   const done = new Promise(resolve => {finish=resolve;});
   runInNewContext(body,{
     advertised, saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
-    AbortController, Module:{}, UTF8ToString:name=>name, url:'map.iwd', buffer:0, capacity:heap.length,
+    AbortController, Module:{}, UTF8ToString:name=>name, URL, location:{origin:'https://game.example'}, url, buffer:0, capacity:heap.length,
     HEAPU8:heap, navigator:{storage:{estimate:async()=>({quota,usage:0})}}, performance:{now:()=>now},
     setTimeout(fn,delay) {
       if (delay === 30000) watchdog = fn;
@@ -74,6 +74,31 @@ test('two incomplete bodies leave the validated prefix for game server recovery'
   const recovered = await transfer([{data:'PK'},{...part,data:'ab'}]);
   assert.equal(recovered.result,1);
   assert.equal(recovered.bytes,'PKab');
+});
+
+test('a cross-origin host can allow full downloads but reject If-Range', async () => {
+  const request = {Range:'bytes=2-', 'If-Range':'"one"'};
+  const direct = (responses, prefix='PK') =>
+    transfer(responses, 100, prefix, true, undefined, 0, 'https://maps.example/map.iwd');
+  const same = await direct(['offline', {data:'PKab'}]);
+  assert.deepEqual(same.calls,[request,{}]);
+  assert.equal(same.result,1);
+  assert.equal(same.bytes,'PKab');
+  const changed = await direct(['offline', {data:'NEW!',tag:'"two"'}]);
+  assert.equal(changed.result,1);
+  assert.equal(changed.bytes,'NEW!');
+  const interrupted = await direct([{data:'PK'},'offline',{data:'PKab'}],'');
+  assert.deepEqual(interrupted.calls,[{},request,{}]);
+  assert.equal(interrupted.result,1);
+  assert.equal(interrupted.bytes,'PKab');
+  const failure = await direct(['offline','offline']);
+  assert.deepEqual(failure.calls,[request,{}]);
+  assert.equal(failure.result,-4);
+  assert.equal(failure.keepPartial,1);
+  assert.equal(failure.bytes,'PK');
+  const unsolicited = await direct(['offline',{status:206, data:'ab', length:2, range:'bytes 2-3/4'}]);
+  assert.notEqual(unsolicited.result,1);
+  assert.equal(unsolicited.bytes,'PK');
 });
 
 test('a range-limited file host can finish a map without using the one retry', async () => {

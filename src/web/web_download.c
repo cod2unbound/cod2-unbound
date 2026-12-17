@@ -258,7 +258,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
         let result = -1, keepPartial = 1;
         let received = saved, total = expected, tag = UTF8ToString(etag);
         const signal = controller.signal;
-        let retried = false, reclaimedFor = 0;
+        let retried = false, fullRequest = false, reclaimedFor = 0;
         const retry = async () => {
             if (retried || signal.aborted) return false;
             retried = true;
@@ -268,13 +268,19 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
         try {
             for (;;) {
                 const resume = received > 0 && !!tag;
-                const headers = resume ? {Range:'bytes=' + received + '-', 'If-Range':tag} : {};
+                const requestRange = resume && !fullRequest;
+                const headers = requestRange ? {Range:'bytes=' + received + '-', 'If-Range':tag} : {};
                 let response;
                 try {
                     response = await fetch(address, {signal, headers, cache:'no-store'});
                 } catch {
-                    // A connection can drop before any response arrives. Use
-                    // the same single retry as an interrupted response body.
+                    // A cross-origin host may allow GET but refuse the If-Range
+                    // preflight. Try one plain GET even if an interrupted
+                    // body already used the retry. Check the validator below.
+                    if (requestRange && !signal.aborted && new URL(address).origin !== location.origin) {
+                        fullRequest = true;
+                        if (retried) continue;
+                    }
                     if (await retry()) continue;
                     result = -4;
                     return;
@@ -289,7 +295,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 const length = Number(header);
                 const validator = response.headers.get('ETag') || '';
                 const partial = response.status === 206;
-                if (partial && !resume) return;
+                if (partial && !requestRange) return;
                 // A file host may cap each range. Accept only the next contiguous
                 // bytes of this version, and stop writing at the advertised end.
                 const range = partial && /^bytes ([0-9]+)-([0-9]+)[/]([0-9]+)$/i.exec(response.headers.get('Content-Range'));
