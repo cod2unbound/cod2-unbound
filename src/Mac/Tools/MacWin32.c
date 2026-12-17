@@ -204,9 +204,19 @@ DWORD GetCurrentThreadId(void)
 }
 #endif
 
+#if COD2_WINDOWS_NATIVE
+extern void __stdcall Sleep(unsigned long milliseconds);
+#endif
+
 void WinSleep(DWORD dwMilliseconds)
 {
-#if COD2_APPLE_SDK
+#if COD2_WINDOWS_NATIVE
+    /* The toolchain's nanosleep waits whole system-clock ticks (15.6 ms) even
+     * with the 1 ms timer period the game requests at start, so the
+     * r_gpuSync 3 poll's WinSleep(1) lasted a tick per frame. Windows' own
+     * Sleep honours the period and yields at 0, as in the original game. */
+    Sleep(dwMilliseconds);
+#elif COD2_APPLE_SDK
     struct timespec remaining;
     remaining.tv_sec = dwMilliseconds / 1000;
     remaining.tv_nsec = (dwMilliseconds % 1000) * 1000000;

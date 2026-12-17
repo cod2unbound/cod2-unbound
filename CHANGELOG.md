@@ -6,6 +6,54 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-14
+
+Fixes for Windows and Mac.
+
+### For players
+
+- On Windows, the game's resolution list now comes from your display, as in
+  the original game.
+- On Windows, keypad Page Up and Page Down scroll the scoreboard.
+- On Windows, the `r_gpuSync` setting works, as in the original game.
+- On Windows, Ctrl+Enter and Ctrl+Shift+Enter work right after Settings
+  closes.
+- On Windows, Setup and Settings refuse a game folder whose path is too long
+  for the game to open, and say what to do. The Mac already did.
+- On Windows, Setup's Continue becomes available as soon as the config step
+  shows Ready.
+- Join Server: a saved Game Type filter outside the list no longer crashes
+  the game.
+- Join Server: servers on your local network appear on the first refresh.
+- Create Server: a saved map choice outside the list no longer crashes the
+  game, and after switching to a mod with fewer game types, the game type and
+  map stay within their lists.
+- A damaged recording is refused instead of crashing the game.
+
+### Known limitations
+
+- This is the first update the Windows launcher installs by itself. Before
+  release it could only be tried with test builds. If the update does not
+  start, download Setup and run it over your copy.
+- On Windows, anti-aliasing now uses the highest quality level the graphics
+  driver offers for both the picture and its depth buffer, and a window
+  opens on the display at its saved position. These were only tried with
+  drivers that offer one quality level and with one display, where nothing
+  changes.
+
+### Technical
+
+- On Windows, the game log names the graphics card, and a dedicated server
+  says it has no display.
+- On Windows, models skinned outside the skin cache keep their vertex
+  colours, and static-model buffers are locked as the original locks them.
+- On Windows, a 1 ms wait in the game lasts about 1 ms instead of a whole
+  system clock tick.
+- Reading a file: a negative byte count reads nothing, and weapon, sound and
+  damage tables shorter than their header are refused.
+- The Windows server download's README shows how to check the download.
+- Mac and Windows packages are built from the same release commit.
+
 ## [0.5.0] - 2026-12-12
 
 CoD2 Unbound comes to Windows.
