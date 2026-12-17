@@ -577,7 +577,9 @@ async function verifyProfileCaret() {
             if (x<clip.width && bright(x,y)) ++run;
             else {
               const start = x-run;
-              if (run>=8 && run<=16 && (typed ? start>=end-1 && start<=end+6 : Math.abs(start-10)<=2))
+              // The empty caret starts at x=606 or x=610 in the two 1280 × 634 captures.
+              const aligned = typed ? start>=end-1 && start<=end+6 : start>=6 && start<=12;
+              if (run>=8 && run<=16 && aligned)
                 return start;
               run = 0;
             }
@@ -645,7 +647,7 @@ async function verifyServerAndProfileMenus(main) {
   }
 }
 
-async function verifySettingsNavigation(main, exit, wheel = false) {
+async function verifySettingsNavigation(main, exit, {wheel = false, hosting = false} = {}) {
   await click(480,264);
   const options = await verifyScreen('Options',main,false);
   for (const [label,y] of [['Look',123],['Move',136],['Shoot',148],['Interact',160],
@@ -681,6 +683,11 @@ async function verifySettingsNavigation(main, exit, wheel = false) {
   if (!values['check-nested-menus']) return;
   for (const [label,y] of [['Set Default Controls',174], ['Optimal System Settings',265]]) {
     await click(482,y);
+    // ui_mp/options.menu hides the system reset while sv_running is 1.
+    if (hosting && label === 'Optimal System Settings') {
+      await verifyScreen('System reset hidden while hosting',options,true);
+      continue;
+    }
     const prompt = await verifyScreen(label,options,false,panelTitle);
     if (exit === 'Back') {
       await click(343,196); // No
@@ -804,7 +811,8 @@ async function verifyScoreboard() {
       }
       return sum;
     }
-    return (strip(81)+strip(170)) / Math.max(1, strip(68)+strip(182));
+    // The scoreboard spans columns 68–187 in the 256 × 128 capture.
+    return (strip(81)+strip(170)) / Math.max(1, strip(56)+strip(195));
   }
   const inGame = () => evaluate('document.activeElement === Module.canvas && document.pointerLockElement === Module.canvas');
   assert(await inGame(), 'Scoreboard check requires focused gameplay');
@@ -1081,7 +1089,7 @@ async function verifyPointerLock() {
     await click(220,354);
     const inMatchMain = await verifyScreen('Main Menu during a match',pauseMenu,false);
     for (const exit of ['Back','Escape']) {
-      await verifySettingsNavigation(inMatchMain,exit);
+      await verifySettingsNavigation(inMatchMain,exit,{hosting:true});
       await click(466,300);
       await verifyScreen('Close Options during a match',inMatchMain,true);
     }
@@ -1744,7 +1752,7 @@ async function runChecks() {
     await key('Escape','Escape',27);
     await verifyScreen('Close Options with Escape',main,true);
   }
-  await verifySettingsNavigation(main, 'Back', values['check-wheel']);
+  await verifySettingsNavigation(main, 'Back', {wheel:values['check-wheel']});
   if (values['check-key-storage']) {
     assert(await evaluate('(' + checkKeyStorage.toString() + ')()', 600000));
     console.log('Encrypted test marker round-tripped, persisted storage scanned, and key forgotten');
