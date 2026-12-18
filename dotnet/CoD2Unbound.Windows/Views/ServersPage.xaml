@@ -322,6 +322,13 @@
                                         <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" x:Name="DetailAccess" />
                                     </StackPanel>
                                 </Grid>
+                                <Grid x:Name="DetailCustomRow" Margin="6,0" ColumnDefinitions="Auto,*" ColumnSpacing="8" Visibility="Collapsed">
+                                    <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentArrowDownload}" FontSize="13"
+                                              Foreground="{ThemeResource CaptionBrush}" VerticalAlignment="Top" Margin="0,2,0,0"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Grid.Column="1" x:Name="DetailCustom" Style="{StaticResource SecondaryCaption}"
+                                               AutomationProperties.AutomationId="ServerDetailsCustomContent" />
+                                </Grid>
                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" x:Name="DetailFull" Text="This server is full." TextWrapping="Wrap"
                                            Foreground="{ThemeResource AddressBrush}" Visibility="Collapsed" />
                                 <ContentControl x:Name="DetailReady" Margin="6,0" HorizontalContentAlignment="Stretch" IsTabStop="False" />
