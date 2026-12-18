@@ -470,7 +470,13 @@ internal sealed partial class WindowsLauncherSession
         {
             var library = Library;
             var next = await Task.Run(() => Browser.RefreshAsync(library, library.Cache, progress, cancellationToken, TestMaster));
-            await UpdateLibraryAsync(library => library with { Cache = next.Cache, CachedAt = next.CachedAt });
+            await UpdateLibraryAsync(current => current with
+            {
+                Cache = next.Cache,
+                CachedAt = next.CachedAt,
+                SilentAddresses = ReferenceEquals(library.SilentAddresses, next.SilentAddresses)
+                    ? current.SilentAddresses : next.SilentAddresses
+            });
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException)
         {
