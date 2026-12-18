@@ -122,13 +122,15 @@ SESSIONS = {
     ],
     # More web faults: a refused address, an older copy on the host, the second of two
     # files missing while the server has the player disconnected, and two files in that mode.
+    # The custom map (about 9 MB) then comes over the game connection: run with
+    # --server-set sv_fps=200, or allow about eight minutes for it.
     'more': [
         dict(name='noscheme-address', url='whole', noscheme=True),
         dict(name='older', url='older'),
         dict(name='missing-disconnected', url='missing', disc=1, again=True, shots=['error']),
-        dict(name='second-missing', url='secondmissing', map=MAP),
+        dict(name='second-missing', url='secondmissing', map=MAP, limit=400),
         dict(name='second-missing-disconnected', url='secondmissing', map=MAP, disc=1, again=True,
-             shots=['error']),
+             shots=['error'], limit=400),
         dict(name='two-disconnected', url='whole', map=MAP, disc=1),
     ],
     # Over the game connection only (no web address); the limits allow about 25 KB/s.
