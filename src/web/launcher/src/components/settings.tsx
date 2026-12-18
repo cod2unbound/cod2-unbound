@@ -1,0 +1,642 @@
+import { cn } from "cn"
+import {
+  BugIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  FolderIcon,
+  GlobeIcon,
+  LightbulbIcon,
+  LockIcon,
+  SettingsIcon,
+  SlidersHorizontalIcon,
+  UsersIcon,
+  LayersIcon,
+  XIcon,
+} from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import type * as React from "react"
+
+import type { Launcher } from "@/app-state"
+import { useConfirm } from "@/components/confirm"
+import { Banner, GameName, Group, Mark, Row, Section, Status } from "@/components/parts"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Segmented } from "@/components/ui/segmented"
+import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { checkFiles, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.js"
+import { maskKey, validKey } from "@/lib/key.js"
+import { colourRuns } from "@/lib/names.js"
+import { downloadLimits, limitName } from "@/lib/settings.js"
+import { useStore } from "@/lib/use-store"
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+export const panes = [
+  { id: "general", label: "General", icon: SettingsIcon },
+  { id: "config", label: "Config", icon: SlidersHorizontalIcon },
+  { id: "data", label: "Game Data", icon: FolderIcon },
+  { id: "privacy", label: "Privacy", icon: LockIcon },
+  { id: "updates", label: "Updates", icon: DownloadIcon },
+  { id: "about", label: "About", icon: LightbulbIcon },
+] as const
+
+/* Settings, opened over the page as a dialog: the Mac settings window's panes for a browser tab. Changes apply as
+   they are made, as on the Mac. */
+export function SettingsDialog({ launcher }: { launcher: Launcher }) {
+  const page = useStore(launcher.page)
+  const close = () => {
+    launcher.previewTheme(null)
+    launcher.page.set({ settingsOpen: false })
+  }
+  return (
+    <Dialog open={page.settingsOpen} onOpenChange={open => { if (!open) close() }}>
+      <DialogContent className="w-[900px] max-w-[calc(100vw-32px)] overflow-hidden rounded-window bg-background shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_40px_90px_rgb(0_0_0/0.5)] in-data-[theme=light]:shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_40px_90px_rgb(60_50_20/0.25)]">
+        <SettingsBody launcher={launcher} pane={page.settingsPane} onPane={pane => launcher.page.set({ settingsPane: pane })} onClose={close} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function SettingsBody({
+  launcher,
+  pane,
+  onPane,
+  onClose,
+}: {
+  launcher: Launcher
+  pane: string
+  onPane: (pane: string) => void
+  onClose: () => void
+}) {
+  const title = panes.find(item => item.id === pane)?.label ?? "General"
+  return (
+    <Tabs value={pane} onValueChange={value => onPane(String(value))} className="max-h-[calc(100vh-32px)]">
+      <div className="relative flex flex-col items-center gap-2.5 border-b border-separator px-4 pt-4 pb-3">
+        <Button variant="icon" size="icon" className="absolute top-2.5 right-3" aria-label="Close Settings" onClick={onClose}>
+          <XIcon aria-hidden className="size-3.5" />
+        </Button>
+        <DialogTitle className="m-0 text-[13px] font-semibold text-muted-foreground">{title}</DialogTitle>
+        <TabsList aria-label="Settings">
+          {panes.map(item => (
+            <TabsTrigger key={item.id} value={item.id}>
+              <item.icon aria-hidden strokeWidth={1.5} />
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-7 pt-5 pb-[26px]">
+        <TabsContent value="general" className="flex flex-col gap-5"><General launcher={launcher} /></TabsContent>
+        <TabsContent value="config" className="flex flex-col gap-5"><Config launcher={launcher} /></TabsContent>
+        <TabsContent value="data" className="flex flex-col gap-5"><GameData launcher={launcher} onClose={onClose} /></TabsContent>
+        <TabsContent value="privacy" className="flex flex-col gap-5"><Privacy launcher={launcher} onClose={onClose} /></TabsContent>
+        <TabsContent value="updates" className="flex flex-col gap-5"><Updates launcher={launcher} /></TabsContent>
+        <TabsContent value="about" className="flex flex-col gap-5"><About launcher={launcher} /></TabsContent>
+      </div>
+    </Tabs>
+  )
+}
+
+function useSettings(launcher: Launcher) {
+  return useStore(launcher.settings, () => launcher.settings.preferences) as any
+}
+
+function General({ launcher }: { launcher: Launcher }) {
+  const { settings, paired } = launcher
+  const preferences = useSettings(launcher)
+  const pageSettings = useStore(settings, () => settings.page) as any
+  const [name, setName] = useState(preferences.name)
+  const [problem, setProblem] = useState("")
+  useEffect(() => setName(preferences.name), [preferences.name])
+  const save = (patch: object, page = settings.page) => {
+    try {
+      settings.save({ ...settings.preferences, ...patch }, undefined, page)
+      setProblem("")
+      return true
+    } catch (error) {
+      setProblem((error as Error).message)
+      return false
+    }
+  }
+  const saveName = () => {
+    if (name.trim() !== preferences.name) save({ name: name.trim() })
+  }
+  return (
+    <>
+      <Section title="Player">
+        <Group>
+          <Row
+            title="Name other players see"
+            detail={
+              name.trim() ? (
+                <>
+                  Shows as <GameName runs={colourRuns(name.trim())} className="font-semibold text-foreground" />.{" "}
+                  <AddColours onAdd={code => { const next = (name + code).slice(0, 31); setName(next); save({ name: next.trim() }) }} /> Given to the
+                  game each time it starts, so loading a config never changes it.
+                </>
+              ) : (
+                "Blank uses the name in your game profile. Given to the game each time it starts, so loading a config never changes it."
+              )
+            }
+          >
+            <Input
+              className="w-[260px]"
+              value={name}
+              maxLength={31}
+              autoComplete="off"
+              placeholder="Use game profile"
+              aria-label="In-game name"
+              aria-invalid={!!problem || undefined}
+              onChange={event => setName(event.target.value)}
+              onBlur={saveName}
+              onKeyDown={event => { if (event.key === "Enter") saveName() }}
+            />
+          </Row>
+        </Group>
+        {problem && <p role="alert" className="t-help px-1.5 pt-2 text-negative">{problem}</p>}
+      </Section>
+      <Section title="Game">
+        <Group>
+          {paired && (
+            <Row title="Game version" detail="Used when Launch opens the game’s menu. Joining a server always uses the version that server runs.">
+              <Segmented
+                aria-label="Game version"
+                value={preferences.preferExtended ? "cod2x" : "stock"}
+                onValueChange={value => save({ preferExtended: value === "cod2x" })}
+                options={[{ value: "cod2x", label: "CoD2x 1.4.6.8" }, { value: "stock", label: "Original 1.3" }]}
+              />
+            </Row>
+          )}
+          <Row
+            title="Open the game"
+            detail="Full screen gives the game the whole screen. In browsers that allow it, it also gives the game the keys a browser otherwise keeps for itself."
+          >
+            <Segmented
+              aria-label="Open the game"
+              value={preferences.display}
+              onValueChange={value => save({ display: value })}
+              options={[{ value: "fullscreen", label: "Full Screen" }, { value: "window", label: "In This Tab" }]}
+            />
+          </Row>
+          <Row title="Graphics" detail="The game’s own two ways of drawing. DirectX 7 is the lighter one, kept for older graphics cards.">
+            <Segmented
+              aria-label="Graphics"
+              value={preferences.renderer}
+              onValueChange={value => save({ renderer: value })}
+              options={[{ value: "dx9", label: "DirectX 9" }, { value: "dx7", label: "DirectX 7" }]}
+            />
+          </Row>
+        </Group>
+      </Section>
+      <Section
+        title="This page"
+        foot="Mouse, brightness, network, HUD and sound are set in the game’s own options, which Launch opens. They travel with your config."
+      >
+        <Group>
+          <Row title="Appearance">
+            <Segmented
+              aria-label="Appearance"
+              value={pageSettings.appearance}
+              onValueChange={value => save({}, { ...settings.page, appearance: value })}
+              options={[{ value: "system", label: "Match System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
+            />
+          </Row>
+          <Row
+            title="Refresh the server list when Servers opens"
+            detail={pageSettings.autoRefresh ? "On, opening Servers contacts the relay and checks listed servers." : "Off, nothing is contacted until you press Refresh."}
+          >
+            <Switch
+              aria-label="Refresh the server list when Servers opens"
+              checked={pageSettings.autoRefresh}
+              onCheckedChange={value => save({}, { ...settings.page, autoRefresh: value })}
+            />
+          </Row>
+        </Group>
+      </Section>
+    </>
+  )
+}
+
+const gameColours = [
+  ["1", "Red", "bg-game-red"], ["2", "Green", "bg-game-green"], ["3", "Yellow", "bg-game-yellow"], ["4", "Blue", "bg-game-blue"],
+  ["5", "Cyan", "bg-game-cyan"], ["6", "Pink", "bg-game-violet"], ["7", "White, back to normal", "bg-heading"],
+] as const
+
+/* The game's colour codes as a menu: each one adds its code to the end of the name, so the colour starts there. */
+function AddColours({ onAdd }: { onAdd: (code: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="cursor-pointer text-link outline-none hover:underline focus-visible:outline-3 focus-visible:outline-ring/75">
+        Add colours…
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-[230px]">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Colour from here on</DropdownMenuLabel>
+          {gameColours.map(([code, label, swatch]) => (
+            <DropdownMenuItem key={code} onClick={() => onAdd("^" + code)}>
+              <i aria-hidden className={cn("block size-3 rounded-full", swatch)} />
+              {label}
+              <DropdownMenuShortcut className="font-mono">^{code}</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function Config({ launcher }: { launcher: Launcher }) {
+  const { settings } = launcher
+  useSettings(launcher)
+  const input = useRef<HTMLInputElement>(null)
+  const [problem, setProblem] = useState("")
+  const [review, setReview] = useState("")
+  let pending: any = null
+  let unreadable = false
+  try { pending = settings.pending() } catch { unreadable = true }
+  const configName = (settings.page as any).configName as string | undefined
+  const choose = async (file: File | undefined) => {
+    if (!file) return
+    setProblem("")
+    try {
+      const parsed = await GameConfig.read(file)
+      settings.save(settings.preferences, parsed, { ...settings.page, configName: file.name })
+      setReview(GameConfig.summary(parsed))
+    } catch (error) {
+      setProblem((error as Error).message)
+    } finally {
+      if (input.current) input.current.value = ""
+    }
+  }
+  const clear = () => {
+    settings.save(settings.preferences, null, { ...settings.page, configName: "" })
+    setReview("")
+  }
+  return (
+    <>
+      <Section title="Your config" foot="Anything in a loaded file that could carry a key or a password is left out, and the game checks the rest as it would its own.">
+        <Group>
+          {(configName || pending) && (
+            <Row
+              icon={<FileTextIcon aria-hidden />}
+              strong
+              title={configName || "Your config"}
+              detail={unreadable ? "Choose the config again." : pending ? review || GameConfig.summary(pending) + " Ready for the next launch." : "Applied to your game profile."}
+            >
+              {pending && <Button onClick={clear}>Clear Pending Import</Button>}
+            </Row>
+          )}
+          <Row
+            title="Load a config file"
+            detail={
+              <>
+                A <span className="font-mono">.cfg</span> from your disk, such as <span className="font-mono">config_mp.cfg</span> from a PC install. It replaces your
+                game settings and key bindings at the next launch. Your name and CD key stay as they are.
+              </>
+            }
+          >
+            <Button onClick={() => input.current?.click()}>Choose File…</Button>
+            <input ref={input} type="file" accept=".cfg" hidden aria-hidden tabIndex={-1} onChange={event => choose(event.target.files?.[0])} />
+          </Row>
+        </Group>
+        {problem && <p role="alert" className="t-help px-1.5 pt-2 text-negative">{problem}</p>}
+      </Section>
+      <Section title="From other players">
+        <Group>
+          <Row icon={<UsersIcon aria-hidden />} strong title="Player Setups" detail="Setups from known players on cod2unbound.com. Each one has a file you can load here.">
+            <a className={buttonVariants()} href="https://cod2unbound.com/setups" target="_blank" rel="noopener noreferrer">
+              Browse Setups
+              <ExternalLinkIcon aria-hidden />
+            </a>
+          </Row>
+        </Group>
+      </Section>
+      <Banner tone="tip" icon={<LayersIcon aria-hidden />} className="items-center">
+        <div className="flex items-center gap-3">
+          <span className="flex-1">
+            <span className="font-semibold">One config here, not loadouts.</span>
+            <br />
+            <span className="text-muted-foreground">Several loadouts, the guided editor, key binding pictures and Check-up are in the app.</span>
+          </span>
+          <a className={buttonVariants()} href="https://cod2unbound.com/download" target="_blank" rel="noopener noreferrer">Get the App</a>
+        </div>
+      </Banner>
+    </>
+  )
+}
+
+function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
+  const { settings, paired } = launcher
+  const confirm = useConfirm()
+  const [files, setFiles] = useState<any>(null)
+  const [kept, setKept] = useState("unknown")
+  const [downloads, setDownloads] = useState<{ info: string; entries: any[] | null }>({ info: "Review maps and mods saved by both editions.", entries: null })
+  const [chosen, setChosen] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [limit, setLimit] = useState(settings.storedLimit())
+  const checking = useRef<object | null>(null)
+  const reviewing = useRef<object | null>(null)
+  const direct = document.body.dataset.storage === "direct"
+  const run = async (verify: boolean) => {
+    const current = (checking.current = {})
+    setFiles((old: any) => ({ ...(old || {}), text: "Checking saved files…", busy: true }))
+    const result = await checkFiles(verify, paired, () => checking.current === current)
+    if (result && checking.current === current) setFiles(result)
+  }
+  useEffect(() => {
+    run(false)
+    persistence().then(setKept)
+    return () => { checking.current = reviewing.current = null }
+  }, [])
+  const review = async (remove?: any) => {
+    const current = (reviewing.current = {})
+    setBusy(true)
+    setDownloads({ info: "Checking downloads…", entries: null })
+    const result = await reviewDownloads(remove, () => reviewing.current === current)
+    if (reviewing.current !== current) return
+    setDownloads(result)
+    setChosen(0)
+    setBusy(false)
+  }
+  const removeChosen = async () => {
+    const file = downloads.entries?.[chosen]
+    if (!file) return
+    if (await confirm({ title: `Remove ${file.path}?`, body: `${downloadSize(file.bytes)}, from both editions. You will need to download it again to play. This takes effect immediately.`, action: "Remove", danger: true }))
+      review(file)
+  }
+  const chooseLimit = async (value: number) => {
+    if (value === limit) return
+    if (value && !await confirm({
+      title: `Limit server downloads to ${limitName(value)} for both editions?`,
+      body: "The launcher will automatically remove the oldest downloaded maps and mods until they fit, starting now. Even a new file will be removed if it exceeds the limit. Removed files may no longer be available to download.",
+      action: "Limit Downloads",
+    })) return
+    settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value } as typeof settings.page)
+    setLimit(value)
+    const notice = await trimDownloads(() => settings.storedLimit())
+    if (notice) launcher.page.set({ notice })
+  }
+  const removeFiles = async () => {
+    if (!await confirm({ title: "Remove the game files?", body: `Frees ${files?.bytes ? (files.bytes / 1e9).toFixed(2) + " GB" : "the space they take"}. Your config, recordings and key stay. To play again, setup asks for the files once more.`, action: "Remove", danger: true })) return
+    try {
+      await Cod2Fs.clearCache()
+      run(false)
+    } catch {
+      setFiles({ text: "Could not remove the files. Close the game in other tabs and try again.", state: "bad" })
+    }
+  }
+  return (
+    <>
+      <Section title="Game files">
+        <Group>
+          <Row title="Call of Duty 2" detail={<span role="status">{files?.text ?? "Checking saved files…"}</span>}>
+            {files?.state === "ok" && <Status>Complete</Status>}
+            {files?.state === "bad" && <Status tone="bad">Check</Status>}
+            <Button disabled={files?.busy} onClick={() => run(true)}>Check Files</Button>
+          </Row>
+          {!direct && (
+            <Row
+              title="Kept when space runs low"
+              detail={kept === "kept" ? "This browser agreed to keep this site’s files. Without that, a browser may clear them when the disk fills up." :
+                kept === "not-kept" ? "This browser may clear this site’s files when the disk fills up. Ask it to keep them." :
+                  "This browser does not say whether it keeps this site’s files."}
+            >
+              {kept === "kept" ? <Status>Kept</Status> : kept === "not-kept" && <Button onClick={() => persistence(true).then(setKept)}>Ask to Keep</Button>}
+            </Row>
+          )}
+          {!direct && files?.bytes > 0 && (
+            <Row title="Remove the game files" detail={`Frees ${(files.bytes / 1e9).toFixed(2)} GB. Your config, recordings and key stay. To play again, setup asks for the files once more.`}>
+              <Button variant="danger" onClick={removeFiles}>Remove…</Button>
+            </Row>
+          )}
+        </Group>
+      </Section>
+      <Section title="Server downloads" foot="Both editions share these downloads. The game can go over the limit during play; the launcher trims them the next time it opens.">
+        <Group>
+          <Row title="Maps and mods from servers" detail={<span role="status">{downloads.info}</span>}>
+            <Button disabled={busy} onClick={() => review()}>Review</Button>
+          </Row>
+          {downloads.entries && (
+            <div role="radiogroup" aria-label="Downloaded maps and mods" className="flex max-h-48 flex-col overflow-y-auto px-2 py-1.5">
+              {downloads.entries.map((entry: any, index: number) => (
+                <button
+                  key={entry.path}
+                  type="button"
+                  role="radio"
+                  aria-checked={index === chosen}
+                  onClick={() => setChosen(index)}
+                  className={cn("flex h-8 shrink-0 cursor-pointer items-center gap-3 rounded-tile px-3 text-left text-[13px] outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-ring/75", index === chosen && "bg-selection")}
+                >
+                  <span className="min-w-0 flex-1 truncate font-mono">{entry.path}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{downloadSize(entry.bytes)}</span>
+                </button>
+              ))}
+              <Button variant="danger" className="mt-1.5 self-end" onClick={removeChosen}>Remove…</Button>
+            </div>
+          )}
+          <Row title="Download storage limit" detail="When this is set, the launcher removes the oldest maps and mods until they fit, each time it opens.">
+            <DropdownMenu>
+              <DropdownMenuTrigger className={buttonVariants({ className: "gap-2 pr-2.5" })} aria-label={`Download storage limit, ${limit ? limitName(limit) : "Keep all downloads"}`}>
+                {limit ? limitName(limit) : "Keep All Downloads"}
+                <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup value={String(limit)} onValueChange={value => chooseLimit(Number(value))}>
+                  <DropdownMenuRadioItem value="0">Keep all downloads</DropdownMenuRadioItem>
+                  {downloadLimits.map(value => <DropdownMenuRadioItem key={value} value={String(value)}>{limitName(value)}</DropdownMenuRadioItem>)}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Row>
+        </Group>
+      </Section>
+      <Section title="Your files" foot="Clearing this site’s data in your browser’s own settings removes everything on this page, and the CD key.">
+        <Group>
+          <Row title="Set up again" detail="Walks through game files and CD key once more. Your config, recordings and screenshots stay. You can cancel at any step.">
+            <Button onClick={() => { onClose(); launcher.setup.open() }}>Set Up Again…</Button>
+          </Row>
+        </Group>
+      </Section>
+    </>
+  )
+}
+
+function Privacy({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
+  const confirm = useConfirm()
+  const [stored, setStored] = useState<string | null>(null)
+  const [problem, setProblem] = useState("")
+  const keys = useRef(typeof PlayerKeyStore === "undefined" ? null : new PlayerKeyStore())
+  useEffect(() => {
+    keys.current?.load().then((key: string) => setStored(key && validKey(key) ? key.slice(-4) : ""), () => setStored(""))
+  }, [])
+  const forget = async () => {
+    if (!await confirm({ title: "Forget your CD key?", body: "It is removed from this browser. Online play asks for it again.", action: "Forget Key", danger: true })) return
+    try {
+      await keys.current?.forget()
+      setStored("")
+    } catch { setProblem("Could not remove the key from this browser’s storage.") }
+  }
+  const contacts = [
+    ["This site", "This page and its files."],
+    ["The CoD2 Unbound relay", "A browser cannot send the game’s own kind of traffic, so everything the game sends goes through the relay, which passes it on. It sees where each message is going. It keeps no record of your key, your name or the servers you join."],
+    ["Master servers", "Through the relay: Activision’s and the CoD2x project’s, asked for server addresses when the server list refreshes, on the Servers page or in the game."],
+    ["Activision’s key server", "Through the relay, when the game checks your key for online play, as the original game does: your CD key, a hash of it and your anonymous-play setting."],
+    ["Game servers", "Through the relay. Servers in the list are asked for their status when it refreshes. A server you join gets your player name, a hash of your CD key, game settings and a server password if used. It sees the relay’s network address, not yours."],
+    ["Addresses a server names", "A server can name a web address for the game to download maps and mods from. These are fetched through the relay as well."],
+    ["The CoD2x project", "With CoD2x, its own update check each time the game’s menu opens, through the relay."],
+  ]
+  return (
+    <>
+      <Section title="CD key">
+        <Group>
+          <Row title="Your key" detail={<span className="font-mono">{stored ? maskKey(stored) : stored === "" ? "No key in this browser. The game asks for it before online play." : "Checking…"}</span>}>
+            {stored && <Status>Verified</Status>}
+            <Button onClick={() => { onClose(); launcher.setup.open(); launcher.setup.show(2); launcher.setup.replaceKey() }}>{stored ? "Replace…" : "Add…"}</Button>
+            {stored && <Button variant="danger" onClick={forget}>Forget Key…</Button>}
+          </Row>
+          <Row
+            icon={<LockIcon aria-hidden />}
+            title="How it is kept"
+            detail="Encrypted in this browser, locked with a key that only this browser on this computer holds. It is never written into your config, a link or a report, and this page never shows it in full again."
+          />
+        </Group>
+        {problem && <p role="alert" className="t-help px-1.5 pt-2 text-negative">{problem}</p>}
+      </Section>
+      <Section title="Sharing">
+        <Group>
+          <Row title="Crash reports and usage data" detail="CoD2 Unbound in the browser sends neither. There is nothing to switch off.">
+            <Status tone="none" icon={false}>Never sent</Status>
+          </Row>
+        </Group>
+      </Section>
+      <Section title="What CoD2 Unbound contacts">
+        <Group>
+          {contacts.map(([who, when]) => (
+            <div key={who} className="flex min-h-10 items-center gap-3.5 px-5 py-[9px]">
+              <span className="w-[190px] shrink-0 text-sm">{who}</span>
+              <span className="flex-1 text-[13px] leading-[1.4] text-muted-foreground">{when}</span>
+            </div>
+          ))}
+        </Group>
+      </Section>
+    </>
+  )
+}
+
+function Updates({ launcher }: { launcher: Launcher }) {
+  const page = useStore(launcher.page)
+  const pageSettings = useStore(launcher.settings, () => launcher.settings.page) as any
+  const newer = page.revision === "newer"
+  const title = newer ? "A newer version of CoD2 Unbound is ready" : page.revision === "failed" ? "Could not check for a newer version" : "This is the newest version of CoD2 Unbound"
+  const sub = page.revision === "checking" ? "Checking this site…" : newer
+    ? "Already on this site. Reloading takes a few seconds and keeps your files, config and key."
+    : page.revision === "failed" ? "Try again later." : page.revisionTime ? `Checked today at ${page.revisionTime}.` : "Not checked yet."
+  return (
+    <>
+      <div className="flex items-center gap-4 rounded-panel border bg-card px-5 py-4">
+        <Mark size={52} />
+        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <span className="t-panel">{title}</span>
+          <span role="status" className="t-sub">{sub}</span>
+        </div>
+        {newer && <a className={buttonVariants({ variant: "quiet", size: "md" })} href="https://cod2unbound.com/whats-new" target="_blank" rel="noopener noreferrer">What’s New</a>}
+        {newer ? (
+          <Button variant="prominent" size="md" onClick={() => location.reload()}>Reload</Button>
+        ) : (
+          <Button size="md" disabled={page.revision === "checking"} onClick={() => launcher.checkUpdate(true)}>Check Now</Button>
+        )}
+      </div>
+      <Section>
+        <Group>
+          <Row title="How updates arrive" detail="There is nothing to install. A newer version is fetched when the page opens and takes over on the next reload, never during a game." />
+          <Row title="Tell me when a newer version is ready" detail="A line at the top of Home, with Reload.">
+            <Switch
+              aria-label="Tell me when a newer version is ready"
+              checked={pageSettings.newerNotice}
+              onCheckedChange={value => launcher.settings.save(launcher.settings.preferences, undefined, { ...launcher.settings.page, newerNotice: value })}
+            />
+          </Row>
+        </Group>
+      </Section>
+      <Section title="Game versions">
+        <Group>
+          <Row title="CoD2x 1.4.6.8" detail="The version current CoD2x servers expect. Updates arrive with the page."><Status>Current</Status></Row>
+          <Row title="Original 1.3" detail="The final official patch. It doesn’t change."><Status tone="none" icon={false}>Final</Status></Row>
+        </Group>
+      </Section>
+      <a href="https://github.com/cod2unbound/cod2-unbound/releases" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 pl-1.5 text-[13px]">
+        Release notes for every version
+        <ExternalLinkIcon aria-hidden className="size-[13px]" />
+      </a>
+    </>
+  )
+}
+
+function About({ launcher }: { launcher: Launcher }) {
+  const [copied, setCopied] = useState(false)
+  const info = () =>
+    ["CoD2 Unbound in the browser", "Launcher " + (document.body.dataset.revision || "unknown"),
+      "Game versions: " + (launcher.paired ? "CoD2x 1.4.6.8 and Original 1.3" : launcher.edition), navigator.userAgent].join("\n")
+  const facts = [
+    { k: "Game versions", v: launcher.paired ? "CoD2x 1.4.6.8 · Original 1.3" : launcher.edition === "CoD2x" ? "CoD2x 1.4.6.8" : "Original 1.3", d: launcher.paired ? "Both included" : "This site’s version" },
+    { k: "Requires", v: "A current desktop browser", d: "With a keyboard and a mouse" },
+    { k: "Also for", v: "Mac and Windows", d: "As an app, with loadouts and hosting" },
+  ]
+  const link = (href: string, icon: React.ReactNode, label: string) => (
+    <a className={buttonVariants({ size: "md" })} href={href} target="_blank" rel="noopener noreferrer">{icon}{label}</a>
+  )
+  return (
+    <>
+      <div className="flex items-center gap-[22px] px-1 pt-1">
+        <Mark size={112} />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <span className="stencil text-[50px] text-heading">CoD2 Unbound</span>
+          <span className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">In your browser</span>
+            <Button size="sm" onClick={() => navigator.clipboard?.writeText(info()).then(() => setCopied(true), () => {})}>
+              <CopyIcon aria-hidden />
+              {copied ? "Copied" : "Copy Version Info"}
+            </Button>
+          </span>
+          <p className="t-sub m-0 max-w-[520px]">Call of Duty 2 multiplayer, on every platform. Free and open source. You bring your own copy of the game.</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 rounded-panel border bg-card">
+        {facts.map((fact, index) => (
+          <div key={fact.k} className={cn("flex flex-col gap-[5px] px-5 py-3.5", index && "border-l border-separator")}>
+            <span className="t-label">{fact.k}</span>
+            <span className="text-sm font-semibold">{fact.v}</span>
+            <span className="t-help">{fact.d}</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {link("https://cod2unbound.com/whats-new", <FileTextIcon aria-hidden />, "Release Notes")}
+        {link("https://cod2unbound.com", <GlobeIcon aria-hidden />, "Website")}
+        {link("https://github.com/cod2unbound/cod2-unbound/issues", <BugIcon aria-hidden />, "Report a Problem…")}
+        <div className="flex-1" />
+        {link("https://cod2unbound.com/download", <DownloadIcon aria-hidden />, "Get the App")}
+      </div>
+      <p className="t-help m-0 px-1.5">
+        Call of Duty is a registered trademark of Activision Publishing, Inc. CoD2 Unbound is a community project and is not affiliated with or endorsed by
+        Activision. No game content is included.
+      </p>
+    </>
+  )
+}

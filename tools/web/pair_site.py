@@ -11,14 +11,15 @@ else:
     from check_release_input import check_report_files
 
 
-SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js', 'cod2_fs.js')
+SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js', 'cod2_fs.js', 'player_key.js')
+# home.js and home.css are the launcher's screens, built ahead of time from src/web/launcher.
 HOME = SHARED + (
-    'home.css', 'home.js', 'setup.js', 'settings.js', 'launcher-revision.txt', 'launcher_servers.js', 'mark.svg', 'wordmark.svg',
-    'dusk.svg', 'desert.svg', 'village.svg', 'winter.svg',
+    'home.css', 'home.js', 'launcher-revision.txt', 'launcher_servers.js', 'mark.svg', 'wordmark.svg', 'wordmark-ink.svg',
     'BigShouldersStencilDisplay.ttf', 'OFL-BigShouldersStencilDisplay.txt',
+    'CourierPrime-Regular.ttf', 'CourierPrime-Bold.ttf', 'OFL-CourierPrime.txt',
 )
 GAME = SHARED + (
-    'cod2.html', 'cod2.js', 'cod2.wasm', 'cod2-build.txt', 'archive_writer.js', 'player_key.js',
+    'cod2.html', 'cod2.js', 'cod2.wasm', 'cod2-build.txt', 'archive_writer.js',
     'host_clock.js', 'voice_input.js', 'launcher.css', 'carentan.webp',
 )
 
@@ -30,10 +31,10 @@ def pair(stock, cod2x, output):
     pages = []
     for src, label in ((stock, 'Original 1.3'), (cod2x, 'CoD2x')):
         html = (src / 'index.html').read_text(encoding='utf-8')
-        marker = f'<span id="edition">{label}</span>'
+        marker = f'data-edition="{label}"'
         if html.count(marker) != 1 or html.count('data-layout="single"') != 1:
             raise ValueError(f'Expected the standalone {label} launcher in {src}')
-        pages.append(html.replace(marker, '<span id="edition"></span>'))
+        pages.append(html.replace(marker, 'data-edition=""'))
         for name in GAME:
             if not (src / name).is_file() or not (src / name).stat().st_size:
                 raise ValueError(f'Missing {label} runtime file: {name}')

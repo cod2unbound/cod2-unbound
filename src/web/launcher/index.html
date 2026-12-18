@@ -1,320 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title>CoD2 Unbound</title>
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="home.css">
-  <script defer src="game_launch.js"></script>
-  <script defer src="game_config.js"></script>
-  <script defer src="hosted_assets.js"></script>
-  <script defer src="game_transport.js"></script>
-  <script defer src="launcher_servers.js"></script>
-  <script defer src="cod2_fs.js"></script>
-  <script defer src="setup.js"></script>
-  <script defer src="settings.js"></script>
-  <script defer src="home.js"></script>
+  <style>
+    /* The app's own faces, served beside this page (OFL 1.1, licences beside them). */
+    @font-face { font-family: "Big Shoulders Stencil Display"; src: url("BigShouldersStencilDisplay.ttf"); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: "Courier Prime"; src: url("CourierPrime-Regular.ttf"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: "Courier Prime"; src: url("CourierPrime-Bold.ttf"); font-weight: 700; font-display: swap; }
+  </style>
+  <script>
+    // Paint the saved theme before anything draws, so a light page never flashes dark.
+    try {
+      const saved = JSON.parse(localStorage.getItem('cod2:' + new URL('./', location.href).pathname + ':preferences') || '{}').page?.appearance;
+      const light = saved === 'light' || (saved !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
+      document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    } catch { /* The script in the bundle sets it again. */ }
+  </script>
+  <script src="game_launch.js"></script>
+  <script src="game_config.js"></script>
+  <script src="hosted_assets.js"></script>
+  <script src="game_transport.js"></script>
+  <script src="launcher_servers.js"></script>
+  <script src="cod2_fs.js"></script>
+  <script src="player_key.js"></script>
+  <script type="module" src="/src/main.tsx"></script>
 </head>
-<body data-layout="single" data-storage="@WEB_STORAGE@" data-revision="@WEB_LAUNCHER_REVISION@">
-  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
-    <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z"/></symbol>
-    <symbol id="key" viewBox="0 0 24 24"><path d="M10 12a6 6 0 1 1 3 3l-2 2H8v3H3v-4Z"/><circle cx="17" cy="7" r="1"/></symbol>
-    <symbol id="keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M7 15h10"/></symbol>
-    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 22a8 8 0 0 1 16 0"/></symbol>
-    <symbol id="house" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M6 9v11h4v-7h4v7h4V9"/></symbol>
-    <symbol id="radio" viewBox="0 0 24 24"><path d="M5 5a10 10 0 0 0 0 14m3-11a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8m3-3a10 10 0 0 1 0 14M12 12v.2"/></symbol>
-    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h11m4 0h3M3 17h3m4 0h11M16 4v6M8 14v6"/></symbol>
-    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
-    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
-    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></symbol>
-    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
-  </svg>
-  <header>
-    <a class="brand" href="#home"><img src="mark.svg" width="40" alt=""><img src="wordmark.svg" width="116" alt="CoD2 Unbound"></a>
-    <nav aria-label="Main" class="switch">
-      <a id="homeTab" href="#home"><svg><use href="#house"/></svg>Home</a>
-      <a id="serversTab" href="#servers"><svg><use href="#radio"/></svg>Servers</a>
-      <button data-settings><svg><use href="#gear"/></svg>Settings</button>
-    </nav>
-  </header>
-  <main id="homePage">
-    <section class="hero">
-      <div class="stamp" id="greeting">Multiplayer</div>
-      <h1>CoD2 Unbound</h1>
-      <p>Launch opens the game’s menu, where you can join a match, host a server or change your options. You can also pick a server here first.</p>
-      <div class="actions">
-        <button id="launch" class="gold"><span aria-hidden="true">▶</span> Launch</button>
-        <a class="button" href="#servers"><svg><use href="#radio"/></svg>Find a Server</a>
-      </div>
-    </section>
-    <div class="chips">
-      <button data-settings id="player"></button>
-      <span id="edition">@WEB_EDITION@</span>
-      <select id="version" aria-label="Game version for Launch" hidden>
-        <option value="cod2x">CoD2x 1.4.6.8</option><option value="stock">Original 1.3</option>
-      </select>
-      <button data-settings id="display"></button>
-      <button data-settings id="configChip">Load Config</button>
-    </div>
-    <div class="cards">
-      <section>
-        <a class="right" href="#recent">All Recent</a><h2>Jump back in</h2>
-        <div id="historyList"></div>
-        <div class="empty" id="noHistory">
-          <h3>Nothing played yet</h3>
-          <p>Servers you join appear here, ready to rejoin.</p>
-          <a class="button" href="#servers">Find a Server</a>
-        </div>
-      </section>
-      <section>
-        <h2>What’s New</h2>
-        <h4>Join Server</h4>
-        <p>The Game Type filter now shows the selected mode, including All.</p>
-        <h4>Start New Server</h4>
-        <p>See the selected map before starting a match.</p>
-      </section>
-    </div>
-  </main>
-  <main id="serverPage" hidden>
-    <div class="tools">
-      <div class="switch" aria-label="Show servers" role="group">
-        <a href="#servers">All</a><a href="#favorites">Favorites</a><a href="#recent">Recent</a>
-      </div>
-      <input id="search" type="search" aria-label="Search servers, maps or mods" placeholder="Search servers, maps or mods">
-      <button id="filters" aria-expanded="false" aria-controls="choices">Filters</button>
-      <button id="refresh">↻ Refresh</button>
-      <button id="direct">＋ Connect to Address…</button>
-    </div>
-    <div class="tools" id="choices" hidden>
-      <select id="versionFilter" aria-label="Server version" hidden>
-        <option value="">All versions</option><option value="cod2x">CoD2x</option><option value="stock">Original 1.3</option>
-      </select>
-      <select id="ping" aria-label="Ping">
-        <option value="">Any ping</option><option value="50">Under 50 ms</option>
-        <option value="100">Under 100 ms</option><option value="150">Under 150 ms</option>
-        <option value="250">Under 250 ms</option>
-      </select>
-      <select id="mode" aria-label="Game type"><option value="">All game types</option></select>
-      <label><input id="open" type="checkbox"> Has room</label>
-      <label><input id="active" type="checkbox"> Has players</label>
-      <label><input id="public" type="checkbox"> No password</label>
-    </div>
-    <div class="columns">
-      <section>
-        <h2>Servers <small id="count"></small></h2>
-        <p id="status" role="status">Refresh to check listed servers through the relay.</p>
-        <div class="head"><span>Map</span><span>Server</span><span>Players</span><span>Ping</span></div>
-        <div id="rows"></div>
-        <button id="more" hidden>Show more servers</button>
-        <div class="empty" id="empty">
-          <h3 id="noServers">Find a server</h3>
-          <button class="gold" id="first">Refresh Server List</button>
-        </div>
-      </section>
-      <aside id="details" hidden>
-        <img id="scene" alt="">
-        <div class="stamp" id="map"></div>
-        <h2 id="hostname"></h2>
-        <p id="address"></p>
-        <dl id="facts"></dl>
-        <h4>Roster · <span id="rosterCount"></span> <small class="right">Score · Ping</small></h4>
-        <div id="roster"></div>
-        <button class="gold" id="join">▶ Join</button>
-      </aside>
-    </div>
-  </main>
-  <dialog id="setup" aria-labelledby="setupHeading">
-    <form id="walkthrough">
-      <div id="setupContent">
-        <img id="welcomeMark" width="124" height="124" src="mark.svg" alt="">
-        <div class="stamp" id="stepLabel">Reporting for duty</div>
-        <h2 tabindex="-1" id="setupHeading">Welcome to CoD2 Unbound</h2>
-        <div id="welcome">
-          <p>Play Call of Duty 2 multiplayer in your browser with your own copy of the game.</p>
-          <div class="summary">
-            <div><svg><use href="#folder"/></svg><strong>Your Call of Duty 2 files</strong><p>Choose your game folder or use the files already set up for this site.</p></div>
-            <div><svg><use href="#key"/></svg><strong>Your CD key</strong><p>Enter it in the game when you need it for multiplayer.</p></div>
-            <div><svg><use href="#keyboard"/></svg><strong>A keyboard and a mouse</strong><p>Use a desktop browser to play.</p></div>
-          </div>
-        </div>
-        <div id="dataStep" hidden>
-          <p>Choose the folder containing “main”, or the main folder itself.</p>
-          <section>
-            <div id="dropZone">
-              <svg><use href="#folder"/></svg>
-              <strong id="dataPrompt">Add your Call of Duty 2 folder</strong>
-              <p id="fileStatus" role="status"></p>
-              <progress id="copyProgress" aria-label="Copying game files" hidden></progress>
-              <button type="button" id="pickInstall">Choose Folder…</button>
-              <input id="folderInput" type="file" webkitdirectory multiple hidden>
-            </div>
-            <p id="folderGuide">Install Call of Duty 2 with Steam on a PC, then choose the game folder. <a href="https://cod2unbound.com/guides" target="_blank" rel="noopener noreferrer">Game files guide</a></p>
-            <p id="fileHelp">The browser keeps a local copy of the game files. Your original folder stays unchanged. Player profiles are skipped.</p>
-          </section>
-        </div>
-        <div id="keyStep" hidden>
-          <p>Your key belongs on the game’s own screen. You can finish setup without entering it.</p>
-          <div class="summary">
-            <div><svg><use href="#key"/></svg><strong>In the game</strong><p>Open Multiplayer Options, then Enter Key Code. Enter your own multiplayer key there.</p></div>
-            <div><svg><use href="#gear"/></svg><strong>In this browser</strong><p>The saved key is encrypted in browser storage. Use Forget my key on the game page to remove it.</p></div>
-          </div>
-        </div>
-        <div id="playerStep" hidden>
-          <p>Choose the name other players see and bring your settings over from a PC.</p>
-          <section>
-            <strong>Your config</strong>
-            <div class="configChoices">
-              <button id="keepConfig" type="button" aria-pressed="true">Use my game profile<small>Keep current settings or start with the game’s defaults.</small></button>
-              <button id="ownConfig" type="button" aria-pressed="false">My own config file<small>Choose a .cfg file such as config_mp.cfg from your PC.</small></button>
-            </div>
-            <input id="setupFile" type="file" accept=".cfg" hidden>
-            <p id="setupReview" role="status"></p>
-            <label>Name other players see<input id="setupName" maxlength="31" autocomplete="off" placeholder="Use game profile"></label>
-            <p>Your name and multiplayer key stay separate from the imported settings.</p>
-          </section>
-        </div>
-        <div id="readyStep" hidden>
-          <p>Choose Launch on Home to open the game menu, or find a server first.</p>
-          <div class="summary">
-            <div><svg><use href="#folder"/></svg><strong>Game files</strong><p id="dataSummary"></p></div>
-            <div><svg><use href="#key"/></svg><strong>CD key</strong><p>Managed in the game.</p></div>
-            <div><svg><use href="#person"/></svg><strong id="nameSummary"></strong><p id="profileSummary"></p></div>
-          </div>
-          <p>To run setup again, open Settings and choose Game Setup.</p>
-        </div>
-        <output id="setupProblem" role="alert"></output>
-      </div>
-      <footer>
-        <button id="previous" type="button" hidden>Back</button>
-        <progress id="steps" max="5" value="1" aria-label="Setup progress"></progress>
-        <span id="stepCount"></span>
-        <button id="later" type="button">Skip Setup</button>
-        <button id="next" type="submit" class="gold">Get Started</button>
-      </footer>
-    </form>
-  </dialog>
-  <dialog id="settings" aria-label="Settings">
-    <form id="options">
-      <div class="settingsTop">
-        <h2 id="paneTitle">General</h2>
-        <button type="button" class="dismiss" data-close aria-label="Close settings">×</button>
-        <div id="panes" role="tablist" aria-label="Settings sections">
-          <button type="button" role="tab" id="generalTab" aria-controls="generalPane"><svg><use href="#gear"/></svg>General</button>
-          <button type="button" role="tab" id="configTab" aria-controls="configPane"><svg><use href="#sliders"/></svg>Config</button>
-          <button type="button" role="tab" id="dataTab" aria-controls="dataPane"><svg><use href="#folder"/></svg>Game Data</button>
-          <button type="button" role="tab" id="privacyTab" aria-controls="privacyPane"><svg><use href="#lock"/></svg>Privacy</button>
-          <button type="button" role="tab" id="updatesTab" aria-controls="updatesPane"><svg><use href="#arrow"/></svg>Updates</button>
-          <button type="button" role="tab" id="aboutTab" aria-controls="aboutPane"><svg><use href="#info"/></svg>About</button>
-        </div>
-      </div>
-      <div id="settingsBody">
-        <section id="generalPane" role="tabpanel" tabindex="0" aria-labelledby="generalTab">
-          <h4>Player</h4>
-          <div class="group">
-            <label><span>Name other players see<small id="nameHint">Leave blank to use your game profile.</small></span>
-              <input id="name" autocomplete="off" maxlength="31" placeholder="Use game profile"></label>
-          </div>
-          <h4>Game</h4>
-          <div class="group">
-            <label id="versionRow" hidden><span>Game version<small id="versionHelp">Launch uses this version. Join uses it when the server’s version is unknown.</small></span>
-              <select id="preferred"><option value="cod2x">CoD2x 1.4.6.8</option><option value="stock">Original 1.3</option></select></label>
-            <label><span>Open the game<small>Full screen needs a click in the game.</small></span>
-              <select id="screen"><option value="">Use game profile</option><option value="fullscreen">Full Screen</option><option value="window">In This Tab</option></select></label>
-            <label><span>Graphics<small>DirectX 9 offers more detail. DirectX 7 is lighter on older hardware.</small></span>
-              <select id="graphics"><option value="">Use game profile</option><option value="dx9">DirectX 9</option><option value="dx7">DirectX 7</option></select></label>
-          </div>
-          <h4>This page</h4>
-          <div class="group">
-            <label><span>Appearance</span>
-              <select id="appearance"><option value="system">Match System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-            <label><span>Refresh the server list when Servers opens<small id="refreshHint"></small></span>
-              <input type="checkbox" role="switch" id="autoRefresh"></label>
-          </div>
-          <p>Launch opens the game’s own options for mouse, brightness, network, HUD and sound.</p>
-        </section>
-        <section id="configPane" role="tabpanel" tabindex="0" aria-labelledby="configTab" hidden>
-          <h4>Your config</h4>
-          <div class="group">
-            <label><span>Load a config file<small>Choose a .cfg file to import settings and bindings at the next start. Your name and multiplayer key stay separate.</small></span>
-              <input id="config" type="file" accept=".cfg"></label>
-            <div class="setting"><span>Next launch<small id="review" role="status"></small></span>
-              <button type="button" id="discard" hidden>Clear Pending Import</button></div>
-          </div>
-          <p>Only supported settings and bindings are imported. Save Settings to confirm the selection.</p>
-        </section>
-        <section id="dataPane" role="tabpanel" tabindex="0" aria-labelledby="dataTab" hidden>
-          <h4>Game files</h4>
-          <div class="group">
-            <div class="setting"><span>Call of Duty 2<small id="dataInfo" role="status"></small></span>
-              <button id="checkFiles" type="button">Check Files</button></div>
-            <div class="setting"><span>Browser storage<small id="storageInfo"></small></span></div>
-            <div class="setting"><span>Server downloads<small id="downloadInfo" role="status"></small></span>
-              <button id="reviewDownloads" type="button">Review</button></div>
-            <div id="downloadActions" hidden>
-              <select id="downloadList" aria-label="Downloaded map or mod"></select>
-              <button id="removeDownload" type="button">Remove…</button></div>
-            <label><span>Download storage limit<small>When you save settings or return here, the launcher removes the oldest maps and mods until they fit. Both editions share these downloads.</small></span>
-              <select id="downloadLimit">
-                <option value="0">Keep all downloads</option>
-                <option value="512">512 MiB</option>
-                <option value="1024">1 GiB</option>
-                <option value="2048">2 GiB</option>
-                <option value="4096">4 GiB</option>
-                <option value="8192">8 GiB</option>
-                <option value="16384">16 GiB</option>
-              </select></label>
-          </div>
-          <h4>Game setup</h4>
-          <div class="group">
-            <div class="setting"><span>Choose your installation<small>Closes Settings without saving and opens setup.</small></span>
-              <button type="button" id="reopenSetup">Game Setup</button></div>
-          </div>
-        </section>
-        <section id="privacyPane" role="tabpanel" tabindex="0" aria-labelledby="privacyTab" hidden>
-          <h4>On this computer</h4>
-          <div class="group">
-            <div class="setting"><span>Player data<small>This browser keeps your preferences, imported settings, favorites and recent servers. Manage your multiplayer key inside the game.</small></span></div>
-          </div>
-          <h4>Network connections</h4>
-          <div class="group">
-            <div class="setting"><span>Server list<small>Refreshing asks the relay for a directory and checks listed servers for map, player and ping information. You can turn off automatic refresh in General.</small></span></div>
-            <div class="setting"><span>Multiplayer<small>Game traffic passes through the relay. The relay sees the destination and the data it forwards. Joining shares your player name and game settings with the server.</small></span></div>
-          </div>
-        </section>
-        <section id="updatesPane" role="tabpanel" tabindex="0" aria-labelledby="updatesTab" hidden>
-          <h4>Launcher updates</h4>
-          <div class="group">
-            <div class="setting"><span>CoD2 Unbound<small id="updateInfo" role="status">Compare this launcher with the version on this site.</small></span>
-              <button type="button" id="checkUpdate">Check Now</button></div>
-          </div>
-          <p>This check covers the launcher code and layout. The game and installed files are separate.</p>
-        </section>
-        <section id="aboutPane" role="tabpanel" tabindex="0" aria-labelledby="aboutTab" hidden>
-          <h4>CoD2 Unbound</h4>
-          <div class="group">
-            <div class="setting"><span>Game versions<small id="aboutVersions"></small></span></div>
-            <div class="setting"><span>Requirements<small>Use a desktop browser with WebGL 2, a keyboard and a mouse. Allow about 4 GB of free space for a cached copy of the game. Keep this tab in front while playing.</small></span></div>
-            <div class="setting"><span>Game files<small>Use your own installation when this site asks for a game folder.</small></span>
-              <a href="https://cod2unbound.com/guides" target="_blank" rel="noopener noreferrer">Game files guide</a></div>
-          </div>
-        </section>
-      </div>
-      <footer>
-        <output id="problem" role="alert"></output>
-        <button type="button" data-close>Cancel</button><button class="gold" id="save">Save Settings</button>
-      </footer>
-    </form>
-  </dialog>
-  <dialog id="connect">
-    <form id="lookup">
-      <h2>Connect to Address</h2>
-      <label>Server address<input id="target" required placeholder="IP address and port" autocomplete="off"></label>
-      <p>Choose an address on the refreshed server list.</p>
-      <output id="missing" role="alert"></output>
-      <div class="actions"><button type="button" data-close>Cancel</button><button class="gold">Find Server</button></div>
-    </form>
-  </dialog>
-  <output id="notice" role="alert"></output>
+<body data-layout="single" data-edition="@WEB_EDITION@" data-storage="@WEB_STORAGE@" data-revision="@WEB_LAUNCHER_REVISION@">
+  <div id="launcher"></div>
 </body>
 </html>
