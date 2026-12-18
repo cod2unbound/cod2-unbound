@@ -1096,12 +1096,23 @@ qboolean SV_WWWRedirectClient(client_t *cl, msg_t *msg)
 {
     fileHandle_t handle;
     int size;
+    const char *base = sv_wwwBaseURL->current.string;
+    size_t baseLength = strlen(base);
+
+    /* With no web address the player would be sent a link with no host, which
+       always fails: the server sends the file itself instead. */
+    if (!baseLength) {
+        Com_Printf("clientDownload: %d : sv_wwwBaseURL is empty, sending \"%s\" from the server\n",
+                   SV_ClientNumForClient(cl), cl->downloadName);
+        return 0;
+    }
 
     size = FS_SV_FOpenFileRead(cl->downloadName, &handle);
     if (size != 0) {
         FS_FCloseFile(handle);
+        /* An address that already ends in "/" gets no second one. */
         I_strncpyz(cl->downloadURL,
-                   va("%s/%s", sv_wwwBaseURL->current.string, cl->downloadName),
+                   va(base[baseLength - 1] == '/' ? "%s%s" : "%s/%s", base, cl->downloadName),
                    sizeof(cl->downloadURL));
         Com_Printf("Redirecting client '%s' to %s\n", cl->name, cl->downloadURL);
         cl->downloadingWWW = 1;
@@ -1168,12 +1179,13 @@ void SV_WWWDownload_f(client_t *cl)
         cl->clientDownloadingWWW = 0;
         cl->wwwFallback = 1;
     } else {
+        /* Named before the name is cleared. */
+        Com_Printf("Client '%s' reported that the http download of '%s' failed, falling back to a server download\n",
+                   cl->name, cl->downloadName);
         cl->download = 0;
         cl->downloadName[0] = '\0';
         cl->clientDownloadingWWW = 0;
         cl->wwwFallback = 1;
-        Com_Printf("Client '%s' reported that the http download of '%s' failed, falling back to a server download\n",
-                   cl->name, cl->downloadName);
     }
 
     SV_SendClientGameState(cl);
