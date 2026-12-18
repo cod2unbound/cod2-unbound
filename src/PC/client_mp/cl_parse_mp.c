@@ -576,9 +576,19 @@ void CL_ParseWWWDownload(msg_t *msg)
     }
 
     CL_AddReliableCommand("wwwdl fail");
+#if defined(COD2_X64)
+    /* Say why when the reason is known (no room on the disk). */
+    if (DL_FailureReason()[0])
+        Com_Printf("Failed to initialize download for '%s': %s\n", cls.downloadName, DL_FailureReason());
+    else
+        Com_Printf("Failed to initialize download for '%s'\n", cls.downloadName);
+    DL_CancelDownload();
+    cls.wwwDlInProgress = 0;
+#else
     DL_CancelDownload();
     cls.wwwDlInProgress = 0;
     Com_Printf("Failed to initialize download for '%s'\n", cls.downloadName);
+#endif
     if (cls.downloadFlags & 0x1) {
         CL_AddReliableCommand("wwwdl bbl8r");
         cls.wwwDlDisconnected = 1;
@@ -665,6 +675,20 @@ void CL_WWWDownload(void)
             return;
         }
 #endif
+#if defined(COD2_X64)
+        /* The same line with the plain cause when it is known: not found, no
+           answer, no data for 30 seconds, not a game file, no disk space. */
+        const char *reason = DL_FailureReason();
+        char *err = reason[0] ? va("Download failure while getting '%s': %s\n", cls.downloadName, reason)
+                              : va("Download failure while getting '%s'\n", cls.downloadName);
+        if (cls.wwwDlDisconnected) {
+            cls.wwwDlDisconnected = 0;
+            CL_ClearStaticDownload();
+            Com_Error(1, "%s", err);
+            return;
+        }
+        Com_Printf("%s", err);
+#else
         if (cls.wwwDlDisconnected) {
             char *err = va("Download failure while getting '%s'\n", cls.downloadName);
             cls.wwwDlDisconnected = 0;
@@ -673,6 +697,7 @@ void CL_WWWDownload(void)
             return;
         }
         Com_Printf("Download failure while getting '%s'\n", cls.downloadName);
+#endif
         CL_AddReliableCommand("wwwdl fail");
         cls.wwwDlInProgress = 0;
     }
