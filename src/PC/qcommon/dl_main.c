@@ -161,6 +161,11 @@ const char *DL_FailureReason(void)
     return dl_reason;
 }
 
+int DL_FailureIsLocal(void)
+{
+    return !strcmp(dl_reason, "not enough disk space") || !strcmp(dl_reason, "the file could not be written");
+}
+
 static long long DL_Number(const char *text)
 {
     long long value = 0;

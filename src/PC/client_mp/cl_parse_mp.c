@@ -529,6 +529,55 @@ void CL_ParseDownload(msg_t *msg)
 
 #if COD2_IS_PATCH_13
 
+#if defined(COD2_X64)
+/* A web download that fails while the server has the player disconnected
+   cannot be reported to the server. The client reconnects once; when the same
+   server redirects the same file again within a minute, it answers that the web
+   download failed, and the server sends the file over the game connection. The
+   original showed an error and the player had to turn web downloads off. */
+static struct {
+    char server[sizeof(cls.servername)];
+    char file[sizeof(cls.originalDownloadName)];
+    int started;
+    int pending;
+} wwwRetry;
+
+static int CL_SameWWWRetry(void)
+{
+    return wwwRetry.server[0] && cls.realtime - wwwRetry.started < 60000 &&
+           !strcmp(wwwRetry.server, cls.servername) && !strcmp(wwwRetry.file, cls.originalDownloadName);
+}
+
+static int CL_RetryWWWFromServer(void)
+{
+    if (!cls.servername[0] || !cls.originalDownloadName[0] || CL_SameWWWRetry())
+        return 0;
+    I_strncpyz(wwwRetry.server, cls.servername, sizeof(wwwRetry.server));
+    I_strncpyz(wwwRetry.file, cls.originalDownloadName, sizeof(wwwRetry.file));
+    wwwRetry.started = cls.realtime;
+    wwwRetry.pending = 1;
+    Com_Printf("Reconnecting to get '%s' from the game server\n", cls.originalDownloadName);
+    cls.downloadList[0] = '\0';
+    cls.wwwDlInProgress = 0;
+    CL_ClearStaticDownload();
+    Cbuf_ExecuteText(2, "reconnect\n");
+    return 1;
+}
+
+static int CL_ReportWWWRetry(void)
+{
+    if (!wwwRetry.pending)
+        return 0;
+    wwwRetry.pending = 0;
+    if (!CL_SameWWWRetry())
+        return 0;
+    /* The server has the "ack": it now sends the file itself. */
+    CL_AddReliableCommand("wwwdl fail");
+    cls.wwwDlInProgress = 0;
+    return 1;
+}
+#endif
+
 void CL_ParseWWWDownload(msg_t *msg)
 {
     char toOSPath[256];
@@ -586,6 +635,10 @@ void CL_ParseWWWDownload(msg_t *msg)
     Com_DPrintf("Server redirected download: %s\n", cls.downloadName);
     cls.wwwDlInProgress = 1;
     CL_AddReliableCommand("wwwdl ack");
+#if defined(COD2_X64)
+    if (CL_ReportWWWRetry())
+        return;
+#endif
 
     FS_BuildOSPath(fs_homepath, cls.downloadTempName, "", toOSPath);
     I_strncpyz(cls.downloadTempName, toOSPath, sizeof(cls.downloadTempName));
@@ -727,6 +780,9 @@ void CL_WWWDownload(void)
         char *err = reason[0] ? va("Download failure while getting '%s': %s\n", cls.downloadName, reason)
                               : va("Download failure while getting '%s'\n", cls.downloadName);
         if (cls.wwwDlDisconnected) {
+            Com_Printf("%s", err);
+            if ((versionReason || !DL_FailureIsLocal()) && CL_RetryWWWFromServer())
+                return;
             cls.wwwDlDisconnected = 0;
             CL_ClearStaticDownload();
             Com_Error(1, "%s", err);
