@@ -491,11 +491,13 @@ enum ServerDownloads {
     static func footer(_ items: [Item]) -> String {
         "\(HostingCustom.files(items.count)), \(HostingCustom.size(items.reduce(0) { $0 + $1.bytes })). Removed files go to the Trash. Stock game files and your own files are never listed."
     }
-    /// Moves one download to the Trash, only when it is one this list holds.
-    static func remove(_ item: Item, home: URL, dataPath: String) throws {
+    /// Moves one download to the Trash, only when it is one this list holds. `trash` is the move itself;
+    /// a check run passes its own, so a test file never lands in the account's Trash.
+    static func remove(_ item: Item, home: URL, dataPath: String,
+                       trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) throws {
         guard list(home: home, dataPath: dataPath).contains(where: { $0.url.standardizedFileURL == item.url.standardizedFileURL }) else {
             throw LauncherError(message: "“\(item.name)” isn’t a server download any more.")
         }
-        try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
+        try trash(item.url)
     }
 }

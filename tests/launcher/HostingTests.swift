@@ -324,6 +324,9 @@ import Network
         var stale = downloads[0]; stale.url = gameHome.appendingPathComponent("main/iw_00.iwd")
         require((try? ServerDownloads.remove(stale, home: gameHome, dataPath: gameData.path)) == nil && FileManager.default.fileExists(atPath: stale.url.path),
                 "Remove refuses a file that isn't a server download")
+        var trashed: [URL] = []
+        try ServerDownloads.remove(downloads[1], home: gameHome, dataPath: gameData.path) { trashed.append($0); try FileManager.default.removeItem(at: $0) }
+        require(trashed == [downloads[1].url] && ServerDownloads.list(home: gameHome, dataPath: gameData.path).count == 4, "Remove takes one download away, through the Trash move")
 
         // MARK: The model: saved servers, and the files it writes
         let scratch = URL(fileURLWithPath: CommandLine.arguments[1])
