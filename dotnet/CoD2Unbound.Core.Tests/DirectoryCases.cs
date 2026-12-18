@@ -156,6 +156,8 @@ internal static partial class Program
             old.Resume.SetResult();
             DirectoryRejects(ConfigDirectoryFailure.Rollback, () => older.GetAwaiter().GetResult());
         });
+
+        DirectoryMirrorCases(root, rows, trust);
     }
 
     private static ConfigDirectoryLoad Load(ConfigDirectory directory) => Sync(directory.LoadAsync());

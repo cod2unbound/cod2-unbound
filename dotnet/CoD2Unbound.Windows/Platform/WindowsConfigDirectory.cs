@@ -107,6 +107,8 @@ internal sealed class WindowsConfigFetch : IConfigTextFetcher
             using var response = await Client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             if (!response.IsSuccessStatusCode)
                 throw new ConfigFetchHttpException((int)response.StatusCode);
+            if (response.Content.Headers.ContentLength > request.MaximumBytes)
+                throw new ConfigImportException(ConfigImportFailure.TooLarge);
             using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
             var bytes = new byte[request.MaximumBytes + 1];
             int length = await stream.ReadAtLeastAsync(bytes, bytes.Length, false, deadline.Token);
@@ -114,9 +116,16 @@ internal sealed class WindowsConfigFetch : IConfigTextFetcher
                 throw new ConfigImportException(ConfigImportFailure.TooLarge);
             return new([.. bytes.AsSpan(0, length)], request.Url, response.Content.Headers.ContentType?.MediaType);
         }
-        catch (Exception error) when (error is HttpRequestException || error is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception error) when (error is HttpRequestException
+            { HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.ResponseEnded } ||
+            error is HttpIOException { HttpRequestError: HttpRequestError.ResponseEnded } ||
+            error is OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             throw new ConfigFetchUnavailableException("The player directory could not be reached.", error);
+        }
+        catch (HttpRequestException error)
+        {
+            throw new IOException(error.Message, error);
         }
     }
 }
