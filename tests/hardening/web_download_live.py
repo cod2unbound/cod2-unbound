@@ -21,7 +21,8 @@ Sessions:
            server script that tries to turn it on, a missing custom map, and a
            server that refuses downloads
   restart  fast_restart and map_restart during a transfer over the game connection
-           and during one from the web address
+           and during one from the web address, and right after the last block of
+           one over the game connection, before the client says it is done
 
 Every engine gets a private home, the CoD2x stand-in services and a sandbox that
 lets it reach only this computer. The client's shaders come from
@@ -71,7 +72,9 @@ NETWORK = ('(version 1)(allow default)(deny network-outbound)'
 #   slash: the address ends in "/"; noscheme: the address lacks "http://";
 #   disc: sv_wwwDlDisconnected; allow: sv_allowDownload;
 #   client: cl_allowDownload; keep: the client keeps its files from the case before;
-#   restart: a server command sent once the transfer is under way; script: 1 makes the
+#   restart: a server command sent once the transfer is under way; end: sent instead
+#   after the client has answered the last block and before it says it is done (the
+#   client is held for that moment); script: 1 makes the
 #   mod's script set the player's cl_allowDownload to 1 when they join.
 SESSIONS = {
     'web': [
@@ -104,6 +107,8 @@ SESSIONS = {
         dict(name='game-map_restart', url=None, restart='map_restart', limit=150),
         dict(name='web-fast_restart', url='slow', restart='fast_restart', limit=150),
         dict(name='web-map_restart', url='slow', restart='map_restart', limit=150),
+        dict(name='game-fast_restart-end', url=None, restart='fast_restart', end=True, limit=150),
+        dict(name='game-map_restart-end', url=None, restart='map_restart', end=True, limit=150),
     ],
 }
 
@@ -367,6 +372,7 @@ def play(case, args, out, server, client, game_log, web, port, server_home, clie
     client.send(f'connect 127.0.0.1:{port}')
     shots = list(case.get('shots', []))
     restarted = False
+    sync_mark = (server_home / MOD_IWD.split('/')[0] / 'console_mp_server.log').stat().st_size
     outcome = None
     while time.monotonic() - started < limit:
         text = client.text()[mark_client:]
@@ -377,7 +383,29 @@ def play(case, args, out, server, client, game_log, web, port, server_home, clie
             time.sleep(1.0)
             shoot(client, client_home, client_dir, f'{name}-download')
             shots.remove('download')
-        if case.get('restart') and not restarted:
+        if case.get('end') and not restarted:
+            # The client renames the finished file, sends its reply to the last block,
+            # then reopens its files before it says "donedl". Hold it there (it is
+            # our own process), restart the map once the server has read that reply,
+            # and let it go on: its "donedl" now reaches a restarted server.
+            sync_log = server_home / MOD_IWD.split('/')[0] / 'console_mp_server.log'
+            if (client_home / MOD_IWD).exists():
+                os.kill(client.process.pid, signal.SIGSTOP)
+                held = time.monotonic()
+                result['held_after'] = round(held - started, 2)
+                while time.monotonic() - held < 3:
+                    if re.search(r'clientDownload: \d+ : file "[^"]+" completed',
+                                 sync_log.read_text(errors='replace')[sync_mark:]):
+                        break
+                    time.sleep(0.01)
+                result['completed_while_held'] = bool(re.search(
+                    r'clientDownload: \d+ : file "[^"]+" completed', sync_log.read_text(errors='replace')[sync_mark:]))
+                server.send(case['restart'])
+                time.sleep(1.0)
+                os.kill(client.process.pid, signal.SIGCONT)
+                restarted = True
+                result['restart_sent_after'] = round(time.monotonic() - started, 2)
+        elif case.get('restart') and not restarted:
             under_way = re.search(r'clientDownload: \d+ : beginning|Redirecting client', server.text()[mark_server:])
             if under_way:
                 time.sleep(2.5)
@@ -393,7 +421,7 @@ def play(case, args, out, server, client, game_log, web, port, server_home, clie
         if not client.alive():
             outcome = 'client exited'
             break
-        time.sleep(0.25)
+        time.sleep(0.01 if case.get('end') else 0.25)
     result['seconds'] = round(time.monotonic() - started, 1)
     result['outcome'] = outcome or f'still waiting after {limit} seconds'
     if outcome == 'in the match':
@@ -417,7 +445,7 @@ def play(case, args, out, server, client, game_log, web, port, server_home, clie
     result['client_files'] = {rel: sha(client_home / rel) for rel in (MOD_IWD, MAP_IWD)}
     result['server_files'] = {rel: sha(server_home / rel) for rel in (MOD_IWD, MAP_IWD)}
     result['leftovers'] = sorted(str(p.relative_to(client_home)) for p in client_home.glob('*/*.tmp'))
-    allow = re.findall(r'"cl_allowDownload" is:"(\d)', text)
+    allow = re.findall(r'"cl_allowDownload" is: ?"(\d)', text)
     result['cl_allowDownload_after'] = allow[-1] if allow else None
     print(f'  {result["outcome"]} after {result["seconds"]} s; web {[(r["path"].split("/")[1], r["status"], r["range"]) for r in result["web_requests"]]}',
           flush=True)
