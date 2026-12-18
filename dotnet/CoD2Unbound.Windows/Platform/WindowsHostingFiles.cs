@@ -158,7 +158,7 @@ internal sealed class WindowsHostingFiles(string root, bool loopbackOnly) : IHos
         }
         foreach (string archive in archives)
         {
-            if (updated.Contains(archive) && WindowsFiles.IsRegularFile(main, archive))
+            if (updated.Contains(archive) && new WindowsFiles().IsRegularFile(main, archive))
                 continue;
             using var input = WindowsFiles.Open(source!, archive);
             string temporary = WindowsFiles.Under(main, $".zpam-{Guid.NewGuid():N}.tmp");
