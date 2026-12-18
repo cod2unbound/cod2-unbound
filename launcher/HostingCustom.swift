@@ -404,7 +404,7 @@ enum HostingCustom {
         guard !content.isEmpty else { return nil }
         let mod = HostingConfig.activeMod(server, content)
         let total = content.downloads(mod: mod)
-        let runs = mod.map { "Runs the mod \($0.displayName) with \(files(total.files)), \(size(total.bytes))." }
+        let runs = mod.map { "Runs the mod \($0.displayName) with \(total.files) custom \(total.files == 1 ? "file" : "files"), \(size(total.bytes))." }
             ?? "Runs with \(files(total.files)) of custom maps, \(size(total.bytes))."
         guard server.allowDownload else { return runs + " Players need these files already to join." }
         if server.rules == .open, HostingDownloads.check(server.downloadAddress).address != nil {

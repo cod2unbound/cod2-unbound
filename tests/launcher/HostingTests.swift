@@ -306,7 +306,7 @@ import Network
         require(customLine.hasPrefix("Players who don’t have them download 4 files, "), "the switch's line counts the mod's archives and every map archive: \(customLine)")
         var noDownloads = custom; noDownloads.allowDownload = false
         require(HostingCustom.downloadsLine(noDownloads, content) == "Players need these files already to join.", "the switch off")
-        require(HostingCustom.runningLine(custom, content)!.hasPrefix("Runs the mod Northwind Realism with 4 files, ") && HostingCustom.runningLine(custom, .none) == nil, "the running page's line")
+        require(HostingCustom.runningLine(custom, content)!.hasPrefix("Runs the mod Northwind Realism with 4 custom files, ") && HostingCustom.runningLine(custom, .none) == nil, "the running page's line")
         require(HostingCustom.serverLine(mod: "northwind", map: "mp_saltmarsh") == "Runs the mod northwind and the custom map Saltmarsh. The game downloads what you don’t have when you join."
                 && HostingCustom.serverLine(mod: "", map: "mp_toujane") == nil && HostingCustom.serverLine(mod: "northwind", map: "mp_toujane") == "Runs the mod northwind. The game downloads what you don’t have when you join."
                 && HostingCustom.serverLine(mod: "", map: "mp_old_mill") == "Runs the custom map Old Mill. The game downloads what you don’t have when you join.",
