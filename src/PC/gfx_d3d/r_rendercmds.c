@@ -430,7 +430,7 @@ static inline __attribute__((always_inline)) void *R_AllocCmd(int byteCount, int
 void R_AddCmdCod2xFilm(const refdef_t *refdef)
 {
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-    extern dvar_t *r_rendererInUse;
+    extern const dvar_t *r_rendererInUse;
     if (r_rendererInUse->current.integer == 2)
         return;
 #endif
