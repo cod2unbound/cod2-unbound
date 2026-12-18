@@ -399,7 +399,7 @@ public sealed partial class HostingPage
             }
             var done = new Button { Content = "Done", HorizontalAlignment = HorizontalAlignment.Right };
             done.Click += (_, _) => { picker.Hide(); anchor.Focus(FocusState.Programmatic); };
-            return new StackPanel { Width = 460, Spacing = 10, Children =
+            return new StackPanel { Width = 420, Spacing = 10, Children =
             {
                 header,
                 new ScrollViewer { Content = options, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
