@@ -493,9 +493,8 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
 
     g_TotalFilterPasses += passCount;
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
-    /* The system D3D9 resolve and filter targets already have the same
-     * orientation. Flipping the last pass moves the sky mask onto the scene. */
+#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+    /* Direct3D resolve and filter targets keep the top row first. */
     RB_ApplyFilterPasses(&filter, 0);
 #else
     {

@@ -287,6 +287,31 @@ static void CheckGaussianOrientation(void)
 #endif
 }
 
+static void CheckGlowOrientation(int width, int height, int expectedPasses)
+{
+    VIDEO.width = width;
+    VIDEO.height = view.viewport.Height = height;
+    TARGETS[R_RENDERTARGET_RESOLVED_SCENE].width = width;
+    TARGETS[R_RENDERTARGET_RESOLVED_SCENE].height = height;
+    TARGETS[R_RENDERTARGET_GLOW_0].width = width / 4;
+    TARGETS[R_RENDERTARGET_GLOW_0].height = height / 4;
+    BACKEND.resolvedSceneTarget = R_RENDERTARGET_RESOLVED_SCENE;
+
+    float radii[] = {5.0f, 12.0f};
+    RB_GlowFilterImage(radii);
+    assert(drawCount == expectedPasses);
+    assert(draws[0].material == MATERIALS.glowSetupMaterial);
+    assert(draws[drawCount - 1].target == R_RENDERTARGET_GLOW_0);
+    for (int pass = 0; pass < drawCount; ++pass) {
+        int flipped = 0;
+#if !COD2_MAC_D3D9 && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+        flipped = expectedPasses == 4 && pass == drawCount - 1;
+#endif
+        Near(draws[pass].uv[1], flipped ? 1.0f : 0.0f);
+        Near(draws[pass].uv[3], flipped ? 0.0f : 1.0f);
+    }
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -299,6 +324,8 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "glow-height")) CheckUnsignedHeight(1);
     else if (!strcmp(argv[1], "native-extent")) CheckNativeExtent();
     else if (!strcmp(argv[1], "gaussian-orientation")) CheckGaussianOrientation();
+    else if (!strcmp(argv[1], "glow-orientation-even")) CheckGlowOrientation(640, 480, 4);
+    else if (!strcmp(argv[1], "glow-orientation-odd")) CheckGlowOrientation(1024, 768, 5);
     else if (!strcmp(argv[1], "pass-budget")) CheckPassBudget();
     else if (!strcmp(argv[1], "unordered-downsample")) CheckUnorderedDownsample();
     else assert(0);
