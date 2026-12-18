@@ -102,6 +102,16 @@ the files already. Only archives the server has loaded and lists are ever
 sent, never the game's own `iw_` archives, never its config. The switch's line
 says how many files and how much players download at most.
 
+**Custom maps in CoD2x.** Keep `sv_pure 1` when serving a custom map from
+`main/`. Hosting uses this setting for Public rules. On a server with
+`sv_pure 0`, put the map archive inside the active mod folder and start
+the server with that folder as `fs_game`. An archive in `main/` can
+download successfully on a non-pure server and still be left out when the
+client loads the map. The client can then ask for the same file again.
+CoD2x's in-game Create Server menu also leaves ordinary custom archives
+in `main/` out of its map list. Use Servers › Hosting to start a dedicated
+server with those maps.
+
 **A web address for faster downloads.** The game server sends files slowly, in
 small pieces. With a web address, players' games fetch the files from a web
 server instead (`sv_wwwDownload 1`, `sv_wwwBaseURL`), and fall back to the game
@@ -347,15 +357,18 @@ does:
 
 - A public server (`dedicated 2`) reports to `cod2master.activision.com` and
   `master.cod2x.me` (`sv_master1` to `sv_master3`).
-- With `sv_update` on, the default, it asks `master.cod2x.me` whether a newer
-  CoD2x or zPAM exists, when a map starts and every 30 to 35 minutes, over
-  HTTPS and then UDP. This also applies to network-only servers. The HTTPS request
+- With `sv_update` on, the default, a listed server asks `master.cod2x.me`
+  whether a newer CoD2x or zPAM exists when a map starts and every 30 to 35
+  minutes, over HTTPS with a UDP fallback. Network-only servers skip these
+  scheduled checks. The HTTPS request
   includes the CoD2x version, platform and installed zPAM version if present.
   The console reports when a newer CoD2x version is available. The Mac server
   identifies itself to the service as CoD2x’s Linux server.
-- With `sv_updatezpam` on, the default, it moves to the newest zPAM in its
-  `main` folder, and with web downloads set up it fetches newer ones from the
-  addresses the update service names and checks them before use.
+- With `sv_updateZpam` on, the default, a listed server with zPAM and web
+  downloads set up fetches and verifies newer zPAM archives. It saves the
+  archives and `zpam.json` in its own `fs_homepath/main` and uses them at a
+  map change. Give a hand-started server a writable home separate from the
+  game folder. Hosting sets a separate home for each server.
 
 Set both `sv_update 0` and `sv_updateZpam 0` to stop these update checks. These
 features were tested against stand-ins on a Mac, not against the CoD2x
