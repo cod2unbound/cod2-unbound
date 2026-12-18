@@ -61,8 +61,7 @@ public sealed class ServerDownloads(Func<string, IDisposable?>? holdDirectory = 
                         continue;
                     if (info.Value.HasFlag(FileAttributes.Directory))
                     {
-                        if (depth == 0 && (HostingCustom.LauncherFolders.Contains(name) ||
-                            name.Equals("launcher", StringComparison.OrdinalIgnoreCase)))
+                        if (depth == 0 && HostingCustom.LauncherFolders.Contains(name))
                             continue;
                         Visit(entry, depth == 0 ? name : $"{relative}/{name}", depth + 1);
                     }

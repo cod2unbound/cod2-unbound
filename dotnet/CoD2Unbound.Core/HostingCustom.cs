@@ -127,7 +127,7 @@ public static partial class HostingCustom
     internal static readonly ImmutableHashSet<string> ServerFolders =
         ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, "main", "logs", "user");
     internal static readonly ImmutableHashSet<string> LauncherFolders = ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase,
-        "hosting", "cod2x", "shaders", "shaders-previous", "steam", "tmp", "logs", "directory", "map-artwork-v1", "user");
+        "hosting", "cod2x", "shaders", "shaders-previous", "steam", "tmp", "logs", "directory", "map-artwork-v1", "user", "launcher");
     private const string DownloadsOff = "Players need these files already to join.";
 
     [GeneratedRegex(@"^(iw_[0-9]{2}|localized_[a-z]+_iw[0-9]{2})\.iwd\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

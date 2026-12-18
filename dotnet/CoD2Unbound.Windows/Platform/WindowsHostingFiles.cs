@@ -98,6 +98,12 @@ internal sealed class WindowsHostingFiles(string root, bool loopbackOnly) : IHos
 
     public HostedContent ReadContent(string home)
     {
+        using var folder = Directory.Exists(home) ? new WindowsFiles.DirectoryHandles(home) : null;
+        return ContentStore.Refresh(home, KnownZpamArchives());
+    }
+
+    private HashSet<string> KnownZpamArchives()
+    {
         var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (Directory.Exists(packages))
         {
@@ -111,8 +117,7 @@ internal sealed class WindowsHostingFiles(string root, bool loopbackOnly) : IHos
                     known.Add(Path.GetFileName(archive));
             }
         }
-        using var folder = Directory.Exists(home) ? new WindowsFiles.DirectoryHandles(home) : null;
-        return ContentStore.Refresh(home, known);
+        return known;
     }
 
     public ValueTask<string?> PrepareAsync(string serverId, string home, ZpamLine? package, CancellationToken cancellationToken) =>
@@ -139,8 +144,9 @@ internal sealed class WindowsHostingFiles(string root, bool loopbackOnly) : IHos
         // Record the union before touching any archives so an interrupted staging can be retried.
         if (previous.Length > 0 || archives.Length > 0)
             await TrackAsync(previous.Union(archives, StringComparer.OrdinalIgnoreCase));
+        var known = KnownZpamArchives();
         var oldArchives = Directory.EnumerateFiles(main, "*.iwd").Select(path => Path.GetFileName(path))
-            .Where(name => HostingContentStore.IsZpamArchive(name))
+            .Where(name => HostingContentStore.IsZpamArchive(name, known))
             .Union(previous.Where(IsArchive), StringComparer.OrdinalIgnoreCase);
         foreach (string old in oldArchives.Except(archives, StringComparer.OrdinalIgnoreCase).Where(name => !custom.Contains(name)).ToArray())
         {

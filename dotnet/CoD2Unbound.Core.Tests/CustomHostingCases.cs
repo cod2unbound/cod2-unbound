@@ -127,7 +127,7 @@ internal static partial class Program
                 File.Copy(mill, copy);
                 Equal(kind, Refused(copy).Kind);
             }
-            foreach (string name in new[] { "main", "hosting" })
+            foreach (string name in new[] { "main", "hosting", "Launcher" })
                 Equal(HostingFileProblemKind.BadFolder, Refused(Directory.CreateDirectory(Path.Combine(root, name)).FullName).Kind);
             string empty = Directory.CreateDirectory(Path.Combine(root, "realism_beta")).FullName;
             Equal("The folder “realism_beta” has no .iwd files in it.", Refused(empty).Title);
@@ -265,6 +265,24 @@ internal static partial class Program
                 hosting.ShutdownAsync().GetAwaiter().GetResult();
             }
         });
+
+        if (OperatingSystem.IsWindows())
+            Check("Windows server preparation removes old zPAM archives and keeps custom maps", () => WithHostingScratch(root =>
+            {
+                var files = new CoD2Unbound.Windows.Platform.WindowsHostingFiles(root, loopbackOnly: true);
+                string home = Path.Combine(root, "servers", "one");
+                (string Path, string Body)[] packageEntries = [("maps/mp/mp_match.d3dbsp", "fixture")];
+                Iwd(Path.Combine(root, "zpam", "4.12"), "match_maps.iwd", packageEntries);
+                string main = Path.Combine(home, "main");
+                string oldPackage = Iwd(main, "match_maps.iwd", packageEntries);
+                string custom = Iwd(main, "custom.iwd", [("maps/mp/mp_custom.d3dbsp", "fixture")]);
+                var content = files.ReadContent(home);
+                Sequence(new[] { "custom.iwd" }, content.MapArchives.Select(file => file.Name));
+
+                _ = files.PrepareAsync("one", home, null, content, default).GetAwaiter().GetResult();
+                Equal(false, File.Exists(oldPackage));
+                Equal(true, File.Exists(custom));
+            }));
 
         Check("a mod folder and server download review skip links and junctions below their roots", () => WithHostingScratch(root =>
         {
