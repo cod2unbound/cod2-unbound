@@ -30,6 +30,18 @@ static struct {
 static int drawCount, endCount, targetCount;
 static GfxRenderTargetId target;
 
+#if COD2_MAC_D3D9
+int R_SceneScaled(void)
+{
+    return 0;
+}
+
+int R_SceneWidth(void)
+{
+    return VIDEO.width;
+}
+#endif
+
 void RB_SetRenderTarget(GfxRenderTargetId id)
 {
     target = id;
@@ -140,7 +152,11 @@ static void CheckGaussianAspect(void)
     assert(draws[1].target == R_RENDERTARGET_GLOW_0);
     assert(draws[1].source == &images[R_RENDERTARGET_PINGPONG_0]);
     assert(draws[0].uv[1] == 0 && draws[0].uv[3] == 1);
+#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+    assert(draws[1].uv[1] == 0 && draws[1].uv[3] == 1);
+#else
     assert(draws[1].uv[1] == 1 && draws[1].uv[3] == 0);
+#endif
 }
 
 static void CheckGlowAspect(void)
@@ -248,6 +264,29 @@ static void CheckNativeExtent(void)
     }
 }
 
+static void CheckGaussianOrientation(void)
+{
+    const GfxRenderTargetId target = R_RENDERTARGET_BLURRED_SCREEN;
+    TARGETS[target].width = TARGETS[target].height = 64;
+
+    RB_GaussianFilterImage(0.5f, target);
+    assert(drawCount == 1);
+    assert(draws[0].uv[1] == 0.0f && draws[0].uv[3] == 1.0f);
+
+    Init();
+    TARGETS[target].width = TARGETS[target].height = 64;
+    RB_GaussianFilterImage(3.0f, target);
+    assert(drawCount == 2);
+    assert(draws[0].source == TARGETS[R_RENDERTARGET_RESOLVED_SCENE].image);
+    assert(draws[1].source == TARGETS[R_RENDERTARGET_PINGPONG_0].image);
+    assert(draws[1].target == target);
+#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+    assert(draws[1].uv[1] == 0.0f && draws[1].uv[3] == 1.0f);
+#else
+    assert(draws[1].uv[1] == 1.0f && draws[1].uv[3] == 0.0f);
+#endif
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -259,6 +298,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "gaussian-height")) CheckUnsignedHeight(0);
     else if (!strcmp(argv[1], "glow-height")) CheckUnsignedHeight(1);
     else if (!strcmp(argv[1], "native-extent")) CheckNativeExtent();
+    else if (!strcmp(argv[1], "gaussian-orientation")) CheckGaussianOrientation();
     else if (!strcmp(argv[1], "pass-budget")) CheckPassBudget();
     else if (!strcmp(argv[1], "unordered-downsample")) CheckUnorderedDownsample();
     else assert(0);
