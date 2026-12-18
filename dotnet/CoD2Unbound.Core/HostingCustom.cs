@@ -67,7 +67,8 @@ public sealed record HostedContent(ImmutableArray<HostedFile> Files)
 
 public enum HostingFileProblemKind
 {
-    NotArchive, BadName, Stock, NoArchives, BadFolder, Room, TooMuch, UnsafePath, NameClash, LongPath, SpaceUnknown, InUse
+    NotArchive, BadName, Stock, NoArchives, BadFolder, Room, TooMuch, UnsafePath, NameClash, LongPath, SpaceUnknown, InUse,
+    ChangedDuringCopy
 }
 
 public sealed record HostingFileProblem(HostingFileProblemKind Kind, string Name, long Needed = 0, long Free = 0)
@@ -81,11 +82,12 @@ public sealed record HostingFileProblem(HostingFileProblemKind Kind, string Name
         HostingFileProblemKind.BadFolder => $"“{Name}” can’t be a mod folder’s name.",
         HostingFileProblemKind.Room => $"There isn’t room on this PC for “{Name}”.",
         HostingFileProblemKind.TooMuch => $"The folder “{Name}” holds more than a mod does.",
-        HostingFileProblemKind.UnsafePath => $"Windows can’t use the path for “{Name}”.",
-        HostingFileProblemKind.NameClash => $"The name “{Name}” is already in use.",
-        HostingFileProblemKind.LongPath => $"The path for “{Name}” is too long for the game.",
-        HostingFileProblemKind.SpaceUnknown => "The free space on this PC couldn’t be checked.",
-        HostingFileProblemKind.InUse => $"“{Name}” may be in use.",
+        HostingFileProblemKind.UnsafePath => $"Windows can’t use the name “{Name}”.",
+        HostingFileProblemKind.NameClash => $"Two of the files are named “{Name}” to Windows.",
+        HostingFileProblemKind.LongPath => $"A path inside “{Name}” is too long for the game.",
+        HostingFileProblemKind.SpaceUnknown => "CoD2 Unbound couldn’t check the free space on this PC.",
+        HostingFileProblemKind.InUse => $"“{Name}” is in use.",
+        HostingFileProblemKind.ChangedDuringCopy => $"“{Name}” changed while it was being copied.",
         _ => throw new ArgumentOutOfRangeException(nameof(Kind))
     };
 
@@ -102,11 +104,12 @@ public sealed record HostingFileProblem(HostingFileProblemKind Kind, string Name
             : "Rename the folder with letters, digits and underscores only, then add it again. Nothing was copied.",
         HostingFileProblemKind.Room => $"It needs {HostingCustom.Size(Needed)} and {HostingCustom.Size(Free)} is free. Nothing was copied.",
         HostingFileProblemKind.TooMuch => "Choose the mod’s own folder, the one with its .iwd files at the top. Nothing was copied.",
-        HostingFileProblemKind.UnsafePath => "Choose a plain file or folder with a name Windows can use, then try again.",
-        HostingFileProblemKind.NameClash => "Windows treats names that differ only by case as the same name. Rename the file or folder and try again.",
-        HostingFileProblemKind.LongPath => "Shorten its name or move it into a folder with a shorter path, then try again.",
-        HostingFileProblemKind.SpaceUnknown => "Choose a folder on a local drive and try again. Nothing was copied.",
-        HostingFileProblemKind.InUse => "Stop the server or close the file, then try again.",
+        HostingFileProblemKind.UnsafePath => "Rename it, or choose the file itself rather than a shortcut to it, then add it again. Nothing was copied.",
+        HostingFileProblemKind.NameClash => "Windows reads names that differ only in capital letters as the same name. Rename one of them, then add it again. Nothing was copied.",
+        HostingFileProblemKind.LongPath => "Shorten the names of the folders and files inside it, then add it again. Nothing was copied.",
+        HostingFileProblemKind.SpaceUnknown => "Nothing was copied. Try again in a moment. If it happens again, check the drive CoD2 Unbound keeps its files on.",
+        HostingFileProblemKind.InUse => "Stop the server, or close the program that has the file open, then try again. Nothing was changed.",
+        HostingFileProblemKind.ChangedDuringCopy => "Another program may still be saving it. Wait until it has finished, then add it again. Nothing was copied.",
         _ => throw new ArgumentOutOfRangeException(nameof(Kind))
     };
 }
@@ -277,7 +280,7 @@ public static partial class HostingCustom
         var (files, bytes) = content.Downloads(HostingConfig.ActiveMod(server, content));
         string sentence = $"Players who don’t have them download {FileCount(files)}, {Size(bytes)}";
         return server.Rules == HostedRules.Zpam
-            ? sentence + ", from this server. zPAM’s own files come from zPAM’s site." : sentence + ".";
+            ? sentence + ", from this server. zPAM’s own files still come from cod2x.me." : sentence + ".";
     }
 
     public static string? RunningLine(HostedServer server, HostedContent content)
@@ -286,7 +289,7 @@ public static partial class HostingCustom
             return null;
         var mod = HostingConfig.ActiveMod(server, content);
         var (files, bytes) = content.Downloads(mod);
-        string runs = mod is null ? $"Runs with {FileCount(files)} of custom maps, {Size(bytes)}."
+        string runs = mod is null ? $"Runs with {files} custom {(files == 1 ? "file" : "files")}, {Size(bytes)}."
             : $"Runs the mod {mod.DisplayName} with {files} custom {(files == 1 ? "file" : "files")}, {Size(bytes)}.";
         if (!server.AllowDownload)
             return runs + " " + DownloadsOff;

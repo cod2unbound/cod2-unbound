@@ -78,7 +78,7 @@ public sealed class HostingContentStore
                 if (!seen.Add(relative))
                     throw Problem(HostingFileProblemKind.NameClash, leaf);
                 if (!HostingCustom.EnginePathFits(name, relative))
-                    throw Problem(HostingFileProblemKind.LongPath, leaf);
+                    throw Problem(HostingFileProblemKind.LongPath, name);
                 if (info.HasFlag(FileAttributes.Directory))
                 {
                     pending.Push(item);
@@ -291,7 +291,7 @@ public sealed class HostingContentStore
                         throw Problem(HostingFileProblemKind.UnsafePath, Path.GetFileName(from));
                     using var input = open(from);
                     if (input.Length > remaining)
-                        throw new IOException("The selected files changed while they were being copied.");
+                        throw Problem(HostingFileProblemKind.ChangedDuringCopy, added.Name);
                     remaining -= input.Length;
                     using var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                     input.CopyTo(output);
@@ -300,7 +300,7 @@ public sealed class HostingContentStore
                 // Reinspect the staged copy to keep the record and limits tied to the bytes the game will see.
                 var staged = Inspect(added.Kind == HostedFileKind.Mod ? incoming : Path.Combine(incoming, added.Name));
                 if (!staged.Copied.SequenceEqual(added.Copied) || staged.Bytes != added.Bytes)
-                    throw new IOException("The selected files changed while they were being copied.");
+                    throw Problem(HostingFileProblemKind.ChangedDuringCopy, added.Name);
                 next = next.SetItem(next.Length - 1, staged);
             }
 
