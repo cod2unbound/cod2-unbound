@@ -76,6 +76,11 @@ if(COD2_WIN32_CLIENT)
   # stays linked for the helpers the renderer shares with it.
   if(COD2_WIN32_D3D9)
     list(APPEND WIN_TARGET_C src/win32/win_d3d9.c src/win32/win_frame_trace.c)
+    # export-begin: codx
+    if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
+      list(APPEND WIN_TARGET_C src/win32/win_film.c)
+    endif()
+    # export-end
   endif()
 else()
   # The dedicated graph matches cod2_lnxded: no renderer, client, UI or sound.

@@ -29,6 +29,7 @@ extern ucmd_t ucmds[12];
 
 extern char *ClientConnect(int clientNum, int scriptPersId);
 extern Bool Dvar_GetBool(const char *dvarName);
+extern int Dvar_GetInt(const char *dvarName);
 extern int I_strncmp(const char *s0, const char *s1, int n);
 extern const char *NET_AdrToString(netadr_t a);
 extern qboolean NET_IsLocalAddress(netadr_t adr);

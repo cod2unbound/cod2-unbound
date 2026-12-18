@@ -20,6 +20,11 @@ def source(path):
 
 
 class FormatCalls(unittest.TestCase):
+    def test_hud_enum_error_appends_within_the_buffer(self):
+        code = source('game_mp/g_hudelem_mp.c')
+        self.assertIn('I_strncat(errormsg, sizeof(errormsg), va(" %s", names[nameIndex]));', code)
+        self.assertNotRegex(code, r'\bstrncat\(errormsg,')
+
     def test_unknown_command_reply_keeps_a_closing_quote(self):
         code = source('game_mp/g_cmds_mp.c')
         self.assertIn(r'"e \"GAME_UNKNOWNCLIENTCOMMAND\x15%.*s\""', code)

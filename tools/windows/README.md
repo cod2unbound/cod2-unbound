@@ -152,6 +152,10 @@ Harbor water before and after a renderer restart in both modes and editions, and
 startup and renderer restart on a selected second monitor in windowed and
 exclusive modes.
 
+The CoD2x Direct3D 9 client applies the film colour controls to the completed
+scene before drawing the HUD. DirectX 7 mode and the diagnostic OpenGL client
+skip the film pass.
+
 ### Previous Wine client diagnostics
 
 To see the client without a monitor, also install `xvfb libgl1-mesa-dri libgl1-mesa-dri:i386

@@ -1155,8 +1155,6 @@ qboolean G_EntDetach(gentity_t *ent, const char *modelName, unsigned int tagName
         (_ENT(ent)->attachIgnoreCollision) &= ~(unsigned char)(1 << i) * 2 >> 1;
 
         {
-            unsigned char mask = ~(unsigned char)((0xFFFFFFFE << i) | ~(0xFFFFFFFE << i));
-
             int rotmask = 0xFFFFFFFE;
             if (i)
                 rotmask = (int)(((unsigned int)rotmask << i) | ((unsigned int)rotmask >> (32 - i)));

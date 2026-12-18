@@ -373,7 +373,6 @@ void COpenGLNVidiaRegisterCombinersProgram_Enable(const COpenGLNVidiaRegisterCom
 #endif
 
     (void)_this;
-    return 0;
 }
 
 void COpenGLNVidiaRegisterCombinersProgram_Disable(const COpenGLNVidiaRegisterCombinersProgram *_this)
@@ -444,7 +443,6 @@ void COpenGLNVidiaRegisterCombinersProgram_COpenGLNVidiaRegisterCombinersProgram
     program->pad0xc = (UINT32)(unsigned long)pSrcData;
 #endif
     program->stageCount = 0;
-    return 0;
 }
 
 static void COpenGLNVidiaRegisterCombinersProgram_DestroyImpl(const COpenGLNVidiaRegisterCombinersProgram *_this)
@@ -549,7 +547,6 @@ void COpenGLARBFragmentProgram_SetConstants(const COpenGLARBFragmentProgram *_th
         glProgramEnvParameter4fvARB(0x8804, Register + i, pf);
         pf += 4;
     }
-    return 0;
 }
 
 void COpenGLARBFragmentProgram_COpenGLARBFragmentProgram(const COpenGLARBFragmentProgram *_this, const string *Name, const string *Code)
@@ -583,7 +580,7 @@ void COpenGLARBFragmentProgram_COpenGLARBFragmentProgram(const COpenGLARBFragmen
 #else
     if (!codeStr || !codeStr[0])
 #endif
-        return 0;
+        return;
 
     codeLen = strlen(codeStr);
 #if defined(COD2_X64)
@@ -649,7 +646,6 @@ void COpenGLARBFragmentProgram_COpenGLARBFragmentProgram(const COpenGLARBFragmen
     glBindProgramARB(0x8804, 0);
 #endif
 
-    return 0;
 }
 
 #if defined(COD2_X64)
