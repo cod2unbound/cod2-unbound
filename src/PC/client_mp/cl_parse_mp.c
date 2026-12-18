@@ -114,6 +114,7 @@ extern char *va(const char *format, ...);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern fileHandle_t FS_SV_FOpenFileWrite(const char *filename);
 extern void FS_SV_Rename(const char *from, const char *to);
+extern void FS_IwdArrived(void);
 extern int FS_Write(const void *buffer, int len, fileHandle_t h);
 extern void FS_FCloseFile(fileHandle_t h);
 
@@ -503,6 +504,7 @@ void CL_ParseDownload(msg_t *msg)
         clc->download = 0;
 
         FS_SV_Rename(clc->downloadTempName, clc->downloadName);
+        FS_IwdArrived();
     }
 
     clc->downloadName[0] = 0;
@@ -658,6 +660,7 @@ void CL_WWWDownload(void)
             FS_CopyFile(cls.downloadTempName, toOSPath);
             remove(cls.downloadTempName);
         }
+        FS_IwdArrived();
 
         cls.downloadTempName[0] = '\0';
         cls.downloadName[0] = '\0';

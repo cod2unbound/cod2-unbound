@@ -201,6 +201,8 @@ void FS_Startup(const char *gameName);
 void FS_Restart(int checksumFeed);
 qboolean FS_ConditionalRestart(int checksumFeed);
 void FS_InitFilesystem(void);
+void FS_IwdArrived(void);
+static int fs_iwdArrived;
 
 qboolean FS_Initialized(void)
 {
@@ -2691,6 +2693,7 @@ void FS_Startup(const char *gameName)
     }
     Cod2x_IwdDirty(1);
 #endif
+    fs_iwdArrived = 0;
     FS_DisplayPath(1);
     Dvar_ClearModified(fs_gameDirVar);
     Com_Printf("----------------------\n");
@@ -2750,12 +2753,26 @@ void FS_Restart(int checksumFeed)
     I_strncpyz(lastValidGame, fs_gameDirVar->current.string, sizeof(lastValidGame));
 }
 
+void FS_IwdArrived(void)
+{
+    fs_iwdArrived = 1;
+}
+
 qboolean FS_ConditionalRestart(int checksumFeed)
 {
     const dvar_t *sv_running = com_sv_running;
 
     if (sv_running->current.enabled)
         return 0;
+
+    /* A download installed a file since the last start: the next join must see
+       it. The original restarted only for a new game folder or checksum feed,
+       so after one file arrived and the next failed, the join asked for the
+       first one again. */
+    if (fs_iwdArrived) {
+        FS_Restart(checksumFeed);
+        return 1;
+    }
 
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_IwdDirty(0)) {
