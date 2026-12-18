@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
+/* The built bundle sits inside this folder; reading it back for class names would keep removed classes alive. */
+@source not "../../dist";
 
 /*
   The launcher's theme: the design system's tokens (tokens.css, generated) under shadcn's names, as the website maps
@@ -171,4 +173,37 @@
     --panel-stroke: color-mix(in oklch, var(--text) 55%, transparent);
     --well-stroke: color-mix(in oklch, var(--text) 60%, transparent);
   }
+}
+
+/*
+  The registry's components, as the boards draw them. Their outer parts take classes where they are used; the inner
+  parts below take no classes, so they are restyled here by their data-slot. These rules are outside any layer, so
+  they win over the components' own utility classes without editing the fetched files.
+*/
+[data-slot="dialog-overlay"] {
+  background-color: var(--scrim);
+  backdrop-filter: none;
+}
+/* The switch is 40 by 24 with a 20 px knob, 2 px from each end (1 px of transparent border, 1 px of margin). */
+[data-slot="switch"][data-size="default"] [data-slot="switch-thumb"] {
+  width: 20px;
+  height: 20px;
+  margin-left: 1px;
+  background-color: var(--knob);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  --tw-translate-x: 0;
+}
+[data-slot="switch"][data-size="default"] [data-slot="switch-thumb"][data-checked] {
+  --tw-translate-x: 16px;
+}
+/* One bar: an 8 px track with the gold of the prominent action. */
+[data-slot="progress-track"] {
+  height: 8px;
+  border-radius: 4px;
+  background-color: var(--track);
+}
+[data-slot="progress-indicator"] {
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--prominent-bottom), var(--prominent-top));
+  transition-duration: 300ms;
 }

@@ -17,7 +17,7 @@ export function TopBar({
   onReload: () => void
 }) {
   const item =
-    "flex h-9 items-center gap-2 rounded-capsule px-[18px] text-[13px] font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)] aria-pressed:bg-button-hover aria-pressed:text-heading [&_svg]:size-4"
+    "flex h-9 items-center gap-2 rounded-capsule px-[18px] text-[13px] font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)] aria-pressed:bg-button-hover aria-pressed:text-heading [&_svg]:size-4"
   return (
     <header className="relative z-10 flex h-[84px] items-center gap-3 pr-6 pl-8">
       <a href="#home" aria-label="CoD2 Unbound, Home" className="flex items-center gap-3 pr-3 no-underline">

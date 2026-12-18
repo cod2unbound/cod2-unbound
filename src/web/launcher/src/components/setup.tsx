@@ -18,6 +18,7 @@ import type * as React from "react"
 import { Banner, GameName, Group, HeroScene, Mark, Row, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { capsuleInput } from "@/components/controls"
 import { Progress } from "@/components/ui/progress"
 import { bytes } from "@/lib/game-data.js"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.js"
@@ -274,7 +275,7 @@ export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
                 autoComplete="off"
                 spellCheck={false}
                 className={cn(
-                  "block h-[58px] min-w-0 flex-1 rounded-capsule border bg-muted px-6 font-mono text-[22px] font-bold tracking-[0.12em] text-heading uppercase outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/75",
+                  "block h-[58px] min-w-0 flex-1 rounded-capsule border bg-muted px-6 font-mono text-[22px] font-bold tracking-[0.12em] text-heading uppercase outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75",
                   keyOk ? "border-positive" : state.keyProblem ? "border-negative" : "border-input"
                 )}
               />
@@ -318,7 +319,7 @@ export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
                     onClick={item.act}
                     disabled={state.busy}
                     className={cn(
-                      "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-crate border border-input bg-crate px-4 py-3.5 text-left outline-none focus-visible:outline-3 focus-visible:outline-ring/75",
+                      "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-crate border border-input bg-crate px-4 py-3.5 text-left outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
                       item.on && "border-selection-stroke bg-selection"
                     )}
                   >
@@ -355,7 +356,7 @@ export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
             <label className="flex flex-col gap-2">
               <span className="t-sec pl-1.5">Name other players see</span>
               <span className="flex items-center gap-3">
-                <Input capsule className="flex-1" value={state.name} maxLength={31} autoComplete="off" placeholder="Use game profile" aria-label="In-game name" onChange={event => setup.setName(event.target.value)} />
+                <Input className={cn(capsuleInput, "flex-1")} value={state.name} maxLength={31} autoComplete="off" placeholder="Use game profile" aria-label="In-game name" onChange={event => setup.setName(event.target.value)} />
                 {state.name.trim() && (
                   <span className="t-help whitespace-nowrap">
                     {state.fromConfig ? "From your config. Shows as" : "Shows as"} <GameName runs={colourRuns(state.name.trim())} className="font-semibold text-foreground" />

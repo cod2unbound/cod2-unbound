@@ -32,6 +32,36 @@ Fonts: SF Pro is the system font and is not shipped. Big Shoulders Stencil
 Display and Courier Prime come from `launcher/Resources/Fonts`, with their
 SIL Open Font Licence texts copied beside them.
 
+## Components from the registry
+
+The dialog, switch, text field, progress bar, tabs and toggle group in
+`src/components/ui/` are shadcn's own, in the website's style (`base-nova`),
+fetched on 18 December 2026 with the `shadcn` tool this folder pins (4.23.0):
+`shadcn view` for the items as published, and `shadcn add --dry-run --view`
+for the files as the tool writes them into this project (its alias and icon
+rewrites), which are the files kept. Nothing else came down and no package
+was installed. The segmented control is the registry's toggle group, which
+needs its toggle.
+
+| File | Registry item | SHA-256 of the file kept |
+| --- | --- | --- |
+| `dialog.tsx` | `https://ui.shadcn.com/r/styles/base-nova/dialog.json` | `e1a331d1617ef6381511f537c5652b13e1f9a4d627a25d80853d6171b7e8b8a5` |
+| `switch.tsx` | `https://ui.shadcn.com/r/styles/base-nova/switch.json` | `367ad27cfe2f4ce5648fd3941410d3c3504876ee23e4360a220f1e6cd05f5c2d` |
+| `input.tsx` | `https://ui.shadcn.com/r/styles/base-nova/input.json` | `dab990dfefa0ba78854ab6602ad074270dba9d7d1262184d9bfbb62bd990903b` |
+| `progress.tsx` | `https://ui.shadcn.com/r/styles/base-nova/progress.json` | `2c104695a495968e9ee426039e291abc4fb2ff32f36b5faa4e8b450c2a4cc14c` |
+| `tabs.tsx` | `https://ui.shadcn.com/r/styles/base-nova/tabs.json` | `04c251a62bddfe55d09bf157ce150b1fc527b1fcfdbb10d51188b1e36dd3e3c0` |
+| `toggle-group.tsx` | `https://ui.shadcn.com/r/styles/base-nova/toggle-group.json` | `ea72fb41374a94a1585e282cc77b4c90de0c50715f912286646ec24f4c092c2d` |
+| `toggle.tsx` | `https://ui.shadcn.com/r/styles/base-nova/toggle.json` | `039be815aed401e7e652271040fad53286ffa734743381a65f84ac61cb2ea4db` |
+
+These files stay as they came, so a later fetch can be compared with them.
+The boards' look is given where they are used, as classes from
+`src/components/controls.ts`, and the few inner parts that take no classes
+(the dialog's backdrop, the switch's knob, the progress track and fill) are
+styled by their `data-slot` at the end of `src/styles/global.css`. The
+dialog's own button needs the registry's `ghost` and `outline` names, which
+the launcher's button now has. The button, badge and dropdown menu stay the
+launcher's own, following the website's.
+
 # Two editions on one local site
 
 Build Original 1.3 and CoD2x from the same checkout, one at a time. Use

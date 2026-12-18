@@ -36,9 +36,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { Segmented } from "@/components/ui/segmented"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { dialogPanel, dialogTitle, fieldInput, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
 import { checkFiles, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.js"
 import { maskKey, validKey } from "@/lib/key.js"
 import { colourRuns } from "@/lib/names.js"
@@ -66,7 +67,13 @@ export function SettingsDialog({ launcher }: { launcher: Launcher }) {
   }
   return (
     <Dialog open={page.settingsOpen} onOpenChange={open => { if (!open) close() }}>
-      <DialogContent className="w-[900px] max-w-[calc(100vw-32px)] overflow-hidden rounded-window bg-background shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_40px_90px_rgb(0_0_0/0.5)] in-data-[theme=light]:shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_40px_90px_rgb(60_50_20/0.25)]">
+      <DialogContent
+        showCloseButton={false}
+        className={cn(
+          dialogPanel,
+          "block w-[900px] max-w-[calc(100vw-32px)] overflow-hidden rounded-(--radius-window) bg-background shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_40px_90px_rgb(0_0_0/0.5)] in-data-[theme=light]:shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_40px_90px_rgb(60_50_20/0.25)]"
+        )}
+      >
         <SettingsBody launcher={launcher} pane={page.settingsPane} onPane={pane => launcher.page.set({ settingsPane: pane })} onClose={close} />
       </DialogContent>
     </Dialog>
@@ -86,15 +93,15 @@ export function SettingsBody({
 }) {
   const title = panes.find(item => item.id === pane)?.label ?? "General"
   return (
-    <Tabs value={pane} onValueChange={value => onPane(String(value))} className="max-h-[calc(100vh-32px)]">
+    <Tabs value={pane} onValueChange={value => onPane(String(value))} className="max-h-[calc(100vh-32px)] gap-0">
       <div className="relative flex flex-col items-center gap-2.5 border-b border-separator px-4 pt-4 pb-3">
         <Button variant="icon" size="icon" className="absolute top-2.5 right-3" aria-label="Close Settings" onClick={onClose}>
           <XIcon aria-hidden className="size-3.5" />
         </Button>
-        <DialogTitle className="m-0 text-[13px] font-semibold text-muted-foreground">{title}</DialogTitle>
-        <TabsList aria-label="Settings">
+        <DialogTitle className={cn(dialogTitle, "text-[13px] font-semibold text-muted-foreground")}>{title}</DialogTitle>
+        <TabsList aria-label="Settings" className={paneList}>
           {panes.map(item => (
-            <TabsTrigger key={item.id} value={item.id}>
+            <TabsTrigger key={item.id} value={item.id} className={paneTab}>
               <item.icon aria-hidden strokeWidth={1.5} />
               {item.label}
             </TabsTrigger>
@@ -102,12 +109,12 @@ export function SettingsBody({
         </TabsList>
       </div>
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-7 pt-5 pb-[26px]">
-        <TabsContent value="general" className="flex flex-col gap-5"><General launcher={launcher} /></TabsContent>
-        <TabsContent value="config" className="flex flex-col gap-5"><Config launcher={launcher} /></TabsContent>
-        <TabsContent value="data" className="flex flex-col gap-5"><GameData launcher={launcher} onClose={onClose} /></TabsContent>
-        <TabsContent value="privacy" className="flex flex-col gap-5"><Privacy launcher={launcher} onClose={onClose} /></TabsContent>
-        <TabsContent value="updates" className="flex flex-col gap-5"><Updates launcher={launcher} /></TabsContent>
-        <TabsContent value="about" className="flex flex-col gap-5"><About launcher={launcher} /></TabsContent>
+        <TabsContent value="general" className={paneContent}><General launcher={launcher} /></TabsContent>
+        <TabsContent value="config" className={paneContent}><Config launcher={launcher} /></TabsContent>
+        <TabsContent value="data" className={paneContent}><GameData launcher={launcher} onClose={onClose} /></TabsContent>
+        <TabsContent value="privacy" className={paneContent}><Privacy launcher={launcher} onClose={onClose} /></TabsContent>
+        <TabsContent value="updates" className={paneContent}><Updates launcher={launcher} /></TabsContent>
+        <TabsContent value="about" className={paneContent}><About launcher={launcher} /></TabsContent>
       </div>
     </Tabs>
   )
@@ -115,6 +122,34 @@ export function SettingsBody({
 
 function useSettings(launcher: Launcher) {
   return useStore(launcher.settings, () => launcher.settings.preferences) as any
+}
+
+/* One choice of a few, as the registry's toggle group: choosing the chosen segment again keeps it chosen. */
+function Choice<Value extends string>({
+  options,
+  value,
+  onValueChange,
+  ...props
+}: {
+  "aria-label": string
+  options: readonly { value: Value; label: string }[]
+  value: Value
+  onValueChange: (value: Value) => void
+}) {
+  return (
+    <ToggleGroup
+      {...props}
+      className={segmentGroup}
+      value={[value]}
+      onValueChange={next => { if (next[0]) onValueChange(next[0] as Value) }}
+    >
+      {options.map(option => (
+        <ToggleGroupItem key={option.value} value={option.value} className={segmentItem}>
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
 }
 
 function General({ launcher }: { launcher: Launcher }) {
@@ -156,7 +191,7 @@ function General({ launcher }: { launcher: Launcher }) {
             }
           >
             <Input
-              className="w-[260px]"
+              className={cn(fieldInput, "w-[260px]")}
               value={name}
               maxLength={31}
               autoComplete="off"
@@ -175,7 +210,7 @@ function General({ launcher }: { launcher: Launcher }) {
         <Group>
           {paired && (
             <Row title="Game version" detail="Used when Launch opens the game’s menu. Joining a server always uses the version that server runs.">
-              <Segmented
+              <Choice
                 aria-label="Game version"
                 value={preferences.preferExtended ? "cod2x" : "stock"}
                 onValueChange={value => save({ preferExtended: value === "cod2x" })}
@@ -187,7 +222,7 @@ function General({ launcher }: { launcher: Launcher }) {
             title="Open the game"
             detail="Full screen gives the game the whole screen. In browsers that allow it, it also gives the game the keys a browser otherwise keeps for itself."
           >
-            <Segmented
+            <Choice
               aria-label="Open the game"
               value={preferences.display}
               onValueChange={value => save({ display: value })}
@@ -195,7 +230,7 @@ function General({ launcher }: { launcher: Launcher }) {
             />
           </Row>
           <Row title="Graphics" detail="The game’s own two ways of drawing. DirectX 7 is the lighter one, kept for older graphics cards.">
-            <Segmented
+            <Choice
               aria-label="Graphics"
               value={preferences.renderer}
               onValueChange={value => save({ renderer: value })}
@@ -210,7 +245,7 @@ function General({ launcher }: { launcher: Launcher }) {
       >
         <Group>
           <Row title="Appearance">
-            <Segmented
+            <Choice
               aria-label="Appearance"
               value={pageSettings.appearance}
               onValueChange={value => save({}, { ...settings.page, appearance: value })}
@@ -222,6 +257,7 @@ function General({ launcher }: { launcher: Launcher }) {
             detail={pageSettings.autoRefresh ? "On, opening Servers contacts the relay and checks listed servers." : "Off, nothing is contacted until you press Refresh."}
           >
             <Switch
+              className={switchLook}
               aria-label="Refresh the server list when Servers opens"
               checked={pageSettings.autoRefresh}
               onCheckedChange={value => save({}, { ...settings.page, autoRefresh: value })}
@@ -242,7 +278,7 @@ const gameColours = [
 function AddColours({ onAdd }: { onAdd: (code: string) => void }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="cursor-pointer text-link outline-none hover:underline focus-visible:outline-3 focus-visible:outline-ring/75">
+      <DropdownMenuTrigger className="cursor-pointer text-link outline-none hover:underline focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75">
         Add colours…
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-[230px]">
@@ -441,7 +477,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
                   role="radio"
                   aria-checked={index === chosen}
                   onClick={() => setChosen(index)}
-                  className={cn("flex h-8 shrink-0 cursor-pointer items-center gap-3 rounded-tile px-3 text-left text-[13px] outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-ring/75", index === chosen && "bg-selection")}
+                  className={cn("flex h-8 shrink-0 cursor-pointer items-center gap-3 rounded-tile px-3 text-left text-[13px] outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75", index === chosen && "bg-selection")}
                 >
                   <span className="min-w-0 flex-1 truncate font-mono">{entry.path}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">{downloadSize(entry.bytes)}</span>
@@ -569,6 +605,7 @@ function Updates({ launcher }: { launcher: Launcher }) {
           <Row title="How updates arrive" detail="There is nothing to install. A newer version is fetched when the page opens and takes over on the next reload, never during a game." />
           <Row title="Tell me when a newer version is ready" detail="A line at the top of Home, with Reload.">
             <Switch
+              className={switchLook}
               aria-label="Tell me when a newer version is ready"
               checked={pageSettings.newerNotice}
               onCheckedChange={value => launcher.settings.save(launcher.settings.preferences, undefined, { ...launcher.settings.page, newerNotice: value })}

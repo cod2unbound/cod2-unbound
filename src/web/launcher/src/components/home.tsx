@@ -19,7 +19,7 @@ import { news } from "@/news"
 export type RecentRow = { address: string; name?: string; meta?: string; map?: string; when?: string }
 
 const chip =
-  "glass flex h-10 shrink-0 items-center gap-2.5 rounded-capsule px-4 text-[13px] font-medium whitespace-nowrap text-chip-text no-underline outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/75 cursor-pointer"
+  "glass flex h-10 shrink-0 items-center gap-2.5 rounded-capsule px-4 text-[13px] font-medium whitespace-nowrap text-chip-text no-underline outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 cursor-pointer"
 
 /* Where the tab rests whenever no game runs: the hero with Launch and Find a Server, the chips that say what Launch
    will use, Jump back in and What's New. */

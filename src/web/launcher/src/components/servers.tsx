@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { capsuleInput, dialogFooter, dialogPanel, dialogText, dialogTitle } from "@/components/controls"
 import { colourRuns, mapName, mapPlace, modeName, scene, shortMode, version } from "@/lib/names.js"
 import type { ServerBrowser } from "@/lib/servers.js"
 import { useStore } from "@/lib/use-store"
@@ -25,7 +26,7 @@ import { useStore } from "@/lib/use-store"
 type Server = any
 
 const glassButton =
-  "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-[13px] font-semibold whitespace-nowrap text-foreground outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/75 [&_svg]:size-[15px]"
+  "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-[13px] font-semibold whitespace-nowrap text-foreground outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 [&_svg]:size-[15px]"
 
 /* The server list in a tab: the lists, search, filters and the toolbar, the rows, and the selected server's details.
    Lists, pings and joins go through the CoD2 Unbound relay, so the ping shown includes it. */
@@ -57,7 +58,7 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
               key={scope.id}
               href={"#" + scope.id}
               aria-current={tab === scope.id ? "page" : undefined}
-              className="flex h-9 items-center rounded-capsule px-[18px] text-[13px] font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)]"
+              className="flex h-9 items-center rounded-capsule px-[18px] text-[13px] font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)]"
             >
               {scope.label}
             </a>
@@ -225,7 +226,7 @@ function ServerRow({
         aria-pressed={selected}
         onClick={onSelect}
         onDoubleClick={onJoin}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left outline-none focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring/75"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
         aria-label={server.unresolved ? `${server.address}, waiting for reply` :
           `${name.replace(/\^\d/g, "")}, ${mapPlace(server.map)}, ${server.players ?? "unknown"} of ${server.capacity || "unknown"} players, ${server.ping} milliseconds`}
       >
@@ -387,7 +388,7 @@ function ConnectDialog({ browser, joinRef }: { browser: ServerBrowser; joinRef: 
   const connect = state.connect
   return (
     <Dialog open={connect.open} onOpenChange={open => { if (!open) browser.closeConnect() }}>
-      <DialogContent className="flex w-[520px] flex-col gap-4 rounded-panel border border-[var(--system-sheet-edge,var(--glass-stroke))] bg-glass-solid p-[22px] shadow-[0_22px_60px_var(--glass-shadow)]">
+      <DialogContent showCloseButton={false} className={cn(dialogPanel, "flex w-[520px] flex-col gap-4 rounded-(--radius-panel) border border-[var(--system-sheet-edge,var(--glass-stroke))] bg-glass-solid p-[22px] shadow-[0_22px_60px_var(--glass-shadow)]")}>
         <form
           className="flex flex-col gap-4"
           onSubmit={event => {
@@ -395,10 +396,10 @@ function ConnectDialog({ browser, joinRef }: { browser: ServerBrowser; joinRef: 
             if (browser.lookup() === "focus-join") requestAnimationFrame(() => joinRef.current?.focus())
           }}
         >
-          <DialogTitle className="m-0 text-[17px] font-[650]">Connect to Address</DialogTitle>
-          <DialogDescription className="m-0">Choose an address on the refreshed server list.</DialogDescription>
+          <DialogTitle className={cn(dialogTitle, "text-[17px] font-[650]")}>Connect to Address</DialogTitle>
+          <DialogDescription className={dialogText}>Choose an address on the refreshed server list.</DialogDescription>
           <Input
-            capsule
+            className={capsuleInput}
             autoFocus
             value={connect.target}
             onChange={event => browser.setTarget(event.target.value)}
@@ -408,7 +409,7 @@ function ConnectDialog({ browser, joinRef }: { browser: ServerBrowser; joinRef: 
             required
           />
           <output role="alert" className="min-h-4 text-xs text-negative empty:min-h-0">{connect.missing}</output>
-          <DialogFooter>
+          <DialogFooter className={dialogFooter}>
             <DialogClose render={<Button size="md" />}>Cancel</DialogClose>
             <Button type="submit" variant="prominent" size="md">Find Server</Button>
           </DialogFooter>

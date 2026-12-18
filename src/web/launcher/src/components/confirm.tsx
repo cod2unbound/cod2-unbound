@@ -1,8 +1,10 @@
+import { cn } from "cn"
 import { TriangleAlertIcon } from "lucide-react"
 import { createContext, useCallback, useContext, useRef, useState } from "react"
 import type * as React from "react"
 
 import { Button } from "@/components/ui/button"
+import { dialogFooter, dialogPanel, dialogText, dialogTitle } from "@/components/controls"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 
 type Ask = { title: string; body: string; action: string; danger?: boolean }
@@ -27,17 +29,20 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       <Dialog open={!!ask} onOpenChange={open => { if (!open) close(false) }}>
-        <DialogContent className="z-[60] flex w-[480px] flex-col gap-4 rounded-panel border border-glass-stroke bg-glass-solid p-[22px] shadow-[0_22px_60px_var(--glass-shadow)]">
+        <DialogContent
+          showCloseButton={false}
+          className={cn(dialogPanel, "z-[60] flex w-[480px] flex-col gap-4 rounded-(--radius-panel) border border-glass-stroke bg-glass-solid p-[22px] shadow-[0_22px_60px_var(--glass-shadow)]")}
+        >
           <div className="flex items-start gap-3.5">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-well bg-selection text-brand">
               <TriangleAlertIcon aria-hidden className="size-5" />
             </span>
             <div className="flex flex-col gap-1.5">
-              <DialogTitle className="m-0 text-[17px] font-[650]">{ask?.title}</DialogTitle>
-              <DialogDescription className="m-0">{ask?.body}</DialogDescription>
+              <DialogTitle className={cn(dialogTitle, "text-[17px] font-[650]")}>{ask?.title}</DialogTitle>
+              <DialogDescription className={dialogText}>{ask?.body}</DialogDescription>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className={dialogFooter}>
             <DialogClose render={<Button size="md" />}>Cancel</DialogClose>
             <Button size="md" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus>
               {ask?.action}

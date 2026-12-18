@@ -5,7 +5,7 @@ import { cn } from "cn"
 /* The launcher's capsule buttons, as the design system draws them: a glass-tinted capsule, the one gold action of a
    view (prominent), a quiet link-like button and a red-lettered one for removing things. Title case always. */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-capsule border font-semibold whitespace-nowrap transition-[background-color,border-color,color,filter] duration-150 outline-none select-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/75 disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-capsule border font-semibold whitespace-nowrap transition-[background-color,border-color,color,filter] duration-150 outline-none select-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -17,6 +17,10 @@ const buttonVariants = cva(
           "border-button-stroke bg-button text-negative shadow-[inset_0_1px_0_var(--glass-highlight)] hover:bg-button-hover active:bg-press",
         quiet: "border-transparent bg-transparent px-1.5 text-link shadow-none hover:underline",
         icon: "border-transparent bg-transparent text-chip-icon hover:bg-button",
+        // The registry's names, used by its dialog: ghost for a lone symbol, outline for a plain capsule.
+        ghost: "border-transparent bg-transparent text-chip-icon hover:bg-button",
+        outline:
+          "border-button-stroke bg-button text-foreground shadow-[inset_0_1px_0_var(--glass-highlight)] hover:bg-button-hover active:bg-press",
       },
       size: {
         sm: "h-6 px-2.5 text-xs [&_svg:not([class*='size-'])]:size-3",
