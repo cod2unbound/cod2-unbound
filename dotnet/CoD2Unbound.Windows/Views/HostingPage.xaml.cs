@@ -221,6 +221,22 @@ public sealed partial class HostingPage : Page
 
         dashboard = new Dashboard(this, server, join);
         Details.Children.Add(dashboard.Stats);
+        if (hosting.RunningCustomLine(configured) is { } custom)
+        {
+            // One line under the tiles: the mod, the custom files and where players get them.
+            var line = new TextBlock { Text = custom, Style = StyleFor("SecondaryText"), VerticalAlignment = VerticalAlignment.Center };
+            var icon = Fluent("Stack", 14);
+            icon.Style = StyleFor("EmptyIcon");
+            icon.FontSize = 14;
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new Thickness(0, 3, 0, 0);
+            var row = Columns(8, GridLength.Auto, new GridLength(1, GridUnitType.Star));
+            row.Margin = new Thickness(4, 0, 4, 0);
+            Put(row, 0, icon);
+            Put(row, 1, line);
+            AutomationProperties.SetAutomationId(line, "HostingRunningCustom");
+            Details.Children.Add(row);
+        }
         Details.Children.Add(dashboard.Content);
         await UpdateRunStateAsync();
     }
@@ -356,6 +372,14 @@ public sealed partial class HostingPage : Page
         draft = null;
         hosts.Remove(fresh);
         syncing = false;
+        // Files added to a server that was never saved go to the Recycle Bin with it.
+        _ = DiscardDraftFilesAsync(fresh.Id);
+    }
+
+    private async Task DiscardDraftFilesAsync(string id)
+    {
+        try { await hosting.DiscardDraftFilesAsync(id, WinRT.Interop.WindowNative.GetWindowHandle(shell)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { StartupTrace.Mark("hosting draft files kept: " + error.Message); }
     }
 
     private ContentDialog Dialog(string title, UIElement content, string primary = "", string close = "Cancel") => new()

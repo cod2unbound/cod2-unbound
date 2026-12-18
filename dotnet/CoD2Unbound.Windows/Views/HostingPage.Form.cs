@@ -23,7 +23,7 @@ public sealed partial class HostingPage
         Details.Children.Add(form.Content);
     }
 
-    private sealed class HostForm : IDisposable
+    private sealed partial class HostForm : IDisposable
     {
         private readonly HostingPage page;
         private readonly HostedServer server;
@@ -84,8 +84,25 @@ public sealed partial class HostingPage
             admin = new() { Password = server.AdminPassword, MaxLength = 32, PasswordRevealMode = PasswordRevealMode.Peek, Width = 122 };
             AutomationProperties.SetName(admin, "Admin password");
             rules = Segments("Rules", ["Public", "Competitive · zPAM"], (int)server.Rules);
-            type = Choice("Game type", HostingCatalog.GameTypes.Select(item => item.Title).ToArray(),
-                HostingCatalog.GameTypes.IndexOf((server.GameType, HostingCatalog.GameTypeTitle(server.GameType))));
+            gameType = server.GameType;
+            mod = server.Mod;
+            type = new ComboBox();
+            AutomationProperties.SetName(type, "Game type");
+            AutomationProperties.SetAutomationId(type, "HostingGameType");
+            modChoice = new ComboBox();
+            AutomationProperties.SetName(modChoice, "Mod");
+            AutomationProperties.SetAutomationId(modChoice, "HostingMod");
+            allowDownload = new ToggleSwitch { MinWidth = 0, IsOn = server.AllowDownload, OnContent = "", OffContent = "" };
+            AutomationProperties.SetName(allowDownload, "Let players download these files");
+            AutomationProperties.SetAutomationId(allowDownload, "HostingAllowDownload");
+            downloadAddress = new TextBox { Text = server.DownloadAddress, PlaceholderText = "https://", MaxLength = 200,
+                HorizontalAlignment = HorizontalAlignment.Stretch, IsSpellCheckEnabled = false };
+            AutomationProperties.SetName(downloadAddress, "Web address for faster downloads");
+            AutomationProperties.SetAutomationId(downloadAddress, "HostingDownloadAddress");
+            filesButton = new Button { Content = "Add…", AccessKey = "F" };
+            AutomationProperties.SetName(filesButton, "Custom files");
+            AutomationProperties.SetAutomationId(filesButton, "HostingCustomFiles");
+            filesButton.Click += async (_, _) => await page.shell.RunAsync(() => ShowFilesAsync());
             match = Choice("Match mode", HostingCatalog.MatchModes.Select(item => item.Title).ToArray(),
                 HostingCatalog.MatchModes.IndexOf((server.MatchMode, HostingCatalog.MatchModeTitle(server.MatchMode))));
             friendly = new() { MinWidth = 0, IsOn = server.FriendlyFire };
@@ -148,8 +165,8 @@ public sealed partial class HostingPage
                 FormRow("Password to join", Caption("Leave empty for an open server."), join),
                 FormRow("Admin password", Caption("For controlling the server from inside the game. Kept on this PC."), admin));
             publicRules = GroupRows(FormRow("Game type", null, type), FormRow("Friendly fire", null, friendly));
-            var matchSettings = GroupRows(FormRow("Rules", rulesHelp, rules), publicRules, zpamRows);
-            var serverColumn = new StackPanel { Spacing = 6, Children = { GroupTitle("Server"), Card(settings) } };
+            var matchSettings = GroupRows(FormRow("Rules", rulesHelp, rules), CustomRows(), publicRules, zpamRows);
+            var serverColumn = new StackPanel { Spacing = 6, Children = { GroupTitle("Server"), Card(settings), PlayerDownloads() } };
             var mapHint = Caption("Use the map menu to reorder. The server starts on the first map.");
             var matchColumn = new StackPanel { Spacing = 6, Children = { GroupTitle("Match"), Card(matchSettings),
                 GroupTitle("Maps, in order"), Card(mapRows), mapHint } };
@@ -188,8 +205,18 @@ public sealed partial class HostingPage
             admin.PasswordChanged += (_, _) => Validate();
             edition.SelectionChanged += async (_, _) => await RuleChangedAsync();
             rules.SelectionChanged += async (_, _) => await RuleChangedAsync();
+            type.SelectionChanged += (_, _) =>
+            {
+                if (!renderingCustom && type.SelectedItem is ComboBoxItem { Tag: string id })
+                    gameType = id;
+            };
+            modChoice.SelectionChanged += async (_, _) => await ModChangedAsync();
+            allowDownload.Toggled += (_, _) => RenderDownloads();
+            downloadAddress.TextChanged += (_, _) => RenderDownloads();
+            RenderCustom();
             RenderMaps();
             _ = RuleChangedAsync();
+            _ = LoadContentAsync();
         }
 
         private bool Competitive => SelectedIndex(rules) == (int)HostedRules.Zpam;
@@ -205,6 +232,7 @@ public sealed partial class HostingPage
             shownZpam = null;
             publicRules.Visibility = IsVisible(!Competitive);
             zpamRows.Visibility = IsVisible(Competitive);
+            RenderCustom();
             Validate();
             if (Competitive)
             {
@@ -281,6 +309,7 @@ public sealed partial class HostingPage
                     zpamRows.Children.Add(FormRow("Looking up zPAM…", null, new ProgressRing { IsActive = true, Width = 20, Height = 20 }));
                     break;
             }
+            RenderCustom();
             Validate();
         }
 
@@ -295,9 +324,10 @@ public sealed partial class HostingPage
             {
                 int position = index;
                 string map = maps[index];
-                string title = MapCatalog.DisplayName(map);
-                var tile = MapTile(map, title);
-                AutomationProperties.SetName(tile, $"{title}, map {index + 1}");
+                string title = content.MapTitle(map);
+                bool custom = IsCustomMap(map);
+                var tile = MapTile(map, title, custom);
+                AutomationProperties.SetName(tile, $"{title}, map {index + 1}{(custom ? ", custom" : "")}");
                 var menu = new MenuFlyout();
                 menu.Items.Add(MapCommand("Move Earlier", index > 0, () => Move(position, -1)));
                 menu.Items.Add(MapCommand("Move Later", index + 1 < maps.Count, () => Move(position, 1)));
@@ -310,7 +340,7 @@ public sealed partial class HostingPage
             plus.HorizontalAlignment = HorizontalAlignment.Center;
             plus.VerticalAlignment = VerticalAlignment.Center;
             var add = MapTile(plus, "Add Map");
-            add.IsEnabled = HostingCatalog.Maps.Any(map => !maps.Contains(map));
+            add.IsEnabled = Playable().Any(map => !maps.Contains(map));
             AutomationProperties.SetName(add, "Add Map…");
             var picker = new Flyout { Placement = FlyoutPlacementMode.Left };
             picker.Opening += (_, _) => picker.Content = MapChoices(picker, add);
@@ -327,54 +357,86 @@ public sealed partial class HostingPage
 
         private StackPanel MapChoices(Flyout picker, Button anchor)
         {
-            var available = HostingCatalog.Maps.Where(map => !maps.Contains(map)).ToArray();
-            var options = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
-            for (int index = 0; index < 4; index++)
-                options.ColumnDefinitions.Add(new ColumnDefinition());
-            for (int index = 0; index < available.Length; index++)
+            var stock = HostingCatalog.Maps.Where(map => !maps.Contains(map)).ToArray();
+            var extra = Presentation.CustomMaps.Where(item => !maps.Contains(item.Map)).ToArray();
+            var options = new StackPanel { Spacing = 10 };
+            if (stock.Length > 0)
+                options.Children.Add(ChoiceGrid(stock.Select(map => (map, (string?)null))));
+            if (extra.Length > 0)
             {
-                string map = available[index];
-                string title = MapCatalog.DisplayName(map);
-                var tile = MapTile(map, title);
-                AutomationProperties.SetName(tile, $"Add {title}");
-                tile.Click += (_, _) =>
-                {
-                    picker.Hide();
-                    maps.Add(map);
-                    RenderMaps();
-                    if (mapRows.Children[^1] is Button next && next.IsEnabled)
-                        next.Focus(FocusState.Programmatic);
-                };
-                PlaceMap(options, tile, index);
+                var group = Caption("From this server’s custom files");
+                AutomationProperties.SetHeadingLevel(group, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
+                options.Children.Add(group);
+                options.Children.Add(ChoiceGrid(extra.Select(item => (item.Map, (string?)item.File))));
             }
+            int count = stock.Length + extra.Length;
             var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12,
-                Children = { Heading("Add a map"), Caption($"{available.Length} not in the rotation") } };
+                Children = { Heading("Add a map"), Caption(count == 0 ? "Every map is in the rotation" : $"{count} not in the rotation") } };
+
+            Grid ChoiceGrid(IEnumerable<(string Map, string? File)> items)
+            {
+                var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+                for (int column = 0; column < 4; column++)
+                    grid.ColumnDefinitions.Add(new ColumnDefinition());
+                int index = 0;
+                foreach (var (map, file) in items)
+                {
+                    string title = content.MapTitle(map);
+                    var tile = MapTile(map, title, custom: false, second: file);
+                    AutomationProperties.SetName(tile, file is null ? $"Add {title}" : $"Add {title}, {file}");
+                    tile.Click += (_, _) =>
+                    {
+                        picker.Hide();
+                        maps.Add(map);
+                        RenderMaps();
+                        if (mapRows.Children[^1] is Button next && next.IsEnabled)
+                            next.Focus(FocusState.Programmatic);
+                    };
+                    PlaceMap(grid, tile, index++);
+                }
+                return grid;
+            }
             var done = new Button { Content = "Done", HorizontalAlignment = HorizontalAlignment.Right };
             done.Click += (_, _) => { picker.Hide(); anchor.Focus(FocusState.Programmatic); };
             return new StackPanel { Width = 460, Spacing = 10, Children =
             {
                 header,
-                new ScrollViewer { Content = options, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+                new ScrollViewer { Content = options, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
                 Caption("Click a map to add it to the end of the rotation."),
                 done
             } };
         }
 
-        private Button MapTile(string map, string title)
+        private Button MapTile(string map, string title, bool custom = false, string? second = null)
         {
             var image = new Image { Stretch = Stretch.UniformToFill };
             _ = previews.FillAsync(image, map);
-            return MapTile(image, title);
+            FrameworkElement art = image;
+            if (custom)
+            {
+                // A map from this server's custom files carries a tag, so the host sees which maps players may download.
+                var tag = new Border { Style = StyleFor("CustomMapTag"), Child = new TextBlock { Text = "Custom", Style = StyleFor("CustomMapTagText") } };
+                AutomationProperties.SetAccessibilityView(tag, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+                art = new Grid { Children = { image, tag } };
+            }
+            return MapTile(art, title, second);
         }
 
-        private static Button MapTile(FrameworkElement art, string title) =>
-            new() { Style = StyleFor("SetupCard"), HorizontalAlignment = HorizontalAlignment.Stretch,
+        private static Button MapTile(FrameworkElement art, string title, string? second = null)
+        {
+            var words = new StackPanel { Spacing = 1, Margin = new Thickness(6, 0, 6, 4), Children =
+            {
+                new TextBlock { Text = title, Style = StyleFor("CaptionTextBlockStyle"), TextTrimming = TextTrimming.CharacterEllipsis }
+            } };
+            if (second is not null)
+                words.Children.Add(new TextBlock { Text = second, Style = StyleFor("SetupFactLabel"), TextTrimming = TextTrimming.CharacterEllipsis });
+            return new() { Style = StyleFor("SetupCard"), HorizontalAlignment = HorizontalAlignment.Stretch,
                 Content = new StackPanel { Spacing = 4, Children =
                 {
                     new Border { Style = StyleFor("MediaTile"), Height = 60, Child = art },
-                    new TextBlock { Text = title, Style = StyleFor("CaptionTextBlockStyle"), TextTrimming = TextTrimming.CharacterEllipsis,
-                        Margin = new Thickness(6, 0, 6, 4) }
+                    words
                 } } };
+        }
 
         private static void PlaceMap(Grid grid, FrameworkElement tile, int index)
         {
@@ -407,10 +469,13 @@ public sealed partial class HostingPage
             JoinPassword = HostingConfig.Password(join.Password),
             AdminPassword = HostingConfig.Password(admin.Password),
             Rules = (HostedRules)SelectedIndex(rules),
-            GameType = HostingCatalog.GameTypes[type.SelectedIndex].Id,
+            GameType = gameType,
             MatchMode = HostingCatalog.MatchModes[match.SelectedIndex].Id,
             FriendlyFire = friendly.IsOn,
-            Maps = [.. maps]
+            Maps = [.. maps],
+            Mod = mod,
+            AllowDownload = allowDownload.IsOn,
+            DownloadAddress = downloadAddress.Text.Trim()
         };
 
         private async Task PersistAsync(bool startServer)
@@ -437,15 +502,17 @@ public sealed partial class HostingPage
                 : !double.IsInteger(port.Value) || port.Value < 1025 || port.Value > 65535 ? "Enter a valid UDP port."
                 : HostingConfig.Password(join.Password) != join.Password || HostingConfig.Password(admin.Password) != admin.Password
                     ? "Passwords can’t contain spaces or quotes." : "";
+            bool missingMod = !Competitive && Presentation.MissingMod is not null;
             formHint.Text = Competitive ? page.hosting.Zpam.State(SelectedLine).Phase switch
             {
                 ZpamDownloadPhase.Ready => $"Port {port.Value:0}",
                 ZpamDownloadPhase.Getting => "Start is ready when zPAM is.",
                 _ => "Competitive rules need zPAM first."
-            } : $"Port {port.Value:0}";
+            } : missingMod ? HostingCustom.MissingModHint : $"Port {port.Value:0}";
             validation.Visibility = IsVisible(validation.Text.Length > 0);
             save.IsEnabled = validation.Text.Length == 0;
-            start.IsEnabled = save.IsEnabled && (!Competitive || page.hosting.Zpam.State(SelectedLine).Phase == ZpamDownloadPhase.Ready);
+            start.IsEnabled = save.IsEnabled && !missingMod &&
+                (!Competitive || page.hosting.Zpam.State(SelectedLine).Phase == ZpamDownloadPhase.Ready);
             if (retryPort is not null)
                 retryPort.IsEnabled = start.IsEnabled;
         }
