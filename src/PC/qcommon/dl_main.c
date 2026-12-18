@@ -12,6 +12,8 @@
 #    include "common_types.h"
 extern void *imp_legacyHacks;
 int Com_sprintf(char *dest, int size, const char *fmt, ...);
+extern int I_strnicmp(const char *s0, const char *s1, size_t n);
+extern int Sys_Milliseconds(void);
 #endif
 
 void Com_Printf(const char *fmt, ...);
@@ -47,11 +49,14 @@ typedef int CURLMcode;
 #    define CURLOPT_CONNECTTIMEOUT (CURLOPTTYPE_LONG + 78)
 #    define CURLOPT_USERAGENT (CURLOPTTYPE_OBJECTPOINT + 18)
 #    define CURLINFO_RESPONSE_CODE 0x200002
-#    if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-/* CoD2x's https download options (curl.h is not included here: its windows.h
-   clashes with the engine's own Windows types). */
-#        define CURLOPT_HTTPHEADER (CURLOPTTYPE_OBJECTPOINT + 23)
+#    if defined(COD2_X64) && COD2_X64
+/* The header callback marks activity for the stall end (curl.h is not included
+   here: its windows.h clashes with the engine's own Windows types). */
 #        define CURLOPT_HEADERFUNCTION (CURLOPTTYPE_FUNCTIONPOINT + 79)
+#    endif
+#    if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+/* CoD2x's https download options. */
+#        define CURLOPT_HTTPHEADER (CURLOPTTYPE_OBJECTPOINT + 23)
 #        define CURLOPT_HEADERDATA (CURLOPTTYPE_OBJECTPOINT + 29)
 #        define CURLOPT_LOW_SPEED_LIMIT (CURLOPTTYPE_LONG + 19)
 #        define CURLOPT_LOW_SPEED_TIME (CURLOPTTYPE_LONG + 20)
@@ -98,19 +103,15 @@ static int dl_isMotd = 0;
 static dlStatus_t dl_status = DL_STATUS_IDLE;
 static int dl_debug = 0;
 static char dl_localName[1024];
-#if defined(__APPLE__) && defined(COD2_X64)
-static uint64_t dl_lastActivity;
+#if defined(COD2_X64)
+/* 30 seconds without a header or data ends a transfer, on every platform. */
+#    define DL_STALL_MSEC 30000
+static int dl_lastActivity;
 static int dl_eventTimeout;
-static uint64_t DL_Milliseconds(void)
-{
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    return (uint64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
-}
 static size_t DL_HeaderCb(char *ptr, size_t size, size_t count, void *context)
 {
     (void)ptr; (void)context;
-    dl_lastActivity = DL_Milliseconds();
+    dl_lastActivity = Sys_Milliseconds();
     return size * count;
 }
 #endif
@@ -219,8 +220,8 @@ static void DL_Cod2xFinish(CURLcode result, long status)
 
 static size_t DL_WriteCb(void *ptr, size_t size, size_t nmemb, void *stream)
 {
-#if defined(__APPLE__) && defined(COD2_X64)
-    if (size && nmemb) dl_lastActivity = DL_Milliseconds();
+#if defined(COD2_X64)
+    if (size && nmemb) dl_lastActivity = Sys_Milliseconds();
 #endif
 #if defined(COD2_X64)
     size_t written = fwrite(ptr, size, nmemb, (FILE *)stream) * size;
@@ -334,11 +335,11 @@ int DL_BeginDownload(const char *localName, const char *remoteName, int debug)
     curl_easy_setopt(dl_easy, CURLOPT_FAILONERROR, (long)1);
     curl_easy_setopt(dl_easy, CURLOPT_NOPROGRESS, (long)1);
     curl_easy_setopt(dl_easy, CURLOPT_CONNECTTIMEOUT, (long)30);
-#if defined(__APPLE__) && defined(COD2_X64)
+#if defined(COD2_X64)
     /* Original libwww: 30 seconds without an HTTP event, not 30 seconds for
      * the whole transfer, and not an average minimum transfer speed. */
-    dl_eventTimeout = strncasecmp(remoteName, "ftp:", 4) != 0;
-    dl_lastActivity = DL_Milliseconds();
+    dl_eventTimeout = I_strnicmp(remoteName, "ftp:", 4) != 0;
+    dl_lastActivity = Sys_Milliseconds();
     curl_easy_setopt(dl_easy, CURLOPT_HEADERFUNCTION, DL_HeaderCb);
 #endif
     curl_easy_setopt(dl_easy, CURLOPT_USERAGENT, "CoD2 wwwdl");
@@ -431,8 +432,8 @@ void DL_DownloadLoop(void)
         }
     }
 
-#if defined(__APPLE__) && defined(COD2_X64)
-    if (still_running && dl_eventTimeout && DL_Milliseconds() - dl_lastActivity >= 30000) {
+#if defined(COD2_X64)
+    if (still_running && dl_eventTimeout && Sys_Milliseconds() - dl_lastActivity >= DL_STALL_MSEC) {
         Com_Printf("DL_DownloadLoop: transfer failed: no data for 30 seconds\n");
         dl_status = DL_STATUS_FAILED;
         DL_Teardown();
