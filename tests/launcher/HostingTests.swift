@@ -178,10 +178,11 @@ import Network
         try FileManager.default.createDirectory(at: lab, withIntermediateDirectories: true)
         let pack = lab.appendingPathComponent("coastal_pack.iwd"), mill = lab.appendingPathComponent("old_mill.iwd")
         try zip(["maps/mp/mp_saltmarsh.d3dbsp": Data(count: 300), "maps/mp/mp_kestrel_ridge.d3dbsp": Data(count: 200), "maps/mp/mp_saltmarsh.gsc": Data("x".utf8),
-                 "images/loadscreen_mp_saltmarsh.iwi": Data(count: 10)]).write(to: pack)
+                 "images/loadscreen_mp_saltmarsh.iwi": Data(count: 10),
+                 "mp/coastal.arena": Data("{\n\tmap\t\t\"mp_saltmarsh\"\n\tlongname\t\"Saltmarsh, Coast\"\n\tgametype\t\"dm tdm\"\n}\n{ map \"mp_kestrel_ridge\" longname \"MPUI_KESTREL\" }\n".utf8)]).write(to: pack)
         try zip(["maps/mp/mp_old_mill.d3dbsp": Data(count: 100), "MAPS/MP/MP_OLD_MILL.D3DBSP": Data(count: 1)]).write(to: mill)
         let packNames = try IWDDirectory.names(pack)
-        require(packNames.sorted() == ["images/loadscreen_mp_saltmarsh.iwi", "maps/mp/mp_kestrel_ridge.d3dbsp", "maps/mp/mp_saltmarsh.d3dbsp", "maps/mp/mp_saltmarsh.gsc"],
+        require(packNames.sorted() == ["images/loadscreen_mp_saltmarsh.iwi", "maps/mp/mp_kestrel_ridge.d3dbsp", "maps/mp/mp_saltmarsh.d3dbsp", "maps/mp/mp_saltmarsh.gsc", "mp/coastal.arena"],
                 "an archive's names come from its directory")
         let notZip = lab.appendingPathComponent("quarry_v2.zip"), brokenIwd = lab.appendingPathComponent("broken.iwd")
         try Data("not a zip at all, just words that are long enough to look".utf8).write(to: notZip)
@@ -198,6 +199,7 @@ import Network
         // MARK: What a chosen file or folder becomes, and why one is refused
         let packFile = try HostingCustom.inspect(pack), millFile = try HostingCustom.inspect(mill)
         require(packFile.kind == .map && packFile.maps == ["mp_kestrel_ridge", "mp_saltmarsh"] && packFile.badge == "Map pack" && packFile.detail == "Kestrel Ridge, Saltmarsh"
+                && packFile.names == ["mp_saltmarsh": "Saltmarsh"]
                 && packFile.archives == ["coastal_pack.iwd"], "a map pack: \(packFile)")
         require(millFile.maps == ["mp_old_mill"] && millFile.badge == "Map", "one map: \(millFile)")
         func problem(_ url: URL) -> HostingCustom.Problem? { do { _ = try HostingCustom.inspect(url); return nil } catch { return error as? HostingCustom.Problem } }
@@ -221,15 +223,25 @@ import Network
         let northwind = lab.appendingPathComponent("northwind")
         try FileManager.default.createDirectory(at: northwind.appendingPathComponent("sounds"), withIntermediateDirectories: true)
         try zip(["maps/mp/gametypes/hold_the_line.gsc": Data("x".utf8), "maps/mp/gametypes/fireteam.gsc": Data("x".utf8), "maps/mp/gametypes/_helpers.gsc": Data("x".utf8),
+                 "maps/mp/gametypes/fireteam.txt": Data("\"MPUI_FIRETEAM\"\nteam".utf8),
                  "maps/mp/mp_frostbite.d3dbsp": Data(count: 50)]).write(to: northwind.appendingPathComponent("z_northwind.iwd"))
+        // A deflated entry, as most tools write archives: the game type's own name comes from it.
+        let deflated = lab.appendingPathComponent("deflate")
+        try FileManager.default.createDirectory(at: deflated.appendingPathComponent("maps/mp/gametypes"), withIntermediateDirectories: true)
+        try Data(("\"Hold the Line\" team\n" + String(repeating: " ", count: 400)).utf8).write(to: deflated.appendingPathComponent("maps/mp/gametypes/hold_the_line.txt"))
+        let zipTool = Process(); zipTool.executableURL = URL(fileURLWithPath: "/usr/bin/zip"); zipTool.currentDirectoryURL = deflated
+        zipTool.arguments = ["-q", "-X", "-9", northwind.appendingPathComponent("z_northwind_names.iwd").path, "maps/mp/gametypes/hold_the_line.txt"]
+        try zipTool.run(); zipTool.waitUntilExit()
+        require(zipTool.terminationStatus == 0 && IWDDirectory.read(northwind.appendingPathComponent("z_northwind_names.iwd"), "maps/mp/gametypes/hold_the_line.txt")?.count == 421,
+                "a deflated entry is read whole")
         try Data("^1Northwind Realism\nsecond line".utf8).write(to: northwind.appendingPathComponent("description.txt"))
         try Data("loose".utf8).write(to: northwind.appendingPathComponent("sounds/loose.txt"))
         try Data("hidden".utf8).write(to: northwind.appendingPathComponent(".DS_Store"))
         let modFile = try HostingCustom.inspect(northwind)
         require(modFile.kind == .mod && modFile.name == "northwind" && modFile.title == "Northwind Realism" && modFile.displayName == "Northwind Realism"
-                && modFile.gameTypes == ["fireteam", "hold_the_line"] && modFile.maps == ["mp_frostbite"] && modFile.archives == ["z_northwind.iwd"]
-                && modFile.copied == ["description.txt", "sounds/loose.txt", "z_northwind.iwd"] && modFile.badge == "Mod"
-                && modFile.detail == "Folder northwind · game types Fireteam, Hold The Line · maps Frostbite", "a mod folder: \(modFile)")
+                && modFile.gameTypes == ["fireteam", "hold_the_line"] && modFile.maps == ["mp_frostbite"] && modFile.archives == ["z_northwind.iwd", "z_northwind_names.iwd"]
+                && modFile.copied == ["description.txt", "sounds/loose.txt", "z_northwind.iwd", "z_northwind_names.iwd"] && modFile.badge == "Mod"
+                && modFile.detail == "Folder northwind · game types Fireteam, Hold the Line · maps Frostbite", "a mod folder, its own names read from inside, keys left out: \(modFile)")
 
         // MARK: The config, the command line and the export with custom files
         let content = HostedContent(files: [packFile, millFile, modFile])
@@ -284,12 +296,12 @@ import Network
                 && HostingDownloads.check("https://a.example/x y").problem != nil && HostingDownloads.check("https://a.example/\";quit").problem != nil, "addresses the server can't use")
 
         // MARK: The words on the boards
-        require(HostingCustom.summary(content).hasPrefix("3 files · ") && HostingCustom.summary(.none) == "None", "the Custom files row")
+        require(HostingCustom.summary(content).hasPrefix("4 files · ") && HostingCustom.summary(.none) == "None", "the Custom files row")
         let customLine = HostingCustom.downloadsLine(custom, content)
-        require(customLine.hasPrefix("Players who don’t have them download 3 files, "), "the switch's line counts the mod's archives and every map archive: \(customLine)")
+        require(customLine.hasPrefix("Players who don’t have them download 4 files, "), "the switch's line counts the mod's archives and every map archive: \(customLine)")
         var noDownloads = custom; noDownloads.allowDownload = false
         require(HostingCustom.downloadsLine(noDownloads, content) == "Players need these files already to join.", "the switch off")
-        require(HostingCustom.runningLine(custom, content)!.hasPrefix("Runs the mod Northwind Realism with 3 files, ") && HostingCustom.runningLine(custom, .none) == nil, "the running page's line")
+        require(HostingCustom.runningLine(custom, content)!.hasPrefix("Runs the mod Northwind Realism with 4 files, ") && HostingCustom.runningLine(custom, .none) == nil, "the running page's line")
         require(HostingCustom.serverLine(mod: "northwind", map: "mp_saltmarsh") == "Runs the mod northwind and the custom map Saltmarsh. The game downloads what you don’t have when you join."
                 && HostingCustom.serverLine(mod: "", map: "mp_toujane") == nil && HostingCustom.serverLine(mod: "northwind", map: "mp_toujane") == "Runs the mod northwind. The game downloads what you don’t have when you join."
                 && HostingCustom.serverLine(mod: "", map: "mp_old_mill") == "Runs the custom map Old Mill. The game downloads what you don’t have when you join.",
@@ -467,6 +479,98 @@ import Network
             print("\(engine) wrote:", written.joined(separator: ", "))
         }
         print("PASS: both dedicated servers start from the launcher's own files, answer status, take Next Map, refuse a wrong admin password and stop cleanly")
+
+        // MARK: Custom maps and a mod on a real server: COD2_HOSTING_CUSTOM=<folder from custom_content_fixture.py>
+        if let fixture = ProcessInfo.processInfo.environment["COD2_HOSTING_CUSTOM"].map({ URL(fileURLWithPath: $0) }) {
+            for engine in GameEngine.allCases {
+                let port = engine == .cod2x ? 28995 : 28996
+                let model = await MainActor.run { () -> HostingModel in
+                    let model = HostingModel(folder: scratch.appendingPathComponent("custom-\(engine.rawValue)"), gameBundle: URL(fileURLWithPath: live[0]))
+                    model.dataPath = { live[1] }
+                    model.newServer(engine: engine)
+                    model.draft?.port = port; model.draft?.name = "Custom test"
+                    return model
+                }
+                var server = await MainActor.run { model.saveDraft()! }
+                await model.addFiles([fixture.appendingPathComponent("unbound_pack.iwd"), fixture.appendingPathComponent("unboundmod")], to: server)
+                server = await MainActor.run { () -> HostedServer in
+                    var edited = model.servers[0]
+                    edited.gameType = "unbtdm"; edited.maps = ["mp_unbound_yard", "mp_toujane"]
+                    // A local address that answers nothing: the server only hands it to players.
+                    edited.downloadAddress = "http://127.0.0.1:9/cod2/"
+                    model.update(edited)
+                    return model.servers[0]
+                }
+                let content = await MainActor.run { model.content(server.id) }
+                require(server.mod == "unboundmod" && content.mod("unboundmod")?.gameTypes == ["unbtdm"] && content.mod("unboundmod")?.gameTypeTitle("unbtdm") == "Unbound TDM"
+                        && content.mapTitle("mp_unbound_yard") == "Unbound Yard", "\(engine): the fixture's mod, game type and map are read: \(content)")
+                await MainActor.run { model.start(server) }
+                cleanup = { usleep(700_000); _ = HostingNetwork.exchange(port: port, command: "rcon \(server.adminPassword) quit"); usleep(500_000) }
+                var status: HostedStatus?
+                for _ in 0..<80 {
+                    try await Task.sleep(for: .milliseconds(500))
+                    status = await MainActor.run { model.statuses[server.id] }
+                    if status != nil { break }
+                    if await MainActor.run(body: { !model.isRunning(server.id) }) { break }
+                }
+                let logURL = await MainActor.run { model.logURL(server.id) }
+                require(status?.map == "mp_unbound_yard" && status?.gameType == "unbtdm",
+                        "\(engine): the server runs the custom map with the mod's game type: \(String(describing: status))\n\((try? String(contentsOf: logURL, encoding: .isoLatin1))?.suffix(3000) ?? "")")
+                let info = HostingNetwork.exchange(port: port, command: "getstatus") ?? ""
+                require(info.contains("\\fs_game\\unboundmod"), "\(engine): players see the mod in the server's status: \(info.prefix(600))")
+                // The server's own answers, over its admin channel: its search path and download settings.
+                var answers = ""
+                for command in ["path", "fs_game", "sv_allowDownload", "sv_wwwDownload", "sv_wwwBaseURL", "sv_referencedIwdNames"] {
+                    try await Task.sleep(for: .milliseconds(700))
+                    answers += "] \(command)\n" + (HostingNetwork.exchange(port: port, command: "rcon \(server.adminPassword) \(command)", timeout: 2) ?? "(no answer)\n")
+                }
+                try await Task.sleep(for: .milliseconds(700))
+                await MainActor.run { model.nextMap(server) }
+                var rotated = false
+                for _ in 0..<60 where !rotated {
+                    try await Task.sleep(for: .milliseconds(500))
+                    rotated = await MainActor.run { model.statuses[server.id]?.map == "mp_toujane" && model.statuses[server.id]?.gameType == "unbtdm" }
+                }
+                require(rotated, "\(engine): the rotation goes on to the next map with the mod's game type")
+                await MainActor.run { model.stop(server) }
+                var stopped = false
+                for _ in 0..<40 where !stopped {
+                    try await Task.sleep(for: .milliseconds(250))
+                    stopped = await MainActor.run { model.phase(server.id) == .stopped }
+                }
+                cleanup = {}
+                require(stopped, "\(engine): stops cleanly")
+                let log = (try? String(contentsOf: logURL, encoding: .isoLatin1)) ?? ""
+                let home = await MainActor.run { model.home(server.id) }
+                // The log names the user's home as ~; the server's folder is matched from its own name on.
+                let serverFolder = "/servers/\(server.id)"
+                if let keep = ProcessInfo.processInfo.environment["COD2_HOSTING_KEEP"] {
+                    let folder = URL(fileURLWithPath: keep).appendingPathComponent(engine.rawValue)
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent("server.log"))
+                    try FileManager.default.copyItem(at: logURL, to: folder.appendingPathComponent("server.log"))
+                    try Data(answers.utf8).write(to: folder.appendingPathComponent("rcon-answers.txt"))
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent("server.cfg"))
+                    try FileManager.default.copyItem(at: home.appendingPathComponent("main/server.cfg"), to: folder.appendingPathComponent("server.cfg"))
+                }
+                for (text, expected, what) in [(answers, "\(serverFolder)/unboundmod/z_unboundmod.iwd", "the mod's archive is loaded from the server's own folder"),
+                                               (answers, "\(serverFolder)/main/unbound_pack.iwd", "the map pack is loaded from the server's main"),
+                                               (answers, "\"fs_game\" is: \"unboundmod^7\"", "the mod is the server's game folder"),
+                                               (answers, "\"sv_allowDownload\" is: \"1^7\"", "players may download the files"), (answers, "\"sv_wwwDownload\" is: \"1^7\"", "from the web address"),
+                                               (answers, "\"sv_wwwBaseURL\" is: \"http://127.0.0.1:9/cod2^7\"", "written without its slash"),
+                                               (log, "\(serverFolder)/unboundmod", "the server's log shows the mod folder"), (log, "mp_unbound_yard", "the server's log shows the custom map")] {
+                    require(text.contains(expected), "\(engine): \(what) (\(expected)):\n\(text.suffix(4000))")
+                }
+                let cfg = (try? String(contentsOf: home.appendingPathComponent("main/server.cfg"), encoding: .utf8)) ?? ""
+                require(cfg.contains("set sv_maprotation \"gametype unbtdm map mp_unbound_yard gametype unbtdm map mp_toujane\""), "\(engine): the rotation: \(cfg)")
+                let lines = (log + "\n" + answers).split(separator: "\n").filter { line in
+                    ["unboundmod", "unbound_pack", "mp_unbound_yard", "sv_allowDownload", "sv_wwwDownload", "sv_wwwBaseURL", "sv_referencedIwdNames", "Server: ", "gametype"].contains { line.contains($0) }
+                }
+                print("\(engine) custom server log lines and admin answers:\n  " + lines.prefix(40).joined(separator: "\n  "))
+                print("\(engine) custom server log: \(logURL.path)")
+            }
+            print("PASS: both dedicated servers start with a mod, its own game type and a custom map, load them from the server's folder and offer them for download")
+        }
 
         // MARK: zPAM from its real releases, when asked for: COD2_HOSTING_ZPAM=1 (two downloads of about 175 MB)
         guard ProcessInfo.processInfo.environment["COD2_HOSTING_ZPAM"] == "1" else { return }

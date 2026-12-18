@@ -13,7 +13,26 @@ enum IWDDirectory {
     static let entryLimit = 65_535
     static let directoryLimit = 32 * 1024 * 1024
 
-    static func names(_ url: URL) throws -> [String] {
+    static func names(_ url: URL) throws -> [String] { try entries(url).map(\.name) }
+    struct Entry { var name: String; var method: Int; var compressed: Int; var expanded: Int; var offset: Int }
+    /// A small text file inside the archive (a game type's description, a map list), or nil when it is
+    /// missing, larger than `limit`, or can't be read. Stored and deflated entries only.
+    static func read(_ url: URL, _ name: String, limit: Int = 65_536) -> Data? {
+        guard let entry = try? entries(url).first(where: { $0.name.lowercased() == name.lowercased() }),
+              [0, 8].contains(entry.method), entry.expanded <= limit, entry.compressed <= limit,
+              let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        guard (try? file.seek(toOffset: UInt64(entry.offset))) != nil, let header = try? file.read(upToCount: 30), header.count == 30,
+              header[0] == 0x50, header[1] == 0x4b, header[2] == 3, header[3] == 4 else { return nil }
+        let skip = (Int(header[26]) | Int(header[27]) << 8) + (Int(header[28]) | Int(header[29]) << 8)
+        guard (try? file.seek(toOffset: UInt64(entry.offset + 30 + skip))) != nil, let body = try? file.read(upToCount: entry.compressed),
+              body.count == entry.compressed else { return nil }
+        if entry.method == 0 { return body }
+        // Apple's zlib algorithm is the raw DEFLATE a ZIP entry holds.
+        guard let expanded = try? (body as NSData).decompressed(using: .zlib) as Data, expanded.count == entry.expanded else { return nil }
+        return expanded
+    }
+    static func entries(_ url: URL) throws -> [Entry] {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
         let length = Int(try file.seekToEnd())
@@ -35,15 +54,16 @@ enum IWDDirectory {
         try file.seek(toOffset: UInt64(start))
         let directory = [UInt8](try file.read(upToCount: size) ?? Data())
         guard directory.count == size else { throw NotAnArchive() }
-        var names: [String] = [], offset = 0
+        var found: [Entry] = [], offset = 0
         for _ in 0..<count {
             guard offset + 46 <= size, dword(directory, offset) == 0x02014b50 else { throw NotAnArchive() }
             let nameSize = word(directory, offset + 28), next = offset + 46 + nameSize + word(directory, offset + 30) + word(directory, offset + 32)
             guard nameSize > 0, next <= size else { throw NotAnArchive() }
-            names.append(String(decoding: directory[(offset + 46)..<(offset + 46 + nameSize)], as: UTF8.self))
+            found.append(Entry(name: String(decoding: directory[(offset + 46)..<(offset + 46 + nameSize)], as: UTF8.self), method: word(directory, offset + 10),
+                               compressed: dword(directory, offset + 20), expanded: dword(directory, offset + 24), offset: dword(directory, offset + 42)))
             offset = next
         }
-        return names
+        return found
     }
 }
 
@@ -63,6 +83,8 @@ struct HostedFile: Codable, Equatable, Sendable, Identifiable {
     var gameTypes: [String] = []
     /// A mod's name from its description.txt, as the game's Mods menu shows it; empty when it has none.
     var title: String = ""
+    /// Names the archives give their maps (`mp/*.arena` long names) and game types (`<type>.txt`), by id.
+    var names: [String: String] = [:]
     /// The archives players download: a map archive itself, or the .iwd files at the top of a mod's folder.
     var archives: [String]
     var bytes: Int64
@@ -78,12 +100,14 @@ struct HostedFile: Codable, Equatable, Sendable, Identifiable {
     var detail: String {
         if kind == .mod {
             var parts = ["Folder \(name)"]
-            if !gameTypes.isEmpty { parts.append("game types " + gameTypes.map(HostingCatalog.gameTypeTitle).joined(separator: ", ")) }
-            if !maps.isEmpty { parts.append("maps " + maps.map(MapCatalog.displayName).joined(separator: ", ")) }
+            if !gameTypes.isEmpty { parts.append("game types " + gameTypes.map(gameTypeTitle).joined(separator: ", ")) }
+            if !maps.isEmpty { parts.append("maps " + maps.map(mapTitle).joined(separator: ", ")) }
             return parts.joined(separator: " · ")
         }
-        return maps.isEmpty ? "No maps inside" : maps.map(MapCatalog.displayName).joined(separator: ", ")
+        return maps.isEmpty ? "No maps inside" : maps.map(mapTitle).joined(separator: ", ")
     }
+    func mapTitle(_ map: String) -> String { names[map.lowercased()] ?? MapCatalog.displayName(map) }
+    func gameTypeTitle(_ type: String) -> String { names[type.lowercased()] ?? HostingCatalog.gameTypeTitle(type) }
 }
 
 /// What a server has on disk, as the config writer and the form need it.
@@ -100,6 +124,10 @@ struct HostedContent: Equatable, Sendable {
     func downloads(mod: HostedFile?) -> (files: Int, bytes: Int64) {
         let sets = mapArchives + (mod.map { [$0] } ?? [])
         return (sets.reduce(0) { $0 + $1.archives.count }, sets.reduce(0) { $0 + $1.archiveBytes })
+    }
+    /// A map's name as its archive gives it, or the file's own name tidied up.
+    func mapTitle(_ map: String) -> String {
+        files.lazy.compactMap { $0.names[map.lowercased()] }.first ?? MapCatalog.displayName(HostingCatalog.stockMap(map))
     }
     /// Every archive a host added, for the form's “3 files · 148 MB”.
     var archiveCount: Int { files.reduce(0) { $0 + $1.archives.count } }
@@ -170,6 +198,44 @@ enum HostingCustom {
         return found.sorted()
     }
 
+    /// The names an archive gives its maps and game types. A name written as a translation key
+    /// (`MPUI_TEAM_DEATHMATCH`) isn't one a person reads, so it is left for the tidied file name.
+    static func names(_ archive: URL, entries: [String], gameTypes: [String]) -> [String: String] {
+        var names: [String: String] = [:]
+        func readable(_ text: String) -> String? {
+            let plain = String(text.unicodeScalars.filter { $0.value >= 32 && $0.value != 127 && $0.value != 0xFFFD }).trimmingCharacters(in: .whitespaces)
+            guard !plain.isEmpty, plain.count <= 40, plain.range(of: #"^[A-Z0-9_]+$"#, options: .regularExpression) == nil else { return nil }
+            return plain
+        }
+        func tokens(_ data: Data) -> [String] {
+            var result: [String] = [], current = "", quoted = false
+            for character in String(decoding: data, as: UTF8.self) {
+                if character == "\"" { if quoted { result.append(current); current = "" }; quoted.toggle() }
+                else if quoted { current.append(character) }
+                else if character.isWhitespace || "{}".contains(character) { if !current.isEmpty { result.append(current); current = "" } }
+                else { current.append(character) }
+            }
+            if !current.isEmpty { result.append(current) }
+            return result
+        }
+        for type in gameTypes {
+            if let data = IWDDirectory.read(archive, "maps/mp/gametypes/\(type).txt", limit: 1023), let first = tokens(data).first, let name = readable(first) { names[type] = name }
+        }
+        for entry in entries where entry.lowercased().hasPrefix("mp/") && entry.lowercased().hasSuffix(".arena") {
+            guard let data = IWDDirectory.read(archive, entry) else { continue }
+            var map: String?
+            let words = tokens(data)
+            for (index, word) in words.enumerated() where index + 1 < words.count {
+                if word.lowercased() == "map" { map = words[index + 1].lowercased() }
+                if word.lowercased() == "longname", let map, let name = readable(words[index + 1]) {
+                    // “Beltot, France”: the place is the name players know; the country stays out.
+                    names[map] = name.split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? name
+                }
+            }
+        }
+        return names
+    }
+
     // MARK: Adding
 
     enum Problem: Error, Equatable {
@@ -206,7 +272,7 @@ enum HostingCustom {
         let name = source.lastPathComponent
         if values?.isDirectory == true {
             guard validModFolder(name) else { throw Problem.badFolder(name) }
-            var copied: [String] = [], archives: [String] = [], bytes: Int64 = 0, archiveBytes: Int64 = 0, entries: [String] = []
+            var copied: [String] = [], archives: [String] = [], bytes: Int64 = 0, archiveBytes: Int64 = 0, entries: [String] = [], named: [(URL, [String])] = []
             let base = source.standardizedFileURL.path
             guard let walker = manager.enumerator(at: source, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
                                                   options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { throw Problem.noArchives(name) }
@@ -220,19 +286,24 @@ enum HostingCustom {
                 if !relative.contains("/"), relative.lowercased().hasSuffix(".iwd") {
                     guard validArchiveName(relative) else { throw Problem.badName(relative) }
                     guard let names = try? IWDDirectory.names(item) else { throw Problem.notArchive(relative) }
-                    archives.append(relative); archiveBytes += size; entries += names
+                    archives.append(relative); archiveBytes += size; entries += names; named.append((item, names))
                 }
             }
             guard !archives.isEmpty else { throw Problem.noArchives(name) }
-            return HostedFile(kind: .mod, name: name, copied: copied.sorted(), maps: maps(entries), gameTypes: gameTypes(entries),
-                              title: description(source), archives: archives.sorted(), bytes: bytes, archiveBytes: archiveBytes)
+            let types = gameTypes(entries)
+            // The game reads archives in name order, later ones winning: so do the names.
+            let titles = named.sorted { $0.0.lastPathComponent < $1.0.lastPathComponent }
+                .reduce(into: [String: String]()) { result, item in result.merge(names(item.0, entries: item.1, gameTypes: types)) { _, later in later } }
+            return HostedFile(kind: .mod, name: name, copied: copied.sorted(), maps: maps(entries), gameTypes: types,
+                              title: description(source), names: titles, archives: archives.sorted(), bytes: bytes, archiveBytes: archiveBytes)
         }
         guard values?.isRegularFile == true, values?.isSymbolicLink != true, name.lowercased().hasSuffix(".iwd") else { throw Problem.notArchive(name) }
         guard !isStockArchive(name) else { throw Problem.stock(name) }
         guard validArchiveName(name) else { throw Problem.badName(name) }
         guard let entries = try? IWDDirectory.names(source) else { throw Problem.notArchive(name) }
         let size = Int64(values?.fileSize ?? 0)
-        return HostedFile(kind: .map, name: name, copied: [name], maps: maps(entries), archives: [name], bytes: size, archiveBytes: size)
+        return HostedFile(kind: .map, name: name, copied: [name], maps: maps(entries), names: names(source, entries: entries, gameTypes: []),
+                          archives: [name], bytes: size, archiveBytes: size)
     }
     /// The first line of a mod's description.txt, as much as the game's Mods menu shows (48 bytes).
     static func description(_ folder: URL) -> String {
