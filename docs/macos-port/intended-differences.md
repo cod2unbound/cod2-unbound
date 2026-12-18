@@ -143,6 +143,16 @@ integer union member directly stored bits from the string pointer as the
 checksum. A saved zero or a checksum from an Original session now survives a
 CoD2x start unchanged. CoD2x continues to skip the recommended settings table.
 
+## Mac multiplayer menu parity
+
+Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
+download screen uses each edition's original text scale, 0.50 in Original
+and 0.35 in CoD2x. Both show the file name, progress, transfer rate, estimated
+time left and copied and total sizes.
+
+The Mac game browser keeps the PunkBuster labels and reads the flag each
+server advertises. The native Mac game does not run PunkBuster.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
