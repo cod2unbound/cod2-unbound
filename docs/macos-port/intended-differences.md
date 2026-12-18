@@ -73,7 +73,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Mover times | [`g_scr_mover_mp.c`](../../src/PC/game_mp/g_scr_mover_mp.c), `SetupVelocityTrajectory`, `ScriptMover_Updatemove`, `ScriptMover_SetupMove` | A script time under 1 ms becomes a 0 ms duration that an accelerating or timed move divides by, giving infinite or not-a-number positions. | Where the duration is divided by, a positive time under 1 ms gives 1 ms. Other conversions are unchanged. | `mover` test; ordinary times convert as before. |
 | Zero-length trajectories | [`bg_misc.c`](../../src/PC/bgame/bg_misc.c), `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` | Divides by a zero duration for accelerating, decelerating and sine moves. | Returns the start position for an accelerating or decelerating move of zero length, and evaluates a zero-length sine move at its start phase. | `mover` test. The Toujane replays and snapshot wire still match the licensed server. |
 | printentities needs cheats | [`g_cmds_mp.c`](../../src/PC/game_mp/g_cmds_mp.c), `ClientCommand` | Any player can print the whole entity list to the server console and log. | Does nothing unless cheats are on, like `entitycount`. | `commands` test. |
-| Hud enum error bound | [`g_hudelem_mp.c`](../../src/PC/game_mp/g_hudelem_mp.c), `HudElem_SetEnumString_impl` | Builds the error text from a script string with `sprintf`. | Uses `Com_sprintf` with the buffer's size. | Source inspection; the text of an ordinary error is unchanged. |
+| Hud enum error bound | [`g_hudelem_mp.c`](../../src/PC/game_mp/g_hudelem_mp.c), `HudElem_SetEnumString_impl` | Builds the error text from a script string with `sprintf` and appends the list of allowed values with a full-buffer allowance on each append. | Bounds both the initial message and the append. A long message fits the buffer and ordinary errors show the same text. | The Windows compiler diagnosed the append. The `format_calls` test checks its destination bound. |
 | Animtree name bound | [`scr_animtree.c`](../../src/PC/script/scr_animtree.c), `Scr_LoadAnimTreeInternal` | Builds the animtree file name with `sprintf`. | Uses `Com_sprintf`; a cut name is not found through the existing error path. | Source inspection. |
 | Field file name bound | [`scr_variable.c`](../../src/PC/script/scr_variable.c), `Scr_AddFields` | Builds the field file name with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | Effect file name bound | [`FxScheduler_load_obj.c`](../../src/PC/EffectsCore/FxScheduler_load_obj.c), `FX_ParseEffectFile` | Builds the effect file name with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
@@ -130,6 +130,25 @@ The shared `va()` limit and its error behavior remain in place.
 | Hardware gamma recovery | [`win_d3d9.c`](../../src/win32/win_d3d9.c), `Win_D3D9_CheckGammaRamp`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device recovery | Submits a ramp without reading back the result. | Checks the swap-chain ramp after a gamma change, renderer restart, device reset or focus return. Reapplies a mismatched ramp and bounds retries when the driver declines it. | Direct3D ramp readback and renderer lifecycle source. |
 | Multisample quality | [`win_d3d9.c`](../../src/win32/win_d3d9.c), `Win_D3D9_MultisampleLevels`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device creation and reset | Uses the highest quality level reported for the back-buffer format. The Windows build previously always selected index zero. | Uses the highest level supported by both the back buffer and its depth-stencil surface on the selected adapter. A driver that reports fewer depth levels can limit the selection. Device reset uses the quality selected at creation. | Startup logs the reported color level count, the usable count and the selected index. Physical driver results are pending. |
 | GPU synchronization | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_IsGpuFenceFinished` and `RB_ExecuteRenderCommands`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device creation and reset | The Windows build polled a stand-in that always completed. | A device-owned event query implements the beginning-of-scene and before-present waits. Explicit waits stop if a driver keeps returning pending past the signed cycle limit. If the driver cannot create an event query, the renderer logs that and continues. | Query lifecycle and frame call sites. Hardware timing and device recovery checks are pending. |
+| CoD2x film colour | [`r_cod2x_film.c`](../../src/PC/gfx_d3d/r_cod2x_film.c), [`r_rendercmds.c`](../../src/PC/gfx_d3d/r_rendercmds.c), [`win_film.c`](../../src/win32/win_film.c) | The Mac clients apply the enabled film controls to the completed scene before the HUD. | The Windows CoD2x Direct3D 9 client applies the same controls. It uses scene depth for separate sky saturation when depth is available. DirectX 7 mode skips the pass. | A Direct3D 9 device under Wine compiled the film shader, read back the expected world and sky pixels from the graded region, and kept the surrounding pixels, alpha, viewport and shader constants. Physical Windows colour and multisample comparisons are pending. |
+
+## Windows input and script text
+
+- The CoD2x Windows raw input handler drops absolute-position mouse reports in
+  both raw modes. A handler test delivers mixed relative and absolute records.
+- Windows script floats and vector components use three exponent digits in
+  scientific notation, matching Original 1.3. The [script number test](../../tests/fixes13/script_number_text.py)
+  covers the three-digit Windows output and the shared format.
+
+## Compiler declarations and unused values
+
+The Windows warning review added declarations for the trajectory cosine,
+script weapon comparison, obituary version and dedicated-mode check. It
+removed unused results from void renderer and preference helpers and an
+unused attachment mask. Animation text ends with a character zero and
+Huffman link slots use integer zero. The Windows socket option passes the integer
+buffer through the byte pointer its API takes. These edits preserve the
+values passed by existing callers.
 
 ## Native dedicated server privacy
 
@@ -164,7 +183,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "1a0040046383d6b210fe3f0c1b3b5b2ca85349e7",
+  "reviewed": "e54bb9e5b66d5c41d01e65be84df552b1a79f62b",
   "entries": [
     {
       "id": "Query allocation",
@@ -321,7 +340,14 @@ the known upstream build failures.
     {"id": "Ban-list symbol spelling and script parser counter size", "source": "src/blobs/bss.c"},
     {"id": "Image filter pass limit", "source": "src/PC/gfx_d3d/rb_imagefilter.c"},
     {"id": "Voice encoder switches", "source": "src/PC/groupvoice/encode.c"},
-    {"id": "Movie folder listing", "source": "src/PC/qcommon/cod2x_policy.c"}
+    {"id": "Movie folder listing", "source": "src/PC/qcommon/cod2x_policy.c"},
+    {"id": "Void shader helpers", "source": "src/Mac/DirectX_9/CDirect3DPixelShader.c"},
+    {"id": "Void video card helper", "source": "src/Mac/Main/mac_configure.c"},
+    {"id": "Void preferences writer", "source": "src/Mac/Tools/MacPreferences.c"},
+    {"id": "Script weapon comparison declaration", "source": "src/PC/game_mp/g_client_script_cmd_mp.c"},
+    {"id": "Unused entity attachment mask", "source": "src/PC/game_mp/g_utils_mp.c"},
+    {"id": "Socket option buffer type", "source": "src/PC/win32/win_net.c"},
+    {"id": "Zero compression links", "source": "src/PC/qcommon/huffman.c"}
   ]
 }
 ```
