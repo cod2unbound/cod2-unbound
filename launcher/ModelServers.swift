@@ -646,6 +646,15 @@ enum ServerPasswords {
         let base = servers
         switch screen {
         case "servers": page = .servers
+        case "servers-custom":
+            // Server details of a server that runs a mod and a custom map (ServersCustom board).
+            page = .servers
+            var fields = base[1].fields
+            fields["sv_hostname"] = "^3Iron ^7Larks · Realism"; fields["mapname"] = "mp_saltmarsh"; fields["fs_game"] = "northwind"; fields["shortversion"] = "1.4.6.8"
+            fields["clients"] = "11"; fields["sv_maxclients"] = "20"
+            let larks = GameServer(address: "198.51.100.62:28960", fields: fields, ping: 24, players: base[0].players)
+            servers = [base[0], larks] + base.dropFirst()
+            selectedServer = larks.address
         case "servers-filters":
             page = .servers; serverFilters.hideEmpty = true; serverFilters.maxPing = 100; serverFiltersPresented = true
         case "servers-refreshing":

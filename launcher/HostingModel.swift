@@ -52,6 +52,23 @@ enum ZPAMState: Equatable {
     @Published var showingPlayers: HostedServer?
     /// The form's Add Map picker is open.
     @Published var addingMap = false
+    /// What each server has in its own folder: the maps and mods its host added. Read from disk on load
+    /// and after each change, never on a redraw.
+    @Published private(set) var contents: [String: HostedContent] = [:]
+    /// The server whose “Maps and mods on this server” sheet is open.
+    @Published var editingFiles: HostedServer?
+    /// The last add that didn't copy anything, shown as a banner at the top of that sheet.
+    @Published var filesProblem: HostingCustom.Problem?
+    /// A chosen file or folder with the same name as one the server has: the alert asks first.
+    @Published var replacing: Replacement?
+    /// Copying is under way.
+    @Published private(set) var copying = false
+    /// Free space on the volume of a server's folder; tests replace it.
+    var freeSpace: (URL) -> Int64? = { url in
+        var probe = url
+        while !FileManager.default.fileExists(atPath: probe.path), probe.pathComponents.count > 1 { probe.deleteLastPathComponent() }
+        return (try? probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+    }
     private var processes: [String: Process] = [:]
     private var sessionLogs: [String: GameSessionLog] = [:]
     private var poll: Task<Void, Never>?
@@ -91,6 +108,8 @@ enum ZPAMState: Equatable {
         guard let data = try? Data(contentsOf: listURL), let saved = try? JSONDecoder().decode([HostedServer].self, from: data) else { return }
         servers = saved
         selection = saved.first?.id
+        // Servers saved by 0.5.1 had no record: what a host put in their folders by hand is adopted here.
+        for server in saved { refreshContent(server.id) }
         for line in [ZPAMLine.four, .three] { if let version = installedZPAM(line) { zpam[line] = .ready(version: version) } }
     }
     private func store() {
@@ -118,7 +137,14 @@ enum ZPAMState: Equatable {
         draft = server
         selection = nil
     }
-    func cancelDraft() { draft = nil; if selection == nil { selection = servers.first?.id } }
+    func cancelDraft() {
+        // Files added to a server that was never kept go with it, to the Trash.
+        if let draft, contents[draft.id] != nil, FileManager.default.fileExists(atPath: home(draft.id).path) {
+            try? FileManager.default.trashItem(at: home(draft.id), resultingItemURL: nil)
+            contents[draft.id] = nil
+        }
+        draft = nil; if selection == nil { selection = servers.first?.id }
+    }
     /// Keeps the new server. What it holds is cleaned where it is used, in the config it becomes.
     @discardableResult func saveDraft() -> HostedServer? {
         guard var server = draft else { return nil }
@@ -141,7 +167,7 @@ enum ZPAMState: Equatable {
         store()
         // Its folder goes to the Trash, so a deleted server's log and config can still be recovered.
         if FileManager.default.fileExists(atPath: home(server.id).path) { try? FileManager.default.trashItem(at: home(server.id), resultingItemURL: nil) }
-        phases[server.id] = nil; statuses[server.id] = nil; logs[server.id] = nil
+        phases[server.id] = nil; statuses[server.id] = nil; logs[server.id] = nil; contents[server.id] = nil
         if selection == server.id { selection = draft == nil ? servers.first?.id : nil }
     }
 
@@ -177,6 +203,11 @@ enum ZPAMState: Equatable {
             onFailure()
             phases[server.id] = .failed("This server needs zPAM, which isn’t on this Mac yet. Get it in the server’s settings, then start again."); return
         }
+        refreshContent(server.id)
+        if HostingConfig.modMissing(server, content(server.id)) {
+            onFailure()
+            phases[server.id] = .failed("\(HostingCustom.tidy(server.mod)) isn’t in this server’s folder any more. Add it again in Custom files, or choose None."); return
+        }
         if !Self.portFree(server.port) {
             onFailure()
             phases[server.id] = .portBusy(next: HostingConfig.otherPort(for: server, free: Self.portFree)); return
@@ -185,7 +216,7 @@ enum ZPAMState: Equatable {
             try prepare(server)
             let process = Process()
             process.executableURL = binary
-            process.arguments = try HostingConfig.arguments(server, dataPath: data, home: home(server.id).path)
+            process.arguments = try HostingConfig.arguments(server, dataPath: data, home: home(server.id).path, content: content(server.id))
             process.currentDirectoryURL = home(server.id)
             var environment = ProcessInfo.processInfo.environment
             environment["HOME"] = home(server.id).appendingPathComponent("user").path
@@ -212,26 +243,31 @@ enum ZPAMState: Equatable {
             phases[server.id] = .failed((error as? LauncherError)?.message ?? "The server couldn’t start. \(error.localizedDescription)")
         }
     }
-    /// The server's own folder: its config, and zPAM's files beside it when it uses them.
+    /// The server's own folder: its config, the maps and mods its host added, and zPAM's files beside
+    /// them when it uses them.
     private func prepare(_ server: HostedServer) throws {
         let main = home(server.id).appendingPathComponent("main")
         for directory in [main, home(server.id).appendingPathComponent("logs"), home(server.id).appendingPathComponent("user")] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
-        var config = HostingConfig.serverConfig(server)
-        // Archives from an earlier zPAM set-up would still load: only this server's own are left.
-        for old in (try? FileManager.default.contentsOfDirectory(at: main, includingPropertiesForKeys: nil)) ?? [] where old.pathExtension == "iwd" {
+        let content = content(server.id)
+        var config = HostingConfig.serverConfig(server, content: content)
+        // zPAM's archives from an earlier start would still load: they go. The host's own files stay.
+        let tracked = Set(content.mapArchives.map { $0.name.lowercased() }), zpam = zpamArchiveNames()
+        for old in (try? FileManager.default.contentsOfDirectory(at: main, includingPropertiesForKeys: nil)) ?? []
+        where old.pathExtension.lowercased() == "iwd" && !tracked.contains(old.lastPathComponent.lowercased()) && HostingCustom.isZPAMArchive(old.lastPathComponent, known: zpam) {
             try FileManager.default.removeItem(at: old)
         }
         if server.rules == .zpam, let version = installedZPAM(server.zpamLine) {
             let source = zpamFolder(server.zpamLine, version)
-            for archive in try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil) where archive.pathExtension == "iwd" {
+            for archive in try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
+            where archive.pathExtension == "iwd" && !tracked.contains(archive.lastPathComponent.lowercased()) {
                 let target = main.appendingPathComponent(archive.lastPathComponent)
                 // A hard link costs no space; a copy when the folders are on different volumes.
                 do { try FileManager.default.linkItem(at: archive, to: target) } catch { try FileManager.default.copyItem(at: archive, to: target) }
             }
             if let template = try? String(contentsOf: source.appendingPathComponent("server.cfg"), encoding: .isoLatin1) {
-                config = HostingConfig.serverConfig(server, zpamTemplate: template)
+                config = HostingConfig.serverConfig(server, zpamTemplate: template, content: content)
             }
         }
         let url = main.appendingPathComponent("server.cfg")
@@ -355,6 +391,111 @@ enum ZPAMState: Equatable {
 
     static func portFree(_ port: Int) -> Bool { HostingNetwork.portFree(port) }
 
+    // MARK: Custom maps and mods
+
+    struct Replacement: Identifiable, Equatable {
+        var server: HostedServer
+        var source: URL
+        var file: HostedFile
+        var message: String
+        var id: String { file.id }
+    }
+    func content(_ id: String) -> HostedContent { contents[id] ?? .none }
+    /// Reads what the server's folder holds, adopting archives a host put there by hand, and keeps the
+    /// record in step with it.
+    func refreshContent(_ id: String) {
+        let folder = home(id)
+        guard FileManager.default.fileExists(atPath: folder.path) else { contents[id] = HostedContent(); return }
+        let result = HostingCustom.reconcile(home: folder, zpam: zpamArchiveNames())
+        if result.changed { try? HostingCustom.writeRecord(result.record, home: folder) }
+        if contents[id] != HostedContent(files: result.record.files) { contents[id] = HostedContent(files: result.record.files) }
+    }
+    /// The archive names of every zPAM version kept on this Mac.
+    private func zpamArchiveNames() -> Set<String> {
+        let manager = FileManager.default, base = folder.appendingPathComponent("zpam")
+        var names = Set<String>()
+        for line in (try? manager.contentsOfDirectory(atPath: base.path)) ?? [] {
+            for version in (try? manager.contentsOfDirectory(atPath: base.appendingPathComponent(line).path)) ?? [] {
+                for name in (try? manager.contentsOfDirectory(atPath: base.appendingPathComponent("\(line)/\(version)").path)) ?? [] { names.insert(name.lowercased()) }
+            }
+        }
+        return names
+    }
+    /// The server as the form holds it: a saved one, or the draft.
+    private func current(_ id: String) -> HostedServer? { servers.first { $0.id == id } ?? (draft?.id == id ? draft : nil) }
+    private func save(_ server: HostedServer) { if draft?.id == server.id { draft = server } else { update(server) } }
+
+    /// Copies chosen archives and mod folders into the server's own folder. A name the server already
+    /// has asks first (`replacing`); a problem stops at that item and says so (`filesProblem`).
+    func addFiles(_ sources: [URL], to server: HostedServer) async {
+        filesProblem = nil
+        for source in sources {
+            guard let server = current(server.id) else { return }
+            let file: HostedFile
+            do { file = try HostingCustom.inspect(source) } catch {
+                filesProblem = (error as? HostingCustom.Problem) ?? .notArchive(source.lastPathComponent); return
+            }
+            if let there = content(server.id).files.first(where: { $0.kind == file.kind && $0.name.lowercased() == file.name.lowercased() }) {
+                replacing = Replacement(server: server, source: source, file: file, message: Self.replaceMessage(file, source: source, there: there, home: home(server.id)))
+                return
+            }
+            guard await copy(file, from: source, to: server, replacing: nil) else { return }
+        }
+    }
+    /// The Replace alert's answer.
+    func replace(_ replacement: Replacement) async {
+        replacing = nil
+        guard let server = current(replacement.server.id) else { return }
+        let there = content(server.id).files.first { $0.kind == replacement.file.kind && $0.name.lowercased() == replacement.file.name.lowercased() }
+        _ = await copy(replacement.file, from: replacement.source, to: server, replacing: there)
+    }
+    static func replaceMessage(_ file: HostedFile, source: URL, there: HostedFile, home: URL) -> String {
+        let format = DateFormatter(); format.dateFormat = "d MMM"; format.locale = Locale(identifier: "en_GB")
+        func date(_ url: URL) -> String { ((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate).map(format.string(from:)) ?? "an unknown day" }
+        let kind = file.kind == .mod ? "a mod folder" : "a file"
+        return "This server already has \(kind) with that name. The one you chose is \(HostingCustom.size(file.bytes)), from \(date(source)); "
+            + "the one there is \(HostingCustom.size(there.bytes)), from \(date(HostingCustom.destination(there, home: home)))."
+    }
+    private func copy(_ file: HostedFile, from source: URL, to server: HostedServer, replacing there: HostedFile?) async -> Bool {
+        let home = home(server.id)
+        if let free = freeSpace(home), free < file.bytes {
+            filesProblem = .room(file.name, needed: file.bytes, free: free); return false
+        }
+        copying = true
+        defer { copying = false }
+        let result: Result<Void, Error> = await Task.detached { Result { try HostingFilesCopy.place(file, from: source, home: home, replacing: there) } }.value
+        if case .failure(let error) = result {
+            notify("Couldn’t copy “\(file.name)”. \(error.localizedDescription)"); refreshContent(server.id); return false
+        }
+        var record = HostingCustom.readRecord(home: home)
+        record.files.removeAll { $0.kind == file.kind && $0.name.lowercased() == file.name.lowercased() }
+        record.files.append(file)
+        do { try HostingCustom.writeRecord(record, home: home) } catch { notify("Couldn’t save the server’s list of files. \(error.localizedDescription)") }
+        refreshContent(server.id)
+        // The first mod added is the one the server starts with.
+        if file.kind == .mod, var changed = current(server.id), changed.mod.isEmpty || HostingConfig.modMissing(changed, content(server.id)) {
+            changed.mod = file.name; save(changed)
+        }
+        return true
+    }
+    /// Removes the server's copy of an added file: only what the launcher copied, nothing else in the folder.
+    /// Its maps leave the rotation, and a removed mod is no longer chosen.
+    func removeFile(_ file: HostedFile, from server: HostedServer) {
+        do { try HostingFilesCopy.remove(file, home: home(server.id)) } catch { notify("Couldn’t remove “\(file.name)”. \(error.localizedDescription)") }
+        var record = HostingCustom.readRecord(home: home(server.id))
+        record.files.removeAll { $0.id == file.id }
+        try? HostingCustom.writeRecord(record, home: home(server.id))
+        refreshContent(server.id)
+        guard var changed = current(server.id) else { return }
+        if file.kind == .mod, changed.mod.lowercased() == file.name.lowercased() { changed.mod = "" }
+        let content = content(server.id)
+        if !HostingConfig.gameTypes(changed, content).contains(changed.gameType) { changed.gameType = "tdm" }
+        let playable = Set(HostingCatalog.maps + HostingConfig.customMaps(changed, content).map { $0.map.lowercased() })
+        let kept = changed.maps.filter { playable.contains($0.lowercased()) }
+        changed.maps = kept.isEmpty ? ["mp_toujane"] : kept
+        save(changed)
+    }
+
     // MARK: zPAM
 
     private func zpamFolder(_ line: ZPAMLine, _ version: String) -> URL { folder.appendingPathComponent("zpam/\(line.rawValue)/\(version)") }
@@ -415,7 +556,7 @@ enum ZPAMState: Equatable {
             }
             if case .missing(let known) = zpam[server.zpamLine] { release = known }
         }
-        let files = HostingConfig.export(server, zpamTemplate: template, zpam: release, passwords: passwords, matchSettings: matchSettings)
+        let files = HostingConfig.export(server, zpamTemplate: template, zpam: release, passwords: passwords, matchSettings: matchSettings, content: content(server.id))
         var target = parent.appendingPathComponent(HostingConfig.fileName(server) + "-server")
         var number = 2
         while FileManager.default.fileExists(atPath: target.path) { target = parent.appendingPathComponent("\(HostingConfig.fileName(server))-server-\(number)"); number += 1 }
@@ -433,12 +574,58 @@ enum ZPAMState: Equatable {
 
     func preview(servers: [HostedServer], selection: String?, draft: HostedServer? = nil, editing: String? = nil, phases: [String: Phase] = [:], statuses: [String: HostedStatus] = [:],
                  logs: [String: [String]] = [:], zpam: [ZPAMLine: ZPAMState] = [:], exporting: HostedServer? = nil,
-                 showingPlayers: HostedServer? = nil, onWiFi: Bool = false) {
+                 showingPlayers: HostedServer? = nil, onWiFi: Bool = false, contents: [String: HostedContent] = [:],
+                 editingFiles: HostedServer? = nil, filesProblem: HostingCustom.Problem? = nil, replacing: Replacement? = nil) {
         self.servers = servers; self.selection = selection; self.draft = draft; self.editing = editing; self.phases = phases; self.statuses = statuses; self.logs = logs
         for (line, state) in zpam { self.zpam[line] = state }
         self.exporting = exporting; self.showingPlayers = showingPlayers; self.onWiFi = onWiFi
+        self.contents = contents; self.editingFiles = editingFiles; self.filesProblem = filesProblem; self.replacing = replacing
     }
     #endif
+}
+
+/// The copying and removing of a server's custom files, off the main thread. Copies go through a hidden
+/// folder inside the server's home first, so a failed copy never leaves half a file where the game reads.
+enum HostingFilesCopy {
+    static func place(_ file: HostedFile, from source: URL, home: URL, replacing there: HostedFile?) throws {
+        let manager = FileManager.default
+        let staging = home.appendingPathComponent(".incoming-\(UUID().uuidString)")
+        try manager.createDirectory(at: staging, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? manager.removeItem(at: staging) }
+        for relative in file.copied {
+            let from = file.kind == .map ? source : source.appendingPathComponent(relative)
+            let to = staging.appendingPathComponent(relative)
+            try manager.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try manager.copyItem(at: from, to: to)
+        }
+        if let there { try remove(there, home: home) }
+        let target = HostingCustom.destination(file, home: home)
+        let base = file.kind == .map ? target.deletingLastPathComponent() : target
+        try manager.createDirectory(at: base, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        for relative in file.copied {
+            let to = base.appendingPathComponent(relative)
+            try manager.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if manager.fileExists(atPath: to.path) { try manager.removeItem(at: to) }
+            try manager.moveItem(at: staging.appendingPathComponent(relative), to: to)
+        }
+    }
+    /// Only the files the record says were copied; a mod's folder goes too once nothing else is in it.
+    static func remove(_ file: HostedFile, home: URL) throws {
+        let manager = FileManager.default
+        let target = HostingCustom.destination(file, home: home)
+        let base = file.kind == .map ? target.deletingLastPathComponent() : target
+        for relative in file.copied where !relative.contains("..") {
+            let url = base.appendingPathComponent(relative)
+            if manager.fileExists(atPath: url.path) { try manager.removeItem(at: url) }
+        }
+        guard file.kind == .mod else { return }
+        // Empty folders left behind, deepest first; the mod's folder itself when it is empty.
+        let folders = Set(file.copied.compactMap { $0.contains("/") ? String($0[..<$0.lastIndex(of: "/")!]) : nil }).sorted { $0.count > $1.count }
+        for folder in folders where ((try? manager.contentsOfDirectory(atPath: base.appendingPathComponent(folder).path)) ?? ["x"]).isEmpty {
+            try? manager.removeItem(at: base.appendingPathComponent(folder))
+        }
+        if ((try? manager.contentsOfDirectory(atPath: base.path)) ?? ["x"]).filter({ $0 != ".DS_Store" }).isEmpty { try? manager.removeItem(at: base) }
+    }
 }
 
 /// Downloads a zPAM release, checks it against the size and SHA-256 its release publishes, and keeps

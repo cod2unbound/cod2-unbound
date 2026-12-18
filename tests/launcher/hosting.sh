@@ -1,5 +1,6 @@
 #!/bin/sh
-# Servers › Hosting: the config writer, zPAM release checks, export and saved list.
+# Servers › Hosting: the config writer, zPAM release checks, export, saved list, custom maps and mods,
+# and the server downloads list.
 # With COD2_HOSTING_LIVE="<game app>|<game data>" it also starts both dedicated servers on
 # 127.0.0.1 ports 28991 and 28992; CoD2x's services are pointed at a closed local port for that.
 set -eu
@@ -22,7 +23,7 @@ taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc -j 1 \
     -target arm64-apple-macos26 -sdk "$(/usr/bin/xcrun --sdk macosx --show-sdk-path)" -O -parse-as-library \
     -import-objc-header "$root/launcher/NativeSetup.h" \
     "$root/launcher/Core.swift" "$root/launcher/Presentation.swift" \
-    "$root/launcher/Hosting.swift" "$root/launcher/HostingModel.swift" "$root/tests/launcher/HostingTests.swift" \
+    "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" "$root/launcher/HostingModel.swift" "$root/tests/launcher/HostingTests.swift" \
     "$scratch/core/NativeSetup.o" "$scratch/core/NativeShaders.o" "$scratch/core/URL.o" \
     -framework AppKit -lz -o "$scratch/HostingTests"
 mkdir "$scratch/run"
