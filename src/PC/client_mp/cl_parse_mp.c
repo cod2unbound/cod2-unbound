@@ -530,6 +530,11 @@ void CL_ParseDownload(msg_t *msg)
 #if COD2_IS_PATCH_13
 
 #if defined(COD2_X64)
+/* The name the game server uses for the file being fetched from its web
+   address. CL_BeginDownload keeps it in cl_downloadName, which the web
+   download then overwrites with the address. */
+static char wwwRemoteName[64];
+
 /* A web download that fails while the server has the player disconnected
    cannot be reported to the server. The client reconnects once; when the same
    server redirects the same file again within a minute, it answers that the web
@@ -646,6 +651,9 @@ void CL_ParseWWWDownload(msg_t *msg)
     if (cls.downloadTempName[0])
         cls.downloadTempName[strlen(cls.downloadTempName) - 1] = '\0';
 
+#if defined(COD2_X64)
+    I_strncpyz(wwwRemoteName, legacyHacks->cl_downloadName, sizeof(wwwRemoteName));
+#endif
     if (DL_BeginDownload(cls.downloadTempName, cls.downloadName, com_developer->current.integer)) {
         if (cls.downloadFlags & 0x1) {
             CL_AddReliableCommand("wwwdl bbl8r");
@@ -708,7 +716,7 @@ void CL_WWWDownload(void)
 #if defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         && !Cod2x_ZpamDirectActive()
 #endif
-        && FS_DownloadMatchesServer(cls.downloadTempName, legacyHacks->cl_downloadName) == 0) {
+        && FS_DownloadMatchesServer(cls.downloadTempName, wwwRemoteName) == 0) {
         remove(cls.downloadTempName);
         versionReason = "not the version the server uses";
         st = DL_STATUS_FAILED;
