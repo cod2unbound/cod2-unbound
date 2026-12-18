@@ -1,0 +1,430 @@
+import Foundation
+
+// Servers › Hosting: maps and mods a host adds to one server, the downloads players get from it, and
+// Settings › Game Data › Server downloads (what the game downloaded from servers the player joined).
+// Foundation only, so the unit tests and the Windows core can follow it line by line; the views and
+// the copying with its sheets live in HostingModel.swift and HostingView.swift.
+
+/// The names inside a game archive (.iwd, a ZIP file), read from its central directory only. Nothing
+/// is unpacked. A file that isn't a ZIP, or whose directory doesn't add up, throws.
+enum IWDDirectory {
+    struct NotAnArchive: Error {}
+    /// The most names read from one archive, and the largest directory accepted.
+    static let entryLimit = 65_535
+    static let directoryLimit = 32 * 1024 * 1024
+
+    static func names(_ url: URL) throws -> [String] {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let length = Int(try file.seekToEnd())
+        guard length >= 22, length < Int(UInt32.max) else { throw NotAnArchive() }
+        let tailStart = max(0, length - 65_557)
+        try file.seek(toOffset: UInt64(tailStart))
+        let tail = [UInt8](try file.read(upToCount: length - tailStart) ?? Data())
+        guard tail.count == length - tailStart else { throw NotAnArchive() }
+        func word(_ bytes: [UInt8], _ at: Int) -> Int { Int(bytes[at]) | Int(bytes[at + 1]) << 8 }
+        func dword(_ bytes: [UInt8], _ at: Int) -> Int { word(bytes, at) | word(bytes, at + 2) << 16 }
+        var trailer: Int?
+        for offset in stride(from: tail.count - 22, through: 0, by: -1)
+        where dword(tail, offset) == 0x06054b50 && offset + 22 + word(tail, offset + 20) == tail.count {
+            trailer = offset; break
+        }
+        guard let trailer, word(tail, trailer + 4) == 0, word(tail, trailer + 6) == 0 else { throw NotAnArchive() }
+        let count = word(tail, trailer + 10), size = dword(tail, trailer + 12), start = dword(tail, trailer + 16)
+        guard count <= entryLimit, size <= directoryLimit, start + size == tailStart + trailer else { throw NotAnArchive() }
+        try file.seek(toOffset: UInt64(start))
+        let directory = [UInt8](try file.read(upToCount: size) ?? Data())
+        guard directory.count == size else { throw NotAnArchive() }
+        var names: [String] = [], offset = 0
+        for _ in 0..<count {
+            guard offset + 46 <= size, dword(directory, offset) == 0x02014b50 else { throw NotAnArchive() }
+            let nameSize = word(directory, offset + 28), next = offset + 46 + nameSize + word(directory, offset + 30) + word(directory, offset + 32)
+            guard nameSize > 0, next <= size else { throw NotAnArchive() }
+            names.append(String(decoding: directory[(offset + 46)..<(offset + 46 + nameSize)], as: UTF8.self))
+            offset = next
+        }
+        return names
+    }
+}
+
+/// One thing a host added to a server: a map archive in its `main` folder, or a mod folder beside it.
+struct HostedFile: Codable, Equatable, Sendable, Identifiable {
+    enum Kind: String, Codable, Sendable { case map, mod }
+    var kind: Kind
+    /// `old_mill.iwd` for a map archive; the folder's name for a mod.
+    var name: String
+    /// What the launcher copied, relative to the server's `main` (a map archive) or to the mod's folder.
+    /// Only these are ever removed.
+    var copied: [String]
+    /// The maps inside (`mp_old_mill`), from `maps/mp/<name>.d3dbsp`.
+    var maps: [String]
+    /// A mod's own game types (`maps/mp/gametypes/<name>.gsc`, not helpers starting with an underscore,
+    /// not the stock five).
+    var gameTypes: [String] = []
+    /// A mod's name from its description.txt, as the game's Mods menu shows it; empty when it has none.
+    var title: String = ""
+    /// The archives players download: a map archive itself, or the .iwd files at the top of a mod's folder.
+    var archives: [String]
+    var bytes: Int64
+    /// Bytes of `archives` alone.
+    var archiveBytes: Int64
+    var id: String { "\(kind.rawValue):\(name.lowercased())" }
+
+    /// “Northwind Realism” from description.txt, or the folder's name tidied up.
+    var displayName: String { kind == .mod ? (title.isEmpty ? HostingCustom.tidy(name) : title) : name }
+    /// The kind badge in the sheet.
+    var badge: String { kind == .mod ? "Mod" : maps.count > 1 ? "Map pack" : maps.count == 1 ? "Map" : "Archive" }
+    /// The line under its name in the sheet.
+    var detail: String {
+        if kind == .mod {
+            var parts = ["Folder \(name)"]
+            if !gameTypes.isEmpty { parts.append("game types " + gameTypes.map(HostingCatalog.gameTypeTitle).joined(separator: ", ")) }
+            if !maps.isEmpty { parts.append("maps " + maps.map(MapCatalog.displayName).joined(separator: ", ")) }
+            return parts.joined(separator: " · ")
+        }
+        return maps.isEmpty ? "No maps inside" : maps.map(MapCatalog.displayName).joined(separator: ", ")
+    }
+}
+
+/// What a server has on disk, as the config writer and the form need it.
+struct HostedContent: Equatable, Sendable {
+    var files: [HostedFile] = []
+    static let none = HostedContent()
+    var isEmpty: Bool { files.isEmpty }
+    var mapArchives: [HostedFile] { files.filter { $0.kind == .map } }
+    var mods: [HostedFile] { files.filter { $0.kind == .mod } }
+    func mod(_ folder: String) -> HostedFile? {
+        folder.isEmpty ? nil : mods.first { $0.name.lowercased() == folder.lowercased() }
+    }
+    /// The archives the server's players can download: every map archive, and the running mod's own.
+    func downloads(mod: HostedFile?) -> (files: Int, bytes: Int64) {
+        let sets = mapArchives + (mod.map { [$0] } ?? [])
+        return (sets.reduce(0) { $0 + $1.archives.count }, sets.reduce(0) { $0 + $1.archiveBytes })
+    }
+    /// Every archive a host added, for the form's “3 files · 148 MB”.
+    var archiveCount: Int { files.reduce(0) { $0 + $1.archives.count } }
+    var bytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
+}
+
+/// The checks, names and words of custom maps and mods.
+enum HostingCustom {
+    /// The record of what the launcher added, in the server's own folder.
+    static let recordName = "custom-files.json"
+    /// Folders of the server's home that are never a mod: the game's own, and the launcher's.
+    static let serverFolders: Set<String> = ["main", "logs", "user"]
+    /// Folders of the player's game home the launcher keeps for itself. A server's mod folder may not
+    /// use these names either: a player's game downloads a mod's files into a folder of that name.
+    static let launcherFolders: Set<String> = ["hosting", "cod2x", "shaders", "shaders-previous", "steam", "tmp", "logs",
+                                               "directory", "map-artwork-v1", "user"]
+
+    /// “hold_the_line” → “Hold The Line”, “lts” → “LTS”: a file's own name made readable.
+    static func tidy(_ name: String) -> String {
+        let plain = name.hasSuffix(".iwd") ? String(name.dropLast(4)) : name
+        if plain.count <= 4, !plain.contains("_") { return plain.uppercased() }
+        return plain.split(whereSeparator: { $0 == "_" || $0 == "-" }).map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
+
+    /// A name the game can send to players and store on every system: ASCII letters, digits, `_`, `-`
+    /// and inner dots, no spaces (the server lists its archives separated by spaces).
+    static func validArchiveName(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        guard lower.hasSuffix(".iwd"), name.count > 4, name.count <= 64, !name.hasPrefix(".") else { return false }
+        return name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" || $0 == ".") }
+    }
+    /// The game's own archives, which a server already has and never sends.
+    static func isStockArchive(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return lower.range(of: #"^(iw_\d\d|localized_[a-z]+_iw\d\d)\.iwd$"#, options: .regularExpression) != nil
+    }
+    /// A mod folder's name as `fs_game` can carry it and every player's game can store it.
+    static func validModFolder(_ name: String) -> Bool {
+        !name.isEmpty && name.count <= 32 && !serverFolders.contains(name.lowercased()) && !launcherFolders.contains(name.lowercased())
+            && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
+    }
+
+    /// Map names (`mp_old_mill`) from an archive's entries.
+    static func maps(_ entries: [String]) -> [String] {
+        var seen = Set<String>(), found: [String] = []
+        for entry in entries {
+            let lower = entry.lowercased()
+            guard lower.hasPrefix("maps/mp/"), lower.hasSuffix(".d3dbsp") else { continue }
+            // The game finds a map by name whatever its case; the rotation and the server list use lower case.
+            let name = String(lower.dropFirst(8).dropLast(7))
+            guard HostingConfig.validMap(name), seen.insert(name).inserted else { continue }
+            found.append(name)
+        }
+        return found.sorted()
+    }
+    /// A mod's own game types from its archives' entries: scripts in maps/mp/gametypes, without the
+    /// helpers (a leading underscore) and without the stock five, which every server has.
+    static func gameTypes(_ entries: [String]) -> [String] {
+        var seen = Set<String>(), found: [String] = []
+        for entry in entries {
+            let lower = entry.lowercased()
+            guard lower.hasPrefix("maps/mp/gametypes/"), lower.hasSuffix(".gsc") else { continue }
+            let name = String(lower.dropFirst(18).dropLast(4))
+            guard !name.hasPrefix("_"), !name.contains("/"), HostingConfig.validMap(name),
+                  !HostingCatalog.gameTypes.contains(where: { $0.id == name }), seen.insert(name).inserted else { continue }
+            found.append(name)
+        }
+        return found.sorted()
+    }
+
+    // MARK: Adding
+
+    enum Problem: Error, Equatable {
+        case notArchive(String), badName(String), stock(String), noArchives(String), badFolder(String), room(String, needed: Int64, free: Int64)
+        var title: String {
+            switch self {
+            case .notArchive(let name): "“\(name)” isn’t a game archive."
+            case .badName(let name): "“\(name)” has a name players’ games can’t download."
+            case .stock(let name): "“\(name)” is one of the game’s own archives."
+            case .noArchives(let name): "The folder “\(name)” has no .iwd files in it."
+            case .badFolder(let name): "“\(name)” can’t be a mod folder’s name."
+            case .room(let name, _, _): "There isn’t room on this Mac for “\(name)”."
+            }
+        }
+        var message: String {
+            switch self {
+            case .notArchive(let name): name.lowercased().hasSuffix(".iwd") ? "It can’t be read as an .iwd file. Nothing was copied."
+                                                                             : "Open it in Finder and add the .iwd files inside it. Nothing was copied."
+            case .badName: "Rename it with letters, digits and underscores only, then add it again. Nothing was copied."
+            case .stock: "Every server already has it. Nothing was copied."
+            case .noArchives: "The game only loads a mod folder that holds at least one .iwd file. Nothing was copied."
+            case .badFolder(let name): HostingCustom.serverFolders.contains(name.lowercased())
+                ? "Add the .iwd files inside it instead. Nothing was copied."
+                : "Rename the folder with letters, digits and underscores only, then add it again. Nothing was copied."
+            case .room(_, let needed, let free): "It needs \(HostingCustom.size(needed)) and \(HostingCustom.size(free)) is free. Nothing was copied."
+            }
+        }
+    }
+
+    /// What an archive or a mod folder the host chose would become, before anything is copied.
+    static func inspect(_ source: URL) throws -> HostedFile {
+        let manager = FileManager.default
+        let values = try? source.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey])
+        let name = source.lastPathComponent
+        if values?.isDirectory == true {
+            guard validModFolder(name) else { throw Problem.badFolder(name) }
+            var copied: [String] = [], archives: [String] = [], bytes: Int64 = 0, archiveBytes: Int64 = 0, entries: [String] = []
+            let base = source.standardizedFileURL.path
+            guard let walker = manager.enumerator(at: source, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
+                                                  options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { throw Problem.noArchives(name) }
+            for case let item as URL in walker {
+                let info = try? item.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+                guard info?.isSymbolicLink != true, info?.isRegularFile == true else { continue }
+                let relative = String(item.standardizedFileURL.path.dropFirst(base.count + 1))
+                let size = Int64(info?.fileSize ?? 0)
+                copied.append(relative); bytes += size
+                // The game loads the archives at the top of a mod's folder; only those reach players.
+                if !relative.contains("/"), relative.lowercased().hasSuffix(".iwd") {
+                    guard validArchiveName(relative) else { throw Problem.badName(relative) }
+                    guard let names = try? IWDDirectory.names(item) else { throw Problem.notArchive(relative) }
+                    archives.append(relative); archiveBytes += size; entries += names
+                }
+            }
+            guard !archives.isEmpty else { throw Problem.noArchives(name) }
+            return HostedFile(kind: .mod, name: name, copied: copied.sorted(), maps: maps(entries), gameTypes: gameTypes(entries),
+                              title: description(source), archives: archives.sorted(), bytes: bytes, archiveBytes: archiveBytes)
+        }
+        guard values?.isRegularFile == true, values?.isSymbolicLink != true, name.lowercased().hasSuffix(".iwd") else { throw Problem.notArchive(name) }
+        guard !isStockArchive(name) else { throw Problem.stock(name) }
+        guard validArchiveName(name) else { throw Problem.badName(name) }
+        guard let entries = try? IWDDirectory.names(source) else { throw Problem.notArchive(name) }
+        let size = Int64(values?.fileSize ?? 0)
+        return HostedFile(kind: .map, name: name, copied: [name], maps: maps(entries), archives: [name], bytes: size, archiveBytes: size)
+    }
+    /// The first line of a mod's description.txt, as much as the game's Mods menu shows (48 bytes).
+    static func description(_ folder: URL) -> String {
+        guard let data = try? FileHandle(forReadingFrom: folder.appendingPathComponent("description.txt")).read(upToCount: 48) else { return "" }
+        let text = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        return String(text.replacingOccurrences(of: #"\^[0-9]"#, with: "", options: .regularExpression)
+            .unicodeScalars.filter { $0.value >= 32 && $0.value != 127 && $0.value != 0xFFFD }).trimmingCharacters(in: .whitespaces)
+    }
+    /// An archive zPAM rules put into a server's `main` at a start: one of zPAM's own (`known`, the names in
+    /// the zPAM versions kept on this Mac), or named like one. 0.5.1 removed every archive there before each
+    /// start; these are still removed, and never taken for the host's own.
+    static func isZPAMArchive(_ name: String, known: Set<String>) -> Bool {
+        known.contains(name.lowercased()) || name.lowercased().hasPrefix("zpam")
+    }
+    /// Where a chosen item goes inside the server's home.
+    static func destination(_ file: HostedFile, home: URL) -> URL {
+        file.kind == .map ? home.appendingPathComponent("main/\(file.name)") : home.appendingPathComponent(file.name)
+    }
+
+    // MARK: The record
+
+    struct Record: Codable, Equatable { var version = 1; var files: [HostedFile] = [] }
+    static func readRecord(home: URL) -> Record {
+        (try? JSONDecoder().decode(Record.self, from: Data(contentsOf: home.appendingPathComponent(recordName)))) ?? Record()
+    }
+    static func writeRecord(_ record: Record, home: URL) throws {
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(record).write(to: home.appendingPathComponent(recordName), options: .atomic)
+    }
+    /// The record checked against the disk: entries whose files are gone are dropped, and archives a host
+    /// put into the server's `main` by hand, or mod folders put beside it, are adopted rather than deleted.
+    /// `zpam` names the archives zPAM rules link into `main` at each start; those are never adopted.
+    static func reconcile(home: URL, zpam: Set<String>) -> (record: Record, changed: Bool) {
+        let manager = FileManager.default
+        var record = readRecord(home: home), changed = false
+        let before = record.files
+        record.files = record.files.filter { file in
+            let target = destination(file, home: home)
+            return file.kind == .map ? manager.fileExists(atPath: target.path)
+                : file.archives.contains { manager.fileExists(atPath: target.appendingPathComponent($0).path) }
+        }
+        // A mod's archives can change by hand too: read them again, keeping what was copied.
+        for index in record.files.indices where record.files[index].kind == .mod {
+            let file = record.files[index]
+            if var fresh = try? inspect(destination(file, home: home)) { fresh.copied = file.copied; record.files[index] = fresh }
+        }
+        let tracked = Set(record.files.map { $0.name.lowercased() })
+        let main = home.appendingPathComponent("main")
+        for name in ((try? manager.contentsOfDirectory(atPath: main.path)) ?? []).sorted()
+        where name.lowercased().hasSuffix(".iwd") && !tracked.contains(name.lowercased()) && !isZPAMArchive(name, known: zpam) {
+            if let file = try? inspect(main.appendingPathComponent(name)) { record.files.append(file) }
+        }
+        for name in ((try? manager.contentsOfDirectory(atPath: home.path)) ?? []).sorted() where !tracked.contains(name.lowercased()) && validModFolder(name) {
+            var isDirectory: ObjCBool = false
+            guard manager.fileExists(atPath: home.appendingPathComponent(name).path, isDirectory: &isDirectory), isDirectory.boolValue,
+                  var file = try? inspect(home.appendingPathComponent(name)) else { continue }
+            // Only its archives count as the host's: logs the server wrote there are not removed with it.
+            file.copied = file.copied.filter { !$0.contains("/") && $0.lowercased().hasSuffix(".iwd") }
+            record.files.append(file)
+        }
+        changed = record.files != before
+        return (record, changed)
+    }
+
+    // MARK: Words
+
+    static func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file) }
+    static func files(_ count: Int) -> String { count == 1 ? "1 file" : "\(count) files" }
+    /// The form's Custom files value: “3 files · 148 MB”, or “None”.
+    static func summary(_ content: HostedContent) -> String {
+        content.isEmpty ? "None" : "\(files(content.archiveCount)) · \(size(content.bytes))"
+    }
+    /// The sheet's footer.
+    static func footer(_ content: HostedContent) -> String {
+        let copied = "Added files are copied into this server’s own folder. Your game folder is never changed."
+        return content.isEmpty ? copied : "\(files(content.archiveCount)), \(size(content.bytes)). \(copied)"
+    }
+    /// The Player downloads switch's line.
+    static func downloadsLine(_ server: HostedServer, _ content: HostedContent) -> String {
+        guard server.allowDownload else { return "Players need these files already to join." }
+        let total = content.downloads(mod: HostingConfig.activeMod(server, content))
+        if server.rules == .zpam {
+            return "Players who don’t have them download \(files(total.files)), \(size(total.bytes)), from this server. zPAM’s own files come from zPAM’s site."
+        }
+        return "Players who don’t have them download \(files(total.files)), \(size(total.bytes))."
+    }
+    /// The running page's line under its tiles; nil for a server without custom files.
+    static func runningLine(_ server: HostedServer, _ content: HostedContent) -> String? {
+        guard !content.isEmpty else { return nil }
+        let mod = HostingConfig.activeMod(server, content)
+        let total = content.downloads(mod: mod)
+        let runs = mod.map { "Runs the mod \($0.displayName) with \(files(total.files)), \(size(total.bytes))." }
+            ?? "Runs with \(files(total.files)) of custom maps, \(size(total.bytes))."
+        guard server.allowDownload else { return runs + " Players need these files already to join." }
+        if server.rules == .open, HostingDownloads.check(server.downloadAddress).address != nil {
+            return runs + " Players who don’t have them download them from your web address."
+        }
+        return runs + " Players who don’t have them download them from this server."
+    }
+    /// Server details: what a server says about its mod and map, for a player about to join. Nil when it
+    /// runs no mod and a map the catalogue knows.
+    static func serverLine(mod: String, map: String) -> String? {
+        let mod = String(mod.unicodeScalars.filter { $0.value >= 32 && $0.value != 127 }).trimmingCharacters(in: .whitespaces).prefix(32)
+        let custom = MapCatalog.key(map).map { !MapCatalog.stockKeys.contains($0) } ?? false
+        let after = "The game downloads what you don’t have when you join."
+        switch (mod.isEmpty, custom) {
+        case (false, true): return "Runs the mod \(mod) and the custom map \(MapCatalog.displayName(map)). \(after)"
+        case (false, false): return "Runs the mod \(mod). \(after)"
+        case (true, true): return "Runs the custom map \(MapCatalog.displayName(map)). \(after)"
+        case (true, false): return nil
+        }
+    }
+}
+
+/// The optional web address players download a server's files from.
+enum HostingDownloads {
+    struct Check: Equatable { var address: String?; var problem: String? }
+    static let example = "https://maps.example.net/cod2"
+    /// Empty is fine (the game server sends the files itself). Otherwise http or https with a site name,
+    /// nothing a config line can't hold, and without the slash at the end (the server adds its own).
+    static func check(_ text: String) -> Check {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return Check(address: nil, problem: nil) }
+        let lower = trimmed.lowercased()
+        guard lower.hasPrefix("http://") || lower.hasPrefix("https://") else {
+            return Check(address: nil, problem: "Start the address with http:// or https://, for example \(example)")
+        }
+        var address = trimmed
+        while address.hasSuffix("/") { address.removeLast() }
+        guard address.count <= 200, address.unicodeScalars.allSatisfy({ $0.value > 32 && $0.value < 127 && !"\"';\\".unicodeScalars.contains($0) }) else {
+            return Check(address: nil, problem: "A web address has no spaces, quotes or semicolons, for example \(example)")
+        }
+        guard let url = URL(string: address), let host = url.host, !host.isEmpty, url.user == nil, url.query == nil, url.fragment == nil else {
+            return Check(address: nil, problem: "Put the site’s name after the http:// or https://, for example \(example)")
+        }
+        return Check(address: address, problem: nil)
+    }
+}
+
+/// Settings › Game Data › Server downloads: the archives the game downloaded into its own home from
+/// servers the player joined. The game folder, the launcher's own folders, hosted servers, the game's
+/// stock archives and CoD2x's menus are never listed.
+enum ServerDownloads {
+    struct Item: Equatable, Identifiable, Sendable {
+        var folder: String
+        var name: String
+        var bytes: Int64
+        var date: Date
+        var url: URL
+        var id: String { "\(folder)/\(name)" }
+    }
+    static func list(home: URL, dataPath: String, limit: Int = 2000) -> [Item] {
+        let manager = FileManager.default
+        let root = home.resolvingSymlinksInPath().standardizedFileURL
+        let data = dataPath.isEmpty ? nil : URL(fileURLWithPath: dataPath).resolvingSymlinksInPath().standardizedFileURL.path
+        var items: [Item] = []
+        func visit(_ folder: URL, _ relative: String, depth: Int) {
+            guard items.count < limit, depth <= 3 else { return }
+            let path = folder.standardizedFileURL.path
+            if let data, path == data || path.hasPrefix(data + "/") { return }
+            guard let names = try? manager.contentsOfDirectory(atPath: folder.path) else { return }
+            for name in names.sorted() where !name.hasPrefix(".") && items.count < limit {
+                let url = folder.appendingPathComponent(name)
+                guard let info = try? url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .creationDateKey, .contentModificationDateKey]),
+                      info.isSymbolicLink != true else { continue }
+                if info.isDirectory == true {
+                    if depth == 0 && HostingCustom.launcherFolders.contains(name.lowercased()) { continue }
+                    visit(url, relative.isEmpty ? name : "\(relative)/\(name)", depth: depth + 1)
+                } else if info.isRegularFile == true, depth > 0, name.lowercased().hasSuffix(".iwd"), !HostingCustom.isStockArchive(name),
+                          !(relative == "main" && name == CoD2xFiles.archiveName) {
+                    items.append(Item(folder: relative, name: name, bytes: Int64(info.fileSize ?? 0),
+                                      date: info.creationDate ?? info.contentModificationDate ?? .distantPast, url: url))
+                }
+            }
+        }
+        visit(root, "", depth: 0)
+        return items.sorted { $0.folder == $1.folder ? $0.name.lowercased() < $1.name.lowercased() : ($0.folder == "main" || ($1.folder != "main" && $0.folder < $1.folder)) }
+    }
+    /// Game Data's row: “7 files · 412 MB, from servers you joined”.
+    static func summary(_ items: [Item]) -> String {
+        items.isEmpty ? "None yet. Maps and mods the game downloads from servers you join show up here."
+            : "\(HostingCustom.files(items.count)) · \(HostingCustom.size(items.reduce(0) { $0 + $1.bytes })), from servers you joined"
+    }
+    static func footer(_ items: [Item]) -> String {
+        "\(HostingCustom.files(items.count)), \(HostingCustom.size(items.reduce(0) { $0 + $1.bytes })). Removed files go to the Trash. Stock game files and your own files are never listed."
+    }
+    /// Moves one download to the Trash, only when it is one this list holds.
+    static func remove(_ item: Item, home: URL, dataPath: String) throws {
+        guard list(home: home, dataPath: dataPath).contains(where: { $0.url.standardizedFileURL == item.url.standardizedFileURL }) else {
+            throw LauncherError(message: "“\(item.name)” isn’t a server download any more.")
+        }
+        try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
+    }
+}

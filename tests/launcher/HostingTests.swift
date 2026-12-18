@@ -8,6 +8,25 @@ import Network
     static func require(_ condition: @autoclosure () -> Bool, _ message: String) {
         if !condition() { FileHandle.standardError.write(Data("FAIL: \(message)\n".utf8)); cleanup(); exit(1) }
     }
+    /// A stored (uncompressed) ZIP with these entries, as small game archives are made for the tests.
+    static func zip(_ entries: [String: Data]) -> Data {
+        func crc(_ data: Data) -> UInt32 {
+            var value: UInt32 = 0xffff_ffff
+            for byte in data { value ^= UInt32(byte); for _ in 0..<8 { value = value & 1 == 1 ? (value >> 1) ^ 0xedb8_8320 : value >> 1 } }
+            return ~value
+        }
+        func le(_ value: Int, _ count: Int) -> [UInt8] { (0..<count).map { UInt8((value >> ($0 * 8)) & 0xff) } }
+        var body = Data(), directory = Data()
+        for (name, data) in entries.sorted(by: { $0.key < $1.key }) {
+            let nameBytes = Array(name.utf8), sum = Int(crc(data)), offset = body.count
+            body.append(contentsOf: le(0x04034b50, 4) + le(20, 2) + le(0, 2) + le(0, 2) + le(0, 4) + le(sum, 4) + le(data.count, 4) + le(data.count, 4) + le(nameBytes.count, 2) + le(0, 2) + nameBytes)
+            body.append(data)
+            directory.append(contentsOf: le(0x02014b50, 4) + le(20, 2) + le(20, 2) + le(0, 2) + le(0, 2) + le(0, 4) + le(sum, 4) + le(data.count, 4) + le(data.count, 4)
+                             + le(nameBytes.count, 2) + le(0, 2) + le(0, 2) + le(0, 2) + le(0, 2) + le(0, 4) + le(offset, 4) + nameBytes)
+        }
+        let end = le(0x06054b50, 4) + le(0, 2) + le(0, 2) + le(entries.count, 2) + le(entries.count, 2) + le(directory.count, 4) + le(body.count, 4) + le(0, 2)
+        return body + directory + Data(end)
+    }
     static func main() async throws {
         // MARK: server.cfg for public rules
         var server = HostedServer.new(id: "one", name: "Friday \"Rifles\"; quit // night")
@@ -145,6 +164,155 @@ import Network
                 && !plain["README.txt"]!.contains("zPAM"), "without match settings the export is a public server of the same game type")
         require(HostingConfig.fileName(match) == "scrim-room" && HostingConfig.fileName(HostedServer.new(name: "…")) == "cod2-server", "folder names")
 
+        // MARK: Custom maps and mods: what a saved 0.5.1 server becomes
+        require(old[0].mod == "" && old[0].allowDownload && old[0].downloadAddress == "", "a server saved by 0.5.1 has no mod, downloads on and no web address")
+        let plainConfig = HostingConfig.serverConfig(old[0])
+        require(plainConfig == HostingConfig.serverConfig(old[0], content: .none) && plainConfig.contains("set sv_allowDownload \"0\"\n") && !plainConfig.contains("sv_wwwDownload"),
+                "without custom files the config is the one 0.5.1 wrote: \(plainConfig)")
+        let oldArguments = try HostingConfig.arguments(old[0], dataPath: "/Games/CoD2", home: "/tmp/one")
+        require(oldArguments == ["+set", "fs_basepath", "\"/Games/CoD2\"", "+set", "fs_homepath", "\"/tmp/one\"", "+set", "net_ip", "0.0.0.0", "+set", "net_port", "28960",
+                                 "+set", "dedicated", "1", "+exec", "server.cfg"], "without a mod the command line is the one 0.5.1 used: \(oldArguments)")
+
+        // MARK: Reading an archive's maps and game types
+        let lab = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("custom")
+        try FileManager.default.createDirectory(at: lab, withIntermediateDirectories: true)
+        let pack = lab.appendingPathComponent("coastal_pack.iwd"), mill = lab.appendingPathComponent("old_mill.iwd")
+        try zip(["maps/mp/mp_saltmarsh.d3dbsp": Data(count: 300), "maps/mp/mp_kestrel_ridge.d3dbsp": Data(count: 200), "maps/mp/mp_saltmarsh.gsc": Data("x".utf8),
+                 "images/loadscreen_mp_saltmarsh.iwi": Data(count: 10)]).write(to: pack)
+        try zip(["maps/mp/mp_old_mill.d3dbsp": Data(count: 100), "MAPS/MP/MP_OLD_MILL.D3DBSP": Data(count: 1)]).write(to: mill)
+        let packNames = try IWDDirectory.names(pack)
+        require(packNames.sorted() == ["images/loadscreen_mp_saltmarsh.iwi", "maps/mp/mp_kestrel_ridge.d3dbsp", "maps/mp/mp_saltmarsh.d3dbsp", "maps/mp/mp_saltmarsh.gsc"],
+                "an archive's names come from its directory")
+        let notZip = lab.appendingPathComponent("quarry_v2.zip"), brokenIwd = lab.appendingPathComponent("broken.iwd")
+        try Data("not a zip at all, just words that are long enough to look".utf8).write(to: notZip)
+        try Data(count: 100).write(to: brokenIwd)
+        require((try? IWDDirectory.names(brokenIwd)) == nil, "a file that isn't a ZIP has no names")
+        require(HostingCustom.maps(["maps/mp/mp_a.d3dbsp", "maps/mp/../x.d3dbsp", "maps/mp/sub/mp_b.d3dbsp", "maps/mp/mp_a.d3dbsp", "maps/mp/mp c.d3dbsp"]) == ["mp_a"],
+                "map names: from maps/mp, once each, only names the rotation can carry")
+        require(HostingCustom.gameTypes(["maps/mp/gametypes/hold_the_line.gsc", "maps/mp/gametypes/_utility.gsc", "maps/mp/gametypes/tdm.gsc",
+                                         "maps/mp/gametypes/FIRETEAM.GSC", "maps/mp/gametypes/sub/x.gsc"]) == ["fireteam", "hold_the_line"],
+                "a mod's game types: no helpers, not the stock five")
+        require(HostingCatalog.gameTypeTitle("hold_the_line") == "Hold The Line" && HostingCatalog.gameTypeTitle("lts") == "LTS" && HostingCatalog.gameTypeTitle("tdm") == "Team Deathmatch",
+                "a mod's game type is its script's name made readable")
+
+        // MARK: What a chosen file or folder becomes, and why one is refused
+        let packFile = try HostingCustom.inspect(pack), millFile = try HostingCustom.inspect(mill)
+        require(packFile.kind == .map && packFile.maps == ["mp_kestrel_ridge", "mp_saltmarsh"] && packFile.badge == "Map pack" && packFile.detail == "Kestrel Ridge, Saltmarsh"
+                && packFile.archives == ["coastal_pack.iwd"], "a map pack: \(packFile)")
+        require(millFile.maps == ["mp_old_mill"] && millFile.badge == "Map", "one map: \(millFile)")
+        func problem(_ url: URL) -> HostingCustom.Problem? { do { _ = try HostingCustom.inspect(url); return nil } catch { return error as? HostingCustom.Problem } }
+        require(problem(notZip) == .notArchive("quarry_v2.zip") && problem(notZip)!.title == "“quarry_v2.zip” isn’t a game archive."
+                && problem(notZip)!.message == "Open it in Finder and add the .iwd files inside it. Nothing was copied.", "a .zip is not a game archive, in the board's words")
+        require(problem(brokenIwd) == .notArchive("broken.iwd"), "an .iwd that isn't a ZIP is refused")
+        let spaced = lab.appendingPathComponent("my map.iwd"), stock = lab.appendingPathComponent("iw_07.iwd")
+        try FileManager.default.copyItem(at: mill, to: spaced); try FileManager.default.copyItem(at: mill, to: stock)
+        require(problem(spaced) == .badName("my map.iwd") && problem(stock) == .stock("iw_07.iwd"), "a name players can't download, or a stock archive, is refused")
+        let empty = lab.appendingPathComponent("realism_beta")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        try Data("readme".utf8).write(to: empty.appendingPathComponent("readme.txt"))
+        require(problem(empty) == .noArchives("realism_beta") && problem(empty)!.title == "The folder “realism_beta” has no .iwd files in it."
+                && problem(empty)!.message == "The game only loads a mod folder that holds at least one .iwd file. Nothing was copied.", "a mod folder without archives")
+        let mainFolder = lab.appendingPathComponent("main"), launcherName = lab.appendingPathComponent("hosting")
+        for folder in [mainFolder, launcherName] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: mill, to: folder.appendingPathComponent("old_mill.iwd"))
+        }
+        require(problem(mainFolder) == .badFolder("main") && problem(launcherName) == .badFolder("hosting"), "main, and the launcher's own folder names, are not mods")
+        let northwind = lab.appendingPathComponent("northwind")
+        try FileManager.default.createDirectory(at: northwind.appendingPathComponent("sounds"), withIntermediateDirectories: true)
+        try zip(["maps/mp/gametypes/hold_the_line.gsc": Data("x".utf8), "maps/mp/gametypes/fireteam.gsc": Data("x".utf8), "maps/mp/gametypes/_helpers.gsc": Data("x".utf8),
+                 "maps/mp/mp_frostbite.d3dbsp": Data(count: 50)]).write(to: northwind.appendingPathComponent("z_northwind.iwd"))
+        try Data("^1Northwind Realism\nsecond line".utf8).write(to: northwind.appendingPathComponent("description.txt"))
+        try Data("loose".utf8).write(to: northwind.appendingPathComponent("sounds/loose.txt"))
+        try Data("hidden".utf8).write(to: northwind.appendingPathComponent(".DS_Store"))
+        let modFile = try HostingCustom.inspect(northwind)
+        require(modFile.kind == .mod && modFile.name == "northwind" && modFile.title == "Northwind Realism" && modFile.displayName == "Northwind Realism"
+                && modFile.gameTypes == ["fireteam", "hold_the_line"] && modFile.maps == ["mp_frostbite"] && modFile.archives == ["z_northwind.iwd"]
+                && modFile.copied == ["description.txt", "sounds/loose.txt", "z_northwind.iwd"] && modFile.badge == "Mod"
+                && modFile.detail == "Folder northwind · game types Fireteam, Hold The Line · maps Frostbite", "a mod folder: \(modFile)")
+
+        // MARK: The config, the command line and the export with custom files
+        let content = HostedContent(files: [packFile, millFile, modFile])
+        var custom = HostedServer.new(id: "custom", name: "Northwind Customs")
+        custom.mod = "northwind"; custom.gameType = "hold_the_line"; custom.maps = ["mp_toujane", "mp_saltmarsh", "mp_carentan", "mp_gone", "mp_frostbite"]
+        let customConfig = HostingConfig.serverConfig(custom, content: content)
+        require(customConfig.contains("set g_gametype \"hold_the_line\"\n") && customConfig.contains("set sv_maprotation \"gametype hold_the_line map mp_toujane gametype hold_the_line map mp_saltmarsh gametype hold_the_line map mp_carentan gametype hold_the_line map mp_frostbite\"\n"),
+                "the mod's game type, and only maps the server has, reach the rotation: \(customConfig)")
+        require(customConfig.contains("set sv_allowDownload \"1\"\n") && customConfig.contains("set sv_wwwDownload \"0\"\n") && !customConfig.contains("sv_wwwBaseURL"),
+                "custom files: players download them from the server by default")
+        custom.downloadAddress = "  https://maps.example.net/cod2//  "
+        let web = HostingConfig.serverConfig(custom, content: content)
+        require(web.contains("set sv_wwwDownload \"1\"\n") && web.contains("set sv_wwwBaseURL \"https://maps.example.net/cod2\"\n"), "a web address is written without its slash: \(web)")
+        custom.downloadAddress = "maps.example.net/cod2"
+        let badWeb = HostingConfig.serverConfig(custom, content: content)
+        require(badWeb.contains("set sv_wwwDownload \"0\"\n") && !badWeb.contains("sv_wwwBaseURL"), "an address that isn't http or https is never written")
+        custom.downloadAddress = "https://maps.example.net/cod2"; custom.allowDownload = false
+        let off = HostingConfig.serverConfig(custom, content: content)
+        require(off.contains("set sv_allowDownload \"0\"\n") && off.contains("set sv_wwwDownload \"0\"\n") && !off.contains("sv_wwwBaseURL"), "with the switch off both are off")
+        custom.allowDownload = true
+        require(off.split(separator: "\n").filter { !$0.hasPrefix("//") }.allSatisfy { $0.filter { $0 == "\"" }.count % 2 == 0 && !$0.contains(";") }, "no line can carry a second command")
+        let customArguments = try HostingConfig.arguments(custom, dataPath: "/Games/CoD2", home: "/tmp/custom", content: content)
+        require(Array(customArguments.suffix(5)) == ["+set", "fs_game", "northwind", "+exec", "server.cfg"] && customArguments.filter { $0.hasPrefix("+") }.count == 7,
+                "the mod is on the command line before the config runs: \(customArguments)")
+        let noMod = HostedContent(files: [packFile, millFile])
+        let missingArguments = try HostingConfig.arguments(custom, dataPath: "/G", home: "/h", content: noMod)
+        require(HostingConfig.modMissing(custom, noMod) && !HostingConfig.modMissing(custom, content) && !missingArguments.contains("fs_game"),
+                "a chosen mod that is gone is missing, and never on the command line")
+        require(HostingConfig.serverConfig(custom, content: noMod).contains("set g_gametype \"tdm\"\n"), "without its mod, a mod's game type falls back to Team Deathmatch")
+        var zpamCustom = match; zpamCustom.mod = "northwind"
+        let zpamArguments = try HostingConfig.arguments(zpamCustom, dataPath: "/G", home: "/h", content: content)
+        require(!zpamArguments.contains("fs_game") && !HostingConfig.modMissing(zpamCustom, .none),
+                "zPAM rules decide the mod themselves")
+        let zpamCustomConfig = HostingConfig.serverConfig(zpamCustom, zpamTemplate: template, content: content)
+        require(zpamCustomConfig.contains("seta sv_wwwBaseURL \"http://cod2x.me/zpam\"") && zpamCustomConfig.contains("set sv_allowDownload \"1\""),
+                "zPAM keeps its own web address; the host's files come from the server: \(zpamCustomConfig)")
+        require(!HostingConfig.serverConfig(match, zpamTemplate: template).contains("sv_allowDownload"), "a zPAM server without custom files is written as before")
+        let customExport = HostingConfig.export(custom, zpamTemplate: nil, zpam: nil, passwords: false, matchSettings: false, content: content)
+        require(customExport["start-linux.sh"]!.contains("+set dedicated 1 +set fs_game northwind +exec server.cfg") && customExport["start-windows.bat"]!.contains("+set fs_game northwind +exec server.cfg")
+                && customExport["README.txt"]!.contains("copy coastal_pack.iwd, old_mill.iwd into main/") && customExport["README.txt"]!.contains("its folder northwind beside main/"),
+                "the export's start commands carry the mod and its read-me names the files: \(customExport["README.txt"]!)")
+        require(HostingConfig.customMaps(custom, content).map(\.map) == ["mp_kestrel_ridge", "mp_saltmarsh", "mp_old_mill", "mp_frostbite"]
+                && HostingConfig.customMaps(custom, noMod).map(\.file) == ["coastal_pack.iwd", "coastal_pack.iwd", "old_mill.iwd"], "Add Map's custom group")
+
+        // MARK: The web address
+        for (typed, address) in [("", nil), ("https://maps.example.net/cod2", "https://maps.example.net/cod2"), ("HTTP://a.example/", "HTTP://a.example"),
+                                 ("http://192.168.1.20:8080/cod2/", "http://192.168.1.20:8080/cod2")] as [(String, String?)] {
+            require(HostingDownloads.check(typed) == .init(address: address, problem: nil), "address \(typed)")
+        }
+        require(HostingDownloads.check("maps.example.net/cod2").problem == "Start the address with http:// or https://, for example https://maps.example.net/cod2"
+                && HostingDownloads.check("ftp://a.example").problem != nil && HostingDownloads.check("https://").problem != nil
+                && HostingDownloads.check("https://a.example/x y").problem != nil && HostingDownloads.check("https://a.example/\";quit").problem != nil, "addresses the server can't use")
+
+        // MARK: The words on the boards
+        require(HostingCustom.summary(content).hasPrefix("3 files · ") && HostingCustom.summary(.none) == "None", "the Custom files row")
+        let customLine = HostingCustom.downloadsLine(custom, content)
+        require(customLine.hasPrefix("Players who don’t have them download 3 files, "), "the switch's line counts the mod's archives and every map archive: \(customLine)")
+        var noDownloads = custom; noDownloads.allowDownload = false
+        require(HostingCustom.downloadsLine(noDownloads, content) == "Players need these files already to join.", "the switch off")
+        require(HostingCustom.runningLine(custom, content)!.hasPrefix("Runs the mod Northwind Realism with 3 files, ") && HostingCustom.runningLine(custom, .none) == nil, "the running page's line")
+        require(HostingCustom.serverLine(mod: "northwind", map: "mp_saltmarsh") == "Runs the mod northwind and the custom map Saltmarsh. The game downloads what you don’t have when you join."
+                && HostingCustom.serverLine(mod: "", map: "mp_toujane") == nil && HostingCustom.serverLine(mod: "northwind", map: "mp_toujane") == "Runs the mod northwind. The game downloads what you don’t have when you join."
+                && HostingCustom.serverLine(mod: "", map: "mp_old_mill") == "Runs the custom map Old Mill. The game downloads what you don’t have when you join.",
+                "server details: a mod, or a map the catalogue doesn't know")
+
+        // MARK: Settings › Game Data › Server downloads
+        let gameHome = lab.appendingPathComponent("game-home"), gameData = gameHome.appendingPathComponent("steam/Call of Duty 2")
+        for (path, bytes) in [("main/coastal_pack.iwd", 96), ("main/old_mill.iwd", 21), ("main/old_mill.1a2b3c4d.iwd", 22), ("main/iw_00.iwd", 9), ("main/localized_english_iw01.iwd", 9),
+                              ("main/iw_CoD2x_01.iwd", 9), ("main/players/me/config_mp.cfg", 3), ("main/old_mill.iwd.tmp", 5), ("northwind/z_northwind.iwd", 31),
+                              ("mods/ironlarks/ironlarks_maps.iwd", 164), ("hosting/servers/x/main/hosted.iwd", 7), ("cod2x/iw_CoD2x_01.iwd", 9), ("shaders/x.iwd", 1),
+                              ("steam/Call of Duty 2/main/zzz.iwd", 1), ("loose.iwd", 1)] {
+            let url = gameHome.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(count: bytes).write(to: url)
+        }
+        let downloads = ServerDownloads.list(home: gameHome, dataPath: gameData.path)
+        require(downloads.map(\.id) == ["main/coastal_pack.iwd", "main/old_mill.1a2b3c4d.iwd", "main/old_mill.iwd", "mods/ironlarks/ironlarks_maps.iwd", "northwind/z_northwind.iwd"],
+                "only what servers sent: \(downloads.map(\.id))")
+        require(ServerDownloads.summary(downloads).hasPrefix("5 files · ") && ServerDownloads.summary([]).hasPrefix("None yet."), "the Game Data row")
+        var stale = downloads[0]; stale.url = gameHome.appendingPathComponent("main/iw_00.iwd")
+        require((try? ServerDownloads.remove(stale, home: gameHome, dataPath: gameData.path)) == nil && FileManager.default.fileExists(atPath: stale.url.path),
+                "Remove refuses a file that isn't a server download")
+
         // MARK: The model: saved servers, and the files it writes
         let scratch = URL(fileURLWithPath: CommandLine.arguments[1])
         try await MainActor.run {
@@ -171,8 +339,76 @@ import Network
             model.delete(edited)
             require(model.servers.isEmpty, "deleted")
         }
+        // MARK: The model: adding, replacing and removing a server's files, and adopting what a host put there
+        let hostingFolder = scratch.appendingPathComponent("hosting-custom")
+        let customModel = await MainActor.run { HostingModel(folder: hostingFolder, gameBundle: scratch.appendingPathComponent("Game.app")) }
+        let hosted = await MainActor.run { () -> HostedServer in
+            customModel.newServer(engine: .cod2x)
+            return customModel.saveDraft()!
+        }
+        await customModel.addFiles([pack, mill, northwind], to: hosted)
+        try await MainActor.run {
+            let home = customModel.home(hosted.id)
+            require(customModel.filesProblem == nil && customModel.content(hosted.id).files.map(\.name).sorted() == ["coastal_pack.iwd", "northwind", "old_mill.iwd"],
+                    "three items added: \(customModel.content(hosted.id).files.map(\.name)) \(String(describing: customModel.filesProblem))")
+            require(FileManager.default.fileExists(atPath: home.appendingPathComponent("main/coastal_pack.iwd").path)
+                    && FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/z_northwind.iwd").path)
+                    && FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/sounds/loose.txt").path)
+                    && !FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/.DS_Store").path), "copied into the server's own folder")
+            require(customModel.servers[0].mod == "northwind", "the first mod added is the one the server starts with")
+            require(HostingCustom.readRecord(home: home).files.count == 3, "the record lists what was added")
+            let left = try FileManager.default.contentsOfDirectory(atPath: home.path)
+            require(left.allSatisfy { !$0.hasPrefix(".incoming") }, "no copy is left half way")
+        }
+        // A name the server has asks first.
+        let newer = lab.appendingPathComponent("again/old_mill.iwd")
+        try FileManager.default.createDirectory(at: newer.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try zip(["maps/mp/mp_old_mill.d3dbsp": Data(count: 900), "maps/mp/mp_old_mill_night.d3dbsp": Data(count: 1)]).write(to: newer)
+        await customModel.addFiles([newer], to: hosted)
+        let replacement = await MainActor.run { customModel.replacing }
+        require(replacement?.file.name == "old_mill.iwd" && replacement!.message.hasPrefix("This server already has a file with that name. The one you chose is "),
+                "the Replace alert: \(String(describing: replacement?.message))")
+        await customModel.replace(replacement!)
+        await MainActor.run {
+            require(customModel.content(hosted.id).files.first { $0.name == "old_mill.iwd" }?.maps == ["mp_old_mill", "mp_old_mill_night"], "Replace puts the chosen file in place")
+            customModel.update({ var s = customModel.servers[0]; s.maps = ["mp_toujane", "mp_old_mill", "mp_saltmarsh"]; s.gameType = "fireteam"; return s }())
+        }
+        // Not enough room: nothing is copied.
+        await MainActor.run { customModel.freeSpace = { _ in 10 } }
+        let roomy = lab.appendingPathComponent("again/quarry.iwd")
+        try FileManager.default.copyItem(at: mill, to: roomy)
+        await customModel.addFiles([roomy], to: hosted)
+        try await MainActor.run {
+            guard case .room(let name, _, let free) = customModel.filesProblem else { require(false, "not enough room is said: \(String(describing: customModel.filesProblem))"); return }
+            require(name == "quarry.iwd" && free == 10 && !FileManager.default.fileExists(atPath: customModel.home(hosted.id).appendingPathComponent("main/quarry.iwd").path), "nothing copied without room")
+            customModel.freeSpace = { _ in nil }
+            // A file the host put in by hand, a server log inside the mod, and zPAM's leftovers from 0.5.1.
+            let home = customModel.home(hosted.id)
+            try FileManager.default.copyItem(at: stock, to: home.appendingPathComponent("main/zpam412.iwd"))
+            try FileManager.default.copyItem(at: pack, to: home.appendingPathComponent("main/by_hand.iwd"))
+            try Data("log".utf8).write(to: home.appendingPathComponent("northwind/games_mp.log"))
+            // Removing a mod takes only what was copied, unchooses it, and its game type goes with it.
+            customModel.removeFile(customModel.content(hosted.id).mod("northwind")!, from: customModel.servers[0])
+            require(customModel.servers[0].mod == "" && customModel.servers[0].gameType == "tdm", "a removed mod is no longer chosen")
+            require(!FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/z_northwind.iwd").path)
+                    && FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/games_mp.log").path), "only the copied files go")
+            require(customModel.content(hosted.id).files.contains { $0.name == "by_hand.iwd" } && !customModel.content(hosted.id).files.contains { $0.name == "zpam412.iwd" },
+                    "a hand-placed archive is adopted, zPAM's is not")
+            customModel.removeFile(customModel.content(hosted.id).files.first { $0.name == "old_mill.iwd" }!, from: customModel.servers[0])
+            require(customModel.servers[0].maps == ["mp_toujane", "mp_saltmarsh"], "a removed archive's maps leave the rotation: \(customModel.servers[0].maps)")
+            // A list read again adopts files put there by hand since.
+            try FileManager.default.copyItem(at: mill, to: home.appendingPathComponent("main/later.iwd"))
+            let reread = HostingModel(folder: hostingFolder, gameBundle: scratch.appendingPathComponent("Game.app"))
+            require(reread.content(hosted.id).files.map(\.name).sorted() == ["by_hand.iwd", "coastal_pack.iwd", "later.iwd"], "adopted on load: \(reread.content(hosted.id).files.map(\.name))")
+            // A missing mod stops the start with the board's reason, before anything is written.
+            var missing = reread.servers[0]; missing.mod = "northwind"; reread.update(missing)
+            reread.dataPath = { "/nonexistent" }
+            require(HostingConfig.modMissing(reread.servers[0], reread.content(hosted.id)), "the mod is missing")
+            customModel.delete(customModel.servers[0])
+        }
+
         require(HostingNetwork.portFree(1) == false && HostingNetwork.exchange(port: 9, command: "getstatus", timeout: 1) == nil, "ports below 1025 are refused; no answer is nil")
-        print("PASS: hosted servers: server.cfg writing and its escaping, zPAM template merge, launch arguments, release listing checks, status parsing, export, saved list")
+        print("PASS: hosted servers: server.cfg writing and its escaping, zPAM template merge, launch arguments, release listing checks, status parsing, export, saved list, custom maps and mods (archives read, refusals, record, adoption, downloads, web address, words), server downloads list")
 
         // MARK: A real server, when one is given: COD2_HOSTING_LIVE="<game app>|<game data>"
         guard let live = ProcessInfo.processInfo.environment["COD2_HOSTING_LIVE"]?.split(separator: "|").map(String.init), live.count == 2 else { return }
