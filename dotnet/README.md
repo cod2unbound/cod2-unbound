@@ -337,3 +337,25 @@ releases. Test builds additionally require `UpdateBuildProfile=Fixture` and
 `COD2_USAGE_URL` and `COD2_CRASH_URL` at individual receivers on
 `127.0.0.1`. A test build with missing or invalid receiver settings skips the
 affected service. Public compilation and packaging reject fixture support.
+
+## Custom maps, mods and server downloads
+
+| Windows binding | Launcher surface |
+| --- | --- |
+| `WindowsHosting.RefreshContentAsync(id)` and `HostedContentPresentation(server, content)` | Hosting form. Refresh when opening a form or its Custom files sheet. `Summary` is the row value. `Files` exposes each item's `DisplayName`, `Badge`, `Detail` and `Bytes`. `Footer` describes the server's copy. |
+| `WindowsHosting.AddFilesAsync`, `ReplaceFileAsync`, `RemoveFileAsync` and `DiscardDraftFilesAsync` | Maps and mods on this server. Pass `draft: true` for an unsaved form. Apply the returned `HostedFilesEdit.Server` and `Content` to the form. Show `Problem.Title` and `Problem.Message` in the sheet, `Notice` for a file-operation error and `Replacement.Title` and `Message` for the Replace alert. The Recycle Bin receives a discarded draft's server folder. |
+| `HostedContentPresentation.Mods`, `ModDetail`, `CanChooseMod`, `SelectMod`, `GameTypes`, `MissingMod` | Mod and Game type menus, including the competitive-rules lock and missing-mod warning. Apply the form returned by `SelectMod` before saving. |
+| `HostedContentPresentation.CustomMaps` and `MapTitle` | Add Map and the rotation. `CustomMaps` gives each map ID and its archive or mod folder. |
+| `HostedServer.AllowDownload`, `DownloadAddress`, `HostedContentPresentation.ShowsPlayerDownloads`, `ShowsDownloadAddress`, `DownloadsLine`, `DownloadAddress` | Player downloads. The address field is disabled when the switch is off. `DownloadAddress.Problem` is the validation text. `HostingCatalog.CustomGuide` is the How To destination. |
+| `WindowsHosting.RunningCustomLine(server)` | Running server. Uses the content and settings from the launch. |
+| `WindowsLauncherSession.ReviewServerDownloadsAsync()`, `RemoveServerDownloadAsync` and `RemoveAllServerDownloadsAsync` | Settings › Game Data › Server downloads. The review holds the row `Summary`, `Items`, `Footer`, `CanReview`, `CanRemove`, `RunningMessage` and the Remove All confirmation text. The removal result carries the updated review and an optional `Notice`. |
+| `GameServer.CustomContentLine` | Server details. A null value hides the line. |
+
+For a headless Windows loopback check, use a private guest profile and the
+existing offline core build. Generate the runtime fixture with
+`python3 -B tests/launcher/custom_content_fixture.py --data <licensed-game-folder> <new-fixture-folder>`.
+Set the three CoD2x test service addresses to the local stand-ins, then run
+`dotnet CoD2Unbound.Core.Tests.dll --hosting-live <server-install> <licensed-game-folder> <fixture-folder> <new-private-output>`.
+The server install contains the two dedicated editions under `original` and
+`cod2x`. The check starts the editions in turn, records their admin answers
+and stops both within the test session.
