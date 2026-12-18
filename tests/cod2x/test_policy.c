@@ -64,6 +64,8 @@ int main(void)
     assert(!strcmp(Cod2x_ConfigGame("pam", "players/inactive/config_mp.cfg"), "pam"));
     assert(!strcmp(Cod2x_ConfigGame("movie", "demos/a.dm_1"), "main"));
     assert(!strcmp(Cod2x_ConfigGame("movie", "movie.iwd"), "movie"));
+    /* An empty path names the folder itself: its archives are listed from movie. */
+    assert(!strcmp(Cod2x_ConfigGame("movie", ""), "movie"));
     n = Cod2x_Tokenize("upload https://host/demo // comment", 16, argv, output, sizeof(output));
     assert(n == 2 && !strcmp(argv[1], "https://host/demo"));
     n = Cod2x_Tokenize("a /* block */ \"b \\\"c\\\"\" d", 16, argv, output, sizeof(output));
