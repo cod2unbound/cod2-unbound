@@ -42,7 +42,7 @@ import Foundation
         var share = try await ShareParity.build(catalogURL: root.appendingPathComponent("launcher/Resources/ConfigCatalog.json"), scratch: scratch)
         share["swiftRevision"] = revision
         try fixture("share", payload: share, mode: mode, output: output)
-        var hosting = try HostingParity.build()
+        var hosting = try HostingParity.build(scratch: scratch.appendingPathComponent("parity-hosting"))
         hosting["swiftRevision"] = revision
         try fixture("hosting", payload: hosting, mode: mode, output: output)
         var setup = try SetupParity.build(scratch: scratch)
