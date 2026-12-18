@@ -743,8 +743,15 @@ void CL_WWWDownload(void)
 #endif
         *(char *)((*download_ui_ptr) + 0x1c) = 0;
 
-        if (cls.wwwDlDisconnected)
+        if (cls.wwwDlDisconnected) {
+#if defined(COD2_X64)
+            /* The reconnect brings a new list of files. Starting the next one
+               now only had the reconnect cancel it; with the list empty this
+               batch ends here (the file system is restarted for the new file). */
+            cls.downloadList[0] = '\0';
+#endif
             Cbuf_ExecuteText(2, "reconnect\n");
+        }
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         /* CoD2x: the server did not redirect a zPAM download from CoD2x's site, so it gets
            no "wwwdl done"; the client's next "donedl" is enough. */
