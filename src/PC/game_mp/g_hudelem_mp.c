@@ -6,6 +6,7 @@
 #include "PC/universal/windows_number.h"
 #endif
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
+extern void I_strncat(char *dest, int size, const char *src);
 extern scr_const_t scr_const;
 extern level_locals_t level;
 
@@ -215,10 +216,8 @@ static void HudElem_SetEnumString_impl(game_hudelem_t *hud_base, const game_hude
     }
 
     Com_sprintf(errormsg, sizeof(errormsg), "\"%s\" is not a valid value for hudelem field \"%s\"\nShould be one of:", selectedName, f->name);
-    for (nameIndex = 0; nameIndex < nameCount; nameIndex++) {
-        strncat(errormsg, va(" %s", names[nameIndex]), 0x800);
-        errormsg[0x800 - 1] = '\0';
-    }
+    for (nameIndex = 0; nameIndex < nameCount; nameIndex++)
+        I_strncat(errormsg, sizeof(errormsg), va(" %s", names[nameIndex]));
     Scr_Error(errormsg);
 }
 
