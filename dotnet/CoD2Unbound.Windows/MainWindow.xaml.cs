@@ -141,6 +141,7 @@ public sealed partial class MainWindow : Window
             _ = session.RecordStartupAsync(route, (ContentFrame.Content as HomePage)?.StartupLayout);
 #if UPDATE_FIXTURES
             CompositionTarget.Rendered += OnFirstContentRendered;
+            await OpenFixturePlaceAsync();
 #endif
             gameWatcher.Start();
             _ = RemoveInstalledNotificationsAsync();
@@ -148,6 +149,34 @@ public sealed partial class MainWindow : Window
     }
 
 #if UPDATE_FIXTURES
+    /// Fixture builds only: the picture pass opens a page and a theme without clicking through the window
+    /// (COD2_UNBOUND_TEST_START_PLACE = hosting, servers or gamedata; COD2_UNBOUND_TEST_APPEARANCE = light or dark).
+    private async Task OpenFixturePlaceAsync()
+    {
+        if (!WindowsLauncherSession.HasFixtureHome || !session.SetupComplete)
+            return;
+        switch (Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_APPEARANCE"))
+        {
+            case "light": ApplyAppearance(LauncherAppearance.Light); break;
+            case "dark": ApplyAppearance(LauncherAppearance.Dark); break;
+        }
+        switch (Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_START_PLACE"))
+        {
+            case "hosting":
+                await NavigateAsync(LauncherPlace.Servers, ServerScope.Hosting, refreshServers: false);
+                break;
+            case "servers":
+                await NavigateAsync(LauncherPlace.Servers, ServerScope.All, refreshServers: false);
+                if (ContentFrame.Content is ServersPage servers)
+                    _ = servers.FixtureRefreshAndSelectAsync();
+                break;
+            case "gamedata":
+                await NavigateAsync(LauncherPlace.GameDataSettings);
+                break;
+        }
+        StartupTrace.Mark("fixture place opened");
+    }
+
     private void OnFirstContentRendered(object? sender, RenderedEventArgs args)
     {
         CompositionTarget.Rendered -= OnFirstContentRendered;
