@@ -252,10 +252,21 @@ enum ZPAMState: Equatable {
         }
         let content = content(server.id)
         var config = HostingConfig.serverConfig(server, content: content)
-        // zPAM's archives from an earlier start would still load: they go. The host's own files stay.
+        // Keep the archives named by a completed engine update when starting the same rules again.
+        struct UpdateState: Decodable { let zpam: String; let maps: String? }
+        let stateFile = main.appendingPathComponent("zpam.json")
+        var updated = Set<String>()
+        if server.rules == .zpam, server.engine == .cod2x {
+            if let data = try? Data(contentsOf: stateFile), let state = try? JSONDecoder().decode(UpdateState.self, from: data) {
+                updated = Set([state.zpam, state.maps].compactMap { $0?.lowercased() })
+            }
+        } else if FileManager.default.fileExists(atPath: stateFile.path) {
+            try FileManager.default.removeItem(at: stateFile)
+        }
         let tracked = Set(content.mapArchives.map { $0.name.lowercased() }), zpam = zpamArchiveNames()
         for old in (try? FileManager.default.contentsOfDirectory(at: main, includingPropertiesForKeys: nil)) ?? []
-        where old.pathExtension.lowercased() == "iwd" && !tracked.contains(old.lastPathComponent.lowercased()) && HostingCustom.isZPAMArchive(old.lastPathComponent, known: zpam) {
+        where old.pathExtension.lowercased() == "iwd" && !tracked.contains(old.lastPathComponent.lowercased())
+            && !updated.contains(old.lastPathComponent.lowercased()) && HostingCustom.isZPAMArchive(old.lastPathComponent, known: zpam) {
             try FileManager.default.removeItem(at: old)
         }
         if server.rules == .zpam, let version = installedZPAM(server.zpamLine) {
@@ -263,6 +274,7 @@ enum ZPAMState: Equatable {
             for archive in try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
             where archive.pathExtension == "iwd" && !tracked.contains(archive.lastPathComponent.lowercased()) {
                 let target = main.appendingPathComponent(archive.lastPathComponent)
+                if updated.contains(archive.lastPathComponent.lowercased()), FileManager.default.fileExists(atPath: target.path) { continue }
                 // A hard link costs no space; a copy when the folders are on different volumes.
                 do { try FileManager.default.linkItem(at: archive, to: target) } catch { try FileManager.default.copyItem(at: archive, to: target) }
             }
