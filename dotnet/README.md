@@ -112,6 +112,9 @@ sessions. Join config contents may include a password. Engine output and crash
 capture need redaction. [CreateProcessW](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)
 
 The catalogue verifies the original index bytes with its configured public key.
+If GitHub is unreachable or returns an HTTP error, the launcher retries both
+files of the signed catalogue or popularity publication at cod2unbound.com.
+The same trust, response size limits and cache rules apply to both hosts.
 A network outage can use a reverified cache. A valid response may repeat a
 revision only if its index bytes match. The selected profile becomes an import
 bundle with signed bytes and provenance. Its script dependencies remain unresolved.
@@ -197,8 +200,8 @@ A missing news file on GitHub means there is no news. An unreadable news file
 keeps the previous copy. If a listed GitHub download is unavailable, the
 launcher tries the website once. Setup and `SHA256SUMS` use the same names at
 both hosts. Size, checksum and publisher checks apply whichever host served
-the file. The Privacy contacts list describes the website as “For updates and
-the news on Home when GitHub can’t be reached; nothing about you.”
+the file. The Privacy contacts list describes the website as a fallback for
+updates, the news on Home and the Player Setups catalogue.
 
 Set `UpdateBuildProfile=Public`, `EnableLocalUpdateFeed=false`,
 `EnableLocalReportReceivers=false`, and `UpdatePublisherRules=<ROOT_SHA256>=<PUBLISHER_PROFILE_EKU_OID>` when publishing.
