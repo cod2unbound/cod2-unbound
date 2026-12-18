@@ -202,6 +202,7 @@ void FS_Restart(int checksumFeed);
 qboolean FS_ConditionalRestart(int checksumFeed);
 void FS_InitFilesystem(void);
 void FS_IwdArrived(void);
+int FS_DownloadMatchesServer(const char *osPath, const char *remoteName);
 static int fs_iwdArrived;
 
 qboolean FS_Initialized(void)
@@ -1758,6 +1759,58 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
     iwd->buildBuffer = buildBuffer;
     strcpy(iwd->iwdGamename, pszGameFolder);
     return iwd;
+}
+
+/* A downloaded game archive against the one the game server lists under the
+   remote name: 1 the same version, 0 another version or not an archive, -1 the
+   server lists no such name. The checksum is FS_LoadIwd's. A web host can hold
+   an older copy of a file; installed, it is still not the server's, so the next
+   join downloads it again, without end. */
+int FS_DownloadMatchesServer(const char *osPath, const char *remoteName)
+{
+    unz_global_info gi;
+    unz_file_info file_info;
+    unzFile uf;
+    int *crcs;
+    int count = 0;
+    int listed = -1;
+    int matches;
+    size_t len = strlen(remoteName);
+    unsigned int i;
+
+    if (len <= 4 || I_stricmp(remoteName + len - 4, ".iwd"))
+        return -1;
+    for (i = 0; i < (unsigned int)fs_numServerReferencedIwds; i++) {
+        const char *name = fs_serverReferencedIwdNames[i];
+        if (name && strlen(name) == len - 4 && !I_strnicmp(name, remoteName, (int)(len - 4))) {
+            listed = (int)i;
+            break;
+        }
+    }
+    if (listed < 0)
+        return -1;
+
+    uf = unzOpen(osPath);
+    if (!uf)
+        return 0;
+    if (unzGetGlobalInfo(uf, &gi) || !gi.number_entry || gi.number_entry > 0x100000) {
+        unzClose(uf);
+        return 0;
+    }
+    crcs = (int *)Z_MallocInternal((int)(gi.number_entry * sizeof(int)));
+    unzGoToFirstFile(uf);
+    for (i = 0; i < gi.number_entry; i++) {
+        if (unzGetCurrentFileInfo(uf, &file_info, NULL, 0, 0, 0, 0, 0))
+            break;
+        if (file_info.uncompressed_size)
+            crcs[count++] = (int)file_info.crc;
+        unzGoToNextFile(uf);
+    }
+    matches = i == gi.number_entry &&
+              (int)Com_BlockChecksum(crcs, count * (int)sizeof(int)) == fs_serverReferencedIwds[listed];
+    Z_FreeInternal(crcs);
+    unzClose(uf);
+    return matches;
 }
 
 static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGameFolder)

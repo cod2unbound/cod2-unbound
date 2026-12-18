@@ -115,6 +115,8 @@ extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern fileHandle_t FS_SV_FOpenFileWrite(const char *filename);
 extern void FS_SV_Rename(const char *from, const char *to);
 extern void FS_IwdArrived(void);
+extern int FS_DownloadMatchesServer(const char *osPath, const char *remoteName);
+extern LegacyHacks *legacyHacks;
 extern int FS_Write(const void *buffer, int len, fileHandle_t h);
 extern void FS_FCloseFile(fileHandle_t h);
 
@@ -642,6 +644,24 @@ void CL_WWWDownload(void)
         return;
     }
 
+#if defined(COD2_X64)
+    /* A web host can hold an older copy of a file than the game server's.
+       Installed, it is still not the server's file, and the next join
+       downloads it again, without end. It counts as a failed web download,
+       and the game server is asked for the file. Files from CoD2x's own site
+       keep their own checks. */
+    const char *versionReason = NULL;
+    if (st == DL_STATUS_DONE
+#if defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+        && !Cod2x_ZpamDirectActive()
+#endif
+        && FS_DownloadMatchesServer(cls.downloadTempName, legacyHacks->cl_downloadName) == 0) {
+        remove(cls.downloadTempName);
+        versionReason = "not the version the server uses";
+        st = DL_STATUS_FAILED;
+    }
+#endif
+
     if (st == DL_STATUS_DONE) {
         char toOSPath[256];
 
@@ -703,7 +723,7 @@ void CL_WWWDownload(void)
 #if defined(COD2_X64)
         /* The same line with the plain cause when it is known: not found, no
            answer, no data for 30 seconds, not a game file, no disk space. */
-        const char *reason = DL_FailureReason();
+        const char *reason = versionReason ? versionReason : DL_FailureReason();
         char *err = reason[0] ? va("Download failure while getting '%s': %s\n", cls.downloadName, reason)
                               : va("Download failure while getting '%s'\n", cls.downloadName);
         if (cls.wwwDlDisconnected) {
