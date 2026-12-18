@@ -162,6 +162,15 @@ server and zPAM update checks in this mode. This applies to the native
 engine on Windows and macOS, including when their launchers host a LAN
 server. Public hosting retains the existing master and update behavior.
 
+## CoD2x dedicated zPAM updates
+
+CoD2x 1.4.6.8 updates zPAM under the game folder. CoD2 Unbound writes the
+verified archives and update state to the dedicated server's own
+`fs_homepath/main`. Archives already installed in the game folder can
+start the server. At a map change, the server can mount the updated
+archives from its home. Hosting keeps the accepted update when it
+restarts the same competitive server.
+
 ## Native CoD2x hardware checksum
 
 [`Com_CheckSetRecommended`](../../src/PC/qcommon/common.c) reads the archived
