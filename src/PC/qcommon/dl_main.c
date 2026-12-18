@@ -403,8 +403,9 @@ static int DL_FirstBody(const unsigned char *data, size_t length)
     if (total > 0) {
         dl_webTotal = total;
         if (dl_expected > 0 && total != dl_expected) {
-            Com_Printf("DL_DownloadLoop: the web server's file has %lld bytes, the game server's %d\n",
-                       total, dl_expected);
+            /* %d: the Windows C library may not read "ll". */
+            Com_Printf("DL_DownloadLoop: the web server's file has %d bytes, the game server's %d\n",
+                       total > 0x7fffffff ? 0x7fffffff : (int)total, dl_expected);
             DL_SetReason("the file is not the size the server announced");
             return 0;
         }
