@@ -454,7 +454,8 @@ public sealed class HostingContentStore
     private static void WriteRecord(string home, ImmutableArray<HostedFile> files)
     {
         string path = Path.Combine(home, HostingCustom.RecordName);
-        if (Attributes(path) is not null && !PlainFile(path))
+        bool exists = Attributes(path) is not null;
+        if (exists && !PlainFile(path))
             throw Problem(HostingFileProblemKind.UnsafePath, HostingCustom.RecordName);
         string temp = Path.Combine(home, $".custom-files-{Guid.NewGuid():N}.tmp");
         try
@@ -464,7 +465,11 @@ public sealed class HostingContentStore
                 output.Write(RecordBytes(new(1, files)));
                 output.Flush(flushToDisk: true);
             }
-            File.Move(temp, path, overwrite: true);
+            // Windows reports a held record as a sharing violation when replacing it in place.
+            if (exists && OperatingSystem.IsWindows())
+                File.Replace(temp, path, destinationBackupFileName: null);
+            else
+                File.Move(temp, path, overwrite: exists);
         }
         finally { File.Delete(temp); }
     }
