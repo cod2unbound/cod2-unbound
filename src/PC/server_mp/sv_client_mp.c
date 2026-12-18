@@ -1179,9 +1179,9 @@ void SV_WWWDownload_f(client_t *cl)
         cl->clientDownloadingWWW = 0;
         cl->wwwFallback = 1;
     } else {
-        /* Named before the name is cleared. */
+        /* The redirect already cleared the file name: name the address that failed. */
         Com_Printf("Client '%s' reported that the http download of '%s' failed, falling back to a server download\n",
-                   cl->name, cl->downloadName);
+                   cl->name, cl->downloadURL);
         cl->download = 0;
         cl->downloadName[0] = '\0';
         cl->clientDownloadingWWW = 0;
