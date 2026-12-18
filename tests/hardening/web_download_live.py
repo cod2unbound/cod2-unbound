@@ -11,6 +11,7 @@ the files are removed.
 
   run --session NAME --client ENGINE --server DEDICATED --output NEW_FOLDER
       [--data GAME] [--shadergen PATH] [--shader-home DIR] [--screen-flag FILE]
+      [--case NAME]... [--limit SECONDS] [--server-set DVAR=VALUE]...
 
 Sessions:
   web      every web fault (cut, stall, 404, web page, 503, changed file, ...), the
@@ -23,6 +24,14 @@ Sessions:
   restart  fast_restart and map_restart during a transfer over the game connection
            and during one from the web address, and right after the last block of
            one over the game connection, before the client says it is done
+  more     a scheme-less address, an older copy of the mod on the web host, a web
+           failure while disconnected (with a reconnect by hand after an error box),
+           the second of two files missing on the host, with and without the server
+           disconnecting the player, and two files downloaded while disconnected
+  large64, large128
+           a mod over 64 MB and over 128 MB sent over the game connection only (no web
+           address); --server-set sv_fps=200 makes the server send about four times
+           faster, so a case takes about 12 or 24 minutes instead of 50 or 100
 
 Every engine gets a private home, the CoD2x stand-in services and a sandbox that
 lets it reach only this computer. The client's shaders come from
@@ -72,6 +81,7 @@ NETWORK = ('(version 1)(allow default)(deny network-outbound)'
 #   slash: the address ends in "/"; noscheme: the address lacks "http://";
 #   disc: sv_wwwDlDisconnected; allow: sv_allowDownload;
 #   client: cl_allowDownload; keep: the client keeps its files from the case before;
+#   again: after an error box, reconnect once by hand, as a player would;
 #   restart: a server command sent once the transfer is under way; end: sent instead
 #   after the client has answered the last block and before it says it is done (the
 #   client is held for that moment); script: 1 makes the
@@ -110,6 +120,20 @@ SESSIONS = {
         dict(name='game-fast_restart-end', url=None, restart='fast_restart', end=True, limit=150),
         dict(name='game-map_restart-end', url=None, restart='map_restart', end=True, limit=150),
     ],
+    # More web faults: a refused address, an older copy on the host, the second of two
+    # files missing while the server has the player disconnected, and two files in that mode.
+    'more': [
+        dict(name='noscheme-address', url='whole', noscheme=True),
+        dict(name='older', url='older'),
+        dict(name='missing-disconnected', url='missing', disc=1, again=True, shots=['error']),
+        dict(name='second-missing', url='secondmissing', map=MAP),
+        dict(name='second-missing-disconnected', url='secondmissing', map=MAP, disc=1, again=True,
+             shots=['error']),
+        dict(name='two-disconnected', url='whole', map=MAP, disc=1),
+    ],
+    # Over the game connection only (no web address); the limits allow about 25 KB/s.
+    'large64': [dict(name='game-66mb', url=None, limit=3600)],
+    'large128': [dict(name='game-130mb', url=None, limit=7200)],
 }
 
 
@@ -127,7 +151,12 @@ def read_stock(data, name):
     raise SystemExit(f'the game data has no {name}')
 
 
-def build_content(data, home):
+# The mod's filler: about 0.75 MB, or over 64 MB and over 128 MB for the sessions that
+# check the transfer from the game server past its 16-bit block number (2,048-byte blocks).
+FILLER = {'large64': 66 * 1024 * 1024, 'large128': 130 * 1024 * 1024}
+
+
+def build_content(data, home, filler=768 * 1024):
     """The mod (a script that reports readiness and joins, plus filler) and the custom map."""
     callbacks = read_stock(data, 'maps/mp/gametypes/_callbacksetup.gsc').decode('latin-1')
     # DL1022_JOIN is written when the player is in the match (the engine's "begin"),
@@ -145,12 +174,12 @@ def build_content(data, home):
     mod = home / MOD_IWD
     mod.parent.mkdir(parents=True, exist_ok=True)
     stored_zip(mod, [('maps/mp/gametypes/_callbacksetup.gsc', callbacks.encode('latin-1')),
-                     ('dl1022/filler.bin', bytes(rng.getrandbits(8) for _ in range(768 * 1024)))])
+                     ('dl1022/filler.bin', rng.randbytes(filler))])
     # Another version of the mod with the same size, for the `change` case.
     other = home.parent / 'other-version' / MOD_IWD
     other.parent.mkdir(parents=True, exist_ok=True)
     stored_zip(other, [('maps/mp/gametypes/_callbacksetup.gsc', callbacks.encode('latin-1')),
-                       ('dl1022/filler.bin', bytes(rng.getrandbits(8) for _ in range(768 * 1024)))])
+                       ('dl1022/filler.bin', rng.randbytes(min(filler, 768 * 1024)))])
     custom = home / MAP_IWD
     custom.parent.mkdir(parents=True, exist_ok=True)
     stored_zip(custom, [('maps/mp/mp_dl1022.d3dbsp', read_stock(data, 'maps/mp/mp_decoy.d3dbsp')),
@@ -251,7 +280,7 @@ def run(args):
     data = args.data.expanduser().resolve()
     out.mkdir(parents=True)
     server_home, client_home = out / 'server-home', out / 'client-home'
-    content, other_versions = build_content(data, server_home)
+    content, other_versions = build_content(data, server_home, FILLER.get(args.session, 768 * 1024))
     record = {'session': args.session, 'label': args.label, 'client': str(args.client), 'server': str(args.server),
               'client_sha256': sha(args.client), 'server_sha256': sha(args.server), 'cases': []}
     port = free_udp(args.port)
@@ -265,7 +294,9 @@ def run(args):
                       '+set', 'net_port', str(port), '+set', 'net_lanauthorize', '0', '+set', 'sv_punkbuster', '0',
                       '+set', 'sv_pure', '1', '+set', 'sv_allowDownload', '1', '+set', 'sv_maxclients', '4',
                       '+set', 'developer', '0', '+set', 'logfile', '2', '+set', 'g_logSync', '1',
-                      '+set', 'g_gametype', 'dm', '+set', 'sv_wwwDownload', '0', '+map', 'mp_toujane']
+                      '+set', 'g_gametype', 'dm', '+set', 'sv_wwwDownload', '0',
+                      *[part for pair in args.server_set for part in ('+set', *pair.split('=', 1))],
+                      '+map', 'mp_toujane']
         server = Engine('server', server_cmd, private_env(out / 'server-user', data), out, out / 'server-console.log')
         stack.callback(server.stop)
         games = server_home / MOD / 'games_mp.log'
@@ -336,7 +367,7 @@ def run(args):
 
 def play(case, args, out, server, client, game_log, web, port, server_home, client_home, client_dir):
     name = case['name']
-    limit = case.get('limit', 120)
+    limit = args.limit or case.get('limit', 120)
     result = {'case': name, 'settings': {k: v for k, v in case.items() if k not in ('name', 'shots')}}
     print(f'case {name}', flush=True)
     client.send('disconnect')
@@ -415,6 +446,16 @@ def play(case, args, out, server, client, game_log, web, port, server_home, clie
         if joined:
             outcome = 'in the match'
             break
+        if error and case.get('again') and not result.get('first_error'):
+            # The player closes the error and reconnects by hand.
+            result['first_error'] = error[1].strip()
+            if 'error' in shots:
+                time.sleep(2.5)
+                shoot(client, client_home, client_dir, f'{name}-error')
+                shots.remove('error')
+            mark_client = len(client.text())
+            client.send('reconnect')
+            continue
         if error:
             outcome = 'error: ' + error[1].strip()
             break
@@ -445,6 +486,7 @@ def play(case, args, out, server, client, game_log, web, port, server_home, clie
     result['client_files'] = {rel: sha(client_home / rel) for rel in (MOD_IWD, MAP_IWD)}
     result['server_files'] = {rel: sha(server_home / rel) for rel in (MOD_IWD, MAP_IWD)}
     result['leftovers'] = sorted(str(p.relative_to(client_home)) for p in client_home.glob('*/*.tmp'))
+    result['partial_bytes'] = {str(p.relative_to(client_home)): p.stat().st_size for p in client_home.glob('*/*.tmp')}
     allow = re.findall(r'"cl_allowDownload" is: ?"(\d)', text)
     result['cl_allowDownload_after'] = allow[-1] if allow else None
     print(f'  {result["outcome"]} after {result["seconds"]} s; web {[(r["path"].split("/")[1], r["status"], r["range"]) for r in result["web_requests"]]}',
@@ -487,6 +529,9 @@ def main():
     parser.add_argument('--screen-flag', type=Path)
     parser.add_argument('--shader-home', type=Path, help='private shader home outside the repository')
     parser.add_argument('--label', default='')
+    parser.add_argument('--limit', type=int, help='seconds each case may take (default: per case)')
+    parser.add_argument('--server-set', action='append', default=[], metavar='DVAR=VALUE',
+                        help='also set this on the server at start (for example sv_fps=200 to send faster)')
     parser.add_argument('--port', type=int, default=28960 + 62)
     args = parser.parse_args()
     run(args)

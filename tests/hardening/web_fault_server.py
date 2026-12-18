@@ -20,6 +20,10 @@ file's ETag with If-Range, unless the mode says otherwise.
               ETag) and is cut after half; later requests serve the real file, so a
               Range tied to the first version's ETag gets the whole new file
   nolength    the whole file without Content-Length (the end of the connection ends it)
+  older       always the other version of the file (a game archive of the same size that is
+              not the one the game server uses), as a host with an older copy would serve it
+  secondmissing  files in main/ answer 404, the others are served whole (the second of two
+              files a player needs is missing on the host)
 
 Every request is recorded (mode, file, Range, If-Range, status, bytes sent). Used by
 web_download.py (the shared download code, no game) and by the live game test.
@@ -33,7 +37,7 @@ import threading
 import time
 
 MODES = ['whole', 'slow', 'cut', 'cutnorange', 'cutalways', 'stall', 'missing', 'forbidden',
-         'page', 'busy', 'change', 'nolength']
+         'page', 'busy', 'change', 'nolength', 'older', 'secondmissing']
 PAGE = (b'<!DOCTYPE html>\n<html><head><title>Not here</title></head>'
         b'<body><p>This hosting account has no such file.</p></body></html>\n')
 LAST_MODIFIED = 'Fri, 18 Dec 2026 10:00:00 GMT'
@@ -119,7 +123,9 @@ class FaultServer:
             return self.send(handler, record, 200, PAGE, 'text/html')
         if mode == 'busy' and first:
             return self.send(handler, record, 503, b'<html><body>busy</body></html>\n', 'text/html')
-        if mode == 'change' and first:
+        if mode == 'secondmissing' and name.startswith('main/'):
+            return self.send(handler, record, 404, b'<html><body>404</body></html>\n', 'text/html')
+        if (mode == 'change' and first) or mode == 'older':
             body = self.other.get(name) or bytes(b ^ 0x5a for b in body)
         honour_range = not (mode == 'cutnorange')
         start = 0
