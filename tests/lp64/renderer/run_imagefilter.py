@@ -46,7 +46,8 @@ def main():
     failures = []
     for case in ['no-pass', 'gaussian-aspect', 'glow-aspect', 'reversed-radii',
                  'gaussian-height', 'glow-height', 'unordered-downsample', 'pass-budget',
-                 'native-extent', 'gaussian-orientation']:
+                 'native-extent', 'gaussian-orientation',
+                 'glow-orientation-even', 'glow-orientation-odd']:
         result = subprocess.run([str(binary), case], capture_output=True, text=True,
                                 env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0',
                                      'UBSAN_OPTIONS': 'halt_on_error=1'})
