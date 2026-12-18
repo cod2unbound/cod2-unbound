@@ -31,6 +31,9 @@ internal static partial class Program
             });
         }
 
+        CustomHostingParity(root.GetProperty("custom"), release);
+        CustomHostingCases();
+
         foreach (var row in root.GetProperty("status").EnumerateArray())
         {
             Check("hosted status and zPAM match line", () =>

@@ -8,6 +8,11 @@
     <Compile Include="../CoD2Unbound.Windows/Platform/SetupPublisher.cs" Link="Windows/SetupPublisher.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsCommandLineActivation.cs" Link="Windows/WindowsCommandLineActivation.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsFiles.cs" Link="Windows/WindowsFiles.cs" />
+    <Compile Include="../CoD2Unbound.Windows/Platform/WindowsHostingFiles.cs" Link="Windows/WindowsHostingFiles.cs" />
+    <Compile Include="../CoD2Unbound.Windows/Platform/WindowsUdpTransport.cs" Link="Windows/WindowsUdpTransport.cs" />
+    <Compile Include="../CoD2Unbound.Windows/Platform/WindowsEngineInventory.cs" Link="Windows/WindowsEngineInventory.cs" />
+    <Compile Include="../CoD2Unbound.Windows/Platform/WindowsEngineProcess.cs" Link="Windows/WindowsEngineProcess.cs" />
+    <Compile Include="../CoD2Unbound.Windows/Platform/NativeEngineStart.cs" Link="Windows/NativeEngineStart.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsGraphicsFacts.cs" Link="Windows/WindowsGraphicsFacts.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsReleaseSource.cs" Link="Windows/WindowsReleaseSource.cs" />
     <Compile Include="../CoD2Unbound.Windows/Views/ImportSourceIcon.cs" Link="Windows/ImportSourceIcon.cs" />
