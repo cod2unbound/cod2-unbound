@@ -342,7 +342,8 @@ public sealed partial class HostingPage
             var add = MapTile(plus, "Add Map");
             add.IsEnabled = Playable().Any(map => !maps.Contains(map));
             AutomationProperties.SetName(add, "Add Map…");
-            var picker = new Flyout { Placement = FlyoutPlacementMode.Left };
+            // A windowed flyout may leave the window, so the whole picker shows beside a tile low in the window.
+            var picker = new Flyout { Placement = FlyoutPlacementMode.Left, ShouldConstrainToRootBounds = false };
             picker.Opening += (_, _) => picker.Content = MapChoices(picker, add);
             add.Flyout = picker;
             PlaceMap(mapRows, add, maps.Count);

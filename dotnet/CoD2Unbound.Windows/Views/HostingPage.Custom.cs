@@ -418,8 +418,17 @@ public sealed partial class HostingPage
         {
             if (leave is not null && maps.Remove(leave))
                 RenderMaps();
-            if (mapRows.Children.Count > 0 && mapRows.Children[^1] is Button { Flyout: { } picker } add)
+            if (mapRows.Children.Count > 0 && mapRows.Children[^1] is Button { Flyout: Flyout picker } add)
+            {
+                // Scroll to the custom group, which follows the stock maps.
+                picker.Opened += (_, _) =>
+                {
+                    if (picker.Content is StackPanel { Children: [_, ScrollViewer scroller, ..] })
+                        scroller.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                            () => scroller.ChangeView(null, scroller.ScrollableHeight, null, true));
+                };
                 picker.ShowAt(add);
+            }
         }
         internal void FixtureSetAddress(string text) => downloadAddress.Text = text;
         internal void FixtureSetDownloads(bool on) => allowDownload.IsOn = on;
