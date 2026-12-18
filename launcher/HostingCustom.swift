@@ -238,8 +238,13 @@ enum HostingCustom {
 
     // MARK: Adding
 
+    /// The most a mod folder may hold, so a folder chosen by mistake (a home or a whole game) is refused
+    /// before anything is read or copied.
+    static let modFileLimit = 2_000
+    static let modByteLimit: Int64 = 8_000_000_000
+
     enum Problem: Error, Equatable {
-        case notArchive(String), badName(String), stock(String), noArchives(String), badFolder(String), room(String, needed: Int64, free: Int64)
+        case notArchive(String), badName(String), stock(String), noArchives(String), badFolder(String), room(String, needed: Int64, free: Int64), tooMuch(String)
         var title: String {
             switch self {
             case .notArchive(let name): "“\(name)” isn’t a game archive."
@@ -248,6 +253,7 @@ enum HostingCustom {
             case .noArchives(let name): "The folder “\(name)” has no .iwd files in it."
             case .badFolder(let name): "“\(name)” can’t be a mod folder’s name."
             case .room(let name, _, _): "There isn’t room on this Mac for “\(name)”."
+            case .tooMuch(let name): "The folder “\(name)” holds more than a mod does."
             }
         }
         var message: String {
@@ -261,6 +267,7 @@ enum HostingCustom {
                 ? "Add the .iwd files inside it instead. Nothing was copied."
                 : "Rename the folder with letters, digits and underscores only, then add it again. Nothing was copied."
             case .room(_, let needed, let free): "It needs \(HostingCustom.size(needed)) and \(HostingCustom.size(free)) is free. Nothing was copied."
+            case .tooMuch: "Choose the mod’s own folder, the one with its .iwd files at the top. Nothing was copied."
             }
         }
     }
@@ -282,6 +289,7 @@ enum HostingCustom {
                 let relative = String(item.standardizedFileURL.path.dropFirst(base.count + 1))
                 let size = Int64(info?.fileSize ?? 0)
                 copied.append(relative); bytes += size
+                guard copied.count <= modFileLimit, bytes <= modByteLimit else { throw Problem.tooMuch(name) }
                 // The game loads the archives at the top of a mod's folder; only those reach players.
                 if !relative.contains("/"), relative.lowercased().hasSuffix(".iwd") {
                     guard validArchiveName(relative) else { throw Problem.badName(relative) }

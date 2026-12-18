@@ -220,6 +220,11 @@ import Network
             try FileManager.default.copyItem(at: mill, to: folder.appendingPathComponent("old_mill.iwd"))
         }
         require(problem(mainFolder) == .badFolder("main") && problem(launcherName) == .badFolder("hosting"), "main, and the launcher's own folder names, are not mods")
+        let crowded = lab.appendingPathComponent("everything")
+        try FileManager.default.createDirectory(at: crowded.appendingPathComponent("deep"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: mill, to: crowded.appendingPathComponent("a.iwd"))
+        for index in 0...HostingCustom.modFileLimit { FileManager.default.createFile(atPath: crowded.appendingPathComponent("deep/\(index)").path, contents: nil) }
+        require(problem(crowded) == .tooMuch("everything"), "a folder chosen by mistake, holding far more than a mod, is refused")
         let northwind = lab.appendingPathComponent("northwind")
         try FileManager.default.createDirectory(at: northwind.appendingPathComponent("sounds"), withIntermediateDirectories: true)
         try zip(["maps/mp/gametypes/hold_the_line.gsc": Data("x".utf8), "maps/mp/gametypes/fireteam.gsc": Data("x".utf8), "maps/mp/gametypes/_helpers.gsc": Data("x".utf8),
