@@ -308,6 +308,26 @@ extension KeyStore {
             gameData.myFilesBytes = bytes
         }
     }
+    /// Settings › Game Data › Server downloads: read off the main thread when the pane opens.
+    func refreshServerDownloads() {
+        guard !snapshot else { return }
+        let home = home, data = dataPath
+        Task {
+            let items = await Task.detached(priority: .utility) { ServerDownloads.list(home: home, dataPath: data) }.value
+            if serverDownloads != items { serverDownloads = items }
+        }
+    }
+    /// Moves downloads to the Trash; never while a game this launcher started may be reading them.
+    func removeServerDownloads(_ items: [ServerDownloads.Item]) {
+        guard !gameRunning else { return }
+        var failed: [String] = []
+        if snapshot { serverDownloads.removeAll { item in items.contains { $0.id == item.id } }; return }
+        for item in items {
+            do { try ServerDownloads.remove(item, home: home, dataPath: dataPath) } catch { failed.append(item.name) }
+        }
+        if !failed.isEmpty { notice = "Couldn’t move \(failed.joined(separator: ", ")) to the Trash." }
+        serverDownloads = ServerDownloads.list(home: home, dataPath: dataPath)
+    }
     nonisolated static func folderSize(_ folder: URL) -> Int64 {
         let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey]
         guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys) else { return 0 }
@@ -829,6 +849,15 @@ extension KeyStore {
         case "settings-display-opengl": settingsPane = .display; settings.resolution = "2560x1440"; settings.renderer = .openGL; settings.renderScale = 75; savedSettings = settings
         case "settings-display-windowed": settingsPane = .display; settings.fullscreen = "windowed"; settings.resolution = "1920x1080"; savedSettings = settings
         case "settings-game-data": settingsPane = .gameData
+        // Server downloads (SetDownloads boards): the row, empty, the list, the list while the game runs, Remove All's question.
+        case "settings-server-downloads": settingsPane = .gameData
+        case "settings-server-downloads-empty": settingsPane = .gameData; serverDownloads = []
+        case "settings-server-downloads-review": settingsPane = .gameData; showingServerDownloads = true
+        case "settings-server-downloads-running": settingsPane = .gameData; showingServerDownloads = true; gameRunning = true
+        case "settings-server-downloads-confirm":
+            settingsPane = .gameData; showingServerDownloads = true
+            serverDownloadsConfirmation = ConfirmationRequest(title: "Move all 7 server downloads to the Trash?",
+                message: "412 MB. The game downloads a file again when a server you join needs it. Your own files and the game’s files aren’t touched.", actionTitle: "Move to Trash") {}
         case "settings-game-data-missing": settingsPane = .gameData; gameData.found = false; gameData.keyEnding = nil; keyVerified = false; approximate = true
             dataChangeError = "“CoD2 Demo” is incomplete, so the game still uses ~/Games/CoD2. Choose the folder whose main folder has all 16 game archives."
         case "settings-game-data-building": settingsPane = .gameData; shaderBusy = true; shaderCount = 412

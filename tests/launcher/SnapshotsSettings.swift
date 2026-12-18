@@ -11,6 +11,8 @@ extension Snapshots {
         "settings", "settings-running", "settings-original", "settings-original-missing",
         "settings-display", "settings-display-scale", "settings-display-opengl", "settings-display-windowed", "settings-display-restored",
         "settings-game-data", "settings-game-data-missing", "settings-game-data-building", "settings-set-up-again",
+        "settings-server-downloads", "settings-server-downloads-empty", "settings-server-downloads-review", "settings-server-downloads-running",
+        "settings-server-downloads-confirm",
         "settings-cod2x-installed", "settings-cod2x-downloading", "settings-cod2x-error", "settings-sheet-replace-key",
         "settings-privacy", "settings-privacy-contacts", "settings-privacy-sent", "settings-reports", "settings-delete-summaries",
         "settings-privacy-usage", "settings-privacy-usage-on", "settings-privacy-usage-sent",
@@ -37,6 +39,7 @@ extension Snapshots {
                                    "The game has no control for these four"],
         "settings-display-opengl": ["Graphics", "Render scale", "Needs Metal. OpenGL always draws the 3D picture at full size.", "The game has no control for these four"],
         "settings-game-data": ["Show in Finder", "Change…", "Replace…", "Rebuild", "Set Up Again…", "Game versions installed"],
+        "settings-server-downloads-review": ["Server downloads", "Move coastal_pack.iwd to the Trash", "Remove All…", "Done"],
         "settings-privacy": ["Send crash reports to CoD2 Unbound", "See What’s Sent…", "Send CoD2x crash reports to the CoD2x project",
                              "Match summaries", "Delete Summaries…", "Master servers", "Steam, Only if you choose to download the game from Steam in setup"],
         // AccessibilityTree limits static values to 80 characters in the review harness.

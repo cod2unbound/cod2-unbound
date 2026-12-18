@@ -82,6 +82,11 @@ struct MediaEntry: Identifiable {
         didSet { if booted, onboard != oldValue { usageData.holdSending = onboard } }
     }
     @Published var gameRunning = false
+    /// Settings › Game Data › Server downloads, and whether its list is open.
+    @Published var serverDownloads: [ServerDownloads.Item] = []
+    @Published var showingServerDownloads = false
+    /// Remove All's question in that list.
+    @Published var serverDownloadsConfirmation: ConfirmationRequest?
     /// The toast at the bottom of the main window (things that happened elsewhere).
     @Published var notice = ""
     @Published var crashReport: URL?
@@ -1002,6 +1007,12 @@ struct MediaEntry: Identifiable {
                               players: (0..<min(row.3, 9)).map { ServerPlayer(id: $0, score: max(0, 42 - $0 * 5), ping: 18 + $0 * 7, name: names[$0]) })
         }
         selectedServer = servers.first?.address
+        // Settings › Game Data › Server downloads: what the game fetched from servers the player joined.
+        serverDownloads = [("main", "coastal_pack.iwd", 96, 12), ("main", "old_mill.iwd", 21, 12), ("main", "harbour_night.iwd", 18, 8), ("northwind", "z_northwind.iwd", 31, 12),
+                           ("ironlarks", "ironlarks_maps.iwd", 164, 2), ("ironlarks", "ironlarks_core.iwd", 52, 2), ("tamsin_ffa", "z_tamsin_ffa.iwd", 30, 28)].map { item in
+            let day = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: item.3 > 20 ? 11 : 12, day: item.3)) ?? Date()
+            return ServerDownloads.Item(folder: item.0, name: item.1, bytes: Int64(item.2) * 1_000_000, date: day, url: URL(fileURLWithPath: "/tmp/\(item.0)/\(item.1)"))
+        }
         library.favorites = [servers[0].address, servers[2].address]
         library.recent = [servers[0].address, servers[1].address, servers[5].address]
         library.cachedAt = Date()
