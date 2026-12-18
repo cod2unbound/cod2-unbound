@@ -344,16 +344,16 @@ void Huff_Init(huffman_t *huff)
             &(huff->decompressor.nodeList[huff->decompressor.blocNode++]);
     huff->decompressor.tree->symbol = NYT;
     huff->decompressor.tree->weight = 0;
-    huff->decompressor.lhead->next = huff->decompressor.lhead->prev = (int)NULL;
+    huff->decompressor.lhead->next = huff->decompressor.lhead->prev = NULL;
     huff->decompressor.tree->parent = huff->decompressor.tree->left =
-        huff->decompressor.tree->right = (int)NULL;
+        huff->decompressor.tree->right = NULL;
 
     huff->compressor.tree = huff->compressor.lhead = node =
         &(huff->compressor.nodeList[huff->compressor.blocNode++]);
     huff->compressor.tree->symbol = NYT;
     huff->compressor.tree->weight = 0;
-    huff->compressor.lhead->next = huff->compressor.lhead->prev = (int)NULL;
+    huff->compressor.lhead->next = huff->compressor.lhead->prev = NULL;
     huff->compressor.tree->parent = huff->compressor.tree->left =
-        huff->compressor.tree->right = (int)NULL;
+        huff->compressor.tree->right = NULL;
     huff->compressor.loc[NYT] = huff->compressor.tree;
 }
