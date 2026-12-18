@@ -524,6 +524,9 @@ void CL_ParseWWWDownload(msg_t *msg)
     if (!(cls.downloadFlags & 0x2) && !NetHardening_ValidUrl(cls.downloadName)) {
         Com_Printf("WARNING: refusing wwwdl redirect to non-http(s) URL '%s'\n",
                    cls.downloadName);
+        /* The server reads "fail" only after "ack", as when a download
+           cannot start; "fail" alone makes it drop the player. */
+        CL_AddReliableCommand("wwwdl ack");
         CL_AddReliableCommand("wwwdl fail");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
@@ -533,6 +536,9 @@ void CL_ParseWWWDownload(msg_t *msg)
         !NetHardening_ValidDownloadName(cls.originalDownloadName, 1)) {
         Com_Printf("WARNING: refusing malicious wwwdl local name '%s'\n",
                    cls.originalDownloadName);
+        /* The server reads "fail" only after "ack", as when a download
+           cannot start; "fail" alone makes it drop the player. */
+        CL_AddReliableCommand("wwwdl ack");
         CL_AddReliableCommand("wwwdl fail");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;

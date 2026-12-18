@@ -14,8 +14,9 @@ the files are removed.
 
 Sessions:
   web      every web fault (cut, stall, 404, web page, 503, changed file, ...), the
-           empty and the trailing-slash download address, the game connection only,
-           and a web failure while the server has disconnected the player (error box)
+           empty, the trailing-slash and the scheme-less download address, the game
+           connection only, and a web failure while the server has disconnected the
+           player (error box)
   allow    the player's Allow Downloading choice: off and on, join and rejoin, a
            server script that tries to turn it on, a missing custom map, and a
            server that refuses downloads
@@ -67,7 +68,8 @@ NETWORK = ('(version 1)(allow default)(deny network-outbound)'
 
 # A case: the server's settings, the client's, the map, and what happens during it.
 #   www: sv_wwwDownload; url: a fault server mode, '' (empty address) or None (www off);
-#   slash: the address ends in "/"; disc: sv_wwwDlDisconnected; allow: sv_allowDownload;
+#   slash: the address ends in "/"; noscheme: the address lacks "http://";
+#   disc: sv_wwwDlDisconnected; allow: sv_allowDownload;
 #   client: cl_allowDownload; keep: the client keeps its files from the case before;
 #   restart: a server command sent once the transfer is under way; script: 1 makes the
 #   mod's script set the player's cl_allowDownload to 1 when they join.
@@ -84,6 +86,7 @@ SESSIONS = {
         dict(name='cutalways', url='cutalways'),
         dict(name='empty-address', url=''),
         dict(name='slash-address', url='whole', slash=True),
+        dict(name='noscheme-address', url='whole', noscheme=True),
         dict(name='game-connection', url=None),
         dict(name='missing-disconnected', url='missing', disc=1, shots=['error']),
     ],
@@ -344,6 +347,8 @@ def play(case, args, out, server, client, game_log, web, port, server_home, clie
     web.reset()
     url = case.get('url')
     base = '' if url is None or url == '' else web.url(url) + ('/' if case.get('slash') else '')
+    if case.get('noscheme'):
+        base = base.split('://', 1)[1]
     settings = {'sv_wwwDownload': 0 if url is None else 1, 'sv_wwwBaseURL': base,
                 'sv_wwwDlDisconnected': case.get('disc', 0), 'sv_allowDownload': case.get('allow', 1),
                 'dl1022_script': case.get('script', 0)}
