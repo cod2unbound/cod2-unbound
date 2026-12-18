@@ -17,6 +17,7 @@ class PageState {
     newer: false,
     revision: "unchecked" as "unchecked" | "checking" | "current" | "newer" | "failed",
     revisionTime: "",
+    revisionOnOpen: false,
     versionMenu: false,
   }
   subscribe(listener: Listener) {
@@ -81,7 +82,12 @@ export function createLauncher() {
     if (checking !== current) return
     checking = null
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    page.set({ revision: result as PageState["state"]["revision"], revisionTime: time, newer: result === "newer" || (!manual && page.state.newer) })
+    page.set({
+      revision: result as PageState["state"]["revision"],
+      revisionTime: time,
+      revisionOnOpen: !manual,
+      newer: result === "newer" || (!manual && page.state.newer),
+    })
   }
 
   setup.subscribe(() => {

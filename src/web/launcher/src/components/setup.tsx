@@ -107,7 +107,7 @@ export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
       <div
         className={cn(
           "relative flex min-h-[calc(100%-84px)] flex-col items-center gap-3 px-4",
-          group === "welcome" ? "justify-center" : group === "key" || group === "data" ? "pt-[84px] pb-24" : "pt-[128px] pb-24"
+          group === "welcome" ? "justify-center" : group === "key" || view === "data" ? "pt-[84px] pb-24" : "pt-[128px] pb-24"
         )}
       >
         {group === "welcome" ? (

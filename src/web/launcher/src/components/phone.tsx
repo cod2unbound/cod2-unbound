@@ -1,4 +1,5 @@
-import { DownloadIcon, MonitorIcon, Share2Icon } from "lucide-react"
+import { cn } from "cn"
+import { DownloadIcon, MonitorIcon, ShareIcon } from "lucide-react"
 import { useState } from "react"
 
 import { Group, HeroScene, Mark, Row } from "@/components/parts"
@@ -38,10 +39,10 @@ export function PhoneNotice({ light }: { light: boolean }) {
         <div className="flex-1" />
         <span role="status" className="t-help min-h-4">{shared}</span>
         <Button variant="prominent" size="md" className="h-12 w-full text-base" onClick={share}>
-          <Share2Icon aria-hidden className="size-[17px]" />
+          <ShareIcon aria-hidden className="size-[17px]" />
           Share This Page
         </Button>
-        <a className={buttonVariants({ size: "md", className: "h-12 w-full text-base" })} href="https://cod2unbound.com/download">See the App</a>
+        <a className={cn(buttonVariants({ size: "md" }), "h-12 w-full text-base")} href="https://cod2unbound.com/download">See the App</a>
       </div>
     </div>
   )

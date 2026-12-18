@@ -452,7 +452,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
           )}
           <Row title="Download storage limit" detail="When this is set, the launcher removes the oldest maps and mods until they fit, each time it opens.">
             <DropdownMenu>
-              <DropdownMenuTrigger className={buttonVariants({ className: "gap-2 pr-2.5" })} aria-label={`Download storage limit, ${limit ? limitName(limit) : "Keep all downloads"}`}>
+              <DropdownMenuTrigger className={cn(buttonVariants(), "gap-2 pr-2.5")} aria-label={`Download storage limit, ${limit ? limitName(limit) : "Keep all downloads"}`}>
                 {limit ? limitName(limit) : "Keep All Downloads"}
                 <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground" />
               </DropdownMenuTrigger>
@@ -546,7 +546,9 @@ function Updates({ launcher }: { launcher: Launcher }) {
   const title = newer ? "A newer version of CoD2 Unbound is ready" : page.revision === "failed" ? "Could not check for a newer version" : "This is the newest version of CoD2 Unbound"
   const sub = page.revision === "checking" ? "Checking this site…" : newer
     ? "Already on this site. Reloading takes a few seconds and keeps your files, config and key."
-    : page.revision === "failed" ? "Try again later." : page.revisionTime ? `Checked today at ${page.revisionTime}.` : "Not checked yet."
+    : page.revision === "failed" ? "Try again later." : page.revisionTime
+      ? `Checked ${page.revisionOnOpen ? "when this page opened, " : ""}today at ${page.revisionTime}.`
+      : "Not checked yet."
   return (
     <>
       <div className="flex items-center gap-4 rounded-panel border bg-card px-5 py-4">
