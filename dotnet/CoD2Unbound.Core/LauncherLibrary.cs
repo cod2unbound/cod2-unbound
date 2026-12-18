@@ -12,6 +12,8 @@ public sealed record LauncherLibrary
     public ImmutableArray<string> Recent { get; init; } = [];
     public ImmutableArray<GameServer> Cache { get; init; } = [];
     public DateTimeOffset? CachedAt { get; init; }
+    // Addresses with no usable reply on the last completed public-list refresh.
+    public ImmutableHashSet<string> SilentAddresses { get; init; } = ImmutableHashSet<string>.Empty;
     public ImmutableArray<ReleaseDispatch> Dispatches { get; init; } = [];
     public DateTimeOffset? DispatchesCheckedAt { get; init; }
     public ImmutableArray<NewsDispatch> News { get; init; } = [];
@@ -51,6 +53,13 @@ public sealed record LauncherLibrary
             Recent = recent,
             Cache = [.. cache.Select(item => item?.ToServer() ?? throw new JsonException("Invalid server cache record."))],
             CachedAt = Date(root, "cachedAt"),
+            SilentAddresses = TryRead(() =>
+            {
+                var addresses = ReadValue(root, "silentAddresses", LibraryJson.Default.ImmutableArrayString,
+                    ImmutableArray<string>.Empty);
+                return addresses.Any(address => address is null) ? ImmutableHashSet<string>.Empty :
+                    addresses.ToImmutableHashSet(StringComparer.Ordinal);
+            }, ImmutableHashSet<string>.Empty),
             Dispatches = [.. dispatch.Take(5).Select(item => item?.ToRelease() ?? throw new JsonException("Invalid release record."))],
             DispatchesCheckedAt = Date(root, "dispatchesCheckedAt"),
             News = TryRead(() => ToNews(ReadValue(root, "news", LibraryJson.Default.ImmutableArrayLibraryDispatch,
@@ -70,6 +79,7 @@ public sealed record LauncherLibrary
 
     public ImmutableArray<byte> Write() => [.. JsonSerializer.SerializeToUtf8Bytes(new LibraryState(
         [.. Favorites.Order(StringComparer.Ordinal)], Recent, [.. Cache.Select(LibraryServer.From)], Number(CachedAt),
+        [.. SilentAddresses.Order(StringComparer.Ordinal)],
         [.. Dispatches.Take(5).Select(LibraryDispatch.From)], Number(DispatchesCheckedAt),
         [.. News.Take(12).Select(LibraryDispatch.From)], NewsNext is { } next ? LibraryDispatch.From(next) : null,
         Played.ToDictionary(pair => pair.Key, pair => Number(pair.Value)!.Value, StringComparer.Ordinal), Releases, NotifiedUpdates),
@@ -156,7 +166,7 @@ internal sealed record LibraryDispatch(string Stamp, string Title, string Summar
     }
 }
 internal sealed record LibraryState(ImmutableArray<string> Favorites, ImmutableArray<string> Recent,
-    ImmutableArray<LibraryServer> Cache, double? CachedAt, ImmutableArray<LibraryDispatch> Dispatches,
+    ImmutableArray<LibraryServer> Cache, double? CachedAt, ImmutableArray<string> SilentAddresses, ImmutableArray<LibraryDispatch> Dispatches,
     double? DispatchesCheckedAt, ImmutableArray<LibraryDispatch> News, LibraryDispatch? NewsNext,
     Dictionary<string, double> Played, ImmutableArray<ReleaseDetails> Releases, ImmutableArray<string> NotifiedUpdates);
 
