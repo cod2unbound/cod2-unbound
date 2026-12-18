@@ -64,7 +64,7 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
             ZpamLine? package = server.Rules == HostedRules.Zpam ? server.ZpamLine : null;
             if (package is { } line && !files.HasPackage(line))
                 return slot.State = new(HostedPhase.Failed,
-                    Problem: "This server needs zPAM. Get it in the server’s settings, then start again.");
+                    Problem: "This server needs zPAM, which isn’t on this PC yet. Get it in the server’s settings, then start again.");
             if (server.Port is < 1025 or > 65535)
                 return slot.State = new(HostedPhase.Failed, Problem: "hosting.invalidEndpoint");
 

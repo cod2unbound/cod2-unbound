@@ -246,6 +246,9 @@ internal static partial class Program
                 var hosting = new HostingSession(processes, store, files, new StatusUdp(), TimeProvider.System, _ => true, "127.0.0.1");
                 var server = HostedServer.New("one", edition: edition) with { Mod = "northwind", GameType = "fireteam", Maps = ["mp_frostbite"] };
                 var binary = new GameBinary(edition, EngineRole.Dedicated, "C:/engine.exe");
+                var missingRules = hosting.StartAsync(server with { Rules = HostedRules.Zpam }, binary, "C:/data", "C:/hosting").GetAwaiter().GetResult();
+                Equal(HostedPhase.Failed, missingRules.Phase);
+                Equal("This server needs zPAM, which isn’t on this PC yet. Get it in the server’s settings, then start again.", missingRules.Problem);
                 var missing = hosting.StartAsync(server, binary, "C:/data", "C:/hosting").GetAwaiter().GetResult();
                 Equal(HostedPhase.Failed, missing.Phase);
                 Equal(HostingConfig.MissingModMessage(server, HostedContent.None), missing.Problem);
