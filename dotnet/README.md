@@ -357,5 +357,7 @@ existing offline core build. Generate the runtime fixture with
 Set the three CoD2x test service addresses to the local stand-ins, then run
 `dotnet CoD2Unbound.Core.Tests.dll --hosting-live <server-install> <licensed-game-folder> <fixture-folder> <new-private-output>`.
 The server install contains the two dedicated editions under `original` and
-`cod2x`. The check starts the editions in turn, records their admin answers
-and stops both within the test session.
+`cod2x`. Use a new private output folder under `%LOCALAPPDATA%\CoD2 Unbound`
+in the test account, where the dedicated engines allow a writable home. The
+check starts the editions in turn, records their admin answers and stops both
+within the test session.

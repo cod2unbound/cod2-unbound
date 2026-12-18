@@ -11,11 +11,14 @@ internal static partial class Program
     {
         if (!OperatingSystem.IsWindows() || Directory.Exists(output) || File.Exists(output))
             throw new InvalidOperationException("The live hosting check needs Windows and a new private output folder.");
+        string homeRoot = Path.GetFullPath(output);
+        string gameHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CoD2 Unbound");
+        if (!homeRoot.StartsWith(gameHome + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Put the live check’s private output folder under LocalAppData\\CoD2 Unbound.");
         if (Environment.GetEnvironmentVariable("COD2X_TEST_SERVICE_URL") != "http://127.0.0.1:9" ||
             Environment.GetEnvironmentVariable("COD2X_TEST_UPDATER_ADDRESS") != "127.0.0.1:9" ||
             Environment.GetEnvironmentVariable("COD2X_TEST_UPDATER_URL") != "http://127.0.0.1:9/api/updater/check")
             throw new InvalidOperationException("Set all three CoD2x test service addresses to the local stand-ins before starting.");
-        string homeRoot = Path.GetFullPath(output);
         Directory.CreateDirectory(homeRoot);
         var gameFiles = new WindowsFiles();
         var inventory = new WindowsEngineInventory(install, gameFiles);
