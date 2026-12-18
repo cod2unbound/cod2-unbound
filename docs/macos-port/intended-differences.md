@@ -13,6 +13,7 @@ record already lists. The file read checks (issue 901) add two catalogued files,
 898) and the local server list (issue 853) affect files the record already lists.
 The 0.5.2 shared fixes (issues 1016, 1030, 1032 and 1033) add three catalogued files,
 `rb_imagefilter.c`, `encode.c` and `cod2x_policy.c`, and affect two the record already lists.
+The mounted gun placement fix (issue 877) adds two catalogued files.
 The totals that follow were counted before these entries. Fifty-two catalogued files differ in all ten include-free
 configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
@@ -47,6 +48,7 @@ inspection. The compiler controls establish which objects change.
 | Favourites before their answer | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_BuildServerDisplayList` (the Mac and Windows copy) | Join Game › Favorites judges every favourite, also one that has not answered yet, by the filters. A Refresh builds the list at once, before any favourite is asked, so a favourite whose row is still empty (a new one) or held no players at the last refresh is rejected by "show empty servers" off and marked done, and the client never asks it: it stays off the list even when it has players. A favourite listed on an old answer that now answers with nobody on it stays listed, and the player total adds every favourite's old or empty player number on each pass, also for servers that have not answered. The Mac 1.3 game does the same. | A favourite that has not answered stays to be asked and is judged on its answer; one a filter rejects leaves the list. The player total counts a server once it has answered. Internet and Local lists are unchanged: they already skip servers that have not answered. | `tests/lp64/ui/favorites.py` compiles the function out of the source with the address and undefined-behaviour sanitizers and drives a Refresh with controlled answers: against `ac5ec7ac` four of six cases fail (the new favourite is never asked, the total counts old numbers, a now-empty or silent favourite stays listed), and all pass after the change in both editions. Mac Metal game windows, both editions, with three dedicated servers on this Mac (two players, empty, one player) and "show empty servers" off: before the change Refresh printed `0 servers listed in browser with 0 players` and `2` then `3 servers not listed`, and the list stayed empty; with the change `1 servers listed in browser with 2 players` for the first two favourites and `2 servers listed in browser with 3 players` once the third was added, the empty server staying hidden. |
 | Voice encoder switches | [`encode.c`](../../src/PC/groupvoice/encode.c), `Encode_SetOptions` | Passes a one-byte `char` to the Speex encoder for its voice-activity and transmission switches, where the encoder reads four bytes. The extra three bytes are whatever sits beside the variable; the low byte is 1, so both switches read as on. The Mac build already passed an `int`. | Passes an `int` on every build. Both switches stay on, as before, and the encoder no longer reads past the variable. | The Speex encoder reads both options with `*(int *)ptr` (`nb_celp.c`, `sb_celp.c`). The Windows programs cross-compile in the `cod2-build-win` container with the same warnings as before. |
 | Movie folder listing | [`cod2x_policy.c`](../../src/PC/qcommon/cod2x_policy.c), `Cod2x_ConfigGame`, used by `FS_BuildOSPath_Internal` | CoD2x edition: during playback of a recording the movie folder of the game folder is added to the search path, and every file of that folder except an archive is read from main. The folder's own listing asks for an empty path, which fell under the same rule, so the game listed main instead of movie and never loaded the archives kept there. CoD2x 1.4.6.8 applies the rule only when a file is opened, so it lists movie. | An empty path keeps the movie folder: the archives a recording needs are loaded from there, as in CoD2x. Other files of the folder are still read from main. | `tests/cod2x/test_policy.c` checks the empty path; it fails against `ac5ec7ac` and passes after the change. Mac Metal, CoD2x edition: a recording made on a custom map kept only in the game folder's `movie` folder stopped with `Couldn't load maps/mp/mp_e052m.d3dbsp` before the change, and played after it, the search path listing the archive as loaded from the movie folder. |
+| Mounted gun floor placement | [`g_misc_mp.c`](../../src/PC/game_mp/g_misc_mp.c), `G_PlayerTurretPositionAndBlend`, and [`cg_players_mp.c`](../../src/PC/cgame_mp/cg_players_mp.c), `CG_PlayerTurretPositionAndBlend` | Uses a downward trace that stops on other players. A player moving under the gunner can lift them above the ground and leave them there after moving away. | The server and observing clients exclude player bodies from that trace. The ground and other solid surfaces still support the gunner. | Mac Metal with the original shader path, both editions: two local clients and a dedicated server tested the same gun on Toujane. In the 0.5.1 build the gunner rose from 158.125 to 218.125 units and stayed there after the second player moved away. With the change the gunner remained at 158.125 before, during and after contact. The observing client also showed the corrected placement. |
 
 ## Input hardening
 
@@ -169,6 +171,16 @@ integer union member directly stored bits from the string pointer as the
 checksum. A saved zero or a checksum from an Original session now survives a
 CoD2x start unchanged. CoD2x continues to skip the recommended settings table.
 
+## Mac multiplayer menu parity
+
+Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
+download screen uses each edition's original text scale, 0.50 in Original
+and 0.35 in CoD2x. Both show the file name, progress, transfer rate, estimated
+time left and copied and total sizes.
+
+The Mac game browser keeps the PunkBuster labels and reads the flag each
+server advertises. The native Mac game does not run PunkBuster.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -183,7 +195,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "e54bb9e5b66d5c41d01e65be84df552b1a79f62b",
+  "reviewed": "4e4a63a1c9ebdc50d0b4ea70d3447badb310bbb8",
   "entries": [
     {
       "id": "Query allocation",
@@ -335,6 +347,16 @@ the known upstream build failures.
     {"id": "Depth target predicate", "source": "src/PC/gfx_d3d/rb_state.c"},
     {"id": "File handles and removal", "source": "src/PC/universal/com_files.c"},
     {"id": "Hit location table shorter than its header", "source": "src/PC/game_mp/g_combat_mp.c"},
+    {
+      "id": "Mounted gun floor placement (server)",
+      "source": "src/PC/game_mp/g_misc_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_misc_mp.c.o"]
+    },
+    {
+      "id": "Mounted gun floor placement (client)",
+      "source": "src/PC/cgame_mp/cg_players_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/cgame_mp/cg_players_mp.c.o"]
+    },
     {"id": "Weapon file shorter than its header", "source": "src/PC/bgame/bg_weapons_load_obj.c"},
     {"id": "Sound global expression", "source": "src/PC/win32/snd_driver.c"},
     {"id": "Ban-list symbol spelling and script parser counter size", "source": "src/blobs/bss.c"},

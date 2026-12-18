@@ -702,8 +702,9 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
             end[1] = cent->lerpOrigin[1];
             end[2] = cent->lerpOrigin[2];
 
+            /* Match the server's turret placement trace, excluding player bodies. */
             CG_TraceCapsule(trace, start, traceBounds, traceBounds,
-                            end, cent->nextState.number, 0x2810011);
+                            end, cent->nextState.number, 0x810011);
 
             if (*(float *)trace < 1.0f) {
                 cent->lerpOrigin[2] = start[2] + (end[2] - start[2]) * (*(float *)trace);
