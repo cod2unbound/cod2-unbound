@@ -184,20 +184,25 @@ public sealed partial record GameLaunchPlan(ImmutableArray<string> Arguments, La
     }
 
     public static GameLaunchPlan Dedicated(GameEdition edition, string dataPath, string homePath, int port, bool listed,
-        string bind = "0.0.0.0")
+        string bind = "0.0.0.0", string? mod = null)
     {
         if (!dataPath.StartsWith('/') || !homePath.StartsWith('/') ||
             dataPath.AsSpan().ContainsAny("\"+;\n\r") || homePath.AsSpan().ContainsAny("\"+;\n\r"))
             throw new LaunchPlanException("The game or server folder has a quote, plus sign or semicolon in its path, which the game can’t read. Move it and try again.");
-        var arguments = DedicatedArguments(dataPath, homePath, port, listed, bind);
+        var arguments = DedicatedArguments(dataPath, homePath, port, listed, bind, mod);
         if (EngineCommandLine.Problem(arguments, edition) is { } problem)
             throw new LaunchPlanException(problem);
         return new(arguments, null, false);
     }
 
-    internal static ImmutableArray<string> DedicatedArguments(string dataPath, string homePath, int port, bool listed, string bind) =>
-        ["+set", "fs_basepath", Quote(dataPath), "+set", "fs_homepath", Quote(homePath), "+set", "net_ip", bind, "+set",
-         "net_port", port.ToString(CultureInfo.InvariantCulture), "+set", "dedicated", listed ? "2" : "1", "+exec", "server.cfg"];
+    internal static ImmutableArray<string> DedicatedArguments(string dataPath, string homePath, int port, bool listed, string bind, string? mod = null)
+    {
+        if (mod is not null && !HostingCustom.ValidModFolder(mod))
+            throw new LaunchPlanException(new HostingFileProblem(HostingFileProblemKind.BadFolder, mod).Title);
+        ImmutableArray<string> modArguments = mod is null ? [] : ["+set", "fs_game", mod];
+        return ["+set", "fs_basepath", Quote(dataPath), "+set", "fs_homepath", Quote(homePath), "+set", "net_ip", bind, "+set",
+         "net_port", port.ToString(CultureInfo.InvariantCulture), "+set", "dedicated", listed ? "2" : "1", .. modArguments, "+exec", "server.cfg"];
+    }
 
     internal static string Quote(string value) => "\"" + value + "\"";
 

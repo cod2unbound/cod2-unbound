@@ -20,6 +20,18 @@ public enum HostedRules
 public sealed record HostedServer(string Id, string Name, GameEdition Engine, HostedReach Reach, int Players, string JoinPassword,
     string AdminPassword, HostedRules Rules, string GameType, bool FriendlyFire, string MatchMode, ImmutableArray<string> Maps, int Port)
 {
+    private readonly string mod = "";
+    private readonly string downloadAddress = "";
+
+    public string Mod { get => mod; init => mod = value ?? ""; }
+    [JsonIgnore]
+    public bool AllowDownload { get => SavedAllowDownload ?? true; init => SavedAllowDownload = value; }
+    public string DownloadAddress { get => downloadAddress; init => downloadAddress = value ?? ""; }
+
+    [JsonPropertyName("allowDownload")]
+    public bool? SavedAllowDownload { get => allowDownload; init => allowDownload = value ?? true; }
+    private readonly bool allowDownload = true;
+
     public const int DefaultPort = 28960;
     [JsonIgnore]
     public ZpamLine ZpamLine => Engine == GameEdition.Cod2x ? ZpamLine.Four : ZpamLine.Three;
@@ -86,7 +98,8 @@ public static class HostingCatalog
         "mp_breakout", "mp_brecourt", "mp_burgundy", "mp_carentan", "mp_dawnville", "mp_decoy", "mp_downtown", "mp_farmhouse",
         "mp_harbor", "mp_leningrad", "mp_matmata", "mp_railyard", "mp_rhine", "mp_toujane", "mp_trainstation"
     ];
+    public static Uri CustomGuide { get; } = new("https://github.com/cod2unbound/cod2-unbound/blob/main/docs/server.md#custom-maps-and-mods");
     public static string StockMap(string name) => name.EndsWith("_fix", StringComparison.Ordinal) ? name[..^4] : name;
-    public static string GameTypeTitle(string id) => GameTypes.FirstOrDefault(item => item.Id == id).Title ?? id;
+    public static string GameTypeTitle(string id) => GameTypes.FirstOrDefault(item => item.Id == id).Title ?? HostingCustom.Tidy(id);
     public static string MatchModeTitle(string id) => MatchModes.FirstOrDefault(item => item.Id == id).Title ?? id;
 }

@@ -68,14 +68,14 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
     }
 
     public static WindowsLaunchPlan Dedicated(GameBinary binary, string workingDirectory, string dataPath, string homePath,
-        int port, bool listed, string bind = "0.0.0.0")
+        int port, bool listed, string bind = "0.0.0.0", string? mod = null)
     {
         if (binary.Role != EngineRole.Dedicated)
             throw new ArgumentException("The binary must be a dedicated server.", nameof(binary));
         if (port is < 1 or > 65535 || !IPAddress.TryParse(bind, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)
             throw KeyedFailure("hosting.invalidEndpoint");
         var arguments = GameLaunchPlan.DedicatedArguments(EnginePath(dataPath), EnginePath(homePath), port,
-            listed && !IPAddress.IsLoopback(ip), ip.ToString());
+            listed && !IPAddress.IsLoopback(ip), ip.ToString(), mod);
         ValidateTail(arguments, binary.Edition, dedicated: true);
         var start = new EngineProcessStart(binary.Path, workingDirectory, homePath, arguments, [])
         {
