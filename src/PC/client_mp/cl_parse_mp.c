@@ -333,6 +333,19 @@ void CL_ParseGamestate(msg_t *msg)
     Dvar_SetInt(cl_paused, 0);
 }
 
+/* The server numbers the 2,048-byte blocks of a transfer in 16 bits and the
+   client counts them without bound. The block the 16 bits stand for is the one
+   nearest the block expected. The original compared the signed 16 bits with
+   the count, so a transfer stopped for good after 64 MB (block 32,768). */
+static int CL_DownloadBlockNumber(int wire, int expected)
+{
+    int delta = (int)(((unsigned int)wire - (unsigned int)expected) & 0xffffu);
+
+    if (delta >= 0x8000)
+        delta -= 0x10000;
+    return expected + delta;
+}
+
 void CL_ParseDownload(msg_t *msg)
 {
     LargeLocal data_large_local;
@@ -345,6 +358,9 @@ void CL_ParseDownload(msg_t *msg)
     data = (byte *)LargeLocal_GetBuf(&data_large_local);
 
     block = MSG_ReadShort(msg);
+    clc = (clientConnection_t *)*clc_ptr;
+    if (clc->download && !msg->overflowed)
+        block = CL_DownloadBlockNumber(block, clc->downloadBlock);
 
 #if COD2_IS_PATCH_13
 
