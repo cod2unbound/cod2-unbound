@@ -215,33 +215,47 @@ test('a join link contacts only its listed address and requires a matching reply
 });
 
 // export-begin: app
-test('a complete Recent address excludes other servers with the same prefix', () => {
-  const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
-  const filter = home.slice(home.indexOf('const inList ='),home.indexOf('const rows = servers.filter'));
+// The launcher's own list rules live in src/web/launcher/src/lib, drawn by its screens.
+const launcherLib = name => import(new URL('../../src/web/launcher/src/lib/' + name, import.meta.url));
+function browser(list, {recent = [], favorites = []} = {}) {
+  return launcherLib('servers.js').then(({ServerBrowser}) => new ServerBrowser({
+    paired: false, extended: false, preferences: () => ({preferExtended: false}), autoRefresh: () => false,
+    setupOpen: () => false, launch() {},
+  }, {
+    GameLaunch: {scope: 'test:', readList: name => name === 'recent' ? recent : name === 'favorites' ? favorites : []},
+    LauncherServers: function () { return list; }, CoD2GameTransport: class {},
+    localStorage: {getItem: () => null, setItem() {}}, setTimeout, clearTimeout,
+  }));
+}
+
+test('a complete Recent address excludes other servers with the same prefix', async () => {
   const saved = '192.0.2.1:2981', longer = saved+'0';
-  const recent = [longer,saved], favorites = new Set([longer]);
-  const matches = (search,page='recent') =>
-    runInNewContext(filter+'\ninList',{page,search,recent,favorites});
-  assert.deepEqual(recent.filter(matches(saved)),[saved]);
-  assert.deepEqual([longer].filter(matches(saved)),[]);
-  assert.deepEqual(recent.filter(matches('192.0.2.1:29')),recent);
-  assert.deepEqual(recent.filter(matches('')),recent);
-  assert.deepEqual(recent.filter(matches(saved,'favorites')),[longer]);
-  assert.deepEqual(recent.filter(matches(saved,'servers')),recent);
+  const row = address => ({address, name: address, map: '', mode: '', mod: '', ping: 1});
+  const list = {servers: new Map([[longer, row(longer)], [saved, row(saved)]]), unresolved: new Map(), prioritize() {}, stop() {}};
+  const view = await browser(list, {recent: [longer, saved], favorites: [longer]});
+  const rows = (search, page = 'recent') => {
+    view.page = page;
+    view.state.search = search;
+    view.render();
+    return view.state.rows.map(server => server.address);
+  };
+  assert.deepEqual(rows(saved), [saved]);
+  assert.deepEqual(rows('192.0.2.1:29'), [longer, saved]);
+  assert.deepEqual(rows(''), [longer, saved]);
+  assert.deepEqual(rows(saved, 'favorites'), [longer]);
+  assert.deepEqual(rows(saved, 'servers').sort(), [longer, saved].sort());
 });
 
-test('Has room requires a known player count below the public capacity', () => {
-  const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
-  const hasRoom = runInNewContext(home.slice(home.indexOf('const modes ='),home.indexOf('const art =')) + '\nhasRoom');
+test('Has room requires a known player count below the public capacity', async () => {
+  const {hasRoom} = await launcherLib('names.js');
   for (const [players,capacity,expected] of [
     [0,4,true], [3,4,true], [4,4,false], [5,4,false],
     [0,0,false], [0,null,false], [2,null,false], [null,4,false],
   ]) assert.equal(hasRoom({players,capacity}),expected,players+' / '+capacity);
 });
 
-test('server map titles use the in-game names and still handle custom maps', () => {
-  const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
-  const mapName = runInNewContext(home.slice(home.indexOf('const modes ='),home.indexOf('const art =')) + '\nmapName');
+test('server map titles use the in-game names and still handle custom maps', async () => {
+  const {mapName} = await launcherLib('names.js');
   assert.equal(mapName('mp_farmhouse'), 'Beltot, France');
   assert.equal(mapName('MP_DECOY'), 'El Alamein, Egypt');
   assert.equal(mapName('mp_custom_park'), 'Custom Park');
@@ -261,10 +275,7 @@ test('a selected preview gets the next scheduled check without duplicating other
   };
   await servers.refresh('/route');
   // export-begin: app
-  const home = readFileSync(new URL('../../src/web/launcher/home.js', import.meta.url), 'utf8');
-  const choose = runInNewContext(home.slice(home.indexOf('function choose('),home.indexOf('function entry(')) + '\nchoose',
-    {list:servers,selected:null,selectedByPlayer:false,restoreSelection:null,showDetails(){},byId:()=>({children:[]})});
-  choose(last);
+  (await browser(servers)).choose(last);
   // export-else
   //| servers.prioritize(last);
   // export-end

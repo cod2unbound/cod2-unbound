@@ -1,0 +1,450 @@
+/* The server list behind the Servers page and the join links: which list is shown, refresh and its relay, filters,
+ * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
+ * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
+import {pageEnv} from './env.js';
+import {editionName, hasRoom, mapName, modeName, requirements, version} from './names.js';
+
+const idle = 'Refresh to check listed servers through the relay.';
+const pageSize = 512;
+
+export class ServerBrowser {
+  /**
+   * @param {object} options
+   * @param {boolean} options.paired Both editions on one site.
+   * @param {boolean} options.extended The site runs CoD2x (always true on a paired site).
+   * @param {() => object} options.preferences The saved launch settings.
+   * @param {() => boolean} options.autoRefresh The page setting "Refresh the server list when Servers opens".
+   * @param {() => boolean} options.setupOpen Whether setup is on screen.
+   * @param {(address: string|null, options: object, edition: string, relay: string|null) => void} options.launch
+   * @param {object} [env] Globals, replaceable in tests.
+   */
+  constructor({paired, extended, preferences, autoRefresh, setupOpen, launch}, env = pageEnv) {
+    this.env = env;
+    this.paired = paired;
+    this.preferences = preferences;
+    this.autoRefresh = autoRefresh;
+    this.setupOpen = setupOpen;
+    this.launchGame = launch;
+    this.listeners = new Set();
+    this.favorites = new Set(env.GameLaunch.readList('favorites'));
+    this.recent = env.GameLaunch.readList('recent');
+    this.selected = this.restoreSelection = null;
+    this.page = undefined;
+    this.refreshId = 0;
+    this.renderTimer = this.measuring = this.listedRelay = null;
+    this.selectedByPlayer = false;
+    this.activeInvite = null;
+    this.pendingAddress = null;
+    this.visibleLimit = pageSize;
+    this.waitingForSetup = null;
+    this.state = {
+      page: null, search: '', mode: '', version: '', ping: '', open: false, active: false, public: false,
+      filtersShown: false, modes: [], refreshing: false, status: idle, rows: [], count: '', empty: true,
+      showFirst: true, firstLabel: 'Refresh Server List', emptyTitle: 'Find a server', more: false,
+      selected: null, details: null, notice: '', updated: null,
+      connect: {open: false, target: '', missing: ''},
+    };
+    this.list = new env.LauncherServers(new env.CoD2GameTransport(), extended, message => {
+      if (message !== undefined) {
+        this.state.status = message;
+        this.state.refreshing = message === 'Refreshing…';
+        if (!this.state.refreshing && this.list.servers.size) this.state.updated = Date.now();
+      }
+      if (!this.renderTimer) this.renderTimer = env.setTimeout(() => {
+        this.renderTimer = null;
+        this.render(true);
+        if (this.pendingAddress) this.findAddress();
+      }, 120);
+      this.emit();
+    });
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+  emit() {
+    this.state = {...this.state};
+    for (const listener of this.listeners) listener();
+  }
+  get folder() { return extended => extended ? 'cod2x' : 'stock'; }
+
+  /* Launch opens the game's menu; Join a listed server. Either way the game page takes the tab. */
+  start(address, options = this.preferences()) {
+    if (address && !this.list.servers.has(address)) return this.notify('Refresh the server list before joining.');
+    if (address && this.list.servers.get(address).pending) return this.notify('Waiting for a fresh reply from this server.');
+    const useExtended = this.list.servers.get(address)?.extended ?? options.preferExtended;
+    if (address) this.rememberJoin(address);
+    try { this.launchGame(address, options, this.paired ? this.folder(useExtended) : '', this.listedRelay); }
+    catch (error) { this.notify(error.message); }
+  }
+  join() { if (this.selected) this.start(this.selected); }
+  notify(message) {
+    this.state.notice = message;
+    this.emit();
+  }
+
+  details(unavailable = false) {
+    const {list, selected} = this;
+    const server = !unavailable && (list.servers.get(selected) || list.unresolved.get(selected));
+    if (!server && !unavailable) {
+      this.state.details = null;
+      return;
+    }
+    const prefs = this.preferences();
+    const info = {
+      address: selected, unavailable, pending: !!server?.pending, unresolved: !!server?.unresolved,
+      canJoin: !!server && !server.pending,
+      join: unavailable ? 'Unavailable' : server.pending ? 'Checking server…' :
+        this.paired && server.extended === null ? 'Join with ' + editionName(prefs.preferExtended) : 'Join',
+      favorite: this.favorites.has(selected),
+    };
+    if (unavailable || server.unresolved) {
+      info.hostname = unavailable ? (list.unanswered.has(selected) ? 'No compatible reply' :
+        list.servers.has(selected) ? 'No longer matches filters' : 'Server unavailable') : 'Waiting for reply…';
+      info.map = '';
+      info.facts = [];
+      info.rosterCount = '–';
+      info.roster = [];
+      info.rosterNote = '';
+    } else {
+      info.hostname = server.name;
+      info.mapKey = server.map;
+      info.map = mapName(server.map) + ' · ' + modeName(server.mode);
+      info.facts = [
+        ['Version', version(server)], ['Mod', server.mod || (server.pending ? '–' : 'None')],
+        ['Access', requirements(server) || (server.pending ? '–' : 'Open')], ['Ping, relay included', server.ping + ' ms'],
+      ];
+      info.rosterCount = String(server.players ?? server.roster?.length ?? '–');
+      info.roster = server.roster || [];
+      info.rosterNote = server.roster?.length ? '' : server.pending ? 'Waiting for roster…' :
+        server.roster === null ? 'Roster unavailable.' : 'No players listed.';
+    }
+    this.state.details = info;
+  }
+
+  choose(address, automatic = false) {
+    if (!automatic || this.selected !== address) this.selectedByPlayer = !automatic;
+    if (!automatic || address === this.restoreSelection) this.restoreSelection = null;
+    if (!automatic || this.selected !== address) this.list.prioritize(address);
+    this.selected = address;
+    this.state.selected = address;
+    this.details();
+    if (!automatic) this.emit();
+  }
+
+  toggleFavorite(address) {
+    const next = new Set(this.favorites);
+    if (next.has(address)) next.delete(address);
+    else next.add(address);
+    try {
+      this.env.localStorage.setItem(this.env.GameLaunch.scope + 'favorites', JSON.stringify([...next]));
+      if (next.has(address)) this.favorites.add(address);
+      else this.favorites.delete(address);
+      this.render();
+    } catch { this.notify('Could not save your favorites.'); }
+  }
+
+  showMore() {
+    this.visibleLimit += pageSize;
+    this.render(true);
+  }
+
+  /* Recompute the rows from the replies, the list and the filters, as the old page redrew its table. */
+  render(updatingPings = false) {
+    const {list, state} = this;
+    if (!this.page) return this.emit();
+    const search = state.search.toLowerCase().trim();
+    const servers = [...list.servers.values()];
+    if (!state.refreshing && state.modes.length) {
+      const current = new Set(servers.map(s => s.mode));
+      state.modes = state.modes.filter(mode => mode === state.mode || current.has(mode));
+    }
+    const knownModes = new Set(state.modes);
+    const versionFilter = this.paired && state.version;
+    const needsDetails = state.mode || versionFilter || state.ping || state.open || state.active || state.public;
+    const recent = this.recent, favorites = this.favorites, page = this.page;
+    const inList = address => {
+      if (page === 'favorites') return favorites.has(address);
+      if (page !== 'recent') return true;
+      // Jump back in supplies a complete saved address. Never substitute
+      // another server that happens to contain it in its port or title.
+      return recent.includes(search) ? address === search : recent.includes(address);
+    };
+    const rows = servers.filter(s => {
+      if (s.mode && !knownModes.has(s.mode)) {
+        state.modes = [...state.modes, s.mode];
+        knownModes.add(s.mode);
+      }
+      if (!inList(s.address)) return false;
+      if (state.mode && state.mode !== s.mode) return false;
+      if (versionFilter && (s.extended === null || versionFilter !== this.folder(s.extended))) return false;
+      if (state.ping && s.ping >= Number(state.ping)) return false;
+      if (state.open && !hasRoom(s)) return false;
+      if (state.active && !s.players) return false;
+      if (state.public && s.locked) return false;
+      return [s.name, s.address, s.mode, modeName(s.mode), s.map, mapName(s.map), s.mod]
+        .some(value => value.toLowerCase().includes(search));
+    });
+    if (page !== 'recent') rows.sort((a, b) => a.ping - b.ping);
+    let waiting = 0, hidden = 0;
+    if (!needsDetails) {
+      for (const [address, row] of list.unresolved) {
+        if (!inList(address) || !address.includes(search)) continue;
+        if (++waiting <= this.visibleLimit || address === this.selected || address === this.restoreSelection) rows.push(row);
+        else hidden++;
+      }
+    }
+    if (page === 'recent') rows.sort((a, b) => recent.indexOf(a.address) - recent.indexOf(b.address));
+    this.rememberRecent(servers);
+    state.rows = rows;
+    state.count = rows.length ? String(rows.length + hidden) : '';
+    state.empty = rows.length === 0;
+    state.showFirst = !state.refreshing && list.servers.size === 0;
+    const retry = this.activeInvite && state.showFirst;
+    state.firstLabel = retry ? 'Retry Join' : 'Refresh Server List';
+    state.emptyTitle = retry ? 'Couldn’t join ' + this.activeInvite.address :
+      list.servers.size ? 'No matching servers' : state.refreshing ? 'Checking servers' : 'Find a server';
+    state.more = !!hidden;
+    const previous = this.selected;
+    const restored = this.restoreSelection && rows.find(s => s.address === this.restoreSelection);
+    const retained = rows.find(s => s.address === previous);
+    // Never let an unanswered address displace a usable automatic choice.
+    const first = rows.find(s => !s.unresolved);
+    // A refresh can remove a server or change its filter match. Keep the
+    // player's target until it returns or the player chooses a different one.
+    if (updatingPings && this.selectedByPlayer && !retained) {
+      this.details(true);
+      return this.emit();
+    }
+    this.choose(restored?.address || retained?.address || first?.address || null, true);
+    this.emit();
+  }
+
+  /* When the player last joined a server, for the date on its Jump back in row. */
+  rememberJoin(address) {
+    const info = recentInfo(this.env);
+    const server = this.list.servers.get(address);
+    info[address] = {...info[address], ...(server && !server.unresolved ? {name: server.name, map: server.map, mode: server.mode, extended: server.extended} : {}), when: Date.now()};
+    try { this.env.localStorage.setItem(this.env.GameLaunch.scope + 'recentInfo', JSON.stringify(info)); }
+    catch { /* Only the date on Home is lost. */ }
+  }
+
+  /* Jump back in on Home shows a recent server's name and map: keep the last reply for each recent address. */
+  rememberRecent(servers) {
+    const info = recentInfo(this.env);
+    let changed = false;
+    for (const server of servers) {
+      if (!this.recent.includes(server.address) || server.unresolved || server.pending) continue;
+      const next = {name: server.name, map: server.map, mode: server.mode, extended: server.extended, when: info[server.address]?.when};
+      if (JSON.stringify(info[server.address]) === JSON.stringify(next)) continue;
+      info[server.address] = next;
+      changed = true;
+    }
+    if (!changed) return;
+    for (const address of Object.keys(info)) if (!this.recent.includes(address)) delete info[address];
+    try { this.env.localStorage.setItem(this.env.GameLaunch.scope + 'recentInfo', JSON.stringify(info)); }
+    catch { /* Only a nicer Home row is lost. */ }
+  }
+
+  setFilter(name, value) {
+    this.state[name] = value;
+    this.render();
+    // The directory queue only accepts exact addresses. Give a search
+    // edited during refresh the same priority as one entered before it.
+    if (name === 'search' && !this.activeInvite && this.state.refreshing) this.list.preferList(this.priorityAddresses());
+  }
+  toggleFilters() {
+    this.state.filtersShown = !this.state.filtersShown;
+    this.emit();
+  }
+  resetFilters() {
+    Object.assign(this.state, {public: false, active: false, open: false, mode: '', version: '', ping: '', search: ''});
+  }
+
+  stop(keepRows = false) {
+    ++this.refreshId;
+    this.activeInvite = null;
+    this.waitingForSetup = null;
+    this.visibleLimit = pageSize;
+    this.measuring?.abort();
+    this.measuring = this.listedRelay = null;
+    this.list.stop(idle, keepRows);
+    this.env.clearTimeout(this.renderTimer);
+    this.renderTimer = null;
+    if (keepRows) return;
+    this.selected = this.restoreSelection = null;
+    this.state.selected = null;
+    this.selectedByPlayer = false;
+    this.state.rows = [];
+    this.state.details = null;
+  }
+  priorityAddresses() {
+    const saved = this.page === 'favorites' ? this.favorites : this.page === 'recent' ? this.recent :
+      [...this.recent, ...this.favorites];
+    return [this.pendingAddress, this.state.search.trim(), this.restoreSelection || this.selected, ...saved];
+  }
+
+  /* Follow the address bar: #home, #servers, #favorites, #recent and #join links. */
+  navigate(find = false) {
+    const {env} = this;
+    // A link checks only its own server. Changing lists cancels that join
+    // and follows the normal refresh preference for the new list.
+    const entering = !this.page || this.activeInvite;
+    let invite;
+    try { invite = env.GameLaunch.invitation(env.location.hash); }
+    catch (error) { this.state.notice = error.message; }
+    if (invite) env.history.replaceState(null, '', '#servers');
+    const tab = env.location.hash.slice(1);
+    this.page = ['servers', 'favorites', 'recent'].includes(tab) ? tab : null;
+    this.state.page = this.page;
+    if (!this.page) {
+      this.closeConnect();
+      this.stop();
+      this.emit();
+    }
+    else if (invite) this.refresh(invite);
+    else if (find || (entering && this.autoRefresh())) this.refresh();
+    else {
+      if (this.activeInvite) this.stop();
+      else if (this.state.refreshing) this.list.preferList(this.priorityAddresses());
+      this.render();
+    }
+  }
+
+  // Never leave an open walkthrough, even if a link was already resolving
+  // when Setup opened. Recheck the latest invitation with the saved settings.
+  waitForSetup(invite) {
+    this.stop();
+    this.activeInvite = invite;
+    this.waitingForSetup = invite;
+    this.emit();
+  }
+  setupClosed(finished) {
+    const invite = this.waitingForSetup;
+    if (!invite) return;
+    this.waitingForSetup = null;
+    if (finished && this.env.location.hash === '#servers') this.refresh(invite);
+    else {
+      this.stop();
+      this.render();
+    }
+  }
+
+  async refresh(invite) {
+    const {env, state} = this;
+    if (invite && this.setupOpen()) return this.waitForSetup(invite);
+    const previous = this.selected;
+    this.stop(!invite && !this.activeInvite);
+    this.activeInvite = invite;
+    if (!invite) this.restoreSelection = previous;
+    const id = this.refreshId;
+    state.notice = '';
+    state.status = 'Refreshing…';
+    state.refreshing = true;
+    if (invite) state.modes = [];
+    this.render(true);
+    let relay = new URLSearchParams(env.location.search).get('relay');
+    try {
+      if (!relay) {
+        this.measuring = new env.AbortController();
+        relay = await env.GameLaunch.siteRelay(null, this.measuring.signal);
+        if (id !== this.refreshId) return;
+        this.measuring = null;
+        this.listedRelay = relay;
+      }
+      if (!relay) {
+        const directory = this.paired ? new URL('stock/game-data/', env.document.baseURI) : undefined;
+        relay = (await env.HostedAssets.manifest(directory))?.relay;
+      }
+    } catch { /* The same error as an absent operator configuration. */ }
+    if (id !== this.refreshId) return;
+    if (relay) await this.list.refresh(relay, invite && {
+      address: invite.address,
+      join: () => {
+        if (id !== this.refreshId) return;
+        if (this.setupOpen()) return this.waitForSetup(invite);
+        const prefs = this.preferences();
+        this.start(invite.address, invite.name ? {...prefs, name: invite.name} : prefs);
+      },
+    }, invite ? [] : this.priorityAddresses());
+    else this.list.stop('No relay configured. You can still launch the game from Home.');
+  }
+  // Keep the address and optional name only for an explicit retry. The
+  // toolbar refresh and list changes still cancel the invitation.
+  retry() { return this.refresh(this.activeInvite); }
+
+  /* Jump back in on Home: find a recent server in Recent. */
+  findRecent(address) {
+    this.resetFilters();
+    this.state.search = address;
+    this.env.location.hash = 'recent';
+    this.navigate(true);
+  }
+
+  openConnect() {
+    this.state.connect = {open: true, target: this.state.connect.target, missing: ''};
+    this.emit();
+  }
+  cancelLookup() {
+    this.pendingAddress = null;
+    this.list.lookup = null;
+    this.state.connect = {...this.state.connect, missing: ''};
+  }
+  closeConnect() {
+    if (!this.state.connect.open) return;
+    this.cancelLookup();
+    this.state.connect = {...this.state.connect, open: false};
+    this.emit();
+  }
+  setTarget(value) {
+    this.cancelLookup();
+    this.state.connect = {...this.state.connect, target: value};
+    this.emit();
+  }
+  lookup() {
+    this.pendingAddress = this.state.connect.target.trim();
+    return this.findAddress();
+  }
+  findAddress() {
+    const {state, list} = this;
+    const address = this.pendingAddress;
+    if (!state.connect.open || state.connect.target.trim() !== address) {
+      this.cancelLookup();
+      return this.emit();
+    }
+    // Refresh can still be choosing a relay before the directory request.
+    const resolving = !list.run && state.refreshing;
+    const result = resolving && address ? 'checking' : list.checkAddress(address);
+    if (result === 'checking') {
+      state.connect = {...state.connect, missing: 'Checking server…'};
+      return this.emit();
+    }
+    this.pendingAddress = null;
+    if (result !== 'ready') {
+      state.connect = {...state.connect, missing: result === 'unavailable'
+        ? 'No compatible reply from this server. Refresh to try again.'
+        : 'No matching server. Refresh the list and check the address.'};
+      return this.emit();
+    }
+    this.closeConnect();
+    this.resetFilters();
+    this.env.location.hash = 'servers';
+    this.navigate();
+    this.choose(address);
+    return 'focus-join';
+  }
+
+  pagehide() {
+    this.page = null;
+    this.stop();
+  }
+}
+
+/** What the launcher last heard from each recent server, by address. */
+export function recentInfo(env = pageEnv) {
+  try {
+    const info = JSON.parse(env.localStorage.getItem(env.GameLaunch.scope + 'recentInfo') || '{}');
+    return info && typeof info === 'object' && !Array.isArray(info) ? info : {};
+  } catch { return {}; }
+}
