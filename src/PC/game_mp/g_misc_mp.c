@@ -94,7 +94,7 @@ enum {
     GMISC_CONTENTS_NONCOLLIDING = 0x4,
     GMISC_CONTENTS_DONOTENTER = 0x200000,
     GMISC_TURRET_TRACE_MASK = 0x811,
-    GMISC_MASK_PLAYERSOLID = 0x2810011,
+    GMISC_TURRET_PLACEMENT_MASK = 0x810011,
     GMISC_PLAYERVIEWLOCK_FULL = 0x1,
     GMISC_PLAYERVIEWLOCK_WEAPONJITTER = 0x2,
     GMISC_BUTTON_ATTACK = 0x1,
@@ -1032,7 +1032,8 @@ static void G_PlayerTurretPositionAndBlend(gentity_t *ent, gentity_t *pTurretEnt
     start[2] += ent->client->ps.viewHeightCurrent;
     end[2] -= GMISC_DEFAULT_VIEWHEIGHT;
 
-    G_TraceCapsule(&trace, start, g_misc_vec3_origin, g_misc_vec3_origin, end, ent->s.number, GMISC_MASK_PLAYERSOLID);
+    /* A player passing under the gunner must not become their ground. */
+    G_TraceCapsule(&trace, start, g_misc_vec3_origin, g_misc_vec3_origin, end, ent->s.number, GMISC_TURRET_PLACEMENT_MASK);
     if (trace.fraction < 1.0f) {
         GMisc_Vec3Lerp(start, end, trace.fraction, endPos);
         ent->client->ps.origin[2] = endPos[2];
