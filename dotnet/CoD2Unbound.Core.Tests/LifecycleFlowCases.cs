@@ -366,6 +366,8 @@ internal static partial class Program
     private sealed class TestHostingFiles : IHostingFiles
     {
         public ImmutableDictionary<string, string>? Export { get; private set; }
+        public HostedContent Content { get; set; } = HostedContent.None;
+        public HostedContent ReadContent(string home) => Content;
         public bool HasPackage(ZpamLine line) => false;
         public ValueTask<string?> PrepareAsync(string id, string home, ZpamLine? package, CancellationToken cancellationToken) =>
             ValueTask.FromResult<string?>(null);

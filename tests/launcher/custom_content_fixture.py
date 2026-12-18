@@ -50,25 +50,32 @@ def write(archive, files):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--data', type=Path, required=True, help='the licensed game folder (its main holds iw_00.iwd and up)')
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--data', type=Path, help='the licensed game folder (its main holds iw_00.iwd and up)')
+    source.add_argument('--synthetic', action='store_true', help='write small metadata-only archives for launcher tests')
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
-    data = args.data.expanduser().resolve()
-    require_archives(data / 'main')
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f'{out} exists; use a new folder')
+    if args.synthetic:
+        bsp, level, script = b'fixture BSP', b'fixture level', b'fixture game type'
+    else:
+        data = args.data.expanduser().resolve()
+        require_archives(data / 'main')
+        bsp = read_stock(data, 'maps/mp/mp_toujane.d3dbsp')
+        level = read_stock(data, 'maps/mp/mp_toujane.gsc')
+        script = read_stock(data, 'maps/mp/gametypes/tdm.gsc')
     (out / 'unboundmod').mkdir(parents=True)
-    level = read_stock(data, 'maps/mp/mp_toujane.gsc')
     arena = (f'{{\n\tmap\t\t\t"{MAP}"\n\tlongname\t"Unbound Yard"\n\tgametype\t"dm tdm sd hq ctf {GAMETYPE}"\n}}\n').encode()
     pack = write(out / 'unbound_pack.iwd', {
-        f'maps/mp/{MAP}.d3dbsp': read_stock(data, 'maps/mp/mp_toujane.d3dbsp'),
+        f'maps/mp/{MAP}.d3dbsp': bsp,
         f'maps/mp/{MAP}.gsc': level,
         'mp/unbound_yard.arena': arena,
     })
-    (out / 'unboundmod/description.txt').write_text('Unbound Test Mod\n')
+    (out / 'unboundmod/description.txt').write_bytes(b'Unbound Test Mod\n')
     mod = write(out / 'unboundmod/z_unboundmod.iwd', {
-        f'maps/mp/gametypes/{GAMETYPE}.gsc': read_stock(data, 'maps/mp/gametypes/tdm.gsc'),
+        f'maps/mp/gametypes/{GAMETYPE}.gsc': script,
         f'maps/mp/gametypes/{GAMETYPE}.txt': b'"Unbound TDM" team\n',
     })
     record = {'map': MAP, 'gametype': GAMETYPE, 'pack': pack, 'mod': {'folder': 'unboundmod', **mod}}

@@ -12,7 +12,7 @@ if ! git -C "$root" diff --quiet "$revision" -- launcher \
     src/PC/qcommon/cod2x_url.c src/PC/qcommon/cod2x_url.h \
     src/platform/cod2x_native_setup.h src/platform/cod2x_native_shaders.m \
     ':(glob)tests/launcher/CoreParity*' tests/launcher/artwork_fixtures.py \
-    tests/launcher/DirectoryFixture.swift tests/launcher/ConfigImportTests.swift tests/launcher/ConfigImportSafetyTests.swift \
+    tests/launcher/custom_content_fixture.py tests/launcher/DirectoryFixture.swift tests/launcher/ConfigImportTests.swift tests/launcher/ConfigImportSafetyTests.swift \
     tests/launcher/ConfigImportSessionTests.swift tests/launcher/ConfigShareTests.swift \
     ':(glob)tests/launcher/fixtures/*.bin' tests/launcher/fixtures/releases.json tests/launcher/fixtures/match-freezes.json \
     tests/launcher/fixtures/match-freeze-legacy.json; then
@@ -25,6 +25,11 @@ cleanup() {
     if [ -d "$scratch/parity-artwork" ]; then
         rm -f "$scratch/parity-artwork"/*.iwi "$scratch/parity-artwork"/*.iwd "$scratch/parity-artwork/main/iw_09.iwd"
         rmdir "$scratch/parity-artwork/main" "$scratch/parity-artwork"
+    fi
+    if [ -d "$scratch/parity-hosting" ]; then
+        rm -f "$scratch/parity-hosting"/unboundmod/z_unboundmod.iwd "$scratch/parity-hosting"/unboundmod/description.txt \
+            "$scratch/parity-hosting"/unbound_pack.iwd "$scratch/parity-hosting"/fixture.json
+        rmdir "$scratch/parity-hosting/unboundmod" "$scratch/parity-hosting"
     fi
     rmdir "$scratch"
 }
@@ -78,6 +83,7 @@ script = sys.argv.pop(1)
 time.localtime = lambda *_: (2026, 1, 1, 0, 0, 0, 3, 1, 0)
 runpy.run_path(script, run_name="__main__")
 PYTHON
+python3 -B "$root/tests/launcher/custom_content_fixture.py" --synthetic "$scratch/parity-hosting" >/dev/null
 /usr/bin/xcrun swiftc -j 2 -D CORE_PARITY_TESTS -swift-version 6 -strict-concurrency=complete -warnings-as-errors -O \
     -target "$target" -sdk "$sdk" -import-objc-header "$root/tests/launcher/CoreParityBridge.h" \
     "$root/launcher/ConfigDocument.swift" "$root/launcher/ConfigCatalog.swift" \
@@ -85,7 +91,7 @@ PYTHON
     "$root/launcher/ConfigImportCatalogAdapter.swift" "$root/launcher/ConfigClean.swift" "$root/launcher/WindowsProfiles.swift" \
     "$root/launcher/ConfigImportSession.swift" "$root/launcher/ConfigProfiles.swift" "$root/launcher/ConfigHistory.swift" \
     "$root/launcher/ConfigStudioSession.swift" "$root/launcher/ConfigShare.swift" \
-    "$root/launcher/Core.swift" "$root/launcher/MatchSummaries.swift" "$root/launcher/Presentation.swift" "$root/launcher/Hosting.swift" \
+    "$root/launcher/Core.swift" "$root/launcher/MatchSummaries.swift" "$root/launcher/Presentation.swift" "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" \
     "$root/tests/launcher/CoreParity.swift" "$root/tests/launcher/CoreParityConfig.swift" "$root/tests/launcher/CoreParityWire.swift" \
     "$root/tests/launcher/CoreParityLaunch.swift" "$root/tests/launcher/CoreParitySettings.swift" \
     "$root/tests/launcher/CoreParityDirectory.swift" "$root/tests/launcher/DirectoryFixture.swift" \

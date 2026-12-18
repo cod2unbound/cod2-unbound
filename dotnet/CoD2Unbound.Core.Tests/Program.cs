@@ -8,8 +8,22 @@ internal static partial class Program
     private static int passed;
     private static int failed;
 
-    private static int Main()
+    private static int Main(string[] args)
     {
+        if (args is ["--hosting-live", var install, var data, var fixture, var output])
+        {
+            Check("Windows dedicated servers load the custom fixture and report their download settings",
+                () => HostingLiveAsync(install, data, fixture, output).GetAwaiter().GetResult());
+            return failed == 0 ? 0 : 1;
+        }
+        if (args is ["--hosting-only"])
+        {
+            HostingCases();
+            HostingPackageCases();
+            Console.WriteLine($"{passed} passed, {failed} failed");
+            return failed == 0 ? 0 : 1;
+        }
+
         Check("Swift reference files match the generated revision and digests", SwiftReferenceFiles);
         if (failed != 0)
             return 1;
