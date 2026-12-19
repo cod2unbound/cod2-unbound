@@ -391,3 +391,28 @@ The server install contains the two dedicated editions under `original` and
 in the test account, where the dedicated engines allow a writable home. The
 check starts the editions in turn, records their admin answers and stops both
 within the test session.
+
+## Windows graphics startup recovery
+
+The game replaces `graphics-start-original.txt` or `graphics-start-cod2x.txt`
+in its writable game home. A standalone start uses the same home as the rest of
+its game data. Each v1 snapshot is ASCII with LF line endings, starts with
+`graphics-start=1`, and ends with `end=1`. The process ID and Windows process
+creation time match the record to the launcher-owned game. New diagnostic fields
+can be added without changing the classifier. Keep records local.
+
+After a game exit, bind the Windows session's `GraphicsRecovery` result.
+`Failure` is `None`, `BeforeDevice`, or `AfterDevice`. For an early failure,
+`Error` gives the reported cause when known and `Record` can supply a plain-text
+adapter description, IDs, an Intel/AMD/NVIDIA vendor enum for fixed driver links,
+and a confirmed hybrid integrated adapter flag. The flag is only set when
+Windows identifies the selected adapter as hybrid integrated and a separate
+physical display adapter is visible. Treat the description as plain text.
+
+Show the alternate-mode action only while `RetryMode` has a value. Call
+`RetryGraphicsAsync` to consume it once and launch the same edition. For a Join
+or demo action, pass the original link or demo and any server loadout explicitly.
+The session applies the successful alternate mode to settings after the trial has
+presented a frame and exited normally, run beyond the 15-second startup window,
+or presented a map. An explicit renderer change made during the trial takes
+precedence. A failed trial produces no further automatic recovery offer.
