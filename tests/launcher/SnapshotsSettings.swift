@@ -19,6 +19,7 @@ extension Snapshots {
         "settings-updates", "settings-updates-never", "settings-updates-checking", "settings-updates-offline",
         "settings-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new",
         "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation",
+        "settings-updates-updated", "settings-update-stop-failed", "settings-update-stop-failed-two",
         "settings-advanced", "settings-reset",
         "about", "about-footer", "about-update", "settings-sheet-report", "settings-sheet-report-server", "settings-sheet-acknowledgement",
     ]
@@ -49,6 +50,9 @@ extension Snapshots {
         "settings-updates": ["CoD2 Unbound \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") is up to date", "Check Now", "Check for updates automatically", "Release notes for every version"],
         "settings-update-hosting-one": ["Sunday Rifles · Scrim", "3 players", "Stop Server and Install…"],
         "settings-update-hosting-two": ["Sunday Rifles · Scrim", "Juniper Practice", "0 players", "Stop Servers and Install…"],
+        "settings-updates-updated": ["Updated to CoD2 Unbound 0.5.2", "What’s New", "Check Now"],
+        "settings-update-stop-failed": ["Couldn’t install the update", "Problem: “Sunday Rifles · Scrim” didn’t stop in time, so nothing was installed.", "Try Again"],
+        "settings-update-stop-failed-two": ["Problem: Your 2 servers didn’t stop in time, so nothing was installed."],
         "settings-advanced": ["Extra launch options, one per line", "Show in Finder", "Copy Last Game Log", "Reset Warnings", "Reset Settings…"],
         "about-footer": ["Call of Duty is a registered trademark"],
         "about": ["CoD2 Unbound", "Copy Version Info", "Release Notes", "Website", "Report a Problem…", "Acknowledgements", "Check for Updates…"],

@@ -225,6 +225,8 @@ internal static partial class Program
         internal List<string> Stopped { get; } = [];
         internal bool GameRunning { get; set; }
         internal bool OtherServerRunning { get; set; }
+        /// <summary>A stop that returns while the server keeps running (it didn't stop in time).</summary>
+        internal bool IgnoreStop { get; set; }
         internal Func<Task> BeforeServerExit { get; set; } = () => Task.CompletedTask;
         internal LauncherUpdates Updates { get; }
         internal TestInstaller Installer { get; } = new(new(false, false));
@@ -250,7 +252,8 @@ internal static partial class Program
         {
             await BeforeServerExit();
             Stopped.Add(id);
-            Servers = Servers.RemoveAll(server => server.Id == id);
+            if (!IgnoreStop)
+                Servers = Servers.RemoveAll(server => server.Id == id);
         }
     }
 }

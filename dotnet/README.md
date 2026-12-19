@@ -294,6 +294,33 @@ Hosting state changes.
   so a new server can be included in a new confirmation. Keep the final
   install lease and Setup handoff on the existing path.
 
+#### After an update, and after a server that didn't stop
+
+The words are the Mac launcher's (`UpdateWords` in both languages, held
+together by `tests/launcher/core_parity.sh`).
+
+- Before the Setup handoff, write `UpdateInstalledRecord(From, To,
+  StoppedServers)` with `Serialize()` to `UpdateInstalledRecord.FileName`
+  beside the launcher's settings, with the ids of the servers the
+  confirmed install stopped. At the next start read it with
+  `UpdateInstalledRecord.Parse`, delete the file, and keep
+  `UpdateInstalledNotice.From(record, version, release)` for the session
+  (null after a first install or for another version).
+- Home shows the notice in the update pill's place while no other update
+  state is shown: `HomeText` (from `WithStopped(names)` with the stopped
+  servers that are still stopped), `WhatsNewTitle`, `StartServersTitle`
+  when not null, and a close button named `DismissTitle`. Dismiss, What's
+  New or Start Server(s) hide it for the session.
+- Settings › Updates uses `SettingsTitle` and `SettingsDetail(checkedLine)`
+  with What's New and `CheckNowTitle` while
+  `UpdateInstalledNotice.ShownIn(state)` is true.
+- `session.Updates.StopFailure` is set when servers the player confirmed
+  were still running when the install gave up (`State.NotStopped`).
+  Settings shows `Title`, `Detail`, `TryAgainTitle` and the `Reason`
+  banner; Home shows `HomeText` with `DetailsTitle`, which opens Settings ›
+  Updates. A server started after the confirmation keeps the existing
+  refusal.
+
 ### Windows reporting configuration
 
 Pass the two MSBuild properties alongside `UpdatePublisherRules` when
