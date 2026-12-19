@@ -98,9 +98,41 @@ enum HostingParity {
         let sizes = [0, 1, 960, 1000, 7741, 999999, 1123456, 12_462_000, 8_123_456_789].map {
             ["bytes": $0, "title": HostingCustom.size(Int64($0))] as [String: Any]
         }
-        return ["configs": configs, "status": statuses, "listing": listing.base64EncodedString(), "releases": releases,
+        // Names both launchers accept: the whole game-relative name with the game's checksum suffix fits.
+        let longFolder = String(repeating: "m", count: 32)
+        let names: [[String: Any]] = [("coastal_pack.iwd", "main"), (String(repeating: "a", count: 45) + ".iwd", "main"), (String(repeating: "a", count: 46) + ".iwd", "main"),
+                                      (String(repeating: "b", count: 17) + ".iwd", longFolder), (String(repeating: "b", count: 18) + ".iwd", longFolder),
+                                      ("CON.iwd", "main"), ("com1.pack.iwd", "main"), ("conin$.iwd", "main"), ("console.iwd", "main"), ("x.iwd", "main")].map { name, folder in
+            ["name": name, "folder": folder, "valid": HostingCustom.validArchiveName(name, folder: folder)]
+        }
+        let folders: [[String: Any]] = ["northwind", "LPT1", "aux", "nul2", longFolder, longFolder + "m", "main", "launcher"].map {
+            ["name": $0, "valid": HostingCustom.validModFolder($0)]
+        }
+        let serverLines: [[String: Any]] = [("northwind", "mp_saltmarsh", true), ("northwind", "mp_saltmarsh", false), ("", "mp_old_mill", false), ("", "mp_old_mill", true),
+                                            ("northwind", "mp_toujane", false), ("", "mp_toujane", true)].map { mod, map, allows in
+            ["mod": mod, "map": map, "allowsDownload": allows, "line": HostingCustom.serverLine(mod: mod, map: map, allowsDownload: allows) as Any? ?? NSNull()]
+        }
+        // The game's download record, read by both launchers the same way.
+        let downloadHome = scratch.appendingPathComponent("download-home")
+        let downloadFiles: [(String, Int)] = [("main/coastal_pack.iwd", 96), ("main/old_mill.iwd", 21), ("main/old_mill.1a2b3c4d.iwd", 22),
+                                              ("northwind/z_northwind.iwd", 31), ("mods/ironlarks/ironlarks_maps.iwd", 164), ("main/iw_00.iwd", 9), ("main/caf\u{e9}.iwd", 4)]
+        for (path, bytes) in downloadFiles {
+            let url = downloadHome.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(count: bytes).write(to: url)
+        }
+        var downloadRecord = Data("cod2-unbound-downloads 1\n96 MAIN/Coastal_Pack.iwd\n22 main/old_mill.1a2b3c4d.iwd\n31 northwind/z_northwind.iwd\n32 NORTHWIND/Z_NORTHWIND.iwd\n".utf8)
+        downloadRecord += Data("164 mods/ironlarks/ironlarks_maps.iwd\n9 main/iw_00.iwd\n+4 main/caf\u{e9}.iwd\n4 main/caf".utf8) + Data([0xE9]) + Data(".iwd\n".utf8)
+        downloadRecord += Data("21 main/".utf8) + Data(repeating: 0x61, count: 270) + Data("\n12 main/unterminated.iwd".utf8)
+        try downloadRecord.write(to: downloadHome.appendingPathComponent("server-downloads.txt"))
+        let listed = ServerDownloads.list(home: downloadHome, dataPath: "").map(\.id)
+        let downloads: [String: Any] = ["files": downloadFiles.map { ["path": $0.0, "bytes": $0.1] }, "record": downloadRecord.base64EncodedString(), "listed": listed]
+        for (path, _) in downloadFiles { try FileManager.default.removeItem(at: downloadHome.appendingPathComponent(path)) }
+        try FileManager.default.removeItem(at: downloadHome)
+        return ["configs": configs, "status": statuses, "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName,
                 "custom": ["archives": archives, "content": contentJSON, "cases": customCases,
-                           "summary": HostingCustom.summary(content), "footer": HostingCustom.footer(content), "sizes": sizes]]
+                           "summary": HostingCustom.summary(content), "footer": HostingCustom.footer(content), "sizes": sizes,
+                           "names": names, "folders": folders, "serverLines": serverLines, "downloads": downloads]]
 
     }
 }

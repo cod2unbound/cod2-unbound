@@ -39,7 +39,7 @@ import Network
         require(config.contains("set sv_maxclients \"64\"\n"), "players are capped at 64")
         require(config.contains("set sv_maprotation \"gametype tdm map mp_toujane gametype tdm map mp_burgundy\"\n"), "only real map names reach the rotation")
         require(config.contains("set scr_friendlyfire \"1\"\n") && config.hasSuffix("map_rotate\n"), "friendly fire, and the rotation starts the first map")
-        require(config.split(separator: "\n").allSatisfy { $0.hasPrefix("//") || $0.hasPrefix("set ") || $0 == "map_rotate" }, "every line is a comment, a set or the start of the rotation")
+        require(config.split(separator: "\n").allSatisfy { $0.hasPrefix("//") || $0.hasPrefix("set ") || $0.hasPrefix("sets ") || $0 == "map_rotate" }, "every line is a comment, a set (sets for the download switch, which players see) or the start of the rotation")
         require(config.split(separator: "\n").filter { !$0.hasPrefix("//") }.allSatisfy { $0.filter { $0 == "\"" }.count % 2 == 0 && !$0.contains(";") },
                 "no line can carry a second command")
         let handed = HostingConfig.serverConfig(server, passwords: false)
@@ -68,7 +68,7 @@ import Network
         // MARK: Launch arguments
         let arguments = try HostingConfig.arguments(server, dataPath: "/Games/Call of Duty 2", home: "/Users/sample/Library/Application Support/CoD2 Unbound/hosting/servers/one")
         require(arguments == ["+set", "fs_basepath", "\"/Games/Call of Duty 2\"", "+set", "fs_homepath", "\"/Users/sample/Library/Application Support/CoD2 Unbound/hosting/servers/one\"",
-                              "+set", "net_ip", "0.0.0.0", "+set", "net_port", "28960", "+set", "dedicated", "1", "+exec", "server.cfg"], "arguments: \(arguments)")
+                              "+set", "net_ip", "0.0.0.0", "+set", "net_port", "28960", "+set", "dedicated", "1", "+exec", "unbound_server.cfg"], "arguments: \(arguments)")
         // A CoD2x server is the released CoD2x as it is: no version setting on the command line or in the export.
         var original = server; original.engine = .original
         let cod2xExport = HostingConfig.export(server, zpamTemplate: nil, zpam: nil, passwords: false, matchSettings: false)
@@ -145,11 +145,11 @@ import Network
         // MARK: Export
         match.joinPassword = "scrimnight"
         let export = HostingConfig.export(match, zpamTemplate: template, zpam: four, passwords: false, matchSettings: true)
-        require(Set(export.keys) == ["server.cfg", "start-linux.sh", "start-windows.bat", "README.txt"], "the export's files: \(export.keys.sorted())")
+        require(Set(export.keys) == ["unbound_server.cfg", "start-linux.sh", "start-windows.bat", "README.txt"], "the export's files: \(export.keys.sorted())")
         require(export.values.allSatisfy { !$0.contains("scrimnight") && !$0.contains("secretword") }, "no password anywhere in an export without passwords")
-        require(export["server.cfg"]!.contains("set pam_mode \"comp_mr15\"") && export["README.txt"]!.contains("zpam411.zip") && export["README.txt"]!.contains("CHANGE_ME"),
+        require(export["unbound_server.cfg"]!.contains("set pam_mode \"comp_mr15\"") && export["README.txt"]!.contains("zpam411.zip") && export["README.txt"]!.contains("CHANGE_ME"),
                 "the zPAM export names the mode, the download and the passwords to set")
-        require(export["start-linux.sh"]!.contains("+set net_port 28960 +set dedicated 1 +exec server.cfg") && export["start-windows.bat"]!.contains("CoD2MP_s.exe"), "start commands")
+        require(export["start-linux.sh"]!.contains("+set net_port 28960 +set dedicated 1 +exec unbound_server.cfg") && export["start-windows.bat"]!.contains("CoD2MP_s.exe"), "start commands")
         // The Linux server lists itself whatever it is told: a My Network export says so and how to stop it.
         require(export["README.txt"]!.contains("127.0.0.1 cod2master.activision.com") && export["README.txt"]!.contains("On Windows this server stays unlisted")
                 && export["start-linux.sh"]!.contains("lists itself on the public master servers") && !export["start-windows.bat"]!.contains("lists itself"),
@@ -160,18 +160,18 @@ import Network
                 && listedExport["start-linux.sh"]!.contains("+set dedicated 2") && !listedExport["start-linux.sh"]!.contains("whatever"),
                 "a listed export only tells Windows hosts how to unlist")
         let plain = HostingConfig.export(match, zpamTemplate: template, zpam: four, passwords: true, matchSettings: false)
-        require(!plain["server.cfg"]!.contains("pam_mode") && plain["server.cfg"]!.contains("set g_gametype \"sd\"") && plain["server.cfg"]!.contains("scrimnight")
+        require(!plain["unbound_server.cfg"]!.contains("pam_mode") && plain["unbound_server.cfg"]!.contains("set g_gametype \"sd\"") && plain["unbound_server.cfg"]!.contains("scrimnight")
                 && !plain["README.txt"]!.contains("zPAM"), "without match settings the export is a public server of the same game type")
         require(HostingConfig.fileName(match) == "scrim-room" && HostingConfig.fileName(HostedServer.new(name: "…")) == "cod2-server", "folder names")
 
         // MARK: Custom maps and mods: what a saved 0.5.1 server becomes
         require(old[0].mod == "" && old[0].allowDownload && old[0].downloadAddress == "", "a server saved by 0.5.1 has no mod, downloads on and no web address")
         let plainConfig = HostingConfig.serverConfig(old[0])
-        require(plainConfig == HostingConfig.serverConfig(old[0], content: .none) && plainConfig.contains("set sv_allowDownload \"0\"\n") && !plainConfig.contains("sv_wwwDownload"),
+        require(plainConfig == HostingConfig.serverConfig(old[0], content: .none) && plainConfig.contains("sets sv_allowDownload \"0\"\n") && !plainConfig.contains("sv_wwwDownload"),
                 "without custom files the config is the one 0.5.1 wrote: \(plainConfig)")
         let oldArguments = try HostingConfig.arguments(old[0], dataPath: "/Games/CoD2", home: "/tmp/one")
         require(oldArguments == ["+set", "fs_basepath", "\"/Games/CoD2\"", "+set", "fs_homepath", "\"/tmp/one\"", "+set", "net_ip", "0.0.0.0", "+set", "net_port", "28960",
-                                 "+set", "dedicated", "1", "+exec", "server.cfg"], "without a mod the command line is the one 0.5.1 used: \(oldArguments)")
+                                 "+set", "dedicated", "1", "+exec", "unbound_server.cfg"], "without a mod the command line is the one 0.5.1 used, with the launcher's own config name: \(oldArguments)")
 
         // MARK: Reading an archive's maps and game types
         let lab = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("custom")
@@ -255,7 +255,7 @@ import Network
         let customConfig = HostingConfig.serverConfig(custom, content: content)
         require(customConfig.contains("set g_gametype \"hold_the_line\"\n") && customConfig.contains("set sv_maprotation \"gametype hold_the_line map mp_toujane gametype hold_the_line map mp_saltmarsh gametype hold_the_line map mp_carentan gametype hold_the_line map mp_frostbite\"\n"),
                 "the mod's game type, and only maps the server has, reach the rotation: \(customConfig)")
-        require(customConfig.contains("set sv_allowDownload \"1\"\n") && customConfig.contains("set sv_wwwDownload \"0\"\n") && !customConfig.contains("sv_wwwBaseURL"),
+        require(customConfig.contains("sets sv_allowDownload \"1\"\n") && customConfig.contains("set sv_wwwDownload \"0\"\n") && !customConfig.contains("sv_wwwBaseURL"),
                 "custom files: players download them from the server by default")
         custom.downloadAddress = "  https://maps.example.net/cod2//  "
         let web = HostingConfig.serverConfig(custom, content: content)
@@ -265,11 +265,11 @@ import Network
         require(badWeb.contains("set sv_wwwDownload \"0\"\n") && !badWeb.contains("sv_wwwBaseURL"), "an address that isn't http or https is never written")
         custom.downloadAddress = "https://maps.example.net/cod2"; custom.allowDownload = false
         let off = HostingConfig.serverConfig(custom, content: content)
-        require(off.contains("set sv_allowDownload \"0\"\n") && off.contains("set sv_wwwDownload \"0\"\n") && !off.contains("sv_wwwBaseURL"), "with the switch off both are off")
+        require(off.contains("sets sv_allowDownload \"0\"\n") && off.contains("set sv_wwwDownload \"0\"\n") && !off.contains("sv_wwwBaseURL"), "with the switch off both are off")
         custom.allowDownload = true
         require(off.split(separator: "\n").filter { !$0.hasPrefix("//") }.allSatisfy { $0.filter { $0 == "\"" }.count % 2 == 0 && !$0.contains(";") }, "no line can carry a second command")
         let customArguments = try HostingConfig.arguments(custom, dataPath: "/Games/CoD2", home: "/tmp/custom", content: content)
-        require(Array(customArguments.suffix(5)) == ["+set", "fs_game", "northwind", "+exec", "server.cfg"] && customArguments.filter { $0.hasPrefix("+") }.count == 7,
+        require(Array(customArguments.suffix(5)) == ["+set", "fs_game", "northwind", "+exec", "unbound_server.cfg"] && customArguments.filter { $0.hasPrefix("+") }.count == 7,
                 "the mod is on the command line before the config runs: \(customArguments)")
         let noMod = HostedContent(files: [packFile, millFile])
         let missingArguments = try HostingConfig.arguments(custom, dataPath: "/G", home: "/h", content: noMod)
@@ -281,11 +281,11 @@ import Network
         require(!zpamArguments.contains("fs_game") && !HostingConfig.modMissing(zpamCustom, .none),
                 "zPAM rules decide the mod themselves")
         let zpamCustomConfig = HostingConfig.serverConfig(zpamCustom, zpamTemplate: template, content: content)
-        require(zpamCustomConfig.contains("seta sv_wwwBaseURL \"http://cod2x.me/zpam\"") && zpamCustomConfig.contains("set sv_allowDownload \"1\""),
+        require(zpamCustomConfig.contains("seta sv_wwwBaseURL \"http://cod2x.me/zpam\"") && zpamCustomConfig.contains("sets sv_allowDownload \"1\""),
                 "zPAM keeps its own web address; the host's files come from the server: \(zpamCustomConfig)")
         require(!HostingConfig.serverConfig(match, zpamTemplate: template).contains("sv_allowDownload"), "a zPAM server without custom files is written as before")
         let customExport = HostingConfig.export(custom, zpamTemplate: nil, zpam: nil, passwords: false, matchSettings: false, content: content)
-        require(customExport["start-linux.sh"]!.contains("+set dedicated 1 +set fs_game northwind +exec server.cfg") && customExport["start-windows.bat"]!.contains("+set fs_game northwind +exec server.cfg")
+        require(customExport["start-linux.sh"]!.contains("+set dedicated 1 +set fs_game northwind +exec unbound_server.cfg") && customExport["start-windows.bat"]!.contains("+set fs_game northwind +exec unbound_server.cfg")
                 && customExport["README.txt"]!.contains("copy coastal_pack.iwd, old_mill.iwd into main/") && customExport["README.txt"]!.contains("its folder northwind beside main/"),
                 "the export's start commands carry the mod and its read-me names the files: \(customExport["README.txt"]!)")
         require(HostingConfig.customMaps(custom, content).map(\.map) == ["mp_kestrel_ridge", "mp_saltmarsh", "mp_old_mill", "mp_frostbite"]
@@ -307,9 +307,9 @@ import Network
         var noDownloads = custom; noDownloads.allowDownload = false
         require(HostingCustom.downloadsLine(noDownloads, content) == "Players need these files already to join.", "the switch off")
         require(HostingCustom.runningLine(custom, content)!.hasPrefix("Runs the mod Northwind Realism with 4 custom files, ") && HostingCustom.runningLine(custom, .none) == nil, "the running page's line")
-        require(HostingCustom.serverLine(mod: "northwind", map: "mp_saltmarsh") == "Runs the mod northwind and the custom map Saltmarsh. The game downloads what you don’t have when you join."
-                && HostingCustom.serverLine(mod: "", map: "mp_toujane") == nil && HostingCustom.serverLine(mod: "northwind", map: "mp_toujane") == "Runs the mod northwind. The game downloads what you don’t have when you join."
-                && HostingCustom.serverLine(mod: "", map: "mp_old_mill") == "Runs the custom map Old Mill. The game downloads what you don’t have when you join.",
+        require(HostingCustom.serverLine(mod: "northwind", map: "mp_saltmarsh", allowsDownload: true) == "Runs the mod northwind and the custom map Saltmarsh. The game downloads what you don’t have when you join."
+                && HostingCustom.serverLine(mod: "", map: "mp_toujane") == nil && HostingCustom.serverLine(mod: "northwind", map: "mp_toujane", allowsDownload: true) == "Runs the mod northwind. The game downloads what you don’t have when you join."
+                && HostingCustom.serverLine(mod: "", map: "mp_old_mill", allowsDownload: true) == "Runs the custom map Old Mill. The game downloads what you don’t have when you join.",
                 "server details: a mod, or a map the catalogue doesn't know")
 
         // MARK: Settings › Game Data › Server downloads
@@ -322,16 +322,35 @@ import Network
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(count: bytes).write(to: url)
         }
+        // The game's record of what it installed from downloads: a hand-installed archive (main/old_mill.iwd) is
+        // not on it, northwind's file no longer has the recorded size, and the game's own files never count.
+        require(ServerDownloads.list(home: gameHome, dataPath: gameData.path).isEmpty, "without the game's record nothing is listed")
+        let receipt = gameHome.appendingPathComponent("server-downloads.txt")
+        try Data("cod2-unbound-downloads 1\n96 MAIN/Coastal_Pack.iwd\n22 main/old_mill.1a2b3c4d.iwd\n31 northwind/z_northwind.iwd\n32 NORTHWIND/Z_NORTHWIND.iwd\n164 mods/ironlarks/ironlarks_maps.iwd\n9 main/iw_00.iwd\n1 steam/Call of Duty 2/main/zzz.iwd\n7 hosting/servers/x/main/hosted.iwd\n1 loose.iwd\n".utf8).write(to: receipt)
         let downloads = ServerDownloads.list(home: gameHome, dataPath: gameData.path)
-        require(downloads.map(\.id) == ["main/coastal_pack.iwd", "main/old_mill.1a2b3c4d.iwd", "main/old_mill.iwd", "mods/ironlarks/ironlarks_maps.iwd", "northwind/z_northwind.iwd"],
-                "only what servers sent: \(downloads.map(\.id))")
-        require(ServerDownloads.summary(downloads).hasPrefix("5 files · ") && ServerDownloads.summary([]).hasPrefix("None yet."), "the Game Data row")
+        require(downloads.map(\.id) == ["main/coastal_pack.iwd", "main/old_mill.1a2b3c4d.iwd", "mods/ironlarks/ironlarks_maps.iwd"],
+                "only what the game recorded from servers, at its recorded size: \(downloads.map(\.id))")
+        require(ServerDownloads.summary(downloads).hasPrefix("3 files · ") && ServerDownloads.summary([]).hasPrefix("None yet."), "the Game Data row")
         var stale = downloads[0]; stale.url = gameHome.appendingPathComponent("main/iw_00.iwd")
         require((try? ServerDownloads.remove(stale, home: gameHome, dataPath: gameData.path)) == nil && FileManager.default.fileExists(atPath: stale.url.path),
                 "Remove refuses a file that isn't a server download")
         var trashed: [URL] = []
         try ServerDownloads.remove(downloads[1], home: gameHome, dataPath: gameData.path) { trashed.append($0); try FileManager.default.removeItem(at: $0) }
-        require(trashed == [downloads[1].url] && ServerDownloads.list(home: gameHome, dataPath: gameData.path).count == 4, "Remove takes one download away, through the Trash move")
+        require(trashed == [downloads[1].url] && ServerDownloads.list(home: gameHome, dataPath: gameData.path).count == 2, "Remove takes one download away, through the Trash move")
+        var hand = downloads[0]; hand.name = "old_mill.iwd"; hand.bytes = 21; hand.url = gameHome.appendingPathComponent("main/old_mill.iwd")
+        require((try? ServerDownloads.remove(hand, home: gameHome, dataPath: gameData.path) { _ in }) == nil, "Remove refuses an archive the game didn't record")
+        let validRecord = try Data(contentsOf: receipt)
+        for (record, what) in [("cod2-unbound-downloads 2\n96 main/coastal_pack.iwd\n", "another version"), ("96 main/coastal_pack.iwd\n", "no first line"),
+                               ("cod2-unbound-downloads 1\r\n96 main/coastal_pack.iwd\r\n", "Windows line ends")] {
+            try Data(record.utf8).write(to: receipt)
+            require(ServerDownloads.list(home: gameHome, dataPath: gameData.path).isEmpty, "a record with \(what) lists nothing")
+        }
+        try FileManager.default.removeItem(at: receipt)
+        try validRecord.write(to: lab.appendingPathComponent("elsewhere-record.txt"))
+        try FileManager.default.createSymbolicLink(at: receipt, withDestinationURL: lab.appendingPathComponent("elsewhere-record.txt"))
+        require(ServerDownloads.list(home: gameHome, dataPath: gameData.path).isEmpty, "a record that is a link to another file is not read")
+        try FileManager.default.removeItem(at: receipt)
+        try validRecord.write(to: receipt)
 
         // MARK: The model: saved servers, and the files it writes
         let scratch = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -428,13 +447,100 @@ import Network
         }
 
         require(HostingNetwork.portFree(1) == false && HostingNetwork.exchange(port: 9, command: "getstatus", timeout: 1) == nil, "ports below 1025 are refused; no answer is nil")
+        var regressions: [String] = []
+        func check(_ condition: Bool, _ message: String) { if !condition { regressions.append(message) } }
+        do {
+            // A server's folder whose main, or mod folder, is a link to another place: nothing is changed there.
+            let manager = FileManager.default
+            let root = scratch.appendingPathComponent("file-guards"), outside = scratch.appendingPathComponent("outside")
+            func exists(_ url: URL) -> Bool { manager.fileExists(atPath: url.path) }
+            func incoming() -> [String] { ((try? manager.contentsOfDirectory(atPath: root.path)) ?? []).filter { $0.hasPrefix(".incoming-") } }
+            try manager.createDirectory(at: outside, withIntermediateDirectories: true)
+            try manager.createDirectory(at: root, withIntermediateDirectories: true)
+            try manager.copyItem(at: mill, to: outside.appendingPathComponent("old_mill.iwd"))
+            try manager.createSymbolicLink(at: root.appendingPathComponent("main"), withDestinationURL: outside)
+            check(HostingCustom.reconcile(home: root, zpam: []).record.files.isEmpty, "a linked main folder is not adopted")
+            try HostingCustom.writeRecord(HostingCustom.Record(files: [millFile]), home: root)
+            check((try? HostingFilesCopy.remove(millFile, home: root)) == nil && exists(outside.appendingPathComponent("old_mill.iwd")),
+                  "removing through a linked main is refused and the file there stays")
+            check((try? HostingFilesCopy.place(packFile, from: pack, home: root, replacing: nil)) == nil && !exists(outside.appendingPathComponent("coastal_pack.iwd")),
+                  "adding through a linked main is refused")
+            try manager.removeItem(at: root.appendingPathComponent("main"))
+            try manager.copyItem(at: northwind, to: outside.appendingPathComponent("northwind"))
+            try manager.createSymbolicLink(at: root.appendingPathComponent("northwind"), withDestinationURL: outside.appendingPathComponent("northwind"))
+            try HostingCustom.writeRecord(HostingCustom.Record(files: [modFile]), home: root)
+            check((try? HostingFilesCopy.remove(modFile, home: root)) == nil && exists(outside.appendingPathComponent("northwind/z_northwind.iwd")),
+                  "removing a mod whose folder is a link is refused")
+            check((try? HostingFilesCopy.place(modFile, from: northwind, home: root, replacing: modFile)) == nil
+                  && (try? manager.contentsOfDirectory(atPath: outside.appendingPathComponent("northwind").path))?.sorted() == [".DS_Store", "description.txt", "sounds", "z_northwind.iwd", "z_northwind_names.iwd"],
+                  "replacing a mod whose folder is a link is refused")
+            check(HostingCustom.reconcile(home: root, zpam: []).record.files.isEmpty, "a linked mod folder is not adopted")
+            try manager.removeItem(at: root.appendingPathComponent("northwind"))
+            // A record naming files outside the mod's folder is not trusted.
+            try Data(#"{"version":1,"files":[{"kind":"mod","name":"northwind","copied":["../outside/old_mill.iwd"],"maps":[],"gameTypes":[],"title":"","names":{},"archives":["z.iwd"],"bytes":1,"archiveBytes":1}]}"#.utf8)
+                .write(to: root.appendingPathComponent(HostingCustom.recordName))
+            check(HostingCustom.readRecord(home: root).files.isEmpty, "a record entry that leaves the mod's folder is dropped")
+            var crafted = modFile; crafted.copied = ["../outside/old_mill.iwd"]
+            _ = try? HostingFilesCopy.remove(crafted, home: root)
+            check(exists(outside.appendingPathComponent("old_mill.iwd")), "removal never follows a crafted record outside the folder")
+            var invalid = HostingCustom.Record(); invalid.version = 100; invalid.files = [millFile]
+            try HostingCustom.writeRecord(invalid, home: root)
+            check(HostingCustom.readRecord(home: root).files.isEmpty, "an unsupported ownership record is ignored")
+            try HostingCustom.writeRecord(HostingCustom.Record(), home: root)
+            // A file of the same name the launcher didn't put there is not replaced, even when asked to.
+            try manager.createDirectory(at: root.appendingPathComponent("main"), withIntermediateDirectories: true)
+            try Data("mine".utf8).write(to: root.appendingPathComponent("main/coastal_pack.iwd"))
+            check((try? HostingFilesCopy.place(packFile, from: pack, home: root, replacing: nil)) == nil
+                  && (try? HostingFilesCopy.place(packFile, from: pack, home: root, replacing: packFile)) == nil
+                  && (try? Data(contentsOf: root.appendingPathComponent("main/coastal_pack.iwd"))) == Data("mine".utf8), "a file the launcher didn't copy is never replaced")
+            try manager.removeItem(at: root.appendingPathComponent("main/coastal_pack.iwd"))
+            try HostingFilesCopy.place(packFile, from: pack, home: root, replacing: nil)
+            check(HostingCustom.readRecord(home: root).files.map(\.id) == [packFile.id] && incoming().isEmpty, "an added file is in the record, with no copy left aside")
+            // A failed replacement keeps the old copy and the record as they were.
+            let before = try Data(contentsOf: root.appendingPathComponent("main/coastal_pack.iwd"))
+            let newer = lab.appendingPathComponent("newer/coastal_pack.iwd")
+            try manager.createDirectory(at: newer.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try zip(["maps/mp/mp_saltmarsh.d3dbsp": Data(count: 301)]).write(to: newer)
+            let newerFile = try HostingCustom.inspect(newer)
+            struct Refused: Error {}
+            check((try? HostingFilesCopy.place(newerFile, from: newer, home: root, replacing: packFile, saveRecord: { _, _ in throw Refused() })) == nil
+                  && (try? Data(contentsOf: root.appendingPathComponent("main/coastal_pack.iwd"))) == before
+                  && HostingCustom.readRecord(home: root).files == [packFile] && incoming().isEmpty, "a replacement that fails puts the old copy back")
+            try HostingFilesCopy.place(newerFile, from: newer, home: root, replacing: packFile)
+            check((try? Data(contentsOf: root.appendingPathComponent("main/coastal_pack.iwd"))) == (try? Data(contentsOf: newer))
+                  && HostingCustom.readRecord(home: root).files.map(\.bytes) == [newerFile.bytes] && incoming().isEmpty, "a replacement that succeeds")
+            // A mod: its own files only, and its folder once it is empty.
+            try HostingFilesCopy.place(modFile, from: northwind, home: root, replacing: nil)
+            try Data("server log".utf8).write(to: root.appendingPathComponent("northwind/games_mp.log"))
+            try HostingFilesCopy.remove(modFile, home: root)
+            check((try? manager.contentsOfDirectory(atPath: root.appendingPathComponent("northwind").path)) == ["games_mp.log"],
+                  "removing a mod takes only what was copied, and leaves its folder while something else is in it")
+            try manager.removeItem(at: root.appendingPathComponent("northwind/games_mp.log"))
+            try HostingFilesCopy.place(modFile, from: northwind, home: root, replacing: nil)
+            try HostingFilesCopy.remove(modFile, home: root)
+            check(!exists(root.appendingPathComponent("northwind")), "an emptied mod folder goes")
+        }
+        check(!HostingCustom.validArchiveName(String(repeating: "a", count: 46) + ".iwd") && !HostingCustom.validArchiveName("CON.iwd")
+              && !HostingCustom.validModFolder("LPT1"), "an archive name must fit with main/ and its checksum, and be portable")
+        check(HostingCustom.serverLine(mod: "", map: "mp_old_mill") == "Runs the custom map Old Mill.",
+              "the details do not promise a download when its policy is unknown")
+        do {
+            let name = "mp/example.arena"
+            var archive = zip([name: Data("{ map mp_example longname \"Example Yard\" }".utf8)])
+            let central = archive.range(of: Data([0x50, 0x4b, 0x01, 0x02]))!.lowerBound
+            archive.replaceSubrange((central + 24)..<(central + 28), with: [1, 0, 0, 0])
+            let mismatch = lab.appendingPathComponent("metadata-size.iwd")
+            try archive.write(to: mismatch)
+            check(IWDDirectory.read(mismatch, name) == nil, "metadata whose expanded size does not match the ZIP directory is ignored")
+        }
+        require(regressions.isEmpty, regressions.joined(separator: "\n"))
         print("PASS: hosted servers: server.cfg writing and its escaping, zPAM template merge, launch arguments, release listing checks, status parsing, export, saved list, custom maps and mods (archives read, refusals, record, adoption, downloads, web address, words), server downloads list")
 
         // MARK: A real server, when one is given: COD2_HOSTING_LIVE="<game app>|<game data>"
         guard let live = ProcessInfo.processInfo.environment["COD2_HOSTING_LIVE"]?.split(separator: "|").map(String.init), live.count == 2 else { return }
         for engine in GameEngine.allCases {
             let model = await MainActor.run { () -> HostingModel in
-                let model = HostingModel(folder: scratch.appendingPathComponent("live-\(engine.rawValue)"), gameBundle: URL(fileURLWithPath: live[0]))
+                let model = HostingModel(folder: scratch.appendingPathComponent("live-\(engine.rawValue)"), gameBundle: URL(fileURLWithPath: live[0]), bindAddress: "127.0.0.1")
                 model.dataPath = { live[1] }
                 model.newServer(engine: engine)
                 model.draft?.port = engine == .cod2x ? 28991 : 28992
@@ -490,10 +596,11 @@ import Network
 
         // MARK: Custom maps and a mod on a real server: COD2_HOSTING_CUSTOM=<folder from custom_content_fixture.py>
         if let fixture = ProcessInfo.processInfo.environment["COD2_HOSTING_CUSTOM"].map({ URL(fileURLWithPath: $0) }) {
+            var configFailures: [String] = []
             for engine in GameEngine.allCases {
                 let port = engine == .cod2x ? 28995 : 28996
                 let model = await MainActor.run { () -> HostingModel in
-                    let model = HostingModel(folder: scratch.appendingPathComponent("custom-\(engine.rawValue)"), gameBundle: URL(fileURLWithPath: live[0]))
+                    let model = HostingModel(folder: scratch.appendingPathComponent("custom-\(engine.rawValue)"), gameBundle: URL(fileURLWithPath: live[0]), bindAddress: "127.0.0.1")
                     model.dataPath = { live[1] }
                     model.newServer(engine: engine)
                     model.draft?.port = port; model.draft?.name = "Custom test"
@@ -504,12 +611,25 @@ import Network
                 server = await MainActor.run { () -> HostedServer in
                     var edited = model.servers[0]
                     edited.gameType = "unbtdm"; edited.maps = ["mp_unbound_yard", "mp_toujane"]
+                    edited.joinPassword = "host-choice"
                     // A local address that answers nothing: the server only hands it to players.
                     edited.downloadAddress = "http://127.0.0.1:9/cod2/"
                     model.update(edited)
                     return model.servers[0]
                 }
                 let content = await MainActor.run { model.content(server.id) }
+                let home = await MainActor.run { model.home(server.id) }
+                // A sample config supplied by the test mod. It still starts the map so the
+                // server can report which settings it loaded, even on a failing build.
+                try Data("""
+                set sv_hostname "Mod sample"
+                set g_password "sample-choice"
+                set rcon_password "\(server.adminPassword)"
+                set sv_allowDownload "0"
+                set sv_wwwDownload "0"
+                set sv_maprotation "gametype unbtdm map mp_unbound_yard gametype unbtdm map mp_toujane"
+                map_rotate
+                """.utf8).write(to: home.appendingPathComponent("unboundmod/server.cfg"))
                 require(server.mod == "unboundmod" && content.mod("unboundmod")?.gameTypes == ["unbtdm"] && content.mod("unboundmod")?.gameTypeTitle("unbtdm") == "Unbound TDM"
                         && content.mapTitle("mp_unbound_yard") == "Unbound Yard", "\(engine): the fixture's mod, game type and map are read: \(content)")
                 await MainActor.run { model.start(server) }
@@ -528,7 +648,7 @@ import Network
                 require(info.contains("\\fs_game\\unboundmod"), "\(engine): players see the mod in the server's status: \(info.prefix(600))")
                 // The server's own answers, over its admin channel: its search path and download settings.
                 var answers = ""
-                for command in ["path", "fs_game", "sv_allowDownload", "sv_wwwDownload", "sv_wwwBaseURL", "sv_referencedIwdNames"] {
+                for command in ["path", "fs_game", "g_password", "sv_allowDownload", "sv_wwwDownload", "sv_wwwBaseURL", "sv_referencedIwdNames"] {
                     try await Task.sleep(for: .milliseconds(700))
                     answers += "] \(command)\n" + (HostingNetwork.exchange(port: port, command: "rcon \(server.adminPassword) \(command)", timeout: 2) ?? "(no answer)\n")
                 }
@@ -549,7 +669,10 @@ import Network
                 cleanup = {}
                 require(stopped, "\(engine): stops cleanly")
                 let log = (try? String(contentsOf: logURL, encoding: .isoLatin1)) ?? ""
-                let home = await MainActor.run { model.home(server.id) }
+                let configOK = info.contains("\\sv_hostname\\Custom test") && answers.contains("\"g_password\" is: \"host-choice^7\"")
+                    && answers.contains("\"sv_allowDownload\" is: \"1^7\"") && answers.contains("\"sv_wwwDownload\" is: \"1^7\"")
+                    && answers.contains("\"sv_wwwBaseURL\" is: \"http://127.0.0.1:9/cod2^7\"")
+                if !configOK { configFailures.append("\(engine): the host's config did not win: \(info.prefix(500))\n\(answers.suffix(1600))") }
                 // The log names the user's home as ~; the server's folder is matched from its own name on.
                 let serverFolder = "/servers/\(server.id)"
                 if let keep = ProcessInfo.processInfo.environment["COD2_HOSTING_KEEP"] {
@@ -558,18 +681,16 @@ import Network
                     try? FileManager.default.removeItem(at: folder.appendingPathComponent("server.log"))
                     try FileManager.default.copyItem(at: logURL, to: folder.appendingPathComponent("server.log"))
                     try Data(answers.utf8).write(to: folder.appendingPathComponent("rcon-answers.txt"))
-                    try? FileManager.default.removeItem(at: folder.appendingPathComponent("server.cfg"))
-                    try FileManager.default.copyItem(at: home.appendingPathComponent("main/server.cfg"), to: folder.appendingPathComponent("server.cfg"))
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent(HostingConfig.configName))
+                    try FileManager.default.copyItem(at: home.appendingPathComponent("main/\(HostingConfig.configName)"), to: folder.appendingPathComponent(HostingConfig.configName))
                 }
                 for (text, expected, what) in [(answers, "\(serverFolder)/unboundmod/z_unboundmod.iwd", "the mod's archive is loaded from the server's own folder"),
                                                (answers, "\(serverFolder)/main/unbound_pack.iwd", "the map pack is loaded from the server's main"),
                                                (answers, "\"fs_game\" is: \"unboundmod^7\"", "the mod is the server's game folder"),
-                                               (answers, "\"sv_allowDownload\" is: \"1^7\"", "players may download the files"), (answers, "\"sv_wwwDownload\" is: \"1^7\"", "from the web address"),
-                                               (answers, "\"sv_wwwBaseURL\" is: \"http://127.0.0.1:9/cod2^7\"", "written without its slash"),
                                                (log, "\(serverFolder)/unboundmod", "the server's log shows the mod folder"), (log, "mp_unbound_yard", "the server's log shows the custom map")] {
                     require(text.contains(expected), "\(engine): \(what) (\(expected)):\n\(text.suffix(4000))")
                 }
-                let cfg = (try? String(contentsOf: home.appendingPathComponent("main/server.cfg"), encoding: .utf8)) ?? ""
+                let cfg = (try? String(contentsOf: home.appendingPathComponent("main/\(HostingConfig.configName)"), encoding: .utf8)) ?? ""
                 require(cfg.contains("set sv_maprotation \"gametype unbtdm map mp_unbound_yard gametype unbtdm map mp_toujane\""), "\(engine): the rotation: \(cfg)")
                 let lines = (log + "\n" + answers).split(separator: "\n").filter { line in
                     ["unboundmod", "unbound_pack", "mp_unbound_yard", "sv_allowDownload", "sv_wwwDownload", "sv_wwwBaseURL", "sv_referencedIwdNames", "Server: ", "gametype"].contains { line.contains($0) }
@@ -577,6 +698,7 @@ import Network
                 print("\(engine) custom server log lines and admin answers:\n  " + lines.prefix(40).joined(separator: "\n  "))
                 print("\(engine) custom server log: \(logURL.path)")
             }
+            require(configFailures.isEmpty, configFailures.joined(separator: "\n"))
             print("PASS: both dedicated servers start with a mod, its own game type and a custom map, load them from the server's folder and offer them for download")
         }
 
@@ -584,7 +706,7 @@ import Network
         guard ProcessInfo.processInfo.environment["COD2_HOSTING_ZPAM"] == "1" else { return }
         for engine in GameEngine.allCases {
             let model = await MainActor.run { () -> HostingModel in
-                let model = HostingModel(folder: scratch.appendingPathComponent("zpam-\(engine.rawValue)"), gameBundle: URL(fileURLWithPath: live[0]))
+                let model = HostingModel(folder: scratch.appendingPathComponent("zpam-\(engine.rawValue)"), gameBundle: URL(fileURLWithPath: live[0]), bindAddress: "127.0.0.1")
                 model.dataPath = { live[1] }
                 return model
             }

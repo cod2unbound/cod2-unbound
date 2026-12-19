@@ -92,7 +92,7 @@ public sealed class HostingContentStore
                     throw Problem(HostingFileProblemKind.TooMuch, name);
                 if (folder == source && HostingCustom.HasIwdExtension(leaf))
                 {
-                    CheckArchiveName(leaf);
+                    CheckArchiveName(leaf, name);
                     using var file = open(item);
                     var archive = ReadDirectory(file, leaf);
                     maps.UnionWith(HostingCustom.MapNames(archive.Names));
@@ -474,11 +474,11 @@ public sealed class HostingContentStore
         finally { File.Delete(temp); }
     }
 
-    private static void CheckArchiveName(string name)
+    private static void CheckArchiveName(string name, string folder = "main")
     {
         if (HostingCustom.IsStockArchive(name))
             throw Problem(HostingFileProblemKind.Stock, name);
-        if (!HostingCustom.ValidArchiveName(name))
+        if (!HostingCustom.ValidArchiveName(name, folder))
             throw Problem(HostingFileProblemKind.BadName, name);
     }
 

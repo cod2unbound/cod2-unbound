@@ -201,7 +201,7 @@ public sealed partial record GameLaunchPlan(ImmutableArray<string> Arguments, La
             throw new LaunchPlanException(new HostingFileProblem(HostingFileProblemKind.BadFolder, mod).Title);
         ImmutableArray<string> modArguments = mod is null ? [] : ["+set", "fs_game", mod];
         return ["+set", "fs_basepath", Quote(dataPath), "+set", "fs_homepath", Quote(homePath), "+set", "net_ip", bind, "+set",
-         "net_port", port.ToString(CultureInfo.InvariantCulture), "+set", "dedicated", listed ? "2" : "1", .. modArguments, "+exec", "server.cfg"];
+         "net_port", port.ToString(CultureInfo.InvariantCulture), "+set", "dedicated", listed ? "2" : "1", .. modArguments, "+exec", HostingConfig.ConfigName];
     }
 
     internal static string Quote(string value) => "\"" + value + "\"";

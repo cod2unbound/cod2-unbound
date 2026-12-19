@@ -91,7 +91,7 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
                     config = "sets g_competitive \"0\"\n" + config;
                 var start = plan.Start with
                 {
-                    PrivateFiles = [new("main/server.cfg", [.. Encoding.UTF8.GetBytes(config)])],
+                    PrivateFiles = [new($"main/{HostingConfig.ConfigName}", [.. Encoding.UTF8.GetBytes(config)])],
                     LogSecrets = [HostingConfig.Password(server.JoinPassword), HostingConfig.Password(server.AdminPassword)]
                 };
                 slot.Process = await processes.StartAsync(start, cancellationToken).ConfigureAwait(false);

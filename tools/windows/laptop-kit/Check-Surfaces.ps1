@@ -600,7 +600,7 @@ function Confirm-KitPicker($Picker, [string[]]$Names, [string]$Receipt) {
 function Find-KitPublishedServerConfig([string]$Destination) {
     foreach ($folder in Get-ChildItem -LiteralPath $Destination -Directory) {
         if ($folder.Name -like '.hosting-*') { continue }
-        $file = Join-Path $folder.FullName 'server.cfg'
+        $file = Join-Path $folder.FullName 'unbound_server.cfg'
         if (Test-Path -LiteralPath $file -PathType Leaf) {
             Get-Item -LiteralPath $file
             return
@@ -651,8 +651,8 @@ function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
     Select-KitExportFolder $surface $Destination
     $config = Wait-KitCondition {
         Find-KitPublishedServerConfig $Destination
-    } 15 'server.cfg in the published export folder'
-    $files = @('server.cfg','start-linux.sh','start-windows.bat','README.txt')
+    } 15 'unbound_server.cfg in the published export folder'
+    $files = @('unbound_server.cfg','start-linux.sh','start-windows.bat','README.txt')
     foreach ($name in $files) {
         if (-not (Test-Path -LiteralPath (Join-Path $config.DirectoryName $name) -PathType Leaf)) {
             throw "The Hosting export omitted $name."

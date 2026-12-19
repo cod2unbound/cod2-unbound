@@ -166,7 +166,7 @@ private struct HostingToolbar: ViewModifier {
             Label("Export for Another Machine…", systemImage: "doc.text").labelStyle(.titleAndIcon).font(.system(size: 13, weight: .semibold))
         }
         .disabled(hosting.draft == nil && hosting.selected == nil)
-        .help("Write server.cfg and start commands for a Linux or Windows server. Nothing is uploaded.")
+        .help("Write \(HostingConfig.configName) and start commands for a Linux or Windows server. Nothing is uploaded.")
     }
     private var new: some View {
         Button { hosting.newServer(engine: model.chosenEngine) } label: {
@@ -798,7 +798,7 @@ private struct HostingExportSheet: View {
                       message: "Writes a folder you can copy to a Linux or Windows server. Nothing is uploaded.", width: 560,
                       actions: [.cancel { hosting.exporting = nil }, .primary("Export…") { export() }]) {
             FormGroup {
-                FormRow("server.cfg", detail: "Name, rules, maps and limits, with a comment on every line.") { included }
+                FormRow(HostingConfig.configName, detail: "Name, rules, maps and limits, with a comment on every line.") { included }
                 FormRow("Start commands", detail: "One for Linux, one for Windows, for \(server.engine == .cod2x ? "CoD2x" : "the original 1.3").") { included }
                 if server.rules == .zpam {
                     FormRow("zPAM match settings", detail: "The match mode and its rules. zPAM’s files are not copied; the read-me links the release to download.") {

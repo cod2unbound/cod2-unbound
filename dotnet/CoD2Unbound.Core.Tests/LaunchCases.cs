@@ -84,7 +84,7 @@ internal static partial class Program
                 var plan = WindowsLaunchPlan.Dedicated(binary, WorkingDirectory, WindowsData, WindowsHome, 28960,
                     listed: true, bind: "127.0.0.1");
                 Sequence(new[] { "+set", "net_ip", "127.0.0.1", "+set", "net_port", "28960",
-                    "+set", "dedicated", "1", "+exec", "server.cfg" }, plan.Start.EngineArguments.Skip(6));
+                    "+set", "dedicated", "1", "+exec", "unbound_server.cfg" }, plan.Start.EngineArguments.Skip(6));
             });
 
         foreach (var edition in Enum.GetValues<GameEdition>())

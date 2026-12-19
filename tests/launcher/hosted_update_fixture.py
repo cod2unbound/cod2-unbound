@@ -14,7 +14,7 @@ import threading
 def dedicated():
     port = int(sys.argv[sys.argv.index("net_port") + 1])
     parent = os.getppid()
-    config = Path("main/server.cfg").read_text()
+    config = Path("main", sys.argv[sys.argv.index("+exec") + 1]).read_text()
     players = b'0 8 "Juniper"\n3 12 "Linden"\n' if "Juniper Rifles" in config else b""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
         server.bind(("127.0.0.1", port))

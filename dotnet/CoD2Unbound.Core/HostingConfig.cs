@@ -6,6 +6,11 @@ namespace CoD2Unbound.Core;
 
 public static class HostingConfig
 {
+    // The file the launcher writes and the server runs. The game looks for a config in the mod's folder
+    // before main, and many mods carry a sample server.cfg: a name of the launcher's own keeps the
+    // host's settings the ones the server runs.
+    public const string ConfigName = "unbound_server.cfg";
+
     public static int OtherPort(HostedServer server, Func<int, bool> free)
     {
         for (int port = HostedServer.DefaultPort; port <= server.LastListedPort; port++)
@@ -83,6 +88,9 @@ public static class HostingConfig
         return Word(mode) ? mode : "comp";
     }
 
+    // Publish the effective setting in the server's status response as well as applying it.
+    private static string SetCommand(string name, string command = "set") => name == "sv_allowDownload" ? "sets" : command;
+
     public static string Render(HostedServer server, string? zpamTemplate = null, bool passwords = true, HostedContent? content = null)
     {
         var lines = Lines(server, passwords, content ?? HostedContent.None);
@@ -90,7 +98,7 @@ public static class HostingConfig
         {
             var text = new StringBuilder($"// {Safe(server.Name, 64)}: written by CoD2 Unbound. Lines starting with // are comments.\n");
             foreach (var (name, value, comment) in lines)
-                text.Append($"// {comment}\nset {name} \"{value}\"\n");
+                text.Append($"// {comment}\n{SetCommand(name)} {name} \"{value}\"\n");
             return text.Append("// Start on the first map of the rotation\nmap_rotate\n").ToString();
         }
 
@@ -106,7 +114,7 @@ public static class HostingConfig
                 managed.TryGetValue(words[1], out var replacement))
             {
                 if (emitted.Add(replacement.Name))
-                    output.Add($"{words[0]} {replacement.Name} \"{replacement.Value}\"  // {replacement.Comment}");
+                    output.Add($"{SetCommand(replacement.Name, words[0])} {replacement.Name} \"{replacement.Value}\"  // {replacement.Comment}");
             }
             else if (words.Length == 2 && words[0].Equals("map", StringComparison.OrdinalIgnoreCase))
             {
@@ -119,7 +127,7 @@ public static class HostingConfig
         }
 
         var extra = lines.Where(item => !emitted.Contains(item.Name))
-            .Select(item => $"set {item.Name} \"{item.Value}\"  // {item.Comment}");
+            .Select(item => $"{SetCommand(item.Name)} {item.Name} \"{item.Value}\"  // {item.Comment}");
         int mapStart = output.LastIndexOf("map_rotate");
         if (mapStart >= 0)
             output.InsertRange(mapStart, extra);
@@ -143,24 +151,25 @@ public static class HostingConfig
         content ??= HostedContent.None;
         if (server.Rules == HostedRules.Zpam && !matchSettings)
             server = server with { Rules = HostedRules.Public, GameType = GameType(server) };
+        const string cfg = ConfigName;
         string mode = server.Reach == HostedReach.Listed ? "2" : "1";
         var mod = ActiveMod(server, content);
         string modOption = mod is null ? "" : $" +set fs_game {mod.Name}";
-        string options = FormattableString.Invariant($"+set net_port {server.Port} +set dedicated {mode}{modOption} +exec server.cfg");
+        string options = FormattableString.Invariant($"+set net_port {server.Port} +set dedicated {mode}{modOption} +exec {cfg}");
         string linuxNote = server.Reach == HostedReach.Listed ? "" :
             "# The Linux server lists itself on the public master servers whatever \"dedicated\" says. README.txt has the way round it.\n";
         string cod2x = server.Engine == GameEdition.Cod2x ? " with CoD2x installed (https://github.com/callofduty2x/CoD2x)" : "";
         var readme = new StringBuilder(FormattableString.Invariant(
-            $"{Safe(server.Name, 64)}: server files written by CoD2 Unbound\n\n1. Copy server.cfg into the main folder of a Call of Duty 2 install on the server, patched to 1.3{cod2x}.\n2. Start the server with start-linux.sh or start-windows.bat from the game folder.\n3. Open UDP port {server.Port} to the server.\n\nGame files are not included: use your own licensed copy.\n"));
+            $"{Safe(server.Name, 64)}: server files written by CoD2 Unbound\n\n1. Copy {cfg} into the main folder of a Call of Duty 2 install on the server, patched to 1.3{cod2x}.\n2. Start the server with start-linux.sh or start-windows.bat from the game folder.\n3. Open UDP port {server.Port} to the server.\n\nGame files are not included: use your own licensed copy.\n"));
         if (server.Engine == GameEdition.Cod2x)
             readme.Append("Who can join is decided by the CoD2x on that machine: a CoD2x server takes players on its own version or a newer one.\n\n");
         if (!passwords)
-            readme.Append("Passwords are not included. Replace every CHANGE_ME in server.cfg before starting.\n\n");
+            readme.Append($"Passwords are not included. Replace every CHANGE_ME in {cfg} before starting.\n\n");
         if (!content.IsEmpty)
         {
             var archives = content.MapArchives;
             if (!archives.IsEmpty)
-                readme.Append($"Custom maps, not included: copy {string.Join(", ", archives.Select(file => file.Name))} into main/ beside server.cfg.\n");
+                readme.Append($"Custom maps, not included: copy {string.Join(", ", archives.Select(file => file.Name))} into main/ beside {cfg}.\n");
             if (mod is not null)
                 readme.Append($"The mod {mod.DisplayName}, not included: copy its folder {mod.Name} beside main/, with {string.Join(", ", mod.Archives)} in it. The start commands load it.\n");
             readme.Append(server.AllowDownload
@@ -170,7 +179,7 @@ public static class HostingConfig
         if (server.Rules == HostedRules.Zpam)
         {
             string version = zpam is null ? "" : " " + zpam.Version;
-            readme.Append($"This server uses zPAM{version}, which is not included. Download {zpam?.Asset ?? "its archive"} from {ZpamRelease.ProjectUrl.AbsoluteUri}/releases and copy its .iwd files into main/ beside server.cfg.\n");
+            readme.Append($"This server uses zPAM{version}, which is not included. Download {zpam?.Asset ?? "its archive"} from {ZpamRelease.ProjectUrl.AbsoluteUri}/releases and copy its .iwd files into main/ beside {cfg}.\n");
             readme.Append("A zPAM server asks CoD2x’s update service for newer versions, and players’ games fetch zPAM’s maps from cod2x.me.\n\n");
         }
         readme.Append(server.Reach == HostedReach.Listed
@@ -182,9 +191,9 @@ public static class HostingConfig
 
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["server.cfg"] = Render(server, zpamTemplate, passwords, content),
-            ["start-linux.sh"] = $"#!/bin/sh\n# Run from the game folder, beside main/. server.cfg goes into main/.\n{linuxNote}./cod2_lnxded {options}\n",
-            ["start-windows.bat"] = $"@echo off\r\nrem Run from the game folder, beside main\\. server.cfg goes into main\\.\r\nCoD2MP_s.exe {options}\r\n",
+            [cfg] = Render(server, zpamTemplate, passwords, content),
+            ["start-linux.sh"] = $"#!/bin/sh\n# Run from the game folder, beside main/. {cfg} goes into main/.\n{linuxNote}./cod2_lnxded {options}\n",
+            ["start-windows.bat"] = $"@echo off\r\nrem Run from the game folder, beside main\\. {cfg} goes into main\\.\r\nCoD2MP_s.exe {options}\r\n",
             ["README.txt"] = readme.ToString()
         }.ToImmutableDictionary(StringComparer.Ordinal);
     }

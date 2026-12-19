@@ -51,7 +51,7 @@ Source layout:
   with no window; `tests/launcher/config_checker.sh` covers each finding and fix.
 - `Hosting.swift`, `HostingModel.swift`, `HostingView.swift`: Servers › Hosting. The
   first holds what can be decided without running anything: the saved form, the
-  `server.cfg` it becomes (every value is cleaned where it is written, so a name can't
+  config it becomes (`unbound_server.cfg`) (every value is cleaned where it is written, so a name can't
   carry a second command), launch arguments, the checks on zPAM's release listing and
   the export. The model runs the dedicated servers the game app carries
   (`cod2_macos_ded`, `cod2_macos_ded_stock`) as child processes, each in its own folder

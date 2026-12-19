@@ -74,8 +74,8 @@ struct ServerDetailsPanel: View {
                 GridRow { fact("Access", facts.access) }
             }
             .padding(.horizontal, 6)
-            // A mod, or a map the launcher doesn't know: the game fetches what the player lacks on joining.
-            if let line = HostingCustom.serverLine(mod: server.mod, map: server.map) {
+            // Include the download hint when the server advertises that it sends files.
+            if let line = HostingCustom.serverLine(mod: server.mod, map: server.map, allowsDownload: server.allowsDownload) {
                 Label(line, systemImage: "arrow.down.to.line").font(.system(size: 12)).foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
             }
