@@ -2,7 +2,7 @@
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
 import {pageEnv} from './env.js';
-import {editionName, hasRoom, mapName, modeName, requirements, version} from './names.js';
+import {editionName, hasRoom, mapName, mapPlace, modeName, requirements, version} from './names.js';
 
 const idle = 'Refresh to check listed servers through the relay.';
 const pageSize = 512;
@@ -41,8 +41,9 @@ export class ServerBrowser {
       page: null, search: '', mode: '', version: '', ping: '', open: false, active: false, public: false,
       filtersShown: false, modes: [], refreshing: false, status: idle, rows: [], count: '', empty: true,
       showFirst: true, firstLabel: 'Refresh Server List', emptyTitle: 'Find a server', more: false,
-      selected: null, details: null, notice: '', updated: null,
-      connect: {open: false, target: '', missing: ''},
+      selected: null, details: null, notice: '', updated: null, hidden: 0, badLink: false,
+      sort: {key: 'ping', reverse: false}, invite: null, waiting: null,
+      connect: {open: false, target: '', check: ''},
     };
     this.list = new env.LauncherServers(new env.CoD2GameTransport(), extended, message => {
       if (message !== undefined) {
@@ -64,7 +65,10 @@ export class ServerBrowser {
     return () => this.listeners.delete(listener);
   }
   emit() {
-    this.state = {...this.state};
+    // The link being joined, and the one waiting for setup to finish, for the page and setup to draw.
+    const invite = this.activeInvite, waiting = this.waitingForSetup;
+    this.state = {...this.state, invite: invite && {address: invite.address, name: invite.name || ''},
+      waiting: waiting && waiting.address};
     for (const listener of this.listeners) listener();
   }
   get folder() { return extended => extended ? 'cod2x' : 'stock'; }
@@ -186,7 +190,14 @@ export class ServerBrowser {
       return [s.name, s.address, s.mode, modeName(s.mode), s.map, mapName(s.map), s.mod]
         .some(value => value.toLowerCase().includes(search));
     });
-    if (page !== 'recent') rows.sort((a, b) => a.ping - b.ping);
+    if (page !== 'recent') {
+      // Ping, lowest first, unless the player sorts by a column heading; a second click reverses it.
+      const {key, reverse} = state.sort;
+      const plain = server => server.name.replace(/\^\d/g, '').toLowerCase();
+      const order = key === 'name' ? (a, b) => plain(a).localeCompare(plain(b)) || a.ping - b.ping :
+        key === 'players' ? (a, b) => (b.players ?? -1) - (a.players ?? -1) || a.ping - b.ping : (a, b) => a.ping - b.ping;
+      rows.sort(reverse ? (a, b) => order(b, a) : order);
+    }
     let waiting = 0, hidden = 0;
     if (!needsDetails) {
       for (const [address, row] of list.unresolved) {
@@ -206,6 +217,7 @@ export class ServerBrowser {
     state.emptyTitle = retry ? 'Couldn’t join ' + this.activeInvite.address :
       list.servers.size ? 'No matching servers' : state.refreshing ? 'Checking servers' : 'Find a server';
     state.more = !!hidden;
+    state.hidden = hidden;
     const previous = this.selected;
     const restored = this.restoreSelection && rows.find(s => s.address === this.restoreSelection);
     const retained = rows.find(s => s.address === previous);
@@ -261,6 +273,17 @@ export class ServerBrowser {
   resetFilters() {
     Object.assign(this.state, {public: false, active: false, open: false, mode: '', version: '', ping: '', search: ''});
   }
+  /* Filters › Clear Filters: every filter off; the search stays. */
+  clearFilters() {
+    Object.assign(this.state, {public: false, active: false, open: false, mode: '', version: '', ping: ''});
+    this.render();
+  }
+  /* A column heading: sort by it, or reverse the order when it already sorts. */
+  setSort(key) {
+    const {sort} = this.state;
+    this.state.sort = {key, reverse: sort.key === key ? !sort.reverse : false};
+    this.render();
+  }
 
   stop(keepRows = false) {
     ++this.refreshId;
@@ -292,8 +315,12 @@ export class ServerBrowser {
     // and follows the normal refresh preference for the new list.
     const entering = !this.page || this.activeInvite;
     let invite;
-    try { invite = env.GameLaunch.invitation(env.location.hash); }
-    catch (error) { this.state.notice = error.message; }
+    // A link that names no server the relay could reach gets one plain notice on Servers.
+    try { invite = env.GameLaunch.invitation(env.location.hash); this.state.badLink = false; }
+    catch {
+      this.state.badLink = true;
+      env.history.replaceState(null, '', '#servers');
+    }
     if (invite) env.history.replaceState(null, '', '#servers');
     const tab = env.location.hash.slice(1);
     this.page = ['servers', 'favorites', 'recent'].includes(tab) ? tab : null;
@@ -373,6 +400,20 @@ export class ServerBrowser {
   // Keep the address and optional name only for an explicit retry. The
   // toolbar refresh and list changes still cancel the invitation.
   retry() { return this.refresh(this.activeInvite); }
+  /* Cancel on a link being checked: stop asking and leave the list as it was before the link. */
+  cancelLink() {
+    this.stop();
+    this.render();
+  }
+  /* Show All Servers after a link failed: the ordinary list, refreshed. */
+  showAll() {
+    this.stop();
+    return this.refresh();
+  }
+  dismissBadLink() {
+    this.state.badLink = false;
+    this.emit();
+  }
 
   /* Jump back in on Home: find a recent server in Recent. */
   findRecent(address) {
@@ -382,14 +423,14 @@ export class ServerBrowser {
     this.navigate(true);
   }
 
+  /* Connect to an address: as the address is typed, ask whether a listed server answers at it; Join joins it. */
   openConnect() {
-    this.state.connect = {open: true, target: this.state.connect.target, missing: ''};
-    this.emit();
+    this.state.connect = {open: true, target: this.state.connect.target, check: ''};
+    this.checkTarget();
   }
   cancelLookup() {
     this.pendingAddress = null;
     this.list.lookup = null;
-    this.state.connect = {...this.state.connect, missing: ''};
   }
   closeConnect() {
     if (!this.state.connect.open) return;
@@ -398,12 +439,25 @@ export class ServerBrowser {
     this.emit();
   }
   setTarget(value) {
-    this.cancelLookup();
     this.state.connect = {...this.state.connect, target: value};
-    this.emit();
+    this.checkTarget();
   }
-  lookup() {
-    this.pendingAddress = this.state.connect.target.trim();
+  /* An address and its port, such as 203.0.113.24:28960 or a host name with a port. */
+  static complete(address) { return /^[a-z0-9.-]+:\d{1,5}$/i.test(address); }
+  checkTarget() {
+    this.cancelLookup();
+    const address = this.state.connect.target.trim();
+    if (!ServerBrowser.complete(address)) {
+      this.state.connect = {...this.state.connect, check: ''};
+      return this.emit();
+    }
+    this.pendingAddress = address;
+    // Nothing was asked yet: typing an address to join is the request, so the list is refreshed with it first.
+    if (!this.list.run && !this.state.refreshing) {
+      this.state.connect = {...this.state.connect, check: 'checking'};
+      this.refresh();
+      return this.emit();
+    }
     return this.findAddress();
   }
   findAddress() {
@@ -416,23 +470,30 @@ export class ServerBrowser {
     // Refresh can still be choosing a relay before the directory request.
     const resolving = !list.run && state.refreshing;
     const result = resolving && address ? 'checking' : list.checkAddress(address);
-    if (result === 'checking') {
-      state.connect = {...state.connect, missing: 'Checking server…'};
-      return this.emit();
+    if (result !== 'checking') this.pendingAddress = null;
+    state.connect = {...state.connect, check: result};
+    return this.emit();
+  }
+  /* What the sheet says under the address. */
+  connectLine() {
+    const {check, target} = this.state.connect;
+    const server = this.list.servers.get(target.trim());
+    if (check === 'ready' && server) {
+      const players = server.players ?? '–';
+      return {tone: 'ok', text: `${server.name.replace(/\^\d/g, '')} answered · ${mapPlace(server.map)} · ${players}/${server.capacity || '–'} · ${server.ping} ms`};
     }
-    this.pendingAddress = null;
-    if (result !== 'ready') {
-      state.connect = {...state.connect, missing: result === 'unavailable'
-        ? 'No compatible reply from this server. Refresh to try again.'
-        : 'No matching server. Refresh the list and check the address.'};
-      return this.emit();
-    }
+    if (check === 'checking') return {tone: 'none', text: 'Asking the server through the relay…'};
+    if (check === 'unavailable') return {tone: 'bad', text: 'This server didn’t answer through the relay.', help: 'It may be offline or full of traffic. Try again in a moment.'};
+    if (check === 'missing') return {tone: 'bad', text: 'No server on the public lists has this address.',
+      help: 'A browser can reach only listed servers. Check the address with whoever sent it, or join from the app.'};
+    return null;
+  }
+  /* Join in the sheet: the game opens and joins the server that answered. */
+  joinTarget() {
+    const address = this.state.connect.target.trim();
+    if (this.state.connect.check !== 'ready') return;
     this.closeConnect();
-    this.resetFilters();
-    this.env.location.hash = 'servers';
-    this.navigate();
-    this.choose(address);
-    return 'focus-join';
+    this.start(address);
   }
 
   pagehide() {

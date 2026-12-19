@@ -5,7 +5,7 @@ import {pageEnv} from './env.js';
 
 export const downloadLimits = [512, 1024, 2048, 4096, 8192, 16384];
 export const validLimit = value => downloadLimits.includes(value) ? value : 0;
-export const limitName = value => value < 1024 ? value + ' MiB' : value / 1024 + ' GiB';
+export const limitName = value => value < 1024 ? value + ' MB' : value / 1024 + ' GB';
 
 export class LauncherSettings {
   constructor(env = pageEnv) {

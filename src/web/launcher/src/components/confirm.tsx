@@ -1,16 +1,17 @@
 import { cn } from "cn"
-import { TriangleAlertIcon } from "lucide-react"
 import { createContext, useCallback, useContext, useRef, useState } from "react"
 import type * as React from "react"
 
+import { Mark } from "@/components/parts"
 import { Button } from "@/components/ui/button"
-import { dialogFooter, dialogPanel, dialogText, dialogTitle } from "@/components/controls"
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
+import { dialogPanel, dialogText, dialogTitle } from "@/components/controls"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 
 type Ask = { title: string; body: string; action: string; danger?: boolean }
 const ConfirmContext = createContext<(ask: Ask) => Promise<boolean>>(async () => false)
 
-/* A short question before something that cannot be undone, laid out as a sheet: the two buttons side by side. */
+/* A short question before something that cannot be undone, as a Mac alert: the app mark, the question, and the two
+   buttons side by side with Cancel on the left. A browser has no Trash, so removing here deletes for good. */
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [ask, setAsk] = useState<Ask | null>(null)
   const answer = useRef<(value: boolean) => void>(() => {})
@@ -31,23 +32,21 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       <Dialog open={!!ask} onOpenChange={open => { if (!open) close(false) }}>
         <DialogContent
           showCloseButton={false}
-          className={cn(dialogPanel, "z-[60] flex w-[480px] flex-col gap-4 rounded-(--radius-panel) border border-glass-stroke bg-glass-solid p-[22px] shadow-[0_22px_60px_var(--glass-shadow)]")}
+          role="alertdialog"
+          className={cn(
+            dialogPanel,
+            "glass bg-glass top-[230px] z-[60] flex w-[300px] translate-y-0 flex-col items-center gap-2 rounded-(--radius-window) px-[18px] pt-[22px] pb-4 text-center"
+          )}
         >
-          <div className="flex items-start gap-3.5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-well bg-selection text-brand">
-              <TriangleAlertIcon aria-hidden className="size-5" />
-            </span>
-            <div className="flex flex-col gap-1.5">
-              <DialogTitle className={cn(dialogTitle, "text-[17px] font-[650]")}>{ask?.title}</DialogTitle>
-              <DialogDescription className={dialogText}>{ask?.body}</DialogDescription>
-            </div>
-          </div>
-          <DialogFooter className={dialogFooter}>
-            <DialogClose render={<Button size="md" />}>Cancel</DialogClose>
-            <Button size="md" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus>
+          <Mark size={56} />
+          <DialogTitle className={cn(dialogTitle, "pt-1.5 text-sm font-bold")}>{ask?.title}</DialogTitle>
+          <DialogDescription className={cn(dialogText, "pb-2 text-xs leading-[1.4]")}>{ask?.body}</DialogDescription>
+          <div className="flex w-full gap-2">
+            <DialogClose render={<Button className="h-8 flex-1" />}>Cancel</DialogClose>
+            <Button className="h-8 flex-1" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus>
               {ask?.action}
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </ConfirmContext.Provider>

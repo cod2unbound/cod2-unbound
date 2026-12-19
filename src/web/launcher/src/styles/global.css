@@ -11,6 +11,19 @@
   brand and ring = accent, border = panel-stroke, input = well-stroke, muted and sunken = well.
   The page puts data-theme on <html>: "light", or "dark" (also the value before the script runs).
 */
+/*
+  The system sheet behind Connect to an address, the downloads list and the questions. The canvas's stylesheet gives
+  these two colours per theme; the design system's token file does not carry them yet, so they are set here.
+*/
+:root {
+  --system-sheet: #282727;
+  --system-sheet-edge: rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="light"] {
+  --system-sheet: #ffffff;
+  --system-sheet-edge: rgba(0, 0, 0, 0.06);
+}
+
 @custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
 @theme inline {
@@ -206,4 +219,13 @@
   border-radius: 4px;
   background: linear-gradient(90deg, var(--prominent-bottom), var(--prominent-top));
   transition-duration: 300ms;
+}
+/* A wait without a measure (a link being checked): a short stretch of the bar moves along the track. */
+[data-slot="progress-indicator"][data-indeterminate] {
+  width: 40%;
+  animation: w07-sweep 1.6s ease-in-out infinite alternate;
+}
+@keyframes w07-sweep {
+  from { translate: 0 0; }
+  to { translate: 150% 0; }
 }

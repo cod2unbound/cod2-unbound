@@ -31,3 +31,13 @@ export const paneTab =
   "h-auto w-21 flex-none cursor-pointer flex-col gap-1 rounded-(--radius-well) border-0 px-0 pt-[7px] pb-1.5 text-[11px] text-muted-foreground dark:text-muted-foreground hover:bg-hover data-active:bg-button data-active:text-brand dark:data-active:bg-button dark:data-active:text-brand group-data-[variant=default]/tabs-list:data-active:shadow-[inset_0_1px_0_var(--glass-highlight)] [&_svg:not([class*='size-'])]:size-5"
 /* A pane: its text at the page's 14 px and line height. */
 export const paneContent = "flex flex-col gap-5 text-[14px]"
+
+/* A system sheet (Connect to an address, the downloads list): flat sheet colour, 20 px corners, a hairline edge.
+   It sits below the top of the page rather than in the middle, as the boards draw it. */
+export const sheetPanel =
+  "flex w-[520px] flex-col gap-4 rounded-[20px] border border-(--system-sheet-edge) bg-(--system-sheet) p-[22px] shadow-[0_22px_60px_var(--glass-shadow)] [--tertiary:var(--on-system-sheet-tertiary)]"
+export const sheetHead = "flex items-start gap-3.5"
+export const sheetSymbol = "flex size-11 shrink-0 items-center justify-center rounded-well bg-selection text-brand [&_svg]:size-[22px]"
+/* Buttons on a sheet are flat: no glow, the gold one a plain mix of its two golds. */
+export const sheetButton = "shadow-none"
+export const sheetProminent = "bg-none bg-[color-mix(in_srgb,var(--prominent-top)_50%,var(--prominent-bottom))] shadow-none"

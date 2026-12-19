@@ -644,13 +644,28 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
     runInNewContext(code + '\nstartupError(failure)', {
       failure, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
       document:{getElementById:() => retry}, showBar() {}, setMsg:text => { message=text; },
-      location:{reload:() => ++reloads}
+      location:{reload:() => ++reloads}, started:false, gameLaunch:null
     });
     assert.match(message, expected);
     assert.equal(retry.hidden, false);
     assert.equal(retry.textContent, 'Reload');
     retry.onclick();
     assert.equal(reloads, 1);
+  }
+});
+
+test('a game that stops after it started leaves the flag Home reads, once, and a failed start does not', () => {
+  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  for (const started of [true, false]) {
+    const stored = new Map();
+    runInNewContext(code + '\nstartupError(new Error("Checksum mismatch"))', {
+      inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
+      document:{getElementById:() => ({hidden:true})}, showBar() {}, setMsg() {}, location:{},
+      started, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}, GameLaunch:{scope:'cod2:/stock/:'},
+      sessionStorage:{setItem:(k, v) => stored.set(k, v)},
+    });
+    // Home lives at the site root, the game page in an edition folder: the flag goes under Home's scope.
+    assert.deepEqual([...stored.keys()], started ? ['cod2:/:stopped'] : []);
   }
 });
 

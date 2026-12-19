@@ -512,6 +512,10 @@
       voiceInput?.reset();
       if (failed) return;
       failed = true;
+      // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
+      if (started && gameLaunch) {
+        try { sessionStorage.setItem(gameLaunch.scope + 'stopped', '1'); } catch { /* Only the notice on Home is lost. */ }
+      }
       overlay.style.display = 'grid';
       showBar(false);
       setMsg(startupMessage(reason), true);

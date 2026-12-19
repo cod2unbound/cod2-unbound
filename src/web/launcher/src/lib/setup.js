@@ -8,11 +8,11 @@ import {normalizeKey, validKey} from './key.js';
 export const steps = ['welcome', 'data', 'key', 'yours', 'ready'];
 export const stepNames = ['Welcome', 'Game files', 'CD key', 'Make it yours', 'Ready'];
 
-/* Whether the first visit opens setup: only on the plain address or #home, never once dismissed, never after a
- * game was started from this tab (a server link can start one before the first visit to Home). */
+/* Whether the first visit opens setup: on the plain address, #home or a join link (the link then waits for setup and
+ * its last step offers to join), never once dismissed, never after a game was started from this tab. */
 export function firstVisit(env = pageEnv) {
   const hash = env.location.hash;
-  let first = !hash || hash === '#home';
+  let first = !hash || hash === '#home' || hash.startsWith('#join=');
   try {
     first = first && !env.localStorage.getItem(env.GameLaunch.scope + 'setup') &&
       !env.localStorage.getItem(env.GameLaunch.scope + 'preferences');
@@ -113,6 +113,11 @@ export class Setup {
     this.rememberDismissal();
     this.set({open: false, result});
     if (servers) this.env.location.hash = 'servers';
+  }
+  /* Not Now on the last step after a join link: setup is done, the link is dropped, and Home shows. */
+  notNow() {
+    this.finish('');
+    this.env.location.hash = 'home';
   }
   cancel() {
     if (this.check) this.check = null;

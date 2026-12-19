@@ -87,14 +87,15 @@ export function Status({
   tone?: "ok" | "bad" | "warn" | "none"
   children: React.ReactNode
   className?: string
-  icon?: boolean
+  icon?: boolean | React.ReactNode
   circle?: boolean
 }) {
   const colour = { ok: "text-positive", bad: "text-negative", warn: "text-caution", none: "text-muted-foreground" }[tone]
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap", colour, className)}>
-      {icon && tone === "ok" && (circle ? <CircleCheckIcon className="size-[14px]" aria-hidden /> : <CheckIcon className="size-[15px]" strokeWidth={2} aria-hidden />)}
-      {icon && tone === "bad" && <TriangleAlertIcon className="size-[15px]" aria-hidden />}
+      {icon === true && tone === "ok" && (circle ? <CircleCheckIcon className="size-[14px]" aria-hidden /> : <CheckIcon className="size-[15px]" strokeWidth={2} aria-hidden />)}
+      {icon === true && (tone === "bad" || tone === "warn") && <TriangleAlertIcon className="size-[15px]" aria-hidden />}
+      {icon !== true && icon !== false && <span className="flex [&_svg]:size-[14px]">{icon}</span>}
       {children}
     </span>
   )

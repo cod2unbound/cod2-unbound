@@ -118,14 +118,15 @@ export function createLauncher() {
           trim()
         }
       })
-      follow()
-      trim()
-      if (settings.page.newerNotice) checkUpdate()
+      // Setup opens first, so that a join link opened on a first visit waits for it and its last step offers to join.
       // A failed start offers Set Up Again, which comes back here as #setup.
       if (location.hash === "#setup") {
         history.replaceState(null, "", "#home")
         setup.open()
       } else if (firstVisit()) setup.open()
+      follow()
+      trim()
+      if (settings.page.newerNotice) checkUpdate()
     },
   }
 }

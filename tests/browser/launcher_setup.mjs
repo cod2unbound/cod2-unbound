@@ -62,7 +62,8 @@ test('Open Game presents setup on #home, never after dismissing it or once a gam
   const old = Object.fromEntries(fresh.state);
   assert(!page({paired: true, old}).first());
   assert(!page({paired: true, old, hash: '#home'}).first());
-  assert(!page({paired: true, hash: '#join=127.0.0.1:28993'}).first());
+  // A join link opened before setup runs setup first; its last step offers to join (board WebSetupLink).
+  assert(page({paired: true, hash: '#join=127.0.0.1:28993'}).first());
   assert(!page({paired: true, hash: '#servers'}).first());
   const launched = tabStorage();
   const tab = page({paired: true, sessionStorage: launched});

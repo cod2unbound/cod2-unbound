@@ -5,6 +5,7 @@ import {
   FolderIcon,
   KeyRoundIcon,
   KeyboardIcon,
+  LinkIcon,
   LockIcon,
   RadioIcon,
   ShieldIcon,
@@ -73,7 +74,16 @@ function Head({ eyebrow, view }: { eyebrow: string; view: string }) {
 const panel = "glass mt-3.5 flex w-[660px] max-w-[calc(100vw-32px)] flex-col gap-3 rounded-[22px] p-4"
 
 /* First visit: five steps, one bar at the bottom with Back, the step dots, and the step's actions. */
-export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
+/* A join link opened before setup: setup says so first, and its last step offers to join that server. */
+function LinkBanner({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <Banner tone="tip" role="status" icon={<LinkIcon aria-hidden className="size-4" />} className={cn("w-[660px] max-w-full items-center", className)}>
+      {children}
+    </Banner>
+  )
+}
+
+export function SetupPage({ setup, light, link = null }: { setup: Setup; light: boolean; link?: string | null }) {
   const state = useStore(setup) as any
   const folderInput = useRef<HTMLInputElement>(null)
   const configInput = useRef<HTMLInputElement>(null)
@@ -93,8 +103,8 @@ export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
   const keyOk = key.length === 20 && validKey(key)
   const blocked =
     (group === "data" && !state.ready) || state.busy || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
-  const primary = { welcome: "Get Started", ready: "Open CoD2 Unbound" }[group as string] || "Continue"
-  const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.config && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "" : group === "ready" ? "Find a Server" : ""
+  const primary = link && group === "ready" ? "Join Server" : { welcome: "Get Started", ready: "Open CoD2 Unbound" }[group as string] || "Continue"
+  const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.config && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "" : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
   const index = state.step
   return (
     <div
@@ -119,6 +129,15 @@ export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
             <p className="m-0 max-w-[560px] text-center text-[15px] leading-[1.45] text-on-art/82">
               Call of Duty 2, running in your browser. Setup takes about two minutes and uses your own copy of the game.
             </p>
+            {link && (
+              <LinkBanner className="mt-1.5">
+                <span className="flex-1">
+                  <span className="font-semibold">You opened a link to join <span className="font-mono">{link}</span>.</span>
+                  <br />
+                  <span className="text-muted-foreground">Set up first. When you’re done, the last step joins that server.</span>
+                </span>
+              </LinkBanner>
+            )}
             <div className={cn(panel, "p-1.5")}>
               <Group inGlass>
                 <Row tight icon={<FolderIcon aria-hidden />} strong title="Your Call of Duty 2 files" detail="From a folder on this computer. About 3.7 GB, kept in this browser." />
@@ -391,6 +410,15 @@ export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
                 )}
               </Group>
             </div>
+            {link && (
+              <LinkBanner>
+                <span className="flex-1">
+                  <span className="font-semibold">Next, the server from your link: <span className="font-mono">{link}</span></span>
+                  <br />
+                  <span className="text-muted-foreground">Join Server checks that it answers, then the game opens and joins it.</span>
+                </span>
+              </LinkBanner>
+            )}
             <span className="pt-1.5 text-xs text-muted-foreground">Run setup again any time from Settings › Game Data.</span>
           </>
         )}
@@ -409,7 +437,7 @@ export function SetupPage({ setup, light }: { setup: Setup; light: boolean }) {
         </div>
         <span className="t-help pl-2">Step {index + 1} of {steps.length}</span>
         <div className="flex-1" />
-        {alt && <Button size="md" disabled={state.busy} onClick={() => setup.skip()}>{alt}</Button>}
+        {alt && <Button size="md" disabled={state.busy} onClick={() => (link && group === "ready" ? setup.notNow() : setup.skip())}>{alt}</Button>}
         <Button variant="prominent" size="md" disabled={blocked} onClick={() => setup.next()}>
           {group === "ready" && <CheckIcon aria-hidden className="hidden" />}
           {primary}

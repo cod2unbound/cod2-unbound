@@ -2,6 +2,7 @@ import { cn } from "cn"
 import {
   BugIcon,
   ChevronDownIcon,
+  ClockIcon,
   CopyIcon,
   DownloadIcon,
   ExternalLinkIcon,
@@ -23,7 +24,7 @@ import type { Launcher } from "@/app-state"
 import { useConfirm } from "@/components/confirm"
 import { Banner, GameName, Group, Mark, Row, Section, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +40,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { dialogPanel, dialogTitle, fieldInput, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
+import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
 import { checkFiles, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.js"
 import { maskKey, validKey } from "@/lib/key.js"
 import { colourRuns } from "@/lib/names.js"
@@ -333,9 +334,10 @@ function Config({ launcher }: { launcher: Launcher }) {
               icon={<FileTextIcon aria-hidden />}
               strong
               title={configName || "Your config"}
-              detail={unreadable ? "Choose the config again." : pending ? review || GameConfig.summary(pending) + " Ready for the next launch." : "Applied to your game profile."}
+              detail={unreadable ? "Choose the config again." : pending ? review || GameConfig.summary(pending) : "Applied to your game profile."}
             >
-              {pending && <Button onClick={clear}>Clear Pending Import</Button>}
+              {pending && !review && <Status tone="none" icon={<ClockIcon aria-hidden />}>Loads at next launch</Status>}
+              {pending && <Button onClick={clear}>Cancel Import</Button>}
             </Row>
           )}
           <Row
@@ -377,13 +379,17 @@ function Config({ launcher }: { launcher: Launcher }) {
   )
 }
 
+/* Sizes as the boards write them: decimal megabytes and gigabytes. */
+const size = (count: number) => (count >= 1e9 ? (count / 1e9).toFixed(2) + " GB" : Math.max(1, Math.round(count / 1e6)) + " MB")
+const day = (time: number) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+
 function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const { settings, paired } = launcher
   const confirm = useConfirm()
   const [files, setFiles] = useState<any>(null)
   const [kept, setKept] = useState("unknown")
-  const [downloads, setDownloads] = useState<{ info: string; entries: any[] | null }>({ info: "Review maps and mods saved by both editions.", entries: null })
-  const [chosen, setChosen] = useState(0)
+  const [downloads, setDownloads] = useState<{ info: string; entries: any[] | null }>({ info: "Checking downloads…", entries: null })
+  const [reviewOpen, setReviewOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [limit, setLimit] = useState(settings.storedLimit())
   const checking = useRef<object | null>(null)
@@ -395,41 +401,62 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
     const result = await checkFiles(verify, paired, () => checking.current === current)
     if (result && checking.current === current) setFiles(result)
   }
-  useEffect(() => {
-    run(false)
-    persistence().then(setKept)
-    return () => { checking.current = reviewing.current = null }
-  }, [])
+  // The downloads list, read when the pane opens and again after a removal.
   const review = async (remove?: any) => {
     const current = (reviewing.current = {})
     setBusy(true)
-    setDownloads({ info: "Checking downloads…", entries: null })
     const result = await reviewDownloads(remove, () => reviewing.current === current)
     if (reviewing.current !== current) return
     setDownloads(result)
-    setChosen(0)
     setBusy(false)
   }
-  const removeChosen = async () => {
-    const file = downloads.entries?.[chosen]
-    if (!file) return
-    if (await confirm({ title: `Remove ${file.path}?`, body: `${downloadSize(file.bytes)}, from both editions. You will need to download it again to play. This takes effect immediately.`, action: "Remove", danger: true }))
-      review(file)
+  useEffect(() => {
+    run(false)
+    review()
+    persistence().then(setKept)
+    return () => { checking.current = reviewing.current = null }
+  }, [])
+  const entries = downloads.entries || []
+  const total = entries.reduce((sum: number, entry: any) => sum + entry.bytes, 0)
+  const count = (n: number) => n + (n === 1 ? " file" : " files")
+  const removeOne = async (entry: any) => {
+    if (await confirm({ title: `Remove “${entry.handle?.name || entry.path}”?`, body: `${size(entry.bytes)}, for both game versions. A server that needs it downloads it again when you join.`, action: "Remove", danger: true }))
+      review(entry)
+  }
+  const removeAll = async () => {
+    if (!entries.length || !await confirm({ title: `Remove all ${count(entries.length)}?`, body: `${size(total)}, for both game versions. A server that needs one downloads it again when you join.`, action: "Remove All", danger: true })) return
+    for (const entry of entries) {
+      const current = (reviewing.current = {})
+      const result = await reviewDownloads(entry, () => reviewing.current === current)
+      if (reviewing.current !== current) return
+      setDownloads(result)
+      if (!result.entries && result.info !== "No downloaded maps or mods.") break
+    }
   }
   const chooseLimit = async (value: number) => {
     if (value === limit) return
-    if (value && !await confirm({
-      title: `Limit server downloads to ${limitName(value)} for both editions?`,
-      body: "The launcher will automatically remove the oldest downloaded maps and mods until they fit, starting now. Even a new file will be removed if it exceeds the limit. Removed files may no longer be available to download.",
-      action: "Limit Downloads",
-    })) return
+    if (value) {
+      // Oldest first: what would go now to fit under the new limit.
+      let excess = total - value * 1024 * 1024
+      const going = entries.filter((entry: any) => excess > 0 && entry.bytes > 0 && (excess -= entry.bytes, true))
+      const now = going.length
+        ? `They take ${size(total)} now. This removes the ${going.length === 1 ? "oldest" : going.length + " oldest"} now, ${size(going.reduce((sum: number, entry: any) => sum + entry.bytes, 0))}.`
+        : `They take ${size(total)} now, so nothing is removed yet.`
+      if (!await confirm({
+        title: `Keep server downloads under ${limitName(value)}?`,
+        body: `${now} Past ${limitName(value)}, the oldest are removed each time this page opens, and a server you join downloads what it needs again.`,
+        action: "Set Limit",
+      })) return
+    }
     settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value } as typeof settings.page)
     setLimit(value)
     const notice = await trimDownloads(() => settings.storedLimit())
     if (notice) launcher.page.set({ notice })
+    review()
   }
   const removeFiles = async () => {
-    if (!await confirm({ title: "Remove the game files?", body: `Frees ${files?.bytes ? (files.bytes / 1e9).toFixed(2) + " GB" : "the space they take"}. Your config, recordings and key stay. To play again, setup asks for the files once more.`, action: "Remove", danger: true })) return
+    const frees = files?.bytes ? size(files.bytes) : "the space they take"
+    if (!await confirm({ title: "Remove the game files from this browser?", body: `This frees ${frees}. Your config and CD key stay. To play again, setup asks for your game folder once more.`, action: "Remove", danger: true })) return
     try {
       await Cod2Fs.clearCache()
       run(false)
@@ -437,6 +464,11 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
       setFiles({ text: "Could not remove the files. Close the game in other tabs and try again.", state: "bad" })
     }
   }
+  const downloadsDetail = downloads.entries
+    ? `${count(entries.length)} · ${size(total)}, from servers you joined. Both game versions share them.`
+    : downloads.info === "No downloaded maps or mods."
+      ? "None yet. Maps and mods from servers you join are kept here, for both game versions."
+      : downloads.info
   return (
     <>
       <Section title="Game files">
@@ -450,68 +482,102 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
             <Row
               title="Kept when space runs low"
               detail={kept === "kept" ? "This browser agreed to keep this site’s files. Without that, a browser may clear them when the disk fills up." :
-                kept === "not-kept" ? "This browser may clear this site’s files when the disk fills up. Ask it to keep them." :
+                kept === "not-kept" ? "This browser may clear the game files when the disk fills up, and setup would then ask for them again. Ask it to keep them." :
                   "This browser does not say whether it keeps this site’s files."}
             >
-              {kept === "kept" ? <Status>Kept</Status> : kept === "not-kept" && <Button onClick={() => persistence(true).then(setKept)}>Ask to Keep</Button>}
+              {kept === "kept" && <Status>Kept</Status>}
+              {kept === "not-kept" && <Status tone="warn">Not kept</Status>}
+              {kept === "not-kept" && <Button onClick={() => persistence(true).then(setKept)}>Ask to Keep</Button>}
             </Row>
           )}
           {!direct && files?.bytes > 0 && (
-            <Row title="Remove the game files" detail={`Frees ${(files.bytes / 1e9).toFixed(2)} GB. Your config, recordings and key stay. To play again, setup asks for the files once more.`}>
+            <Row title="Remove the game files" detail={`Frees ${size(files.bytes)}. Your config and CD key stay. To play again, setup asks for the files once more.`}>
               <Button variant="danger" onClick={removeFiles}>Remove…</Button>
             </Row>
           )}
         </Group>
       </Section>
-      <Section title="Server downloads" foot="Both editions share these downloads. The game can go over the limit during play; the launcher trims them the next time it opens.">
+      <Section title="Your files" foot="During a game, downloads can grow past the limit. They’re trimmed the next time this page opens.">
         <Group>
-          <Row title="Maps and mods from servers" detail={<span role="status">{downloads.info}</span>}>
-            <Button disabled={busy} onClick={() => review()}>Review</Button>
+          <Row icon={<DownloadIcon aria-hidden />} title="Server downloads" detail={<span role="status">{downloadsDetail}</span>}>
+            <Button aria-haspopup="dialog" disabled={busy && !downloads.entries} onClick={() => { setReviewOpen(true); review() }}>Review…</Button>
           </Row>
-          {downloads.entries && (
-            <div role="radiogroup" aria-label="Downloaded maps and mods" className="flex max-h-48 flex-col overflow-y-auto px-2 py-1.5">
-              {downloads.entries.map((entry: any, index: number) => (
-                <button
-                  key={entry.path}
-                  type="button"
-                  role="radio"
-                  aria-checked={index === chosen}
-                  onClick={() => setChosen(index)}
-                  className={cn("flex h-8 shrink-0 cursor-pointer items-center gap-3 rounded-tile px-3 text-left text-[13px] outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75", index === chosen && "bg-selection")}
-                >
-                  <span className="min-w-0 flex-1 truncate font-mono">{entry.path}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">{downloadSize(entry.bytes)}</span>
-                </button>
-              ))}
-              <Button variant="danger" className="mt-1.5 self-end" onClick={removeChosen}>Remove…</Button>
-            </div>
-          )}
-          <Row title="Download storage limit" detail="When this is set, the launcher removes the oldest maps and mods until they fit, each time it opens.">
+          <Row title="Download storage limit" detail="When downloads grow past it, the oldest maps and mods are removed each time this page opens.">
             <DropdownMenu>
-              <DropdownMenuTrigger className={cn(buttonVariants(), "gap-2 pr-2.5")} aria-label={`Download storage limit, ${limit ? limitName(limit) : "Keep all downloads"}`}>
-                {limit ? limitName(limit) : "Keep All Downloads"}
+              <DropdownMenuTrigger className={cn(buttonVariants(), "gap-2 pr-2.5")} aria-label={`Download storage limit, ${limit ? limitName(limit) : "keep all"}`}>
+                {limit ? limitName(limit) : "Keep All"}
                 <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup value={String(limit)} onValueChange={value => chooseLimit(Number(value))}>
-                  <DropdownMenuRadioItem value="0">Keep all downloads</DropdownMenuRadioItem>
-                  {downloadLimits.map(value => <DropdownMenuRadioItem key={value} value={String(value)}>{limitName(value)}</DropdownMenuRadioItem>)}
+                  <DropdownMenuRadioItem value="0" closeOnClick>Keep All</DropdownMenuRadioItem>
+                  {downloadLimits.map(value => <DropdownMenuRadioItem key={value} value={String(value)} closeOnClick>{limitName(value)}</DropdownMenuRadioItem>)}
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
           </Row>
         </Group>
       </Section>
-      <Section title="Your files" foot="Clearing this site’s data in your browser’s own settings removes everything on this page, and the CD key.">
+      <Section foot="Clearing this site’s data in your browser’s own settings removes everything on this page, and the CD key.">
         <Group>
-          <Row title="Set up again" detail="Walks through game files and CD key once more. Your config, recordings and screenshots stay. You can cancel at any step.">
+          <Row title="Set up again" detail="Walks through game files and CD key once more. Your config stays. You can cancel at any step.">
             <Button onClick={() => { onClose(); launcher.setup.open() }}>Set Up Again…</Button>
           </Row>
         </Group>
       </Section>
+      <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+        <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "top-[70px] z-[55] w-[640px] translate-y-0")}>
+          <div className={sheetHead}>
+            <span className={sheetSymbol}><DownloadIcon aria-hidden /></span>
+            <div className="flex flex-col gap-1">
+              <DialogTitle className={cn(dialogTitle, "text-[17px] font-[650]")}>Server downloads</DialogTitle>
+              <DialogDescription className={dialogText}>
+                Maps and mods the game downloaded from servers you joined, oldest first. If a server needs one again, the game downloads it again.
+              </DialogDescription>
+            </div>
+          </div>
+          {downloads.entries ? (
+            <div className="flex flex-col">
+              <div role="row" className={cn(reviewGrid, "px-4 pb-2 text-[11px] font-semibold text-tertiary")}>
+                <span role="columnheader">Folder</span>
+                <span role="columnheader">Name</span>
+                <span role="columnheader" className="text-right">Size</span>
+                <span role="columnheader">Downloaded</span>
+                <span />
+              </div>
+              <div role="table" aria-label="Server downloads" className="max-h-[320px] overflow-y-auto rounded-crate border border-input bg-muted">
+                {entries.map((entry: any) => (
+                  <div key={entry.path} role="row" className={cn(reviewGrid, "min-h-10 border-b border-separator px-4 py-1.5 last:border-b-0")}>
+                    <span role="cell" className="truncate text-[13px] text-muted-foreground">{entry.folders.join("/")}</span>
+                    <span role="cell" className="truncate text-[13px]">{entry.handle?.name || entry.path.split("/").pop()}</span>
+                    <span role="cell" className="t-help text-right tabular-nums">{size(entry.bytes)}</span>
+                    <span role="cell" className="t-help tabular-nums">{day(entry.time)}</span>
+                    <span role="cell" className="text-right">
+                      <Button size="sm" className={sheetButton} aria-haspopup="dialog" aria-label={`Remove ${entry.handle?.name || entry.path}`} disabled={busy} onClick={() => removeOne(entry)}>
+                        Remove…
+                      </Button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p role="status" className="t-sub m-0 px-1.5">{downloads.info === "No downloaded maps or mods." ? "No maps or mods downloaded yet." : downloads.info}</p>
+          )}
+          {downloads.entries && (
+            <span className="t-help px-1.5">{count(entries.length)}, {size(total)}. Both game versions share them. Removing one deletes it from this browser.</span>
+          )}
+          <DialogFooter className={dialogFooter}>
+            <Button size="md" variant="danger" className={cn(sheetButton, "mr-auto")} disabled={!entries.length || busy} onClick={removeAll}>Remove All…</Button>
+            <DialogClose render={<Button size="md" variant="prominent" className={sheetProminent} />}>Done</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
+
+const reviewGrid = "grid grid-cols-[108px_minmax(0,1fr)_64px_72px_82px] items-center gap-3"
 
 function Privacy({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const confirm = useConfirm()
@@ -522,7 +588,7 @@ function Privacy({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
     keys.current?.load().then((key: string) => setStored(key && validKey(key) ? key.slice(-4) : ""), () => setStored(""))
   }, [])
   const forget = async () => {
-    if (!await confirm({ title: "Forget your CD key?", body: "It is removed from this browser. Online play asks for it again.", action: "Forget Key", danger: true })) return
+    if (!await confirm({ title: "Forget your CD key?", body: "It’s removed from this browser. The game asks for it again before you play online.", action: "Forget Key", danger: true })) return
     try {
       await keys.current?.forget()
       setStored("")
@@ -579,7 +645,7 @@ function Updates({ launcher }: { launcher: Launcher }) {
   const page = useStore(launcher.page)
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page) as any
   const newer = page.revision === "newer"
-  const title = newer ? "A newer version of CoD2 Unbound is ready" : page.revision === "failed" ? "Could not check for a newer version" : "This is the newest version of CoD2 Unbound"
+  const title = newer ? "A new version of CoD2 Unbound is ready" : page.revision === "failed" ? "Could not check for a newer version" : "This is the newest CoD2 Unbound"
   const sub = page.revision === "checking" ? "Checking this site…" : newer
     ? "Already on this site. Reloading takes a few seconds and keeps your files, config and key."
     : page.revision === "failed" ? "Try again later." : page.revisionTime

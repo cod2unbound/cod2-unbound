@@ -46,7 +46,7 @@ export function TopBar({
       {newer && (
         <div role="status" className="glass flex h-11 items-center gap-3 rounded-capsule pr-1 pl-4">
           <RefreshCwIcon aria-hidden className="size-4 text-brand" />
-          <span className="text-[13px]">A newer version is ready</span>
+          <span className="text-[13px]">A new version is ready</span>
           <Button size="md" onClick={onReload}>
             Reload
           </Button>
