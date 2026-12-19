@@ -144,6 +144,7 @@ internal sealed partial class WindowsLauncherSession
             : await CreateSetupAsync(remembered, hasKey, SetupComplete ? SetupStep.Complete : SetupStep.Welcome,
                 wizard: !SetupComplete);
         RefreshUpdateOutcome();
+        await ReadInstalledRecordAsync();
         await RecordInstalledUpdateAsync();
         if (GraphicsFixture.Start() is { } fixture)
             ApplyGraphicsFixture(fixture);
@@ -537,6 +538,7 @@ internal sealed partial class WindowsLauncherSession
     private async Task FlushForUpdateAsync()
     {
         await Settings.FlushAsync();
+        await WriteInstalledRecordAsync();
         if (Reports.Usage.InstallNumber is { } install && Updates.State.AvailableVersion is { } to &&
             UsageEvent.Version(to) is { } tag)
         {
