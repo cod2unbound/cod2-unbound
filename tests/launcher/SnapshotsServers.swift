@@ -52,7 +52,7 @@ extension Snapshots {
                                    "Saltmarsh, map 2, custom"],
         "servers-hosting-custom-add-map": ["Add Kestrel Ridge, coastal_pack.iwd", "Add Old Mill, old_mill.iwd"],
         "servers-hosting-files": ["Maps and mods on this server", "Remove Northwind Realism from this server", "Add…", "Done"],
-        "servers-hosting-files-bad": ["Problem: “quarry_v2.zip” isn’t a game archive.. Open it in Finder and add the .iwd files inside it. Nothing was copied."],
+        "servers-hosting-files-bad": ["Problem: “quarry_v2.zip” isn’t a game archive. Open it in Finder and add the .iwd files inside it. Nothing was copied."],
         "servers-recent": ["Join Northern Lights | Public"],
         "servers-inspector-empty": ["Select a server to see its map, rules and who’s playing."],
     ]

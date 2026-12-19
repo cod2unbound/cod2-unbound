@@ -94,6 +94,9 @@ final class SnapshotWindow: NSWindow {
 @MainActor enum AccessibilityTree {
     struct Element {
         let role: String, subrole: String, label: String, value: String, help: String, selected: Bool
+        /// The value as VoiceOver reads it. `value` stops at 80 characters to keep the written trees short;
+        /// a check for words further along (a count after a long path, a long message) reads this.
+        let fullValue: String
         /// Screen rectangle, top-left origin (Quartz), converted once from AppKit's screen space.
         let frame: CGRect
         let depth: Int
@@ -217,6 +220,7 @@ final class SnapshotWindow: NSWindow {
                              text("accessibilityPlaceholderValue", "AXPlaceholderValue") { $0.accessibilityPlaceholderValue?() ?? nil }]
                     .first { !$0.isEmpty } ?? ""
                 var value = menu ? "" : text("accessibilityValue", "AXValue") { $0.accessibilityValue?() ?? nil }
+                let fullValue = value.replacingOccurrences(of: "\n", with: " ")
                 if value.count > 80 { value = String(value.prefix(80)) + "…" }
                 let selected = string(ask(node, "isAccessibilitySelected", "AXSelected", what) { $0.isAccessibilitySelected?() }) == "1"
                 var frame = CGRect.zero
@@ -231,7 +235,7 @@ final class SnapshotWindow: NSWindow {
                 tree.elements.append(Element(role: role, subrole: text("accessibilitySubrole", "AXSubrole") { $0.accessibilitySubrole?()?.rawValue },
                                              label: label, value: value.replacingOccurrences(of: "\n", with: " "),
                                              help: text("accessibilityHelp", "AXHelp") { $0.accessibilityHelp?() ?? nil }, selected: selected,
-                                             frame: frame, depth: depth, node: node, valueSettable: controlText ? valueSettable(node, what) : nil))
+                                             fullValue: fullValue, frame: frame, depth: depth, node: node, valueSettable: controlText ? valueSettable(node, what) : nil))
                 nextDepth = depth + 1
             }
             switch children(node, what) {

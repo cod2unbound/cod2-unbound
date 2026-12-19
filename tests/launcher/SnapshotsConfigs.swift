@@ -1443,7 +1443,7 @@ extension Snapshots {
                 "configs-checkup-freezes": ["3 freezes over 0.1 s, the longest 0.37 s at 0:12.", "3:02 (0.12 s)"],
                 "configs-checkup-freeze-legacy": ["A frame froze for 0.37 s.", "This older summary didn’t record when it happened."]
             ]
-            let missing = (Snapshots.expectedLabels[screen] ?? []).filter { expected in !elements.contains { $0.label.hasPrefix(expected) || $0.value.hasPrefix(expected) } }
+            let missing = (Snapshots.expectedLabels[screen] ?? []).filter { expected in !elements.contains { $0.label.hasPrefix(expected) || $0.fullValue.hasPrefix(expected) } }
                 + (freezeWords[screen] ?? []).filter { expected in !elements.contains { $0.label.contains(expected) || $0.value.contains(expected) } }
             let roleless = AccessibilityTree.roleless(elements)
             window.orderOut(nil); window.close()
