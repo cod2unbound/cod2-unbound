@@ -75,7 +75,7 @@ if(COD2_WIN32_CLIENT)
   # The renderer drives the system Direct3D 9 device; the OpenGL device layer
   # stays linked for the helpers the renderer shares with it.
   if(COD2_WIN32_D3D9)
-    list(APPEND WIN_TARGET_C src/win32/win_d3d9.c src/win32/win_frame_trace.c)
+    list(APPEND WIN_TARGET_C src/win32/win_d3d9.c src/win32/win_frame_trace.c src/win32/win_graphics_probe.c)
     # export-begin: codx
     if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
       list(APPEND WIN_TARGET_C src/win32/win_film.c)
@@ -225,6 +225,13 @@ if(COD2_WIN32_CLIENT)
   target_compile_definitions(${WIN_TARGET} PRIVATE W32_CLIENT)
   if(COD2_WIN32_D3D9)
     target_compile_definitions(${WIN_TARGET} PRIVATE COD2_WIN32_D3D9=1)
+    # export-begin: app
+    option(COD2_WIN_GRAPHICS_FIXTURES "Enable the Windows graphics startup fixture" OFF)
+    if(COD2_WIN_GRAPHICS_FIXTURES)
+      set_property(SOURCE src/PC/gfx_d3d/r_init.c src/win32/win_graphics_probe.c
+        APPEND PROPERTY COMPILE_DEFINITIONS COD2_WIN_GRAPHICS_FIXTURES=1)
+    endif()
+    # export-end
   endif()
   target_include_directories(${WIN_TARGET} PRIVATE ${COD2_SRC_DIR}/win32/sdl2/include/SDL2)
   target_link_directories(${WIN_TARGET} PRIVATE "${COD2_SDL2_DIR}/${WIN_TRIPLE}/lib")
