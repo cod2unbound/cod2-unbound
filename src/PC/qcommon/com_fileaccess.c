@@ -17,9 +17,6 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
-#if defined(_WIN32)
-#include <io.h>
-#endif
 #endif
 
 size_t FS_FileRead(void *ptr, size_t size, size_t nitems, FILE *stream)
@@ -54,18 +51,12 @@ FILE *FS_FileOpen(const char *filename, const char *mode)
 static FILE *FS_FileOpenInside(const char *root, const char *filename, int append)
 {
 #if COD2_APPLE_SDK && defined(COD2_X64) && defined(_WIN32)
-    int fd;
-    FILE *file;
+    /* remove and fopen are the Windows file layer's (win32_compat.h): it maps
+     * the game's folders and refuses to write through a link or junction. */
     (void)root;
     if (!append)
         remove(filename);
-    fd = _open(filename, _O_WRONLY | _O_CREAT | _O_BINARY | (append ? _O_APPEND : _O_EXCL), _S_IREAD | _S_IWRITE);
-    if (fd < 0)
-        return NULL;
-    file = _fdopen(fd, append ? "ab" : "wb");
-    if (!file)
-        _close(fd);
-    return file;
+    return fopen(filename, append ? "ab" : "wb");
 #elif COD2_APPLE_SDK && defined(COD2_X64)
     char resolved[PATH_MAX], folder[PATH_MAX], physicalRoot[PATH_MAX], physicalFolder[PATH_MAX];
     const char *slash;

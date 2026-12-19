@@ -65,6 +65,7 @@ typedef int CURLMcode;
 #        define CURLOPT_HEADERDATA (CURLOPTTYPE_OBJECTPOINT + 29)
 #        define CURLINFO_CONTENT_LENGTH_DOWNLOAD_T 0x60000f
 #        define CURLE_UNSUPPORTED_PROTOCOL 1
+#        define CURLE_URL_MALFORMAT 3
 #        define CURLE_COULDNT_RESOLVE_PROXY 5
 #        define CURLE_COULDNT_RESOLVE_HOST 6
 #        define CURLE_COULDNT_CONNECT 7
@@ -693,6 +694,7 @@ static void DL_WebTryFailed(CURLcode res, long http, int stalled)
             DL_SetReason("the connection was cut");
             break;
         case CURLE_UNSUPPORTED_PROTOCOL:
+        case CURLE_URL_MALFORMAT: /* a redirect to an address libcurl cannot read, as Windows' does */
             DL_SetReason("this kind of address is not supported");
             break;
         case CURLE_WRITE_ERROR:
