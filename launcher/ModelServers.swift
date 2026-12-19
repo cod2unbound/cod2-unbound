@@ -433,14 +433,14 @@ enum ServerPasswords {
             else { pendingLink = link; play() }
         } catch { notice = ConfigImportReviewModel.message(for: error); recordUsage(.errorShown(.serverJoin)) }
     }
-    /// Before a game starts on a server: when it runs the other game version, launch with that version
-    /// for this match (asking first, unless “Don’t ask again” is on). Original 1.3 can't join a CoD2x
-    /// server, so a server it hasn't seen yet is asked for its version first, once.
     /// Version 1.0 mode plays only on version 1.0 servers (protocol 115), and the normal engines can't join them.
     func playsVersion(_ server: GameServer) -> Bool {
         let isVersion10 = server.fields["protocol"] == String(GameArchives.version10Protocol)
         return isVersion10 == version10
     }
+    /// Before a game starts on a server: when it runs the other game version, launch with that version
+    /// for this match (asking first, unless “Don’t ask again” is on). Original 1.3 can't join a CoD2x
+    /// server, so a server it hasn't seen yet is asked for its version first, once.
     func admit(_ link: LaunchLink) -> Bool {
         loadServerPrefsOnce()
         let address = (try? LaunchLink.canonicalAddress(link.address)) ?? link.address
@@ -469,6 +469,8 @@ enum ServerPasswords {
             recordUsage(.errorShown(.serverVersion))
             return false
         }
+        // Version 1.0 mode always starts the original engine, so there is no other version to ask about.
+        if version10 { stampLaunch(address); return true }
         let needed = ServerVersion.engine(server)
         guard needed != normal, installedEngines.contains(needed) else {
             if needed == .cod2x, normal == .original, !installedEngines.contains(.cod2x) {
