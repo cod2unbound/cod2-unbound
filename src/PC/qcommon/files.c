@@ -154,6 +154,123 @@ fileHandle_t FS_SV_FOpenFileWrite(const char *filename)
     return f;
 }
 
+/* A download's temporary file in fs_homepath, made new: never an older file
+   or a link of that name, and only inside fs_homepath. */
+fileHandle_t FS_SV_FOpenDownloadWrite(const char *filename)
+{
+    char ospath[260];
+    fileHandle_t f;
+    fileHandleData_t *entry;
+
+    FS_CheckFileSystemStarted();
+    FS_SV_BuildOSPath(fs_homepath->current.string, filename, ospath, sizeof(ospath));
+    if (FS_CreatePath(ospath))
+        return 0;
+    f = FS_HandleForFile(0);
+    entry = &((fileHandleData_t *)imp_fsh)[f];
+    entry->zipFile = NULL;
+    entry->handleFiles.file.o = FS_FileCreateNewInside(fs_homepath->current.string, ospath);
+    I_strncpyz(entry->name, filename, sizeof(entry->name));
+    entry->handleSync = 0;
+    return entry->handleFiles.file.o ? f : 0;
+}
+
+/* Why a finished download in fs_homepath cannot be installed, or NULL: it must
+   have the size the server announced and be a game archive. */
+const char *FS_SV_DownloadProblem(const char *filename, int expectedSize)
+{
+    char ospath[260];
+    unsigned char start[4];
+    FILE *file;
+    long size;
+    size_t read;
+
+    FS_SV_BuildOSPath(fs_homepath->current.string, filename, ospath, sizeof(ospath));
+    file = FS_FileOpen(ospath, "rb");
+    if (!file)
+        return "the file could not be written";
+    read = fread(start, 1, sizeof(start), file);
+    size = fseek(file, 0, SEEK_END) == 0 ? ftell(file) : -1;
+    fclose(file);
+    if (size <= 0)
+        return "the file is empty";
+    if (expectedSize > 0 && size != (long)expectedSize)
+        return "the file is not the size the server announced";
+    if (read != sizeof(start) || start[0] != 'P' || start[1] != 'K' || start[2] != 3 || start[3] != 4)
+        return "not a game file";
+    return NULL;
+}
+
+void FS_SV_RemoveDownload(const char *filename)
+{
+    char ospath[260];
+
+    FS_SV_BuildOSPath(fs_homepath->current.string, filename, ospath, sizeof(ospath));
+    FS_Remove(ospath);
+}
+
+/* server-downloads.txt in fs_homepath lists the files the game installed from
+   a download, so a launcher can tell them from files the player added: the
+   line "cod2-unbound-downloads 1", then "<size in bytes> <game path>" for each
+   file, written once the file is checked and in place. It holds nothing else.
+   Every error is ignored: the record never stops or delays the game. */
+void FS_RecordDownload(const char *relativePath)
+{
+    static const char header[] = "cod2-unbound-downloads 1\n";
+    char ospath[260], record[260], path[256], digits[24], line[300], first[sizeof(header)];
+    const char *home = fs_homepath->current.string;
+    FILE *file;
+    long size;
+    size_t n = 0, i;
+    int valid = 0;
+
+    if (!relativePath || !relativePath[0] || strlen(relativePath) >= sizeof(path))
+        return;
+    for (i = 0; relativePath[i]; ++i) {
+        if (relativePath[i] == '\n' || relativePath[i] == '\r')
+            return;
+        path[i] = relativePath[i] == '\\' ? '/' : relativePath[i];
+    }
+    path[i] = '\0';
+    FS_SV_BuildOSPath(home, path, ospath, sizeof(ospath));
+    file = FS_FileOpen(ospath, "rb");
+    if (!file)
+        return;
+    size = fseek(file, 0, SEEK_END) == 0 ? ftell(file) : -1;
+    fclose(file);
+    if (size <= 0)
+        return;
+    do {
+        digits[n++] = (char)('0' + (int)(size % 10));
+        size /= 10;
+    } while (size && n < sizeof(digits));
+    for (i = 0; i < n; ++i)
+        line[i] = digits[n - 1 - i];
+    Com_sprintf(line + n, (int)(sizeof(line) - n), " %s\n", path);
+
+    FS_SV_BuildOSPath(home, "server-downloads.txt", record, sizeof(record));
+    file = FS_FileOpen(record, "rb");
+    if (file) {
+        valid = fread(first, 1, sizeof(header) - 1, file) == sizeof(header) - 1 &&
+                !memcmp(first, header, sizeof(header) - 1);
+        fclose(file);
+    }
+    if (!valid) {
+        /* Absent or not ours: start it again. */
+        file = FS_FileCreateNewInside(home, record);
+        if (!file)
+            return;
+        fputs(header, file);
+        if (fclose(file) != 0)
+            return;
+    }
+    file = FS_FileAppendInside(home, record);
+    if (!file)
+        return;
+    fputs(line, file);
+    fclose(file);
+}
+
 int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp)
 {
     char ospath[260];

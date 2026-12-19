@@ -15,6 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #endif
 
 size_t FS_FileRead(void *ptr, size_t size, size_t nitems, FILE *stream)
@@ -37,6 +39,70 @@ FILE *FS_FileOpen(const char *filename, const char *mode)
 #else
     return fopen(filename, mode);
 #endif
+}
+
+/* Files the game writes for a download (the file itself and the record of
+ * installed downloads) are opened only inside root and never through a link.
+ * On POSIX systems the physical folder must lie inside root's physical folder
+ * and the last component may not be a link. append 0: an existing entry of
+ * that name (a file left by an earlier attempt, or a link) is removed and the
+ * file is created new and exclusively; append 1: the file is opened for
+ * appending, created when absent. NULL when any of that cannot be done. */
+static FILE *FS_FileOpenInside(const char *root, const char *filename, int append)
+{
+#if COD2_APPLE_SDK && defined(COD2_X64) && defined(_WIN32)
+    /* remove and fopen are the Windows file layer's (win32_compat.h): it maps
+     * the game's folders and refuses to write through a link or junction. */
+    (void)root;
+    if (!append)
+        remove(filename);
+    return fopen(filename, append ? "ab" : "wb");
+#elif COD2_APPLE_SDK && defined(COD2_X64)
+    char resolved[PATH_MAX], folder[PATH_MAX], physicalRoot[PATH_MAX], physicalFolder[PATH_MAX];
+    const char *slash;
+    struct stat info;
+    size_t rootLength;
+    int fd;
+    FILE *file;
+
+    if (!root || !root[0] || FS_ResolveOSPath(filename, resolved, sizeof(resolved)) != 0)
+        return NULL;
+    slash = strrchr(resolved, '/');
+    if (!slash || !slash[1] || (size_t)(slash - resolved) >= sizeof(folder))
+        return NULL;
+    memcpy(folder, resolved, (size_t)(slash - resolved));
+    folder[slash - resolved] = '\0';
+    if (!realpath(root, physicalRoot) || !realpath(folder[0] ? folder : "/", physicalFolder))
+        return NULL;
+    rootLength = strlen(physicalRoot);
+    while (rootLength > 1 && physicalRoot[rootLength - 1] == '/')
+        physicalRoot[--rootLength] = '\0';
+    if (strncmp(physicalFolder, physicalRoot, rootLength) ||
+        (physicalFolder[rootLength] != '\0' && physicalFolder[rootLength] != '/' && rootLength != 1))
+        return NULL;
+    if (!append && lstat(resolved, &info) == 0 && (S_ISDIR(info.st_mode) || unlink(resolved) != 0))
+        return NULL;
+    fd = open(resolved, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC | (append ? O_APPEND : O_EXCL), 0644);
+    if (fd < 0)
+        return NULL;
+    file = fdopen(fd, append ? "ab" : "wb");
+    if (!file)
+        close(fd);
+    return file;
+#else
+    (void)root;
+    return fopen(filename, append ? "ab" : "wb");
+#endif
+}
+
+FILE *FS_FileCreateNewInside(const char *root, const char *filename)
+{
+    return FS_FileOpenInside(root, filename, 0);
+}
+
+FILE *FS_FileAppendInside(const char *root, const char *filename)
+{
+    return FS_FileOpenInside(root, filename, 1);
 }
 
 int FS_FileClose(FILE *stream)

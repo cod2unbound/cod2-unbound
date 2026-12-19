@@ -95,6 +95,13 @@ static int ZPAM_Version(const char *name, const char *prefix)
     return I_stricmp(p, ".iwd") ? -1 : version;
 }
 
+int SV_Cod2xZpamManagedDownload(const char *name)
+{
+    if (!name || I_strnicmp(name, "main/", 5))
+        return 0;
+    return ZPAM_Version(name + 5, zpamPrefix) >= 0 || ZPAM_Version(name + 5, zpamMapsPrefix) >= 0;
+}
+
 static int ZPAM_IsBlocked(const char *name, const ZpamState *state)
 {
     for (int i = 0; state && i < state->blockedCount; ++i) {
@@ -323,11 +330,21 @@ static int ZPAM_IsWithin(const char *path, const char *root)
 }
 #endif
 
-static int ZPAM_UpdateFolder(char *out, size_t size)
+/* The folder an update writes to: the server home's own main/. On POSIX it is
+   a plain folder (not a link to somewhere else) whose physical parent is the
+   home, and out gets its physical path; identity gets the folder's device and
+   inode, which every later step of the update checks again. */
+typedef struct {
+    dev_t device;
+    ino_t inode;
+} ZpamFolderIdentity;
+
+static int ZPAM_UpdateFolder(char *out, size_t size, ZpamFolderIdentity *identity)
 {
     char baseMain[1024];
     struct stat info;
 
+    memset(identity, 0, sizeof(*identity));
     if (!ZPAM_MainFolder(out, size, "fs_homepath") ||
         !ZPAM_MainFolder(baseMain, sizeof(baseMain), "fs_basepath") ||
         !I_stricmp(out, baseMain))
@@ -335,7 +352,7 @@ static int ZPAM_UpdateFolder(char *out, size_t size)
 #ifndef _WIN32
     /* The Windows file layer already resolves its two roots and rejects writes
        to game data. On POSIX, check the physical home and main directories. */
-    char data[PATH_MAX], dataMain[PATH_MAX], home[PATH_MAX], target[PATH_MAX];
+    char data[PATH_MAX], dataMain[PATH_MAX], home[PATH_MAX], target[PATH_MAX], expected[PATH_MAX + 8];
     if (!realpath(Dvar_GetString("fs_basepath"), data) ||
         !realpath(baseMain, dataMain) ||
         !realpath(Dvar_GetString("fs_homepath"), home) ||
@@ -344,13 +361,37 @@ static int ZPAM_UpdateFolder(char *out, size_t size)
 #endif
     if (mkdir(out, 0700) && errno != EEXIST)
         return 0;
-    if (stat(out, &info) || !S_ISDIR(info.st_mode))
-        return 0;
 #ifndef _WIN32
-    if (!realpath(out, target) || ZPAM_IsWithin(target, data) || ZPAM_IsWithin(target, dataMain))
+    /* A main/ that is a link, to anywhere, is refused. */
+    if (lstat(out, &info) || !S_ISDIR(info.st_mode))
+        return 0;
+    snprintf(expected, sizeof(expected), "%s/main", strcmp(home, "/") ? home : "");
+    if (!realpath(out, target) || I_stricmp(target, expected) ||
+        ZPAM_IsWithin(target, data) || ZPAM_IsWithin(target, dataMain) || strlen(target) >= size)
+        return 0;
+    snprintf(out, size, "%s", target);
+    identity->device = info.st_dev;
+    identity->inode = info.st_ino;
+#else
+    if (stat(out, &info) || !S_ISDIR(info.st_mode))
         return 0;
 #endif
     return 1;
+}
+
+/* Whether folder is still the plain folder the update checked. */
+static int ZPAM_FolderUnchanged(const char *folder, const ZpamFolderIdentity *identity)
+{
+#ifndef _WIN32
+    char target[PATH_MAX];
+    struct stat info;
+    return !lstat(folder, &info) && S_ISDIR(info.st_mode) && info.st_dev == identity->device &&
+           info.st_ino == identity->inode && realpath(folder, target) && !strcmp(target, folder);
+#else
+    (void)folder;
+    (void)identity;
+    return 1;
+#endif
 }
 
 static void ZPAM_Select(const char *prefix, char *loaded, int canSwitch, char **names, int count,
@@ -651,6 +692,7 @@ static int ZPAM_SaveBlock(const char *folder, const Cod2xZpamManifest *manifest,
 
 typedef struct {
     char folder[1024];
+    ZpamFolderIdentity identity;
     char loaded[ZPAM_NAME_SIZE], loadedMaps[ZPAM_NAME_SIZE];
     Cod2xZpamManifest manifest;
 } ZpamJob;
@@ -663,6 +705,10 @@ static int ZPAM_DownloadMissing(const ZpamJob *job, char *fetched, char *error, 
         Cod2xHttpProgress progress = {0};
         char path[1100], part[1100], reason[256], hash[65];
         struct stat info;
+        if (!ZPAM_FolderUnchanged(job->folder, &job->identity)) {
+            snprintf(error, size, "The server's main folder changed during the update");
+            return 0;
+        }
         ZPAM_Path(path, sizeof(path), job->folder, file->name);
         if (stat(path, &info) == 0 && (size_t)info.st_size == file->size)
             continue;
@@ -699,6 +745,10 @@ static int ZPAM_MoveDownloaded(const ZpamJob *job, const char *fetched, char *in
             size_t used;
             if (!fetched[i] || ZPAM_Version(file->name, prefixes[p]) < 0)
                 continue;
+            if (!ZPAM_FolderUnchanged(job->folder, &job->identity)) {
+                snprintf(error, size, "The server's main folder changed during the update");
+                return 0;
+            }
             ZPAM_Path(path, sizeof(path), job->folder, file->name);
             snprintf(part, sizeof(part), "%s.part", path);
             if (!Cod2x_ReplaceFile(part, path)) {
@@ -764,6 +814,8 @@ static void ZPAM_Cleanup(const ZpamJob *job, const ZpamState *state)
     int count, kept = 0;
     if ((long long)time(NULL) - state->updated < ZPAM_CLEANUP_SECONDS)
         return;
+    if (!ZPAM_FolderUnchanged(job->folder, &job->identity))
+        return;
     count = ZPAM_List(job->folder, &names);
     keep[kept++] = job->loaded;
     keep[kept++] = job->loadedMaps;
@@ -783,6 +835,8 @@ static void ZPAM_Cleanup(const ZpamJob *job, const ZpamState *state)
         if (needed)
             continue;
         ZPAM_Path(path, sizeof(path), job->folder, names[i]);
+        if (!ZPAM_FolderUnchanged(job->folder, &job->identity))
+            break;
         remove(path);
     }
     ZPAM_FreeList(names, count);
@@ -795,7 +849,9 @@ static void ZPAM_Install(void *argument)
     ZpamJob *job = argument;
     char *fetched = calloc((size_t)job->manifest.fileCount, 1);
     char error[512] = "", installed[512] = "";
-    intptr_t lock = Cod2x_LockFolder(job->folder, "zpam");
+    intptr_t lock = ZPAM_FolderUnchanged(job->folder, &job->identity) ? Cod2x_LockFolder(job->folder, "zpam") : -1;
+    if (lock == -1 && !ZPAM_FolderUnchanged(job->folder, &job->identity))
+        snprintf(error, sizeof(error), "The server's main folder changed during the update");
     if (lock != -1 && fetched) {
         ZpamState state = {0};
         int ok = ZPAM_DownloadMissing(job, fetched, error, sizeof(error)) &&
@@ -807,6 +863,10 @@ static void ZPAM_Install(void *argument)
             ZPAM_Path(path, sizeof(path), job->folder, job->manifest.files[i].name);
             snprintf(part, sizeof(part), "%s.part", path);
             remove(part);
+        }
+        if (ok && !ZPAM_FolderUnchanged(job->folder, &job->identity)) {
+            snprintf(error, sizeof(error), "The server's main folder changed during the update");
+            ok = 0;
         }
         if (ok && ZPAM_SaveState(job, &state, error, sizeof(error)))
             ZPAM_Cleanup(job, &state);
@@ -832,6 +892,7 @@ int SV_Cod2xZpamApplyManifest(const Cod2xZpamManifest *manifest)
 {
     static int wwwPrinted, homePrinted;
     char folder[1024];
+    ZpamFolderIdentity identity;
     int changed;
     ZpamJob *job;
 
@@ -841,10 +902,11 @@ int SV_Cod2xZpamApplyManifest(const Cod2xZpamManifest *manifest)
     /* Only servers already running zPAM are updated. */
     if (!SV_Cod2xZpamUpdateCheckNeeded())
         return 1;
-    if (!ZPAM_UpdateFolder(folder, sizeof(folder))) {
+    if (!ZPAM_UpdateFolder(folder, sizeof(folder), &identity)) {
         if (!homePrinted) {
             homePrinted = 1;
-            Com_Printf("zPAM: Automatic update needs a separate writable server home (fs_homepath)\n");
+            Com_Printf("zPAM: Automatic update needs a separate writable server home (fs_homepath) "
+                       "with its own main folder, not a link\n");
         }
         return 0;
     }
@@ -879,6 +941,7 @@ int SV_Cod2xZpamApplyManifest(const Cod2xZpamManifest *manifest)
     job = calloc(1, sizeof(*job));
     if (job) {
         snprintf(job->folder, sizeof(job->folder), "%s", folder);
+        job->identity = identity;
         snprintf(job->loaded, sizeof(job->loaded), "%s", zpamLoaded);
         snprintf(job->loadedMaps, sizeof(job->loadedMaps), "%s", zpamLoadedMaps);
         job->manifest.fileCount = manifest->fileCount;

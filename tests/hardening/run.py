@@ -23,7 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
 
 ROOT = Path(__file__).resolve().parents[2]
-TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'client_message',
+TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
+         'download_names', 'download_record', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read']
 FORMAT_BASELINE = '7cac1520'
 
@@ -92,6 +93,9 @@ def link_with_stubs(name, objects):
     """Link; any engine function the test does not stand in for aborts if called."""
     exe = out / name
     command = ['clang', '-fsanitize=address,undefined', *objects, '-o', str(exe)]
+    if sys.platform == 'darwin':
+        # The engine's file layer (com_fileaccess.c) names case-insensitive files with CoreFoundation.
+        command[2:2] = ['-framework', 'CoreFoundation']
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode:
         missing = sorted(set(re.findall(r'^\s+"_(\w+)", referenced from:', result.stderr, re.M)))
@@ -190,10 +194,46 @@ if selected('packet'):
     results.append(compile_and_run('packet', '', ['src/PC/server_mp/sv_main_mp.c',
                                                   'src/PC/qcommon/net_hardening.c']))
 
+def present(path, name, revision=None):
+    return re.search(r'^[^\n;]*\b' + name + r'\([^;{]*\)\s*\{', active(path, revision), re.M) is not None
+
+
 if selected('download'):
     path = 'src/PC/server_mp/sv_client_mp.c'
-    results.append(compile_and_run('download', function(path, 'SV_WriteDownloadToClient'),
+    generated = function(path, 'SV_DownloadNameTooLong') if present(path, 'SV_DownloadNameTooLong') else ''
+    results.append(compile_and_run('download', generated + function(path, 'SV_WriteDownloadToClient'),
                                    ['src/PC/qcommon/net_hardening.c']))
+
+if selected('download_names'):
+    path = 'src/PC/server_mp/sv_client_mp.c'
+    generated = function(path, 'SV_DownloadNameTooLong') if present(path, 'SV_DownloadNameTooLong') else ''
+    generated += ''.join(function(path, n) for n in
+                         ['SV_WriteDownloadToClient', 'SV_WWWRedirectClient', 'SV_BeginDownload_f'])
+    results.append(compile_and_run('download_names', generated, ['src/PC/qcommon/net_hardening.c']))
+
+if selected('download_parse'):
+    path = 'src/PC/client_mp/cl_parse_mp.c'
+    generated = function(path, 'CL_DownloadBlockNumber')
+    if present(path, 'CL_RefuseDownload'):
+        generated += function(path, 'CL_RefuseDownload')
+    generated += function(path, 'CL_ParseDownload')
+    results.append(compile_and_run('download_parse', generated, ['src/PC/qcommon/net_hardening.c']))
+
+if selected('www_redirect'):
+    path = 'src/PC/client_mp/cl_parse_mp.c'
+    generated = ''.join(function(path, n) for n in ['CL_SameWWWRetry', 'CL_ReportWWWRetry', 'CL_ParseWWWDownload'])
+    results.append(compile_and_run('www_redirect', generated, ['src/PC/qcommon/net_hardening.c']))
+
+if selected('download_record'):
+    path = 'src/PC/qcommon/files.c'
+    if not present(path, 'FS_RecordDownload'):
+        print('SKIP download_record: the record did not exist before this change')
+    else:
+        generated = ''.join(function(path, n) for n in
+                            ['FS_SV_BuildOSPath', 'FS_SV_DownloadProblem', 'FS_RecordDownload'])
+        with tempfile.TemporaryDirectory(prefix='cod2-hardening-record-') as folder:
+            results.append(compile_and_run('download_record', generated, ['src/PC/qcommon/com_fileaccess.c'],
+                                           [str(Path(folder) / 'home')]))
 
 if selected('download_block'):
     results.append(compile_and_run('download_block',

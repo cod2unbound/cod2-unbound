@@ -2755,6 +2755,13 @@ void CL_Init(void)
     Com_Printf("----- Client Initialization Complete -----\n");
 }
 
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+/* The last server's referenced archive is still mounted after the connection
+   ended (a drop, a timeout, the server going away). */
+static int cl_releaseConnectionIwd;
+extern int FS_ConnectionIwdMounted(void);
+#endif
+
 void CL_ShutdownAll(void)
 {
     void (*syncRenderThread)(void) = re.SyncRenderThread;
@@ -2775,6 +2782,17 @@ void CL_ShutdownAll(void)
         ((void (*)(int))re.Shutdown)(0);
 
     cls.rendererStarted = 0;
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+    /* With the menus and the renderer shut down, the file system is built again
+       without the server's archive, as the Disconnect command does: the menu
+       never reads from a server the player has left. */
+    if (cl_releaseConnectionIwd && FS_ConnectionIwdMounted() &&
+        ((clientConnection_t *)clc)->state == CA_DISCONNECTED && !com_sv_running->current.enabled) {
+        Com_Printf("Unloading the last server's files\n");
+        FS_Restart(0);
+    }
+    cl_releaseConnectionIwd = 0;
+#endif
 }
 
 extern void *imp_sv_paused;
@@ -3077,6 +3095,12 @@ void CL_Disconnect(void)
 #if defined(COD2_X64) && COD2_IS_PATCH_13
     if (!cls.wwwDlDisconnected)
         CL_ClearStaticDownload();
+#endif
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+    /* A disconnect for a web download keeps the archive's reference for the
+       reconnect; any other end of the connection releases it. */
+    if (!cls.wwwDlDisconnected && FS_ConnectionIwdMounted())
+        cl_releaseConnectionIwd = 1;
 #endif
     SND_DisconnectListener();
 

@@ -24,6 +24,9 @@ void Com_Printf(const char *fmt, ...);
 void Com_DPrintf(const char *fmt, ...);
 #if defined(COD2_X64)
 FILE *FS_FileOpen(const char *filename, const char *mode);
+/* A new file inside the folder, created fresh and never through a link. */
+FILE *FS_FileCreateNewInside(const char *root, const char *filename);
+extern char *Dvar_GetString(const char *dvarName);
 #endif
 #if defined(COD2_X64)
 int FS_CreatePath(char *path);
@@ -62,6 +65,7 @@ typedef int CURLMcode;
 #        define CURLOPT_HEADERDATA (CURLOPTTYPE_OBJECTPOINT + 29)
 #        define CURLINFO_CONTENT_LENGTH_DOWNLOAD_T 0x60000f
 #        define CURLE_UNSUPPORTED_PROTOCOL 1
+#        define CURLE_URL_MALFORMAT 3
 #        define CURLE_COULDNT_RESOLVE_PROXY 5
 #        define CURLE_COULDNT_RESOLVE_HOST 6
 #        define CURLE_COULDNT_CONNECT 7
@@ -74,6 +78,8 @@ typedef int CURLMcode;
 #        define CURLE_SEND_ERROR 55
 #        define CURLE_RECV_ERROR 56
 #        define CURLE_HTTP2_STREAM 92
+#        define CURLOPT_PROTOCOLS_STR (CURLOPTTYPE_OBJECTPOINT + 318)
+#        define CURLOPT_REDIR_PROTOCOLS_STR (CURLOPTTYPE_OBJECTPOINT + 319)
 typedef long long curl_off_t;
 struct curl_slist;
 extern struct curl_slist *curl_slist_append(struct curl_slist *list, const char *string);
@@ -138,7 +144,7 @@ static char dl_url[1024];
 static char dl_reason[128];
 static int dl_retried;
 static int dl_retryAt;
-static int dl_resumeFrom;
+static long long dl_resumeFrom;
 static int dl_bodyStarted;
 static int dl_expected;
 static long long dl_webTotal;
@@ -226,6 +232,28 @@ static size_t DL_HeaderCb(char *ptr, size_t size, size_t count, void *context)
     return length;
 }
 
+/* The game's messages carry a file's size as a signed 32-bit number: nothing
+ * larger can be downloaded. */
+#    define DL_MAX_FILE_BYTES 0x7fffffffLL
+
+/* A byte count for the console and the Range header, without "%lld", which the
+ * Windows C library may not read. */
+static const char *DL_Bytes(long long value, char *text, size_t size)
+{
+    char digits[24];
+    size_t n = 0, i;
+    if (value < 0)
+        value = 0;
+    do {
+        digits[n++] = (char)('0' + (int)(value % 10));
+        value /= 10;
+    } while (value && n < sizeof(digits));
+    for (i = 0; i < n && i + 1 < size; ++i)
+        text[i] = digits[n - 1 - i];
+    text[i] = '\0';
+    return text;
+}
+
 /* Whether the disk holding the download has room for this many more bytes. */
 static int DL_HasRoom(long long bytes)
 {
@@ -235,7 +263,7 @@ static int DL_HasRoom(long long bytes)
 #endif
 
 #if defined(COD2_X64)
-static unsigned int dl_bytesRead;
+static long long dl_bytesRead;
 
 static void DL_SetDisplayName(const char *remoteName)
 {
@@ -327,7 +355,7 @@ static void DL_Cod2xFinish(CURLcode result, long status)
     } else if (!DL_Cod2xZipStart(dl_localName)) {
         Com_Printf("DL_DownloadLoop: request terminated with failure: %s\n", "Unexpected file content");
         dl_status = DL_STATUS_FAILED;
-    } else if (dl_bytesRead != (unsigned int)ui->cl_downloadSize) {
+    } else if (dl_bytesRead != (long long)ui->cl_downloadSize) {
         /* Without a size from the server or the reply, a cut connection would look complete. */
         Com_Printf("DL_DownloadLoop: size does not match, expected %d bytes\n", ui->cl_downloadSize);
         dl_status = DL_STATUS_FAILED;
@@ -344,6 +372,7 @@ static size_t DL_WriteCb(void *ptr, size_t size, size_t nmemb, void *stream)
 {
 #if defined(COD2_X64)
     size_t written;
+    long long limit;
     if (size && nmemb) dl_lastActivity = Sys_Milliseconds();
     if (dl_web && !dl_bodyStarted) {
         dl_bodyStarted = 1;
@@ -353,11 +382,28 @@ static size_t DL_WriteCb(void *ptr, size_t size, size_t nmemb, void *stream)
     (void)stream;
     if (!dl_fp)
         return 0;
+    /* Nothing is written past the size the game server announced, the size the
+     * web server announced, or the largest size the game can take: a reply
+     * without a length cannot fill the disk. */
+    limit = DL_MAX_FILE_BYTES;
+    if (dl_web && dl_expected > 0)
+        limit = dl_expected;
+    else if (dl_web && dl_webTotal > 0 && dl_webTotal < limit)
+        limit = dl_webTotal;
+    if (nmemb && size > (size_t)DL_MAX_FILE_BYTES / nmemb)
+        return 0;
+    if ((long long)(size * nmemb) > limit - dl_bytesRead) {
+        Com_Printf("DL_DownloadLoop: refusing data past the file's size\n");
+        if (dl_web && !dl_reason[0])
+            DL_SetReason(limit == DL_MAX_FILE_BYTES ? "the file is too large to download"
+                                                     : "the file is not the size the server announced");
+        return 0;
+    }
     errno = 0;
     written = fwrite(ptr, size, nmemb, dl_fp) * size;
     if (dl_web && written != size * nmemb && !dl_reason[0])
         DL_SetReason(errno == ENOSPC ? "not enough disk space" : "the file could not be written");
-    dl_bytesRead += (unsigned int)written;
+    dl_bytesRead += (long long)written;
     (*(LegacyHacks **)imp_legacyHacks)->cl_downloadCount = (int)dl_bytesRead;
     return written;
 #else
@@ -371,7 +417,7 @@ static int DL_RestartFile(void)
 {
     if (dl_fp)
         fclose(dl_fp);
-    dl_fp = FS_FileOpen(dl_localName, "wb");
+    dl_fp = FS_FileCreateNewInside(Dvar_GetString("fs_homepath"), dl_localName);
     dl_bytesRead = 0;
     (*(LegacyHacks **)imp_legacyHacks)->cl_downloadCount = 0;
     if (!dl_fp)
@@ -386,8 +432,16 @@ static int DL_FirstBody(const unsigned char *data, size_t length)
     long long total;
 
     if (dl_resumeFrom > 0 && dl_responseStatus == 206 && dl_responseStart == dl_resumeFrom) {
-        Com_Printf("DL_DownloadLoop: continuing at byte %d\n", dl_resumeFrom);
+        char at[24];
+        Com_Printf("DL_DownloadLoop: continuing at byte %s\n", DL_Bytes(dl_resumeFrom, at, sizeof(at)));
         total = dl_responseTotal;
+        /* The rest must belong to the file begun: the same total, and a length
+         * that ends where that file ends. */
+        if ((total > 0 && dl_webTotal > 0 && total != dl_webTotal) ||
+            (total > 0 && dl_responseLength >= 0 && dl_responseLength != total - dl_resumeFrom)) {
+            DL_SetReason("the file is not the size the server announced");
+            return 0;
+        }
     } else {
         if (dl_resumeFrom > 0) {
             /* The web server sent the whole file: it ignores ranges, or the file changed. */
@@ -404,6 +458,11 @@ static int DL_FirstBody(const unsigned char *data, size_t length)
             DL_SetReason("not a game file");
             return 0;
         }
+    }
+    if (total > DL_MAX_FILE_BYTES) {
+        Com_Printf("DL_DownloadLoop: the web server's file is larger than the game can download\n");
+        DL_SetReason("the file is too large to download");
+        return 0;
     }
     if (total > 0) {
         dl_webTotal = total;
@@ -491,6 +550,16 @@ static int DL_StartRequest(void)
         return 0;
     }
 
+    /* Every address of the download, a redirect's included, is a web address:
+     * no other kind of request leaves the game. A libcurl that cannot be held
+     * to that downloads nothing. */
+    if (curl_easy_setopt(dl_easy, CURLOPT_PROTOCOLS_STR, "http,https") != CURLE_OK ||
+        curl_easy_setopt(dl_easy, CURLOPT_REDIR_PROTOCOLS_STR, "http,https") != CURLE_OK) {
+        Com_Printf("DL_BeginDownload: this kind of address is not supported\n");
+        if (dl_web)
+            DL_SetReason("this kind of address is not supported");
+        return 0;
+    }
     curl_easy_setopt(dl_easy, CURLOPT_URL, dl_url);
     curl_easy_setopt(dl_easy, CURLOPT_WRITEFUNCTION, DL_WriteCb);
     curl_easy_setopt(dl_easy, CURLOPT_WRITEDATA, dl_fp);
@@ -516,7 +585,8 @@ static int DL_StartRequest(void)
          * since the first answer sends the new file whole. */
         char range[32];
         char ifRange[sizeof(dl_validator) + 16];
-        Com_sprintf(range, sizeof(range), "%d-", dl_resumeFrom);
+        DL_Bytes(dl_resumeFrom, range, sizeof(range) - 1);
+        strcat(range, "-");
         curl_easy_setopt(dl_easy, CURLOPT_RANGE, range);
         Com_sprintf(ifRange, sizeof(ifRange), "If-Range: %s", dl_validator);
         dl_rangeHeaders = curl_slist_append(NULL, ifRange);
@@ -624,6 +694,7 @@ static void DL_WebTryFailed(CURLcode res, long http, int stalled)
             DL_SetReason("the connection was cut");
             break;
         case CURLE_UNSUPPORTED_PROTOCOL:
+        case CURLE_URL_MALFORMAT: /* a redirect to an address libcurl cannot read, as Windows' does */
             DL_SetReason("this kind of address is not supported");
             break;
         case CURLE_WRITE_ERROR:
@@ -649,8 +720,9 @@ static void DL_WebTryFailed(CURLcode res, long http, int stalled)
         dl_rangeHeaders = NULL;
     }
     if (dl_bytesRead > 0 && dl_validator[0] && fflush(dl_fp) == 0) {
-        dl_resumeFrom = (int)dl_bytesRead;
-        Com_Printf("DL_DownloadLoop: trying again from byte %d\n", dl_resumeFrom);
+        char at[24];
+        dl_resumeFrom = dl_bytesRead;
+        Com_Printf("DL_DownloadLoop: trying again from byte %s\n", DL_Bytes(dl_resumeFrom, at, sizeof(at)));
     } else {
         if (!DL_RestartFile()) {
             DL_WebFailed();
@@ -676,7 +748,9 @@ int DL_BeginDownload(const char *localName, const char *remoteName, int debug)
     dl_debug = debug;
     dl_isMotd = 0;
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-    dl_needsZip = dl_expectZip || (remoteName && !I_strnicmp(remoteName, "https://", 8));
+    /* Only the caller's marker picks CoD2x's rules for its own zPAM files. A
+       server's https address is an ordinary web download, with its checks. */
+    dl_needsZip = dl_expectZip;
     dl_expectZip = 0;
     dl_chunked = 0;
 #endif
@@ -730,7 +804,8 @@ int DL_BeginDownload(const char *localName, const char *remoteName, int debug)
         }
     }
 
-    dl_fp = FS_FileOpen(localName, "wb");
+    /* The download's own new file: never an older file or a link of that name. */
+    dl_fp = FS_FileCreateNewInside(Dvar_GetString("fs_homepath"), localName);
     if (!dl_fp) {
         Com_DPrintf("DL_BeginDownload: could not open '%s' for writing\n", localName);
         if (dl_web)
@@ -818,7 +893,7 @@ void DL_DownloadLoop(void)
         /* A download the client started learns its size from the reply. */
         curl_off_t length = -1;
         curl_easy_getinfo(dl_easy, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &length);
-        (*(LegacyHacks **)imp_legacyHacks)->cl_downloadSize = length > 0 ? (int)length : 0;
+        (*(LegacyHacks **)imp_legacyHacks)->cl_downloadSize = length > 0 && length <= DL_MAX_FILE_BYTES ? (int)length : 0;
     }
 #endif
 

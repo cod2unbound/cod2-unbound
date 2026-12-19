@@ -24,6 +24,17 @@ file's ETag with If-Range, unless the mode says otherwise.
               not the one the game server uses), as a host with an older copy would serve it
   secondmissing  files in main/ answer 404, the others are served whole (the second of two
               files a player needs is missing on the host)
+  overlong    the file and then 8 MB more, without Content-Length (a reply that would go on
+              writing past the size the game server announced)
+  huge3, huge5  Content-Length of 3 GB or 5 GB (past what the game's messages can carry),
+              then the file's first bytes and the end of the connection
+  redirect    302 to the same file in `whole` mode at the same address (an allowed hop)
+  redirftp    302 to an ftp:// address on 127.0.0.1 (FaultServer.ftp_port, a listener that
+              only records connections): a hop to another kind of address
+  redirfile   302 to a file:// address of a file in the test's own folder
+
+With tls=(certificate, key) the server speaks https with that pair (made by the test for
+127.0.0.1; only the test's download program trusts it).
 
 Every request is recorded (mode, file, Range, If-Range, status, bytes sent). Used by
 web_download.py (the shared download code, no game) and by the live game test.
@@ -33,11 +44,14 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
+import socket
+import ssl
 import threading
 import time
 
 MODES = ['whole', 'slow', 'cut', 'cutnorange', 'cutalways', 'stall', 'missing', 'forbidden',
-         'page', 'busy', 'change', 'nolength', 'older', 'secondmissing']
+         'page', 'busy', 'change', 'nolength', 'older', 'secondmissing', 'overlong', 'huge3', 'huge5',
+         'redirect', 'redirftp', 'redirfile']
 PAGE = (b'<!DOCTYPE html>\n<html><head><title>Not here</title></head>'
         b'<body><p>This hosting account has no such file.</p></body></html>\n')
 LAST_MODIFIED = 'Fri, 18 Dec 2026 10:00:00 GMT'
@@ -48,14 +62,27 @@ def etag(body):
 
 
 class FaultServer:
-    def __init__(self, files, port=0, other_versions=None):
-        """files: {name: bytes}; other_versions: {name: bytes} served first by `change`."""
+    def __init__(self, files, port=0, other_versions=None, tls=None, file_target=None):
+        """files: {name: bytes}; other_versions: {name: bytes} served first by `change`;
+        tls: (certificate path, key path) for https; file_target: the path `redirfile` names."""
         self.files = dict(files)
         self.other = dict(other_versions or {})
         self.requests = []
         self.seen = {}
         self.lock = threading.Lock()
         self.release = threading.Event()
+        self.scheme = 'https' if tls else 'http'
+        self.file_target = file_target
+        self.ftp_connections = 0
+        self.ftp = socket.socket()
+        self.ftp.bind(('127.0.0.1', 0))
+        self.ftp.listen(8)
+        self.ftp.settimeout(0.2)
+        self.ftp_port = self.ftp.getsockname()[1]
+        context = None
+        if tls:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(*tls)
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -70,16 +97,41 @@ class FaultServer:
         class Server(ThreadingHTTPServer):
             request_queue_size = 64
 
+            def finish_request(self, request, client_address):
+                # The TLS handshake runs in the request's own thread.
+                if context:
+                    try:
+                        request = context.wrap_socket(request, server_side=True)
+                    except (ssl.SSLError, OSError):
+                        return
+                super().finish_request(request, client_address)
+
+            def handle_error(self, request, client_address):
+                pass
+
         self.httpd = Server(('127.0.0.1', port), Handler)
         self.httpd.daemon_threads = True
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.ftp_thread = threading.Thread(target=self.watch_ftp, daemon=True)
 
     def url(self, mode, name=''):
-        return f'http://127.0.0.1:{self.port}/{mode}/{name}' if name else f'http://127.0.0.1:{self.port}/{mode}'
+        base = f'{self.scheme}://127.0.0.1:{self.port}/{mode}'
+        return f'{base}/{name}' if name else base
+
+    def watch_ftp(self):
+        while not self.release.is_set():
+            try:
+                connection, _ = self.ftp.accept()
+            except (socket.timeout, OSError):
+                continue
+            with self.lock:
+                self.ftp_connections += 1
+            connection.close()
 
     def __enter__(self):
         self.thread.start()
+        self.ftp_thread.start()
         return self
 
     def __exit__(self, *exc):
@@ -89,18 +141,20 @@ class FaultServer:
         self.release.set()
         self.httpd.shutdown()
         self.httpd.server_close()
+        self.ftp.close()
 
     def reset(self):
         with self.lock:
             self.requests.clear()
             self.seen.clear()
+            self.ftp_connections = 0
 
     def log(self):
         with self.lock:
             return [dict(r) for r in self.requests]
 
     def answer(self, handler):
-        match = re.match(r'^/([a-z]+)/(.+)$', handler.path)
+        match = re.match(r'^/([a-z0-9]+)/(.+)$', handler.path)
         record = {'time': time.time(), 'path': handler.path, 'range': handler.headers.get('Range'),
                   'if_range': handler.headers.get('If-Range'),
                   'agent': handler.headers.get('User-Agent'), 'status': None, 'sent': 0}
@@ -125,6 +179,26 @@ class FaultServer:
             return self.send(handler, record, 503, b'<html><body>busy</body></html>\n', 'text/html')
         if mode == 'secondmissing' and name.startswith('main/'):
             return self.send(handler, record, 404, b'<html><body>404</body></html>\n', 'text/html')
+        if mode in ('redirect', 'redirftp', 'redirfile'):
+            target = {'redirect': self.url('whole', name),
+                      'redirftp': f'ftp://127.0.0.1:{self.ftp_port}/{name}',
+                      'redirfile': f'file://{self.file_target}'}[mode]
+            return self.send(handler, record, 302, b'moved\n', 'text/plain', {'Location': target})
+        if mode in ('huge3', 'huge5'):
+            record.update(status=200)
+            handler.send_response(200)
+            handler.send_header('Content-Type', 'application/octet-stream')
+            handler.send_header('Content-Length', str(3_000_000_000 if mode == 'huge3' else 5_000_000_000))
+            handler.send_header('Connection', 'close')
+            handler.end_headers()
+            handler.close_connection = True
+            try:
+                handler.wfile.write(body[:65536])
+                handler.wfile.flush()
+                record['sent'] = 65536
+            except OSError:
+                record['client_closed'] = True
+            return
         if (mode == 'change' and first) or mode == 'older':
             body = self.other.get(name) or bytes(b ^ 0x5a for b in body)
         honour_range = not (mode == 'cutnorange')
@@ -140,7 +214,7 @@ class FaultServer:
         status = 206 if start else 200
         headers = {'Content-Type': 'application/octet-stream', 'ETag': etag(body),
                    'Last-Modified': LAST_MODIFIED, 'Accept-Ranges': 'none' if not honour_range else 'bytes'}
-        if mode != 'nolength':
+        if mode not in ('nolength', 'overlong'):
             headers['Content-Length'] = str(len(part))
         if start:
             headers['Content-Range'] = f'bytes {start}-{len(body) - 1}/{len(body)}'
@@ -163,6 +237,12 @@ class FaultServer:
                 record['sent'] = sent
                 if mode == 'slow':
                     time.sleep(step / 400000)
+            if mode == 'overlong':
+                extra = bytes(step)
+                for _ in range(8 * 1024 * 1024 // step):
+                    handler.wfile.write(extra)
+                    sent += step
+                    record['sent'] = sent
             if mode == 'stall' and first:
                 record['stalled'] = True
                 # Keep the connection open with no data until the test ends or 120 s pass.
@@ -172,9 +252,11 @@ class FaultServer:
         if cut:
             record['cut'] = True
 
-    def send(self, handler, record, status, body, kind):
+    def send(self, handler, record, status, body, kind, extra=None):
         record.update(status=status)
         handler.send_response(status)
+        for key, value in (extra or {}).items():
+            handler.send_header(key, value)
         handler.send_header('Content-Type', kind)
         handler.send_header('Content-Length', str(len(body)))
         handler.send_header('Connection', 'close')

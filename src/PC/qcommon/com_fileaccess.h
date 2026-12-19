@@ -2,6 +2,12 @@
 #define COD2_COM_FILEACCESS_H
 #include "cod2_platform.h"
 #include <stddef.h>
+#include <stdio.h>
+/* A download's file: created new and exclusively inside root, never through a
+ * link. NULL when that cannot be done. */
+FILE *FS_FileCreateNewInside(const char *root, const char *filename);
+/* The same rules, for appending to a file kept by the game. */
+FILE *FS_FileAppendInside(const char *root, const char *filename);
 #if COD2_APPLE_SDK && defined(COD2_X64)
 /* Resolve existing components, retaining spelling for components to be created.
  * Returns 0 on success or -1 with errno set. Output must not alias input. */
