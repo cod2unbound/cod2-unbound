@@ -793,7 +793,7 @@
       "status" : null
     }
   ],
-  "swiftRevision" : "0ed8ce4fbdd6ddc3c8035aaba38b11addbe16544",
+  "swiftRevision" : "d49aa88c11b34f146d376f789955b25f097902c6",
   "updateHosting" : [
     {
       "confirmation" : null,
@@ -999,5 +999,295 @@
         "“Linden Practice” · Player count unavailable"
       ]
     }
-  ]
+  ],
+  "updateInstalled" : {
+    "buttons" : {
+      "checkNow" : "Check Now",
+      "details" : "Details",
+      "dismiss" : "Dismiss",
+      "tryAgain" : "Try Again",
+      "whatsNew" : "What’s New"
+    },
+    "failures" : [
+      {
+        "detail" : "You still have 0.5.1, unchanged.",
+        "reason" : "“Sunday Rifles · Scrim” didn’t stop in time, so nothing was installed. Try again, or stop it in Servers › Hosting first.",
+        "servers" : [
+          "Sunday Rifles · Scrim"
+        ],
+        "title" : "Couldn’t install the update",
+        "version" : "0.5.1"
+      },
+      {
+        "detail" : "You still have 0.5.1, unchanged.",
+        "reason" : "Your server didn’t stop in time, so nothing was installed. Try again, or stop it in Servers › Hosting first.",
+        "servers" : [
+          ""
+        ],
+        "title" : "Couldn’t install the update",
+        "version" : "0.5.1"
+      },
+      {
+        "detail" : "You still have 0.5.1, unchanged.",
+        "reason" : "Your 2 servers didn’t stop in time, so nothing was installed. Try again, or stop them in Servers › Hosting first.",
+        "servers" : [
+          "Sunday Rifles · Scrim",
+          "Juniper Practice"
+        ],
+        "title" : "Couldn’t install the update",
+        "version" : "0.5.1"
+      }
+    ],
+    "fileName" : "launcher-update.json",
+    "notices" : [
+      {
+        "homeText" : "Updated to CoD2 Unbound 0.5.2",
+        "previous" : "0.5.1",
+        "previousLine" : "You had 0.5.1 before.",
+        "settingsDetails" : [
+          {
+            "checked" : "Last checked today at 09:12.",
+            "detail" : "You had 0.5.1 before. Last checked today at 09:12."
+          },
+          {
+            "checked" : "Not checked yet.",
+            "detail" : "You had 0.5.1 before. Not checked yet."
+          }
+        ],
+        "startServersTitle" : null,
+        "stillStopped" : null,
+        "stopped" : [
+
+        ],
+        "title" : "Updated to CoD2 Unbound 0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "homeText" : "Updated to CoD2 Unbound 0.5.2. “Sunday Rifles · Scrim” is still stopped.",
+        "previous" : "0.5.1",
+        "previousLine" : "You had 0.5.1 before.",
+        "settingsDetails" : [
+          {
+            "checked" : "Last checked today at 09:12.",
+            "detail" : "You had 0.5.1 before. Last checked today at 09:12."
+          },
+          {
+            "checked" : "Not checked yet.",
+            "detail" : "You had 0.5.1 before. Not checked yet."
+          }
+        ],
+        "startServersTitle" : "Start Server",
+        "stillStopped" : "“Sunday Rifles · Scrim” is still stopped.",
+        "stopped" : [
+          "^2Sunday Rifles · Scrim"
+        ],
+        "title" : "Updated to CoD2 Unbound 0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "homeText" : "Updated to CoD2 Unbound 0.5.2. Your server is still stopped.",
+        "previous" : "0.5.1",
+        "previousLine" : "You had 0.5.1 before.",
+        "settingsDetails" : [
+          {
+            "checked" : "Last checked today at 09:12.",
+            "detail" : "You had 0.5.1 before. Last checked today at 09:12."
+          },
+          {
+            "checked" : "Not checked yet.",
+            "detail" : "You had 0.5.1 before. Not checked yet."
+          }
+        ],
+        "startServersTitle" : "Start Server",
+        "stillStopped" : "Your server is still stopped.",
+        "stopped" : [
+          ""
+        ],
+        "title" : "Updated to CoD2 Unbound 0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "homeText" : "Updated to CoD2 Unbound 0.5.2. Your 2 servers are still stopped.",
+        "previous" : "0.5.1",
+        "previousLine" : "You had 0.5.1 before.",
+        "settingsDetails" : [
+          {
+            "checked" : "Last checked today at 09:12.",
+            "detail" : "You had 0.5.1 before. Last checked today at 09:12."
+          },
+          {
+            "checked" : "Not checked yet.",
+            "detail" : "You had 0.5.1 before. Not checked yet."
+          }
+        ],
+        "startServersTitle" : "Start Servers",
+        "stillStopped" : "Your 2 servers are still stopped.",
+        "stopped" : [
+          "Sunday Rifles · Scrim",
+          "Juniper Practice"
+        ],
+        "title" : "Updated to CoD2 Unbound 0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "homeText" : "Updated to CoD2 Unbound 0.5.2. Your 3 servers are still stopped.",
+        "previous" : "0.5.1",
+        "previousLine" : "You had 0.5.1 before.",
+        "settingsDetails" : [
+          {
+            "checked" : "Last checked today at 09:12.",
+            "detail" : "You had 0.5.1 before. Last checked today at 09:12."
+          },
+          {
+            "checked" : "Not checked yet.",
+            "detail" : "You had 0.5.1 before. Not checked yet."
+          }
+        ],
+        "startServersTitle" : "Start Servers",
+        "stillStopped" : "Your 3 servers are still stopped.",
+        "stopped" : [
+          "Sunday Rifles · Scrim",
+          "Juniper Practice",
+          "Linden"
+        ],
+        "title" : "Updated to CoD2 Unbound 0.5.2",
+        "version" : "0.5.2"
+      }
+    ],
+    "records" : [
+      {
+        "applies" : true,
+        "json" : "{\"to\":\"0.5.2\",\"from\":\"0.5.1\",\"stoppedServers\":[\"scrim\",\"practice\"]}",
+        "record" : {
+          "from" : "0.5.1",
+          "stoppedServers" : [
+            "scrim",
+            "practice"
+          ],
+          "to" : "0.5.2"
+        },
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : true,
+        "json" : "{\"from\":\"0.5.1\",\"to\":\"0.5.2\"}",
+        "record" : {
+          "from" : "0.5.1",
+          "stoppedServers" : [
+
+          ],
+          "to" : "0.5.2"
+        },
+        "release" : "0.5.2",
+        "version" : "0.5.2+3.g1234abcd"
+      },
+      {
+        "applies" : true,
+        "json" : "{\"from\":\"0.5.1\",\"to\":\"0.5.2\",\"stoppedServers\":null}",
+        "record" : {
+          "from" : "0.5.1",
+          "stoppedServers" : [
+
+          ],
+          "to" : "0.5.2"
+        },
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : true,
+        "json" : "{\"from\":\"0.5.1\",\"to\":\"0.5.2\",\"stoppedServers\":[\"scrim\",4]}",
+        "record" : {
+          "from" : "0.5.1",
+          "stoppedServers" : [
+
+          ],
+          "to" : "0.5.2"
+        },
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : true,
+        "json" : "{\"from\":\"0.5.1\",\"to\":\"0.5.2\",\"stoppedServers\":[\"scrim\"],\"later\":true}",
+        "record" : {
+          "from" : "0.5.1",
+          "stoppedServers" : [
+            "scrim"
+          ],
+          "to" : "0.5.2"
+        },
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : false,
+        "json" : "{\"from\":\"0.5.1\",\"to\":\"0.5.3\"}",
+        "record" : {
+          "from" : "0.5.1",
+          "stoppedServers" : [
+
+          ],
+          "to" : "0.5.3"
+        },
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : false,
+        "json" : "{\"from\":\"0.5.2\",\"to\":\"0.5.2\"}",
+        "record" : {
+          "from" : "0.5.2",
+          "stoppedServers" : [
+
+          ],
+          "to" : "0.5.2"
+        },
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : false,
+        "json" : "{\"from\":\"\",\"to\":\"0.5.2\"}",
+        "record" : {
+          "from" : "",
+          "stoppedServers" : [
+
+          ],
+          "to" : "0.5.2"
+        },
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : false,
+        "json" : "{\"from\":5,\"to\":\"0.5.2\"}",
+        "record" : null,
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : false,
+        "json" : "{\"to\":\"0.5.2\"}",
+        "record" : null,
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : false,
+        "json" : "[\"0.5.1\",\"0.5.2\"]",
+        "record" : null,
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      },
+      {
+        "applies" : false,
+        "json" : "not json",
+        "record" : null,
+        "release" : "0.5.2",
+        "version" : "0.5.2"
+      }
+    ]
+  }
 }
