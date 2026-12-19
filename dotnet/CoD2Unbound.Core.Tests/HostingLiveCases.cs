@@ -54,7 +54,7 @@ internal static partial class Program
                 var state = await hosting.StartAsync(server, binary, data, root, timeout.Token);
                 Equal(HostedPhase.Starting, state.Phase);
                 await WaitForMap("mp_unbound_yard");
-                var config = await File.ReadAllTextAsync(Path.Combine(serverHome, "main", "server.cfg"), timeout.Token);
+                var config = await File.ReadAllTextAsync(Path.Combine(serverHome, "main", HostingConfig.ConfigName), timeout.Token);
                 Equal(true, config.Contains("set sv_maprotation \"gametype unbtdm map mp_unbound_yard gametype unbtdm map mp_toujane\"", StringComparison.Ordinal));
                 using var receipt = File.CreateText(Path.Combine(root, "rcon-answers.txt"));
                 foreach (var (dvar, value) in new[] { ("fs_game", "unboundmod"), ("sv_allowDownload", "1"),

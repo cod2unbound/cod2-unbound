@@ -43,6 +43,10 @@ struct GameServer: Codable, Sendable, Identifiable {
     var playerCount: Int { Int(fields["clients"] ?? "") ?? players.count }
     var version: String { fields["shortversion"] ?? (fields["protocol"] == "120" ? "1.4.x" : "1.3") }
     var mod: String { fields["fs_game"] ?? "" }
+    var allowsDownload: Bool {
+        let values = fields.filter { $0.key.lowercased() == "sv_allowdownload" }.values
+        return !(queryConflicts?.contains("sv_allowdownload") ?? false) && !values.isEmpty && values.allSatisfy { $0 == "1" }
+    }
     var password: Bool { fields["pswrd"] == "1" || fields["g_password"] == "1" }
     var fps: String { fields["sv_maxfps"] ?? fields["com_maxfps"] ?? fields["g_maxfps"] ?? "Server default" }
     mutating func mergeInfo(_ info: GameServer) {

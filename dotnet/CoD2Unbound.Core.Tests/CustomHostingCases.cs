@@ -65,6 +65,26 @@ internal static partial class Program
             });
         });
 
+        Check("archive and mod folder names, the join hint and the game's download record agree with the Mac launcher", () =>
+        {
+            foreach (var row in fixture.GetProperty("names").EnumerateArray())
+                Equal((row.String("name"), row.GetProperty("valid").GetBoolean()),
+                    (row.String("name"), HostingCustom.ValidArchiveName(row.String("name")!, row.String("folder")!)));
+            foreach (var row in fixture.GetProperty("folders").EnumerateArray())
+                Equal((row.String("name"), row.GetProperty("valid").GetBoolean()), (row.String("name"), HostingCustom.ValidModFolder(row.String("name")!)));
+            foreach (var row in fixture.GetProperty("serverLines").EnumerateArray())
+                Equal(row.String("line"), HostingCustom.ServerLine(row.String("mod")!, row.String("map")!, row.GetProperty("allowsDownload").GetBoolean()));
+            var downloads = fixture.GetProperty("downloads");
+            WithHostingScratch(root =>
+            {
+                foreach (var file in downloads.GetProperty("files").EnumerateArray())
+                    WriteHostingFile(root, file.String("path")!, new byte[file.GetProperty("bytes").GetInt32()]);
+                WriteHostingFile(root, "server-downloads.txt", downloads.Bytes("record"));
+                Sequence(downloads.GetProperty("listed").EnumerateArray().Select(value => value.GetString()),
+                    new ServerDownloads().List(root, "").Select(item => item.Id));
+            });
+        });
+
         Check("old hosted lists load with custom content defaults and new lists retain the old fields", () =>
         {
             var row = fixture.GetProperty("cases")[0];
@@ -278,8 +298,10 @@ internal static partial class Program
                 Equal(HostedPhase.Starting, started.Phase);
                 Equal(store.Content, started.Content);
                 var start = processes.Starts.Single();
-                Sequence(new[] { "+set", "fs_game", "northwind", "+exec", "server.cfg" }, start.EngineArguments.TakeLast(5));
-                var cfg = new ConfigDocument(start.PrivateFiles.Single().Data.AsSpan(), ConfigDialect.Cod2x);
+                Sequence(new[] { "+set", "fs_game", "northwind", "+exec", "unbound_server.cfg" }, start.EngineArguments.TakeLast(5));
+                var config = start.PrivateFiles.Single();
+                Equal("main/unbound_server.cfg", config.RelativePath);
+                var cfg = new ConfigDocument(config.Data.AsSpan(), ConfigDialect.Cod2x);
                 Equal("fireteam", cfg.EffectiveSetting("g_gametype"));
                 Equal("gametype fireteam map mp_frostbite", cfg.EffectiveSetting("sv_maprotation"));
                 Equal("1", cfg.EffectiveSetting("sv_allowDownload"));
@@ -345,13 +367,50 @@ internal static partial class Program
             Equal("Northwind isn’t in this server’s folder any more. Add it again in Custom files, or choose None.",
                 HostingConfig.MissingModMessage(HostedServer.New() with { Mod = "northwind" }, HostedContent.None));
             Equal("Runs the mod northwind and the custom map Saltmarsh. The game downloads what you don’t have when you join.",
-                HostingCustom.ServerLine(" northwind\n", "mp_saltmarsh"));
+                HostingCustom.ServerLine(" northwind\n", "mp_saltmarsh", allowsDownload: true));
             Equal("Runs the mod northwind. The game downloads what you don’t have when you join.",
-                HostingCustom.ServerLine("northwind", "mp_toujane"));
+                HostingCustom.ServerLine("northwind", "mp_toujane", allowsDownload: true));
             Equal("Runs the custom map Old Mill. The game downloads what you don’t have when you join.",
-                HostingCustom.ServerLine("", "mp_old_mill"));
+                HostingCustom.ServerLine("", "mp_old_mill", allowsDownload: true));
             Equal(null, HostingCustom.ServerLine("", "mp_toujane"));
             Equal(null, HostingCustom.ServerLine("", ""));
+            var reported = new GameServer("127.0.0.1:28960", ImmutableDictionary<string, string>.Empty
+                .Add("mapname", "mp_old_mill").Add("sv_allowdownload", "0"), 0, []);
+            Equal("Runs the custom map Old Mill.", reported.CustomContentLine);
+            Equal("Runs the custom map Old Mill.", (reported with { Fields = reported.Fields.Remove("sv_allowdownload") }).CustomContentLine);
+            Equal("Runs the custom map Old Mill. The game downloads what you don’t have when you join.",
+                (reported with { Fields = reported.Fields.SetItem("sv_allowdownload", "1") }).CustomContentLine);
+        });
+
+        Check("hosting archive names leave room for their folder and a conflict suffix", () => WithHostingScratch(root =>
+        {
+            string atLimit = Iwd(root, new string('a', 45) + ".iwd", [("mp/test.arena", "fixture")]);
+            string overLimit = Iwd(root, new string('a', 46) + ".iwd", [("mp/test.arena", "fixture")]);
+            var store = new HostingContentStore();
+            Equal(Path.GetFileName(atLimit), store.Inspect(atLimit).Name);
+            bool refused = false;
+            try { store.Inspect(overLimit); }
+            catch (HostingFileException error) when (error.Problem.Kind == HostingFileProblemKind.BadName) { refused = true; }
+            Equal(true, refused);
+            // In a mod folder the folder's own name counts too: 32 characters leave 21 for the archive's name.
+            Equal(true, HostingCustom.ValidArchiveName(new string('b', 17) + ".iwd", new string('m', 32)));
+            Equal(false, HostingCustom.ValidArchiveName(new string('b', 18) + ".iwd", new string('m', 32)));
+            Equal(false, HostingCustom.ValidArchiveName("CON.iwd"));
+            Equal(false, HostingCustom.ValidModFolder("LPT1"));
+        }));
+
+        Check("an unsaved mod choice survives a file edit that ran against the saved server", () =>
+        {
+            static HostedFile Mod(string name) => new(HostedFileKind.Mod, name, [$"z_{name}.iwd"], [], [$"z_{name}.iwd"], 1, 1);
+            var map = new HostedFile(HostedFileKind.Map, "old_mill.iwd", ["old_mill.iwd"], ["mp_old_mill"], ["old_mill.iwd"], 1, 1);
+            var two = new HostedContent([Mod("northwind"), Mod("ironlarks")]);
+            Equal("ironlarks", HostedContentEditor.FormMod("ironlarks", two, new HostedContent(two.Files.Add(map))));
+            Equal("ironlarks", HostedContentEditor.FormMod("ironlarks", two, two));
+            Equal("", HostedContentEditor.FormMod("", two, new HostedContent(two.Files.Add(map))));
+            Equal("", HostedContentEditor.FormMod("ironlarks", two, new HostedContent([Mod("northwind")])));
+            Equal("larch", HostedContentEditor.FormMod("", HostedContent.None, new HostedContent([Mod("larch")])));
+            Equal("larch", HostedContentEditor.FormMod("gone", HostedContent.None, new HostedContent([Mod("larch")])));
+            Equal("ironlarks", HostedContentEditor.FormMod("ironlarks", two, new HostedContent([Mod("northwind"), Mod("ironlarks"), Mod("larch")])));
         });
 
         Check("server downloads list only eligible IWDs and recycle one or all after checking the running game lock", () =>
@@ -367,10 +426,15 @@ internal static partial class Program
                     WriteHostingFile(root, path, new byte[bytes]);
                 string data = Path.Combine(root, "game-data");
                 var downloads = new ServerDownloads();
+                Equal(0, downloads.List(root, data).Length);
+                const string records = "cod2-unbound-downloads 1\n96 MAIN/Coastal_Pack.iwd\n22 main/old_mill.1a2b3c4d.iwd\n" +
+                    "31 northwind/z_northwind.iwd\n32 NORTHWIND/Z_NORTHWIND.iwd\n164 mods/ironlarks/ironlarks_maps.iwd\n" +
+                    "9 main/iw_00.iwd\n5 game-data/main/not_downloaded.iwd\n5 launcher/private.iwd\n";
+                string receipt = WriteHostingFile(root, "server-downloads.txt", Encoding.UTF8.GetBytes(records));
                 var review = downloads.Review(root, data, gameRunning: false);
-                Sequence(new[] { "main/coastal_pack.iwd", "main/old_mill.1a2b3c4d.iwd", "main/old_mill.iwd",
-                    "mods/ironlarks/ironlarks_maps.iwd", "northwind/z_northwind.iwd" }, review.Items.Select(item => item.Id));
-                Equal(true, review.Summary.StartsWith("5 files · ", StringComparison.Ordinal));
+                Sequence(new[] { "main/coastal_pack.iwd", "main/old_mill.1a2b3c4d.iwd", "mods/ironlarks/ironlarks_maps.iwd" },
+                    review.Items.Select(item => item.Id));
+                Equal(true, review.Summary.StartsWith("3 files · ", StringComparison.Ordinal));
                 var first = review.Items[0];
                 var stale = first with { Path = Path.Combine(root, "main", "iw_00.iwd") };
                 bool rejected = false;
@@ -383,11 +447,14 @@ internal static partial class Program
                 Equal("The game is running and may be using these files. Quit the game to remove them.", removed.Review.RunningMessage);
                 removed = downloads.Remove(review, [first], root, data, () => false, File.Delete);
                 Equal(false, File.Exists(first.Path));
-                Equal(4, removed.Review.Items.Length);
+                Equal(2, removed.Review.Items.Length);
                 string later = WriteHostingFile(root, "main/arrived_after_review.iwd", []);
+                File.AppendAllText(receipt, "0 main/arrived_after_review.iwd\n");
                 var all = downloads.Remove(removed.Review, removed.Review.Items, root, data, () => false, File.Delete);
                 Equal(later, all.Review.Items.Single().Path);
-                Equal(true, File.Exists(stale.Path));
+                Equal(true, File.Exists(stale.Path) && File.Exists(Path.Combine(root, "main", "old_mill.iwd")));
+                File.WriteAllText(receipt, "unknown record\n0 main/arrived_after_review.iwd\n");
+                Equal(0, downloads.List(root, data).Length);
             }));
     }
 

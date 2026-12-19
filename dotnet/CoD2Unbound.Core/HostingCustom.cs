@@ -152,7 +152,9 @@ public static partial class HostingCustom
     public static bool IsStockArchive(string name) => StockArchive().IsMatch(name) ||
         name.Equals(Cod2xFiles.ArchiveName, StringComparison.OrdinalIgnoreCase);
     internal static bool HasIwdExtension(string name) => name.EndsWith(".iwd", StringComparison.OrdinalIgnoreCase);
-    public static bool ValidArchiveName(string name) => name.Length is > 4 and <= 64 && HasIwdExtension(name) &&
+    // The game's 64-byte path buffer includes the terminator. Leave room for .xxxxxxxx before .iwd.
+    public static bool ValidArchiveName(string name, string folder = "main") => name.Length > 4 &&
+        folder.Length + 1 + name.Length + 9 <= 63 && HasIwdExtension(name) &&
         !name.StartsWith('.') && !DosDevice().IsMatch(name.Split('.')[0]) &&
         name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-' or '.');
     public static bool ValidModFolder(string name) => name.Length is > 0 and <= 32 &&
@@ -298,16 +300,16 @@ public static partial class HostingCustom
             : " Players who don’t have them download them from this server.");
     }
 
-    public static string? ServerLine(string mod, string map)
+    public static string? ServerLine(string mod, string map, bool allowsDownload = false)
     {
         mod = LauncherText.Prefix(new string(mod.Where(ch => ch >= 32 && ch != '\u007f').ToArray()).Trim(), 32);
         bool custom = MapCatalog.Key(map) is { } key && !MapCatalog.StockKeys.Contains(key);
-        const string after = "The game downloads what you don’t have when you join.";
+        string after = allowsDownload ? " The game downloads what you don’t have when you join." : "";
         return (mod.Length > 0, custom) switch
         {
-            (true, true) => $"Runs the mod {mod} and the custom map {MapCatalog.DisplayName(map)}. {after}",
-            (true, false) => $"Runs the mod {mod}. {after}",
-            (false, true) => $"Runs the custom map {MapCatalog.DisplayName(map)}. {after}",
+            (true, true) => $"Runs the mod {mod} and the custom map {MapCatalog.DisplayName(map)}.{after}",
+            (true, false) => $"Runs the mod {mod}.{after}",
+            (false, true) => $"Runs the custom map {MapCatalog.DisplayName(map)}.{after}",
             _ => null
         };
     }

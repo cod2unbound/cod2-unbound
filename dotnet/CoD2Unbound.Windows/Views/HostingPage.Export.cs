@@ -122,7 +122,7 @@ public sealed partial class HostingPage
         const string explanation = "Writes a folder you can copy to a Linux or Windows server. Nothing is uploaded.";
         var rows = new List<FrameworkElement>
         {
-            FormRow("server.cfg", Caption("Name, rules, maps and limits, with a comment on every line."), ReadyLabel("Included")),
+            FormRow(HostingConfig.ConfigName, Caption("Name, rules, maps and limits, with a comment on every line."), ReadyLabel("Included")),
             FormRow("Start commands", Caption($"One for Linux, one for Windows, for {edition}."), ReadyLabel("Included"))
         };
         if (server.Rules == HostedRules.Zpam)

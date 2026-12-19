@@ -158,6 +158,16 @@ struct ZPAMRelease: Equatable, Sendable {
 }
 
 enum HostingConfig {
+    /// The file the launcher writes and the server runs. The game looks for a config in the mod's folder
+    /// before main, and many mods carry a sample server.cfg: a name of the launcher's own keeps the
+    /// host's settings the ones the server runs.
+    static let configName = "unbound_server.cfg"
+
+    // Publish the effective setting in the server's status response as well as applying it.
+    private static func setCommand(_ name: String, _ command: String = "set") -> String {
+        name == "sv_allowDownload" ? "sets" : command
+    }
+
     /// Another port for this server: the first free one the game's local list asks, so friends still
     /// see it there; when none is free, the first free one above its own.
     static func otherPort(for server: HostedServer, free: (Int) -> Bool) -> Int {
@@ -263,7 +273,7 @@ enum HostingConfig {
     /// A complete server.cfg for a server with public rules.
     static func serverConfig(_ server: HostedServer, passwords: Bool = true, content: HostedContent = .none) -> String {
         var text = "// \(safe(server.name, limit: 64)): written by CoD2 Unbound. Lines starting with // are comments.\n"
-        for line in lines(server, passwords: passwords, content: content) { text += "// \(line.comment)\nset \(line.name) \"\(line.value)\"\n" }
+        for line in lines(server, passwords: passwords, content: content) { text += "// \(line.comment)\n\(setCommand(line.name)) \(line.name) \"\(line.value)\"\n" }
         // Starting through the rotation, so Next Map goes on to the second map instead of repeating the first.
         text += "// Start on the first map of the rotation\nmap_rotate\n"
         return text
@@ -278,7 +288,7 @@ enum HostingConfig {
             let line = raw.hasSuffix("\r") ? String(raw.dropLast()) : raw
             let words = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
             if words.count >= 2, ["set", "seta", "sets"].contains(words[0].lowercased()), let mine = pending.removeValue(forKey: words[1].lowercased()) {
-                output.append("\(words[0]) \(mine.name) \"\(mine.value)\"  // \(mine.comment)")
+                output.append("\(setCommand(mine.name, String(words[0]))) \(mine.name) \"\(mine.value)\"  // \(mine.comment)")
             } else if words.count == 2, words[0].lowercased() == "map" {
                 // The template ends by starting a map; start on this server's rotation instead.
                 if !startedMap { output.append("map_rotate"); startedMap = true }
@@ -287,7 +297,7 @@ enum HostingConfig {
             }
         }
         // Anything the template didn't set goes before the map starts, or at the end when it never starts one.
-        let extra = lines(server, passwords: passwords, content: content).filter { pending[$0.name.lowercased()] != nil }.map { "set \($0.name) \"\($0.value)\"  // \($0.comment)" }
+        let extra = lines(server, passwords: passwords, content: content).filter { pending[$0.name.lowercased()] != nil }.map { "\(setCommand($0.name)) \($0.name) \"\($0.value)\"  // \($0.comment)" }
         if !extra.isEmpty {
             if let index = output.lastIndex(of: "map_rotate") { output.insert(contentsOf: extra, at: index) } else { output.append(contentsOf: extra) }
         }
@@ -306,7 +316,7 @@ enum HostingConfig {
         // The revision is chosen on the command line only: the engine registers it once, before any config runs.
         return ["+set", "fs_basepath", "\"\(dataPath)\"", "+set", "fs_homepath", "\"\(home)\"", "+set", "net_ip", bind,
                 "+set", "net_port", String(server.port), "+set", "dedicated", server.reach == .listed ? "2" : "1"]
-            + mod + ["+exec", "server.cfg"]
+            + mod + ["+exec", configName]
     }
 
     // MARK: Export for another machine
@@ -326,20 +336,21 @@ enum HostingConfig {
         }
         let config = server.rules == .zpam && zpamTemplate != nil ? serverConfig(server, zpamTemplate: zpamTemplate!, passwords: passwords, content: content)
                                                                  : serverConfig(server, passwords: passwords, content: content)
+        let cfg = configName
         let mode = server.reach == .listed ? "2" : "1"
         let mod = activeMod(server, content)
-        let options = "+set net_port \(server.port) +set dedicated \(mode)\(mod.map { " +set fs_game \($0.name)" } ?? "") +exec server.cfg"
+        let options = "+set net_port \(server.port) +set dedicated \(mode)\(mod.map { " +set fs_game \($0.name)" } ?? "") +exec \(cfg)"
         let linux = "./cod2_lnxded"
         // The Linux server keeps `dedicated` at 2 whatever it is given (it answers "dedicated is read only"),
         // so it always reports to the public master. Checked on the original 1.3 Linux server.
         let linuxNote = server.reach == .listed ? "" : "# The Linux server lists itself on the public master servers whatever \"dedicated\" says. README.txt has the way round it.\n"
-        var files = ["server.cfg": config,
-                     "start-linux.sh": "#!/bin/sh\n# Run from the game folder, beside main/. server.cfg goes into main/.\n\(linuxNote)\(linux) \(options)\n",
-                     "start-windows.bat": "@echo off\r\nrem Run from the game folder, beside main\\. server.cfg goes into main\\.\r\nCoD2MP_s.exe \(options)\r\n"]
+        var files = [cfg: config,
+                     "start-linux.sh": "#!/bin/sh\n# Run from the game folder, beside main/. \(cfg) goes into main/.\n\(linuxNote)\(linux) \(options)\n",
+                     "start-windows.bat": "@echo off\r\nrem Run from the game folder, beside main\\. \(cfg) goes into main\\.\r\nCoD2MP_s.exe \(options)\r\n"]
         var readme = """
         \(safe(server.name, limit: 64)): server files written by CoD2 Unbound
 
-        1. Copy server.cfg into the main folder of a Call of Duty 2 install on the server, patched to 1.3\(server.engine == .cod2x ? " with CoD2x installed (https://github.com/callofduty2x/CoD2x)" : "").
+        1. Copy \(cfg) into the main folder of a Call of Duty 2 install on the server, patched to 1.3\(server.engine == .cod2x ? " with CoD2x installed (https://github.com/callofduty2x/CoD2x)" : "").
         2. Start the server with start-linux.sh or start-windows.bat from the game folder.
         3. Open UDP port \(server.port) to the server.
 
@@ -347,17 +358,17 @@ enum HostingConfig {
 
         """
         if server.engine == .cod2x { readme += "Who can join is decided by the CoD2x on that machine: a CoD2x server takes players on its own version or a newer one.\n\n" }
-        if !passwords { readme += "Passwords are not included. Replace every CHANGE_ME in server.cfg before starting.\n\n" }
+        if !passwords { readme += "Passwords are not included. Replace every CHANGE_ME in \(cfg) before starting.\n\n" }
         if !content.isEmpty {
             // The host's own files aren't copied into the export: the read-me names each and where it goes.
             let archives = content.mapArchives.map(\.name)
-            if !archives.isEmpty { readme += "Custom maps, not included: copy \(archives.joined(separator: ", ")) into main/ beside server.cfg.\n" }
+            if !archives.isEmpty { readme += "Custom maps, not included: copy \(archives.joined(separator: ", ")) into main/ beside \(cfg).\n" }
             if let mod { readme += "The mod \(mod.displayName), not included: copy its folder \(mod.name) beside main/, with \(mod.archives.joined(separator: ", ")) in it. The start commands load it.\n" }
             readme += server.allowDownload ? "Players who lack these files download them from the server. Keep them on that machine as they are here.\n\n"
                                            : "Players need these files already to join.\n\n"
         }
         if server.rules == .zpam {
-            readme += "This server uses zPAM\(zpam.map { " \($0.version)" } ?? ""), which is not included. Download \(zpam?.asset ?? "its archive") from \(ZPAMRelease.projectURL.absoluteString)/releases and copy its .iwd files into main/ beside server.cfg.\n"
+            readme += "This server uses zPAM\(zpam.map { " \($0.version)" } ?? ""), which is not included. Download \(zpam?.asset ?? "its archive") from \(ZPAMRelease.projectURL.absoluteString)/releases and copy its .iwd files into main/ beside \(cfg).\n"
                 + "A zPAM server asks CoD2x’s update service for newer versions, and players’ games fetch zPAM’s maps from cod2x.me.\n\n"
         }
         if server.reach == .listed {

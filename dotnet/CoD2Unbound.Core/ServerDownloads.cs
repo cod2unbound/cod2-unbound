@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text;
 
 namespace CoD2Unbound.Core;
 
@@ -30,6 +31,9 @@ public sealed record ServerDownloadsRemoval(ServerDownloadsReview Review, string
 
 public sealed class ServerDownloads(Func<string, IDisposable?>? holdDirectory = null)
 {
+    private const string RecordName = "server-downloads.txt";
+    private static ReadOnlySpan<byte> Header => "cod2-unbound-downloads 1"u8;
+
     public ServerDownloadsReview Review(string home, string dataPath, bool gameRunning, int limit = 2_000) =>
         new(List(home, dataPath, limit), gameRunning);
 
@@ -37,6 +41,9 @@ public sealed class ServerDownloads(Func<string, IDisposable?>? holdDirectory = 
     {
         string root = FullPath(home);
         string? data = dataPath.Length == 0 ? null : FullPath(dataPath);
+        var records = ReadRecords(root);
+        if (records.Count == 0)
+            return [];
         var items = new List<ServerDownloadItem>();
         Visit(root, "", depth: 0);
         return [.. items.OrderBy(item => !item.Folder.Equals("main", StringComparison.OrdinalIgnoreCase))
@@ -69,12 +76,66 @@ public sealed class ServerDownloads(Func<string, IDisposable?>? holdDirectory = 
                              HostingCustom.SafeComponent(name))
                     {
                         var file = new FileInfo(entry);
-                        items.Add(new(relative, name, file.Length, file.CreationTimeUtc, entry));
+                        if (records.TryGetValue($"{relative}/{name}", out long bytes) && file.Length == bytes)
+                            items.Add(new(relative, name, bytes, file.CreationTimeUtc, entry));
                     }
                 }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    private Dictionary<string, long> ReadRecords(string home)
+    {
+        Dictionary<string, long> records = new(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (HostingContentStore.Attributes(home) is not { } attributes || (attributes & FileAttributes.ReparsePoint) != 0)
+                return records;
+            using var directory = holdDirectory?.Invoke(home);
+            string path = Path.Combine(home, RecordName);
+            if (!HostingContentStore.PlainFile(path))
+                return records;
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 8192);
+            // The game writes at most 255 path bytes. Leave room for a decimal Int64 and a space. Lines are
+            // measured and decoded in bytes, as the Mac launcher reads them; a longer or undecodable line is skipped.
+            Span<byte> line = stackalloc byte[275];
+            var strict = new UTF8Encoding(false, true);
+            int length = 0;
+            bool header = true, overlong = false;
+            for (int value; (value = input.ReadByte()) != -1;)
+            {
+                if (value != '\n')
+                {
+                    if (length < line.Length)
+                        line[length++] = (byte)value;
+                    else
+                        overlong = true;
+                    continue;
+                }
+                if (header)
+                {
+                    if (overlong || !line[..length].SequenceEqual(Header))
+                        return records;
+                    header = false;
+                }
+                else if (!overlong && line[..length].IndexOf((byte)' ') is int space and > 0 &&
+                         line[..space].IndexOfAnyExceptInRange((byte)'0', (byte)'9') < 0 &&
+                         long.TryParse(line[..space], NumberStyles.None, CultureInfo.InvariantCulture, out long bytes) &&
+                         space + 1 < length)
+                {
+                    try { records[strict.GetString(line[(space + 1)..length])] = bytes; }
+                    catch (DecoderFallbackException) { }
+                }
+                length = 0;
+                overlong = false;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            records.Clear();
+        }
+        return records;
     }
 
     // Only a current list entry may be removed. The caller supplies the Recycle Bin operation.
@@ -101,11 +162,12 @@ public sealed class ServerDownloads(Func<string, IDisposable?>? holdDirectory = 
 
     private void RemoveCurrent(ServerDownloadItem item, ImmutableArray<ServerDownloadItem> current, Action<string> recycle)
     {
-        var match = current.FirstOrDefault(entry => entry.Id == item.Id && entry.Path.Equals(item.Path, StringComparison.OrdinalIgnoreCase));
+        var match = current.FirstOrDefault(entry => entry.Id == item.Id && entry.Bytes == item.Bytes &&
+            entry.Path.Equals(item.Path, StringComparison.OrdinalIgnoreCase));
         if (match is null)
             throw new IOException($"“{item.Name}” isn’t a server download any more.");
         using var directory = holdDirectory?.Invoke(System.IO.Path.GetDirectoryName(match.Path)!);
-        if (!HostingContentStore.PlainFile(match.Path))
+        if (!HostingContentStore.PlainFile(match.Path) || new FileInfo(match.Path).Length != match.Bytes)
             throw new IOException($"“{item.Name}” isn’t a server download any more.");
         recycle(match.Path);
     }

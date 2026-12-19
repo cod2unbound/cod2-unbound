@@ -19,8 +19,9 @@ servers it started.
 - The app carries both servers, `cod2_macos_ded` (CoD2x) and
   `cod2_macos_ded_stock` (original 1.3), inside its game app.
 - Each server has its own folder, `hosting/servers/<id>` in CoD2 Unbound's
-  Application Support folder: `main/server.cfg`, which the launcher writes on
-  every start, the maps and mods you added to it (see
+  Application Support folder: `main/unbound_server.cfg`, which the launcher
+  writes on every start (a name of its own: many mods carry a sample
+  `server.cfg`, and the game looks in the mod's folder first), the maps and mods you added to it (see
   [Custom maps and mods](#custom-maps-and-mods)), the game's own logs, and one
   log per start,
   `logs/server-<time>-<id>.log`. The newest ten are kept, 4 MB each at most,
@@ -41,7 +42,7 @@ servers it started.
 - "My Network" is `dedicated 1`: nothing is announced. "The Internet" is
   `dedicated 2`: the server lists itself on the public master servers. See
   [Network and configuration](#network-and-configuration) before choosing it.
-- Export for Another Machine writes `server.cfg`, start commands for Linux and
+- Export for Another Machine writes `unbound_server.cfg`, start commands for Linux and
   Windows and a read-me into a folder. Passwords are left out unless you turn
   them on. Game files, zPAM's files and your custom files are never copied;
   the read-me names the custom files and where each goes, and the start
@@ -71,7 +72,7 @@ folder is never changed, and the files you chose stay where they were.
 
 ```text
 hosting/servers/<id>/
-  main/server.cfg              written by the launcher at every start
+  main/unbound_server.cfg      written by the launcher at every start
   main/old_mill.iwd            a map archive you added
   northwind/z_northwind.iwd    a mod you added: its folder, beside main
   custom-files.json            what the launcher copied, and so may remove
@@ -131,9 +132,13 @@ game server.
 
 **On a player's Mac.** What the game downloads from servers lands in CoD2
 Unbound's own folder, in the server's game folder (`main`, or the mod's), never
-in the game folder. Settings › Game Data › Server downloads lists those files,
-and Remove moves one to the Trash; the game downloads it again when a server
-needs it. Nothing can be removed while the game is running.
+in the game folder. The game notes each file it installs from a download, with
+its size, in `server-downloads.txt` in that folder. Settings › Game Data ›
+Server downloads lists only the files on that note that still have the noted
+size, and Remove moves one to the Trash; the game downloads it again when a
+server needs it. A map or mod you installed yourself, or one downloaded before
+the game kept the note, is never listed. Nothing can be removed while the game
+is running.
 
 ### Wi-Fi: players who freeze and jump
 
