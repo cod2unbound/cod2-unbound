@@ -67,7 +67,7 @@ public sealed partial class MainWindow
 
     private async Task<LauncherUpdateState> InstallAsync(UpdateInstallAction action, CancellationToken token)
     {
-        var result = await session.Updates.InstallAsync(session.UpdateInstaller, action, ObserveInstall,
+        var result = await session.Updates.InstallAsync(UpdateFixture.Adapter(session.UpdateInstaller), action, ObserveInstall,
             UpdateFixture.StopServer(session.Hosting.StopAsync), token);
         // Servers the update stopped stay stopped: show it where Hosting is open.
         if (result.Phase != UpdatePhase.Installing && !action.Servers.IsEmpty && ContentFrame.Content is ServersPage servers)

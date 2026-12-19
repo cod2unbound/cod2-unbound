@@ -37,6 +37,19 @@ internal static class UpdateFixture
 
     internal static Func<string, Task> StopServer(Func<string, Task> real) => Active ? StopAsync : real;
 
+    // The picture build runs from a stage folder, not an installed copy, so the folder check would refuse every
+    // install before the servers stop. Setup itself still checks the folder, and the guest cannot download.
+    internal static IWindowsLauncherUpdate Adapter(IWindowsLauncherUpdate real) => Driven ? new AnyFolder(real) : real;
+
+    private sealed class AnyFolder(IWindowsLauncherUpdate real) : IWindowsLauncherUpdate
+    {
+        public void CheckInstallLocation() { }
+        public ValueTask<IStagedLauncherUpdate> DownloadAsync(ReleaseOffer offer, Action<long> progress,
+            CancellationToken cancellationToken) => real.DownloadAsync(offer, progress, cancellationToken);
+        public ValueTask<IUpdateInstallLease> AcquireInstallLeaseAsync(CancellationToken cancellationToken) =>
+            real.AcquireInstallLeaseAsync(cancellationToken);
+    }
+
     private static async Task StopAsync(string id)
     {
         StartupTrace.Mark($"update fixture stopping {id}");
@@ -52,5 +65,7 @@ internal static class UpdateFixture
         ImmutableArray<UpdateHostedServer> servers) => (real, servers);
 
     internal static Func<string, Task> StopServer(Func<string, Task> real) => real;
+
+    internal static IWindowsLauncherUpdate Adapter(IWindowsLauncherUpdate real) => real;
 #endif
 }
