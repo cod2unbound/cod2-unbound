@@ -520,6 +520,167 @@ import Network
             try HostingFilesCopy.remove(modFile, home: root)
             check(!exists(root.appendingPathComponent("northwind")), "an emptied mod folder goes")
         }
+        do {
+            // A folder swapped for a link between the launcher's check and the step it guards (the test build's
+            // hook, no race): the step still acts on the folder it checked and holds open, nothing outside the
+            // server's folder changes, and the edit is refused with the words for a linked folder.
+            let manager = FileManager.default
+            let root = scratch.appendingPathComponent("swap-guards")
+            func exists(_ url: URL) -> Bool { manager.fileExists(atPath: url.path) }
+            func incoming() -> [String] { ((try? manager.contentsOfDirectory(atPath: root.path)) ?? []).filter { $0.hasPrefix(".incoming-") } }
+            func message(_ error: Error?) -> String { (error as? LauncherError)?.message ?? String(describing: error) }
+            func snapshot(_ url: URL) -> [String: Data] {
+                Dictionary(uniqueKeysWithValues: ((try? manager.subpathsOfDirectory(atPath: url.path)) ?? []).map {
+                    ($0, (try? Data(contentsOf: url.appendingPathComponent($0))) ?? Data("folder".utf8))
+                })
+            }
+            func outside(_ name: String) throws -> URL {
+                let url = scratch.appendingPathComponent("swap-outside/\(name)")
+                try manager.createDirectory(at: url, withIntermediateDirectories: true)
+                return url
+            }
+            /// Runs `edit`, swapping the folder `name` in the server's folder for a link to `target` at the first
+            /// `step`; the real folder waits beside it as `<name>-held` and is put back afterwards.
+            func swapping(_ step: String, _ name: String, to target: URL, _ edit: () throws -> Void) -> Error? {
+                let folder = root.appendingPathComponent(name), held = root.appendingPathComponent("\(name)-held")
+                var swapped = false
+                HostingFileSteps.between = { current in
+                    guard current == step, !swapped else { return }
+                    swapped = Darwin.rename(folder.path, held.path) == 0 && Darwin.symlink(target.path, folder.path) == 0
+                }
+                defer {
+                    HostingFileSteps.between = nil
+                    if swapped { _ = unlink(folder.path); _ = Darwin.rename(held.path, folder.path) }
+                }
+                var failure: Error?
+                do { try edit() } catch { failure = error }
+                check(swapped, "\(step) on \(name): the swap happened")
+                return failure
+            }
+            /// Each case starts from a server folder holding only `files`, so none depends on another's outcome.
+            func reset(_ files: [(HostedFile, URL)]) throws {
+                for name in ["main", "northwind", "main-held", "northwind-held"] { try? manager.removeItem(at: root.appendingPathComponent(name)) }
+                try manager.createDirectory(at: root.appendingPathComponent("main"), withIntermediateDirectories: true)
+                try HostingCustom.writeRecord(HostingCustom.Record(), home: root)
+                for (file, source) in files { try HostingFilesCopy.place(file, from: source, home: root, replacing: nil) }
+            }
+            try reset([])
+            let mainLinked = OwnFiles.linked("main").message, modLinked = OwnFiles.linked("northwind").message
+
+            // Add a map.
+            let addOutside = try outside("add"), addBefore = snapshot(addOutside)
+            let added = swapping("publish", "main", to: addOutside) { try HostingFilesCopy.place(packFile, from: pack, home: root, replacing: nil) }
+            check(snapshot(addOutside) == addBefore, "add a map: nothing lands in the folder the link points to: \(snapshot(addOutside).keys.sorted())")
+            check(message(added) == mainLinked, "add a map: refused as a linked folder: \(message(added))")
+            check(!exists(root.appendingPathComponent("main/coastal_pack.iwd")) && HostingCustom.readRecord(home: root).files.isEmpty && incoming().isEmpty,
+                  "add a map: nothing is added and no copy is left aside")
+
+            // Replace a map.
+            try reset([(packFile, pack)])
+            let packed = try Data(contentsOf: root.appendingPathComponent("main/coastal_pack.iwd"))
+            let swapNewer = lab.appendingPathComponent("swap-newer/coastal_pack.iwd")
+            try manager.createDirectory(at: swapNewer.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try zip(["maps/mp/mp_saltmarsh.d3dbsp": Data(count: 302)]).write(to: swapNewer)
+            let swapNewerFile = try HostingCustom.inspect(swapNewer)
+            let replaceOutside = try outside("replace"), replaceBefore = snapshot(replaceOutside)
+            let replaced = swapping("publish", "main", to: replaceOutside) { try HostingFilesCopy.place(swapNewerFile, from: swapNewer, home: root, replacing: packFile) }
+            check(snapshot(replaceOutside) == replaceBefore, "replace a map: nothing lands in the folder the link points to: \(snapshot(replaceOutside).keys.sorted())")
+            check(message(replaced) == mainLinked, "replace a map: refused as a linked folder: \(message(replaced))")
+            check((try? Data(contentsOf: root.appendingPathComponent("main/coastal_pack.iwd"))) == packed && HostingCustom.readRecord(home: root).files == [packFile]
+                  && incoming().isEmpty, "replace a map: the old copy and the record stay as they were")
+
+            // Remove a map: the folder the link points to has a file of the same name.
+            try reset([(packFile, pack)])
+            let removeOutside = try outside("remove")
+            try Data("someone else's".utf8).write(to: removeOutside.appendingPathComponent("coastal_pack.iwd"))
+            let removeBefore = snapshot(removeOutside)
+            let removed = swapping("remove", "main", to: removeOutside) { try HostingFilesCopy.remove(packFile, home: root) }
+            check(snapshot(removeOutside) == removeBefore, "remove a map: nothing disappears from the folder the link points to: \(snapshot(removeOutside).keys.sorted())")
+            check(message(removed) == mainLinked, "remove a map: refused as a linked folder: \(message(removed))")
+            check((try? Data(contentsOf: root.appendingPathComponent("main/coastal_pack.iwd"))) == packed && HostingCustom.readRecord(home: root).files == [packFile]
+                  && incoming().isEmpty, "remove a map: the server's copy and the record stay as they were")
+
+            // Add a mod folder.
+            try reset([(packFile, pack)])
+            let modOutside = try outside("mod-add"), modBefore = snapshot(modOutside)
+            let modAdded = swapping("publish", "northwind", to: modOutside) { try HostingFilesCopy.place(modFile, from: northwind, home: root, replacing: nil) }
+            check(snapshot(modOutside) == modBefore, "add a mod folder: nothing lands in the folder the link points to: \(snapshot(modOutside).keys.sorted())")
+            check(message(modAdded) == modLinked, "add a mod folder: refused as a linked folder: \(message(modAdded))")
+            check(HostingCustom.readRecord(home: root).files == [packFile] && !exists(root.appendingPathComponent("northwind/z_northwind.iwd")) && incoming().isEmpty,
+                  "add a mod folder: nothing is added and no copy is left aside")
+
+            // Remove a mod: the folder the link points to holds the same names.
+            try reset([(packFile, pack), (modFile, northwind)])
+            let modRemoveOutside = scratch.appendingPathComponent("swap-outside/mod-remove")
+            try manager.copyItem(at: northwind, to: modRemoveOutside)
+            let modRemoveBefore = snapshot(modRemoveOutside)
+            let modRemoved = swapping("remove", "northwind", to: modRemoveOutside) { try HostingFilesCopy.remove(modFile, home: root) }
+            check(snapshot(modRemoveOutside) == modRemoveBefore, "remove a mod: nothing disappears from the folder the link points to: \(snapshot(modRemoveOutside).keys.sorted())")
+            check(message(modRemoved) == modLinked, "remove a mod: refused as a linked folder: \(message(modRemoved))")
+            check(exists(root.appendingPathComponent("northwind/z_northwind.iwd")) && exists(root.appendingPathComponent("northwind/sounds/loose.txt"))
+                  && HostingCustom.readRecord(home: root).files.map(\.id).sorted() == [modFile.id, packFile.id].sorted() && incoming().isEmpty,
+                  "remove a mod: its files and the record stay as they were")
+
+            // A link inside a chosen mod folder: one there when the folder is read is skipped and never copied; a
+            // file or folder that becomes a link after the folder was read is refused, and nothing is added.
+            let linky = lab.appendingPathComponent("swap-source/northwind")
+            try manager.createDirectory(at: linky.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try manager.copyItem(at: northwind, to: linky)
+            let secret = try outside("secret").appendingPathComponent("secret.txt")
+            try Data("someone else's".utf8).write(to: secret)
+            try manager.createSymbolicLink(at: linky.appendingPathComponent("secret.txt"), withDestinationURL: secret)
+            let linkyFile = try HostingCustom.inspect(linky)
+            check(!linkyFile.copied.contains("secret.txt"), "a link inside a chosen mod folder is skipped: \(linkyFile.copied)")
+            try reset([])
+            try HostingFilesCopy.place(linkyFile, from: linky, home: root, replacing: nil)
+            check(!OwnFiles.exists(root.appendingPathComponent("northwind/secret.txt")) && exists(root.appendingPathComponent("northwind/z_northwind.iwd")),
+                  "the skipped link is not copied")
+            try reset([])
+            try manager.removeItem(at: linky.appendingPathComponent("sounds"))
+            try manager.createSymbolicLink(at: linky.appendingPathComponent("sounds"), withDestinationURL: secret.deletingLastPathComponent())
+            var linkedSounds: Error?
+            do { try HostingFilesCopy.place(linkyFile, from: linky, home: root, replacing: nil) } catch { linkedSounds = error }
+            check(message(linkedSounds) == OwnFiles.changed.message && !OwnFiles.exists(root.appendingPathComponent("northwind/z_northwind.iwd"))
+                  && HostingCustom.readRecord(home: root).files.isEmpty && incoming().isEmpty, "a folder inside the chosen mod that became a link is refused: \(message(linkedSounds))")
+
+            // The server start's settings file.
+            try reset([])
+            let startOutside = try outside("start"), startBefore = snapshot(startOutside)
+            let started = swapping("settings", "main", to: startOutside) {
+                try HostingFilesCopy.prepareStart(home: root, keepUpdate: false, tracked: [], zpam: [], zpamSource: nil) { _ in "set sv_hostname \"Swap\"\n" }
+            }
+            check(snapshot(startOutside) == startBefore, "the start's settings file: nothing lands in the folder the link points to: \(snapshot(startOutside).keys.sorted())")
+            check(message(started) == mainLinked, "the start's settings file: refused as a linked folder: \(message(started))")
+
+            // The start's removal of zPAM archives from main: the folder the link points to has one of the same name.
+            try reset([])
+            try Data("zpam".utf8).write(to: root.appendingPathComponent("main/zpam412.iwd"))
+            let zpamOutside = try outside("zpam")
+            try Data("someone else's".utf8).write(to: zpamOutside.appendingPathComponent("zpam412.iwd"))
+            let zpamBefore = snapshot(zpamOutside)
+            let cleaned = swapping("zpam", "main", to: zpamOutside) {
+                try HostingFilesCopy.prepareStart(home: root, keepUpdate: false, tracked: [], zpam: [], zpamSource: nil) { _ in "set sv_hostname \"Swap\"\n" }
+            }
+            check(snapshot(zpamOutside) == zpamBefore, "the start's zPAM clean-up: nothing disappears from the folder the link points to: \(snapshot(zpamOutside).keys.sorted())")
+            check(message(cleaned) == mainLinked, "the start's zPAM clean-up: refused as a linked folder: \(message(cleaned))")
+
+            // Without a swap the start writes its settings file, readable by its owner only, and clears zPAM's archives.
+            try reset([])
+            try Data("zpam".utf8).write(to: root.appendingPathComponent("main/zpam412.iwd"))
+            try HostingFilesCopy.prepareStart(home: root, keepUpdate: false, tracked: [], zpam: [], zpamSource: nil) { _ in "set sv_hostname \"Swap\"\n" }
+            let written = root.appendingPathComponent("main/\(HostingConfig.configName)")
+            check((try? String(contentsOf: written, encoding: .utf8)) == "set sv_hostname \"Swap\"\n"
+                  && (try? manager.attributesOfItem(atPath: written.path)[.posixPermissions] as? NSNumber)?.intValue == 0o600
+                  && exists(root.appendingPathComponent("logs")) && exists(root.appendingPathComponent("user")) && !exists(root.appendingPathComponent("main/zpam412.iwd")),
+                  "a start writes its settings file and folders, and removes zPAM's archives from main")
+            let pointed = try outside("pointed").appendingPathComponent("elsewhere.cfg")
+            try Data("someone else's".utf8).write(to: pointed)
+            try manager.removeItem(at: written)
+            try manager.createSymbolicLink(at: written, withDestinationURL: pointed)
+            try HostingFilesCopy.prepareStart(home: root, keepUpdate: false, tracked: [], zpam: [], zpamSource: nil) { _ in "set sv_hostname \"Again\"\n" }
+            check((try? Data(contentsOf: pointed)) == Data("someone else's".utf8) && OwnFiles.isFile(written)
+                  && (try? String(contentsOf: written, encoding: .utf8)) == "set sv_hostname \"Again\"\n", "a link in the settings file's place is replaced itself, never followed")
+        }
         check(!HostingCustom.validArchiveName(String(repeating: "a", count: 46) + ".iwd") && !HostingCustom.validArchiveName("CON.iwd")
               && !HostingCustom.validModFolder("LPT1"), "an archive name must fit with main/ and its checksum, and be portable")
         check(HostingCustom.serverLine(mod: "", map: "mp_old_mill") == "Runs the custom map Old Mill.",
