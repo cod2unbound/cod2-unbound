@@ -455,7 +455,7 @@ extension Snapshots {
             }
             let expected = labels[screen] ?? []
             // Rows read as one element ("path, 4 of 16 game archives found"), so a label may be part of one.
-            let missing = expected.filter { label in !tree.elements.contains { $0.label.contains(label) || $0.value.contains(label) } }
+            let missing = expected.filter { label in !tree.elements.contains { $0.label.contains(label) || $0.fullValue.contains(label) } }
             ok = ok && missing.isEmpty
             passed = passed && ok
             print("A11Y \(screen): \(unnamed.count) unnamed controls, \(roleless.count) roleless elements\(detail)\(missing.isEmpty ? "" : ", missing \(missing)")")

@@ -526,6 +526,15 @@ enum BannerTone { case neutral, tip, error }
 
 /// Calm, inline, never modal: neutral information, a soft-accent tip, or an error beside the thing
 /// that failed, with an optional trailing button that offers the fix.
+/// What VoiceOver reads for a banner: its title, then its message. A title that already ends its
+/// sentence (“… isn’t a game archive.”) is not given a second full stop.
+enum BannerWords {
+    static func spoken(title: String?, message: String) -> String {
+        guard let title, !title.isEmpty else { return message }
+        let ended = title.last.map { ".!?…:".contains($0) } ?? false
+        return title + (ended ? " " : ". ") + message
+    }
+}
 struct Banner<Trailing: View>: View {
     var tone: BannerTone
     var symbol: String?
@@ -549,7 +558,7 @@ struct Banner<Trailing: View>: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel((tone == .error ? "Problem: " : "") + [title, message].compactMap { $0 }.joined(separator: ". "))
+            .accessibilityLabel((tone == .error ? "Problem: " : "") + BannerWords.spoken(title: title, message: message))
             .accessibilityAddTraits(.isStaticText)
             trailing
         }
