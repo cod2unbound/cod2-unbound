@@ -5,7 +5,10 @@ namespace CoD2Unbound.Core;
 
 public enum HostedPhase { Stopped, Starting, Running, Stopping, Failed, PortBusy }
 public sealed record HostedRunState(HostedPhase Phase, HostedStatus? Status = null, DateTimeOffset? Since = null,
-    string? Problem = null, int? NextPort = null, HostedContent? Content = null);
+    string? Problem = null, int? NextPort = null, HostedContent? Content = null)
+{
+    public string? ServerName { get; init; }
+}
 
 public interface IHostingFiles
 {
@@ -114,7 +117,11 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
     public async ValueTask<ImmutableDictionary<string, HostedRunState>> SnapshotAsync(CancellationToken cancellationToken = default)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try { return slots.ToImmutableDictionary(entry => entry.Key, entry => entry.Value.State, StringComparer.OrdinalIgnoreCase); }
+        try
+        {
+            return slots.ToImmutableDictionary(entry => entry.Key, entry => entry.Value.Process is null
+                ? entry.Value.State : entry.Value.State with { ServerName = entry.Value.Server.Name }, StringComparer.OrdinalIgnoreCase);
+        }
         finally { gate.Release(); }
     }
 

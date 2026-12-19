@@ -244,10 +244,12 @@ internal static partial class Program
         public int Installed { get; private set; }
         public int Disposed { get; private set; }
         public Exception? Failure { get; set; }
+        public Action? BeforeDownload { get; set; }
         public void CheckInstallLocation() { }
         public ValueTask<IStagedLauncherUpdate> DownloadAsync(ReleaseOffer offer, Action<long> progress, CancellationToken cancellationToken)
         {
             Downloads++;
+            BeforeDownload?.Invoke();
             return ValueTask.FromResult<IStagedLauncherUpdate>(this);
         }
         public ValueTask<IUpdateInstallLease> AcquireInstallLeaseAsync(CancellationToken cancellationToken) =>
