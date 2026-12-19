@@ -248,48 +248,12 @@ enum ZPAMState: Equatable {
     /// The server's own folder: its config, the maps and mods its host added, and zPAM's files beside
     /// them when it uses them.
     private func prepare(_ server: HostedServer) throws {
-        let main = home(server.id).appendingPathComponent("main")
-        try OwnFiles.makeDirectory(home(server.id))
-        // The server writes its config, logs and settings here: never through a link to another place.
-        for directory in [main, home(server.id).appendingPathComponent("logs"), home(server.id).appendingPathComponent("user")] {
-            try OwnFiles.makeDirectory(directory)
-        }
         let content = content(server.id)
-        var config = HostingConfig.serverConfig(server, content: content)
-        // Keep the archives named by a completed engine update when starting the same rules again.
-        struct UpdateState: Decodable { let zpam: String; let maps: String? }
-        let stateFile = main.appendingPathComponent("zpam.json")
-        var updated = Set<String>()
-        if server.rules == .zpam, server.engine == .cod2x {
-            if let data = try? Data(contentsOf: stateFile), let state = try? JSONDecoder().decode(UpdateState.self, from: data) {
-                updated = Set([state.zpam, state.maps].compactMap { $0?.lowercased() })
-            }
-        } else if OwnFiles.exists(stateFile), !OwnFiles.isDirectory(stateFile) {
-            try FileManager.default.removeItem(at: stateFile)
+        let source = server.rules == .zpam ? installedZPAM(server.zpamLine).map { zpamFolder(server.zpamLine, $0) } : nil
+        try HostingFilesCopy.prepareStart(home: home(server.id), keepUpdate: server.rules == .zpam && server.engine == .cod2x,
+                                          tracked: Set(content.mapArchives.map { $0.name.lowercased() }), zpam: zpamArchiveNames(), zpamSource: source) { template in
+            template.map { HostingConfig.serverConfig(server, zpamTemplate: $0, content: content) } ?? HostingConfig.serverConfig(server, content: content)
         }
-        let tracked = Set(content.mapArchives.map { $0.name.lowercased() }), zpam = zpamArchiveNames()
-        for old in (try? FileManager.default.contentsOfDirectory(at: main, includingPropertiesForKeys: nil)) ?? []
-        where old.pathExtension.lowercased() == "iwd" && !tracked.contains(old.lastPathComponent.lowercased())
-            && !updated.contains(old.lastPathComponent.lowercased()) && HostingCustom.isZPAMArchive(old.lastPathComponent, known: zpam)
-            && !OwnFiles.isDirectory(old) {
-            try FileManager.default.removeItem(at: old)
-        }
-        if server.rules == .zpam, let version = installedZPAM(server.zpamLine) {
-            let source = zpamFolder(server.zpamLine, version)
-            for archive in try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
-            where archive.pathExtension == "iwd" && !tracked.contains(archive.lastPathComponent.lowercased()) {
-                let target = main.appendingPathComponent(archive.lastPathComponent)
-                if updated.contains(archive.lastPathComponent.lowercased()), FileManager.default.fileExists(atPath: target.path) { continue }
-                // A hard link costs no space; a copy when the folders are on different volumes.
-                do { try FileManager.default.linkItem(at: archive, to: target) } catch { try FileManager.default.copyItem(at: archive, to: target) }
-            }
-            if let template = try? String(contentsOf: source.appendingPathComponent("server.cfg"), encoding: .isoLatin1) {
-                config = HostingConfig.serverConfig(server, zpamTemplate: template, content: content)
-            }
-        }
-        let url = main.appendingPathComponent(HostingConfig.configName)
-        try Data(config.utf8).write(to: url, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
     func stop(_ server: HostedServer) {
         // SIGTERM asks the engine for its normal shutdown, which tells the players and the masters.
@@ -606,6 +570,54 @@ enum ZPAMState: Equatable {
 /// until the new ones and the record are both in place, and put back when anything fails. Nothing is
 /// written, replaced or removed through a link, and no file the launcher didn't put there is replaced.
 enum HostingFilesCopy {
+    /// The server's own folder at a start: its config, and zPAM's files beside the host's when it uses them.
+    /// `keepUpdate` keeps the archives a completed CoD2x engine update named; `config` writes the config
+    /// from zPAM's own template, or without one.
+    static func prepareStart(home: URL, keepUpdate: Bool, tracked: Set<String>, zpam: Set<String>, zpamSource: URL?,
+                             config: (String?) -> String) throws {
+        let main = home.appendingPathComponent("main")
+        try OwnFiles.makeDirectory(home)
+        // The server writes its config, logs and settings here: never through a link to another place.
+        for directory in [main, home.appendingPathComponent("logs"), home.appendingPathComponent("user")] {
+            try OwnFiles.makeDirectory(directory)
+        }
+        var text = config(nil)
+        // Keep the archives named by a completed engine update when starting the same rules again.
+        struct UpdateState: Decodable { let zpam: String; let maps: String? }
+        let stateFile = main.appendingPathComponent("zpam.json")
+        var updated = Set<String>()
+        if keepUpdate {
+            if let data = try? Data(contentsOf: stateFile), let state = try? JSONDecoder().decode(UpdateState.self, from: data) {
+                updated = Set([state.zpam, state.maps].compactMap { $0?.lowercased() })
+            }
+        } else if OwnFiles.exists(stateFile), !OwnFiles.isDirectory(stateFile) {
+            try FileManager.default.removeItem(at: stateFile)
+        }
+        for old in (try? FileManager.default.contentsOfDirectory(at: main, includingPropertiesForKeys: nil)) ?? []
+        where old.pathExtension.lowercased() == "iwd" && !tracked.contains(old.lastPathComponent.lowercased())
+            && !updated.contains(old.lastPathComponent.lowercased()) && HostingCustom.isZPAMArchive(old.lastPathComponent, known: zpam)
+            && !OwnFiles.isDirectory(old) {
+            HostingFileSteps.checked("zpam")
+            try FileManager.default.removeItem(at: old)
+        }
+        if let source = zpamSource {
+            for archive in try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
+            where archive.pathExtension == "iwd" && !tracked.contains(archive.lastPathComponent.lowercased()) {
+                let target = main.appendingPathComponent(archive.lastPathComponent)
+                if updated.contains(archive.lastPathComponent.lowercased()), FileManager.default.fileExists(atPath: target.path) { continue }
+                // A hard link costs no space; a copy when the folders are on different volumes.
+                do { try FileManager.default.linkItem(at: archive, to: target) } catch { try FileManager.default.copyItem(at: archive, to: target) }
+            }
+            if let template = try? String(contentsOf: source.appendingPathComponent("server.cfg"), encoding: .isoLatin1) {
+                text = config(template)
+            }
+        }
+        let url = main.appendingPathComponent(HostingConfig.configName)
+        HostingFileSteps.checked("settings")
+        try Data(text.utf8).write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
     @discardableResult
     static func place(_ file: HostedFile, from source: URL, home: URL, replacing there: HostedFile?,
                       saveRecord: (HostingCustom.Record, URL) throws -> Void = HostingCustom.writeRecord) throws -> HostingCustom.Record {
@@ -659,6 +671,7 @@ enum HostingFilesCopy {
             for relative in file.copied {
                 let to = base.appendingPathComponent(relative)
                 try OwnFiles.makeFolders(base, for: relative)
+                HostingFileSteps.checked("publish")
                 // Fails when anything is there by now: nothing is overwritten.
                 try manager.moveItem(at: incoming.appendingPathComponent(relative), to: to)
                 published.append(to)
@@ -695,6 +708,7 @@ enum HostingFilesCopy {
                 let url = base.appendingPathComponent(relative)
                 // A file inside a folder that is a link is left where it is.
                 guard (try? OwnFiles.existsInside(base, relative)) == true, OwnFiles.isFile(url) else { continue }
+                HostingFileSteps.checked("remove")
                 try FileManager.default.removeItem(at: url)
             }
         }

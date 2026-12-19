@@ -586,6 +586,17 @@ enum OwnFiles {
     }
 }
 
+/// A test build's way in between a step's checks and the step itself, so a hosting test can change the
+/// server's folder there (swap a folder for a link) without a race. The launcher itself has no hook.
+enum HostingFileSteps {
+    #if COD2_HOSTING_TESTS
+    nonisolated(unsafe) static var between: ((String) -> Void)?
+    static func checked(_ step: String) { between?(step) }
+    #else
+    @inline(__always) static func checked(_ step: String) {}
+    #endif
+}
+
 /// Settings › Game Data › Server downloads: the archives the game downloaded into its own home from
 /// servers the player joined. The game folder, the launcher's own folders, hosted servers, the game's
 /// stock archives and CoD2x's menus are never listed.
