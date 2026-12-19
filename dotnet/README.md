@@ -416,3 +416,17 @@ The session applies the successful alternate mode to settings after the trial ha
 presented a frame and exited normally, run beyond the 15-second startup window,
 or presented a map. An explicit renderer change made during the trial takes
 precedence. A failed trial produces no further automatic recovery offer.
+
+`WindowsGraphicsMessages.For` turns a result into what Home says: a title, at
+most two sentences and one or two buttons. The two-chip case comes first, then
+the reported error and the maker; a stop before the device with no reported
+error is named by the last stage reached. Driver buttons carry the maker's
+download page, Windows Update or Windows' graphics settings as an address the
+launcher opens like any link. Adapter names lose "(R)" and "(TM)" in the
+message only; `Details` joins the two summary lines and the record exactly as
+written. The Windows session keeps the chosen message as `GraphicsNotice`
+until Home's close button, Try, or the next game start; "Now using …" is shown
+once. These states are Windows only and have no Swift twin. Fixture builds take
+`COD2_UNBOUND_TEST_GRAPHICS_VIEW` (a made-up record found at start) and
+`COD2_UNBOUND_TEST_GRAPHICS_RETRY` (`kept` or `failed`, what Try's trial
+reports instead of starting the game); see `Platform/GraphicsFixture.cs`.

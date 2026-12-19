@@ -10,7 +10,8 @@ using static CoD2Unbound.Windows.Views.PagePresentation;
 namespace CoD2Unbound.Windows.Views;
 
 /// The hero shows the launcher title or the current game, the pair of
-/// buttons and their hint; and the toast for a game that closed unexpectedly.
+/// buttons and their hint; and the toast for a game that closed unexpectedly (or, on a failed graphics
+/// start, the message HomePage.Graphics shows in its place).
 public sealed partial class HomePage
 {
     private const string PlayingHint = "The game is running. Settings you change apply next time.";
@@ -157,10 +158,14 @@ public sealed partial class HomePage
     {
         if (game.Running)
         {
-            if (shownExit is not null && ToastReport.Visibility == Visibility.Visible)
+            if (shownGraphics is not null && Toast.IsOpen && Toast.Content is not null)
+                HideGraphicsNotice();
+            else if (shownExit is not null && ToastReport.Visibility == Visibility.Visible)
                 HideToast();
             return;
         }
+        if (RenderGraphicsNotice(game))
+            return;
         if (game.LastExit is { Unexpected: true } exit && exit != dismissedExit && exit != shownExit)
         {
             shownExit = exit;
@@ -172,6 +177,7 @@ public sealed partial class HomePage
     /// Shows a short message at the bottom of Home (a join that didn't start, the game that closed).
     internal void ShowToast(string message, bool warning, string? report = null)
     {
+        ResetToast();
         Toast.Severity = warning ? InfoBarSeverity.Warning : InfoBarSeverity.Informational;
         Toast.Message = message;
         string fileName = System.IO.Path.GetFileName(report) ?? "";
@@ -186,8 +192,14 @@ public sealed partial class HomePage
     // The InfoBar's own close button: the notice stays dismissed for this exit.
     private void OnToastClosed(InfoBar sender, InfoBarClosedEventArgs args)
     {
-        if (args.Reason == InfoBarCloseReason.CloseButton)
-            dismissedExit = shownExit;
+        if (args.Reason != InfoBarCloseReason.CloseButton)
+            return;
+        dismissedExit = shownExit;
+        if (Toast.Content is not null && shownGraphics is { } graphics)
+        {
+            session.DismissGraphicsNotice(graphics);
+            ResetToast();
+        }
     }
 
     private async void OnShowCrashReport(object sender, RoutedEventArgs args)
