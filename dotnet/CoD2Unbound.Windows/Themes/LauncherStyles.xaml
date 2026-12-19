@@ -412,6 +412,14 @@
     <Style x:Key="CardDivider" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource SeparatorBrush}" />
     </Style>
+    <!-- Settings › Updates while servers you host run: the note's triangle and each server's line. -->
+    <Style x:Key="UpdateNoticeIcon" TargetType="FontIcon">
+        <Setter Property="Foreground" Value="{ThemeResource HeroAccentBrush}" />
+    </Style>
+    <Style x:Key="UpdateServerText" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource HeadingBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style x:Key="FieldCard" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource FieldBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource SeparatorBrush}" />

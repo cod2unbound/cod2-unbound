@@ -33,19 +33,25 @@ public sealed partial class MainWindow
         var link = (offer is not null ? state.ReleaseUrl : null) ?? ReleaseNotes.BrowserLink(cached?.Link)
             ?? (offer is null ? WindowsReleaseAssets.ReleasesPage : WindowsReleaseAssets.NotesPage(version));
         UpdateBlock? hold = null;
+        bool canInstall = false;
         if (offer is not null)
         {
-            var activity = session.UpdateInstaller.Observe();
-            hold = ReleasePackage.Block(activity.GameRunning, activity.ServersRunning);
+            // Servers you host don't hold the install: Install asks to stop them, as on the Mac. A game does.
+            var action = CurrentInstallAction();
+            canInstall = action.CanInstall && session.CanCheckUpdates && updateRequest is null;
+            if (!action.CanInstall)
+            {
+                var activity = session.UpdateInstaller.Observe();
+                hold = ReleasePackage.Block(activity.GameRunning, activity.ServersRunning);
+            }
         }
-        bool canInstall = hold is null && session.CanCheckUpdates && updateRequest is null &&
-            !state.IsBusy && state.Issue is not UpdateIssue.ProtectedLocation;
         var dialog = new ReleaseNotesDialog(this, version, session.Version, offer, notes, link, hold, canInstall);
         if (await ShowShellSheetAsync(dialog) == ContentDialogResult.Primary && offer is not null &&
-            session.Updates.State.Offer?.Version == version && updateRequest is null)
+            session.Updates.State.Offer?.Version == version && updateRequest is null &&
+            await ConfirmInstallAsync() is { } confirmed)
         {
             await NavigateAsync(LauncherPlace.UpdateSettings);
-            await RunUpdateAsync(install: true);
+            await RunUpdateAsync(install: true, confirmed);
         }
     }
 }

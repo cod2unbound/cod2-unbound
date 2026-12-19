@@ -20,6 +20,7 @@ internal sealed partial class WindowsHosting
     internal ImmutableDictionary<string, HostedRunState> Running { get; private set; } =
         ImmutableDictionary.Create<string, HostedRunState>(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HostedServer> activeSettings = new(StringComparer.OrdinalIgnoreCase);
+    private ImmutableArray<string> savedOrder = [];
 
     internal WindowsHosting(string home, WindowsEngineInventory inventory, IGameFiles gameFiles, bool loopbackOnly)
     {
@@ -35,8 +36,25 @@ internal sealed partial class WindowsHosting
             TimeProvider.System, port => Available(endpoint, port), endpoint.ToString());
     }
 
-    internal async Task<ImmutableArray<HostedServer>> ReadAsync() =>
-        await folder.ReadAsync(ServersFile, default) is { } bytes ? HostedServerJson.Read(bytes.AsSpan()) : [];
+    internal async Task<ImmutableArray<HostedServer>> ReadAsync()
+    {
+        var servers = await folder.ReadAsync(ServersFile, default) is { } bytes ? HostedServerJson.Read(bytes.AsSpan()) : [];
+        savedOrder = [.. servers.Select(server => server.Id)];
+        return servers;
+    }
+
+    /// The servers an update would stop, in the saved Hosting order, so the update card and its question list
+    /// them as Hosting does (the Mac's order too).
+    internal ImmutableArray<UpdateHostedServer> UpdateServers => UpdateHostedServer.FromHosting(
+        Running.OrderBy(entry => SavedPosition(entry.Key)).ThenBy(entry => entry.Key, StringComparer.Ordinal));
+
+    private int SavedPosition(string id)
+    {
+        for (int index = 0; index < savedOrder.Length; index++)
+            if (string.Equals(savedOrder[index], id, StringComparison.OrdinalIgnoreCase))
+                return index;
+        return int.MaxValue;
+    }
 
     internal bool IsActive(string id) => Running.TryGetValue(id, out var state) && IsActive(state);
     internal bool HasActiveServers => Running.Values.Any(IsActive);
@@ -70,7 +88,9 @@ internal sealed partial class WindowsHosting
             var saved = await ReadAsync();
             var previous = HostedServer.FindSaved(saved, server.Id);
             int index = previous is null ? -1 : saved.IndexOf(previous);
-            await folder.WriteAsync(ServersFile, HostedServerJson.Write(index >= 0 ? saved.SetItem(index, server) : saved.Add(server)), default);
+            var next = index >= 0 ? saved.SetItem(index, server) : saved.Add(server);
+            await folder.WriteAsync(ServersFile, HostedServerJson.Write(next), default);
+            savedOrder = [.. next.Select(item => item.Id)];
         }
         finally { writes.Release(); }
     }
