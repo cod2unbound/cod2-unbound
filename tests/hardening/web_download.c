@@ -4,6 +4,10 @@
  * usage: web_download <url> <local file> <announced size> <seconds>
  * environment: WEB_DL_DISK_FREE  free bytes the disk reports (unset: unknown)
  *              WEB_DL_NO_FTP     1: libcurl refuses ftp, as the Windows build's does
+ *              WEB_DL_CA         a certificate file the test's https server uses (only
+ *                                this program trusts it, nothing on the computer)
+ *              WEB_DL_ZPAM       1: start the download as CoD2x's own zPAM download
+ *              WEB_DL_ROOT       the game's writable folder (default: the file's folder)
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -50,9 +54,22 @@ int Com_sprintf(char *dest, int size, const char *fmt, ...)
     return n;
 }
 
-FILE *FS_FileOpen(const char *filename, const char *mode)
+/* The engine's own file layer, src/PC/qcommon/com_fileaccess.c, is linked in
+   when it has these; the stand-ins serve older code that it lacks. */
+__attribute__((weak)) FILE *FS_FileOpen(const char *filename, const char *mode)
 {
     return fopen(filename, mode);
+}
+
+static char gameRoot[1024];
+
+char *Dvar_GetString(const char *name)
+{
+    if (strcmp(name, "fs_homepath")) {
+        fprintf(stderr, "unexpected dvar %s\n", name);
+        abort();
+    }
+    return gameRoot;
 }
 
 int FS_CreatePath(char *path)
@@ -87,8 +104,9 @@ long long Sys_DiskFreeBytes(const char *path)
     return value ? atoll(value) : -1;
 }
 
-/* Present only in the code with failure reasons. */
+/* Present only in the code with failure reasons, and in the CoD2x edition. */
 const char *DL_FailureReason(void) __attribute__((weak));
+void DL_Cod2xExpectZip(void) __attribute__((weak));
 
 /* The Windows build's libcurl has no ftp: refuse it the same way. */
 CURL *test_curl_easy_init(void)
@@ -96,6 +114,8 @@ CURL *test_curl_easy_init(void)
     CURL *easy = curl_easy_init();
     if (easy && getenv("WEB_DL_NO_FTP"))
         curl_easy_setopt(easy, CURLOPT_PROTOCOLS_STR, "http,https");
+    if (easy && getenv("WEB_DL_CA"))
+        curl_easy_setopt(easy, CURLOPT_CAINFO, getenv("WEB_DL_CA"));
     return easy;
 }
 
@@ -106,6 +126,7 @@ int main(int argc, char **argv)
     dlStatus_t status;
     int seconds;
     int began;
+    long long largest = 0;
 
     if (argc != 5) {
         fprintf(stderr, "usage: web_download <url> <local file> <announced size> <seconds>\n");
@@ -114,19 +135,37 @@ int main(int argc, char **argv)
     started = Now();
     hacks.cl_downloadSize = atoi(argv[3]);
     seconds = atoi(argv[4]);
+    if (getenv("WEB_DL_ROOT")) {
+        snprintf(gameRoot, sizeof(gameRoot), "%s", getenv("WEB_DL_ROOT"));
+    } else {
+        char *slash;
+        snprintf(gameRoot, sizeof(gameRoot), "%s", argv[2]);
+        slash = strrchr(gameRoot, '/');
+        if (slash)
+            *slash = '\0';
+    }
+    if (getenv("WEB_DL_ZPAM") && DL_Cod2xExpectZip)
+        DL_Cod2xExpectZip();
     began = DL_BeginDownload(argv[2], argv[1], 1);
     status = DL_GetStatus();
     while (began && status == DL_STATUS_IN_PROGRESS && Sys_Milliseconds() < seconds * 1000) {
         DL_DownloadLoop();
         status = DL_GetStatus();
+        /* The most the file held at any time: never more than it may. */
+        if (lstat(argv[2], &info) == 0 && S_ISREG(info.st_mode) && info.st_size > largest)
+            largest = info.st_size;
         if (status == DL_STATUS_IN_PROGRESS) {
             struct timespec pause = {0, 5 * 1000000};
             nanosleep(&pause, NULL);
         }
     }
-    printf("RESULT began=%d status=%s milliseconds=%d count=%d in_progress=%d file=%s size=%lld reason=%s\n",
-           began, names[status], Sys_Milliseconds(), hacks.cl_downloadCount, DL_InProgress(),
-           stat(argv[2], &info) == 0 ? "present" : "absent", stat(argv[2], &info) == 0 ? (long long)info.st_size : -1,
+    if (lstat(argv[2], &info) == 0 && S_ISREG(info.st_mode) && info.st_size > largest)
+        largest = info.st_size;
+    printf("RESULT began=%d status=%s milliseconds=%d count=%d in_progress=%d largest=%lld file=%s size=%lld "
+           "reason=%s\n",
+           began, names[status], Sys_Milliseconds(), hacks.cl_downloadCount, DL_InProgress(), largest,
+           lstat(argv[2], &info) == 0 ? (S_ISREG(info.st_mode) ? "present" : "link") : "absent",
+           lstat(argv[2], &info) == 0 ? (long long)info.st_size : -1,
            DL_FailureReason ? DL_FailureReason() : "(none in this code)");
     if (DL_InProgress())
         DL_CancelDownload();
