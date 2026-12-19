@@ -216,7 +216,7 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "80698b308bb319a12c181618e4d72e7c7cff9897",
+  "reviewed": "5a3b90065d543394b04f60a8746fee13231764be",
   "entries": [
     {
       "id": "Query allocation",
@@ -389,6 +389,7 @@ the known upstream build failures.
     {"id": "Image filter pass limit", "source": "src/PC/gfx_d3d/rb_imagefilter.c"},
     {"id": "Voice encoder switches", "source": "src/PC/groupvoice/encode.c"},
     {"id": "Movie folder listing", "source": "src/PC/qcommon/cod2x_policy.c"},
+    {"id": "Maps referenced by a non-pure CoD2x server", "source": "src/PC/qcommon/cod2x_policy.h"},
     {"id": "Void shader helpers", "source": "src/Mac/DirectX_9/CDirect3DPixelShader.c"},
     {"id": "Void video card helper", "source": "src/Mac/Main/mac_configure.c"},
     {"id": "Void preferences writer", "source": "src/Mac/Tools/MacPreferences.c"},
