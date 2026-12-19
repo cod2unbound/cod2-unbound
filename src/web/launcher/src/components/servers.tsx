@@ -1,0 +1,547 @@
+import { cn } from "cn"
+import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CopyIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, StarIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+
+import { Empty, GameName, Scene } from "@/components/parts"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Progress } from "@/components/ui/progress"
+import { capsuleInput, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
+import { colourRuns, mapName, mapPlace, modeName, scene, shortMode, version } from "@/lib/names.js"
+import type { ServerBrowser } from "@/lib/servers.js"
+import { useStore } from "@/lib/use-store"
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Server = any
+
+const glassButton =
+  "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-[13px] font-semibold whitespace-nowrap text-foreground outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 [&_svg]:size-[15px]"
+
+/* The server list in a tab: the lists, search, filters and the toolbar, the rows, and the selected server's details.
+   Lists, pings and joins go through the CoD2 Unbound relay, so the ping shown includes it. */
+export function Servers({ browser, paired }: { browser: ServerBrowser; paired: boolean }) {
+  const state = useStore(browser) as any
+  const joinRef = useRef<HTMLButtonElement>(null)
+  const invite = state.invite as { address: string; name: string } | null
+  // A join link checks only its own server: waiting for it, or it did not answer.
+  const linkWait = !!invite && state.refreshing
+  const linkFailed = !!invite && !state.refreshing && !state.rows.some((row: Server) => !row.unresolved && !row.pending)
+  const link = linkWait || linkFailed
+  const never = !link && state.showFirst && !state.refreshing && !state.rows.length && state.status !== "No relay configured. You can still launch the game from Home."
+  const tab = state.page
+  const filtered = !!(state.mode || state.version || state.ping || state.open || state.active || state.public)
+  const scopes = [
+    { id: "servers", label: "All" },
+    { id: "favorites", label: "Favorites" },
+    { id: "recent", label: "Recent" },
+  ]
+  // The board's line is "7 servers · 2 min ago". Other states keep the list's own words.
+  const statusLine = linkWait
+    ? "Checking 1 server…"
+    : linkFailed
+      ? "No reply"
+      : state.refreshing
+    ? "Refreshing…"
+    : state.status.startsWith("Updated at ") && state.updated
+      ? `${state.count || 0} servers · ${ago(state.updated)}`
+      : state.status === "Refresh to check listed servers through the relay."
+        ? state.count ? `${state.count} servers` : "Not refreshed yet"
+        : state.status
+  return (
+    <div className="relative flex h-full flex-col">
+      <div className="z-[5] flex h-[58px] shrink-0 items-start gap-3 pr-6 pl-8">
+        <nav aria-label="Which servers" className="glass flex h-11 items-center gap-0.5 rounded-capsule px-1">
+          {scopes.map(scope => (
+            <a
+              key={scope.id}
+              href={"#" + scope.id}
+              aria-current={tab === scope.id ? "page" : undefined}
+              className="flex h-9 items-center rounded-capsule px-[18px] text-[13px] font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)]"
+            >
+              {scope.label}
+            </a>
+          ))}
+        </nav>
+        <label className="glass flex h-11 max-w-[280px] min-w-40 flex-[0_1_280px] items-center gap-2 rounded-capsule px-3.5 text-tertiary">
+          <SearchIcon aria-hidden className="size-[15px]" />
+          <input
+            type="search"
+            value={state.search}
+            onChange={event => browser.setFilter("search", event.target.value)}
+            placeholder="Search servers, maps or mods"
+            aria-label="Search servers, maps or mods"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-tertiary"
+          />
+        </label>
+        <DropdownMenu>
+          <DropdownMenuTrigger className={cn(glassButton, filtered && "text-brand")} aria-label={filtered ? `Filters, ${filterCount(state)} on` : "Filters"}>
+            <FilterIcon aria-hidden />
+            Filters
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="min-w-[260px]">
+            {paired && (
+              <>
+                <DropdownMenuRadioGroup value={state.version} onValueChange={value => browser.setFilter("version", value)}>
+                  <DropdownMenuLabel>Version</DropdownMenuLabel>
+                  <DropdownMenuRadioItem value="">All versions</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="cod2x">CoD2x</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="stock">Original 1.3</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuRadioGroup value={state.ping} onValueChange={value => browser.setFilter("ping", value)}>
+              <DropdownMenuLabel>Ping</DropdownMenuLabel>
+              {[["", "Any ping"], ["50", "Under 50 ms"], ["100", "Under 100 ms"], ["150", "Under 150 ms"], ["250", "Under 250 ms"]].map(([value, label]) => (
+                <DropdownMenuRadioItem key={value} value={value}>{label}</DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuRadioGroup value={state.mode} onValueChange={value => browser.setFilter("mode", value)}>
+              <DropdownMenuLabel>Game type</DropdownMenuLabel>
+              <DropdownMenuRadioItem value="">All game types</DropdownMenuRadioItem>
+              {state.modes.map((mode: string) => (
+                <DropdownMenuRadioItem key={mode} value={mode}>{modeName(mode)}</DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem checked={state.open} onCheckedChange={value => browser.setFilter("open", value)}>Has room</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={state.active} onCheckedChange={value => browser.setFilter("active", value)}>Has players</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={state.public} onCheckedChange={value => browser.setFilter("public", value)}>No password</DropdownMenuCheckboxItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!filtered} onClick={() => browser.clearFilters()}>Clear Filters</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="flex-1" />
+        <div className="glass flex h-11 items-center gap-1.5 rounded-capsule pr-1 pl-4">
+          <span role="status" className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{statusLine}</span>
+          <Button variant="icon" size="icon" aria-label="Refresh the list" disabled={state.refreshing} onClick={() => browser.refresh()}>
+            <RefreshCwIcon aria-hidden className="size-[17px]" />
+          </Button>
+        </div>
+        <button type="button" className={cn(glassButton, "pl-3")} aria-haspopup="dialog" onClick={() => browser.openConnect()}>
+          <PlusIcon aria-hidden />
+          Connect to Address…
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 gap-[26px] pr-6 pl-[34px]">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex flex-col gap-1.5 pt-3 pr-0 pb-[18px] pl-4">
+            <h1 className="t-page m-0">Servers</h1>
+            <p className="t-sub m-0">
+              Original 1.3 and CoD2x servers from the public master lists, reached through the CoD2 Unbound relay. Nothing is contacted until you refresh.
+            </p>
+          </div>
+          {linkWait && invite ? (
+            <Empty title="Joining from a link" className="pt-[92px]">
+              <LinkIcon aria-hidden className="order-first size-10 text-brand" strokeWidth={1.3} />
+              <p className="m-0 max-w-[420px] text-[13px] text-muted-foreground">
+                Waiting for <span className="font-mono text-address">{invite.address}</span> to answer through the relay. The game opens and joins it as soon as it does.
+              </p>
+              <Progress value={null} aria-label="Waiting for the server" className="w-[220px]" />
+              {invite.name && (
+                <p className="t-help m-0 max-w-[420px] pt-1">
+                  The link names you “{invite.name.replace(/\^\d/g, "")}” for this game. Your saved name doesn’t change.
+                </p>
+              )}
+              <Button size="md" className="mt-1" onClick={() => browser.cancelLink()}>Cancel</Button>
+            </Empty>
+          ) : linkFailed && invite ? (
+            <Empty title="Couldn’t join" className="pt-[110px]">
+              <TriangleAlertIcon aria-hidden className="order-first size-10 text-tertiary" strokeWidth={1.3} />
+              <p className="m-0 max-w-[420px] text-[13px] text-muted-foreground">
+                <span className="font-mono text-address">{invite.address}</span> didn’t answer through the relay. The server may be offline, or the link may be out of date.
+              </p>
+              <div className="mt-1.5 flex justify-center gap-2.5">
+                <Button size="md" onClick={() => browser.showAll()}>Show All Servers</Button>
+                <Button variant="prominent" size="md" onClick={() => browser.retry()}>Retry Join</Button>
+              </div>
+            </Empty>
+          ) : never ? (
+            <Empty title="No contact yet" className="pt-[110px]">
+              <p className="m-0 max-w-[420px] text-[13px] text-muted-foreground">
+                Ask the public master servers who’s online. CoD2 Unbound contacts them only when you refresh, through its relay.
+              </p>
+              <Button variant="prominent" size="md" className="mt-1.5" onClick={() => browser.retry()}>
+                Refresh Server List
+              </Button>
+            </Empty>
+          ) : (
+            <>
+              <div className="flex items-center gap-4 pr-5 pb-2 pl-2.5 text-[11px] font-semibold text-tertiary">
+                <span className="w-20">Map</span>
+                {tab === "recent" ? (
+                  <>
+                    <span className="flex-1">Server</span>
+                    <span className="w-20 text-right">Players</span>
+                    <span className="w-[84px] text-right">Ping</span>
+                  </>
+                ) : (
+                  <>
+                    <SortHeading browser={browser} sortKey="name" label="Server" className="flex-1" />
+                    <SortHeading browser={browser} sortKey="players" label="Players" className="w-20 justify-end" />
+                    <SortHeading browser={browser} sortKey="ping" label="Ping" className="w-[84px] justify-end" />
+                  </>
+                )}
+                <span className="w-[22px]" />
+              </div>
+              <div
+                role="list"
+                aria-label="Servers"
+                className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 pb-10 [mask-image:linear-gradient(180deg,#000_calc(100%-40px),transparent)]"
+              >
+                {state.rows.map((server: Server) => (
+                  <ServerRow
+                    key={server.address}
+                    server={server}
+                    selected={server.address === state.selected}
+                    favorite={browser.favorites.has(server.address)}
+                    onSelect={() => browser.choose(server.address)}
+                    onJoin={() => browser.start(server.address)}
+                    onFavorite={() => browser.toggleFavorite(server.address)}
+                  />
+                ))}
+                {state.empty && (
+                  <Empty title={state.emptyTitle}>
+                    {state.showFirst && (
+                      <Button variant="prominent" size="md" onClick={() => browser.retry()}>
+                        {state.firstLabel}
+                      </Button>
+                    )}
+                  </Empty>
+                )}
+                {state.more && (
+                  <div className="flex flex-col items-center gap-1.5 pt-2.5 pb-11">
+                    <Button size="md" onClick={() => browser.showMore()}>Show More Servers</Button>
+                    <span className="t-help">{state.hidden} more haven’t answered yet.</span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </main>
+
+        <Details browser={browser} never={never} link={link ? { address: invite!.address, waiting: linkWait } : null} joinRef={joinRef} />
+      </div>
+      <ConnectDialog browser={browser} />
+      {state.badLink && (
+        <div role="alert" className="glass absolute bottom-6 left-1/2 z-[8] flex max-w-[720px] -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pr-3 pl-[18px] text-[13px]">
+          <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-negative" />
+          <span>This link doesn’t name a server CoD2 Unbound can join. Ask for a new link, or find the server in the list.</span>
+          <Button variant="icon" size="icon-sm" aria-label="Dismiss" onClick={() => browser.dismissBadLink()}>
+            <XIcon aria-hidden className="size-3" />
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ServerRow({
+  server,
+  selected,
+  favorite,
+  onSelect,
+  onJoin,
+  onFavorite,
+}: {
+  server: Server
+  selected: boolean
+  favorite: boolean
+  onSelect: () => void
+  onJoin: () => void
+  onFavorite: () => void
+}) {
+  const name = server.unresolved ? server.address : server.name
+  const ping = server.unresolved ? null : server.ping
+  const bars = ping === null ? 0 : ping < 60 ? 4 : ping < 90 ? 3 : ping < 150 ? 2 : 1
+  return (
+    <div
+      role="listitem"
+      className={cn(
+        "flex items-center gap-4 rounded-panel border border-transparent py-2.5 pr-5 pl-2.5 hover:bg-hover",
+        selected && "border-selection-stroke bg-selection hover:bg-selection"
+      )}
+    >
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        onDoubleClick={onJoin}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
+        aria-label={server.unresolved ? `${server.address}, waiting for reply` :
+          `${name.replace(/\^\d/g, "")}, ${mapPlace(server.map)}, ${server.players ?? "unknown"} of ${server.capacity || "unknown"} players, ${server.ping} milliseconds`}
+      >
+        <span className={cn("relative h-[60px] w-20 shrink-0 overflow-hidden rounded-[10px]", server.unresolved && "invisible")}>
+          <Scene kind={scene(server.map || "")} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-[15px] font-semibold">
+              {server.unresolved ? <span className="font-mono text-sm font-normal text-address">{server.address}</span> : <GameName runs={colourRuns(name)} />}
+            </span>
+            {server.locked && <LockIcon aria-label="Needs a password" className="size-[13px] shrink-0 text-muted-foreground" />}
+          </span>
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            {server.unresolved ? (
+              <span className="text-tertiary">Waiting for a reply…</span>
+            ) : (
+              <>
+                <span className="truncate">{mapPlace(server.map)} · {shortMode(server.mode)}</span>
+                {server.extended === null && !server.pending ? (
+                  <Badge>Version unknown</Badge>
+                ) : (
+                  <Badge variant={server.extended ? "accent" : "default"}>{version(server)}</Badge>
+                )}
+                {server.mod && <Badge>{server.mod}</Badge>}
+              </>
+            )}
+          </span>
+        </span>
+        <span className="w-20 shrink-0 text-right text-[17px] font-[650] text-heading tabular-nums">
+          {server.unresolved ? <span className="text-tertiary">–</span> : (
+            <>
+              {server.players ?? "–"}
+              <span className="text-[13px] font-normal text-tertiary"> / {server.capacity || "–"}</span>
+            </>
+          )}
+        </span>
+        <span className="flex w-[84px] shrink-0 items-center justify-end gap-1.5 text-xs text-muted-foreground tabular-nums">
+          {ping === null ? <span className="text-tertiary">–</span> : <><PingBars bars={bars} />{ping} ms</>}
+        </span>
+      </button>
+      {server.unresolved ? <span className="w-[22px] shrink-0" /> : <Button
+        variant="icon"
+        className={cn("size-[22px] rounded-full p-0", favorite ? "text-brand" : "text-tertiary")}
+        aria-pressed={favorite}
+        aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+        onClick={onFavorite}
+      >
+        <StarIcon aria-hidden className="size-[15px]" fill={favorite ? "currentColor" : "none"} />
+      </Button>}
+    </div>
+  )
+}
+
+function PingBars({ bars }: { bars: number }) {
+  const colour = bars >= 3 ? "bg-positive" : "bg-caution"
+  return (
+    <span aria-hidden className="inline-flex h-3 items-end gap-0.5">
+      {[4, 7, 10, 12].map((height, index) => (
+        <i key={height} className={cn("block w-[3px] rounded-[1px]", index < bars ? colour : "bg-track")} style={{ height }} />
+      ))}
+    </span>
+  )
+}
+
+function Details({
+  browser,
+  never,
+  link,
+  joinRef,
+}: {
+  browser: ServerBrowser
+  never: boolean
+  link: { address: string; waiting: boolean } | null
+  joinRef: React.RefObject<HTMLButtonElement | null>
+}) {
+  const state = useStore(browser) as any
+  const details = state.details
+  const [copied, setCopied] = useState(false)
+  useEffect(() => setCopied(false), [details?.address])
+  return (
+    <aside
+      aria-label="Server details"
+      className="mt-2 mb-6 flex w-[352px] shrink-0 flex-col gap-3 rounded-window border p-3.5"
+      style={{ background: "color-mix(in srgb, var(--panel) 88%, transparent)" }}
+    >
+      {link ? (
+        <div className="my-auto flex flex-col items-center gap-2 px-5 text-center">
+          <RadioOff />
+          <span className="font-mono text-sm text-address">{link.address}</span>
+          <p className="m-0 text-[13px] text-muted-foreground">{link.waiting ? "Waiting for a reply…" : "No reply."}</p>
+        </div>
+      ) : !details || never ? (
+        <div className="my-auto flex flex-col items-center gap-2.5 px-5 text-center">
+          <RadioOff />
+          <p className="m-0 max-w-[260px] text-[13px] text-muted-foreground">Select a server to see its map, rules and who’s playing.</p>
+        </div>
+      ) : (
+        <>
+          <div className="relative h-[150px] shrink-0 overflow-hidden rounded-well">
+            {!details.unresolved && !details.unavailable && <Scene kind={scene(details.mapKey || "")} />}
+            <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-black/50" />
+          </div>
+          <div className="flex flex-col gap-1.5 px-1.5">
+            {details.map && <span className="eyebrow text-xs tracking-[0.28em]">{details.map.replace(/, [^·]+·/, " ·")}</span>}
+            <span className="text-[19px] leading-[1.2] font-bold text-heading">
+              <GameName runs={colourRuns(details.hostname)} />
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="font-mono text-[13px] text-address">{details.address}</span>
+              <Button
+                variant="icon"
+                className="size-6 rounded-full p-0"
+                aria-label={copied ? "Address copied" : "Copy address"}
+                onClick={() => navigator.clipboard?.writeText(details.address).then(() => setCopied(true), () => {})}
+              >
+                <CopyIcon aria-hidden className="size-[13px]" />
+              </Button>
+            </span>
+          </div>
+          {details.facts.length > 0 && (
+            <dl className="m-0 grid grid-cols-2 gap-2 px-1.5">
+              {details.facts.map(([key, value]: [string, string]) => (
+                <div key={key} className="flex flex-col gap-[3px]">
+                  <dt className="text-[11px] text-tertiary">{key}</dt>
+                  <dd className="m-0 truncate text-[13px] font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <div className="mx-1.5 h-px bg-separator" />
+          <div className="flex items-center justify-between px-1.5">
+            <span className="eyebrow text-xs tracking-[0.24em] text-tertiary">Roster · {details.rosterCount}</span>
+            <span className="text-[11px] text-tertiary">Score · Ping</span>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 [mask-image:linear-gradient(180deg,#000_calc(100%-28px),transparent)]">
+            {details.rosterNote && <span className="text-[13px] text-muted-foreground">{details.rosterNote}</span>}
+            {details.roster.map((player: { name: string; score: number; ping: number }, index: number) => (
+              <div key={index} className="flex h-[26px] shrink-0 items-center gap-2.5 text-[13px] tabular-nums">
+                <span className="min-w-0 flex-1 truncate"><GameName runs={colourRuns(player.name)} /></span>
+                <span className="w-[34px] text-right font-semibold">{player.score}</span>
+                <span className="w-[34px] text-right text-tertiary">{player.ping}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 px-1.5 pb-1.5">
+            <Button ref={joinRef} variant="prominent" size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
+              {details.canJoin && <PlayIcon aria-hidden fill="currentColor" />}
+              {details.join}
+            </Button>
+            <Button
+              size="md"
+              className={cn("w-9 px-0", details.favorite ? "text-brand" : "text-tertiary")}
+              aria-pressed={details.favorite}
+              aria-label={details.favorite ? "Remove from favorites" : "Add to favorites"}
+              onClick={() => browser.toggleFavorite(details.address)}
+            >
+              <StarIcon aria-hidden className="size-4" fill={details.favorite ? "currentColor" : "none"} />
+            </Button>
+          </div>
+        </>
+      )}
+    </aside>
+  )
+}
+
+function RadioOff() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden className="text-tertiary">
+      <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" /><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+      <circle cx="12" cy="12" r="2" /><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" /><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+    </svg>
+  )
+}
+
+/* Connect to an address: the address is checked as it is typed; Join joins the server that answered. */
+function ConnectDialog({ browser }: { browser: ServerBrowser }) {
+  const state = useStore(browser) as any
+  const connect = state.connect
+  const line = browser.connectLine()
+  const bad = line?.tone === "bad"
+  return (
+    <Dialog open={connect.open} onOpenChange={open => { if (!open) browser.closeConnect() }}>
+      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "top-[150px] translate-y-0")}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={event => {
+            event.preventDefault()
+            browser.joinTarget()
+          }}
+        >
+          <div className={sheetHead}>
+            <span className={sheetSymbol}><LinkIcon aria-hidden /></span>
+            <div className="flex flex-col gap-1">
+              <DialogTitle className={cn(dialogTitle, "text-[17px] font-[650]")}>Connect to an address</DialogTitle>
+              <DialogDescription className={dialogText}>For a server a friend sent you, or one you can’t find in the list.</DialogDescription>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Input
+              className={cn(capsuleInput, "font-mono text-[15px] font-bold md:text-[15px]", bad && "border-negative")}
+              autoFocus
+              value={connect.target}
+              onChange={event => browser.setTarget(event.target.value)}
+              placeholder="203.0.113.24:28960"
+              aria-label="Server address"
+              aria-invalid={bad || undefined}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <span role="status" className={cn("flex items-start gap-1.5 pl-2 text-[13px] font-semibold empty:hidden", line?.tone === "ok" ? "text-positive" : line?.tone === "bad" ? "text-negative" : "text-muted-foreground")}>
+              {line && (line.tone === "ok" ? <CheckCircle2Icon aria-hidden className="mt-px size-[15px] shrink-0" /> :
+                line.tone === "bad" ? <TriangleAlertIcon aria-hidden className="mt-px size-[15px] shrink-0" /> :
+                  <RefreshCwIcon aria-hidden className="mt-px size-[15px] shrink-0" />)}
+              {line?.text}
+            </span>
+            {line?.help && <span className="t-help pl-[29px]">{line.help}</span>}
+          </div>
+          <DialogFooter className={dialogFooter}>
+            <span className="mr-auto text-xs text-tertiary">An IP address and its port.</span>
+            <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
+            <Button type="submit" variant="prominent" size="md" className={sheetProminent} disabled={connect.check !== "ready"}>
+              <PlayIcon aria-hidden fill="currentColor" className="size-[13px]" />
+              Join
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/* A column heading that sorts the list; the sorted one shows its direction. */
+function SortHeading({ browser, sortKey, label, className }: { browser: ServerBrowser; sortKey: string; label: string; className?: string }) {
+  const state = useStore(browser) as any
+  const on = state.sort.key === sortKey
+  const ascending = sortKey === "players" ? on && state.sort.reverse : !(on && state.sort.reverse)
+  const Arrow = ascending ? ArrowUpIcon : ArrowDownIcon
+  const order = { name: ["A to Z", "Z to A"], players: ["most first", "fewest first"], ping: ["lowest first", "highest first"] }[sortKey]!
+  return (
+    <button
+      type="button"
+      className={cn("flex cursor-pointer items-center gap-1 outline-none hover:text-muted-foreground focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75", on && "text-muted-foreground", className)}
+      aria-label={on ? `Sorted by ${label.toLowerCase()}, ${order[state.sort.reverse ? 1 : 0]}. Click to reverse` : `Sort by ${sortKey === "name" ? "server name" : label.toLowerCase()}`}
+      onClick={() => browser.setSort(sortKey)}
+    >
+      {label}
+      {on && <Arrow aria-hidden className="size-2.5" strokeWidth={2.4} />}
+    </button>
+  )
+}
+
+function filterCount(state: any) {
+  return [state.mode, state.version, state.ping, state.open, state.active, state.public].filter(Boolean).length
+}
+
+function ago(time: number) {
+  const minutes = Math.floor((Date.now() - time) / 60000)
+  return minutes < 1 ? "just now" : minutes === 1 ? "1 min ago" : `${minutes} min ago`
+}
+
+export { mapName }

@@ -1,0 +1,231 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./tokens.css";
+/* The built bundle sits inside this folder; reading it back for class names would keep removed classes alive. */
+@source not "../../dist";
+
+/*
+  The launcher's theme: the design system's tokens (tokens.css, generated) under shadcn's names, as the website maps
+  them: background = ground, card = panel, foreground = text, muted-foreground = secondary, primary = control,
+  brand and ring = accent, border = panel-stroke, input = well-stroke, muted and sunken = well.
+  The page puts data-theme on <html>: "light", or "dark" (also the value before the script runs).
+*/
+/*
+  The system sheet behind Connect to an address, the downloads list and the questions. The canvas's stylesheet gives
+  these two colours per theme; the design system's token file does not carry them yet, so they are set here.
+*/
+:root {
+  --system-sheet: #282727;
+  --system-sheet-edge: rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="light"] {
+  --system-sheet: #ffffff;
+  --system-sheet-edge: rgba(0, 0, 0, 0.06);
+}
+
+@custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
+
+@theme inline {
+  --color-background: var(--ground);
+  --color-foreground: var(--text);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--glass-solid);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--control);
+  --color-primary-foreground: var(--prominent-text);
+  --color-secondary: var(--button-fill);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--well);
+  --color-muted-foreground: var(--secondary);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--heading);
+  --color-destructive: var(--negative);
+  --color-border: var(--panel-stroke);
+  --color-input: var(--well-stroke);
+  --color-ring: var(--accent);
+  --color-brand: var(--accent);
+  --color-sunken: var(--well);
+
+  /* The rest of the palette under its own names. */
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-crate: var(--crate);
+  --color-well: var(--well);
+  --color-well-stroke: var(--well-stroke);
+  --color-heading: var(--heading);
+  --color-tertiary: var(--tertiary);
+  --color-body: var(--body);
+  --color-numeral: var(--numeral);
+  --color-link: var(--link);
+  --color-address: var(--address);
+  --color-hint: var(--hint);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-caution: var(--caution);
+  --color-separator: var(--separator);
+  --color-selection: var(--selection);
+  --color-selection-stroke: var(--selection-stroke);
+  --color-chip-text: var(--chip-text);
+  --color-chip-icon: var(--chip-icon);
+  --color-glass: var(--glass-fill);
+  --color-glass-solid: var(--glass-solid);
+  --color-glass-stroke: var(--glass-stroke);
+  --color-glass-highlight: var(--glass-highlight);
+  --color-track: var(--track);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
+  --color-button: var(--button-fill);
+  --color-button-hover: var(--button-fill-hover);
+  --color-button-stroke: var(--button-stroke);
+  --color-field: var(--field);
+  --color-knob: var(--knob);
+  --color-scrim: var(--scrim);
+  --color-on-art: var(--ink-on-art);
+  --color-prominent-top: var(--prominent-top);
+  --color-prominent-bottom: var(--prominent-bottom);
+  --color-prominent-text: var(--prominent-text);
+  --color-prominent-edge: var(--prominent-edge);
+  --color-prominent-glow: var(--prominent-glow);
+  --color-game-red: var(--game-red);
+  --color-game-green: var(--game-green);
+  --color-game-yellow: var(--game-yellow);
+  --color-game-blue: var(--game-blue);
+  --color-game-cyan: var(--game-cyan);
+  --color-game-violet: var(--game-violet);
+
+  --font-sans: var(--font-sf);
+  --font-mono: var(--font-courier);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /* The root stays at the browser's 16px so Tailwind's rem sizes mean what they say; the page text is 14px. */
+  html {
+    @apply bg-background;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  a {
+    @apply text-link no-underline;
+  }
+  button {
+    font: inherit;
+  }
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 75%, transparent);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Type styles from the design system (app faces). Size is part of each style. */
+@utility stencil {
+  @apply font-stencil font-extrabold uppercase tracking-[0.02em] leading-[0.9];
+}
+@utility eyebrow {
+  @apply font-stencil text-brand text-[13px] font-bold uppercase leading-none tracking-[0.32em];
+}
+@utility t-page {
+  @apply text-heading text-[30px] font-bold leading-[1.1] tracking-[-0.01em];
+}
+@utility t-panel {
+  @apply text-heading text-[17px] font-[650];
+}
+@utility t-sub {
+  @apply text-muted-foreground text-[13px] leading-[1.45];
+  text-wrap: pretty;
+}
+@utility t-help {
+  @apply text-tertiary text-xs leading-[1.4];
+  text-wrap: pretty;
+}
+@utility t-sec {
+  @apply text-muted-foreground text-[13px] font-semibold;
+}
+@utility t-label {
+  @apply text-tertiary text-[11px] font-semibold;
+}
+
+/* Glass: the chrome material (top bar, chips, menus, setup panels). A backdrop blur has no single utility. */
+@utility glass {
+  @apply bg-glass border border-glass-stroke backdrop-blur-[28px] backdrop-saturate-[1.7];
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 18px 48px var(--glass-shadow);
+  @media (prefers-reduced-transparency: reduce) {
+    @apply bg-glass-solid backdrop-blur-none;
+  }
+}
+
+/* People who ask for more contrast get full-strength secondary text and firmer edges. */
+@media (prefers-contrast: more) {
+  :root {
+    --secondary: var(--text);
+    --tertiary: var(--text);
+    --panel-stroke: color-mix(in oklch, var(--text) 55%, transparent);
+    --well-stroke: color-mix(in oklch, var(--text) 60%, transparent);
+  }
+}
+
+/*
+  The registry's components, as the boards draw them. Their outer parts take classes where they are used; the inner
+  parts below take no classes, so they are restyled here by their data-slot. These rules are outside any layer, so
+  they win over the components' own utility classes without editing the fetched files.
+*/
+[data-slot="dialog-overlay"] {
+  background-color: var(--scrim);
+  backdrop-filter: none;
+}
+/* The switch is 40 by 24 with a 20 px knob, 2 px from each end (1 px of transparent border, 1 px of margin). */
+[data-slot="switch"][data-size="default"] [data-slot="switch-thumb"] {
+  width: 20px;
+  height: 20px;
+  margin-left: 1px;
+  background-color: var(--knob);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  --tw-translate-x: 0;
+}
+[data-slot="switch"][data-size="default"] [data-slot="switch-thumb"][data-checked] {
+  --tw-translate-x: 16px;
+}
+/* One bar: an 8 px track with the gold of the prominent action. */
+[data-slot="progress-track"] {
+  height: 8px;
+  border-radius: 4px;
+  background-color: var(--track);
+}
+[data-slot="progress-indicator"] {
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--prominent-bottom), var(--prominent-top));
+  transition-duration: 300ms;
+}
+/* A wait without a measure (a link being checked): a short stretch of the bar moves along the track. */
+[data-slot="progress-indicator"][data-indeterminate] {
+  width: 40%;
+  animation: w07-sweep 1.6s ease-in-out infinite alternate;
+}
+@keyframes w07-sweep {
+  from { translate: 0 0; }
+  to { translate: 150% 0; }
+}

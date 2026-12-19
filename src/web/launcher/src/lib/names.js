@@ -1,0 +1,55 @@
+/* Names a player reads for what a server reports. Moved from the hand-written home.js. */
+const modes = new Map([['tdm', 'Team Deathmatch'], ['sd', 'Search and Destroy'],
+  ['hq', 'Headquarters'], ['ctf', 'Capture the Flag'], ['dm', 'Deathmatch']]);
+const shortModes = new Map([['tdm', 'TDM'], ['sd', 'S&D'], ['hq', 'HQ'], ['ctf', 'CTF'], ['dm', 'DM']]);
+
+export const requirements = server => [server.locked && 'Password', server.punkbuster && 'PunkBuster']
+  .filter(Boolean).join(' + ');
+export const editionName = extended => extended ? 'CoD2x' : 'Original 1.3';
+export function version(server) {
+  if (server.checkingEdition) return 'Checking version…';
+  if (server.extended === null) return 'Unknown';
+  return editionName(server.extended) + (server.lastKnownEdition ? ' (last confirmed)' : '');
+}
+export const modeName = key => modes.get(key) || key || 'Unknown mode';
+export const shortMode = key => shortModes.get(key) || modeName(key);
+// A missing public count can mean every slot is reserved. A preview
+// without a player count also cannot confirm a free slot.
+export const hasRoom = ({players, capacity}) =>
+  Number.isInteger(players) && Number.isInteger(capacity) && players < capacity;
+// The server sends an ID. Show the English titles from mp/CoD2maps.arena.
+const maps = new Map([
+  ['mp_breakout', 'Villers-Bocage, France'],
+  ['mp_brecourt', 'Brécourt, France'],
+  ['mp_burgundy', 'Burgundy, France'],
+  ['mp_carentan', 'Carentan, France'],
+  ['mp_dawnville', 'St. Mere Eglise, France'],
+  ['mp_decoy', 'El Alamein, Egypt'],
+  ['mp_downtown', 'Moscow, Russia'],
+  ['mp_farmhouse', 'Beltot, France'],
+  ['mp_harbor', 'Rostov, Russia'],
+  ['mp_leningrad', 'Leningrad, Russia'],
+  ['mp_matmata', 'Matmata, Tunisia'],
+  ['mp_railyard', 'Stalingrad, Russia'],
+  ['mp_rhine', 'Wallendar, Germany'],
+  ['mp_toujane', 'Toujane, Tunisia'],
+  ['mp_trainstation', 'Caen, France'],
+]);
+export const mapName = key => maps.get(key.toLowerCase())
+  || key.replace(/^mp_/i, '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
+/** The map's place without its country, as the rows show it ("Toujane"). */
+export const mapPlace = key => mapName(key).split(',')[0];
+/** Which drawn scene stands in for a map's picture. */
+export const scene = key => /toujane|matmata|decoy|elalamein|desert/.test(key) ? 'desert'
+  : /leningrad|stalingrad|moscow|railyard|harbor/.test(key) ? 'winter' : 'village';
+
+/** Split a name on the game's ^digit colour codes into runs: [{text, colour}] with colour 1 to 7 (7 = default). */
+export function colourRuns(name) {
+  const parts = String(name).split(/\^(\d)/);
+  const runs = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    if (!parts[i]) continue;
+    runs.push({text: parts[i], colour: Number(parts[i - 1] || 7)});
+  }
+  return runs;
+}

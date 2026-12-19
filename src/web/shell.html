@@ -187,7 +187,59 @@
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     };
 
+    // The starting card. A start from the launcher shows the launcher's own page here, Home dimmed under one card
+    // with one bar and Cancel, until the game draws. This page only reports how far the start is: file names,
+    // counts and graphics programs go to the console, and a failure goes on the card in plain words.
+    // Kept on the page's global object so that the startup code reaches it the same way wherever it runs.
+    const startCard = globalThis.cod2StartCard = {
+      frame: null, target: null, value: 0, pending: {},
+      open(home) {
+        if (this.frame || !home) return;
+        const url = new URL(home);
+        url.search = 'start';
+        url.hash = '';
+        const frame = this.frame = document.createElement('iframe');
+        frame.id = 'startCard';
+        frame.title = 'Starting Call of Duty 2';
+        frame.src = url.href;
+        frame.addEventListener('load', () => {
+          this.target = frame.contentWindow?.cod2Start || null;
+          // A launcher that cannot draw the card leaves this page's own panel in view.
+          if (!this.target) return this.close();
+          this.send({});
+        }, {once:true});
+        document.documentElement.classList.add('starting');
+        document.body.append(frame);
+      },
+      get active() { return !!this.frame; },
+      send(patch) {
+        Object.assign(this.pending, patch);
+        if (!this.target) return;
+        try { this.target.update(this.pending); } catch { /* The card is gone. */ }
+        this.pending = {};
+      },
+      progress(value) {
+        if (!this.frame || !(value > this.value)) return;
+        this.value = Math.min(0.97, value);
+        this.send({progress: this.value});
+      },
+      // The engine names its loading stages one by one; each moves the bar a little within the last stretch.
+      step() { this.progress(Math.max(this.value, 0.5) + (0.97 - Math.max(this.value, 0.5)) * 0.15); },
+      fail(message, noFiles = false) {
+        if (!this.frame) return;
+        console.error('[startup]', message);
+        this.send({failed: String(message), noFiles});
+      },
+      close() {
+        if (!this.frame) return;
+        this.frame.remove();
+        this.frame = this.target = null;
+        document.documentElement.classList.remove('starting');
+      },
+    };
+
     function setMsg(t, isErr) {
+      if (globalThis.cod2StartCard?.active && t) (isErr ? console.warn : console.info)('[startup]', t);
       recordStatus(t, isErr);
       saveLog.hidden = !isErr;
       msgEl.textContent = t || '';
@@ -199,7 +251,10 @@
         const pct = Math.min(100, 100 * done / total);
         barFill.style.width = pct + '%';
         barEl.setAttribute('aria-valuenow', String(Math.round(pct)));
+        // Reading the game files is the first stretch of the card's one bar.
+        if (globalThis.cod2StartCard?.active && !started) globalThis.cod2StartCard.progress(0.05 + 0.4 * Math.min(1, done / total));
       }
+      if (globalThis.cod2StartCard?.active && name && !started) console.debug('[startup]', name);
       fileLine.textContent = name || '';
     }
     function fmtMB(n) { return (n / (1024 * 1024)).toFixed(1) + ' MB'; }
@@ -419,12 +474,17 @@
       } catch (err) {
         setBusy(false);
         setMsg((err && err.message) ? err.message : String(err), true);
+        globalThis.cod2StartCard?.fail('Your game files could not be read. ' + startupMessage(err));
       }
     }
 
     async function bootFromCache(meta) {
       if (!meta) meta = await Cod2Fs.getCacheMeta();
-      if (!meta) { setMsg('No cached assets. Select your CoD2 folder.', true); setBusy(false); return; }
+      if (!meta) {
+        setMsg('No cached assets. Select your CoD2 folder.', true); setBusy(false);
+        globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
+        return;
+      }
       await mountAssets(meta);
       setMsg('Starting…');
       startGame();
@@ -452,9 +512,14 @@
       voiceInput?.reset();
       if (failed) return;
       failed = true;
+      // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
+      if (started && gameLaunch) {
+        try { sessionStorage.setItem(gameLaunch.scope + 'stopped', '1'); } catch { /* Only the notice on Home is lost. */ }
+      }
       overlay.style.display = 'grid';
       showBar(false);
       setMsg(startupMessage(reason), true);
+      globalThis.cod2StartCard?.fail(startupMessage(reason));
       const retry = document.getElementById('retry');
       retry.textContent = 'Reload';
       retry.hidden = false;
@@ -517,6 +582,7 @@
       const progress = document.getElementById('gpuProgress');
       progress.max = total;
       progress.value = linkedPrograms;
+      globalThis.cod2StartCard?.progress(0.5 + 0.45 * linkedPrograms / Math.max(1, total));
       document.getElementById('gpuStatus').textContent = linkedPrograms + '/' + progress.max +
         ' linked · ' + [...gpuResults].map(([program, ok]) => program + (ok ? '' : ' failed')).join(', ');
     }
@@ -574,6 +640,7 @@
     async function startGame() {
       if (started) return;
       started = true;
+      globalThis.cod2StartCard?.progress(0.5);
       document.getElementById('actions').hidden = true;
       canvas.style.display = 'block';
       watchCanvasSize();
@@ -792,6 +859,8 @@
           clearBtn.style.display = 'inline-block';
           setMsg('Welcome back. Resume to re-authorize your folder' +
                  (meta ? ', or it will boot from the on-device cache.' : '.'));
+          // The browser asks again for the folder only after a click on this page.
+          globalThis.cod2StartCard?.close();
           return;
         }
       }
@@ -812,10 +881,12 @@
             setBusy(false); setMsg((err && err.message) || String(err), true);
           });
         };
+        globalThis.cod2StartCard?.close();
         return;
       }
 
       setMsg('Select your Call of Duty 2 folder to begin.');
+      globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
     }
 
     function frameMeter() {
@@ -1328,7 +1399,11 @@
       shaderResult: shaderResult,
       gpuProgramResult,
       startupError,
-      loadingStage: function (stage) { if (!failed) setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…'); },
+      loadingStage: function (stage) {
+        if (failed) return;
+        setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…');
+        globalThis.cod2StartCard?.step();
+      },
       configSaved() {
         if (!Module.importedConfig?.read) return;
         Module.importedConfig.saved = true;
@@ -1359,6 +1434,7 @@
           return;
         }
         overlay.style.display = 'none';
+        globalThis.cod2StartCard?.close();
         canvas.focus();
       },
       onAbort: startupError,
@@ -1414,6 +1490,8 @@
     }
 
     async function loadEngine() {
+      // Reading the launch request changes nothing until it is committed, so the card can open before the checks.
+      try { globalThis.cod2StartCard?.open(GameLaunch.prepare()?.home); } catch { /* The page's own panel reports it below. */ }
       if (!globalThis.crypto?.subtle)
         throw Error('Game file verification requires HTTPS or localhost.');
       if (!await currentBuild()) throw Error('This page is out of date. Reload to get the current game.');

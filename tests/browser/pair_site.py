@@ -15,7 +15,8 @@ class PairedSite(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         base = Path(tmp.name)
         self.stock, self.cod2x, self.output = (base / name for name in ('original', 'extended', 'paired'))
-        page = (Path(__file__).resolve().parents[2] / 'src/web/launcher/index.html').read_text()
+        # The launcher's built page, as CMake configures it into each build.
+        page = (Path(__file__).resolve().parents[2] / 'src/web/launcher/dist/index.html').read_text()
         for src, label in ((self.stock, 'Original 1.3'), (self.cod2x, 'CoD2x')):
             src.mkdir()
             (src / 'index.html').write_text(page.replace('@WEB_EDITION@', label))
@@ -31,7 +32,10 @@ class PairedSite(unittest.TestCase):
     def test_isolated_targets(self):
         (self.cod2x / 'cod2.worker.js').write_text('worker')
         self.pair()
-        self.assertIn('data-layout="paired"', (self.output / 'index.html').read_text())
+        page = (self.output / 'index.html').read_text()
+        self.assertIn('data-layout="paired"', page)
+        self.assertIn('data-edition=""', page)
+        self.assertTrue((self.output / 'player_key.js').exists() and (self.output / 'stock/player_key.js').exists())
         self.assertFalse((self.output / 'cod2.wasm').exists())
         self.assertFalse(list(self.output.rglob('debug.log')))
         self.assertFalse(list(self.output.rglob('game-data')))

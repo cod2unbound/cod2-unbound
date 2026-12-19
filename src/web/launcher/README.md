@@ -1,3 +1,67 @@
+# The launcher's screens
+
+Home, Servers, Settings, setup and the starting card are a small React app in
+this folder, built with Vite, Tailwind and shadcn-style components on Base UI,
+in the same versions as the website. `dist/` holds the built page
+(`index.html`, `home.js`, `home.css`) and is committed, so building the game
+needs neither Node nor these packages: CMake copies `dist/` beside the game.
+
+After changing anything under `src/`, `index.html` or `design-tokens.json`:
+
+```sh
+cd src/web/launcher
+pnpm install --offline --frozen-lockfile
+node scripts/build.mjs           # checks the tokens, then writes dist/
+node scripts/build.mjs --check   # fails unless dist/ is exactly a fresh build
+node node_modules/typescript/bin/tsc --noEmit
+```
+
+`design-tokens.json` is a copy of the design system's token file.
+`scripts/tokens.mjs` turns it into `src/styles/tokens.css`; `--check` fails
+when the two differ, and the build runs that check first. Change colours,
+radii or type in the design system, copy its file here, then run
+`node scripts/tokens.mjs`.
+
+The page loads the shared scripts (`game_launch.js`, `launcher_servers.js`,
+`cod2_fs.js`, `player_key.js` and the others) as separate files before the
+bundle, as the game page does; the bundle reads them as globals. Everything
+the screens decide lives in `src/lib/`, without the page, and
+`tests/browser/launcher_*.mjs` drive it there.
+
+Fonts: SF Pro is the system font and is not shipped. Big Shoulders Stencil
+Display and Courier Prime come from `launcher/Resources/Fonts`, with their
+SIL Open Font Licence texts copied beside them.
+
+## Components from the registry
+
+The dialog, switch, text field, progress bar, tabs and toggle group in
+`src/components/ui/` are shadcn's own, in the website's style (`base-nova`),
+fetched on 18 December 2026 with the `shadcn` tool this folder pins (4.23.0):
+`shadcn view` for the items as published, and `shadcn add --dry-run --view`
+for the files as the tool writes them into this project (its alias and icon
+rewrites), which are the files kept. Nothing else came down and no package
+was installed. The segmented control is the registry's toggle group, which
+needs its toggle.
+
+| File | Registry item | SHA-256 of the file kept |
+| --- | --- | --- |
+| `dialog.tsx` | `https://ui.shadcn.com/r/styles/base-nova/dialog.json` | `e1a331d1617ef6381511f537c5652b13e1f9a4d627a25d80853d6171b7e8b8a5` |
+| `switch.tsx` | `https://ui.shadcn.com/r/styles/base-nova/switch.json` | `367ad27cfe2f4ce5648fd3941410d3c3504876ee23e4360a220f1e6cd05f5c2d` |
+| `input.tsx` | `https://ui.shadcn.com/r/styles/base-nova/input.json` | `dab990dfefa0ba78854ab6602ad074270dba9d7d1262184d9bfbb62bd990903b` |
+| `progress.tsx` | `https://ui.shadcn.com/r/styles/base-nova/progress.json` | `2c104695a495968e9ee426039e291abc4fb2ff32f36b5faa4e8b450c2a4cc14c` |
+| `tabs.tsx` | `https://ui.shadcn.com/r/styles/base-nova/tabs.json` | `04c251a62bddfe55d09bf157ce150b1fc527b1fcfdbb10d51188b1e36dd3e3c0` |
+| `toggle-group.tsx` | `https://ui.shadcn.com/r/styles/base-nova/toggle-group.json` | `ea72fb41374a94a1585e282cc77b4c90de0c50715f912286646ec24f4c092c2d` |
+| `toggle.tsx` | `https://ui.shadcn.com/r/styles/base-nova/toggle.json` | `039be815aed401e7e652271040fad53286ffa734743381a65f84ac61cb2ea4db` |
+
+These files stay as they came, so a later fetch can be compared with them.
+The boards' look is given where they are used, as classes from
+`src/components/controls.ts`, and the few inner parts that take no classes
+(the dialog's backdrop, the switch's knob, the progress track and fill) are
+styled by their `data-slot` at the end of `src/styles/global.css`. The
+dialog's own button needs the registry's `ghost` and `outline` names, which
+the launcher's button now has. The button, badge and dropdown menu stay the
+launcher's own, following the website's.
+
 # Two editions on one local site
 
 Build Original 1.3 and CoD2x from the same checkout, one at a time. Use
@@ -19,8 +83,8 @@ manifests. Include the supplied community IWD only under `site/cod2x`. The
 launcher reads the relay setting from `site/stock/game-data/manifest.json`
 on Refresh. The query options `relay` and `hostRelay` take precedence.
 
-Open the root URL. The default is CoD2x. Choose Original 1.3 under the title
-or in Settings. Launch should open Original. Join a listed CoD2x server and
+Open the root URL. The default is CoD2x. Choose Original 1.3 from the version
+chip on Home or in Settings › General. Launch should open Original. Join a listed CoD2x server and
 quit from the game menu. Home should still show Original, with the server
 in Recent once a match has actually started. Repeat with the versions reversed.
 Favorites and Recent belong to this launcher. Both versions use the same
@@ -56,13 +120,12 @@ again, reopen its invitation or select it in Servers.
 
 ## Import a multiplayer config
 
-Choose **Load Config**, select a text `.cfg` file up to 1 MiB and review the
-counts before saving. Only recognized player settings and standard game
+Choose the config chip on Home or **Settings › Config › Choose File…**, and
+select a text `.cfg` file up to 1 MiB. The counts are shown once it is read. Only recognized player settings and standard game
 bindings are queued in this browser. The launcher skips player names, keys
 for multiplayer access, server settings, scripts and custom commands. If a
 binding is unsupported, the import skips `unbindall` to preserve other controls.
-Cancel leaves the saved selection unchanged. To remove a queued file, choose
-**Clear Pending Import** and save.
+To remove a queued file, choose **Clear Pending Import**.
 
 Launch or Join applies the selection to the active profile. Explicit display
 and graphics choices in the launcher take precedence. Quit through the game
@@ -73,8 +136,8 @@ made in the game. A direct visit to `cod2.html` skips the launcher import.
 
 After quitting the game, open **Settings → Game Data → Server downloads → Review**.
 Both editions share the same browser storage. The list shows the folder, filename
-and size of each installed archive, oldest modification first. Select one and
-confirm **Remove** to free space immediately. The next server that needs the
+and size of each installed archive, oldest modification first. Select one,
+choose **Remove…** and confirm to free space immediately. The next server that needs the
 file will have to supply it again. Keep files you need offline.
 
 Review includes IWD files in the game home’s main and mod folders, including
@@ -82,22 +145,23 @@ nested mods such as `mods/league`. Check the full path when two servers use
 the same filename. Imported game files, player profiles and incomplete transfers
 stay separate. Close the game in other tabs before reviewing files.
 **Download storage limit** defaults to **Keep all downloads**. To enable automatic
-cleanup, select a limit from 512 MiB to 16 GiB, save settings and confirm.
-The launcher checks the total when you save settings and each time it opens.
+cleanup, choose a limit from 512 MiB to 16 GiB and confirm. The launcher
+checks the total when you confirm and each time it opens.
 It removes installed downloads in order of oldest modification until the total
 fits. A single file larger than the limit will also be removed. You may need
 to download maps again, and a server may no longer offer them.
 
 The game can exceed this limit during play. If another tab holds the game
-files, close the game and reopen the launcher to retry cleanup. Selecting
-**Keep all downloads** and saving stops future cleanup. It cannot restore
+files, close the game and reopen the launcher to retry cleanup. Choosing
+**Keep all downloads** stops future cleanup. It cannot restore
 deleted files. Resumable partial transfers have a separate 512 MiB limit.
 
 ## First visit
 
-Open the root URL without a fragment to start setup. **Skip Setup** opens
-Home. To revisit these steps, go to **Settings → Game Setup**. Direct links
-to Home, Servers, Favorites and Recent open the requested page.
+Open the root URL without a fragment to start setup: welcome, game files,
+CD key, name and config, ready. Escape closes it and opens Home. To revisit
+these steps, go to **Settings › Game Data › Set Up Again…**. Direct links to
+Home, Servers, Favorites and Recent open the requested page.
 
 On the files step, choose the installation directory or its `main` folder.
 You can also defer selection to launch. A site provisioned with both editions
@@ -106,7 +170,20 @@ local folder, the launcher prepares the browser cache once. Launch and Join
 reuse that copy. To refresh after a change on disk, select the folder again.
 Direct-access builds read the original folder each time.
 
-Setup explains where to enter your multiplayer key in the game. It does
-not collect or verify a key. The next step accepts an optional player name
-and a config for review. Continue saves those choices. Skip for Now keeps
-the previously saved name and config.
+The CD key step checks a typed key against the game's own checksum, then
+stores it with the game page's encrypted key store (`player_key.js`) in this
+browser. The page shows only its last four characters afterwards; Settings ›
+Privacy can replace or forget it. Skip for Now leaves the key for the game to
+ask for. The next step takes an optional config and player name. Continue
+saves those choices. Skip for Now keeps the previously saved name and config.
+
+## Starting the game
+
+Launch and Join show the starting card at once: Home dimmed, one bar, and
+Cancel. The game page then draws the same card by loading this page with
+`?start` in a frame over itself, and reports how far the start is through
+`cod2Start.update({progress, failed, noFiles})`. File names, counts and
+graphics programs go to the browser console. A failed start says why on the
+card with Back to Home; missing game files also offer Set Up Again. The card
+closes when the game draws. The game page opened directly (`cod2.html`)
+keeps its own loading panel.

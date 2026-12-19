@@ -1,0 +1,982 @@
+{
+ "name": "CoD2 Unbound",
+ "version": 1,
+ "meta": {
+  "source": "code",
+  "paths": {
+   "tokens": [
+    "cod2-native: launcher/Theme.swift",
+    "design canvas: DesignRules, launcher.css",
+    "cod2-unbound-website: src/styles/global.css"
+   ],
+   "assets": [
+    "brand/final/*.svg"
+   ]
+  },
+  "synced": "2026-11-19"
+ },
+ "color": {
+  "themes": [
+   {
+    "id": "dark",
+    "name": "Dark"
+   },
+   {
+    "id": "light",
+    "name": "Light"
+   }
+  ],
+  "tokens": [
+   {
+    "name": "ground",
+    "value": {
+     "dark": "#0d0f0c",
+     "light": "#efe8d8"
+    },
+    "usage": "Window and page ground. Every text token is checked against it."
+   },
+   {
+    "name": "panel",
+    "value": {
+     "dark": "#141711",
+     "light": "#f7f2e6"
+    },
+    "usage": "Opaque content group: panels in the app, cards on the website."
+   },
+   {
+    "name": "panel-stroke",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.06)",
+     "light": "rgba(80, 70, 40, 0.12)"
+    },
+    "usage": "1 px edge of a panel or card."
+   },
+   {
+    "name": "crate",
+    "value": {
+     "dark": "#11140f",
+     "light": "#f3ede0"
+    },
+    "usage": "Fill of a crate selector and of tiles that sit inside a panel."
+   },
+   {
+    "name": "well",
+    "value": {
+     "dark": "rgba(0, 0, 0, 0.26)",
+     "light": "rgba(80, 70, 40, 0.06)"
+    },
+    "usage": "Inset well: code, text editors, and the tinted bands between website sections."
+   },
+   {
+    "name": "well-stroke",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.1)",
+     "light": "rgba(80, 70, 40, 0.14)"
+    },
+    "usage": "Edge of a well and of form controls."
+   },
+   {
+    "name": "text",
+    "value": {
+     "dark": "#ece6d6",
+     "light": "#26251d"
+    },
+    "usage": "Body and row text on ground and panel."
+   },
+   {
+    "name": "heading",
+    "value": {
+     "dark": "#f3ecdc",
+     "light": "#1f1e17"
+    },
+    "usage": "Titles and names on ground and panel."
+   },
+   {
+    "name": "secondary",
+    "value": {
+     "dark": "#a9a28f",
+     "light": "#615e51"
+    },
+    "usage": "Secondary text and metadata on ground and panel."
+   },
+   {
+    "name": "tertiary",
+    "value": {
+     "dark": "#8f8877",
+     "light": "#6b6757"
+    },
+    "usage": "Help text and captions on ground and panel."
+   },
+   {
+    "name": "on-system-sheet-tertiary",
+    "value": {
+     "dark": "#9a937f",
+     "light": "#6b6757"
+    },
+    "usage": "Help text and captions on the system's sheet. Dark is lighter than tertiary, which falls short of 4.5:1 on the system's card (4.22:1; this is 4.86:1). Light is tertiary."
+   },
+   {
+    "name": "sidebar-caption",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.465)",
+     "light": "rgba(0, 0, 0, 0.555)"
+    },
+    "usage": "The Mac sidebar's section header (Favorites), on the system's sidebar material only. Neutral, not a palette olive, because the material shifts with the desktop behind it: 4.60:1 dark and 4.57:1 light on the recorded sidebar grounds. With Increase Contrast it is the system's primary text colour. Windows does not use it: the stock navigation header takes tertiary."
+   },
+   {
+    "name": "body",
+    "value": {
+     "dark": "#a9a28f",
+     "light": "#5d5a4d"
+    },
+    "usage": "Long-form body copy on ground and panel."
+   },
+   {
+    "name": "accent",
+    "value": {
+     "dark": "#e2bd72",
+     "light": "#6b4a12"
+    },
+    "usage": "Eyebrows, active icons, links, ticks and the focus ring. Text on ground and panel. Never a fill for a selected segment or tab."
+   },
+   {
+    "name": "numeral",
+    "value": {
+     "dark": "#e8e0cc",
+     "light": "#2c2b22"
+    },
+    "usage": "Stencil numerals at rest, on ground and panel."
+   },
+   {
+    "name": "link",
+    "value": {
+     "dark": "#e2bd72",
+     "light": "#8a5a12"
+    },
+    "usage": "Links on ground and panel."
+   },
+   {
+    "name": "address",
+    "value": {
+     "dark": "#b9a982",
+     "light": "#7a5a1c"
+    },
+    "usage": "Courier codes, server addresses and console names, on ground, panel and well."
+   },
+   {
+    "name": "hint",
+    "value": {
+     "dark": "#a59e8b",
+     "light": "#67645a"
+    },
+    "usage": "Inline hints and keyboard shortcuts on ground and panel."
+   },
+   {
+    "name": "prominent-top",
+    "value": {
+     "dark": "#e8c478",
+     "light": "#5c6a33"
+    },
+    "usage": "Prominent button, gradient top. Brass in dark, olive in light."
+   },
+   {
+    "name": "prominent-bottom",
+    "value": {
+     "dark": "#c4984c",
+     "light": "#46522a"
+    },
+    "usage": "Prominent button, gradient bottom."
+   },
+   {
+    "name": "prominent-text",
+    "value": {
+     "dark": "#1c170c",
+     "light": "#fff8e8"
+    },
+    "usage": "Label on a prominent button, on prominent-top to prominent-bottom."
+   },
+   {
+    "name": "prominent-tint",
+    "value": {
+     "dark": "#d6ad62",
+     "light": "#55622f"
+    },
+    "usage": "Liquid Glass tint of the prominent action on macOS 26 and later."
+   },
+   {
+    "name": "prominent-edge",
+    "value": {
+     "dark": "rgba(255, 236, 190, 0.55)",
+     "light": "rgba(255, 255, 255, 0.3)"
+    },
+    "usage": "Top inner highlight of a prominent button."
+   },
+   {
+    "name": "prominent-glow",
+    "value": {
+     "dark": "rgba(196, 152, 76, 0.34)",
+     "light": "rgba(70, 82, 42, 0.28)"
+    },
+    "usage": "Soft shadow under a prominent button."
+   },
+   {
+    "name": "control",
+    "value": {
+     "dark": "#c99a4c",
+     "light": "#55622f"
+    },
+    "usage": "Switch on, slider fill, checkbox; the flat fill of the website's primary button."
+   },
+   {
+    "name": "positive",
+    "value": {
+     "dark": "#9fc58d",
+     "light": "#3a7236"
+    },
+    "usage": "Good status and confirmations, always with a check mark and a word."
+   },
+   {
+    "name": "negative",
+    "value": {
+     "dark": "#ff7a6b",
+     "light": "#b3261e"
+    },
+    "usage": "Problems, rule breaks and risky imports, always with an exclamation mark and a word."
+   },
+   {
+    "name": "caution",
+    "value": {
+     "dark": "#e2bd72",
+     "light": "#6b4a12"
+    },
+    "usage": "Watch status, always with a triangle and a word."
+   },
+   {
+    "name": "compare",
+    "value": {
+     "dark": "#7fb0ff",
+     "light": "#2a5db0"
+    },
+    "usage": "Compare markers and Take Theirs."
+   },
+   {
+    "name": "separator",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.055)",
+     "light": "rgba(80, 70, 40, 0.1)"
+    },
+    "usage": "Hairlines between rows."
+   },
+   {
+    "name": "selection",
+    "value": {
+     "dark": "rgba(226, 189, 114, 0.10)",
+     "light": "rgba(92, 106, 51, 0.10)"
+    },
+    "usage": "Selected row fill."
+   },
+   {
+    "name": "selection-stroke",
+    "value": {
+     "dark": "rgba(226, 189, 114, 0.45)",
+     "light": "rgba(92, 106, 51, 0.45)"
+    },
+    "usage": "Selected row edge."
+   },
+   {
+    "name": "chip-text",
+    "value": {
+     "dark": "#e2dbc9",
+     "light": "#33312a"
+    },
+    "usage": "Chip and pill labels."
+   },
+   {
+    "name": "chip-icon",
+    "value": {
+     "dark": "#cfc6b1",
+     "light": "#55523f"
+    },
+    "usage": "Chip and toolbar icons."
+   },
+   {
+    "name": "glass-fill",
+    "value": {
+     "dark": "rgba(26, 28, 22, 0.46)",
+     "light": "rgba(252, 248, 238, 0.56)"
+    },
+    "usage": "Glass fill where Liquid Glass is unavailable (macOS 13 to 25), for in-app acrylic on Windows 11 (with its blur), and for the website's floating header."
+   },
+   {
+    "name": "glass-solid",
+    "value": {
+     "dark": "#181a14",
+     "light": "#f6f1e4"
+    },
+    "usage": "Glass where no blur exists (Windows 10, and Linux without a compositor blur): an opaque fill that keeps glass-stroke, glass-highlight and the glass shadow, so the surface still reads as the Mac's glass."
+   },
+   {
+    "name": "glass-stroke",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.11)",
+     "light": "rgba(255, 255, 255, 0.75)"
+    },
+    "usage": "Glass edge."
+   },
+   {
+    "name": "glass-highlight",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.17)",
+     "light": "rgba(255, 255, 255, 0.6)"
+    },
+    "usage": "Top inner highlight of glass."
+   },
+   {
+    "name": "glass-shadow",
+    "value": {
+     "dark": "rgba(0, 0, 0, 0.36)",
+     "light": "rgba(60, 50, 20, 0.14)"
+    },
+    "usage": "Shadow colour under glass."
+   },
+   {
+    "name": "track",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.16)",
+     "light": "rgba(80, 70, 40, 0.16)"
+    },
+    "usage": "Slider and bar tracks; a switch that is off."
+   },
+   {
+    "name": "hover",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.05)",
+     "light": "rgba(60, 50, 20, 0.05)"
+    },
+    "usage": "Hover fill on rows and quiet buttons."
+   },
+   {
+    "name": "press",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.09)",
+     "light": "rgba(60, 50, 20, 0.09)"
+    },
+    "usage": "Pressed fill on rows and quiet buttons."
+   },
+   {
+    "name": "button-fill",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.1)",
+     "light": "rgba(255, 255, 255, 0.55)"
+    },
+    "usage": "Glass button fill at rest."
+   },
+   {
+    "name": "button-fill-hover",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.16)",
+     "light": "rgba(255, 255, 255, 0.75)"
+    },
+    "usage": "Glass button fill on hover."
+   },
+   {
+    "name": "button-stroke",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.16)",
+     "light": "rgba(80, 70, 40, 0.14)"
+    },
+    "usage": "Glass button edge."
+   },
+   {
+    "name": "field",
+    "value": {
+     "dark": "rgba(255, 255, 255, 0.07)",
+     "light": "rgba(255, 255, 255, 0.6)"
+    },
+    "usage": "Text and number field fill."
+   },
+   {
+    "name": "knob",
+    "value": {
+     "dark": "#f4eedf",
+     "light": "#ffffff"
+    },
+    "usage": "Switch and slider knob."
+   },
+   {
+    "name": "scrim",
+    "value": {
+     "dark": "rgba(0, 0, 0, 0.55)",
+     "light": "rgba(60, 50, 30, 0.38)"
+    },
+    "usage": "Dim layer behind a sheet."
+   },
+   {
+    "name": "ink-on-art",
+    "value": {
+     "dark": "#f3ecdc",
+     "light": "#1f2214"
+    },
+    "usage": "Text set over map artwork."
+   },
+   {
+    "name": "key-movement",
+    "value": {
+     "dark": "#7fb0ff",
+     "light": "#2a5db0"
+    },
+    "usage": "Binds keyboard: movement keys. Drawn as a 24% tint of this colour over panel with a 55% edge, always with the key's label."
+   },
+   {
+    "name": "key-communication",
+    "value": {
+     "dark": "#9fc58d",
+     "light": "#3a7236"
+    },
+    "usage": "Binds keyboard: communication keys. Same tint and edge as movement."
+   },
+   {
+    "name": "key-combat",
+    "value": {
+     "dark": "#ff7a6b",
+     "light": "#b3261e"
+    },
+    "usage": "Binds keyboard: combat keys. Same tint and edge as movement."
+   },
+   {
+    "name": "key-game",
+    "value": {
+     "dark": "#a9a28f",
+     "light": "#615e51"
+    },
+    "usage": "Binds keyboard: game and interface keys. Same tint and edge as movement."
+   },
+   {
+    "name": "key-unbound",
+    "value": {
+     "dark": "#22251e",
+     "light": "#22251e"
+    },
+    "usage": "Binds keyboard: keys with nothing bound."
+   },
+   {
+    "name": "game-red",
+    "value": {
+     "dark": "#d9765c",
+     "light": "#a8412a"
+    },
+    "usage": "The game's own name colour, for a server or player name typed with colour codes. Text on ground and panel; never for interface text."
+   },
+   {
+    "name": "game-green",
+    "value": {
+     "dark": "#8fbf7a",
+     "light": "#3b7429"
+    },
+    "usage": "The game's own name colour, for a server or player name typed with colour codes. Text on ground and panel; never for interface text."
+   },
+   {
+    "name": "game-yellow",
+    "value": {
+     "dark": "#d9b25c",
+     "light": "#85600c"
+    },
+    "usage": "The game's own name colour, for a server or player name typed with colour codes. Text on ground and panel; never for interface text."
+   },
+   {
+    "name": "game-blue",
+    "value": {
+     "dark": "#7fa6e6",
+     "light": "#2c5ba6"
+    },
+    "usage": "The game's own name colour, for a server or player name typed with colour codes. Text on ground and panel; never for interface text."
+   },
+   {
+    "name": "game-cyan",
+    "value": {
+     "dark": "#7fb6d9",
+     "light": "#1c6a90"
+    },
+    "usage": "The game's own name colour, for a server or player name typed with colour codes. Text on ground and panel; never for interface text."
+   },
+   {
+    "name": "game-violet",
+    "value": {
+     "dark": "#c59ad9",
+     "light": "#77469a"
+    },
+    "usage": "The game's own name colour, for a server or player name typed with colour codes. Text on ground and panel; never for interface text."
+   },
+   {
+    "name": "brand-olive-light",
+    "value": {
+     "dark": "#6f7a44",
+     "light": "#6f7a44"
+    },
+    "usage": "App icon plate, top of its gradient. Artwork only."
+   },
+   {
+    "name": "brand-olive",
+    "value": {
+     "dark": "#323819",
+     "light": "#323819"
+    },
+    "usage": "App icon plate, bottom of its gradient. Artwork only."
+   },
+   {
+    "name": "brand-gold",
+    "value": {
+     "dark": "#d9b55c",
+     "light": "#d9b55c"
+    },
+    "usage": "The star, top of its gradient. Artwork only."
+   },
+   {
+    "name": "brand-gold-deep",
+    "value": {
+     "dark": "#a57d2a",
+     "light": "#a57d2a"
+    },
+    "usage": "The star, bottom of its gradient. Artwork only."
+   },
+   {
+    "name": "brand-cream",
+    "value": {
+     "dark": "#f6edcd",
+     "light": "#f6edcd"
+    },
+    "usage": "The block 2, top of its gradient. Artwork only."
+   },
+   {
+    "name": "brand-cream-shade",
+    "value": {
+     "dark": "#dccb97",
+     "light": "#dccb97"
+    },
+    "usage": "The block 2, bottom of its gradient. Artwork only."
+   }
+  ]
+ },
+ "type": {
+  "fonts": [
+   {
+    "family": "Archivo Variable",
+    "file": "fonts/archivo-latin-wdth-normal.woff2",
+    "weight": "100 900"
+   },
+   {
+    "family": "Geist Variable",
+    "file": "fonts/geist-latin-wght-normal.woff2",
+    "weight": "100 900"
+   },
+   {
+    "family": "Geist Mono Variable",
+    "file": "fonts/geist-mono-latin-wght-normal.woff2",
+    "weight": "100 900"
+   }
+  ],
+  "families": {
+   "sf": "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif",
+   "stencil": "\"Big Shoulders Stencil Display\", \"Big Shoulders Stencil\", \"DIN Condensed\", sans-serif",
+   "courier": "\"Courier Prime\", \"Courier New\", monospace",
+   "web-display": "\"Archivo Variable\", \"Geist Variable\", ui-sans-serif, system-ui, sans-serif",
+   "web-text": "\"Geist Variable\", ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+   "web-mono": "\"Geist Mono Variable\", ui-monospace, \"SF Mono\", Menlo, Consolas, monospace"
+  },
+  "groups": [
+   {
+    "name": "App: stencil, capitals only",
+    "family": "stencil",
+    "styles": [
+     {
+      "name": "app-hero-map",
+      "fontSize": "132px",
+      "lineHeight": 0.86,
+      "fontWeight": 800,
+      "usage": "Home hero map name.",
+      "letterSpacing": "0.02em",
+      "sample": "TOUJANE"
+     },
+     {
+      "name": "app-player-name",
+      "fontSize": "60px",
+      "lineHeight": 0.86,
+      "fontWeight": 800,
+      "usage": "A featured name over art: Discover's banner (56) and a player's page.",
+      "letterSpacing": "0.02em",
+      "sample": "VARGR"
+     },
+     {
+      "name": "app-numeral",
+      "fontSize": "34px",
+      "lineHeight": 1,
+      "fontWeight": 800,
+      "usage": "Display numerals of 28 and up only: crates 30, a summary figure 44. Smaller numbers are app-value.",
+      "letterSpacing": "0.02em",
+      "sample": "18/24"
+     },
+     {
+      "name": "app-empty-heading",
+      "fontSize": "26px",
+      "lineHeight": 1,
+      "fontWeight": 800,
+      "usage": "The heading of an empty state, in chip-icon.",
+      "letterSpacing": "0.12em",
+      "sample": "NOTHING PLAYED YET"
+     },
+     {
+      "name": "app-eyebrow",
+      "fontSize": "13px",
+      "lineHeight": 1,
+      "fontWeight": 700,
+      "usage": "One eyebrow a page at most, above a hero, in accent. Never a section label.",
+      "letterSpacing": "0.32em",
+      "sample": "FIELD MANUAL"
+     }
+    ]
+   },
+   {
+    "name": "App: SF Pro, everything people read and operate",
+    "family": "sf",
+    "styles": [
+     {
+      "name": "app-page-title",
+      "fontSize": "30px",
+      "lineHeight": 1.1,
+      "fontWeight": 700,
+      "usage": "Every page title, a loadout's name included. Never the stencil face.",
+      "letterSpacing": "-0.01em",
+      "sample": "Servers"
+     },
+     {
+      "name": "app-column-title",
+      "fontSize": "22px",
+      "lineHeight": 1.15,
+      "fontWeight": 700,
+      "usage": "Column and sheet titles.",
+      "sample": "Configs"
+     },
+     {
+      "name": "app-group-title",
+      "fontSize": "20px",
+      "lineHeight": 1.2,
+      "fontWeight": 700,
+      "usage": "Group title, inspector name.",
+      "sample": "Aim & input"
+     },
+     {
+      "name": "app-panel-heading",
+      "fontSize": "17px",
+      "lineHeight": 1.25,
+      "fontWeight": 650,
+      "usage": "Panel heading; 15 inside cards.",
+      "sample": "Recent servers"
+     },
+     {
+      "name": "app-value",
+      "fontSize": "17px",
+      "lineHeight": 1.1,
+      "fontWeight": 650,
+      "usage": "A data value in a row or card (a ping, a player count, a setting's value), in tabular figures.",
+      "sample": "18 / 24"
+     },
+     {
+      "name": "app-body",
+      "fontSize": "14px",
+      "lineHeight": 1.4,
+      "fontWeight": 400,
+      "usage": "Body and row labels; sidebar items at weight 500.",
+      "sample": "Find a game, host one, tune your settings."
+     },
+     {
+      "name": "app-button",
+      "fontSize": "13px",
+      "lineHeight": 1,
+      "fontWeight": 600,
+      "usage": "Button labels, in title case; hero 17, dense tables 12.",
+      "sample": "Apply 7 Changes"
+     },
+     {
+      "name": "app-help",
+      "fontSize": "12px",
+      "lineHeight": 1.4,
+      "fontWeight": 400,
+      "usage": "Help and metadata, in tertiary.",
+      "sample": "A small counter in the corner."
+     },
+     {
+      "name": "app-section-label",
+      "fontSize": "11px",
+      "lineHeight": 1,
+      "fontWeight": 600,
+      "usage": "Group labels and table column heads, in sentence case, in tertiary. No tracked capitals.",
+      "sample": "My loadouts"
+     }
+    ]
+   },
+   {
+    "name": "App: Courier Prime, codes only",
+    "family": "courier",
+    "styles": [
+     {
+      "name": "app-file-name",
+      "fontSize": "14px",
+      "lineHeight": 1.3,
+      "fontWeight": 700,
+      "usage": "File names.",
+      "sample": "toujane_tdm.dm_1"
+     },
+     {
+      "name": "app-address",
+      "fontSize": "13px",
+      "lineHeight": 1.3,
+      "fontWeight": 400,
+      "usage": "Server addresses, in address.",
+      "sample": "203.0.113.24:28960"
+     },
+     {
+      "name": "app-timestamp",
+      "fontSize": "12px",
+      "lineHeight": 1.3,
+      "fontWeight": 400,
+      "usage": "Timestamps and dates, in capitals.",
+      "sample": "06 OCT 18:42"
+     },
+     {
+      "name": "app-console-name",
+      "fontSize": "11px",
+      "lineHeight": 1.3,
+      "fontWeight": 400,
+      "usage": "Console names, Expert view only.",
+      "sample": "sensitivity"
+     }
+    ]
+   },
+   {
+    "name": "Website: Archivo for display, Geist for text",
+    "family": "web-text",
+    "styles": [
+     {
+      "name": "web-display",
+      "fontSize": "76px",
+      "lineHeight": 1.02,
+      "fontWeight": 600,
+      "usage": "The page's one headline; scales down to 40 on a phone. Width axis at 112%.",
+      "letterSpacing": "-0.035em",
+      "sample": "Call of Duty 2 multiplayer",
+      "family": "web-display"
+     },
+     {
+      "name": "web-title",
+      "fontSize": "52px",
+      "lineHeight": 1.06,
+      "fontWeight": 620,
+      "usage": "Section titles; 32 on a phone. Width axis at 110%.",
+      "letterSpacing": "-0.03em",
+      "sample": "Playing in three steps",
+      "family": "web-display"
+     },
+     {
+      "name": "web-subtitle",
+      "fontSize": "20px",
+      "lineHeight": 1.2,
+      "fontWeight": 600,
+      "usage": "Card titles; 24 for a feature card. Width axis at 106%.",
+      "letterSpacing": "-0.02em",
+      "sample": "Bring your old setup",
+      "family": "web-display"
+     },
+     {
+      "name": "web-lede",
+      "fontSize": "20px",
+      "lineHeight": 1.5,
+      "fontWeight": 400,
+      "usage": "The paragraph under a headline, in secondary; 17 on a phone.",
+      "sample": "The free, open-source launcher and native port."
+     },
+     {
+      "name": "web-body",
+      "fontSize": "16px",
+      "lineHeight": 1.6,
+      "fontWeight": 400,
+      "usage": "Body copy and card descriptions.",
+      "sample": "Download it, point it at your game and play."
+     },
+     {
+      "name": "web-small",
+      "fontSize": "14px",
+      "lineHeight": 1.45,
+      "fontWeight": 400,
+      "usage": "Small print and footnotes; never below 13.",
+      "sample": "Free. macOS 26 or later, Apple silicon."
+     },
+     {
+      "name": "web-eyebrow",
+      "fontSize": "12px",
+      "lineHeight": 1,
+      "fontWeight": 500,
+      "usage": "Eyebrows in capitals, in accent.",
+      "letterSpacing": "0.08em",
+      "sample": "WHY UNBOUND",
+      "family": "web-mono"
+     }
+    ]
+   }
+  ]
+ },
+ "spacing": {
+  "tokens": [
+   {
+    "name": "space-2",
+    "value": "2px",
+    "usage": "Gaps between segments."
+   },
+   {
+    "name": "space-4",
+    "value": "4px",
+    "usage": "Tight icon to label."
+   },
+   {
+    "name": "space-6",
+    "value": "6px",
+    "usage": "Row stacks, chip gaps."
+   },
+   {
+    "name": "space-8",
+    "value": "8px",
+    "usage": "Button groups."
+   },
+   {
+    "name": "space-10",
+    "value": "10px",
+    "usage": "Icon to label, rail items."
+   },
+   {
+    "name": "space-12",
+    "value": "12px",
+    "usage": "Toolbar items."
+   },
+   {
+    "name": "space-14",
+    "value": "14px",
+    "usage": "Section stacks."
+   },
+   {
+    "name": "space-16",
+    "value": "16px",
+    "usage": "Card padding, column gaps; the gap between website cards."
+   },
+   {
+    "name": "space-20",
+    "value": "20px",
+    "usage": "Panel padding; the website's side gutter on a phone."
+   },
+   {
+    "name": "space-24",
+    "value": "24px",
+    "usage": "Page margins; website card padding on a phone."
+   },
+   {
+    "name": "space-28",
+    "value": "28px",
+    "usage": "Page top."
+   },
+   {
+    "name": "web-gutter",
+    "value": "32px",
+    "usage": "Website side gutter from 768 px wide, and card padding from 640."
+   },
+   {
+    "name": "web-section",
+    "value": "80px",
+    "usage": "Website section padding, top and bottom, on a phone."
+   },
+   {
+    "name": "web-section-wide",
+    "value": "128px",
+    "usage": "Website section padding from 640 px wide."
+   },
+   {
+    "name": "web-page",
+    "value": "1216px",
+    "usage": "Widest the website's content grows."
+   }
+  ]
+ },
+ "radius": {
+  "tokens": [
+   {
+    "name": "radius-window",
+    "value": "26px",
+    "usage": "Window and sheet."
+   },
+   {
+    "name": "radius-art",
+    "value": "24px",
+    "usage": "Hero and featured art."
+   },
+   {
+    "name": "radius-sidebar",
+    "value": "22px",
+    "usage": "Sidebar."
+   },
+   {
+    "name": "radius-panel",
+    "value": "20px",
+    "usage": "Panel, group, popover; cards on the website."
+   },
+   {
+    "name": "radius-card",
+    "value": "18px",
+    "usage": "Card inside a page."
+   },
+   {
+    "name": "radius-crate",
+    "value": "16px",
+    "usage": "Crate selector, ready-check, inner card; tiles on the website."
+   },
+   {
+    "name": "radius-banner",
+    "value": "14px",
+    "usage": "Banner, sub-panel."
+   },
+   {
+    "name": "radius-well",
+    "value": "12px",
+    "usage": "Well, tip, list row."
+   },
+   {
+    "name": "radius-tile",
+    "value": "8px",
+    "usage": "Monogram tile."
+   },
+   {
+    "name": "radius-field",
+    "value": "7px",
+    "usage": "Number and text fields."
+   },
+   {
+    "name": "radius-key",
+    "value": "6px",
+    "usage": "Key cap."
+   },
+   {
+    "name": "radius-capsule",
+    "value": "999px",
+    "usage": "Buttons, chips, segmented controls, search fields."
+   }
+  ]
+ },
+ "shadow": {
+  "tokens": [
+   {
+    "name": "shadow-glass",
+    "value": {
+     "dark": "0 12px 20px rgba(0, 0, 0, 0.32)",
+     "light": "0 12px 20px rgba(0, 0, 0, 0.12)"
+    },
+    "usage": "Under glass where Liquid Glass is unavailable. Content panels carry no shadow."
+   }
+  ]
+ }
+}

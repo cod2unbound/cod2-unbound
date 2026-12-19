@@ -183,9 +183,10 @@ const GameConfig = (() => {
 
   const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
   function summary(draft) {
-    return count(draft.settings, 'setting') + ' and ' + count(draft.bindings, 'binding') + '. ' +
-      count(draft.omitted, 'line') + ' left out.' + (draft.script.startsWith('unbindall') ?
-      ' This file replaces all current bindings.' : ' Other bindings stay in place.');
+    return count(draft.settings, 'setting') + ' and ' + count(draft.bindings, 'key binding') + '.' +
+      (draft.omitted ? ' ' + count(draft.omitted, 'line') + (draft.omitted === 1 ? ' is' : ' are') +
+        ' left out, such as names and passwords.' : '') + (draft.script.startsWith('unbindall') ?
+      ' This file replaces all your key bindings.' : ' Your other key bindings stay.');
   }
 
   return {parse, pending, read, summary};

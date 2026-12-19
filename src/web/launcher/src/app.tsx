@@ -1,0 +1,175 @@
+import { useEffect, useState, useSyncExternalStore } from "react"
+
+import type { Launcher } from "@/app-state"
+import { ConfirmProvider } from "@/components/confirm"
+import { Home, type RecentRow } from "@/components/home"
+import { PhoneNotice } from "@/components/phone"
+import { Servers } from "@/components/servers"
+import { SettingsDialog } from "@/components/settings"
+import { CantRun, SetupPage } from "@/components/setup"
+import { StartCard, type StartState } from "@/components/start-card"
+import { TopBar } from "@/components/top-bar"
+import { mapPlace, modeName, editionName } from "@/lib/names.js"
+import { recentInfo } from "@/lib/servers.js"
+import { useStore } from "@/lib/use-store"
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+function useLight() {
+  return useSyncExternalStore(
+    listener => {
+      const observer = new MutationObserver(listener)
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
+      return () => observer.disconnect()
+    },
+    () => document.documentElement.dataset.theme === "light"
+  )
+}
+
+function recentRows(): RecentRow[] {
+  const info = recentInfo()
+  return (GameLaunch.readList("recent") as string[]).map(address => {
+    const server = info[address]
+    if (!server) return { address }
+    return {
+      address,
+      name: server.name,
+      map: server.map,
+      meta: [mapPlace(server.map), modeName(server.mode), server.extended === null ? "" : editionName(server.extended)].filter(Boolean).join(" · "),
+      when: when(server.when),
+    }
+  })
+}
+
+/* The faint contour lines behind the server list, as drawn. */
+function Contours() {
+  return (
+    <svg width="1440" height="900" viewBox="0 0 1440 900" aria-hidden className="pointer-events-none absolute top-0 left-0 -translate-x-[230px] opacity-50">
+      <g fill="none" stroke="var(--accent)" strokeOpacity="0.07" strokeWidth="1.2">
+        <path d="M260 120 C 420 60 620 90 760 150 S 1100 260 1440 180" />
+        <path d="M260 170 C 430 110 610 140 770 200 S 1110 310 1440 230" />
+        <path d="M260 225 C 440 165 600 195 780 255 S 1120 365 1440 285" />
+        <path d="M260 285 C 450 225 590 255 790 315 S 1130 425 1440 345" />
+        <path d="M980 520 C 1060 470 1180 470 1240 520 S 1300 640 1210 680 S 1010 640 980 520Z" />
+      </g>
+    </svg>
+  )
+}
+
+/* "Today", "Yesterday" or the day and month, as on the board. */
+function when(time?: number) {
+  if (!time) return undefined
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((day(new Date()) - day(new Date(time))) / 86400000)
+  if (days === 0) return "Today"
+  if (days === 1) return "Yesterday"
+  return new Date(time).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+}
+
+/* The page as a whole: Home or Servers under the top bar, Settings over them, setup over everything on a first
+   visit, and the starting card after Launch. */
+export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; home: string } }) {
+  const light = useLight()
+  const page = useStore(launcher.page)
+  const servers = useStore(launcher.servers) as any
+  const setup = useStore(launcher.setup) as any
+  const preferences = useStore(launcher.settings, () => launcher.settings.preferences) as any
+  const pageSettings = useStore(launcher.settings, () => launcher.settings.page) as any
+  const [starting, setStarting] = useState<StartState | null>(null)
+  const [stopped, setStopped] = useState(() => {
+    try { return !!sessionStorage.getItem(GameLaunch.scope + "stopped") } catch { return false }
+  })
+  const [recent] = useState(recentRows)
+  const notice = servers.notice || page.notice
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => { launcher.page.set({ notice: "" }); launcher.servers.notify("") }, 8000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  if (launcher.phone && !start) return <PhoneNotice light={light} />
+  if (launcher.unsupported && !start) return <CantRun checks={launcher.unsupported} light={light} />
+
+  const openSettings = (pane = "general") => launcher.page.set({ settingsOpen: true, settingsPane: pane })
+  const launch = () => {
+    dismissStopped()
+    setStarting({ progress: 0 })
+    // Let the card paint before the page is replaced by the game page, which shows the same card.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      launcher.servers.start(null)
+      if (launcher.servers.state.notice) setStarting(null)
+    }))
+  }
+  const dismissStopped = () => {
+    setStopped(false)
+    try { sessionStorage.removeItem(GameLaunch.scope + "stopped") } catch { /* Nothing to forget. */ }
+  }
+  const onServers = !!servers.page && !start
+  const current = page.settingsOpen ? "settings" : onServers ? "servers" : "home"
+  const top = (
+    <TopBar
+      current={current}
+      newer={page.newer && pageSettings.newerNotice && !start}
+      onSettings={() => openSettings()}
+      onReload={() => location.reload()}
+    />
+  )
+  const cardState = start?.state ?? starting
+  return (
+    <ConfirmProvider>
+      {onServers ? (
+        // Setup can open over Servers too, when a join link is the first visit: nothing behind it takes focus.
+        <div className="relative flex h-screen min-h-[640px] flex-col overflow-hidden" inert={!!cardState || setup.open}>
+          <Contours />
+          {top}
+          <div className="min-h-0 flex-1">
+            <Servers browser={launcher.servers} paired={launcher.paired} />
+          </div>
+        </div>
+      ) : (
+        <Home
+          light={light}
+          name={preferences.name}
+          paired={launcher.paired}
+          edition={launcher.edition}
+          preferExtended={preferences.preferExtended}
+          display={preferences.display}
+          configName={pageSettings.configName || ""}
+          recent={recent}
+          onLaunch={launch}
+          onJoin={address => { location.hash = "join=" + address }}
+          onEdition={extended => {
+            try { launcher.settings.save({ ...launcher.settings.preferences, preferExtended: extended }) }
+            catch { launcher.page.set({ notice: "Could not save your game version." }) }
+          }}
+          onSettings={() => openSettings()}
+          onConfig={() => openSettings("config")}
+          stopped={stopped && !start}
+          onDismissStopped={dismissStopped}
+          versionMenu={page.versionMenu}
+          onVersionMenu={open => launcher.page.set({ versionMenu: open })}
+          inert={!!cardState || setup.open}
+        >
+          {top}
+        </Home>
+      )}
+      <SettingsDialog launcher={launcher} />
+      {setup.open && !start && <SetupPage setup={launcher.setup} light={light} link={servers.waiting} />}
+      {cardState && (
+        <StartCard
+          state={cardState}
+          onCancel={() => {
+            if (start) window.top!.location.replace(start.home)
+            else setStarting(null)
+          }}
+          onSetup={start ? () => window.top!.location.replace(start.home + "#setup") : undefined}
+        />
+      )}
+      {notice && !cardState && (
+        <output role="alert" className="glass fixed bottom-6 left-1/2 z-30 max-w-[720px] -translate-x-1/2 rounded-capsule px-[18px] py-2.5 text-[13px]">
+          {notice}
+        </output>
+      )}
+    </ConfirmProvider>
+  )
+}
