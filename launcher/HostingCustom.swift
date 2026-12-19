@@ -21,6 +21,10 @@ struct IWDDirectory {
     init(_ url: URL) throws {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
+        try self.init(file)
+    }
+    /// An archive already open for reading (a staged copy, read through its held folder).
+    init(_ file: FileHandle) throws {
         let entries = try Self.entries(file)
         names = entries.map(\.name)
         index = Dictionary(entries.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
@@ -245,6 +249,9 @@ enum HostingCustom {
     static func names(_ archive: IWDDirectory, at url: URL, gameTypes: [String]) -> [String: String] {
         guard let file = try? FileHandle(forReadingFrom: url) else { return [:] }
         defer { try? file.close() }
+        return names(archive, from: file, gameTypes: gameTypes)
+    }
+    static func names(_ archive: IWDDirectory, from file: FileHandle, gameTypes: [String]) -> [String: String] {
         var names: [String: String] = [:]
         func readable(_ text: String) -> String? {
             let plain = String(text.unicodeScalars.filter { $0.value >= 32 && $0.value != 127 && $0.value != 0xFFFD }).trimmingCharacters(in: .whitespaces)
@@ -322,44 +329,88 @@ enum HostingCustom {
         let values = try? source.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey])
         let name = source.lastPathComponent
         if values?.isDirectory == true {
-            guard validModFolder(name) else { throw Problem.badFolder(name) }
-            var copied: [String] = [], archives: [String] = [], bytes: Int64 = 0, archiveBytes: Int64 = 0, entries: [String] = [], named: [(String, IWDDirectory)] = []
+            var scan = try ModScan(name)
             let base = source.standardizedFileURL.path
             guard let walker = manager.enumerator(at: source, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
                                                   options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { throw Problem.noArchives(name) }
             for case let item as URL in walker {
                 let info = try? item.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+                // A link inside a chosen mod folder is skipped: it is never read or copied.
                 guard info?.isSymbolicLink != true, info?.isRegularFile == true else { continue }
-                let relative = String(item.standardizedFileURL.path.dropFirst(base.count + 1))
-                let size = Int64(info?.fileSize ?? 0)
-                copied.append(relative); bytes += size
-                guard copied.count <= modFileLimit, bytes <= modByteLimit else { throw Problem.tooMuch(name) }
-                // The game loads the archives at the top of a mod's folder; only those reach players.
-                if !relative.contains("/"), relative.lowercased().hasSuffix(".iwd") {
-                    guard validArchiveName(relative, folder: name) else { throw Problem.badName(relative) }
-                    guard let archive = try? IWDDirectory(item) else { throw Problem.notArchive(relative) }
-                    archives.append(relative); archiveBytes += size; entries += archive.names; named.append((relative, archive))
-                }
+                try scan.add(String(item.standardizedFileURL.path.dropFirst(base.count + 1)), size: Int64(info?.fileSize ?? 0)) { try? IWDDirectory(item) }
             }
-            guard !archives.isEmpty else { throw Problem.noArchives(name) }
-            let types = gameTypes(entries)
-            // The game reads archives in name order, later ones winning: so do the names.
-            let titles = named.sorted { $0.0 < $1.0 }
-                .reduce(into: [String: String]()) { result, item in result.merge(names(item.1, at: source.appendingPathComponent(item.0), gameTypes: types)) { _, later in later } }
-            return HostedFile(kind: .mod, name: name, copied: copied.sorted(), maps: maps(entries), gameTypes: types,
-                              title: description(source), names: titles, archives: archives.sorted(), bytes: bytes, archiveBytes: archiveBytes)
+            return try scan.finish(title: description(source)) { relative, archive, types in names(archive, at: source.appendingPathComponent(relative), gameTypes: types) }
         }
         guard values?.isRegularFile == true, values?.isSymbolicLink != true, name.lowercased().hasSuffix(".iwd") else { throw Problem.notArchive(name) }
+        return try mapArchive(name, size: Int64(values?.fileSize ?? 0)) { try? FileHandle(forReadingFrom: source) }
+    }
+    /// A staged copy, read only through the folder holding it: the map archive `name` in `folder`, or the whole
+    /// of `folder` as the mod `name`. Links and hidden files in it are skipped, as they are in a chosen folder.
+    static func inspect(held folder: HeldFolder, kind: HostedFile.Kind, name: String) throws -> HostedFile {
+        func size(_ file: FileHandle) -> Int64 { var info = stat(); return fstat(file.fileDescriptor, &info) == 0 ? Int64(info.st_size) : 0 }
+        if kind == .map {
+            guard name.lowercased().hasSuffix(".iwd"), let file = folder.openFile(name) else { throw Problem.notArchive(name) }
+            return try mapArchive(name, size: size(file)) { file }
+        }
+        var scan = try ModScan(name)
+        func walk(_ here: HeldFolder, _ prefix: String) throws {
+            for entry in here.names().sorted() where !entry.hasPrefix(".") {
+                let relative = prefix.isEmpty ? entry : "\(prefix)/\(entry)"
+                switch here.type(entry) {
+                case S_IFDIR: if let below = try? here.folderIfThere(entry) { try walk(below, relative) }
+                case S_IFREG:
+                    guard let file = here.openFile(entry) else { continue }
+                    try scan.add(relative, size: size(file)) { try? IWDDirectory(file) }
+                default: continue
+                }
+            }
+        }
+        try walk(folder, "")
+        return try scan.finish(title: description(folder.openFile("description.txt"))) { relative, archive, types in
+            folder.openFile(relative).map { names(archive, from: $0, gameTypes: types) } ?? [:]
+        }
+    }
+    private static func mapArchive(_ name: String, size: Int64, open: () -> FileHandle?) throws -> HostedFile {
         guard !isStockArchive(name) else { throw Problem.stock(name) }
         guard validArchiveName(name) else { throw Problem.badName(name) }
-        guard let archive = try? IWDDirectory(source) else { throw Problem.notArchive(name) }
-        let size = Int64(values?.fileSize ?? 0)
-        return HostedFile(kind: .map, name: name, copied: [name], maps: maps(archive.names), names: names(archive, at: source, gameTypes: []),
+        guard let file = open(), let archive = try? IWDDirectory(file) else { throw Problem.notArchive(name) }
+        defer { try? file.close() }
+        return HostedFile(kind: .map, name: name, copied: [name], maps: maps(archive.names), names: names(archive, from: file, gameTypes: []),
                           archives: [name], bytes: size, archiveBytes: size)
+    }
+    /// A mod folder's files, one at a time in the order a walk finds them, and what they add up to.
+    private struct ModScan {
+        let name: String
+        var copied: [String] = [], archives: [String] = [], bytes: Int64 = 0, archiveBytes: Int64 = 0, entries: [String] = [], named: [(String, IWDDirectory)] = []
+        init(_ name: String) throws {
+            guard HostingCustom.validModFolder(name) else { throw Problem.badFolder(name) }
+            self.name = name
+        }
+        mutating func add(_ relative: String, size: Int64, archive: () -> IWDDirectory?) throws {
+            copied.append(relative); bytes += size
+            guard copied.count <= HostingCustom.modFileLimit, bytes <= HostingCustom.modByteLimit else { throw Problem.tooMuch(name) }
+            // The game loads the archives at the top of a mod's folder; only those reach players.
+            if !relative.contains("/"), relative.lowercased().hasSuffix(".iwd") {
+                guard HostingCustom.validArchiveName(relative, folder: name) else { throw Problem.badName(relative) }
+                guard let directory = archive() else { throw Problem.notArchive(relative) }
+                archives.append(relative); archiveBytes += size; entries += directory.names; named.append((relative, directory))
+            }
+        }
+        func finish(title: String, names read: (String, IWDDirectory, [String]) -> [String: String]) throws -> HostedFile {
+            guard !archives.isEmpty else { throw Problem.noArchives(name) }
+            let types = HostingCustom.gameTypes(entries)
+            // The game reads archives in name order, later ones winning: so do the names.
+            let titles = named.sorted { $0.0 < $1.0 }.reduce(into: [String: String]()) { result, item in result.merge(read(item.0, item.1, types)) { _, later in later } }
+            return HostedFile(kind: .mod, name: name, copied: copied.sorted(), maps: HostingCustom.maps(entries), gameTypes: types,
+                              title: title, names: titles, archives: archives.sorted(), bytes: bytes, archiveBytes: archiveBytes)
+        }
     }
     /// The first line of a mod's description.txt, as much as the game's Mods menu shows (48 bytes).
     static func description(_ folder: URL) -> String {
-        guard let data = try? FileHandle(forReadingFrom: folder.appendingPathComponent("description.txt")).read(upToCount: 48) else { return "" }
+        description(try? FileHandle(forReadingFrom: folder.appendingPathComponent("description.txt")))
+    }
+    static func description(_ file: FileHandle?) -> String {
+        guard let data = try? file?.read(upToCount: 48) else { return "" }
         let text = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         return String(text.replacingOccurrences(of: #"\^[0-9]"#, with: "", options: .regularExpression)
             .unicodeScalars.filter { $0.value >= 32 && $0.value != 127 && $0.value != 0xFFFD }).trimmingCharacters(in: .whitespaces)
@@ -382,7 +433,12 @@ enum HostingCustom {
     /// download, and, for a mod, at most `modFileLimit` relative names that stay inside its folder. Anything
     /// else in it (an edited or damaged file) is not trusted to say what may be removed.
     static func readRecord(home: URL) -> Record {
-        guard OwnFiles.isDirectory(home), let data = OwnFiles.read(home.appendingPathComponent(recordName), limit: 32 * 1024 * 1024),
+        guard let root = try? HeldFolder.open(home, create: false) else { return Record() }
+        return readRecord(root)
+    }
+    /// The record read through the server's held home, without following a link.
+    static func readRecord(_ root: HeldFolder) -> Record {
+        guard let data = root.read(recordName, limit: 32 * 1024 * 1024),
               let record = try? JSONDecoder().decode(Record.self, from: data), record.version == 1 else { return Record() }
         var seen = Set<String>()
         return Record(files: record.files.filter { usable($0) && seen.insert($0.id).inserted })
@@ -396,9 +452,12 @@ enum HostingCustom {
         }
     }
     static func writeRecord(_ record: Record, home: URL) throws {
-        try OwnFiles.makeDirectory(home)
+        try writeRecord(record, try HeldFolder.open(home, create: true))
+    }
+    /// The record written through the server's held home: a new file beside it, then a rename.
+    static func writeRecord(_ record: Record, _ root: HeldFolder) throws {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try OwnFiles.replace(home.appendingPathComponent(recordName), with: try encoder.encode(record))
+        try root.replace(recordName, with: try encoder.encode(record))
     }
     /// The record checked against the disk: entries whose files are gone are dropped, and archives a host
     /// put into the server's `main` by hand, or mod folders put beside it, are adopted rather than deleted.
@@ -530,58 +589,178 @@ enum OwnFiles {
         LauncherError(message: "The server’s folder already has “\(name)”, which CoD2 Unbound didn’t put there. Move it out of the folder, then try again.")
     }
     static let changed = LauncherError(message: "Another program may still be saving it. Wait until it has finished, then add it again. Nothing was copied.")
+}
 
-    /// Whether `relative` is there under `base`; every folder on the way must be a plain folder.
-    static func existsInside(_ base: URL, _ relative: String) throws -> Bool {
-        var url = base
-        let parts = relative.split(separator: "/").map(String.init)
-        for (index, part) in parts.enumerated() {
-            url.appendPathComponent(part)
-            guard exists(url) else { return false }
-            if index < parts.count - 1, !isDirectory(url) { throw type(url) == S_IFLNK ? linked(part) : notOurs(part) }
+/// A folder of the launcher's own held open by a descriptor while an edit works in it. It is opened without
+/// following a link, and every step below it goes through the descriptor (`openat`, `mkdirat`, `renameat`,
+/// `unlinkat`, `fstatat`, `fdopendir`): no path string is resolved again once it is open, so a folder swapped
+/// for a link part way through an edit is never followed, and the edit acts on the folder it checked.
+final class HeldFolder {
+    let descriptor: Int32
+    /// Its name in the folder it was opened from, for the words of a refusal.
+    let name: String
+
+    private init(descriptor: Int32, name: String) { self.descriptor = descriptor; self.name = name }
+    deinit { close(descriptor) }
+
+    private static let folderFlags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+    private static func failure() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+
+    /// A server's home (or a folder a host chose), refused when it is a link or not a folder. `create` makes it,
+    /// and the launcher's own folders above it, when it is missing.
+    static func open(_ url: URL, create: Bool) throws -> HeldFolder {
+        if create, !OwnFiles.exists(url) {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
-        return true
-    }
-    /// A folder of the launcher's own, made when it is missing.
-    static func makeDirectory(_ url: URL) throws {
-        if !exists(url) { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
-        guard isDirectory(url) else { throw linked(url.lastPathComponent) }
-    }
-    /// The folders `relative` sits in under `base`, made one at a time and each checked.
-    static func makeFolders(_ base: URL, for relative: String) throws {
-        var url = base
-        for part in relative.split(separator: "/").dropLast() {
-            url.appendPathComponent(String(part))
-            if !exists(url) { _ = mkdir(url.path, 0o755) }
-            guard isDirectory(url) else { throw type(url) == S_IFLNK ? linked(String(part)) : notOurs(String(part)) }
+        let descriptor = Darwin.open(url.path, folderFlags)
+        guard descriptor >= 0 else {
+            // A link (ELOOP) or a file (ENOTDIR) in its place.
+            if errno == ELOOP || errno == ENOTDIR { throw OwnFiles.linked(url.lastPathComponent) }
+            throw failure()
         }
+        return HeldFolder(descriptor: descriptor, name: url.lastPathComponent)
     }
-    /// A small file, read without following a link and refused when it is larger than `limit`.
-    static func read(_ url: URL, limit: Int) -> Data? {
-        let descriptor = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
-        guard descriptor >= 0 else { return nil }
-        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+
+    /// What `name` is here (`S_IFDIR`, `S_IFREG`, `S_IFLNK`…), looked at without following a link; nil when nothing is.
+    func type(_ name: String) -> mode_t? {
         var info = stat()
-        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= limit,
-              let data = try? file.read(upToCount: limit + 1), data.count <= limit else { return nil }
+        return fstatat(descriptor, name, &info, AT_SYMLINK_NOFOLLOW) == 0 ? info.st_mode & S_IFMT : nil
+    }
+    private func refusal(_ name: String) -> LauncherError {
+        let kind = type(name)
+        return kind == S_IFLNK || kind == nil ? OwnFiles.linked(name) : OwnFiles.notOurs(name)
+    }
+    /// The folder `name` here, or nil when nothing is there. A link or a file in its place is refused.
+    func folderIfThere(_ name: String) throws -> HeldFolder? {
+        let opened = openat(descriptor, name, Self.folderFlags)
+        if opened >= 0 { return HeldFolder(descriptor: opened, name: name) }
+        if errno == ENOENT { return nil }
+        if errno == ELOOP || errno == ENOTDIR { throw refusal(name) }
+        throw Self.failure()
+    }
+    /// The folder `name` here, made when it is missing.
+    func folder(_ name: String, mode: mode_t = 0o755) throws -> HeldFolder {
+        if mkdirat(descriptor, name, mode) != 0, errno != EEXIST { throw Self.failure() }
+        guard let folder = try folderIfThere(name) else { throw OwnFiles.linked(name) }
+        return folder
+    }
+    /// A new folder `name` here; anything already there fails.
+    func newFolder(_ name: String, mode: mode_t) throws -> HeldFolder {
+        guard mkdirat(descriptor, name, mode) == 0 else { throw Self.failure() }
+        guard let folder = try folderIfThere(name) else { throw OwnFiles.linked(name) }
+        return folder
+    }
+    /// The folder `relative`'s last part sits in, opened one level at a time from here (each made when `create`),
+    /// and that last part. Nil when a folder on the way is missing; a link or a file on the way is refused.
+    func parent(of relative: String, create: Bool) throws -> (folder: HeldFolder, name: String)? {
+        let parts = relative.split(separator: "/").map(String.init)
+        guard let last = parts.last else { return nil }
+        var folder = self
+        for part in parts.dropLast() {
+            if create { folder = try folder.folder(part) } else { guard let below = try folder.folderIfThere(part) else { return nil }; folder = below }
+        }
+        return (folder, last)
+    }
+    /// Whether the folder `name` here is still `held`, the folder opened from it: one swapped for a link or for
+    /// another folder since is refused.
+    func confirm(_ held: HeldFolder) throws {
+        var here = stat(), there = stat()
+        guard fstatat(descriptor, held.name, &here, AT_SYMLINK_NOFOLLOW) == 0, fstat(held.descriptor, &there) == 0,
+              here.st_dev == there.st_dev, here.st_ino == there.st_ino else { throw refusal(held.name) }
+    }
+
+    /// The names in this folder.
+    func names() -> [String] {
+        // fdopendir keeps the descriptor it is given: a second one, opened through this one.
+        let opened = openat(descriptor, ".", Self.folderFlags)
+        guard opened >= 0 else { return [] }
+        guard let listing = fdopendir(opened) else { close(opened); return [] }
+        defer { closedir(listing) }
+        var names: [String] = []
+        while let entry = readdir(listing) {
+            let length = Int(entry.pointee.d_namlen)
+            let name = withUnsafeBytes(of: entry.pointee.d_name) { String(decoding: $0.prefix(length), as: UTF8.self) }
+            if name != ".", name != ".." { names.append(name) }
+        }
+        return names
+    }
+    /// The plain file `name` here, open for reading; nil for a link or anything else.
+    func openFile(_ name: String) -> FileHandle? {
+        let opened = openat(descriptor, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard opened >= 0 else { return nil }
+        let file = FileHandle(fileDescriptor: opened, closeOnDealloc: true)
+        var info = stat()
+        return fstat(opened, &info) == 0 && info.st_mode & S_IFMT == S_IFREG ? file : nil
+    }
+    /// A small plain file here, refused when it is larger than `limit`.
+    func read(_ name: String, limit: Int) -> Data? {
+        guard let file = openFile(name), let data = try? file.read(upToCount: limit + 1), data.count <= limit else { return nil }
         return data
     }
-    /// Replaces a file of the launcher's own through a new file beside it, so a reader sees the old one or
-    /// the new one whole. A link in its place is refused.
-    static func replace(_ url: URL, with data: Data) throws {
-        if exists(url), !isFile(url) { throw linked(url.lastPathComponent) }
-        let temp = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent)-\(UUID().uuidString).tmp")
-        let descriptor = open(temp.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    /// A new file `name` here; anything already there, a link too, fails.
+    func create(_ name: String, mode: mode_t = 0o644) throws -> FileHandle {
+        let opened = openat(descriptor, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode)
+        guard opened >= 0 else { throw Self.failure() }
+        return FileHandle(fileDescriptor: opened, closeOnDealloc: true)
+    }
+    /// Copies the plain file `input` into a new file `name` here (a clone where the volume allows, otherwise its
+    /// bytes) and returns its size. More than `limit` bytes means it changed since it was read: refused.
+    func copy(_ input: FileHandle, as name: String, limit: Int64) throws -> Int64 {
+        var info = stat()
+        guard fstat(input.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG, Int64(info.st_size) <= limit else { throw OwnFiles.changed }
+        if fclonefileat(input.fileDescriptor, descriptor, name, 0) == 0 {
+            guard fstatat(descriptor, name, &info, AT_SYMLINK_NOFOLLOW) == 0, Int64(info.st_size) <= limit else { _ = unlinkat(descriptor, name, 0); throw OwnFiles.changed }
+            return Int64(info.st_size)
+        }
+        if errno == EEXIST { throw Self.failure() }
+        let output = try create(name)
+        var copied: Int64 = 0
+        do {
+            while let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty {
+                copied += Int64(chunk.count)
+                guard copied <= limit else { throw OwnFiles.changed }
+                try output.write(contentsOf: chunk)
+            }
+            try output.close()
+        } catch {
+            _ = unlinkat(descriptor, name, 0)
+            throw error
+        }
+        return copied
+    }
+    /// Moves `name` here to `target` in `folder`, never over anything already there.
+    func move(_ name: String, to folder: HeldFolder, as target: String) throws {
+        guard renameatx_np(descriptor, name, folder.descriptor, target, UInt32(RENAME_EXCL)) == 0 else { throw Self.failure() }
+    }
+    /// Replaces the file `name` through a new file beside it, so a reader sees the old one or the new one whole.
+    /// A folder in its place is refused, and a link too unless `replacingLink` (then the link itself is replaced,
+    /// never what it points to).
+    func replace(_ name: String, with data: Data, mode: mode_t = 0o600, replacingLink: Bool = false) throws {
+        if let kind = type(name), kind != S_IFREG, !(replacingLink && kind == S_IFLNK) { throw OwnFiles.linked(name) }
+        let temporary = ".\(name)-\(UUID().uuidString).tmp"
+        let file = try create(temporary, mode: mode)
         do {
             try file.write(contentsOf: data)
             try file.synchronize()
             try file.close()
-            guard rename(temp.path, url.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            // rename replaces a link that appeared in the meantime itself, never what it points to.
+            guard renameat(descriptor, temporary, descriptor, name) == 0 else { throw Self.failure() }
         } catch {
-            _ = unlink(temp.path)
+            _ = unlinkat(descriptor, temporary, 0)
             throw error
+        }
+    }
+    /// Removes the file `name` here; a link is removed itself, never what it points to.
+    func remove(_ name: String) throws {
+        guard unlinkat(descriptor, name, 0) == 0 else { throw Self.failure() }
+    }
+    /// Removes the folder `name` here when it is empty; a link in its place is left.
+    @discardableResult func removeFolder(_ name: String) -> Bool { unlinkat(descriptor, name, AT_REMOVEDIR) == 0 }
+    /// Removes everything in this folder, one entry at a time, opening each folder below without following a link.
+    func removeContents() {
+        for entry in names() {
+            if type(entry) == S_IFDIR, let below = try? folderIfThere(entry) { below.removeContents(); removeFolder(entry) }
+            else { _ = unlinkat(descriptor, entry, 0) }
         }
     }
 }

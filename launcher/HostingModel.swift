@@ -565,171 +565,207 @@ enum ZPAMState: Equatable {
     #endif
 }
 
-/// The copying and removing of a server's custom files, off the main thread. New files are copied into a
-/// hidden folder inside the server's home and checked there first; the files they replace are kept aside
-/// until the new ones and the record are both in place, and put back when anything fails. Nothing is
-/// written, replaced or removed through a link, and no file the launcher didn't put there is replaced.
+/// The copying and removing of a server's custom files, off the main thread, and the files a server start
+/// writes. The server's home is opened once per edit without following a link, and its `main` or mod folder
+/// below it the same way; every step then goes through those held folders, so a folder swapped for a link part
+/// way through is never followed, and the edit is refused once it sees the swap. New files are copied into a
+/// hidden folder inside the server's home and checked there first; the files they replace or remove are kept
+/// aside until the record no longer lists them, and put back when anything fails. No file the launcher didn't
+/// put there is replaced.
 enum HostingFilesCopy {
     /// The server's own folder at a start: its config, and zPAM's files beside the host's when it uses them.
     /// `keepUpdate` keeps the archives a completed CoD2x engine update named; `config` writes the config
     /// from zPAM's own template, or without one.
     static func prepareStart(home: URL, keepUpdate: Bool, tracked: Set<String>, zpam: Set<String>, zpamSource: URL?,
                              config: (String?) -> String) throws {
-        let main = home.appendingPathComponent("main")
-        try OwnFiles.makeDirectory(home)
+        let root = try HeldFolder.open(home, create: true)
         // The server writes its config, logs and settings here: never through a link to another place.
-        for directory in [main, home.appendingPathComponent("logs"), home.appendingPathComponent("user")] {
-            try OwnFiles.makeDirectory(directory)
-        }
+        let main = try root.folder("main", mode: 0o700)
+        for name in ["logs", "user"] { _ = try root.folder(name, mode: 0o700) }
         var text = config(nil)
         // Keep the archives named by a completed engine update when starting the same rules again.
         struct UpdateState: Decodable { let zpam: String; let maps: String? }
-        let stateFile = main.appendingPathComponent("zpam.json")
         var updated = Set<String>()
         if keepUpdate {
-            if let data = try? Data(contentsOf: stateFile), let state = try? JSONDecoder().decode(UpdateState.self, from: data) {
+            if let data = main.read("zpam.json", limit: 1 << 20), let state = try? JSONDecoder().decode(UpdateState.self, from: data) {
                 updated = Set([state.zpam, state.maps].compactMap { $0?.lowercased() })
             }
-        } else if OwnFiles.exists(stateFile), !OwnFiles.isDirectory(stateFile) {
-            try FileManager.default.removeItem(at: stateFile)
+        } else if let kind = main.type("zpam.json"), kind != S_IFDIR {
+            try main.remove("zpam.json")
         }
-        for old in (try? FileManager.default.contentsOfDirectory(at: main, includingPropertiesForKeys: nil)) ?? []
-        where old.pathExtension.lowercased() == "iwd" && !tracked.contains(old.lastPathComponent.lowercased())
-            && !updated.contains(old.lastPathComponent.lowercased()) && HostingCustom.isZPAMArchive(old.lastPathComponent, known: zpam)
-            && !OwnFiles.isDirectory(old) {
+        for name in main.names().sorted()
+        where (name as NSString).pathExtension.lowercased() == "iwd" && !tracked.contains(name.lowercased())
+            && !updated.contains(name.lowercased()) && HostingCustom.isZPAMArchive(name, known: zpam) && main.type(name) != S_IFDIR {
             HostingFileSteps.checked("zpam")
-            try FileManager.default.removeItem(at: old)
+            try main.remove(name)
         }
         if let source = zpamSource {
             for archive in try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
             where archive.pathExtension == "iwd" && !tracked.contains(archive.lastPathComponent.lowercased()) {
-                let target = main.appendingPathComponent(archive.lastPathComponent)
-                if updated.contains(archive.lastPathComponent.lowercased()), FileManager.default.fileExists(atPath: target.path) { continue }
+                let name = archive.lastPathComponent
+                if updated.contains(name.lowercased()), main.type(name) != nil { continue }
                 // A hard link costs no space; a copy when the folders are on different volumes.
-                do { try FileManager.default.linkItem(at: archive, to: target) } catch { try FileManager.default.copyItem(at: archive, to: target) }
+                guard linkat(AT_FDCWD, archive.path, main.descriptor, name, 0) != 0 else { continue }
+                let input = try FileHandle(forReadingFrom: archive)
+                _ = try main.copy(input, as: name, limit: .max)
             }
             if let template = try? String(contentsOf: source.appendingPathComponent("server.cfg"), encoding: .isoLatin1) {
                 text = config(template)
             }
         }
-        let url = main.appendingPathComponent(HostingConfig.configName)
         HostingFileSteps.checked("settings")
-        try Data(text.utf8).write(to: url, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        // As before, a link in the config's place is replaced itself.
+        try main.replace(HostingConfig.configName, with: Data(text.utf8), mode: 0o600, replacingLink: true)
+        try root.confirm(main)
     }
 
     @discardableResult
     static func place(_ file: HostedFile, from source: URL, home: URL, replacing there: HostedFile?,
-                      saveRecord: (HostingCustom.Record, URL) throws -> Void = HostingCustom.writeRecord) throws -> HostingCustom.Record {
-        let manager = FileManager.default
-        try OwnFiles.makeDirectory(home)
-        var record = HostingCustom.readRecord(home: home)
+                      saveRecord: (HostingCustom.Record, HeldFolder) throws -> Void = { try HostingCustom.writeRecord($0, $1) }) throws -> HostingCustom.Record {
+        let root = try HeldFolder.open(home, create: true)
+        var record = HostingCustom.readRecord(root)
         // Only files the record says the launcher copied may be replaced.
         let owned = there.flatMap { old in record.files.first { $0.id == old.id } }
         let ownedNames = Set((owned?.copied ?? []).map { $0.lowercased() })
-        let target = HostingCustom.destination(file, home: home)
-        let base = file.kind == .map ? target.deletingLastPathComponent() : target
         let baseName = file.kind == .map ? "main" : file.name
-        if OwnFiles.exists(base), !OwnFiles.isDirectory(base) { throw OwnFiles.linked(baseName) }
+        let existing = try root.folderIfThere(baseName)
         for relative in file.copied {
             guard file.kind == .map ? relative == file.name : HostingCustom.safeRelative(relative) else { throw OwnFiles.changed }
-            if try OwnFiles.existsInside(base, relative) {
-                guard ownedNames.contains(relative.lowercased()), OwnFiles.isFile(base.appendingPathComponent(relative)) else {
-                    throw OwnFiles.notOurs(String(relative.split(separator: "/").last ?? Substring(relative)))
-                }
-            }
+            guard let existing, let spot = try existing.parent(of: relative, create: false), let kind = spot.folder.type(spot.name) else { continue }
+            guard ownedNames.contains(relative.lowercased()), kind == S_IFREG else { throw OwnFiles.notOurs(spot.name) }
         }
 
-        let scratch = home.appendingPathComponent(".incoming-\(UUID().uuidString)")
-        try manager.createDirectory(at: scratch, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        let scratchName = ".incoming-\(UUID().uuidString)"
+        let scratch = try root.newFolder(scratchName, mode: 0o700)
         var cleanup = true
-        defer { if cleanup { try? manager.removeItem(at: scratch) } }
-        let incoming = scratch.appendingPathComponent("new/\(baseName)")
-        for relative in file.copied {
-            let from = file.kind == .map ? source : source.appendingPathComponent(relative)
-            guard OwnFiles.isFile(from) else { throw OwnFiles.changed }
-            let to = incoming.appendingPathComponent(relative)
-            try manager.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try manager.copyItem(at: from, to: to)
-        }
-        // The record describes the copy the server will read, so the copy is read again.
-        var staged = try HostingCustom.inspect(file.kind == .map ? incoming.appendingPathComponent(file.name) : incoming)
+        defer { if cleanup { scratch.removeContents(); root.removeFolder(scratchName) } }
+        let incoming = try scratch.folder("new", mode: 0o700).folder(baseName, mode: 0o700)
+        try copyIn(file, from: source, into: incoming)
+        // The record describes the copy the server will read, so the copy is read again, through its folder.
+        var staged = try HostingCustom.inspect(held: incoming, kind: file.kind, name: file.name)
         guard staged.copied == file.copied.sorted(), staged.bytes == file.bytes, staged.archives == file.archives else { throw OwnFiles.changed }
         staged.copied = file.copied
 
-        var saved: [(original: URL, copy: URL)] = [], published: [URL] = []
+        let base = try existing ?? root.folder(baseName, mode: 0o700)
+        let aside = try scratch.folder("old", mode: 0o700)
+        var saved: [String] = [], published: [String] = []
         do {
             for relative in owned?.copied ?? [] {
-                let from = base.appendingPathComponent(relative)
-                guard (try? OwnFiles.existsInside(base, relative)) == true, OwnFiles.isFile(from) else { continue }
-                let to = scratch.appendingPathComponent("old/\(relative)")
-                try manager.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try manager.moveItem(at: from, to: to)
-                saved.append((from, to))
+                guard let spot = try? base.parent(of: relative, create: false), spot.folder.type(spot.name) == S_IFREG,
+                      let keep = try aside.parent(of: relative, create: true) else { continue }
+                HostingFileSteps.checked("aside")
+                try spot.folder.move(spot.name, to: keep.folder, as: keep.name)
+                saved.append(relative)
             }
-            try OwnFiles.makeDirectory(base)
             for relative in file.copied {
-                let to = base.appendingPathComponent(relative)
-                try OwnFiles.makeFolders(base, for: relative)
+                guard let spot = try base.parent(of: relative, create: true), let from = try incoming.parent(of: relative, create: false) else { throw OwnFiles.changed }
                 HostingFileSteps.checked("publish")
                 // Fails when anything is there by now: nothing is overwritten.
-                try manager.moveItem(at: incoming.appendingPathComponent(relative), to: to)
-                published.append(to)
+                try from.folder.move(from.name, to: spot.folder, as: spot.name)
+                published.append(relative)
             }
+            // The folder the files went into must still be the one the server's home names.
+            try root.confirm(base)
             record.files.removeAll { $0.id == file.id }
             record.files.append(staged)
-            try saveRecord(record, home)
+            try saveRecord(record, root)
         } catch {
             do {
-                for url in published.reversed() { try manager.removeItem(at: url) }
-                for item in saved.reversed() { try manager.moveItem(at: item.copy, to: item.original) }
+                for relative in published.reversed() {
+                    guard let spot = try base.parent(of: relative, create: false) else { throw OwnFiles.changed }
+                    try spot.folder.remove(spot.name)
+                }
+                try moveBack(saved, from: aside, to: base)
             } catch {
                 // The old files stay in the hidden folder rather than being lost.
                 cleanup = false
             }
             throw error
         }
-        if file.kind == .mod, let owned { removeEmptyFolders(base, owned.copied, keepBase: true) }
+        if file.kind == .mod, let owned { removeEmptyFolders(base, owned.copied) }
         return record
+    }
+
+    /// Copies what the host chose into the staging folder. The chosen folder is opened one level at a time
+    /// without following a link: a link that appeared in it since it was read is refused, not followed.
+    private static func copyIn(_ file: HostedFile, from source: URL, into incoming: HeldFolder) throws {
+        var remaining = file.bytes
+        if file.kind == .map {
+            let opened = open(source.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+            guard opened >= 0 else { throw OwnFiles.changed }
+            remaining -= try incoming.copy(FileHandle(fileDescriptor: opened, closeOnDealloc: true), as: file.name, limit: remaining)
+            return
+        }
+        guard let chosen = try? HeldFolder.open(source, create: false) else { throw OwnFiles.changed }
+        for relative in file.copied {
+            guard let from = try? chosen.parent(of: relative, create: false), let input = from.folder.openFile(from.name),
+                  let to = try incoming.parent(of: relative, create: true) else { throw OwnFiles.changed }
+            remaining -= try to.folder.copy(input, as: to.name, limit: remaining)
+        }
+    }
+    /// Puts files kept aside back where they were.
+    private static func moveBack(_ relatives: [String], from aside: HeldFolder, to base: HeldFolder) throws {
+        for relative in relatives.reversed() {
+            guard let from = try aside.parent(of: relative, create: false), let to = try base.parent(of: relative, create: false) else { throw OwnFiles.changed }
+            try from.folder.move(from.name, to: to.folder, as: to.name)
+        }
     }
 
     /// Only the files the record says were copied; a mod's folder goes too once nothing else is in it.
     @discardableResult
     static func remove(_ file: HostedFile, home: URL) throws -> HostingCustom.Record {
         guard OwnFiles.exists(home) else { return HostingCustom.Record() }
-        guard OwnFiles.isDirectory(home) else { throw OwnFiles.linked(home.lastPathComponent) }
-        var record = HostingCustom.readRecord(home: home)
+        let root = try HeldFolder.open(home, create: false)
+        var record = HostingCustom.readRecord(root)
         guard let owned = record.files.first(where: { $0.id == file.id }) else { return record }
-        let target = HostingCustom.destination(owned, home: home)
-        let base = owned.kind == .map ? target.deletingLastPathComponent() : target
-        if OwnFiles.exists(base), !OwnFiles.isDirectory(base) { throw OwnFiles.linked(owned.kind == .map ? "main" : owned.name) }
-        if OwnFiles.isDirectory(base) {
-            for relative in owned.copied {
-                let url = base.appendingPathComponent(relative)
-                // A file inside a folder that is a link is left where it is.
-                guard (try? OwnFiles.existsInside(base, relative)) == true, OwnFiles.isFile(url) else { continue }
-                HostingFileSteps.checked("remove")
-                try FileManager.default.removeItem(at: url)
-            }
-        }
+        let baseName = owned.kind == .map ? "main" : owned.name
         record.files.removeAll { $0.id == owned.id }
-        try HostingCustom.writeRecord(record, home: home)
-        if owned.kind == .mod { removeEmptyFolders(base, owned.copied, keepBase: false) }
+        guard let base = try root.folderIfThere(baseName) else {
+            try HostingCustom.writeRecord(record, root)
+            return record
+        }
+        // The files go aside into a hidden folder first, and are deleted once the record no longer lists them.
+        let scratchName = ".incoming-\(UUID().uuidString)"
+        let scratch = try root.newFolder(scratchName, mode: 0o700)
+        var cleanup = true
+        defer { if cleanup { scratch.removeContents(); root.removeFolder(scratchName) } }
+        var moved: [String] = []
+        do {
+            for relative in owned.copied {
+                // A file inside a folder that is a link is left where it is.
+                guard let spot = try? base.parent(of: relative, create: false), spot.folder.type(spot.name) == S_IFREG,
+                      let keep = try scratch.parent(of: relative, create: true) else { continue }
+                HostingFileSteps.checked("remove")
+                try spot.folder.move(spot.name, to: keep.folder, as: keep.name)
+                moved.append(relative)
+            }
+            // The folder the files came from must still be the one the server's home names.
+            try root.confirm(base)
+            try HostingCustom.writeRecord(record, root)
+        } catch {
+            do { try moveBack(moved, from: scratch, to: base) } catch { cleanup = false }
+            throw error
+        }
+        if owned.kind == .mod {
+            removeEmptyFolders(base, owned.copied)
+            // The mod's folder too, once nothing but Finder's .DS_Store is in it.
+            if base.names() == [".DS_Store"], base.type(".DS_Store") == S_IFREG { try? base.remove(".DS_Store") }
+            if base.names().isEmpty, (try? root.confirm(base)) != nil { root.removeFolder(baseName) }
+        }
         return record
     }
 
-    /// Empty folders a mod's files were in, deepest first; with `keepBase` false, the mod's folder too once
-    /// nothing but Finder's .DS_Store is in it. rmdir removes only empty folders and never follows a link.
-    private static func removeEmptyFolders(_ base: URL, _ copied: [String], keepBase: Bool) {
+    /// Empty folders a mod's files were in, deepest first. Removing a folder removes only an empty one and
+    /// never follows a link.
+    private static func removeEmptyFolders(_ base: HeldFolder, _ copied: [String]) {
         let folders = Set(copied.compactMap { relative -> [String]? in
             let parts = relative.split(separator: "/").dropLast()
             return parts.isEmpty ? nil : parts.indices.map { parts[...$0].joined(separator: "/") }
         }.joined()).sorted { $0.count > $1.count }
-        for folder in folders { _ = rmdir(base.appendingPathComponent(folder).path) }
-        guard !keepBase, OwnFiles.isDirectory(base) else { return }
-        let store = base.appendingPathComponent(".DS_Store")
-        if (try? FileManager.default.contentsOfDirectory(atPath: base.path)) == [".DS_Store"], OwnFiles.isFile(store) { _ = unlink(store.path) }
-        _ = rmdir(base.path)
+        for folder in folders {
+            guard let spot = try? base.parent(of: folder, create: false) else { continue }
+            spot.folder.removeFolder(spot.name)
+        }
     }
 }
 
