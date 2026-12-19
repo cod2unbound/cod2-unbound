@@ -2142,8 +2142,12 @@ void CL_CheckForResend(void)
            Connecting with the same number lets a player with a version 1.0 install join
            version 1.0 servers (protocol 115), whose connect check accepts only their own number. */
         const char *protocolOverride = Dvar_GetString("debug_protocol");
+        extern int netchan_protocol115Fragments;
         int protocol = protocolOverride && *protocolOverride ? atoi(protocolOverride) : 0x76;
-        Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", protocol > 0 ? protocol : 0x76));
+        if (protocol <= 0)
+            protocol = 0x76;
+        netchan_protocol115Fragments = protocol == 115;
+        Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", protocol));
     }
     Info_SetValueForKey(info, (const char *)"challenge", va((const char *)"%i", conn->challenge));
     Info_SetValueForKey(info, (const char *)"qport", va((const char *)"%i", conn->qport));
