@@ -81,6 +81,18 @@ public sealed class HostedContentEditor(HostingContentStore store)
         }, content);
     }
 
+    /// The mod an open form keeps after a file edit, which ran against the saved server. The form's own
+    /// choice stays unless it was the mod just removed (then none), or it is empty or missing and the edit
+    /// added a mod (then that one, as for a saved server).
+    public static string FormMod(string formMod, HostedContent before, HostedContent after)
+    {
+        if (formMod.Length > 0 && after.Mod(formMod) is not null)
+            return formMod;
+        if (formMod.Length > 0 && before.Mod(formMod) is not null)
+            return "";
+        return after.Mods.FirstOrDefault(mod => before.Mod(mod.Name) is null)?.Name ?? formMod;
+    }
+
     private static HostedServer ChooseMod(HostedServer server, HostedContent content, HostedFile file) =>
         file.Kind == HostedFileKind.Mod && (server.Mod.Length == 0 || HostingConfig.ModMissing(server, content))
             ? server with { Mod = file.Name } : server;

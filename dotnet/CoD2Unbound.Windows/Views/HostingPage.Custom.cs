@@ -217,13 +217,13 @@ public sealed partial class HostingPage
             RenderMaps();
         }
 
-        /// The files a server edit left: the core chose the mod; the form keeps its own unsaved rotation,
-        /// less any map that is no longer on the server.
+        /// The files a server edit left. The edit ran against the saved server, so the form keeps its own
+        /// unsaved mod choice and rotation, less a mod or map that is no longer on the server.
         private void Apply(HostedFilesEdit edit)
         {
+            mod = contentLoaded ? HostedContentEditor.FormMod(mod, content, edit.Content) : edit.Server.Mod;
             content = edit.Content;
             contentLoaded = true;
-            mod = edit.Server.Mod;
             var current = Current();
             gameType = HostingConfig.GameType(current, content);
             var playable = HostingConfig.Maps(current, content);
