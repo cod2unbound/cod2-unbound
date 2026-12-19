@@ -2147,7 +2147,8 @@ void CL_CheckForResend(void)
         const char *protocolOverride = Dvar_GetString("debug_protocol");
         extern int netchan_protocol115Fragments;
         int protocol = protocolOverride && *protocolOverride ? atoi(protocolOverride) : 0x76;
-        if (protocol <= 0)
+        /* A listen server in this process accepts only 118, so its own client keeps 118. */
+        if (protocol <= 0 || conn->serverAddress.type == NA_LOOPBACK)
             protocol = 0x76;
         netchan_protocol115Fragments = protocol == 115;
         Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", protocol));

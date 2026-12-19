@@ -173,7 +173,7 @@ enum ServerPasswords {
         let filters = serverFilters
         return scopedServers.filter { server in
             (query.isEmpty || [QuakeColors.plain(server.name), server.map, MapCatalog.displayName(server.map), server.mod, server.address]
-                .joined(separator: " ").localizedCaseInsensitiveContains(query)) && filters.admits(server)
+                .joined(separator: " ").localizedCaseInsensitiveContains(query)) && filters.admits(server) && playsVersion(server)
         }
         .sorted { lhs, rhs in
             let a = sortAscending ? lhs : rhs, b = sortAscending ? rhs : lhs
@@ -281,7 +281,8 @@ enum ServerPasswords {
     /// Asks both master servers for the list, then every server (and your favourites and recent servers)
     /// for its status. Answers appear as they arrive; Stop keeps what has arrived.
     func refresh() {
-        refresh(masterAddresses: ServerQueries.masterAddresses, query: ServerQueries.server)
+        let protocols = version10 ? [GameArchives.version10Protocol] : [118, 120]
+        refresh(masterAddresses: { await ServerQueries.masterAddresses(protocols: protocols) }, query: ServerQueries.server)
     }
     func refresh(masterAddresses: @escaping @MainActor @Sendable () async -> [String],
                  query: @escaping @MainActor @Sendable (String) async -> GameServer?) {
@@ -435,6 +436,11 @@ enum ServerPasswords {
     /// Before a game starts on a server: when it runs the other game version, launch with that version
     /// for this match (asking first, unless “Don’t ask again” is on). Original 1.3 can't join a CoD2x
     /// server, so a server it hasn't seen yet is asked for its version first, once.
+    /// Version 1.0 mode plays only on version 1.0 servers (protocol 115), and the normal engines can't join them.
+    func playsVersion(_ server: GameServer) -> Bool {
+        let isVersion10 = server.fields["protocol"] == String(GameArchives.version10Protocol)
+        return isVersion10 == version10
+    }
     func admit(_ link: LaunchLink) -> Bool {
         loadServerPrefsOnce()
         let address = (try? LaunchLink.canonicalAddress(link.address)) ?? link.address
@@ -454,6 +460,14 @@ enum ServerPasswords {
                 return false
             }
             stampLaunch(address); return true
+        }
+        guard playsVersion(server) else {
+            pendingLink = nil; fastPlay = false
+            notice = version10
+                ? "This server needs the 1.3 patch. Turn off Version 1.0 in Setup to join it."
+                : "This server runs version 1.0. Turn on Version 1.0 in Setup, with version 1.0 game data, to join it."
+            recordUsage(.errorShown(.serverVersion))
+            return false
         }
         let needed = ServerVersion.engine(server)
         guard needed != normal, installedEngines.contains(needed) else {

@@ -191,6 +191,8 @@ struct MediaEntry: Identifiable {
     @Published var replacingKey = false
     @Published var setupReturnPage: LauncherPage?
     var confirmedDataPath = ""
+    /// Version 1.0 mode as it was when Set Up Again started, so Cancel can put it back.
+    var confirmedVersion10 = false
     var dataChanged = false
     var makeSetupPanel: @MainActor () -> NSOpenPanel = { NSOpenPanel() }
     @Published var keyInput = ""
