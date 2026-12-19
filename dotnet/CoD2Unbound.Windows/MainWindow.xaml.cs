@@ -175,6 +175,12 @@ public sealed partial class MainWindow : Window
                 break;
         }
         StartupTrace.Mark("fixture place opened");
+        // After the start-up command: the update states click and ask, which waits on a free shell.
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            try { await OpenUpdateFixtureAsync(); }
+            catch (Exception error) { StartupTrace.Mark($"update fixture failed: {error.GetType().Name} {error.Message}"); }
+        });
     }
 
     private void OnFirstContentRendered(object? sender, RenderedEventArgs args)
