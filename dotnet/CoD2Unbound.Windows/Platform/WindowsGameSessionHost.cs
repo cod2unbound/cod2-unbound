@@ -7,7 +7,7 @@ using CoD2Unbound.Core;
 namespace CoD2Unbound.Windows.Platform;
 
 internal sealed class WindowsGameSessionHost(WindowsEngineInventory inventory, IGameFiles files, string home,
-    Func<GameSettings> settings, Func<WindowsRenderMode> renderer, Func<ValueTask> saveIntro) : IGameSessionHost
+    Func<GameSettings> settings, Func<ValueTask> saveIntro) : IGameSessionHost
 {
     private string? latestLog;
     private WeakReference<WindowsEngineProcess>? ownedClient;
@@ -43,7 +43,8 @@ internal sealed class WindowsGameSessionHost(WindowsEngineInventory inventory, I
             request = studio.PrepareClientLaunch(request);
             string? requestedMonitor = request.Loadout?.GetValueOrDefault("r_monitor");
             var display = WindowsDisplays.ForLoadout(WindowsDisplayInventory.ReadForGame(), request.Settings.WindowsMonitor, requestedMonitor);
-            var plan = WindowsLaunchPlan.Client(request, binary, home, renderer(), files, display: display);
+            var plan = WindowsLaunchPlan.Client(request, binary, home,
+                request.Settings.WindowsRenderer ?? WindowsRenderMode.Direct3D9, files, display: display);
             var adjusted = WindowsDisplays.Adjustment(request.Loadout?.GetValueOrDefault("r_mode") ?? request.Settings.Resolution, display);
             int? monitor = display?.Monitor.ToString(System.Globalization.CultureInfo.InvariantCulture) == requestedMonitor ? null : display?.Monitor;
             if (request.Studio is { } loadout && (adjusted.HasValue || monitor.HasValue))

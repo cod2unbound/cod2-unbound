@@ -10,6 +10,8 @@ internal static partial class Program
 
     private static int Main(string[] args)
     {
+        if (args is ["--graphics-probe", var record, var exitCode, var elapsedMs, var expected])
+            return ReadGraphicsProbeEvidence(record, exitCode, elapsedMs, expected);
         if (args is ["--hosting-live", var install, var data, var fixture, var output])
         {
             Check("Windows dedicated servers load the custom fixture and report their download settings",
@@ -35,6 +37,7 @@ internal static partial class Program
         LaunchCases();
         SettingsCases();
         WindowsSettingsCases();
+        GraphicsProbeCases();
         DirectoryCases();
         ImportCases();
         ImportSessionCases();
