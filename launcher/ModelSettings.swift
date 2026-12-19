@@ -712,6 +712,10 @@ extension KeyStore {
                 if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning, serversRunning: !hosting.running.isEmpty) { throw refusal }
                 updateMessage = AppUpdate.Message.installing(offer.version)
                 try AppUpdate.swap(app, with: candidate)
+                // For the new version's first opening: Home says once that the update went in, and which
+                // servers it stopped. A record that can't be written only loses that line.
+                let stopped = hosting.servers.map(\.id).filter(stopping.contains)
+                try? UpdateInstalledRecord(from: version, to: offer.version, stoppedServers: stopped).save(home: home)
                 recordUsageUpdate(from: version, to: offer.version, installed: true)
                 if usageConsent == .yes { await usageData.savePendingEvents() }
                 try? FileManager.default.removeItem(at: staged.folder)
@@ -772,7 +776,29 @@ extension KeyStore {
         if updateError { return .failed(message: updateMessage) }
         if let offer = updateOffer { return .ready(version: offer.version, installable: true) }
         if releaseURL != nil, updateWasChecked { return .ready(version: availableVersion ?? "", installable: false) }
+        if let installed = updateInstalled { return .updated(version: installed.to, previous: installed.from) }
         return updateWasChecked ? .upToDate(version: version) : .notChecked
+    }
+    /// Home's line after the launcher's own update, while it is shown: the version and the stopped servers that
+    /// are still stopped (a server started again since drops out).
+    var updatedNotice: (version: String, stopped: [HostedServer])? {
+        guard updateInstalledOnHome, let installed = updateInstalled else { return nil }
+        let stopped = installed.stoppedServers.compactMap { id in hosting.servers.first { $0.id == id } }.filter { !hosting.isRunning($0.id) }
+        return (installed.to, stopped)
+    }
+    /// The line's close button.
+    func dismissUpdatedNotice() { updateInstalledOnHome = false }
+    /// What's New on the line or the Settings card: the notes of the version you have; the line has done its job.
+    func showInstalledNotes() { updateInstalledOnHome = false; showWhatsNew() }
+    /// Start Server(s) on the line: starts the servers the update stopped. The line goes; a server that can't
+    /// start is shown in Servers › Hosting, where its failure is.
+    func startStoppedServers() {
+        guard let notice = updatedNotice else { return }
+        updateInstalledOnHome = false
+        for server in notice.stopped { hosting.start(server) }
+        if let failed = notice.stopped.first(where: { !hosting.isRunning($0.id) }) {
+            page = .servers; serverScope = .hosting; hosting.selection = failed.id
+        }
     }
     /// When the release list was last fetched (nil before the first check).
     var lastUpdateCheck: Date? { library.dispatchesCheckedAt }
@@ -882,6 +908,18 @@ extension KeyStore {
             if screen == "settings-update-installing" { installingUpdate = true; updateMessage = AppUpdate.Message.downloading("0.3.1") }
             if screen == "settings-update-error" { updateError = true; updateFailedStage = .install; updateMessage = AppUpdate.message(AppUpdate.Failure.mismatch) }
             if screen == "settings-sheet-whats-new" { settingsSheet = .whatsNew }
+        // After the launcher's own update (SetUpdatesUpdated), and after a hosted server didn't stop in time
+        // (SetUpdatesStopFailed; -two with two servers).
+        case "settings-updates-updated":
+            settingsPane = .updates; updateWasChecked = true
+            library.dispatchesCheckedAt = Calendar.current.date(bySettingHour: 9, minute: 12, second: 0, of: now)
+            previewUpdateInstalled(stopping: 0)
+        case "settings-update-stop-failed", "settings-update-stop-failed-two":
+            settingsPane = .updates
+            previewUpdateOffer()
+            updateError = true; updateFailedStage = .install
+            let names = screen.hasSuffix("-two") ? ["Sunday Rifles · Scrim", "Juniper Practice"] : ["Sunday Rifles · Scrim"]
+            updateMessage = AppUpdate.message(AppUpdate.Failure.serversDidNotStop(names))
         case "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation":
             settingsPane = .updates
             previewUpdateOffer()
@@ -926,6 +964,15 @@ extension KeyStore {
         default: return false
         }
         return true
+    }
+    /// This opening follows an update from 0.5.1 to 0.5.2 that stopped `stopping` hosted servers (0 to 2).
+    func previewUpdateInstalled(stopping: Int) {
+        let scrim = HostedServer.new(id: "scrim", name: "Sunday Rifles · Scrim")
+        let practice = HostedServer.new(id: "practice", name: "Juniper Practice")
+        let servers = Array([scrim, practice].prefix(stopping))
+        if !servers.isEmpty { hosting.preview(servers: servers, selection: nil) }
+        updateInstalled = UpdateInstalledRecord(from: "0.5.1", to: "0.5.2", stoppedServers: servers.map(\.id))
+        updateInstalledOnHome = true
     }
     /// A synthetic newer release for the harness (never fetched).
     func previewUpdateOffer() {

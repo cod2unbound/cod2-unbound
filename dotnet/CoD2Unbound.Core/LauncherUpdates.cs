@@ -18,6 +18,9 @@ public sealed record LauncherUpdateState(UpdatePhase Phase = UpdatePhase.Idle, b
 {
     public bool CanCancel => Phase is UpdatePhase.Checking or UpdatePhase.Downloading or UpdatePhase.Verifying or UpdatePhase.StoppingServers;
     public bool IsBusy => CanCancel || Phase == UpdatePhase.Installing;
+    /// <summary>Servers the player agreed to stop that were still running when the install gave up: set with a
+    /// failed install (Issue Unexpected) or a hold for hosted servers, empty otherwise. See LauncherUpdates.StopFailure.</summary>
+    public ImmutableArray<UpdateHostedServer> NotStopped { get; init; } = [];
 }
 public sealed record LauncherUpdateCheck(LauncherUpdateState State, LauncherLibrary Library, string? NotifyVersion);
 public sealed record LauncherActivity(bool GameRunning, bool ServersRunning);
@@ -57,7 +60,11 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
     private LauncherUpdateState state = new(Notes: []);
     private int busy;
     private IStagedLauncherUpdate? verified;
+    private ImmutableArray<UpdateHostedServer> notStopped = [];
     public LauncherUpdateState State => Volatile.Read(ref state);
+    /// <summary>The confirmed servers that didn't stop, with the card's pair and the reason; null otherwise.</summary>
+    public UpdateStopFailure? StopFailure => State.NotStopped.IsDefaultOrEmpty ? null
+        : new(currentVersion, [.. State.NotStopped.Select(server => server.PlainName)]);
     public event Action<LauncherUpdateState>? Changed;
 
     public void RestoreInstallResult(bool installed, DateTimeOffset? checkedAt = null) =>
@@ -181,13 +188,25 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
         // The adapter publishes its refreshed Hosting state on the calling thread after each server exits.
         Publish(State with { Phase = UpdatePhase.StoppingServers, FailedStage = null, Issue = UpdateIssue.None, Hold = null,
             Message = action.Servers.Length == 1 ? "Stopping your server…" : "Stopping your servers…" });
-        foreach (var server in servers)
-            await stopServer(server.Id);
+        try
+        {
+            foreach (var server in servers)
+                await stopServer(server.Id);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            notStopped = StillRunning(confirmed, observe().Servers);
+            throw;
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         var (after, remaining) = observe();
+        notStopped = StillRunning(confirmed, remaining);
         return ReleasePackage.Block(after.GameRunning, after.ServersRunning || !remaining.IsDefaultOrEmpty);
     }
+
+    private static ImmutableArray<UpdateHostedServer> StillRunning(HashSet<string> confirmed, ImmutableArray<UpdateHostedServer> running) =>
+        running.IsDefaultOrEmpty ? [] : [.. running.Where(server => confirmed.Contains(server.Id))];
 
     private async Task<LauncherUpdateState> InstallCoreAsync(IWindowsLauncherUpdate adapter,
         CancellationToken cancellationToken, ReleaseOffer? expectedOffer = null, Func<Task<UpdateBlock?>>? beforeDownload = null)
@@ -196,6 +215,7 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
             return State;
         var before = State;
         bool keepVerified = false;
+        notStopped = [];
         try
         {
             if (before.Offer is not { } offer || !(isNewer ?? ReleaseNotes.IsNewer)(offer.Version, currentVersion) ||
@@ -208,7 +228,7 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
             if (beforeDownload is not null && await beforeDownload().ConfigureAwait(false) is { } earlyBlock)
             {
                 keepVerified = true;
-                Publish(before with { Hold = earlyBlock });
+                Publish(before with { Hold = earlyBlock, NotStopped = earlyBlock == UpdateBlock.ServersRunning ? notStopped : [] });
                 return State;
             }
             if (verified is null)
@@ -251,7 +271,8 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
             LogError(error);
             Publish(State with { Phase = UpdatePhase.Idle, FailedStage = UpdateFailureStage.Install, ProgressPercent = null, Hold = null,
                 Message = State.Phase == UpdatePhase.StoppingServers ? null : State.Message,
-                Issue = error is LauncherUpdateException refusal ? refusal.Issue : UpdateIssue.Unexpected });
+                Issue = error is LauncherUpdateException refusal ? refusal.Issue : UpdateIssue.Unexpected,
+                NotStopped = State.Phase == UpdatePhase.StoppingServers ? notStopped : [] });
         }
         finally
         {
@@ -290,6 +311,10 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
 
     private void Publish(LauncherUpdateState next)
     {
+        // The servers that didn't stop belong only to the failure or the hold that reported them.
+        if (!next.NotStopped.IsDefaultOrEmpty && next.Hold != UpdateBlock.ServersRunning &&
+            !(next.FailedStage == UpdateFailureStage.Install && next.Issue == UpdateIssue.Unexpected))
+            next = next with { NotStopped = [] };
         Volatile.Write(ref state, next);
         Changed?.Invoke(next);
     }

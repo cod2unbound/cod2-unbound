@@ -713,7 +713,8 @@ struct UpdateCard: View {
         case .upToDate: "CoD2 Unbound \(model.version) is up to date"
         case .ready(let version, let installable): installable ? "CoD2 Unbound \(version) is ready to install" : "CoD2 Unbound \(version.isEmpty ? "update" : version) is available"
         case .installing: "Installing CoD2 Unbound \(model.updateOffer?.version ?? "")"
-        case .failed: model.updateFailedStage == .install ? "Couldn’t install the update" : "Couldn’t check for updates"
+        case .failed: model.updateFailedStage == .install ? UpdateWords.installFailed : "Couldn’t check for updates"
+        case .updated(let version, _): UpdateWords.updated(version)
         }
     }
     private var subtitle: String {
@@ -726,7 +727,8 @@ struct UpdateCard: View {
                 (affected.isEmpty ? " Installing takes a few seconds and reopens the launcher." : "")
                 : "It can’t be installed from here. Download it from its release page."
         case .installing(let message): message
-        case .failed: model.updateFailedStage == .install ? "You still have \(model.version), unchanged." : "\(checked) You have \(model.version)."
+        case .failed: model.updateFailedStage == .install ? UpdateWords.unchanged(model.version) : "\(checked) You have \(model.version)."
+        case .updated(_, let previous): UpdateWords.updatedDetail(before: previous, checked: checked)
         }
     }
     @ViewBuilder private var actions: some View {
@@ -742,9 +744,12 @@ struct UpdateCard: View {
             }
             else { Button("Open Release Page") { NSWorkspace.shared.open(model.releaseURL ?? AppUpdate.releases) }.prominentAction().actionControlSize() }
         case .failed:
-            Button("Try Again", action: model.retryUpdate).glassAction().actionControlSize()
+            Button(UpdateWords.tryAgain, action: model.retryUpdate).glassAction().actionControlSize()
+        case .updated:
+            Button(UpdateWords.whatsNew, action: model.showInstalledNotes).glassAction().actionControlSize()
+            Button(UpdateWords.checkNow, action: model.checkUpdates).glassAction().actionControlSize()
         case .notChecked, .upToDate:
-            Button("Check Now", action: model.checkUpdates).glassAction().actionControlSize()
+            Button(UpdateWords.checkNow, action: model.checkUpdates).glassAction().actionControlSize()
         }
     }
 }

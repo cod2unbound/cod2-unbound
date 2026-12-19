@@ -297,13 +297,17 @@ enum ZPAMState: Equatable {
     }
 
     /// Wait for shutdown before the updater starts downloading. A server that
-    /// does not stop in time blocks the install.
+    /// does not stop in time blocks the install, and the failure names it.
     func stopForUpdate(_ ids: Set<String>) async throws {
-        let stopping = ids.compactMap { processes[$0] }
-        for process in stopping where process.isRunning { process.terminate() }
+        let listed = servers.map(\.id).filter(ids.contains)
+        let stopping = (listed + ids.subtracting(listed).sorted()).compactMap { id in processes[id].map { (id, $0) } }
+        for (_, process) in stopping where process.isRunning { process.terminate() }
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-        while stopping.contains(where: \.isRunning) {
-            guard ContinuousClock.now < deadline else { throw AppUpdate.Failure.serversRunning }
+        while stopping.contains(where: { $0.1.isRunning }) {
+            guard ContinuousClock.now < deadline else {
+                let left = stopping.filter { $0.1.isRunning }.map { id, _ in servers.first { $0.id == id }.map { QuakeColors.plain($0.name) } ?? "" }
+                throw AppUpdate.Failure.serversDidNotStop(left)
+            }
             try await Task.sleep(for: .milliseconds(50))
         }
     }
