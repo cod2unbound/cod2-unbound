@@ -132,7 +132,7 @@ int main(void)
 
     /* A local name longer than the client keeps for installing. */
     snprintf(longLocal, sizeof(longLocal), "main/%s.a1b2c3d4.iwd",
-             "unbound_long_named_custom_map_pack_for_tests_v1");
+             "coastal_long_named_custom_map_pack_for_tests_v1");
     CHECK(strlen(longLocal) >= sizeof(cls.originalDownloadName));
     redirect(longLocal, "http://127.0.0.1:8080/main/short.iwd", 0);
     CHECK(begun == 0 && acks == 1 && fails == 1);

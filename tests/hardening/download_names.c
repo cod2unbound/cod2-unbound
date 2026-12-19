@@ -166,7 +166,7 @@ int main(void)
 
     svs.clients = calloc(8, sizeof(client_t));
     allowDownloadDvar.current.enabled = 1;
-    snprintf(longListed, sizeof(longListed), "main/%s", "unbound_long_named_custom_map_pack_for_testing_names_v12");
+    snprintf(longListed, sizeof(longListed), "main/%s", "coastal_long_named_custom_map_pack_for_testing_names_v12");
     snprintf(longName, sizeof(longName), "%s.iwd", longListed);
     static char list[512];
     snprintf(list, sizeof(list), "main/zzz_mp_toujane_v2 main/zpam333 main/zpam_maps_v3 %s", longListed);
