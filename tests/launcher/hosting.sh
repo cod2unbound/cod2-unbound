@@ -18,7 +18,7 @@ trap 'rm -rf "$scratch"' EXIT INT TERM
 # The model is built with the launcher's own core, so a server start writes through the real
 # session log (GameSessionLog), not a stand-in.
 taskpolicy -b nice -n 19 bash "$root/scripts/build-launcher.sh" "$scratch/core" --test
-taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc -j 1 \
+taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc -j 1 -D COD2_HOSTING_TESTS \
     -swift-version 6 -strict-concurrency=complete -warnings-as-errors \
     -target arm64-apple-macos26 -sdk "$(/usr/bin/xcrun --sdk macosx --show-sdk-path)" -O -parse-as-library \
     -import-objc-header "$root/launcher/NativeSetup.h" \
