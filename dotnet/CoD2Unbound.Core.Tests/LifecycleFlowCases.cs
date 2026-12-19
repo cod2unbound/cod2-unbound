@@ -299,8 +299,14 @@ internal static partial class Program
         private readonly TaskCompletionSource<int> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Id => id;
         public Task<int> Exited => completion.Task;
+        public bool ExitOnStop { get; set; } = true;
         public void Complete(int code) => completion.TrySetResult(code);
-        public ValueTask StopAsync(CancellationToken cancellationToken) { Complete(0); return ValueTask.CompletedTask; }
+        public ValueTask StopAsync(CancellationToken cancellationToken)
+        {
+            if (ExitOnStop)
+                Complete(0);
+            return ValueTask.CompletedTask;
+        }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 

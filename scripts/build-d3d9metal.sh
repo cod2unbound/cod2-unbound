@@ -2,18 +2,13 @@
 # Build libd3d9metal, the Direct3D 9 on Metal library the Metal engines link, from a
 # pinned, checksum-verified source archive.
 #
-# The source is mtld3d (zlib licence, github.com/athei/mtld3d), from the fork that
-# carries its native host build (github.com/kanapitsas/mtld3d): the library linked into
-# an application that is not a Windows program under Wine. The archive comes from this
-# project's own copy of that fork (github.com/cod2unbound/mtld3d, branch cod2-unbound).
-# The commit below is that fork's 101f37d3, which was compared file by file with a clone
-# on 2026-11-17, plus two changes of this project's. A window with vertical sync off is
-# given the newest frame when the display has room for one, where every frame used to
-# wait its turn and held the game a little above 300 frames a second. And a copy of a
-# whole anti-aliased target into a plain one, which is how Direct3D 9 resolves its
-# samples, is taken as the resolve itself (render.directResolve, which mac_d3d9.c turns
-# on) where the samples used to be resolved and the result copied. The tag
-# cod2-unbound-0.4-pin-3 keeps the commit.
+# mtld3d (zlib licence) implements Direct3D 9 on Metal. This project’s fork
+# (github.com/cod2unbound/mtld3d) provides the native host library linked by the
+# Metal engines. It keeps the newest frame for an unpaced window and can resolve
+# a whole multisampled target straight into the StretchRect destination.
+# Since 0.5.2 it also carries the library's own fixes for texture staging memory,
+# whole-level uploads, depth-only targets and depth at a render scale below 100%.
+# The tag cod2-unbound-0.5.2-pin keeps the commit.
 #
 # mtld3d is written in Rust, so this needs cargo 1.99 or later (`brew install rust`, or
 # rustup). cargo fetches the crates the library uses and checks each against the
@@ -23,9 +18,9 @@ cache=${1:?usage: build-d3d9metal.sh build-directory}
 mkdir -p "$cache"
 cache=$(cd "$cache" && pwd -P)
 prefix="$cache/install"
-commit=9c28df30afebcde4644feed738cc6f35cbf779a9
+commit=47c3b294ea963f881fe8a35275ca9e5b60fd9d30
 archive="mtld3d-$commit.tar.gz"
-checksum=643502c9ec40653af5692a7c9cef2ca269e3d485d9e1c815790ab41b891b7306
+checksum=2a37d2e478b6cf482d6767cbe17a2ce8f7cded9c72d6a7f62be3392cbee01d6b
 if [[ $(/usr/bin/uname -s) != Darwin || $(/usr/bin/uname -m) != arm64 ]]; then
     printf 'libd3d9metal is built for Apple silicon Macs only.\n' >&2
     exit 1

@@ -47,7 +47,9 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
                 : query.MasterAddressesAsync(mastersOverride, cancellationToken)).ConfigureAwait(false);
             masters = !found.IsEmpty;
             var addresses = found.Concat(library.Favorites).Concat(library.Recent)
-                .Select(TryAddress).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+                .Select(TryAddress).OfType<string>().Distinct(StringComparer.Ordinal)
+                .OrderBy(address => library.SilentAddresses.Contains(address))
+                .ThenBy(address => address, StringComparer.Ordinal).ToArray();
             asked = addresses.Length;
             foreach (var batch in addresses.Chunk(6))
             {
@@ -79,8 +81,15 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
                     break;
             }
 
-            if (!cancellationToken.IsCancellationRequested || fresh.Count > 0)
+            bool completed = !cancellationToken.IsCancellationRequested;
+            if (completed || fresh.Count > 0)
                 library = library with { Cache = Result(), CachedAt = masters ? clock.GetUtcNow() : library.CachedAt };
+            if (completed && masters)
+                library = library with
+                {
+                    SilentAddresses = addresses.Except(fresh.Select(server => server.Address), StringComparer.Ordinal)
+                        .ToImmutableHashSet(StringComparer.Ordinal)
+                };
             return library;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return library; }

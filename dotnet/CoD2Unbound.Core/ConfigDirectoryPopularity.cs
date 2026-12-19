@@ -36,15 +36,14 @@ public sealed partial class ConfigDirectory
         var root = ConfigFetchRequest.Parent(trust.IndexUrl);
         var url = new Uri(root, "popularity.json");
         var signatureUrl = new Uri(root, "popularity.sig");
-        ConfigTextResponse data;
-        ConfigTextResponse signature;
+        (ImmutableArray<byte> Bytes, ImmutableArray<byte> Signature) publication;
         ConfigDirectoryPopularity? verified;
         try
         {
-            data = await FetchAsync(url, MaximumPopularityBytes, cancellationToken).ConfigureAwait(false);
-            signature = await FetchAsync(signatureUrl, Ed25519.SignatureSize, cancellationToken).ConfigureAwait(false);
+            publication = await FetchSignedPairAsync(url, signatureUrl, MaximumPopularityBytes, trust.MirrorRoot,
+                cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            verified = VerifyPopularity(trust, data.Data, signature.Data);
+            verified = VerifyPopularity(trust, publication.Bytes, publication.Signature);
         }
         catch (Exception error) when (error is IOException or ConfigDirectoryException or UnauthorizedAccessException)
         {
@@ -60,7 +59,7 @@ public sealed partial class ConfigDirectory
             if (cached is not null && string.CompareOrdinal(cached.GeneratedDate, verified.GeneratedDate) > 0)
                 return cached;
             var record = new ConfigDirectoryCacheRecord(1, url, signatureUrl, trust.PublicKey.ToArray(),
-                data.Data.ToArray(), signature.Data.ToArray());
+                publication.Bytes.ToArray(), publication.Signature.ToArray());
             var bytes = JsonSerializer.SerializeToUtf8Bytes(record, ConfigDirectoryJson.Default.ConfigDirectoryCacheRecord);
             await storage.WriteAsync(ConfigDirectoryFile.Popularity, ImmutableArray.Create(bytes), cancellationToken).ConfigureAwait(false);
         }

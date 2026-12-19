@@ -6,6 +6,9 @@
 #include "r_cod2x_film.h"
 #include <stdio.h>
 #include <stdarg.h>
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#include "win32/win_graphics_probe.h"
+#endif
 
 extern int alwaysfails;
 extern dvar_t *r_rendererInUse;
@@ -993,6 +996,9 @@ static void R_InitNativeDeviceCaps(void)
               (caps.PixelShaderVersion >> 8) & 255, caps.PixelShaderVersion & 255);
     ri.Printf(0, "Vertex shader version is %i.%i\n",
               (caps.VertexShaderVersion >> 8) & 255, caps.VertexShaderVersion & 255);
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    Win_GraphicsProbeCaps(&caps);
+#endif
     allowed = R_CheckDxCaps(&caps);
     requested = r_rendererPreference->current.integer;
     /* Follow Windows 0x100117cb, which keeps the best allowed path. Mac 0xcc599
@@ -1031,6 +1037,9 @@ static void R_InitNativeDeviceCaps(void)
     dx.hasTransparencyMsaa = r_aaSamples->current.integer != 1 &&
         ((HRESULT(D3DVTCC *)(void *, UINT, int, int, DWORD, int, int))methods[10])(
             d3d, dx.adapterIndex, 1, 0x15, 0, 1, 0x41415353) == 0;
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    Win_GraphicsProbeMode(renderer, allowed, dx.hasTransparencyMsaa);
+#endif
 }
 
 #if COD2_MAC_D3D9
@@ -1333,14 +1342,19 @@ static Bool R_InitNativeHardware(void)
         dx.d3d9 = (IDirect3D9 *)Direct3DCreate9(0x20);
 #endif
         if (!dx.d3d9) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+            Win_GraphicsProbeError(WIN_GRAPHICS_D3D9_UNAVAILABLE);
+#endif
             ri.Printf(0, "Direct3D 9 failed to initialize\n");
             R_FatalInitError("Couldn't initialize renderer");
             return 0;
         }
     }
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    Win_GraphicsProbeStage(WIN_GRAPHICS_D3D9_LOADED);
     dx.adapterIndex = Win_D3D9_SelectAdapter(
         dx.d3d9, r_fullscreen->current.enabled ? Dvar_GetInt("r_monitor") : 0);
+    Win_GraphicsProbeAdapter(dx.d3d9, dx.adapterIndex);
 #else
     dx.adapterIndex = 0;
 #endif
@@ -1348,7 +1362,10 @@ static Bool R_InitNativeHardware(void)
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
         unsigned previousAdapter = dx.adapterIndex;
         dx.adapterIndex = 0;
+        if (previousAdapter)
+            Win_GraphicsProbeAdapter(dx.d3d9, dx.adapterIndex);
         if (!previousAdapter || !R_InitNativeDisplayModes()) {
+            Win_GraphicsProbeError(WIN_GRAPHICS_NO_USABLE_ADAPTER);
             R_FatalInitError("No valid Direct3D display modes of 640 x 480 or above found");
             return 0;
         }
@@ -1424,18 +1441,29 @@ static Bool R_InitNativeHardware(void)
         parameters[11] = r_swapInterval->current.enabled ? 1 : (int)0x80000000u;
         parameters[12] = fullscreen ? refresh : 0;
 #if COD2_WIN32_D3D9
+        void *presentation[16]; /* D3DPRESENT_PARAMETERS, 64 bytes on x86_64 */
 #if COD2_WINDOWS_NATIVE
+        Win_D3D9_PresentParameters(parameters, NULL, presentation);
+        Win_GraphicsProbeRequest(presentation);
+#if COD2_WIN_GRAPHICS_FIXTURES
+        Win_GraphicsProbeForceFailure(0);
+#endif
         HWND window = (HWND)Win_D3D9_PrepareWindow(d3d, dx.adapterIndex, width, height, fullscreen, refresh, borderless);
 #else
         HWND window = (HWND)Win_D3D9_PrepareWindow(width, height, fullscreen, refresh);
 #endif
-        void *presentation[16]; /* D3DPRESENT_PARAMETERS, 64 bytes on x86_64 */
         Win_D3D9_PresentParameters(parameters, window, presentation);
         hr = window ? R_CreateDevice_impl(window, 0x40, presentation) : (HRESULT)0x8876086c;
 #else
         hr = R_CreateDevice_impl(NULL, 0x40, parameters);
 #endif
         if (hr >= 0) {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+            Win_GraphicsProbeDevice(dx.device);
+#if COD2_WIN_GRAPHICS_FIXTURES
+            Win_GraphicsProbeForceFailure(1);
+#endif
+#endif
             /* Unlike AGL, SDL creates the current GL context in CreateDevice.
              * Query its capabilities before any renderer resources use them. */
             R_InitNativeDeviceCaps();
@@ -1484,12 +1512,18 @@ static Bool R_InitNativeHardware(void)
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
         } else if (dx.adapterIndex) {
             dx.adapterIndex = 0;
+            Win_GraphicsProbeAdapter(d3d, dx.adapterIndex);
             if (!R_InitNativeDisplayModes()) {
+                Win_GraphicsProbeError(WIN_GRAPHICS_NO_USABLE_ADAPTER);
                 R_FatalInitError("No valid Direct3D display modes of 640 x 480 or above found");
                 return 0;
             }
 #endif
         } else {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+            if (window)
+                Win_GraphicsProbeError(WIN_GRAPHICS_DEVICE_REFUSED);
+#endif
             R_FatalInitError("Couldn't initialize renderer");
             return 0;
         }
@@ -1519,6 +1553,12 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
 #endif
     Swap_Init();
     R_RegisterDvars();
+#if defined(COD2_X64) && COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    if (!dx.device) {
+        extern const dvar_t *r_rendererPreference;
+        Win_GraphicsProbeBegin(r_rendererPreference->current.integer);
+    }
+#endif
 #if COD2X_FILM
     R_Cod2xFilm_Init();
 #endif
@@ -1691,6 +1731,10 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
         dx.sunSpriteSamples = RB_CalcSunSpriteSamples();
     }
 
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    if (Win_GraphicsProbePending)
+        Win_GraphicsProbeStage(WIN_GRAPHICS_SHADERS_READY);
+#endif
     memcpy(vidConfigOut, imp_vidConfig, 44);
 #if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(

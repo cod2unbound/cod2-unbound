@@ -28,6 +28,9 @@
     "(?:/|\\\\)(?:users|home)(?:/|\\\\)(?!(?:public|default(?: user)?|all users|containeradministrator|containeruser)(?:[/\\\\\\x00\\\"' ]|$))[\\w.-][^/\\\\\\x00\\\"'<>\\r\\n%$?*()]+[/\\\\]",
     "(?:[A-Z]:[/\\\\]users[/\\\\]|/(?:(?:Users)|(?:home))/)(?!(?:public|default(?: user)?|all users|containeradministrator|containeruser)(?:[/\\\\\\x00\\\"' ]|$))[A-Za-z0-9_.-]+(?=[\\x00\\\"'\\r\\n ]|$)"
   ],
+  "engine_fixture_code": [
+    "COD2_UNBOUND_TEST_GRAPHICS_FAILURE"
+  ],
   "fixture_launchers": [
     "cod2unbound.windows.dll",
     "cod2launcher"

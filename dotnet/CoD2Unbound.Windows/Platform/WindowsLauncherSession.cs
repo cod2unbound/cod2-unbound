@@ -20,7 +20,13 @@ internal sealed partial class WindowsLauncherSession
     internal string? MigrationProblem => gameHost.MigrationProblem;
     internal WindowsReports Reports { get; }
     internal ConfigShareSession Share { get; }
-    private (DateTimeOffset Started, GameEdition Edition, int Process, bool CrashConsent, Task<UsageGameStart?> UsageStart)? launchedGame;
+    private sealed record LaunchedGame(DateTimeOffset Started, GameEdition Edition, GameProcessIdentity Process,
+        bool CrashConsent, Task<UsageGameStart?> UsageStart, WindowsRenderMode Mode, WindowsRenderMode? PreviousMode, bool GraphicsRetry);
+
+    private LaunchedGame? launchedGame;
+    private readonly WindowsGraphicsRecovery graphics = new();
+    private GameEdition graphicsEdition;
+    internal GraphicsRecoveryResult GraphicsRecovery => graphics.Last;
     private const string UsageUpdateReceipt = "usage-update.txt";
     private (UpdatePhase Phase, string? Version, UpdateFailureStage? Failed, UpdateIssue Issue)? observedUpdate;
     internal ServerQueryClient ServerQuery { get; }
@@ -83,7 +89,7 @@ internal sealed partial class WindowsLauncherSession
         inventory = new WindowsEngineInventory(installRoot, files);
         discovery = new WindowsGameDiscovery(inventory);
         var processes = new WindowsProcessSupervisor(inventory, Path.Join(folder.Root, "logs"));
-        gameHost = new(inventory, files, HomePath, () => Settings.Working, () => Renderer, SaveIntroAsync);
+        gameHost = new(inventory, files, HomePath, () => Settings.Working, SaveIntroAsync);
         Game = new GameLifecycle(processes, gameHost, files, TimeProvider.System, WindowsGameDiscovery.SteamDownloadUnfinished);
         ServerQuery = new ServerQueryClient(new WindowsUdpTransport(TestMaster is not null));
         Browser = new ServerBrowser(ServerQuery, TimeProvider.System);
@@ -288,13 +294,28 @@ internal sealed partial class WindowsLauncherSession
     internal bool HasClient(GameEdition edition) =>
         inventory.Installed.Any(binary => binary is { Role: EngineRole.Client } && binary.Edition == edition);
 
-    internal async Task<GameStartState> LaunchAsync(LaunchLink? link = null, GameEdition? edition = null, string? demo = null,
+    internal Task<GameStartState> LaunchAsync(LaunchLink? link = null, GameEdition? edition = null, string? demo = null,
+        ServerLaunchLoadout? serverLoadout = null) =>
+        LaunchCoreAsync(link, edition, demo, serverLoadout, retryMode: null);
+
+    internal async Task<GameStartState?> RetryGraphicsAsync(LaunchLink? link = null, string? demo = null,
         ServerLaunchLoadout? serverLoadout = null)
+    {
+        if (SetupUpdating || ClientIsRunning || graphics.TakeRetry() is not { } mode)
+            return null;
+        return await LaunchCoreAsync(link, graphicsEdition, demo, serverLoadout, mode);
+    }
+
+    private async Task<GameStartState> LaunchCoreAsync(LaunchLink? link, GameEdition? edition, string? demo,
+        ServerLaunchLoadout? serverLoadout, WindowsRenderMode? retryMode)
     {
         if (SetupUpdating)
             throw new IOException("Wait for the launcher update to finish before opening the game.");
         var settings = Settings.Working;
-        var request = new ClientLaunchRequest(edition ?? settings.Engine, settings, Setup.DataPath, HomePath) { Link = link, Demo = demo, ServerLoadout = serverLoadout };
+        var launchSettings = retryMode is { } retry ? settings with { WindowsRenderer = retry } : settings;
+        var mode = launchSettings.WindowsRenderer ?? WindowsRenderMode.Direct3D9;
+        var request = new ClientLaunchRequest(edition ?? settings.Engine, launchSettings, Setup.DataPath, HomePath)
+            { Link = link, Demo = demo, ServerLoadout = serverLoadout };
         var usage = Reports.Usage;
         var installAtLaunch = usage.InstallNumber;
         GameStartState start;
@@ -308,26 +329,71 @@ internal sealed partial class WindowsLauncherSession
             ShowError(UsageProblem.GameData);
         if (start == GameStartState.Started)
         {
-            launchedGame = (Game.State.StartedAt ?? DateTimeOffset.UtcNow, request.Edition, Game.State.Games[0].Id,
-                SetupComplete && settings.CrashReportsAsked && settings.SendCrashReports,
-                usage.RecordGameStartAsync(installAtLaunch, request.Edition, Renderer, UsageEvent.ModeFor(settings.Fullscreen)));
-            ClientStarted?.Invoke();
+            var state = Game.State;
+            if ((state.Activity?.Game ?? state.ExitedClient?.Process) is { } process)
+            {
+                graphics.Clear();
+                launchedGame = new(state.StartedAt ?? DateTimeOffset.UtcNow, request.Edition, process,
+                    SetupComplete && settings.CrashReportsAsked && settings.SendCrashReports,
+                    usage.RecordGameStartAsync(installAtLaunch, request.Edition, mode, UsageEvent.ModeFor(settings.Fullscreen)),
+                    mode, settings.WindowsRenderer, retryMode.HasValue);
+                if (state.Running)
+                    ClientStarted?.Invoke();
+                else
+                    GameObserved(state);
+            }
         }
         return start;
     }
 
     internal void GameObserved(GameSessionState state)
     {
-        if (state.Running || state.LastExit is not { } exit || launchedGame is not { } launched)
+        if (state.Running || Game.State.Running || state.LastExit is not { } exit || launchedGame is not { } launched)
             return;
         launchedGame = null;
+        ObserveGraphics(state, exit, launched);
         _ = Reports.Usage.RecordGameEndAsync(launched.UsageStart, exit.Unexpected,
             (int)(DateTimeOffset.UtcNow - launched.Started).TotalMinutes);
         if (exit.Unexpected)
         {
             ShowError(UsageProblem.GameExit);
             if (launched.CrashConsent && Settings.Working.SendCrashReports)
-                _ = SendCrashAsync(launched.Started, launched.Edition, launched.Process);
+                _ = SendCrashAsync(launched.Started, launched.Edition, launched.Process.Id);
+        }
+    }
+
+    private void ObserveGraphics(GameSessionState state, GameExit exit, LaunchedGame launched)
+    {
+        if (state.ExitedClient is not { } client || client.Process != launched.Process)
+            return;
+        var elapsed = client.ObservedAt - client.Process.CreatedAt;
+        if (elapsed > WindowsGraphicsRecovery.StartupWindow && !launched.GraphicsRetry)
+            return;
+
+        GraphicsStartRecord? record = null;
+        try
+        {
+            using var input = WindowsFiles.Open(HomePath, WindowsGraphicsProbe.FileName(launched.Edition));
+            record = WindowsGraphicsProbe.Read(input);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+
+        graphicsEdition = launched.Edition;
+        // The general launcher treats exit 1 as handled. Inside the graphics
+        // startup window a matching record can still identify a fatal stage.
+        var result = graphics.Observe(record, launched.Process, launched.Mode, elapsed,
+            !state.Quitting && (exit.Unexpected || client.Code == 1), launched.GraphicsRetry);
+        if (result.RememberMode is { } mode && Settings.Working.WindowsRenderer == launched.PreviousMode)
+            _ = RememberGraphicsAsync(mode);
+    }
+
+    private async Task RememberGraphicsAsync(WindowsRenderMode mode)
+    {
+        Settings.Replace(Settings.Working with { WindowsRenderer = mode });
+        try { await Settings.FlushAsync(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Keep the working choice for this launcher session if the save fails.
         }
     }
 
@@ -470,7 +536,13 @@ internal sealed partial class WindowsLauncherSession
         {
             var library = Library;
             var next = await Task.Run(() => Browser.RefreshAsync(library, library.Cache, progress, cancellationToken, TestMaster));
-            await UpdateLibraryAsync(library => library with { Cache = next.Cache, CachedAt = next.CachedAt });
+            await UpdateLibraryAsync(current => current with
+            {
+                Cache = next.Cache,
+                CachedAt = next.CachedAt,
+                SilentAddresses = ReferenceEquals(library.SilentAddresses, next.SilentAddresses)
+                    ? current.SilentAddresses : next.SilentAddresses
+            });
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException)
         {
