@@ -15,7 +15,9 @@
 extern int Dvar_GetInt(const char *dvarName);
 #ifndef DEDICATED
 #include "../qcommon/cod2x_features.h"
+#include "../qcommon/net_hardening.h"
 extern clientConnection_t *clc;
+extern int cl_connectedToPureServer;
 #endif
 #endif
 #include <ctype.h>
@@ -1813,6 +1815,37 @@ int FS_DownloadMatchesServer(const char *osPath, const char *remoteName)
     return matches;
 }
 
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+static int FS_NonPureReferencedIwd(const char *path, const char *folder, const char *file)
+{
+    char relative[256];
+    int relativeLength = snprintf(relative, sizeof(relative), "%s/%s", folder, file);
+    if (relativeLength < 0 || (size_t)relativeLength >= sizeof(relative) ||
+        !NetHardening_ValidDownloadName(relative, 1))
+        return 0;
+
+    for (int i = 0; i < fs_numServerReferencedIwds; ++i) {
+        const char *name = fs_serverReferencedIwdNames[i];
+        char remote[256], renamed[256], osPath[256];
+        if (!NetHardening_ValidDownloadName(name, 0))
+            continue;
+        int length = snprintf(remote, sizeof(remote), "%s.iwd", name);
+        if (length < 0 || (size_t)length >= sizeof(remote) || !NetHardening_ReferencedIwd(remote, name))
+            continue;
+        length = snprintf(renamed, sizeof(renamed), "%s.%08x.iwd", name,
+                          (unsigned int)fs_serverReferencedIwds[i]);
+        if (FS_FilenameCompare(relative, remote) &&
+            (length < 0 || (size_t)length >= sizeof(renamed) || FS_FilenameCompare(relative, renamed)))
+            continue;
+
+        FS_BuildOSPath_Internal(path, folder, file, osPath, 0);
+        return FS_DownloadMatchesServer(osPath, remote) == 1;
+    }
+
+    return 0;
+}
+#endif
+
 static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGameFolder)
 {
     char iwdfile[256];
@@ -1868,6 +1901,11 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
                                clc->state != CA_DISCONNECTED;
             selection.version = Cod2x_GameVersion();
         }
+        /* Non-pure servers omit the loaded list but still name the archives they use.
+           Match those full paths and checksums so the downloaded map can mount. */
+        int useReferenced = selection.connecting && !selection.dedicated && !selection.listen &&
+                            !selection.demo && !cl_connectedToPureServer &&
+                            !fs_numServerIwds && !selection.names[0];
 #endif
 #ifndef DEDICATED
         /* CoD2x src/shared/iwd.cpp logs each listing and every decision for fs_processedList. */
@@ -1880,6 +1918,8 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
             int reason = Cod2x_IwdAllowed(pszGameFolder, iwdfiles[i], (const char *const *)iwdfiles,
                                           numfiles, &selection);
 #ifndef DEDICATED
+            if (!reason && useReferenced && FS_NonPureReferencedIwd(path, pszGameFolder, iwdfiles[i]))
+                reason = COD2X_IWD_REFERENCED;
             if (!selection.dedicated)
                 Cod2x_IwdLogFile(iwdfile, iwdfiles[i], reason);
 #endif

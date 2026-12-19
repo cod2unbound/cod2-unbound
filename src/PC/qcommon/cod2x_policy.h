@@ -12,7 +12,7 @@ int Cod2x_IwdStock(const char *name, const char *base, int version);
 /* Why an IWD may load; 0 filters it out. Each reason has its own line in CoD2x's fs_processedList log. */
 enum {
     COD2X_IWD_FILTERED, COD2X_IWD_ALLOWED, COD2X_IWD_REQUIRED, COD2X_IWD_LATEST_ZPAM,
-    COD2X_IWD_LATEST_ZPAM_MAPS, COD2X_IWD_STOCK, COD2X_IWD_MOVIE, COD2X_IWD_GAME
+    COD2X_IWD_LATEST_ZPAM_MAPS, COD2X_IWD_STOCK, COD2X_IWD_MOVIE, COD2X_IWD_GAME, COD2X_IWD_REFERENCED
 };
 int Cod2x_IwdAllowed(const char *folder, const char *file, const char *const *files,
                     size_t count, const Cod2xIwdSelection *selection);
