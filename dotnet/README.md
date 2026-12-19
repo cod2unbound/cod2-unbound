@@ -321,6 +321,15 @@ together by `tests/launcher/core_parity.sh`).
   Updates. A server started after the confirmation keeps the existing
   refusal.
 
+The Windows launcher writes the record in `FlushForUpdateAsync`, just
+before Setup takes over, and reads it in `InitializeAsync`
+(`Platform/WindowsLauncherSession.UpdateNotice.cs`). An update installed by
+a version that wrote no record still shows the notice, from Setup's own
+result, without the version before. Fixture builds write a record at start
+from `COD2_UNBOUND_TEST_UPDATE_INSTALLED` (the version before, then
+optional hosted server ids separated by colons), and
+`COD2_UNBOUND_TEST_START_PLACE=updates` opens Settings › Updates.
+
 ### Windows reporting configuration
 
 Pass the two MSBuild properties alongside `UpdatePublisherRules` when
