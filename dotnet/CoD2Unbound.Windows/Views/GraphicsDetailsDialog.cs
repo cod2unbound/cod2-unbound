@@ -21,6 +21,8 @@ internal sealed class GraphicsDetailsDialog : ContentDialog
         Resources["ContentDialogMaxWidth"] = 560d;
         Resources["ContentDialogMinWidth"] = 560d;
 
+        // The record's lines end in LF; the text box and the clipboard need Windows line ends to keep them as lines.
+        details = details.ReplaceLineEndings("\r\n");
         var text = new TextBox
         {
             Text = details, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
@@ -36,9 +38,6 @@ internal sealed class GraphicsDetailsDialog : ContentDialog
         copyStyle.Setters.Add(new Setter(AutomationProperties.NameProperty, "Copy details"));
         copyStyle.Setters.Add(new Setter(AutomationProperties.AutomationIdProperty, "GraphicsDetailsCopy"));
         PrimaryButtonStyle = copyStyle;
-        var doneStyle = new Style(typeof(Button)) { BasedOn = (Style)Application.Current.Resources["AccentButtonStyle"] };
-        doneStyle.Setters.Add(new Setter(AutomationProperties.AutomationIdProperty, "GraphicsDetailsDone"));
-        CloseButtonStyle = doneStyle;
 
         int copyGeneration = 0;
         PrimaryButtonClick += async (_, args) =>

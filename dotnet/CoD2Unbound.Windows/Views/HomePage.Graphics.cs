@@ -27,6 +27,9 @@ public sealed partial class HomePage
         Toast.Title = message.Title;
         Toast.Message = message.Text;
         Toast.Severity = message.Information ? InfoBarSeverity.Informational : InfoBarSeverity.Warning;
+        // The stock informational InfoBar is see-through, and Home's cards showed through "Now using …".
+        if (message.Information)
+            Toast.Background = Ink("PanelBrush");
         Toast.ActionButton = null;
         Toast.Content = GraphicsActions(notice);
         AutomationProperties.SetAutomationId(Toast, "GraphicsNotice");
@@ -103,6 +106,7 @@ public sealed partial class HomePage
     {
         Toast.Title = "";
         Toast.Content = null;
+        Toast.ClearValue(InfoBar.BackgroundProperty);
         Toast.ActionButton = ToastReport;
         AutomationProperties.SetAutomationId(Toast, "");
     }
