@@ -207,6 +207,15 @@ void FS_InitFilesystem(void);
 void FS_IwdArrived(void);
 int FS_DownloadMatchesServer(const char *osPath, const char *remoteName);
 static int fs_iwdArrived;
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+/* An archive is mounted only because the current non-pure server references it. */
+static int fs_connectionIwdMounted;
+
+int FS_ConnectionIwdMounted(void)
+{
+    return fs_connectionIwdMounted;
+}
+#endif
 
 qboolean FS_Initialized(void)
 {
@@ -1920,8 +1929,10 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
             int reason = Cod2x_IwdAllowed(pszGameFolder, iwdfiles[i], (const char *const *)iwdfiles,
                                           numfiles, &selection);
 #ifndef DEDICATED
-            if (!reason && useReferenced && FS_NonPureReferencedIwd(path, pszGameFolder, iwdfiles[i]))
+            if (!reason && useReferenced && FS_NonPureReferencedIwd(path, pszGameFolder, iwdfiles[i])) {
                 reason = COD2X_IWD_REFERENCED;
+                fs_connectionIwdMounted = 1;
+            }
             if (!selection.dedicated)
                 Cod2x_IwdLogFile(iwdfile, iwdfiles[i], reason);
 #endif
@@ -2692,6 +2703,9 @@ void FS_Startup(const char *gameName)
     const char *path;
     const char *dir;
 
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+    fs_connectionIwdMounted = 0;
+#endif
     Com_Printf("----- FS_Startup -----\n");
     FS_RegisterDvars();
 
