@@ -6,8 +6,9 @@ namespace CoD2Unbound.Windows.Platform;
 /// message, Details… and both outcomes of Try can be pictured without a broken graphics driver.
 /// COD2_UNBOUND_TEST_GRAPHICS_VIEW names the record the launcher finds at start (d3d9, noadapter, noadapter-unnamed,
 /// refused, refused-other, refused-unnamed, hybrid, offer, offer-dx9, kept, both, both-other);
-/// COD2_UNBOUND_TEST_GRAPHICS_RETRY (kept or failed) is what the trial reports when Try is clicked. Public builds
-/// compile the empty half.
+/// COD2_UNBOUND_TEST_GRAPHICS_RETRY (kept or failed) is what the trial reports when Try is clicked; with
+/// engine-kept, Try starts the real fixture game once more without its forced failure, so a real trial can draw.
+/// Public builds compile the empty half.
 internal static class GraphicsFixture
 {
     internal sealed record Exit(string Record, GameEdition Edition, TimeSpan Elapsed, int Code, bool Retry);
@@ -63,8 +64,17 @@ internal static class GraphicsFixture
         "failed" => Failed(Record(Mode(mode), Mode(mode), "device-created", "none", Nvidia, ""), retry: true),
         _ => null
     };
+
+    /// Before a real trial: the fixture game's forced failure is left out of this one start when asked.
+    internal static void BeforeTrial()
+    {
+        if (Variable("COD2_UNBOUND_TEST_GRAPHICS_RETRY") == "engine-kept")
+            Environment.SetEnvironmentVariable("COD2_UNBOUND_TEST_GRAPHICS_FAILURE", null);
+    }
 #else
     internal static Exit? Start() => null;
+
+    internal static void BeforeTrial() { }
 
     internal static Exit? Trial(WindowsRenderMode mode) => null;
 #endif

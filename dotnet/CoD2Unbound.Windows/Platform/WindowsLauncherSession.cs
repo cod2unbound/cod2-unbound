@@ -327,6 +327,7 @@ internal sealed partial class WindowsLauncherSession
         if (link is null && demo is null && serverLoadout is null)
             (link, demo, serverLoadout) = graphicsRetryRequest;
         GraphicsNotice = null;
+        GraphicsFixture.BeforeTrial();
         return await LaunchCoreAsync(link, graphicsEdition, demo, serverLoadout, mode);
     }
 
