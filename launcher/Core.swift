@@ -494,8 +494,13 @@ struct UpdateInstalledRecord: Codable, Equatable, Sendable {
     func applies(to version: String, release: String) -> Bool {
         !from.isEmpty && !to.isEmpty && (to == version || to == release) && from != to
     }
+    /// The record's bytes, keys sorted so the same record always reads the same.
+    func encoded() throws -> Data {
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(self)
+    }
     func save(home: URL) throws {
-        try PrivateFile.write(JSONEncoder().encode(self), to: home.appendingPathComponent(Self.fileName))
+        try PrivateFile.write(encoded(), to: home.appendingPathComponent(Self.fileName))
     }
     /// Reads the record the version before left and removes it, so it is used by one opening only. Nil when
     /// there is none, it can't be read, or it was left for another version.

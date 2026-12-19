@@ -52,7 +52,7 @@ import Foundation
             ["version": "0.5.1", "servers": names, "title": UpdateWords.installFailed, "detail": UpdateWords.unchanged("0.5.1"),
              "reason": AppUpdate.message(AppUpdate.Failure.serversDidNotStop(names))]
         }
-        let encoded = String(decoding: (try? JSONEncoder().encode(UpdateInstalledRecord(from: "0.5.1", to: "0.5.2", stoppedServers: ["scrim", "practice"]))) ?? Data(), as: UTF8.self)
+        let encoded = String(decoding: (try? UpdateInstalledRecord(from: "0.5.1", to: "0.5.2", stoppedServers: ["scrim", "practice"]).encoded()) ?? Data(), as: UTF8.self)
         let inputs: [(json: String, version: String, release: String)] = [
             (encoded, "0.5.2", "0.5.2"),
             (#"{"from":"0.5.1","to":"0.5.2"}"#, "0.5.2+3.g1234abcd", "0.5.2"),
