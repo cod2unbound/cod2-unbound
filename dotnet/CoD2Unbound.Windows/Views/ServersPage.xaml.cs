@@ -463,6 +463,8 @@ public sealed partial class ServersPage : Page
         DetailVersion.Text = facts.VersionLabel;
         DetailMod.Text = string.IsNullOrWhiteSpace(server.Mod) ? "None" : server.Mod;
         DetailAccess.Text = server.PasswordRequired ? "Password" : "Open";
+        DetailCustom.Text = server.CustomContentLine ?? "";
+        DetailCustomRow.Visibility = IsVisible(server.CustomContentLine is not null);
         DetailFull.Visibility = IsVisible(facts.Occupancy == ServerOccupancy.Full);
         DetailRoster.Text = server.MaxPlayers > 0 ? $"ROSTER · {server.PlayerCount} of {server.MaxPlayers}" : "ROSTER";
         if (shownRoster.IsDefault || !shownRoster.SequenceEqual(server.Players))
@@ -520,6 +522,17 @@ public sealed partial class ServersPage : Page
     });
 
     private async void OnRefresh(object sender, RoutedEventArgs args) => await RefreshAsync();
+
+#if UPDATE_FIXTURES
+    /// Fixture builds only: refresh against the test master list and show the first server's details.
+    internal async Task FixtureRefreshAndSelectAsync()
+    {
+        await RefreshAsync();
+        if (ServerList.SelectedItem is null && rows.Count > 0)
+            ServerList.SelectedItem = rows[0];
+        StartupTrace.Mark($"fixture servers listed count={rows.Count}");
+    }
+#endif
 
     internal async Task RefreshAsync()
     {

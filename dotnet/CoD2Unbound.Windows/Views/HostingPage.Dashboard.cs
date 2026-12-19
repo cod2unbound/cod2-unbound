@@ -145,6 +145,14 @@ public sealed partial class HostingPage
             playerLimit.Text = dashboardState.Status is { } status ? $" / {status.MaxPlayers}" : "";
             mapValue.Text = view.Map;
             gameType.Text = view.GameType;
+            if (state.Content is { IsEmpty: false } content && dashboardState.Status is { } running)
+            {
+                // A custom map and a mod's game type show by the names their files give them.
+                if (running.Map.Length > 0)
+                    mapValue.Text = content.MapTitle(running.Map);
+                if (HostingConfig.ActiveMod(server, content) is { } mod)
+                    gameType.Text = string.Join(" · ", new[] { mod.GameTypeTitle(running.GameType), running.MatchInfo }.OfType<string>());
+            }
             full.Visibility = IsVisible(view.IsFull);
             join.IsEnabled = view.CanJoin;
             UpdatePlayers(view);

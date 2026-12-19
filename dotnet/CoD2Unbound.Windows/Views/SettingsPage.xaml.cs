@@ -201,6 +201,7 @@ public sealed partial class SettingsPage : Page
         Group("Your files");
         Row("Loadouts, demos and screenshots", session.HomePath,
             Action("Show in File Explorer", () => OpenAsync(session.HomePath)), Fluent("Document", 14));
+        ServerDownloadsRow();
         var versions = new StackPanel { Spacing = 4 };
         AddEdition(GameEdition.Cod2x, "CoD2x 1.4.6.8");
         AddEdition(GameEdition.Original, "Original 1.3");

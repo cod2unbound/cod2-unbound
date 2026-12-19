@@ -395,7 +395,7 @@ enum HostingCustom {
         guard server.allowDownload else { return "Players need these files already to join." }
         let total = content.downloads(mod: HostingConfig.activeMod(server, content))
         if server.rules == .zpam {
-            return "Players who don’t have them download \(files(total.files)), \(size(total.bytes)), from this server. zPAM’s own files come from zPAM’s site."
+            return "Players who don’t have them download \(files(total.files)), \(size(total.bytes)), from this server. zPAM’s own files still come from cod2x.me."
         }
         return "Players who don’t have them download \(files(total.files)), \(size(total.bytes))."
     }
@@ -405,7 +405,7 @@ enum HostingCustom {
         let mod = HostingConfig.activeMod(server, content)
         let total = content.downloads(mod: mod)
         let runs = mod.map { "Runs the mod \($0.displayName) with \(total.files) custom \(total.files == 1 ? "file" : "files"), \(size(total.bytes))." }
-            ?? "Runs with \(files(total.files)) of custom maps, \(size(total.bytes))."
+            ?? "Runs with \(total.files) custom \(total.files == 1 ? "file" : "files"), \(size(total.bytes))."
         guard server.allowDownload else { return runs + " Players need these files already to join." }
         if server.rules == .open, HostingDownloads.check(server.downloadAddress).address != nil {
             return runs + " Players who don’t have them download them from your web address."

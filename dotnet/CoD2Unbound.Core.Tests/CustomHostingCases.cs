@@ -139,6 +139,7 @@ internal static partial class Program
             string deep = Directory.CreateDirectory(Path.Combine(root, "long_path", new string('a', 100), new string('b', 100))).FullName;
             File.WriteAllBytes(Path.Combine(deep, new string('c', 60)), []);
             Equal(HostingFileProblemKind.LongPath, Refused(Path.Combine(root, "long_path")).Kind);
+            Equal("A path inside “long_path” is too long for the game.", Refused(Path.Combine(root, "long_path")).Title);
             foreach (string invalid in new[] { "con", "NUL", "LPT2", "a.", "a " })
                 Equal(false, HostingCustom.ValidModFolder(invalid));
             foreach (string invalid in new[] { "con.iwd", "nul.example.iwd", "file.iwd.", "file.iwd " })
@@ -203,6 +204,24 @@ internal static partial class Program
                 Sequence(new[] { "mp_toujane", "mp_saltmarsh" }, removedMap.Server.Maps);
                 Equal(false, File.Exists(Path.Combine(home, "main", "old_mill.iwd")));
             }));
+
+        Check("a mod that changes during the copy is refused by its folder's name and nothing is copied", () => WithHostingScratch(root =>
+        {
+            var (_, _, mod) = BuildHostingFiles(root);
+            var store = new HostingContentStore(open: path =>
+            {
+                if (path.EndsWith("loose.txt", StringComparison.Ordinal))
+                    File.AppendAllText(path, "still saving");
+                return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            }, freeSpace: _ => long.MaxValue);
+            string home = Path.Combine(root, "home");
+            var result = new HostedContentEditor(store).Add(HostedServer.New("one"), home, HostedContent.None, [mod], running: false);
+            Equal(HostingFileProblemKind.ChangedDuringCopy, result.Problem?.Kind);
+            Equal("“northwind” changed while it was being copied.", result.Problem?.Title);
+            Equal(true, result.Content.IsEmpty);
+            Equal(false, File.Exists(Path.Combine(home, "northwind", "z_northwind.iwd")));
+            Equal(false, Directory.EnumerateDirectories(home, ".incoming-*").Any());
+        }));
 
         Check("custom replacement failure leaves the installed archive and its record intact", () => WithHostingScratch(root =>
         {
