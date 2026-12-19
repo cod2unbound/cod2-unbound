@@ -21,13 +21,15 @@ internal sealed class GraphicsDetailsDialog : ContentDialog
         Resources["ContentDialogMaxWidth"] = 560d;
         Resources["ContentDialogMinWidth"] = 560d;
 
-        // The record's lines end in LF; the text box and the clipboard need Windows line ends to keep them as lines.
+        // The record's lines end in LF; the clipboard needs Windows line ends to keep them as lines.
         details = details.ReplaceLineEndings("\r\n");
+        // AcceptsReturn first: a single-line text box keeps only the first line of the text it is given.
         var text = new TextBox
         {
-            Text = details, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
+            AcceptsReturn = true, IsReadOnly = true, TextWrapping = TextWrapping.NoWrap,
             FontFamily = new FontFamily("Consolas"), FontSize = 12, MaxHeight = 360
         };
+        text.Text = details;
         ScrollViewer.SetVerticalScrollBarVisibility(text, ScrollBarVisibility.Auto);
         ScrollViewer.SetHorizontalScrollBarVisibility(text, ScrollBarVisibility.Auto);
         AutomationProperties.SetName(text, WindowsGraphicsMessages.DetailsTitle);
