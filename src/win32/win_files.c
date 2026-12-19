@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <io.h>
 #include <stdlib.h>
+#include <string.h>
 #include "win_paths.h"
 #include "win_files.h"
 
@@ -21,6 +22,33 @@ static void FileError(void)
     DWORD error = GetLastError();
     errno = (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) ? ENOENT :
         (error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS) ? EEXIST : EACCES;
+}
+
+/* Free bytes for this account on the disk that holds the file's folder, or -1
+ * when it cannot be read. Used before a server download is written. */
+long long Sys_DiskFreeBytes(const char *path)
+{
+    char folder[1024];
+    const char *slash = strrchr(path, '/');
+    const char *backslash = strrchr(path, '\\');
+    size_t length;
+    ULARGE_INTEGER available;
+    wchar_t *os;
+    BOOL ok;
+
+    if (backslash && (!slash || backslash > slash))
+        slash = backslash;
+    length = slash ? (size_t)(slash - path) : 0;
+    if (!length || length >= sizeof(folder))
+        return -1;
+    memcpy(folder, path, length);
+    folder[length] = '\0';
+    os = Win_OSPath(folder, 1);
+    if (!os)
+        return -1;
+    ok = GetDiskFreeSpaceExW(os, &available, NULL, NULL);
+    free(os);
+    return ok ? (long long)available.QuadPart : -1;
 }
 
 Win_Directory *Win_OpenDirectory(const char *path)

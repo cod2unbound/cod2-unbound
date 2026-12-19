@@ -102,15 +102,12 @@ the files already. Only archives the server has loaded and lists are ever
 sent, never the game's own `iw_` archives, never its config. The switch's line
 says how many files and how much players download at most.
 
-**Custom maps in CoD2x.** Keep `sv_pure 1` when serving a custom map from
-`main/`. Hosting uses this setting for Public rules. On a server with
-`sv_pure 0`, put the map archive inside the active mod folder and start
-the server with that folder as `fs_game`. An archive in `main/` can
-download successfully on a non-pure server and still be left out when the
-client loads the map. The client can then ask for the same file again.
-CoD2x's in-game Create Server menu also leaves ordinary custom archives
-in `main/` out of its map list. Use Servers › Hosting to start a dedicated
-server with those maps.
+**Custom maps in CoD2x.** A dedicated server can serve a custom map archive
+from `main/` or the active mod folder. Hosting uses `sv_pure 1` for Public
+rules. When a non-pure server lists a map archive among its referenced files,
+CoD2 Unbound loads the matching archive in the listed folder. CoD2x's in-game
+Create Server menu still leaves ordinary custom archives in `main/` out of
+its map list. Use Servers › Hosting to start a dedicated server with those maps.
 
 **A web address for faster downloads.** The game server sends files slowly, in
 small pieces. With a web address, players' games fetch the files from a web

@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
 
 ROOT = Path(__file__).resolve().parents[2]
-TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'client_message',
+TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read']
 FORMAT_BASELINE = '7cac1520'
 
@@ -194,6 +194,10 @@ if selected('download'):
     path = 'src/PC/server_mp/sv_client_mp.c'
     results.append(compile_and_run('download', function(path, 'SV_WriteDownloadToClient'),
                                    ['src/PC/qcommon/net_hardening.c']))
+
+if selected('download_block'):
+    results.append(compile_and_run('download_block',
+                                   function('src/PC/client_mp/cl_parse_mp.c', 'CL_DownloadBlockNumber')))
 
 if selected('client_message'):
     results.append(compile_and_run('client_message', '', ['src/PC/server_mp/sv_client_mp.c',

@@ -15,7 +15,10 @@
 extern int Dvar_GetInt(const char *dvarName);
 #ifndef DEDICATED
 #include "../qcommon/cod2x_features.h"
+#include "../qcommon/net_hardening.h"
 extern clientConnection_t *clc;
+extern int cl_connectedToPureServer;
+extern const char *CL_GetConfigString(int index);
 #endif
 #endif
 #include <ctype.h>
@@ -201,6 +204,9 @@ void FS_Startup(const char *gameName);
 void FS_Restart(int checksumFeed);
 qboolean FS_ConditionalRestart(int checksumFeed);
 void FS_InitFilesystem(void);
+void FS_IwdArrived(void);
+int FS_DownloadMatchesServer(const char *osPath, const char *remoteName);
+static int fs_iwdArrived;
 
 qboolean FS_Initialized(void)
 {
@@ -1758,6 +1764,89 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
     return iwd;
 }
 
+/* A downloaded game archive against the one the game server lists under the
+   remote name: 1 the same version, 0 another version or not an archive, -1 the
+   server lists no such name. The checksum is FS_LoadIwd's. A web host can hold
+   an older copy of a file; installed, it is still not the server's, so the next
+   join downloads it again, without end. */
+int FS_DownloadMatchesServer(const char *osPath, const char *remoteName)
+{
+    unz_global_info gi;
+    unz_file_info file_info;
+    unzFile uf;
+    int *crcs;
+    int count = 0;
+    int listed = -1;
+    int matches;
+    size_t len = strlen(remoteName);
+    unsigned int i;
+
+    if (len <= 4 || I_stricmp(remoteName + len - 4, ".iwd"))
+        return -1;
+    for (i = 0; i < (unsigned int)fs_numServerReferencedIwds; i++) {
+        const char *name = fs_serverReferencedIwdNames[i];
+        if (name && strlen(name) == len - 4 && !I_strnicmp(name, remoteName, (int)(len - 4))) {
+            listed = (int)i;
+            break;
+        }
+    }
+    if (listed < 0)
+        return -1;
+
+    uf = unzOpen(osPath);
+    if (!uf)
+        return 0;
+    if (unzGetGlobalInfo(uf, &gi) || !gi.number_entry || gi.number_entry > 0x100000) {
+        unzClose(uf);
+        return 0;
+    }
+    crcs = (int *)Z_MallocInternal((int)(gi.number_entry * sizeof(int)));
+    unzGoToFirstFile(uf);
+    for (i = 0; i < gi.number_entry; i++) {
+        if (unzGetCurrentFileInfo(uf, &file_info, NULL, 0, 0, 0, 0, 0))
+            break;
+        if (file_info.uncompressed_size)
+            crcs[count++] = (int)file_info.crc;
+        unzGoToNextFile(uf);
+    }
+    matches = i == gi.number_entry &&
+              (int)Com_BlockChecksum(crcs, count * (int)sizeof(int)) == fs_serverReferencedIwds[listed];
+    Z_FreeInternal(crcs);
+    unzClose(uf);
+    return matches;
+}
+
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+static int FS_NonPureReferencedIwd(const char *path, const char *folder, const char *file)
+{
+    char relative[256];
+    int relativeLength = snprintf(relative, sizeof(relative), "%s/%s", folder, file);
+    if (relativeLength < 0 || (size_t)relativeLength >= sizeof(relative) ||
+        !NetHardening_ValidDownloadName(relative, 1))
+        return 0;
+
+    for (int i = 0; i < fs_numServerReferencedIwds; ++i) {
+        const char *name = fs_serverReferencedIwdNames[i];
+        char remote[256], renamed[256], osPath[256];
+        if (!NetHardening_ValidDownloadName(name, 0))
+            continue;
+        int length = snprintf(remote, sizeof(remote), "%s.iwd", name);
+        if (length < 0 || (size_t)length >= sizeof(remote) || !NetHardening_ReferencedIwd(remote, name))
+            continue;
+        length = snprintf(renamed, sizeof(renamed), "%s.%08x.iwd", name,
+                          (unsigned int)fs_serverReferencedIwds[i]);
+        if (FS_FilenameCompare(relative, remote) &&
+            (length < 0 || (size_t)length >= sizeof(renamed) || FS_FilenameCompare(relative, renamed)))
+            continue;
+
+        FS_BuildOSPath_Internal(path, folder, file, osPath, 0);
+        return FS_DownloadMatchesServer(osPath, remote) == 1;
+    }
+
+    return 0;
+}
+#endif
+
 static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGameFolder)
 {
     char iwdfile[256];
@@ -1813,6 +1902,12 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
                                clc->state != CA_DISCONNECTED;
             selection.version = Cod2x_GameVersion();
         }
+        /* Non-pure servers omit the loaded list but still name the archives they use.
+           Require this connection's systeminfo because the old download references
+           can survive a disconnect while a web transfer finishes. */
+        int useReferenced = clc && clc->state >= CA_CONNECTED && !selection.dedicated &&
+                            !selection.listen && !selection.demo && !cl_connectedToPureServer &&
+                            !fs_numServerIwds && !selection.names[0] && CL_GetConfigString(1)[0];
 #endif
 #ifndef DEDICATED
         /* CoD2x src/shared/iwd.cpp logs each listing and every decision for fs_processedList. */
@@ -1825,6 +1920,8 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
             int reason = Cod2x_IwdAllowed(pszGameFolder, iwdfiles[i], (const char *const *)iwdfiles,
                                           numfiles, &selection);
 #ifndef DEDICATED
+            if (!reason && useReferenced && FS_NonPureReferencedIwd(path, pszGameFolder, iwdfiles[i]))
+                reason = COD2X_IWD_REFERENCED;
             if (!selection.dedicated)
                 Cod2x_IwdLogFile(iwdfile, iwdfiles[i], reason);
 #endif
@@ -2691,6 +2788,7 @@ void FS_Startup(const char *gameName)
     }
     Cod2x_IwdDirty(1);
 #endif
+    fs_iwdArrived = 0;
     FS_DisplayPath(1);
     Dvar_ClearModified(fs_gameDirVar);
     Com_Printf("----------------------\n");
@@ -2750,12 +2848,26 @@ void FS_Restart(int checksumFeed)
     I_strncpyz(lastValidGame, fs_gameDirVar->current.string, sizeof(lastValidGame));
 }
 
+void FS_IwdArrived(void)
+{
+    fs_iwdArrived = 1;
+}
+
 qboolean FS_ConditionalRestart(int checksumFeed)
 {
     const dvar_t *sv_running = com_sv_running;
 
     if (sv_running->current.enabled)
         return 0;
+
+    /* A download installed a file since the last start: the next join must see
+       it. The original restarted only for a new game folder or checksum feed,
+       so after one file arrived and the next failed, the join asked for the
+       first one again. */
+    if (fs_iwdArrived) {
+        FS_Restart(checksumFeed);
+        return 1;
+    }
 
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_IwdDirty(0)) {

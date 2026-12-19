@@ -22,6 +22,30 @@
 
 extern int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow);
 
+#if defined(COD2_X64)
+#include <sys/statvfs.h>
+/* Free bytes for this account on the disk that holds the file's folder, or -1
+ * when it cannot be read. Used before a server download is written. */
+long long Sys_DiskFreeBytes(const char *path)
+{
+    char folder[1024];
+    const char *slash = strrchr(path, '/');
+    size_t length = slash ? (size_t)(slash - path) : 0;
+    struct statvfs volume;
+
+    if (length >= sizeof(folder))
+        return -1;
+    if (length)
+        memcpy(folder, path, length);
+    else
+        folder[length++] = '.';
+    folder[length] = '\0';
+    if (statvfs(folder, &volume) != 0)
+        return -1;
+    return (long long)volume.f_bavail * (long long)volume.f_frsize;
+}
+#endif
+
 typedef struct {
     const char *value;
     UInt32 reserved[6];

@@ -76,6 +76,7 @@ extern void *LargeLocal_GetBuf(const LargeLocal *_this);
 extern void ZN10LargeLocalD1Ev(LargeLocal *_this);
 
 extern char *Info_ValueForKey(const char *s, const char *key);
+extern int I_stricmp(const char *s1, const char *s2);
 extern void Info_NextPair(const char **head, char *key, char *value);
 extern void FS_PureServerSetLoadedIwds(const char *iwdSums, const char *iwdNames);
 extern void FS_PureServerSetReferencedIwds(const char *iwdSums, const char *iwdNames);
@@ -113,6 +114,9 @@ extern char *va(const char *format, ...);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern fileHandle_t FS_SV_FOpenFileWrite(const char *filename);
 extern void FS_SV_Rename(const char *from, const char *to);
+extern void FS_IwdArrived(void);
+extern int FS_DownloadMatchesServer(const char *osPath, const char *remoteName);
+extern LegacyHacks *legacyHacks;
 extern int FS_Write(const void *buffer, int len, fileHandle_t h);
 extern void FS_FCloseFile(fileHandle_t h);
 
@@ -202,6 +206,9 @@ void CL_SystemInfoChanged(void)
             Info_NextPair(&s, key, value);
             if (key[0] == '\0')
                 break;
+            /* The server controls sv_allowDownload. The player owns the client preference. */
+            if (I_stricmp(key, "cl_allowDownload") == 0)
+                continue;
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
             if (Cod2x_SetClientDvar(key, value))
                 continue;
@@ -329,6 +336,19 @@ void CL_ParseGamestate(msg_t *msg)
     Dvar_SetInt(cl_paused, 0);
 }
 
+/* The server numbers the 2,048-byte blocks of a transfer in 16 bits and the
+   client counts them without bound. The block the 16 bits stand for is the one
+   nearest the block expected. The original compared the signed 16 bits with
+   the count, so a transfer stopped for good after 64 MB (block 32,768). */
+static int CL_DownloadBlockNumber(int wire, int expected)
+{
+    int delta = (int)(((unsigned int)wire - (unsigned int)expected) & 0xffffu);
+
+    if (delta >= 0x8000)
+        delta -= 0x10000;
+    return expected + delta;
+}
+
 void CL_ParseDownload(msg_t *msg)
 {
     LargeLocal data_large_local;
@@ -341,6 +361,9 @@ void CL_ParseDownload(msg_t *msg)
     data = (byte *)LargeLocal_GetBuf(&data_large_local);
 
     block = MSG_ReadShort(msg);
+    clc = (clientConnection_t *)*clc_ptr;
+    if (clc->download && !msg->overflowed)
+        block = CL_DownloadBlockNumber(block, clc->downloadBlock);
 
 #if COD2_IS_PATCH_13
 
@@ -483,6 +506,7 @@ void CL_ParseDownload(msg_t *msg)
         clc->download = 0;
 
         FS_SV_Rename(clc->downloadTempName, clc->downloadName);
+        FS_IwdArrived();
     }
 
     clc->downloadName[0] = 0;
@@ -505,6 +529,60 @@ void CL_ParseDownload(msg_t *msg)
 
 #if COD2_IS_PATCH_13
 
+#if defined(COD2_X64)
+/* The name the game server uses for the file being fetched from its web
+   address. CL_BeginDownload keeps it in cl_downloadName, which the web
+   download then overwrites with the address. */
+static char wwwRemoteName[64];
+
+/* A web download that fails while the server has the player disconnected
+   cannot be reported to the server. The client reconnects once; when the same
+   server redirects the same file again within a minute, it answers that the web
+   download failed, and the server sends the file over the game connection. The
+   original showed an error and the player had to turn web downloads off. */
+static struct {
+    char server[sizeof(cls.servername)];
+    char file[sizeof(cls.originalDownloadName)];
+    int started;
+    int pending;
+} wwwRetry;
+
+static int CL_SameWWWRetry(void)
+{
+    return wwwRetry.server[0] && cls.realtime - wwwRetry.started < 60000 &&
+           !strcmp(wwwRetry.server, cls.servername) && !strcmp(wwwRetry.file, cls.originalDownloadName);
+}
+
+static int CL_RetryWWWFromServer(void)
+{
+    if (!cls.servername[0] || !cls.originalDownloadName[0] || CL_SameWWWRetry())
+        return 0;
+    I_strncpyz(wwwRetry.server, cls.servername, sizeof(wwwRetry.server));
+    I_strncpyz(wwwRetry.file, cls.originalDownloadName, sizeof(wwwRetry.file));
+    wwwRetry.started = cls.realtime;
+    wwwRetry.pending = 1;
+    Com_Printf("Reconnecting to get '%s' from the game server\n", cls.originalDownloadName);
+    cls.downloadList[0] = '\0';
+    cls.wwwDlInProgress = 0;
+    CL_ClearStaticDownload();
+    Cbuf_ExecuteText(2, "reconnect\n");
+    return 1;
+}
+
+static int CL_ReportWWWRetry(void)
+{
+    if (!wwwRetry.pending)
+        return 0;
+    wwwRetry.pending = 0;
+    if (!CL_SameWWWRetry())
+        return 0;
+    /* The server has the "ack": it now sends the file itself. */
+    CL_AddReliableCommand("wwwdl fail");
+    cls.wwwDlInProgress = 0;
+    return 1;
+}
+#endif
+
 void CL_ParseWWWDownload(msg_t *msg)
 {
     char toOSPath[256];
@@ -520,6 +598,9 @@ void CL_ParseWWWDownload(msg_t *msg)
     if (!(cls.downloadFlags & 0x2) && !NetHardening_ValidUrl(cls.downloadName)) {
         Com_Printf("WARNING: refusing wwwdl redirect to non-http(s) URL '%s'\n",
                    cls.downloadName);
+        /* The server reads "fail" only after "ack", as when a download
+           cannot start; "fail" alone makes it drop the player. */
+        CL_AddReliableCommand("wwwdl ack");
         CL_AddReliableCommand("wwwdl fail");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
@@ -529,6 +610,9 @@ void CL_ParseWWWDownload(msg_t *msg)
         !NetHardening_ValidDownloadName(cls.originalDownloadName, 1)) {
         Com_Printf("WARNING: refusing malicious wwwdl local name '%s'\n",
                    cls.originalDownloadName);
+        /* The server reads "fail" only after "ack", as when a download
+           cannot start; "fail" alone makes it drop the player. */
+        CL_AddReliableCommand("wwwdl ack");
         CL_AddReliableCommand("wwwdl fail");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
@@ -556,6 +640,10 @@ void CL_ParseWWWDownload(msg_t *msg)
     Com_DPrintf("Server redirected download: %s\n", cls.downloadName);
     cls.wwwDlInProgress = 1;
     CL_AddReliableCommand("wwwdl ack");
+#if defined(COD2_X64)
+    if (CL_ReportWWWRetry())
+        return;
+#endif
 
     FS_BuildOSPath(fs_homepath, cls.downloadTempName, "", toOSPath);
     I_strncpyz(cls.downloadTempName, toOSPath, sizeof(cls.downloadTempName));
@@ -563,6 +651,9 @@ void CL_ParseWWWDownload(msg_t *msg)
     if (cls.downloadTempName[0])
         cls.downloadTempName[strlen(cls.downloadTempName) - 1] = '\0';
 
+#if defined(COD2_X64)
+    I_strncpyz(wwwRemoteName, legacyHacks->cl_downloadName, sizeof(wwwRemoteName));
+#endif
     if (DL_BeginDownload(cls.downloadTempName, cls.downloadName, com_developer->current.integer)) {
         if (cls.downloadFlags & 0x1) {
             CL_AddReliableCommand("wwwdl bbl8r");
@@ -572,9 +663,19 @@ void CL_ParseWWWDownload(msg_t *msg)
     }
 
     CL_AddReliableCommand("wwwdl fail");
+#if defined(COD2_X64)
+    /* Say why when the reason is known (no room on the disk). */
+    if (DL_FailureReason()[0])
+        Com_Printf("Failed to initialize download for '%s': %s\n", cls.downloadName, DL_FailureReason());
+    else
+        Com_Printf("Failed to initialize download for '%s'\n", cls.downloadName);
+    DL_CancelDownload();
+    cls.wwwDlInProgress = 0;
+#else
     DL_CancelDownload();
     cls.wwwDlInProgress = 0;
     Com_Printf("Failed to initialize download for '%s'\n", cls.downloadName);
+#endif
     if (cls.downloadFlags & 0x1) {
         CL_AddReliableCommand("wwwdl bbl8r");
         cls.wwwDlDisconnected = 1;
@@ -604,6 +705,24 @@ void CL_WWWDownload(void)
         return;
     }
 
+#if defined(COD2_X64)
+    /* A web host can hold an older copy of a file than the game server's.
+       Installed, it is still not the server's file, and the next join
+       downloads it again, without end. It counts as a failed web download,
+       and the game server is asked for the file. Files from CoD2x's own site
+       keep their own checks. */
+    const char *versionReason = NULL;
+    if (st == DL_STATUS_DONE
+#if defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+        && !Cod2x_ZpamDirectActive()
+#endif
+        && FS_DownloadMatchesServer(cls.downloadTempName, wwwRemoteName) == 0) {
+        remove(cls.downloadTempName);
+        versionReason = "not the version the server uses";
+        st = DL_STATUS_FAILED;
+    }
+#endif
+
     if (st == DL_STATUS_DONE) {
         char toOSPath[256];
 
@@ -622,6 +741,7 @@ void CL_WWWDownload(void)
             FS_CopyFile(cls.downloadTempName, toOSPath);
             remove(cls.downloadTempName);
         }
+        FS_IwdArrived();
 
         cls.downloadTempName[0] = '\0';
         cls.downloadName[0] = '\0';
@@ -631,8 +751,15 @@ void CL_WWWDownload(void)
 #endif
         *(char *)((*download_ui_ptr) + 0x1c) = 0;
 
-        if (cls.wwwDlDisconnected)
+        if (cls.wwwDlDisconnected) {
+#if defined(COD2_X64)
+            /* The reconnect brings a new list of files. Starting the next one
+               now only had the reconnect cancel it; with the list empty this
+               batch ends here (the file system is restarted for the new file). */
+            cls.downloadList[0] = '\0';
+#endif
             Cbuf_ExecuteText(2, "reconnect\n");
+        }
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         /* CoD2x: the server did not redirect a zPAM download from CoD2x's site, so it gets
            no "wwwdl done"; the client's next "donedl" is enough. */
@@ -661,6 +788,23 @@ void CL_WWWDownload(void)
             return;
         }
 #endif
+#if defined(COD2_X64)
+        /* The same line with the plain cause when it is known: not found, no
+           answer, no data for 30 seconds, not a game file, no disk space. */
+        const char *reason = versionReason ? versionReason : DL_FailureReason();
+        char *err = reason[0] ? va("Download failure while getting '%s': %s\n", cls.downloadName, reason)
+                              : va("Download failure while getting '%s'\n", cls.downloadName);
+        if (cls.wwwDlDisconnected) {
+            Com_Printf("%s", err);
+            if ((versionReason || !DL_FailureIsLocal()) && CL_RetryWWWFromServer())
+                return;
+            cls.wwwDlDisconnected = 0;
+            CL_ClearStaticDownload();
+            Com_Error(1, "%s", err);
+            return;
+        }
+        Com_Printf("%s", err);
+#else
         if (cls.wwwDlDisconnected) {
             char *err = va("Download failure while getting '%s'\n", cls.downloadName);
             cls.wwwDlDisconnected = 0;
@@ -669,6 +813,7 @@ void CL_WWWDownload(void)
             return;
         }
         Com_Printf("Download failure while getting '%s'\n", cls.downloadName);
+#endif
         CL_AddReliableCommand("wwwdl fail");
         cls.wwwDlInProgress = 0;
     }
