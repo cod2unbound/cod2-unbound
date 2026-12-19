@@ -669,7 +669,8 @@ import Network
                 cleanup = {}
                 require(stopped, "\(engine): stops cleanly")
                 let log = (try? String(contentsOf: logURL, encoding: .isoLatin1)) ?? ""
-                let configOK = info.contains("\\sv_hostname\\Custom test") && answers.contains("\"g_password\" is: \"host-choice^7\"")
+                // The download switch is published too, so the join hint can tell players the server sends files.
+                let configOK = info.contains("\\sv_hostname\\Custom test") && info.lowercased().contains("\\sv_allowdownload\\1") && answers.contains("\"g_password\" is: \"host-choice^7\"")
                     && answers.contains("\"sv_allowDownload\" is: \"1^7\"") && answers.contains("\"sv_wwwDownload\" is: \"1^7\"")
                     && answers.contains("\"sv_wwwBaseURL\" is: \"http://127.0.0.1:9/cod2^7\"")
                 if !configOK { configFailures.append("\(engine): the host's config did not win: \(info.prefix(500))\n\(answers.suffix(1600))") }
