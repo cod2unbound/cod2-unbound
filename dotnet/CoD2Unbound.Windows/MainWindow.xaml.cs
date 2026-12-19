@@ -175,6 +175,12 @@ public sealed partial class MainWindow : Window
                 break;
         }
         StartupTrace.Mark("fixture place opened");
+        // After the start-up command: the update states click and ask, which waits on a free shell.
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            try { await OpenUpdateFixtureAsync(); }
+            catch (Exception error) { StartupTrace.Mark($"update fixture failed: {error.GetType().Name} {error.Message}"); }
+        });
     }
 
     private void OnFirstContentRendered(object? sender, RenderedEventArgs args)
@@ -526,6 +532,7 @@ public sealed partial class MainWindow : Window
                 if (ContentFrame.Content is ServersPage hosting)
                     await hosting.UpdateHostingStateAsync();
             }
+            RefreshInstallAction();
             checkForUpdates = sameRunningState && session.CanAutoCheckUpdates &&
                 session.Settings.Working.CheckUpdatesAutomatically && updateRequest is null &&
                 session.Updates.State.Phase is not (UpdatePhase.Installed or UpdatePhase.Ready or UpdatePhase.Installing) &&
@@ -561,9 +568,9 @@ public sealed partial class MainWindow : Window
             RefreshUpdateViews(state);
         });
 
-    private void RefreshUpdateViews(LauncherUpdateState state)
+    private void RefreshUpdateViews(LauncherUpdateState state, bool force = false)
     {
-        settingsWindow?.Page.RefreshUpdates(state);
+        settingsWindow?.Page.RefreshUpdates(state, force);
         if (ContentFrame.Content is HomePage home)
             home.RefreshUpdate(state);
     }
@@ -577,20 +584,28 @@ public sealed partial class MainWindow : Window
             await NotifyUpdateAsync(version);
     }
 
-    internal async Task RunUpdateAsync(bool install)
+    /// Check, install or cancel, from Settings › Updates and its shortcuts. An install asks first when servers you
+    /// host run, unless the caller already asked (Home, the release notes) and passes the confirmed action.
+    internal async Task RunUpdateAsync(bool install, UpdateInstallAction? confirmed = null)
     {
         if (updateRequest is not null)
         {
-            if (session.Updates.State.CanCancel)
+            if (confirmed is null && session.Updates.State.CanCancel)
                 updateRequest.Cancel();
             return;
         }
         if (!session.CanCheckUpdates || IsClosing)
             return;
-        await RunUpdateOperationAsync(install, automatic: false);
+        if (install && session.Updates.State.Offer is not null && confirmed is null)
+        {
+            confirmed = await ConfirmInstallAsync();
+            if (confirmed is null || updateRequest is not null || IsClosing)
+                return;
+        }
+        await RunUpdateOperationAsync(install, automatic: false, confirmed);
     }
 
-    private async Task RunUpdateOperationAsync(bool install, bool automatic)
+    private async Task RunUpdateOperationAsync(bool install, bool automatic, UpdateInstallAction? confirmed = null)
     {
         using var request = new CancellationTokenSource();
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -599,9 +614,9 @@ public sealed partial class MainWindow : Window
         StartupTrace.Mark($"update operation started install={install} automatic={automatic}");
         try
         {
-            if (install && session.Updates.State.Offer is not null)
+            if (install && confirmed is not null)
             {
-                var result = await session.Updates.InstallAsync(session.UpdateInstaller, request.Token);
+                var result = await InstallAsync(confirmed, request.Token);
                 if (result.Phase == UpdatePhase.Installing)
                 {
                     if (!await CloseSettingsWindowAsync())
