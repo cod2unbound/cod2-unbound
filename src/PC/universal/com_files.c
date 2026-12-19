@@ -18,6 +18,7 @@ extern int Dvar_GetInt(const char *dvarName);
 #include "../qcommon/net_hardening.h"
 extern clientConnection_t *clc;
 extern int cl_connectedToPureServer;
+extern const char *CL_GetConfigString(int index);
 #endif
 #endif
 #include <ctype.h>
@@ -1902,10 +1903,11 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
             selection.version = Cod2x_GameVersion();
         }
         /* Non-pure servers omit the loaded list but still name the archives they use.
-           Match those full paths and checksums so the downloaded map can mount. */
-        int useReferenced = selection.connecting && !selection.dedicated && !selection.listen &&
-                            !selection.demo && !cl_connectedToPureServer &&
-                            !fs_numServerIwds && !selection.names[0];
+           Require this connection's systeminfo because the old download references
+           can survive a disconnect while a web transfer finishes. */
+        int useReferenced = clc && clc->state >= CA_CONNECTED && !selection.dedicated &&
+                            !selection.listen && !selection.demo && !cl_connectedToPureServer &&
+                            !fs_numServerIwds && !selection.names[0] && CL_GetConfigString(1)[0];
 #endif
 #ifndef DEDICATED
         /* CoD2x src/shared/iwd.cpp logs each listing and every decision for fs_processedList. */
