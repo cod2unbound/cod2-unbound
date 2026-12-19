@@ -267,6 +267,33 @@ and `SHA256SUMS` at `/releases/download/v<version>/`. Use a test signer trusted
 by the test machine and configure its root and test profile OID in the test
 launcher. The loopback feed uses cache-only revocation retrieval.
 
+#### Install while hosting
+
+Both surfaces use `session.Updates.GetInstallAction(activity, servers)`.
+Read `activity` from `session.UpdateInstaller.Observe()` and get `servers` from
+`UpdateHostedServer.FromHosting(session.Hosting.Running)`. Pass the running
+entries in the saved Hosting display order for the same order in the update
+card and the confirmation. Refresh the action when the update, game or
+Hosting state changes.
+
+- Settings › Updates binds `SettingsButtonTitle`, `CanInstall`,
+  `Servers[].Summary` and `HostingNotice`. Home binds `HomeButtonTitle` and
+  `CanInstall` to its update action. Keep the existing shell, offer and
+  update-in-progress checks on both surfaces.
+- On either install click, get a fresh action. When `NeedsConfirmation` is
+  true, show `Confirmation.Title`, `Message`, `ActionTitle` and `CancelTitle`
+  as one dialog. Cancel or dismissal drops the action. The positive button
+  uses the exact action captured before the dialog. With no confirmation,
+  use the fresh action directly if `CanInstall` is true.
+- In the shared shell update operation, call
+  `session.Updates.InstallAsync(session.UpdateInstaller, action, Observe, session.Hosting.StopAsync, request.Token)`
+  on the UI thread. `Observe` returns the current `(activity, servers)` by
+  reading the same sources again each time. Render `StoppingServers` as busy
+  with `State.Message`, and use the existing request cancellation and
+  `Installing` handoff. If the operation returns a hold, refresh the action
+  so a new server can be included in a new confirmation. Keep the final
+  install lease and Setup handoff on the existing path.
+
 ### Windows reporting configuration
 
 Pass the two MSBuild properties alongside `UpdatePublisherRules` when

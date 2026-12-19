@@ -76,6 +76,22 @@ awk '/^enum GameArchives / {copy = 1} copy {print} copy && /^}/ {exit}' "$root/l
     awk '/^enum ServerAddressInput / {copy=1} /^enum ServerPasswords / {copy=0} copy' "$root/launcher/ModelServers.swift"
     awk '/^enum PointerButtonPosition:/ {copy=1} /^\/\/\/ Registry metadata/ {copy=0} copy' "$root/launcher/InputDevices.swift"
 } > "$scratch/ExtrasParityReference.swift"
+# Compile the launcher's update confirmation and read the action labels from their views.
+{
+    printf '%s\n' 'import Foundation'
+    awk '/^struct UpdateHostedServer:/ {copy=1} copy {print} copy && /^}/ {exit}' "$root/launcher/ModelSettings.swift"
+    awk '/^struct ConfirmationRequest:/ {copy=1} copy {print} copy && /^}/ {exit}' "$root/launcher/Components.swift"
+    printf '%s\n' 'extension HostedUpdateParity {' '    static func settingsButtonTitle(_ affected: [UpdateHostedServer]) -> String {'
+    awk '/Button\(affected\.isEmpty/ {sub(/^.*Button\(/, "        return "); sub(/,$/, ""); print; exit}' "$root/launcher/SettingsPanes.swift"
+    printf '%s\n' '    }'
+    printf '%s\n' '    static func hostingNotice(_ affected: [UpdateHostedServer]) -> String {'
+    awk '/Text\("Installing reopens the launcher and stops your / {sub(/^.*Text\(/, "        return "); sub(/\)$/, ""); print; exit}' "$root/launcher/SettingsPanes.swift"
+    printf '%s\n' '    }'
+    awk '/Button\("Install Update", action: model.installUpdate\)/ {sub(/^.*Button\(/, "    static let homeButtonTitle = "); sub(/, action:.*$/, ""); print; exit}' "$root/launcher/HomeView.swift"
+    awk '/func confirmationAlert\(/ {copy=1} copy && /role: \.cancel/ {sub(/^.*Button\(/, "    static let cancelTitle = "); sub(/, role:.*$/, ""); print; exit}' "$root/launcher/Components.swift"
+    awk '/^    private func updateServerConfirmation\(/ {copy=1; sub(/private /, "")} copy {print} copy && /^    }/ {exit}' "$root/launcher/ModelSettings.swift"
+    printf '%s\n' '}'
+} > "$scratch/UpdateHostingParityReference.swift"
 # Hold the ZIP local timestamps fixed. Swift checks the original bytes and its decoded results.
 python3 - "$root/tests/launcher/artwork_fixtures.py" "$scratch/parity-artwork" <<'PYTHON'
 import runpy, sys, time
@@ -100,6 +116,7 @@ python3 -B "$root/tests/launcher/custom_content_fixture.py" --synthetic "$scratc
     "$root/tests/launcher/CoreParityProfiles.swift" \
     "$root/tests/launcher/CoreParityShare.swift" "$root/tests/launcher/ConfigShareTests.swift" \
     "$root/tests/launcher/CoreParityHosting.swift" "$root/tests/launcher/CoreParitySetup.swift" "$scratch/SteamParityReference.swift" "$scratch/BindingParityReference.swift" \
+    "$root/tests/launcher/CoreParityUpdateHosting.swift" "$scratch/UpdateHostingParityReference.swift" \
     "$root/launcher/ConfigRules.swift" "$root/tests/launcher/CoreParityStudio.swift" \
     "$root/launcher/ConfigChecker.swift" "$root/tests/launcher/CoreParityChecker.swift" \
     "$root/launcher/ConfigReadyCheck.swift" "$root/launcher/ConfigCheckup.swift" "$root/launcher/ConfigChains.swift" \
