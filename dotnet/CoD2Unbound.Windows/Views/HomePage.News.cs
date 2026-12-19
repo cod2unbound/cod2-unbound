@@ -192,7 +192,8 @@ public sealed partial class HomePage
     internal void RefreshUpdate(LauncherUpdateState state)
     {
         bool failed = state.Offer is not null && state.Issue is not (UpdateIssue.None or UpdateIssue.CheckUnavailable or UpdateIssue.ProtectedLocation);
-        bool installing = !failed && state.Phase is UpdatePhase.Downloading or UpdatePhase.Verifying or UpdatePhase.Installing;
+        bool installing = !failed && state.Phase is UpdatePhase.StoppingServers or UpdatePhase.Downloading or UpdatePhase.Verifying
+            or UpdatePhase.Installing;
         bool ready = state.Offer is not null && state.Issue == UpdateIssue.None && state.Phase is UpdatePhase.Offered or UpdatePhase.Ready;
         string version = state.AvailableVersion ?? "";
         if (HomeFixture.UpdateVersion is { } shown)
@@ -206,7 +207,8 @@ public sealed partial class HomePage
         UpdateIcon.Visibility = IsVisible(!installing);
         UpdateIcon.Glyph = (string)Application.Current.Resources[failed ? "FluentWarning" : "FluentArrowDownload"];
         UpdateIcon.Foreground = Ink(failed ? "NegativeBrush" : "HeroAccentBrush");
-        UpdateText.Text = installing ? "Installing CoD2 Unbound " + version + "…" :
+        UpdateText.Text = installing ? state.Phase == UpdatePhase.StoppingServers && state.Message is { } stopping ? stopping
+                : "Installing CoD2 Unbound " + version + "…" :
             failed ? state.Issue == UpdateIssue.SetupFailed
                 ? session.InstallNeedsRepair ? "The update didn’t finish. Run Setup again to repair CoD2 Unbound." :
                     $"The update didn’t finish. {session.Version} is still installed and works."
@@ -215,6 +217,10 @@ public sealed partial class HomePage
         ToolTipService.SetToolTip(UpdateText, failed ? UpdateText.Text : null);
         UpdateNotes.Visibility = IsVisible(ready);
         UpdateButton.Visibility = IsVisible(ready);
+        // Install Update asks before stopping servers you host, and is unavailable while a game runs (as on the Mac).
+        var install = shell.CurrentInstallAction();
+        UpdateButton.Content = install.HomeButtonTitle;
+        UpdateButton.IsEnabled = install.CanInstall || HomeFixture.UpdateVersion is not null;
         UpdateDetails.Visibility = IsVisible(failed);
         AutomationProperties.SetName(UpdatePill, "Update: " + UpdateText.Text);
     }
