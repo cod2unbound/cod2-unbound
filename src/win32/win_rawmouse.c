@@ -24,7 +24,8 @@ static void Win_RawMouseInput(LPARAM lParam)
     RAWINPUT raw;
     UINT size = sizeof(raw);
     if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == (UINT)-1 ||
-        raw.header.dwType != RIM_TYPEMOUSE)
+        raw.header.dwType != RIM_TYPEMOUSE ||
+        (raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE))
         return;
     EnterCriticalSection(&mouseLock);
     if (active) {

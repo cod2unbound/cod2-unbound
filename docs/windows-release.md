@@ -180,6 +180,11 @@ website on a transport failure. A GitHub news 404 clears news. The launcher
 checks the release size, SHA-256, Authenticode trust, timestamp, publisher
 and Setup version from either source before launching the staged copy.
 
+Player Setups also tries cod2unbound.com if GitHub is unreachable or returns
+an HTTP error for the index, popularity figures or their signatures. The
+launcher checks either host's files against the same pinned public key and
+keeps any newer verified copy.
+
 - Stop any running game or hosted server before installing an update. The
   launcher also checks separately started processes from the installation.
   In-app installation supports the default per-user location. For a

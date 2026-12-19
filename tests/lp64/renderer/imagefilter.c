@@ -30,6 +30,18 @@ static struct {
 static int drawCount, endCount, targetCount;
 static GfxRenderTargetId target;
 
+#if COD2_MAC_D3D9
+int R_SceneScaled(void)
+{
+    return 0;
+}
+
+int R_SceneWidth(void)
+{
+    return VIDEO.width;
+}
+#endif
+
 void RB_SetRenderTarget(GfxRenderTargetId id)
 {
     target = id;
@@ -140,7 +152,11 @@ static void CheckGaussianAspect(void)
     assert(draws[1].target == R_RENDERTARGET_GLOW_0);
     assert(draws[1].source == &images[R_RENDERTARGET_PINGPONG_0]);
     assert(draws[0].uv[1] == 0 && draws[0].uv[3] == 1);
+#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+    assert(draws[1].uv[1] == 0 && draws[1].uv[3] == 1);
+#else
     assert(draws[1].uv[1] == 1 && draws[1].uv[3] == 0);
+#endif
 }
 
 static void CheckGlowAspect(void)
@@ -198,6 +214,28 @@ static void CheckUnsignedHeight(int glow)
     assert(draws[0].material == &materials[7]);
 }
 
+static void CheckPassBudget(void)
+{
+    /* A large radius needs all the passes, with or without a downsample. */
+    for (int src = 256; src <= 512; src *= 2) {
+        GfxImageFilterPass full[16] = {0};
+        assert(RB_GenerateGaussianFilterChain(64, 64, src, src, 256, 256, 16, full) == 16);
+        for (int limit = 0; limit <= 16; ++limit) {
+            GfxImageFilterPass passes[16] = {0};
+            int count = RB_GenerateGaussianFilterChain(64, 64, src, src, 256, 256, limit, passes);
+            assert(count == limit);
+            for (int i = 0; i < count; ++i) {
+                assert(passes[i].material == full[i].material);
+                assert(passes[i].tapHalfCount == full[i].tapHalfCount);
+                assert(!memcmp(passes[i].tapOffsetsAndWeights, full[i].tapOffsetsAndWeights,
+                               sizeof(passes[i].tapOffsetsAndWeights)));
+            }
+            for (int i = count; i < 16; ++i)
+                assert(!passes[i].material && !passes[i].dstWidth && !passes[i].dstHeight);
+        }
+    }
+}
+
 static void CheckUnorderedDownsample(void)
 {
     GfxImageFilterPass passes[16] = {0};
@@ -226,6 +264,54 @@ static void CheckNativeExtent(void)
     }
 }
 
+static void CheckGaussianOrientation(void)
+{
+    const GfxRenderTargetId target = R_RENDERTARGET_BLURRED_SCREEN;
+    TARGETS[target].width = TARGETS[target].height = 64;
+
+    RB_GaussianFilterImage(0.5f, target);
+    assert(drawCount == 1);
+    assert(draws[0].uv[1] == 0.0f && draws[0].uv[3] == 1.0f);
+
+    Init();
+    TARGETS[target].width = TARGETS[target].height = 64;
+    RB_GaussianFilterImage(3.0f, target);
+    assert(drawCount == 2);
+    assert(draws[0].source == TARGETS[R_RENDERTARGET_RESOLVED_SCENE].image);
+    assert(draws[1].source == TARGETS[R_RENDERTARGET_PINGPONG_0].image);
+    assert(draws[1].target == target);
+#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+    assert(draws[1].uv[1] == 0.0f && draws[1].uv[3] == 1.0f);
+#else
+    assert(draws[1].uv[1] == 1.0f && draws[1].uv[3] == 0.0f);
+#endif
+}
+
+static void CheckGlowOrientation(int width, int height, int expectedPasses)
+{
+    VIDEO.width = width;
+    VIDEO.height = view.viewport.Height = height;
+    TARGETS[R_RENDERTARGET_RESOLVED_SCENE].width = width;
+    TARGETS[R_RENDERTARGET_RESOLVED_SCENE].height = height;
+    TARGETS[R_RENDERTARGET_GLOW_0].width = width / 4;
+    TARGETS[R_RENDERTARGET_GLOW_0].height = height / 4;
+    BACKEND.resolvedSceneTarget = R_RENDERTARGET_RESOLVED_SCENE;
+
+    float radii[] = {5.0f, 12.0f};
+    RB_GlowFilterImage(radii);
+    assert(drawCount == expectedPasses);
+    assert(draws[0].material == MATERIALS.glowSetupMaterial);
+    assert(draws[drawCount - 1].target == R_RENDERTARGET_GLOW_0);
+    for (int pass = 0; pass < drawCount; ++pass) {
+        int flipped = 0;
+#if !COD2_MAC_D3D9 && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+        flipped = expectedPasses == 4 && pass == drawCount - 1;
+#endif
+        Near(draws[pass].uv[1], flipped ? 1.0f : 0.0f);
+        Near(draws[pass].uv[3], flipped ? 0.0f : 1.0f);
+    }
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -237,6 +323,10 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "gaussian-height")) CheckUnsignedHeight(0);
     else if (!strcmp(argv[1], "glow-height")) CheckUnsignedHeight(1);
     else if (!strcmp(argv[1], "native-extent")) CheckNativeExtent();
+    else if (!strcmp(argv[1], "gaussian-orientation")) CheckGaussianOrientation();
+    else if (!strcmp(argv[1], "glow-orientation-even")) CheckGlowOrientation(640, 480, 4);
+    else if (!strcmp(argv[1], "glow-orientation-odd")) CheckGlowOrientation(1024, 768, 5);
+    else if (!strcmp(argv[1], "pass-budget")) CheckPassBudget();
     else if (!strcmp(argv[1], "unordered-downsample")) CheckUnorderedDownsample();
     else assert(0);
     printf("production imagefilter %s: passed\n", argv[1]);

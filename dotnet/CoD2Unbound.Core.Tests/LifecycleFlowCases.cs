@@ -299,8 +299,14 @@ internal static partial class Program
         private readonly TaskCompletionSource<int> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Id => id;
         public Task<int> Exited => completion.Task;
+        public bool ExitOnStop { get; set; } = true;
         public void Complete(int code) => completion.TrySetResult(code);
-        public ValueTask StopAsync(CancellationToken cancellationToken) { Complete(0); return ValueTask.CompletedTask; }
+        public ValueTask StopAsync(CancellationToken cancellationToken)
+        {
+            if (ExitOnStop)
+                Complete(0);
+            return ValueTask.CompletedTask;
+        }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
@@ -366,6 +372,8 @@ internal static partial class Program
     private sealed class TestHostingFiles : IHostingFiles
     {
         public ImmutableDictionary<string, string>? Export { get; private set; }
+        public HostedContent Content { get; set; } = HostedContent.None;
+        public HostedContent ReadContent(string home) => Content;
         public bool HasPackage(ZpamLine line) => false;
         public ValueTask<string?> PrepareAsync(string id, string home, ZpamLine? package, CancellationToken cancellationToken) =>
             ValueTask.FromResult<string?>(null);

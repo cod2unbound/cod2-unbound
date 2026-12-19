@@ -123,7 +123,8 @@ internal sealed partial class WindowsHosting
     {
         string? version = server.Rules == HostedRules.Zpam && matchSettings ? files.InstalledVersion(server.ZpamLine) : null;
         var template = await files.ReadTemplateAsync(version, default);
-        return await session.ExportAsync(server, parent, template, Zpam.State(server.ZpamLine).Release, passwords, matchSettings);
+        var content = await RefreshContentAsync(server.Id);
+        return await session.ExportAsync(server, parent, template, Zpam.State(server.ZpamLine).Release, passwords, matchSettings, content: content);
     }
 
     internal string LogFolder(string id) => Path.Join(ServerFolder(id), "logs");

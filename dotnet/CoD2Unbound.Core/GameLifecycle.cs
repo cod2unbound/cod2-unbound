@@ -12,6 +12,7 @@ public sealed record RunningGameActivity(GameProcessIdentity Game, string? Serve
 public sealed record GameSessionState(DateTimeOffset? StartedAt, ImmutableArray<GameProcessIdentity> Games, GameExit? LastExit,
     bool Quitting = false, RunningGameActivity? Activity = null)
 {
+    public (GameProcessIdentity Process, DateTimeOffset ObservedAt, int Code)? ExitedClient { get; init; }
     public bool Running => !Games.IsEmpty;
     public GameProcessIdentity? ActiveGame => Activity?.Game ?? (Running ? Games[0] : null);
 
@@ -56,7 +57,7 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
     private readonly SemaphoreSlim gate = new(1);
     private IEngineProcess? owned;
     private GameProcessIdentity? ownedIdentity;
-    private int? lastExitCode;
+    private (GameProcessIdentity Process, DateTimeOffset ObservedAt, int Code)? exitedClient;
     private int quitting;
     private GameSessionState state = new(null, [], null);
 
@@ -93,7 +94,7 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
                 await reservation.CommitAsync(identity, reservation.Plan.PlaysIntroFilms, CancellationToken.None).ConfigureAwait(false);
                 owned = process;
                 ownedIdentity = identity;
-                lastExitCode = null;
+                exitedClient = null;
                 string? address = request.Link is { } target ? LaunchLink.CanonicalAddress(target.Address) : null;
                 Publish(new(clock.GetUtcNow(), [identity], null,
                     Activity: new(identity, address, Path.GetFileNameWithoutExtension(request.Demo))));
@@ -128,9 +129,9 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
 
     private async Task ReconcileLockedAsync(CancellationToken cancellationToken)
     {
-        if (owned is { Exited.IsCompleted: true } exited)
+        if (owned is { Exited.IsCompleted: true } exited && ownedIdentity is { } process)
         {
-            lastExitCode = await exited.Exited.ConfigureAwait(false);
+            exitedClient = (process, clock.GetUtcNow(), await exited.Exited.ConfigureAwait(false));
             owned = null;
             ownedIdentity = null;
             await exited.DisposeAsync().ConfigureAwait(false);
@@ -150,10 +151,11 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
         }
         else if (previous.StartedAt is { } since)
         {
-            int? status = lastExitCode;
-            lastExitCode = null;
+            int? status = exitedClient?.Code;
             var reports = status is 0 or 1 ? (Log: (string?)null, Crash: (string?)null) : host.FindExitFiles(since);
-            Publish(new(null, [], GameExit.Classify(status, reports.Log, reports.Crash)));
+            Publish(new GameSessionState(null, [], GameExit.Classify(status, reports.Log, reports.Crash))
+                { ExitedClient = exitedClient });
+            exitedClient = null;
         }
     }
 

@@ -15,7 +15,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(CURL_STATICLIB)
 #define CURL_STATICLIB
 #endif
 #include <curl/curl.h>

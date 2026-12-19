@@ -20,7 +20,9 @@ servers it started.
   `cod2_macos_ded_stock` (original 1.3), inside its game app.
 - Each server has its own folder, `hosting/servers/<id>` in CoD2 Unbound's
   Application Support folder: `main/server.cfg`, which the launcher writes on
-  every start, the game's own logs, and one log per start,
+  every start, the maps and mods you added to it (see
+  [Custom maps and mods](#custom-maps-and-mods)), the game's own logs, and one
+  log per start,
   `logs/server-<time>-<id>.log`. The newest ten are kept, 4 MB each at most,
   and lines that hold either password are left out. Report a Problem can copy
   the last one for you to paste. The game folder is only read.
@@ -41,7 +43,9 @@ servers it started.
   [Network and configuration](#network-and-configuration) before choosing it.
 - Export for Another Machine writes `server.cfg`, start commands for Linux and
   Windows and a read-me into a folder. Passwords are left out unless you turn
-  them on. Game files and zPAM's files are never copied.
+  them on. Game files, zPAM's files and your custom files are never copied;
+  the read-me names the custom files and where each goes, and the start
+  commands carry the mod.
 
 ### Competitive rules: zPAM
 
@@ -57,6 +61,82 @@ is zPAM's own, with your name, passwords, match mode and maps put on its lines.
 Players' games fetch zPAM and its maps from `http://cod2x.me/zpam`, zPAM's
 default. A CoD2x server also asks CoD2x's update service about newer versions;
 see [CoD2x servers](#cod2x-servers).
+
+### Custom maps and mods
+
+A server can play custom maps and run a mod. In the server's settings,
+**Custom files › Add…** takes `.iwd` map archives, or a mod folder with `.iwd`
+files at its top. They are copied into that server's own folder; your game
+folder is never changed, and the files you chose stay where they were.
+
+```text
+hosting/servers/<id>/
+  main/server.cfg              written by the launcher at every start
+  main/old_mill.iwd            a map archive you added
+  northwind/z_northwind.iwd    a mod you added: its folder, beside main
+  custom-files.json            what the launcher copied, and so may remove
+```
+
+- **Maps.** The launcher reads the maps inside each archive
+  (`maps/mp/<name>.d3dbsp`) and lists them under "From this server's custom
+  files" in Add Map. They join the rotation like the stock maps.
+- **Mod.** Choose it under **Mod**. The server starts with
+  `+set fs_game <folder>` on its command line, because the game reads its game
+  folder only when it starts; the exported start scripts carry it too. A mod's
+  own game types (`maps/mp/gametypes/<name>.gsc`, not the helper scripts whose
+  names start with an underscore) join the Game type menu. The game only loads
+  a mod folder that holds at least one `.iwd` file. Under Competitive · zPAM
+  the rules decide the mod, so the Mod choice is off; custom maps still work.
+- **Remove** in the same list takes away the server's copy and only what the
+  launcher copied: a log the server wrote inside a mod's folder stays. An
+  archive you put into the server's `main` folder by hand is kept and shown in
+  the list.
+- If a mod you chose is no longer in the server's folder, Start Server waits
+  until you add it again or choose None.
+
+**Player downloads.** Players who lack the server's custom files download them
+when they join, if their game's own Allow Downloading setting is on, as in the
+original game. With custom files, the server sets `sv_allowDownload 1`; the
+switch "Let players download these files" turns it off, and then players need
+the files already. Only archives the server has loaded and lists are ever
+sent, never the game's own `iw_` archives, never its config. The switch's line
+says how many files and how much players download at most.
+
+**Custom maps in CoD2x.** Keep `sv_pure 1` when serving a custom map from
+`main/`. Hosting uses this setting for Public rules. On a server with
+`sv_pure 0`, put the map archive inside the active mod folder and start
+the server with that folder as `fs_game`. An archive in `main/` can
+download successfully on a non-pure server and still be left out when the
+client loads the map. The client can then ask for the same file again.
+CoD2x's in-game Create Server menu also leaves ordinary custom archives
+in `main/` out of its map list. Use Servers › Hosting to start a dedicated
+server with those maps.
+
+**A web address for faster downloads.** The game server sends files slowly, in
+small pieces. With a web address, players' games fetch the files from a web
+server instead (`sv_wwwDownload 1`, `sv_wwwBaseURL`), and fall back to the game
+server if that fails. The address must start with `http://` or `https://`; the
+launcher writes it without a slash at the end. Put the same files there, in the
+same folders, so that the address followed by the file's game folder and name
+finds it:
+
+```text
+https://maps.example.net/cod2/main/old_mill.iwd
+https://maps.example.net/cod2/northwind/z_northwind.iwd
+```
+
+The game asks for exactly these names; a missing file makes that player's game
+fall back to the game server. Leave the field empty
+to have the game server send everything. Under Competitive · zPAM the address
+is zPAM's own, `http://cod2x.me/zpam`: zPAM's files come from there, and a
+player's game that doesn't find your custom files there gets them from the
+game server.
+
+**On a player's Mac.** What the game downloads from servers lands in CoD2
+Unbound's own folder, in the server's game folder (`main`, or the mod's), never
+in the game folder. Settings › Game Data › Server downloads lists those files,
+and Remove moves one to the Trash; the game downloads it again when a server
+needs it. Nothing can be removed while the game is running.
 
 ### Wi-Fi: players who freeze and jump
 
@@ -215,11 +295,15 @@ That is evidence, not a guarantee, and it does not cover the game scripts, map
 and mod files, or HTTP downloads. The engine is from 2005 and has had no
 security audit ([SECURITY.md](../SECURITY.md)). A server for friends on a
 trusted network or a VPN remains the safer choice; if you list one publicly,
-keep `sv_allowDownload 0`, set a strong rcon password or none, and run it
-under an account that holds nothing you care about.
+set a strong rcon password or none, and run it under an account that holds
+nothing you care about. Keep `sv_allowDownload 0` unless the server has custom
+maps or a mod that players download from it: then the server sends only the
+archives it has loaded and lists, never its config or the game's own archives,
+and a web address takes that traffic off the game server
+([Custom maps and mods](#custom-maps-and-mods)).
 
 Recommended baseline: `sv_fps 20`, eight slots, `sv_maxRate 25000`, `sv_pure 1`,
-`sv_allowDownload 0`, `sv_punkbuster 0`. The rate setting limits non-LAN clients'
+`sv_allowDownload 0` (1 on a server with custom files players download), `sv_punkbuster 0`. The rate setting limits non-LAN clients'
 bytes per second; zero means no server cap. Stock 1.3's LAN send path bypasses
 this throttle, so loopback testing does not establish WAN bandwidth enforcement. Keep the stock IWD set identical on
 clients and server. Pure validation compares protocol checksums of IWD contents,
@@ -273,15 +357,18 @@ does:
 
 - A public server (`dedicated 2`) reports to `cod2master.activision.com` and
   `master.cod2x.me` (`sv_master1` to `sv_master3`).
-- With `sv_update` on, the default, it asks `master.cod2x.me` whether a newer
-  CoD2x or zPAM exists, when a map starts and every 30 to 35 minutes, over
-  HTTPS and then UDP. This also applies to network-only servers. The HTTPS request
+- With `sv_update` on, the default, a listed server asks `master.cod2x.me`
+  whether a newer CoD2x or zPAM exists when a map starts and every 30 to 35
+  minutes, over HTTPS with a UDP fallback. Network-only servers skip these
+  scheduled checks. The HTTPS request
   includes the CoD2x version, platform and installed zPAM version if present.
   The console reports when a newer CoD2x version is available. The Mac server
   identifies itself to the service as CoD2x’s Linux server.
-- With `sv_updatezpam` on, the default, it moves to the newest zPAM in its
-  `main` folder, and with web downloads set up it fetches newer ones from the
-  addresses the update service names and checks them before use.
+- With `sv_updateZpam` on, the default, a listed server with zPAM and web
+  downloads set up fetches and verifies newer zPAM archives. It saves the
+  archives and `zpam.json` in its own `fs_homepath/main` and uses them at a
+  map change. Give a hand-started server a writable home separate from the
+  game folder. Hosting sets a separate home for each server.
 
 Set both `sv_update 0` and `sv_updateZpam 0` to stop these update checks. These
 features were tested against stand-ins on a Mac, not against the CoD2x

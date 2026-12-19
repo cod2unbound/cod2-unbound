@@ -98,7 +98,7 @@ void MacPreferences_PutString(const char *inKey, const char *inString)
     {
         FILE *out = fopen(tmppath, "w");
         if (!out)
-            return 0;
+            return;
 #if defined(COD2_X64) && COD2_X64 && (defined(__APPLE__) || defined(__linux__))
         // CD keys remain private when preferences are replaced by the engine.
         fchmod(fileno(out), 0600);
@@ -124,7 +124,6 @@ void MacPreferences_PutString(const char *inKey, const char *inString)
     }
 
     rename(tmppath, prefs_path);
-    return 1;
 }
 
 int MacPreferences_GetInteger(const char *inKey, int inDefault)

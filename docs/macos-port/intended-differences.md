@@ -11,7 +11,10 @@ record already lists. The demo message length (issue 893) affects a file the
 record already lists. The file read checks (issue 901) add two catalogued files,
 `g_combat_mp.c` and `bg_weapons_load_obj.c`; the Create Server list bounds (issue
 898) and the local server list (issue 853) affect files the record already lists.
-The totals that follow were counted before these three entries. Fifty-two catalogued files differ in all ten include-free
+The 0.5.2 shared fixes (issues 1016, 1030, 1032 and 1033) add three catalogued files,
+`rb_imagefilter.c`, `encode.c` and `cod2x_policy.c`, and affect two the record already lists.
+The mounted gun placement fix (issue 877) adds two catalogued files.
+The totals that follow were counted before these entries. Fifty-two catalogued files differ in all ten include-free
 configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
@@ -21,6 +24,7 @@ inspection. The compiler controls establish which objects change.
 | --- | --- | --- | --- | --- |
 | Query allocation | [`CDirect3DDevice.c`](../../src/Mac/DirectX_9/CDirect3DDevice.c), `CDirect3DDevice_CreateQuery`, `Q_Release` | If allocation fails, query initialization writes through a null pointer. | Returns `E_OUTOFMEMORY` before initializing the query. A player avoids a crash on this failure path. The release braces and omitted unused `Type` cast also differ in source. | The Linux i386 object matches upstream after stripping debug and reversing only the allocation check. This control retains the braces and cast changes. |
 | Clipboard byte | [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), `Field_PasteClipboard` | A clipboard byte such as `0xe9` reaches `Field_CharEvent` as a negative value on signed-char targets and is rejected as a control character. | Converts the byte to `unsigned char`. Extended characters in the game's encoding survive paste. | Reversing the cast alone reproduces the stripped upstream Linux i386 object. |
+| Image filter pass limit | [`rb_imagefilter.c`](../../src/PC/gfx_d3d/rb_imagefilter.c), `RB_GenerateGaussianFilterChain` | Always allows 16 passes even when glow has already used one. Downsampling can also run with no passes left. | Mac, Windows and browser clients keep the existing filter order and stop at the remaining capacity. Ordinary blur and glow settings keep their original passes. No observed gameplay failure motivated this change. | [Image filter test](../../tests/lp64/renderer/imagefilter.c), `pass-budget`, issue 557; it fails against `ac5ec7ac` and passes after, in both editions. Mac Metal pictures of Toujane at the default glow and with `r_blur 2`, both editions: the change differs from `ac5ec7ac` by 0.12 to 0.17 of 255 on average, the same as two pictures of one build taken a second apart (0.13 to 0.18). |
 | Screenshot queue | [`r_screenshot.c`](../../src/PC/gfx_d3d/r_screenshot.c), `R_ScreenshotCommand`, `R_HasPendingScreenshot`, `R_CapturePendingScreenshotBeforePresent` | One pending slot holds the filename and delay. A second request overwrites the first and resets its delay. | Holds requests in a queue with their own filename and delay. Closely spaced requests can each produce a screenshot. | Reversing the queue alone reproduces the stripped upstream Linux i386 object. |
 | Favorite selection | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_RunMenuScript` for `deleteFavorite` | Copies the selected row before refreshing the count. A rebuild can reset selection while deletion still uses the old index. | Refreshes first, then reads and bounds-checks selection. If the rebuild clears selection, deletion stops before removing a favorite. | Reversing the call order alone reproduces the stripped upstream Linux i386 object. |
 | Fatal exit status | [`mac_main.c`](../../src/Mac/Main/mac_main.c), `Sys_Error`, `Sys_Quit` | Normal cleanup exits with status 0 after a fatal error. | Stores status 1 before fatal cleanup. Launchers, shells and service supervisors can distinguish failure from normal shutdown. Players still get the fatal error message. | Reversing the status change alone reproduces both stripped upstream Linux i386 entry-point objects. These are the client and dedicated compile targets that the ordinary build never reaches. |
@@ -51,6 +55,10 @@ inspection. The compiler controls establish which objects change.
 | Menu list bounds | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_BuildServerDisplayList` (both copies), `UI_OwnerDraw` and `UI_OwnerDrawWidth` for the Join Server Game Type header and the game type label, `UI_FeederSelection` for the Create Server map list | Reads the game type and map lists at the saved `ui_joinGametype`, `ui_gametype` and `ui_currentNetMap` settings, which accept any non-negative number. The Join Server filter has no check, and the Game Type header compares with `>` where `>=` is needed, so a value equal to the count passes. A value at or past the end of the list, from a config file or the console, read past it. Join Server crashed on opening, and choosing a map, which Create Server also does on opening, stopped the preview cinematic named past the map list and wrote over that entry or crashed. CoD2x already resets the Join Server game type when the client disconnects, so there a typed value reaches it but a saved one does not. | A Join Server game type past the list filters as All, and the header resets it to All, as it already did for larger values. A game type label past the list reads as an entry with no name, which the label shows as All. A map position past the list has no preview to stop. Valid values behave as before. | `tests/lp64/ui/join_gametype.py` compiles the filter (both copies), the header, the label and its width, and the map selection out of the source with the address and undefined-behaviour sanitizers. Against `eb30f239` ten of nineteen cases fail: a null read for a value equal to the count and an index outside the 32-entry or 128-entry array for larger ones. All pass after the change. Mac OpenGL game windows, original shader cache: at `eb30f239` the Original edition stopped with signal 11 in the owner draw on opening Join Server with the setting at 6, the count, and with a bus error in the map selection on opening Create Server with `ui_currentNetMap 1000000`. After the change both editions opened both menus, the header read All at 6 and 2147483647 and listed both local servers, and Deathmatch (5) still listed only the Deathmatch one. |
 | Create Server list bounds | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_Init` (the Mac and Windows copy) for `ui_netGametype`, `UI_OwnerDraw` for the Create Server game type (owner draw 245), `UI_RunMenuScript` for `StartServer` and `voteTypeMap` | Registers `ui_netGametype` with the game type count as its upper limit, but registering it again when the menus load after a change of mod keeps the first limit. With fewer game types the saved choice could name an entry past the new list; with more, the new ones could not be chosen. The game type owner draw resets the setting only for a value past the count, so a value equal to the count read the entry after the last one. Start Server and the vote menu's map type read the map list at `ui_currentNetMap` without a check; voteMap beside them has one. | The limit follows the list each time the menus load, and a choice past it is clamped as the first registration clamps a saved value. The owner draw resets any value outside the list, as the Join Server header does. Start Server and the map type vote do nothing for a map position outside the list. Valid values behave as before. The browser build keeps its own copy of the menu loading code; its registration is unchanged. | `tests/lp64/ui/join_gametype.py` compiles the owner draw, the registration and the code after it up to the arena list, Start Server and the map type vote out of the source with the address and undefined-behaviour sanitizers, with a stand-in for the dvar system that keeps a setting's first limit as `Dvar_RegisterVariant_impl` in `dvar.c` does. Against `1c7352fd` eight of the thirteen new cases fail: a null read for the owner draw at the count, the limit kept at 8 for three game types and at 4 for nine, Start Server and the vote sending a command for the empty entry at the position equal to the count and reading outside the 128-entry list for 2147483647. All 32 cases pass after the change in both editions. Mac Metal game windows, both editions, shader cache built by the app's setup in a private home: Create Server opens with its game types and maps listed; Start Server with `ui_currentNetMap 1000000` starts nothing and the game stays up; with `mp_toujane` chosen it starts a listen server on that map. |
 | Local servers on the first refresh | [`cl_main_pc_mp.c`](../../src/PC/client_mp/cl_main_pc_mp.c), `CL_ServerInfoPacket` | Records a newly found local server with its refresh mark cleared. A Local refresh marks every local slot before it broadcasts, and only marked servers are pinged and listed, so the servers that answered stayed off the list until a second refresh marked them again. | The new entry keeps the mark. The servers that answer a Local refresh are pinged and listed by that refresh, as in the Mac 1.3 game. | The Mac 1.3 `CL_ServerInfoPacket` writes the new entry's other fields but not the mark byte, which `LAN_MarkServerDirty` and `CL_LocalServers_f` address at the same offset; its `CL_LocalServers_f` keeps the mark through the clear, as ours does. `tests/online/browser_packets.c`: the new `lan-refresh` case and the changed `lan-reset` case fail at `1c7352fd` and pass after the change in both editions. Mac Metal game windows with three dedicated servers on this Mac, reached through relays on 127.0.0.1 because the test sandbox cannot broadcast (each relay hands the client its server's answer right after the refresh's broadcast and then carries the pings): the 0.5.0 release game printed `0 servers listed in browser` and `3 servers not listed` after the first refresh, sent no ping, and listed the three only after Quick Refresh; with the change both editions listed all three after the first refresh. A broadcast on a real local network was not run. |
+| Favourites before their answer | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_BuildServerDisplayList` (the Mac and Windows copy) | Join Game › Favorites judges every favourite, also one that has not answered yet, by the filters. A Refresh builds the list at once, before any favourite is asked, so a favourite whose row is still empty (a new one) or held no players at the last refresh is rejected by "show empty servers" off and marked done, and the client never asks it: it stays off the list even when it has players. A favourite listed on an old answer that now answers with nobody on it stays listed, and the player total adds every favourite's old or empty player number on each pass, also for servers that have not answered. The Mac 1.3 game does the same. | A favourite that has not answered stays to be asked and is judged on its answer; one a filter rejects leaves the list. The player total counts a server once it has answered. Internet and Local lists are unchanged: they already skip servers that have not answered. | `tests/lp64/ui/favorites.py` compiles the function out of the source with the address and undefined-behaviour sanitizers and drives a Refresh with controlled answers: against `ac5ec7ac` four of six cases fail (the new favourite is never asked, the total counts old numbers, a now-empty or silent favourite stays listed), and all pass after the change in both editions. Mac Metal game windows, both editions, with three dedicated servers on this Mac (two players, empty, one player) and "show empty servers" off: before the change Refresh printed `0 servers listed in browser with 0 players` and `2` then `3 servers not listed`, and the list stayed empty; with the change `1 servers listed in browser with 2 players` for the first two favourites and `2 servers listed in browser with 3 players` once the third was added, the empty server staying hidden. |
+| Voice encoder switches | [`encode.c`](../../src/PC/groupvoice/encode.c), `Encode_SetOptions` | Passes a one-byte `char` to the Speex encoder for its voice-activity and transmission switches, where the encoder reads four bytes. The extra three bytes are whatever sits beside the variable; the low byte is 1, so both switches read as on. The Mac build already passed an `int`. | Passes an `int` on every build. Both switches stay on, as before, and the encoder no longer reads past the variable. | The Speex encoder reads both options with `*(int *)ptr` (`nb_celp.c`, `sb_celp.c`). The Windows programs cross-compile in the `cod2-build-win` container with the same warnings as before. |
+| Movie folder listing | [`cod2x_policy.c`](../../src/PC/qcommon/cod2x_policy.c), `Cod2x_ConfigGame`, used by `FS_BuildOSPath_Internal` | CoD2x edition: during playback of a recording the movie folder of the game folder is added to the search path, and every file of that folder except an archive is read from main. The folder's own listing asks for an empty path, which fell under the same rule, so the game listed main instead of movie and never loaded the archives kept there. CoD2x 1.4.6.8 applies the rule only when a file is opened, so it lists movie. | An empty path keeps the movie folder: the archives a recording needs are loaded from there, as in CoD2x. Other files of the folder are still read from main. | `tests/cod2x/test_policy.c` checks the empty path; it fails against `ac5ec7ac` and passes after the change. Mac Metal, CoD2x edition: a recording made on a custom map kept only in the game folder's `movie` folder stopped with `Couldn't load maps/mp/mp_e052m.d3dbsp` before the change, and played after it, the search path listing the archive as loaded from the movie folder. |
+| Mounted gun floor placement | [`g_misc_mp.c`](../../src/PC/game_mp/g_misc_mp.c), `G_PlayerTurretPositionAndBlend`, and [`cg_players_mp.c`](../../src/PC/cgame_mp/cg_players_mp.c), `CG_PlayerTurretPositionAndBlend` | Uses a downward trace that stops on other players. A player moving under the gunner can lift them above the ground and leave them there after moving away. | The server and observing clients exclude player bodies from that trace. The ground and other solid surfaces still support the gunner. | Mac Metal with the original shader path, both editions: two local clients and a dedicated server tested the same gun on Toujane. In the 0.5.1 build the gunner rose from 158.125 to 218.125 units and stayed there after the second player moved away. With the change the gunner remained at 158.125 before, during and after contact. The observing client also showed the corrected placement. |
 
 ## Input hardening
 
@@ -69,6 +77,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Automatic downloads | [Game state](../../src/PC/client_mp/cl_parse_mp.c) and [in-game settings](../../src/PC/cgame_mp/cg_servercmds_mp.c) | Applying server settings can change the player's automatic download preference. | Only the player changes `cl_allowDownload`. The server still controls `sv_allowDownload`. | `tests/cod2x/host_lifecycle.py` checks both values during connection and subsequent updates in Original and CoD2x. |
 | Client download names | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_ParseDownload`, `CL_ParseWWWDownload`, `CL_SystemInfoChanged` | Writes a download under whatever name and temporary file the server chose, and follows any redirect. | Refuses a name or temporary file that would leave the game folder and a redirect that is not http, https or ftp. Only a hostile server is refused. | `net_hardening` test; the download names a 1.3 server sends pass. |
 | Systeminfo pair bounds | [`q_shared.c`](../../src/PC/universal/q_shared.c), `Info_NextPair` | Copies a systeminfo key and value without a bound. | Stops each copy at 8,191 bytes, inside the caller's 8,192-byte buffers. | Its only caller is `CL_SystemInfoChanged`; real systeminfo strings are far shorter. |
+| Voice channel number | [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SV_VoicePacket` | Reads the connection qport as a signed short. Players assigned 32768 through 65535 can play but their voice never reaches teammates. | Matches the unsigned 16-bit value used for game traffic on every host and stops if the read failed. The wire format stays the same. | The voice relay test sends ten frames from qport 45000 to a teammate and checks local echo at 200. Original edition, Mac Metal clients and dedicated server on one Mac, each client reaching the server through a relay that gives it channel 45000 or 200 and sends synthetic Speex frames as that player: with the `ac5ec7ac` server the server's own `status` showed both channels and relayed 0 of 60 frames from 45000 and 58 of 58 from 200; with the change it relayed 60 of 60 both ways, the receiving client wrote the decoded voice (`winvoice_save_voice`), 0 frames reached a player who had muted the talker and 60 again after unmute. A listen host relayed both channels to its own player and to the other guest, and its player's mute held back only the muted guest. Real microphones were not used. |
 | Queries and acknowledgements | [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SVC_Status`, `SVC_Info`, `SV_PacketEvent` | Answers every status and info query, and accepts a reliable acknowledgement any distance ahead of the server. `0x7fffffff` made the next update loop about two billion times and stopped the server. | An Original server answers at most about ten queries a second from one address and fifty in all; CoD2x keeps its own limiter. A packet whose acknowledgement lies outside sequence − 127 to sequence is dropped, as one that was too old already was. | `packet` and `net_hardening` tests. The Windows server smoke check still answers `getinfo` and `getstatus`. |
 | Server client input | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_WriteDownloadToClient`, `SV_BeginDownload_f`, `SV_DirectConnect`, `SV_ExecuteClientMessage`, `SV_AuthorizeIpPacket` | Opens any file a client asks to download, including the server config; resends the gamestate to an active client that sends another map's id; lets one address hold many unfinished connections; lets the empty password take reserved slots when none is set; drops a chat line sent within 800 ms after a settings update; formats the authorization reply with `sprintf`. | Sends only `.iwd` files listed in `sv_referencedIwdNames`, inside the game folder and not `_svr_`, and the stock IWD check now compares the name without `.iwd`; ignores such a packet from an active client; refuses a second unfinished connection from one internet address unless the first is downloading; needs a non-empty, correct private password, compared in constant time; leaves the flood window alone for `userinfo`; bounds the reply. | `download`, `client_message` and `connect` tests. The licensed Windows 1.3 server exempts only `team`, `score` and `mr` from the window at `0x455e9d` and runs `userinfo` from its command table at `0x5d43b8`, so it drops the chat line too. |
 | Constant-time rcon | [`sv_main_pc_mp.c`](../../src/PC/server_mp/sv_main_pc_mp.c), `SVC_RemoteCommand` | Compares the rcon password with `strcmp`, whose time depends on the first wrong byte. | Compares in constant time. An empty rcon password is still refused, and the 500 ms limit is unchanged. | `net_hardening` test for the compare. |
@@ -77,7 +86,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Mover times | [`g_scr_mover_mp.c`](../../src/PC/game_mp/g_scr_mover_mp.c), `SetupVelocityTrajectory`, `ScriptMover_Updatemove`, `ScriptMover_SetupMove` | A script time under 1 ms becomes a 0 ms duration that an accelerating or timed move divides by, giving infinite or not-a-number positions. | Where the duration is divided by, a positive time under 1 ms gives 1 ms. Other conversions are unchanged. | `mover` test; ordinary times convert as before. |
 | Zero-length trajectories | [`bg_misc.c`](../../src/PC/bgame/bg_misc.c), `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` | Divides by a zero duration for accelerating, decelerating and sine moves. | Returns the start position for an accelerating or decelerating move of zero length, and evaluates a zero-length sine move at its start phase. | `mover` test. The Toujane replays and snapshot wire still match the licensed server. |
 | printentities needs cheats | [`g_cmds_mp.c`](../../src/PC/game_mp/g_cmds_mp.c), `ClientCommand` | Any player can print the whole entity list to the server console and log. | Does nothing unless cheats are on, like `entitycount`. | `commands` test. |
-| Hud enum error bound | [`g_hudelem_mp.c`](../../src/PC/game_mp/g_hudelem_mp.c), `HudElem_SetEnumString_impl` | Builds the error text from a script string with `sprintf`. | Uses `Com_sprintf` with the buffer's size. | Source inspection; the text of an ordinary error is unchanged. |
+| Hud enum error bound | [`g_hudelem_mp.c`](../../src/PC/game_mp/g_hudelem_mp.c), `HudElem_SetEnumString_impl` | Builds the error text from a script string with `sprintf` and appends the list of allowed values with a full-buffer allowance on each append. | Bounds both the initial message and the append. A long message fits the buffer and ordinary errors show the same text. | The Windows compiler diagnosed the append. The `format_calls` test checks its destination bound. |
 | Animtree name bound | [`scr_animtree.c`](../../src/PC/script/scr_animtree.c), `Scr_LoadAnimTreeInternal` | Builds the animtree file name with `sprintf`. | Uses `Com_sprintf`; a cut name is not found through the existing error path. | Source inspection. |
 | Field file name bound | [`scr_variable.c`](../../src/PC/script/scr_variable.c), `Scr_AddFields` | Builds the field file name with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | Effect file name bound | [`FxScheduler_load_obj.c`](../../src/PC/EffectsCore/FxScheduler_load_obj.c), `FX_ParseEffectFile` | Builds the effect file name with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
@@ -134,6 +143,25 @@ The shared `va()` limit and its error behavior remain in place.
 | Hardware gamma recovery | [`win_d3d9.c`](../../src/win32/win_d3d9.c), `Win_D3D9_CheckGammaRamp`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device recovery | Submits a ramp without reading back the result. | Checks the swap-chain ramp after a gamma change, renderer restart, device reset or focus return. Reapplies a mismatched ramp and bounds retries when the driver declines it. | Direct3D ramp readback and renderer lifecycle source. |
 | Multisample quality | [`win_d3d9.c`](../../src/win32/win_d3d9.c), `Win_D3D9_MultisampleLevels`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device creation and reset | Uses the highest quality level reported for the back-buffer format. The Windows build previously always selected index zero. | Uses the highest level supported by both the back buffer and its depth-stencil surface on the selected adapter. A driver that reports fewer depth levels can limit the selection. Device reset uses the quality selected at creation. | Startup logs the reported color level count, the usable count and the selected index. Physical driver results are pending. |
 | GPU synchronization | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_IsGpuFenceFinished` and `RB_ExecuteRenderCommands`, and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c), device creation and reset | The Windows build polled a stand-in that always completed. | A device-owned event query implements the beginning-of-scene and before-present waits. Explicit waits stop if a driver keeps returning pending past the signed cycle limit. If the driver cannot create an event query, the renderer logs that and continues. | Query lifecycle and frame call sites. Hardware timing and device recovery checks are pending. |
+| CoD2x film colour | [`r_cod2x_film.c`](../../src/PC/gfx_d3d/r_cod2x_film.c), [`r_rendercmds.c`](../../src/PC/gfx_d3d/r_rendercmds.c), [`win_film.c`](../../src/win32/win_film.c) | The Mac clients apply the enabled film controls to the completed scene before the HUD. | The Windows CoD2x Direct3D 9 client applies the same controls. It uses scene depth for separate sky saturation when depth is available. DirectX 7 mode skips the pass. | A Direct3D 9 device under Wine compiled the film shader, read back the expected world and sky pixels from the graded region, and kept the surrounding pixels, alpha, viewport and shader constants. Physical Windows colour and multisample comparisons are pending. |
+
+## Windows input and script text
+
+- The CoD2x Windows raw input handler drops absolute-position mouse reports in
+  both raw modes. A handler test delivers mixed relative and absolute records.
+- Windows script floats and vector components use three exponent digits in
+  scientific notation, matching Original 1.3. The [script number test](../../tests/fixes13/script_number_text.py)
+  covers the three-digit Windows output and the shared format.
+
+## Compiler declarations and unused values
+
+The Windows warning review added declarations for the trajectory cosine,
+script weapon comparison, obituary version and dedicated-mode check. It
+removed unused results from void renderer and preference helpers and an
+unused attachment mask. Animation text ends with a character zero and
+Huffman link slots use integer zero. The Windows socket option passes the integer
+buffer through the byte pointer its API takes. These edits preserve the
+values passed by existing callers.
 
 ## Native dedicated server privacy
 
@@ -145,6 +173,15 @@ server and zPAM update checks in this mode. This applies to the native
 engine on Windows and macOS, including when their launchers host a LAN
 server. Public hosting retains the existing master and update behavior.
 
+## CoD2x dedicated zPAM updates
+
+CoD2x 1.4.6.8 updates zPAM under the game folder. CoD2 Unbound writes the
+verified archives and update state to the dedicated server's own
+`fs_homepath/main`. Archives already installed in the game folder can
+start the server. At a map change, the server can mount the updated
+archives from its home. Hosting keeps the accepted update when it
+restarts the same competitive server.
+
 ## Native CoD2x hardware checksum
 
 [`Com_CheckSetRecommended`](../../src/PC/qcommon/common.c) reads the archived
@@ -153,6 +190,16 @@ point a profile can have loaded it as an unregistered string. Reading the
 integer union member directly stored bits from the string pointer as the
 checksum. A saved zero or a checksum from an Original session now survives a
 CoD2x start unchanged. CoD2x continues to skip the recommended settings table.
+
+## Mac multiplayer menu parity
+
+Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
+download screen uses each edition's original text scale, 0.50 in Original
+and 0.35 in CoD2x. Both show the file name, progress, transfer rate, estimated
+time left and copied and total sizes.
+
+The Mac game browser keeps the PunkBuster labels and reads the flag each
+server advertises. The native Mac game does not run PunkBuster.
 
 ## Checking the record
 
@@ -168,7 +215,13 @@ the known upstream build failures.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
+<<<<<<< HEAD
   "reviewed": "acf420ac46360092632f82c112f455d8d93ac137",
+||||||| ac5ec7ac
+  "reviewed": "fff22e90eaa90e03f265199b39f117ff2fe791b1",
+=======
+  "reviewed": "4e4a63a1c9ebdc50d0b4ea70d3447badb310bbb8",
+>>>>>>> origin/main
   "entries": [
     {
       "id": "Query allocation",
@@ -325,9 +378,29 @@ the known upstream build failures.
     {"id": "Depth target predicate", "source": "src/PC/gfx_d3d/rb_state.c"},
     {"id": "File handles and removal", "source": "src/PC/universal/com_files.c"},
     {"id": "Hit location table shorter than its header", "source": "src/PC/game_mp/g_combat_mp.c"},
+    {
+      "id": "Mounted gun floor placement (server)",
+      "source": "src/PC/game_mp/g_misc_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_misc_mp.c.o"]
+    },
+    {
+      "id": "Mounted gun floor placement (client)",
+      "source": "src/PC/cgame_mp/cg_players_mp.c",
+      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/cgame_mp/cg_players_mp.c.o"]
+    },
     {"id": "Weapon file shorter than its header", "source": "src/PC/bgame/bg_weapons_load_obj.c"},
     {"id": "Sound global expression", "source": "src/PC/win32/snd_driver.c"},
-    {"id": "Ban-list symbol spelling and script parser counter size", "source": "src/blobs/bss.c"}
+    {"id": "Ban-list symbol spelling and script parser counter size", "source": "src/blobs/bss.c"},
+    {"id": "Image filter pass limit", "source": "src/PC/gfx_d3d/rb_imagefilter.c"},
+    {"id": "Voice encoder switches", "source": "src/PC/groupvoice/encode.c"},
+    {"id": "Movie folder listing", "source": "src/PC/qcommon/cod2x_policy.c"},
+    {"id": "Void shader helpers", "source": "src/Mac/DirectX_9/CDirect3DPixelShader.c"},
+    {"id": "Void video card helper", "source": "src/Mac/Main/mac_configure.c"},
+    {"id": "Void preferences writer", "source": "src/Mac/Tools/MacPreferences.c"},
+    {"id": "Script weapon comparison declaration", "source": "src/PC/game_mp/g_client_script_cmd_mp.c"},
+    {"id": "Unused entity attachment mask", "source": "src/PC/game_mp/g_utils_mp.c"},
+    {"id": "Socket option buffer type", "source": "src/PC/win32/win_net.c"},
+    {"id": "Zero compression links", "source": "src/PC/qcommon/huffman.c"}
   ]
 }
 ```

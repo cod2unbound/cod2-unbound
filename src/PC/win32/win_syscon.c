@@ -329,7 +329,8 @@ void Conbuf_AppendText(const char *pMsg)
 
 #    if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     {
-        extern int Sys_IsMainThread(void);
+        /* Sys_IsMainThread returns a one-byte Bool: test only that byte. */
+        extern unsigned char Sys_IsMainThread(void);
         extern void Cod2x_ConsoleMirrorText(const char *message);
         if (!Sys_IsMainThread()) {
             Cod2x_ConsoleMirrorText(pMsg);

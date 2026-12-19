@@ -5,13 +5,19 @@ namespace CoD2Unbound.Core;
 
 public enum HostedPhase { Stopped, Starting, Running, Stopping, Failed, PortBusy }
 public sealed record HostedRunState(HostedPhase Phase, HostedStatus? Status = null, DateTimeOffset? Since = null,
-    string? Problem = null, int? NextPort = null);
+    string? Problem = null, int? NextPort = null, HostedContent? Content = null)
+{
+    public string? ServerName { get; init; }
+}
 
 public interface IHostingFiles
 {
     // Stage and publish a private server home. Remove previous managed archives only. Source
     // zPAM archives from a verified installed package, and return that package's optional template.
+    HostedContent ReadContent(string home) => HostedContent.None;
     ValueTask<string?> PrepareAsync(string serverId, string home, ZpamLine? package, CancellationToken cancellationToken);
+    ValueTask<string?> PrepareAsync(string serverId, string home, ZpamLine? package, HostedContent content,
+        CancellationToken cancellationToken) => PrepareAsync(serverId, home, package, cancellationToken);
     bool HasPackage(ZpamLine line);
     // Publish as a new directory with a unique name, never replacing a previous export.
     ValueTask<string> PublishExportAsync(string parent, string baseName, ImmutableDictionary<string, string> files,
@@ -61,21 +67,24 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
             ZpamLine? package = server.Rules == HostedRules.Zpam ? server.ZpamLine : null;
             if (package is { } line && !files.HasPackage(line))
                 return slot.State = new(HostedPhase.Failed,
-                    Problem: "This server needs zPAM. Get it in the server’s settings, then start again.");
+                    Problem: "This server needs zPAM, which isn’t on this PC yet. Get it in the server’s settings, then start again.");
             if (server.Port is < 1025 or > 65535)
                 return slot.State = new(HostedPhase.Failed, Problem: "hosting.invalidEndpoint");
-
-            bool Free(int port) => slots.Values.All(other => other.Process is null || other.Server.Port != port) && portAvailable(port);
-            if (!Free(server.Port))
-                return slot.State = new(HostedPhase.PortBusy, NextPort: HostingConfig.OtherPort(server, Free));
 
             string home = hostingRoot.TrimEnd('/', '\\') + "/servers/" + server.Id;
             try
             {
+                var content = files.ReadContent(home);
+                if (HostingConfig.MissingModMessage(server, content) is { } missing)
+                    return slot.State = new(HostedPhase.Failed, Problem: missing);
+                bool Free(int port) => slots.Values.All(other => other.Process is null || other.Server.Port != port) && portAvailable(port);
+                if (!Free(server.Port))
+                    return slot.State = new(HostedPhase.PortBusy, NextPort: HostingConfig.OtherPort(server, Free));
+
                 var plan = WindowsLaunchPlan.Dedicated(binary, home, dataRoot, home,
-                    server.Port, server.Reach == HostedReach.Listed, listenAddress);
-                string? template = await files.PrepareAsync(server.Id, home, package, cancellationToken).ConfigureAwait(false);
-                string config = HostingConfig.Render(server, template);
+                    server.Port, server.Reach == HostedReach.Listed, listenAddress, HostingConfig.ActiveMod(server, content)?.Name);
+                string? template = await files.PrepareAsync(server.Id, home, package, content, cancellationToken).ConfigureAwait(false);
+                string config = HostingConfig.Render(server, template, content: content);
                 // The dedicated CoD2x dvar is normally only sent in system info.
                 // Advertise the actual policy in status so browsers can review public matches.
                 if (server.Engine == GameEdition.Cod2x && server.Rules == HostedRules.Public)
@@ -86,12 +95,16 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
                     LogSecrets = [HostingConfig.Password(server.JoinPassword), HostingConfig.Password(server.AdminPassword)]
                 };
                 slot.Process = await processes.StartAsync(start, cancellationToken).ConfigureAwait(false);
-                return slot.State;
+                return slot.State = slot.State with { Content = content };
             }
             catch (OperationCanceledException)
             {
                 slot.State = new(HostedPhase.Stopped);
                 throw;
+            }
+            catch (HostingFileException error)
+            {
+                return slot.State = new(HostedPhase.Failed, Problem: error.Message);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or LaunchPlanException)
             {
@@ -104,7 +117,11 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
     public async ValueTask<ImmutableDictionary<string, HostedRunState>> SnapshotAsync(CancellationToken cancellationToken = default)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try { return slots.ToImmutableDictionary(entry => entry.Key, entry => entry.Value.State, StringComparer.OrdinalIgnoreCase); }
+        try
+        {
+            return slots.ToImmutableDictionary(entry => entry.Key, entry => entry.Value.Process is null
+                ? entry.Value.State : entry.Value.State with { ServerName = entry.Value.Server.Name }, StringComparer.OrdinalIgnoreCase);
+        }
         finally { gate.Release(); }
     }
 
@@ -142,7 +159,7 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
                 if (observed.Exited.IsCompleted)
                     await ReapAsync(slot, observed).ConfigureAwait(false);
                 else if (slot.State.Phase == HostedPhase.Running || status is not null && slot.State.Phase == HostedPhase.Starting)
-                    slot.State = new(HostedPhase.Running, status, slot.State.Since ?? clock.GetUtcNow());
+                    slot.State = slot.State with { Phase = HostedPhase.Running, Status = status, Since = slot.State.Since ?? clock.GetUtcNow() };
             }
             finally { gate.Release(); }
         }
@@ -194,9 +211,9 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
         QueueAsync(id, player, cancellationToken);
 
     public ValueTask<string> ExportAsync(HostedServer server, string parent, string? template, ZpamRelease? release,
-        bool passwords, bool matchSettings, CancellationToken cancellationToken = default) =>
+        bool passwords, bool matchSettings, CancellationToken cancellationToken = default, HostedContent? content = null) =>
         files.PublishExportAsync(parent, HostingConfig.FileName(server) + "-server",
-            HostingConfig.Export(server, template, release, passwords, matchSettings), cancellationToken);
+            HostingConfig.Export(server, template, release, passwords, matchSettings, content), cancellationToken);
 
     private async Task<bool> QueueAsync(string id, HostedStatusPlayer? player, CancellationToken cancellationToken)
     {

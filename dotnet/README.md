@@ -112,6 +112,9 @@ sessions. Join config contents may include a password. Engine output and crash
 capture need redaction. [CreateProcessW](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)
 
 The catalogue verifies the original index bytes with its configured public key.
+If GitHub is unreachable or returns an HTTP error, the launcher retries both
+files of the signed catalogue or popularity publication at cod2unbound.com.
+The same trust, response size limits and cache rules apply to both hosts.
 A network outage can use a reverified cache. A valid response may repeat a
 revision only if its index bytes match. The selected profile becomes an import
 bundle with signed bytes and provenance. Its script dependencies remain unresolved.
@@ -197,8 +200,8 @@ A missing news file on GitHub means there is no news. An unreadable news file
 keeps the previous copy. If a listed GitHub download is unavailable, the
 launcher tries the website once. Setup and `SHA256SUMS` use the same names at
 both hosts. Size, checksum and publisher checks apply whichever host served
-the file. The Privacy contacts list describes the website as “For updates and
-the news on Home when GitHub can’t be reached; nothing about you.”
+the file. The Privacy contacts list describes the website as a fallback for
+updates, the news on Home and the Player Setups catalogue.
 
 Set `UpdateBuildProfile=Public`, `EnableLocalUpdateFeed=false`,
 `EnableLocalReportReceivers=false`, and `UpdatePublisherRules=<ROOT_SHA256>=<PUBLISHER_PROFILE_EKU_OID>` when publishing.
@@ -263,6 +266,33 @@ Serve the feed at `/releases` and the exact Setup filename
 and `SHA256SUMS` at `/releases/download/v<version>/`. Use a test signer trusted
 by the test machine and configure its root and test profile OID in the test
 launcher. The loopback feed uses cache-only revocation retrieval.
+
+#### Install while hosting
+
+Both surfaces use `session.Updates.GetInstallAction(activity, servers)`.
+Read `activity` from `session.UpdateInstaller.Observe()` and get `servers` from
+`UpdateHostedServer.FromHosting(session.Hosting.Running)`. Pass the running
+entries in the saved Hosting display order for the same order in the update
+card and the confirmation. Refresh the action when the update, game or
+Hosting state changes.
+
+- Settings › Updates binds `SettingsButtonTitle`, `CanInstall`,
+  `Servers[].Summary` and `HostingNotice`. Home binds `HomeButtonTitle` and
+  `CanInstall` to its update action. Keep the existing shell, offer and
+  update-in-progress checks on both surfaces.
+- On either install click, get a fresh action. When `NeedsConfirmation` is
+  true, show `Confirmation.Title`, `Message`, `ActionTitle` and `CancelTitle`
+  as one dialog. Cancel or dismissal drops the action. The positive button
+  uses the exact action captured before the dialog. With no confirmation,
+  use the fresh action directly if `CanInstall` is true.
+- In the shared shell update operation, call
+  `session.Updates.InstallAsync(session.UpdateInstaller, action, Observe, session.Hosting.StopAsync, request.Token)`
+  on the UI thread. `Observe` returns the current `(activity, servers)` by
+  reading the same sources again each time. Render `StoppingServers` as busy
+  with `State.Message`, and use the existing request cancellation and
+  `Installing` handoff. If the operation returns a hold, refresh the action
+  so a new server can be included in a new confirmation. Keep the final
+  install lease and Setup handoff on the existing path.
 
 ### Windows reporting configuration
 
@@ -337,3 +367,52 @@ releases. Test builds additionally require `UpdateBuildProfile=Fixture` and
 `COD2_USAGE_URL` and `COD2_CRASH_URL` at individual receivers on
 `127.0.0.1`. A test build with missing or invalid receiver settings skips the
 affected service. Public compilation and packaging reject fixture support.
+
+## Custom maps, mods and server downloads
+
+| Windows binding | Launcher surface |
+| --- | --- |
+| `WindowsHosting.RefreshContentAsync(id)` and `HostedContentPresentation(server, content)` | Hosting form. Refresh when opening a form or its Custom files sheet. `Summary` is the row value. `Files` exposes each item's `DisplayName`, `Badge`, `Detail` and `Bytes`. `Footer` describes the server's copy. |
+| `WindowsHosting.AddFilesAsync`, `ReplaceFileAsync`, `RemoveFileAsync` and `DiscardDraftFilesAsync` | Maps and mods on this server. Pass `draft: true` for an unsaved form. Apply the returned `HostedFilesEdit.Server` and `Content` to the form. Show `Problem.Title` and `Problem.Message` in the sheet, `Notice` for a file-operation error and `Replacement.Title` and `Message` for the Replace alert. The Recycle Bin receives a discarded draft's server folder. |
+| `HostedContentPresentation.Mods`, `ModDetail`, `CanChooseMod`, `SelectMod`, `GameTypes`, `MissingMod` | Mod and Game type menus, including the competitive-rules lock and missing-mod warning. Apply the form returned by `SelectMod` before saving. |
+| `HostedContentPresentation.CustomMaps` and `MapTitle` | Add Map and the rotation. `CustomMaps` gives each map ID and its archive or mod folder. |
+| `HostedServer.AllowDownload`, `DownloadAddress`, `HostedContentPresentation.ShowsPlayerDownloads`, `ShowsDownloadAddress`, `DownloadsLine`, `DownloadAddress` | Player downloads. The address field is disabled when the switch is off. `DownloadAddress.Problem` is the validation text. `HostingCatalog.CustomGuide` is the How To destination. |
+| `WindowsHosting.RunningCustomLine(server)` | Running server. Uses the content and settings from the launch. |
+| `WindowsLauncherSession.ReviewServerDownloadsAsync()`, `RemoveServerDownloadAsync` and `RemoveAllServerDownloadsAsync` | Settings › Game Data › Server downloads. The review holds the row `Summary`, `Items`, `Footer`, `CanReview`, `CanRemove`, `RunningMessage` and the Remove All confirmation text. The removal result carries the updated review and an optional `Notice`. |
+| `GameServer.CustomContentLine` | Server details. A null value hides the line. |
+
+For a headless Windows loopback check, use a private guest profile and the
+existing offline core build. Generate the runtime fixture with
+`python3 -B tests/launcher/custom_content_fixture.py --data <licensed-game-folder> <new-fixture-folder>`.
+Set the three CoD2x test service addresses to the local stand-ins, then run
+`dotnet CoD2Unbound.Core.Tests.dll --hosting-live <server-install> <licensed-game-folder> <fixture-folder> <new-private-output>`.
+The server install contains the two dedicated editions under `original` and
+`cod2x`. Use a new private output folder under `%LOCALAPPDATA%\CoD2 Unbound`
+in the test account, where the dedicated engines allow a writable home. The
+check starts the editions in turn, records their admin answers and stops both
+within the test session.
+
+## Windows graphics startup recovery
+
+The game replaces `graphics-start-original.txt` or `graphics-start-cod2x.txt`
+in its writable game home. A standalone start uses the same home as the rest of
+its game data. Each v1 snapshot is ASCII with LF line endings, starts with
+`graphics-start=1`, and ends with `end=1`. The process ID and Windows process
+creation time match the record to the launcher-owned game. New diagnostic fields
+can be added without changing the classifier. Keep records local.
+
+After a game exit, bind the Windows session's `GraphicsRecovery` result.
+`Failure` is `None`, `BeforeDevice`, or `AfterDevice`. For an early failure,
+`Error` gives the reported cause when known and `Record` can supply a plain-text
+adapter description, IDs, an Intel/AMD/NVIDIA vendor enum for fixed driver links,
+and a confirmed hybrid integrated adapter flag. The flag is only set when
+Windows identifies the selected adapter as hybrid integrated and a separate
+physical display adapter is visible. Treat the description as plain text.
+
+Show the alternate-mode action only while `RetryMode` has a value. Call
+`RetryGraphicsAsync` to consume it once and launch the same edition. For a Join
+or demo action, pass the original link or demo and any server loadout explicitly.
+The session applies the successful alternate mode to settings after the trial has
+presented a frame and exited normally, run beyond the 15-second startup window,
+or presented a map. An explicit renderer change made during the trial takes
+precedence. A failed trial produces no further automatic recovery offer.

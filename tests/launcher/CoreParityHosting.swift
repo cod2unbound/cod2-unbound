@@ -1,7 +1,7 @@
 import Foundation
 
 enum HostingParity {
-    static func build() throws -> [String: Any] {
+    static func build(scratch: URL) throws -> [String: Any] {
         var open = HostedServer.new(id: "one", name: "Friday \"Rifles\"; quit // night")
         open.joinPassword = "let me in"
         open.adminPassword = "admin\";quit"
@@ -64,6 +64,43 @@ enum HostingParity {
             return ["line": line.rawValue, "version": release.version, "asset": release.asset,
                     "url": release.url.absoluteString, "bytes": release.bytes, "sha256": release.sha256]
         }
-        return ["configs": configs, "status": statuses, "listing": listing.base64EncodedString(), "releases": releases]
+        let sources = ["unbound_pack.iwd", "unboundmod/z_unboundmod.iwd", "unboundmod/description.txt"]
+        let archives = try sources.map { path in
+            ["path": path, "bytes": try Data(contentsOf: scratch.appendingPathComponent(path)).base64EncodedString()]
+        }
+        let pack = try HostingCustom.inspect(scratch.appendingPathComponent("unbound_pack.iwd"))
+        let mod = try HostingCustom.inspect(scratch.appendingPathComponent("unboundmod"))
+        let content = HostedContent(files: [pack, mod])
+        let contentJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(content.files))
+        var custom = HostedServer.new(id: "custom", name: "Unbound Test")
+        custom.adminPassword = "sampleadmin"; custom.mod = mod.name
+        custom.gameType = "unbtdm"; custom.maps = ["mp_unbound_yard", "mp_gone", "mp_toujane"]
+        var web = custom; web.downloadAddress = "  https://maps.example.net/cod2//  "
+        var invalid = custom; invalid.downloadAddress = "maps.example.net/cod2"
+        var off = web; off.allowDownload = false
+        var competitive = match; competitive.mod = mod.name; competitive.maps = custom.maps
+        let customCases: [[String: Any]] = try [custom, web, invalid, off, competitive].map { server in
+            let tpl = server.rules == .zpam ? template : nil
+            let record = try JSONSerialization.jsonObject(with: JSONEncoder().encode(server))
+            return [
+                "server": record, "template": tpl as Any? ?? NSNull(),
+                "config": tpl.map { HostingConfig.serverConfig(server, zpamTemplate: $0, content: content) }
+                    ?? HostingConfig.serverConfig(server, content: content),
+                "arguments": try HostingConfig.arguments(server, dataPath: "/Games/CoD2", home: "/home/test", content: content),
+                "export": HostingConfig.export(server, zpamTemplate: tpl, zpam: release, passwords: false, matchSettings: true, content: content),
+                "customMaps": HostingConfig.customMaps(server, content).map { ["map": $0.map, "file": $0.file] },
+                "gameTypes": HostingConfig.gameTypes(server, content),
+                "downloadsLine": HostingCustom.downloadsLine(server, content),
+                "runningLine": HostingCustom.runningLine(server, content) as Any? ?? NSNull(),
+                "addressProblem": HostingDownloads.check(server.downloadAddress).problem as Any? ?? NSNull()
+            ]
+        }
+        let sizes = [0, 1, 960, 1000, 7741, 999999, 1123456, 12_462_000, 8_123_456_789].map {
+            ["bytes": $0, "title": HostingCustom.size(Int64($0))] as [String: Any]
+        }
+        return ["configs": configs, "status": statuses, "listing": listing.base64EncodedString(), "releases": releases,
+                "custom": ["archives": archives, "content": contentJSON, "cases": customCases,
+                           "summary": HostingCustom.summary(content), "footer": HostingCustom.footer(content), "sizes": sizes]]
+
     }
 }

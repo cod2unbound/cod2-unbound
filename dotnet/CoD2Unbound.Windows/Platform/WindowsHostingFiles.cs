@@ -92,7 +92,38 @@ internal sealed class WindowsHostingFiles(string root, bool loopbackOnly) : IHos
     private string? FixtureFolder => loopbackOnly ? Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_ZPAM_FOLDER") : null;
 #endif
 
-    public async ValueTask<string?> PrepareAsync(string serverId, string home, ZpamLine? package, CancellationToken cancellationToken)
+    internal HostingContentStore ContentStore { get; } = new(
+        (path, create) => new WindowsFiles.DirectoryHandles(path, create),
+        path => WindowsFiles.Open(Path.GetDirectoryName(path)!, Path.GetFileName(path), FileShare.Read));
+
+    public HostedContent ReadContent(string home)
+    {
+        using var folder = Directory.Exists(home) ? new WindowsFiles.DirectoryHandles(home) : null;
+        return ContentStore.Refresh(home, KnownZpamArchives());
+    }
+
+    private HashSet<string> KnownZpamArchives()
+    {
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (Directory.Exists(packages))
+        {
+            using var parent = new WindowsFiles.DirectoryHandles(packages);
+            foreach (string dir in Directory.EnumerateDirectories(packages))
+            {
+                if (File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint))
+                    continue;
+                using var version = new WindowsFiles.DirectoryHandles(dir);
+                foreach (string archive in Directory.EnumerateFiles(dir, "*.iwd"))
+                    known.Add(Path.GetFileName(archive));
+            }
+        }
+        return known;
+    }
+
+    public ValueTask<string?> PrepareAsync(string serverId, string home, ZpamLine? package, CancellationToken cancellationToken) =>
+        PrepareAsync(serverId, home, package, ReadContent(home), cancellationToken);
+
+    public async ValueTask<string?> PrepareAsync(string serverId, string home, ZpamLine? package, HostedContent content, CancellationToken cancellationToken)
     {
         string main = Path.Join(home, "main");
         using var directory = new WindowsFiles.DirectoryHandles(main, create: true);
@@ -100,22 +131,36 @@ internal sealed class WindowsHostingFiles(string root, bool loopbackOnly) : IHos
             throw new IOException("The installed zPAM package is missing.") : null;
         string? source = version is null ? null : Path.Join(packages, version);
         using var sourceDirectory = source is null ? null : new WindowsFiles.DirectoryHandles(source);
+        var custom = content.MapArchives.Select(file => file.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string[] archives = source is null ? [] :
-            Directory.EnumerateFiles(source, "*.iwd").Select(path => Path.GetFileName(path)).Where(IsArchive).ToArray();
+            Directory.EnumerateFiles(source, "*.iwd").Select(path => Path.GetFileName(path))
+                .Where(name => IsArchive(name) && !custom.Contains(name)).ToArray();
+        var updated = await UpdatedArchivesAsync(main, package, cancellationToken);
 
         const string marker = "managed-zpam.json";
         var settings = new WindowsSettingsFolder(home);
         var saved = await settings.ReadAsync(marker, cancellationToken);
         string[] previous = saved is { } data ?
             JsonSerializer.Deserialize(data.AsSpan(), WindowsHostingFilesJson.Default.StringArray) ?? [] : [];
-        if (previous.Length == 0 && archives.Length == 0)
-            return null;
         // Record the union before touching any archives so an interrupted staging can be retried.
-        await TrackAsync(previous.Union(archives, StringComparer.OrdinalIgnoreCase));
-        foreach (string old in previous.Where(IsArchive).Except(archives, StringComparer.OrdinalIgnoreCase))
-            File.Delete(WindowsFiles.Under(main, old));
+        if (previous.Length > 0 || archives.Length > 0)
+            await TrackAsync(previous.Union(archives, StringComparer.OrdinalIgnoreCase));
+        var known = KnownZpamArchives();
+        var oldArchives = Directory.EnumerateFiles(main, "*.iwd").Select(path => Path.GetFileName(path))
+            .Where(name => HostingContentStore.IsZpamArchive(name, known))
+            .Union(previous.Where(IsArchive), StringComparer.OrdinalIgnoreCase);
+        foreach (string old in oldArchives.Except(archives, StringComparer.OrdinalIgnoreCase)
+            .Where(name => !custom.Contains(name) && !updated.Contains(name)).ToArray())
+        {
+            string target = WindowsFiles.Under(main, old);
+            if (File.Exists(target) && !File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint))
+                File.Delete(target);
+        }
+        var files = new WindowsFiles();
         foreach (string archive in archives)
         {
+            if (updated.Contains(archive) && files.IsRegularFile(main, archive))
+                continue;
             using var input = WindowsFiles.Open(source!, archive);
             string temporary = WindowsFiles.Under(main, $".zpam-{Guid.NewGuid():N}.tmp");
             try
@@ -126,12 +171,43 @@ internal sealed class WindowsHostingFiles(string root, bool loopbackOnly) : IHos
             }
             finally { File.Delete(temporary); }
         }
-        await TrackAsync(archives);
+        if (previous.Length > 0 || archives.Length > 0)
+            await TrackAsync(archives);
         return await ReadTemplateAsync(version, cancellationToken);
 
         ValueTask TrackAsync(IEnumerable<string> names) =>
             settings.WriteAsync(marker, [.. JsonSerializer.SerializeToUtf8Bytes(
                 names.ToArray(), WindowsHostingFilesJson.Default.StringArray)], cancellationToken);
+    }
+
+    private static async ValueTask<HashSet<string>> UpdatedArchivesAsync(string main, ZpamLine? package, CancellationToken cancellationToken)
+    {
+        const string stateFile = "zpam.json";
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (package is not ZpamLine.Four)
+        {
+            File.Delete(WindowsFiles.Under(main, stateFile));
+            return names;
+        }
+
+        var state = await new WindowsSettingsFolder(main).ReadAsync(stateFile, cancellationToken);
+        if (state is not { } data)
+            return names;
+        try
+        {
+            using var json = JsonDocument.Parse(data.AsMemory());
+            if (json.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (string field in new[] { "zpam", "maps" })
+                {
+                    if (json.RootElement.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String &&
+                        value.GetString() is { } name && IsArchive(name))
+                        names.Add(name);
+                }
+            }
+        }
+        catch (JsonException) { }
+        return names;
     }
 
     internal async ValueTask<string?> ReadTemplateAsync(string? version, CancellationToken cancellationToken)

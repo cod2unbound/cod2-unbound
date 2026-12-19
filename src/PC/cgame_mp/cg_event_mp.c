@@ -1,6 +1,7 @@
 #if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#include "../qcommon/cod2x.h"
 #include "../qcommon/cod2x_features.h"
 #endif
 #endif

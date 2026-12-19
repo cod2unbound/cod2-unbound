@@ -8,6 +8,10 @@
 #include "r_cod2x_film.h"
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 #include "win32/win_frame_trace.h"
+#include "win32/win_graphics_probe.h"
+#if COD2X_FILM
+#include "win32/win_film.h"
+#endif
 #endif
 #if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
 #include "platform/macos_system.h"
@@ -655,6 +659,14 @@ const char *RB_Cod2xFilm_D3D9(const Cod2xFilmPass *pass)
 }
 #endif
 
+#if COD2X_FILM && COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+const char *RB_Cod2xFilm_D3D9(const Cod2xFilmPass *pass)
+{
+    RB_SetRenderTarget(R_RENDERTARGET_FRAME_BUFFER);
+    return Win_D3D9_ApplyFilm(dx.device, pass);
+}
+#endif
+
 #if COD2X_FILM
 static void RB_Cod2xFilmCmd(GfxRenderCommandExecState *execState)
 {
@@ -1057,6 +1069,8 @@ static void RB_EndFrame_real(void)
 #if COD2_WINDOWS_NATIVE
         if (presentStart && hr == 0)
             Win_FrameTraceEnd(presentStart);
+        if (Win_GraphicsProbePending)
+            Win_GraphicsProbePresent(hr == 0);
 #endif
     }
 #else
@@ -2878,6 +2892,10 @@ static void RB_DrawSurfsCmd(GfxRenderCommandExecState *execState)
         ((GfxCmdDrawSurfs *)cmd)->drawSurfCount,
         ((GfxCmdDrawSurfs *)cmd)->techType,
         ((GfxCmdDrawSurfs *)cmd)->order);
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    if (Win_GraphicsProbePending && rgp.world && ((GfxCmdDrawSurfs *)cmd)->drawSurfCount > 0)
+        Win_GraphicsProbeMapDrawn();
+#endif
 #if defined(COD2_X64)
     MaterialTechniqueType prepass = ((GfxCmdDrawSurfs *)cmd)->techType;
     if (((dxs->renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS &&

@@ -5,6 +5,7 @@
 #include "../qcommon/cod2x_json.h"
 #include <ctype.h>
 #include <dirent.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,10 +13,10 @@
 #include <sys/stat.h>
 #include <time.h>
 
-/* zPAM versions on a CoD2x server. main/ may hold several zpam<N>.iwd and
-   zpam_maps_v<N>.iwd files (CoD2x's updater adds new ones beside the old, and
-   several servers can share the folder); each server loads one of each, the
-   newest that main/zpam.json does not block. It moves to a newer one on start,
+/* zPAM versions on a CoD2x server. The game folder and the server home can
+   both supply archives. Updates and their state go into the server home.
+   The server loads one archive of each kind, preferring its managed home
+   versions once it has update state. It moves to a newer one on start,
    map change or full map_restart, and an empty server restarts its map after a
    minute to get there. Without zpam.json every iwd loads, as on stock servers.
    The update check (cod2x_updater.c) hands over CoD2x's manifest: the blocked
@@ -206,6 +207,10 @@ static int ZPAM_WriteState(const char *folder, const ZpamState *state)
     }
     ZPAM_Path(path, sizeof(path), folder, ZPAM_STATE_FILE);
     snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    if (remove(temporary) && errno != ENOENT) {
+        Cod2x_TextFree(&text);
+        return 0;
+    }
     file = fopen(temporary, "wb");
     if (!file) {
         Cod2x_TextFree(&text);
@@ -295,13 +300,57 @@ static int ZPAM_CanSwitch(void)
     return !ZPAM_MatchRunning() && ZPAM_CanAutoUpdate();
 }
 
-static void ZPAM_MainFolder(char *out, size_t size)
+static int ZPAM_MainFolder(char *out, size_t size, const char *dvar)
 {
-    const char *base = Dvar_GetString("fs_basepath");
-    if (!base[0])
-        out[0] = '\0';
-    else
-        snprintf(out, size, "%s%cmain", base, ZPAM_SEPARATOR);
+    const char *root = Dvar_GetString(dvar);
+    size_t length = strlen(root);
+    int written;
+    while (length && root[length - 1] == ZPAM_SEPARATOR)
+        --length;
+    written = root[0] && length < size ? snprintf(out, size, "%.*s%cmain", (int)length, root, ZPAM_SEPARATOR) : -1;
+    if (written >= 0 && (size_t)written < size)
+        return 1;
+    out[0] = '\0';
+    return 0;
+}
+
+#ifndef _WIN32
+static int ZPAM_IsWithin(const char *path, const char *root)
+{
+    size_t length = strlen(root);
+    return !I_strnicmp(path, root, length) &&
+           (path[length] == '\0' || path[length] == '/' || root[length - 1] == '/');
+}
+#endif
+
+static int ZPAM_UpdateFolder(char *out, size_t size)
+{
+    char baseMain[1024];
+    struct stat info;
+
+    if (!ZPAM_MainFolder(out, size, "fs_homepath") ||
+        !ZPAM_MainFolder(baseMain, sizeof(baseMain), "fs_basepath") ||
+        !I_stricmp(out, baseMain))
+        return 0;
+#ifndef _WIN32
+    /* The Windows file layer already resolves its two roots and rejects writes
+       to game data. On POSIX, check the physical home and main directories. */
+    char data[PATH_MAX], dataMain[PATH_MAX], home[PATH_MAX], target[PATH_MAX];
+    if (!realpath(Dvar_GetString("fs_basepath"), data) ||
+        !realpath(baseMain, dataMain) ||
+        !realpath(Dvar_GetString("fs_homepath"), home) ||
+        ZPAM_IsWithin(home, data) || ZPAM_IsWithin(home, dataMain))
+        return 0;
+#endif
+    if (mkdir(out, 0700) && errno != EEXIST)
+        return 0;
+    if (stat(out, &info) || !S_ISDIR(info.st_mode))
+        return 0;
+#ifndef _WIN32
+    if (!realpath(out, target) || ZPAM_IsWithin(target, data) || ZPAM_IsWithin(target, dataMain))
+        return 0;
+#endif
+    return 1;
 }
 
 static void ZPAM_Select(const char *prefix, char *loaded, int canSwitch, char **names, int count,
@@ -332,13 +381,54 @@ static void ZPAM_Remember(const char *prefix, char *loaded, char **names, int co
         snprintf(loaded, ZPAM_NAME_SIZE, "%s", newest);
 }
 
+typedef struct {
+    char **names;
+    int count;
+} ZpamIwdList;
+
+/* The game folder remains a read-only fallback for each kind of archive.
+   Keep the currently mounted version across both folders while a match holds it. */
+static void ZPAM_SelectManaged(const char *prefix, char *loaded, int canSwitch,
+                               ZpamIwdList home, ZpamIwdList base, int inHome,
+                               const ZpamState *state, char *hidden)
+{
+    const char *newestHome = ZPAM_Newest(prefix, home.names, home.count, state);
+    const char *newest = newestHome ? newestHome : ZPAM_Newest(prefix, base.names, base.count, state);
+    const char *selected = newest;
+    int selectedInHome = newestHome != NULL;
+    ZpamIwdList current = inHome ? home : base;
+
+    if (!newest)
+        return;
+    if (loaded[0] && !canSwitch) {
+        if (ZPAM_Listed(loaded, home.names, home.count)) {
+            selected = loaded;
+            selectedInHome = 1;
+        } else if (ZPAM_Listed(loaded, base.names, base.count)) {
+            selected = loaded;
+            selectedInHome = 0;
+        }
+    }
+    if (I_stricmp(selected, newest))
+        zpamSwitchPending = 1;
+    if (I_stricmp(selected, loaded)) {
+        Com_Printf("zPAM: Loading %s\n", selected);
+        snprintf(loaded, ZPAM_NAME_SIZE, "%s", selected);
+    }
+    for (int i = 0; i < current.count; ++i) {
+        if (ZPAM_Version(current.names[i], prefix) >= 0 &&
+            (inHome != selectedInHome || I_stricmp(current.names[i], loaded)))
+            hidden[i] = 1;
+    }
+}
+
 int SV_Cod2xZpamFilterIwds(const char *folder, char **files, int count)
 {
-    char mainFolder[1024];
+    char baseMain[1024], homeMain[1024];
     char *hidden;
     ZpamState state;
     size_t length = strlen(folder);
-    int kept = 0;
+    int kept = 0, inHome, managed;
 
     if (!ZPAM_Enabled() || count <= 0)
         return count;
@@ -347,11 +437,15 @@ int SV_Cod2xZpamFilterIwds(const char *folder, char **files, int count)
         (folder[length - 5] != '/' && folder[length - 5] != '\\'))
         return count;
 
-    if (!ZPAM_ReadState(folder, &state)) {
+    ZPAM_MainFolder(baseMain, sizeof(baseMain), "fs_basepath");
+    ZPAM_MainFolder(homeMain, sizeof(homeMain), "fs_homepath");
+    inHome = !I_stricmp(folder, homeMain);
+    managed = homeMain[0] && baseMain[0] && I_stricmp(baseMain, homeMain) &&
+              (inHome || !I_stricmp(folder, baseMain)) && ZPAM_ReadState(homeMain, &state);
+    if (!managed && !ZPAM_ReadState(folder, &state)) {
         /* The home main/ of a server whose base main/ holds the file must not
            change the choice. */
-        ZPAM_MainFolder(mainFolder, sizeof(mainFolder));
-        if (mainFolder[0] && ZPAM_ReadState(mainFolder, &state)) {
+        if (baseMain[0] && ZPAM_ReadState(baseMain, &state)) {
             free(state.blocked);
             return count;
         }
@@ -370,8 +464,17 @@ int SV_Cod2xZpamFilterIwds(const char *folder, char **files, int count)
     zpamSwitchPending = 0;
     {
         int canSwitch = ZPAM_CanSwitch();
-        ZPAM_Select(zpamPrefix, zpamLoaded, canSwitch, files, count, &state, hidden);
-        ZPAM_Select(zpamMapsPrefix, zpamLoadedMaps, canSwitch, files, count, &state, hidden);
+        if (managed) {
+            ZpamIwdList current = { files, count }, other;
+            other.count = ZPAM_List(inHome ? baseMain : homeMain, &other.names);
+            ZpamIwdList home = inHome ? current : other, base = inHome ? other : current;
+            ZPAM_SelectManaged(zpamPrefix, zpamLoaded, canSwitch, home, base, inHome, &state, hidden);
+            ZPAM_SelectManaged(zpamMapsPrefix, zpamLoadedMaps, canSwitch, home, base, inHome, &state, hidden);
+            ZPAM_FreeList(other.names, other.count);
+        } else {
+            ZPAM_Select(zpamPrefix, zpamLoaded, canSwitch, files, count, &state, hidden);
+            ZPAM_Select(zpamMapsPrefix, zpamLoadedMaps, canSwitch, files, count, &state, hidden);
+        }
     }
 
     /* The engine owns the strings: the ones not loaded go to the end of the list. */
@@ -406,6 +509,7 @@ static int ZPAM_ServerEmpty(void)
 
 void SV_Cod2xZpamInstalled(char *out, size_t size)
 {
+    static const char *const roots[] = { "fs_homepath", "fs_basepath" };
     char folder[1024], **names;
     const char *newest;
     int count;
@@ -413,11 +517,20 @@ void SV_Cod2xZpamInstalled(char *out, size_t size)
         snprintf(out, size, "%s", zpamLoaded);
         return;
     }
-    ZPAM_MainFolder(folder, sizeof(folder));
-    count = ZPAM_List(folder, &names);
-    newest = ZPAM_Newest(zpamPrefix, names, count, NULL);
-    snprintf(out, size, "%s", newest ? newest : "");
-    ZPAM_FreeList(names, count);
+    for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); ++i) {
+        if (!ZPAM_MainFolder(folder, sizeof(folder), roots[i]))
+            continue;
+        count = ZPAM_List(folder, &names);
+        newest = ZPAM_Newest(zpamPrefix, names, count, NULL);
+        if (newest) {
+            snprintf(out, size, "%s", newest);
+            ZPAM_FreeList(names, count);
+            return;
+        }
+        ZPAM_FreeList(names, count);
+    }
+    if (size)
+        out[0] = '\0';
 }
 
 int SV_Cod2xZpamUpdateCheckNeeded(void)
@@ -443,6 +556,16 @@ static void ZPAM_UpdateSwitchPending(const char *folder)
     newestMaps = ZPAM_Newest(zpamMapsPrefix, names, count, &state);
     /* With every version blocked nothing is hidden and there is nothing to switch to. */
     zpamSwitchPending = (newest && I_stricmp(newest, zpamLoaded)) || (newestMaps && I_stricmp(newestMaps, zpamLoadedMaps));
+    if (!zpamSwitchPending && (!newest || !newestMaps)) {
+        char baseMain[1024], **baseNames;
+        if (ZPAM_MainFolder(baseMain, sizeof(baseMain), "fs_basepath") && I_stricmp(baseMain, folder)) {
+            int baseCount = ZPAM_List(baseMain, &baseNames);
+            const char *mod = newest ? NULL : ZPAM_Newest(zpamPrefix, baseNames, baseCount, &state);
+            const char *maps = newestMaps ? NULL : ZPAM_Newest(zpamMapsPrefix, baseNames, baseCount, &state);
+            zpamSwitchPending = (mod && I_stricmp(mod, zpamLoaded)) || (maps && I_stricmp(maps, zpamLoadedMaps));
+            ZPAM_FreeList(baseNames, baseCount);
+        }
+    }
     ZPAM_FreeList(names, count);
     free(state.blocked);
 }
@@ -450,6 +573,17 @@ static void ZPAM_UpdateSwitchPending(const char *folder)
 static int ZPAM_CompareNames(const void *a, const void *b)
 {
     return strcmp((const char *)a, (const char *)b);
+}
+
+static int ZPAM_ReadPreviousState(const char *home, ZpamState *state)
+{
+    char baseMain[1024];
+    if (ZPAM_ReadState(home, state))
+        return 1;
+    /* A server updated by a previous release may have state in the game data.
+       Read it as a seed, and save any changes only to the server's own home. */
+    return ZPAM_MainFolder(baseMain, sizeof(baseMain), "fs_basepath") && I_stricmp(baseMain, home) &&
+           ZPAM_ReadState(baseMain, state);
 }
 
 /* The blocked list goes into zpam.json at once, before a CoD2x downgrade from the
@@ -462,7 +596,7 @@ static int ZPAM_SaveBlock(const char *folder, const Cod2xZpamManifest *manifest,
     int same;
 
     *changed = 0;
-    if (!ZPAM_ReadState(folder, &state))
+    if (!ZPAM_ReadPreviousState(folder, &state))
         return 1;
     if (manifest->blockedCount) {
         sorted = malloc(sizeof(*sorted) * (size_t)manifest->blockedCount);
@@ -489,7 +623,11 @@ static int ZPAM_SaveBlock(const char *folder, const Cod2xZpamManifest *manifest,
         free(sorted);
         return 0;
     }
-    ZPAM_ReadState(folder, &state);
+    if (!ZPAM_ReadPreviousState(folder, &state)) {
+        Cod2x_UnlockFolder(lock);
+        free(sorted);
+        return 0;
+    }
     free(state.blocked);
     state.blocked = sorted;
     state.blockedCount = manifest->blockedCount;
@@ -529,6 +667,10 @@ static int ZPAM_DownloadMissing(const ZpamJob *job, char *fetched, char *error, 
         if (stat(path, &info) == 0 && (size_t)info.st_size == file->size)
             continue;
         snprintf(part, sizeof(part), "%s.part", path);
+        if (remove(part) && errno != ENOENT) {
+            snprintf(error, size, "Could not clear temporary file for %s", file->name);
+            return 0;
+        }
         if (!Cod2x_HttpDownload(file->url, part, "PK", &progress, reason, sizeof(reason)))
             snprintf(error, size, "%s: %s", file->name, reason);
         else if (progress.downloaded != file->size)
@@ -688,7 +830,7 @@ static void ZPAM_Install(void *argument)
 
 int SV_Cod2xZpamApplyManifest(const Cod2xZpamManifest *manifest)
 {
-    static int wwwPrinted;
+    static int wwwPrinted, homePrinted;
     char folder[1024];
     int changed;
     ZpamJob *job;
@@ -697,9 +839,15 @@ int SV_Cod2xZpamApplyManifest(const Cod2xZpamManifest *manifest)
     if (!Dvar_GetInt("dedicated") || !manifest->fileCount)
         return 1;
     /* Only servers already running zPAM are updated. */
-    ZPAM_MainFolder(folder, sizeof(folder));
-    if (!folder[0] || !SV_Cod2xZpamUpdateCheckNeeded())
+    if (!SV_Cod2xZpamUpdateCheckNeeded())
         return 1;
+    if (!ZPAM_UpdateFolder(folder, sizeof(folder))) {
+        if (!homePrinted) {
+            homePrinted = 1;
+            Com_Printf("zPAM: Automatic update needs a separate writable server home (fs_homepath)\n");
+        }
+        return 0;
+    }
     /* Also without web downloads: an earlier automatic update may have left versions. */
     if (!ZPAM_SaveBlock(folder, manifest, &changed)) {
         Com_Printf("zPAM: Failed to save blocked versions to " ZPAM_STATE_FILE ", CoD2x update postponed\n");
@@ -785,8 +933,7 @@ void SV_Cod2xZpamFrame(void)
         if (installed[0])
             Com_Printf("zPAM: Installed %s\n", installed);
         /* Also when another server installed it. */
-        if (!error[0]) {
-            ZPAM_MainFolder(folder, sizeof(folder));
+        if (!error[0] && ZPAM_MainFolder(folder, sizeof(folder), "fs_homepath")) {
             ZPAM_UpdateSwitchPending(folder);
         }
     }
