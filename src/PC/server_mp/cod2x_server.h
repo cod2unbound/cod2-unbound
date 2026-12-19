@@ -35,6 +35,8 @@ void SV_Cod2xUpdateResponse(netadr_t from);
    folder; the ones not to load move to the end, the count to load is returned. */
 void SV_Cod2xZpamInit(void);
 int SV_Cod2xZpamFilterIwds(const char *folder, char **files, int count);
+/* Whether a download name ("main/zpam333.iwd") is one of zPAM's own packs. */
+int SV_Cod2xZpamManagedDownload(const char *name);
 void SV_Cod2xZpamFrame(void);
 /* CoD2x's zPAM manifest from the update check. */
 typedef char Cod2xZpamName[1024];
