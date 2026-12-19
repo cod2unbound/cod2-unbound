@@ -30,6 +30,7 @@ internal static partial class Program
 
         ConfigCases();
         WireCases();
+        ServerRefreshCases();
         ActivationCases();
         LaunchCases();
         SettingsCases();

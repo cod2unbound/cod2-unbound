@@ -156,9 +156,10 @@ internal sealed class WindowsHostingFiles(string root, bool loopbackOnly) : IHos
             if (File.Exists(target) && !File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint))
                 File.Delete(target);
         }
+        var files = new WindowsFiles();
         foreach (string archive in archives)
         {
-            if (updated.Contains(archive) && new WindowsFiles().IsRegularFile(main, archive))
+            if (updated.Contains(archive) && files.IsRegularFile(main, archive))
                 continue;
             using var input = WindowsFiles.Open(source!, archive);
             string temporary = WindowsFiles.Under(main, $".zpam-{Guid.NewGuid():N}.tmp");
