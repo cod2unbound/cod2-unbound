@@ -189,7 +189,9 @@ extern void Cmd_RemoveCommand(const char *name);
 extern void Cmd_SetAutoComplete(const char *cmd, const char *dir, const char *ext);
 extern char *Cmd_Args(int start);
 extern int atoi(const char *);
+#if COD2_X64
 extern char *Dvar_GetString(const char *dvarName);
+#endif
 extern double atof(const char *);
 extern int I_stricmp(const char *a, const char *b);
 extern int I_strncmp(const char *a, const char *b, int n);
@@ -2137,6 +2139,7 @@ void CL_CheckForResend(void)
     Cod2x_PrepareConnect();
 #endif
     I_strncpyz(info, Dvar_InfoString(2), sizeof(info));
+#if COD2_X64
     {
         /* debug_protocol already picks which servers the browser lists (CL_ServerInfoPacket).
            Connecting with the same number lets a player with a version 1.0 install join
@@ -2149,6 +2152,9 @@ void CL_CheckForResend(void)
         netchan_protocol115Fragments = protocol == 115;
         Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", protocol));
     }
+#else
+    Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", 0x76));
+#endif
     Info_SetValueForKey(info, (const char *)"challenge", va((const char *)"%i", conn->challenge));
     Info_SetValueForKey(info, (const char *)"qport", va((const char *)"%i", conn->qport));
 

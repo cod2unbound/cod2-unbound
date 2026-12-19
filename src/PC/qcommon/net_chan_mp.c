@@ -15,7 +15,9 @@ extern const dvar_t *com_sv_running;
 /* Version 1.0 (protocol 115) sends a fragment's start as a short; 1.3 (protocol 118) as a long.
    CL_CheckForResend sets this when the client connects with protocol 115, and only the
    client's own channel (NS_CLIENT1) uses it, so a server this process hosts is unchanged. */
+#if COD2_X64
 int netchan_protocol115Fragments;
+#endif
 
 int g_qport = 0x0;
 
