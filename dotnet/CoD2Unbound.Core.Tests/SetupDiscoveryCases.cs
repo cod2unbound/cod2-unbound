@@ -90,6 +90,39 @@ internal static partial class Program
             Equal(92L, Sync(Directory(storage).LoadPopularityAsync())!.Setups["player-1"].Imports);
         });
 
+        Check("setup figures retry a signed pair on the mirror and keep the latest verified copy", () =>
+            CheckPopularityMirrorAsync().GetAwaiter().GetResult());
+
+        async Task CheckPopularityMirrorAsync()
+        {
+            var primary = new Uri(index, ".");
+            var mirror = new Uri(root.String("mirrorRoot")!);
+            var mirrorTrust = new ConfigDirectoryConfiguration(index, signature, trust.PublicKey, mirror);
+            var storage = new DirectoryStorage();
+
+            var fresh = await LoadFiguresAsync(published);
+            Equal("2026-11-22", fresh.GeneratedDate);
+            Equal(64L, fresh.Setups["player-1"].Imports);
+            Equal(64L, (await LoadFiguresAsync(published.Replace("2026-11-22", "2026-11-21")
+                .Replace("64", "90"))).Setups["player-1"].Imports);
+            Equal(64L, (await LoadFiguresAsync(published.Replace("64", "90"),
+                badSignature: true)).Setups["player-1"].Imports);
+
+            async Task<ConfigDirectoryPopularity> LoadFiguresAsync(string json, bool badSignature = false)
+            {
+                Offer(json, badSignature);
+                var replies = new Dictionary<string, DirectoryReply>
+                {
+                    ["/mirror/popularity.json"] = new(200, source.Responses[figures].Data.ToArray()),
+                    ["/mirror/popularity.sig"] = new(200, source.Responses[figuresSignature].Data.ToArray())
+                };
+                await using var network = new DirectoryLoopback(primary, mirror, replies);
+                var result = await new ConfigDirectory(mirrorTrust, storage, network).LoadPopularityAsync(network.Token);
+                Sequence(new[] { "/primary/popularity.json", "/mirror/popularity.json", "/mirror/popularity.sig" }, network.Requests);
+                return result ?? throw new InvalidDataException("Expected verified setup figures.");
+            }
+        }
+
         Check("setup figure schema, date, period and IDs are bounded", () =>
         {
             foreach (string bad in new[] { published.Replace("64", "9007199254740992"), published.Replace("2026-11-22", "2026-02-29"),

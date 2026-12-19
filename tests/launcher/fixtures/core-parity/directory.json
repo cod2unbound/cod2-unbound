@@ -191,9 +191,86 @@
     }
   ],
   "indexURL" : "https://fixtures.invalid/setups/index.json",
+  "mirrorCases" : [
+    {
+      "cached" : "",
+      "id" : "primary-down",
+      "mirror" : "signed",
+      "outcome" : "network",
+      "primary" : ""
+    },
+    {
+      "cached" : "",
+      "id" : "primary-http-error",
+      "mirror" : "signed",
+      "outcome" : "network",
+      "primary" : "newer",
+      "primarySignatureStatus" : 429
+    },
+    {
+      "cached" : "",
+      "id" : "primary-bad-signature",
+      "mirror" : "signed",
+      "outcome" : "The directory signature could not be verified.",
+      "primary" : "wrong-key"
+    },
+    {
+      "cached" : "newer",
+      "id" : "mirror-older",
+      "mirror" : "signed",
+      "outcome" : "The directory response is older than the verified cache, or changes an existing revision.",
+      "primary" : ""
+    },
+    {
+      "cached" : "signed",
+      "id" : "mirror-edits-revision",
+      "mirror" : "same-revision-edited",
+      "outcome" : "The directory response is older than the verified cache, or changes an existing revision.",
+      "primary" : ""
+    },
+    {
+      "cached" : "signed",
+      "id" : "mirror-changed-file",
+      "mirror" : "tampered",
+      "outcome" : "The directory signature could not be verified.",
+      "primary" : ""
+    },
+    {
+      "cached" : "",
+      "id" : "both-down",
+      "mirror" : "",
+      "outcome" : "The directory is unavailable and no verified offline copy exists.",
+      "primary" : ""
+    },
+    {
+      "cached" : "signed",
+      "id" : "both-down-with-cache",
+      "mirror" : "",
+      "outcome" : "cache",
+      "primary" : ""
+    },
+    {
+      "cached" : "",
+      "id" : "mirror-http-refusal",
+      "mirror" : "",
+      "mirrorIndexStatus" : 404,
+      "outcome" : "The config server returned HTTP 404.",
+      "primary" : ""
+    },
+    {
+      "cached" : "",
+      "id" : "mirror-http-outage",
+      "mirror" : "",
+      "mirrorIndexStatus" : 503,
+      "outcome" : "The directory is unavailable and no verified offline copy exists.",
+      "primary" : ""
+    }
+  ],
+  "mirrorRoot" : "https://mirror.invalid/setups/catalogue/",
+  "productionMirrorRoot" : "https://cod2unbound.com/setups/catalogue/",
   "productionPublicKey" : "iTOphG+NSxzT4k9BumMTP7h3Ui408zuH63b8S+3klSs=",
   "profile" : "c2V0YSBzZW5zaXRpdml0eSAyLjEKc2V0YSByY29ucGFzc3dvcmQgc2FtcGxlLXNlY3JldApleGVjIGV4dHJhLmNmZwo=",
   "publicKey" : "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
   "signatureURL" : "https://fixtures.invalid/setups/index.sig",
-  "swiftRevision" : "2f74c5115b04011e61d0cf792aedc2abbb8b137a"
+  "swiftRevision" : "335545191a106f2f1ab7be42c6cfdd28c5589c0b"
 }

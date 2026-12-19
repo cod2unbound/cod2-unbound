@@ -36,14 +36,16 @@ public sealed class ConfigDirectoryConfiguration
 {
     public Uri IndexUrl { get; }
     public Uri SignatureUrl { get; }
+    public Uri? MirrorRoot { get; }
     public ImmutableArray<byte> PublicKey { get; }
     internal Ed25519PublicKeyParameters Verifier { get; }
 
-    public ConfigDirectoryConfiguration(Uri indexUrl, Uri signatureUrl, ImmutableArray<byte> publicKey)
+    public ConfigDirectoryConfiguration(Uri indexUrl, Uri signatureUrl, ImmutableArray<byte> publicKey, Uri? mirrorRoot = null)
     {
         if (!ConfigDirectoryIndexReader.PublicUrl(indexUrl) || !ConfigDirectoryIndexReader.PublicUrl(signatureUrl) ||
             ConfigFetchRequest.SameResource(indexUrl, signatureUrl) ||
             ConfigFetchRequest.Parent(indexUrl).AbsoluteUri != ConfigFetchRequest.Parent(signatureUrl).AbsoluteUri ||
+            (mirrorRoot is not null && !ConfigDirectoryIndexReader.PublicUrl(mirrorRoot)) ||
             publicKey.IsDefault || publicKey.Length != Ed25519.PublicKeySize)
             throw new ConfigDirectoryException(ConfigDirectoryFailure.InvalidConfiguration);
         try { Verifier = new(publicKey.AsSpan()); }
@@ -51,6 +53,7 @@ public sealed class ConfigDirectoryConfiguration
 
         IndexUrl = indexUrl;
         SignatureUrl = signatureUrl;
+        MirrorRoot = mirrorRoot is not null ? new(mirrorRoot.AbsoluteUri.TrimEnd('/') + "/") : null;
         PublicKey = publicKey;
     }
 
@@ -103,11 +106,12 @@ public sealed partial class ConfigDirectory(ConfigDirectoryConfiguration? config
     private const int CacheLimit = MaximumIndexBytes * 2;
     private const int SavedLimit = 262_144;
     private static readonly Uri ProductionRoot = new("https://raw.githubusercontent.com/cod2unbound/cod2-configs/main/");
+    private static readonly Uri ProductionMirrorRoot = new("https://cod2unbound.com/setups/catalogue/");
     public static Uri RepositoryUrl { get; } = new("https://github.com/cod2unbound/cod2-configs");
     public static Uri RemovalUrl { get; } = new("https://github.com/cod2unbound/cod2-configs/issues/new");
     public static ConfigDirectoryConfiguration Production { get; } = new(
         new Uri(ProductionRoot, "index.json"), new Uri(ProductionRoot, "index.sig"),
-        ImmutableArray.Create(Convert.FromBase64String("iTOphG+NSxzT4k9BumMTP7h3Ui408zuH63b8S+3klSs=")));
+        ImmutableArray.Create(Convert.FromBase64String("iTOphG+NSxzT4k9BumMTP7h3Ui408zuH63b8S+3klSs=")), ProductionMirrorRoot);
 
     public async ValueTask<ConfigDirectoryLoad> LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -118,12 +122,11 @@ public sealed partial class ConfigDirectory(ConfigDirectoryConfiguration? config
         await using (await storage.AcquireAsync(cancellationToken).ConfigureAwait(false))
             cached = await ReadCacheOrDiscardAsync(trust, cancellationToken).ConfigureAwait(false);
 
-        ConfigTextResponse index;
-        ConfigTextResponse signature;
+        (ImmutableArray<byte> Bytes, ImmutableArray<byte> Signature) publication;
         try
         {
-            index = await FetchAsync(trust.IndexUrl, MaximumIndexBytes, cancellationToken).ConfigureAwait(false);
-            signature = await FetchAsync(trust.SignatureUrl, Ed25519.SignatureSize, cancellationToken).ConfigureAwait(false);
+            publication = await FetchSignedPairAsync(trust.IndexUrl, trust.SignatureUrl, MaximumIndexBytes, trust.MirrorRoot,
+                cancellationToken).ConfigureAwait(false);
         }
         catch (IOException error) when (error is ConfigFetchUnavailableException ||
             error is ConfigFetchHttpException http && (http.StatusCode >= 500 || cached is not null))
@@ -134,7 +137,7 @@ public sealed partial class ConfigDirectory(ConfigDirectoryConfiguration? config
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var result = Verify(trust, index.Data, signature.Data, ConfigDirectoryOrigin.Network);
+        var result = Verify(trust, publication.Bytes, publication.Signature, ConfigDirectoryOrigin.Network);
         await using (await storage.AcquireAsync(cancellationToken).ConfigureAwait(false))
         {
             // Recheck the current cache after I/O. A concurrent refresh may have advanced it.
@@ -214,6 +217,30 @@ public sealed partial class ConfigDirectory(ConfigDirectoryConfiguration? config
         var record = new ConfigDirectorySavedRecord(1, ids.Order(StringComparer.Ordinal).ToArray());
         var bytes = JsonSerializer.SerializeToUtf8Bytes(record, ConfigDirectoryJson.Default.ConfigDirectorySavedRecord);
         await storage.WriteAsync(ConfigDirectoryFile.Saved, ImmutableArray.Create(bytes), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<(ImmutableArray<byte> Bytes, ImmutableArray<byte> Signature)> FetchSignedPairAsync(
+        Uri indexUrl, Uri signatureUrl, int limit, Uri? mirrorRoot, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadPairAsync(indexUrl, signatureUrl).ConfigureAwait(false);
+        }
+        catch (IOException error) when (mirrorRoot is not null &&
+            (error is ConfigFetchUnavailableException || error is ConfigFetchHttpException { StatusCode: >= 400 }))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Retry the whole pair from one host. The caller verifies either pair with the same trust.
+            return await ReadPairAsync(new(mirrorRoot, "./" + indexUrl.Segments[^1]),
+                new(mirrorRoot, "./" + signatureUrl.Segments[^1])).ConfigureAwait(false);
+        }
+
+        async ValueTask<(ImmutableArray<byte>, ImmutableArray<byte>)> ReadPairAsync(Uri index, Uri signature)
+        {
+            var bytes = await FetchAsync(index, limit, cancellationToken).ConfigureAwait(false);
+            var proof = await FetchAsync(signature, Ed25519.SignatureSize, cancellationToken).ConfigureAwait(false);
+            return (bytes.Data, proof.Data);
+        }
     }
 
     private async ValueTask<ConfigTextResponse> FetchAsync(Uri url, int limit, CancellationToken cancellationToken)
