@@ -812,7 +812,8 @@ struct MediaEntry: Identifiable {
             // A folder that went missing (its drive was disconnected) gets the sheet with Choose Folder…, not a game
             // that starts without its files.
             guard LauncherFindData(dataPath) != nil else { throw LauncherError(message: LaunchProblem.dataMissing(dataPath).message) }
-            let gameEngine = chosenEngine
+            // Version 1.0 data plays on version 1.0 servers with the original engine (see GameArchives.version10Marker).
+            let gameEngine = version10 ? GameEngine.original : chosenEngine
             let renderer = gameEngine.renderer(settings.renderer, in: gameBundle)
             let executable = gameEngine.executable(in: gameBundle, renderer: renderer)
             guard FileManager.default.isExecutableFile(atPath: executable.path) else { throw LauncherError(message: "The game helper is missing. Rebuild or reinstall this app.") }
@@ -849,7 +850,8 @@ struct MediaEntry: Identifiable {
             let plan = try GameLaunchPlan(settings: settings, dataPath: dataPath, homePath: home.path, link: pendingLink,
                 demo: demo?.deletingPathExtension().lastPathComponent, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
                 loadout: { loadout?.effectiveSetting(named: $0) }, metal: renderer == .metal, engine: gameEngine)
-            let process = Process(); process.executableURL = executable; process.arguments = plan.arguments
+            let process = Process(); process.executableURL = executable
+            process.arguments = plan.arguments + (version10 ? GameArchives.version10Arguments : [])
             process.currentDirectoryURL = home
             var environment = ProcessInfo.processInfo.environment
             environment["HOME"] = NSHomeDirectory()

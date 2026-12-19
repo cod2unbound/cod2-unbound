@@ -189,6 +189,7 @@ extern void Cmd_RemoveCommand(const char *name);
 extern void Cmd_SetAutoComplete(const char *cmd, const char *dir, const char *ext);
 extern char *Cmd_Args(int start);
 extern int atoi(const char *);
+extern char *Dvar_GetString(const char *dvarName);
 extern double atof(const char *);
 extern int I_stricmp(const char *a, const char *b);
 extern int I_strncmp(const char *a, const char *b, int n);
@@ -2136,7 +2137,14 @@ void CL_CheckForResend(void)
     Cod2x_PrepareConnect();
 #endif
     I_strncpyz(info, Dvar_InfoString(2), sizeof(info));
-    Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", 0x76));
+    {
+        /* debug_protocol already picks which servers the browser lists (CL_ServerInfoPacket).
+           Connecting with the same number lets a player with a version 1.0 install join
+           version 1.0 servers (protocol 115), whose connect check accepts only their own number. */
+        const char *protocolOverride = Dvar_GetString("debug_protocol");
+        int protocol = protocolOverride && *protocolOverride ? atoi(protocolOverride) : 0x76;
+        Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", protocol > 0 ? protocol : 0x76));
+    }
     Info_SetValueForKey(info, (const char *)"challenge", va((const char *)"%i", conn->challenge));
     Info_SetValueForKey(info, (const char *)"qport", va((const char *)"%i", conn->qport));
 
