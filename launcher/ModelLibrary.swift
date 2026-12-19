@@ -444,6 +444,15 @@ enum PlayedDate {
             library.played[address] = Date().addingTimeInterval(-50 * 60); library.recent.insert(address, at: 0)
         case "home-loadout", "home-loadout-unreadable": page = .home
         case "home-update-installing": page = .home; previewUpdateOffer(); installingUpdate = true; updateMessage = AppUpdate.Message.downloading("0.4.0")
+        // After the launcher's own update (HomeUpdated, HomeUpdatedServer boards), and an install that failed because a
+        // hosted server didn't stop (HomeUpdateFailed).
+        case "home-updated", "home-updated-server", "home-updated-servers":
+            page = .home; previewMatches()
+            previewUpdateInstalled(stopping: screen == "home-updated" ? 0 : screen == "home-updated-server" ? 1 : 2)
+        case "home-update-failed":
+            page = .home; previewMatches(); previewUpdateOffer()
+            updateError = true; updateFailedStage = .install
+            updateMessage = AppUpdate.message(AppUpdate.Failure.serversDidNotStop(["Sunday Rifles · Scrim"]))
         case "library-matches": page = .library; libraryTab = .matches; previewMatches()
         case "library-matches-empty": page = .library; libraryTab = .matches; previewMatches([])
         case "library-matches-off": page = .library; libraryTab = .matches; previewMatches([]); settings.matchSummariesEnabled = false; studio.checkup.matchSummariesEnabled = false

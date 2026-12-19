@@ -55,6 +55,8 @@ enum UpdateState: Equatable {
     case ready(version: String, installable: Bool)
     case installing(message: String)
     case failed(message: String)
+    /// This opening follows the launcher's own update from `previous` (`updateInstalled`); a newer release replaces it.
+    case updated(version: String, previous: String)
 }
 
 enum ServerFilter: String, CaseIterable, Identifiable { case all = "All", stock = "Original 1.3", codx = "CoD2x 1.4.6.8"; var id: String { rawValue } }
@@ -271,6 +273,10 @@ struct MediaEntry: Identifiable {
     @Published var updateNotes: [ReleaseNoteItem] = []
     /// The version a check found, also when this Mac can't install it (then only the release page opens).
     @Published var availableVersion: String?
+    /// This opening follows the launcher's own update (read once at start from `UpdateInstalledRecord`): Settings ›
+    /// Updates says so for the whole opening, Home until the line is dismissed, What's New opens or Start Server.
+    @Published var updateInstalled: UpdateInstalledRecord?
+    @Published var updateInstalledOnHome = false
     /// Settings › Game Data: what was found (read when the pane opens), why a chosen game folder wasn't
     /// used, and what Rebuild did.
     @Published var gameData = GameDataFacts()
@@ -429,6 +435,9 @@ struct MediaEntry: Identifiable {
             settings.introFilmsPlayed = true // They have played before; the films are for a first run.
         }
         savedSettings = settings
+        if let record = UpdateInstalledRecord.take(home: home, version: version, release: releaseVersion) {
+            updateInstalled = record; updateInstalledOnHome = true
+        }
         // Old extra options could override the picker. Move that choice into the one visible control.
         let advancedResolution = settings.advanced.components(separatedBy: "\n").compactMap(GameSettings.advancedPair).last { $0.0.lowercased() == "r_mode" }?.1
         if let value = advancedResolution, DisplayResolution(value) != nil { settings.resolution = value }

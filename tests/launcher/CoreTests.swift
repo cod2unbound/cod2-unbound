@@ -455,6 +455,33 @@ import Foundation
         precondition(AppUpdate.refusal(app: app, gameRunning: false) == .notWritable)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
         precondition(AppUpdate.Failure.readOnly.opensReleases && AppUpdate.Failure.notWritable.opensReleases && !AppUpdate.Failure.mismatch.opensReleases)
+        // A server the player agreed to stop that is still running when the wait runs out: its own reason, not the refusal.
+        precondition(AppUpdate.message(AppUpdate.Failure.serversDidNotStop(["Sunday Rifles · Scrim"]))
+            == "“Sunday Rifles · Scrim” didn’t stop in time, so nothing was installed. Try again, or stop it in Servers › Hosting first.")
+        precondition(AppUpdate.message(AppUpdate.Failure.serversDidNotStop(["A", "B"]))
+            == "Your 2 servers didn’t stop in time, so nothing was installed. Try again, or stop them in Servers › Hosting first.")
+        precondition(!AppUpdate.Failure.serversDidNotStop(["A"]).opensReleases && AppUpdate.Failure.serversDidNotStop(["A"]) != .serversRunning)
+
+        // After the launcher's own update: the record the version before left is read by one opening only, and only
+        // by the version it installed; never after a first install (no record).
+        let notes = root.appendingPathComponent("update-record")
+        try fm.createDirectory(at: notes, withIntermediateDirectories: true)
+        precondition(UpdateInstalledRecord.take(home: notes, version: "0.5.2", release: "0.5.2") == nil, "no record after a first install")
+        try UpdateInstalledRecord(from: "0.5.1", to: "0.5.2", stoppedServers: ["scrim"]).save(home: notes)
+        let record = notes.appendingPathComponent(UpdateInstalledRecord.fileName)
+        let mode = try fm.attributesOfItem(atPath: record.path)[.posixPermissions] as? Int
+        precondition(mode == 0o600, "the record is private")
+        precondition(UpdateInstalledRecord.take(home: notes, version: "0.5.2+3.g1234abcd", release: "0.5.2")
+            == UpdateInstalledRecord(from: "0.5.1", to: "0.5.2", stoppedServers: ["scrim"]), "the first opening of the new version reads it")
+        precondition(!fm.fileExists(atPath: record.path) && UpdateInstalledRecord.take(home: notes, version: "0.5.2", release: "0.5.2") == nil,
+                     "the next opening finds nothing")
+        try UpdateInstalledRecord(from: "0.5.1", to: "0.5.3").save(home: notes)
+        precondition(UpdateInstalledRecord.take(home: notes, version: "0.5.2", release: "0.5.2") == nil && !fm.fileExists(atPath: record.path),
+                     "a record for another version is dropped")
+        precondition(UpdateWords.updatedLine("0.5.2", stopped: []) == "Updated to CoD2 Unbound 0.5.2")
+        precondition(UpdateWords.updatedLine("0.5.2", stopped: ["Sunday Rifles · Scrim"]) == "Updated to CoD2 Unbound 0.5.2. “Sunday Rifles · Scrim” is still stopped.")
+        precondition(UpdateWords.updatedLine("0.5.2", stopped: ["A", "B"]) == "Updated to CoD2 Unbound 0.5.2. Your 2 servers are still stopped.")
+        precondition(UpdateWords.updatedDetail(before: "0.5.1", checked: "Last checked today at 09:12.") == "You had 0.5.1 before. Last checked today at 09:12.")
 
         // The unpacked app: one app inside, this app's identifier, the offered version, a valid signature, the same Team ID.
         let staging = root.appendingPathComponent("staging"), built = root.appendingPathComponent("built")

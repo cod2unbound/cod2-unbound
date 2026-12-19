@@ -286,15 +286,18 @@ enum HeroInk {
 // MARK: - Update pill
 
 /// “CoD2 Unbound 0.3.1 is ready to install · What’s New · Install Update” at the trailing end of the
-/// toolbar, while a release is ready or being installed. Checking and up-to-date live in Settings › Updates.
+/// toolbar, while a release is ready or being installed; once after the launcher's own update, “Updated to
+/// CoD2 Unbound 0.5.2 · What’s New · ×”. Checking and up-to-date live in Settings › Updates.
 private struct UpdatePillToolbar: ViewModifier {
     @ObservedObject var model: LauncherModel
+    @ObservedObject var hosting: HostingModel
+    init(model: LauncherModel) { self.model = model; hosting = model.hosting }
     func body(content: Content) -> some View {
         let state = model.updateState
         let shown: Bool = switch state {
         case .ready, .installing: true
         case .failed: model.updateOffer != nil
-        default: false
+        default: model.updatedNotice != nil
         }
         if shown { toolbar(content, state: state) } else { content }
     }
@@ -316,13 +319,16 @@ private struct UpdatePillToolbar: ViewModifier {
 
 private struct UpdatePill: View {
     @ObservedObject var model: LauncherModel
+    /// The stopped servers on the line after an update drop out as they start again.
+    @ObservedObject var hosting: HostingModel
     var state: UpdateState
+    init(model: LauncherModel, state: UpdateState) { self.model = model; hosting = model.hosting; self.state = state }
     @Environment(\.palette) private var palette
     var body: some View {
         // 44 tall; Install Update is 36 tall and 4 in from the end, concentric with the pill.
         GlassContainer(spacing: 4) {
             content
-                .padding(.leading, 16).padding(.trailing, endsWithButton ? 4 : 16)
+                .padding(.leading, 16).padding(.trailing, endsWithButton ? 4 : endsWithClose ? 8 : 16)
                 .frame(height: 44)
                 .glassSurface(Capsule())
         }
@@ -330,6 +336,10 @@ private struct UpdatePill: View {
         .accessibilityLabel("Update")
     }
     private var endsWithButton: Bool { if case .ready = state { return true }; return false }
+    /// After the launcher's own update the line ends with its close button, 8 in from the end.
+    private var endsWithClose: Bool {
+        switch state { case .ready, .installing, .failed: false; default: model.updatedNotice != nil }
+    }
     @ViewBuilder private var content: some View {
         HStack(spacing: 12) {
             switch state {
@@ -337,10 +347,13 @@ private struct UpdatePill: View {
                 ProgressView().controlSize(.small).accessibilityHidden(true)
                 Text(message).font(.system(size: 13)).foregroundStyle(palette.text).lineLimit(1)
             case .failed(let message):
+                // An install that failed says only that on Home; Details opens Settings › Updates, which says why.
+                let install = model.updateFailedStage == .install
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(palette.negative).accessibilityHidden(true)
-                Text(message).font(.system(size: 13)).foregroundStyle(palette.text).lineLimit(1).frame(maxWidth: 420, alignment: .leading)
+                Text(install ? UpdateWords.installFailed : message).font(.system(size: 13)).foregroundStyle(palette.text).lineLimit(1)
+                    .frame(maxWidth: 420, alignment: .leading)
                     .help(message)
-                Button("Details") { model.openSettings(.updates) }.quietAction()
+                Button(UpdateWords.details) { model.openSettings(.updates) }.quietAction()
             case .ready(let version, let installable):
                 Image(systemName: "arrow.down.circle").foregroundStyle(palette.accent).accessibilityHidden(true)
                 Text(version.isEmpty ? "A new version of CoD2 Unbound is available" : installable ? "CoD2 Unbound \(version) is ready to install" : "CoD2 Unbound \(version) is available")
@@ -348,7 +361,23 @@ private struct UpdatePill: View {
                 Button("What’s New", action: model.showWhatsNew).quietAction()
                 if installable { Button("Install Update", action: model.installUpdate).prominentAction().actionControlSize().disabled(model.gameRunning) }
                 else { Button("View Release") { NSWorkspace.shared.open(model.releaseURL ?? AppUpdate.releases) }.prominentAction().actionControlSize() }
-            default: EmptyView()
+            default:
+                if let notice = model.updatedNotice {
+                    let names = notice.stopped.map { QuakeColors.plain($0.name) }
+                    Image(systemName: "checkmark.circle").foregroundStyle(palette.positive).accessibilityHidden(true)
+                    Text(UpdateWords.updatedLine(notice.version, stopped: names)).font(.system(size: 13)).foregroundStyle(palette.text).lineLimit(1)
+                    Button(UpdateWords.whatsNew, action: model.showInstalledNotes).quietAction()
+                    if !notice.stopped.isEmpty {
+                        Button(UpdateWords.startServers(notice.stopped.count), action: model.startStoppedServers).glassAction()
+                            .disabled(model.installingUpdate)
+                    }
+                    Button(action: model.dismissUpdatedNotice) {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.secondary)
+                            .frame(width: 28, height: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(UpdateWords.dismiss).help(UpdateWords.dismiss)
+                }
             }
         }
     }
