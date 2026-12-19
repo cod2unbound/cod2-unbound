@@ -67,6 +67,8 @@ public sealed partial class MainWindow
 
     private async Task<LauncherUpdateState> InstallAsync(UpdateInstallAction action, CancellationToken token)
     {
+        // The next opening says which of them are still stopped (Home's "Updated to …" line).
+        session.NoteServersStoppedForUpdate(action.Servers.Select(server => server.Id));
         var result = await session.Updates.InstallAsync(UpdateFixture.Adapter(session.UpdateInstaller), action, ObserveInstall,
             UpdateFixture.StopServer(session.Hosting.StopAsync), token);
         // Servers the update stopped stay stopped: show it where Hosting is open.

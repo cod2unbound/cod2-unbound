@@ -29,6 +29,8 @@ public sealed partial class SettingsPage : Page
     private readonly Dictionary<string, Func<Task>> retryDirectSaves = [];
     private Control? saveEditor;
     private Border? updateCard;
+    // Under the card after a confirmed install gave up because a server didn't stop: the shared core's reason.
+    private InfoBar? updateReason;
     private TextBlock? updateMessage;
     private ProgressBar? updateProgress;
     private LauncherUpdateState? renderedUpdate;
@@ -103,6 +105,7 @@ public sealed partial class SettingsPage : Page
             return;
         Fields.Children.Clear();
         updateCard = null;
+        updateReason = null;
         int pane = Panes.Items.IndexOf(Panes.SelectedItem);
         if (pane >= 0 && lastPane != pane)
         {
@@ -373,6 +376,9 @@ public sealed partial class SettingsPage : Page
     {
         updateCard = new Border { Style = StyleFor("FieldCard"), Padding = new Thickness(20, 16, 20, 16) };
         Fields.Children.Add(updateCard);
+        updateReason = new InfoBar { Severity = InfoBarSeverity.Error, IsOpen = false, IsClosable = false };
+        AutomationProperties.SetAutomationId(updateReason, "UpdateStopReason");
+        Fields.Children.Add(updateReason);
         RenderUpdate(session.Updates.State);
         Switch("Check for updates automatically", "Once a day, when the launcher is open. Nothing is downloaded until you choose Install.", Current.CheckUpdatesAutomatically,
             value => ChangeAsync(Current with { CheckUpdatesAutomatically = value }));
@@ -409,6 +415,8 @@ public sealed partial class SettingsPage : Page
         // What Install would do now (the Mac's affected servers): its title, whether it can run, and the servers it stops.
         var installAction = shell.CurrentInstallAction();
         var affected = ImmutableArray<UpdateHostedServer>.Empty;
+        // A confirmed install that gave up because a server didn't stop: the shared core's pair and its reason.
+        string? stopReason = null;
 
         if (session.SetupUpdating || state.Phase == UpdatePhase.Installing)
         {
@@ -421,6 +429,13 @@ public sealed partial class SettingsPage : Page
             title = "Couldn’t check for updates";
             message = state.Message;
             AddAction("Try Again", "UpdateRetry");
+        }
+        else if (session.Updates.StopFailure is { } stop)
+        {
+            title = stop.Title;
+            message = stop.Detail;
+            stopReason = stop.Reason;
+            AddAction(stop.TryAgainTitle, "UpdateRetry", install: state.Offer is not null);
         }
         else if (state.Issue == UpdateIssue.Refused)
         {
@@ -454,6 +469,15 @@ public sealed partial class SettingsPage : Page
             AddAction("Try Again", "UpdateRetry", install: state.Offer is not null);
             if (state.Offer is not null)
                 AddDownloadPage();
+        }
+        else if (session.InstalledNotice is { } notice && UpdateInstalledNotice.ShownIn(state))
+        {
+            // After the launcher's own update, for the rest of this opening (a newer release found replaces it).
+            title = notice.SettingsTitle;
+            string checkedLine = checkedAt ?? "Not checked yet.";
+            message = notice.PreviousVersion.Length > 0 ? notice.SettingsDetail(checkedLine) : checkedLine;
+            AddWhatsNew(current);
+            AddAction(notice.CheckNowTitle, "UpdateCheck");
         }
         else
         {
@@ -498,7 +522,7 @@ public sealed partial class SettingsPage : Page
                     AddInstall();
                     break;
                 case UpdatePhase.Installed:
-                    title = $"CoD2 Unbound is now {current}.";
+                    title = UpdateWords.Updated(current);
                     message = checkedAt;
                     AddWhatsNew(current);
                     break;
@@ -532,8 +556,14 @@ public sealed partial class SettingsPage : Page
         Put(layout, 1, words);
         if (actions.Children.Count != 0)
             Put(layout, 2, actions);
-        updateCard!.Child = affected.IsEmpty || installAction.HostingNotice is not { } notice ? layout
-            : new StackPanel { Children = { layout, HostingNotice(affected, notice) } } as UIElement;
+        updateCard!.Child = affected.IsEmpty || installAction.HostingNotice is not { } hostingNotice ? layout
+            : new StackPanel { Children = { layout, HostingNotice(affected, hostingNotice) } } as UIElement;
+        if (updateReason is not null)
+        {
+            updateReason.Message = stopReason ?? "";
+            updateReason.IsOpen = stopReason is not null;
+            updateReason.Visibility = stopReason is null ? Visibility.Collapsed : Visibility.Visible;
+        }
 
         void AddAction(string label, string id, bool install = false, bool enabled = true, bool primary = false)
         {

@@ -199,7 +199,14 @@ public sealed partial class HomePage
         if (HomeFixture.UpdateVersion is { } shown)
             (ready, installing, failed, version) = (true, false, false, shown);
         bool visible = !session.SetupUpdating && (ready || installing || failed);
-        UpdatePill.Visibility = IsVisible(visible);
+        // After the launcher's own update: "Updated to CoD2 Unbound X" in the pill's place while nothing else is shown.
+        bool updated = !visible && !session.SetupUpdating && session.InstalledNoticeOnHome;
+        UpdatePill.Visibility = IsVisible(visible || updated);
+        UpdateStart.Visibility = UpdateDismiss.Visibility = Visibility.Collapsed;
+        UpdateNotes.Content = UpdateWords.WhatsNew;
+        UpdateText.MaxWidth = 420;
+        if (updated)
+            _ = RenderInstalledAsync();
         if (!visible)
             return;
         UpdateProgress.IsActive = installing;
@@ -212,7 +219,7 @@ public sealed partial class HomePage
             failed ? state.Issue == UpdateIssue.SetupFailed
                 ? session.InstallNeedsRepair ? "The update didn’t finish. Run Setup again to repair CoD2 Unbound." :
                     $"The update didn’t finish. {session.Version} is still installed and works."
-                : "The update couldn’t be installed."
+                : session.Updates.StopFailure?.HomeText ?? "The update couldn’t be installed."
             : version.Length == 0 ? "A new version of CoD2 Unbound is available" : $"CoD2 Unbound {version} is ready to install";
         ToolTipService.SetToolTip(UpdateText, failed ? UpdateText.Text : null);
         UpdateNotes.Visibility = IsVisible(ready);
@@ -222,14 +229,68 @@ public sealed partial class HomePage
         UpdateButton.Content = install.HomeButtonTitle;
         UpdateButton.IsEnabled = install.CanInstall || HomeFixture.UpdateVersion is not null;
         UpdateDetails.Visibility = IsVisible(failed);
+        UpdateDetails.Content = session.Updates.StopFailure?.DetailsTitle ?? "Details";
         AutomationProperties.SetName(UpdatePill, "Update: " + UpdateText.Text);
     }
+
+    /// The pill after the launcher's own update: the shared core's line, with the servers the update stopped that
+    /// are still stopped and Start Server(s), What's New, and Dismiss. Each of the three ends it for this opening.
+    private async Task RenderInstalledAsync()
+    {
+        var notice = await session.ReadHomeInstalledNoticeAsync();
+        if (notice is null || !session.InstalledNoticeOnHome || session.SetupUpdating)
+        {
+            if (!session.InstalledNoticeOnHome)
+                UpdatePill.Visibility = Visibility.Collapsed;
+            return;
+        }
+        UpdateProgress.IsActive = false;
+        UpdateProgress.Visibility = Visibility.Collapsed;
+        UpdateIcon.Visibility = Visibility.Visible;
+        UpdateIcon.Glyph = (string)Application.Current.Resources["FluentCheckCircle"];
+        UpdateIcon.Foreground = Ink("PositiveBrush");
+        UpdateText.MaxWidth = 560;
+        UpdateText.Text = notice.HomeText;
+        ToolTipService.SetToolTip(UpdateText, notice.HomeText);
+        UpdateNotes.Content = notice.WhatsNewTitle;
+        UpdateNotes.Visibility = Visibility.Visible;
+        UpdateButton.Visibility = UpdateDetails.Visibility = Visibility.Collapsed;
+        UpdateStart.Content = notice.StartServersTitle;
+        UpdateStart.Visibility = IsVisible(notice.StartServersTitle is not null);
+        AutomationProperties.SetName(UpdateStart, notice.StartServersTitle ?? "");
+        UpdateDismiss.Visibility = Visibility.Visible;
+        AutomationProperties.SetName(UpdateDismiss, notice.DismissTitle);
+        ToolTipService.SetToolTip(UpdateDismiss, notice.DismissTitle);
+        AutomationProperties.SetName(UpdatePill, "Update: " + notice.HomeText);
+        StartupTrace.Mark($"update notice shown stopped={notice.StoppedServerNames.Length}");
+    }
+
+    private bool ShowingInstalled => UpdateDismiss.Visibility == Visibility.Visible;
+
+    private void EndInstalled()
+    {
+        session.DismissInstalledNotice();
+        StartupTrace.Mark("update notice ended");
+        RefreshUpdate(session.Updates.State);
+    }
+
+    private void OnUpdateDismiss(object sender, RoutedEventArgs args) => EndInstalled();
+
+    private async void OnUpdateStartServers(object sender, RoutedEventArgs args) => await shell.RunAsync(async () =>
+    {
+        try { await session.StartServersStoppedForUpdateAsync(); }
+        finally { RefreshUpdate(session.Updates.State); }
+    });
 
     private async void OnUpdateAction(object sender, RoutedEventArgs args) => await shell.RunAsync(shell.InstallOfferedUpdateAsync);
 
     private async void OnUpdateDetails(object sender, RoutedEventArgs args) =>
         await shell.RunAsync(() => shell.NavigateAsync(LauncherPlace.UpdateSettings));
 
-    private async void OnUpdateNotes(object sender, RoutedEventArgs args) =>
+    private async void OnUpdateNotes(object sender, RoutedEventArgs args)
+    {
+        if (ShowingInstalled)
+            EndInstalled();
         await shell.RunAsync(() => shell.ShowReleaseNotesAsync(session.Updates.State.AvailableVersion ?? session.Version));
+    }
 }

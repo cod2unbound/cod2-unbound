@@ -26,7 +26,11 @@ internal sealed partial class WindowsLauncherSession
     private LaunchedGame? launchedGame;
     private readonly WindowsGraphicsRecovery graphics = new();
     private GameEdition graphicsEdition;
+    internal GameEdition GraphicsRetryEdition => graphicsEdition;
     internal GraphicsRecoveryResult GraphicsRecovery => graphics.Last;
+    /// <summary>What Home says about the last game's graphics start, until it is closed, acted on, or the next game starts.</summary>
+    internal GraphicsStartNotice? GraphicsNotice { get; private set; }
+    private (LaunchLink? Link, string? Demo, ServerLaunchLoadout? Loadout) graphicsRetryRequest;
     private const string UsageUpdateReceipt = "usage-update.txt";
     private (UpdatePhase Phase, string? Version, UpdateFailureStage? Failed, UpdateIssue Issue)? observedUpdate;
     internal ServerQueryClient ServerQuery { get; }
@@ -140,7 +144,19 @@ internal sealed partial class WindowsLauncherSession
             : await CreateSetupAsync(remembered, hasKey, SetupComplete ? SetupStep.Complete : SetupStep.Welcome,
                 wizard: !SetupComplete);
         RefreshUpdateOutcome();
+        await ReadInstalledRecordAsync();
         await RecordInstalledUpdateAsync();
+        if (GraphicsFixture.Start() is { } fixture)
+            ApplyGraphicsFixture(fixture);
+    }
+
+    private void ApplyGraphicsFixture(GraphicsFixture.Exit fixture)
+    {
+        if (WindowsGraphicsProbe.Read(new MemoryStream(Encoding.ASCII.GetBytes(fixture.Record))) is not { } record ||
+            record.RequestedMode is not { } mode)
+            return;
+        ApplyGraphicsRecord(record, record.Process, fixture.Edition, mode, Settings.Working.WindowsRenderer,
+            fixture.Elapsed, fixture.Code != 0, fixture.Retry, fixture.Code);
     }
 
     internal static string ProductVersion { get; } = typeof(WindowsLauncherSession).Assembly
@@ -303,7 +319,24 @@ internal sealed partial class WindowsLauncherSession
     {
         if (SetupUpdating || ClientIsRunning || graphics.TakeRetry() is not { } mode)
             return null;
+        if (GraphicsFixture.Trial(mode) is { } trial)
+        {
+            ApplyGraphicsFixture(trial);
+            return GameStartState.Started;
+        }
+        // Home's Try button repeats what the failed start was for: the menu, the same server, or the same demo.
+        if (link is null && demo is null && serverLoadout is null)
+            (link, demo, serverLoadout) = graphicsRetryRequest;
+        GraphicsNotice = null;
+        GraphicsFixture.BeforeTrial();
         return await LaunchCoreAsync(link, graphicsEdition, demo, serverLoadout, mode);
+    }
+
+    /// <summary>Home's close button, or one of the message's own actions: the message is not shown again.</summary>
+    internal void DismissGraphicsNotice(GraphicsStartNotice notice)
+    {
+        if (ReferenceEquals(GraphicsNotice, notice))
+            GraphicsNotice = null;
     }
 
     private async Task<GameStartState> LaunchCoreAsync(LaunchLink? link, GameEdition? edition, string? demo,
@@ -333,6 +366,8 @@ internal sealed partial class WindowsLauncherSession
             if ((state.Activity?.Game ?? state.ExitedClient?.Process) is { } process)
             {
                 graphics.Clear();
+                GraphicsNotice = null;
+                graphicsRetryRequest = (link, demo, serverLoadout);
                 launchedGame = new(state.StartedAt ?? DateTimeOffset.UtcNow, request.Edition, process,
                     SetupComplete && settings.CrashReportsAsked && settings.SendCrashReports,
                     usage.RecordGameStartAsync(installAtLaunch, request.Edition, mode, UsageEvent.ModeFor(settings.Fullscreen)),
@@ -378,13 +413,29 @@ internal sealed partial class WindowsLauncherSession
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
 
-        graphicsEdition = launched.Edition;
         // The general launcher treats exit 1 as handled. Inside the graphics
         // startup window a matching record can still identify a fatal stage.
-        var result = graphics.Observe(record, launched.Process, launched.Mode, elapsed,
-            !state.Quitting && (exit.Unexpected || client.Code == 1), launched.GraphicsRetry);
-        if (result.RememberMode is { } mode && Settings.Working.WindowsRenderer == launched.PreviousMode)
-            _ = RememberGraphicsAsync(mode);
+        ApplyGraphicsRecord(record, launched.Process, launched.Edition, launched.Mode, launched.PreviousMode, elapsed,
+            !state.Quitting && (exit.Unexpected || client.Code == 1), launched.GraphicsRetry, client.Code);
+    }
+
+    /// <summary>Classifies one game's graphics start record and chooses what Home says about it.</summary>
+    private void ApplyGraphicsRecord(GraphicsStartRecord? record, GameProcessIdentity process, GameEdition edition,
+        WindowsRenderMode mode, WindowsRenderMode? previousMode, TimeSpan elapsed, bool unexpected, bool retry, int code)
+    {
+        graphicsEdition = edition;
+        var result = graphics.Observe(record, process, mode, elapsed, unexpected, retry);
+        bool kept = false;
+        if (result.RememberMode is { } remember && Settings.Working.WindowsRenderer == previousMode)
+        {
+            kept = true;
+            _ = RememberGraphicsAsync(remember);
+        }
+        // A trial the player overrode in Settings is not kept, so Home has nothing to say about it.
+        if ((result.Failure != GraphicsStartFailure.None || kept) && WindowsGraphicsMessages.For(result) is { } message)
+            GraphicsNotice = new(process, message, WindowsGraphicsMessages.Details(
+                WindowsGraphicsMessages.SummaryVersions(Version, edition, ShortWindowsVersion()),
+                WindowsGraphicsMessages.SummaryExit(elapsed, code), result.Record!.Text));
     }
 
     private async Task RememberGraphicsAsync(WindowsRenderMode mode)
@@ -487,6 +538,7 @@ internal sealed partial class WindowsLauncherSession
     private async Task FlushForUpdateAsync()
     {
         await Settings.FlushAsync();
+        await WriteInstalledRecordAsync();
         if (Reports.Usage.InstallNumber is { } install && Updates.State.AvailableVersion is { } to &&
             UsageEvent.Version(to) is { } tag)
         {
@@ -632,3 +684,6 @@ internal sealed partial class WindowsLauncherSession
     }
 #endif
 }
+
+/// <summary>Home's message about one game's graphics start, with the text Details… shows.</summary>
+internal sealed record GraphicsStartNotice(GameProcessIdentity Process, GraphicsMessage Message, string Details);

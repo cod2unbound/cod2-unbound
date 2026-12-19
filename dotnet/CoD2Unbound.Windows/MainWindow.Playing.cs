@@ -31,6 +31,18 @@ public sealed partial class MainWindow
             minimizedForGame = true;
     }
 
+    /// Try DirectX 7 / Try Direct3D 9 on Home's graphics message: one start in the other mode, as the core allows once.
+    internal async Task RetryGraphicsAsync()
+    {
+        if (session.Game.State.Running)
+            ShowShellNotice("Call of Duty 2 is already running.", InfoBarSeverity.Informational);
+        else
+            await RunGameStartAsync(session.GraphicsRetryEdition,
+                async () => await session.RetryGraphicsAsync() ?? GameStartState.AlreadyRunning);
+        if (ContentFrame.Content is HomePage home)
+            await home.RefreshPlayHistoryAsync();
+    }
+
     internal async Task CloseActiveGameAsync()
     {
         if (session.Game.State.ActiveGame is { } target)

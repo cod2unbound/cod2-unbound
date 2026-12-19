@@ -12,6 +12,9 @@ public sealed record GraphicsStartRecord(GameProcessIdentity Process, GraphicsSt
     WindowsRenderMode? RequestedMode, WindowsRenderMode? ActiveMode, string? Description, uint? VendorId, uint? DeviceId,
     bool IntegratedWithAnotherAdapter)
 {
+    /// <summary>The record exactly as the game wrote it, for Details… on Home.</summary>
+    public string Text { get; init; } = "";
+
     public GraphicsVendor Vendor => VendorId switch
     {
         0x8086 => GraphicsVendor.Intel,
@@ -108,7 +111,7 @@ public static class WindowsGraphicsProbe
             return null;
 
         return new(new(pid, DateTimeOffset.FromFileTime(created)), validStage, validError, requested, active,
-            fields.GetValueOrDefault("description"), vendor, device, fields.GetValueOrDefault("hybrid") == "1");
+            fields.GetValueOrDefault("description"), vendor, device, fields.GetValueOrDefault("hybrid") == "1") { Text = text };
     }
 
     private static bool TryMode(string? value, string unspecified, out WindowsRenderMode? mode)

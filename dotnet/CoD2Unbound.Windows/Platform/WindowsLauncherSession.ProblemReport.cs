@@ -68,8 +68,14 @@ internal sealed partial class WindowsLauncherSession
             $"{RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant()} · {RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()} launcher";
         if (WindowsVersion.ForceWindows10)
             return $"Windows 10 22H2 (19045) · {architecture}";
+        return FormattableString.Invariant($"{ShortWindowsVersion()} ({Environment.OSVersion.Version.Build}) · {architecture}");
+    }
 
-        var version = Environment.OSVersion.Version;
+    /// <summary>"Windows 11 24H2": the Windows line of the graphics start details.</summary>
+    internal static string ShortWindowsVersion()
+    {
+        if (WindowsVersion.ForceWindows10)
+            return "Windows 10 22H2";
         string edition = WindowsVersion.IsWindows11OrLater ? "Windows 11" : "Windows 10";
         string? release = null;
         try
@@ -81,7 +87,7 @@ internal sealed partial class WindowsLauncherSession
         if (release is { Length: 4 } && char.IsAsciiDigit(release[0]) && char.IsAsciiDigit(release[1]) &&
             release[2] is 'H' or 'h' && char.IsAsciiDigit(release[3]))
             edition += " " + release;
-        return FormattableString.Invariant($"{edition} ({version.Build}) · {architecture}");
+        return edition;
     }
 
     internal async Task<(ProblemLogFile? Game, ProblemLogFile? Server)> FindProblemLogsAsync()

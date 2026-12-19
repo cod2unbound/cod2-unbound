@@ -38,6 +38,7 @@ internal static partial class Program
         SettingsCases();
         WindowsSettingsCases();
         GraphicsProbeCases();
+        GraphicsMessageCases();
         DirectoryCases();
         ImportCases();
         ImportSessionCases();

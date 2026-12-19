@@ -271,6 +271,13 @@
                         VerticalAlignment="Center" Click="OnUpdateDetails" Visibility="Collapsed" />
                 <Button x:Name="UpdateButton" Content="Install Update"
                         VerticalAlignment="Center" Click="OnUpdateAction" />
+                <Button x:Name="UpdateStart" Content="Start Server" Visibility="Collapsed" AutomationProperties.AutomationId="UpdateStart"
+                        VerticalAlignment="Center" Click="OnUpdateStartServers" />
+                <Button x:Name="UpdateDismiss" Style="{StaticResource QuietButton}" Visibility="Collapsed" AutomationProperties.AutomationId="UpdateDismiss"
+                        VerticalAlignment="Center" Click="OnUpdateDismiss" Padding="8,6"
+                        AutomationProperties.Name="Dismiss" ToolTipService.ToolTip="Dismiss">
+                    <SymbolIcon Symbol="Cancel" />
+                </Button>
             </StackPanel>
         </Border>
 
