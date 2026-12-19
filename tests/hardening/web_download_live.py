@@ -12,6 +12,15 @@ the files are removed.
   run --session NAME --client ENGINE --server DEDICATED --output NEW_FOLDER
       [--data GAME] [--shadergen PATH] [--shader-home DIR] [--screen-flag FILE]
       [--case NAME]... [--limit SECONDS] [--server-set DVAR=VALUE]...
+  check RESULT_JSON
+      judge a run's result.json again, as `run` does at its end
+
+Each case has an expected outcome: the match, or a named error with no file request.
+The run exits 1 when a case does not end as expected, when a requested case is not in
+the session, or when the run stops before every selected case has run (the server or
+the client did not start or went away); 2 for a case name the session does not have,
+before anything starts. The result.json keeps every case with its expectation and
+problems.
 
 Sessions:
   web      every web fault (cut, stall, 404, web page, 503, changed file, ...), the
@@ -86,6 +95,12 @@ NETWORK = ('(version 1)(allow default)(deny network-outbound)'
 #   after the client has answered the last block and before it says it is done (the
 #   client is held for that moment); script: 1 makes the
 #   mod's script set the player's cl_allowDownload to 1 when they join.
+# The cases that end in an error, and the error's text; every other case ends in the match.
+EXPECTED_ERRORS = {
+    'off-missing-map': "Couldn't load maps/mp/mp_dl1022.d3dbsp",
+    'refused': 'because autodownloading is disabled on the server',
+}
+
 SESSIONS = {
     'web': [
         dict(name='slow', url='slow', shots=['download', 'match']),
@@ -275,16 +290,82 @@ def tga_to_png(tga, png):
     return png.exists()
 
 
+def expectation(case):
+    error = EXPECTED_ERRORS.get(case['name'])
+    return f'error: {error}' if error else 'in the match'
+
+
+def problems(case, result, session):
+    """What is wrong with one case's result, or an empty list."""
+    found = []
+    label = result['case']
+    expected_error = EXPECTED_ERRORS.get(label)
+    match = result.get('outcome') == 'in the match'
+    if expected_error:
+        if expected_error not in (result.get('outcome') or '') or result.get('web_requests'):
+            found.append(f"ended '{result.get('outcome')}', expected the error '{expected_error}' with no file request")
+    elif not match:
+        found.append(f"ended '{result.get('outcome')}', expected the match")
+    else:
+        client, server = result.get('client_files', {}), result.get('server_files', {})
+        if any(digest and digest != server.get(name) for name, digest in client.items()):
+            found.append("a downloaded archive differs from the server's")
+        if not case.get('keep') and not case.get('script') and (
+                not client.get(MOD_IWD) or (case.get('map') and not client.get(MAP_IWD))):
+            found.append('a required archive is missing after the join')
+    if result.get('leftovers'):
+        found.append(f"partial files left: {result['leftovers']}")
+    if result.get('first_error'):
+        found.append(f"needed a reconnect by hand after: {result['first_error']}")
+    if case.get('end') and not result.get('completed_while_held'):
+        found.append('the server did not finish the transfer while the client was held')
+    if case.get('restart') and not result.get('restart_sent_after'):
+        found.append('the restart was not sent')
+    if label.startswith('off-') and match and result.get('cl_allowDownload_after') != '0':
+        found.append("the server changed the player's Allow Downloading")
+    return found
+
+
+def judge(record):
+    """Each selected case judged; the record's verdict and the exit status."""
+    session = SESSIONS[record['session']]
+    wanted = record.get('selected') or [case['name'] for case in session]
+    by_name = {case['name']: case for case in session}
+    failures = []
+    if record.get('error'):
+        failures.append(record['error'])
+    for missing in record.get('unknown_cases', []):
+        failures.append(f'case {missing} is not in session {record["session"]}')
+    ran = [result['case'] for result in record['cases']]
+    for name in wanted:
+        if name not in ran:
+            failures.append(f'case {name} did not run')
+    for result in record['cases']:
+        case = by_name.get(result['case'], {'name': result['case']})
+        result['expected'] = expectation(case)
+        result['problems'] = problems(case, result, record['session'])
+        failures.extend(f"{result['case']}: {p}" for p in result['problems'])
+    record['failures'] = failures
+    record['passed'] = not failures
+    return 0 if not failures else 1
+
+
 def run(args):
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f'{out} exists; use a new folder for each run')
+    names = [case['name'] for case in SESSIONS[args.session]]
+    unknown = [name for name in args.case or [] if name not in names]
+    if unknown:
+        print(f'no such case in session {args.session}: {", ".join(unknown)}', file=sys.stderr)
+        return 2
     data = args.data.expanduser().resolve()
     out.mkdir(parents=True)
     server_home, client_home = out / 'server-home', out / 'client-home'
     content, other_versions = build_content(data, server_home, FILLER.get(args.session, 768 * 1024))
     record = {'session': args.session, 'label': args.label, 'client': str(args.client), 'server': str(args.server),
-              'client_sha256': sha(args.client), 'server_sha256': sha(args.server), 'cases': []}
+              'client_sha256': sha(args.client), 'server_sha256': sha(args.server), 'cases': [],
+              'selected': [name for name in names if not args.case or name in args.case]}
     port = free_udp(args.port)
     client_port = free_udp(port + 7)
     with ExitStack() as stack:
@@ -512,13 +593,28 @@ def shoot(client, client_home, client_dir, name):
 
 
 def finish(out, record):
+    status = judge(record)
+    record['exit'] = status
     (out / 'result.json').write_text(json.dumps(record, indent=2) + '\n')
     for case in record['cases']:
-        print(f'{case["case"]:22} {case["outcome"]}')
-    return record
+        print(f'{"PASS" if not case["problems"] else "FAIL"} {case["case"]:22} {case["outcome"]}'
+              + (f'  -- {"; ".join(case["problems"])}' if case['problems'] else ''))
+    for failure in record['failures']:
+        if ':' not in failure or not any(failure.startswith(c['case'] + ':') for c in record['cases']):
+            print(f'FAIL {failure}')
+    print(f'{record["session"]}: {"passed" if record["passed"] else "failed"} ({out / "result.json"})')
+    return status
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == 'check':
+        path = Path(sys.argv[2])
+        record = json.loads(path.read_text())
+        status = judge(record)
+        for failure in record['failures']:
+            print(f'FAIL {failure}')
+        print(f'{record["session"]}: {"passed" if record["passed"] else "failed"} ({path})')
+        return status
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command', choices=['run'])
     parser.add_argument('--session', choices=list(SESSIONS), required=True)
@@ -536,8 +632,7 @@ def main():
                         help='also set this on the server at start (for example sv_fps=200 to send faster)')
     parser.add_argument('--port', type=int, default=28960 + 62)
     args = parser.parse_args()
-    run(args)
-    return 0
+    return run(args)
 
 
 if __name__ == '__main__':
