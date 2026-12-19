@@ -793,7 +793,7 @@
       "status" : null
     }
   ],
-  "swiftRevision" : "d49aa88c11b34f146d376f789955b25f097902c6",
+  "swiftRevision" : "3d13efc55db194620821503bfaf64684f2ecb6e4",
   "updateHosting" : [
     {
       "confirmation" : null,
@@ -1157,7 +1157,7 @@
     "records" : [
       {
         "applies" : true,
-        "json" : "{\"to\":\"0.5.2\",\"from\":\"0.5.1\",\"stoppedServers\":[\"scrim\",\"practice\"]}",
+        "json" : "{\"from\":\"0.5.1\",\"stoppedServers\":[\"scrim\",\"practice\"],\"to\":\"0.5.2\"}",
         "record" : {
           "from" : "0.5.1",
           "stoppedServers" : [
