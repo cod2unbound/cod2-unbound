@@ -43,7 +43,7 @@ import Foundation
         share["swiftRevision"] = revision
         try fixture("share", payload: share, mode: mode, output: output)
         var hosting = try HostingParity.build(scratch: scratch.appendingPathComponent("parity-hosting"))
-        hosting["updateHosting"] = await HostedUpdateParity.build()
+        hosting["updateHosting"] = HostedUpdateParity.build()
         hosting["swiftRevision"] = revision
         try fixture("hosting", payload: hosting, mode: mode, output: output)
         var setup = try SetupParity.build(scratch: scratch)
