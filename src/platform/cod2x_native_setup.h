@@ -57,11 +57,24 @@ static void Cod2xMigrate(void)
     if (complete) [@"1\n" writeToFile:marker atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
+/* Version 1.0 data has iw_00.iwd through iw_14.iwd; the 1.3 patch adds iw_15.iwd.
+   The player turns version 1.0 on in setup, which leaves this marker in the app's folder. */
+static NSString *Cod2xVersion10Marker(void)
+{
+    return [Cod2xAppHome() stringByAppendingPathComponent:@"version-1.0"];
+}
+
+static BOOL Cod2xVersion10Enabled(void)
+{
+    return [NSFileManager.defaultManager fileExistsAtPath:Cod2xVersion10Marker()];
+}
+
 static BOOL Cod2xGameDirectoryValid(NSString *path)
 {
     if (!path.length) return NO;
     NSFileManager *files = NSFileManager.defaultManager;
-    for (int index = 0; index < 16; ++index) {
+    int archives = Cod2xVersion10Enabled() ? 15 : 16;
+    for (int index = 0; index < archives; ++index) {
         NSString *file = [path stringByAppendingPathComponent:[NSString stringWithFormat:@"main/iw_%02d.iwd", index]];
         BOOL directory = NO;
         if (![files fileExistsAtPath:file isDirectory:&directory] || directory || ![files isReadableFileAtPath:file]) return NO;

@@ -79,10 +79,11 @@ import Network
         let packets = await UDPRequest(host: host, port: 20710).exchange("getservers \(protocolNumber) full empty", seconds: 1.5, collect: true)
         return packets.flatMap(WireParser.master)
     }
-    static func masterAddresses() async -> [String] {
+    /// Version 1.0 mode asks for protocol 115 servers only; otherwise 1.3 (118) and CoD2x (120).
+    static func masterAddresses(protocols: [Int] = [118, 120]) async -> [String] {
         await withTaskGroup(of: [String].self) { group in
             for host in ["cod2master.activision.com", "master.cod2x.me"] {
-                for protocolNumber in [118, 120] {
+                for protocolNumber in protocols {
                     group.addTask { await queryMaster(host, protocolNumber) }
                 }
             }

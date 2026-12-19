@@ -54,6 +54,13 @@ enum SetupDisplayMode: String, CaseIterable, Identifiable {
 /// The game's sixteen archives, main/iw_00.iwd through main/iw_15.iwd.
 enum GameArchives {
     static let names = (0..<16).map { String(format: "iw_%02d.iwd", $0) }
+    /// Version 1.0 has iw_00.iwd through iw_14.iwd; the 1.3 patch adds iw_15.iwd. With version 1.0 turned on,
+    /// setup takes such a folder and the game plays on version 1.0 servers, which use protocol 115.
+    static let version10Marker = "version-1.0"
+    static let version10Protocol = 115
+    static let version10Arguments = ["+set", "debug_protocol", "115"]
+    /// True when the only archive missing is the one the 1.3 patch adds.
+    static func isVersion10(_ survey: (found: Int, missing: [String])) -> Bool { survey.missing == ["main/iw_15.iwd"] }
     /// For a folder that isn't valid game data: how many archives its likeliest `main` holds and which
     /// are missing. The folder itself, its `main`, or an app's Resources are looked at, as setup accepts them.
     static func survey(_ folder: String) -> (found: Int, missing: [String]) {
@@ -143,7 +150,27 @@ enum GameArchives {
 
     // MARK: Game data
     /// What the data step says about a folder that is in use: every archive is there, so it's 1.3.
-    var dataFoundSummary: String { "All 16 game archives present · Version 1.3" }
+    var dataFoundSummary: String { version10 ? "15 game archives present · Version 1.0" : "All 16 game archives present · Version 1.3" }
+    /// Whether the player plays with version 1.0 data on version 1.0 servers. Kept as a marker file that the
+    /// launcher and the game's own data check (Cod2xGameDirectoryValid) both read.
+    var version10: Bool { FileManager.default.fileExists(atPath: home.appendingPathComponent(GameArchives.version10Marker).path) }
+    /// The folder that was refused is version 1.0 data: everything but the 1.3 patch's iw_15.iwd.
+    var dataIsVersion10: Bool { !attemptedDataPath.isEmpty && GameArchives.isVersion10(GameArchives.survey(attemptedDataPath)) }
+    func setVersion10(_ on: Bool) {
+        writeVersion10Marker(on)
+        if on, !attemptedDataPath.isEmpty { chooseData(URL(fileURLWithPath: attemptedDataPath)) }
+    }
+    private func writeVersion10Marker(_ on: Bool) {
+        guard on != version10 else { return }
+        let marker = home.appendingPathComponent(GameArchives.version10Marker)
+        if on {
+            try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+            try? Data("1\n".utf8).write(to: marker)
+        } else {
+            try? FileManager.default.removeItem(at: marker)
+        }
+        objectWillChange.send()
+    }
     func showLongGameDataPath(_ path: String) {
         attemptedDataPath = path
         dataArchivesFound = GameArchives.names.count
@@ -194,6 +221,8 @@ enum GameArchives {
         if let problem = GameDataFolder.pathProblem(dataPath) { throw LauncherError(message: problem) }
         guard !dataPath.isEmpty, GameSettings.safeValue(dataPath), GameSettings.safeValue(home.path) else { throw LauncherError(message: "Choose a path without quotes, plus signs, semicolons or control characters.") }
         try PrivateFile.write(Data((dataPath + "\n").utf8), to: home.appendingPathComponent("data-path.txt"))
+        // A folder with the 1.3 patch's iw_15.iwd is version 1.3, whatever an earlier folder needed.
+        if version10, GameArchives.survey(dataPath).missing.isEmpty { writeVersion10Marker(false) }
     }
 
     // MARK: CD key
@@ -442,7 +471,7 @@ enum GameArchives {
     func restartSetup(at requested: SetupStep) {
         guard !gameRunning, !installingUpdate else { return }
         if !onboard, !dataPath.isEmpty, snapshot || LauncherFindData(dataPath) != nil {
-            setupReturnPage = page; confirmedDataPath = dataPath
+            setupReturnPage = page; confirmedDataPath = dataPath; confirmedVersion10 = version10
         }
         keyInput = ""; replacingKey = false; setupError = ""; dataError = ""; attemptedDataPath = ""
         useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
@@ -465,6 +494,7 @@ enum GameArchives {
         guard let destination = setupReturnPage else { return }
         if steamActive { leaveSteam() }
         dataPath = confirmedDataPath; keyInput = ""; replacingKey = false
+        writeVersion10Marker(confirmedVersion10)
         useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
         setupError = ""; dataError = ""; attemptedDataPath = ""; setupNameError = nil
         setupReturnPage = nil; onboard = false

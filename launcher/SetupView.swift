@@ -196,6 +196,21 @@ struct SetupView: View {
     }
 
     // MARK: Game data
+    /// Version 1.0 data lacks the 1.3 patch's iw_15.iwd. Turned on, the folder is accepted and the game
+    /// joins version 1.0 servers (protocol 115) instead of 1.3 and CoD2x ones.
+    private var version10Switch: some View {
+        cornered {
+            Toggle(isOn: Binding(get: { model.version10 }, set: { model.setVersion10($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Version 1.0, without the 1.3 patch").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.text)
+                    Text("Plays on version 1.0 servers only.").font(.system(size: 12)).foregroundStyle(palette.secondary)
+                }
+            }
+            .toggleStyle(.switch)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     @ViewBuilder private var dataPanel: some View {
         if !model.dataError.isEmpty {
             panel {
@@ -206,6 +221,7 @@ struct SetupView: View {
                     }
                 }
                 cornered { Banner(.error, symbol: "exclamationmark.triangle", message: model.dataError) }
+                if model.dataIsVersion10 { version10Switch }
                 if model.dataIsUnfinishedSteam {
                     cornered { Button("Finish the Download…", action: model.finishSteamDownload).glassAction().controlSize(.large) }
                 }
@@ -219,6 +235,7 @@ struct SetupView: View {
                     note("Used where it is. Nothing is copied or changed. Configs, demos and screenshots get their own folder.")
                         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if model.version10 { version10Switch }
                 cornered { Button("Choose a Different Folder…", action: model.pickData).glassAction().controlSize(.large).focused($focus, equals: .folder) }
             }
             .dropZone(model: model, targeted: $dropTarget)

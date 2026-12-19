@@ -189,6 +189,9 @@ extern void Cmd_RemoveCommand(const char *name);
 extern void Cmd_SetAutoComplete(const char *cmd, const char *dir, const char *ext);
 extern char *Cmd_Args(int start);
 extern int atoi(const char *);
+#if COD2_X64
+extern char *Dvar_GetString(const char *dvarName);
+#endif
 extern double atof(const char *);
 extern int I_stricmp(const char *a, const char *b);
 extern int I_strncmp(const char *a, const char *b, int n);
@@ -2136,7 +2139,23 @@ void CL_CheckForResend(void)
     Cod2x_PrepareConnect();
 #endif
     I_strncpyz(info, Dvar_InfoString(2), sizeof(info));
+#if COD2_X64
+    {
+        /* debug_protocol already picks which servers the browser lists (CL_ServerInfoPacket).
+           Connecting with the same number lets a player with a version 1.0 install join
+           version 1.0 servers (protocol 115), whose connect check accepts only their own number. */
+        const char *protocolOverride = Dvar_GetString("debug_protocol");
+        extern int netchan_protocol115Fragments;
+        int protocol = protocolOverride && *protocolOverride ? atoi(protocolOverride) : 0x76;
+        /* A listen server in this process accepts only 118, so its own client keeps 118. */
+        if (protocol <= 0 || conn->serverAddress.type == NA_LOOPBACK)
+            protocol = 0x76;
+        netchan_protocol115Fragments = protocol == 115;
+        Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", protocol));
+    }
+#else
     Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", 0x76));
+#endif
     Info_SetValueForKey(info, (const char *)"challenge", va((const char *)"%i", conn->challenge));
     Info_SetValueForKey(info, (const char *)"qport", va((const char *)"%i", conn->qport));
 
