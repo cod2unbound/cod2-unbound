@@ -536,7 +536,6 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
                             COD2_VERSION_DATE, "native launch (command line omitted)");
 #endif
 #if defined(COD2_CODX) && COD2_CODX
-    Cod2xNativeURL_Install();
     if (lpCmdLine && !strncasecmp(lpCmdLine, "cod2x://", 8)) {
         if (!Cod2xNativeURL_Queue(lpCmdLine))
             fprintf(stderr, "CoD2 Unbound: rejected launch link; only connect and password are accepted.\n");
