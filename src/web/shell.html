@@ -1169,6 +1169,7 @@
 
     let hadPointerLock = false;
     let escapePressed = false;
+    let escapeReleaseArmed = false;
     let unlockEscape;
     function cancelUnlockEscape() {
       if (unlockEscape != null) clearTimeout(unlockEscape);
@@ -1225,6 +1226,7 @@
           !event.altKey && !event.ctrlKey && !event.metaKey)
         event.preventDefault();
       if (event.key === 'Escape') {
+        escapeReleaseArmed = false;
         cancelCaptureAttempt();
         cancelUnlockEscape();
         // SDL listens on window. Keep repeats out of the game while leaving
@@ -1234,7 +1236,16 @@
       }
     }, true);
     document.addEventListener('keyup', event => {
-      if (event.key === 'Escape') escapePressed = false;
+      if (event.key !== 'Escape') return;
+      // Safari can consume the first Escape down after capture but leave
+      // the mouse locked. Only fill in that missing press, never a normal
+      // SDL press or an unlock already handled by pointerlockchange.
+      const missed = escapeReleaseArmed && event.isTrusted && event.target === canvas;
+      escapeReleaseArmed = false;
+      escapePressed = false;
+      if (missed && gameWantsMouse && document.pointerLockElement === canvas &&
+          connectionState === 8 && !document.hidden && captureFocused(true) && acceptsGameInput())
+        Module._cod2_web_escape();
     }, true);
     document.addEventListener('pointerlockchange', () => {
       cancelCaptureAttempt();
@@ -1244,6 +1255,7 @@
         document.exitPointerLock();
         return;
       }
+      escapeReleaseArmed = locked && !escapePressed;
       if (locked) usedPointerLock = true;
       else {
         releaseSideButtons();
@@ -1260,9 +1272,19 @@
             Module._cod2_web_escape();
         }, 16);
       }
+      if (hadPointerLock && !locked) {
+        // WebKit can restore the system arrow over the game even though
+        // the cursor is still none. Refresh it without waiting for motion.
+        canvas.dataset.unlocking = '';
+        // A single frame can finish before Safari restores the arrow.
+        requestAnimationFrame(() => setTimeout(() => {
+          delete canvas.dataset.unlocking;
+        }, 250));
+      }
       hadPointerLock = locked;
     });
     function clearGameKeys() {
+      escapeReleaseArmed = false;
       cancelCaptureAttempt();
       cancelUnlockEscape();
       releaseSideButtons();

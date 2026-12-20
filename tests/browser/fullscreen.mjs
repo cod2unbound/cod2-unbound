@@ -16,7 +16,7 @@ const failure = section('function startupMessage(', 'const loadError');
 
 function shell(keyboard) {
   const button = {hidden:true}, calls = [];
-  const canvas = Object.assign(new EventTarget(), {style:{}, focus() { document.activeElement = canvas; }});
+  const canvas = Object.assign(new EventTarget(), {style:{}, dataset:{}, focus() { document.activeElement = canvas; }});
   const timers = new Map();
   let click, release = () => {};
   canvas.addEventListener = (name, fn, options) => {
@@ -40,9 +40,10 @@ function shell(keyboard) {
       document.dispatchEvent(new Event('fullscreenchange'));
     },
   });
-  let keydown;
+  let keydown, keyup;
   document.addEventListener = (name, fn, options) => {
     if (name === 'keydown' && options === true) keydown = fn;
+    if (name === 'keyup' && options === true) keyup = fn;
     EventTarget.prototype.addEventListener.call(document, name, fn, options);
   };
   const Module = {
@@ -51,7 +52,9 @@ function shell(keyboard) {
     _cod2_web_escape() { calls.push('escape'); },
   };
   const voiceInput = {resets:0, reset() { ++this.resets; }, input() {}};
+  const frames = [];
   const scope = {
+    requestAnimationFrame(fn) { frames.push(fn); },
     setTimeout(fn,ms) { timers.set(fn,ms); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
     AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
@@ -60,7 +63,7 @@ function shell(keyboard) {
   };
   runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, scope};
+  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope};
 }
 
 test('raw mouse requests unadjusted movement and falls back on refusal', async () => {
@@ -420,6 +423,43 @@ test('tab changes can drop pointer lock before blur without opening the game men
     assert.equal(calls.filter(c => c === 'escape').length, action === 'unlock' ? 1 : 0, action);
     if (action === 'blur' || action === 'hidden') assert(calls.includes('blur'));
   }
+});
+
+test('a trusted Escape release alone opens Options only once in focused, captured play', () => {
+  for (const action of ['release','keydown','blur','hidden','unfocused','menu','fake','other','unlocked','quit']) {
+    const {canvas,document,window,Module,keydown,keyup,calls} = shell();
+    Module.setGameMouseCapture(true,false);
+    document.pointerLockElement = canvas;
+    document.dispatchEvent(new Event('pointerlockchange'));
+    const event = {key:'Escape',isTrusted:action!=='fake',target:action==='other'?window:canvas};
+    if (action==='keydown') keydown(event);
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='hidden') document.hidden=true;
+    if (action==='unfocused') document.hasFocus=()=>false;
+    if (action==='menu') Module.setGameMouseCapture(false,false);
+    if (action==='unlocked') document.pointerLockElement=null;
+    if (action==='quit') Module.gameQuit();
+    keyup(event);
+    keyup(event);
+    assert.equal(calls.filter(c=>c==='escape').length,Number(action==='release'),action);
+  }
+});
+
+test('release refreshes a hidden cursor through the unlock transition without a mouse move', () => {
+  const {canvas,document,Module,frames,timers} = shell();
+  Module.setGameMouseCapture(true,false);
+  document.pointerLockElement=canvas;
+  document.dispatchEvent(new Event('pointerlockchange'));
+  assert.equal(canvas.dataset.unlocking,undefined);
+  document.pointerLockElement=null;
+  document.dispatchEvent(new Event('pointerlockchange'));
+  assert.equal(canvas.dataset.unlocking,'');
+  frames.shift()();
+  assert.equal(canvas.dataset.unlocking,'');
+  const [reset,ms]=[...timers].find(([,delay])=>delay>100);
+  assert(ms<=500);
+  reset();
+  assert.equal(canvas.dataset.unlocking,undefined);
 });
 
 test('a queued timer before Chrome reports blur must not inject Escape', () => {
