@@ -22,6 +22,10 @@
 #include <time.h>
 #if defined(COD2_X64) && !defined(DEDICATED)
 #include <SDL_messagebox.h>
+#if defined(__APPLE__) && COD2_X64
+#include <SDL.h>
+extern int MacWindow_ShowStartupAlert(const SDL_MessageBoxData *message, int *result);
+#endif
 #if defined(__APPLE__) && (!defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX))
 #include "platform/cod2x_native.h"
 #endif
@@ -129,7 +133,14 @@ int MessageBoxA(void *hWnd, LPCSTR lpText, LPCSTR lpCaption, UINT uType)
 #if defined(__APPLE__) && (!defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX))
         Cod2xNative_BeginUserWait();
 #endif
+#if defined(__APPLE__) && COD2_X64
+        /* Registering SDL's Cocoa app here would replace the URL handler
+         * before the alert's modal loop begins dispatching events. */
+        int shown = SDL_WasInit(SDL_INIT_VIDEO) ? SDL_ShowMessageBox(&message, &result) :
+            MacWindow_ShowStartupAlert(&message, &result);
+#else
         int shown = SDL_ShowMessageBox(&message, &result);
+#endif
 #if defined(__APPLE__) && (!defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX))
         Cod2xNative_EndUserWait();
 #endif
