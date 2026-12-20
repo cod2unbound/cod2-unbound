@@ -2,7 +2,7 @@ import { Mark } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 
-export type StartState = { progress: number; failed?: string; noFiles?: boolean }
+export type StartState = { progress: number; failed?: string; offerSetup?: boolean }
 
 /* The one card a player sees between Launch and the game: Home dimmed behind it, one bar for the whole start, and
    Cancel. A start that fails says why on the same card, with the way back. File names, counts and graphics programs
@@ -33,7 +33,7 @@ export function StartCard({ state, onCancel, onSetup }: { state: StartState; onC
             {failed ? "Nothing was changed. Your config and key are safe." : "The game takes over this tab. Quit from its own menu to come back here."}
           </span>
           <div className="flex shrink-0 gap-2">
-            {failed && state.noFiles && onSetup && <Button onClick={onSetup}>Set Up Again…</Button>}
+            {failed && state.offerSetup && onSetup && <Button onClick={onSetup}>Set Up Again…</Button>}
             <Button variant={failed ? "prominent" : "default"} onClick={onCancel} autoFocus>
               {failed ? "Back to Home" : "Cancel"}
             </Button>

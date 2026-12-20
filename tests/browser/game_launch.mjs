@@ -727,14 +727,22 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
       [new DOMException('SharedArrayBuffer transfer requires self.crossOriginIsolated', 'DataCloneError'),/shared memory/],
       ['Error during initialization: EXE_ERR_INVALID_CD_KEY',/Multiplayer Options/],
       [new Error('Checksum mismatch'),/Checksum mismatch/]]) {
-    let message, reloads = 0;
+    let message, card, reloads = 0;
     const retry = {hidden:true};
     runInNewContext(code + '\nstartupError(failure)', {
       failure, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
+      cod2StartCard:{fail(text, setup = false) { card = {text, setup}; }},
       document:{getElementById:() => retry}, showBar() {}, setMsg:text => { message=text; },
       location:{reload:() => ++reloads}, started:false, gameLaunch:null
     });
     assert.match(message, expected);
+    if (String(failure).includes('EXE_ERR_INVALID_CD_KEY')) {
+      assert.equal(card.setup, true);
+      assert.match(card.text, /Set Up Again/);
+      assert.doesNotMatch(card.text, /Reload/);
+    } else {
+      assert.deepEqual(card, {text: message, setup: false});
+    }
     assert.equal(retry.hidden, false);
     assert.equal(retry.textContent, 'Reload');
     retry.onclick();

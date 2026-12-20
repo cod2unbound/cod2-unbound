@@ -225,10 +225,10 @@
       },
       // The engine names its loading stages one by one; each moves the bar a little within the last stretch.
       step() { this.progress(Math.max(this.value, 0.5) + (0.97 - Math.max(this.value, 0.5)) * 0.15); },
-      fail(message, noFiles = false) {
+      fail(message, offerSetup = false) {
         if (!this.frame) return;
         console.error('[startup]', message);
-        this.send({failed: String(message), noFiles});
+        this.send({failed: String(message), offerSetup});
       },
       close() {
         if (!this.frame) return;
@@ -499,8 +499,6 @@
       const message = String(reason?.message || reason);
       if (!globalThis.crossOriginIsolated && /SharedArrayBuffer|crossOriginIsolated/.test(message))
         return 'The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.';
-      if (message.includes('EXE_ERR_INVALID_CD_KEY'))
-        return 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.';
       if (reason?.name === 'QuotaExceededError' || /quota exceeded|disk full|no space (?:left|available)/i.test(message))
         return 'Browser storage is full. Free some space, then reload. Your profile will be kept.';
       if (/out of memory|allocation failed|cannot enlarge memory|failed to allocate|memory allocation failed/i.test(message))
@@ -518,8 +516,15 @@
       }
       overlay.style.display = 'grid';
       showBar(false);
-      setMsg(startupMessage(reason), true);
-      globalThis.cod2StartCard?.fail(startupMessage(reason));
+      // A launcher start has Set Up Again. Only the standalone panel has Reload.
+      const needsKey = String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
+      const message = needsKey
+        ? 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.'
+        : startupMessage(reason);
+      setMsg(message, true);
+      globalThis.cod2StartCard?.fail(needsKey
+        ? 'A valid CD key is required to join. Choose Set Up Again to enter your key, then rejoin the server.'
+        : message, needsKey);
       const retry = document.getElementById('retry');
       retry.textContent = 'Reload';
       retry.hidden = false;
