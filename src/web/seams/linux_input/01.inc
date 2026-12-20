@@ -42,6 +42,10 @@ static void WebInput_MovementKeys(unsigned char movement[256])
     }
 }
 
+#if defined(COD2_CODX) && COD2_CODX
+static const dvar_t *webMouseEnabled;
+#endif
+
 static void WebInput_UpdateCapture(int wanted)
 {
     extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
@@ -57,8 +61,10 @@ static void WebInput_UpdateCapture(int wanted)
     extern const dvar_t *Dvar_RegisterInt(const char *, int, int, int, unsigned short);
     extern void Dvar_SetInt(const dvar_t *, int);
     static const dvar_t *mode;
-    if (!mode)
+    if (!mode) {
         mode = Dvar_RegisterInt("m_rinput", 0, 0, 2, 0x1021);
+        webMouseEnabled = Dvar_RegisterBool("m_enable", 1, 0x1000);
+    }
     if (mode->latched.integer != mode->current.integer)
         Dvar_SetInt(mode, mode->latched.integer);
     raw = raw && mode->latched.integer > 0;

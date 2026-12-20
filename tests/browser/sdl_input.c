@@ -35,7 +35,23 @@ void Key_ClearStates(void)
     ++clears;
 }
 void CCallOfDutyEngine_DoTextInput(const CCallOfDutyEngine *engine, UInt16 c) { abort(); }
-void CL_MouseEventAbsolute(int x, int y, int dx, int dy) { abort(); }
+static int moves;
+void CL_MouseEventAbsolute(int x, int y, int dx, int dy)
+{
+    assert(dx == 9 && dy == -7);
+    ++moves;
+}
+
+static void checkMotion(int expected)
+{
+    SDL_Event event = {0};
+    event.motion = (SDL_MouseMotionEvent){
+        .type = SDL_MOUSEMOTION, .x = 160, .y = 120, .xrel = 9, .yrel = -7
+    };
+    moves = 0;
+    assert(SDL_PushEvent(&event) == 1);
+    assert(SDL_PumpInputEvents() == expected && moves == expected);
+}
 
 static void checkWheel(float x, float y, int ticks, int expected)
 {
@@ -165,5 +181,24 @@ int main(void)
     WebInput_MovementKeys(movement);
     assert(!movement['I']);
     puts("PASS active movement bindings including arrows, punctuation and keypad");
+    checkMotion(1);
+#if defined(COD2_CODX) && COD2_CODX
+    dvar_t enabled = {0};
+    webMouseEnabled = &enabled;
+    checkMotion(0);
+    expectedKey = K_MOUSE1;
+    edges = 0;
+    SDL_Event button = {0};
+    button.button.button = SDL_BUTTON_LEFT;
+    button.type = SDL_MOUSEBUTTONDOWN;
+    assert(SDL_PushEvent(&button) == 1);
+    button.type = SDL_MOUSEBUTTONUP;
+    assert(SDL_PushEvent(&button) == 1);
+    assert(SDL_PumpInputEvents() == 2 && edges == 2);
+    enabled.current.enabled = 1;
+    checkMotion(1);
+    webMouseEnabled = NULL;
+    puts("PASS CoD2x m_enable stops movement, keeps both button edges and restores motion");
+#endif
     SDL_Quit();
 }
