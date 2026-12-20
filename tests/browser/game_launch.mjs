@@ -20,6 +20,34 @@ function tab() {
   return {page, ...ctx};
 }
 
+function checkStartCancellation(edition) {
+  const {page, location, sessionStorage} = tab();
+  const launcher = page();
+  launcher.launch('192.0.2.3:28960', {}, edition);
+  const old = location.href;
+  const ticket = page().scope + 'pending';
+  location.href = new URL('index.html?start', home).href;
+  const card = page();
+  assert.equal(card.cancelStart(old + '&name=ignored'), home);
+  assert.equal(sessionStorage.getItem(ticket), null);
+  location.href = home;
+  launcher.launch(null, {}, edition);
+  const current = location.href;
+  location.href = new URL('index.html?start', home).href;
+  const saved = sessionStorage.getItem(ticket);
+  assert.ok(saved);
+  assert.equal(card.cancelStart(old), home);
+  assert.equal(sessionStorage.getItem(ticket), saved);
+  assert.equal(card.cancelStart(current.replace('test.invalid', 'other.invalid')), new URL('index.html',home).href);
+  assert.equal(sessionStorage.getItem(ticket), saved);
+  sessionStorage.getItem = () => { throw Error('storage disabled'); };
+  assert.equal(card.cancelStart(current), home);
+}
+
+test('Cancel returns to Home with both relays and discards only this launch', () => {
+  checkStartCancellation('');
+});
+
 test('Launch always opens the menu and a direct page ignores query commands', () => {
   const {page, location} = tab();
   assert.equal(page().consume(), null);
@@ -151,6 +179,10 @@ test('the actual shell passes Join to callMain once, after startup settings', as
 });
 
 // export-begin: app
+test('Cancel clears the matching request in the selected edition folder', () => {
+  for (const edition of ['stock','cod2x']) checkStartCancellation(edition);
+});
+
 test('Reload after Join returns to the paired launcher in either edition', () => {
   for (const edition of ['stock','cod2x']) checkMenuReload(edition);
   const {page, history, location} = tab();

@@ -281,3 +281,19 @@ test('a pending storage permission does not hold a completed folder import open'
   assert.equal(meta.ready,true);
   assert.deepEqual((await api.getCacheMeta()).files,meta.files);
 });
+
+test('blocked install storage explains how to retry and preserves other database errors', async () => {
+  const denied = new DOMException('Access to the database denied', 'SecurityError');
+  const read = indexedDB => runInNewContext(source + '\nCod2Fs', {indexedDB}).getCacheMeta();
+  const guidance = /Allow site storage .*try again/;
+  await assert.rejects(read(undefined), guidance);
+  await assert.rejects(read({open() { throw denied; }}), guidance);
+  const rejectOpen = error => ({open() {
+    const req = {error};
+    queueMicrotask(() => req.onerror());
+    return req;
+  }});
+  await assert.rejects(read(rejectOpen(denied)), guidance);
+  const full = new DOMException('Storage is full', 'QuotaExceededError');
+  await assert.rejects(read(rejectOpen(full)), error => error === full);
+});

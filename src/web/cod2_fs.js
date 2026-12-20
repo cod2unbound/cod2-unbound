@@ -14,10 +14,16 @@
 
   function openDb() {
     return new Promise(function (resolve, reject) {
-      var req = indexedDB.open(IDB_NAME, 1);
+      if (!global.indexedDB) throw new Error('Browser storage is unavailable. Allow site storage or use another browser, then try again.');
+      var req = global.indexedDB.open(IDB_NAME, 1);
       req.onupgradeneeded = function () { req.result.createObjectStore(IDB_STORE); };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error); };
+    }).catch(function (error) {
+      // Some browsers refuse the open immediately, others reject the request.
+      if (error?.name === 'SecurityError' || error?.name === 'NotAllowedError')
+        throw new Error('The game cannot open browser storage. Allow site storage in this browser, then try again.');
+      throw error;
     });
   }
   function idbGet(key) {

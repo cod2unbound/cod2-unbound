@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react"
 
 import type { Launcher } from "@/app-state"
 import { ConfirmProvider } from "@/components/confirm"
@@ -68,7 +68,7 @@ function when(time?: number) {
 
 /* The page as a whole: Home or Servers under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
-export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; home: string } }) {
+export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
   const light = useLight()
   const page = useStore(launcher.page)
   const servers = useStore(launcher.servers) as any
@@ -87,6 +87,18 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
     return () => clearTimeout(timer)
   }, [notice])
 
+  // Paint the card before navigating. Dismissing it cancels either pending frame.
+  useLayoutEffect(() => {
+    if (!starting) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        launcher.servers.start(null)
+        if (launcher.servers.state.notice) setStarting(null)
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [launcher, starting])
+
   if (launcher.phone && !start) return <PhoneNotice light={light} />
   if (launcher.unsupported && !start) return <CantRun checks={launcher.unsupported} light={light} />
 
@@ -94,11 +106,6 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const launch = () => {
     dismissStopped()
     setStarting({ progress: 0 })
-    // Let the card paint before the page is replaced by the game page, which shows the same card.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      launcher.servers.start(null)
-      if (launcher.servers.state.notice) setStarting(null)
-    }))
   }
   const dismissStopped = () => {
     setStopped(false)
@@ -159,10 +166,10 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
         <StartCard
           state={cardState}
           onCancel={() => {
-            if (start) window.top!.location.replace(start.home)
+            if (start) start.leave()
             else setStarting(null)
           }}
-          onSetup={start ? () => window.top!.location.replace(start.home + "#setup") : undefined}
+          onSetup={start ? () => start.leave(true) : undefined}
         />
       )}
       {notice && !cardState && (

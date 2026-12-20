@@ -266,3 +266,44 @@ test('the game page shows the starting card only for a launcher start, and fails
   assert.match(shell, /cod2StartCard\?\.fail\('Your game files aren’t in this browser\. Set up again to add them\.', true\)/);
   assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
 });
+
+test('Home and the starting card retry each failed script once without restarting the page', () => {
+  const script = load('launcher/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const attempts = [];
+  const head = {};
+  class Script {
+    parentNode = head;
+    attributes = new Set();
+    hasAttribute(name) { return this.attributes.has(name); }
+    setAttribute(name) { this.attributes.add(name); }
+    removeAttribute(name) { this.attributes.delete(name); }
+    after(retry) { attempts.push(retry); }
+  }
+  const events = {};
+  const launcher = {};
+  runInNewContext(script, {
+    URL, HTMLScriptElement:Script,
+    addEventListener(type, cb) { events[type] = cb; },
+    removeEventListener(type, cb) { if (events[type] === cb) delete events[type]; },
+    document:{
+      head, createElement(tag) { assert.equal(tag, 'script'); return new Script(); },
+      querySelector() { return attempts.find(entry => entry.hasAttribute('data-launcher-retry')); },
+      getElementById(id) { assert.equal(id, 'launcher'); return launcher; }
+    }
+  });
+  events.error({target:{src:'mark.svg'}});
+  for (const [file, type] of [['launcher_servers.js', ''], ['home.js', 'module']]) {
+    const src = 'https://test.invalid/play/' + file;
+    events.error({target:Object.assign(new Script(), {src, type})});
+    const retry = attempts.at(-1);
+    assert.equal(retry.type, type);
+    assert.equal(retry.src, src + '?retry=1');
+    events.error({target:retry});
+  }
+  assert.equal(attempts.length, 2);
+  attempts[0].onload();
+  assert.equal(attempts[0].hasAttribute('data-launcher-retry'), false);
+  events.load();
+  assert.equal(events.error, undefined);
+  assert.match(launcher.textContent, /reload/);
+});

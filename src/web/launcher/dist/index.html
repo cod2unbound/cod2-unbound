@@ -14,6 +14,29 @@
       const light = saved === 'light' || (saved !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
       document.documentElement.dataset.theme = light ? 'light' : 'dark';
     } catch { /* The script in the bundle sets it again. */ }
+
+    // Home also draws the starting card. Retry each missing script once.
+    // A module needs a fresh URL because the browser remembers a failed import.
+    function retryLauncher(event) {
+      const entry = event.target;
+      if (!(entry instanceof HTMLScriptElement) || entry.parentNode !== document.head ||
+          !entry.src || entry.hasAttribute('data-launcher-retry')) return;
+      const url = new URL(entry.src);
+      url.searchParams.set('retry', '1');
+      const retry = document.createElement('script');
+      retry.type = entry.type;
+      retry.async = false;
+      retry.src = url.href;
+      retry.setAttribute('data-launcher-retry', '');
+      retry.onload = () => retry.removeAttribute('data-launcher-retry');
+      entry.after(retry);
+    }
+    addEventListener('error', retryLauncher, true);
+    addEventListener('load', () => {
+      removeEventListener('error', retryLauncher, true);
+      if (document.querySelector('script[data-launcher-retry]'))
+        document.getElementById('launcher').textContent = 'The launcher couldn’t load. Check your connection and reload.';
+    }, {once: true});
   </script>
   <script src="game_launch.js"></script>
   <script src="game_config.js"></script>

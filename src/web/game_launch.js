@@ -47,9 +47,9 @@ const GameLaunch = (() => {
     return results.filter(Boolean).sort((a,b) => a.delay-b.delay)[0]?.relay || null;
   }
 
-  function page(file) {
+  function page(file, search = location.search) {
     const target = new URL(file, root);
-    const params = new URLSearchParams(location.search);
+    const params = new URLSearchParams(search);
     for (const key of ['relay', 'hostRelay']) {
       if (params.get(key)) target.searchParams.set(key, params.get(key));
     }
@@ -85,10 +85,12 @@ const GameLaunch = (() => {
     return {address, name:settings({name:params.get('name') ?? ''}).name};
   }
 
+  const gamePath = edition => edition ? edition + '/cod2.html' : 'cod2.html';
+
   function launch(address, options, edition = '', relay) {
     if (address !== null && !endpoint(address)) throw Error('Choose a listed server.');
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
-    const target = page(edition ? edition + '/cod2.html' : 'cod2.html');
+    const target = page(gamePath(edition));
     const id = crypto.randomUUID();
     const request = JSON.stringify({
       id, address, edition, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
@@ -101,6 +103,23 @@ const GameLaunch = (() => {
     }
     target.hash = 'launch=' + id;
     location.replace(target.href);
+  }
+
+  // The starting card runs in the launcher folder. The parent game page
+  // carries the relay choices and owns the pending request for its edition.
+  function cancelStart(gameURL) {
+    const game = new URL(gameURL);
+    if (game.origin !== root.origin ||
+        !['', ...editions].some(edition => game.pathname === new URL(gamePath(edition), root).pathname))
+      return new URL('index.html', root).href;
+    const id = new URLSearchParams(game.hash.slice(1)).get('launch');
+    if (id) {
+      const ticket = scopeFor(game) + 'pending';
+      try {
+        if (JSON.parse(sessionStorage.getItem(ticket))?.id === id) sessionStorage.removeItem(ticket);
+      } catch { /* A storage failure must still let the player go home. */ }
+    }
+    return page('index.html', game.search).href;
   }
 
   // Reload can be the way back to the menu after a failed Join. Keep only
@@ -180,5 +199,5 @@ const GameLaunch = (() => {
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
-  return {launch, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay};
+  return {launch, cancelStart, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay};
 })();
