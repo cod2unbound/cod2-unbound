@@ -32,7 +32,7 @@ static inline int Web_ExceedsRefresh(const WebRefreshClock *clock, int cap)
     return cap <= 0 || clock->interval < 0.0 || cap * clock->interval > 1020.0;
 }
 
-double Sys_WebFrameTime(int frameCap);
+int Sys_WebFrameDue(int frameCap, int rawMsec);
 
 typedef struct {
     double previousCallback;
@@ -61,6 +61,18 @@ static inline int Web_FrameDue(WebFrameClock *clock, int cap, double now)
     if (elapsed >= 0 && now + 0.5 * elapsed < clock->nextFrame) return 0;
     clock->nextFrame += interval;
     return 1;
+}
+
+static inline int Web_TimerDelay(const WebFrameClock *clock, double now)
+{
+    /* Emscripten subtracts this tick's work from the requested period.
+     * Correct half the deadline error per tick. Full correction makes a
+     * late wakeup alternate with a short frame on coarse browser timers. */
+    if (clock->cap <= 0) return 1;
+    double period = 1000.0 / clock->cap;
+    double remaining = clock->nextFrame - now;
+    double delay = (period + remaining) * 0.5;
+    return delay < 1.0 ? 1 : (int)(delay + 0.5);
 }
 
 #endif

@@ -44,8 +44,29 @@ static void check_display_changes(void)
     assert(Web_ExceedsRefresh(&clock, 30));
 }
 
+static void check_timer(int cap)
+{
+    WebFrameClock clock = {0};
+    double now = 1000.0;
+    for (int tick = 0; tick < cap * 10; ++tick) {
+        assert(Web_FrameDue(&clock, cap, now));
+        /* The worker timer takes whole milliseconds and can wake late. */
+        const double latency[] = {0.8, 0.1, 1.4, 0.4, 0.9};
+        now += Web_TimerDelay(&clock, now) + latency[tick % 5];
+    }
+    assert(now >= 10999.5 && now <= 11002.0);
+    now += 1000.0;
+    assert(Web_FrameDue(&clock, cap, now));
+    assert(Web_TimerDelay(&clock, now) == (int)(1000.0 / cap + 0.5));
+    assert(Web_FrameDue(&clock, 0, now + 1.0));
+    assert(Web_TimerDelay(&clock, now + 1.0) == 1);
+}
+
 int main(void)
 {
+    check_timer(85);
+    check_timer(125);
+    check_timer(144);
     check_display_changes();
     const int displays[] = {30, 50, 60, 90, 120, 144, 165, 240};
     const int caps[] = {0, 20, 24, 30, 40, 60, 75, 120, 125, 144, 200};

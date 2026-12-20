@@ -80,27 +80,28 @@ int Host_PageHidden(void)
     return atomic_load(&webPageHidden);
 }
 
-double Sys_WebFrameTime(int frameCap)
+int Sys_WebFrameDue(int frameCap, int rawMsec)
 {
+    static WebFrameClock clock;
     extern const dvar_t *r_swapInterval;
     int interval = -1;
     /* Keep capped frames on the display clock when it can meet the requested
      * rate. Timers introduce visible jitter at e.g. 30 FPS on a 60 Hz screen. */
-    int exceedsRefresh = Web_ExceedsRefresh(&webRefresh, frameCap);
-    if (exceedsRefresh && r_swapInterval && !r_swapInterval->current.enabled &&
-        !Host_PageHidden()) {
-        interval = frameCap > 0 ? 1000 / frameCap : 1;
-        if (interval < 1) interval = 1;
-    }
+    int timer = Web_ExceedsRefresh(&webRefresh, frameCap) && r_swapInterval &&
+                !r_swapInterval->current.enabled && !Host_PageHidden();
+    /* A timer-driven frame can fall between display refreshes. */
+    double now = !timer && webAnimationTime >= 0.0 ? webAnimationTime : EM_ASM_DOUBLE({
+        return performance.now();
+    });
+    if (rawMsec < 0) clock.cap = 0;
+    int due = rawMsec > 0 && Web_FrameDue(&clock, frameCap, now);
+    if (timer) interval = Web_TimerDelay(&clock, now);
     if (interval != webTimerInterval) {
         int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
                                   : emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval);
         if (!result) webTimerInterval = interval;
     }
-    /* A timer-driven frame can fall between display refreshes. */
-    return webTimerInterval < 0 && webAnimationTime >= 0.0 ? webAnimationTime : EM_ASM_DOUBLE({
-        return performance.now();
-    });
+    return due;
 }
 
 #ifdef __EMSCRIPTEN_PTHREADS__
