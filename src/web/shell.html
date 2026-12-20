@@ -1050,6 +1050,7 @@
 
     let gameWantsMouse = false;
     let rawMouse = false;
+    let movementBindings;
     let captureAttempt = null;
     function cancelCaptureAttempt() {
       if (captureAttempt?.timer != null) clearTimeout(captureAttempt.timer);
@@ -1139,9 +1140,16 @@
       }
       return event.keyCode;
     }
+    function waitForMovement() {
+      cancelCaptureAttempt();
+      if (gameWantsMouse && movementBindings && connectionState === 8)
+        captureAttempt = {fromMenu:true, retried:true, movement:movementBindings};
+    }
     function setGameMouseCapture(wanted, raw, movement) {
       gameWantsMouse = wanted;
       rawMouse = raw;
+      movementBindings = wanted ? movement : undefined;
+      if (wanted && captureAttempt?.escape) return waitForMovement();
       if (wanted && captureAttempt?.menu) {
         const {activation, selectionKey, pointerId} = captureAttempt;
         cancelCaptureAttempt();
@@ -1204,9 +1212,10 @@
         {capture:true, signal:inputEvents.signal});
     }
     document.addEventListener('keydown', event => {
-      if (!gameWantsMouse && !document.pointerLockElement && event.target === canvas &&
+      const menuKey = !gameWantsMouse && !document.pointerLockElement && event.target === canvas &&
           event.isTrusted && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey &&
-          !event.metaKey && !event.shiftKey) {
+          !event.metaKey && !event.shiftKey;
+      if (menuKey) {
         const selectionKey = event.key === 'Enter' || /^[0-9]$/.test(event.key);
         if (selectionKey || event.code === 'Backquote' || event.key === '`' || event.key === '~')
           rememberPlayGesture(selectionKey);
@@ -1229,6 +1238,10 @@
         escapeReleaseArmed = false;
         cancelCaptureAttempt();
         cancelUnlockEscape();
+        // Escape does not grant activation. Wait for the worker to resume
+        // play, then use a movement key instead of requiring a mouse click.
+        if (menuKey && connectionState === 8 && acceptsGameInput() && !document.hidden && captureFocused(true))
+          captureAttempt = {escape:true, timer:setTimeout(cancelCaptureAttempt, 500)};
         // SDL listens on window. Keep repeats out of the game while leaving
         // the browser's own hold-to-exit action available.
         if (event.repeat && acceptsGameInput()) event.stopPropagation();
@@ -1243,7 +1256,11 @@
       const missed = escapeReleaseArmed && event.isTrusted && event.target === canvas;
       escapeReleaseArmed = false;
       escapePressed = false;
-      if (missed && gameWantsMouse && document.pointerLockElement === canvas &&
+      // With Options open, Safari can also take the next Escape down
+      // to leave fullscreen. The game still needs that press to resume.
+      const captured = gameWantsMouse && document.pointerLockElement === canvas;
+      const menu = !gameWantsMouse && !document.pointerLockElement && document.fullscreenElement;
+      if (missed && (captured || menu) &&
           connectionState === 8 && !document.hidden && captureFocused(true) && acceptsGameInput())
         Module._cod2_web_escape();
     }, true);
@@ -1255,7 +1272,8 @@
         document.exitPointerLock();
         return;
       }
-      escapeReleaseArmed = locked && !escapePressed;
+      const openedMenu = hadPointerLock && !locked && !gameWantsMouse && !!document.fullscreenElement;
+      escapeReleaseArmed = !escapePressed && (locked || openedMenu);
       if (locked) usedPointerLock = true;
       else {
         releaseSideButtons();
@@ -1272,17 +1290,17 @@
             Module._cod2_web_escape();
         }, 16);
       }
-      if (hadPointerLock && !locked) {
-        // WebKit can restore the system arrow over the game even though
-        // the cursor is still none. Refresh it without waiting for motion.
-        canvas.dataset.unlocking = '';
-        // A single frame can finish before Safari restores the arrow.
-        requestAnimationFrame(() => setTimeout(() => {
-          delete canvas.dataset.unlocking;
-        }, 250));
-      }
+      if (hadPointerLock && !locked) refreshHiddenCursor();
       hadPointerLock = locked;
     });
+    function refreshHiddenCursor() {
+      // WebKit can restore the system arrow after pointer lock or fullscreen
+      // ends. A single frame can finish before the arrow reappears.
+      canvas.dataset.unlocking = '';
+      requestAnimationFrame(() => setTimeout(() => {
+        delete canvas.dataset.unlocking;
+      }, 250));
+    }
     function clearGameKeys() {
       escapeReleaseArmed = false;
       cancelCaptureAttempt();
@@ -1331,6 +1349,11 @@
       navigator.keyboard?.unlock?.();
       // Quit exits fullscreen asynchronously after the worker stops.
       if (!failed) Module._cod2_web_exit_fullscreen?.();
+      if (!acceptsGameInput() || document.hidden || document.pointerLockElement) return;
+      refreshHiddenCursor();
+      // Safari briefly blurs the window during exit. Wait for a focused,
+      // bound movement key before requesting capture again.
+      waitForMovement();
     });
 
     // ---- emscripten Module ---------------------------------------------

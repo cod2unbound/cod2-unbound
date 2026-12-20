@@ -445,6 +445,81 @@ test('a trusted Escape release alone opens Options only once in focused, capture
   }
 });
 
+test('a normal Escape closing Options can recapture on a bound movement key without a click', () => {
+  for (const action of ['resume','blur','menu','expired','fake','repeat','shortcut','other','disconnected']) {
+    const {canvas,window,Module,keydown,keyup,timers,scope} = shell();
+    let requests=0;
+    canvas.requestPointerLock=()=>{ ++requests; };
+    const escape={key:'Escape',target:action==='other'?window:canvas,isTrusted:action!=='fake',
+      repeat:action==='repeat',ctrlKey:action==='shortcut',stopPropagation(){}};
+    keydown(escape);
+    keyup(escape);
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='expired') for (const fn of timers.keys()) fn();
+    if (action==='disconnected') scope.connectionState=0;
+    Module.setGameMouseCapture(true,false,{73:true});
+    if (action==='menu') Module.setGameMouseCapture(false,false);
+    keydown({key:'w',keyCode:87,target:canvas,isTrusted:true});
+    assert.equal(requests,0);
+    keydown({key:'i',keyCode:73,target:canvas,isTrusted:true});
+    assert.equal(requests,Number(action==='resume'),action);
+  }
+});
+
+test('a second Safari Escape can leave fullscreen and return from Options to mouse look', async () => {
+  for (const action of ['resume','normal','blur','hidden','untrusted','other','quit','disconnected','focus','windowed']) {
+    const {button,canvas,document,window,Module,keydown,keyup,calls,scope} = shell();
+    if (action !== 'windowed') await button.onclick();
+    Module.setGameMouseCapture(true,false);
+    document.pointerLockElement = canvas;
+    document.dispatchEvent(new Event('pointerlockchange'));
+    const event = {key:'Escape',target:canvas,isTrusted:true};
+    keyup(event);
+    Module.setGameMouseCapture(false,false);
+    await Promise.resolve();
+    assert.deepEqual(calls, ['escape']);
+    if (action==='normal') keydown(event);
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='hidden') document.hidden=true;
+    if (action==='untrusted') event.isTrusted=false;
+    if (action==='other') event.target=window;
+    if (action==='quit') Module.gameQuit();
+    if (action==='disconnected') scope.connectionState=0;
+    if (action==='focus') document.activeElement=null;
+    keyup(event);
+    keyup(event);
+    assert.equal(calls.filter(c=>c==='escape').length, action==='resume'?2:1, action);
+    if (action!=='resume') continue;
+    let captures=0;
+    canvas.requestPointerLock=()=>{ ++captures; };
+    Module.setGameMouseCapture(true,false,{73:true});
+    window.dispatchEvent(new Event('blur'));
+    await document.exitFullscreen();
+    const move = keyCode=>keydown({key:String.fromCharCode(keyCode),target:canvas,keyCode,isTrusted:true});
+    move(87);
+    assert.equal(captures,0);
+    move(73);
+    assert.equal(captures,1);
+    move(73);
+    assert.equal(captures,1);
+  }
+});
+
+test('exiting fullscreen in Options refreshes the hidden cursor without another pointer unlock', async () => {
+  const {button,document,canvas,frames,timers,Module} = shell();
+  await button.onclick();
+  await document.exitFullscreen();
+  assert.equal(canvas.dataset.unlocking,'');
+  frames.shift()();
+  const [reset]=[...timers].find(([,delay])=>delay>100);
+  reset();
+  assert.equal(canvas.dataset.unlocking,undefined);
+  await button.onclick();
+  Module.gameQuit();
+  await Promise.resolve();
+  assert.equal(canvas.dataset.unlocking,undefined);
+});
+
 test('release refreshes a hidden cursor through the unlock transition without a mouse move', () => {
   const {canvas,document,Module,frames,timers} = shell();
   Module.setGameMouseCapture(true,false);
