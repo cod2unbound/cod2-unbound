@@ -33,7 +33,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--compile-db', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    cases = ['position', 'update', 'timeline', 'rounding', 'footsteps', 'report']
+    cases = ['position', 'update', 'timeline', 'rounding', 'footsteps', 'report', 'contention']
     parser.add_argument('--case', choices=[*cases, 'all'], default='all')
     parser.add_argument('--wave', type=Path, help='Optional private PCM footstep WAV; never copied into the repository')
     args = parser.parse_args()

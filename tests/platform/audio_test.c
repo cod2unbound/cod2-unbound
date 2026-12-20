@@ -124,6 +124,8 @@ int main(void)
 
     void *sample = AIL_allocate_sample_handle((void *)(uintptr_t)1);
     CHECK(sample);
+    CHECK(AIL_sample_status(NULL) == 1);
+    CHECK(AIL_sample_status((char *)sample + 1) == 1);
     AIL_set_sample_type(sample, 3, 0);
     AIL_set_sample_playback_rate(sample, 44100);
     AIL_set_sample_address(sample, metadata.info.data_ptr, 16);
@@ -148,6 +150,7 @@ int main(void)
     MacAudio_Mix(mixed, 16);
     CHECK(AIL_sample_status(sample) == 2);
     AIL_release_sample_handle(sample);
+    CHECK(AIL_sample_status(sample) == 1);
 
     sample = AIL_allocate_sample_handle((void *)(uintptr_t)1);
     CHECK(sample);

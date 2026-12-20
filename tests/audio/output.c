@@ -63,8 +63,9 @@ extern void AIL_set_3D_rolloff_factor(void *provider, float factor);
 extern int AIL_WAV_info(const void *data, void *info);
 extern void MacAudio_Mix(float *stereo, size_t frames);
 extern int AudioOutput_Render(float *pcm, unsigned int frames, int *silent);
-extern void AudioOutput_LockMixer(void);
-extern void AudioOutput_UnlockMixer(void);
+extern void AudioOutput_RecordDropout(unsigned int frames);
+extern int AudioOutput_RenderLoud(void);
+extern int AudioOutput_CheckContention(void);
 extern void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...));
 extern void AudioOutput_Report(const char *reason, void (*print)(const char *, ...));
 extern void SND_SetChannelInfo(int, int, const snd_alias_t *, const snd_alias_t *, float, const vec_t *, float,
@@ -386,14 +387,10 @@ static void ReportCase(void)
     MacAudio_LogStats("disconnect", CaptureReport);
     assert(reportCount == 0);
 
-    AudioOutput_LockMixer();
+    AudioOutput_RecordDropout(8);
+    AudioOutput_RecordDropout(8);
     assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
-    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
-    AudioOutput_UnlockMixer();
-    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
-    AudioOutput_LockMixer();
-    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
-    AudioOutput_UnlockMixer();
+    AudioOutput_RecordDropout(8);
     MacAudio_LogStats("map_end", CaptureReport);
     assert(reportCount == 0);
     AudioOutput_Report("map_end", CaptureReport);
@@ -401,10 +398,20 @@ static void ReportCase(void)
     assert(!strcmp(reportLine, "Audio output (map_end): callbacks=4 frames=32 audible_frames=0 "
                    "lock_misses=3 longest_lock_miss_run=2 peak=0.000000 mix_peak=0.000000\n"));
 
-    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
+    assert(AudioOutput_RenderLoud());
     AudioOutput_Report("quit", CaptureReport);
     assert(reportCount == 2);
-    assert(!strcmp(reportLine, "Audio output (quit): callbacks=1 frames=8 audible_frames=0 "
+    assert(!strcmp(reportLine, "Audio output (quit): callbacks=1 frames=8 audible_frames=8 "
+                   "lock_misses=0 longest_lock_miss_run=0 peak=1.000000 mix_peak=1.500000\n"));
+
+    AudioOutput_RecordDropout(8);
+    AudioOutput_Report("disconnect", CaptureReport);
+    assert(reportCount == 3);
+    assert(!strcmp(reportLine, "Audio output (disconnect): callbacks=1 frames=8 audible_frames=0 "
+                   "lock_misses=1 longest_lock_miss_run=1 peak=0.000000 mix_peak=0.000000\n"));
+    AudioOutput_Report("quit", CaptureReport);
+    assert(reportCount == 4);
+    assert(!strcmp(reportLine, "Audio output (quit): callbacks=0 frames=0 audible_frames=0 "
                    "lock_misses=0 longest_lock_miss_run=0 peak=0.000000 mix_peak=0.000000\n"));
     puts("PASS audio output reports count intervals independently and ignore disabled sound");
 }
@@ -432,6 +439,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "rounding")) RoundingCase();
     else if (!strcmp(argv[1], "footsteps")) FootstepsCase();
     else if (!strcmp(argv[1], "report")) ReportCase();
+    else if (!strcmp(argv[1], "contention")) assert(AudioOutput_CheckContention());
     else abort();
     AIL_release_sample_handle(milesGlob.handle_3D[0]);
     free(wave);

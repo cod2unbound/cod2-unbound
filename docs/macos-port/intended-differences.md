@@ -142,6 +142,12 @@ The shared `va()` limit and its error behavior remain in place.
 | Sound global expression | [`snd_driver.c`](../../src/PC/win32/snd_driver.c), `SND_StartAlias2DSample`, `SND_StartAlias3DSample`, `SND_StartAliasStreamOnChannel`, `SND_Update3DChannel`, `SND_InitDriver`, `SND_SetStreamChannelFromSaveInfo` | Dereferences the imported sound-global pointer directly. | Parenthesizes the same dereference in the macro that selects the native or legacy pointer. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | Ban-list symbol spelling | [`bss.c`](../../src/blobs/bss.c), file-scope `g_banIPs_dvar` alias | Emits the ELF symbol spelling in the assembly alias even on Apple i386. | Emits leading underscores for Mach-O and 32-bit native PE, matching those ABIs. This affects symbol resolution at link time. | Both Apple i386 source projections show the prefix change. The Linux i386 object matches upstream. Mach-O i386 linking was outside the comparison. |
 
+## Native audio output
+
+| Entry | Source and functions | Previous native output | Current native output | Evidence |
+| --- | --- | --- | --- | --- |
+| Mixer lock contention | [`macos_audio.c`](../../src/platform/macos_audio.c), `RenderOutput`, `PrepareSample`, `AIL_load_sample_buffer` | A busy audio lock made the Mac and Windows callbacks return a full buffer of zeros and left the playback cursor where it was. | Game-side decoding and cleanup run outside the mixer lock. Each callback mixes the published audio state directly into the requested buffer, including while a game-side operation holds the control lock. | The device-free native output test holds the control lock while rendering eight buffers. The old code returned eight silent buffers. The current callback returns the expected consecutive source samples. |
+
 ## Windows Direct3D 9 rendering
 
 | Entry | Source and functions | Reconciled behavior | Windows Direct3D 9 behavior | Evidence |
@@ -226,10 +232,20 @@ advancing the reviewed commit for a newly approved difference. See
 [parity verification](parity.md#ci-and-the-x86-reference) for the commands and
 the known upstream build failures.
 
+The native entries record backend-specific changes. The legacy checker uses
+the i386 entries and their reviewed commit.
+
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "223e189a25ff1e01ddb6d9b36cccee64c3855f6b",
+  "native_entries": [
+    {
+      "id": "Mixer lock contention",
+      "source": "src/platform/macos_audio.c",
+      "platforms": ["macOS", "Windows"]
+    }
+  ],
   "entries": [
     {
       "id": "Query allocation",

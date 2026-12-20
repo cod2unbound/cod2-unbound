@@ -15,7 +15,7 @@
 #include "imports.h"
 #include "www_download.h"
 #include "cod2_feature_config.h"
-#if ((COD2_APPLE_SDK && defined(COD2_X64)) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
 #include "platform/macos_audio.h"
 #endif
 #include "PC/qcommon/net_hardening.h"
@@ -243,7 +243,7 @@ void CL_ParseGamestate(msg_t *msg)
 #if defined(COD2_X64)
     MatchSummary_Finish("map");
 #endif
-#if ((COD2_APPLE_SDK && defined(COD2_X64)) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
     if (((clientActive_t *)cl)->snap.valid && ((clientActive_t *)cl)->snap.ps.pm_type != 5)
         MacAudio_LogStats("map_end", Com_Printf);
 #endif
@@ -1314,7 +1314,7 @@ void CL_ParseSnapshot(msg_t *msg)
     cla = (clientActive_t *)cl;
     cla->oldSnapServerTime = cla->snap.serverTime;
 
-#if ((COD2_APPLE_SDK && defined(COD2_X64)) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
     /* A first intermission snapshot or a fast server restart can end the map
        without sending a new gamestate. The server-count bit is 4. */
     if ((!cla->snap.valid && newSnap->ps.pm_type == 5) ||

@@ -86,21 +86,48 @@ struct MacAudioStream {
 };
 
 static int StreamFrame(MacAudioSample *sample, float *left, float *right);
-static void CloseStream(void *handle);
+static void CloseStream(MacAudioSample *sample);
 
 typedef struct {
     const unsigned char *data;
     size_t size;
 } MacAudioFile;
 
+/* Control calls hold audio_mutex before taking mix_mutex. Only the latter
+ * protects the PCM and cursors shared with the output callback and stream workers.
+ * Drop it whenever a control call allocates, decodes, frees or waits. */
 static pthread_mutex_t audio_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t mix_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+static void LockAudio(void)
+{
+    pthread_mutex_lock(&audio_mutex);
+    pthread_mutex_lock(&mix_mutex);
+}
+
+static void UnlockAudio(void)
+{
+    pthread_mutex_unlock(&mix_mutex);
+    pthread_mutex_unlock(&audio_mutex);
+}
+
+static void FreePCM(float *first, float *second)
+{
+    if (!first && !second)
+        return;
+    pthread_mutex_unlock(&mix_mutex);
+    free(first);
+    free(second);
+    pthread_mutex_lock(&mix_mutex);
+}
+
 #if defined(__APPLE__)
 static AudioUnit output_unit;
 #else
 static SDL_AudioDeviceID output_device;
 #endif
 static MacAudioSample samples[AUDIO_SAMPLES];
-/* Guarded by audio_mutex and retained across shutdown to reject stale decodes. */
+/* Guarded by mix_mutex and retained across shutdown to reject stale decodes. */
 static uint64_t sample_generation;
 static int driver_rate = 44100, driver_channels = 2;
 static int preferences[64];
@@ -260,18 +287,17 @@ static void Write32(unsigned char *p, unsigned int value)
 
 static MacAudioSample *FindSample(void *handle)
 {
-    for (int i = 0; i < AUDIO_SAMPLES; ++i) {
-        if (handle == &samples[i] && samples[i].allocated)
-            return &samples[i];
-    }
-    return NULL;
+    uintptr_t offset = (uintptr_t)handle - (uintptr_t)samples;
+    if (offset >= sizeof(samples) || offset % sizeof(*samples))
+        return NULL;
+    MacAudioSample *sample = &samples[offset / sizeof(*samples)];
+    return sample->allocated ? sample : NULL;
 }
 
 static void ResetSample(MacAudioSample *sample)
 {
     int spatial = sample->spatial;
-    free(sample->pcm[0]);
-    free(sample->pcm[1]);
+    float *first = sample->pcm[0], *second = sample->pcm[1];
     memset(sample, 0, sizeof(*sample));
     sample->generation = ++sample_generation;
     sample->allocated = 1;
@@ -283,6 +309,7 @@ static void ResetSample(MacAudioSample *sample)
     sample->loops = sample->remaining_loops = 1;
     sample->min_distance = 1.0f;
     sample->max_distance = 100000.0f;
+    FreePCM(first, second);
 }
 
 #if defined(__APPLE__)
@@ -575,11 +602,18 @@ static void PrepareSample(MacAudioSample *sample)
     if (sample->prepared || sample->buffered || !sample->source_bytes)
         return;
     MacAudioSoundInfo info = SampleInfo(sample, sample->source, sample->source_bytes);
-    free(sample->pcm[0]);
-    sample->pcm[0] = NULL;
-    sample->frames[0] = 0;
-    int rate;
-    sample->prepared = DecodeInfo(&info, &sample->pcm[0], &sample->frames[0], &sample->channels, &rate);
+    float *old = sample->pcm[0], *pcm = NULL;
+    size_t frames = 0;
+    int channels, rate;
+    pthread_mutex_unlock(&mix_mutex);
+    int prepared = DecodeInfo(&info, &pcm, &frames, &channels, &rate);
+    pthread_mutex_lock(&mix_mutex);
+    sample->pcm[0] = pcm;
+    sample->frames[0] = frames;
+    if (prepared)
+        sample->channels = channels;
+    sample->prepared = prepared;
+    FreePCM(old, NULL);
 }
 
 /* Miles integrates the source interval when reducing the rate. The first
@@ -776,29 +810,13 @@ static void MixLocked(float *stereo, size_t frame_count, int output_channels, fl
 
 void MacAudio_Mix(float *stereo, size_t frames)
 {
-    pthread_mutex_lock(&audio_mutex);
+    pthread_mutex_lock(&mix_mutex);
     MixLocked(stereo, frames, 2, NULL);
-    pthread_mutex_unlock(&audio_mutex);
+    pthread_mutex_unlock(&mix_mutex);
 }
 
-static int RenderOutput(float *pcm, size_t frames, int channels)
+static void RecordOutputStats(size_t frames, uint64_t audible, int missed, float peak, float mix_peak)
 {
-    float mix_peak = 0, peak = 0;
-    uint64_t audible = 0;
-    int missed = pthread_mutex_trylock(&audio_mutex) != 0;
-    if (missed) {
-        memset(pcm, 0, frames * channels * sizeof(float));
-    } else {
-        MixLocked(pcm, frames, channels, &mix_peak);
-        pthread_mutex_unlock(&audio_mutex);
-        for (size_t i = 0; i < frames; ++i) {
-            float value = fabsf(pcm[i * channels]);
-            if (channels == 2) value = fmaxf(value, fabsf(pcm[i * 2 + 1]));
-            peak = fmaxf(peak, value);
-            audible += value > 0.00001f;
-        }
-    }
-
     atomic_fetch_add_explicit(&output_callbacks, 1, memory_order_relaxed);
     atomic_fetch_add_explicit(&output_frames, frames, memory_order_relaxed);
     atomic_fetch_add_explicit(&audible_frames, audible, memory_order_relaxed);
@@ -823,6 +841,25 @@ static int RenderOutput(float *pcm, size_t frames, int channels)
         output_intervals[slot].miss_run = 0;
     }
     atomic_fetch_and(&output_interval, ~OUTPUT_RECORDING);
+}
+
+static int RenderOutput(float *pcm, size_t frames, int channels)
+{
+    float mix_peak = 0, peak = 0;
+    uint64_t audible = 0;
+
+    /* Game-thread file I/O, allocation and decoding hold no mixer lock.
+     * Render directly from the published state on this callback's clock. */
+    pthread_mutex_lock(&mix_mutex);
+    MixLocked(pcm, frames, channels, &mix_peak);
+    pthread_mutex_unlock(&mix_mutex);
+    for (size_t i = 0; i < frames; ++i) {
+        float value = fabsf(pcm[i * channels]);
+        if (channels == 2) value = fmaxf(value, fabsf(pcm[i * 2 + 1]));
+        peak = fmaxf(peak, value);
+        audible += value > 0.00001f;
+    }
+    RecordOutputStats(frames, audible, 0, peak, mix_peak);
     return audible != 0;
 }
 
@@ -869,11 +906,10 @@ static void LogOutputStats(const char *reason, void (*print)(const char *, ...))
     uint64_t longest = output_intervals[slot].longest_miss_run;
     float mix_peak = output_intervals[slot].mix_peak;
     memset(&output_intervals[slot], 0, sizeof(output_intervals[slot]));
-    if (stats.callbacks)
-        print("Audio output (%s): callbacks=%" PRIu64 " frames=%" PRIu64 " audible_frames=%" PRIu64
-              " lock_misses=%" PRIu64 " longest_lock_miss_run=%" PRIu64 " peak=%.6f mix_peak=%.6f\n",
-              reason, stats.callbacks, stats.frames, stats.audible_frames, stats.lock_misses,
-              longest, stats.peak, mix_peak);
+    print("Audio output (%s): callbacks=%" PRIu64 " frames=%" PRIu64 " audible_frames=%" PRIu64
+          " lock_misses=%" PRIu64 " longest_lock_miss_run=%" PRIu64 " peak=%.6f mix_peak=%.6f\n",
+          reason, stats.callbacks, stats.frames, stats.audible_frames, stats.lock_misses,
+          longest, stats.peak, mix_peak);
 }
 
 void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...))
@@ -984,15 +1020,16 @@ void AIL_shutdown(void)
         output_device = 0;
     }
 #endif
-    for (int i = 0; i < AUDIO_SAMPLES; ++i) CloseStream(&samples[i]);
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     for (int i = 0; i < AUDIO_SAMPLES; ++i) {
-        free(samples[i].pcm[0]);
-        free(samples[i].pcm[1]);
+        if (samples[i].allocated) {
+            CloseStream(&samples[i]);
+            ResetSample(&samples[i]);
+        }
     }
     memset(samples, 0, sizeof(samples));
     memset(&room_reverb, 0, sizeof(room_reverb));
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 int AIL_set_preference(int number, int value)
@@ -1020,11 +1057,8 @@ int AIL_digital_CPU_percent(void *driver)
 #endif
 }
 
-void *AIL_allocate_sample_handle(void *driver)
+static MacAudioSample *AllocateSample(void)
 {
-    if (driver != AUDIO_DRIVER)
-        return NULL;
-    pthread_mutex_lock(&audio_mutex);
     MacAudioSample *sample = NULL;
     for (int i = 0; i < AUDIO_SAMPLES; ++i) {
         if (!samples[i].allocated) {
@@ -1036,7 +1070,16 @@ void *AIL_allocate_sample_handle(void *driver)
             break;
         }
     }
-    pthread_mutex_unlock(&audio_mutex);
+    return sample;
+}
+
+void *AIL_allocate_sample_handle(void *driver)
+{
+    if (driver != AUDIO_DRIVER)
+        return NULL;
+    LockAudio();
+    MacAudioSample *sample = AllocateSample();
+    UnlockAudio();
     if (!sample)
         AudioError("Audio sample limit reached", -ENOMEM);
     return sample;
@@ -1044,39 +1087,40 @@ void *AIL_allocate_sample_handle(void *driver)
 
 void AIL_release_sample_handle(void *handle)
 {
-    CloseStream(handle);
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (sample) {
+        CloseStream(sample);
         ResetSample(sample);
         sample->allocated = 0;
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 void AIL_init_sample(void *handle)
 {
-    CloseStream(handle);
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
-    if (sample)
+    if (sample) {
+        CloseStream(sample);
         ResetSample(sample);
-    pthread_mutex_unlock(&audio_mutex);
+    }
+    UnlockAudio();
 }
 
 #define SAMPLE_SETTER(name, args, body) \
     void name args { \
-        pthread_mutex_lock(&audio_mutex); \
+        LockAudio(); \
         MacAudioSample *sample = FindSample(handle); \
         if (sample) { body; } \
-        pthread_mutex_unlock(&audio_mutex); \
+        UnlockAudio(); \
     }
 #define SAMPLE_GETTER(type, name, fallback, expression) \
     type name(void *handle) { \
-        pthread_mutex_lock(&audio_mutex); \
+        LockAudio(); \
         MacAudioSample *sample = FindSample(handle); \
         type result = sample ? (expression) : (fallback); \
-        pthread_mutex_unlock(&audio_mutex); \
+        UnlockAudio(); \
         return result; \
     }
 
@@ -1094,11 +1138,11 @@ SAMPLE_SETTER(AIL_set_sample_ms_position, (void *handle, int ms), sample->cursor
 
 void AIL_set_sample_address(void *handle, const void *data, int size)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (sample) {
         sample->generation = ++sample_generation;
-        free(sample->pcm[0]); free(sample->pcm[1]);
+        float *first = sample->pcm[0], *second = sample->pcm[1];
         sample->pcm[0] = sample->pcm[1] = NULL;
         sample->frames[0] = sample->frames[1] = 0;
         sample->source = data;
@@ -1106,29 +1150,30 @@ void AIL_set_sample_address(void *handle, const void *data, int size)
         sample->prepared = sample->buffered = 0;
         memset(sample->resample_previous, 0, sizeof(sample->resample_previous));
         sample->cursor = 0;
+        FreePCM(first, second);
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 void AIL_resume_sample(void *handle)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (sample) {
         PrepareSample(sample);
         if (sample->frames[sample->active_buffer])
             sample->status = AUDIO_PLAYING;
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 void AIL_sample_volume_levels(void *handle, float *left, float *right)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (left) *left = sample ? sample->left : 0;
     if (right) *right = sample ? sample->right : 0;
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 void AIL_sample_volume_pan(void *handle, float *volume, float *pan)
@@ -1141,38 +1186,38 @@ void AIL_sample_volume_pan(void *handle, float *volume, float *pan)
 
 unsigned long AIL_sample_position(void *handle)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     unsigned long result = 0;
     if (sample) {
         size_t frames = sample->frames[sample->active_buffer];
         result = frames ? (unsigned long)(fmin(sample->cursor, frames) * sample->source_bytes / frames) : 0;
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
     return result;
 }
 
 void AIL_sample_ms_position(void *handle, long *total, long *current)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (sample)
         PrepareSample(sample);
     if (total) *total = sample && sample->rate ? (long)(sample->frames[sample->active_buffer] * 1000.0 / sample->rate) : 0;
     if (current) *current = sample && sample->rate ? (long)(sample->cursor * 1000.0 / sample->rate) : 0;
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 int AIL_sample_buffer_ready(void *handle)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     int ready = -1;
     if (sample) {
         for (int i = 0; i < 2; ++i)
             if (!sample->frames[i]) { ready = i; break; }
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
     return ready;
 }
 
@@ -1180,16 +1225,19 @@ void AIL_load_sample_buffer(void *handle, int index, const void *data, int size)
 {
     if (index < 0 || index > 1 || size < 0)
         return;
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
-    if (sample && !sample->frames[index]) {
+    if (sample && size && !sample->frames[index]) {
         MacAudioSoundInfo info = SampleInfo(sample, data, (size_t)size);
         float *pcm = NULL;
         size_t frames = 0;
         int channels, rate;
-        if (size && DecodeInfo(&info, &pcm, &frames, &channels, &rate)) {
+        pthread_mutex_unlock(&mix_mutex);
+        int prepared = DecodeInfo(&info, &pcm, &frames, &channels, &rate);
+        pthread_mutex_lock(&mix_mutex);
+        if (prepared) {
             sample->generation = ++sample_generation;
-            free(sample->pcm[index]);
+            float *old = sample->pcm[index];
             sample->pcm[index] = pcm;
             sample->frames[index] = frames;
             sample->channels = channels;
@@ -1200,9 +1248,10 @@ void AIL_load_sample_buffer(void *handle, int index, const void *data, int size)
                 sample->cursor = 0;
                 sample->status = AUDIO_PLAYING;
             }
+            FreePCM(old, NULL);
         }
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 int AIL_minimum_sample_buffer_size(void *driver, int rate, int format)
@@ -1215,21 +1264,21 @@ int AIL_minimum_sample_buffer_size(void *driver, int rate, int format)
 void AIL_set_digital_master_room_type(void *driver, int room)
 {
     (void)driver;
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     if ((unsigned int)room >= 26) room = 0;
     master_dry = 1.0f;
     master_wet = room_parameters[room][0];
     ConfigureReverb(room);
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 void AIL_set_digital_master_reverb_levels(void *driver, float dry, float wet)
 {
     (void)driver;
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     master_dry = Clamp(dry, 0, 1);
     master_wet = Clamp(wet, 0, 1);
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 int AIL_WAV_info(const void *data, void *result)
@@ -1425,23 +1474,23 @@ static void DisposeStream(MacAudioStream *stream)
     free(stream);
 }
 
-static void CloseStream(void *handle)
+/* Both locks are held. Detach first, then let the worker finish before
+ * the control thread can reuse this sample slot. */
+static void CloseStream(MacAudioSample *sample)
 {
-    pthread_mutex_lock(&audio_mutex);
-    MacAudioSample *sample = FindSample(handle);
-    MacAudioStream *stream = sample ? sample->stream : NULL;
-    if (stream) {
-        sample->status = AUDIO_STOPPED;
-        stream->stop = 1;
-        pthread_cond_signal(&stream->wake);
-    }
-    pthread_mutex_unlock(&audio_mutex);
-    if (!stream) return;
-    if (stream->started) pthread_join(stream->thread, NULL);
-    pthread_mutex_lock(&audio_mutex);
+    MacAudioStream *stream = sample->stream;
+    if (!stream)
+        return;
+
+    sample->status = AUDIO_STOPPED;
     sample->stream = NULL;
-    pthread_mutex_unlock(&audio_mutex);
+    stream->stop = 1;
+    pthread_cond_signal(&stream->wake);
+    pthread_mutex_unlock(&mix_mutex);
+    if (stream->started)
+        pthread_join(stream->thread, NULL);
     DisposeStream(stream);
+    pthread_mutex_lock(&mix_mutex);
 }
 
 static void *StreamWorker(void *context)
@@ -1449,7 +1498,7 @@ static void *StreamWorker(void *context)
     MacAudioStream *stream = context;
     uint64_t serial = 0;
     float pcm[4096 * 2];
-    pthread_mutex_lock(&audio_mutex);
+    pthread_mutex_lock(&mix_mutex);
     while (!stream->stop) {
         uint64_t cursor = (uint64_t)stream->sample->cursor;
         int reposition = serial != stream->serial;
@@ -1459,13 +1508,13 @@ static void *StreamWorker(void *context)
         }
         size_t available = stream->end > cursor ? (size_t)(stream->end - cursor) : 0;
         if (available >= STREAM_FRAMES - 1) {
-            pthread_cond_wait(&stream->wake, &audio_mutex);
+            pthread_cond_wait(&stream->wake, &mix_mutex);
             continue;
         }
         uint64_t start = stream->end;
         uint64_t limit = stream->sample->loops ? (uint64_t)stream->length * stream->sample->loops : UINT64_MAX;
         if (start >= limit) {
-            pthread_cond_wait(&stream->wake, &audio_mutex);
+            pthread_cond_wait(&stream->wake, &mix_mutex);
             continue;
         }
         size_t position = start % stream->length;
@@ -1473,7 +1522,7 @@ static void *StreamWorker(void *context)
         if (frames > 4096) frames = 4096;
         if (frames > stream->length - position) frames = (UInt32)(stream->length - position);
         if (frames > limit - start) frames = (UInt32)(limit - start);
-        pthread_mutex_unlock(&audio_mutex);
+        pthread_mutex_unlock(&mix_mutex);
         OSStatus error = noErr;
 #if defined(__APPLE__)
         if (reposition || position == 0) error = ExtAudioFileSeek(stream->decoder, (SInt64)position);
@@ -1483,25 +1532,29 @@ static void *StreamWorker(void *context)
 #else
         memcpy(pcm, stream->decoded + position * stream->channels, frames * stream->channels * sizeof(float));
 #endif
-        pthread_mutex_lock(&audio_mutex);
+        pthread_mutex_lock(&mix_mutex);
         if (stream->stop) break;
         if (serial != stream->serial) continue; /* A seek invalidated this decode. */
         if (error || !frames) {
             stream->failed = 1;
             break;
         }
-        for (UInt32 i = 0; i < frames; ++i)
-            memcpy(stream->ring + ((start + i) % STREAM_FRAMES) * stream->channels,
-                pcm + i * stream->channels, stream->channels * sizeof(float));
+        size_t offset = start % STREAM_FRAMES;
+        size_t first = STREAM_FRAMES - offset;
+        if (first > frames)
+            first = frames;
+        size_t stride = stream->channels * sizeof(float);
+        memcpy(stream->ring + offset * stream->channels, pcm, first * stride);
+        memcpy(stream->ring, pcm + first * stream->channels, (frames - first) * stride);
         stream->end += frames;
         if (stream->end - stream->first > STREAM_FRAMES)
             stream->first = stream->end - STREAM_FRAMES;
     }
-    pthread_mutex_unlock(&audio_mutex);
+    pthread_mutex_unlock(&mix_mutex);
     return NULL;
 }
 
-/* Called under audio_mutex; an empty buffer pauses consumption until the worker
+/* Called under mix_mutex; an empty buffer pauses consumption until the worker
  * catches up. A finite stream stops at its media length; loop prefetch wraps
  * the decoder without inserting silence at the loop boundary. */
 static int StreamFrame(MacAudioSample *sample, float *left, float *right)
@@ -1528,7 +1581,7 @@ extern FILE *FS_FileOpen(const char *filename, const char *mode);
 void *AIL_open_stream(void *driver, const char *name, int memory)
 {
     (void)memory;
-    if (!name || !*name) return NULL;
+    if (driver != AUDIO_DRIVER || !name || !*name) return NULL;
     MacAudioStream *stream = calloc(1, sizeof(*stream));
     if (!stream) return NULL;
     pthread_cond_init(&stream->wake, NULL);
@@ -1596,10 +1649,14 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
     }
     if (error) { AudioError("Stream open", error); DisposeStream(stream); return NULL; }
 #endif
-    void *handle = AIL_allocate_sample_handle(driver);
-    if (!handle) { DisposeStream(stream); return NULL; }
-    pthread_mutex_lock(&audio_mutex);
-    MacAudioSample *sample = FindSample(handle);
+    LockAudio();
+    MacAudioSample *sample = AllocateSample();
+    if (!sample) {
+        UnlockAudio();
+        DisposeStream(stream);
+        AudioError("Audio sample limit reached", -ENOMEM);
+        return NULL;
+    }
     sample->stream = stream;
     stream->sample = sample;
     stream->serial = 1;
@@ -1613,11 +1670,20 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
     sample->source_bytes = stream->bytes;
     sample->format = stream->channels == 2 ? 3 : 1;
     sample->prepared = 1;
-    pthread_mutex_unlock(&audio_mutex);
+    pthread_mutex_unlock(&mix_mutex);
     int result = pthread_create(&stream->thread, NULL, StreamWorker, stream);
-    if (result) { AudioError("Stream worker", result); AIL_release_sample_handle(handle); return NULL; }
+    if (result) {
+        pthread_mutex_lock(&mix_mutex);
+        CloseStream(sample);
+        ResetSample(sample);
+        sample->allocated = 0;
+        UnlockAudio();
+        AudioError("Stream worker", result);
+        return NULL;
+    }
     stream->started = 1;
-    return handle;
+    pthread_mutex_unlock(&audio_mutex);
+    return sample;
 }
 
 void AIL_close_stream(void *stream) { AIL_release_sample_handle(stream); }
@@ -1630,20 +1696,20 @@ void AIL_set_stream_playback_rate(void *stream, int rate) { AIL_set_sample_playb
 int AIL_stream_playback_rate(void *stream) { return AIL_sample_playback_rate(stream); }
 void AIL_set_stream_loop_count(void *handle, int loops)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (sample) {
         sample->loops = sample->remaining_loops = loops > 0 ? loops : 0;
         if (sample->stream) pthread_cond_signal(&sample->stream->wake);
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 long AIL_stream_status(void *stream) { return (long)AIL_sample_status(stream); }
 /* Miles stream time uses file metadata independently of playback pitch.
    Keep the decoded media rate for streams; ordinary samples retain their rate. */
 void AIL_set_stream_ms_position(void *stream, int ms)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(stream);
     if (sample) {
         int rate = sample->stream_rate ? sample->stream_rate : sample->rate;
@@ -1654,12 +1720,12 @@ void AIL_set_stream_ms_position(void *stream, int ms)
             pthread_cond_signal(&sample->stream->wake);
         }
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 void AIL_stream_ms_position(void *stream, long *total, long *current)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(stream);
     if (sample)
         PrepareSample(sample);
@@ -1669,19 +1735,19 @@ void AIL_stream_ms_position(void *stream, long *total, long *current)
     if (sample && sample->stream && sample->status != AUDIO_DONE)
         position = fmod(position, (double)sample->stream->length);
     if (current) *current = rate ? (long)(position * 1000.0 / rate) : 0;
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 SAMPLE_GETTER(int, AIL_is_3D_stream, 0, sample->spatial)
 
 void AIL_stream_info(void *handle, int *datarate, int *format, int *length, int *memory)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (format) *format = sample ? sample->format : 0;
     if (datarate) *datarate = sample ? sample->rate * sample->channels * 2 : 0;
     if (length) *length = sample ? (int)sample->source_bytes : 0;
     if (memory) *memory = sample ? (int)((sample->stream ? STREAM_FRAMES : sample->frames[0]) * sample->channels * sizeof(float)) : 0;
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 int AIL_enumerate_3D_providers(void *next, void **provider, const char **name)
@@ -1705,11 +1771,11 @@ void AIL_3D_provider_attribute(void *provider, const char *name, void *value)
 void *AIL_allocate_3D_sample_handle(void *provider)
 {
     void *handle = provider == AUDIO_PROVIDER ? AIL_allocate_sample_handle(AUDIO_DRIVER) : NULL;
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (sample)
         sample->spatial = 1;
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
     return handle;
 }
 void AIL_stop_3D_sample(void *sample) { AIL_stop_sample(sample); }
@@ -1728,28 +1794,29 @@ void AIL_set_3D_room_type(void *provider, int room) { AIL_set_digital_master_roo
 void AIL_set_3D_rolloff_factor(void *provider, float factor)
 {
     (void)provider;
-    pthread_mutex_lock(&audio_mutex); rolloff = Clamp(factor, 0, 10); pthread_mutex_unlock(&audio_mutex);
+    LockAudio(); rolloff = Clamp(factor, 0, 10); UnlockAudio();
 }
 void AIL_set_3D_distance_factor(void *provider, float factor)
 {
     (void)provider;
-    pthread_mutex_lock(&audio_mutex); distance_factor = Clamp(factor, 0.00001f, 1000); pthread_mutex_unlock(&audio_mutex);
+    LockAudio(); distance_factor = Clamp(factor, 0.00001f, 1000); UnlockAudio();
 }
 SAMPLE_SETTER(AIL_set_3D_sample_distances, (void *handle, float min, float max), sample->min_distance = fmaxf(min, 0); sample->max_distance = fmaxf(max, sample->min_distance + 1))
 SAMPLE_SETTER(AIL_set_3D_sample_effects_level, (void *handle, float wet), sample->wet = Clamp(wet, 0, 1))
 
 int AIL_set_3D_sample_info(void *handle, const void *metadata)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     if (!sample) {
-        pthread_mutex_unlock(&audio_mutex);
+        UnlockAudio();
         return 0;
     }
     /* Alias start may resume even after failure, so discard the old sound first. */
+    CloseStream(sample);
     ResetSample(sample);
     uint64_t generation = sample->generation;
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 
     float *pcm = NULL;
     size_t frames;
@@ -1757,7 +1824,7 @@ int AIL_set_3D_sample_info(void *handle, const void *metadata)
     if (!DecodeInfo(metadata, &pcm, &frames, &channels, &rate))
         return 0;
 
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     sample = FindSample(handle);
     int result = sample && sample->generation == generation;
     if (result) {
@@ -1768,7 +1835,7 @@ int AIL_set_3D_sample_info(void *handle, const void *metadata)
         sample->source_bytes = ((const MacAudioSoundInfo *)metadata)->data_len;
         sample->prepared = 1;
     }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
     if (!result)
         free(pcm);
     return result;
@@ -1776,22 +1843,22 @@ int AIL_set_3D_sample_info(void *handle, const void *metadata)
 
 void AIL_set_3D_position(void *handle, float x, float y, float z)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     float *position = handle == (void *)(intptr_t)-1 ? listener : (sample ? sample->position : NULL);
     if (position) { position[0] = x; position[1] = y; position[2] = z; }
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 
 void AIL_3D_position(void *handle, float *x, float *y, float *z)
 {
-    pthread_mutex_lock(&audio_mutex);
+    LockAudio();
     MacAudioSample *sample = FindSample(handle);
     float *position = handle == (void *)(intptr_t)-1 ? listener : (sample ? sample->position : NULL);
     if (x) *x = position ? position[0] : 0;
     if (y) *y = position ? position[1] : 0;
     if (z) *z = position ? position[2] : 0;
-    pthread_mutex_unlock(&audio_mutex);
+    UnlockAudio();
 }
 void AIL_set_3D_stream_position(void *stream, float x, float y, float z) { AIL_set_3D_position(stream, x, y, z); }
 
