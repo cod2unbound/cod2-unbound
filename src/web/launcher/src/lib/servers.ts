@@ -3,41 +3,87 @@
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
 import {pageEnv} from './env.js';
 import {editionName, hasRoom, mapName, mapPlace, modeName, requirements, version} from './names.ts';
-import {initialServerState, idleStatus} from './server-state.ts';
+import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
 
 const pageSize = 512;
 
+type Invite = NonNullable<ServerState['invite']>;
+type Address = string | null;
+type Filter = 'search' | 'mode' | 'version' | 'ping' | 'open' | 'active' | 'public';
+type RecentServer = Pick<ServerReply, 'name' | 'map' | 'mode' | 'extended'> & {when?: number};
+
+interface BrowserOptions {
+  paired: boolean;
+  extended: boolean;
+  preferences(): LaunchPreferences;
+  autoRefresh(): boolean;
+  setupOpen(): boolean;
+  launch(address: Address, options: LaunchPreferences, folder: string, relay: string | null): void;
+}
+
+// The classic directory script owns discovery and the lifetime of each reply.
+interface Directory {
+  servers: ReadonlyMap<string, ServerReply>;
+  unresolved: ReadonlyMap<string, Extract<ServerRow, {unresolved: true}>>;
+  unanswered: ReadonlySet<string>;
+  lookup: Address;
+  run: string | null;
+  stop(message: string, keepRows?: boolean): void;
+  prioritize(address: Address): void;
+  preferList(addresses: Address[]): void;
+  refresh(relay: string, invite: {address: string; join(): void} | null, first: Address[]): Promise<void>;
+  checkAddress(address: string): ServerState['connect']['check'];
+}
+
+interface ServerEnvironment {
+  GameLaunch: {
+    scope: string;
+    readList(name: 'favorites' | 'recent'): string[];
+    invitation(hash: string): Invite | null;
+    siteRelay(preferred: string | null, signal: AbortSignal): Promise<string | null>;
+  };
+  HostedAssets: {manifest(directory?: URL): Promise<{relay?: string} | null>};
+  CoD2GameTransport: new () => object;
+  LauncherServers: new (transport: object, extended: boolean, changed: (message?: string) => void) => Directory;
+}
+
+// pageEnv exposes the classic scripts through a proxy over the browser globals.
+const browserEnv = pageEnv as typeof pageEnv & ServerEnvironment;
+
 export class ServerBrowser {
-  /**
-   * @param {object} options
-   * @param {boolean} options.paired Both editions on one site.
-   * @param {boolean} options.extended The site runs CoD2x (always true on a paired site).
-   * @param {() => object} options.preferences The saved launch settings.
-   * @param {() => boolean} options.autoRefresh The page setting "Refresh the server list when Servers opens".
-   * @param {() => boolean} options.setupOpen Whether setup is on screen.
-   * @param {(address: string|null, options: object, edition: string, relay: string|null) => void} options.launch
-   * @param {object} [env] Globals, replaceable in tests.
-   */
-  constructor({paired, extended, preferences, autoRefresh, setupOpen, launch}, env = pageEnv) {
+  readonly env;
+  readonly paired;
+  readonly preferences;
+  readonly autoRefresh;
+  readonly setupOpen;
+  readonly launchGame;
+  readonly list;
+  readonly favorites;
+  readonly recent;
+  readonly listeners = new Set<() => void>();
+  state = initialServerState();
+  selected: Address = null;
+  restoreSelection: Address = null;
+  page: ServerState['page'] = null;
+  refreshId = 0;
+  renderTimer: ReturnType<typeof setTimeout> | null = null;
+  measuring: AbortController | null = null;
+  listedRelay: string | null = null;
+  selectedByPlayer = false;
+  activeInvite: Invite | null = null;
+  pendingAddress: Address = null;
+  visibleLimit = pageSize;
+  waitingForSetup: Invite | null = null;
+
+  constructor({paired, extended, preferences, autoRefresh, setupOpen, launch}: BrowserOptions, env = browserEnv) {
     this.env = env;
     this.paired = paired;
     this.preferences = preferences;
     this.autoRefresh = autoRefresh;
     this.setupOpen = setupOpen;
     this.launchGame = launch;
-    this.listeners = new Set();
     this.favorites = new Set(env.GameLaunch.readList('favorites'));
     this.recent = env.GameLaunch.readList('recent');
-    this.selected = this.restoreSelection = null;
-    this.page = undefined;
-    this.refreshId = 0;
-    this.renderTimer = this.measuring = this.listedRelay = null;
-    this.selectedByPlayer = false;
-    this.activeInvite = null;
-    this.pendingAddress = null;
-    this.visibleLimit = pageSize;
-    this.waitingForSetup = null;
-    this.state = initialServerState();
     this.list = new env.LauncherServers(new env.CoD2GameTransport(), extended, message => {
       if (message !== undefined) {
         this.state.status = message;
@@ -53,7 +99,7 @@ export class ServerBrowser {
     });
   }
 
-  subscribe(listener) {
+  subscribe(listener: () => void) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -64,25 +110,25 @@ export class ServerBrowser {
       waiting: waiting && waiting.address};
     for (const listener of this.listeners) listener();
   }
-  get folder() { return extended => extended ? 'cod2x' : 'stock'; }
+  folder(extended: boolean) { return extended ? 'cod2x' : 'stock'; }
 
   /* Launch opens the game's menu; Join a listed server. Either way the game page takes the tab. */
-  start(address, options = this.preferences(), confirmed = false) {
-    const server = this.list.servers.get(address);
+  start(address: Address, options = this.preferences(), confirmed = false) {
+    const server = address ? this.list.servers.get(address) : undefined;
     if (address && !server) return this.notify('Refresh the server list before joining.');
     if (server?.pending) return this.notify('Waiting for a fresh reply from this server.');
     // CoD2x also speaks Original. Only an Original player can need a different client for this join.
     const needsSwitch = this.paired && !options.preferExtended && server?.extended === true;
-    if (needsSwitch && !confirmed) {
+    if (address && needsSwitch && !confirmed) {
       this.state.switchJoin = {address, options};
       return this.emit();
     }
     const folder = this.paired ? this.folder(options.preferExtended || needsSwitch) : '';
-    if (address) this.rememberJoin(address);
+    if (server) this.rememberJoin(server);
     try { this.launchGame(address, options, folder, this.listedRelay); }
-    catch (error) { this.notify(error.message); }
+    catch (error) { this.notify(error instanceof Error ? error.message : 'Could not launch the game.'); }
   }
-  answerSwitch(accepted) {
+  answerSwitch(accepted: boolean) {
     const request = this.state.switchJoin;
     if (!request) return;
     this.state.switchJoin = null;
@@ -90,15 +136,15 @@ export class ServerBrowser {
     if (accepted) this.start(request.address, request.options, true);
   }
   join() { if (this.selected) this.start(this.selected); }
-  notify(message) {
+  notify(message: string) {
     this.state.notice = message;
     this.emit();
   }
 
   details(unavailable = false) {
     const {list, selected} = this;
-    const server = !unavailable && (list.servers.get(selected) || list.unresolved.get(selected));
-    if (!server && !unavailable) {
+    const server = selected && !unavailable ? list.servers.get(selected) || list.unresolved.get(selected) : undefined;
+    if (!selected || (!server && !unavailable)) {
       this.state.details = null;
       return;
     }
@@ -106,35 +152,33 @@ export class ServerBrowser {
     const info = {
       address: selected, unavailable, pending: !!server?.pending, unresolved: !!server?.unresolved,
       canJoin: !!server && !server.pending,
-      join: unavailable ? 'Unavailable' : server.pending ? 'Checking server…' :
+      join: !server ? 'Unavailable' : server.pending ? 'Checking server…' :
         this.paired && server.extended === null ? 'Join with ' + editionName(prefs.preferExtended) : 'Join',
       favorite: this.favorites.has(selected),
     };
-    if (unavailable || server.unresolved) {
-      info.hostname = unavailable ? (list.unanswered.has(selected) ? 'No compatible reply' :
+    if (!server || server.unresolved) {
+      const hostname = unavailable ? (list.unanswered.has(selected) ? 'No compatible reply' :
         list.servers.has(selected) ? 'No longer matches filters' : 'Server unavailable') : 'Waiting for reply…';
-      info.map = '';
-      info.facts = [];
-      info.rosterCount = '–';
-      info.roster = [];
-      info.rosterNote = '';
+      this.state.details = {...info, hostname, map:'', facts:[], rosterCount:'–', roster:[], rosterNote:''};
     } else {
-      info.hostname = server.name;
-      info.mapKey = server.map;
-      info.map = mapName(server.map) + ' · ' + modeName(server.mode);
-      info.facts = [
-        ['Version', version(server)], ['Mod', server.mod || (server.pending ? '–' : 'None')],
-        ['Access', requirements(server) || (server.pending ? '–' : 'Open')], ['Ping, relay included', server.ping + ' ms'],
-      ];
-      info.rosterCount = String(server.players ?? server.roster?.length ?? '–');
-      info.roster = server.roster || [];
-      info.rosterNote = server.roster?.length ? '' : server.pending ? 'Waiting for roster…' :
-        server.roster === null ? 'Roster unavailable.' : 'No players listed.';
+      this.state.details = {
+        ...info,
+        hostname: server.name,
+        mapKey: server.map,
+        map: mapName(server.map) + ' · ' + modeName(server.mode),
+        facts: [
+          ['Version', version(server)], ['Mod', server.mod || (server.pending ? '–' : 'None')],
+          ['Access', requirements(server) || (server.pending ? '–' : 'Open')], ['Ping, relay included', server.ping + ' ms'],
+        ],
+        rosterCount: String(server.players ?? server.roster?.length ?? '–'),
+        roster: server.roster || [],
+        rosterNote: server.roster?.length ? '' : server.pending ? 'Waiting for roster…' :
+          server.roster === null ? 'Roster unavailable.' : 'No players listed.',
+      };
     }
-    this.state.details = info;
   }
 
-  choose(address, automatic = false) {
+  choose(address: Address, automatic = false) {
     if (!automatic || this.selected !== address) this.selectedByPlayer = !automatic;
     if (!automatic || address === this.restoreSelection) this.restoreSelection = null;
     if (!automatic || this.selected !== address) this.list.prioritize(address);
@@ -144,7 +188,7 @@ export class ServerBrowser {
     if (!automatic) this.emit();
   }
 
-  toggleFavorite(address) {
+  toggleFavorite(address: string) {
     const next = new Set(this.favorites);
     if (next.has(address)) next.delete(address);
     else next.add(address);
@@ -175,14 +219,14 @@ export class ServerBrowser {
     const versionFilter = this.paired && state.version;
     const needsDetails = state.mode || versionFilter || state.ping || state.open || state.active || state.public;
     const recent = this.recent, favorites = this.favorites, page = this.page;
-    const inList = address => {
+    const inList = (address: string) => {
       if (page === 'favorites') return favorites.has(address);
       if (page !== 'recent') return true;
       // Jump back in supplies a complete saved address. Never substitute
       // another server that happens to contain it in its port or title.
       return recent.includes(search) ? address === search : recent.includes(address);
     };
-    const rows = servers.filter(s => {
+    const replies = servers.filter(s => {
       if (s.mode && !knownModes.has(s.mode)) {
         state.modes = [...state.modes, s.mode];
         knownModes.add(s.mode);
@@ -200,11 +244,12 @@ export class ServerBrowser {
     if (page !== 'recent') {
       // Ping, lowest first, unless the player sorts by a column heading; a second click reverses it.
       const {key, reverse} = state.sort;
-      const plain = server => server.name.replace(/\^\d/g, '').toLowerCase();
-      const order = key === 'name' ? (a, b) => plain(a).localeCompare(plain(b)) || a.ping - b.ping :
+      const plain = (server: ServerReply) => server.name.replace(/\^\d/g, '').toLowerCase();
+      const order: (a: ServerReply, b: ServerReply) => number = key === 'name' ? (a, b) => plain(a).localeCompare(plain(b)) || a.ping - b.ping :
         key === 'players' ? (a, b) => (b.players ?? -1) - (a.players ?? -1) || a.ping - b.ping : (a, b) => a.ping - b.ping;
-      rows.sort(reverse ? (a, b) => order(b, a) : order);
+      replies.sort(reverse ? (a, b) => order(b, a) : order);
     }
+    const rows: ServerRow[] = replies;
     let waiting = 0, hidden = 0;
     if (!needsDetails) {
       for (const [address, row] of list.unresolved) {
@@ -219,14 +264,14 @@ export class ServerBrowser {
     state.count = rows.length ? String(rows.length + hidden) : '';
     state.empty = rows.length === 0;
     state.showFirst = !state.refreshing && list.servers.size === 0;
-    const retry = this.activeInvite && state.showFirst;
+    const retry = state.showFirst && this.activeInvite;
     state.firstLabel = retry ? 'Retry Join' : 'Refresh Server List';
-    state.emptyTitle = retry ? 'Couldn’t join ' + this.activeInvite.address :
+    state.emptyTitle = retry ? 'Couldn’t join ' + retry.address :
       list.servers.size ? 'No matching servers' : state.refreshing ? 'Checking servers' : 'Find a server';
     state.more = !!hidden;
     state.hidden = hidden;
     const previous = this.selected;
-    const restored = this.restoreSelection && rows.find(s => s.address === this.restoreSelection);
+    const restored = this.restoreSelection ? rows.find(s => s.address === this.restoreSelection) : undefined;
     const retained = rows.find(s => s.address === previous);
     // Never let an unanswered address displace a usable automatic choice.
     const first = rows.find(s => !s.unresolved);
@@ -241,16 +286,15 @@ export class ServerBrowser {
   }
 
   /* When the player last joined a server, for the date on its Jump back in row. */
-  rememberJoin(address) {
+  rememberJoin({address, name, map, mode, extended}: ServerReply) {
     const info = recentInfo(this.env);
-    const server = this.list.servers.get(address);
-    info[address] = {...info[address], ...(server && !server.unresolved ? {name: server.name, map: server.map, mode: server.mode, extended: server.extended} : {}), when: Date.now()};
+    info[address] = {name, map, mode, extended, when: Date.now()};
     try { this.env.localStorage.setItem(this.env.GameLaunch.scope + 'recentInfo', JSON.stringify(info)); }
     catch { /* Only the date on Home is lost. */ }
   }
 
   /* Jump back in on Home shows a recent server's name and map: keep the last reply for each recent address. */
-  rememberRecent(servers) {
+  rememberRecent(servers: ServerReply[]) {
     const info = recentInfo(this.env);
     let changed = false;
     for (const server of servers) {
@@ -266,7 +310,7 @@ export class ServerBrowser {
     catch { /* Only a nicer Home row is lost. */ }
   }
 
-  setFilter(name, value) {
+  setFilter<Key extends Filter>(name: Key, value: ServerState[Key]) {
     this.state[name] = value;
     this.render();
     // The directory queue only accepts exact addresses. Give a search
@@ -286,7 +330,7 @@ export class ServerBrowser {
     this.render();
   }
   /* A column heading: sort by it, or reverse the order when it already sorts. */
-  setSort(key) {
+  setSort(key: ServerState['sort']['key']) {
     const {sort} = this.state;
     this.state.sort = {key, reverse: sort.key === key ? !sort.reverse : false};
     this.render();
@@ -301,7 +345,7 @@ export class ServerBrowser {
     this.measuring?.abort();
     this.measuring = this.listedRelay = null;
     this.list.stop(idleStatus, keepRows);
-    this.env.clearTimeout(this.renderTimer);
+    if (this.renderTimer !== null) this.env.clearTimeout(this.renderTimer);
     this.renderTimer = null;
     if (keepRows) return;
     this.selected = this.restoreSelection = null;
@@ -323,7 +367,7 @@ export class ServerBrowser {
     // A link checks only its own server. Changing lists cancels that join
     // and follows the normal refresh preference for the new list.
     const entering = !this.page || this.activeInvite;
-    let invite;
+    let invite: Invite | null = null;
     // A link that names no server the relay could reach gets one plain notice on Servers.
     try { invite = env.GameLaunch.invitation(env.location.hash); this.state.badLink = false; }
     catch {
@@ -332,7 +376,7 @@ export class ServerBrowser {
     }
     if (invite) env.history.replaceState(null, '', '#servers');
     const tab = env.location.hash.slice(1);
-    this.page = ['servers', 'favorites', 'recent'].includes(tab) ? tab : null;
+    this.page = tab === 'servers' || tab === 'favorites' || tab === 'recent' ? tab : null;
     this.state.page = this.page;
     if (!this.page) {
       this.closeConnect();
@@ -350,13 +394,13 @@ export class ServerBrowser {
 
   // Never leave an open walkthrough, even if a link was already resolving
   // when Setup opened. Recheck the latest invitation with the saved settings.
-  waitForSetup(invite) {
+  waitForSetup(invite: Invite) {
     this.stop();
     this.activeInvite = invite;
     this.waitingForSetup = invite;
     this.emit();
   }
-  setupClosed(finished) {
+  setupClosed(finished: boolean) {
     const invite = this.waitingForSetup;
     if (!invite) return;
     this.waitingForSetup = null;
@@ -367,11 +411,14 @@ export class ServerBrowser {
     }
   }
 
-  async refresh(invite) {
-    const {env, state} = this;
+  async refresh(invite: Invite | null = null) {
+    const {env} = this;
     if (invite && this.setupOpen()) return this.waitForSetup(invite);
     const previous = this.selected;
     this.stop(!invite && !this.activeInvite);
+    // Stopping the directory publishes a new snapshot synchronously.
+    // Keep Refresh active while the relay is still being chosen.
+    const {state} = this;
     this.activeInvite = invite;
     if (!invite) this.restoreSelection = previous;
     const id = this.refreshId;
@@ -391,7 +438,7 @@ export class ServerBrowser {
       }
       if (!relay) {
         const directory = this.paired ? new URL('stock/game-data/', env.document.baseURI) : undefined;
-        relay = (await env.HostedAssets.manifest(directory))?.relay;
+        relay = (await env.HostedAssets.manifest(directory))?.relay ?? null;
       }
     } catch { /* The same error as an absent operator configuration. */ }
     if (id !== this.refreshId) return;
@@ -425,7 +472,7 @@ export class ServerBrowser {
   }
 
   /* Jump back in on Home: find a recent server in Recent. */
-  findRecent(address) {
+  findRecent(address: string) {
     this.resetFilters();
     this.state.search = address;
     this.env.location.hash = 'recent';
@@ -447,12 +494,12 @@ export class ServerBrowser {
     this.state.connect = {...this.state.connect, open: false};
     this.emit();
   }
-  setTarget(value) {
+  setTarget(value: string) {
     this.state.connect = {...this.state.connect, target: value};
     this.checkTarget();
   }
   /* An address and its port, such as 203.0.113.24:28960 or a host name with a port. */
-  static complete(address) { return /^[a-z0-9.-]+:\d{1,5}$/i.test(address); }
+  static complete(address: string) { return /^[a-z0-9.-]+:\d{1,5}$/i.test(address); }
   checkTarget() {
     this.cancelLookup();
     const address = this.state.connect.target.trim();
@@ -472,7 +519,7 @@ export class ServerBrowser {
   findAddress() {
     const {state, list} = this;
     const address = this.pendingAddress;
-    if (!state.connect.open || state.connect.target.trim() !== address) {
+    if (!address || !state.connect.open || state.connect.target.trim() !== address) {
       this.cancelLookup();
       return this.emit();
     }
@@ -511,10 +558,24 @@ export class ServerBrowser {
   }
 }
 
+// Home can still offer the address if an old record has no usable map or mode.
+function isRecentServer(value: unknown): value is RecentServer {
+  return !!value && typeof value === 'object' &&
+    'name' in value && typeof value.name === 'string' &&
+    'map' in value && typeof value.map === 'string' &&
+    'mode' in value && typeof value.mode === 'string' &&
+    'extended' in value && (typeof value.extended === 'boolean' || value.extended === null) &&
+    (!('when' in value) || typeof value.when === 'number');
+}
+
 /** What the launcher last heard from each recent server, by address. */
-export function recentInfo(env = pageEnv) {
+export function recentInfo(env = browserEnv): Record<string, RecentServer> {
   try {
-    const info = JSON.parse(env.localStorage.getItem(env.GameLaunch.scope + 'recentInfo') || '{}');
-    return info && typeof info === 'object' && !Array.isArray(info) ? info : {};
+    const info: unknown = JSON.parse(env.localStorage.getItem(env.GameLaunch.scope + 'recentInfo') || '{}');
+    if (!info || typeof info !== 'object' || Array.isArray(info)) return {};
+    const entries: [string, unknown][] = Object.entries(info);
+    return Object.fromEntries(entries.filter(
+      (entry): entry is [string, RecentServer] => isRecentServer(entry[1])
+    ));
   } catch { return {}; }
 }

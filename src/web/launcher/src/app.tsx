@@ -10,7 +10,7 @@ import { CantRun, SetupPage } from "@/components/setup"
 import { StartCard, type StartState } from "@/components/start-card"
 import { TopBar } from "@/components/top-bar"
 import { mapPlace, modeName, editionName } from "@/lib/names"
-import { recentInfo } from "@/lib/servers.js"
+import { recentInfo } from "@/lib/servers"
 import { useStore } from "@/lib/use-store"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

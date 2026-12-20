@@ -23,7 +23,7 @@ import { Progress } from "@/components/ui/progress"
 import { capsuleInput, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
 import { colourRuns, mapName, mapPlace, modeName, scene, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
-import type { ServerBrowser } from "@/lib/servers.js"
+import type { ServerBrowser } from "@/lib/servers"
 import { useStore } from "@/lib/use-store"
 
 const glassButton =

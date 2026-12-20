@@ -1,6 +1,6 @@
 /* Wiring: one settings record, one server list and one setup for the page, created once from the page's globals. */
 import { checkRevision, trimDownloads } from "@/lib/game-data.js"
-import { ServerBrowser } from "@/lib/servers.js"
+import { ServerBrowser } from "@/lib/servers"
 import { LauncherSettings } from "@/lib/settings.js"
 import { browserCheck, firstVisit, phone, Setup } from "@/lib/setup.js"
 

@@ -1,6 +1,7 @@
 /** Replies and the address-only rows shown while the directory waits for them. */
 export interface ServerReply {
   address: string
+  roster: ServerDetails["roster"] | null
   unresolved?: false
   pending: boolean
   name: string
@@ -36,6 +37,13 @@ interface ServerDetails {
   rosterNote: string
 }
 
+export interface LaunchPreferences {
+  name: string
+  display: "" | "window" | "fullscreen"
+  renderer: "" | "dx7" | "dx9"
+  preferExtended: boolean
+}
+
 export interface ServerState {
   page: "servers" | "favorites" | "recent" | null
   search: string
@@ -65,7 +73,7 @@ export interface ServerState {
   sort: { key: "ping" | "players" | "name"; reverse: boolean }
   invite: { address: string; name: string } | null
   waiting: string | null
-  switchJoin: { address: string; options: object } | null
+  switchJoin: { address: string; options: LaunchPreferences } | null
   connect: {
     open: boolean
     target: string

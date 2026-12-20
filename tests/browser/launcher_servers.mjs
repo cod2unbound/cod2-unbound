@@ -218,15 +218,72 @@ test('a join link contacts only its listed address and requires a matching reply
 // The launcher's own list rules live in src/web/launcher/src/lib, drawn by its screens.
 const launcherLib = name => import(new URL('../../src/web/launcher/src/lib/' + name, import.meta.url));
 function browser(list, {recent = [], favorites = []} = {}) {
-  return launcherLib('servers.js').then(({ServerBrowser}) => new ServerBrowser({
+  return launcherLib('servers.ts').then(({ServerBrowser}) => new ServerBrowser({
     paired: false, extended: false, preferences: () => ({preferExtended: false}), autoRefresh: () => false,
     setupOpen: () => false, launch() {},
   }, {
     GameLaunch: {scope: 'test:', readList: name => name === 'recent' ? recent : name === 'favorites' ? favorites : []},
-    LauncherServers: function () { return list; }, CoD2GameTransport: class {},
+    LauncherServers: function (_transport, _extended, changed) { list.changed = changed; return list; }, CoD2GameTransport: class {},
     localStorage: {getItem: () => null, setItem() {}}, setTimeout, clearTimeout,
   }));
 }
+
+test('a join link stays in the checking state until relay selection completes', async () => {
+  const {servers,sent} = fixture();
+  const view = await browser(servers);
+  view.page = 'servers';
+  view.env.location = {search: ''};
+  view.env.AbortController = AbortController;
+  const relay = Promise.withResolvers();
+  view.env.GameLaunch.siteRelay = () => relay.promise;
+  try {
+    const refresh = view.refresh({address});
+    assert.equal(view.state.invite.address, address);
+    assert.equal(view.state.refreshing, true);
+    assert.equal(view.state.firstLabel, 'Refresh Server List');
+    view.cancelLink();
+    relay.resolve('/route');
+    await refresh;
+    assert.equal(view.state.invite, null);
+    assert.equal(sent.length, 0);
+  } finally { view.stop(); }
+});
+
+test('Connect to Address shares an in-progress relay choice and waits for the listed server', async () => {
+  const {servers,sent,reply} = fixture();
+  const view = await browser(servers);
+  view.page = 'servers';
+  view.env.location = {search: ''};
+  view.env.AbortController = AbortController;
+  const relay = Promise.withResolvers();
+  let attempts = 0;
+  view.env.GameLaunch.siteRelay = () => { attempts++; return relay.promise; };
+  try {
+    const refresh = view.refresh();
+    assert.equal(view.state.refreshing, true);
+    assert.equal(view.state.showFirst, false);
+    view.openConnect();
+    view.setTarget(address);
+    assert.equal(view.state.connect.check, 'checking');
+    assert.equal(attempts, 1);
+    relay.resolve('/route');
+    await refresh;
+    assert.equal(sent.length, 2);
+    reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Farmhouse');
+    reply(peer,sent[1].id,'','statusResponse');
+    view.findAddress();
+    assert.equal(view.state.connect.check, 'ready');
+  } finally { view.stop(); }
+});
+
+test('Jump back in ignores incomplete cached details without losing other recent servers', async () => {
+  const {recentInfo} = await launcherLib('servers.ts');
+  const saved = {name: 'Farmhouse', map: 'mp_farmhouse', mode: 'tdm', extended: null, when: 123};
+  const getItem = () => JSON.stringify({
+    [address]: saved, '192.0.2.2:28960': {when: 124}, '192.0.2.3:28960': {...saved, map: 1},
+  });
+  assert.deepEqual(recentInfo({GameLaunch: {scope: 'test:'}, localStorage: {getItem}}), {[address]: saved});
+});
 
 test('a complete Recent address excludes other servers with the same prefix', async () => {
   const saved = '192.0.2.1:2981', longer = saved+'0';

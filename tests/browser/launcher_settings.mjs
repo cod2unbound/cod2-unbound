@@ -7,7 +7,7 @@ import {runInNewContext} from 'node:vm';
 // (src/web/launcher/src/lib). The screens only show their state and call their methods.
 const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
-const {ServerBrowser} = await import(new URL('launcher/src/lib/servers.js', root));
+const {ServerBrowser} = await import(new URL('launcher/src/lib/servers.ts', root));
 const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.js', root));
 const {checkFiles, checkRevision, reviewDownloads, trimDownloads} = await import(new URL('launcher/src/lib/game-data.js', root));
 
