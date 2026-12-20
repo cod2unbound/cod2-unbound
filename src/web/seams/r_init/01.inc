@@ -9,11 +9,15 @@ static void R_GetBrowserRenderSize(int *width, int *height)
     if (index > 0 && index < r_mode->domain.enumeration.stringCount &&
         sscanf(r_mode->domain.enumeration.strings[index], "%dx%d", width, height) == 2)
         return;
+    /* Native allocates the render targets before the player can accept
+     * fullscreen. Once granted, the viewport gives the actual dimensions. */
     MAIN_THREAD_EM_ASM({
-        var w = Math.max(1, window.innerWidth);
-        var h = Math.max(1, window.innerHeight);
+        var display = $2 && document.fullscreenEnabled && !document.fullscreenElement && window.screen;
+        var pending = display && display.width > 0 && display.height > 0;
+        var w = pending ? display.width : window.innerWidth;
+        var h = pending ? display.height : window.innerHeight;
         var scale = window.devicePixelRatio || 1;
         HEAP32[$0 >> 2] = Math.max(1, Math.round(w * scale));
         HEAP32[$1 >> 2] = Math.max(1, Math.round(h * scale));
-    }, width, height);
+    }, width, height, r_fullscreen && r_fullscreen->current.enabled);
 }
