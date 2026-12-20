@@ -1,4 +1,47 @@
 /* Included by src/unix/linux_input.c in the browser build (COD2_HOSTED). */
+static int sdl_to_keynum(SDL_Keycode sym);
+
+/* Safari needs a synchronous answer inside keydown. Publish only which
+ * keys move or turn when returning to play, never binding text or pointers.
+ * The SDL2 Emscripten backend uses KeyboardEvent.keyCode for the symbol. */
+static void WebInput_MovementKeys(unsigned char movement[256])
+{
+    extern qkey_t *keys;
+    static const SDL_Keycode symbols[256] = {
+        [8] = SDLK_BACKSPACE, [9] = SDLK_TAB, [12] = SDLK_KP_5, [13] = SDLK_RETURN,
+        [16] = SDLK_LSHIFT, [19] = SDLK_PAUSE, [20] = SDLK_CAPSLOCK,
+        [32] = SDLK_SPACE, [33] = SDLK_PAGEUP, [34] = SDLK_PAGEDOWN,
+        [35] = SDLK_END, [36] = SDLK_HOME, [37] = SDLK_LEFT,
+        [38] = SDLK_UP, [39] = SDLK_RIGHT, [40] = SDLK_DOWN,
+        [45] = SDLK_INSERT, [46] = SDLK_DELETE,
+        [59] = ';', [60] = '\\', [61] = '=', [63] = '-',
+        [96] = SDLK_KP_0, [106] = SDLK_KP_MULTIPLY, [107] = SDLK_KP_PLUS,
+        [109] = SDLK_KP_MINUS, [110] = SDLK_KP_PERIOD, [111] = SDLK_KP_DIVIDE,
+        [144] = SDLK_NUMLOCKCLEAR, [170] = SDLK_KP_MULTIPLY, [171] = ']',
+        [173] = '-', [186] = ';', [187] = '=',
+        [188] = ',', [189] = '-', [190] = '.', [191] = '/',
+        [219] = '[', [220] = '\\', [221] = ']', [222] = '\'',
+        [255] = SDLK_KP_ENTER /* separate from the main Enter key */
+    };
+    memset(movement, 0, 256);
+    if (!keys) return;
+    for (int code = 0; code < 256; ++code) {
+        SDL_Keycode sym = symbols[code];
+        if (code >= 'A' && code <= 'Z') sym = code - 'A' + 'a';
+        else if (code >= '0' && code <= '9') sym = code;
+        else if (code >= 97 && code <= 105) sym = SDLK_KP_1 + code - 97;
+        else if (code >= 112 && code <= 123) sym = SDLK_F1 + code - 112;
+        else if (code >= 124 && code <= 126) sym = SDLK_F13 + code - 124;
+        if (!sym) continue;
+        int key = sdl_to_keynum(sym);
+        const char *binding = key > 0 ? keys[key].binding : NULL;
+        if (!binding || *binding != '+') continue;
+        movement[code] = !SDL_strcasecmp(binding, "+forward") || !SDL_strcasecmp(binding, "+back") ||
+                         !SDL_strcasecmp(binding, "+moveleft") || !SDL_strcasecmp(binding, "+moveright") ||
+                         !SDL_strcasecmp(binding, "+left") || !SDL_strcasecmp(binding, "+right");
+    }
+}
+
 static void WebInput_UpdateCapture(int wanted)
 {
     extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
@@ -21,7 +64,11 @@ static void WebInput_UpdateCapture(int wanted)
     raw = raw && mode->latched.integer > 0;
 #endif
     if (wanted != lastWanted || raw != lastRaw) {
-        MAIN_THREAD_EM_ASM({ Module['setGameMouseCapture']?.(!!$0, !!$1); }, wanted, raw);
+        unsigned char movement[256];
+        if (wanted) WebInput_MovementKeys(movement);
+        MAIN_THREAD_EM_ASM({
+            Module['setGameMouseCapture']?.(!!$0, !!$1, $0 ? HEAPU8.slice($2, $2 + 256) : null);
+        }, wanted, raw, movement);
         lastWanted = wanted;
         lastRaw = raw;
     }

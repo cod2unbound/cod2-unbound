@@ -150,5 +150,20 @@ int main(void)
     checkChat('y', "chatmodeteam");
     checkChat('j', "ChatModePublic");
     puts("PASS split public, team and rebound chat keys, followed by literal text");
+    unsigned char movement[256];
+    bindings['w'].binding = "chatmodepublic";
+    bindings['i'].binding = "+Forward";
+    bindings['j'].binding = "+moveleft";
+    bindings[K_F1 + 12].binding = "+right";
+    bindings[K_LEFTARROW].binding = "+left";
+    bindings[K_KP_UPARROW].binding = "+back";
+    bindings[';'].binding = "+moveright";
+    WebInput_MovementKeys(movement);
+    assert(!movement['W'] && movement['I'] && movement['J']);
+    assert(movement[37] && movement[104] && movement[124] && movement[186]);
+    bindings['i'].binding = NULL;
+    WebInput_MovementKeys(movement);
+    assert(!movement['I']);
+    puts("PASS active movement bindings including arrows, punctuation and keypad");
     SDL_Quit();
 }

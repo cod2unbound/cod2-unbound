@@ -1129,7 +1129,17 @@
     });
     canvas.addEventListener('pointerleave', cancelCaptureAttempt);
     document.addEventListener('pointerlockerror', () => captureAttempt?.onError?.());
-    function setGameMouseCapture(wanted, raw) {
+    // Match SDL's keypad aliases with Num Lock off. Keypad Enter shares
+    // keyCode 13, so the worker gives it its own slot in the movement map.
+    function movementKey(event) {
+      if (event.location === 3) {
+        if (event.code === 'NumpadEnter') return 255;
+        if (event.code === 'NumpadDecimal') return 110;
+        if (/^Numpad[0-9]$/.test(event.code)) return 96 + Number(event.code[6]);
+      }
+      return event.keyCode;
+    }
+    function setGameMouseCapture(wanted, raw, movement) {
       gameWantsMouse = wanted;
       rawMouse = raw;
       if (wanted && captureAttempt?.menu) {
@@ -1137,7 +1147,7 @@
         cancelCaptureAttempt();
         if (activation && !activation.isActive) return;
         if (connectionState === 8 && captureFocused(selectionKey)) {
-          captureAttempt = {fromMenu:true, selectionKey, activation, pointerId};
+          captureAttempt = {fromMenu:true, selectionKey, activation, pointerId, movement};
           requestCapture(captureAttempt, rawMouse);
         }
       }
@@ -1205,7 +1215,7 @@
       if (gameWantsMouse && captureAttempt?.fromMenu && captureAttempt.retried &&
           event.target === canvas && event.isTrusted && !event.repeat && !event.isComposing &&
           !event.altKey && !event.ctrlKey && !event.metaKey && connectionState === 8 &&
-          /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code) && captureFocused(true)) {
+          captureAttempt.movement?.[movementKey(event)] && captureFocused(true)) {
         cancelCaptureAttempt();
         captureAttempt = {};
         requestCapture(captureAttempt, rawMouse);

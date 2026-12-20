@@ -193,15 +193,18 @@ test('a refused spawn can use the trusted release of the same menu click', () =>
 });
 
 test('a quick spawn can capture on the first movement key without consuming it', () => {
-  for (const action of ['walk','early','arrow','keyboard','blur','menu','hidden','escape','leave','disconnect',
-                        'other key','repeat','shortcut','fake','other target','no focus','no selection','pending']) {
+  for (const action of ['walk','early','arrow','rebound','keypad','keyboard','blur','menu','hidden','escape','leave','disconnect',
+                        'other key','former binding','repeat','shortcut','fake','other target','no focus','no selection','pending']) {
     const {scope,canvas,document,window,Module,click,release,keydown,timers}=shell();
     let requests=0;
     canvas.requestPointerLock=()=>{ ++requests; };
     const mouse={button:0,pointerId:7,pointerType:'mouse',isTrusted:true};
     if (action==='keyboard') keydown({key:'1',isTrusted:true,target:canvas});
     else if (action!=='no selection') { click(mouse); release(mouse); }
-    Module.setGameMouseCapture(true,false);
+    const movement = new Uint8Array(256);
+    movement[37] = movement[73] = movement[104] = 1; // Left, I and keypad 8.
+    if (action !== 'former binding') movement[87] = 1;
+    Module.setGameMouseCapture(true,false,movement);
     if (action!=='pending') document.dispatchEvent(new Event('pointerlockerror'));
     if (action!=='early' && action!=='pending') {
       for (const fn of [...timers.keys()]) { timers.delete(fn); fn(); }
@@ -215,12 +218,15 @@ test('a quick spawn can capture on the first movement key without consuming it',
     if (action==='disconnect') scope.connectionState=0;
     if (action==='no focus') document.activeElement=null;
     const before=requests;
-    const code=action==='other key'?'KeyT':action==='arrow'?'ArrowLeft':'KeyW';
-    const move={code,key:'w',isTrusted:action!=='fake',ctrlKey:action==='shortcut',
+    const [code,keyCode,key,location]=({
+      'other key':['KeyT',84,'t'], arrow:['ArrowLeft',37,'ArrowLeft'],
+      rebound:['KeyI',73,'i'], keypad:['Numpad8',38,'ArrowUp',3]
+    })[action] || ['KeyW',87,'w'];
+    const move={code,keyCode,key,location,isTrusted:action!=='fake',ctrlKey:action==='shortcut',
       repeat:action==='repeat',target:action==='other target'?window:canvas};
     keydown(move);
     keydown(move);
-    assert.equal(requests-before,Number(['walk','early','arrow','keyboard'].includes(action)),action);
+    assert.equal(requests-before,Number(['walk','early','arrow','rebound','keypad','keyboard'].includes(action)),action);
     assert.equal(timers.size,0,action);
   }
 });
