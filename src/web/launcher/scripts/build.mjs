@@ -2,6 +2,7 @@
 //   node scripts/build.mjs           check the tokens, then build into dist/
 //   node scripts/build.mjs --check   build into a temporary folder and fail unless dist/ is exactly that build
 // dist/ is committed, so a build of the game needs neither Node nor this folder's packages.
+import {checkStyles} from './styles.mjs';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -19,6 +20,10 @@ function files(folder, prefix = '') {
     const path = join(folder, name);
     return statSync(path).isDirectory() ? files(path, prefix + name + '/') : [prefix + name];
   });
+}
+
+for (const path of ['index.html', ...files(join(root, 'src'), 'src/')]) {
+  if (/\.(css|html|tsx?)$/.test(path)) checkStyles(path, readFileSync(join(root, path), 'utf8'));
 }
 
 const out = check ? mkdtempSync(join(tmpdir(), 'cod2-launcher-')) : join(root, 'dist');

@@ -29,7 +29,7 @@ import type { LauncherSettings } from "@/lib/settings"
 import { useStore } from "@/lib/use-store"
 
 const glassButton =
-  "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-[13px] font-semibold whitespace-nowrap text-foreground outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 [&_svg]:size-[15px]"
+  "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-control font-semibold whitespace-nowrap text-foreground outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 [&_svg]:size-3.75"
 
 /* The server list in a tab: the lists, search, filters and the toolbar, the rows, and the selected server's details.
    Lists, pings and joins go through the CoD2 Unbound relay, so the ping shown includes it. */
@@ -105,7 +105,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
         : state.status
   return (
     <div className="relative flex h-full flex-col">
-      <div className="z-[5] flex h-[58px] shrink-0 items-start gap-3 ps-8 pe-6 max-lg:gap-2 max-lg:px-4">
+      <div className="z-5 flex h-14.5 shrink-0 items-start gap-3 ps-8 pe-6 max-lg:gap-2 max-lg:px-4">
         <nav aria-label="Which servers" className="glass flex h-11 items-center gap-0.5 rounded-capsule px-1">
           {scopes.map(scope => (
             <a
@@ -113,21 +113,21 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
               ref={tab === scope.id ? scopeRef : undefined}
               href={"#" + scope.id}
               aria-current={tab === scope.id ? "page" : undefined}
-              className="flex h-9 items-center rounded-capsule px-4.5 text-[13px] max-lg:px-3 font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)]"
+              className="flex h-9 items-center rounded-capsule px-4.5 text-control max-lg:px-3 font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-highlight"
             >
               {scope.label}
             </a>
           ))}
         </nav>
         <label className="glass flex h-11 max-w-70 min-w-40 basis-70 max-lg:min-w-32 items-center gap-2 rounded-capsule px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-ring/75">
-          <SearchIcon aria-hidden className="size-[15px]" />
+          <SearchIcon aria-hidden className="size-3.75" />
           <input
             type="search"
             value={state.search}
             onChange={event => browser.setFilter("search", event.target.value)}
             placeholder="Search servers, maps or mods"
             aria-label="Search servers, maps or mods"
-            className="min-w-0 flex-1 bg-transparent text-ellipsis text-[13px] text-foreground outline-none placeholder:text-tertiary"
+            className="min-w-0 flex-1 bg-transparent text-ellipsis text-control text-foreground outline-none placeholder:text-tertiary"
           />
         </label>
         <DropdownMenu>
@@ -135,7 +135,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
             <FilterIcon aria-hidden />
             <span className="max-lg:sr-only">Filters</span>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="min-w-[260px]">
+          <DropdownMenuContent className="min-w-65">
             {paired && (
               <>
                 <DropdownMenuRadioGroup value={state.version} onValueChange={value => browser.setFilter("version", value)}>
@@ -170,13 +170,13 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="flex-1" />
-        <div className="glass flex h-11 items-center gap-1.5 rounded-capsule pr-1 pl-4">
+        <div className="glass flex h-11 items-center gap-1.5 rounded-capsule pe-1 ps-4">
           <span role="status" title={statusLine} className="max-w-56 truncate text-xs text-muted-foreground tabular-nums max-xl:max-w-36 max-lg:max-w-28">{statusLine}</span>
           <Button variant="icon" size="icon" aria-label="Refresh the list" disabled={state.refreshing} onClick={() => browser.refresh()}>
-            <RefreshCwIcon aria-hidden className="size-[17px]" />
+            <RefreshCwIcon aria-hidden className="size-4.25" />
           </Button>
         </div>
-        <button type="button" className={cn(glassButton, "pl-3")} aria-haspopup="dialog" onClick={() => browser.openConnect()}>
+        <button type="button" className={cn(glassButton, "ps-3")} aria-haspopup="dialog" onClick={() => browser.openConnect()}>
           <PlusIcon aria-hidden />
           <span>Connect<span className="max-lg:sr-only"> to Address</span>…</span>
         </button>
@@ -184,49 +184,49 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
 
       <div className="flex min-h-0 flex-1 gap-6.5 ps-8.5 pe-6 max-lg:gap-4 max-lg:px-4">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex flex-col gap-1.5 pt-3 pr-0 pb-[18px] pl-4">
+          <div className="flex flex-col gap-1.5 pbs-3 pe-0 pbe-4.5 ps-4">
             <h1 className="t-page m-0">Servers</h1>
             <p className="t-sub m-0">
               Original 1.3 and CoD2x servers from the public master lists, reached through the CoD2 Unbound relay. Nothing is contacted until you refresh.
             </p>
           </div>
           {linkWait && invite ? (
-            <Empty title="Joining from a link" className="pt-[92px]">
+            <Empty title="Joining from a link" className="pbs-23">
               <LinkIcon aria-hidden className="order-first size-10 text-brand" strokeWidth={1.3} />
-              <p className="m-0 max-w-[420px] text-[13px] text-muted-foreground">
+              <p className="m-0 max-w-105 text-control text-muted-foreground">
                 Waiting for <span className="font-mono text-address">{invite.address}</span> to answer through the relay. The game opens and joins it as soon as it does.
               </p>
-              <Progress value={null} aria-label="Waiting for the server" className="w-[220px]" />
+              <Progress value={null} aria-label="Waiting for the server" className="w-55" />
               {invite.name && (
-                <p className="t-help m-0 max-w-[420px] pt-1">
+                <p className="t-help m-0 max-w-105 pbs-1">
                   The link names you “{invite.name.replace(/\^\d/g, "")}” for this game. Your saved name doesn’t change.
                 </p>
               )}
-              <Button size="md" className="mt-1" onClick={() => browser.cancelLink()}>Cancel</Button>
+              <Button size="md" className="mbs-1" onClick={() => browser.cancelLink()}>Cancel</Button>
             </Empty>
           ) : linkFailed && invite ? (
-            <Empty title="Couldn’t join" className="pt-[110px]">
+            <Empty title="Couldn’t join" className="pbs-27.5">
               <TriangleAlertIcon aria-hidden className="order-first size-10 text-tertiary" strokeWidth={1.3} />
-              <p className="m-0 max-w-[420px] text-[13px] text-muted-foreground">
+              <p className="m-0 max-w-105 text-control text-muted-foreground">
                 <span className="font-mono text-address">{invite.address}</span> didn’t answer through the relay. The server may be offline, or the link may be out of date.
               </p>
-              <div className="mt-1.5 flex justify-center gap-2.5">
+              <div className="mbs-1.5 flex justify-center gap-2.5">
                 <Button size="md" onClick={() => browser.showAll()}>Show All Servers</Button>
                 <Button variant="prominent" size="md" onClick={() => browser.retry()}>Retry Join</Button>
               </div>
             </Empty>
           ) : never ? (
-            <Empty title="No contact yet" className="pt-[110px]">
-              <p className="m-0 max-w-[420px] text-[13px] text-muted-foreground">
+            <Empty title="No contact yet" className="pbs-27.5">
+              <p className="m-0 max-w-105 text-control text-muted-foreground">
                 Ask the public master servers who’s online. CoD2 Unbound contacts them only when you refresh, through its relay.
               </p>
-              <Button variant="prominent" size="md" className="mt-1.5" onClick={() => browser.retry()}>
+              <Button variant="prominent" size="md" className="mbs-1.5" onClick={() => browser.retry()}>
                 Refresh Server List
               </Button>
             </Empty>
           ) : (
             <>
-              <div className="flex items-center gap-4 ps-2.5 pe-5 pb-2 max-lg:gap-2 max-lg:pe-3 text-[11px] font-semibold text-tertiary">
+              <div className="flex items-center gap-4 ps-2.5 pe-5 pbe-2 max-lg:gap-2 max-lg:pe-3 text-caption font-semibold text-tertiary">
                 <span className="w-20 max-lg:hidden">Map</span>
                 {tab === "recent" ? (
                   <>
@@ -241,7 +241,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
                     <SortHeading browser={browser} sortKey="ping" label="Ping" className="w-21 justify-end max-lg:w-18" />
                   </>
                 )}
-                <span className="w-[22px]" />
+                <span className="w-5.5" />
               </div>
               <span id="server-navigation" className="sr-only">
                 Use Up and Down to select a server, Home and End to jump to the first and last, and Tab for actions.
@@ -251,7 +251,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
                 role="list"
                 aria-describedby="server-navigation"
                 aria-label="Servers"
-                className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto scroll-pt-2 scroll-pb-12 px-1 pb-10 [mask-image:linear-gradient(180deg,#000_calc(100%-40px),transparent)]"
+                className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto scroll-pbs-2 scroll-pbe-12 px-1 pbe-10 server-fade"
               >
                 {state.rows.map((server, index) => (
                   <ServerRow
@@ -276,7 +276,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
                   </Empty>
                 )}
                 {state.more && (
-                  <div className="flex flex-col items-center gap-1.5 pt-2.5 pb-11">
+                  <div className="flex flex-col items-center gap-1.5 pbs-2.5 pbe-11">
                     <Button size="md" onClick={() => browser.showMore()}>Show More Servers</Button>
                     <span className="t-help">{state.hidden} more haven’t answered yet.</span>
                   </div>
@@ -298,7 +298,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
         close={accepted => browser.answerSwitch(accepted)}
       />
       {state.badLink && (
-        <div role="alert" className="glass absolute bottom-6 left-1/2 z-[8] flex max-w-[720px] -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pr-3 pl-[18px] text-[13px]">
+        <div role="alert" className="glass absolute inset-be-6 inset-s-1/2 z-8 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pe-3 ps-4.5 text-control">
           <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-negative" />
           <span>This link doesn’t name a server CoD2 Unbound can join. Ask for a new link, or find the server in the list.</span>
           <Button variant="icon" size="icon-sm" aria-label="Dismiss" onClick={() => browser.dismissBadLink()}>
@@ -351,15 +351,15 @@ function ServerRow({
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-well text-start max-lg:gap-2 outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
         aria-label={serverLabel(server)}
       >
-        <span className={cn("relative h-15 w-20 shrink-0 overflow-hidden rounded-[10px] max-lg:hidden", server.unresolved && "invisible")}>
+        <span className={cn("relative h-15 w-20 shrink-0 overflow-hidden rounded-control max-lg:hidden", server.unresolved && "invisible")}>
           <Scene kind={scene(server.unresolved ? "" : server.map)} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex items-center gap-2">
-            <span className="truncate text-[15px] font-semibold">
+            <span className="truncate text-intro font-semibold">
               {server.unresolved ? <span className="font-mono text-sm font-normal text-address">{server.address}</span> : <GameName runs={colourRuns(name)} />}
             </span>
-            {!server.unresolved && server.locked && <LockIcon aria-label="Needs a password" className="size-[13px] shrink-0 text-muted-foreground" />}
+            {!server.unresolved && server.locked && <LockIcon aria-label="Needs a password" className="size-3.25 shrink-0 text-muted-foreground" />}
           </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {server.unresolved ? (
@@ -377,11 +377,11 @@ function ServerRow({
             )}
           </span>
         </span>
-        <span className="w-20 shrink-0 text-end text-[17px] max-lg:w-16 font-[650] text-heading tabular-nums">
+        <span className="w-20 shrink-0 text-end text-subhead max-lg:w-16 font-panel text-heading tabular-nums">
           {server.unresolved ? <span className="text-tertiary">–</span> : (
             <>
               {server.players ?? "–"}
-              <span className="text-[13px] font-normal text-tertiary"> / {server.capacity || "–"}</span>
+              <span className="text-control font-normal text-tertiary"> / {server.capacity || "–"}</span>
             </>
           )}
         </span>
@@ -389,9 +389,9 @@ function ServerRow({
           {ping === null ? <span className="text-tertiary">–</span> : <><PingBars bars={bars} />{ping} ms</>}
         </span>
       </button>
-      {server.unresolved ? <span className="w-[22px] shrink-0" /> : <Button
+      {server.unresolved ? <span className="w-5.5 shrink-0" /> : <Button
         variant="icon"
-        className={cn("size-[22px] rounded-full p-0", favorite ? "text-brand" : "text-tertiary")}
+        className={cn("size-5.5 rounded-full p-0", favorite ? "text-brand" : "text-tertiary")}
         tabIndex={tabIndex}
         onKeyDown={onKeyDown}
         aria-pressed={favorite}
@@ -399,7 +399,7 @@ function ServerRow({
         aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
         onClick={onFavorite}
       >
-        <StarIcon aria-hidden className="size-[15px]" fill={favorite ? "currentColor" : "none"} />
+        <StarIcon aria-hidden className="size-3.75" fill={favorite ? "currentColor" : "none"} />
       </Button>}
     </div>
   )
@@ -409,8 +409,8 @@ function PingBars({ bars }: { bars: number }) {
   const colour = bars >= 3 ? "bg-positive" : "bg-caution"
   return (
     <span aria-hidden className="inline-flex h-3 items-end gap-0.5">
-      {[4, 7, 10, 12].map((height, index) => (
-        <i key={height} className={cn("block w-[3px] rounded-[1px]", index < bars ? colour : "bg-track")} style={{ height }} />
+      {["h-1", "h-1.75", "h-2.5", "h-3"].map((height, index) => (
+        <i key={height} className={cn("block w-0.75 rounded-line", height, index < bars ? colour : "bg-track")} />
       ))}
     </span>
   )
@@ -466,19 +466,18 @@ function Details({
   return (
     <aside
       aria-label="Server details"
-      className="mt-2 mb-6 flex w-[352px] shrink-0 flex-col gap-3 rounded-window border p-3.5 max-lg:gap-2"
-      style={{ background: "color-mix(in srgb, var(--panel) 88%, transparent)" }}
+      className="mbs-2 mbe-6 flex w-88 shrink-0 flex-col gap-3 rounded-window border p-3.5 bg-link-panel max-lg:gap-2"
     >
       {link ? (
         <div className="my-auto flex flex-col items-center gap-2 px-5 text-center">
           <RadioOff />
           <span className="font-mono text-sm text-address">{link.address}</span>
-          <p className="m-0 text-[13px] text-muted-foreground">{link.waiting ? "Waiting for a reply…" : "No reply."}</p>
+          <p className="m-0 text-control text-muted-foreground">{link.waiting ? "Waiting for a reply…" : "No reply."}</p>
         </div>
       ) : !details || never ? (
         <div className="my-auto flex flex-col items-center gap-2.5 px-5 text-center">
           <RadioOff />
-          <p className="m-0 max-w-[260px] text-[13px] text-muted-foreground">Select a server to see its map, rules and who’s playing.</p>
+          <p className="m-0 max-w-65 text-control text-muted-foreground">Select a server to see its map, rules and who’s playing.</p>
         </div>
       ) : (
         <>
@@ -487,49 +486,49 @@ function Details({
             <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-black/50" />
           </div>
           <div className="flex flex-col gap-1.5 px-1.5">
-            {details.map && <span className="eyebrow text-xs tracking-[0.28em]">{details.map.replace(/, [^·]+·/, " ·")}</span>}
-            <span className="line-clamp-2 text-[19px] leading-[1.2] font-bold wrap-anywhere text-heading" title={colourRuns(details.hostname).map(run => run.text).join("")}>
+            {details.map && <span className="eyebrow text-xs tracking-notice">{details.map.replace(/, [^·]+·/, " ·")}</span>}
+            <span className="line-clamp-2 text-section leading-panel font-bold wrap-anywhere text-heading" title={colourRuns(details.hostname).map(run => run.text).join("")}>
               <GameName runs={colourRuns(details.hostname)} />
             </span>
             <span className="flex items-center gap-1">
-              <span className="font-mono text-[13px] text-address">{details.address}</span>
+              <span className="font-mono text-control text-address">{details.address}</span>
               <Button
                 variant="icon"
                 className="size-6 rounded-full p-0"
                 aria-label={copied ? "Address copied" : "Copy address"}
                 onClick={() => navigator.clipboard?.writeText(details.address).then(() => setCopied(true), () => {})}
               >
-                <CopyIcon aria-hidden className="size-[13px]" />
+                <CopyIcon aria-hidden className="size-3.25" />
               </Button>
             </span>
           </div>
           {details.facts.length > 0 && (
             <dl className="m-0 grid grid-cols-2 gap-2 px-1.5">
               {details.facts.map(([key, value]) => (
-                <div key={key} className="flex flex-col gap-[3px]">
-                  <dt className="text-[11px] text-tertiary">{key}</dt>
-                  <dd className="m-0 truncate text-[13px] font-semibold">{value}</dd>
+                <div key={key} className="flex flex-col gap-0.75">
+                  <dt className="text-caption text-tertiary">{key}</dt>
+                  <dd className="m-0 truncate text-control font-semibold">{value}</dd>
                 </div>
               ))}
             </dl>
           )}
           {details.canJoin && <ConfigStatus settings={settings} />}
-          <div className="mx-1.5 h-px bg-separator" />
+          <div className="mx-1.5 h-0.25 bg-separator" />
           <div className="flex items-center justify-between px-1.5">
-            <span className="eyebrow text-xs tracking-[0.24em] text-tertiary">Roster · {details.rosterCount}</span>
-            <span className="text-[11px] text-tertiary">Score · Ping</span>
+            <span className="eyebrow text-xs tracking-section text-tertiary">Roster · {details.rosterCount}</span>
+            <span className="text-caption text-tertiary">Score · Ping</span>
           </div>
           <div className="flex min-h-16 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5">
-            {details.rosterNote && <span className="text-[13px] text-muted-foreground">{details.rosterNote}</span>}
+            {details.rosterNote && <span className="text-control text-muted-foreground">{details.rosterNote}</span>}
             {details.roster.map((player, index) => (
-              <div key={index} className="flex h-[26px] shrink-0 items-center gap-2.5 text-[13px] tabular-nums">
+              <div key={index} className="flex h-6.5 shrink-0 items-center gap-2.5 text-control tabular-nums">
                 <span className="min-w-0 flex-1 truncate"><GameName runs={colourRuns(player.name)} /></span>
-                <span className="w-[34px] text-right font-semibold">{player.score}</span>
-                <span className="w-[34px] text-right text-tertiary">{player.ping}</span>
+                <span className="w-8.5 text-end font-semibold">{player.score}</span>
+                <span className="w-8.5 text-end text-tertiary">{player.ping}</span>
               </div>
             ))}
           </div>
-          <div className="flex shrink-0 items-center gap-2 px-1.5 pb-1.5">
+          <div className="flex shrink-0 items-center gap-2 px-1.5 pbe-1.5">
             <Button variant="prominent" size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
               {details.canJoin && <PlayIcon aria-hidden fill="currentColor" />}
               {details.join}
@@ -567,7 +566,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
   const bad = line?.tone === "bad"
   return (
     <Dialog open={connect.open} onOpenChange={open => { if (!open) browser.closeConnect() }}>
-      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "top-[150px] translate-y-0")}>
+      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "inset-bs-37.5 translate-y-0")}>
         <form
           className="flex flex-col gap-4"
           onSubmit={event => {
@@ -578,13 +577,13 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
           <div className={sheetHead}>
             <span className={sheetSymbol}><LinkIcon aria-hidden /></span>
             <div className="flex flex-col gap-1">
-              <DialogTitle className={cn(dialogTitle, "text-[17px] font-[650]")}>Connect to an address</DialogTitle>
+              <DialogTitle className={cn(dialogTitle, "text-subhead font-panel")}>Connect to an address</DialogTitle>
               <DialogDescription className={dialogText}>For a server a friend sent you, or one you can’t find in the list.</DialogDescription>
             </div>
           </div>
           <div className="flex flex-col gap-2">
             <Input
-              className={cn(capsuleInput, "font-mono text-[15px] font-bold md:text-[15px]", bad && "border-negative")}
+              className={cn(capsuleInput, "font-mono text-intro font-bold md:text-intro", bad && "border-negative")}
               autoFocus
               value={connect.target}
               onChange={event => browser.setTarget(event.target.value)}
@@ -594,19 +593,19 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
               autoComplete="off"
               spellCheck={false}
             />
-            <span role="status" className={cn("flex items-start gap-1.5 pl-2 text-[13px] font-semibold empty:hidden", line?.tone === "ok" ? "text-positive" : line?.tone === "bad" ? "text-negative" : "text-muted-foreground")}>
-              {line && (line.tone === "ok" ? <CheckCircle2Icon aria-hidden className="mt-px size-[15px] shrink-0" /> :
-                line.tone === "bad" ? <TriangleAlertIcon aria-hidden className="mt-px size-[15px] shrink-0" /> :
-                  <RefreshCwIcon aria-hidden className="mt-px size-[15px] shrink-0" />)}
+            <span role="status" className={cn("flex items-start gap-1.5 ps-2 text-control font-semibold empty:hidden", line?.tone === "ok" ? "text-positive" : line?.tone === "bad" ? "text-negative" : "text-muted-foreground")}>
+              {line && (line.tone === "ok" ? <CheckCircle2Icon aria-hidden className="mbs-0.25 size-3.75 shrink-0" /> :
+                line.tone === "bad" ? <TriangleAlertIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0" /> :
+                  <RefreshCwIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0" />)}
               {line?.text}
             </span>
-            {line?.help && <span className="t-help pl-[29px]">{line.help}</span>}
+            {line?.help && <span className="t-help ps-7.25">{line.help}</span>}
           </div>
           <DialogFooter className={dialogFooter}>
             <span className="mr-auto text-xs text-tertiary">An IP address and its port.</span>
             <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
             <Button type="submit" variant="prominent" size="md" className={sheetProminent} disabled={connect.check !== "ready"}>
-              <PlayIcon aria-hidden fill="currentColor" className="size-[13px]" />
+              <PlayIcon aria-hidden fill="currentColor" className="size-3.25" />
               Join
             </Button>
           </DialogFooter>

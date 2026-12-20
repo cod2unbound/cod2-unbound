@@ -1,9 +1,10 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
-/* The built bundle sits inside this folder; reading it back for class names would keep removed classes alive. */
-@source not "../../dist";
+/* Only the app supplies utilities. Documentation and previous bundles must not seed the next build. */
+@source "../**/*.{ts,tsx}";
+@source "../../index.html";
 
 /*
   The launcher's theme: the design system's tokens (tokens.css, generated) under shadcn's names, as the website maps
@@ -101,19 +102,120 @@
   --font-mono: var(--font-courier);
 }
 
+/* These sizes leave line height to the surrounding type style. */
+@theme inline {
+  --text-caption: 0.6875rem;
+  --text-control: 0.8125rem;
+  --text-interface: 0.875rem;
+  --text-intro: 0.9375rem;
+  --text-subhead: 1.0625rem;
+  --text-section: 1.1875rem;
+  --text-dialog: 1.375rem;
+  --text-empty: 1.625rem;
+  --text-notice: 1.75rem;
+  --text-page: 1.875rem;
+  --text-display: 2.5rem;
+  --text-splash: 3.125rem;
+  --font-weight-panel: 650;
+  --leading-stencil: 0.9;
+  --leading-page: 1.1;
+  --leading-display: 1.15;
+  --leading-panel: 1.2;
+  --leading-interface: 1.35;
+  --leading-help: 1.4;
+  --leading-copy: 1.45;
+  --leading-parent: inherit;
+  --tracking-page: -0.01em;
+  --tracking-stencil: 0.02em;
+  --tracking-empty: 0.12em;
+  --tracking-section: 0.24em;
+  --tracking-notice: 0.28em;
+  --tracking-eyebrow: 0.32em;
+  --tracking-kicker: 0.34em;
+
+  --radius-line: 0.0625rem;
+  --radius-detail: 0.1875rem;
+  --radius-action: 0.5625rem;
+  --radius-control: 0.625rem;
+  --drop-shadow-start: 0 0.1875rem 0.4375rem rgb(0 0 0 / 0.4);
+  --drop-shadow-about: 0 0.1875rem 0.5625rem rgb(0 0 0 / 0.4);
+  --drop-shadow-dialog: 0 0.25rem 0.5625rem rgb(0 0 0 / 0.4);
+  --drop-shadow-phone: 0 0.375rem 1rem rgb(0 0 0 / 0.4);
+  --drop-shadow-settings: 0 0.4375rem 1.1875rem rgb(0 0 0 / 0.4);
+  --drop-shadow-welcome: 0 0.5rem 1.3125rem rgb(0 0 0 / 0.4);
+  --blur-glass: 1.75rem;
+  --shadow-highlight: inset 0 0.0625rem 0 var(--glass-highlight);
+  --shadow-sheet: 0 1.375rem 3.75rem var(--glass-shadow);
+  --shadow-settings: 0 0 0 0.0625rem rgb(255 255 255 / 0.08), 0 2.5rem 5.625rem rgb(0 0 0 / 0.5);
+  --shadow-settings-light: 0 0 0 0.0625rem rgb(0 0 0 / 0.06), 0 2.5rem 5.625rem rgb(60 50 20 / 0.25);
+  --color-sheet-action: color-mix(in srgb, var(--prominent-top) 50%, var(--prominent-bottom));
+  --color-start-scrim: color-mix(in srgb, var(--scrim) 80%, transparent);
+  --color-link-panel: color-mix(in srgb, var(--panel) 88%, transparent);
+  --grid-template-columns-home: 1.5fr 1fr;
+  --grid-template-columns-review: 6.75rem minmax(0, 1fr) 4rem 4.5rem 5.125rem;
+}
+
+@utility sheet-tone {
+  --tertiary: var(--on-system-sheet-tertiary);
+}
+@utility server-fade {
+  mask-image: linear-gradient(180deg, black calc(100% - 2.5rem), transparent);
+}
+@utility min-h-home {
+  min-block-size: max(100vh, 56.25rem);
+}
+@utility min-h-setup {
+  min-block-size: calc(100% - 5.25rem);
+}
+@utility max-w-dialog {
+  max-inline-size: calc(100vw - var(--web-gutter));
+}
+@utility max-h-dialog {
+  max-block-size: calc(100vh - var(--web-gutter));
+}
+
+@utility home-scrim {
+  --scrim-strength: 58%;
+  &:where([data-theme="light"] *) {
+    --scrim-strength: 70%;
+  }
+  --tint: color-mix(in srgb, var(--ground) var(--scrim-strength), transparent);
+  background: linear-gradient(90deg, var(--tint) 0 34%, transparent 70%);
+}
+@utility title-glow {
+  --title-opacity: 0.45;
+  text-shadow: 0 0.375rem 2.5rem rgb(0 0 0 / var(--title-opacity));
+}
+@utility phone-scrim {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ground) 30%, transparent), var(--ground));
+}
+@utility setup-dusk {
+  background: linear-gradient(180deg, #0a1214 0 11.25rem, #0a0907 48.75rem);
+}
+@utility setup-day {
+  background: linear-gradient(180deg, var(--ground), transparent 22% 76%, var(--ground));
+}
+@utility setup-vignette {
+  background: radial-gradient(70% 62% at 50% 46%,
+    color-mix(in srgb, var(--ground) 86%, transparent),
+    color-mix(in srgb, var(--ground) 66%, transparent) 60%,
+    color-mix(in srgb, var(--ground) 40%, transparent));
+}
+@utility row-divider {
+  @apply border-bs border-separator;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  /* The root stays at the browser's 16px so Tailwind's rem sizes mean what they say; the page text is 14px. */
   html {
     @apply bg-background;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
     margin: 0;
-    font-size: 14px;
-    line-height: 1.35;
+    @apply text-interface leading-interface;
   }
   a {
     @apply text-link no-underline;
@@ -122,8 +224,8 @@
     font: inherit;
   }
   :focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--accent) 75%, transparent);
-    outline-offset: 2px;
+    outline: 0.1875rem solid color-mix(in srgb, var(--accent) 75%, transparent);
+    outline-offset: 0.125rem;
   }
   @media (forced-colors: active) {
     :focus-visible {
@@ -143,38 +245,38 @@
 
 /* Type styles from the design system (app faces). Size is part of each style. */
 @utility stencil {
-  @apply font-stencil font-extrabold uppercase tracking-[0.02em] leading-[0.9];
+  @apply font-stencil font-extrabold uppercase tracking-stencil leading-stencil;
 }
 @utility eyebrow {
-  @apply font-stencil text-brand text-[13px] font-bold uppercase leading-none tracking-[0.32em];
+  @apply font-stencil text-brand text-control font-bold uppercase leading-none tracking-eyebrow;
 }
 @utility t-page {
-  @apply text-heading text-[30px] font-bold leading-[1.1] tracking-[-0.01em];
+  @apply text-heading text-page font-bold leading-page tracking-page;
 }
 @utility t-panel {
-  @apply text-heading text-[17px] font-[650];
+  @apply text-heading text-subhead font-panel;
 }
 @utility t-sub {
-  @apply text-muted-foreground text-[13px] leading-[1.45];
+  @apply text-muted-foreground text-control leading-copy;
   text-wrap: pretty;
 }
 @utility t-help {
-  @apply text-tertiary text-xs leading-[1.4];
+  @apply text-tertiary text-xs leading-help;
   text-wrap: pretty;
 }
 @utility t-sec {
-  @apply text-muted-foreground text-[13px] font-semibold;
+  @apply text-muted-foreground text-control font-semibold;
 }
 @utility t-label {
-  @apply text-tertiary text-[11px] font-semibold;
+  @apply text-tertiary text-caption font-semibold;
 }
 
 /* Glass: the chrome material (top bar, chips, menus, setup panels). A backdrop blur has no single utility. */
 @utility glass {
-  @apply bg-glass border border-glass-stroke backdrop-blur-[28px] backdrop-saturate-[1.7];
+  @apply bg-glass border border-glass-stroke backdrop-blur-glass backdrop-saturate-170;
   box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    0 18px 48px var(--glass-shadow);
+    inset 0 0.0625rem 0 var(--glass-highlight),
+    0 1.125rem 3rem var(--glass-shadow);
   @media (prefers-reduced-transparency: reduce) {
     @apply bg-glass-solid backdrop-blur-none;
   }
@@ -201,30 +303,30 @@
 }
 /* The switch is 40 by 24 with a 20 px knob, 2 px from each end (1 px of transparent border, 1 px of margin). */
 [data-slot="switch"][data-size="default"] [data-slot="switch-thumb"] {
-  width: 20px;
-  height: 20px;
-  margin-left: 1px;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-inline-start: 0.0625rem;
   background-color: var(--knob);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  box-shadow: 0 0.0625rem 0.1875rem rgb(0 0 0 / 0.35);
   --tw-translate-x: 0;
 }
 [data-slot="switch"][data-size="default"] [data-slot="switch-thumb"][data-checked] {
-  --tw-translate-x: 16px;
+  --tw-translate-x: 1rem;
 }
 /* One bar: an 8 px track with the gold of the prominent action. */
 [data-slot="progress-track"] {
-  height: 8px;
-  border-radius: 4px;
+  block-size: 0.5rem;
+  border-radius: 0.25rem;
   background-color: var(--track);
 }
 [data-slot="progress-indicator"] {
-  border-radius: 4px;
+  border-radius: 0.25rem;
   background: linear-gradient(90deg, var(--prominent-bottom), var(--prominent-top));
   transition-duration: 300ms;
 }
 /* A wait without a measure (a link being checked): a short stretch of the bar moves along the track. */
 [data-slot="progress-indicator"][data-indeterminate] {
-  width: 40%;
+  inline-size: 40%;
   animation: w07-sweep 1.6s ease-in-out infinite alternate;
 }
 @keyframes w07-sweep {

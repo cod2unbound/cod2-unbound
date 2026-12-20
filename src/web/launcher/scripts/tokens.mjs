@@ -21,7 +21,8 @@ export function render(bytes) {
   };
   const value = text => {
     if (typeof text !== 'string' || /[;{}]/.test(text)) throw Error('Unexpected token value: ' + text);
-    return text;
+    // Preserve the design file as supplied. Emit lengths relative to the browser's root type size.
+    return text.replace(/(\d+(?:\.\d+)?)px\b/g, (_, length) => Number(length) / 16 + 'rem');
   };
   const block = (selector, lines) => selector + ' {\n' + lines.map(line => '  ' + line + '\n').join('') + '}\n';
   const colours = theme => tokens.color.tokens.map(token => `--${name(token.name)}: ${value(token.value[theme])};`);

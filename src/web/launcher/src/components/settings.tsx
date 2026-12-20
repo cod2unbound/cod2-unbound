@@ -73,7 +73,7 @@ export function SettingsDialog({ launcher }: { launcher: Launcher }) {
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "block w-[900px] max-w-[calc(100vw-32px)] overflow-hidden rounded-(--radius-window) bg-background shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_40px_90px_rgb(0_0_0/0.5)] in-data-[theme=light]:shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_40px_90px_rgb(60_50_20/0.25)]"
+          "block w-225 max-w-dialog overflow-hidden rounded-(--radius-window) bg-background shadow-settings in-data-[theme=light]:shadow-settings-light"
         )}
       >
         <SettingsBody launcher={launcher} pane={page.settingsPane} onPane={pane => launcher.page.set({ settingsPane: pane })} onClose={close} />
@@ -95,12 +95,12 @@ export function SettingsBody({
 }) {
   const title = panes.find(item => item.id === pane)?.label ?? "General"
   return (
-    <Tabs value={pane} onValueChange={value => onPane(String(value))} className="max-h-[calc(100vh-32px)] gap-0">
-      <div className="relative flex flex-col items-center gap-2.5 border-b border-separator px-4 pt-4 pb-3">
-        <Button variant="icon" size="icon" className="absolute top-2.5 right-3" aria-label="Close Settings" onClick={onClose}>
+    <Tabs value={pane} onValueChange={value => onPane(String(value))} className="max-h-dialog gap-0">
+      <div className="relative flex flex-col items-center gap-2.5 border-be border-separator px-4 pbs-4 pbe-3">
+        <Button variant="icon" size="icon" className="absolute inset-bs-2.5 inset-e-3" aria-label="Close Settings" onClick={onClose}>
           <XIcon aria-hidden className="size-3.5" />
         </Button>
-        <DialogTitle className={cn(dialogTitle, "text-[13px] font-semibold text-muted-foreground")}>{title}</DialogTitle>
+        <DialogTitle className={cn(dialogTitle, "text-control font-semibold text-muted-foreground")}>{title}</DialogTitle>
         <TabsList aria-label="Settings" className={paneList}>
           {panes.map(item => (
             <TabsTrigger key={item.id} value={item.id} className={paneTab}>
@@ -110,7 +110,7 @@ export function SettingsBody({
           ))}
         </TabsList>
       </div>
-      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-7 pt-5 pb-[26px]">
+      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-7 pbs-5 pbe-6.5">
         <TabsContent value="general" className={paneContent}><General launcher={launcher} /></TabsContent>
         <TabsContent value="config" className={paneContent}><Config launcher={launcher} /></TabsContent>
         <TabsContent value="data" className={paneContent}><GameData launcher={launcher} onClose={onClose} /></TabsContent>
@@ -193,7 +193,7 @@ function General({ launcher }: { launcher: Launcher }) {
             }
           >
             <Input
-              className={cn(fieldInput, "w-[260px]")}
+              className={cn(fieldInput, "w-65")}
               value={name}
               maxLength={31}
               autoComplete="off"
@@ -206,7 +206,7 @@ function General({ launcher }: { launcher: Launcher }) {
             />
           </Row>
         </Group>
-        {problem && <p role="alert" className="t-help px-1.5 pt-2 text-negative">{problem}</p>}
+        {problem && <p role="alert" className="t-help px-1.5 pbs-2 text-negative">{problem}</p>}
       </Section>
       <Section title="Game">
         <Group>
@@ -283,7 +283,7 @@ function AddColours({ onAdd }: { onAdd: (code: string) => void }) {
       <DropdownMenuTrigger className="cursor-pointer text-link outline-none hover:underline focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75">
         Add colours…
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="min-w-[230px]">
+      <DropdownMenuContent className="min-w-57.5">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Colour from here on</DropdownMenuLabel>
           {gameColours.map(([code, label, swatch]) => (
@@ -422,8 +422,8 @@ function Config({ launcher }: { launcher: Launcher }) {
             <Button variant="danger" disabled={resetting || copying || !!pending || unreadable} onClick={reset}>Reset…</Button>
           </Row>
         </Group>
-        {notice && <p role="status" className="t-help px-1.5 pt-2 text-muted-foreground">{notice}</p>}
-        {problem && <p role="alert" className="t-help px-1.5 pt-2 text-negative">{problem}</p>}
+        {notice && <p role="status" className="t-help px-1.5 pbs-2 text-muted-foreground">{notice}</p>}
+        {problem && <p role="alert" className="t-help px-1.5 pbs-2 text-negative">{problem}</p>}
       </Section>
       <Section title="From other players">
         <Group>
@@ -579,7 +579,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
           </Row>
           <Row title="Download storage limit" detail="When downloads grow past it, the oldest maps and mods are removed each time this page opens.">
             <DropdownMenu>
-              <DropdownMenuTrigger className={cn(buttonVariants(), "gap-2 pr-2.5")} aria-label={`Download storage limit, ${limit ? limitName(limit) : "keep all"}`}>
+              <DropdownMenuTrigger className={cn(buttonVariants(), "gap-2 pe-2.5")} aria-label={`Download storage limit, ${limit ? limitName(limit) : "keep all"}`}>
                 {limit ? limitName(limit) : "Keep All"}
                 <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground" />
               </DropdownMenuTrigger>
@@ -601,11 +601,11 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
         </Group>
       </Section>
       <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
-        <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "top-[70px] z-[55] w-[640px] translate-y-0")}>
+        <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "inset-bs-17.5 z-55 w-160 translate-y-0")}>
           <div className={sheetHead}>
             <span className={sheetSymbol}><DownloadIcon aria-hidden /></span>
             <div className="flex flex-col gap-1">
-              <DialogTitle className={cn(dialogTitle, "text-[17px] font-[650]")}>Server downloads</DialogTitle>
+              <DialogTitle className={cn(dialogTitle, "text-subhead font-panel")}>Server downloads</DialogTitle>
               <DialogDescription className={dialogText}>
                 Maps and mods the game downloaded from servers you joined, oldest first. If a server needs one again, the game downloads it again.
               </DialogDescription>
@@ -613,21 +613,21 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
           </div>
           {downloads.entries ? (
             <div className="flex flex-col">
-              <div role="row" className={cn(reviewGrid, "px-4 pb-2 text-[11px] font-semibold text-tertiary")}>
+              <div role="row" className={cn(reviewGrid, "px-4 pbe-2 text-caption font-semibold text-tertiary")}>
                 <span role="columnheader">Folder</span>
                 <span role="columnheader">Name</span>
-                <span role="columnheader" className="text-right">Size</span>
+                <span role="columnheader" className="text-end">Size</span>
                 <span role="columnheader">Downloaded</span>
                 <span />
               </div>
-              <div role="table" aria-label="Server downloads" className="max-h-[320px] overflow-y-auto rounded-crate border border-input bg-muted">
+              <div role="table" aria-label="Server downloads" className="max-h-80 overflow-y-auto rounded-crate border border-input bg-muted">
                 {entries.map(entry => (
-                  <div key={entry.path} role="row" className={cn(reviewGrid, "min-h-10 border-b border-separator px-4 py-1.5 last:border-b-0")}>
-                    <span role="cell" className="truncate text-[13px] text-muted-foreground">{entry.folders.join("/")}</span>
-                    <span role="cell" className="truncate text-[13px]">{entry.handle.name}</span>
-                    <span role="cell" className="t-help text-right tabular-nums">{downloadSize(entry.bytes)}</span>
+                  <div key={entry.path} role="row" className={cn(reviewGrid, "min-h-10 border-be border-separator px-4 py-1.5 last:border-be-0")}>
+                    <span role="cell" className="truncate text-control text-muted-foreground">{entry.folders.join("/")}</span>
+                    <span role="cell" className="truncate text-control">{entry.handle.name}</span>
+                    <span role="cell" className="t-help text-end tabular-nums">{downloadSize(entry.bytes)}</span>
                     <span role="cell" className="t-help tabular-nums">{day(entry.time)}</span>
-                    <span role="cell" className="text-right">
+                    <span role="cell" className="text-end">
                       <Button size="sm" className={sheetButton} aria-haspopup="dialog" aria-label={`Remove ${entry.handle.name}`} disabled={busy} onClick={() => removeOne(entry)}>
                         Remove…
                       </Button>
@@ -652,7 +652,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
   )
 }
 
-const reviewGrid = "grid grid-cols-[108px_minmax(0,1fr)_64px_72px_82px] items-center gap-3"
+const reviewGrid = "grid grid-cols-review items-center gap-3"
 
 function Privacy({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const confirm = useConfirm()
@@ -693,7 +693,7 @@ function Privacy({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
             detail="Encrypted in this browser, locked with a key that only this browser on this computer holds. It is never written into your config, a link or a report, and this page never shows it in full again."
           />
         </Group>
-        {problem && <p role="alert" className="t-help px-1.5 pt-2 text-negative">{problem}</p>}
+        {problem && <p role="alert" className="t-help px-1.5 pbs-2 text-negative">{problem}</p>}
       </Section>
       <Section title="Sharing">
         <Group>
@@ -705,9 +705,9 @@ function Privacy({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
       <Section title="What CoD2 Unbound contacts">
         <Group>
           {contacts.map(([who, when]) => (
-            <div key={who} className="flex min-h-10 items-center gap-3.5 px-5 py-[9px]">
-              <span className="w-[190px] shrink-0 text-sm">{who}</span>
-              <span className="flex-1 text-[13px] leading-[1.4] text-muted-foreground">{when}</span>
+            <div key={who} className="flex min-h-10 items-center gap-3.5 px-5 py-2.25">
+              <span className="w-47.5 shrink-0 text-sm">{who}</span>
+              <span className="flex-1 text-control leading-help text-muted-foreground">{when}</span>
             </div>
           ))}
         </Group>
@@ -730,7 +730,7 @@ function Updates({ launcher }: { launcher: Launcher }) {
     <>
       <div className="flex items-center gap-4 rounded-panel border bg-card px-5 py-4">
         <Mark size={52} />
-        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.75">
           <span className="t-panel">{title}</span>
           <span role="status" className="t-sub">{sub}</span>
         </div>
@@ -760,9 +760,9 @@ function Updates({ launcher }: { launcher: Launcher }) {
           <Row title="Original 1.3" detail="The final official patch. It doesn’t change."><Status tone="none" icon={false}>Final</Status></Row>
         </Group>
       </Section>
-      <a href="https://github.com/cod2unbound/cod2-unbound/releases" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 pl-1.5 text-[13px]">
+      <a href="https://github.com/cod2unbound/cod2-unbound/releases" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 ps-1.5 text-control">
         Release notes for every version
-        <ExternalLinkIcon aria-hidden className="size-[13px]" />
+        <ExternalLinkIcon aria-hidden className="size-3.25" />
       </a>
     </>
   )
@@ -785,10 +785,10 @@ function About({ launcher }: { launcher: Launcher }) {
   )
   return (
     <>
-      <div className="flex items-center gap-[22px] px-1 pt-1">
+      <div className="flex items-center gap-5.5 px-1 pbs-1">
         <Mark size={112} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <span className="stencil text-[50px] text-heading">CoD2 Unbound</span>
+          <span className="stencil text-splash text-heading">CoD2 Unbound</span>
           <span className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">{build ? `Build ${build.slice(0, 8)}, in your browser` : "In your browser"}</span>
             <Button size="sm" onClick={() => navigator.clipboard?.writeText(info()).then(() => setCopied(true), () => {})}>
@@ -796,12 +796,12 @@ function About({ launcher }: { launcher: Launcher }) {
               {copied ? "Copied" : "Copy Version Info"}
             </Button>
           </span>
-          <p className="t-sub m-0 max-w-[520px]">Call of Duty 2 multiplayer, on every platform. Free and open source. You bring your own copy of the game.</p>
+          <p className="t-sub m-0 max-w-130">Call of Duty 2 multiplayer, on every platform. Free and open source. You bring your own copy of the game.</p>
         </div>
       </div>
       <div className="grid grid-cols-3 rounded-panel border bg-card">
         {facts.map((fact, index) => (
-          <div key={fact.k} className={cn("flex flex-col gap-[5px] px-5 py-3.5", index && "border-l border-separator")}>
+          <div key={fact.k} className={cn("flex flex-col gap-1.25 px-5 py-3.5", index && "border-s border-separator")}>
             <span className="t-label">{fact.k}</span>
             <span className="text-sm font-semibold">{fact.v}</span>
             <span className="t-help">{fact.d}</span>

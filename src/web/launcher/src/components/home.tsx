@@ -19,7 +19,7 @@ import { news } from "@/news"
 export type RecentRow = { address: string; name?: string; meta?: string; map?: string; when?: string }
 
 const chip =
-  "glass flex h-10 shrink-0 items-center gap-2.5 rounded-capsule px-4 text-[13px] font-medium whitespace-nowrap text-chip-text no-underline outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 cursor-pointer"
+  "glass flex h-10 shrink-0 items-center gap-2.5 rounded-capsule px-4 text-control font-medium whitespace-nowrap text-chip-text no-underline outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 cursor-pointer"
 
 /* Where the tab rests whenever no game runs: the hero with Launch and Find a Server, the chips that say what Launch
    will use, Jump back in and What's New. */
@@ -70,45 +70,38 @@ export function Home({
     : { eyebrow: "Welcome back", sub: "Launch opens the game’s own menu, exactly as on a PC: join, host or change your options." }
   const versionName = paired ? (preferExtended ? "CoD2x 1.4.6.8" : "Original 1.3") : edition === "CoD2x" ? "CoD2x 1.4.6.8" : "Original 1.3"
   const displayName = display === "fullscreen" ? "Full Screen" : display === "window" ? "In This Tab" : "Game’s Display"
-  const scrim = light ? "70%" : "58%"
   return (
-    <div className="relative flex min-h-[max(100vh,900px)] flex-col" inert={inert}>
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[640px] overflow-hidden bg-background" aria-hidden>
+    <div className="relative flex min-h-home flex-col" inert={inert}>
+      <div className="pointer-events-none absolute inset-x-0 inset-bs-0 h-160 overflow-hidden bg-background" aria-hidden>
         <HeroScene tone={light ? "day" : "dusk"} className="absolute inset-0" />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: `linear-gradient(90deg, color-mix(in srgb, var(--ground) ${scrim}, transparent) 0, color-mix(in srgb, var(--ground) ${scrim}, transparent) 34%, transparent 70%)`,
-          }}
-        />
+        <div className="home-scrim absolute inset-0" />
         <div className="absolute inset-0 bg-linear-to-b from-transparent from-60% to-background" />
       </div>
       {children}
-      <main className="relative flex flex-1 flex-col px-[72px] pb-8">
-        <section aria-labelledby="hero-title" className="flex min-h-113 w-205 max-w-full flex-col gap-4.5 pt-16.5 pb-8">
-          <span className="eyebrow text-[15px] tracking-[0.34em]">{hero.eyebrow}</span>
+      <main className="relative flex flex-1 flex-col px-18 pbe-8">
+        <section aria-labelledby="hero-title" className="flex min-h-113 w-205 max-w-full flex-col gap-4.5 pbs-16.5 pbe-8">
+          <span className="eyebrow text-intro tracking-kicker">{hero.eyebrow}</span>
           <h1
             id="hero-title"
-            className="stencil m-0 text-7xl leading-hero text-on-art md:text-8xl lg:text-hero"
-            style={{ textShadow: light ? "none" : "0 6px 40px rgb(0 0 0 / 0.45)" }}
+            className="stencil m-0 text-7xl leading-hero text-on-art md:text-8xl lg:text-hero dark:title-glow"
           >
             CoD2 Unbound
           </h1>
-          <p className="m-0 max-w-[540px] text-base leading-[1.45] text-on-art">{hero.sub}</p>
-          <div className="flex flex-wrap items-center gap-3.5 pt-3.5">
+          <p className="m-0 max-w-135 text-base leading-copy text-on-art">{hero.sub}</p>
+          <div className="flex flex-wrap items-center gap-3.5 pbs-3.5">
             <Button variant="prominent" size="lg" onClick={onLaunch}>
               <PlayIcon aria-hidden fill="currentColor" />
               Launch
             </Button>
             <a href="#servers" className={buttonVariants({ size: "lg" })}>
-              <RadioIcon aria-hidden className="size-[18px]" />
+              <RadioIcon aria-hidden className="size-4.5" />
               Find a Server
             </a>
           </div>
         </section>
 
         <div className="relative flex min-h-10 flex-wrap items-center gap-2.5">
-          <button type="button" className={cn(chip, "pl-2.5")} onClick={onSettings} aria-label={`You play as ${name ? stripColours(name) : "your game profile’s name"}. Change your name in Settings`}>
+          <button type="button" className={cn(chip, "ps-2.5")} onClick={onSettings} aria-label={`You play as ${name ? stripColours(name) : "your game profile’s name"}. Change your name in Settings`}>
             <ProfileMark />
             <GameName runs={colourRuns(name || "Game profile")} className="font-semibold" />
           </button>
@@ -119,9 +112,9 @@ export function Home({
                 aria-label={`Game version, ${versionName}. Choose the version the game’s menu opens in`}
               >
                 {versionName}
-                <ChevronDownIcon aria-hidden className="size-[13px] text-muted-foreground" />
+                <ChevronDownIcon aria-hidden className="size-3.25 text-muted-foreground" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="min-w-[300px]" sideOffset={6}>
+              <DropdownMenuContent className="min-w-75" sideOffset={6}>
                 <DropdownMenuRadioGroup value={preferExtended ? "cod2x" : "stock"} onValueChange={value => onEdition(value === "cod2x")}>
                   <DropdownMenuLabel>The game’s menu opens in</DropdownMenuLabel>
                   <DropdownMenuRadioItem closeOnClick value="cod2x" className="group/item">
@@ -146,25 +139,25 @@ export function Home({
           </button>
         </div>
 
-        <div className="mt-9 grid min-h-[256px] flex-1 grid-cols-[1.5fr_1fr] gap-[18px]">
+        <div className="mbs-9 grid min-h-64 flex-1 grid-cols-home gap-4.5">
           <section aria-labelledby="recent-title" className="flex flex-col gap-2 rounded-panel border bg-card p-5">
             <div className="flex items-baseline justify-between">
               <h2 id="recent-title" className="t-panel m-0">Jump back in</h2>
-              <a href="#recent" className="text-[13px]">All Recent</a>
+              <a href="#recent" className="text-control">All Recent</a>
             </div>
             {first ? (
-              <div className="flex flex-col items-center gap-2 px-2.5 py-[34px] text-center">
-                <span className="font-stencil text-xl font-extrabold tracking-[0.12em] text-chip-icon uppercase">Nothing played yet</span>
-                <p className="m-0 text-[13px] text-muted-foreground">Servers you join appear here, ready to rejoin.</p>
+              <div className="flex flex-col items-center gap-2 px-2.5 py-8.5 text-center">
+                <span className="font-stencil text-xl font-extrabold tracking-empty text-chip-icon uppercase">Nothing played yet</span>
+                <p className="m-0 text-control text-muted-foreground">Servers you join appear here, ready to rejoin.</p>
                 <a href="#servers" className={buttonVariants()}>Find a Server</a>
               </div>
             ) : (
               recent.slice(0, 3).map(row => (
-                <div key={row.address} className="-mx-2 flex items-center gap-3 rounded-crate py-[7px] pr-2 pl-[7px] hover:bg-hover">
-                  <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-[9px]">
+                <div key={row.address} className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 pe-2 ps-1.75 hover:bg-hover">
+                  <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-action">
                     <Scene kind={scene(row.map || "")} />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.75">
                     <span className="truncate text-sm font-semibold">
                       {row.name ? stripColours(row.name) : <span className="font-mono">{row.address}</span>}
                     </span>
@@ -172,7 +165,7 @@ export function Home({
                   </span>
                   {row.when && <span className="t-help font-mono whitespace-nowrap uppercase">{row.when}</span>}
                   <Button aria-label={`Join ${row.name ? stripColours(row.name) : row.address}`} onClick={() => onJoin(row.address)}>
-                    <PlayIcon aria-hidden fill="currentColor" className="size-[11px]" />
+                    <PlayIcon aria-hidden fill="currentColor" className="size-2.75" />
                     Join
                   </Button>
                 </div>
@@ -183,13 +176,13 @@ export function Home({
           <section aria-labelledby="news-title" className="flex flex-col gap-3.5 rounded-panel border bg-card p-5">
             <div className="flex items-baseline justify-between">
               <h2 id="news-title" className="t-panel m-0">What’s New</h2>
-              <a href="https://cod2unbound.com/whats-new" target="_blank" rel="noopener noreferrer" className="text-[13px]">See All</a>
+              <a href="https://cod2unbound.com/whats-new" target="_blank" rel="noopener noreferrer" className="text-control">See All</a>
             </div>
             {news.map(item => (
               <div key={item.title} className="flex flex-col gap-1">
                 <span className="font-mono text-xs text-address uppercase">{item.stamp}</span>
                 <span className="text-sm font-semibold">{item.title}</span>
-                <span className="text-[13px] leading-[1.4] text-body">{item.body}</span>
+                <span className="text-control leading-help text-body">{item.body}</span>
               </div>
             ))}
           </section>
@@ -197,7 +190,7 @@ export function Home({
       </main>
 
       {stopped && (
-        <div role="status" className="glass fixed bottom-6 left-1/2 z-30 flex max-w-[720px] -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pr-3 pl-[18px] text-[13px]">
+        <div role="status" className="glass fixed inset-be-6 inset-s-1/2 z-30 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pe-3 ps-4.5 text-control">
           <TriangleAlertIcon aria-hidden className="size-4 text-brand" />
           <span>The game stopped unexpectedly. Your config and key are safe.</span>
           <Button onClick={onLaunch}>Launch Again</Button>

@@ -11,7 +11,7 @@ export function Group({ className, inGlass = false, ...props }: React.ComponentP
   return (
     <div
       className={cn(
-        "overflow-hidden border [&>*+*]:border-t [&>*+*]:border-separator",
+        "overflow-hidden border [&>*+*]:row-divider",
         inGlass ? "rounded-crate border-input bg-muted" : "rounded-panel border-border bg-card",
         className
       )}
@@ -38,14 +38,14 @@ export function Row({
   tight?: boolean
 }) {
   return (
-    <div className={cn("flex min-h-13 items-center gap-3.5 py-[9px]", tight ? "px-4" : "px-5", className)} {...props}>
+    <div className={cn("flex min-h-13 items-center gap-3.5 py-2.25", tight ? "px-4" : "px-5", className)} {...props}>
       {icon && (
-        <span className="flex size-[30px] shrink-0 items-center justify-center rounded-tile bg-selection text-brand [&_svg]:size-[17px]">
+        <span className="flex size-7.5 shrink-0 items-center justify-center rounded-tile bg-selection text-brand [&_svg]:size-4.25">
           {icon}
         </span>
       )}
       {(title || detail) && (
-        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.75">
           {title && <span className={cn("text-sm text-foreground", strong && "font-semibold")}>{title}</span>}
           {detail && <span className="t-help">{detail}</span>}
         </div>
@@ -69,9 +69,9 @@ export function Section({
 }) {
   return (
     <section className={className}>
-      {title && <h3 className="px-1.5 pb-2 text-[13px] font-semibold text-muted-foreground">{title}</h3>}
+      {title && <h3 className="px-1.5 pbe-2 text-control font-semibold text-muted-foreground">{title}</h3>}
       {children}
-      {foot && <p className="t-help px-1.5 pt-2">{foot}</p>}
+      {foot && <p className="t-help px-1.5 pbs-2">{foot}</p>}
     </section>
   )
 }
@@ -93,9 +93,9 @@ export function Status({
   const colour = { ok: "text-positive", bad: "text-negative", warn: "text-caution", none: "text-muted-foreground" }[tone]
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap", colour, className)}>
-      {icon === true && tone === "ok" && (circle ? <CircleCheckIcon className="size-[14px]" aria-hidden /> : <CheckIcon className="size-[15px]" strokeWidth={2} aria-hidden />)}
-      {icon === true && (tone === "bad" || tone === "warn") && <TriangleAlertIcon className="size-[15px]" aria-hidden />}
-      {icon !== true && icon !== false && <span className="flex [&_svg]:size-[14px]">{icon}</span>}
+      {icon === true && tone === "ok" && (circle ? <CircleCheckIcon className="size-3.5" aria-hidden /> : <CheckIcon className="size-3.75" strokeWidth={2} aria-hidden />)}
+      {icon === true && (tone === "bad" || tone === "warn") && <TriangleAlertIcon className="size-3.75" aria-hidden />}
+      {icon !== true && icon !== false && <span className="flex [&_svg]:size-3.5">{icon}</span>}
       {children}
     </span>
   )
@@ -112,7 +112,7 @@ export function Banner({
   return (
     <div
       className={cn(
-        "flex items-start gap-2.5 rounded-banner border px-3.5 py-3 text-[13px] leading-[1.4] text-foreground",
+        "flex items-start gap-2.5 rounded-banner border px-3.5 py-3 text-control leading-help text-foreground",
         tone === "plain" && "border-input bg-muted",
         tone === "tip" && "border-selection-stroke bg-selection",
         tone === "bad" && "border-negative/55 bg-muted",
@@ -124,7 +124,7 @@ export function Banner({
       {icon && (
         <span
           className={cn(
-            "mt-px flex [&_svg]:size-4",
+            "mbs-0.25 flex [&_svg]:size-4",
             tone === "tip" ? "text-brand" : tone === "bad" ? "text-negative" : tone === "ok" ? "text-positive" : "text-muted-foreground"
           )}
         >
@@ -139,23 +139,31 @@ export function Banner({
 /** An empty state: a stencil heading, a sentence and an action. */
 export function Empty({ title, children, className }: { title?: string; children?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-col items-center gap-2.5 px-5 py-[70px] text-center", className)}>
-      {title && <span className="font-stencil text-[26px] font-extrabold tracking-[0.12em] text-chip-icon uppercase">{title}</span>}
+    <div className={cn("flex flex-col items-center gap-2.5 px-5 py-17.5 text-center", className)}>
+      {title && <span className="font-stencil text-empty font-extrabold tracking-empty text-chip-icon uppercase">{title}</span>}
       {children}
     </div>
   )
 }
 
 /** The app mark, with the drop shadow the boards give it. */
-export function Mark({ size, className }: { size: number; className?: string }) {
+const markShadows = {
+  44: "drop-shadow-start",
+  52: "drop-shadow-about",
+  56: "drop-shadow-dialog",
+  96: "drop-shadow-phone",
+  112: "drop-shadow-settings",
+  124: "drop-shadow-welcome",
+}
+
+export function Mark({ size, className }: { size: 44 | 52 | 56 | 96 | 112 | 124; className?: string }) {
   return (
     <img
       src="mark.svg"
       width={size}
       height={size}
       alt=""
-      className={cn("block shrink-0", className)}
-      style={{ filter: `drop-shadow(0 ${Math.round(size / 16)}px ${Math.round(size / 6)}px rgb(0 0 0 / 0.4))` }}
+      className={cn("block shrink-0", markShadows[size], className)}
     />
   )
 }
@@ -254,7 +262,7 @@ export function HeroScene({ tone, className }: { tone: "dusk" | "day"; className
         d="M0 566 L 110 552 L 170 560 L 290 542 L 372 556 L 470 548 L 540 566 L 640 560 L 760 574 L 900 566 L 1040 578 L 1200 570 L 1440 580 V620 H0Z"
         fill={h.front}
       />
-      <rect width="1440" height="620" filter={ref("f")} opacity="0.12" style={{ mixBlendMode: "overlay" }} />
+      <rect width="1440" height="620" filter={ref("f")} opacity="0.12" className="mix-blend-overlay" />
     </svg>
   )
 }

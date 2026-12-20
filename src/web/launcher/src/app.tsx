@@ -43,7 +43,7 @@ function recentRows(): RecentRow[] {
 /* The faint contour lines behind the server list, as drawn. */
 function Contours() {
   return (
-    <svg width="1440" height="900" viewBox="0 0 1440 900" aria-hidden className="pointer-events-none absolute top-0 left-0 -translate-x-[230px] opacity-50">
+    <svg width="1440" height="900" viewBox="0 0 1440 900" aria-hidden className="pointer-events-none absolute inset-bs-0 inset-s-0 -translate-x-57.5 opacity-50">
       <g fill="none" stroke="var(--accent)" strokeOpacity="0.07" strokeWidth="1.2">
         <path d="M260 120 C 420 60 620 90 760 150 S 1100 260 1440 180" />
         <path d="M260 170 C 430 110 610 140 770 200 S 1110 310 1440 230" />
@@ -172,7 +172,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
         />
       )}
       {notice && !cardState && (
-        <output role="alert" className="glass fixed bottom-6 left-1/2 z-30 max-w-[720px] -translate-x-1/2 rounded-capsule px-[18px] py-2.5 text-[13px]">
+        <output role="alert" className="glass fixed inset-be-6 inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control">
           {notice}
         </output>
       )}

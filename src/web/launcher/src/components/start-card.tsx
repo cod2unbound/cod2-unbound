@@ -10,17 +10,17 @@ export type StartState = { progress: number; failed?: string; offerSetup?: boole
 export function StartCard({ state, onCancel, onSetup }: { state: StartState; onCancel: () => void; onSetup?: () => void }) {
   const failed = !!state.failed
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center" style={{ background: "color-mix(in srgb, var(--scrim) 80%, transparent)" }}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-start-scrim">
       <div
         role={failed ? "alertdialog" : "dialog"}
         aria-modal="true"
         aria-labelledby="start-title"
         aria-describedby="start-detail"
-        className="glass flex w-[520px] max-w-[calc(100vw-32px)] flex-col gap-4 rounded-window p-[22px]"
+        className="glass flex w-130 max-w-dialog flex-col gap-4 rounded-window p-5.5"
       >
         <div className="flex items-center gap-3.5">
           <Mark size={44} />
-          <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.75">
             <span id="start-title" className="t-panel">{failed ? "Call of Duty 2 couldn’t start" : "Starting Call of Duty 2"}</span>
             <span id="start-detail" className="t-sub" role={failed ? "alert" : undefined}>
               {failed ? state.failed : "Opening your game files from this browser."}

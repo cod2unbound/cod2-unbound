@@ -44,18 +44,12 @@ const heads: Record<string, [string, string]> = {
 export function SetupBackdrop({ light }: { light: boolean }) {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0">
-      <div className="absolute inset-0" style={{ background: light ? "var(--ground)" : "linear-gradient(180deg, #0a1214 0, #0a1214 180px, #0a0907 780px)" }} />
-      <div className="absolute inset-x-0 top-[170px] h-[620px] overflow-hidden">
+      <div className="absolute inset-0 bg-background dark:setup-dusk" />
+      <div className="absolute inset-x-0 inset-bs-42.5 h-155 overflow-hidden">
         <HeroScene tone={light ? "day" : "dusk"} className="absolute inset-0" />
-        {light && <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--ground) 0, transparent 22%, transparent 76%, var(--ground) 100%)" }} />}
+        {light && <div className="absolute inset-0 setup-day" />}
       </div>
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(70% 62% at 50% 46%, color-mix(in srgb, var(--ground) 86%, transparent) 0, color-mix(in srgb, var(--ground) 66%, transparent) 60%, color-mix(in srgb, var(--ground) 40%, transparent) 100%)",
-        }}
-      />
+      <div className="absolute inset-0 setup-vignette" />
     </div>
   )
 }
@@ -65,19 +59,19 @@ function Head({ eyebrow, view }: { eyebrow: string; view: string }) {
   return (
     <>
       <span className="eyebrow">{eyebrow}</span>
-      <h1 id="setup-title" tabIndex={-1} className="m-0 text-center text-[30px] font-bold tracking-[-0.01em] text-on-art outline-none">{title}</h1>
-      <p className="m-0 max-w-[560px] text-center text-[15px] leading-[1.45] text-on-art/82">{sub}</p>
+      <h1 id="setup-title" tabIndex={-1} className="m-0 text-center text-page font-bold tracking-page text-on-art outline-none">{title}</h1>
+      <p className="m-0 max-w-140 text-center text-intro leading-copy text-on-art/82">{sub}</p>
     </>
   )
 }
 
-const panel = "glass mt-3.5 flex w-[660px] max-w-[calc(100vw-32px)] flex-col gap-3 rounded-[22px] p-4"
+const panel = "glass mbs-3.5 flex w-165 max-w-dialog flex-col gap-3 rounded-sidebar p-4"
 
 /* First visit: five steps, one bar at the bottom with Back, the step dots, and the step's actions. */
 /* A join link opened before setup: setup says so first, and its last step offers to join that server. */
 function LinkBanner({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <Banner tone="tip" role="status" icon={<LinkIcon aria-hidden className="size-4" />} className={cn("w-[660px] max-w-full items-center", className)}>
+    <Banner tone="tip" role="status" icon={<LinkIcon aria-hidden className="size-4" />} className={cn("w-165 max-w-full items-center", className)}>
       {children}
     </Banner>
   )
@@ -117,20 +111,20 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
       <SetupBackdrop light={light} />
       <div
         className={cn(
-          "relative flex min-h-[calc(100%-84px)] flex-col items-center gap-3 px-4",
-          group === "welcome" ? "justify-center" : group === "key" || view === "data" ? "pt-[84px] pb-24" : "pt-[128px] pb-24"
+          "relative flex min-h-setup flex-col items-center gap-3 px-4",
+          group === "welcome" ? "justify-center" : group === "key" || view === "data" ? "pbs-21 pbe-24" : "pbs-32 pbe-24"
         )}
       >
         {group === "welcome" ? (
           <>
             <Mark size={124} />
-            <span className="eyebrow pt-3.5">Reporting for duty</span>
-            <h1 id="setup-title" tabIndex={-1} className="m-0 text-center text-[40px] font-bold tracking-[-0.01em] text-on-art outline-none">Welcome to CoD2 Unbound</h1>
-            <p className="m-0 max-w-[560px] text-center text-[15px] leading-[1.45] text-on-art/82">
+            <span className="eyebrow pbs-3.5">Reporting for duty</span>
+            <h1 id="setup-title" tabIndex={-1} className="m-0 text-center text-display font-bold tracking-page text-on-art outline-none">Welcome to CoD2 Unbound</h1>
+            <p className="m-0 max-w-140 text-center text-intro leading-copy text-on-art/82">
               Call of Duty 2, running in your browser. Setup takes about two minutes and uses your own copy of the game.
             </p>
             {link && (
-              <LinkBanner className="mt-1.5">
+              <LinkBanner className="mbs-1.5">
                 <span className="flex-1">
                   <span className="font-semibold">You opened a link to join <span className="font-mono">{link}</span>.</span>
                   <br />
@@ -145,8 +139,8 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 <Row tight icon={<KeyboardIcon aria-hidden />} strong title="A keyboard and a mouse" detail="The game plays as it does on a PC. Phones and tablets can’t run it." />
               </Group>
             </div>
-            <span className="flex items-center gap-2 pt-1.5 text-xs text-muted-foreground">
-              <LockIcon aria-hidden className="size-[13px]" />
+            <span className="flex items-center gap-2 pbs-1.5 text-xs text-muted-foreground">
+              <LockIcon aria-hidden className="size-3.25" />
               Your game files and your key stay on this computer during setup.
             </span>
           </>
@@ -170,15 +164,15 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 }
               }}
             >
-              <FolderIcon aria-hidden className="size-[34px] text-brand" strokeWidth={1.2} />
-              <span className="text-[15px] font-semibold">
+              <FolderIcon aria-hidden className="size-8.5 text-brand" strokeWidth={1.2} />
+              <span className="text-intro font-semibold">
                 {state.hosted ? "Multiplayer archives available" : state.ready ? "Game files ready" : Cod2Fs.hasFsAccess() ? "Drag your Call of Duty 2 folder here" : "Choose your Call of Duty 2 folder"}
               </span>
               <span role="status" className="t-help text-center">
                 {state.ready || state.status || "It’s the folder that contains “main”. A Windows or a Mac copy both work."}
               </span>
               {!state.hosted && (
-                <Button size="md" className="mt-1.5" disabled={state.busy} onClick={pick}>
+                <Button size="md" className="mbs-1.5" disabled={state.busy} onClick={pick}>
                   {state.ready ? "Choose Another Folder…" : "Choose Folder…"}
                 </Button>
               )}
@@ -203,13 +197,13 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 ["Room needed", "About 3.7 GB. Your own folder is left as it is."],
                 ["Once per browser", "Another browser, another profile or a private window starts setup again."],
               ].map(([k, v]) => (
-                <div key={k} className="flex min-h-11 items-center gap-3.5 px-4 py-[9px]">
-                  <span className="w-[150px] shrink-0 text-sm font-semibold">{k}</span>
-                  <span className="flex-1 text-[13px] text-tertiary">{v}</span>
+                <div key={k} className="flex min-h-11 items-center gap-3.5 px-4 py-2.25">
+                  <span className="w-37.5 shrink-0 text-sm font-semibold">{k}</span>
+                  <span className="flex-1 text-control text-tertiary">{v}</span>
                 </div>
               ))}
             </Group>
-            <span className="self-center text-[13px] text-muted-foreground">
+            <span className="self-center text-control text-muted-foreground">
               Install Call of Duty 2 with Steam on a PC, then choose the game folder.{" "}
               <a href="https://cod2unbound.com/guides" target="_blank" rel="noopener noreferrer">Game files guide</a>
             </span>
@@ -230,7 +224,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
             <Banner tone="tip" icon={<ShieldIcon aria-hidden />}>
               Your browser may ask whether this site can keep its files. Allow it, so the game is not cleared when this computer runs low on space.
             </Banner>
-            <span className="t-help pl-2">Keep this tab open. Other tabs are fine to use meanwhile.</span>
+            <span className="t-help ps-2">Keep this tab open. Other tabs are fine to use meanwhile.</span>
           </div>
         )}
 
@@ -238,7 +232,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
           <div className={panel}>
             <Group inGlass>
               <Row tight icon={<FolderIcon aria-hidden className="text-negative" />}>
-                <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.75">
                   <span className="font-mono text-sm font-bold">{state.missing.folder}</span>
                   <span className="t-help">No game archives found</span>
                 </div>
@@ -255,9 +249,9 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
         {view === "dataFull" && state.short && (
           <div className={panel}>
             <Group inGlass>
-              <Row tight title="The game needs"><span className="text-[17px] font-[650] text-heading tabular-nums">{state.short.need ? bytes(state.short.need) : "About 3.7 GB"}</span></Row>
+              <Row tight title="The game needs"><span className="text-subhead font-panel text-heading tabular-nums">{state.short.need ? bytes(state.short.need) : "About 3.7 GB"}</span></Row>
               <Row tight title="This browser can give this site" detail="Browsers allow a site a share of the free space on the disk.">
-                <span className="text-[17px] font-[650] text-negative tabular-nums">{state.short.room ? bytes(state.short.room) : "Not enough"}</span>
+                <span className="text-subhead font-panel text-negative tabular-nums">{state.short.room ? bytes(state.short.room) : "Not enough"}</span>
               </Row>
             </Group>
             <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
@@ -278,7 +272,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 <Button onClick={() => setup.replaceKey()}>Replace…</Button>
               </Row>
             </Group>
-            <span className="t-help pl-2">Continue keeps this key. You never have to type it again to move on.</span>
+            <span className="t-help ps-2">Continue keeps this key. You never have to type it again to move on.</span>
           </div>
         ) : (
           <div className={panel}>
@@ -299,7 +293,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 autoComplete="off"
                 spellCheck={false}
                 className={cn(
-                  "block h-[58px] min-w-0 flex-1 rounded-capsule border bg-muted px-6 font-mono text-[22px] font-bold tracking-[0.12em] text-heading uppercase outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75",
+                  "block h-14.5 min-w-0 flex-1 rounded-capsule border bg-muted px-6 font-mono text-dialog font-bold tracking-empty text-heading uppercase outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75",
                   keyOk ? "border-positive" : state.keyProblem ? "border-negative" : "border-input"
                 )}
               />
@@ -312,11 +306,11 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
               </Button>
             </form>
             {keyOk ? (
-              <Status className="pl-2" circle>Checksum verified.</Status>
+              <Status className="ps-2" circle>Checksum verified.</Status>
             ) : state.keyProblem ? (
-              <span role="alert" className="t-help pl-2 text-negative">{state.keyProblem}</span>
+              <span role="alert" className="t-help ps-2 text-negative">{state.keyProblem}</span>
             ) : (
-              <span className="t-help pl-2">Spaces and dashes are fine. Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys.</span>
+              <span className="t-help ps-2">Spaces and dashes are fine. Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys.</span>
             )}
             <Group inGlass>
               <Row tight icon={<LockIcon aria-hidden />} strong title="Encrypted in this browser" detail="Locked with a key that only this browser on this computer holds. It is never written into your settings, a link, or a report." />
@@ -329,7 +323,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
         {group === "yours" && (
           <div className={cn(panel, "gap-4")}>
             <div role="radiogroup" aria-label="Your config" className="flex flex-col gap-2">
-              <span className="t-sec pl-1.5">Your config</span>
+              <span className="t-sec ps-1.5">Your config</span>
               <div className="flex items-stretch gap-2.5">
                 {[
                   { on: !state.config, t: "The game’s defaults", d: "Start as the game ships. Change anything later in its own options.", act: () => setup.useDefaults() },
@@ -343,12 +337,12 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                     onClick={item.act}
                     disabled={state.busy}
                     className={cn(
-                      "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-crate border border-input bg-crate px-4 py-3.5 text-left outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
+                      "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-crate border border-input bg-crate px-4 py-3.5 text-start outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
                       item.on && "border-selection-stroke bg-selection"
                     )}
                   >
                     <span className="text-sm font-semibold text-heading">{item.t}</span>
-                    <span className="text-[11px] leading-[1.35] text-muted-foreground">{item.d}</span>
+                    <span className="text-caption leading-interface text-muted-foreground">{item.d}</span>
                   </button>
                 ))}
               </div>
@@ -368,7 +362,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
             {state.config && (
               <Group inGlass>
                 <Row tight icon={<FileTextIcon aria-hidden />}>
-                  <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.75">
                     <span className="font-mono text-sm font-bold">{state.configName || "config_mp.cfg"}</span>
                     <span className="t-help">{configSummary(state.config, state.fromConfig)}</span>
                   </div>
@@ -378,7 +372,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
               </Group>
             )}
             <label className="flex flex-col gap-2">
-              <span className="t-sec pl-1.5">Name other players see</span>
+              <span className="t-sec ps-1.5">Name other players see</span>
               <span className="flex items-center gap-3">
                 <Input className={cn(capsuleInput, "flex-1")} value={state.name} maxLength={31} autoComplete="off" placeholder="Use game profile" aria-label="In-game name" onChange={event => setup.setName(event.target.value)} />
                 {state.name.trim() && (
@@ -388,8 +382,8 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 )}
               </span>
             </label>
-            {state.problem && <span role="alert" className="t-help pl-1.5 text-negative">{state.problem}</span>}
-            <span className="t-help pl-1.5">
+            {state.problem && <span role="alert" className="t-help ps-1.5 text-negative">{state.problem}</span>}
+            <span className="t-help ps-1.5">
               Your name is yours, not the file’s: CoD2 Unbound gives it to the game each time it starts. Both can be changed any time in Settings.
             </span>
           </div>
@@ -424,23 +418,23 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 </span>
               </LinkBanner>
             )}
-            <span className="pt-1.5 text-xs text-muted-foreground">Run setup again any time from Settings › Game Data.</span>
+            <span className="pbs-1.5 text-xs text-muted-foreground">Run setup again any time from Settings › Game Data.</span>
           </>
         )}
 
         {(state.problem && group !== "yours") && <span role="alert" className="t-help text-negative">{state.problem}</span>}
       </div>
 
-      <div className="glass fixed bottom-[22px] left-1/2 z-10 flex h-14 w-[860px] max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-capsule px-2">
+      <div className="glass fixed inset-be-5.5 inset-s-1/2 z-10 flex h-14 w-215 max-w-dialog -translate-x-1/2 items-center gap-2 rounded-capsule px-2">
         {index > 0 && view !== "copying" && (
           <Button size="md" disabled={state.busy} onClick={() => setup.back()}>Back</Button>
         )}
-        <div role="img" aria-label={`Step ${index + 1} of ${steps.length}, ${stepNames[index]}`} className="flex gap-1.5 pl-2.5">
+        <div role="img" aria-label={`Step ${index + 1} of ${steps.length}, ${stepNames[index]}`} className="flex gap-1.5 ps-2.5">
           {steps.map((step: string, dot: number) => (
-            <i key={step} className={cn("block h-[5px] w-3.5 rounded-[3px] bg-track", dot === index && "w-[26px] bg-brand", dot < index && "bg-positive")} />
+            <i key={step} className={cn("block h-1.25 w-3.5 rounded-detail bg-track", dot === index && "w-6.5 bg-brand", dot < index && "bg-positive")} />
           ))}
         </div>
-        <span className="t-help pl-2">Step {index + 1} of {steps.length}</span>
+        <span className="t-help ps-2">Step {index + 1} of {steps.length}</span>
         <div className="flex-1" />
         {alt && <Button size="md" disabled={state.busy} onClick={() => (link && group === "ready" ? setup.notNow() : setup.skip())}>{alt}</Button>}
         <Button variant="prominent" size="md" disabled={blocked} onClick={() => setup.next()}>
@@ -465,7 +459,7 @@ export function CantRun({ checks, light }: { checks: { t: string; d: string; ok:
   return (
     <div role="main" className="fixed inset-0 overflow-y-auto">
       <SetupBackdrop light={light} />
-      <div className="relative flex flex-col items-center gap-3 px-4 pt-[128px] pb-24">
+      <div className="relative flex flex-col items-center gap-3 px-4 pbs-32 pbe-24">
         <Head eyebrow="Before you start" view="cant" />
         <div className={panel}>
           <Group inGlass>
@@ -476,7 +470,7 @@ export function CantRun({ checks, light }: { checks: { t: string; d: string; ok:
             ))}
           </Group>
           <div className="flex items-center justify-between">
-            <span className="t-help pl-2">The app for Mac and Windows needs none of this.</span>
+            <span className="t-help ps-2">The app for Mac and Windows needs none of this.</span>
             <a className={buttonVariants({ variant: "prominent", size: "md" })} href="https://cod2unbound.com/download" target="_blank" rel="noopener noreferrer">Get the App</a>
           </div>
         </div>

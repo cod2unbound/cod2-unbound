@@ -22,6 +22,14 @@ when the two differ, and the build runs that check first. Change colours,
 radii or type in the design system, copy its file here, then run
 `node scripts/tokens.mjs`.
 
+The token generator expresses design lengths in rem at the default root size.
+Use scale utilities and named theme values in the screens. The build checks
+for pixel lengths, arbitrary values and inline styles in the app, including
+the generated token CSS. Keep the upstream files in `src/components/ui/`
+unchanged. Apply variants at the call site. Vite compiles the class merging
+rules for this theme so a custom size can override a component default
+without displacing its colour.
+
 The React launcher uses TypeScript throughout `src/`. The page loads shared
 classic scripts such as `game_launch.js` and `cod2_fs.js` before the bundle.
 Keep their launcher-facing signatures in `src/lib/env.ts`. Its getters read

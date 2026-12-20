@@ -2,18 +2,18 @@
    Do not edit: copy a new token file from the design system and run the script again. */
 
 @theme {
-  --radius-window: 26px;
-  --radius-art: 24px;
-  --radius-sidebar: 22px;
-  --radius-panel: 20px;
-  --radius-card: 18px;
-  --radius-crate: 16px;
-  --radius-banner: 14px;
-  --radius-well: 12px;
-  --radius-tile: 8px;
-  --radius-field: 7px;
-  --radius-key: 6px;
-  --radius-capsule: 999px;
+  --radius-window: 1.625rem;
+  --radius-art: 1.5rem;
+  --radius-sidebar: 1.375rem;
+  --radius-panel: 1.25rem;
+  --radius-card: 1.125rem;
+  --radius-crate: 1rem;
+  --radius-banner: 0.875rem;
+  --radius-well: 0.75rem;
+  --radius-tile: 0.5rem;
+  --radius-field: 0.4375rem;
+  --radius-key: 0.375rem;
+  --radius-capsule: 62.4375rem;
   --font-sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --font-stencil: "Big Shoulders Stencil Display", "Big Shoulders Stencil", "DIN Condensed", sans-serif;
   --font-courier: "Courier Prime", "Courier New", monospace;
@@ -23,21 +23,21 @@
 }
 
 :root {
-  --space-2: 2px;
-  --space-4: 4px;
-  --space-6: 6px;
-  --space-8: 8px;
-  --space-10: 10px;
-  --space-12: 12px;
-  --space-14: 14px;
-  --space-16: 16px;
-  --space-20: 20px;
-  --space-24: 24px;
-  --space-28: 28px;
-  --web-gutter: 32px;
-  --web-section: 80px;
-  --web-section-wide: 128px;
-  --web-page: 1216px;
+  --space-2: 0.125rem;
+  --space-4: 0.25rem;
+  --space-6: 0.375rem;
+  --space-8: 0.5rem;
+  --space-10: 0.625rem;
+  --space-12: 0.75rem;
+  --space-14: 0.875rem;
+  --space-16: 1rem;
+  --space-20: 1.25rem;
+  --space-24: 1.5rem;
+  --space-28: 1.75rem;
+  --web-gutter: 2rem;
+  --web-section: 5rem;
+  --web-section-wide: 8rem;
+  --web-page: 76rem;
   color-scheme: dark;
   --ground: #0d0f0c;
   --panel: #141711;
@@ -105,7 +105,7 @@
   --brand-gold-deep: #a57d2a;
   --brand-cream: #f6edcd;
   --brand-cream-shade: #dccb97;
-  --shadow-glass: 0 12px 20px rgba(0, 0, 0, 0.32);
+  --shadow-glass: 0 0.75rem 1.25rem rgba(0, 0, 0, 0.32);
 }
 
 :root[data-theme="light"] {
@@ -176,5 +176,5 @@
   --brand-gold-deep: #a57d2a;
   --brand-cream: #f6edcd;
   --brand-cream-shade: #dccb97;
-  --shadow-glass: 0 12px 20px rgba(0, 0, 0, 0.12);
+  --shadow-glass: 0 0.75rem 1.25rem rgba(0, 0, 0, 0.12);
 }
