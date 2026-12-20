@@ -243,6 +243,8 @@ void CL_ParseGamestate(msg_t *msg)
     Con_Close();
 
     clc = (clientConnection_t *)*clc_ptr;
+    if (!clc->demoplaying)
+        Com_Printf("Game state received (message %d, client state %d)\n", clc->serverMessageSequence, clc->state);
     clc->connectPacketCount = 0;
 
     CL_ClearState();
@@ -322,6 +324,8 @@ void CL_ParseGamestate(msg_t *msg)
 
     CL_SystemInfoChanged();
 
+    if (!clc->demoplaying)
+        Com_Printf("Game state system info applied (pure %s)\n", cl_connectedToPureServer ? "on" : "off");
     FS_ConditionalRestart(clc->checksumFeed);
 
     if (net_lanauthorize->current.enabled == 0) {
