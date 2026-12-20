@@ -780,7 +780,9 @@ struct MediaEntry: Identifiable {
         if let engine, engine.isRunning { pids.insert(engine.processIdentifier) }
         let wasRunning = gameRunning
         if !pids.isEmpty && !wasRunning { gameStartedAt = Date() }
-        gameRunning = !pids.isEmpty
+        // @Published fires on every assignment, so an unchanged value would still redraw every
+        // view that reads the model four times a second for as long as the game runs.
+        if gameRunning != !pids.isEmpty { gameRunning = !pids.isEmpty }
         do { try configStudio?.reconcileGames(pids) } catch { notice = error.localizedDescription }
         if wasRunning && !gameRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
     }
