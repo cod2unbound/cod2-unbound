@@ -1572,10 +1572,32 @@ final class GameSessionLog: @unchecked Sendable {
         }
     }
     static func filtered(_ line: String, secrets: Set<String> = []) -> String {
-        if CrashReporting.carriesConnectionDetails(line) || secrets.contains(where: line.contains) || CrashReporting.containsKey(line) {
+        // Colour codes can sit inside a password, key or address; look at the text without them too.
+        let plain = line.replacingOccurrences(of: "\\^[0-9]", with: "", options: .regularExpression)
+        if CrashReporting.carriesConnectionDetails(line) || secrets.contains(where: { line.contains($0) || plain.contains($0) })
+            || CrashReporting.containsKey(line) || CrashReporting.containsKey(plain) {
             return "[Private connection or key details omitted]"
         }
-        return (try? CrashReporting.redact(line)) ?? "[Private details omitted]"
+        let hidden = withoutAddresses(plain)
+        return (try? CrashReporting.redact(hidden == plain ? line : hidden)) ?? "[Private details omitted]"
+    }
+    /// Server, master and local addresses and links become "[address omitted]"; the connection lines
+    /// around them stay, so a map change or join can still be followed in the log.
+    /// Four single digits (CoD2x 1.4.6.8) are a version number, not an address.
+    static func withoutAddresses(_ text: String) -> String {
+        let omitted = "[address omitted]"
+        var result = text
+        let patterns = [
+            "[A-Za-z][A-Za-z0-9+.-]*://[^\\s\"'<>]+",
+            "^[^\\s]+(?= resolved to )",
+            "\\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%[A-Za-z0-9]+)?\\](?::[0-9]{1,5})?",
+            "(?<![0-9A-Za-z.])[0-9]{1,3}(?:\\.[0-9]{1,3}){3}:[0-9]{1,5}(?![0-9])",
+            "(?<![0-9A-Za-z.])(?![0-9]\\.[0-9]\\.[0-9]\\.[0-9](?![0-9.]))[0-9]{1,3}(?:\\.[0-9]{1,3}){3}(?![0-9.])",
+        ]
+        for pattern in patterns {
+            result = result.replacingOccurrences(of: pattern, with: omitted, options: .regularExpression)
+        }
+        return result
     }
     static func files(home: URL) -> [URL] { files(folder: home.appendingPathComponent("logs"), prefix: "game") }
     /// The logs with this prefix, newest first.
