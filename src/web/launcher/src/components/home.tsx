@@ -13,7 +13,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { colourRuns, scene } from "@/lib/names.js"
+import { colourRuns, scene } from "@/lib/names"
 import { news } from "@/news"
 
 export type RecentRow = { address: string; name?: string; meta?: string; map?: string; when?: string }

@@ -43,7 +43,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
 import { checkFiles, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.js"
 import { maskKey, validKey } from "@/lib/key.js"
-import { colourRuns } from "@/lib/names.js"
+import { colourRuns } from "@/lib/names"
 import { downloadLimits, limitName } from "@/lib/settings.js"
 import { useStore } from "@/lib/use-store"
 

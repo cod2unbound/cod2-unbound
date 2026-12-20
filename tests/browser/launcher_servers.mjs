@@ -247,15 +247,36 @@ test('a complete Recent address excludes other servers with the same prefix', as
 });
 
 test('Has room requires a known player count below the public capacity', async () => {
-  const {hasRoom} = await launcherLib('names.js');
+  const {hasRoom} = await launcherLib('names.ts');
   for (const [players,capacity,expected] of [
     [0,4,true], [3,4,true], [4,4,false], [5,4,false],
     [0,0,false], [0,null,false], [2,null,false], [null,4,false],
   ]) assert.equal(hasRoom({players,capacity}),expected,players+' / '+capacity);
 });
 
+test('a selected directory address acquires its map, mode and roster from the reply', async () => {
+  const {servers,sent,reply} = fixture(true);
+  const view = await browser(servers);
+  await servers.refresh('/route');
+  try {
+    view.page = 'servers';
+    view.choose(address);
+    assert.equal(view.state.details.unresolved, true);
+    assert.equal(view.state.details.canJoin, false);
+    assert.equal(view.state.details.map, '');
+    reply(peer,sent[0].id,'\\protocol\\120\\hostname\\Test\\mapname\\mp_farmhouse\\gametype\\tdm');
+    reply(peer,sent[1].id,'\n-1 48 "Guest"\n','statusResponse');
+    view.render(true);
+    assert.equal(view.state.selected, address);
+    assert.equal(view.state.details.unresolved, false);
+    assert.equal(view.state.details.canJoin, true);
+    assert.equal(view.state.details.map, 'Beltot, France · Team Deathmatch');
+    assert.deepEqual({...view.state.details.roster[0]}, {name:'Guest', score:'-1', ping:'48'});
+  } finally { servers.stop(); }
+});
+
 test('server map titles use the in-game names and still handle custom maps', async () => {
-  const {mapName} = await launcherLib('names.js');
+  const {mapName} = await launcherLib('names.ts');
   assert.equal(mapName('mp_farmhouse'), 'Beltot, France');
   assert.equal(mapName('MP_DECOY'), 'El Alamein, Egypt');
   assert.equal(mapName('mp_custom_park'), 'Custom Park');

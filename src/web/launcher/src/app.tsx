@@ -9,7 +9,7 @@ import { SettingsDialog } from "@/components/settings"
 import { CantRun, SetupPage } from "@/components/setup"
 import { StartCard, type StartState } from "@/components/start-card"
 import { TopBar } from "@/components/top-bar"
-import { mapPlace, modeName, editionName } from "@/lib/names.js"
+import { mapPlace, modeName, editionName } from "@/lib/names"
 import { recentInfo } from "@/lib/servers.js"
 import { useStore } from "@/lib/use-store"
 
@@ -71,7 +71,7 @@ function when(time?: number) {
 export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
   const light = useLight()
   const page = useStore(launcher.page)
-  const servers = useStore(launcher.servers) as any
+  const servers = useStore(launcher.servers)
   const setup = useStore(launcher.setup) as any
   const preferences = useStore(launcher.settings, () => launcher.settings.preferences) as any
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page) as any

@@ -23,7 +23,7 @@ import { capsuleInput } from "@/components/controls"
 import { Progress } from "@/components/ui/progress"
 import { bytes } from "@/lib/game-data.js"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.js"
-import { colourRuns } from "@/lib/names.js"
+import { colourRuns } from "@/lib/names"
 import { stepNames, steps, type Setup } from "@/lib/setup.js"
 import { useStore } from "@/lib/use-store"
 

@@ -2,9 +2,9 @@
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
 import {pageEnv} from './env.js';
-import {editionName, hasRoom, mapName, mapPlace, modeName, requirements, version} from './names.js';
+import {editionName, hasRoom, mapName, mapPlace, modeName, requirements, version} from './names.ts';
+import {initialServerState, idleStatus} from './server-state.ts';
 
-const idle = 'Refresh to check listed servers through the relay.';
 const pageSize = 512;
 
 export class ServerBrowser {
@@ -37,14 +37,7 @@ export class ServerBrowser {
     this.pendingAddress = null;
     this.visibleLimit = pageSize;
     this.waitingForSetup = null;
-    this.state = {
-      page: null, search: '', mode: '', version: '', ping: '', open: false, active: false, public: false,
-      filtersShown: false, modes: [], refreshing: false, status: idle, rows: [], count: '', empty: true,
-      showFirst: true, firstLabel: 'Refresh Server List', emptyTitle: 'Find a server', more: false,
-      selected: null, details: null, notice: '', updated: null, hidden: 0, badLink: false,
-      sort: {key: 'ping', reverse: false}, invite: null, waiting: null, switchJoin: null,
-      connect: {open: false, target: '', check: ''},
-    };
+    this.state = initialServerState();
     this.list = new env.LauncherServers(new env.CoD2GameTransport(), extended, message => {
       if (message !== undefined) {
         this.state.status = message;
@@ -307,7 +300,7 @@ export class ServerBrowser {
     this.visibleLimit = pageSize;
     this.measuring?.abort();
     this.measuring = this.listedRelay = null;
-    this.list.stop(idle, keepRows);
+    this.list.stop(idleStatus, keepRows);
     this.env.clearTimeout(this.renderTimer);
     this.renderTimer = null;
     if (keepRows) return;

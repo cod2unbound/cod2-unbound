@@ -21,12 +21,10 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { capsuleInput, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
-import { colourRuns, mapName, mapPlace, modeName, scene, shortMode, version } from "@/lib/names.js"
+import { colourRuns, mapName, mapPlace, modeName, scene, shortMode, version } from "@/lib/names"
+import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
 import type { ServerBrowser } from "@/lib/servers.js"
 import { useStore } from "@/lib/use-store"
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type Server = any
 
 const glassButton =
   "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-[13px] font-semibold whitespace-nowrap text-foreground outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 [&_svg]:size-[15px]"
@@ -34,12 +32,12 @@ const glassButton =
 /* The server list in a tab: the lists, search, filters and the toolbar, the rows, and the selected server's details.
    Lists, pings and joins go through the CoD2 Unbound relay, so the ping shown includes it. */
 export function Servers({ browser, paired }: { browser: ServerBrowser; paired: boolean }) {
-  const state = useStore(browser) as any
+  const state = useStore(browser)
   const joinRef = useRef<HTMLButtonElement>(null)
-  const invite = state.invite as { address: string; name: string } | null
+  const invite = state.invite
   // A join link checks only its own server: waiting for it, or it did not answer.
   const linkWait = !!invite && state.refreshing
-  const linkFailed = !!invite && !state.refreshing && !state.rows.some((row: Server) => !row.unresolved && !row.pending)
+  const linkFailed = !!invite && !state.refreshing && !state.rows.some(row => !row.unresolved && !row.pending)
   const link = linkWait || linkFailed
   const never = !link && state.showFirst && !state.refreshing && !state.rows.length && state.status !== "No relay configured. You can still launch the game from Home."
   const tab = state.page
@@ -58,7 +56,7 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
     ? "Refreshing…"
     : state.status.startsWith("Updated at ") && state.updated
       ? `${state.count || 0} servers · ${ago(state.updated)}`
-      : state.status === "Refresh to check listed servers through the relay."
+      : state.status === idleStatus
         ? state.count ? `${state.count} servers` : "Not refreshed yet"
         : state.status
   return (
@@ -114,7 +112,7 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
             <DropdownMenuRadioGroup value={state.mode} onValueChange={value => browser.setFilter("mode", value)}>
               <DropdownMenuLabel>Game type</DropdownMenuLabel>
               <DropdownMenuRadioItem value="">All game types</DropdownMenuRadioItem>
-              {state.modes.map((mode: string) => (
+              {state.modes.map(mode => (
                 <DropdownMenuRadioItem key={mode} value={mode}>{modeName(mode)}</DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
@@ -205,7 +203,7 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
                 aria-label="Servers"
                 className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 pb-10 [mask-image:linear-gradient(180deg,#000_calc(100%-40px),transparent)]"
               >
-                {state.rows.map((server: Server) => (
+                {state.rows.map(server => (
                   <ServerRow
                     key={server.address}
                     server={server}
@@ -236,7 +234,7 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
           )}
         </main>
 
-        <Details browser={browser} never={never} link={link ? { address: invite!.address, waiting: linkWait } : null} joinRef={joinRef} />
+        <Details browser={browser} never={never} link={link && invite ? { address: invite.address, waiting: linkWait } : null} joinRef={joinRef} />
       </div>
       <ConnectDialog browser={browser} />
       <ConfirmDialog
@@ -296,14 +294,14 @@ function ServerRow({
           `${name.replace(/\^\d/g, "")}, ${mapPlace(server.map)}, ${server.players ?? "unknown"} of ${server.capacity || "unknown"} players, ${server.ping} milliseconds`}
       >
         <span className={cn("relative h-[60px] w-20 shrink-0 overflow-hidden rounded-[10px]", server.unresolved && "invisible")}>
-          <Scene kind={scene(server.map || "")} />
+          <Scene kind={scene(server.unresolved ? "" : server.map)} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex items-center gap-2">
             <span className="truncate text-[15px] font-semibold">
               {server.unresolved ? <span className="font-mono text-sm font-normal text-address">{server.address}</span> : <GameName runs={colourRuns(name)} />}
             </span>
-            {server.locked && <LockIcon aria-label="Needs a password" className="size-[13px] shrink-0 text-muted-foreground" />}
+            {!server.unresolved && server.locked && <LockIcon aria-label="Needs a password" className="size-[13px] shrink-0 text-muted-foreground" />}
           </span>
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
             {server.unresolved ? (
@@ -368,7 +366,7 @@ function Details({
   link: { address: string; waiting: boolean } | null
   joinRef: React.RefObject<HTMLButtonElement | null>
 }) {
-  const state = useStore(browser) as any
+  const state = useStore(browser)
   const details = state.details
   const [copied, setCopied] = useState(false)
   useEffect(() => setCopied(false), [details?.address])
@@ -414,7 +412,7 @@ function Details({
           </div>
           {details.facts.length > 0 && (
             <dl className="m-0 grid grid-cols-2 gap-2 px-1.5">
-              {details.facts.map(([key, value]: [string, string]) => (
+              {details.facts.map(([key, value]) => (
                 <div key={key} className="flex flex-col gap-[3px]">
                   <dt className="text-[11px] text-tertiary">{key}</dt>
                   <dd className="m-0 truncate text-[13px] font-semibold">{value}</dd>
@@ -429,7 +427,7 @@ function Details({
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 [mask-image:linear-gradient(180deg,#000_calc(100%-28px),transparent)]">
             {details.rosterNote && <span className="text-[13px] text-muted-foreground">{details.rosterNote}</span>}
-            {details.roster.map((player: { name: string; score: number; ping: number }, index: number) => (
+            {details.roster.map((player, index) => (
               <div key={index} className="flex h-[26px] shrink-0 items-center gap-2.5 text-[13px] tabular-nums">
                 <span className="min-w-0 flex-1 truncate"><GameName runs={colourRuns(player.name)} /></span>
                 <span className="w-[34px] text-right font-semibold">{player.score}</span>
@@ -469,7 +467,7 @@ function RadioOff() {
 
 /* Connect to an address: the address is checked as it is typed; Join joins the server that answered. */
 function ConnectDialog({ browser }: { browser: ServerBrowser }) {
-  const state = useStore(browser) as any
+  const state = useStore(browser)
   const connect = state.connect
   const line = browser.connectLine()
   const bad = line?.tone === "bad"
@@ -525,12 +523,12 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
 }
 
 /* A column heading that sorts the list; the sorted one shows its direction. */
-function SortHeading({ browser, sortKey, label, className }: { browser: ServerBrowser; sortKey: string; label: string; className?: string }) {
-  const state = useStore(browser) as any
+function SortHeading({ browser, sortKey, label, className }: { browser: ServerBrowser; sortKey: ServerState["sort"]["key"]; label: string; className?: string }) {
+  const state = useStore(browser)
   const on = state.sort.key === sortKey
   const ascending = sortKey === "players" ? on && state.sort.reverse : !(on && state.sort.reverse)
   const Arrow = ascending ? ArrowUpIcon : ArrowDownIcon
-  const order = { name: ["A to Z", "Z to A"], players: ["most first", "fewest first"], ping: ["lowest first", "highest first"] }[sortKey]!
+  const order = { name: ["A to Z", "Z to A"], players: ["most first", "fewest first"], ping: ["lowest first", "highest first"] }[sortKey]
   return (
     <button
       type="button"
@@ -544,7 +542,7 @@ function SortHeading({ browser, sortKey, label, className }: { browser: ServerBr
   )
 }
 
-function filterCount(state: any) {
+function filterCount(state: ServerState) {
   return [state.mode, state.version, state.ping, state.open, state.active, state.public].filter(Boolean).length
 }
 

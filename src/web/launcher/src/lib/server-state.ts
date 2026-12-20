@@ -1,0 +1,111 @@
+/** Replies and the address-only rows shown while the directory waits for them. */
+export interface ServerReply {
+  address: string
+  unresolved?: false
+  pending: boolean
+  name: string
+  map: string
+  mode: string
+  mod: string
+  extended: boolean | null
+  checkingEdition: boolean
+  lastKnownEdition: boolean
+  players: number | null
+  capacity: number | null
+  ping: number
+  locked: boolean
+  punkbuster: boolean
+}
+
+export type ServerRow = ServerReply | { address: string; unresolved: true; pending: true }
+
+interface ServerDetails {
+  address: string
+  hostname: string
+  mapKey?: string
+  map: string
+  pending: boolean
+  unavailable: boolean
+  unresolved: boolean
+  canJoin: boolean
+  join: string
+  favorite: boolean
+  facts: [string, string][]
+  roster: { name: string; score: string; ping: string }[]
+  rosterCount: string
+  rosterNote: string
+}
+
+export interface ServerState {
+  page: "servers" | "favorites" | "recent" | null
+  search: string
+  mode: string
+  modes: string[]
+  version: string
+  ping: string
+  open: boolean
+  active: boolean
+  public: boolean
+  filtersShown: boolean
+  refreshing: boolean
+  status: string
+  rows: ServerRow[]
+  count: string
+  empty: boolean
+  showFirst: boolean
+  firstLabel: string
+  emptyTitle: string
+  more: boolean
+  selected: string | null
+  details: ServerDetails | null
+  notice: string
+  updated: number | null
+  hidden: number
+  badLink: boolean
+  sort: { key: "ping" | "players" | "name"; reverse: boolean }
+  invite: { address: string; name: string } | null
+  waiting: string | null
+  switchJoin: { address: string; options: object } | null
+  connect: {
+    open: boolean
+    target: string
+    check: "" | "checking" | "ready" | "missing" | "unavailable"
+  }
+}
+
+export const idleStatus = "Refresh to check listed servers through the relay."
+
+export function initialServerState(): ServerState {
+  return {
+    page: null,
+    search: "",
+    mode: "",
+    modes: [],
+    version: "",
+    ping: "",
+    open: false,
+    active: false,
+    public: false,
+    filtersShown: false,
+    refreshing: false,
+    status: idleStatus,
+    rows: [],
+    count: "",
+    empty: true,
+    showFirst: true,
+    firstLabel: "Refresh Server List",
+    emptyTitle: "Find a server",
+    more: false,
+    selected: null,
+    details: null,
+    notice: "",
+    updated: null,
+    hidden: 0,
+    badLink: false,
+    sort: { key: "ping", reverse: false },
+    invite: null,
+    waiting: null,
+    switchJoin: null,
+    connect: { open: false, target: "", check: "" },
+  }
+}
