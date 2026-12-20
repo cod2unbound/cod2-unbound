@@ -21,6 +21,9 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+#include "platform/macos_audio.h"
+#endif
 #include "pb_public.h"
 #include "www_download.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
@@ -3049,6 +3052,10 @@ void CL_Disconnect(void)
 
 #if defined(COD2_X64)
     MatchSummary_Finish("disconnect");
+#endif
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+    if (!recursive && conn->state >= CA_CHALLENGING)
+        MacAudio_LogStats("disconnect", Com_Printf);
 #endif
     if (conn->demorecording)
         CL_StopRecord_f();
