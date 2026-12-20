@@ -267,7 +267,7 @@ extension KeyStore {
     var defaultSettings: GameSettings {
         var defaults = GameSettings()
         if let display = mainDisplay { defaults.resolution = DisplayResolutions.initial(native: display.native) }
-        if let mode = Bundle.main.object(forInfoDictionaryKey: "CoD2DefaultFullscreen") as? String { defaults.fullscreen = mode }
+        defaults.fullscreen = Bundle.main.object(forInfoDictionaryKey: "CoD2DefaultFullscreen") as? String ?? "spaces"
         return defaults
     }
     /// Display › Restore Defaults: everything the Display pane shows. Returns what it replaced, for Undo.

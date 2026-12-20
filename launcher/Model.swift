@@ -455,9 +455,11 @@ struct MediaEntry: Identifiable {
             return
         }
         mainDisplay = MainDisplay.current()
-        if let display = mainDisplay { settings.resolution = DisplayResolutions.initial(native: display.native) }
-        if let mode = Bundle.main.object(forInfoDictionaryKey: "CoD2DefaultFullscreen") as? String { settings.fullscreen = mode }
         LauncherMigrate()
+        let setupComplete = FileManager.default.fileExists(atPath: setupCompletionFile.path)
+        settings = defaultSettings
+        // A completed setup without saved settings used the old Mac default.
+        if setupComplete { settings.fullscreen = "borderless" }
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-settings.json")), let value = try? JSONDecoder().decode(GameSettings.self, from: data) { settings = value }
         else if let value = ConfigDocument.launchLoadout(home: home, profileID: nil)?.effectiveSetting(named: "r_mode"), DisplayResolution(value) != nil {
             settings.resolution = value // An existing player's game choice predates launcher settings.
@@ -483,7 +485,6 @@ struct MediaEntry: Identifiable {
         followEngine()
         studio.checkup.matchSummariesEnabled = settings.matchSummariesEnabled
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-library.json")), let value = try? JSONDecoder().decode(LauncherLibrary.self, from: data) { library = value; servers = value.cache }
-        let setupComplete = FileManager.default.fileExists(atPath: setupCompletionFile.path)
         let remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let override = ProcessInfo.processInfo.environment["COD2_SETUP_GAME_DIR"]?.isEmpty == false
@@ -569,7 +570,7 @@ struct MediaEntry: Identifiable {
                     shaderBusy = true
                     approximate = !(await Task.detached(priority: .utility) { LauncherPrepareShaders(data, nil) }.value)
                     shaderBusy = false
-                    try PrivateFile.write(Data("prepared\n".utf8), to: setupCompletionFile)
+                    try saveSetupCompletion()
                     confirmedDataPath = data
                     onboard = false
                     if fastPlay || pendingLink != nil { play() }

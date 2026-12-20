@@ -142,9 +142,9 @@ def main():
     parser.add_argument("--component-manifest", type=pathlib.Path, help="report expected components and save the list for the disk image")
     parser.add_argument("--resolution", default="1920x1080")
     fullscreen = parser.add_mutually_exclusive_group()
-    fullscreen.add_argument("--borderless", dest="borderless", action="store_true", default=True,
-                            help="desktop fullscreen (default)")
-    fullscreen.add_argument("--exclusive", dest="borderless", action="store_false",
+    fullscreen.add_argument("--borderless", dest="fullscreen", action="store_const", const="borderless",
+                            help="desktop fullscreen")
+    fullscreen.add_argument("--exclusive", dest="fullscreen", action="store_const", const="exclusive",
                             help="select an explicit display mode")
     parser.add_argument("--no-game-mode", action="store_true", help="disable eligibility for a controlled comparison")
     parser.add_argument("--bundle-id", default="com.cod2unbound.app")
@@ -356,7 +356,7 @@ def main():
         # No frame cap here: the engine defaults to 250 and the player's own setting (the launcher's,
         # or config_mp.cfg) decides.
         "CoD2LaunchArguments": f'+set r_mode {args.resolution} '
-            f'+set r_fullscreen 1 +set r_borderless {int(args.borderless)} '
+            f'+set r_fullscreen 1 +set r_borderless {int(args.fullscreen != "exclusive")} '
             '+set r_swapInterval 0 +set in_rawmouse 1 +set m_filter 0 +set cl_mouseAccel 0 '
             '+set logfile 0 +set developer 0 +set com_introPlayed 1',
         # Join links: cod2x://host:port, and cod2:// read the same way. Both open Connect to Address.
@@ -432,7 +432,7 @@ def main():
         info["LSSupportsGameMode"] = False
         info["CoD2AutomaticShaderSetup"] = False
         info["CoD2DefaultResolution"] = args.resolution
-        info["CoD2DefaultFullscreen"] = "borderless" if args.borderless else "exclusive"
+        info["CoD2DefaultFullscreen"] = args.fullscreen or "spaces"
         if args.sentry_dsn:
             # The launcher reads it (CrashReporting.infoKey) and sends a report only when the player turns sending on.
             # HTTPS, or a plain-HTTP stand-in on this Mac for tests.
