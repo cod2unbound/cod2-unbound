@@ -1065,11 +1065,17 @@
         if (attempt !== captureAttempt) return;
         attempt.onError = null;
         if (raw) return requestCapture(attempt, false);
-        if (attempt.retried) return cancelCaptureAttempt();
+        if (attempt.retried) {
+          // A quick selection may have ended before the worker requested
+          // capture. Keep one chance to retry on a new play gesture.
+          if (!attempt.fromMenu) cancelCaptureAttempt();
+          return;
+        }
         // After Escape the browser can refuse even a fresh click for a second.
         attempt.retried = true;
         attempt.timer = setTimeout(() => {
           if (attempt !== captureAttempt) return;
+          attempt.timer = null;
           if (!captureFocused(attempt.selectionKey) || (attempt.activation && !attempt.activation.isActive))
             return cancelCaptureAttempt();
           requestCapture(attempt, rawMouse);
@@ -1129,7 +1135,7 @@
         cancelCaptureAttempt();
         if (activation && !activation.isActive) return;
         if (connectionState === 8 && captureFocused(selectionKey)) {
-          captureAttempt = {selectionKey, activation, pointerId};
+          captureAttempt = {fromMenu:true, selectionKey, activation, pointerId};
           requestCapture(captureAttempt, rawMouse);
         }
       }
@@ -1191,6 +1197,16 @@
         const selectionKey = event.key === 'Enter' || /^[0-9]$/.test(event.key);
         if (selectionKey || event.code === 'Backquote' || event.key === '`' || event.key === '~')
           rememberPlayGesture(selectionKey);
+      }
+      // Safari can reject both asynchronous requests. A trusted movement
+      // key can restore mouse look without swallowing the player's first step.
+      if (gameWantsMouse && captureAttempt?.fromMenu && captureAttempt.retried &&
+          event.target === canvas && event.isTrusted && !event.repeat && !event.isComposing &&
+          !event.altKey && !event.ctrlKey && !event.metaKey && connectionState === 8 &&
+          /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code) && captureFocused(true)) {
+        cancelCaptureAttempt();
+        captureAttempt = {};
+        requestCapture(captureAttempt, rawMouse);
       }
       // SDL receives Tab, but the browser can move focus before the game handles it.
       if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&

@@ -192,6 +192,39 @@ test('a refused spawn can use the trusted release of the same menu click', () =>
   }
 });
 
+test('a quick spawn can capture on the first movement key without consuming it', () => {
+  for (const action of ['walk','early','arrow','keyboard','blur','menu','hidden','escape','leave','disconnect',
+                        'other key','repeat','shortcut','fake','other target','no focus','no selection','pending']) {
+    const {scope,canvas,document,window,Module,click,release,keydown,timers}=shell();
+    let requests=0;
+    canvas.requestPointerLock=()=>{ ++requests; };
+    const mouse={button:0,pointerId:7,pointerType:'mouse',isTrusted:true};
+    if (action==='keyboard') keydown({key:'1',isTrusted:true,target:canvas});
+    else if (action!=='no selection') { click(mouse); release(mouse); }
+    Module.setGameMouseCapture(true,false);
+    if (action!=='pending') document.dispatchEvent(new Event('pointerlockerror'));
+    if (action!=='early' && action!=='pending') {
+      for (const fn of [...timers.keys()]) { timers.delete(fn); fn(); }
+      document.dispatchEvent(new Event('pointerlockerror'));
+    }
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action==='menu') Module.setGameMouseCapture(false,false);
+    if (action==='hidden') document.hidden=true;
+    if (action==='escape') keydown({key:'Escape',target:canvas,isTrusted:true});
+    if (action==='leave') canvas.dispatchEvent(new Event('pointerleave'));
+    if (action==='disconnect') scope.connectionState=0;
+    if (action==='no focus') document.activeElement=null;
+    const before=requests;
+    const code=action==='other key'?'KeyT':action==='arrow'?'ArrowLeft':'KeyW';
+    const move={code,key:'w',isTrusted:action!=='fake',ctrlKey:action==='shortcut',
+      repeat:action==='repeat',target:action==='other target'?window:canvas};
+    keydown(move);
+    keydown(move);
+    assert.equal(requests-before,Number(['walk','early','arrow','keyboard'].includes(action)),action);
+    assert.equal(timers.size,0,action);
+  }
+});
+
 test('a slow spawn can use the original menu gesture only while it is still active', () => {
   for (const action of ['mouse','key','expired','consumed','unsupported','blur','escape','leave','hidden']) {
     const {scope,Module,canvas,document,window,click,keydown,timers}=shell();
