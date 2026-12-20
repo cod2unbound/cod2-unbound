@@ -76,6 +76,7 @@ const allowedGraphics = new Map([
   ["sc_enable", /^[01]$/], ["sc_blur", /^[0-4]$/],
   ["r_aaSamples", /^[124]$/], ["r_zFeather", /^[01]$/],
   ["r_glow", /^[01]$/], ["r_distortion", /^[01]$/],
+  ["r_picmip_manual", /^[01]$/],
   ["r_picmip", /^[0-3]$/], ["r_picmip_bump", /^[0-3]$/], ["r_picmip_spec", /^[0-3]$/],
 ]);
 const requestedGraphics = new Map();
@@ -86,12 +87,18 @@ for (const setting of values.graphics) {
   if (requestedGraphics.has(name)) throw Error("Repeated graphics setting " + name);
   requestedGraphics.set(name, value);
 }
-// Keep full detail unless the comparison explicitly asks for a lower tier.
-// Check the defaults too. A changed texture tier invalidates a lighting comparison.
-for (const name of ["r_picmip", "r_picmip_bump", "r_picmip_spec"]) {
-  if (!requestedGraphics.has(name)) requestedGraphics.set(name, "0");
+// Keep manual full detail for lighting comparisons. With --graphics
+// r_picmip_manual=0, record the engine's choices without setting the tiers.
+const textureTiers = ["r_picmip", "r_picmip_bump", "r_picmip_spec"];
+if (requestedGraphics.get("r_picmip_manual") === "0") {
+  if (textureTiers.some(name => requestedGraphics.has(name)))
+    throw Error("Automatic texture detail cannot be combined with manual mip levels");
+} else {
+  for (const name of textureTiers) {
+    if (!requestedGraphics.has(name)) requestedGraphics.set(name, "0");
+  }
+  requestedGraphics.set("r_picmip_manual", "1");
 }
-requestedGraphics.set("r_picmip_manual", "1");
 const graphicsArgs = [...requestedGraphics].flatMap(([name, value]) => ["+set", name, value]);
 const mode = /^([1-9]\d{0,4})x([1-9]\d{0,4})$/.exec(values.resolution);
 if (!mode || Number(mode[1]) > 65535 || Number(mode[2]) > 65535)
@@ -109,7 +116,7 @@ if (!/^[\w-]+\.dm_1$/.test(demoName)) throw Error("Expected a .dm_1 replay");
 // Query the live dvars immediately before each screenshot. A new profile can
 // run hardware autoconfiguration after the launcher supplies its arguments.
 const graphicsDvars = [
-  "r_rendererInUse", "r_mode", "r_picmip_manual", "r_normalMap", "r_specularMap",
+  "r_rendererInUse", "r_mode", "r_normalMap", "r_specularMap",
   // Playback can ignore protected camera and model commands in play.cfg.
   "cg_draw2D", "cg_drawGun", "cg_thirdPerson", "cg_drawCrosshair", "cg_crosshairAlpha",
   "r_drawSModels", "r_drawXModels", "r_lightMap", "r_specularColorScale",

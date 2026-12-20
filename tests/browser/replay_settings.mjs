@@ -22,7 +22,8 @@ test("replay settings must stay stable until the renderer reads the frame", asyn
   process.argv = [...argv.slice(0, 2), "--site", "http://127.0.0.1/", "--port", "1234",
     "--demo", demo, "--config", config, "--renderer", "dx9", "--output", dir];
 
-  let early, script;
+  let early, script, gameArgs;
+  const applied = { r_picmip_manual: "1", r_picmip_spec: "0" };
   globalThis.fetch = async () => ({ json: async () => ({ id: 1 }) });
   globalThis.WebSocket = class {
     constructor() { queueMicrotask(() => this.onopen()); }
@@ -34,7 +35,7 @@ test("replay settings must stay stable until the renderer reads the frame", asyn
         const window = {}, Module = {
           FS: { mkdirTree() {}, writeFile(path, data) { if (path.endsWith(".cfg")) script = data; } },
           onRuntimeInitialized() { this.callMain(["+set", "fs_homepath", "/test"]); },
-          callMain() {},
+          callMain(args) { gameArgs = args; },
         };
         runInNewContext(params.source, { window, Module, atob });
         window.Module = Module;
@@ -44,7 +45,7 @@ test("replay settings must stay stable until the renderer reads the frame", asyn
         const emit = value => this.onmessage({ data: JSON.stringify({
           method: "Runtime.consoleAPICalled", params: { args: [{ value }] },
         }) });
-        const values = { qa_replayShot: "f20", r_rendererInUse: "dx9", r_picmip_manual: "1", r_debugShader: "normal" };
+        const values = { qa_replayShot: "f20", r_rendererInUse: "dx9", r_debugShader: "normal", ...applied };
         const capture = "[replay-capture] screenshots/f20.tga sceneTime=10650";
         emit("Using Direct3D 9 code path");
         for (const command of script.split("\n")) {
@@ -67,5 +68,23 @@ test("replay settings must stay stable until the renderer reads the frame", asyn
   await assert.rejects(readFile(output), { code: "ENOENT" });
   early = false;
   await import("../../tools/web/compare_replay.mjs?late");
-  assert.equal(JSON.parse(await readFile(output)).r_debugShader, "normal");
+  const settings = JSON.parse(await readFile(output));
+  assert.equal(settings.r_debugShader, "normal");
+  assert.equal(settings.r_picmip_manual, "1");
+  assert.equal(settings.r_picmip_spec, "0");
+
+  process.argv.push("--graphics", "r_picmip_manual=0");
+  await assert.rejects(import("../../tools/web/compare_replay.mjs?overridden"), /expected r_picmip_manual=0, got 1/);
+  Object.assign(applied, { r_picmip_manual: "0", r_picmip_spec: "1" });
+  await import("../../tools/web/compare_replay.mjs?automatic");
+  const automatic = JSON.parse(await readFile(output));
+  assert.equal(automatic.r_picmip_manual, "0");
+  assert.equal(automatic.r_picmip_spec, "1");
+  assert.equal(gameArgs[gameArgs.indexOf("r_picmip_manual") + 1], "0");
+  for (const tier of ["r_picmip", "r_picmip_bump", "r_picmip_spec"]) {
+    assert(!gameArgs.includes(tier));
+    process.argv.push("--graphics", tier + "=0");
+    await assert.rejects(import("../../tools/web/compare_replay.mjs?conflict-" + tier), /Automatic texture detail/);
+    process.argv.splice(-2);
+  }
 });
