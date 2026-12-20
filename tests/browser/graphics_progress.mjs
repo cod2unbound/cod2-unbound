@@ -28,3 +28,32 @@ test('loading reports the renderer total, including retries and failures', async
   notify('shadow display', true, 16);
   await checkGraphicsPrograms(evaluate);
 });
+
+test('launcher joins keep graphics details hidden when the loading panel returns after a download', async () => {
+  const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
+  const start = html.slice(html.indexOf('async function startGame()'), html.indexOf('// ---- Buttons'));
+  const shaders = html.slice(html.indexOf('let failedStages ='), html.indexOf('const gpuResults ='));
+  for (const launched of [true, false]) {
+    const shaderLine = {hidden:true};
+    const gpuPrograms = {hidden:true};
+    const frames = [];
+    const scope = {
+      started:false, gameLaunch:launched ? {args:[], commit() {}} : null,
+      shaderResults:new Map(), shaderLine, requestAnimationFrame:cb => frames.push(cb),
+      document:{getElementById:id => id === 'gpuPrograms' ? gpuPrograms : {}},
+      canvas:{style:{}}, fileLine:{}, watchCanvasSize() {}, showBar() {}, setMsg() {},
+      GameConfig:{pending:() => null}, hasActiveProfile:async () => true, watchDisplayRate() {},
+      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', transport:{},
+      playerKeys:{load:async () => null}, Module:{callMain() {}},
+    };
+    const game = runInNewContext(start + shaders + '\n({startGame, shaderResult})', scope);
+    const ready = game.startGame();
+    while (frames.length) frames.shift()();
+    await ready;
+    game.shaderResult('surface', 'dx9', true);
+    frames.shift()();
+    assert.match(shaderLine.textContent, /1 loaded · 0 failed · surface/);
+    assert.equal(shaderLine.hidden, launched);
+    assert.equal(gpuPrograms.hidden, launched);
+  }
+});

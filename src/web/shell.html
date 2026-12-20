@@ -570,7 +570,7 @@
       if (shaderFrame) return;
       shaderFrame = requestAnimationFrame(() => {
         shaderFrame = 0;
-        shaderLine.hidden = false;
+        shaderLine.hidden = !!gameLaunch;
         shaderLine.textContent = 'Material stages · ' + (shaderResults.size - failedStages) +
           ' loaded · ' + failedStages + ' failed · ' + latestStage;
       });
@@ -647,7 +647,9 @@
       showBar(false);
       fileLine.textContent = '';
       try {
-        document.getElementById('gpuPrograms').hidden = false;
+        // A redirected download can restore this panel after the launch card closes.
+        // Only the standalone page shows renderer diagnostics.
+        document.getElementById('gpuPrograms').hidden = !!gameLaunch;
         setMsg('Starting renderer and loading shaders…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (gameLaunch) {
