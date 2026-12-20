@@ -12,10 +12,11 @@
 #include <unistd.h>
 #endif
 
-extern void Cbuf_AddText(const char *text);
+extern int Cbuf_TryAddText(const char *text);
 extern void Dvar_SetStringByName(const char *name, const char *value);
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
-static char pendingURL[512];
+/* Apple events and the engine's frame loop both run on the main thread. */
+static NSMutableArray<NSData *> *pendingLinks;
 
 @interface Cod2xURLHandler : NSObject
 - (void)openURL:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply;
@@ -35,27 +36,19 @@ static char pendingURL[512];
 static Cod2xURLHandler *urlHandler;
 #endif
 
-#if !defined(COD2_ENGINE_ONLY)
 static int Cod2xNativeApp_BundleArguments(char *buffer, int capacity)
-#else
-int Cod2xNativeApp_Arguments(char *buffer, int capacity)
-#endif
 {
     id arguments = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CoD2LaunchArguments"];
     if (![arguments isKindOfClass:NSString.class])
         return 0;
 #if !defined(COD2_ENGINE_ONLY)
-    /* First-launch setup pumps Cocoa events before WinMain installs handlers. */
-    Cod2xNativeURL_Install();
     if ([[NSBundle.mainBundle objectForInfoDictionaryKey:@"CoD2AutomaticShaderSetup"] boolValue])
         return Cod2xSetupAppArguments(NSBundle.mainBundle, arguments, buffer, capacity);
 #endif
     int length = snprintf(buffer, capacity, "%s", [arguments UTF8String]);
     return length >= 0 && length < capacity ? length : -1;
 }
-#if !defined(COD2_ENGINE_ONLY)
-
-#if !COD2_MAC_D3D9
+#if !defined(COD2_ENGINE_ONLY) && !COD2_MAC_D3D9
 static NSString *Cod2xNativeApp_PackagedLauncher(void)
 {
     NSString *game = NSBundle.mainBundle.bundlePath.stringByResolvingSymlinksInPath;
@@ -99,8 +92,10 @@ static BOOL Cod2xNativeApp_Dedicated(void)
 
 int Cod2xNativeApp_Arguments(char *buffer, int capacity)
 {
+    /* Install before any Cocoa run loop, even when the bundle has no arguments. */
+    Cod2xNativeURL_Install();
     int length = Cod2xNativeApp_BundleArguments(buffer, capacity);
-#if !COD2_MAC_D3D9
+#if !defined(COD2_ENGINE_ONLY) && !COD2_MAC_D3D9
     /* After the app's setup, which names the cache or records the player's choice.
      * The Metal engines compile the game's own HLSL and have no approximate shaders. */
     if (length >= 0 && !Cod2xNativeApp_Dedicated() && !MacShaderChoice_Allowed(Cod2xNativeApp_StartedByLauncher())) {
@@ -116,13 +111,12 @@ int Cod2xNativeApp_Arguments(char *buffer, int capacity)
 #endif
     return length;
 }
-#endif
 
 int Cod2xNativeURL_Queue(const char *url)
 {
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     Cod2xURL parsed;
-    char commands[sizeof(pendingURL)];
+    char commands[512];
 #if !defined(COD2_ENGINE_ONLY)
 #if defined(COD2_CODX) && COD2_CODX
     int valid = Cod2x_ParseURL(url, &parsed);
@@ -134,7 +128,10 @@ int Cod2xNativeURL_Queue(const char *url)
 #endif
     if (!valid || !Cod2x_URLCommands(&parsed, commands, sizeof(commands)))
         return 0;
-    memcpy(pendingURL, commands, strlen(commands) + 1);
+    @autoreleasepool {
+        if (!pendingLinks) pendingLinks = [[NSMutableArray alloc] init];
+        [pendingLinks addObject:[NSData dataWithBytes:commands length:strlen(commands) + 1]];
+    }
     return 1;
 #else
     (void)url;
@@ -165,17 +162,16 @@ void Cod2xNativeURL_Shutdown(void)
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     [NSAppleEventManager.sharedAppleEventManager removeEventHandlerForEventClass:kInternetEventClass andEventID:kAEGetURL];
     urlHandler = nil;
-    memset(pendingURL, 0, sizeof(pendingURL));
+    pendingLinks = nil;
 #endif
 }
 
 void Cod2xNativeURL_Frame(void)
 {
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
-    if (pendingURL[0]) {
-        Cbuf_AddText(pendingURL);
-        memset(pendingURL, 0, sizeof(pendingURL));
-    }
+    NSData *commands = pendingLinks.firstObject;
+    if (commands && Cbuf_TryAddText(commands.bytes))
+        [pendingLinks removeObjectAtIndex:0];
 #endif
 }
 #endif

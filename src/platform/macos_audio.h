@@ -29,6 +29,7 @@ typedef struct {
 
 int MacAudio_PlayTone(double seconds);
 void MacAudio_GetStats(MacAudioStats *stats);
+void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...));
 void MacAudio_Mix(float *stereo, size_t frames);
 
 int AIL_startup(int flags);

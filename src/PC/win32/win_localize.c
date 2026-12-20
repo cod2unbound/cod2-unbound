@@ -20,7 +20,7 @@ static char *localization;
 static char *localized_strings;
 static char language_buffer[4096];
 
-#if COD2_WINDOWS_NATIVE
+#if COD2_STARTUP_ENGLISH
 /* The English startup strings from the 1.3 localization.txt. The game may
  * have only the required IWDs, and these dialogs can precede IWD startup. */
 static const struct {
@@ -74,7 +74,11 @@ static const char *Win_StartupEnglish(const char *ref)
         if (!strcmp(startupEnglish[i].ref, ref))
             return startupEnglish[i].text;
     }
+#if COD2_WINDOWS_NATIVE
     return "Call of Duty 2";
+#else
+    return va("%s", ref);
+#endif
 }
 #endif
 
@@ -146,7 +150,7 @@ const char *Win_LocalizeRef(const char *ref)
     const char *value;
     int match;
 
-#if COD2_WINDOWS_NATIVE
+#if COD2_STARTUP_ENGLISH
     if (!localized_strings)
         return Win_StartupEnglish(ref);
 #endif
@@ -171,7 +175,7 @@ const char *Win_LocalizeRef(const char *ref)
     }
 
     Com_EndParseSession();
-#if COD2_WINDOWS_NATIVE
+#if COD2_STARTUP_ENGLISH
     return Win_StartupEnglish(ref);
 #else
     return va("%s", ref);

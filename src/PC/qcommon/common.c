@@ -11,6 +11,9 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+#include "platform/macos_audio.h"
+#endif
 #include "port_debug.h"
 #include <stdarg.h>
 #include <ctype.h>
@@ -1617,6 +1620,9 @@ void Com_Quit_f(void)
         return;
 #endif
     Com_Printf("quitting...\n");
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+    MacAudio_LogStats("quit", Com_Printf);
+#endif
     if (com_errorEntered) {
         Sys_Quit();
         return;
