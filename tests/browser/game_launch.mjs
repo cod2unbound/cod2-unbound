@@ -520,6 +520,7 @@ test('indexed archives share one read buffer, verify the tail and release every 
   let active = 0, workers = 0, closed = 0, mounts = 0, fallback = 0, behavior = 'normal';
   const stored = new Blob([bytes]);
   const handle = {
+    name:file.sha256,
     getFile: async () => ({size:bytes.length, slice(start, end) {
       ++fallback;
       return stored.slice(start, end);
@@ -540,13 +541,29 @@ test('indexed archives share one read buffer, verify the tail and release every 
       };
     }
   };
+  let cloneAttempts = 0, reopened = 0;
+  const navigator = {storage:{getDirectory:async () => ({
+    async getDirectoryHandle(directory) {
+      assert.equal(directory, 'hosted-iwd-v1');
+      return {async getFileHandle(name, options) {
+        assert.equal(name, file.sha256);
+        assert.equal(options, undefined);
+        ++reopened;
+        return handle;
+      }};
+    }
+  })}};
   class Worker {
     constructor() {
       ++workers;
       this.self = {postMessage:data => queueMicrotask(() => this.onmessage({data}))};
-      runInNewContext(load('archive_writer.js'), {self:this.self, crypto});
+      runInNewContext(load('archive_writer.js'), {self:this.self, crypto, navigator});
     }
     postMessage(data) {
+      if (behavior === 'no-clone' && data.handle) {
+        ++cloneAttempts;
+        throw new DOMException('The object can not be cloned.', 'DataCloneError');
+      }
       if (behavior === 'old') this.self.postMessage({});
       else this.self.onmessage({data});
     }
@@ -578,6 +595,18 @@ test('indexed archives share one read buffer, verify the tail and release every 
     assert.equal(mounts, 2);
     assert.equal(workers, closed);
   }
+  behavior = 'no-clone';
+  await install([file, {...file, path:'main/second.iwd'}]);
+  assert.equal(cloneAttempts, 1);
+  assert.equal(reopened, 2);
+  assert.equal(fallback, 0);
+  assert.equal(mounts, 4);
+  bytes[block] ^= 1;
+  await assert.rejects(install([file]), /too many requests/);
+  bytes[block] ^= 1;
+  assert.equal(mounts, 4);
+  assert.equal(active, 0);
+  assert.equal(workers, closed);
   for (behavior of ['old','busy','short']) {
     fallback = 0;
     await install([file]);

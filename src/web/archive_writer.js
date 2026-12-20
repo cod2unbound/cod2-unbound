@@ -2,6 +2,12 @@
 let access;
 let readBuffer;
 
+async function cachedFile({directory, name}) {
+  const root = await navigator.storage.getDirectory();
+  const disk = await root.getDirectoryHandle(directory);
+  return disk.getFileHandle(name);
+}
+
 // Verification runs in its own worker, separate from pending writes.
 // Reuse the same 4 MiB across every archive in this launch.
 async function verify({handle, size, blocks, paceReads}) {
@@ -38,12 +44,11 @@ self.onmessage = async ({data}) => {
   try {
     switch (data.operation) {
       case 'verify':
+        data.handle ??= await cachedFile(data);
         self.postMessage({valid:await verify(data)});
         return;
       case 'open': {
-        const root = await navigator.storage.getDirectory();
-        const directory = await root.getDirectoryHandle(data.directory);
-        const handle = await directory.getFileHandle(data.name);
+        const handle = await cachedFile(data);
         if (typeof handle.createSyncAccessHandle !== 'function') {
           self.postMessage({unsupported:true});
           return;

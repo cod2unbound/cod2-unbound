@@ -166,7 +166,7 @@ const HostedAssets = (() => {
   // A fresh ArrayBuffer for every range can leave hundreds of MiB waiting
   // for collection. Share a reader across the serial checks in one load.
   function archiveReader(paceReads) {
-    let worker, disabled = typeof Worker !== 'function';
+    let worker, openByName = false, disabled = typeof Worker !== 'function';
     function stop() {
       worker?.terminate();
       worker = undefined;
@@ -182,7 +182,16 @@ const HostedAssets = (() => {
             if (data.progress !== undefined) report(data.progress);
             else resolve(data);
           };
-          worker.postMessage({operation:'verify', handle, size, blocks, paceReads});
+          const request = {operation:'verify', size, blocks, paceReads};
+          if (!openByName) {
+            try { return worker.postMessage({...request, handle}); }
+            catch (error) {
+              if (error.name !== 'DataCloneError') throw error;
+              // Safari can open OPFS files in a worker but cannot clone the handle.
+              openByName = true;
+            }
+          }
+          worker.postMessage({...request, directory:diskDirectory, name:handle.name});
         });
         if (typeof result.valid === 'boolean') return result.valid;
         // A busy handle affects this file only. Keep the worker and its
