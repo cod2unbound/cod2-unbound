@@ -223,7 +223,7 @@ public sealed partial class HomePage
         if (!model.CanLaunch)
             return;
         string? status = await shell.JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
-        session.Setup.ChooseData(session.Setup.DataPath);
+        session.Setup.RefreshSavedData();
         if (model.Game.Running)
             await RenderPlayHistoryAsync();
         else

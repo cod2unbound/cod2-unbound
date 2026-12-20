@@ -19,6 +19,20 @@ internal static partial class Program
             });
         }
 
+        foreach (var row in fixture.RootElement.GetProperty("rememberedSteam").EnumerateArray())
+        {
+            int count = row.GetProperty("count").GetInt32();
+            bool complete = row.GetProperty("setupComplete").GetBoolean();
+            Check($"Steam marker with {count} archives (setup completed: {complete})", () =>
+            {
+                var files = new ArchiveFiles();
+                foreach (string archive in GameArchives.Required.Take(count))
+                    files.Present.Add(("root", archive));
+                var choice = complete ? SetupDiscovery.InspectRemembered(files, "root", _ => true) : SetupDiscovery.Inspect(files, "root", _ => true);
+                Equal(row.GetProperty("accepted").GetBoolean(), choice.State == SetupDataState.Found);
+            });
+        }
+
         Check("data preflight checks all sixteen readable archives and preserves a working selection", () =>
         {
             var files = new ArchiveFiles();

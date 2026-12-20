@@ -210,7 +210,7 @@ internal sealed partial class WindowsLauncherSession
 
     internal Task<SetupSession> ChangeGameDataAsync() => CreateSetupAsync(Setup.DataPath, Setup.HasStoredKey, SetupStep.Data);
 
-    internal void SetGameData(string path) => Setup.ChooseData(path);
+    internal void SetGameData(string path) => Setup.AdoptSavedData(path);
     internal async ValueTask<string?> KeyEndingAsync() =>
         SetupSession.KeyTail(await credentials.ReadAsync(SetupSession.KeySecret, default));
 

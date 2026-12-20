@@ -11,6 +11,12 @@ public sealed partial class MainWindow
 {
     private readonly ServerAdmission serverAdmission = new();
 
+    internal void RefreshServerJoinEdition()
+    {
+        if (ContentFrame.Content is ServersPage servers)
+            servers.RefreshActiveLoadout();
+    }
+
     internal async Task<string?> JoinServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested = null,
         GameServer? known = null, bool lookupUnknown = false, ServerReadySession? readyCheck = null,
         string? loadoutId = null, bool alreadyLookedUp = false)

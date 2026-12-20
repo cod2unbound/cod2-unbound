@@ -355,7 +355,23 @@ internal static partial class Program
             Equal(SetupStep.Complete, setup.Step);
             Equal("C:/game", setup.DataPath);
             Equal(SetupDataState.Found, setup.Data.State);
+            setup.RefreshSavedData();
+            Equal(SetupDataState.Found, setup.Data.State);
             Sequence("C:/game\n"u8.ToArray(), Sync(saved.ReadAsync(SetupSession.DataPathFile, default))!.Value);
+        });
+
+        Check("A data refresh uses the folder saved by Settings even when it later becomes unavailable", () =>
+        {
+            var files = new MemoryPlatform("C:/new-game");
+            foreach (string archive in GameArchives.Required)
+                files.PutFile(archive);
+            var setup = new SetupSession(files, files, files, "C:/old-game", false, step: SetupStep.Complete);
+            setup.AdoptSavedData("C:/new-game");
+            Equal(SetupDataState.Found, setup.Data.State);
+            Sync(files.DeleteAsync(GameArchives.Required[^1], default));
+            setup.RefreshSavedData();
+            Equal(SetupDataState.Damaged, setup.Data.State);
+            Equal("C:/new-game", setup.DataPath);
         });
 
         Check("A remembered unfinished Steam folder missing an archive still needs setup", () =>

@@ -96,6 +96,19 @@ public sealed class SetupSession
         return Data;
     }
 
+    public void RefreshSavedData()
+    {
+        Data = Step == SetupStep.Complete
+            ? SetupDiscovery.InspectRemembered(files, confirmedData, unfinishedSteam) : InspectAcceptedData(confirmedData);
+        DataWasPicked = false;
+    }
+
+    public void AdoptSavedData(string path)
+    {
+        confirmedData = path;
+        RefreshSavedData();
+    }
+
     public async ValueTask<bool> ContinueAsync(string keyInput = "", CancellationToken cancellationToken = default,
         Func<ValueTask>? applyReview = null)
     {
