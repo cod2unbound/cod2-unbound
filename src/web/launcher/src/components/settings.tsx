@@ -43,6 +43,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
 import { checkFiles, type FileStatus } from "@/lib/game-files"
 import { downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.js"
+import { profileCopy, type PlayerConfig } from "@/lib/profile-config"
 import { maskKey, validKey } from "@/lib/key.js"
 import { colourRuns } from "@/lib/names"
 import { downloadLimits, limitName } from "@/lib/settings.js"
@@ -211,7 +212,7 @@ function General({ launcher }: { launcher: Launcher }) {
       <Section title="Game">
         <Group>
           {paired && (
-            <Row title="Game version" detail="Used when Launch opens the game’s menu. Joining a server always uses the version that server runs.">
+            <Row title="Game version" detail="CoD2x joins both versions. If you choose Original, you’ll be asked before switching to CoD2x for a server.">
               <Choice
                 aria-label="Game version"
                 value={preferences.preferExtended ? "cod2x" : "stock"}
@@ -305,14 +306,40 @@ function Config({ launcher }: { launcher: Launcher }) {
   const input = useRef<HTMLInputElement>(null)
   const [problem, setProblem] = useState("")
   const [review, setReview] = useState("")
-  let pending: any = null
+  const [copying, setCopying] = useState(false)
+  const [notice, setNotice] = useState("")
+  let pending: PlayerConfig | null = null
   let unreadable = false
   try { pending = settings.pending() } catch { unreadable = true }
-  const configName = (settings.page as any).configName as string | undefined
+  const configName = settings.page.configName
+  const download = async () => {
+    setProblem("")
+    setNotice("")
+    setCopying(true)
+    try {
+      const copy = await profileCopy()
+      const link = document.createElement("a")
+      link.download = "config_mp.cfg"
+      link.href = URL.createObjectURL(new Blob([copy.script], { type: "text/plain" }))
+      try {
+        link.click()
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(link.href), 30_000)
+      }
+      const settingsCount = copy.settings === 1 ? "1 setting" : `${copy.settings} settings`
+      const bindingsCount = copy.bindings === 1 ? "1 key binding" : `${copy.bindings} key bindings`
+      setNotice(`The copy includes ${settingsCount} and ${bindingsCount}.`)
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "Couldn’t read the saved config.")
+    } finally {
+      setCopying(false)
+    }
+  }
   const choose = async (file: File | undefined) => {
     if (!file) return
     setProblem("")
     try {
+      setNotice("")
       const parsed = await GameConfig.read(file)
       settings.save(settings.preferences, parsed, { ...settings.page, configName: file.name })
       setReview(GameConfig.summary(parsed))
@@ -323,30 +350,43 @@ function Config({ launcher }: { launcher: Launcher }) {
     }
   }
   const clear = () => {
-    settings.save(settings.preferences, null, { ...settings.page, configName: "" })
-    setReview("")
+    try {
+      settings.cancelImport()
+      setReview("")
+      setNotice("")
+      setProblem("")
+    } catch {
+      setProblem("Couldn’t cancel the import. Check your browser storage and try again.")
+    }
   }
   return (
     <>
       <Section title="Your config" foot="Anything in a loaded file that could carry a key or a password is left out, and the game checks the rest as it would its own.">
         <Group>
-          {(configName || pending) && (
+          {(pending || unreadable) && (
             <Row
               icon={<FileTextIcon aria-hidden />}
               strong
               title={configName || "Your config"}
-              detail={unreadable ? "Choose the config again." : pending ? review || GameConfig.summary(pending) : "Applied to your game profile."}
+              detail={unreadable ? "Choose the config again." : review || GameConfig.summary(pending)}
             >
               {pending && !review && <Status tone="none" icon={<ClockIcon aria-hidden />}>Loads at next launch</Status>}
-              {pending && <Button onClick={clear}>Cancel Import</Button>}
+              <Button onClick={clear}>Cancel Import</Button>
             </Row>
           )}
+          <Row
+            icon={<FileTextIcon aria-hidden />}
+            strong
+            title={pending || unreadable ? "Saved game profile" : configName || "Game profile"}
+            detail="Save supported settings and key bindings from your last game. The copy leaves out your name and CD key."
+          >
+            <Button disabled={copying} onClick={download}>{copying ? "Reading…" : "Download a Copy"}</Button>
+          </Row>
           <Row
             title="Load a config file"
             detail={
               <>
-                A <span className="font-mono">.cfg</span> from your disk, such as <span className="font-mono">config_mp.cfg</span> from a PC install. It replaces your
-                game settings and key bindings at the next launch. Your name and CD key stay as they are.
+                A <span className="font-mono">.cfg</span> from your disk, such as <span className="font-mono">config_mp.cfg</span> from a PC install. Supported settings and key bindings load at the next launch. Your name and CD key stay as they are.
               </>
             }
           >
@@ -354,6 +394,7 @@ function Config({ launcher }: { launcher: Launcher }) {
             <input ref={input} type="file" accept=".cfg" hidden aria-hidden tabIndex={-1} onChange={event => choose(event.target.files?.[0])} />
           </Row>
         </Group>
+        {notice && <p role="status" className="t-help px-1.5 pt-2 text-muted-foreground">{notice}</p>}
         {problem && <p role="alert" className="t-help px-1.5 pt-2 text-negative">{problem}</p>}
       </Section>
       <Section title="From other players">
@@ -701,8 +742,10 @@ function Updates({ launcher }: { launcher: Launcher }) {
 
 function About({ launcher }: { launcher: Launcher }) {
   const [copied, setCopied] = useState(false)
+  const revision = document.body.dataset.revision
+  const build = revision && /^[a-f0-9]{64}$/.test(revision) ? revision : null
   const info = () =>
-    ["CoD2 Unbound in the browser", "Launcher " + (document.body.dataset.revision || "unknown"),
+    ["CoD2 Unbound in the browser", "Launcher " + (build || "unknown"),
       "Game versions: " + (launcher.paired ? "CoD2x 1.4.6.8 and Original 1.3" : launcher.edition), navigator.userAgent].join("\n")
   const facts = [
     { k: "Game versions", v: launcher.paired ? "CoD2x 1.4.6.8 · Original 1.3" : launcher.edition === "CoD2x" ? "CoD2x 1.4.6.8" : "Original 1.3", d: launcher.paired ? "Both included" : "This site’s version" },
@@ -719,7 +762,7 @@ function About({ launcher }: { launcher: Launcher }) {
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="stencil text-[50px] text-heading">CoD2 Unbound</span>
           <span className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">In your browser</span>
+            <span className="text-sm text-muted-foreground">{build ? `Build ${build.slice(0, 8)}, in your browser` : "In your browser"}</span>
             <Button size="sm" onClick={() => navigator.clipboard?.writeText(info()).then(() => setCopied(true), () => {})}>
               <CopyIcon aria-hidden />
               {copied ? "Copied" : "Copy Version Info"}

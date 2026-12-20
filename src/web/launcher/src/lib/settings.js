@@ -47,6 +47,12 @@ export class LauncherSettings {
 
   pending() { return this.env.GameConfig.pending(this.env.GameLaunch.scope); }
 
+  cancelImport() {
+    const current = JSON.parse(this.env.localStorage.getItem(this.key) || '{}');
+    if (!current.pending) return;
+    this.save(current, null, {...this.pageSettings(current.page), configName: current.previousConfigName || ''});
+  }
+
   /* Save launch settings, an import (undefined keeps the queued one, null clears it) and page settings together.
    * @param {object} options
    * @param {object|null} [config]
@@ -55,7 +61,14 @@ export class LauncherSettings {
     const next = this.env.GameLaunch.settings(options);
     // A version change or an old settings window must not re-enable cleanup.
     if (page.downloadLimit === undefined) page = {...page, downloadLimit: this.storedLimit()};
-    this.env.localStorage.setItem(this.key, JSON.stringify({...next, page, pending: config?.script}));
+    // A replacement is only queued. Remember the last applied name across
+    // further file choices and page reloads until the game consumes the queue.
+    let previousConfigName;
+    if (config?.script) {
+      const current = JSON.parse(this.env.localStorage.getItem(this.key) || '{}');
+      previousConfigName = current.pending ? current.previousConfigName : this.pageSettings(current.page).configName;
+    }
+    this.env.localStorage.setItem(this.key, JSON.stringify({...next, page, pending: config?.script, previousConfigName}));
     this.preferences = next;
     this.page = this.pageSettings(page);
     this.emit();

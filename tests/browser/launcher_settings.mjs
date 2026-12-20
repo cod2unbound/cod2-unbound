@@ -577,3 +577,81 @@ test('saved download limits apply on return, respect a busy game and ignore stal
   assert.deepEqual(stale.removed, []);
   assert.equal(JSON.parse(stale.data.get(stale.key)).page.downloadLimit, 0);
 });
+
+test('Download a Copy takes the active profile under the same lock as the game and exports only supported controls', async () => {
+  const {profileCopy} = await import(new URL('launcher/src/lib/profile-config.ts', root));
+  const reads = [];
+  let held = false;
+  const dir = path => ({
+    async getDirectoryHandle(name, options) {
+      assert(held && !options?.create);
+      return dir(path + '/' + name);
+    },
+    async getFileHandle(name, options) {
+      assert(held && !options?.create);
+      reads.push(path + '/' + name);
+      const text = name === 'active.txt' ? '"Second Player"\n' :
+        'seta sensitivity "3.75"\nseta name "Example"\nbind w "+forward"\nexec unrelated.cfg\n';
+      return {getFile: async () => new File([text], name)};
+    },
+  });
+  const {env} = page({fs: {opfsHomeDir: async create => {
+    assert.equal(create, false);
+    return dir('home');
+  }}, locks: {request: async (name, opts, read) => {
+    assert.equal(name, 'cod2-player-home');
+    assert.equal(opts.ifAvailable, true);
+    held = true;
+    try { return await read({}); } finally { held = false; }
+  }}});
+  const copy = await profileCopy(env);
+  assert.equal(held, false);
+  assert.deepEqual(reads, ['home/main/players/active.txt', 'home/main/players/Second Player/config_mp.cfg']);
+  assert.equal(copy.script, 'seta sensitivity "3.75"\nbind w "+forward"\n');
+  assert.equal(env.GameConfig.parse(copy.script).script, copy.script);
+});
+
+test('config export refuses a busy profile, creates no files and rejects ambiguous active names', async () => {
+  const {profileCopy} = await import(new URL('launcher/src/lib/profile-config.ts', root));
+  let reads = 0;
+  let active;
+  const dir = {
+    async getDirectoryHandle(name) {
+      assert(['main', 'players'].includes(name));
+      return dir;
+    },
+    async getFileHandle(name) {
+      assert.equal(name, 'active.txt');
+      if (!active) throw new DOMException('missing','NotFoundError');
+      return {getFile: async () => new File([active], name)};
+    },
+  };
+  const {env} = page({fs: {opfsHomeDir: async () => { reads++; return dir; }},
+    locks: {request: async (_name, _opts, read) => read(null)}});
+  await assert.rejects(profileCopy(env), /Close the game/);
+  assert.equal(reads, 0);
+  env.navigator.locks.request = async (_name, _opts, read) => read({});
+  await assert.rejects(profileCopy(env), /Launch/);
+  for (active of ['..', '../next', 'bad\\name', 'first second', '"first" extra', 'a'.repeat(200)]) {
+    await assert.rejects(profileCopy(env), /active profile/);
+  }
+  env.navigator.locks = undefined;
+  await assert.rejects(profileCopy(env), /storage/);
+});
+
+test('cancelling successive imports restores the applied file name even after reloading Settings', () => {
+  const {settings, env, key, data} = page({saved: {page: {configName: 'applied.cfg'}}});
+  for (const configName of ['one.cfg', 'two.cfg']) {
+    settings.save(settings.preferences, env.GameConfig.parse('seta sensitivity 2'), {...settings.page, configName});
+  }
+  const reloaded = new LauncherSettings(env);
+  reloaded.cancelImport();
+  assert.equal(reloaded.page.configName, 'applied.cfg');
+  assert.equal(JSON.parse(data.get(key)).pending, undefined);
+  reloaded.save(reloaded.preferences, env.GameConfig.parse('seta sensitivity 3'), {...reloaded.page, configName: 'new.cfg'});
+  reloaded.pending().applied();
+  const next = new LauncherSettings(env);
+  next.save(next.preferences, env.GameConfig.parse('seta sensitivity 4'), {...next.page, configName: 'another.cfg'});
+  next.cancelImport();
+  assert.equal(next.page.configName, 'new.cfg');
+});
