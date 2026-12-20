@@ -420,6 +420,11 @@ enum GameDataFolder {
         path.utf8.count > maximumPathBytes ? pathTooLongMessage : nil
     }
 
+    static func rememberedCopy(_ path: String?, setupComplete: Bool) -> String? {
+        guard setupComplete, let path, !path.isEmpty else { return nil }
+        return LauncherSteamDataArchives(path)
+    }
+
     static func atStart(found: String?, remembered: String?, setupComplete: Bool) -> String {
         if let found { return found }
         guard setupComplete, let remembered = remembered?.trimmingCharacters(in: .whitespacesAndNewlines) else { return "" }

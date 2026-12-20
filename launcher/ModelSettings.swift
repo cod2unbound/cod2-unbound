@@ -294,7 +294,7 @@ extension KeyStore {
             return
         }
         var facts = gameData
-        facts.found = !dataPath.isEmpty && LauncherFindData(dataPath) != nil
+        facts.found = currentGameData() != nil
         facts.keyEnding = KeyStore.lastFour(at: preferences)
         let manifest = home.appendingPathComponent("shaders/manifest.json")
         if !approximate, let data = try? Data(contentsOf: manifest), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {

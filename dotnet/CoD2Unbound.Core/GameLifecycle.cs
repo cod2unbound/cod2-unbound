@@ -75,7 +75,7 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
                 return alreadyKnown ? GameStartState.AlreadyRunning : GameStartState.Attached;
             if (!setupComplete)
                 return GameStartState.NeedsSetup;
-            if (SetupDiscovery.Inspect(files, request.DataPath, unfinishedSteam).State != SetupDataState.Found)
+            if (SetupDiscovery.InspectRemembered(files, request.DataPath, unfinishedSteam).State != SetupDataState.Found)
                 return GameStartState.MissingData;
 
             await using var reservation = await host.ReserveAsync(request, cancellationToken).ConfigureAwait(false);

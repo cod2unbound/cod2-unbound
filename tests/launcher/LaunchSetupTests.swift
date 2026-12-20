@@ -6,13 +6,65 @@ import Foundation
         try gameDataPathBoundary()
         try await bottleDiscovery()
         try launchAndJoin()
-        guard try serverVersions() else { exit(1) }
+        let keptGameData = try rememberedSteamData()
+        let compatibleJoins = try serverVersions()
+        guard keptGameData && compatibleJoins else { exit(1) }
         try profileScope()
         try await setupImport()
         if let standIn = ProcessInfo.processInfo.environment["COD2_TEST_UPDATE_FEED"],
            let fixture = ProcessInfo.processInfo.environment["COD2_TEST_HOSTING_GAME_BUNDLE"] {
             try await updateWithHostedServer(feed: URL(string: standIn)!, game: URL(fileURLWithPath: fixture))
         }
+    }
+
+    @MainActor private static func rememberedSteamData() throws -> Bool {
+        let files = FileManager.default
+        let home = LauncherHome()
+        let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("saved-game")
+        let main = folder.appendingPathComponent("main")
+        let marker = folder.appendingPathComponent(".DepotDownloader")
+        let saved = URL(fileURLWithPath: home).appendingPathComponent("data-path.txt")
+        let complete = saved.deletingLastPathComponent().appendingPathComponent(".launcher-setup-complete")
+        let downloadNote = saved.deletingLastPathComponent().appendingPathComponent("steam-download.json")
+        defer {
+            try? files.removeItem(at: folder)
+            try? files.removeItem(at: saved)
+            try? files.removeItem(at: complete)
+            try? files.removeItem(at: downloadNote)
+        }
+        try files.createDirectory(at: main, withIntermediateDirectories: true)
+        try files.createDirectory(at: marker, withIntermediateDirectories: true)
+        for archive in GameArchives.names { try Data().write(to: main.appendingPathComponent(archive)) }
+        let savedPath = Data((folder.path + "\n").utf8)
+        try savedPath.write(to: saved)
+
+        let first = LauncherModel()
+        precondition(first.onboard && first.dataPath.isEmpty && first.attemptedDataPath == folder.path
+                     && first.dataError == LauncherModel.steamUnfinishedMessage && first.dataIsUnfinishedSteam)
+        precondition(!first.chooseData(folder) && first.dataIsUnfinishedSteam)
+        first.useGameData(folder)
+        precondition(first.dataChangeError == LauncherModel.steamUnfinishedMessage && first.dataPath.isEmpty)
+        print("PASS: a new folder with a download marker still needs Finish the Download in Setup and is rejected in Settings.")
+
+        try Data().write(to: complete)
+        try JSONEncoder().encode(SteamUnfinished(folder: folder.path, language: "english")).write(to: downloadNote)
+        let installed = LauncherModel()
+        installed.refreshAttention()
+        installed.refreshGameData()
+        let storedPath = try Data(contentsOf: saved)
+        let kept = !installed.onboard && installed.page == .home && installed.dataPath == folder.path
+            && !installed.dataMissing && installed.dataError.isEmpty && installed.notice.isEmpty
+            && installed.gameData.found && installed.steamUnfinished == nil
+            && storedPath == savedPath && files.fileExists(atPath: marker.path) && files.fileExists(atPath: downloadNote.path)
+        print(kept ? "PASS: a complete remembered Steam folder stays on Home with its download marker in place."
+                   : "FAIL: a complete remembered Steam folder did not stay ready on Home.")
+
+        try files.removeItem(at: main.appendingPathComponent(GameArchives.names.last!))
+        let damaged = LauncherModel()
+        precondition(damaged.onboard && damaged.dataPath.isEmpty && damaged.attemptedDataPath == folder.path
+                     && damaged.dataIsUnfinishedSteam)
+        print("PASS: a remembered Steam folder missing an archive still needs Setup.")
+        return kept
     }
 
     @MainActor private static func serverVersions() throws -> Bool {

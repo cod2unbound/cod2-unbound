@@ -25,6 +25,7 @@ public sealed class SetupSession
     private readonly bool hasReportService;
     private readonly bool hasUsageService;
     private readonly bool deferWrites;
+    private readonly bool initialDataIsRemembered;
     private readonly string originalData;
     private readonly bool originallyHadKey;
     private string? pendingKey;
@@ -47,7 +48,7 @@ public sealed class SetupSession
     public SetupSession(IGameFiles files, ISettingsFolder folder, ISecretStore secrets, string initialData,
         bool hasStoredKey, bool canCancel = false, SetupStep step = SetupStep.Welcome,
         bool hasReportService = false, Func<string, bool>? unfinishedSteam = null, bool hasUsageService = false,
-        bool deferWrites = false)
+        bool deferWrites = false, bool initialDataIsRemembered = false)
     {
         this.files = files;
         this.folder = folder;
@@ -57,10 +58,11 @@ public sealed class SetupSession
         this.hasUsageService = hasUsageService;
         this.canCancel = canCancel;
         this.deferWrites = deferWrites;
+        this.initialDataIsRemembered = initialDataIsRemembered || step == SetupStep.Complete;
         originallyHadKey = HasStoredKey = hasStoredKey;
         originalData = confirmedData = initialData;
-        Step = step;
-        Data = Inspect(initialData);
+        Data = InspectAcceptedData(initialData);
+        Step = step == SetupStep.Complete && Data.State == SetupDataState.UnfinishedSteam ? SetupStep.Data : step;
     }
 
     /// <summary>The steps this setup shows, in order: a build without the crash-report or usage
@@ -103,7 +105,10 @@ public sealed class SetupSession
                 Step = SetupStep.Data;
                 break;
             case SetupStep.Data:
-                if (Data.State != SetupDataState.Found || ChooseData(Data.Path, picked: DataWasPicked).State != SetupDataState.Found)
+                if (Data.State != SetupDataState.Found)
+                    return false;
+                Data = InspectAcceptedData(Data.Path);
+                if (Data.State != SetupDataState.Found)
                     return false;
                 if (!GameSettings.SafeEngineText(Data.Path) || !GameSettings.SafeEngineText(folder.Root))
                     throw new InvalidDataException("Choose a path without quotes, plus signs, semicolons or control characters.");
@@ -259,7 +264,8 @@ public sealed class SetupSession
             HasStoredKey = originallyHadKey;
             confirmedData = originalData;
         }
-        ChooseData(confirmedData);
+        Data = InspectAcceptedData(confirmedData);
+        DataWasPicked = false;
         ReplacingKey = false;
         canCancel = false;
         Step = SetupStep.Complete;
@@ -270,4 +276,8 @@ public sealed class SetupSession
         folder.WriteAsync(DataPathFile, [.. Encoding.UTF8.GetBytes(path + "\n")], cancellationToken);
 
     private SetupDataChoice Inspect(string path) => SetupDiscovery.Inspect(files, path, unfinishedSteam);
+
+    private SetupDataChoice InspectAcceptedData(string path) =>
+        initialDataIsRemembered && string.Equals(path, originalData, StringComparison.OrdinalIgnoreCase)
+            ? SetupDiscovery.InspectRemembered(files, path, unfinishedSteam) : Inspect(path);
 }

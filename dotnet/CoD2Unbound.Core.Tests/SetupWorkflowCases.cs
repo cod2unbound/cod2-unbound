@@ -344,6 +344,47 @@ internal static partial class Program
                 LaunchRecovery.Classify(overLimit, false, true, "Choose a complete game data folder before launching."));
         });
 
+        Check("A complete remembered Steam folder stays ready after setup", () =>
+        {
+            var files = new MemoryPlatform("C:/game");
+            foreach (string archive in GameArchives.Required)
+                files.PutFile(archive);
+            var saved = new MemoryPlatform("C:/home");
+            Sync(saved.WriteAsync(SetupSession.DataPathFile, [.. "C:/game\n"u8], default));
+            var setup = new SetupSession(files, saved, saved, "C:/game", false, step: SetupStep.Complete, unfinishedSteam: _ => true);
+            Equal(SetupStep.Complete, setup.Step);
+            Equal("C:/game", setup.DataPath);
+            Equal(SetupDataState.Found, setup.Data.State);
+            Sequence("C:/game\n"u8.ToArray(), Sync(saved.ReadAsync(SetupSession.DataPathFile, default))!.Value);
+        });
+
+        Check("A remembered unfinished Steam folder missing an archive still needs setup", () =>
+        {
+            var files = new MemoryPlatform("C:/game");
+            foreach (string archive in GameArchives.Required.SkipLast(1))
+                files.PutFile(archive);
+            var setup = new SetupSession(files, files, files, "C:/game", false, step: SetupStep.Complete, unfinishedSteam: _ => true);
+            Equal(SetupStep.Data, setup.Step);
+            Equal(SetupDataState.UnfinishedSteam, setup.Data.State);
+            Equal(SetupSession.SteamUnfinishedMessage, setup.Data.Problem);
+        });
+
+        Check("Review can keep accepted Steam data while a newly picked folder still needs the download to finish", () =>
+        {
+            var files = new MemoryPlatform("C:/game");
+            foreach (string archive in GameArchives.Required)
+                files.PutFile(archive);
+            var review = new SetupSession(files, files, files, "C:/game", false, canCancel: true,
+                step: SetupStep.Data, unfinishedSteam: _ => true, deferWrites: true, initialDataIsRemembered: true);
+            Equal(SetupDataState.Found, review.Data.State);
+            Equal(true, Sync(review.ContinueAsync()));
+            Equal(SetupStep.Key, review.Step);
+            Equal(SetupDataState.UnfinishedSteam, review.ChooseData("C:/new-game", picked: true).State);
+            Equal(true, review.Cancel());
+            Equal("C:/game", review.DataPath);
+            Equal(SetupDataState.Found, review.Data.State);
+        });
+
         Check("Setup does not accept preallocated Steam archives through discovery or Continue", () =>
         {
             var files = new ArchiveChoices { Complete = true };

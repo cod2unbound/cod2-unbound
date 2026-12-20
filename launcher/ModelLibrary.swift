@@ -250,7 +250,7 @@ enum PlayedDate {
     /// Looks again for what Home's attention chips report: game data that went missing, a CD key that was removed.
     func refreshAttention() {
         guard !snapshot, !onboard, !gameRunning else { return }
-        dataMissing = !dataPath.isEmpty && LauncherFindData(dataPath) == nil
+        dataMissing = !dataPath.isEmpty && currentGameData() == nil
         keyVerified = KeyStore.hasValidKey(at: preferences)
     }
     // MARK: Library: matches

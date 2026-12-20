@@ -462,10 +462,11 @@ struct MediaEntry: Identifiable {
         followEngine()
         studio.checkup.matchSummariesEnabled = settings.matchSummariesEnabled
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-library.json")), let value = try? JSONDecoder().decode(LauncherLibrary.self, from: data) { library = value; servers = value.cache }
-        let found = LauncherFindData(nil)
-        let setupComplete = FileManager.default.fileExists(atPath: home.appendingPathComponent(".launcher-setup-complete").path)
+        let setupComplete = FileManager.default.fileExists(atPath: setupCompletionFile.path)
         let remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        let override = ProcessInfo.processInfo.environment["COD2_SETUP_GAME_DIR"]?.isEmpty == false
+        let found = (override ? nil : GameDataFolder.rememberedCopy(remembered, setupComplete: setupComplete)) ?? LauncherFindData(nil)
         let unfinished = found == nil && (!setupComplete || remembered.map(LauncherSteamDownloadUnfinished) == true)
             ? LauncherFindUnfinishedData() : nil
         dataPath = GameDataFolder.atStart(found: found, remembered: unfinished == nil ? remembered : nil, setupComplete: setupComplete)
@@ -481,12 +482,12 @@ struct MediaEntry: Identifiable {
             attemptedDataPath = unfinished
             dataError = Self.steamUnfinishedMessage
         }
+        confirmedDataPath = dataPath
         refreshSteamUnfinished()
         refreshCoD2xFiles()
         keyVerified = KeyStore.hasValidKey(at: preferences)
         approximate = !LauncherVerifyShaders()
         shaderCount = approximate ? 0 : Self.shaderTotal
-        confirmedDataPath = dataPath
         readPlayerName()
         // ship-shell: a finished setup isn't asked again for a skipped CD key or approximate shaders.
         onboard = dataPath.isEmpty || (!setupComplete && (!keyVerified || approximate))
@@ -536,7 +537,7 @@ struct MediaEntry: Identifiable {
         if ProcessInfo.processInfo.environment["COD2_SETUP_NONINTERACTIVE"] == "1" {
             setupTask = Task {
                 do {
-                    guard let data = LauncherFindData(nil) else { throw LauncherError(message: "Game data is missing or incomplete.") }
+                    guard let data = currentGameData() ?? LauncherFindData(nil) else { throw LauncherError(message: "Game data is missing or incomplete.") }
                     if let problem = GameDataFolder.pathProblem(data) { throw LauncherError(message: problem) }
                     dataPath = data
                     if !KeyStore.hasValidKey(at: preferences) {
@@ -547,7 +548,8 @@ struct MediaEntry: Identifiable {
                     shaderBusy = true
                     approximate = !(await Task.detached(priority: .utility) { LauncherPrepareShaders(data, nil) }.value)
                     shaderBusy = false
-                    try PrivateFile.write(Data("prepared\n".utf8), to: home.appendingPathComponent(".launcher-setup-complete"))
+                    try PrivateFile.write(Data("prepared\n".utf8), to: setupCompletionFile)
+                    confirmedDataPath = data
                     onboard = false
                     if fastPlay || pendingLink != nil { play() }
                 } catch { notice = error.localizedDescription; if exitAfterGame { fputs("Launcher setup failed.\n", stderr); NSApp.terminate(nil) } }
@@ -817,7 +819,7 @@ struct MediaEntry: Identifiable {
             try rememberData()
             // A folder that went missing (its drive was disconnected) gets the sheet with Choose Folder…, not a game
             // that starts without its files.
-            guard LauncherFindData(dataPath) != nil else { throw LauncherError(message: LaunchProblem.dataMissing(dataPath).message) }
+            guard currentGameData() != nil else { throw LauncherError(message: LaunchProblem.dataMissing(dataPath).message) }
             let gameEngine = chosenEngine
             let renderer = gameEngine.renderer(settings.renderer, in: gameBundle)
             let executable = gameEngine.executable(in: gameBundle, renderer: renderer)
