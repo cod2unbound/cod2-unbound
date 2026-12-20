@@ -1083,21 +1083,21 @@
         refused();
       }
     }
-    function rememberPlayGesture(selectionKey = false) {
+    function rememberPlayGesture(selectionKey = false, pointerId) {
       // Wait for the game worker to confirm that the menu or console closed.
       if (connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
       cancelCaptureAttempt();
       // A slow first frame can delay the worker for seconds. Keep the gesture
       // only while the browser grants transient activation, with a hard cap.
       const activation = navigator.userActivation;
-      captureAttempt = {menu:true, activation, selectionKey,
+      captureAttempt = {menu:true, activation, selectionKey, pointerId,
         timer:setTimeout(cancelCaptureAttempt, activation?.isActive ? 5000 : 500)};
     }
     canvas.addEventListener('pointerdown', event => {
       if (!event.isTrusted || document.pointerLockElement) return;
       cancelCaptureAttempt();
       if (!gameWantsMouse) {
-        if (event.button === 0 && event.pointerType === 'mouse') rememberPlayGesture();
+        if (event.button === 0 && event.pointerType === 'mouse') rememberPlayGesture(false, event.pointerId);
         return;
       }
       // When the menu is already closed, this click belongs to the browser.
@@ -1109,17 +1109,27 @@
       captureAttempt = {};
       requestCapture(captureAttempt, rawMouse);
     });
+    // Safari can refuse the game worker's request even during transient
+    // activation. If the selection is still held, retry within its release.
+    canvas.addEventListener('pointerup', event => {
+      if (!event.isTrusted || event.pointerType !== 'mouse' || event.button !== 0 ||
+          !captureAttempt?.retried || captureAttempt.pointerId !== event.pointerId ||
+          connectionState !== 8 || !captureFocused(false)) return;
+      cancelCaptureAttempt();
+      captureAttempt = {};
+      requestCapture(captureAttempt, rawMouse);
+    });
     canvas.addEventListener('pointerleave', cancelCaptureAttempt);
     document.addEventListener('pointerlockerror', () => captureAttempt?.onError?.());
     function setGameMouseCapture(wanted, raw) {
       gameWantsMouse = wanted;
       rawMouse = raw;
       if (wanted && captureAttempt?.menu) {
-        const {activation, selectionKey} = captureAttempt;
+        const {activation, selectionKey, pointerId} = captureAttempt;
         cancelCaptureAttempt();
         if (activation && !activation.isActive) return;
         if (connectionState === 8 && captureFocused(selectionKey)) {
-          captureAttempt = {selectionKey, activation};
+          captureAttempt = {selectionKey, activation, pointerId};
           requestCapture(captureAttempt, rawMouse);
         }
       }

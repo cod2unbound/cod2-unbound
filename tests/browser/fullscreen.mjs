@@ -18,9 +18,10 @@ function shell(keyboard) {
   const button = {hidden:true}, calls = [];
   const canvas = Object.assign(new EventTarget(), {style:{}, focus() { document.activeElement = canvas; }});
   const timers = new Map();
-  let click;
+  let click, release = () => {};
   canvas.addEventListener = (name, fn, options) => {
     if (name === 'pointerdown') click = fn;
+    else if (name === 'pointerup') release = fn;
     else EventTarget.prototype.addEventListener.call(canvas,name,fn,options);
   };
   canvas.matches = selector => selector === ':hover';
@@ -59,7 +60,7 @@ function shell(keyboard) {
   };
   runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, keydown, scope};
+  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, scope};
 }
 
 test('raw mouse requests unadjusted movement and falls back on refusal', async () => {
@@ -161,6 +162,33 @@ test('the last menu click can capture the mouse when play starts on the next gam
     Module.setGameMouseCapture(true,false);
     assert.deepEqual(requests,action==='play'?[true]:[],action);
     assert.equal(timers.size,0,action);
+  }
+});
+
+test('a refused spawn can use the trusted release of the same menu click', () => {
+  for (const action of ['play','fake','other pointer','other button','menu','disconnect','blur','pending','early']) {
+    const {canvas,document,window,Module,click,release,scope,timers}=shell();
+    const mouse={isTrusted:true,button:0,pointerType:'mouse',pointerId:7};
+    const requests=[];
+    canvas.requestPointerLock = options => { requests.push(!!options?.unadjustedMovement); };
+    click(mouse);
+    if (action==='early') release(mouse);
+    Module.setGameMouseCapture(true,true);
+    if (action!=='pending') {
+      document.dispatchEvent(new Event('pointerlockerror'));
+      document.dispatchEvent(new Event('pointerlockerror'));
+    }
+    const before=requests.length;
+    if (action==='menu') Module.setGameMouseCapture(false,false);
+    if (action==='disconnect') scope.connectionState=0;
+    if (action==='blur') window.dispatchEvent(new Event('blur'));
+    if (action!=='early') release({...mouse, isTrusted:action!=='fake',
+      button:action==='other button'?2:0, pointerId:action==='other pointer'?8:7});
+    assert.equal(requests.length,before+Number(action==='play'),action);
+    if (action==='play') {
+      assert.deepEqual(requests,[true,false,true]);
+      assert.equal(timers.size,0);
+    }
   }
 });
 
