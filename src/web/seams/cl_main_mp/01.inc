@@ -116,8 +116,11 @@ static void Host_WatchDownloadRequest(const clientStatic_t *state, const clientC
         downloadRoundRestarted = 0;
     }
     downloadChecksumFeed = conn->checksumFeed;
-    waitingForNextDownload = !state->wwwDlInProgress;
-    nextDownloadSequence = state->downloadRestart ? conn->reliableSequence : 0;
+    /* CL_Frame polls HTTP instead of this timer while the mirror is active.
+     * On failure CL_BeginDownload resets cl_downloadTime and asks the server
+     * for the same file without passing through CL_NextDownload again. */
+    waitingForNextDownload = 1;
+    nextDownloadSequence = state->downloadRestart && !state->wwwDlInProgress ? conn->reliableSequence : 0;
 }
 
 static int Host_RetryDownloadRequest(void)

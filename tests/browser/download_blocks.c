@@ -346,6 +346,33 @@ static void check_next_file(void)
     puts("PASS unanswered first and next downloads");
 }
 
+static void check_unanswered_mirror_fallback(void)
+{
+    clientConnection_t c = {.state = CA_CONNECTED, .downloadName = "main/zpam.iwd"};
+    clientStatic_t s = {0};
+    LegacyHacks u = {0};
+
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        s.downloadRestart = 0;
+        s.wwwDlInProgress = 1;
+        strcpy(s.downloadName, "https://example.invalid/zpam.iwd");
+        Host_WatchDownloadRequest(&s, &c);
+        s.downloadRestart = 1;
+        /* CL_WWWDownload retries via CL_BeginDownload, without CL_NextDownload. */
+        s.wwwDlInProgress = 0;
+        strcpy(s.downloadName, c.downloadName);
+        u.cl_downloadTime = 24000;
+        s.realtime = 38999;
+        assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
+        ++s.realtime;
+        assert(Host_DownloadRequestExpired(&c, &s, &u, NULL));
+        assert(!Host_DownloadRequestExpired(&c, &s, &u, NULL));
+        assert(Host_RetryDownloadRequest() == (attempt == 0));
+        Host_DownloadDisconnect();
+    }
+    puts("PASS unanswered request after CoD2x mirror failure");
+}
+
 static void check_mirror_response(void)
 {
     download_status = DL_STATUS_FAILED;
@@ -408,6 +435,7 @@ int main(void)
     check_mirror_response();
     check_detached_retry();
     check_next_file();
+    check_unanswered_mirror_fallback();
     check_next_after_restart();
     check_map_change_at_completion();
     check_state_timeout();
