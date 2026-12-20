@@ -17,7 +17,11 @@ int MacWindow_IsVisible(SDL_Window *window)
         return 0;
     NSWindow *native = info.info.cocoa.window;
 #if defined(COD2_X64)
-    if (NSApp.hidden)
+    /* Mission Control can leave the application's hidden flag set after the
+     * fullscreen window becomes key again in its own Space. */
+    if (NSApp.hidden &&
+        !((native.styleMask & NSWindowStyleMaskFullScreen) && NSApp.active &&
+          native.keyWindow && native.onActiveSpace))
         return 0;
 #endif
     return native.visible && !native.miniaturized &&
