@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 @main struct LaunchSetupTests {
@@ -15,6 +16,105 @@ import Foundation
            let fixture = ProcessInfo.processInfo.environment["COD2_TEST_HOSTING_GAME_BUNDLE"] {
             try await updateWithHostedServer(feed: URL(string: standIn)!, game: URL(fileURLWithPath: fixture))
         }
+        try await homeIdle()
+    }
+
+    @MainActor private static func homeIdle() async throws {
+        let model = LauncherModel()
+        model.settings.checkUpdatesAutomatically = false
+        model.installedEngines = Set(GameEngine.allCases)
+        model.boot()
+        defer { model.attachmentTask?.cancel() }
+        guard let session = model.configStudio, let main = try session.readActive() else {
+            fatalError("Home requires a migrated test loadout")
+        }
+        var runningPublications = 0
+        let subscription = model.$gameRunning.dropFirst().sink { _ in runningPublications += 1 }
+        try await Task.sleep(for: .milliseconds(850))
+        subscription.cancel()
+        let pollIsQuiet = runningPublications == 0
+        print(pollIsQuiet ? "PASS: the idle game monitor does not publish an unchanged running state."
+                          : "FAIL: the idle game monitor published an unchanged running state \(runningPublications) times.")
+
+        func document(_ size: String, player: String = "Practice Player") -> ConfigDocument {
+            ConfigDocument(data: Data("seta r_mode \"\(size)\"\nseta r_monitor 2\nseta name \"\(player)\"\n".utf8), dialect: session.configDialect)
+        }
+        func expect(_ name: String, _ size: String, _ id: String) {
+            precondition(model.nextGameLoadoutName == name && model.playerPlateDetail == "\(name) loadout"
+                         && model.nextGameResolution.value == size
+                         && model.loadoutChoices.contains { $0.id == id && $0.inUse && $0.resolution == size })
+        }
+        let practice = try session.createProfile(id: "Practice", displayName: "Practice", document: document("1280x720"))
+        model.useLoadoutForNextGame(practice.profile.id)
+        expect("Practice", "1280x720", practice.profile.id)
+        for _ in 0..<20 where model.playerName != "Practice Player" { await Task.yield() }
+        precondition(model.playerName == "Practice Player")
+        print("PASS: choosing a loadout updates Home's menu, next-game resolution and player plate.")
+
+        model.studio.loadCatalogNow()
+        guard let mode = model.studio.spec(named: "r_mode") else { fatalError("Display resolution missing from the test catalog") }
+        model.studio.set(mode, to: "1600x900")
+        expect("Practice", "1600x900", practice.profile.id)
+        print("PASS: a saved Config Studio edit updates Home's active loadout resolution.")
+
+        // Browsing another loadout in Studio must not change Home's idea of the active one.
+        try session.focus(main.profile.id)
+        let target = try session.readImportTarget(id: practice.profile.id)
+        _ = try session.commitReviewedImport(id: target.profile.id, displayName: "Imported Practice",
+            document: document("1920x1080", player: "Imported Player"), expected: target.version,
+            metadata: ConfigStudioMetadata(displayName: "Imported Practice"))
+        expect("Imported Practice", "1920x1080", practice.profile.id)
+        for _ in 0..<20 where model.playerName != "Imported Player" { await Task.yield() }
+        precondition(model.playerName == "Imported Player")
+        print("PASS: a reviewed import updates Home even while Studio is showing another loadout.")
+
+        try session.reconcileGames([42])
+        let cfg = model.home.appendingPathComponent("main/players/Practice/config_mp.cfg")
+        try document("2560x1440", player: "Returning Player").serialized().write(to: cfg, options: .atomic)
+        let readsPublishedValue = model.nextGameResolution.value == "1920x1080"
+            && model.loadoutChoices.first(where: { $0.id == practice.profile.id })?.resolution == "1920x1080"
+        print(readsPublishedValue ? "PASS: Home getters use the last published values until session reconciliation."
+                                  : "FAIL: Home getters re-read a config that the session has not reconciled.")
+        var homePublications = 0
+        let homeSubscription = model.objectWillChange.sink { _ in homePublications += 1 }
+        try session.reconcileGames([])
+        homeSubscription.cancel()
+        let publishedGameChange = homePublications > 0
+        expect("Imported Practice", "2560x1440", practice.profile.id)
+        for _ in 0..<20 where model.playerName != "Returning Player" { await Task.yield() }
+        precondition(model.playerName == "Returning Player")
+        print(publishedGameChange ? "PASS: the game-exit reconciliation publishes the updated values to Home."
+                                  : "FAIL: the game-exit reconciliation did not notify Home.")
+
+        model.settings.fullscreen = "exclusive"
+        precondition(model.gameMonitor == 2)
+        model.settings.fullscreen = "windowed"
+        model.mainDisplay = MainDisplay(name: "Fixture", nativeWidth: 1920, nativeHeight: 1080)
+        precondition(model.settings.fullscreen == "windowed" && model.nextGameResolution.value == "2560x1440"
+                     && model.nextGameResolution.used == "1920x1080" && model.gameMonitor == 0)
+        model.mainDisplay = MainDisplay(name: "Fixture", nativeWidth: 2560, nativeHeight: 1440)
+        precondition(model.nextGameResolution.used == nil)
+        print("PASS: Home follows the chosen screen mode and the display's available resolutions.")
+
+        model.settings.engine = .original
+        precondition(model.chosenEngine == .original && session.configDialect == .stock)
+        expect("Imported Practice", "2560x1440", practice.profile.id)
+        print("PASS: Settings' game version and Home's loadout presentation follow the same dialect.")
+
+        let server = GameServer(address: "127.0.0.1:28962", fields: ["shortversion": "1.4.6.8"], ping: 20, players: [])
+        model.servers = [server]
+        model.alwaysUseServerVersion = true
+        let link = try LaunchLink.direct(server.address)
+        precondition(model.admit(link))
+        precondition(model.chosenEngine == .cod2x && session.configDialect == .cod2x)
+        expect("Imported Practice", "2560x1440", practice.profile.id)
+        model.gameRunning = true
+        model.gameRunning = false
+        for _ in 0..<20 where model.matchEngine != nil { await Task.yield() }
+        precondition(model.chosenEngine == .original && session.configDialect == .stock)
+        expect("Imported Practice", "2560x1440", practice.profile.id)
+        print("PASS: Home follows the one-match server version and returns to the Settings version on exit.")
+        if !pollIsQuiet || !readsPublishedValue || !publishedGameChange { exit(1) }
     }
 
     @MainActor private static func rememberedSteamData() throws -> Bool {

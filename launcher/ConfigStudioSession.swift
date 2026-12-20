@@ -20,8 +20,33 @@ private final class ConfigGameGuard: @unchecked Sendable {
     }
 }
 
+/// The saved loadout facts used by Home and Settings.
+struct LoadoutChoice: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let inUse: Bool
+    let resolution: String?
+    let monitor: Int
+
+    init(profile: ConfigProfile, document: ConfigDocument?) {
+        id = profile.id
+        name = profile.displayName
+        inUse = profile.isActive
+        let size = document?.effectiveSetting(named: "r_mode")?.trimmingCharacters(in: .whitespaces)
+        resolution = size.flatMap { DisplayResolution($0) == nil ? nil : $0 }
+        monitor = Int(document?.effectiveSetting(named: "r_monitor") ?? "") ?? 0
+    }
+}
+
+struct LoadoutPresentation: Equatable {
+    var choices: [LoadoutChoice] = []
+    var active: LoadoutChoice?
+    var activePlayerName: String?
+}
+
 @MainActor final class ConfigStudioSession: ObservableObject {
     @Published private(set) var profiles: [ConfigProfile] = []
+    @Published private(set) var loadoutPresentation = LoadoutPresentation()
     @Published private(set) var current: ConfigProfileRead?
     @Published private(set) var history: [ConfigHistoryEntry] = []
     @Published private(set) var draft: ConfigDocument?
@@ -115,6 +140,7 @@ private final class ConfigGameGuard: @unchecked Sendable {
     /// The root polls this several times a second, so unchanged results are
     /// not republished to observing views.
     func refresh() throws {
+        var refreshedLoadouts = false
         do {
             let before = try diskRevision(historyProfileID: focusedProfileID ?? activeReviewedID())
             let listed = try managedProfiles()
@@ -123,8 +149,13 @@ private final class ConfigGameGuard: @unchecked Sendable {
             if let focused = focusedProfileID, !profiles.contains(where: { $0.id.caseInsensitiveCompare(focused) == .orderedSame }) {
                 focusedProfileID = nil
             }
-            if let id = try focusedProfileID ?? activeReviewedID() {
-                let read = try store.read(id: id), entries = try store.history(id: id)
+            let activeID = try activeReviewedID()
+            let focusedID = focusedProfileID ?? activeID
+            let focused = focusedID.map { id in Result { try store.read(id: id) } }
+            updateLoadoutPresentation(listed, activeID: activeID, focusedID: focusedID, focused: try? focused?.get())
+            refreshedLoadouts = true
+            if let id = focusedID, let focused {
+                let read = try focused.get(), entries = try store.history(id: id)
                 if read.profile != current?.profile || read.version != current?.version { current = read }
                 if entries != history { history = entries }
             } else {
@@ -135,7 +166,33 @@ private final class ConfigGameGuard: @unchecked Sendable {
             let after = try diskRevision()
             // An external write during the read must be retried by the next poll.
             observedDisk = before == after ? after : nil
-        } catch { observedDisk = nil; self.error = error.localizedDescription; throw error }
+        } catch {
+            if !refreshedLoadouts && loadoutPresentation != LoadoutPresentation() { loadoutPresentation = LoadoutPresentation() }
+            observedDisk = nil; reportRefreshError(error); throw error
+        }
+    }
+
+    private func updateLoadoutPresentation(_ profiles: [ConfigProfile], activeID: String?,
+                                           focusedID: String?, focused: ConfigProfileRead?) {
+        var presentation = LoadoutPresentation()
+        let choices = profiles.map { profile in
+            let read = profile.id.caseInsensitiveCompare(focusedID ?? "") == .orderedSame ? focused : try? store.read(id: profile.id)
+            let choice = LoadoutChoice(profile: profile, document: read?.document)
+            if let read, profile.id.caseInsensitiveCompare(activeID ?? "") == .orderedSame {
+                presentation.active = choice
+                if read.data.count <= 262_144, let text = String(data: read.data, encoding: .isoLatin1) {
+                    presentation.activePlayerName = PlayerProfile.name(config: text)
+                }
+            }
+            return choice
+        }
+        presentation.choices = choices
+        if loadoutPresentation != presentation { loadoutPresentation = presentation }
+    }
+
+    private func reportRefreshError(_ failure: Error) {
+        let message = failure.localizedDescription
+        if error != message { error = message }
     }
 
     /// Poll file revisions without loading configs, metadata or snapshot payloads.
@@ -180,7 +237,7 @@ private final class ConfigGameGuard: @unchecked Sendable {
     private func refreshIfChanged() throws {
         do {
             if try observedDisk == nil || diskRevision() != observedDisk { try refresh() }
-        } catch { observedDisk = nil; self.error = error.localizedDescription; throw error }
+        } catch { observedDisk = nil; reportRefreshError(error); throw error }
     }
     /// Shows a loadout without selecting it for the next game. Pass nil to
     /// follow the active loadout again.

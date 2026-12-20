@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 // The launcher's one model. Shared file: stored state sits in per-unit MARK regions below (add yours
@@ -362,6 +363,7 @@ struct MediaEntry: Identifiable {
     @Published var resolutionAdjustment: String?
     var sessionLog: GameSessionLog?
     var displaySubscription: Any?
+    private var loadoutSubscription: AnyCancellable?
 
     // MARK: - Core
     var gameBundle: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app") }
@@ -426,6 +428,25 @@ struct MediaEntry: Identifiable {
         hosting.notify = { [weak self] in self?.notice = $0 }
         hosting.onStarted = { [weak self] reach, engine in self?.recordUsage(.hostingStarted(reach, engine: engine)) }
         hosting.onFailure = { [weak self] in self?.recordUsage(.errorShown(.hosting)) }
+        loadoutSubscription = studio.$session
+            .map { [weak self] attached -> AnyPublisher<Void, Never> in
+                guard let session = attached ?? self?.configStudio else { return Just(()).eraseToAnyPublisher() }
+                return session.$loadoutPresentation.combineLatest(session.$migrationCompleted)
+                    .removeDuplicates { $0 == $1 }
+                    .map { _ in () }
+                    .eraseToAnyPublisher()
+            }
+            .switchToLatest()
+            .dropFirst()
+            .sink { [weak self] in
+                self?.objectWillChange.send()
+                // Combine sends before the session's new values have been assigned.
+                Task { @MainActor [weak self] in
+                    guard let self, !self.snapshot else { return }
+                    if !self.gameRunning { self.readPlayerName() }
+                    self.refreshDisplay()
+                }
+            }
         if let sessionError { notice = sessionError }
         if snapshot {
             #if COD2_LAUNCHER_SNAPSHOTS
@@ -570,6 +591,12 @@ struct MediaEntry: Identifiable {
     }
     /// The in-game name, read the way the engine loads it: the active profile's config_mp.cfg, then main's.
     func readPlayerName() {
+        let savedName = usesLoadouts ? loadoutPresentation.activePlayerName : nil
+        let name = savedName ?? playerNameOnDisk()
+        if playerName != name { playerName = name }
+    }
+
+    private func playerNameOnDisk() -> String {
         let main = home.appendingPathComponent("main")
         var configs: [URL] = []
         if let active = try? String(contentsOf: main.appendingPathComponent("players/active.txt"), encoding: .isoLatin1),
@@ -580,9 +607,9 @@ struct MediaEntry: Identifiable {
         for config in configs {
             guard let values = try? config.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]), values.isRegularFile == true,
                   (values.fileSize ?? 0) <= 262_144, let text = try? String(contentsOf: config, encoding: .isoLatin1) else { continue }
-            if let name = PlayerProfile.name(config: text) { playerName = name; return }
+            if let name = PlayerProfile.name(config: text) { return name }
         }
-        playerName = PlayerProfile.unnamed
+        return PlayerProfile.unnamed
     }
 
     // MARK: Navigation
@@ -786,11 +813,17 @@ struct MediaEntry: Identifiable {
         attachedGames = Dictionary(uniqueKeysWithValues: apps.map { ($0.processIdentifier, $0) })
         var pids = Set(attachedGames.keys)
         if let engine, engine.isRunning { pids.insert(engine.processIdentifier) }
-        let wasRunning = gameRunning
-        if !pids.isEmpty && !wasRunning { gameStartedAt = Date() }
-        gameRunning = !pids.isEmpty
-        do { try configStudio?.reconcileGames(pids) } catch { notice = error.localizedDescription }
-        if wasRunning && !gameRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
+        let wasRunning = gameRunning, isRunning = !pids.isEmpty
+        if isRunning != wasRunning {
+            if isRunning { gameStartedAt = Date() }
+            gameRunning = isRunning
+        }
+        do { try configStudio?.reconcileGames(pids) }
+        catch {
+            let message = error.localizedDescription
+            if notice != message { notice = message }
+        }
+        if wasRunning && !isRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
     }
     func play(demo: URL? = nil, atMenu: Bool = false) {
         if atMenu {
@@ -949,7 +982,7 @@ struct MediaEntry: Identifiable {
     }
     private func gameEnded(code: Int32?) {
         connectionTask?.cancel(); handOffTask?.cancel()
-        engine = nil; gameRunning = false
+        engine = nil
         restoreRegularPolicy()
         NSApp.windows.first?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         let closed = code == 0 || code == 1
