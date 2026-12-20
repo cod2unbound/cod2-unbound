@@ -27,6 +27,8 @@
 @custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
 @theme inline {
+  --text-hero: 8.25rem;
+  --leading-hero: 0.86;
   --color-background: var(--ground);
   --color-foreground: var(--text);
   --color-card: var(--panel);

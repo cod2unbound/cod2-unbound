@@ -85,17 +85,17 @@ export function Home({
       </div>
       {children}
       <main className="relative flex flex-1 flex-col px-[72px] pb-8">
-        <section aria-labelledby="hero-title" className="flex h-[452px] w-[820px] max-w-full flex-col gap-[18px] pt-[66px]">
+        <section aria-labelledby="hero-title" className="flex min-h-113 w-205 max-w-full flex-col gap-4.5 pt-16.5 pb-8">
           <span className="eyebrow text-[15px] tracking-[0.34em]">{hero.eyebrow}</span>
           <h1
             id="hero-title"
-            className="stencil m-0 text-[132px] leading-[0.86] text-on-art"
+            className="stencil m-0 text-7xl leading-hero text-on-art md:text-8xl lg:text-hero"
             style={{ textShadow: light ? "none" : "0 6px 40px rgb(0 0 0 / 0.45)" }}
           >
             CoD2 Unbound
           </h1>
           <p className="m-0 max-w-[540px] text-base leading-[1.45] text-on-art">{hero.sub}</p>
-          <div className="flex items-center gap-3.5 pt-3.5">
+          <div className="flex flex-wrap items-center gap-3.5 pt-3.5">
             <Button variant="prominent" size="lg" onClick={onLaunch}>
               <PlayIcon aria-hidden fill="currentColor" />
               Launch
@@ -107,7 +107,7 @@ export function Home({
           </div>
         </section>
 
-        <div className="relative flex h-10 items-center gap-2.5">
+        <div className="relative flex min-h-10 flex-wrap items-center gap-2.5">
           <button type="button" className={cn(chip, "pl-2.5")} onClick={onSettings} aria-label={`You play as ${name ? stripColours(name) : "your game profile’s name"}. Change your name in Settings`}>
             <ProfileMark />
             <GameName runs={colourRuns(name || "Game profile")} className="font-semibold" />
@@ -124,10 +124,10 @@ export function Home({
               <DropdownMenuContent className="min-w-[300px]" sideOffset={6}>
                 <DropdownMenuRadioGroup value={preferExtended ? "cod2x" : "stock"} onValueChange={value => onEdition(value === "cod2x")}>
                   <DropdownMenuLabel>The game’s menu opens in</DropdownMenuLabel>
-                  <DropdownMenuRadioItem value="cod2x" className="group/item">
+                  <DropdownMenuRadioItem closeOnClick value="cod2x" className="group/item">
                     CoD2x 1.4.6.8<DropdownMenuShortcut>Community patch</DropdownMenuShortcut>
                   </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="stock" className="group/item">
+                  <DropdownMenuRadioItem closeOnClick value="stock" className="group/item">
                     Original 1.3<DropdownMenuShortcut>Final official patch</DropdownMenuShortcut>
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
