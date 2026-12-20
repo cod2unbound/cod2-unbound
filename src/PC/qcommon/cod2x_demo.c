@@ -22,7 +22,7 @@ static Cod2xDemoProgress demo_progress;
 #endif
 
 #if COD2X_DEMO_UPLOADS
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(CURL_STATICLIB)
 #define CURL_STATICLIB
 #endif
 #include <curl/curl.h>

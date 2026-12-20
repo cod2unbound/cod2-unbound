@@ -33,6 +33,12 @@ struct HostedServer: Codable, Identifiable, Equatable, Sendable {
     var matchMode: String
     var maps: [String]
     var port: Int
+    /// The mod folder the server starts with (`fs_game`), one the host added in Custom files; empty for none.
+    var mod: String = ""
+    /// With custom files on the server: whether players who lack them may download them from it.
+    var allowDownload: Bool = true
+    /// An optional web address players download the custom files from instead (`sv_wwwBaseURL`).
+    var downloadAddress: String = ""
     static let defaultPort = 28960
     static func new(id: String = UUID().uuidString.lowercased(), name: String = "My Server", engine: GameEngine = .cod2x) -> HostedServer {
         HostedServer(id: id, name: name, engine: engine, reach: .network, players: 12, joinPassword: "", adminPassword: Self.password(),
@@ -49,6 +55,30 @@ struct HostedServer: Codable, Identifiable, Equatable, Sendable {
 }
 
 extension HostedServer {
+    /// Reads a saved server. Lists saved before custom files (0.5.1 and older) have no mod or download
+    /// keys: those servers get no mod, downloads on and no web address, and start as before.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        engine = try values.decode(GameEngine.self, forKey: .engine)
+        reach = try values.decode(Reach.self, forKey: .reach)
+        players = try values.decode(Int.self, forKey: .players)
+        joinPassword = try values.decode(String.self, forKey: .joinPassword)
+        adminPassword = try values.decode(String.self, forKey: .adminPassword)
+        rules = try values.decode(Rules.self, forKey: .rules)
+        gameType = try values.decode(String.self, forKey: .gameType)
+        friendlyFire = try values.decode(Bool.self, forKey: .friendlyFire)
+        matchMode = try values.decode(String.self, forKey: .matchMode)
+        maps = try values.decode([String].self, forKey: .maps)
+        port = try values.decode(Int.self, forKey: .port)
+        mod = try values.decodeIfPresent(String.self, forKey: .mod) ?? ""
+        allowDownload = try values.decodeIfPresent(Bool.self, forKey: .allowDownload) ?? true
+        downloadAddress = try values.decodeIfPresent(String.self, forKey: .downloadAddress) ?? ""
+    }
+}
+
+extension HostedServer {
     /// The ports the game's own local-network list asks (the engine's CL_LocalServers_f): the original
     /// 1.3 looks at four, CoD2x at thirty-two. A server on any other port is joined by its address.
     var listedPorts: ClosedRange<Int> { engine == .cod2x ? 28960...28991 : 28960...28963 }
@@ -59,7 +89,8 @@ extension HostedServer {
 enum HostingCatalog {
     static let gameTypes: [(id: String, title: String)] = [("tdm", "Team Deathmatch"), ("dm", "Deathmatch"), ("sd", "Search & Destroy"),
                                                            ("ctf", "Capture the Flag"), ("hq", "Headquarters")]
-    static func gameTypeTitle(_ id: String) -> String { gameTypes.first { $0.id == id }?.title ?? id }
+    /// A stock game type's name, or a mod's own made readable from its script's name.
+    static func gameTypeTitle(_ id: String) -> String { gameTypes.first { $0.id == id }?.title ?? (id.isEmpty ? id : HostingCustom.tidy(id)) }
     /// `gametype:pam_mode`, in the order the menu shows them.
     static let matchModes: [(id: String, title: String)] = [
         ("sd:comp", "Search & Destroy · match"), ("sd:comp_mr15", "Search & Destroy · first to 16"), ("sd:comp_mr10", "Search & Destroy · first to 11"),
@@ -69,6 +100,8 @@ enum HostingCatalog {
     static func matchModeTitle(_ id: String) -> String { matchModes.first { $0.id == id }?.title ?? id }
     /// The server guide's part about letting players in from the internet.
     static let portGuide = URL(string: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/server.md#letting-players-in-from-the-internet")!
+    /// The server guide's part about custom maps, mods and the web address for downloads.
+    static let customGuide = URL(string: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/server.md#custom-maps-and-mods")!
     /// The server guide's part about Wi-Fi pauses.
     static let wifiGuide = URL(string: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/server.md#wi-fi-players-who-freeze-and-jump")!
     /// zPAM plays its own corrected copies of stock maps, named like `mp_toujane_fix`; this is the stock name.
@@ -125,6 +158,16 @@ struct ZPAMRelease: Equatable, Sendable {
 }
 
 enum HostingConfig {
+    /// The file the launcher writes and the server runs. The game looks for a config in the mod's folder
+    /// before main, and many mods carry a sample server.cfg: a name of the launcher's own keeps the
+    /// host's settings the ones the server runs.
+    static let configName = "unbound_server.cfg"
+
+    // Publish the effective setting in the server's status response as well as applying it.
+    private static func setCommand(_ name: String, _ command: String = "set") -> String {
+        name == "sv_allowDownload" ? "sets" : command
+    }
+
     /// Another port for this server: the first free one the game's local list asks, so friends still
     /// see it there; when none is free, the first free one above its own.
     static func otherPort(for server: HostedServer, free: (Int) -> Bool) -> Int {
@@ -142,13 +185,39 @@ enum HostingConfig {
     static func validMap(_ name: String) -> Bool {
         !name.isEmpty && name.count <= 64 && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
     }
-    static func maps(_ server: HostedServer) -> [String] {
-        let maps = server.maps.filter(validMap)
+    /// The mod a server starts with: the one chosen, under the game's own rules, when its folder is there.
+    /// zPAM rules decide the mod themselves.
+    static func activeMod(_ server: HostedServer, _ content: HostedContent) -> HostedFile? {
+        server.rules == .open ? content.mod(server.mod) : nil
+    }
+    /// The mod chosen for a server isn't in its folder any more: the server can't start with it.
+    static func modMissing(_ server: HostedServer, _ content: HostedContent) -> Bool {
+        server.rules == .open && !server.mod.isEmpty && content.mod(server.mod) == nil
+    }
+    /// The maps of the custom files that this server can play: every map archive's, and the mod's own.
+    static func customMaps(_ server: HostedServer, _ content: HostedContent) -> [(map: String, file: String)] {
+        let sources = content.mapArchives + (activeMod(server, content).map { [$0] } ?? [])
+        var seen = Set(HostingCatalog.maps), result: [(String, String)] = []
+        for file in sources { for map in file.maps where seen.insert(map.lowercased()).inserted { result.append((map, file.name)) } }
+        return result
+    }
+    /// The rotation as the server plays it: names the game can take, and, once the server's files are
+    /// known, only maps it has (a custom map whose archive was removed is left out).
+    static func maps(_ server: HostedServer, content: HostedContent? = nil) -> [String] {
+        var maps = server.maps.filter(validMap)
+        if let content {
+            let known = Set(HostingCatalog.maps + customMaps(server, content).map { $0.map.lowercased() })
+            maps = maps.filter { known.contains($0.lowercased()) || known.contains(HostingCatalog.stockMap($0.lowercased())) }
+        }
         return maps.isEmpty ? ["mp_toujane"] : maps
     }
-    static func gameType(_ server: HostedServer) -> String {
+    /// The game types a server offers: the stock five, then the running mod's own.
+    static func gameTypes(_ server: HostedServer, _ content: HostedContent) -> [String] {
+        HostingCatalog.gameTypes.map(\.id) + (activeMod(server, content)?.gameTypes ?? [])
+    }
+    static func gameType(_ server: HostedServer, content: HostedContent = .none) -> String {
         let type = server.rules == .zpam ? String(server.matchMode.split(separator: ":").first ?? "sd") : server.gameType
-        return HostingCatalog.gameTypes.contains { $0.id == type } ? type : "tdm"
+        return gameTypes(server, content).contains(type) ? type : "tdm"
     }
     static func pamMode(_ server: HostedServer) -> String {
         let mode = server.matchMode.split(separator: ":").dropFirst().first.map(String.init) ?? "comp"
@@ -157,8 +226,9 @@ enum HostingConfig {
 
     /// The lines this server decides, each with the comment that explains it. `passwords` false
     /// writes CHANGE_ME where a password goes, for a file that will be handed to someone else.
-    static func lines(_ server: HostedServer, passwords: Bool = true) -> [(name: String, value: String, comment: String)] {
-        let type = gameType(server), maps = maps(server)
+    /// `content` is what the server has on disk; without it the server is written as having no custom files.
+    static func lines(_ server: HostedServer, passwords: Bool = true, content: HostedContent = .none) -> [(name: String, value: String, comment: String)] {
+        let type = gameType(server, content: content), maps = maps(server, content: content)
         let join = passwords ? password(server.joinPassword) : (password(server.joinPassword).isEmpty ? "" : "CHANGE_ME")
         let admin = passwords ? password(server.adminPassword) : "CHANGE_ME"
         var lines: [(String, String, String)] = [
@@ -172,10 +242,28 @@ enum HostingConfig {
             lines.append(("pam_mode", pamMode(server), "zPAM’s match format: \(HostingCatalog.matchModeTitle(server.matchMode))"))
             lines.append(("sv_wwwDownload", "1", "Players’ games fetch zPAM and its maps over the web"))
             lines.append(("sv_wwwBaseURL", "http://cod2x.me/zpam", "Where they fetch them from; zPAM’s own default"))
+            // The host's own files: a player's game asks zPAM's address first, then falls back to this server.
+            if !content.isEmpty {
+                lines.append(("sv_allowDownload", server.allowDownload ? "1" : "0",
+                              server.allowDownload ? "Players who lack this server’s custom files download them from it" : "The server doesn’t send its custom files to players"))
+            }
         } else {
             lines.append(("scr_friendlyfire", server.friendlyFire ? "1" : "0", "Friendly fire: 1 on, 0 off"))
             lines.append(("sv_pure", "1", "Players must have the same game files as the server"))
-            lines.append(("sv_allowDownload", "0", "The server doesn’t send files to players"))
+            if content.isEmpty {
+                lines.append(("sv_allowDownload", "0", "The server doesn’t send files to players"))
+            } else if server.allowDownload {
+                lines.append(("sv_allowDownload", "1", "Players who lack this server’s custom files download them from it"))
+                if let address = HostingDownloads.check(server.downloadAddress).address {
+                    lines.append(("sv_wwwDownload", "1", "Players’ games fetch the custom files from a web address"))
+                    lines.append(("sv_wwwBaseURL", address, "The address; each file is under it in its own folder, as main/name.iwd"))
+                } else {
+                    lines.append(("sv_wwwDownload", "0", "The server sends the custom files itself"))
+                }
+            } else {
+                lines.append(("sv_allowDownload", "0", "The server doesn’t send its custom files to players"))
+                lines.append(("sv_wwwDownload", "0", "Nor does it send players to a web address for them"))
+            }
         }
         lines.append(("sv_maprotation", maps.map { server.rules == .zpam ? "map \($0)" : "gametype \(type) map \($0)" }.joined(separator: " "), "Maps, in order"))
         lines.append(("g_log", "games_mp.log", "The game’s own log of joins, kills and rounds"))
@@ -183,9 +271,9 @@ enum HostingConfig {
     }
 
     /// A complete server.cfg for a server with public rules.
-    static func serverConfig(_ server: HostedServer, passwords: Bool = true) -> String {
+    static func serverConfig(_ server: HostedServer, passwords: Bool = true, content: HostedContent = .none) -> String {
         var text = "// \(safe(server.name, limit: 64)): written by CoD2 Unbound. Lines starting with // are comments.\n"
-        for line in lines(server, passwords: passwords) { text += "// \(line.comment)\nset \(line.name) \"\(line.value)\"\n" }
+        for line in lines(server, passwords: passwords, content: content) { text += "// \(line.comment)\n\(setCommand(line.name)) \(line.name) \"\(line.value)\"\n" }
         // Starting through the rotation, so Next Map goes on to the second map instead of repeating the first.
         text += "// Start on the first map of the rotation\nmap_rotate\n"
         return text
@@ -193,14 +281,14 @@ enum HostingConfig {
 
     /// zPAM's own server.cfg with this server's values put on the lines that set them. Everything
     /// else in the template (its rules for public mode, weapons, ready-up) stays as zPAM ships it.
-    static func serverConfig(_ server: HostedServer, zpamTemplate: String, passwords: Bool = true) -> String {
-        var pending = Dictionary(lines(server, passwords: passwords).map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+    static func serverConfig(_ server: HostedServer, zpamTemplate: String, passwords: Bool = true, content: HostedContent = .none) -> String {
+        var pending = Dictionary(lines(server, passwords: passwords, content: content).map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         var output: [String] = [], startedMap = false
         for raw in zpamTemplate.components(separatedBy: "\n") {
             let line = raw.hasSuffix("\r") ? String(raw.dropLast()) : raw
             let words = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
             if words.count >= 2, ["set", "seta", "sets"].contains(words[0].lowercased()), let mine = pending.removeValue(forKey: words[1].lowercased()) {
-                output.append("\(words[0]) \(mine.name) \"\(mine.value)\"  // \(mine.comment)")
+                output.append("\(setCommand(mine.name, String(words[0]))) \(mine.name) \"\(mine.value)\"  // \(mine.comment)")
             } else if words.count == 2, words[0].lowercased() == "map" {
                 // The template ends by starting a map; start on this server's rotation instead.
                 if !startedMap { output.append("map_rotate"); startedMap = true }
@@ -209,7 +297,7 @@ enum HostingConfig {
             }
         }
         // Anything the template didn't set goes before the map starts, or at the end when it never starts one.
-        let extra = lines(server, passwords: passwords).filter { pending[$0.name.lowercased()] != nil }.map { "set \($0.name) \"\($0.value)\"  // \($0.comment)" }
+        let extra = lines(server, passwords: passwords, content: content).filter { pending[$0.name.lowercased()] != nil }.map { "\(setCommand($0.name)) \($0.name) \"\($0.value)\"  // \($0.comment)" }
         if !extra.isEmpty {
             if let index = output.lastIndex(of: "map_rotate") { output.insert(contentsOf: extra, at: index) } else { output.append(contentsOf: extra) }
         }
@@ -219,14 +307,16 @@ enum HostingConfig {
 
     /// What the dedicated server is started with. Paths are quoted for the engine's own parser, which
     /// can't take quotes, plus signs or semicolons inside them.
-    static func arguments(_ server: HostedServer, dataPath: String, home: String, bind: String = "0.0.0.0") throws -> [String] {
+    /// The mod goes on the command line: the game reads `fs_game` once, when its files start.
+    static func arguments(_ server: HostedServer, dataPath: String, home: String, bind: String = "0.0.0.0", content: HostedContent = .none) throws -> [String] {
         for path in [dataPath, home] where path.contains(where: { "\"+;\n\r".contains($0) }) || !path.hasPrefix("/") {
             throw LauncherError(message: "The game or server folder has a quote, plus sign or semicolon in its path, which the game can’t read. Move it and try again.")
         }
+        let mod = activeMod(server, content).map { ["+set", "fs_game", $0.name] } ?? []
         // The revision is chosen on the command line only: the engine registers it once, before any config runs.
         return ["+set", "fs_basepath", "\"\(dataPath)\"", "+set", "fs_homepath", "\"\(home)\"", "+set", "net_ip", bind,
                 "+set", "net_port", String(server.port), "+set", "dedicated", server.reach == .listed ? "2" : "1"]
-            + ["+exec", "server.cfg"]
+            + mod + ["+exec", configName]
     }
 
     // MARK: Export for another machine
@@ -237,28 +327,30 @@ enum HostingConfig {
         return base.isEmpty ? "cod2-server" : String(base.prefix(48))
     }
     /// The files of an export, by name. Game files and zPAM's archives are never among them.
-    static func export(_ server: HostedServer, zpamTemplate: String?, zpam: ZPAMRelease?, passwords: Bool, matchSettings: Bool) -> [String: String] {
+    static func export(_ server: HostedServer, zpamTemplate: String?, zpam: ZPAMRelease?, passwords: Bool, matchSettings: Bool, content: HostedContent = .none) -> [String: String] {
         var server = server
         if server.rules == .zpam && !matchSettings {
             // The same game type, with the game's own rules.
             let type = gameType(server)
             server.rules = .open; server.gameType = type
         }
-        let config = server.rules == .zpam && zpamTemplate != nil ? serverConfig(server, zpamTemplate: zpamTemplate!, passwords: passwords)
-                                                                 : serverConfig(server, passwords: passwords)
+        let config = server.rules == .zpam && zpamTemplate != nil ? serverConfig(server, zpamTemplate: zpamTemplate!, passwords: passwords, content: content)
+                                                                 : serverConfig(server, passwords: passwords, content: content)
+        let cfg = configName
         let mode = server.reach == .listed ? "2" : "1"
-        let options = "+set net_port \(server.port) +set dedicated \(mode) +exec server.cfg"
+        let mod = activeMod(server, content)
+        let options = "+set net_port \(server.port) +set dedicated \(mode)\(mod.map { " +set fs_game \($0.name)" } ?? "") +exec \(cfg)"
         let linux = "./cod2_lnxded"
         // The Linux server keeps `dedicated` at 2 whatever it is given (it answers "dedicated is read only"),
         // so it always reports to the public master. Checked on the original 1.3 Linux server.
         let linuxNote = server.reach == .listed ? "" : "# The Linux server lists itself on the public master servers whatever \"dedicated\" says. README.txt has the way round it.\n"
-        var files = ["server.cfg": config,
-                     "start-linux.sh": "#!/bin/sh\n# Run from the game folder, beside main/. server.cfg goes into main/.\n\(linuxNote)\(linux) \(options)\n",
-                     "start-windows.bat": "@echo off\r\nrem Run from the game folder, beside main\\. server.cfg goes into main\\.\r\nCoD2MP_s.exe \(options)\r\n"]
+        var files = [cfg: config,
+                     "start-linux.sh": "#!/bin/sh\n# Run from the game folder, beside main/. \(cfg) goes into main/.\n\(linuxNote)\(linux) \(options)\n",
+                     "start-windows.bat": "@echo off\r\nrem Run from the game folder, beside main\\. \(cfg) goes into main\\.\r\nCoD2MP_s.exe \(options)\r\n"]
         var readme = """
         \(safe(server.name, limit: 64)): server files written by CoD2 Unbound
 
-        1. Copy server.cfg into the main folder of a Call of Duty 2 install on the server, patched to 1.3\(server.engine == .cod2x ? " with CoD2x installed (https://github.com/callofduty2x/CoD2x)" : "").
+        1. Copy \(cfg) into the main folder of a Call of Duty 2 install on the server, patched to 1.3\(server.engine == .cod2x ? " with CoD2x installed (https://github.com/callofduty2x/CoD2x)" : "").
         2. Start the server with start-linux.sh or start-windows.bat from the game folder.
         3. Open UDP port \(server.port) to the server.
 
@@ -266,9 +358,17 @@ enum HostingConfig {
 
         """
         if server.engine == .cod2x { readme += "Who can join is decided by the CoD2x on that machine: a CoD2x server takes players on its own version or a newer one.\n\n" }
-        if !passwords { readme += "Passwords are not included. Replace every CHANGE_ME in server.cfg before starting.\n\n" }
+        if !passwords { readme += "Passwords are not included. Replace every CHANGE_ME in \(cfg) before starting.\n\n" }
+        if !content.isEmpty {
+            // The host's own files aren't copied into the export: the read-me names each and where it goes.
+            let archives = content.mapArchives.map(\.name)
+            if !archives.isEmpty { readme += "Custom maps, not included: copy \(archives.joined(separator: ", ")) into main/ beside \(cfg).\n" }
+            if let mod { readme += "The mod \(mod.displayName), not included: copy its folder \(mod.name) beside main/, with \(mod.archives.joined(separator: ", ")) in it. The start commands load it.\n" }
+            readme += server.allowDownload ? "Players who lack these files download them from the server. Keep them on that machine as they are here.\n\n"
+                                           : "Players need these files already to join.\n\n"
+        }
         if server.rules == .zpam {
-            readme += "This server uses zPAM\(zpam.map { " \($0.version)" } ?? ""), which is not included. Download \(zpam?.asset ?? "its archive") from \(ZPAMRelease.projectURL.absoluteString)/releases and copy its .iwd files into main/ beside server.cfg.\n"
+            readme += "This server uses zPAM\(zpam.map { " \($0.version)" } ?? ""), which is not included. Download \(zpam?.asset ?? "its archive") from \(ZPAMRelease.projectURL.absoluteString)/releases and copy its .iwd files into main/ beside \(cfg).\n"
                 + "A zPAM server asks CoD2x’s update service for newer versions, and players’ games fetch zPAM’s maps from cod2x.me.\n\n"
         }
         if server.reach == .listed {

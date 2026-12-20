@@ -68,6 +68,7 @@ tools/windows/README.md
 [codx only]
 tests/browser/profile_limits.c
 src/win32/win_rawmouse.c
+src/win32/win_film.*
 *cod2x*
 *Cod2x*
 tests/cod2x/

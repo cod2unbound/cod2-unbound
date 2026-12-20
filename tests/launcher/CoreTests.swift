@@ -2,6 +2,13 @@ import Foundation
 
 @main struct CoreTests {
     static func main() async throws {
+        if CommandLine.arguments.dropFirst().first == "--session-logs" {
+            let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: scratch) }
+            try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
+            try sessionLogs(scratch: scratch)
+            return
+        }
         try displayResolutions()
         let fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
         let release = HomeDispatches.builtIn(version: "0.5.1")
@@ -455,6 +462,33 @@ import Foundation
         precondition(AppUpdate.refusal(app: app, gameRunning: false) == .notWritable)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
         precondition(AppUpdate.Failure.readOnly.opensReleases && AppUpdate.Failure.notWritable.opensReleases && !AppUpdate.Failure.mismatch.opensReleases)
+        // A server the player agreed to stop that is still running when the wait runs out: its own reason, not the refusal.
+        precondition(AppUpdate.message(AppUpdate.Failure.serversDidNotStop(["Sunday Rifles · Scrim"]))
+            == "“Sunday Rifles · Scrim” didn’t stop in time, so nothing was installed. Try again, or stop it in Servers › Hosting first.")
+        precondition(AppUpdate.message(AppUpdate.Failure.serversDidNotStop(["A", "B"]))
+            == "Your 2 servers didn’t stop in time, so nothing was installed. Try again, or stop them in Servers › Hosting first.")
+        precondition(!AppUpdate.Failure.serversDidNotStop(["A"]).opensReleases && AppUpdate.Failure.serversDidNotStop(["A"]) != .serversRunning)
+
+        // After the launcher's own update: the record the version before left is read by one opening only, and only
+        // by the version it installed; never after a first install (no record).
+        let notes = root.appendingPathComponent("update-record")
+        try fm.createDirectory(at: notes, withIntermediateDirectories: true)
+        precondition(UpdateInstalledRecord.take(home: notes, version: "0.5.2", release: "0.5.2") == nil, "no record after a first install")
+        try UpdateInstalledRecord(from: "0.5.1", to: "0.5.2", stoppedServers: ["scrim"]).save(home: notes)
+        let record = notes.appendingPathComponent(UpdateInstalledRecord.fileName)
+        let mode = try fm.attributesOfItem(atPath: record.path)[.posixPermissions] as? Int
+        precondition(mode == 0o600, "the record is private")
+        precondition(UpdateInstalledRecord.take(home: notes, version: "0.5.2+3.g1234abcd", release: "0.5.2")
+            == UpdateInstalledRecord(from: "0.5.1", to: "0.5.2", stoppedServers: ["scrim"]), "the first opening of the new version reads it")
+        precondition(!fm.fileExists(atPath: record.path) && UpdateInstalledRecord.take(home: notes, version: "0.5.2", release: "0.5.2") == nil,
+                     "the next opening finds nothing")
+        try UpdateInstalledRecord(from: "0.5.1", to: "0.5.3").save(home: notes)
+        precondition(UpdateInstalledRecord.take(home: notes, version: "0.5.2", release: "0.5.2") == nil && !fm.fileExists(atPath: record.path),
+                     "a record for another version is dropped")
+        precondition(UpdateWords.updatedLine("0.5.2", stopped: []) == "Updated to CoD2 Unbound 0.5.2")
+        precondition(UpdateWords.updatedLine("0.5.2", stopped: ["Sunday Rifles · Scrim"]) == "Updated to CoD2 Unbound 0.5.2. “Sunday Rifles · Scrim” is still stopped.")
+        precondition(UpdateWords.updatedLine("0.5.2", stopped: ["A", "B"]) == "Updated to CoD2 Unbound 0.5.2. Your 2 servers are still stopped.")
+        precondition(UpdateWords.updatedDetail(before: "0.5.1", checked: "Last checked today at 09:12.") == "You had 0.5.1 before. Last checked today at 09:12.")
 
         // The unpacked app: one app inside, this app's identifier, the offered version, a valid signature, the same Team ID.
         let staging = root.appendingPathComponent("staging"), built = root.appendingPathComponent("built")
@@ -1091,12 +1125,16 @@ extension CoreTests {
         let log = try GameSessionLog(home: home, password: "fixture-secret")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", "printf 'Starting game\\n'; printf 'CoD2 slow frame: 373 ms\\n' >&2; printf 'pass'; printf 'word fixture-secret\\n'; printf '0000-0000-0000-0000-86D3\\n' >&2; printf 'unlabelled fixture-secret\\n'; printf 'final line' >&2; exit 7"]
+        process.arguments = ["-c", "printf 'Starting game\\n'; printf 'CoD2 slow frame: 373 ms\\n' >&2; printf 'pass'; printf 'word fixture-secret\\n'; printf '0000-0000-0000-0000-86D3\\n' >&2; printf 'unlabelled fixture-secret\\n'; printf 'Game state received from 192.0.2.8:28960\\n'; printf 'Failed download from https://maps.example.test/game.iwd\\n'; printf 'final line' >&2; exit 7"]
         process.standardOutput = log.pipe; process.standardError = log.pipe
         try process.run(); log.closeParentWriter(); process.waitUntilExit(); log.finish()
         let text = try String(contentsOf: log.url, encoding: .utf8)
         precondition(process.terminationStatus == 7 && text.contains("Starting game") && text.contains("373 ms") && text.contains("final line"))
         precondition(!text.contains("fixture-secret") && !text.contains("86D3") && !text.contains("0000"), "Filter before disk, across writes and streams")
+        if text.contains("192.0.2.8") || text.contains("maps.example.test") {
+            fatalError("Session log wrote a fixture address")
+        }
+        precondition(text.contains("Game state received from [address omitted]") && text.contains("Failed download from [address omitted]"))
         for file in [log.url, home.appendingPathComponent("logs")] {
             let attrs = try FileManager.default.attributesOfItem(atPath: file.path)
             precondition((attrs[.posixPermissions] as? NSNumber)?.intValue == (file == log.url ? 0o600 : 0o700))
@@ -1105,6 +1143,17 @@ extension CoreTests {
         precondition(GameSessionLog.filtered("OOB Print: getKeyAuthorize 0 ABCDEFGHIJKLMNOP PB digest").contains("omitted"))
         precondition(GameSessionLog.filtered("OOB Print: getchallenge 0 key-digest").contains("omitted"))
         precondition(!GameSessionLog.filtered("+set password secret").contains("secret"))
+        precondition(GameSessionLog.filtered("example.test resolved to 192.0.2.8:28960") == "[address omitted] resolved to [address omitted]")
+        precondition(GameSessionLog.filtered("Peer address 192.0.2.8") == "Peer address [address omitted]")
+        precondition(GameSessionLog.filtered("Game state received from 192.^20.2.8:28960") == "Game state received from [address omitted]")
+        precondition(GameSessionLog.filtered("unlabelled fixture-^1secret", secrets: ["fixture-secret"]).contains("omitted"))
+        precondition(GameSessionLog.filtered("IP: 192.168.20.5 (en1)") == "IP: [address omitted] (en1)")
+        precondition(GameSessionLog.filtered("[fe80::1%en0]:28960 refused") == "[address omitted] refused")
+        precondition(GameSessionLog.filtered("CoD2x 1.4.6.8 loaded") == "CoD2x 1.4.6.8 loaded")
+        precondition(GameSessionLog.filtered("^2[LOADED]^7 ~/Games/CoD2/main/iw_01.iwd") == "^2[LOADED]^7 ~/Games/CoD2/main/iw_01.iwd")
+        precondition(GameSessionLog.filtered("Server changing map mp_carentan_fix, gametype sd") == "Server changing map mp_carentan_fix, gametype sd")
+        precondition(GameSessionLog.filtered("Map change: no game state after 15 seconds of server traffic (client state 5), reconnecting")
+            == "Map change: no game state after 15 seconds of server traffic (client state 5), reconnecting")
         for index in 1...12 {
             let session = try GameSessionLog(home: home, now: Date().addingTimeInterval(Double(index)))
             try session.pipe.fileHandleForWriting.write(contentsOf: Data("session \(index)\n".utf8))

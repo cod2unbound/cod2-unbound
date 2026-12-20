@@ -55,6 +55,8 @@ enum UpdateState: Equatable {
     case ready(version: String, installable: Bool)
     case installing(message: String)
     case failed(message: String)
+    /// This opening follows the launcher's own update from `previous` (`updateInstalled`); a newer release replaces it.
+    case updated(version: String, previous: String)
 }
 
 enum ServerFilter: String, CaseIterable, Identifiable { case all = "All", stock = "Original 1.3", codx = "CoD2x 1.4.6.8"; var id: String { rawValue } }
@@ -82,6 +84,11 @@ struct MediaEntry: Identifiable {
         didSet { if booted, onboard != oldValue { usageData.holdSending = onboard } }
     }
     @Published var gameRunning = false
+    /// Settings › Game Data › Server downloads, and whether its list is open.
+    @Published var serverDownloads: [ServerDownloads.Item] = []
+    @Published var showingServerDownloads = false
+    /// Remove All's question in that list.
+    @Published var serverDownloadsConfirmation: ConfirmationRequest?
     /// The toast at the bottom of the main window (things that happened elsewhere).
     @Published var notice = ""
     @Published var crashReport: URL?
@@ -266,6 +273,10 @@ struct MediaEntry: Identifiable {
     @Published var updateNotes: [ReleaseNoteItem] = []
     /// The version a check found, also when this Mac can't install it (then only the release page opens).
     @Published var availableVersion: String?
+    /// This opening follows the launcher's own update (read once at start from `UpdateInstalledRecord`): Settings ›
+    /// Updates says so for the whole opening, Home until the line is dismissed, What's New opens or Start Server.
+    @Published var updateInstalled: UpdateInstalledRecord?
+    @Published var updateInstalledOnHome = false
     /// Settings › Game Data: what was found (read when the pane opens), why a chosen game folder wasn't
     /// used, and what Rebuild did.
     @Published var gameData = GameDataFacts()
@@ -424,6 +435,9 @@ struct MediaEntry: Identifiable {
             settings.introFilmsPlayed = true // They have played before; the films are for a first run.
         }
         savedSettings = settings
+        if let record = UpdateInstalledRecord.take(home: home, version: version, release: releaseVersion) {
+            updateInstalled = record; updateInstalledOnHome = true
+        }
         // Old extra options could override the picker. Move that choice into the one visible control.
         let advancedResolution = settings.advanced.components(separatedBy: "\n").compactMap(GameSettings.advancedPair).last { $0.0.lowercased() == "r_mode" }?.1
         if let value = advancedResolution, DisplayResolution(value) != nil { settings.resolution = value }
@@ -1002,6 +1016,12 @@ struct MediaEntry: Identifiable {
                               players: (0..<min(row.3, 9)).map { ServerPlayer(id: $0, score: max(0, 42 - $0 * 5), ping: 18 + $0 * 7, name: names[$0]) })
         }
         selectedServer = servers.first?.address
+        // Settings › Game Data › Server downloads: what the game fetched from servers the player joined.
+        serverDownloads = [("main", "coastal_pack.iwd", 96, 12), ("main", "old_mill.iwd", 21, 12), ("main", "harbour_night.iwd", 18, 8), ("northwind", "z_northwind.iwd", 31, 12),
+                           ("ironlarks", "ironlarks_maps.iwd", 164, 2), ("ironlarks", "ironlarks_core.iwd", 52, 2), ("tamsin_ffa", "z_tamsin_ffa.iwd", 30, 28)].map { item in
+            let day = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: item.3 > 20 ? 11 : 12, day: item.3)) ?? Date()
+            return ServerDownloads.Item(folder: item.0, name: item.1, bytes: Int64(item.2) * 1_000_000, date: day, url: URL(fileURLWithPath: "/tmp/\(item.0)/\(item.1)"))
+        }
         library.favorites = [servers[0].address, servers[2].address]
         library.recent = [servers[0].address, servers[1].address, servers[5].address]
         library.cachedAt = Date()

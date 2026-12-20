@@ -85,6 +85,8 @@ class Gate:
                               ("cd_key_assignment", "cd-key-assignment"), ("personal_path", "personal-path"))
         }
         self.markers = re.compile("|".join(rules["fixture_code"]).encode())
+        engine_markers = rules.get("engine_fixture_code")
+        self.engine_markers = re.compile("|".join(engine_markers).encode()) if engine_markers else None
         words = {name for name in build_users if len(name) >= 3 and name.lower() not in {"root", "admin", "administrator"}}
         names = "|".join(re.escape(name) for name in sorted(words))
         self.user = re.compile(fr"(?<![\w-])(?:{names})(?![\w-])".encode(), re.IGNORECASE) if names else None
@@ -146,6 +148,9 @@ class Gate:
         program = leaf.lower()
         launcher = program in self.rules["fixture_launchers"]
         fixture_keys = self.rules["fixture_key_sha256"].get(program, ()) if self.fixture else ()
+        if (not self.fixture and program.endswith(".exe") and self.engine_markers and
+                self.engine_markers.search(data)):
+            self.issue("fixture-code", location)
         # A public program may carry its own sample paths.
         sample_paths = self.rules.get("sample_personal_paths", {}).get(program, ())
         self.content(location, data, launcher=launcher,

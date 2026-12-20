@@ -27,6 +27,7 @@ struct HostingView: View {
         .modifier(HostingToolbar(model: model, hosting: hosting))
         .sheet(item: $hosting.exporting) { server in HostingExportSheet(hosting: hosting, server: server).sheetShapeAudit() }
         .sheet(item: $hosting.showingPlayers) { server in HostingPlayersSheet(hosting: hosting, server: server).sheetShapeAudit() }
+        .sheet(item: $hosting.editingFiles, onDismiss: { hosting.filesProblem = nil }) { server in HostingFilesSheet(hosting: hosting, server: server).sheetShapeAudit() }
     }
 
     private var none: some View {
@@ -122,7 +123,7 @@ struct HostingView: View {
     private func meta(_ server: HostedServer) -> String {
         switch hosting.phase(server.id) {
         case .running:
-            if let status = hosting.statuses[server.id] { return "Running · \(status.players.count) of \(status.maxPlayers) · \(MapCatalog.displayName(HostingCatalog.stockMap(status.map)))" }
+            if let status = hosting.statuses[server.id] { return "Running · \(status.players.count) of \(status.maxPlayers) · \(hosting.content(server.id).mapTitle(status.map))" }
             return "Running"
         case .starting: return "Starting…"
         case .failed, .portBusy: return "Couldn’t start"
@@ -165,7 +166,7 @@ private struct HostingToolbar: ViewModifier {
             Label("Export for Another Machine…", systemImage: "doc.text").labelStyle(.titleAndIcon).font(.system(size: 13, weight: .semibold))
         }
         .disabled(hosting.draft == nil && hosting.selected == nil)
-        .help("Write server.cfg and start commands for a Linux or Windows server. Nothing is uploaded.")
+        .help("Write \(HostingConfig.configName) and start commands for a Linux or Windows server. Nothing is uploaded.")
     }
     private var new: some View {
         Button { hosting.newServer(engine: model.chosenEngine) } label: {
@@ -196,6 +197,7 @@ private struct HostingForm: View {
     }
     private func hint(_ current: HostedServer) -> String {
         if hosting.isRunning(current.id) { return "Changes apply the next time it starts." }
+        if HostingConfig.modMissing(current, hosting.content(current.id)) { return "The mod is missing." }
         guard current.rules == .zpam else { return "Port \(String(current.port))" }
         switch hosting.zpam[current.zpamLine] ?? .unknown {
         case .ready: return "Port \(String(current.port))"
@@ -223,9 +225,10 @@ private struct HostingForm: View {
                         if isNew { Button("Cancel") { hosting.cancelDraft() } } else { Button("Delete Server…") { model.requestDeleteHostedServer(current) } }
                     }
                     .glassAction().actionControlSize()
+                    let missing = HostingConfig.modMissing(current, hosting.content(current.id))
                     Button("Start Server") { if let saved = isNew ? hosting.saveDraft() : current { hosting.start(saved) } }
-                        .prominentAction().actionControlSize().disabled(current.rules == .zpam && !zpamReady(current))
-                        .help(current.rules == .zpam && !zpamReady(current) ? "Get zPAM first" : "Starts the server on this Mac")
+                        .prominentAction().actionControlSize().disabled((current.rules == .zpam && !zpamReady(current)) || missing || hosting.copying)
+                        .help(missing ? "Add the mod again in Custom files, or choose None" : current.rules == .zpam && !zpamReady(current) ? "Get zPAM first" : "Starts the server on this Mac")
                 }
             }
             problem(current)
@@ -264,6 +267,8 @@ private struct HostingForm: View {
                                 }
                             }
                         }
+                        // Only a server with custom files has anything for players to download.
+                        if !hosting.content(current.id).isEmpty { playerDownloads(current) }
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     VStack(alignment: .leading, spacing: 0) {
@@ -274,10 +279,9 @@ private struct HostingForm: View {
                                     .segmentedChoice()
                                     .accessibilityLabel("Rules")
                             }
+                            customRows(current)
                             if current.rules == .zpam { zpamRows(current) } else {
-                                FormRow("Game type") {
-                                    PopUpButton("Game type", selection: server.gameType, options: HostingCatalog.gameTypes.map { ($0.id, $0.title) })
-                                }
+                                FormRow("Game type") { gameTypeMenu(current) }
                                 FormRow("Friendly fire", isOn: server.friendlyFire)
                             }
                         }
@@ -347,13 +351,120 @@ private struct HostingForm: View {
         }
     }
 
+    // MARK: Custom files, mod and player downloads
+
+    /// Custom files and Mod, right after Rules: the mod comes from the custom files, and zPAM rules decide it.
+    @ViewBuilder private func customRows(_ current: HostedServer) -> some View {
+        let content = hosting.content(current.id)
+        FormWideRow("Custom files", detail: "Maps and mods for this server only.") {
+            HStack(spacing: 10) {
+                Text(HostingCustom.summary(content)).font(.system(size: 13)).monospacedDigit().foregroundStyle(palette.secondary).lineLimit(1)
+                Button(content.isEmpty ? "Add…" : "Edit…") { hosting.filesProblem = nil; hosting.editingFiles = current }
+                    .glassAction().controlSize(.regular).fixedSize().disabled(hosting.copying)
+            }
+        }
+        if current.rules == .zpam {
+            FormWideRow("Mod", detail: "Set by the competitive rules.") {
+                Picker("Mod", selection: .constant(0)) { Text(zpamTitle(current)).tag(0) }
+                    .pickerStyle(.menu).labelsHidden().fixedSize().capsuleControls().disabled(true).accessibilityLabel("Mod")
+            }
+            .opacity(0.55)
+        } else {
+            let missing = HostingConfig.modMissing(current, content)
+            FormWideRow("Mod") { modMenu(current, content) } detail: {
+                if missing {
+                    Label("\(HostingCustom.tidy(current.mod)) isn’t in this server’s folder any more. Add it again in Custom files, or choose None.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(palette.negative)
+                } else if content.mods.isEmpty {
+                    Text("Add a mod in Custom files to choose it here.")
+                } else if current.mod.isEmpty {
+                    Text("The server starts without a mod.")
+                } else {
+                    Text("The server starts with this mod. Its game types join the list under Game type.")
+                }
+            }
+        }
+    }
+    private func zpamTitle(_ current: HostedServer) -> String {
+        if case .ready(let version) = hosting.zpam[current.zpamLine] ?? .unknown { return "zPAM \(version)" }
+        return "zPAM"
+    }
+    /// None, the mods added to this server, then Add Maps or Mods… below a separator.
+    private func modMenu(_ current: HostedServer, _ content: HostedContent) -> some View {
+        let add = "\u{1}add", missing = HostingConfig.modMissing(current, content)
+        let selection = Binding<String>(get: { current.mod }, set: { value in
+            if value == add { hosting.filesProblem = nil; hosting.editingFiles = current; return }
+            var changed = current; changed.mod = value
+            if !HostingConfig.gameTypes(changed, content).contains(changed.gameType) { changed.gameType = "tdm" }
+            server.wrappedValue = changed
+        })
+        return Picker("Mod", selection: selection) {
+            Text("None").tag("")
+            ForEach(content.mods) { mod in Text(mod.displayName).tag(mod.name) }
+            // A chosen mod that is gone still shows its name, so the problem below it reads against it.
+            if missing { Text(HostingCustom.tidy(current.mod)).tag(current.mod) }
+            Divider()
+            Text("Add Maps or Mods…").tag(add)
+        }
+        .pickerStyle(.menu).labelsHidden().fixedSize().capsuleControls().accessibilityLabel("Mod")
+    }
+    /// The stock game types, then a heading over the running mod's own.
+    private func gameTypeMenu(_ current: HostedServer) -> some View {
+        let mod = HostingConfig.activeMod(current, hosting.content(current.id))
+        return Picker("Game type", selection: server.gameType) {
+            ForEach(HostingCatalog.gameTypes, id: \.id) { Text($0.title).tag($0.id) }
+            if let mod, !mod.gameTypes.isEmpty {
+                Section("From \(mod.displayName)") {
+                    ForEach(mod.gameTypes, id: \.self) { Text(mod.gameTypeTitle($0)).tag($0) }
+                }
+            }
+        }
+        .pickerStyle(.menu).labelsHidden().fixedSize().capsuleControls().accessibilityLabel("Game type")
+    }
+    /// The left column's last group, shown when the server has custom files.
+    private func playerDownloads(_ current: HostedServer) -> some View {
+        let content = hosting.content(current.id)
+        let check = HostingDownloads.check(current.downloadAddress)
+        return VStack(alignment: .leading, spacing: 0) {
+            label("Player downloads").padding(.top, 14)
+            FormGroup {
+                FormRow("Let players download these files", detail: HostingCustom.downloadsLine(current, content)) {
+                    SwitchToggle("Let players download these files", isOn: server.allowDownload)
+                }
+                if current.rules == .open {
+                    FormWideRow("Web address for faster downloads") {
+                        Button("How To") { NSWorkspace.shared.open(HostingCatalog.customGuide) }.glassAction().controlSize(.regular).help("Opens the server guide on GitHub")
+                    } detail: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            LauncherTextField("Web address for faster downloads", text: server.downloadAddress, prompt: "https://", invalid: check.problem != nil)
+                                .frame(maxWidth: .infinity)
+                            if let problem = check.problem {
+                                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(palette.negative)
+                            } else {
+                                Text("Optional, and much faster than the server. Put the same files there, in the same folders.")
+                            }
+                        }
+                    }
+                    .disabled(!current.allowDownload)
+                    .opacity(current.allowDownload ? 1 : 0.55)
+                }
+            }
+            Button("Show Files in Finder") {
+                let folder = hosting.home(current.id)
+                NSWorkspace.shared.activateFileViewerSelecting([FileManager.default.fileExists(atPath: folder.appendingPathComponent("main").path) ? folder.appendingPathComponent("main") : folder])
+            }
+            .buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(palette.link).padding(.horizontal, 6).padding(.top, 8)
+        }
+    }
+
     /// Each map is a tile with its picture, so two maps are told apart at a glance and not only by name.
     private func maps(_ current: HostedServer) -> some View {
         let box = RoundedRectangle(cornerRadius: FormMetrics.radius(.panel), style: .continuous)
         return VStack(alignment: .leading, spacing: 8) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 4), alignment: .leading, spacing: 12) {
                 ForEach(Array(current.maps.enumerated()), id: \.offset) { index, map in
-                    HostingMapTile(artwork: model.artwork, map: map, order: index + 1, canRemove: current.maps.count > 1) { server.wrappedValue.maps.remove(at: index) }
+                    HostingMapTile(artwork: model.artwork, map: map, title: hosting.content(current.id).mapTitle(map), order: index + 1, canRemove: current.maps.count > 1,
+                                   custom: !HostingCatalog.maps.contains(HostingCatalog.stockMap(map.lowercased()))) { server.wrappedValue.maps.remove(at: index) }
                         .draggable(map)
                         .dropDestination(for: String.self) { items, _ in
                             guard let moved = items.first, let from = current.maps.firstIndex(of: moved), from != index else { return false }
@@ -375,10 +486,11 @@ private struct HostingForm: View {
                     .contentShape(RoundedRectangle(cornerRadius: HostingMapTile.radius, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .disabled(HostingCatalog.maps.allSatisfy(current.maps.contains))
+                .disabled((HostingCatalog.maps + HostingConfig.customMaps(current, hosting.content(current.id)).map(\.map)).allSatisfy(current.maps.contains))
                 .accessibilityLabel("Add Map").accessibilityHint("Shows the maps that aren’t in the rotation yet, with their pictures")
                 .popover(isPresented: $hosting.addingMap, arrowEdge: .leading) {
-                    HostingMapPicker(artwork: model.artwork, maps: Binding(get: { server.wrappedValue.maps }, set: { server.wrappedValue.maps = $0 })) { hosting.addingMap = false }
+                    HostingMapPicker(artwork: model.artwork, maps: Binding(get: { server.wrappedValue.maps }, set: { server.wrappedValue.maps = $0 }),
+                                     custom: HostingConfig.customMaps(current, hosting.content(current.id)), title: hosting.content(current.id).mapTitle) { hosting.addingMap = false }
                         .studioPopover()
                 }
             }
@@ -396,13 +508,16 @@ private struct HostingMapTile: View {
     static var radius: CGFloat { Concentric.radius(in: FormMetrics.radius(.panel), inset: inset) }
     @ObservedObject var artwork: MapArtworkStore
     var map: String
+    var title: String
     var order: Int
     var canRemove: Bool
+    /// A map from the server's custom files: tagged, so the host sees which maps players may download.
+    var custom = false
     var remove: () -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let name = MapCatalog.displayName(map)
+        let name = title
         VStack(alignment: .leading, spacing: 6) {
             Color.clear.aspectRatio(4.0 / 3.0, contentMode: .fit)
                 .overlay { MapArtFrame(map: map, image: artwork.image(for: map), size: .fill, radius: Self.radius) }
@@ -425,10 +540,18 @@ private struct HostingMapTile: View {
                     .accessibilityLabel("Remove \(name)")
                     .help(canRemove ? "Remove \(name) from the rotation" : "A server needs at least one map")
                 }
+                .overlay(alignment: .bottomLeading) {
+                    if custom {
+                        Text("Custom").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.dark.heading)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .padding(5).accessibilityHidden(true)
+                    }
+                }
             Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(name), map \(order)\(order == 1 ? ", the server starts here" : "")")
+        .accessibilityLabel("\(name), map \(order)\(custom ? ", custom" : "")\(order == 1 ? ", the server starts here" : "")")
     }
 }
 
@@ -437,40 +560,28 @@ private struct HostingMapTile: View {
 private struct HostingMapPicker: View {
     @ObservedObject var artwork: MapArtworkStore
     @Binding var maps: [String]
+    /// Maps from the server's custom files, each with the archive or mod folder it comes from.
+    var custom: [(map: String, file: String)] = []
+    var title: (String) -> String = { MapCatalog.displayName($0) }
     var done: () -> Void
     @Environment(\.palette) private var palette
     private static let tile: CGFloat = 108
 
     var body: some View {
-        let available = HostingCatalog.maps.filter { !maps.contains($0) }
+        let stock = HostingCatalog.maps.filter { !maps.contains($0) }
+        let extra = custom.filter { !maps.contains($0.map) }
+        let available = stock + extra.map(\.map)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Add a map").padding(.leading, 6).font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.heading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
                 Text(available.isEmpty ? "Every map is in the rotation" : "\(available.count) not in the rotation").font(StudioTypography.help).monospacedDigit().foregroundStyle(palette.tertiary)
             }
-            if !available.isEmpty {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.tile + 12), spacing: 4, alignment: .top), count: 4), alignment: .leading, spacing: 4) {
-                    ForEach(available, id: \.self) { map in
-                        let name = MapCatalog.displayName(map)
-                        Button { maps.append(map) } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                MapArtFrame(map: map, image: artwork.image(for: map), size: .fill, radius: 8)
-                                    .frame(width: Self.tile, height: Self.tile * 3 / 4)
-                                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.panelStroke, lineWidth: 1))
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1)
-                                    Text(MapCatalog.region(map).map { $0.capitalized } ?? " ").font(.system(size: 11)).foregroundStyle(palette.tertiary).lineLimit(1)
-                                }
-                                .padding(.horizontal, 2)
-                            }
-                            .padding(6)
-                            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .buttonStyle(RowButtonStyle(radius: 14))
-                        .accessibilityLabel("Add \(name)\(MapCatalog.region(map).map { ", \($0.capitalized)" } ?? "")")
-                    }
-                }
+            if !stock.isEmpty { grid(stock.map { ($0, MapCatalog.region($0).map { $0.capitalized } ?? " ") }) }
+            if !extra.isEmpty {
+                Text("From this server’s custom files").font(StudioTypography.help).foregroundStyle(palette.tertiary).padding(.leading, 6).padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader)
+                grid(extra.map { ($0.map, $0.file) })
             }
             HStack(spacing: 12) {
                 Text("Click a map to add it to the end of the rotation.").font(StudioTypography.help).foregroundStyle(palette.tertiary).padding(.leading, 6)
@@ -480,6 +591,30 @@ private struct HostingMapPicker: View {
         }
         .frame(width: 4 * (Self.tile + 12) + 3 * 4)
         .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 14)
+    }
+    /// Tiles with a second line: where a stock map is set, or the file a custom map comes from.
+    private func grid(_ items: [(map: String, second: String)]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.tile + 12), spacing: 4, alignment: .top), count: 4), alignment: .leading, spacing: 4) {
+            ForEach(items, id: \.map) { item in
+                let name = title(item.map)
+                Button { maps.append(item.map) } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        MapArtFrame(map: item.map, image: artwork.image(for: item.map), size: .fill, radius: 8)
+                            .frame(width: Self.tile, height: Self.tile * 3 / 4)
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.panelStroke, lineWidth: 1))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1)
+                            Text(item.second).font(.system(size: 11)).foregroundStyle(palette.tertiary).lineLimit(1).truncationMode(.middle)
+                        }
+                        .padding(.horizontal, 2)
+                    }
+                    .padding(6)
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(RowButtonStyle(radius: 14))
+                .accessibilityLabel("Add \(name)\(item.second.trimmingCharacters(in: .whitespaces).isEmpty ? "" : ", \(item.second)")")
+            }
+        }
     }
 }
 
@@ -499,9 +634,15 @@ private struct HostingRunning: View {
             }
             HStack(spacing: 14) {
                 tile(status.map { "\($0.players.count)" } ?? "—", suffix: status.map { " / \($0.maxPlayers)" } ?? "", "players", numeral: true)
-                tile(status.map { MapCatalog.displayName(HostingCatalog.stockMap($0.map)) } ?? "Starting…", suffix: "", status.map { [HostingCatalog.gameTypeTitle($0.gameType), $0.matchInfo].compactMap { $0 }.joined(separator: " · ") } ?? "The first map is loading")
+                let content = hosting.content(server.id), mod = HostingConfig.activeMod(server, content)
+                tile(status.map { content.mapTitle($0.map) } ?? "Starting…", suffix: "",
+                     status.map { [mod?.gameTypeTitle($0.gameType) ?? HostingCatalog.gameTypeTitle($0.gameType), $0.matchInfo].compactMap { $0 }.joined(separator: " · ") } ?? "The first map is loading")
                 tile(server.engine == .cod2x ? "CoD2x" : "Original 1.3", suffix: "", server.rules.title)
                 tile(String(server.port), suffix: "", "UDP port", numeral: true)
+            }
+            if let line = HostingCustom.runningLine(server, hosting.content(server.id)) {
+                Label(line, systemImage: "square.on.square").font(.system(size: 13)).foregroundStyle(palette.secondary)
+                    .padding(.horizontal, 6).fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -657,7 +798,7 @@ private struct HostingExportSheet: View {
                       message: "Writes a folder you can copy to a Linux or Windows server. Nothing is uploaded.", width: 560,
                       actions: [.cancel { hosting.exporting = nil }, .primary("Export…") { export() }]) {
             FormGroup {
-                FormRow("server.cfg", detail: "Name, rules, maps and limits, with a comment on every line.") { included }
+                FormRow(HostingConfig.configName, detail: "Name, rules, maps and limits, with a comment on every line.") { included }
                 FormRow("Start commands", detail: "One for Linux, one for Windows, for \(server.engine == .cod2x ? "CoD2x" : "the original 1.3").") { included }
                 if server.rules == .zpam {
                     FormRow("zPAM match settings", detail: "The match mode and its rules. zPAM’s files are not copied; the read-me links the release to download.") {
@@ -683,6 +824,101 @@ private struct HostingExportSheet: View {
             hosting.exporting = nil
             NSWorkspace.shared.activateFileViewerSelecting([folder])
         } catch { hosting.notify("Couldn’t write the files. \(error.localizedDescription)") }
+    }
+}
+
+/// Maps and mods on this server: what the host added, each with Remove, and Add… for more. Problems with
+/// a chosen item show as a banner at the top; a name the server already has asks before it is replaced.
+private struct HostingFilesSheet: View {
+    @ObservedObject var hosting: HostingModel
+    var server: HostedServer
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let content = hosting.content(server.id)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "square.on.square").font(.system(size: 20, weight: .medium)).foregroundStyle(palette.accent)
+                    .frame(width: 44, height: 44).background(palette.selection, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Maps and mods on this server").font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.heading).accessibilityAddTraits(.isHeader)
+                    Text("Players need these files to join “\(server.name)”. Add .iwd map files, or a mod folder with .iwd files in it.")
+                        .font(.system(size: 13)).foregroundStyle(palette.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            if let problem = hosting.filesProblem { Banner(.error, title: problem.title, message: problem.message) }
+            if content.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "square.on.square").font(.system(size: 20, weight: .regular)).foregroundStyle(palette.secondary).accessibilityHidden(true)
+                    Text("No maps or mods yet").font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.text)
+                    Text("This server plays the stock maps. Add a map pack or a mod and its maps appear in Add Map.")
+                        .font(.system(size: 12)).foregroundStyle(palette.secondary).multilineTextAlignment(.center).frame(maxWidth: 400).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 30)
+                .background(palette.well, in: RoundedRectangle(cornerRadius: FormMetrics.radius(.inset), style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: FormMetrics.radius(.inset), style: .continuous).strokeBorder(palette.wellStroke, lineWidth: 1))
+            } else {
+                ScrollView {
+                    FormGroup { ForEach(content.files) { file in row(file) } }
+                }
+                .frame(maxHeight: 320).fixedSize(horizontal: false, vertical: true)
+            }
+            Text(HostingCustom.footer(content)).font(.system(size: 12)).foregroundStyle(palette.tertiary).padding(.horizontal, 6).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Group {
+                    if content.isEmpty { Button(action: choose) { Label("Add…", systemImage: "plus") }.prominentAction() }
+                    else { Button(action: choose) { Label("Add…", systemImage: "plus") }.glassAction() }
+                }
+                .actionControlSize().disabled(hosting.copying)
+                if hosting.copying { ProgressView().controlSize(.small).accessibilityLabel("Copying") }
+                Spacer(minLength: 8)
+                Group {
+                    if content.isEmpty { Button("Done") { hosting.editingFiles = nil }.glassAction() }
+                    else { Button("Done") { hosting.editingFiles = nil }.prominentAction() }
+                }
+                .actionControlSize().keyboardShortcut(.defaultAction).disabled(hosting.copying)
+            }
+            .padding(.top, 2)
+        }
+        .padding(22)
+        .frame(width: 576, alignment: .leading)
+        .environment(\.formContext, .inset)
+        .alert(hosting.replacing.map { "Replace “\($0.file.name)” on this server?" } ?? "", isPresented: Binding(get: { hosting.replacing != nil }, set: { if !$0 { hosting.replacing = nil } }),
+               presenting: hosting.replacing) { replacement in
+            Button("Keep Current", role: .cancel) { hosting.replacing = nil }
+            Button("Replace") { Task { await hosting.replace(replacement) } }.keyboardShortcut(.defaultAction)
+        } message: { replacement in Text(replacement.message) }
+    }
+    private func row(_ file: HostedFile) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: file.kind == .mod ? "folder" : "square.on.square").font(.system(size: 13, weight: .medium)).foregroundStyle(palette.accent)
+                .frame(width: 28, height: 28).background(palette.selection, in: RoundedRectangle(cornerRadius: 8, style: .continuous)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(file.displayName).font(.system(size: 14)).foregroundStyle(palette.text).lineLimit(1).truncationMode(.middle)
+                    Badge(file.badge)
+                }
+                Text(file.detail).font(.system(size: 12)).foregroundStyle(palette.tertiary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(HostingCustom.size(file.bytes)).font(.system(size: 12)).monospacedDigit().foregroundStyle(palette.tertiary).fixedSize()
+            Button("Remove") { hosting.removeFile(file, from: server) }.glassAction().controlSize(.regular).fixedSize().disabled(hosting.copying || hosting.isRunning(server.id))
+                .accessibilityLabel("Remove \(file.displayName) from this server")
+                .help(hosting.isRunning(server.id) ? "Stop the server to remove its files" : "Removes this server’s copy. Your own file stays where it is.")
+        }
+        .padding(.horizontal, FormMetrics.rowInset(.inset)).padding(.vertical, 10)
+        .overlay(alignment: .top) { Rectangle().fill(palette.separator).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+    }
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true; panel.canChooseDirectories = true; panel.allowsMultipleSelection = true; panel.resolvesAliases = true
+        panel.message = "Choose .iwd map files, or a mod folder with .iwd files in it."; panel.prompt = "Add"
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        let urls = panel.urls
+        Task { await hosting.addFiles(urls, to: server) }
     }
 }
 
@@ -738,6 +974,10 @@ extension LauncherModel {
                                             .init(id: 2, name: "Third Sample", score: 3, ping: 38)])
         let log = ["CoD2 MP 1.3 build mac-arm64", "Opening IP socket: 0.0.0.0:28960", "execing server.cfg", "------ Server Initialization ------",
                    "Server: mp_toujane", "-----------------------------------", "Sample Player connected", "Second Sample connected", "Third Sample connected"]
+        // The custom maps and mods boards (proposed, 0.5.2): invented files, mod and servers.
+        if screen.hasPrefix("servers-hosting-custom") || screen.hasPrefix("servers-hosting-files") {
+            previewCustom(screen); return
+        }
         switch screen {
         case "servers-hosting-new", "servers-hosting-add-map":
             hosting.preview(servers: [], selection: nil, draft: HostedServer.new(id: "draft", name: "My Server"))
@@ -764,6 +1004,49 @@ extension LauncherModel {
         default:
             hosting.preview(servers: [], selection: nil)
         }
+    }
+    private func previewCustom(_ screen: String) {
+        let pack = HostedFile(kind: .map, name: "coastal_pack.iwd", copied: ["coastal_pack.iwd"], maps: ["mp_kestrel_ridge", "mp_saltmarsh"],
+                              archives: ["coastal_pack.iwd"], bytes: 96_000_000, archiveBytes: 96_000_000)
+        let mill = HostedFile(kind: .map, name: "old_mill.iwd", copied: ["old_mill.iwd"], maps: ["mp_old_mill"], archives: ["old_mill.iwd"], bytes: 21_000_000, archiveBytes: 21_000_000)
+        let mod = HostedFile(kind: .mod, name: "northwind", copied: ["z_northwind.iwd"], maps: [], gameTypes: ["hold_the_line", "fireteam"], title: "Northwind Realism",
+                             archives: ["z_northwind.iwd"], bytes: 31_000_000, archiveBytes: 31_000_000)
+        var custom = HostedServer.new(id: "northwind", name: "Northwind Customs")
+        custom.adminPassword = "sample"; custom.mod = "northwind"; custom.maps = ["mp_toujane", "mp_saltmarsh", "mp_carentan", "mp_kestrel_ridge", "mp_old_mill"]
+        custom.reach = .listed; custom.joinPassword = "sample"
+        var scrim = HostedServer.new(id: "scrim", name: "Sunday Rifles · Scrim"); scrim.adminPassword = "sample"
+        var lan = HostedServer.new(id: "lan", name: "LAN night", engine: .original); lan.adminPassword = "sample"; lan.port = 28962
+        var contents = ["northwind": HostedContent(files: [pack, mill, mod])]
+        var problem: HostingCustom.Problem?
+        var replacing: HostingModel.Replacement?
+        var phases: [String: HostingModel.Phase] = [:], statuses: [String: HostedStatus] = [:], logs: [String: [String]] = [:]
+        var files = false
+        switch screen {
+        case "servers-hosting-custom-add-map": hosting.addingMap = true; custom.maps = ["mp_toujane", "mp_carentan", "mp_railyard", "mp_brecourt", "mp_saltmarsh"]
+        case "servers-hosting-custom-bad-address": custom.downloadAddress = "maps.example.net/cod2"
+        case "servers-hosting-custom-downloads-off": custom.allowDownload = false
+        case "servers-hosting-custom-mod-missing": contents["northwind"] = HostedContent(files: [pack, mill])
+        case "servers-hosting-custom-running":
+            phases["northwind"] = .running(since: Date().addingTimeInterval(-42 * 60))
+            statuses["northwind"] = HostedStatus(map: "mp_saltmarsh", gameType: "tdm", maxPlayers: 12,
+                                                 players: [.init(id: 0, name: "Sgt. Morrow", score: 14, ping: 4), .init(id: 1, name: "vargr", score: 9, ping: 31),
+                                                           .init(id: 2, name: "Mako", score: 6, ping: 38), .init(id: 3, name: "nyx", score: 3, ping: 52)])
+            logs["northwind"] = ["Opening IP socket: 0.0.0.0:28960", "execing server.cfg", "------ Server Initialization ------", "Server: mp_saltmarsh",
+                                 "-----------------------------------", "vargr connected", "Mako connected", "nyx connected"]
+        case "servers-hosting-files": files = true
+        case "servers-hosting-files-empty":
+            files = true; contents["northwind"] = HostedContent(); custom.mod = ""; custom.maps = ["mp_toujane", "mp_carentan", "mp_railyard", "mp_brecourt"]
+        case "servers-hosting-files-bad": files = true; problem = .notArchive("quarry_v2.zip")
+        case "servers-hosting-files-no-iwd": files = true; problem = .noArchives("realism_beta")
+        case "servers-hosting-files-room": files = true; problem = .room("coastal_pack.iwd", needed: 96_000_000, free: 40_000_000)
+        case "servers-hosting-files-replace":
+            files = true
+            replacing = .init(server: custom, source: URL(fileURLWithPath: "/tmp/old_mill.iwd"), file: mill,
+                              message: "This server already has a file with that name. The one you chose is 23 MB, from 14 Dec; the one there is 21 MB, from 2 Dec.")
+        default: break
+        }
+        hosting.preview(servers: [custom, scrim, lan], selection: "northwind", phases: phases, statuses: statuses, logs: logs, contents: contents,
+                        editingFiles: files ? custom : nil, filesProblem: problem, replacing: replacing)
     }
 }
 #endif

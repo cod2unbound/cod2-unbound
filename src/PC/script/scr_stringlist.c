@@ -1144,12 +1144,32 @@ unsigned int SL_GetString(const char *str, unsigned int user)
     return SL_GetStringOfLen(str, user, len, 6);
 }
 
+#if COD2_WINDOWS_NATIVE
+static void SL_PadWindowsExponents(char *text, size_t capacity)
+{
+    /* Windows 1.3 prints three exponent digits in both floats and vectors. */
+    char *end = text + strlen(text);
+    for (char *exp = strchr(text, 'e'); exp; exp = strchr(exp + 1, 'e')) {
+        if (end - exp < 4 || (exp[1] != '+' && exp[1] != '-') ||
+            exp[2] < '0' || exp[2] > '9' || exp[3] < '0' || exp[3] > '9' ||
+            (exp[4] >= '0' && exp[4] <= '9') || (size_t)(end - text) + 1 >= capacity)
+            continue;
+        memmove(exp + 3, exp + 2, (size_t)(end - exp) - 1);
+        exp[2] = '0';
+        ++end;
+    }
+}
+#endif
+
 unsigned int SL_GetStringForFloat(float f)
 {
     char tempString[0x80];
     unsigned int len;
 
     sprintf(tempString, "%g", (double)f);
+#if COD2_WINDOWS_NATIVE
+    SL_PadWindowsExponents(tempString, sizeof(tempString));
+#endif
     len = (unsigned int)strlen(tempString) + 1;
     return SL_GetStringOfLen(tempString, 0, len, 0xe);
 }
@@ -1176,6 +1196,9 @@ unsigned int SL_GetStringForVector(const float *v)
     sprintf(tempString, "(%g, %g, %g)", (double)value[0], (double)value[1], (double)value[2]);
 #else
     sprintf(tempString, "(%g, %g, %g)", (double)v[0], (double)v[1], (double)v[2]);
+#endif
+#if COD2_WINDOWS_NATIVE
+    SL_PadWindowsExponents(tempString, sizeof(tempString));
 #endif
     len = (unsigned int)strlen(tempString) + 1;
     return SL_GetStringOfLen(tempString, 0, len, 0xe);

@@ -59,6 +59,10 @@ public sealed record GameServer(string Address, ImmutableDictionary<string, stri
     public long PlayerCount => WireParser.Integer(Field("clients") ?? "") ?? Players.Length;
     public string Version => Field("shortversion") ?? (Field("protocol") == "120" ? "1.4.x" : "1.3");
     public string Mod => Field("fs_game") ?? "";
+    public string? CustomContentLine => HostingCustom.ServerLine(Mod, Field("mapname") ?? "",
+        (QueryConflicts.IsDefaultOrEmpty || !QueryConflicts.Contains("sv_allowdownload")) &&
+        Fields.Any(entry => entry.Key.Equals("sv_allowdownload", StringComparison.OrdinalIgnoreCase)) &&
+        Fields.Where(entry => entry.Key.Equals("sv_allowdownload", StringComparison.OrdinalIgnoreCase)).All(entry => entry.Value == "1"));
     public bool PasswordRequired => Field("pswrd") == "1" || Field("g_password") == "1";
     public bool IsCod2x => Version.StartsWith("1.4", StringComparison.Ordinal) || Field("protocol") == "120";
 

@@ -32,6 +32,11 @@ Coverage:
 - All 138 run/walk/prone first/third-person surface events check the emitted
   alias-list slot and stereo PCM against an independent PCM16 decoder and
   linear resampling expectation.
+- A simulated game-side lock hold spans eight output callbacks on a separate
+  thread. The requested frames stay continuous, with zero lock misses.
+- The output log counts only the current interval. The test checks a run of
+  missed buffers, naturally silent output, and a signal whose mix peak clips
+  to full scale at output.
 
 The deterministic picker uses one alias per list. Channel allocation, alias
 randomization and equipment audio are fixture boundaries; equipment emissions

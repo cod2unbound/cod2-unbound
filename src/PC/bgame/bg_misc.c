@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include "imports.h"
 #if COD2_APPLE_SDK
+#include <math.h>
 #include "platform/macos_system.h"
 #endif
 

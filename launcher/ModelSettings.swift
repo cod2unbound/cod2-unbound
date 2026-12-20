@@ -308,6 +308,26 @@ extension KeyStore {
             gameData.myFilesBytes = bytes
         }
     }
+    /// Settings › Game Data › Server downloads: read off the main thread when the pane opens.
+    func refreshServerDownloads() {
+        guard !snapshot else { return }
+        let home = home, data = dataPath
+        Task {
+            let items = await Task.detached(priority: .utility) { ServerDownloads.list(home: home, dataPath: data) }.value
+            if serverDownloads != items { serverDownloads = items }
+        }
+    }
+    /// Moves downloads to the Trash; never while a game this launcher started may be reading them.
+    func removeServerDownloads(_ items: [ServerDownloads.Item]) {
+        guard !gameRunning else { return }
+        var failed: [String] = []
+        if snapshot { serverDownloads.removeAll { item in items.contains { $0.id == item.id } }; return }
+        for item in items {
+            do { try ServerDownloads.remove(item, home: home, dataPath: dataPath) } catch { failed.append(item.name) }
+        }
+        if !failed.isEmpty { notice = "Couldn’t move \(failed.joined(separator: ", ")) to the Trash." }
+        serverDownloads = ServerDownloads.list(home: home, dataPath: dataPath)
+    }
     nonisolated static func folderSize(_ folder: URL) -> Int64 {
         let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey]
         guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys) else { return 0 }
@@ -692,6 +712,10 @@ extension KeyStore {
                 if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning, serversRunning: !hosting.running.isEmpty) { throw refusal }
                 updateMessage = AppUpdate.Message.installing(offer.version)
                 try AppUpdate.swap(app, with: candidate)
+                // For the new version's first opening: Home says once that the update went in, and which
+                // servers it stopped. A record that can't be written only loses that line.
+                let stopped = hosting.servers.map(\.id).filter(stopping.contains)
+                try? UpdateInstalledRecord(from: version, to: offer.version, stoppedServers: stopped).save(home: home)
                 recordUsageUpdate(from: version, to: offer.version, installed: true)
                 if usageConsent == .yes { await usageData.savePendingEvents() }
                 try? FileManager.default.removeItem(at: staged.folder)
@@ -752,7 +776,29 @@ extension KeyStore {
         if updateError { return .failed(message: updateMessage) }
         if let offer = updateOffer { return .ready(version: offer.version, installable: true) }
         if releaseURL != nil, updateWasChecked { return .ready(version: availableVersion ?? "", installable: false) }
+        if let installed = updateInstalled { return .updated(version: installed.to, previous: installed.from) }
         return updateWasChecked ? .upToDate(version: version) : .notChecked
+    }
+    /// Home's line after the launcher's own update, while it is shown: the version and the stopped servers that
+    /// are still stopped (a server started again since drops out).
+    var updatedNotice: (version: String, stopped: [HostedServer])? {
+        guard updateInstalledOnHome, let installed = updateInstalled else { return nil }
+        let stopped = installed.stoppedServers.compactMap { id in hosting.servers.first { $0.id == id } }.filter { !hosting.isRunning($0.id) }
+        return (installed.to, stopped)
+    }
+    /// The line's close button.
+    func dismissUpdatedNotice() { updateInstalledOnHome = false }
+    /// What's New on the line or the Settings card: the notes of the version you have; the line has done its job.
+    func showInstalledNotes() { updateInstalledOnHome = false; showWhatsNew() }
+    /// Start Server(s) on the line: starts the servers the update stopped. The line goes; a server that can't
+    /// start is shown in Servers › Hosting, where its failure is.
+    func startStoppedServers() {
+        guard let notice = updatedNotice else { return }
+        updateInstalledOnHome = false
+        for server in notice.stopped { hosting.start(server) }
+        if let failed = notice.stopped.first(where: { !hosting.isRunning($0.id) }) {
+            page = .servers; serverScope = .hosting; hosting.selection = failed.id
+        }
     }
     /// When the release list was last fetched (nil before the first check).
     var lastUpdateCheck: Date? { library.dispatchesCheckedAt }
@@ -829,6 +875,15 @@ extension KeyStore {
         case "settings-display-opengl": settingsPane = .display; settings.resolution = "2560x1440"; settings.renderer = .openGL; settings.renderScale = 75; savedSettings = settings
         case "settings-display-windowed": settingsPane = .display; settings.fullscreen = "windowed"; settings.resolution = "1920x1080"; savedSettings = settings
         case "settings-game-data": settingsPane = .gameData
+        // Server downloads (SetDownloads boards): the row, empty, the list, the list while the game runs, Remove All's question.
+        case "settings-server-downloads": settingsPane = .gameData
+        case "settings-server-downloads-empty": settingsPane = .gameData; serverDownloads = []
+        case "settings-server-downloads-review": settingsPane = .gameData; showingServerDownloads = true
+        case "settings-server-downloads-running": settingsPane = .gameData; showingServerDownloads = true; gameRunning = true
+        case "settings-server-downloads-confirm":
+            settingsPane = .gameData; showingServerDownloads = true
+            serverDownloadsConfirmation = ConfirmationRequest(title: "Move all 7 server downloads to the Trash?",
+                message: "412 MB. The game downloads a file again when a server you join needs it. Your own files and the game’s files aren’t touched.", actionTitle: "Move to Trash") {}
         case "settings-game-data-missing": settingsPane = .gameData; gameData.found = false; gameData.keyEnding = nil; keyVerified = false; approximate = true
             dataChangeError = "“CoD2 Demo” is incomplete, so the game still uses ~/Games/CoD2. Choose the folder whose main folder has all 16 game archives."
         case "settings-game-data-building": settingsPane = .gameData; shaderBusy = true; shaderCount = 412
@@ -853,6 +908,18 @@ extension KeyStore {
             if screen == "settings-update-installing" { installingUpdate = true; updateMessage = AppUpdate.Message.downloading("0.3.1") }
             if screen == "settings-update-error" { updateError = true; updateFailedStage = .install; updateMessage = AppUpdate.message(AppUpdate.Failure.mismatch) }
             if screen == "settings-sheet-whats-new" { settingsSheet = .whatsNew }
+        // After the launcher's own update (SetUpdatesUpdated), and after a hosted server didn't stop in time
+        // (SetUpdatesStopFailed; -two with two servers).
+        case "settings-updates-updated":
+            settingsPane = .updates; updateWasChecked = true
+            library.dispatchesCheckedAt = Calendar.current.date(bySettingHour: 9, minute: 12, second: 0, of: now)
+            previewUpdateInstalled(stopping: 0)
+        case "settings-update-stop-failed", "settings-update-stop-failed-two":
+            settingsPane = .updates
+            previewUpdateOffer()
+            updateError = true; updateFailedStage = .install
+            let names = screen.hasSuffix("-two") ? ["Sunday Rifles · Scrim", "Juniper Practice"] : ["Sunday Rifles · Scrim"]
+            updateMessage = AppUpdate.message(AppUpdate.Failure.serversDidNotStop(names))
         case "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation":
             settingsPane = .updates
             previewUpdateOffer()
@@ -897,6 +964,15 @@ extension KeyStore {
         default: return false
         }
         return true
+    }
+    /// This opening follows an update from 0.5.1 to 0.5.2 that stopped `stopping` hosted servers (0 to 2).
+    func previewUpdateInstalled(stopping: Int) {
+        let scrim = HostedServer.new(id: "scrim", name: "Sunday Rifles · Scrim")
+        let practice = HostedServer.new(id: "practice", name: "Juniper Practice")
+        let servers = Array([scrim, practice].prefix(stopping))
+        if !servers.isEmpty { hosting.preview(servers: servers, selection: nil) }
+        updateInstalled = UpdateInstalledRecord(from: "0.5.1", to: "0.5.2", stoppedServers: servers.map(\.id))
+        updateInstalledOnHome = true
     }
     /// A synthetic newer release for the harness (never fetched).
     func previewUpdateOffer() {

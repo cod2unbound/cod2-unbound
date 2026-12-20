@@ -38,6 +38,8 @@ with tempfile.TemporaryDirectory() as temp:
                      'int NetHardening_ValidDownloadName', 'static int NetHardening_HasScheme',
                      'int NetHardening_ValidUrl'):
             stream.write(function(checks, name + '('))
+        stream.write(parser[parser.index('#define CL_DOWNLOAD_BLOCK_BYTES'):parser.index('static void CL_RefuseDownload')])
+        stream.write(function(parser, 'static void CL_RefuseDownload('))
         stream.write(function(parser, 'void CL_ParseWWWDownload(msg_t *msg)'))
         stream.write(function(parser, 'void CL_ParseDownload(msg_t *msg)'))
     exe = Path(temp) / 'blocks'

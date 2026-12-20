@@ -26,7 +26,7 @@ struct JumpItem: Identifiable {
         ("Refresh the server list when Servers opens", .general),
         ("Display", .display), ("Mode", .display), ("Resolution", .display), ("Vertical sync", .display), ("Texture sharpness at a distance", .display),
         ("Game data", .gameData), ("CD key", .gameData), ("Shaders", .gameData), ("Loadouts, demos and screenshots", .gameData),
-        ("Game versions installed", .gameData), ("CoD2x menus and icons", .gameData), ("Set up again", .gameData),
+        ("Server downloads", .gameData), ("Game versions installed", .gameData), ("CoD2x menus and icons", .gameData), ("Set up again", .gameData),
         ("Send crash reports to CoD2 Unbound", .privacy), ("Send CoD2x crash reports to the CoD2x project", .privacy), ("Match summaries", .privacy),
         ("Check for updates automatically", .updates),
         ("Extra launch options", .advanced), ("Logs", .advanced), ("Warnings you dismissed", .advanced), ("Launcher settings", .advanced),

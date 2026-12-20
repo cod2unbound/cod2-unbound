@@ -342,6 +342,9 @@ struct GameDataPane: View {
                             symbol: "doc") {
                         Button("Show in Finder", action: model.showMyFilesInFinder).glassAction().controlSize(.large)
                     }
+                    FormRow("Server downloads", detail: ServerDownloads.summary(model.serverDownloads), symbol: "arrow.down.to.line") {
+                        Button("Review…") { model.showingServerDownloads = true }.glassAction().controlSize(.large).disabled(model.serverDownloads.isEmpty)
+                    }
                     FormRow("Game versions installed", detail: model.originalAvailable ? "Both ship inside the app and update with it."
                             : "CoD2x ships inside the app and updates with it. This copy doesn’t include Original 1.3.", symbol: "cpu") {
                         ForEach(Array(model.installedEngineNames.enumerated()), id: \.offset) { index, name in Badge(name, tone: index == 0 ? .accent : .neutral) }
@@ -355,8 +358,86 @@ struct GameDataPane: View {
                 }
             }
         }
-        .onAppear { model.refreshGameData(); model.refreshCoD2xFiles() }
+        .onAppear { model.refreshGameData(); model.refreshCoD2xFiles(); model.refreshServerDownloads() }
         .onDisappear { model.dataChangeError = nil; model.shaderRebuildMessage = nil }
+        .sheet(isPresented: $model.showingServerDownloads) { ServerDownloadsSheet(model: model).sheetShapeAudit() }
+    }
+}
+
+/// Server downloads: the maps and mods the game fetched from servers the player joined, each with
+/// Remove (to the Trash), and Remove All after a question. Nothing can be removed while the game runs.
+struct ServerDownloadsSheet: View {
+    @ObservedObject var model: LauncherModel
+    @Environment(\.palette) private var palette
+    private static let day: DateFormatter = { let format = DateFormatter(); format.dateFormat = "d MMM"; format.locale = Locale(identifier: "en_GB"); return format }()
+
+    var body: some View {
+        let items = model.serverDownloads
+        let running = model.gameRunning
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "arrow.down.to.line").font(.system(size: 20, weight: .medium)).foregroundStyle(palette.accent)
+                    .frame(width: 44, height: 44).background(palette.selection, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Server downloads").font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.heading).accessibilityAddTraits(.isHeader)
+                    Text("Maps and mods the game downloaded from servers you joined. If a server needs one again, the game downloads it again.")
+                        .font(.system(size: 13)).foregroundStyle(palette.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            if running { Banner(.neutral, message: "The game is running and may be using these files. Quit the game to remove them.") }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
+                    column("Folder").frame(width: 104, alignment: .leading)
+                    column("Name").frame(maxWidth: .infinity, alignment: .leading)
+                    column("Size").frame(width: 64, alignment: .trailing)
+                    column("Downloaded").frame(width: 76, alignment: .leading)
+                    Color.clear.frame(width: 70, height: 1)
+                }
+                .padding(.horizontal, FormMetrics.rowInset(.inset))
+                .accessibilityHidden(true)
+                ScrollView {
+                    FormGroup {
+                        if items.isEmpty { FormRow("No server downloads", detail: nil) { EmptyView() } }
+                        ForEach(items) { item in row(item, running: running) }
+                    }
+                }
+                .frame(maxHeight: 284).fixedSize(horizontal: false, vertical: true)
+            }
+            Text(ServerDownloads.footer(items)).font(.system(size: 12)).foregroundStyle(palette.tertiary).padding(.horizontal, 6).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("Remove All…") {
+                    let total = HostingCustom.size(items.reduce(0) { $0 + $1.bytes })
+                    model.serverDownloadsConfirmation = ConfirmationRequest(title: "Move all \(items.count) server downloads to the Trash?",
+                                                  message: "\(total). The game downloads a file again when a server you join needs it. Your own files and the game’s files aren’t touched.",
+                                                  actionTitle: "Move to Trash") { model.removeServerDownloads(items) }
+                }
+                .destructiveAction().actionControlSize().disabled(running || items.isEmpty)
+                Spacer(minLength: 8)
+                Button("Done") { model.showingServerDownloads = false }.prominentAction().actionControlSize().keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 2)
+        }
+        .padding(22)
+        .frame(width: 640, alignment: .leading)
+        .environment(\.formContext, .inset)
+        .confirmationAlert($model.serverDownloadsConfirmation)
+    }
+    private func column(_ title: String) -> some View { Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.tertiary) }
+    private func row(_ item: ServerDownloads.Item, running: Bool) -> some View {
+        HStack(spacing: 12) {
+            Text(item.folder).frame(width: 104, alignment: .leading).foregroundStyle(palette.secondary).lineLimit(1).truncationMode(.middle)
+            Text(item.name).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(palette.text).lineLimit(1).truncationMode(.middle)
+            Text(HostingCustom.size(item.bytes)).frame(width: 64, alignment: .trailing).monospacedDigit().foregroundStyle(palette.secondary)
+            Text(Self.day.string(from: item.date)).frame(width: 76, alignment: .leading).foregroundStyle(palette.secondary)
+            Button("Remove") { model.removeServerDownloads([item]) }.glassAction().controlSize(.regular).frame(width: 70).disabled(running)
+                .accessibilityLabel("Move \(item.name) to the Trash")
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, FormMetrics.rowInset(.inset)).frame(minHeight: 40)
+        .overlay(alignment: .top) { Rectangle().fill(palette.separator).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(item.name), in \(item.folder), \(HostingCustom.size(item.bytes))")
     }
 }
 
@@ -632,7 +713,8 @@ struct UpdateCard: View {
         case .upToDate: "CoD2 Unbound \(model.version) is up to date"
         case .ready(let version, let installable): installable ? "CoD2 Unbound \(version) is ready to install" : "CoD2 Unbound \(version.isEmpty ? "update" : version) is available"
         case .installing: "Installing CoD2 Unbound \(model.updateOffer?.version ?? "")"
-        case .failed: model.updateFailedStage == .install ? "Couldn’t install the update" : "Couldn’t check for updates"
+        case .failed: model.updateFailedStage == .install ? UpdateWords.installFailed : "Couldn’t check for updates"
+        case .updated(let version, _): UpdateWords.updated(version)
         }
     }
     private var subtitle: String {
@@ -645,7 +727,8 @@ struct UpdateCard: View {
                 (affected.isEmpty ? " Installing takes a few seconds and reopens the launcher." : "")
                 : "It can’t be installed from here. Download it from its release page."
         case .installing(let message): message
-        case .failed: model.updateFailedStage == .install ? "You still have \(model.version), unchanged." : "\(checked) You have \(model.version)."
+        case .failed: model.updateFailedStage == .install ? UpdateWords.unchanged(model.version) : "\(checked) You have \(model.version)."
+        case .updated(_, let previous): UpdateWords.updatedDetail(before: previous, checked: checked)
         }
     }
     @ViewBuilder private var actions: some View {
@@ -661,9 +744,12 @@ struct UpdateCard: View {
             }
             else { Button("Open Release Page") { NSWorkspace.shared.open(model.releaseURL ?? AppUpdate.releases) }.prominentAction().actionControlSize() }
         case .failed:
-            Button("Try Again", action: model.retryUpdate).glassAction().actionControlSize()
+            Button(UpdateWords.tryAgain, action: model.retryUpdate).glassAction().actionControlSize()
+        case .updated:
+            Button(UpdateWords.whatsNew, action: model.showInstalledNotes).glassAction().actionControlSize()
+            Button(UpdateWords.checkNow, action: model.checkUpdates).glassAction().actionControlSize()
         case .notChecked, .upToDate:
-            Button("Check Now", action: model.checkUpdates).glassAction().actionControlSize()
+            Button(UpdateWords.checkNow, action: model.checkUpdates).glassAction().actionControlSize()
         }
     }
 }

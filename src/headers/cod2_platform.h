@@ -69,6 +69,9 @@
 #define COD2_APPLE_SDK 0
 #endif
 
+/* Native engine builds can start before a localization file is available. */
+#define COD2_STARTUP_ENGLISH COD2_APPLE_SDK
+
 /* COD2_SYSTEM_SDK: built against the system's SDK and C library instead of the
  * reconstructed i386 declarations: the native ports (COD2_APPLE_SDK) and the
  * browser build. */

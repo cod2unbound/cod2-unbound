@@ -20,7 +20,11 @@ static void CompareMix(MacAudioSample *sample, MacAudioStream *reference, size_t
         sample->stream = actual;
         sample->cursor = cursor;
         sample->status = AUDIO_PLAYING;
-        MacAudio_Mix(output, count);
+        /* A control call can spend a long time preparing the next sound.
+         * The browser callback must still play the published stream. */
+        pthread_mutex_lock(&audio_mutex);
+        Render(NULL, (Uint8 *)output, (int)(count * 2 * sizeof(float)));
+        pthread_mutex_unlock(&audio_mutex);
         assert(sample->cursor == end && sample->status == status);
         assert(!actual->failed && actual->end - actual->first <= STREAM_FRAMES);
         assert(!memcmp(expected, output, count * 2 * sizeof(float)));
@@ -63,6 +67,11 @@ int main(int argc, char **argv)
         }
     }
 
+    MacAudioStats stats;
+    MacAudio_GetStats(&stats);
+    assert(stats.callbacks && stats.audible_frames && !stats.lock_misses);
+    printf("Browser callbacks under control lock: %llu, missed: %llu\n",
+           (unsigned long long)stats.callbacks, (unsigned long long)stats.lock_misses);
     pthread_cond_destroy(&ref.wake);
     free(ref.ring);
     AIL_close_stream(sample);

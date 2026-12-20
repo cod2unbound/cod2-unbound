@@ -217,7 +217,7 @@ internal static partial class Program
             Equal(null, HostedServer.FindSaved(list, "missing"));
             var target = HostedServer.FindSaved(list, "SCRIM")!;
             Equal("C:/exports/saved-name-server", Sync(session.ExportAsync(target, "C:/exports", null, null, false, true)));
-            var config = new ConfigDocument(Encoding.UTF8.GetBytes(files.Export!["server.cfg"]), ConfigDialect.Cod2x);
+            var config = new ConfigDocument(Encoding.UTF8.GetBytes(files.Export![HostingConfig.ConfigName]), ConfigDialect.Cod2x);
             Equal("Saved name", config.EffectiveSetting("sv_hostname"));
             Equal("CHANGE_ME", config.EffectiveSetting("rcon_password"));
             Equal(true, files.Export["start-windows.bat"].Contains("+set net_port 28990", StringComparison.Ordinal));
@@ -244,7 +244,7 @@ internal static partial class Program
             var process = processes.Process!;
             var start = processes.Starts.Single();
             Equal("127.0.0.1", start.EngineArguments[start.EngineArguments.IndexOf("net_ip") + 1]);
-            Equal("main/server.cfg", start.PrivateFiles.Single().RelativePath);
+            Equal($"main/{HostingConfig.ConfigName}", start.PrivateFiles.Single().RelativePath);
             Equal(true, start.PrivateFiles.Single().Data.AsSpan().StartsWith("sets g_competitive \"0\"\n"u8));
             Equal(2, start.LogSecrets.Length);
             session.PollAsync().GetAwaiter().GetResult();
@@ -259,7 +259,7 @@ internal static partial class Program
             Equal(HostedPhase.Failed, Sync(session.SnapshotAsync())[server.Id].Phase);
             Equal(false, session.NextMapAsync(server.Id).GetAwaiter().GetResult());
             Equal("C:/exports/test-server", Sync(session.ExportAsync(server, "C:/exports", null, null, false, false)));
-            Equal(true, hostingFiles.Export!.ContainsKey("server.cfg"));
+            Equal(true, hostingFiles.Export!.ContainsKey(HostingConfig.ConfigName));
             _ = session.StartAsync(server, binary, "C:/data", "C:/hosting").GetAwaiter().GetResult();
             session.StopAllAsync().GetAwaiter().GetResult();
             Equal(HostedPhase.Stopped, Sync(session.SnapshotAsync())[server.Id].Phase);
@@ -299,8 +299,14 @@ internal static partial class Program
         private readonly TaskCompletionSource<int> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Id => id;
         public Task<int> Exited => completion.Task;
+        public bool ExitOnStop { get; set; } = true;
         public void Complete(int code) => completion.TrySetResult(code);
-        public ValueTask StopAsync(CancellationToken cancellationToken) { Complete(0); return ValueTask.CompletedTask; }
+        public ValueTask StopAsync(CancellationToken cancellationToken)
+        {
+            if (ExitOnStop)
+                Complete(0);
+            return ValueTask.CompletedTask;
+        }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
@@ -366,6 +372,8 @@ internal static partial class Program
     private sealed class TestHostingFiles : IHostingFiles
     {
         public ImmutableDictionary<string, string>? Export { get; private set; }
+        public HostedContent Content { get; set; } = HostedContent.None;
+        public HostedContent ReadContent(string home) => Content;
         public bool HasPackage(ZpamLine line) => false;
         public ValueTask<string?> PrepareAsync(string id, string home, ZpamLine? package, CancellationToken cancellationToken) =>
             ValueTask.FromResult<string?>(null);

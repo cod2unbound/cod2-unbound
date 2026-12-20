@@ -29,6 +29,7 @@ extern ucmd_t ucmds[12];
 
 extern char *ClientConnect(int clientNum, int scriptPersId);
 extern Bool Dvar_GetBool(const char *dvarName);
+extern int Dvar_GetInt(const char *dvarName);
 extern int I_strncmp(const char *s0, const char *s1, int n);
 extern const char *NET_AdrToString(netadr_t a);
 extern qboolean NET_IsLocalAddress(netadr_t adr);
@@ -892,6 +893,20 @@ void SV_RetransmitDownload_f(client_t *cl)
         cl->downloadXmitBlock = block;
 }
 
+/* Whether a client's download request had a name that did not fit the 64-byte
+   field (set 1 stores value). The original cut it short and then looked for the
+   cut name. */
+static int SV_DownloadNameTooLong(client_t *cl, int set, int value)
+{
+    static unsigned char tooLong[1024];
+    int slot = (int)(cl - svs.clients);
+    if (slot < 0 || slot >= (int)sizeof(tooLong))
+        return 0;
+    if (set)
+        tooLong[slot] = (unsigned char)value;
+    return tooLong[slot];
+}
+
 void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
 {
     char errorMessage[1024];
@@ -912,6 +927,14 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
 #endif
 
     if (!cl->download) {
+        if (SV_DownloadNameTooLong(cl, 0, 0)) {
+            SV_DownloadNameTooLong(cl, 1, 0);
+            Com_Printf("clientDownload: %d : \"%s...\" cannot be sent: its name is longer than %d characters\n",
+                       SV_ClientNumForClient(cl), cl->downloadName, (int)sizeof(cl->downloadName) - 1);
+            Com_sprintf(errorMessage, sizeof(errorMessage),
+                        "The server cannot send '%s...': its name is too long to download", cl->downloadName);
+            goto send_error;
+        }
         /* The original opened any name the client sent, below fs_homepath or
            fs_basepath: "../" paths and files such as the server's own
            config, with its passwords. A client is sent only an IWD that the
@@ -927,7 +950,15 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         }
 #if COD2_IS_PATCH_13
 
-        if (sv_wwwDownload->current.enabled && cl->wwwOk) {
+        /* CoD2x: with the server's own downloads switched off, only zPAM's own
+           packs go to the web address (zPAM's site); the host's custom files
+           follow the switch. The original redirects every file there. */
+        if (sv_wwwDownload->current.enabled && cl->wwwOk
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+            && ((*(const dvar_t **)imp_sv_allowDownload)->current.enabled ||
+                SV_Cod2xZpamManagedDownload(cl->downloadName))
+#endif
+        ) {
             if (!cl->wwwFallback) {
                 if (SV_WWWRedirectClient(cl, msg))
                     return;
@@ -1096,12 +1127,32 @@ qboolean SV_WWWRedirectClient(client_t *cl, msg_t *msg)
 {
     fileHandle_t handle;
     int size;
+    const char *base = sv_wwwBaseURL->current.string;
+    size_t baseLength = strlen(base);
+
+    /* With no web address the player would be sent a link with no host, which
+       always fails: the server sends the file itself instead. */
+    if (!baseLength) {
+        Com_Printf("clientDownload: %d : sv_wwwBaseURL is empty, sending \"%s\" from the server\n",
+                   SV_ClientNumForClient(cl), cl->downloadName);
+        return 0;
+    }
+
+    /* An address cut short would send the player to another file: the server
+       sends this one itself. */
+    if (baseLength + 1 + strlen(cl->downloadName) >= sizeof(cl->downloadURL)) {
+        Com_Printf("clientDownload: %d : sv_wwwBaseURL with \"%s\" is longer than %d characters, "
+                   "sending the file from the server\n",
+                   SV_ClientNumForClient(cl), cl->downloadName, (int)sizeof(cl->downloadURL) - 1);
+        return 0;
+    }
 
     size = FS_SV_FOpenFileRead(cl->downloadName, &handle);
     if (size != 0) {
         FS_FCloseFile(handle);
+        /* An address that already ends in "/" gets no second one. */
         I_strncpyz(cl->downloadURL,
-                   va("%s/%s", sv_wwwBaseURL->current.string, cl->downloadName),
+                   va(base[baseLength - 1] == '/' ? "%s%s" : "%s/%s", base, cl->downloadName),
                    sizeof(cl->downloadURL));
         Com_Printf("Redirecting client '%s' to %s\n", cl->name, cl->downloadURL);
         cl->downloadingWWW = 1;
@@ -1168,12 +1219,13 @@ void SV_WWWDownload_f(client_t *cl)
         cl->clientDownloadingWWW = 0;
         cl->wwwFallback = 1;
     } else {
+        /* The redirect already cleared the file name: name the address that failed. */
+        Com_Printf("Client '%s' reported that the http download of '%s' failed, falling back to a server download\n",
+                   cl->name, cl->downloadURL);
         cl->download = 0;
         cl->downloadName[0] = '\0';
         cl->clientDownloadingWWW = 0;
         cl->wwwFallback = 1;
-        Com_Printf("Client '%s' reported that the http download of '%s' failed, falling back to a server download\n",
-                   cl->name, cl->downloadName);
     }
 
     SV_SendClientGameState(cl);
@@ -2011,6 +2063,9 @@ void SV_BeginDownload_f(client_t *cl)
     cl->downloadingWWW = 0;
     cl->clientDownloadingWWW = 0;
 #endif
+    /* A name that does not fit is refused with a reason, never looked up cut
+       short (SV_WriteDownloadToClient sends the reason). */
+    SV_DownloadNameTooLong(cl, 1, strlen(SV_Cmd_Argv(1)) >= sizeof(cl->downloadName));
     I_strncpyz(cl->downloadName, SV_Cmd_Argv(1), sizeof(cl->downloadName));
 }
 

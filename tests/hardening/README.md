@@ -90,3 +90,41 @@ to 1,023 characters, every edge menu must open, both engines must quit cleanly
 and, with a sanitizer build, no fault may be reported. `--server-only` runs the
 server half without a window. Each case's buffer size is listed at the top of
 the script with the function it comes from.
+
+## Web downloads (`web_download.py`, `web_download_live.py`)
+
+`web_fault_server.py` is a web server on 127.0.0.1 that serves a game archive
+well or badly on purpose: whole, slowly, cut part way, stalled with the
+connection open, 404, 403, a web page with status 200, 503 once, a file that
+changes between two requests, and with or without honouring a Range request.
+It records every request.
+
+`web_download.py` compiles the shared download code (`dl_main.c`) with the
+engine's flags, once as the Mac and Linux builds compile it and once as the
+Windows build does (its own libcurl declarations, no Mac-only parts), links it
+with the Mac's libcurl and small stand-ins, and downloads from that server: a
+cut or stalled transfer continues from its last byte, a 503 is tried once
+more, a web page, a file of the wrong size or a disk without room is refused
+with a plain reason and leaves no file behind, and an ftp address fails at once
+when libcurl lacks ftp, as the Windows build's does. Stalls take about 30
+seconds; the cases run side by side. No game, server or window.
+
+```sh
+python3 -B tests/hardening/web_download.py --build build-macos
+# The same cases against the code before the change: they fail.
+python3 -B tests/hardening/web_download.py --build build-macos --baseline <commit>
+```
+
+`web_download_live.py` does the same in the game: a dedicated server of ours
+with a small mod (and a custom map in `main/` for some cases), and a client of
+ours in a game window that lacks them, through the session's cases
+(`web`, `allow`, `restart`; see its help). It uses the original shaders through
+`tools/macos/game_window.py` and keeps the client's and the server's lines,
+the web requests, both copies' digests and pictures of the download screen,
+the match and any error box. Run it only when the screen is free.
+
+```sh
+python3 -B tests/hardening/web_download_live.py run --session web \
+  --client <build>/cod2_macos --server <build>/cod2_macos_ded --output output/web-live \
+  --shader-home <a folder outside the repository>
+```

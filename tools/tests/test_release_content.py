@@ -89,6 +89,11 @@ class ReleaseContentTests(unittest.TestCase):
             with self.subTest(rule=rule, name=name):
                 self.check(name, contents, rule, *options)
 
+    def test_graphics_fixture_is_blocked_in_public_engines(self):
+        marker = b"COD2_UNBOUND_TEST_GRAPHICS_FAILURE"
+        self.check("original/cod2_win32.exe", marker, "fixture-code")
+        self.check("cod2x/cod2_win32.exe", marker, None, "--fixture")
+
     def test_digest_catches_a_renamed_game_file(self):
         # Add a synthetic digest to a temporary copy of the production rules.
         with tempfile.TemporaryDirectory() as temp:

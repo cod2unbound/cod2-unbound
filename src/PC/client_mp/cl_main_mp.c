@@ -24,6 +24,9 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+#include "platform/macos_audio.h"
+#endif
 #include "pb_public.h"
 #include "www_download.h"
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
@@ -787,9 +790,23 @@ Bool CL_IsPlayerTalking(int clientIndex)
     return Voice_IsClientTalking(clientIndex);
 }
 
+/* A map change waits for the new map's game state. Server packets that keep
+   arriving without it (a map-change notice that came late, after the client
+   had already entered the new map, or a game state that never gets through)
+   leave the client on the waiting screen for good: lastPacketTime keeps the
+   ordinary timeout from firing. The client then reconnects by itself, as a
+   player who left the waiting screen and joined again would. */
+static struct {
+    Bool waiting;
+    unsigned int lastProgressTime;
+    int checksumFeed;
+    int downloadCount;
+} cl_mapChange;
+
 void CL_SetupForNewServerMap(const char *pszMapName, const char *pszGametype)
 {
     LegacyHacks *hacks = *(LegacyHacks **)imp_legacyHacks;
+    clientConnection_t *conn = &clientConnections[0];
 
     Com_Printf("Server changing map %s, gametype %s\n", pszMapName, pszGametype);
     I_strncpyz(hacks->cl_serverloadmap, pszMapName, 0x40);
@@ -799,6 +816,13 @@ void CL_SetupForNewServerMap(const char *pszMapName, const char *pszGametype)
     if (!(com_sv_running)->current.enabled) {
         Dvar_SetInt(com_expectedHunkUsage, 0);
         g_waitingForServer = 1;
+        if (conn->state >= CA_CONNECTED && !conn->demoplaying && !cl_mapChange.waiting) {
+            cl_mapChange.waiting = 1;
+            cl_mapChange.lastProgressTime = cls.realtime;
+            cl_mapChange.checksumFeed = conn->checksumFeed;
+            cl_mapChange.downloadCount = hacks->cl_downloadCount;
+            Com_Printf("Map change: waiting for game state (previous client state %d)\n", conn->state);
+        }
     }
 
     UI_SetMap(pszMapName, pszGametype);
@@ -2784,6 +2808,13 @@ void CL_Init(void)
     Com_Printf("----- Client Initialization Complete -----\n");
 }
 
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+/* The last server's referenced archive is still mounted after the connection
+   ended (a drop, a timeout, the server going away). */
+static int cl_releaseConnectionIwd;
+extern int FS_ConnectionIwdMounted(void);
+#endif
+
 void CL_ShutdownAll(void)
 {
     void (*syncRenderThread)(void) = re.SyncRenderThread;
@@ -2804,6 +2835,17 @@ void CL_ShutdownAll(void)
         ((void (*)(int))re.Shutdown)(0);
 
     cls.rendererStarted = 0;
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+    /* With the menus and the renderer shut down, the file system is built again
+       without the server's archive, as the Disconnect command does: the menu
+       never reads from a server the player has left. */
+    if (cl_releaseConnectionIwd && FS_ConnectionIwdMounted() &&
+        ((clientConnection_t *)clc)->state == CA_DISCONNECTED && !com_sv_running->current.enabled) {
+        Com_Printf("Unloading the last server's files\n");
+        FS_Restart(0);
+    }
+    cl_releaseConnectionIwd = 0;
+#endif
 }
 
 extern void *imp_sv_paused;
@@ -2952,6 +2994,30 @@ Luserinfo:
 
 Ltail:
     CL_SetCGameTime();
+    if (cl_mapChange.waiting) {
+        if (clc_p->state == CA_ACTIVE || clc_p->state < CA_CONNECTED) {
+            if (clc_p->state == CA_ACTIVE)
+                Com_Printf("Map change: client active\n");
+            cl_mapChange.waiting = 0;
+        } else {
+            const int downloadCount = legacyHacks->cl_downloadCount;
+            /* Progress is a new game state (its checksum feed) or a download
+               moving on. A silent server is still loading the map, and silence
+               has its own timeout, so only time spent receiving counts. */
+            if (clc_p->checksumFeed != cl_mapChange.checksumFeed ||
+                downloadCount != cl_mapChange.downloadCount ||
+                cls.realtime - clc_p->lastPacketTime > 1000)
+                cl_mapChange.lastProgressTime = cls.realtime;
+            cl_mapChange.checksumFeed = clc_p->checksumFeed;
+            cl_mapChange.downloadCount = downloadCount;
+            if ((unsigned int)cls.realtime - cl_mapChange.lastProgressTime > 15000u) {
+                cl_mapChange.waiting = 0;
+                Com_Printf("Map change: no game state after 15 seconds of server traffic (client state %d), reconnecting\n",
+                           clc_p->state);
+                Cbuf_AddText("reconnect\n");
+            }
+        }
+    }
     CL_SendCmd();
 #if COD2_RECONCILED && COD2_IS_PATCH_13
     if (clc->state == CA_ACTIVE && cls.realtime - lastUpdateKeyAuthTime > 300000 &&
@@ -3098,6 +3164,10 @@ void CL_Disconnect(void)
 #if defined(COD2_X64)
     MatchSummary_Finish("disconnect");
 #endif
+#if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
+    if (!recursive && conn->state >= CA_CHALLENGING)
+        MacAudio_LogStats("disconnect", Com_Printf);
+#endif
     if (conn->demorecording)
         CL_StopRecord_f();
 
@@ -3150,6 +3220,16 @@ void CL_Disconnect(void)
 #if COD2_RECONCILED && COD2_IS_PATCH_13
     if (!cls.wwwDlDisconnected)
         CL_ClearStaticDownload();
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+    /* A disconnect for a web download keeps the archive's reference for the
+       reconnect; any other end of the connection releases it. */
+#if COD2_IS_PATCH_13
+    if (!cls.wwwDlDisconnected && FS_ConnectionIwdMounted())
+#else
+    if (FS_ConnectionIwdMounted())
+#endif
+        cl_releaseConnectionIwd = 1;
 #endif
     SND_DisconnectListener();
 
@@ -3525,6 +3605,7 @@ void CL_DownloadsComplete(void)
     if (clientConnections[0].downloadRestart) {
         clientConnections[0].downloadRestart = 0;
 #endif
+        Com_Printf("Downloads complete: restarting file system before the next game state\n");
         FS_Restart(clc->checksumFeed);
 #if COD2_RECONCILED && COD2_IS_PATCH_13
         if (!cls.wwwDlDisconnected)
@@ -3598,6 +3679,8 @@ void CL_DownloadsComplete(void)
     for (i = 0; i < 2; ++i)
         cmd[i] = (char)(cmd[i] + 13 + i * 2);
     CL_AddReliableCommand_core(cmd);
+    if (!clientConnections[0].demoplaying && !com_sv_running->current.enabled)
+        Com_Printf("Archive check: queued pure reply (client state %d)\n", clientConnections[0].state);
 
     CL_WritePacket();
     CL_WritePacket();
@@ -3767,6 +3850,8 @@ void CL_InitDownloads(void)
 
     svRunning = com_sv_running;
     if (svRunning->current.enabled || !cl_allowDownload->current.enabled) {
+        if (!svRunning->current.enabled)
+            Com_Printf("Archive check: automatic downloads disabled\n");
         if (FS_CompareIwds(missingFiles, sizeof(missingFiles), 0))
             Com_Printf((const char *)"\nWARNING: You are missing some files referenced by the server:\n%sYou might not be able to join the game\nGo to the settings menu to turn on autodownload, or get the file elsewhere\n\n", missingFiles);
         CL_DownloadsComplete();
@@ -3779,6 +3864,7 @@ void CL_InitDownloads(void)
 #else
     if (!FS_CompareIwds(conn->downloadList, sizeof(conn->downloadList), 1)) {
 #endif
+        Com_Printf("Archive check: no download needed\n");
         CL_DownloadsComplete();
         return;
     }

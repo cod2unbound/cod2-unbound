@@ -303,6 +303,7 @@ void Cod2x_IwdLogFile(const char *directory, const char *file, int reason)
     case COD2X_IWD_LATEST_ZPAM: snprintf(why, sizeof(why), "latest ZPAM IWD file"); break;
     case COD2X_IWD_LATEST_ZPAM_MAPS: snprintf(why, sizeof(why), "latest ZPAM_MAPS IWD file"); break;
     case COD2X_IWD_GAME: snprintf(why, sizeof(why), "fs_game folder"); break;
+    case COD2X_IWD_REFERENCED: snprintf(why, sizeof(why), "referenced by non-pure server"); break;
     default: snprintf(why, sizeof(why), "not required"); break;
     }
     Cod2x_IwdLog(reason ? "  ^2[LOADED]^7 %s" COD2X_IWD_SEPARATOR "%s ^9(%s)^7\n"

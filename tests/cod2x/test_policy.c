@@ -64,9 +64,8 @@ int main(void)
     assert(!strcmp(Cod2x_ConfigGame("pam", "players/inactive/config_mp.cfg"), "pam"));
     assert(!strcmp(Cod2x_ConfigGame("movie", "demos/a.dm_1"), "main"));
     assert(!strcmp(Cod2x_ConfigGame("movie", "movie.iwd"), "movie"));
-#ifdef __EMSCRIPTEN__
+    /* An empty path names the folder itself: its archives are listed from movie. */
     assert(!strcmp(Cod2x_ConfigGame("movie", ""), "movie"));
-#endif
     Cod2x_IwdSystemInfo("zpam334");
     assert(Cod2x_IwdDirty(0) && !strcmp(Cod2x_IwdNames(), "zpam334"));
     assert(Cod2x_IwdDirty(1) && !Cod2x_IwdDirty(0));

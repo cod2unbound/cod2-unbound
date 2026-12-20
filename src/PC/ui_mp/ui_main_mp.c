@@ -2335,7 +2335,10 @@ static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
         LAN_GetServerInfo((ui_netSource)->current.integer, i, info_buf, 0x400);
 
         clients = atoi(Info_ValueForKey(info_buf, "clients"));
-        sharedUiInfo.serverStatus.numPlayersOnServers += clients;
+        /* A favourite is looked at before it answers, when its row is still empty or
+         * holds an old answer: count its players only once it has answered. */
+        if (ping > 0)
+            sharedUiInfo.serverStatus.numPlayersOnServers += clients;
 
         if (I_strnicmp(Info_ValueForKey(info_buf, "addr"), "000.000.000.000", 15) == 0)
             goto reject;
@@ -2426,6 +2429,13 @@ static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
         continue;
 
     reject:
+        if ((ui_netSource)->current.integer == 2) {
+            /* Judge a favourite on its answer: one that has not answered stays to be
+             * asked, and one a filter now rejects leaves the list. */
+            UI_RemoveDuplicateFromFavorites(i);
+            if (ping <= 0)
+                continue;
+        }
         LAN_MarkServerDirty((ui_netSource)->current.integer, i, 0);
     }
 

@@ -74,6 +74,11 @@ struct ServerDetailsPanel: View {
                 GridRow { fact("Access", facts.access) }
             }
             .padding(.horizontal, 6)
+            // Include the download hint when the server advertises that it sends files.
+            if let line = HostingCustom.serverLine(mod: server.mod, map: server.map, allowsDownload: server.allowsDownload) {
+                Label(line, systemImage: "arrow.down.to.line").font(.system(size: 12)).foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
+            }
             ReadyCheckCard(model: model, studio: model.studio, connection: model.serverConnection, check: check, server: server)
                 // The card holds its own controls; they don't reach into the panel's corners.
                 .shapeAudit(.container, .rounded(0), "ready-check group")

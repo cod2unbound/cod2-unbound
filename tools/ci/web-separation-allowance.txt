@@ -33,7 +33,7 @@
 2 src/PC/qcommon/cod2x_features.c
 2 src/PC/qcommon/cod2x_features.h
 3 src/PC/qcommon/cod2x_identity.c
-3 src/PC/qcommon/cod2x_policy.c
+2 src/PC/qcommon/cod2x_policy.c
 1 src/PC/qcommon/cod2x_runtime.c
 1 src/PC/qcommon/crash_handler.c
 2 src/PC/qcommon/net_chan_mp.c

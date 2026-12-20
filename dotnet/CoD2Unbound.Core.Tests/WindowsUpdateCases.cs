@@ -30,6 +30,8 @@ internal static partial class Program
         UpdateNewsCases();
         UpdateDownloadCases();
         UpdateTrustCases();
+        HostedUpdateCases();
+        UpdateNoticeCases();
     }
 
     private static void UpdateReleaseCases()

@@ -90,7 +90,6 @@ void Sys_DetectVideoCard(int descLimit, char *description)
 #endif
     strncpy(description, renderer, descLimit);
     description[descLimit - 1] = '\0';
-    return 0;
 #endif
 }
 

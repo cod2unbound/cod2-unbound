@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using CoD2Unbound.Core;
 using CoD2Unbound.Windows.Platform;
@@ -28,6 +29,8 @@ public sealed partial class SettingsPage : Page
     private readonly Dictionary<string, Func<Task>> retryDirectSaves = [];
     private Control? saveEditor;
     private Border? updateCard;
+    // Under the card after a confirmed install gave up because a server didn't stop: the shared core's reason.
+    private InfoBar? updateReason;
     private TextBlock? updateMessage;
     private ProgressBar? updateProgress;
     private LauncherUpdateState? renderedUpdate;
@@ -102,6 +105,7 @@ public sealed partial class SettingsPage : Page
             return;
         Fields.Children.Clear();
         updateCard = null;
+        updateReason = null;
         int pane = Panes.Items.IndexOf(Panes.SelectedItem);
         if (pane >= 0 && lastPane != pane)
         {
@@ -201,6 +205,7 @@ public sealed partial class SettingsPage : Page
         Group("Your files");
         Row("Loadouts, demos and screenshots", session.HomePath,
             Action("Show in File Explorer", () => OpenAsync(session.HomePath)), Fluent("Document", 14));
+        ServerDownloadsRow();
         var versions = new StackPanel { Spacing = 4 };
         AddEdition(GameEdition.Cod2x, "CoD2x 1.4.6.8");
         AddEdition(GameEdition.Original, "Original 1.3");
@@ -327,7 +332,7 @@ public sealed partial class SettingsPage : Page
             ("GitHub", "Used for updates, the news on Home, player setups in Configs and zPAM downloads for servers you host. Report a Problem opens a GitHub form in your browser with your app and game versions, Windows version, graphics and display mode, graphics adapters and the adapter attached to the display already filled in."),
             ("Steam", "Only if you choose to download the game from Steam in setup. The Steam app handles sign-in and downloads the game. The launcher never sees your Steam name or password."),
             ("Config links", "Only a link you paste into Configs to import from it."),
-            ("cod2unbound.com", "For updates and the news on Home when GitHub can’t be reached; nothing about you. When you choose Share setup: the cleaned config, the name you type, the game and app versions, and how many lines were left out and why. The setup is posted publicly on GitHub. Stop sharing sends the request number and its private token."),
+            ("cod2unbound.com", "As a fallback for updates, the news on Home and the Player Setups catalogue. When you choose Share Setup: the cleaned config, the name you type, the game and app versions, and how many lines were left out and why. The setup is posted publicly on GitHub. Stop Sharing sends the request number and its private token."),
             ("The certificate’s issuer", "When an update’s signature is verified, Windows asks whether it is still valid. Nothing about you."),
             ("Servers you host", "Only while one runs. Set to The Internet, it lists itself on the master servers, with its settings and the names, scores and pings of the players on it. When a player joins an internet server you host, it asks Activision’s key server to check their key, sending the player’s network address, the mod it runs, a one-time number for the check, whether anonymous checks are allowed, and the player’s key hash if it has one. A CoD2x server set to The Internet can ask the CoD2x project about new versions, with its CoD2x version and platform. Its periodic check also lists any zPAM versions installed.")
         })
@@ -371,6 +376,9 @@ public sealed partial class SettingsPage : Page
     {
         updateCard = new Border { Style = StyleFor("FieldCard"), Padding = new Thickness(20, 16, 20, 16) };
         Fields.Children.Add(updateCard);
+        updateReason = new InfoBar { Severity = InfoBarSeverity.Error, IsOpen = false, IsClosable = false };
+        AutomationProperties.SetAutomationId(updateReason, "UpdateStopReason");
+        Fields.Children.Add(updateReason);
         RenderUpdate(session.Updates.State);
         Switch("Check for updates automatically", "Once a day, when the launcher is open. Nothing is downloaded until you choose Install.", Current.CheckUpdatesAutomatically,
             value => ChangeAsync(Current with { CheckUpdatesAutomatically = value }));
@@ -404,6 +412,11 @@ public sealed partial class SettingsPage : Page
         string title = available;
         string? message = null;
         bool showProgress = false;
+        // What Install would do now (the Mac's affected servers): its title, whether it can run, and the servers it stops.
+        var installAction = shell.CurrentInstallAction();
+        var affected = ImmutableArray<UpdateHostedServer>.Empty;
+        // A confirmed install that gave up because a server didn't stop: the shared core's pair and its reason.
+        string? stopReason = null;
 
         if (session.SetupUpdating || state.Phase == UpdatePhase.Installing)
         {
@@ -416,6 +429,13 @@ public sealed partial class SettingsPage : Page
             title = "Couldn’t check for updates";
             message = state.Message;
             AddAction("Try Again", "UpdateRetry");
+        }
+        else if (session.Updates.StopFailure is { } stop)
+        {
+            title = stop.Title;
+            message = stop.Detail;
+            stopReason = stop.Reason;
+            AddAction(stop.TryAgainTitle, "UpdateRetry", install: state.Offer is not null);
         }
         else if (state.Issue == UpdateIssue.Refused)
         {
@@ -450,6 +470,15 @@ public sealed partial class SettingsPage : Page
             if (state.Offer is not null)
                 AddDownloadPage();
         }
+        else if (session.InstalledNotice is { } notice && UpdateInstalledNotice.ShownIn(state))
+        {
+            // After the launcher's own update, for the rest of this opening (a newer release found replaces it).
+            title = notice.SettingsTitle;
+            string checkedLine = checkedAt ?? "Not checked yet.";
+            message = notice.PreviousVersion.Length > 0 ? notice.SettingsDetail(checkedLine) : checkedLine;
+            AddWhatsNew(current);
+            AddAction(notice.CheckNowTitle, "UpdateCheck");
+        }
         else
         {
             switch (state.Phase)
@@ -470,21 +499,30 @@ public sealed partial class SettingsPage : Page
                     showProgress = true;
                     AddAction("Cancel", "UpdateCancel");
                     break;
+                case UpdatePhase.StoppingServers:
+                    message = state.Message;
+                    showProgress = true;
+                    AddAction("Cancel", "UpdateCancel");
+                    break;
                 case UpdatePhase.Ready:
+                    affected = installAction.Servers;
                     title = $"CoD2 Unbound {version} is ready to install";
-                    message = state.Hold is not null
-                        ? "Close Call of Duty 2 to install it. The update waits until then."
-                        : $"Downloaded, {Megabytes(state.Offer!.Archive.Size)} MB. Installing takes a few seconds and reopens the launcher.";
+                    message = state.Hold == UpdateBlock.GameRunning ? "Close Call of Duty 2 to install it. The update waits until then."
+                        : state.Hold is not null && affected.IsEmpty ? "Stop your hosted servers to install the update."
+                        : $"Downloaded, {Megabytes(state.Offer!.Archive.Size)} MB." +
+                            (affected.IsEmpty ? " Installing takes a few seconds and reopens the launcher." : "");
                     AddWhatsNew(version);
-                    AddAction("Install and Relaunch", "UpdateInstall", install: true, enabled: state.Hold is null, primary: state.Hold is null);
+                    AddInstall();
                     break;
                 case UpdatePhase.Offered:
-                    message = state.Message ?? $"You have {current}. Installing takes a few seconds and reopens the launcher.";
+                    affected = installAction.Servers;
+                    message = state.Message ?? $"You have {current}." +
+                        (affected.IsEmpty ? " Installing takes a few seconds and reopens the launcher." : "");
                     AddWhatsNew(version);
-                    AddAction("Install and Relaunch", "UpdateInstall", install: true, primary: true);
+                    AddInstall();
                     break;
                 case UpdatePhase.Installed:
-                    title = $"CoD2 Unbound is now {current}.";
+                    title = UpdateWords.Updated(current);
                     message = checkedAt;
                     AddWhatsNew(current);
                     break;
@@ -518,7 +556,14 @@ public sealed partial class SettingsPage : Page
         Put(layout, 1, words);
         if (actions.Children.Count != 0)
             Put(layout, 2, actions);
-        updateCard!.Child = layout;
+        updateCard!.Child = affected.IsEmpty || installAction.HostingNotice is not { } hostingNotice ? layout
+            : new StackPanel { Children = { layout, HostingNotice(affected, hostingNotice) } } as UIElement;
+        if (updateReason is not null)
+        {
+            updateReason.Message = stopReason ?? "";
+            updateReason.IsOpen = stopReason is not null;
+            updateReason.Visibility = stopReason is null ? Visibility.Collapsed : Visibility.Visible;
+        }
 
         void AddAction(string label, string id, bool install = false, bool enabled = true, bool primary = false)
         {
@@ -528,6 +573,10 @@ public sealed partial class SettingsPage : Page
             action.Style = StyleFor(primary ? "AccentButtonStyle" : "MediumButton");
             actions.Children.Add(action);
         }
+
+        // Install and Relaunch, or Stop Server(s) and Install… while servers you host run; unavailable while a game runs.
+        void AddInstall() => AddAction(installAction.SettingsButtonTitle, "UpdateInstall", install: true,
+            enabled: installAction.CanInstall, primary: installAction.CanInstall);
 
         void AddDownloadPage()
         {
@@ -545,6 +594,30 @@ public sealed partial class SettingsPage : Page
             AutomationProperties.SetAutomationId(action, "UpdateWhatsNew");
             actions.Children.Add(action);
         }
+    }
+
+    /// Below the update card's row: each running server and its players, and what installing does to them.
+    private static StackPanel HostingNotice(ImmutableArray<UpdateHostedServer> servers, string notice)
+    {
+        var panel = new StackPanel();
+        // The divider runs edge to edge across the card, as on the Mac.
+        panel.Children.Add(new Border { Height = 1, Style = StyleFor("CardDivider"), Margin = new Thickness(-20, 16, -20, 0) });
+        var row = Columns(12, GridLength.Auto, new GridLength(1, GridUnitType.Star));
+        row.Margin = new Thickness(0, 12, 0, 0);
+        AutomationProperties.SetAutomationId(row, "UpdateHostingNotice");
+        var icon = Fluent("Warning", 16);
+        icon.Style = StyleFor("UpdateNoticeIcon");
+        icon.VerticalAlignment = VerticalAlignment.Top;
+        icon.Margin = new Thickness(0, 2, 0, 0);
+        AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Put(row, 0, icon);
+        var words = new StackPanel { Spacing = 5 };
+        foreach (var server in servers)
+            words.Children.Add(new TextBlock { Text = server.Summary, Style = StyleFor("UpdateServerText") });
+        words.Children.Add(Body(notice));
+        Put(row, 1, words);
+        panel.Children.Add(row);
+        return panel;
     }
 
     private static string? LastChecked(DateTimeOffset? time)
@@ -571,9 +644,9 @@ public sealed partial class SettingsPage : Page
 
     internal void UpdateContrast() => UpdateProgressTheme();
 
-    internal void RefreshUpdates(LauncherUpdateState state)
+    internal void RefreshUpdates(LauncherUpdateState state, bool force = false)
     {
-        if (updateCard is null || state == renderedUpdate)
+        if (updateCard is null || (state == renderedUpdate && !force))
             return;
         if (state.Phase == UpdatePhase.Downloading && renderedUpdate?.Phase == UpdatePhase.Downloading && updateProgress is not null)
         {

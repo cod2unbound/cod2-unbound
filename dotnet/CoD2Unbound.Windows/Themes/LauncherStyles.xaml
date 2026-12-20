@@ -186,6 +186,22 @@
     <x:Double x:Key="ShareSheetWidth">520</x:Double>
     <x:Double x:Key="ServerPasswordSheetWidth">460</x:Double>
     <x:Double x:Key="ServerEditionSheetWidth">480</x:Double>
+    <x:Double x:Key="HostingFilesSheetWidth">576</x:Double>
+    <x:Double x:Key="ServerDownloadsSheetWidth">640</x:Double>
+    <!-- The Custom tag on a map picture: the same fixed dark plate over artwork in both themes, as on the Mac. -->
+    <Style x:Key="CustomMapTag" TargetType="Border">
+        <Setter Property="Background" Value="#A8000000" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="Margin" Value="5" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+    <Style x:Key="CustomMapTagText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
     <Style x:Key="SheetFactRow" TargetType="Grid">
         <Setter Property="Padding" Value="16,11" />
         <Setter Property="ColumnSpacing" Value="14" />
@@ -395,6 +411,14 @@
     </Style>
     <Style x:Key="CardDivider" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource SeparatorBrush}" />
+    </Style>
+    <!-- Settings › Updates while servers you host run: the note's triangle and each server's line. -->
+    <Style x:Key="UpdateNoticeIcon" TargetType="FontIcon">
+        <Setter Property="Foreground" Value="{ThemeResource HeroAccentBrush}" />
+    </Style>
+    <Style x:Key="UpdateServerText" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource HeadingBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style x:Key="FieldCard" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource FieldBrush}" />

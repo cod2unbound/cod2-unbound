@@ -43,6 +43,10 @@ struct GameServer: Codable, Sendable, Identifiable {
     var playerCount: Int { Int(fields["clients"] ?? "") ?? players.count }
     var version: String { fields["shortversion"] ?? (fields["protocol"] == "120" ? "1.4.x" : "1.3") }
     var mod: String { fields["fs_game"] ?? "" }
+    var allowsDownload: Bool {
+        let values = fields.filter { $0.key.lowercased() == "sv_allowdownload" }.values
+        return !(queryConflicts?.contains("sv_allowdownload") ?? false) && !values.isEmpty && values.allSatisfy { $0 == "1" }
+    }
     var password: Bool { fields["pswrd"] == "1" || fields["g_password"] == "1" }
     var fps: String { fields["sv_maxfps"] ?? fields["com_maxfps"] ?? fields["g_maxfps"] ?? "Server default" }
     mutating func mergeInfo(_ info: GameServer) {
@@ -465,6 +469,93 @@ enum CrashReports {
     }
 }
 
+/// After the launcher's own update: what the version before kept for the first opening of the new one. Written
+/// beside launcher-settings.json once the new app is in place, read and removed at the next opening, so Home says
+/// once that the update went in (never after a first install) and Settings › Updates says it for that opening.
+/// Nothing in it leaves this Mac.
+struct UpdateInstalledRecord: Codable, Equatable, Sendable {
+    static let fileName = "launcher-update.json"
+    /// The version that installed the update, and the one it installed.
+    var from: String
+    var to: String
+    /// The hosted servers the update stopped (their ids, in the Hosting list's order). They stay stopped.
+    var stoppedServers: [String] = []
+
+    init(from: String, to: String, stoppedServers: [String] = []) {
+        self.from = from; self.to = to; self.stoppedServers = stoppedServers
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        from = try c.decode(String.self, forKey: .from)
+        to = try c.decode(String.self, forKey: .to)
+        stoppedServers = (try? c.decodeIfPresent([String].self, forKey: .stoppedServers)) ?? []
+    }
+    /// Whether the record belongs to this opening: it names this version (the release number or the build's own).
+    func applies(to version: String, release: String) -> Bool {
+        !from.isEmpty && !to.isEmpty && (to == version || to == release) && from != to
+    }
+    /// The record's bytes, keys sorted so the same record always reads the same.
+    func encoded() throws -> Data {
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(self)
+    }
+    func save(home: URL) throws {
+        try PrivateFile.write(encoded(), to: home.appendingPathComponent(Self.fileName))
+    }
+    /// Reads the record the version before left and removes it, so it is used by one opening only. Nil when
+    /// there is none, it can't be read, or it was left for another version.
+    static func take(home: URL, version: String, release: String) -> UpdateInstalledRecord? {
+        let url = home.appendingPathComponent(fileName)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        try? FileManager.default.removeItem(at: url)
+        guard data.count <= 64 * 1024, let record = try? JSONDecoder().decode(Self.self, from: data),
+              record.applies(to: version, release: release) else { return nil }
+        return record
+    }
+}
+
+/// The update words Home and Settings › Updates share, after an update went in and after one that couldn't be
+/// installed because a hosted server didn't stop. The Windows core says the same (UpdateInstalledNotice and
+/// UpdateStopFailure in dotnet/CoD2Unbound.Core); tests/launcher/core_parity.sh holds the two to the same strings.
+enum UpdateWords {
+    /// Home's line and the Settings card's title after the launcher's own update.
+    static func updated(_ version: String) -> String { "Updated to CoD2 Unbound \(version)" }
+    /// The servers the update stopped, which stay stopped; nil when it stopped none (or all run again).
+    static func stillStopped(_ names: [String]) -> String? {
+        switch names.count {
+        case 0: nil
+        case 1: names[0].isEmpty ? "Your server is still stopped." : "“\(names[0])” is still stopped."
+        default: "Your \(names.count) servers are still stopped."
+        }
+    }
+    /// Home's whole line: the title, and the stopped servers when there are any.
+    static func updatedLine(_ version: String, stopped names: [String]) -> String {
+        guard let stopped = stillStopped(names) else { return updated(version) }
+        return updated(version) + ". " + stopped
+    }
+    static func startServers(_ count: Int) -> String { count == 1 ? "Start Server" : "Start Servers" }
+    /// The Settings card's second line begins with the version before; the last-checked line follows it.
+    static func before(_ version: String) -> String { "You had \(version) before." }
+    static func updatedDetail(before version: String, checked: String) -> String { before(version) + " " + checked }
+    /// The card's pair, and Home's whole line, when an install failed.
+    static let installFailed = "Couldn’t install the update"
+    static func unchanged(_ version: String) -> String { "You still have \(version), unchanged." }
+    /// The reason when servers the player agreed to stop were still running when the wait ran out.
+    static func didNotStop(_ names: [String]) -> String {
+        let after = "so nothing was installed. Try again, or stop"
+        if names.count == 1 {
+            return names[0].isEmpty ? "Your server didn’t stop in time, \(after) it in Servers › Hosting first."
+                : "“\(names[0])” didn’t stop in time, \(after) it in Servers › Hosting first."
+        }
+        return "Your \(names.count) servers didn’t stop in time, \(after) them in Servers › Hosting first."
+    }
+    static let whatsNew = "What’s New"
+    static let dismiss = "Dismiss"
+    static let details = "Details"
+    static let checkNow = "Check Now"
+    static let tryAgain = "Try Again"
+}
+
 /// Install Update: the release the update check offered, installed only when the player clicks. The
 /// archive and SHA256SUMS come from this project's releases; the archive must match both its listed
 /// size and its line in SHA256SUMS. It is unpacked beside the app (same volume), and the app inside must
@@ -528,10 +619,13 @@ enum AppUpdate {
 
     enum Failure: LocalizedError, Equatable {
         case gameRunning, serversRunning, notWritable, readOnly, download, mismatch, notThisApp, signature, developer, install
+        /// Servers the player agreed to stop were still running when the wait ran out (their names).
+        case serversDidNotStop([String])
         var errorDescription: String? {
             switch self {
             case .gameRunning: "Quit the game before installing the update."
             case .serversRunning: "Stop your servers in Servers › Hosting before installing the update. Restarting would disconnect everyone on them."
+            case .serversDidNotStop(let names): UpdateWords.didNotStop(names)
             case .notWritable: "CoD2 Unbound can’t replace itself in this folder, so the Releases page opened instead."
             case .readOnly: "CoD2 Unbound can’t replace itself where it’s running from, so the Releases page opened instead. Move the app to your Applications folder to update it here next time."
             case .download: "Couldn’t download the update. Check your connection and try again."
@@ -1478,10 +1572,32 @@ final class GameSessionLog: @unchecked Sendable {
         }
     }
     static func filtered(_ line: String, secrets: Set<String> = []) -> String {
-        if CrashReporting.carriesConnectionDetails(line) || secrets.contains(where: line.contains) || CrashReporting.containsKey(line) {
+        // Colour codes can sit inside a password, key or address; look at the text without them too.
+        let plain = line.replacingOccurrences(of: "\\^[0-9]", with: "", options: .regularExpression)
+        if CrashReporting.carriesConnectionDetails(line) || secrets.contains(where: { line.contains($0) || plain.contains($0) })
+            || CrashReporting.containsKey(line) || CrashReporting.containsKey(plain) {
             return "[Private connection or key details omitted]"
         }
-        return (try? CrashReporting.redact(line)) ?? "[Private details omitted]"
+        let hidden = withoutAddresses(plain)
+        return (try? CrashReporting.redact(hidden == plain ? line : hidden)) ?? "[Private details omitted]"
+    }
+    /// Server, master and local addresses and links become "[address omitted]"; the connection lines
+    /// around them stay, so a map change or join can still be followed in the log.
+    /// Four single digits (CoD2x 1.4.6.8) are a version number, not an address.
+    static func withoutAddresses(_ text: String) -> String {
+        let omitted = "[address omitted]"
+        var result = text
+        let patterns = [
+            "[A-Za-z][A-Za-z0-9+.-]*://[^\\s\"'<>]+",
+            "^[^\\s]+(?= resolved to )",
+            "\\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%[A-Za-z0-9]+)?\\](?::[0-9]{1,5})?",
+            "(?<![0-9A-Za-z.])[0-9]{1,3}(?:\\.[0-9]{1,3}){3}:[0-9]{1,5}(?![0-9])",
+            "(?<![0-9A-Za-z.])(?![0-9]\\.[0-9]\\.[0-9]\\.[0-9](?![0-9.]))[0-9]{1,3}(?:\\.[0-9]{1,3}){3}(?![0-9.])",
+        ]
+        for pattern in patterns {
+            result = result.replacingOccurrences(of: pattern, with: omitted, options: .regularExpression)
+        }
+        return result
     }
     static func files(home: URL) -> [URL] { files(folder: home.appendingPathComponent("logs"), prefix: "game") }
     /// The logs with this prefix, newest first.

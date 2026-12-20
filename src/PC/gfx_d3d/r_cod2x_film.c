@@ -4,7 +4,10 @@
 #if COD2X_FILM
 #include <string.h>
 #include <stdatomic.h>
-#if !defined(COD2_ENGINE_ONLY) && !defined(__EMSCRIPTEN__)
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#include "win32/win_film.h"
+extern const char *RB_Cod2xFilm_D3D9(const Cod2xFilmPass *pass);
+#elif !defined(COD2_ENGINE_ONLY) && !defined(__EMSCRIPTEN__)
 #include "Mac/Metal/metal_backend.h"
 #else
 #define MacShim_IsMetal() 0 /* there is one renderer here, and it is OpenGL */
@@ -74,7 +77,7 @@ void R_Cod2xFilm_Apply(const Cod2xFilmPass *pass)
 {
     if (failed)
         return;
-#if COD2_MAC_D3D9
+#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     const char *error = RB_Cod2xFilm_D3D9(pass);
 #else
     const char *error = MacShim_IsMetal() ? "the native Metal renderer has no film pass" : Cod2xFilm_GLApply(pass);
@@ -87,8 +90,12 @@ void R_Cod2xFilm_Apply(const Cod2xFilmPass *pass)
 
 void R_Cod2xFilm_Release(void)
 {
+#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+    Win_D3D9_ReleaseFilm();
+#else
     if (!MacShim_IsMetal())
         Cod2xFilm_GLRelease();
+#endif
     failure = NULL;
     failed = 0;
 }

@@ -7,7 +7,8 @@ extension Snapshots {
     static let homeLibraryScreens = ["home", "home-first", "home-address", "home-attention", "home-running", "home-crash", "home-crash-log", "home-matches-off",
                                      "library-matches", "library-demos", "library-screenshots"]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
-    static let homeLibraryPageScreens = ["home-news-first", "home-news-long", "home-news-all", "home-update", "home-update-installing", "home-crash-sent", "home-crash-not-sent",
+    static let homeLibraryPageScreens = ["home-news-first", "home-news-long", "home-news-all", "home-update", "home-update-installing", "home-updated", "home-updated-server", "home-updated-servers",
+                                         "home-update-failed", "home-crash-sent", "home-crash-not-sent",
                                          "library-matches-empty", "library-matches-off", "library-matches-off-kept", "library-matches-error", "library-demos-selected",
                                          "library-screenshots-selected", "library-empty", "library-empty-screenshots", "library-reloaded",
                                          "library-error", "library-renaming", "library-rename-error", "library-trash", "library-running", "library-missing",
@@ -26,6 +27,10 @@ extension Snapshots {
         "home-matches-off": ["MATCH SUMMARIES ARE OFF", "Turn On in Settings…"],
         "home-update": ["What’s New", "Install Update"],
         "home-update-installing": ["Downloading version 0.4.0"],
+        "home-updated": ["Updated to CoD2 Unbound 0.5.2", "What’s New", "Dismiss"],
+        "home-updated-server": ["Updated to CoD2 Unbound 0.5.2. “Sunday Rifles · Scrim” is still stopped.", "Start Server", "Dismiss"],
+        "home-updated-servers": ["Updated to CoD2 Unbound 0.5.2. Your 2 servers are still stopped.", "Start Servers", "Dismiss"],
+        "home-update-failed": ["Couldn’t install the update", "Details"],
         "home-loadout": ["Main loadout, "],
         "home-loadout-unreadable": ["Loadout unavailable"],
         "home-loadout-resolution": ["Main loadout, 5120 by 2880", "This display can’t show 5120 by 2880. The game will use 3456 by 2234"],

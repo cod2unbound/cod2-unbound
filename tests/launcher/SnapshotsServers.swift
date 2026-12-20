@@ -12,7 +12,10 @@ extension Snapshots {
                                      "servers-favorites", "servers-favorites-empty", "servers-recent", "servers-inspector-empty",
                                      "servers-hosting", "servers-hosting-new", "servers-hosting-add-map", "servers-hosting-zpam-missing", "servers-hosting-zpam-getting",
                                      "servers-hosting-zpam-ready", "servers-hosting-port-busy", "servers-hosting-running", "servers-hosting-running-wifi", "servers-hosting-full", "servers-hosting-players",
-                                     "servers-hosting-export"]
+                                     "servers-hosting-export", "servers-hosting-custom", "servers-hosting-custom-add-map", "servers-hosting-custom-bad-address",
+                                     "servers-hosting-custom-downloads-off", "servers-hosting-custom-mod-missing", "servers-hosting-custom-running",
+                                     "servers-hosting-files", "servers-hosting-files-empty", "servers-hosting-files-bad", "servers-hosting-files-no-iwd",
+                                     "servers-hosting-files-room", "servers-hosting-files-replace", "servers-custom"]
     static let serversAccessibilityScreens = ["servers", "servers-filters", "servers-connect", "servers-password", "servers-version", "servers-remove-favorite"]
     static let serversLabels: [String: [String]] = [
         "servers": ["Which servers", "Search servers, maps or mods", "Filters", "Connect to Address…", "Refresh server list", "Sorted by ping",
@@ -45,6 +48,11 @@ extension Snapshots {
         "servers-hosting-full": ["Friday Night Rifles, Running · 12 of 12 · Toujane", "All 12 Players…"],
         "servers-hosting-players": ["Players on Friday Night Rifles", "Remove Third Sample 12 from the server", "Done"],
         "servers-hosting-export": ["Include zPAM match settings", "Include passwords", "Export…"],
+        "servers-hosting-custom": ["Custom files", "Edit…", "Mod", "Let players download these files", "Web address for faster downloads", "Show Files in Finder",
+                                   "Saltmarsh, map 2, custom"],
+        "servers-hosting-custom-add-map": ["Add Kestrel Ridge, coastal_pack.iwd", "Add Old Mill, old_mill.iwd"],
+        "servers-hosting-files": ["Maps and mods on this server", "Remove Northwind Realism from this server", "Add…", "Done"],
+        "servers-hosting-files-bad": ["Problem: “quarry_v2.zip” isn’t a game archive. Open it in Finder and add the .iwd files inside it. Nothing was copied."],
         "servers-recent": ["Join Northern Lights | Public"],
         "servers-inspector-empty": ["Select a server to see its map, rules and who’s playing."],
     ]

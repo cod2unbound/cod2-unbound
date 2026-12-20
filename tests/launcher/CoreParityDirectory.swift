@@ -2,6 +2,16 @@ import Foundation
 import CryptoKit
 
 enum DirectoryParity {
+    private struct MirrorFetcher: ConfigImportTextFetcher {
+        let responses: [URL: ConfigImportTextResponse]
+        let statuses: [URL: Int]
+
+        func fetch(_ request: ConfigImportFetchRequest) async throws -> ConfigImportTextResponse {
+            if let status = statuses[request.url] { throw ConfigImportError.httpStatus(status) }
+            return try await DirectoryFixtureFetcher(responses: responses).fetch(request)
+        }
+    }
+
     static func recordedSignatures(in output: URL) throws -> [String: Data] {
         let data = try Data(contentsOf: output.appendingPathComponent("directory.json"))
         let payload = try JSONDecoder().decode(RecordedDirectory.self, from: data)
@@ -102,7 +112,63 @@ enum DirectoryParity {
         cases.append(try await row("wrong-key", data, signed("wrong-key", data, with: wrongKey), index))
         cases.append(try await row("wrong-length", data, sig.dropLast(), index))
         cases.append(try await row("wrong-identity", data, sig, root.appendingPathComponent("other.json")))
+        let mirrorRoot = URL(string: "https://mirror.invalid/setups/catalogue/")!
+        let mirrorTrust = try ConfigDirectoryConfiguration(indexURL: index, signatureURL: signature,
+                                                           publicKey: trust.publicKey, mirrorRoot: mirrorRoot)
+        let mirrorIndex = mirrorRoot.appendingPathComponent(index.lastPathComponent)
+        let mirrorSignature = mirrorRoot.appendingPathComponent(signature.lastPathComponent)
+        let byID = Dictionary(uniqueKeysWithValues: cases.map { ($0["id"] as! String, $0) })
+        func pair(_ id: String, _ indexURL: URL, _ signatureURL: URL) -> [URL: ConfigImportTextResponse] {
+            guard let fixture = byID[id] else { return [:] }
+            return [
+                indexURL: .init(data: Data(base64Encoded: fixture["index"] as! String)!, finalURL: indexURL, contentType: nil),
+                signatureURL: .init(data: Data(base64Encoded: fixture["signature"] as! String)!, finalURL: signatureURL, contentType: nil)
+            ]
+        }
+        func mirrorCase(_ id: String, primary: String = "", mirror: String = "", cached: String = "",
+                        primarySignatureStatus: Int? = nil, mirrorIndexStatus: Int? = nil) async throws -> [String: Any] {
+            let cache = scratch.appendingPathComponent("parity-directory/mirror-\(id).json")
+            if !cached.isEmpty {
+                let seed = DirectoryFixtureFetcher(responses: pair(cached, index, signature))
+                _ = try await ConfigDirectory(configuration: trust, cacheURL: cache, fetcher: seed).load()
+            }
+            var statuses: [URL: Int] = [:]
+            statuses[signature] = primarySignatureStatus
+            statuses[mirrorIndex] = mirrorIndexStatus
+            let responses = pair(primary, index, signature).merging(pair(mirror, mirrorIndex, mirrorSignature)) { _, second in second }
+            let fetcher = MirrorFetcher(responses: responses, statuses: statuses)
+            let directory = ConfigDirectory(configuration: mirrorTrust, cacheURL: cache, fetcher: fetcher)
+            let outcome: String
+            do {
+                let load = try await directory.load()
+                if let snapshot = load.snapshot {
+                    outcome = snapshot.origin == .cache ? "cache" : "network"
+                } else {
+                    outcome = load.unavailableReason ?? "unavailable"
+                }
+            } catch {
+                outcome = error.localizedDescription
+            }
+            var result: [String: Any] = ["id": id, "primary": primary, "mirror": mirror, "cached": cached, "outcome": outcome]
+            result["primarySignatureStatus"] = primarySignatureStatus
+            result["mirrorIndexStatus"] = mirrorIndexStatus
+            return result
+        }
+        let mirrorCases = try await [
+            mirrorCase("primary-down", mirror: "signed"),
+            mirrorCase("primary-http-error", primary: "newer", mirror: "signed", primarySignatureStatus: 429),
+            mirrorCase("primary-bad-signature", primary: "wrong-key", mirror: "signed"),
+            mirrorCase("mirror-older", mirror: "signed", cached: "newer"),
+            mirrorCase("mirror-edits-revision", mirror: "same-revision-edited", cached: "signed"),
+            mirrorCase("mirror-changed-file", mirror: "tampered", cached: "signed"),
+            mirrorCase("both-down"),
+            mirrorCase("both-down-with-cache", cached: "signed"),
+            mirrorCase("mirror-http-refusal", mirrorIndexStatus: 404),
+            mirrorCase("mirror-http-outage", mirrorIndexStatus: 503)
+        ]
         return ["indexURL": index.absoluteString, "signatureURL": signature.absoluteString, "publicKey": key.publicKey.rawRepresentation.base64EncodedString(),
-                "productionPublicKey": ConfigDirectory.productionPublicKey, "profile": profile.base64EncodedString(), "cases": cases]
+                "productionPublicKey": ConfigDirectory.productionPublicKey, "profile": profile.base64EncodedString(), "cases": cases,
+                "mirrorRoot": mirrorRoot.absoluteString, "productionMirrorRoot": ConfigDirectory.productionMirrorRoot.absoluteString,
+                "mirrorCases": mirrorCases]
     }
 }

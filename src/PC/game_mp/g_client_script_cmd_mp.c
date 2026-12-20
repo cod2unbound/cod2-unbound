@@ -8,6 +8,7 @@
 extern int I_stricmp(const char *s1, const char *s2);
 #endif
 extern char *getenv(const char *name);
+extern int I_stricmp(const char *s1, const char *s2);
 extern scr_const_t scr_const;
 /* File-scope alias: bound where no local can shadow `scr_const`, so uses below
    always reach the global even inside functions that declare their own `scr_const`. */
@@ -1571,7 +1572,6 @@ void PlayerCmd_GetWeaponSlotAmmo(scr_entref_t entref)
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 extern void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
-extern int I_stricmp(const char *s1, const char *s2);
 
 extern playerState_t *SV_GameClientNum(int num);
 extern void Scr_AddUndefined(void);

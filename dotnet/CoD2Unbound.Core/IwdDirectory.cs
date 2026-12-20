@@ -1,0 +1,85 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text;
+
+namespace CoD2Unbound.Core;
+
+// Read only the ZIP directory and bounded metadata entries. Never extract the archive.
+internal sealed class IwdDirectory
+{
+    private const int DirectoryLimit = 32 * 1024 * 1024;
+    private readonly Dictionary<string, Entry> entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly record struct Entry(int Method, uint Compressed, uint Expanded, uint Offset);
+
+    internal IEnumerable<string> Names => entries.Keys;
+
+    internal IwdDirectory(Stream file)
+    {
+        long length = file.Length;
+        if (length is < 22 or >= uint.MaxValue)
+            throw InvalidArchive();
+        byte[] tail = new byte[(int)Math.Min(length, 65_557)];
+        file.Position = length - tail.Length;
+        file.ReadExactly(tail);
+        int end = tail.Length - 22;
+        while (end >= 0 && (Dword(tail, end) != 0x06054b50 || end + 22 + Word(tail, end + 20) != tail.Length))
+            end--;
+        if (end < 0 || Word(tail, end + 4) != 0 || Word(tail, end + 6) != 0)
+            throw InvalidArchive();
+        int count = Word(tail, end + 10);
+        long size = Dword(tail, end + 12), start = Dword(tail, end + 16);
+        if (size > DirectoryLimit || start + size != length - tail.Length + end)
+            throw InvalidArchive();
+
+        file.Position = start;
+        byte[] directory = new byte[(int)size];
+        file.ReadExactly(directory);
+        int offset = 0;
+        for (int index = 0; index < count; index++)
+        {
+            if (offset + 46 > directory.Length || Dword(directory, offset) != 0x02014b50)
+                throw InvalidArchive();
+            int nameSize = Word(directory, offset + 28);
+            int next = offset + 46 + nameSize + Word(directory, offset + 30) + Word(directory, offset + 32);
+            if (nameSize == 0 || next > directory.Length)
+                throw InvalidArchive();
+            string name = Encoding.UTF8.GetString(directory, offset + 46, nameSize);
+            entries.TryAdd(name, new(Word(directory, offset + 10), Dword(directory, offset + 20),
+                Dword(directory, offset + 24), Dword(directory, offset + 42)));
+            offset = next;
+        }
+    }
+
+    internal string? ReadText(Stream file, string name, int limit = 65_536)
+    {
+        if (!entries.TryGetValue(name, out var entry) || entry.Method is not (0 or 8) ||
+            entry.Expanded > limit || entry.Compressed > limit || entry.Offset + 30L > file.Length)
+            return null;
+        try
+        {
+            Span<byte> header = stackalloc byte[30];
+            file.Position = entry.Offset;
+            file.ReadExactly(header);
+            if (Dword(header, 0) != 0x04034b50 || (Word(header, 6) & 1) != 0)
+                return null;
+            file.Position += Word(header, 26) + Word(header, 28);
+            byte[] body = new byte[(int)entry.Compressed];
+            file.ReadExactly(body);
+            if (entry.Method == 0)
+                return Encoding.UTF8.GetString(body);
+            using var compressed = new MemoryStream(body);
+            using var inflater = new DeflateStream(compressed, CompressionMode.Decompress);
+            byte[] expanded = new byte[(int)entry.Expanded];
+            inflater.ReadExactly(expanded);
+            return inflater.ReadByte() == -1 ? Encoding.UTF8.GetString(expanded) : null;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static InvalidDataException InvalidArchive() => new("Invalid IWD directory.");
+    private static ushort Word(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(bytes[offset..]);
+    private static uint Dword(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
+}

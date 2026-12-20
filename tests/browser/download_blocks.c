@@ -55,7 +55,11 @@ static byte payload[2048];
 #define Com_Error(...) abort()
 #define CL_AddReliableCommand(s) (strcpy(previous,command), strcpy(command,s))
 #define va(...) (snprintf(formatted,sizeof formatted,__VA_ARGS__),formatted)
-#define FS_SV_FOpenFileWrite(s) 1
+#define FS_SV_FOpenDownloadWrite(s) 1
+#define FS_SV_RemoveDownload(s) abort()
+#define FS_SV_DownloadProblem(s,n) (abort(), "unexpected native download")
+#define FS_RecordDownload(s) abort()
+#define FS_IwdArrived() abort()
 #define FS_FCloseFile(n) abort()
 #define FS_SV_Rename(a,b) abort()
 #define CL_WritePacket() ((void)0)

@@ -39,12 +39,8 @@ extern void *speex_quality_ptr;
 
 void Encode_SetOptions(int frequency, int quality)
 {
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_HOSTED
-    /* The bundled Speex control API reads integer VAD/DTX options. */
+    /* Speex reads the VAD and DTX switches as an int on every build. */
     int yes = 1;
-#else
-    char yes = 1;
-#endif
 
     speex_encoder_ctl(g_encoder, 0x18, &frequency);
     speex_encoder_ctl(g_encoder, 4, &quality);
