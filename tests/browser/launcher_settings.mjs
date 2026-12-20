@@ -309,10 +309,83 @@ test('file status checks cached file sizes only on request', async () => {
   assert.deepEqual(reads, []);
   assert.equal(quick.state, 'ok');
   assert.equal(quick.bytes, 30);
+  assert.equal(quick.folderBytes, 30);
   const checked = await checkFiles(true, true, () => true, env);
   assert.deepEqual(reads, files.map(f => f.path));
   assert.match(checked.text, /changed size/);
   assert.equal(checked.state, 'bad');
+});
+
+function hostedFiles(sizes) {
+  const {env} = page({fs: {hasOpfs: () => true, getCacheMeta: async () => null}});
+  const queries = [];
+  const shared = {sha256: 'a'.repeat(64), size: 2_000_000};
+  const extra = {sha256: 'b'.repeat(64), size: 1_000_000};
+  env.HostedAssets = {
+    diskDirectory: 'test-archives',
+    async manifest(url) {
+      queries.push(url.pathname);
+      return {files: url.pathname.includes('/cod2x/') ? [shared, extra] : [shared]};
+    },
+  };
+  env.navigator.storage.getDirectory = async () => ({
+    async getDirectoryHandle(name, options) {
+      assert.equal(name, 'test-archives');
+      assert(!options?.create);
+      if (!sizes) throw new DOMException('No storage', 'NotFoundError');
+      return {async *values() {
+        for (const [name, size] of sizes) yield {kind: 'file', name, getFile: async () => ({size})};
+      }};
+    },
+  });
+  return {env, queries};
+}
+
+test('Game Data counts hosted files once, checks edition sizes on request and ignores staging files', async () => {
+  const sizes = new Map([['a'.repeat(64), 2_000_000], ['b'.repeat(64), 0], ['pending.tmp', 9_000_000]]);
+  const {env, queries} = hostedFiles(sizes);
+  const quick = await checkFiles(false, true, undefined, env);
+  assert.equal(quick.bytes, 2_000_000);
+  assert.equal(quick.folderBytes, 0);
+  assert.match(quick.text, /2 MB/);
+  assert.notEqual(quick.state, 'ok');
+  assert.deepEqual(queries, []);
+  const partial = await checkFiles(true, true, undefined, env);
+  assert.deepEqual(queries, ['/site/stock/game-data/', '/site/cod2x/game-data/']);
+  assert.match(partial.text, /Original 1.3/);
+  assert.match(partial.text, /CoD2x/);
+  assert.notEqual(partial.state, 'ok');
+  sizes.set('b'.repeat(64), 1_000_000);
+  const both = await checkFiles(true, true, undefined, env);
+  assert.equal(both.bytes, 3_000_000);
+  assert.equal(both.state, 'ok');
+  assert.match(both.text, /3 MB/);
+  sizes.set('a'.repeat(64), 100);
+  assert.notEqual((await checkFiles(true, true, undefined, env)).state, 'ok');
+});
+
+test('only imported bytes can be freed by clearing a folder installation', async () => {
+  const {env} = hostedFiles(new Map([['a'.repeat(64), 2_000_000]]));
+  env.Cod2Fs.getCacheMeta = async () => ({files: [{size: 3_000_000, path: 'main/one.iwd'}]});
+  env.Cod2Fs.readCached = async entry => entry;
+  const mixed = await checkFiles(true, false, undefined, env);
+  assert.equal(mixed.state, 'ok');
+  assert.equal(mixed.bytes, 5_000_000);
+  assert.equal(mixed.folderBytes, 3_000_000);
+});
+
+test('a manifest alone does not mean the archives are in the browser', async () => {
+  const {env, queries} = hostedFiles(null);
+  const checked = await checkFiles(true, false, undefined, env);
+  assert.equal(checked.bytes, 0);
+  assert.notEqual(checked.state, 'ok');
+  assert.deepEqual(queries, ['/site/game-data/']);
+});
+
+test('a cancelled hosted storage check stops before requesting a list', async () => {
+  const {env, queries} = hostedFiles(new Map([['a'.repeat(64), 2_000_000]]));
+  assert.equal(await checkFiles(true, true, () => false, env), null);
+  assert.deepEqual(queries, []);
 });
 
 test('only a requested, valid launcher revision establishes update status', async () => {

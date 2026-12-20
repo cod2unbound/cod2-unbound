@@ -4,7 +4,8 @@
 import {pageEnv} from './env.js';
 import {validLimit} from './settings.js';
 
-export const bytes = size => size >= 1e9 ? (size / 1e9).toFixed(2) + ' GB' : Math.ceil(size / 1e6) + ' MB';
+export {bytes, checkFiles} from './game-files.ts';
+
 export function downloadSize(count) {
   if (count < 1024) return count + ' B';
   if (count < 1048576) return (count / 1024).toFixed(1) + ' KiB';
@@ -105,50 +106,6 @@ export async function reviewDownloads(remove, isCurrent = () => true, env = page
       entries: result};
   } catch {
     return {info: 'Could not update downloads. Review the files again.', entries: null};
-  }
-}
-
-/* Game files: what this browser holds, optionally checking every saved size. Returns {text, state, bytes}. */
-export async function checkFiles(verify, paired, isCurrent = () => true, env = pageEnv) {
-  const direct = env.document.body.dataset.storage === 'direct';
-  const done = (text, state = 'none', size = 0) => ({text, state, bytes: size});
-  try {
-    if (direct) {
-      const handle = await env.Cod2Fs.getSavedHandle();
-      if (handle) {
-        if (!verify) return done('A game folder is saved. The game reads it directly.', 'ok');
-        const permission = await env.Cod2Fs.queryHandlePermission(handle);
-        if (permission !== 'granted') return done('Choose the folder again in Set Up Again to allow access.', 'warn');
-        if (!isCurrent()) return null;
-        const install = await env.Cod2Fs.inspectInstall(handle);
-        return done(install.files.length + ' game files found in the selected folder.', 'ok');
-      }
-    } else if (env.Cod2Fs.hasOpfs()) {
-      const meta = await env.Cod2Fs.getCacheMeta();
-      if (meta?.files.length) {
-        let total = 0;
-        for (const entry of meta.files) {
-          if (!isCurrent()) return null;
-          total += entry.size;
-          if (verify && (await env.Cod2Fs.readCached(entry)).size !== entry.size)
-            return done('A saved file has changed size. Choose the folder again in Set Up Again.', 'bad');
-        }
-        return done(bytes(total) + ' in this browser’s storage on this computer, copied from your own folder.' +
-          (verify ? ' All saved file sizes match.' : ''), 'ok', total);
-      }
-    }
-    if (!verify) return done('No game files in this browser yet. Check Files looks for files on this site.');
-    const paths = paired ? ['stock/', 'cod2x/'] : [''];
-    let found = 0;
-    for (const path of paths) {
-      if (!isCurrent()) return null;
-      if (await env.HostedAssets.manifest(new URL(path + 'game-data/', env.document.baseURI))) ++found;
-    }
-    return found ? done(found === paths.length ? 'This site provides the game file list. The game verifies files at launch.' :
-      'This site provides files for only one edition. Choose a folder for the other.', found === paths.length ? 'ok' : 'warn') :
-      done('Choose a folder in Set Up Again.');
-  } catch {
-    return done('Could not verify the files. Check your installation in Set Up Again.', 'bad');
   }
 }
 

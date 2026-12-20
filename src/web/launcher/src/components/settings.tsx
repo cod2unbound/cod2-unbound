@@ -41,7 +41,8 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
-import { checkFiles, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.js"
+import { checkFiles, type FileStatus } from "@/lib/game-files"
+import { downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.js"
 import { maskKey, validKey } from "@/lib/key.js"
 import { colourRuns } from "@/lib/names"
 import { downloadLimits, limitName } from "@/lib/settings.js"
@@ -386,7 +387,7 @@ const day = (time: number) => new Date(time).toLocaleDateString("en-GB", { day: 
 function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const { settings, paired } = launcher
   const confirm = useConfirm()
-  const [files, setFiles] = useState<any>(null)
+  const [files, setFiles] = useState<(FileStatus & { busy?: boolean }) | null>(null)
   const [kept, setKept] = useState("unknown")
   const [downloads, setDownloads] = useState<{ info: string; entries: any[] | null }>({ info: "Checking downloads…", entries: null })
   const [reviewOpen, setReviewOpen] = useState(false)
@@ -397,7 +398,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
   const direct = document.body.dataset.storage === "direct"
   const run = async (verify: boolean) => {
     const current = (checking.current = {})
-    setFiles((old: any) => ({ ...(old || {}), text: "Checking saved files…", busy: true }))
+    setFiles({ text: "Checking saved files…", state: "none", bytes: 0, folderBytes: 0, busy: true })
     const result = await checkFiles(verify, paired, () => checking.current === current)
     if (result && checking.current === current) setFiles(result)
   }
@@ -454,14 +455,19 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
     if (notice) launcher.page.set({ notice })
     review()
   }
+  const removeTitle = files && files.bytes > files.folderBytes ? "Remove imported game files" : "Remove the game files"
+  const removeDetail = files && files.folderBytes > 0
+    ? `Frees ${size(files.folderBytes)}. Your config and CD key stay. ` + (files.bytes > files.folderBytes
+      ? "Game files saved from this site stay too."
+      : "To play again, setup asks for the files once more.")
+    : ""
   const removeFiles = async () => {
-    const frees = files?.bytes ? size(files.bytes) : "the space they take"
-    if (!await confirm({ title: "Remove the game files from this browser?", body: `This frees ${frees}. Your config and CD key stay. To play again, setup asks for your game folder once more.`, action: "Remove", danger: true })) return
+    if (!files?.folderBytes || !await confirm({ title: removeTitle + " from this browser?", body: removeDetail, action: "Remove", danger: true })) return
     try {
       await Cod2Fs.clearCache()
       run(false)
     } catch {
-      setFiles({ text: "Could not remove the files. Close the game in other tabs and try again.", state: "bad" })
+      setFiles({ text: "Could not remove the files. Close the game in other tabs and try again.", state: "bad", bytes: 0, folderBytes: 0 })
     }
   }
   const downloadsDetail = downloads.entries
@@ -490,8 +496,8 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
               {kept === "not-kept" && <Button onClick={() => persistence(true).then(setKept)}>Ask to Keep</Button>}
             </Row>
           )}
-          {!direct && files?.bytes > 0 && (
-            <Row title="Remove the game files" detail={`Frees ${size(files.bytes)}. Your config and CD key stay. To play again, setup asks for the files once more.`}>
+          {!direct && files && files.folderBytes > 0 && (
+            <Row title={removeTitle} detail={removeDetail}>
               <Button variant="danger" onClick={removeFiles}>Remove…</Button>
             </Row>
           )}
