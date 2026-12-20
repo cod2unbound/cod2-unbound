@@ -31,6 +31,7 @@ static int waitingForDownloadState;
 static unsigned downloadStateStart;
 static unsigned downloadCheckedCommand;
 static int downloadRoundRestarted;
+static int downloadChecksumFeed;
 
 /* A long transfer can outlast the 128 saved commands. Check only new
  * commands after each accepted packet and retain a restart for this batch.
@@ -51,13 +52,17 @@ static void Host_TrackDownloadCommands(const clientConnection_t *conn)
     }
 }
 
-/* The new map can arrive before the server sees donedl. Its reply
- * will carry another game state. Keep sending the pending command on
- * the new map instead of loading twice across the first snapshot. */
+/* SV_DoneDownload_f sends the game state before the server records
+ * donedl, so its reply acknowledges the preceding command. A new map
+ * gets a fresh checksum feed and can arrive before donedl reaches the
+ * server. In that case wait for the acknowledgement to avoid loading twice. */
 static int Host_WaitForDownloadAck(const clientConnection_t *conn)
 {
-    return waitingForDownloadState && conn->state == CA_CONNECTED &&
-           downloadDoneSequence && conn->reliableAcknowledge < downloadDoneSequence;
+    if (!waitingForDownloadState || conn->state != CA_CONNECTED ||
+        !downloadDoneSequence || conn->reliableAcknowledge >= downloadDoneSequence)
+        return 0;
+    return conn->checksumFeed != downloadChecksumFeed ||
+           conn->reliableAcknowledge + 1 != downloadDoneSequence;
 }
 
 /* A round restart can leave requests for the old server id unanswered
@@ -110,6 +115,7 @@ static void Host_WatchDownloadRequest(const clientStatic_t *state, const clientC
         downloadCheckedCommand = conn->serverCommandSequence;
         downloadRoundRestarted = 0;
     }
+    downloadChecksumFeed = conn->checksumFeed;
     waitingForNextDownload = !state->wwwDlInProgress;
     nextDownloadSequence = state->downloadRestart ? conn->reliableSequence : 0;
 }

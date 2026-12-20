@@ -14,6 +14,7 @@ enum { CA_CONNECTED = 5, CA_ACTIVE = 8 };
 static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
 static unsigned downloadStateStart, downloadCheckedCommand;
 static int downloadRoundRestarted;
+static int downloadChecksumFeed;
 typedef struct {
     int downloadSize, downloadFlags;
     int realtime, downloadRestart, wwwDlDisconnected, wwwDlInProgress;
@@ -21,7 +22,7 @@ typedef struct {
 } clientStatic_t;
 typedef struct { int overflowed, readcount, cursize, maxsize; byte *data; } msg_t;
 typedef struct {
-    int state, reliableSequence, reliableAcknowledge, serverCommandSequence, serverMessageSequence, lastPacketTime;
+    int state, checksumFeed, reliableSequence, reliableAcknowledge, serverCommandSequence, serverMessageSequence, lastPacketTime;
     char serverCommands[128][16];
     struct { int dropped; } netchan;
     int download, downloadBlock, downloadCount, downloadSize, wwwDlInProgress;
@@ -152,11 +153,19 @@ static void check_game_state_retry(void)
 
 static void check_map_change_at_completion(void)
 {
-    clientConnection_t c = {.state = CA_CONNECTED, .reliableAcknowledge = 10};
+    clientStatic_t state = {0};
+    clientConnection_t c = {.state = CA_CONNECTED, .checksumFeed = 42, .reliableAcknowledge = 10};
+    Host_WatchDownloadRequest(&state, &c);
     downloadDoneSequence = 11;
     assert(!Host_WaitForDownloadAck(&c));
     waitingForDownloadState = 1;
     downloadStateStart = 100;
+    /* SV_DoneDownload_f sends the reply before recording command 11. */
+    assert(!Host_WaitForDownloadAck(&c));
+    c.reliableAcknowledge = 9;
+    assert(Host_WaitForDownloadAck(&c));
+    c.reliableAcknowledge = 10;
+    c.checksumFeed = 43; /* New map before donedl reached the server. */
     assert(Host_WaitForDownloadAck(&c));
     assert(!Host_RetryDownloadGameState(&c));
     assert(Host_WaitForDownloadAck(&c));
