@@ -332,7 +332,11 @@ The browser opens the SDL audio device on the page and detaches its callbacks be
 
 The spatial audio driver uses the adjusted playback rate for both the mixer and the duration it reports to the compass. The previous wasm32 path used the original rate for the timer. The spatial duration test in `tests/browser/entity_events.py` checks the channel and compass times with a synthetic sample at three playback rates. This change leaves stream decoding and the Web Audio output path untouched.
 
-On December 15 the first frame after a pitched seek matched the desktop minimp3 path on all 71 local tracks. The comparison used the Windows port's decoder and worker code compiled on macOS. Chrome and Firefox matched the WebAssembly test hashes for all seven playback windows per track. The Mac Core Audio timing difference remains open in #950. Both installed editions produced stereo output in Chrome and quit normally. The compiled native mixer code was unchanged in four Mac and two Windows configurations.
+On December 15 the first frame after a pitched seek matched the desktop minimp3 path on all 71 local tracks. The comparison used the Windows port's decoder and worker code compiled on macOS. Chrome and Firefox matched the WebAssembly test hashes for all seven playback windows per track. Both installed editions produced stereo output in Chrome and quit normally. The compiled native mixer code was unchanged in four Mac and two Windows configurations.
+
+Keep the browser MP3 timeline aligned with the original Windows decoder (#950). On December 20 the first 16,384 frames of all 70 non-silent tracks had their strongest correlation at zero shift in both channels. Core Audio was 529 frames earlier at 44.1 kHz. The silent track cannot establish timing. On five full-length tracks, the browser also aligned with windows taken from the Windows decoder output at the requested seek, end and loop positions. Advancing every track by 529 frames would change the ending of the rain ambience.
+
+Stream duration is a separate difference. Both current mixers report decoded frame time. The original Windows library under Wine reported 72–73 ms more on all 71 files. Removing only the leading and trailing tags on temporary copies of two tracks reduced that estimate by 64 and 8 ms respectively. The decoded music was identical. Keep loop boundaries at the end of the decoded audio. A seek specified as a fraction of the reported duration can still start at a different position.
 
 ## Browser archive installation
 
