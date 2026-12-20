@@ -25,7 +25,7 @@ function mount() {
   if (new URLSearchParams(location.search).has("start")) {
     let state: StartState = { progress: 0 }
     const listeners = new Set<() => void>()
-    ;(window as any).cod2Start = {
+    window.cod2Start = {
       update(patch: Partial<StartState>) {
         state = { ...state, ...patch, progress: Math.max(state.progress, Math.min(1, patch.progress ?? state.progress)) }
         for (const listener of listeners) listener()

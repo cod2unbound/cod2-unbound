@@ -7,8 +7,8 @@ export interface PlayerConfig {
 
 interface ProfileEnvironment {
   navigator: Pick<Navigator, "locks">
-  Cod2Fs: { opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle> }
-  GameConfig: { read(file: File): Promise<PlayerConfig> }
+  Cod2Fs: Pick<typeof Cod2Fs, "opfsHomeDir">
+  GameConfig: Pick<typeof GameConfig, "read">
 }
 
 // active.txt is shared by the two editions. Read it and the finished profile in

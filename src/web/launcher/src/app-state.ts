@@ -44,7 +44,7 @@ export function createLauncher() {
     preferences: () => settings.preferences,
     autoRefresh: () => settings.page.autoRefresh,
     setupOpen: () => setup.state.open,
-    launch: (address: string | null, options: object, folder: string, relay: string | null) =>
+    launch: (address, options, folder, relay) =>
       GameLaunch.launch(address, options, folder, relay),
   })
   if (settings.problem) page.set({ notice: settings.problem })

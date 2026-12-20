@@ -1,0 +1,80 @@
+import type {FileEntry} from './game-files.ts';
+import type {PlayerConfig} from './profile-config.ts';
+import type {LaunchPreferences, ServerState} from './server-state.ts';
+import type {Directory} from './servers.ts';
+import type {ImportFile, OnCopy} from './setup.ts';
+
+type Install = {files: FileEntry[]};
+type Manifest = {files: (FileEntry & {sha256: string})[]; relay?: string};
+
+// The launcher and game share these classic scripts. Top-level const and class
+// bindings can be read by name even when window has no matching property.
+declare global {
+  const GameLaunch: {
+    scope: string;
+    settings(options?: unknown): LaunchPreferences;
+    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null): void;
+    cancelStart(gameURL: string): string;
+    readList(name: 'favorites' | 'recent'): string[];
+    invitation(hash: string): ServerState['invite'];
+    siteRelay(preferred: string | null, signal: AbortSignal): Promise<string | null>;
+  };
+  const GameConfig: {
+    read(file: File): Promise<PlayerConfig>;
+    summary(config: PlayerConfig): string;
+    pending(scope: string): PlayerConfig | null;
+  };
+  const HostedAssets: {
+    diskDirectory: string;
+    manifest(directory?: URL): Promise<Manifest | null>;
+  };
+  const Cod2Fs: {
+    hasFsAccess(): boolean;
+    hasOpfs(): boolean;
+    pickDirectory(): Promise<FileSystemDirectoryHandle>;
+    opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
+    getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>;
+    queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>;
+    inspectInstall(handle: FileSystemDirectoryHandle): Promise<Install>;
+    getCacheMeta(): Promise<Install | null>;
+    readCached(file: FileEntry): Promise<File>;
+    clearCache(): Promise<void>;
+    enumerateInstall(handle: FileSystemDirectoryHandle): Promise<Install>;
+    ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy): Promise<Install>;
+    folderFiles(files: FileList): ImportFile[];
+    cacheFolderFiles(entries: ImportFile[], progress: OnCopy): Promise<Install>;
+  };
+  class PlayerKeyStore {
+    load(): Promise<string>;
+    save(value: string): Promise<void>;
+    forget(): Promise<void>;
+  }
+  const CoD2GameTransport: new () => object;
+  const LauncherServers: new (
+    transport: InstanceType<typeof CoD2GameTransport>, extended: boolean, changed: (message?: string) => void,
+  ) => Directory;
+}
+
+// Read on demand. A script retry can finish after this module loads, and
+// browsers that block storage can throw on access to either storage getter.
+export const pageEnv = {
+  get GameLaunch() { return GameLaunch; },
+  get GameConfig() { return GameConfig; },
+  get HostedAssets() { return HostedAssets; },
+  get Cod2Fs() { return Cod2Fs; },
+  get LauncherServers() { return LauncherServers; },
+  get CoD2GameTransport() { return CoD2GameTransport; },
+  get PlayerKeyStore() { return typeof PlayerKeyStore === 'undefined' ? undefined : PlayerKeyStore; },
+  get location() { return globalThis.location; },
+  get history() { return globalThis.history; },
+  get document() { return globalThis.document; },
+  get navigator() { return globalThis.navigator; },
+  get Element() { return globalThis.Element; },
+  get AbortController() { return globalThis.AbortController; },
+  get localStorage() { return globalThis.localStorage; },
+  get sessionStorage() { return globalThis.sessionStorage; },
+  get matchMedia() { return globalThis.matchMedia?.bind(globalThis); },
+  get fetch() { return globalThis.fetch.bind(globalThis); },
+  get setTimeout() { return globalThis.setTimeout.bind(globalThis); },
+  get clearTimeout() { return globalThis.clearTimeout.bind(globalThis); },
+};

@@ -3,38 +3,31 @@
  * stores the key with the game page's own encrypted key store (player_key.js). The engine loads only on Launch. */
 import type {PlayerConfig} from './profile-config.ts';
 import type {LauncherSettings} from './settings.ts';
-import {pageEnv} from './env.js';
+import {pageEnv} from './env.ts';
 import {bytes} from './game-data.ts';
-import {normalizeKey, validKey} from './key.js';
+import {normalizeKey, validKey} from './key.ts';
 
 export const steps = ['welcome', 'data', 'key', 'yours', 'ready'] as const;
 export const stepNames = ['Welcome', 'Game files', 'CD key', 'Make it yours', 'Ready'];
 
 type Step = typeof steps[number];
 type FolderFiles = {files: {size: number}[]};
-type ImportFile = {file: File; path: string};
+export type ImportFile = {file: File; path: string};
 type Selection = {handle: FileSystemDirectoryHandle | FileSystemFileHandle | null} |
   {files: FileList};
 type CopyEvent = {phase: 'scan' | 'done'; bytesTotal?: never} | {
   phase: 'copy' | 'skip' | 'progress';
   bytesDone: number; bytesTotal: number; fileName: string; fileIndex: number; fileCount: number;
 };
-type OnCopy = (info: CopyEvent) => void;
+export type OnCopy = (info: CopyEvent) => void;
 
 interface SetupEnvironment {
-  GameLaunch: {scope: string};
-  GameConfig: {read(file: File): Promise<PlayerConfig>};
-  HostedAssets: {manifest(path: URL): Promise<unknown>};
-  Cod2Fs: {
-    getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>;
-    hasOpfs(): boolean;
-    getCacheMeta(): Promise<FolderFiles | null>;
-    enumerateInstall(handle: FileSystemDirectoryHandle): Promise<FolderFiles>;
-    ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy): Promise<FolderFiles>;
-    folderFiles(files: FileList): ImportFile[];
-    cacheFolderFiles(entries: ImportFile[], progress: OnCopy): Promise<FolderFiles>;
-  };
-  PlayerKeyStore?: new () => {load(): Promise<string | null>; save(value: string): Promise<void>};
+  GameLaunch: Pick<typeof GameLaunch, 'scope'>;
+  GameConfig: Pick<typeof GameConfig, 'read'>;
+  HostedAssets: Pick<typeof HostedAssets, 'manifest'>;
+  Cod2Fs: Pick<typeof Cod2Fs, 'getSavedHandle' | 'hasOpfs' | 'getCacheMeta' | 'enumerateInstall' |
+    'ingestHandle' | 'folderFiles' | 'cacheFolderFiles'>;
+  PlayerKeyStore?: typeof PlayerKeyStore;
   location: Pick<Location, 'hash'>;
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
   sessionStorage: Pick<Storage, 'getItem'>;
@@ -59,11 +52,9 @@ interface SetupState {
   result: '' | 'finish';
 }
 
-const browserEnv = pageEnv as typeof pageEnv & SetupEnvironment;
-
 /* Whether the first visit opens setup: on the plain address, #home or a join link (the link then waits for setup and
  * its last step offers to join), never once dismissed, never after a game was started from this tab. */
-export function firstVisit(env: SetupEnvironment = browserEnv) {
+export function firstVisit(env: SetupEnvironment = pageEnv) {
   const hash = env.location.hash;
   let first = !hash || hash === '#home' || hash.startsWith('#join=');
   try {
@@ -76,7 +67,7 @@ export function firstVisit(env: SetupEnvironment = browserEnv) {
 }
 
 /* What the game needs from a browser. Returns the rows of "This browser can't run the game", or null when it can. */
-export function browserCheck(env: SetupEnvironment = browserEnv) {
+export function browserCheck(env: SetupEnvironment = pageEnv) {
   let webgl = false;
   try { webgl = !!env.document.createElement('canvas').getContext('webgl2'); } catch { /* Reported below. */ }
   const pointer = typeof env.document.body?.requestPointerLock === 'function' ||
@@ -94,7 +85,7 @@ export function browserCheck(env: SetupEnvironment = browserEnv) {
 }
 
 /* A phone or tablet: touch only, no fine pointer and no hover. */
-export function phone(env: SetupEnvironment = browserEnv) {
+export function phone(env: SetupEnvironment = pageEnv) {
   const query = (q: string) => env.matchMedia?.(q).matches;
   return !!query('(pointer: coarse)') && !query('(any-pointer: fine)') && !query('(hover: hover)');
 }
@@ -109,7 +100,7 @@ export class Setup {
   check: object | null;
   state: SetupState;
 
-  constructor({paired, settings}: {paired: boolean; settings: LauncherSettings}, env: SetupEnvironment = browserEnv) {
+  constructor({paired, settings}: {paired: boolean; settings: LauncherSettings}, env: SetupEnvironment = pageEnv) {
     this.env = env;
     this.paired = paired;
     this.settings = settings;

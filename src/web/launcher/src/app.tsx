@@ -27,7 +27,7 @@ function useLight() {
 
 function recentRows(): RecentRow[] {
   const info = recentInfo()
-  return (GameLaunch.readList("recent") as string[]).map(address => {
+  return GameLaunch.readList("recent").map(address => {
     const server = info[address]
     if (!server) return { address }
     return {

@@ -1,21 +1,16 @@
 /* Settings › Game Data: the game files in this browser, server downloads and their storage limit, and the launcher
  * revision check. Moved from the hand-written settings.js with the same rules; each function returns what the
  * page shows instead of writing into it. */
-import {pageEnv} from './env.js';
+import {pageEnv} from './env.ts';
 import {validLimit} from './settings.ts';
 
 export {bytes, checkFiles} from './game-files.ts';
 
 interface DataEnvironment {
-  Cod2Fs: {
-    hasOpfs(): boolean;
-    opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
-  };
+  Cod2Fs: Pick<typeof Cod2Fs, 'hasOpfs' | 'opfsHomeDir'>;
   navigator: Pick<Navigator, 'locks' | 'storage'>;
   fetch: typeof fetch;
 }
-
-const browserEnv = pageEnv as typeof pageEnv & DataEnvironment;
 
 export interface ServerArchive {
   folders: string[];
@@ -82,7 +77,7 @@ async function removeArchive(home: FileSystemDirectoryHandle, entry: ServerArchi
 // the next launcher visit. Check again before each removal in case
 // another tab has turned off cleanup or raised the limit.
 /** @returns {Promise<string>} A notice for the page, or '' when nothing happened. */
-export async function trimDownloads(storedLimit: () => number, env: DataEnvironment = browserEnv) {
+export async function trimDownloads(storedLimit: () => number, env: DataEnvironment = pageEnv) {
   const budget = storedLimit();
   if (!budget) return '';
   const active = () => storedLimit() === budget;
@@ -114,7 +109,7 @@ export async function trimDownloads(storedLimit: () => number, env: DataEnvironm
 
 /* Server downloads › Review: list installed archives oldest first, optionally removing one reviewed entry first.
  * Returns {info, entries}. `isCurrent` lets a newer review win over an older one still running. */
-export async function reviewDownloads(remove?: ServerArchive, isCurrent = () => true, env: DataEnvironment = browserEnv): Promise<DownloadReview> {
+export async function reviewDownloads(remove?: ServerArchive, isCurrent = () => true, env: DataEnvironment = pageEnv): Promise<DownloadReview> {
   try {
     if (!env.navigator.locks || !env.Cod2Fs.hasOpfs())
       return {info: 'This browser cannot manage saved downloads.', entries: null};
@@ -138,7 +133,7 @@ export async function reviewDownloads(remove?: ServerArchive, isCurrent = () => 
 }
 
 /* Whether this browser keeps the site's files when space runs low; `ask` requests it. */
-export async function persistence(ask = false, env: DataEnvironment = browserEnv) {
+export async function persistence(ask = false, env: DataEnvironment = pageEnv) {
   try {
     if (ask && !await env.navigator.storage.persisted()) await env.navigator.storage.persist();
     return await env.navigator.storage.persisted() ? 'kept' : 'not-kept';
@@ -146,7 +141,7 @@ export async function persistence(ask = false, env: DataEnvironment = browserEnv
 }
 
 /* The launcher's own revision on this site against the one this page was built from. */
-export async function checkRevision(current: string | undefined, signal: AbortSignal, env: DataEnvironment = browserEnv):
+export async function checkRevision(current: string | undefined, signal: AbortSignal, env: DataEnvironment = pageEnv):
     Promise<'current' | 'newer' | 'failed'> {
   try {
     const response = await env.fetch('launcher-revision.txt', {

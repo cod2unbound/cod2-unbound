@@ -1,7 +1,7 @@
 /* The server list behind the Servers page and the join links: which list is shown, refresh and its relay, filters,
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
-import {pageEnv} from './env.js';
+import {pageEnv} from './env.ts';
 import {editionName, hasRoom, mapName, mapPlace, modeName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
 
@@ -22,7 +22,7 @@ interface BrowserOptions {
 }
 
 // The classic directory script owns discovery and the lifetime of each reply.
-interface Directory {
+export interface Directory {
   servers: ReadonlyMap<string, ServerReply>;
   unresolved: ReadonlyMap<string, Extract<ServerRow, {unresolved: true}>>;
   unanswered: ReadonlySet<string>;
@@ -34,21 +34,6 @@ interface Directory {
   refresh(relay: string, invite: {address: string; join(): void} | null, first: Address[]): Promise<void>;
   checkAddress(address: string): ServerState['connect']['check'];
 }
-
-interface ServerEnvironment {
-  GameLaunch: {
-    scope: string;
-    readList(name: 'favorites' | 'recent'): string[];
-    invitation(hash: string): Invite | null;
-    siteRelay(preferred: string | null, signal: AbortSignal): Promise<string | null>;
-  };
-  HostedAssets: {manifest(directory?: URL): Promise<{relay?: string} | null>};
-  CoD2GameTransport: new () => object;
-  LauncherServers: new (transport: object, extended: boolean, changed: (message?: string) => void) => Directory;
-}
-
-// pageEnv exposes the classic scripts through a proxy over the browser globals.
-const browserEnv = pageEnv as typeof pageEnv & ServerEnvironment;
 
 export class ServerBrowser {
   readonly env;
@@ -75,7 +60,7 @@ export class ServerBrowser {
   visibleLimit = pageSize;
   waitingForSetup: Invite | null = null;
 
-  constructor({paired, extended, preferences, autoRefresh, setupOpen, launch}: BrowserOptions, env = browserEnv) {
+  constructor({paired, extended, preferences, autoRefresh, setupOpen, launch}: BrowserOptions, env = pageEnv) {
     this.env = env;
     this.paired = paired;
     this.preferences = preferences;
@@ -569,7 +554,7 @@ function isRecentServer(value: unknown): value is RecentServer {
 }
 
 /** What the launcher last heard from each recent server, by address. */
-export function recentInfo(env = browserEnv): Record<string, RecentServer> {
+export function recentInfo(env = pageEnv): Record<string, RecentServer> {
   try {
     const info: unknown = JSON.parse(env.localStorage.getItem(env.GameLaunch.scope + 'recentInfo') || '{}');
     if (!info || typeof info !== 'object' || Array.isArray(info)) return {};

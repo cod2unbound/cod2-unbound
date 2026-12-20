@@ -22,11 +22,13 @@ when the two differ, and the build runs that check first. Change colours,
 radii or type in the design system, copy its file here, then run
 `node scripts/tokens.mjs`.
 
-The page loads the shared scripts (`game_launch.js`, `launcher_servers.js`,
-`cod2_fs.js`, `player_key.js` and the others) as separate files before the
-bundle, as the game page does; the bundle reads them as globals. Everything
-the screens decide lives in `src/lib/`, without the page, and
-`tests/browser/launcher_*.mjs` drive it there.
+The React launcher uses TypeScript throughout `src/`. The page loads shared
+classic scripts such as `game_launch.js` and `cod2_fs.js` before the bundle.
+Keep their launcher-facing signatures in `src/lib/env.ts`. Its getters read
+bindings when a controller uses them so script retries can finish first and
+errors from blocked storage reach the controller's error handling.
+Run the controller tests from the repository root with
+`node --test --test-concurrency=1 tests/browser/launcher_*.mjs`.
 
 Fonts: SF Pro is the system font and is not shipped. Big Shoulders Stencil
 Display and Courier Prime come from `launcher/Resources/Fonts`, with their

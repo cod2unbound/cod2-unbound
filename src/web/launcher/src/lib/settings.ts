@@ -1,7 +1,7 @@
 /* What the launcher keeps in this browser: the launch settings (name, display, graphics, game version), the queued
  * config import and the page's own settings. Moved from the hand-written home.js and settings.js with the same
  * storage record, so a player's saved choices carry over. */
-import {pageEnv} from './env.js';
+import {pageEnv} from './env.ts';
 import type {LaunchPreferences} from './server-state.ts';
 import type {PlayerConfig} from './profile-config.ts';
 
@@ -15,13 +15,11 @@ interface PageSettings {
 }
 
 interface SettingsEnvironment {
-  GameLaunch: {scope: string; settings(options?: unknown): LaunchPreferences};
-  GameConfig: {pending(scope: string): PlayerConfig | null};
+  GameLaunch: Pick<typeof GameLaunch, 'scope' | 'settings'>;
+  GameConfig: Pick<typeof GameConfig, 'pending'>;
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
   matchMedia?: typeof matchMedia;
 }
-
-const browserEnv = pageEnv as typeof pageEnv & SettingsEnvironment;
 
 function fields(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? {...value} : {};
@@ -39,7 +37,7 @@ export class LauncherSettings {
   preferences: LaunchPreferences;
   page: PageSettings;
 
-  constructor(env: SettingsEnvironment = browserEnv) {
+  constructor(env: SettingsEnvironment = pageEnv) {
     this.env = env;
     this.key = env.GameLaunch.scope + 'preferences';
     this.preferences = env.GameLaunch.settings();

@@ -10,21 +10,11 @@ export interface FileStatus {
 interface FileEnvironment {
   document: Pick<Document, "baseURI" | "body">
   navigator: Pick<Navigator, "storage">
-  Cod2Fs: {
-    hasOpfs(): boolean
-    getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>
-    queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>
-    inspectInstall(handle: FileSystemDirectoryHandle): Promise<{ files: unknown[] }>
-    getCacheMeta(): Promise<{ files: FileEntry[] } | null>
-    readCached(file: FileEntry): Promise<File>
-  }
-  HostedAssets: {
-    diskDirectory: string
-    manifest(directory: URL): Promise<{ files: { sha256: string; size: number }[] } | null>
-  }
+  Cod2Fs: Pick<typeof Cod2Fs, "hasOpfs" | "getSavedHandle" | "queryHandlePermission" | "inspectInstall" | "getCacheMeta" | "readCached">
+  HostedAssets: Pick<typeof HostedAssets, "diskDirectory" | "manifest">
 }
 
-interface FileEntry {
+export interface FileEntry {
   path: string
   size: number
 }

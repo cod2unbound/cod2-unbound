@@ -8,7 +8,7 @@ const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.ts', root));
-const {keyChecksum, normalizeKey, validKey, maskKey} = await import(new URL('launcher/src/lib/key.js', root));
+const {keyChecksum, normalizeKey, validKey, maskKey} = await import(new URL('launcher/src/lib/key.ts', root));
 
 function tabStorage() {
   const values = new Map();

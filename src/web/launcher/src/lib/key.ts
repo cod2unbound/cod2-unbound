@@ -4,11 +4,11 @@
  * stored by PlayerKeyStore (player_key.js), the store the game page loads it from. */
 
 /** Spaces and dashes are fine; letters are compared in capitals, as printed on the game's sleeve. */
-export function normalizeKey(text) {
+export function normalizeKey(text: string) {
   return String(text).replace(/[\s-]+/g, '').toUpperCase();
 }
 
-export function keyChecksum(first16) {
+export function keyChecksum(first16: string) {
   let crc = 0;
   for (let i = 0; i < 16; i++) {
     // The engine reads each character as a signed char before the XOR.
@@ -20,17 +20,17 @@ export function keyChecksum(first16) {
   return (crc >>> 0).toString(16).padStart(4, '0');
 }
 
-export function validKey(text) {
+export function validKey(text: string) {
   const key = normalizeKey(text);
   return /^[A-Z0-9]{20}$/.test(key) && keyChecksum(key.slice(0, 16)) === key.slice(16).toLowerCase();
 }
 
 /** Groups of four with a space, as the field shows a key being typed. */
-export function groupKey(text) {
+export function groupKey(text: string) {
   return normalizeKey(text).slice(0, 20).replace(/(.{4})(?=.)/g, '$1 ');
 }
 
 /** What the page shows of a stored key: the last four characters only. */
-export function maskKey(lastFour) {
+export function maskKey(lastFour: string) {
   return '•••• •••• •••• •••• ' + lastFour;
 }

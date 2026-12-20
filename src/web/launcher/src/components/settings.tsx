@@ -44,7 +44,7 @@ import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetBu
 import { checkFiles, type FileStatus } from "@/lib/game-files"
 import { type DownloadReview, type ServerArchive, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.ts"
 import { profileCopy, type PlayerConfig } from "@/lib/profile-config"
-import { maskKey, validKey } from "@/lib/key.js"
+import { maskKey, validKey } from "@/lib/key.ts"
 import { colourRuns } from "@/lib/names"
 import { downloadLimits, limitName } from "@/lib/settings.ts"
 import { useStore } from "@/lib/use-store"
@@ -367,7 +367,7 @@ function Config({ launcher }: { launcher: Launcher }) {
               icon={<FileTextIcon aria-hidden />}
               strong
               title={configName || "Your config"}
-              detail={unreadable ? "Choose the config again." : review || GameConfig.summary(pending)}
+              detail={pending ? review || GameConfig.summary(pending) : "Choose the config again."}
             >
               {pending && !review && <Status tone="none" icon={<ClockIcon aria-hidden />}>Loads at next launch</Status>}
               <Button onClick={clear}>Cancel Import</Button>
