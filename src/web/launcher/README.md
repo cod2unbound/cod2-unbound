@@ -105,6 +105,15 @@ The direct test pages are `stock/cod2.html` and `cod2x/cod2.html`. Use
 files and `node --test --test-concurrency=1 tests/browser/*.mjs` for browser
 script tests. These checks do not start a game.
 
+## Choose a server with the keyboard
+
+Tab into the list. Up and Down should change the selected row and its
+details together. Home and End go to the first and last visible result.
+Tab from a row to its favorite star, then to Copy address and Join.
+Enter on Join should open the selected server or its version question.
+In Favorites, remove the selected row. Focus should return to a remaining
+server or to the Favorites link when the list is empty.
+
 ## Join a listed server from a link
 
 Append `#join=192.0.2.1:28960` to the launcher URL, replacing the example

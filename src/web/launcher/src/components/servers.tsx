@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CopyIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, StarIcon, TriangleAlertIcon, XIcon } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
 import { Empty, GameName, Scene, Status } from "@/components/parts"
@@ -21,7 +21,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { capsuleInput, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
-import { colourRuns, mapName, mapPlace, modeName, scene, shortMode, version } from "@/lib/names"
+import { colourRuns, mapName, mapPlace, modeName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
 import type { ServerBrowser } from "@/lib/servers"
 import { configReady } from "@/lib/profile-config"
@@ -35,7 +35,48 @@ const glassButton =
    Lists, pings and joins go through the CoD2 Unbound relay, so the ping shown includes it. */
 export function Servers({ browser, settings, paired }: { browser: ServerBrowser; settings: LauncherSettings; paired: boolean }) {
   const state = useStore(browser)
-  const joinRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const scopeRef = useRef<HTMLAnchorElement>(null)
+  const removedFavorite = useRef<string | null>(null)
+
+  function toggleFavorite(address: string) {
+    if (state.page === "favorites" && browser.favorites.has(address)) removedFavorite.current = address
+    browser.toggleFavorite(address)
+  }
+
+  // Removing a favorite can unmount the focused star or give it a new target.
+  useLayoutEffect(() => {
+    const removed = removedFavorite.current
+    removedFavorite.current = null
+    if (!removed || browser.favorites.has(removed)) return
+    const selected = listRef.current?.querySelector<HTMLButtonElement>('[data-server-row][tabindex="0"]')
+    const target = selected ?? scopeRef.current
+    target?.focus()
+  }, [browser, state])
+
+  // Keep the list reachable if refresh temporarily hides the selected address.
+  const tabAddress = state.rows.some(row => row.address === state.selected) ? state.selected : state.rows[0]?.address
+
+  function move(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const last = state.rows.length - 1
+    let next: number
+    switch (event.key) {
+      case "ArrowUp": next = Math.max(0, index - 1); break
+      case "ArrowDown": next = Math.min(last, index + 1); break
+      case "Home": next = 0; break
+      case "End": next = last; break
+      default: return
+    }
+    event.preventDefault()
+    const row = state.rows[next]
+    const button = listRef.current?.querySelectorAll<HTMLButtonElement>("[data-server-row]")[next]
+    if (!row || !button) return
+    browser.choose(row.address)
+    button.focus({ preventScroll: true })
+    button.scrollIntoView({ block: "nearest" })
+  }
+
   const invite = state.invite
   // A join link checks only its own server: waiting for it, or it did not answer.
   const linkWait = !!invite && state.refreshing
@@ -69,6 +110,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
           {scopes.map(scope => (
             <a
               key={scope.id}
+              ref={tab === scope.id ? scopeRef : undefined}
               href={"#" + scope.id}
               aria-current={tab === scope.id ? "page" : undefined}
               className="flex h-9 items-center rounded-capsule px-4.5 text-[13px] max-lg:px-3 font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)]"
@@ -77,7 +119,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
             </a>
           ))}
         </nav>
-        <label className="glass flex h-11 max-w-70 min-w-40 basis-70 max-lg:min-w-32 items-center gap-2 rounded-capsule px-3.5 text-tertiary">
+        <label className="glass flex h-11 max-w-70 min-w-40 basis-70 max-lg:min-w-32 items-center gap-2 rounded-capsule px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-ring/75">
           <SearchIcon aria-hidden className="size-[15px]" />
           <input
             type="search"
@@ -201,20 +243,27 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
                 )}
                 <span className="w-[22px]" />
               </div>
+              <span id="server-navigation" className="sr-only">
+                Use Up and Down to select a server, Home and End to jump to the first and last, and Tab for actions.
+              </span>
               <div
+                ref={listRef}
                 role="list"
+                aria-describedby="server-navigation"
                 aria-label="Servers"
-                className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 pb-10 [mask-image:linear-gradient(180deg,#000_calc(100%-40px),transparent)]"
+                className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto scroll-pt-2 scroll-pb-12 px-1 pb-10 [mask-image:linear-gradient(180deg,#000_calc(100%-40px),transparent)]"
               >
-                {state.rows.map(server => (
+                {state.rows.map((server, index) => (
                   <ServerRow
                     key={server.address}
                     server={server}
                     selected={server.address === state.selected}
+                    tabIndex={server.address === tabAddress ? 0 : -1}
+                    onKeyDown={event => move(event, index)}
                     favorite={browser.favorites.has(server.address)}
                     onSelect={() => browser.choose(server.address)}
                     onJoin={() => browser.start(server.address)}
-                    onFavorite={() => browser.toggleFavorite(server.address)}
+                    onFavorite={() => toggleFavorite(server.address)}
                   />
                 ))}
                 {state.empty && (
@@ -237,7 +286,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
           )}
         </main>
 
-        <Details browser={browser} settings={settings} never={never} link={link && invite ? { address: invite.address, waiting: linkWait } : null} joinRef={joinRef} />
+        <Details browser={browser} toggleFavorite={toggleFavorite} settings={settings} never={never} link={link && invite ? { address: invite.address, waiting: linkWait } : null} />
       </div>
       <ConnectDialog browser={browser} />
       <ConfirmDialog
@@ -264,6 +313,8 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
 function ServerRow({
   server,
   selected,
+  tabIndex,
+  onKeyDown,
   favorite,
   onSelect,
   onJoin,
@@ -271,6 +322,8 @@ function ServerRow({
 }: {
   server: Server
   selected: boolean
+  tabIndex: number
+  onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>
   favorite: boolean
   onSelect: () => void
   onJoin: () => void
@@ -289,12 +342,14 @@ function ServerRow({
     >
       <button
         type="button"
+        data-server-row=""
+        tabIndex={tabIndex}
+        onKeyDown={onKeyDown}
         aria-pressed={selected}
         onClick={onSelect}
         onDoubleClick={onJoin}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-start max-lg:gap-2 outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
-        aria-label={server.unresolved ? `${server.address}, waiting for reply` :
-          `${name.replace(/\^\d/g, "")}, ${mapPlace(server.map)}, ${server.players ?? "unknown"} of ${server.capacity || "unknown"} players, ${server.ping} milliseconds`}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-well text-start max-lg:gap-2 outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
+        aria-label={serverLabel(server)}
       >
         <span className={cn("relative h-15 w-20 shrink-0 overflow-hidden rounded-[10px] max-lg:hidden", server.unresolved && "invisible")}>
           <Scene kind={scene(server.unresolved ? "" : server.map)} />
@@ -337,7 +392,10 @@ function ServerRow({
       {server.unresolved ? <span className="w-[22px] shrink-0" /> : <Button
         variant="icon"
         className={cn("size-[22px] rounded-full p-0", favorite ? "text-brand" : "text-tertiary")}
+        tabIndex={tabIndex}
+        onKeyDown={onKeyDown}
         aria-pressed={favorite}
+        aria-description={name.replace(/\^\d/g, "") || server.address}
         aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
         onClick={onFavorite}
       >
@@ -390,16 +448,16 @@ function ConfigStatus({ settings }: { settings: LauncherSettings }) {
 
 function Details({
   browser,
+  toggleFavorite,
   settings,
   never,
   link,
-  joinRef,
 }: {
   browser: ServerBrowser
+  toggleFavorite: (address: string) => void
   settings: LauncherSettings
   never: boolean
   link: { address: string; waiting: boolean } | null
-  joinRef: React.RefObject<HTMLButtonElement | null>
 }) {
   const state = useStore(browser)
   const details = state.details
@@ -472,7 +530,7 @@ function Details({
             ))}
           </div>
           <div className="flex shrink-0 items-center gap-2 px-1.5 pb-1.5">
-            <Button ref={joinRef} variant="prominent" size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
+            <Button variant="prominent" size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
               {details.canJoin && <PlayIcon aria-hidden fill="currentColor" />}
               {details.join}
             </Button>
@@ -481,7 +539,7 @@ function Details({
               className={cn("w-9 px-0", details.favorite ? "text-brand" : "text-tertiary")}
               aria-pressed={details.favorite}
               aria-label={details.favorite ? "Remove from favorites" : "Add to favorites"}
-              onClick={() => browser.toggleFavorite(details.address)}
+              onClick={() => toggleFavorite(details.address)}
             >
               <StarIcon aria-hidden className="size-4" fill={details.favorite ? "currentColor" : "none"} />
             </Button>

@@ -303,6 +303,17 @@ test('a complete Recent address excludes other servers with the same prefix', as
   assert.deepEqual(rows(saved, 'servers').sort(), [longer, saved].sort());
 });
 
+test('server row names include the mode, edition, mod and access icon without colour codes', async () => {
+  const {serverLabel} = await launcherLib('names.ts');
+  const row = {name:'^3Maple ^12', address, map:'mp_toujane', mode:'ctf', mod:'Field test',
+    extended:true, locked:true, players:0, capacity:10, ping:32};
+  assert.equal(serverLabel(row),
+    'Maple 2, Toujane, Capture the Flag, CoD2x, Field test, Password required, 0 of 10 players, 32 milliseconds');
+  assert.equal(serverLabel({...row, name:'^3', mode:'dm', mod:'', extended:false, locked:false, players:null}),
+    address + ', Toujane, Deathmatch, Original 1.3, unknown of 10 players, 32 milliseconds');
+  assert.equal(serverLabel({address, unresolved:true}), address + ', waiting for reply');
+});
+
 test('Has room requires a known player count below the public capacity', async () => {
   const {hasRoom} = await launcherLib('names.ts');
   for (const [players,capacity,expected] of [

@@ -1,4 +1,4 @@
-import type { ServerReply } from "./server-state"
+import type { ServerReply, ServerRow } from "./server-state"
 
 const modes = new Map([['tdm', 'Team Deathmatch'], ['sd', 'Search and Destroy'],
   ['hq', 'Headquarters'], ['ctf', 'Capture the Flag'], ['dm', 'Deathmatch']]);
@@ -40,6 +40,18 @@ export const mapName = (key: string) => maps.get(key.toLowerCase())
   || key.replace(/^mp_/i, '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
 /** The map's place without its country, as the rows show it ("Toujane"). */
 export const mapPlace = (key: string) => mapName(key).split(',')[0];
+/** Announce the same facts as the visible row, including its icons and badges. */
+export function serverLabel(server: ServerRow) {
+  if (server.unresolved) return server.address + ', waiting for reply';
+  const name = server.name.replace(/\^\d/g, '').trim() || server.address;
+  return [
+    name, mapPlace(server.map), modeName(server.mode), version(server), server.mod,
+    server.locked && 'Password required',
+    (server.players ?? 'unknown') + ' of ' + (server.capacity || 'unknown') + ' players',
+    server.ping + ' milliseconds',
+  ].filter(Boolean).join(', ');
+}
+
 /** Which drawn scene stands in for a map's picture. */
 export const scene = (key: string) => /toujane|matmata|decoy|elalamein|desert/.test(key) ? 'desert'
   : /leningrad|stalingrad|moscow|railyard|harbor/.test(key) ? 'winter' : 'village';
