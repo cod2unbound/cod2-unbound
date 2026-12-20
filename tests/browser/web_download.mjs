@@ -260,28 +260,37 @@ test('a reopened map retries from zero when the host cannot validate the partial
 test('a direct join shows the game once its download screen is ready', () => {
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const overlay = {style:{display:'grid'}};
-  let focused = false;
+  let focused = false, refreshes = 0;
   const state = shell.slice(shell.indexOf('clientState: function'),shell.indexOf('onAbort: startupError'));
   const client = runInNewContext('({' + state + '})', {
+    refreshHiddenCursor() {
+      assert.equal(overlay.style.display,'none');
+      assert.equal(focused,true);
+      refreshes++;
+    },
     overlay, canvas:{focus() { focused = true; }}, Module:{}, failed:false, gameLaunch:{},
     transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {}, setMsg() {},
   });
   for (const phase of [3,4,5]) client.clientState(phase,null,false);
   assert.equal(overlay.style.display,'grid');
   assert.equal(focused,false);
+  assert.equal(refreshes,0);
   client.clientState(5,null,true);
   assert.equal(overlay.style.display,'none');
   assert.equal(focused,true);
+  assert.equal(refreshes,1);
   client.clientState(5,null,false);
   assert.equal(overlay.style.display,'grid');
   client.clientState(7,null,false);
   assert.equal(overlay.style.display,'grid');
   client.clientState(8,null,false);
   assert.equal(overlay.style.display,'none');
+  assert.equal(refreshes,2);
   // A later join from the game never used the launcher panel.
   client.clientState(5,null,true);
   client.clientState(5,null,false);
   assert.equal(overlay.style.display,'none');
+  assert.equal(refreshes,2);
 });
 
 test('download failures remain visible after joining from inside the game', async () => {

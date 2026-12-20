@@ -296,7 +296,7 @@ function lifecycle(hidden = false, schedule = setTimeout) {
     location:new URL('http://127.0.0.1/'), URL, hostedHostRelay:'ws://127.0.0.1/host', crypto:{randomUUID},
     Worker:class { postMessage() {} terminate() {} },
     transport, WebSocket:{OPEN:1}, requests, frames, stopped, failed:false,
-    voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{}}, gameLaunch:null,
+    voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}, gameLaunch:null,
     setTimeout:schedule, clearTimeout
   });
   return {transport, sent, events, Module, requests, frames, notice, stopped};

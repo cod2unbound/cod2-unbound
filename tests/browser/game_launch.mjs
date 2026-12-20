@@ -120,7 +120,7 @@ test('only active matches contribute to a bounded, per-edition recent list', () 
   const GameLaunch = page();
   const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch:{}, failed:false,
-    enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{}}});
+    enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
   client.clientState(3, '192.0.2.1:1234');
   client.clientState(8, null);
   assert.deepEqual([...GameLaunch.readList('recent')], []);
@@ -222,7 +222,7 @@ test('Jump back in follows the last active map and mode on the same server after
     const gameLaunch = GameLaunch.consume();
     const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
     const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch, failed:false,
-      enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{}}});
+      enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
     const report = (state,map,mode) => client.clientState(state,address,false,false,map,mode);
     report(8,'mp_brecourt','tdm');
     report(5,'mp_toujane','dm');

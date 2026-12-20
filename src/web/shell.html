@@ -1294,8 +1294,9 @@
       hadPointerLock = locked;
     });
     function refreshHiddenCursor() {
-      // WebKit can restore the system arrow after pointer lock or fullscreen
-      // ends. A single frame can finish before the arrow reappears.
+      // WebKit can keep the system arrow when the loading panel disappears
+      // or restore it after pointer lock or fullscreen ends. A single frame
+      // can finish before the arrow reappears.
       canvas.dataset.unlocking = '';
       requestAnimationFrame(() => setTimeout(() => {
         delete canvas.dataset.unlocking;
@@ -1516,9 +1517,11 @@
           if (state === 7) setMsg('Waiting for the first snapshot…');
           return;
         }
+        const revealingGame = overlay.style.display !== 'none';
         overlay.style.display = 'none';
         globalThis.cod2StartCard?.close();
         canvas.focus();
+        if (revealingGame) refreshHiddenCursor();
       },
       onAbort: startupError,
       canvas: canvas,
