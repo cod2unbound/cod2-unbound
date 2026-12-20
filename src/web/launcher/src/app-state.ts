@@ -2,7 +2,7 @@
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import { ServerBrowser } from "@/lib/servers"
 import { LauncherSettings, type Appearance } from "@/lib/settings.ts"
-import { browserCheck, firstVisit, phone, Setup } from "@/lib/setup.js"
+import { browserCheck, firstVisit, phone, Setup } from "@/lib/setup.ts"
 
 type Listener = () => void
 

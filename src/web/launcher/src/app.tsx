@@ -13,7 +13,6 @@ import { mapPlace, modeName, editionName } from "@/lib/names"
 import { recentInfo } from "@/lib/servers"
 import { useStore } from "@/lib/use-store"
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 function useLight() {
   return useSyncExternalStore(
@@ -72,7 +71,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const light = useLight()
   const page = useStore(launcher.page)
   const servers = useStore(launcher.servers)
-  const setup = useStore(launcher.setup) as any
+  const setup = useStore(launcher.setup)
   const preferences = useStore(launcher.settings, () => launcher.settings.preferences)
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const [starting, setStarting] = useState<StartState | null>(null)

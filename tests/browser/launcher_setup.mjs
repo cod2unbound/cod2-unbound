@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 // The launcher's setup steps, without a page: the controller the screens draw from (src/web/launcher/src/lib).
 const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
-const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.js', root));
+const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.ts', root));
 const {keyChecksum, normalizeKey, validKey, maskKey} = await import(new URL('launcher/src/lib/key.js', root));
 
@@ -199,6 +199,30 @@ test('picker cancellation, too little room, a folder that isn’t the game and a
   assert.equal(s().step, 2);
   setup.back();
   assert(s().ready && s().step === 1);
+});
+
+test('an empty drop is rejected before import and a partial space estimate stays usable', async () => {
+  let imports = 0;
+  const {setup, env, s} = page({fs: {
+    async ingestHandle() {
+      imports++;
+      throw new DOMException('full', 'QuotaExceededError');
+    },
+  }});
+  setup.open();
+  await setup.next();
+  for (const handle of [null, {kind: 'file'}]) {
+    await setup.selectFolder(async () => ({handle}));
+    assert.equal(s().problem, 'Choose a folder containing the game.');
+    assert(!s().busy && !s().ready);
+  }
+  assert.equal(imports, 0);
+  for (const estimate of [{quota: 100}, {usage: 10}, {}]) {
+    env.navigator.storage.estimate = async () => estimate;
+    await setup.selectFolder(async () => ({handle: {kind: 'directory'}}));
+    assert.deepEqual(s().short, {need: 0, room: 0});
+    assert(!s().problem && !s().busy);
+  }
 });
 
 test('direct access, a folder input and an existing cache follow their own paths', async () => {

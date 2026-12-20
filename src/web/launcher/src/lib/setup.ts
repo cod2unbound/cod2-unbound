@@ -1,16 +1,69 @@
 /* First visit and Settings › Game Data › Set Up Again: welcome, game files, CD key, name and config, ready.
  * The file checks and copying are moved from the hand-written setup.js with their rules unchanged; the key step
  * stores the key with the game page's own encrypted key store (player_key.js). The engine loads only on Launch. */
+import type {PlayerConfig} from './profile-config.ts';
+import type {LauncherSettings} from './settings.ts';
 import {pageEnv} from './env.js';
 import {bytes} from './game-data.ts';
 import {normalizeKey, validKey} from './key.js';
 
-export const steps = ['welcome', 'data', 'key', 'yours', 'ready'];
+export const steps = ['welcome', 'data', 'key', 'yours', 'ready'] as const;
 export const stepNames = ['Welcome', 'Game files', 'CD key', 'Make it yours', 'Ready'];
+
+type Step = typeof steps[number];
+type FolderFiles = {files: {size: number}[]};
+type ImportFile = {file: File; path: string};
+type Selection = {handle: FileSystemDirectoryHandle | FileSystemFileHandle | null} |
+  {files: FileList};
+type CopyEvent = {phase: 'scan' | 'done'; bytesTotal?: never} | {
+  phase: 'copy' | 'skip' | 'progress';
+  bytesDone: number; bytesTotal: number; fileName: string; fileIndex: number; fileCount: number;
+};
+type OnCopy = (info: CopyEvent) => void;
+
+interface SetupEnvironment {
+  GameLaunch: {scope: string};
+  GameConfig: {read(file: File): Promise<PlayerConfig>};
+  HostedAssets: {manifest(path: URL): Promise<unknown>};
+  Cod2Fs: {
+    getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>;
+    hasOpfs(): boolean;
+    getCacheMeta(): Promise<FolderFiles | null>;
+    enumerateInstall(handle: FileSystemDirectoryHandle): Promise<FolderFiles>;
+    ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy): Promise<FolderFiles>;
+    folderFiles(files: FileList): ImportFile[];
+    cacheFolderFiles(entries: ImportFile[], progress: OnCopy): Promise<FolderFiles>;
+  };
+  PlayerKeyStore?: new () => {load(): Promise<string | null>; save(value: string): Promise<void>};
+  location: Pick<Location, 'hash'>;
+  localStorage: Pick<Storage, 'getItem' | 'setItem'>;
+  sessionStorage: Pick<Storage, 'getItem'>;
+  document: Pick<Document, 'body' | 'baseURI' | 'createElement'>;
+  navigator: Pick<Navigator, 'storage'>;
+  Element: typeof Element;
+  matchMedia?: typeof matchMedia;
+}
+
+interface SetupState {
+  open: boolean; step: number; busy: boolean; view: Step | 'copying';
+  ready: string; hosted: boolean; inspected: boolean; problem: string; status: string;
+  progress: {done: number; total: number; file: string; index: number; count: number} | null;
+  missing: {folder: string} | null;
+  short: {need: number; room: number} | null;
+  key: string; keyStored: string; keyProblem: string; replacing: boolean;
+  config: PlayerConfig | null; configName: string; changed: boolean; name: string; fromConfig: boolean;
+  summary: {
+    files: string; filesDone: boolean; key: boolean; name: string; config: string;
+    kept: 'unknown' | 'kept' | 'not-kept';
+  } | null;
+  result: '' | 'finish';
+}
+
+const browserEnv = pageEnv as typeof pageEnv & SetupEnvironment;
 
 /* Whether the first visit opens setup: on the plain address, #home or a join link (the link then waits for setup and
  * its last step offers to join), never once dismissed, never after a game was started from this tab. */
-export function firstVisit(env = pageEnv) {
+export function firstVisit(env: SetupEnvironment = browserEnv) {
   const hash = env.location.hash;
   let first = !hash || hash === '#home' || hash.startsWith('#join=');
   try {
@@ -23,7 +76,7 @@ export function firstVisit(env = pageEnv) {
 }
 
 /* What the game needs from a browser. Returns the rows of "This browser can't run the game", or null when it can. */
-export function browserCheck(env = pageEnv) {
+export function browserCheck(env: SetupEnvironment = browserEnv) {
   let webgl = false;
   try { webgl = !!env.document.createElement('canvas').getContext('webgl2'); } catch { /* Reported below. */ }
   const pointer = typeof env.document.body?.requestPointerLock === 'function' ||
@@ -41,28 +94,32 @@ export function browserCheck(env = pageEnv) {
 }
 
 /* A phone or tablet: touch only, no fine pointer and no hover. */
-export function phone(env = pageEnv) {
-  const query = q => env.matchMedia?.(q).matches;
+export function phone(env: SetupEnvironment = browserEnv) {
+  const query = (q: string) => env.matchMedia?.(q).matches;
   return !!query('(pointer: coarse)') && !query('(any-pointer: fine)') && !query('(hover: hover)');
 }
 
 export class Setup {
-  /**
-   * @param {object} options
-   * @param {boolean} options.paired Both editions on one site.
-   * @param {import('./settings.ts').LauncherSettings} options.settings
-   */
-  constructor({paired, settings}, env = pageEnv) {
+  readonly env;
+  readonly paired;
+  readonly settings;
+  readonly direct;
+  readonly listeners;
+  readonly keys;
+  check: object | null;
+  state: SetupState;
+
+  constructor({paired, settings}: {paired: boolean; settings: LauncherSettings}, env: SetupEnvironment = browserEnv) {
     this.env = env;
     this.paired = paired;
     this.settings = settings;
     this.direct = env.document.body.dataset.storage === 'direct';
-    this.listeners = new Set();
+    this.listeners = new Set<() => void>();
     this.check = null;
     this.keys = env.PlayerKeyStore ? new env.PlayerKeyStore() : null;
     this.state = this.initial();
   }
-  initial() {
+  initial(): SetupState {
     return {
       open: false, step: 0, busy: false, view: 'welcome', ready: '', hosted: false, inspected: false,
       problem: '', status: '', progress: null, missing: null, short: null,
@@ -71,11 +128,11 @@ export class Setup {
       summary: null, result: '',
     };
   }
-  subscribe(listener) {
+  subscribe(listener: () => void) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
-  set(patch) {
+  set(patch: Partial<SetupState>) {
     this.state = {...this.state, ...patch};
     for (const listener of this.listeners) listener();
   }
@@ -100,7 +157,7 @@ export class Setup {
       if (saved && validKey(saved)) this.set({keyStored: saved.slice(-4)});
     } catch { /* A missing or unreadable key leaves the field empty. */ }
   }
-  show(step) {
+  show(step: number) {
     this.set({step, view: steps[step], problem: '', keyProblem: ''});
   }
 
@@ -109,7 +166,7 @@ export class Setup {
     catch { /* Continue without a saved preference. */ }
   }
   /* Close setup. `servers` goes to the Servers page (Find a Server on the last step). */
-  finish(result = 'finish', servers = false) {
+  finish(result: SetupState['result'] = 'finish', servers = false) {
     this.rememberDismissal();
     this.set({open: false, result});
     if (servers) this.env.location.hash = 'servers';
@@ -150,7 +207,7 @@ export class Setup {
     if (step === 4) return this.finish('finish', true);
   }
 
-  dataReady(message, hosted = false) {
+  dataReady(message: string, hosted = false) {
     this.set({ready: message, hosted, status: message, missing: null, short: null});
   }
 
@@ -192,7 +249,7 @@ export class Setup {
     }
   }
 
-  progress(info) {
+  progress(info: CopyEvent) {
     if (info.phase === 'scan') this.set({status: 'Checking the selected folder…'});
     if (!info.bytesTotal) return;
     this.set({view: 'copying', progress: {done: info.bytesDone, total: info.bytesTotal, file: info.fileName || '',
@@ -200,45 +257,55 @@ export class Setup {
   }
 
   /* Add your game files: a folder picked with the File System Access API, from a folder input, or dropped. */
-  async selectFolder(getSelection) {
+  async selectFolder(getSelection: () => Promise<Selection>) {
     const env = this.env;
     if (this.state.busy || this.state.step !== 1 || this.state.hosted) return;
     this.set({busy: true, problem: '', missing: null, short: null});
     try {
-      const {handle, files} = await getSelection();
-      if (handle && handle.kind !== 'directory') throw Error('Choose a folder containing the game.');
-      if (this.direct) {
-        if (!handle) throw Error('Choose your folder when the game starts on this browser.');
-        const install = await env.Cod2Fs.enumerateInstall(handle);
-        this.dataReady(describe(install.files) + ' in the selected folder.');
-      } else {
-        if (!env.Cod2Fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
-        let meta;
-        if (handle) meta = await env.Cod2Fs.ingestHandle(handle, info => this.progress(info));
-        else {
-          const wanted = env.Cod2Fs.folderFiles(files);
-          if (!wanted.length) throw Object.assign(Error('No game archives found. Choose the folder containing main.'),
-            {notGame: (files[0]?.webkitRelativePath || '').split('/')[0]});
-          meta = await env.Cod2Fs.cacheFolderFiles(wanted, info => this.progress(info));
+      const selection = await getSelection();
+      const fs = env.Cod2Fs;
+      const progress: OnCopy = info => this.progress(info);
+      let meta: FolderFiles;
+      if ('handle' in selection) {
+        const {handle} = selection;
+        if (handle?.kind !== 'directory') throw Error('Choose a folder containing the game.');
+        if (this.direct) {
+          const install = await fs.enumerateInstall(handle);
+          this.dataReady(describe(install.files) + ' in the selected folder.');
+          return;
         }
-        this.dataReady(describe(meta.files) + ' in this browser’s storage.');
+        if (!fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
+        meta = await fs.ingestHandle(handle, progress);
+      } else {
+        if (this.direct) throw Error('Choose your folder when the game starts on this browser.');
+        if (!fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
+        const wanted = fs.folderFiles(selection.files);
+        if (!wanted.length) {
+          const folder = selection.files[0]?.webkitRelativePath?.split('/')[0] || 'That folder';
+          this.set({status: this.state.ready, missing: {folder}});
+          return;
+        }
+        meta = await fs.cacheFolderFiles(wanted, progress);
       }
-    } catch (error) {
+      this.dataReady(describe(meta.files) + ' in this browser’s storage.');
+    } catch (cause) {
+      const error = cause instanceof Error || cause instanceof DOMException ? cause : Error(String(cause));
       if (error.name === 'AbortError') this.set({status: this.state.ready || ''});
       else if (error.name === 'QuotaExceededError') {
-        let estimate = null;
+        let estimate: StorageEstimate = {};
         try { estimate = await env.navigator.storage.estimate(); } catch { /* Shown without numbers. */ }
-        this.set({status: this.state.ready || '', short: {need: this.state.progress?.total || 0,
-          room: estimate ? Math.max(0, estimate.quota - estimate.usage) : 0}});
-      } else if (error.notGame !== undefined || /does not look like|No game archives|No nonempty/.test(error.message)) {
-        this.set({status: this.state.ready || '', missing: {folder: error.notGame || handleName(error) || 'That folder'}});
+        const {quota, usage} = estimate;
+        const room = quota === undefined || usage === undefined ? 0 : Math.max(0, quota - usage);
+        this.set({status: this.state.ready || '', short: {need: this.state.progress?.total || 0, room}});
+      } else if (/does not look like|No game archives|No nonempty/.test(error.message)) {
+        this.set({status: this.state.ready || '', missing: {folder: handleName(error) || 'That folder'}});
       } else this.set({status: this.state.ready || '', problem: error.message});
     } finally {
       this.set({busy: false, view: 'data', progress: null});
     }
   }
 
-  setKey(value) { this.set({key: value, keyProblem: ''}); }
+  setKey(value: string) { this.set({key: value, keyProblem: ''}); }
   /* Continue on the CD key step: a typed key must pass the game's own checksum; it is then stored encrypted. */
   async saveKey() {
     const key = normalizeKey(this.state.key);
@@ -262,7 +329,7 @@ export class Setup {
   useDefaults() {
     this.set({config: null, configName: '', changed: true, problem: '', fromConfig: false});
   }
-  async readConfig(file) {
+  async readConfig(file: File | undefined) {
     if (!file || this.state.busy) return;
     this.set({busy: true});
     try {
@@ -271,10 +338,10 @@ export class Setup {
       const patch = {config, configName: file.name, changed: true, problem: ''};
       if (name && !this.state.name) Object.assign(patch, {name, fromConfig: true});
       this.set(patch);
-    } catch (error) { this.set({problem: error.message}); }
+    } catch (error) { this.set({problem: error instanceof Error ? error.message : String(error)}); }
     finally { this.set({busy: false}); }
   }
-  setName(name) { this.set({name, fromConfig: false}); }
+  setName(name: string) { this.set({name, fromConfig: false}); }
   resetYours() {
     let config = null;
     try { config = this.settings.pending(); } catch { /* Choose again. */ }
@@ -287,11 +354,11 @@ export class Setup {
         changed ? {...this.settings.page, configName: config ? configName : ''} : this.settings.page);
       this.set({changed: false, config: this.settings.pending()});
       this.summary();
-    } catch (error) { this.set({problem: error.message}); }
+    } catch (error) { this.set({problem: error instanceof Error ? error.message : String(error)}); }
   }
   async summary() {
     this.show(4);
-    let kept = 'unknown';
+    let kept: NonNullable<SetupState['summary']>['kept'] = 'unknown';
     try { kept = await this.env.navigator.storage.persisted() ? 'kept' : 'not-kept'; } catch { /* Not reported. */ }
     this.set({summary: {
       files: (this.state.ready || 'Choose a game folder when you launch.').replace(/\.$/, ''),
@@ -304,11 +371,11 @@ export class Setup {
   }
 }
 
-const describe = files => bytes(files.reduce((sum, file) => sum + file.size, 0));
-const handleName = error => error.folder;
+const describe = (files: FolderFiles['files']) => bytes(files.reduce((sum, file) => sum + file.size, 0));
+const handleName = (error: Error) => 'folder' in error && typeof error.folder === 'string' && error.folder;
 
 /* The name a config would give the player: its last seta name line, without colour codes counted. */
-export function configuredName(text) {
+export function configuredName(text: string) {
   let found = '';
   for (const line of String(text).split(/[\r\n]+/)) {
     const match = /^\s*seta?\s+name\s+(?:"([^"]*)"|(\S+))\s*$/i.exec(line);

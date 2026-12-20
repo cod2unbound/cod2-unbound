@@ -24,10 +24,10 @@ import { Progress } from "@/components/ui/progress"
 import { bytes } from "@/lib/game-data.ts"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.js"
 import { colourRuns } from "@/lib/names"
-import { stepNames, steps, type Setup } from "@/lib/setup.js"
+import type { PlayerConfig } from "@/lib/profile-config"
+import { stepNames, steps, type Setup } from "@/lib/setup.ts"
 import { useStore } from "@/lib/use-store"
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 const heads: Record<string, [string, string]> = {
   data: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
@@ -84,7 +84,7 @@ function LinkBanner({ children, className }: { children: React.ReactNode; classN
 }
 
 export function SetupPage({ setup, light, link = null }: { setup: Setup; light: boolean; link?: string | null }) {
-  const state = useStore(setup) as any
+  const state = useStore(setup)
   const folderInput = useRef<HTMLInputElement>(null)
   const configInput = useRef<HTMLInputElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
@@ -103,7 +103,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
   const keyOk = key.length === 20 && validKey(key)
   const blocked =
     (group === "data" && !state.ready) || state.busy || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
-  const primary = link && group === "ready" ? "Join Server" : { welcome: "Get Started", ready: "Open CoD2 Unbound" }[group as string] || "Continue"
+  const primary = link && group === "ready" ? "Join Server" : group === "welcome" ? "Get Started" : group === "ready" ? "Open CoD2 Unbound" : "Continue"
   const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.config && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "" : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
   const index = state.step
   return (
@@ -161,8 +161,13 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
               onDragOver={event => event.preventDefault()}
               onDrop={event => {
                 event.preventDefault()
-                const item: any = event.dataTransfer.items[0]
-                if (item?.getAsFileSystemHandle) setup.selectFolder(async () => ({ handle: await item.getAsFileSystemHandle() }))
+                const item: DataTransferItem & {
+                  getAsFileSystemHandle?(): Promise<FileSystemDirectoryHandle | FileSystemFileHandle | null>
+                } = event.dataTransfer.items[0]
+                if (item?.getAsFileSystemHandle) {
+                  const getHandle = item.getAsFileSystemHandle.bind(item)
+                  setup.selectFolder(async () => ({ handle: await getHandle() }))
+                }
               }}
             >
               <FolderIcon aria-hidden className="size-[34px] text-brand" strokeWidth={1.2} />
@@ -183,7 +188,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 hidden
                 aria-hidden
                 tabIndex={-1}
-                {...({ webkitdirectory: "" } as any)}
+                {...{ webkitdirectory: "" }}
                 multiple
                 onChange={event => {
                   const files = event.target.files
@@ -229,7 +234,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
           </div>
         )}
 
-        {view === "dataError" && (
+        {view === "dataError" && state.missing && (
           <div className={panel}>
             <Group inGlass>
               <Row tight icon={<FolderIcon aria-hidden className="text-negative" />}>
@@ -247,7 +252,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
           </div>
         )}
 
-        {view === "dataFull" && (
+        {view === "dataFull" && state.short && (
           <div className={panel}>
             <Group inGlass>
               <Row tight title="The game needs"><span className="text-[17px] font-[650] text-heading tabular-nums">{state.short.need ? bytes(state.short.need) : "About 3.7 GB"}</span></Row>
@@ -447,7 +452,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
   )
 }
 
-function configSummary(config: any, fromConfig: boolean) {
+function configSummary(config: PlayerConfig, fromConfig: boolean) {
   const count = (n: number, noun: string) => n + " " + noun + (n === 1 ? "" : "s")
   return (
     count(config.settings, "setting") + " and " + count(config.bindings, "key binding") + " read" + (fromConfig ? ", and the name in it." : ".") +
