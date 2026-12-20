@@ -42,14 +42,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
 import { checkFiles, type FileStatus } from "@/lib/game-files"
-import { downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.js"
+import { type DownloadReview, type ServerArchive, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.ts"
 import { profileCopy, type PlayerConfig } from "@/lib/profile-config"
 import { maskKey, validKey } from "@/lib/key.js"
 import { colourRuns } from "@/lib/names"
-import { downloadLimits, limitName } from "@/lib/settings.js"
+import { downloadLimits, limitName } from "@/lib/settings.ts"
 import { useStore } from "@/lib/use-store"
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const panes = [
   { id: "general", label: "General", icon: SettingsIcon },
@@ -124,7 +123,7 @@ export function SettingsBody({
 }
 
 function useSettings(launcher: Launcher) {
-  return useStore(launcher.settings, () => launcher.settings.preferences) as any
+  return useStore(launcher.settings, () => launcher.settings.preferences)
 }
 
 /* One choice of a few, as the registry's toggle group: choosing the chosen segment again keeps it chosen. */
@@ -158,11 +157,11 @@ function Choice<Value extends string>({
 function General({ launcher }: { launcher: Launcher }) {
   const { settings, paired } = launcher
   const preferences = useSettings(launcher)
-  const pageSettings = useStore(settings, () => settings.page) as any
+  const pageSettings = useStore(settings, () => settings.page)
   const [name, setName] = useState(preferences.name)
   const [problem, setProblem] = useState("")
   useEffect(() => setName(preferences.name), [preferences.name])
-  const save = (patch: object, page = settings.page) => {
+  const save = (patch: Partial<typeof settings.preferences>, page = settings.page) => {
     try {
       settings.save({ ...settings.preferences, ...patch }, undefined, page)
       setProblem("")
@@ -430,7 +429,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
   const confirm = useConfirm()
   const [files, setFiles] = useState<(FileStatus & { busy?: boolean }) | null>(null)
   const [kept, setKept] = useState("unknown")
-  const [downloads, setDownloads] = useState<{ info: string; entries: any[] | null }>({ info: "Checking downloads…", entries: null })
+  const [downloads, setDownloads] = useState<DownloadReview>({ info: "Checking downloads…", entries: null })
   const [reviewOpen, setReviewOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [limit, setLimit] = useState(settings.storedLimit())
@@ -444,7 +443,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
     if (result && checking.current === current) setFiles(result)
   }
   // The downloads list, read when the pane opens and again after a removal.
-  const review = async (remove?: any) => {
+  const review = async (remove?: ServerArchive) => {
     const current = (reviewing.current = {})
     setBusy(true)
     const result = await reviewDownloads(remove, () => reviewing.current === current)
@@ -459,14 +458,14 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
     return () => { checking.current = reviewing.current = null }
   }, [])
   const entries = downloads.entries || []
-  const total = entries.reduce((sum: number, entry: any) => sum + entry.bytes, 0)
+  const total = entries.reduce((sum, entry) => sum + entry.bytes, 0)
   const count = (n: number) => n + (n === 1 ? " file" : " files")
-  const removeOne = async (entry: any) => {
-    if (await confirm({ title: `Remove “${entry.handle?.name || entry.path}”?`, body: `${size(entry.bytes)}, for both game versions. A server that needs it downloads it again when you join.`, action: "Remove", danger: true }))
+  const removeOne = async (entry: ServerArchive) => {
+    if (await confirm({ title: `Remove “${entry.handle.name}”?`, body: `${downloadSize(entry.bytes)}, for both game versions. A server that needs it downloads it again when you join.`, action: "Remove", danger: true }))
       review(entry)
   }
   const removeAll = async () => {
-    if (!entries.length || !await confirm({ title: `Remove all ${count(entries.length)}?`, body: `${size(total)}, for both game versions. A server that needs one downloads it again when you join.`, action: "Remove All", danger: true })) return
+    if (!entries.length || !await confirm({ title: `Remove all ${count(entries.length)}?`, body: `${downloadSize(total)}, for both game versions. A server that needs one downloads it again when you join.`, action: "Remove All", danger: true })) return
     for (const entry of entries) {
       const current = (reviewing.current = {})
       const result = await reviewDownloads(entry, () => reviewing.current === current)
@@ -480,17 +479,17 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
     if (value) {
       // Oldest first: what would go now to fit under the new limit.
       let excess = total - value * 1024 * 1024
-      const going = entries.filter((entry: any) => excess > 0 && entry.bytes > 0 && (excess -= entry.bytes, true))
+      const going = entries.filter(entry => excess > 0 && entry.bytes > 0 && (excess -= entry.bytes, true))
       const now = going.length
-        ? `They take ${size(total)} now. This removes the ${going.length === 1 ? "oldest" : going.length + " oldest"} now, ${size(going.reduce((sum: number, entry: any) => sum + entry.bytes, 0))}.`
-        : `They take ${size(total)} now, so nothing is removed yet.`
+        ? `They take ${downloadSize(total)} now. This removes the ${going.length === 1 ? "oldest" : going.length + " oldest"} now, ${downloadSize(going.reduce((sum, entry) => sum + entry.bytes, 0))}.`
+        : `They take ${downloadSize(total)} now, so nothing is removed yet.`
       if (!await confirm({
         title: `Keep server downloads under ${limitName(value)}?`,
         body: `${now} Past ${limitName(value)}, the oldest are removed each time this page opens, and a server you join downloads what it needs again.`,
         action: "Set Limit",
       })) return
     }
-    settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value } as typeof settings.page)
+    settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value })
     setLimit(value)
     const notice = await trimDownloads(() => settings.storedLimit())
     if (notice) launcher.page.set({ notice })
@@ -512,7 +511,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
     }
   }
   const downloadsDetail = downloads.entries
-    ? `${count(entries.length)} · ${size(total)}, from servers you joined. Both game versions share them.`
+    ? `${count(entries.length)} · ${downloadSize(total)}, from servers you joined. Both game versions share them.`
     : downloads.info === "No downloaded maps or mods."
       ? "None yet. Maps and mods from servers you join are kept here, for both game versions."
       : downloads.info
@@ -593,14 +592,14 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
                 <span />
               </div>
               <div role="table" aria-label="Server downloads" className="max-h-[320px] overflow-y-auto rounded-crate border border-input bg-muted">
-                {entries.map((entry: any) => (
+                {entries.map(entry => (
                   <div key={entry.path} role="row" className={cn(reviewGrid, "min-h-10 border-b border-separator px-4 py-1.5 last:border-b-0")}>
                     <span role="cell" className="truncate text-[13px] text-muted-foreground">{entry.folders.join("/")}</span>
-                    <span role="cell" className="truncate text-[13px]">{entry.handle?.name || entry.path.split("/").pop()}</span>
-                    <span role="cell" className="t-help text-right tabular-nums">{size(entry.bytes)}</span>
+                    <span role="cell" className="truncate text-[13px]">{entry.handle.name}</span>
+                    <span role="cell" className="t-help text-right tabular-nums">{downloadSize(entry.bytes)}</span>
                     <span role="cell" className="t-help tabular-nums">{day(entry.time)}</span>
                     <span role="cell" className="text-right">
-                      <Button size="sm" className={sheetButton} aria-haspopup="dialog" aria-label={`Remove ${entry.handle?.name || entry.path}`} disabled={busy} onClick={() => removeOne(entry)}>
+                      <Button size="sm" className={sheetButton} aria-haspopup="dialog" aria-label={`Remove ${entry.handle.name}`} disabled={busy} onClick={() => removeOne(entry)}>
                         Remove…
                       </Button>
                     </span>
@@ -612,7 +611,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
             <p role="status" className="t-sub m-0 px-1.5">{downloads.info === "No downloaded maps or mods." ? "No maps or mods downloaded yet." : downloads.info}</p>
           )}
           {downloads.entries && (
-            <span className="t-help px-1.5">{count(entries.length)}, {size(total)}. Both game versions share them. Removing one deletes it from this browser.</span>
+            <span className="t-help px-1.5">{count(entries.length)}, {downloadSize(total)}. Both game versions share them. Removing one deletes it from this browser.</span>
           )}
           <DialogFooter className={dialogFooter}>
             <Button size="md" variant="danger" className={cn(sheetButton, "mr-auto")} disabled={!entries.length || busy} onClick={removeAll}>Remove All…</Button>
@@ -690,7 +689,7 @@ function Privacy({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
 
 function Updates({ launcher }: { launcher: Launcher }) {
   const page = useStore(launcher.page)
-  const pageSettings = useStore(launcher.settings, () => launcher.settings.page) as any
+  const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const newer = page.revision === "newer"
   const title = newer ? "A new version of CoD2 Unbound is ready" : page.revision === "failed" ? "Could not check for a newer version" : "This is the newest CoD2 Unbound"
   const sub = page.revision === "checking" ? "Checking this site…" : newer

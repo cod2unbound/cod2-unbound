@@ -8,8 +8,15 @@ import {runInNewContext} from 'node:vm';
 const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {ServerBrowser} = await import(new URL('launcher/src/lib/servers.ts', root));
-const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.js', root));
-const {checkFiles, checkRevision, reviewDownloads, trimDownloads} = await import(new URL('launcher/src/lib/game-data.js', root));
+const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.ts', root));
+const {checkFiles, checkRevision, downloadSize, reviewDownloads, trimDownloads} = await import(new URL('launcher/src/lib/game-data.ts', root));
+
+test('server download sizes distinguish small mods from maps and use decimal units', () => {
+  for (const [bytes, expected] of [
+    [0, '0 B'], [322, '322 B'], [999, '999 B'], [1000, '1 KB'], [16675, '16.7 KB'],
+    [999999, '1 MB'], [5746678, '5.75 MB'], [1500000000, '1.5 GB'],
+  ]) assert.equal(downloadSize(bytes), expected);
+});
 
 function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, fetch, locks} = {}) {
   const calls = [], priorities = [];

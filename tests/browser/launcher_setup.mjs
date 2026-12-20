@@ -7,7 +7,7 @@ import {runInNewContext} from 'node:vm';
 const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.js', root));
-const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.js', root));
+const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.ts', root));
 const {keyChecksum, normalizeKey, validKey, maskKey} = await import(new URL('launcher/src/lib/key.js', root));
 
 function tabStorage() {

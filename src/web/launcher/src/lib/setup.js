@@ -2,7 +2,7 @@
  * The file checks and copying are moved from the hand-written setup.js with their rules unchanged; the key step
  * stores the key with the game page's own encrypted key store (player_key.js). The engine loads only on Launch. */
 import {pageEnv} from './env.js';
-import {bytes} from './game-data.js';
+import {bytes} from './game-data.ts';
 import {normalizeKey, validKey} from './key.js';
 
 export const steps = ['welcome', 'data', 'key', 'yours', 'ready'];
@@ -50,7 +50,7 @@ export class Setup {
   /**
    * @param {object} options
    * @param {boolean} options.paired Both editions on one site.
-   * @param {import('./settings.js').LauncherSettings} options.settings
+   * @param {import('./settings.ts').LauncherSettings} options.settings
    */
   constructor({paired, settings}, env = pageEnv) {
     this.env = env;

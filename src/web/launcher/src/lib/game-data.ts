@@ -2,26 +2,54 @@
  * revision check. Moved from the hand-written settings.js with the same rules; each function returns what the
  * page shows instead of writing into it. */
 import {pageEnv} from './env.js';
-import {validLimit} from './settings.js';
+import {validLimit} from './settings.ts';
 
 export {bytes, checkFiles} from './game-files.ts';
 
-export function downloadSize(count) {
-  if (count < 1024) return count + ' B';
-  if (count < 1048576) return (count / 1024).toFixed(1) + ' KiB';
-  return (count / 1048576).toFixed(1) + ' MiB';
+interface DataEnvironment {
+  Cod2Fs: {
+    hasOpfs(): boolean;
+    opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
+  };
+  navigator: Pick<Navigator, 'locks' | 'storage'>;
+  fetch: typeof fetch;
 }
 
-async function downloadHome(env) {
+const browserEnv = pageEnv as typeof pageEnv & DataEnvironment;
+
+export interface ServerArchive {
+  folders: string[];
+  handle: FileSystemFileHandle;
+  path: string;
+  bytes: number;
+  time: number;
+}
+
+export interface DownloadReview {
+  info: string;
+  entries: ServerArchive[] | null;
+}
+
+// Use the same decimal units in the list, totals and removal prompts.
+// Round before choosing the unit so a near-megabyte file never reads 1000 KB.
+export function downloadSize(count: number) {
+  if (count < 1000) return count + ' B';
+  const roundedBytes = Number(count.toPrecision(3));
+  if (roundedBytes < 1e6) return roundedBytes / 1e3 + ' KB';
+  if (roundedBytes < 1e9) return roundedBytes / 1e6 + ' MB';
+  return roundedBytes / 1e9 + ' GB';
+}
+
+async function downloadHome(env: DataEnvironment) {
   try { return await env.Cod2Fs.opfsHomeDir(false); }
-  catch (error) { if (error.name !== 'NotFoundError') throw error; }
+  catch (error) { if (!error || typeof error !== 'object' || !('name' in error) || error.name !== 'NotFoundError') throw error; }
 }
 
 // Setup caches the installation separately. Match its one- and two-level
 // game folders, including nested server mods such as mods/league.
-export async function installedArchives(home, active = () => true) {
-  const entries = [];
-  async function collect(dir, folders) {
+export async function installedArchives(home: FileSystemDirectoryHandle, active = () => true) {
+  const entries: ServerArchive[] = [];
+  async function collect(dir: FileSystemDirectoryHandle, folders: string[]): Promise<void> {
     for await (const handle of dir.values()) {
       if (!active()) return;
       if (handle.kind === 'directory') {
@@ -39,7 +67,7 @@ export async function installedArchives(home, active = () => true) {
   return entries.sort((a, b) => a.time - b.time || a.path.localeCompare(b.path));
 }
 
-async function removeArchive(home, entry, active) {
+async function removeArchive(home: FileSystemDirectoryHandle, entry: ServerArchive, active: () => boolean) {
   let dir = home;
   for (const name of entry.folders) dir = await dir.getDirectoryHandle(name);
   const handle = await dir.getFileHandle(entry.handle.name);
@@ -54,7 +82,7 @@ async function removeArchive(home, entry, active) {
 // the next launcher visit. Check again before each removal in case
 // another tab has turned off cleanup or raised the limit.
 /** @returns {Promise<string>} A notice for the page, or '' when nothing happened. */
-export async function trimDownloads(storedLimit, env = pageEnv) {
+export async function trimDownloads(storedLimit: () => number, env: DataEnvironment = browserEnv) {
   const budget = storedLimit();
   if (!budget) return '';
   const active = () => storedLimit() === budget;
@@ -86,7 +114,7 @@ export async function trimDownloads(storedLimit, env = pageEnv) {
 
 /* Server downloads › Review: list installed archives oldest first, optionally removing one reviewed entry first.
  * Returns {info, entries}. `isCurrent` lets a newer review win over an older one still running. */
-export async function reviewDownloads(remove, isCurrent = () => true, env = pageEnv) {
+export async function reviewDownloads(remove?: ServerArchive, isCurrent = () => true, env: DataEnvironment = browserEnv): Promise<DownloadReview> {
   try {
     if (!env.navigator.locks || !env.Cod2Fs.hasOpfs())
       return {info: 'This browser cannot manage saved downloads.', entries: null};
@@ -110,7 +138,7 @@ export async function reviewDownloads(remove, isCurrent = () => true, env = page
 }
 
 /* Whether this browser keeps the site's files when space runs low; `ask` requests it. */
-export async function persistence(ask = false, env = pageEnv) {
+export async function persistence(ask = false, env: DataEnvironment = browserEnv) {
   try {
     if (ask && !await env.navigator.storage.persisted()) await env.navigator.storage.persist();
     return await env.navigator.storage.persisted() ? 'kept' : 'not-kept';
@@ -118,7 +146,8 @@ export async function persistence(ask = false, env = pageEnv) {
 }
 
 /* The launcher's own revision on this site against the one this page was built from. */
-export async function checkRevision(current, signal, env = pageEnv) {
+export async function checkRevision(current: string | undefined, signal: AbortSignal, env: DataEnvironment = browserEnv):
+    Promise<'current' | 'newer' | 'failed'> {
   try {
     const response = await env.fetch('launcher-revision.txt', {
       cache: 'no-store', credentials: 'omit', redirect: 'error', signal,

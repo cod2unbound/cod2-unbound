@@ -1,7 +1,7 @@
 /* Wiring: one settings record, one server list and one setup for the page, created once from the page's globals. */
-import { checkRevision, trimDownloads } from "@/lib/game-data.js"
+import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import { ServerBrowser } from "@/lib/servers"
-import { LauncherSettings } from "@/lib/settings.js"
+import { LauncherSettings, type Appearance } from "@/lib/settings.ts"
 import { browserCheck, firstVisit, phone, Setup } from "@/lib/setup.js"
 
 type Listener = () => void
@@ -51,7 +51,7 @@ export function createLauncher() {
 
   // Theme: the saved choice, or the system's while "Match System" is chosen.
   const system = matchMedia("(prefers-color-scheme: light)")
-  let preview: string | null = null
+  let preview: Appearance | null = null
   const applyTheme = () => {
     document.documentElement.dataset.theme = settings.theme(preview ?? settings.page.appearance, system.matches)
   }
@@ -83,7 +83,7 @@ export function createLauncher() {
     checking = null
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     page.set({
-      revision: result as PageState["state"]["revision"],
+      revision: result,
       revisionTime: time,
       revisionOnOpen: !manual,
       newer: result === "newer" || (!manual && page.state.newer),
@@ -104,7 +104,7 @@ export function createLauncher() {
     servers,
     unsupported: browserCheck(),
     phone: phone(),
-    previewTheme(choice: string | null) {
+    previewTheme(choice: Appearance | null) {
       preview = choice
       applyTheme()
     },

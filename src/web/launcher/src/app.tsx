@@ -73,8 +73,8 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const page = useStore(launcher.page)
   const servers = useStore(launcher.servers)
   const setup = useStore(launcher.setup) as any
-  const preferences = useStore(launcher.settings, () => launcher.settings.preferences) as any
-  const pageSettings = useStore(launcher.settings, () => launcher.settings.page) as any
+  const preferences = useStore(launcher.settings, () => launcher.settings.preferences)
+  const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const [starting, setStarting] = useState<StartState | null>(null)
   const [stopped, setStopped] = useState(() => {
     try { return !!sessionStorage.getItem(GameLaunch.scope + "stopped") } catch { return false }
