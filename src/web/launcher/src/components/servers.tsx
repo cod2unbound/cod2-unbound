@@ -3,7 +3,7 @@ import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CopyIcon, FilterIcon, Lin
 import { useEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
-import { Empty, GameName, Scene } from "@/components/parts"
+import { Empty, GameName, Scene, Status } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,6 +24,8 @@ import { capsuleInput, dialogFooter, dialogPanel, dialogText, dialogTitle, sheet
 import { colourRuns, mapName, mapPlace, modeName, scene, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
 import type { ServerBrowser } from "@/lib/servers"
+import { configReady } from "@/lib/profile-config"
+import type { LauncherSettings } from "@/lib/settings"
 import { useStore } from "@/lib/use-store"
 
 const glassButton =
@@ -31,7 +33,7 @@ const glassButton =
 
 /* The server list in a tab: the lists, search, filters and the toolbar, the rows, and the selected server's details.
    Lists, pings and joins go through the CoD2 Unbound relay, so the ping shown includes it. */
-export function Servers({ browser, paired }: { browser: ServerBrowser; paired: boolean }) {
+export function Servers({ browser, settings, paired }: { browser: ServerBrowser; settings: LauncherSettings; paired: boolean }) {
   const state = useStore(browser)
   const joinRef = useRef<HTMLButtonElement>(null)
   const invite = state.invite
@@ -48,6 +50,7 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
     { id: "recent", label: "Recent" },
   ]
   // The board's line is "7 servers · 2 min ago". Other states keep the list's own words.
+  const count = state.count === "1" ? "1 server" : `${state.count || 0} servers`
   const statusLine = linkWait
     ? "Checking 1 server…"
     : linkFailed
@@ -55,26 +58,26 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
       : state.refreshing
     ? "Refreshing…"
     : state.status.startsWith("Updated at ") && state.updated
-      ? `${state.count || 0} servers · ${ago(state.updated)}`
+      ? `${count} · ${ago(state.updated)}`
       : state.status === idleStatus
-        ? state.count ? `${state.count} servers` : "Not refreshed yet"
+        ? state.count ? count : "Not refreshed yet"
         : state.status
   return (
     <div className="relative flex h-full flex-col">
-      <div className="z-[5] flex h-[58px] shrink-0 items-start gap-3 pr-6 pl-8">
+      <div className="z-[5] flex h-[58px] shrink-0 items-start gap-3 ps-8 pe-6 max-lg:gap-2 max-lg:px-4">
         <nav aria-label="Which servers" className="glass flex h-11 items-center gap-0.5 rounded-capsule px-1">
           {scopes.map(scope => (
             <a
               key={scope.id}
               href={"#" + scope.id}
               aria-current={tab === scope.id ? "page" : undefined}
-              className="flex h-9 items-center rounded-capsule px-[18px] text-[13px] font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)]"
+              className="flex h-9 items-center rounded-capsule px-4.5 text-[13px] max-lg:px-3 font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-[inset_0_1px_0_var(--glass-highlight)]"
             >
               {scope.label}
             </a>
           ))}
         </nav>
-        <label className="glass flex h-11 max-w-[280px] min-w-40 flex-[0_1_280px] items-center gap-2 rounded-capsule px-3.5 text-tertiary">
+        <label className="glass flex h-11 max-w-70 min-w-40 basis-70 max-lg:min-w-32 items-center gap-2 rounded-capsule px-3.5 text-tertiary">
           <SearchIcon aria-hidden className="size-[15px]" />
           <input
             type="search"
@@ -82,13 +85,13 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
             onChange={event => browser.setFilter("search", event.target.value)}
             placeholder="Search servers, maps or mods"
             aria-label="Search servers, maps or mods"
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-tertiary"
+            className="min-w-0 flex-1 bg-transparent text-ellipsis text-[13px] text-foreground outline-none placeholder:text-tertiary"
           />
         </label>
         <DropdownMenu>
-          <DropdownMenuTrigger className={cn(glassButton, filtered && "text-brand")} aria-label={filtered ? `Filters, ${filterCount(state)} on` : "Filters"}>
+          <DropdownMenuTrigger className={cn(glassButton, "max-lg:px-3.5", filtered && "text-brand")} aria-label={filtered ? `Filters, ${filterCount(state)} on` : "Filters"}>
             <FilterIcon aria-hidden />
-            Filters
+            <span className="max-lg:sr-only">Filters</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="min-w-[260px]">
             {paired && (
@@ -126,18 +129,18 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
         </DropdownMenu>
         <div className="flex-1" />
         <div className="glass flex h-11 items-center gap-1.5 rounded-capsule pr-1 pl-4">
-          <span role="status" className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{statusLine}</span>
+          <span role="status" title={statusLine} className="max-w-56 truncate text-xs text-muted-foreground tabular-nums max-xl:max-w-36 max-lg:max-w-28">{statusLine}</span>
           <Button variant="icon" size="icon" aria-label="Refresh the list" disabled={state.refreshing} onClick={() => browser.refresh()}>
             <RefreshCwIcon aria-hidden className="size-[17px]" />
           </Button>
         </div>
         <button type="button" className={cn(glassButton, "pl-3")} aria-haspopup="dialog" onClick={() => browser.openConnect()}>
           <PlusIcon aria-hidden />
-          Connect to Address…
+          <span>Connect<span className="max-lg:sr-only"> to Address</span>…</span>
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-[26px] pr-6 pl-[34px]">
+      <div className="flex min-h-0 flex-1 gap-6.5 ps-8.5 pe-6 max-lg:gap-4 max-lg:px-4">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex flex-col gap-1.5 pt-3 pr-0 pb-[18px] pl-4">
             <h1 className="t-page m-0">Servers</h1>
@@ -181,19 +184,19 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
             </Empty>
           ) : (
             <>
-              <div className="flex items-center gap-4 pr-5 pb-2 pl-2.5 text-[11px] font-semibold text-tertiary">
-                <span className="w-20">Map</span>
+              <div className="flex items-center gap-4 ps-2.5 pe-5 pb-2 max-lg:gap-2 max-lg:pe-3 text-[11px] font-semibold text-tertiary">
+                <span className="w-20 max-lg:hidden">Map</span>
                 {tab === "recent" ? (
                   <>
                     <span className="flex-1">Server</span>
-                    <span className="w-20 text-right">Players</span>
-                    <span className="w-[84px] text-right">Ping</span>
+                    <span className="w-20 text-end max-lg:w-16">Players</span>
+                    <span className="w-21 text-end max-lg:w-18">Ping</span>
                   </>
                 ) : (
                   <>
                     <SortHeading browser={browser} sortKey="name" label="Server" className="flex-1" />
-                    <SortHeading browser={browser} sortKey="players" label="Players" className="w-20 justify-end" />
-                    <SortHeading browser={browser} sortKey="ping" label="Ping" className="w-[84px] justify-end" />
+                    <SortHeading browser={browser} sortKey="players" label="Players" className="w-20 justify-end max-lg:w-16" />
+                    <SortHeading browser={browser} sortKey="ping" label="Ping" className="w-21 justify-end max-lg:w-18" />
                   </>
                 )}
                 <span className="w-[22px]" />
@@ -234,7 +237,7 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
           )}
         </main>
 
-        <Details browser={browser} never={never} link={link && invite ? { address: invite.address, waiting: linkWait } : null} joinRef={joinRef} />
+        <Details browser={browser} settings={settings} never={never} link={link && invite ? { address: invite.address, waiting: linkWait } : null} joinRef={joinRef} />
       </div>
       <ConnectDialog browser={browser} />
       <ConfirmDialog
@@ -280,7 +283,7 @@ function ServerRow({
     <div
       role="listitem"
       className={cn(
-        "flex items-center gap-4 rounded-panel border border-transparent py-2.5 pr-5 pl-2.5 hover:bg-hover",
+        "flex items-center gap-4 rounded-panel border border-transparent py-2.5 ps-2.5 pe-5 hover:bg-hover max-lg:gap-2 max-lg:pe-3",
         selected && "border-selection-stroke bg-selection hover:bg-selection"
       )}
     >
@@ -289,11 +292,11 @@ function ServerRow({
         aria-pressed={selected}
         onClick={onSelect}
         onDoubleClick={onJoin}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-start max-lg:gap-2 outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
         aria-label={server.unresolved ? `${server.address}, waiting for reply` :
           `${name.replace(/\^\d/g, "")}, ${mapPlace(server.map)}, ${server.players ?? "unknown"} of ${server.capacity || "unknown"} players, ${server.ping} milliseconds`}
       >
-        <span className={cn("relative h-[60px] w-20 shrink-0 overflow-hidden rounded-[10px]", server.unresolved && "invisible")}>
+        <span className={cn("relative h-15 w-20 shrink-0 overflow-hidden rounded-[10px] max-lg:hidden", server.unresolved && "invisible")}>
           <Scene kind={scene(server.unresolved ? "" : server.map)} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -303,7 +306,7 @@ function ServerRow({
             </span>
             {!server.unresolved && server.locked && <LockIcon aria-label="Needs a password" className="size-[13px] shrink-0 text-muted-foreground" />}
           </span>
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {server.unresolved ? (
               <span className="text-tertiary">Waiting for a reply…</span>
             ) : (
@@ -314,12 +317,12 @@ function ServerRow({
                 ) : (
                   <Badge variant={server.extended ? "accent" : "default"}>{version(server)}</Badge>
                 )}
-                {server.mod && <Badge>{server.mod}</Badge>}
+                {server.mod && <Badge className="max-w-full"><span className="truncate">{server.mod}</span></Badge>}
               </>
             )}
           </span>
         </span>
-        <span className="w-20 shrink-0 text-right text-[17px] font-[650] text-heading tabular-nums">
+        <span className="w-20 shrink-0 text-end text-[17px] max-lg:w-16 font-[650] text-heading tabular-nums">
           {server.unresolved ? <span className="text-tertiary">–</span> : (
             <>
               {server.players ?? "–"}
@@ -327,7 +330,7 @@ function ServerRow({
             </>
           )}
         </span>
-        <span className="flex w-[84px] shrink-0 items-center justify-end gap-1.5 text-xs text-muted-foreground tabular-nums">
+        <span className="flex w-21 shrink-0 items-center justify-end max-lg:w-18 gap-1.5 text-xs text-muted-foreground tabular-nums">
           {ping === null ? <span className="text-tertiary">–</span> : <><PingBars bars={bars} />{ping} ms</>}
         </span>
       </button>
@@ -355,13 +358,45 @@ function PingBars({ bars }: { bars: number }) {
   )
 }
 
+// Both editions use one config. Recheck on a settings change or return
+// from another tab, without reopening the file for every ping or roster update.
+function ConfigStatus({ settings }: { settings: LauncherSettings }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let revision = 0
+    const check = () => {
+      const current = ++revision
+      setReady(false)
+      void configReady(settings).then(result => {
+        if (current === revision) setReady(result)
+      })
+    }
+    const changed = (event: StorageEvent) => {
+      if (!event.key || event.key === settings.key) check()
+    }
+    check()
+    const unsubscribe = settings.subscribe(check)
+    window.addEventListener("focus", check)
+    window.addEventListener("storage", changed)
+    return () => {
+      revision++
+      unsubscribe()
+      window.removeEventListener("focus", check)
+      window.removeEventListener("storage", changed)
+    }
+  }, [settings])
+  return ready ? <Status circle={false} className="px-1.5">Your config is ready for this server</Status> : null
+}
+
 function Details({
   browser,
+  settings,
   never,
   link,
   joinRef,
 }: {
   browser: ServerBrowser
+  settings: LauncherSettings
   never: boolean
   link: { address: string; waiting: boolean } | null
   joinRef: React.RefObject<HTMLButtonElement | null>
@@ -373,7 +408,7 @@ function Details({
   return (
     <aside
       aria-label="Server details"
-      className="mt-2 mb-6 flex w-[352px] shrink-0 flex-col gap-3 rounded-window border p-3.5"
+      className="mt-2 mb-6 flex w-[352px] shrink-0 flex-col gap-3 rounded-window border p-3.5 max-lg:gap-2"
       style={{ background: "color-mix(in srgb, var(--panel) 88%, transparent)" }}
     >
       {link ? (
@@ -389,13 +424,13 @@ function Details({
         </div>
       ) : (
         <>
-          <div className="relative h-[150px] shrink-0 overflow-hidden rounded-well">
+          <div className="relative h-37.5 min-h-0 overflow-hidden rounded-well">
             {!details.unresolved && !details.unavailable && <Scene kind={scene(details.mapKey || "")} />}
             <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-black/50" />
           </div>
           <div className="flex flex-col gap-1.5 px-1.5">
             {details.map && <span className="eyebrow text-xs tracking-[0.28em]">{details.map.replace(/, [^·]+·/, " ·")}</span>}
-            <span className="text-[19px] leading-[1.2] font-bold text-heading">
+            <span className="line-clamp-2 text-[19px] leading-[1.2] font-bold wrap-anywhere text-heading" title={colourRuns(details.hostname).map(run => run.text).join("")}>
               <GameName runs={colourRuns(details.hostname)} />
             </span>
             <span className="flex items-center gap-1">
@@ -420,12 +455,13 @@ function Details({
               ))}
             </dl>
           )}
+          {details.canJoin && <ConfigStatus settings={settings} />}
           <div className="mx-1.5 h-px bg-separator" />
           <div className="flex items-center justify-between px-1.5">
             <span className="eyebrow text-xs tracking-[0.24em] text-tertiary">Roster · {details.rosterCount}</span>
             <span className="text-[11px] text-tertiary">Score · Ping</span>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 [mask-image:linear-gradient(180deg,#000_calc(100%-28px),transparent)]">
+          <div className="flex min-h-16 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5">
             {details.rosterNote && <span className="text-[13px] text-muted-foreground">{details.rosterNote}</span>}
             {details.roster.map((player, index) => (
               <div key={index} className="flex h-[26px] shrink-0 items-center gap-2.5 text-[13px] tabular-nums">
@@ -435,7 +471,7 @@ function Details({
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-2 px-1.5 pb-1.5">
+          <div className="flex shrink-0 items-center gap-2 px-1.5 pb-1.5">
             <Button ref={joinRef} variant="prominent" size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
               {details.canJoin && <PlayIcon aria-hidden fill="currentColor" />}
               {details.join}

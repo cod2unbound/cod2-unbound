@@ -20,35 +20,63 @@ interface ActiveConfig {
   file: File
 }
 
+async function withPlayerHome<T>(env: ProfileEnvironment, action: () => Promise<T>, mode: LockMode = "exclusive"): Promise<T> {
+  if (!env.navigator.locks) throw Error("Profile storage is unavailable in this browser.")
+  return env.navigator.locks.request("cod2-player-home", { ifAvailable: true, mode }, async lock => {
+    if (!lock) throw Error("Close the game in the other tab, then try again.")
+    return action()
+  })
+}
+
 // active.txt is shared by the two editions. Never create an empty home or
 // guess a fallback profile when reading or removing the saved config.
+async function activeConfig(env: ProfileEnvironment): Promise<ActiveConfig> {
+  const home = await env.Cod2Fs.opfsHomeDir(false)
+  const main = await home.getDirectoryHandle("main")
+  const players = await main.getDirectoryHandle("players")
+  const active = await (await players.getFileHandle("active.txt")).getFile()
+  const invalid = "Couldn’t identify the active profile. Choose a profile in the game and quit, then try again."
+  if (active.size > 128) throw Error(invalid)
+  const token = (await active.text()).trim()
+  const name = token.startsWith('"') && token.endsWith('"') ? token.slice(1, -1) : token
+  const unsafe = !name.trim() || name === "." || name === ".." || /[/\\"\x00-\x1f]/.test(name)
+  if (unsafe || (name === token && /\s/.test(name))) throw Error(invalid)
+  const profile = await players.getDirectoryHandle(name)
+  const handle = await profile.getFileHandle("config_mp.cfg")
+  return { name, profile, handle, file: await handle.getFile() }
+}
+
 async function withActiveConfig<T>(
   env: ProfileEnvironment,
   missing: string,
   action: (config: ActiveConfig) => Promise<T>,
 ): Promise<T> {
-  if (!env.navigator.locks) throw Error("Profile storage is unavailable in this browser.")
-  return env.navigator.locks.request("cod2-player-home", { ifAvailable: true }, async lock => {
-    if (!lock) throw Error("Close the game in the other tab, then try again.")
+  return withPlayerHome(env, async () => {
     try {
-      const home = await env.Cod2Fs.opfsHomeDir(false)
-      const main = await home.getDirectoryHandle("main")
-      const players = await main.getDirectoryHandle("players")
-      const active = await (await players.getFileHandle("active.txt")).getFile()
-      const invalid = "Couldn’t identify the active profile. Choose a profile in the game and quit, then try again."
-      if (active.size > 128) throw Error(invalid)
-      const token = (await active.text()).trim()
-      const name = token.startsWith('"') && token.endsWith('"') ? token.slice(1, -1) : token
-      const unsafe = !name.trim() || name === "." || name === ".." || /[/\\"\x00-\x1f]/.test(name)
-      if (unsafe || (name === token && /\s/.test(name))) throw Error(invalid)
-      const profile = await players.getDirectoryHandle(name)
-      const handle = await profile.getFileHandle("config_mp.cfg")
-      return await action({ name, profile, handle, file: await handle.getFile() })
+      return await action(await activeConfig(env))
     } catch (error) {
       if (error instanceof DOMException && error.name === "NotFoundError") throw Error(missing)
       throw error
     }
   })
+}
+
+// A name on Home can outlive the file. Check what the next launch can
+// actually use, without consuming the import or creating a player profile.
+export async function configReady(
+  settings: LauncherSettings,
+  env: ProfileEnvironment = { navigator, Cod2Fs, GameConfig },
+): Promise<boolean> {
+  try {
+    return await withPlayerHome(env, async () => {
+      if (settings.pending()) return true
+      const { file } = await activeConfig(env)
+      await env.GameConfig.read(file)
+      return true
+    }, "shared")
+  } catch {
+    return false
+  }
 }
 
 export function profileCopy(

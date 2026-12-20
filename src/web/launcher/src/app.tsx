@@ -125,11 +125,11 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
     <ConfirmProvider>
       {onServers ? (
         // Setup can open over Servers too, when a join link is the first visit: nothing behind it takes focus.
-        <div className="relative flex h-screen min-h-[640px] flex-col overflow-hidden" inert={!!cardState || setup.open}>
+        <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
           <Contours />
           {top}
           <div className="min-h-0 flex-1">
-            <Servers browser={launcher.servers} paired={launcher.paired} />
+            <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />
           </div>
         </div>
       ) : (

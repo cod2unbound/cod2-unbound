@@ -695,6 +695,7 @@ test('reset only removes the confirmed active config and keeps current launcher 
     locks: {request: async (name, opts, task) => {
       assert.equal(name, 'cod2-player-home');
       assert.equal(opts.ifAvailable, true);
+      assert.equal(opts.mode, 'exclusive');
       held = !busy;
       try { return await task(held ? {} : null); } finally { held = false; }
     }},
@@ -731,4 +732,52 @@ test('reset only removes the confirmed active config and keeps current launcher 
   assert.equal(after.preferences.name, 'Taylor');
   assert.equal(after.page.appearance, 'light');
   assert.equal(JSON.parse(data.get(key)).page.downloadLimit, 512);
+});
+
+test('Server Details checks the actual import or active profile without consuming either', async () => {
+  const {configReady} = await import(new URL('launcher/src/lib/profile-config.ts', root));
+  let busy = false, profile = '', held = false, reads = 0;
+  const dir = {
+    async getDirectoryHandle() { return dir; },
+    async getFileHandle(name) {
+      assert(held);
+      if (!profile) throw new DOMException('Missing', 'NotFoundError');
+      return {getFile: async () => new File([name === 'active.txt' ? 'Player' : profile], name)};
+    },
+  };
+  const {settings, env, key, data} = page({
+    saved: {page: {configName: 'stale.cfg'}},
+    locks: {request: async (name, opts, task) => {
+      assert.equal(name, 'cod2-player-home');
+      assert(opts.ifAvailable);
+      assert.equal(opts.mode, 'shared');
+      held = !busy;
+      try { return await task(held ? {} : null); } finally { held = false; }
+    }},
+    fs: {opfsHomeDir: async create => {
+      assert(held && create === false);
+      reads++;
+      return dir;
+    }},
+  });
+  const ready = () => configReady(settings, env);
+  assert.equal(await ready(), false);
+  profile = 'exec unrelated.cfg';
+  assert.equal(await ready(), false);
+  profile = 'bind w "+forward"';
+  assert.equal(await ready(), true);
+  busy = true;
+  assert.equal(await ready(), false);
+  settings.save(settings.preferences, env.GameConfig.parse('seta sensitivity 2'), {...settings.page, configName: 'new.cfg'});
+  const queued = data.get(key);
+  assert.equal(await ready(), false);
+  busy = false;
+  profile = '';
+  assert.equal(await ready(), true);
+  assert.equal(data.get(key), queued);
+  assert.equal(reads, 3);
+  data.set(key, JSON.stringify({pending: 'exec unexpected.cfg'}));
+  profile = 'bind w "+forward"';
+  assert.equal(await ready(), false);
+  assert.equal(reads, 3);
 });

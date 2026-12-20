@@ -131,6 +131,12 @@ for multiplayer access, server settings, scripts and custom commands. If a
 binding is unsupported, the import skips `unbindall` to preserve other controls.
 To remove a queued file, choose **Cancel Import**.
 
+After a server replies, Server Details shows **Your config is ready for this
+server** when the launcher can validate a queued import or read supported
+controls from the active game profile. You can also join with the defaults.
+The check leaves the import queued. The game checks any required mods and
+maps when you connect.
+
 Launch or Join applies the selection to the active profile. Explicit display
 and graphics choices in the launcher take precedence. Quit through the game
 menu so the browser can finish saving. The next launch should keep any changes
