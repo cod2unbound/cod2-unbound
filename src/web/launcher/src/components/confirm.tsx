@@ -29,27 +29,33 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      <Dialog open={!!ask} onOpenChange={open => { if (!open) close(false) }}>
-        <DialogContent
-          showCloseButton={false}
-          role="alertdialog"
-          className={cn(
-            dialogPanel,
-            "glass bg-glass top-[230px] z-[60] flex w-[300px] translate-y-0 flex-col items-center gap-2 rounded-(--radius-window) px-[18px] pt-[22px] pb-4 text-center"
-          )}
-        >
-          <Mark size={56} />
-          <DialogTitle className={cn(dialogTitle, "pt-1.5 text-sm font-bold")}>{ask?.title}</DialogTitle>
-          <DialogDescription className={cn(dialogText, "pb-2 text-xs leading-[1.4]")}>{ask?.body}</DialogDescription>
-          <div className="flex w-full gap-2">
-            <DialogClose render={<Button className="h-8 flex-1" />}>Cancel</DialogClose>
-            <Button className="h-8 flex-1" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus>
-              {ask?.action}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog ask={ask} close={close} />
     </ConfirmContext.Provider>
+  )
+}
+
+export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepted: boolean) => void }) {
+  return (
+    <Dialog open={!!ask} onOpenChange={open => { if (!open) close(false) }}>
+      <DialogContent
+        showCloseButton={false}
+        role="alertdialog"
+        className={cn(
+          dialogPanel,
+          "glass bg-glass top-[230px] z-[60] flex w-[300px] translate-y-0 flex-col items-center gap-2 rounded-(--radius-window) px-[18px] pt-[22px] pb-4 text-center"
+        )}
+      >
+        <Mark size={56} />
+        <DialogTitle className={cn(dialogTitle, "pt-1.5 text-sm font-bold")}>{ask?.title}</DialogTitle>
+        <DialogDescription className={cn(dialogText, "pb-2 text-xs leading-[1.4]")}>{ask?.body}</DialogDescription>
+        <div className="flex w-full gap-2">
+          <DialogClose render={<Button className="h-8 flex-1" />}>Cancel</DialogClose>
+          <Button className="h-8 flex-1" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus>
+            {ask?.action}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

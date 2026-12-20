@@ -84,17 +84,19 @@ launcher reads the relay setting from `site/stock/game-data/manifest.json`
 on Refresh. The query options `relay` and `hostRelay` take precedence.
 
 Open the root URL. The default is CoD2x. Choose Original 1.3 from the version
-chip on Home or in Settings › General. Launch should open Original. Join a listed CoD2x server and
-quit from the game menu. Home should still show Original, with the server
-in Recent once a match has actually started. Repeat with the versions reversed.
+chip on Home or in Settings › General. Launch should open Original. Join a listed CoD2x
+server. Cancel should leave you in the launcher. Choose Join again and
+confirm to use CoD2x for this match. After quitting, Home should still show
+Original, with the server in Recent once a match has actually started.
+With CoD2x selected, join an Original server. CoD2x should start without a question.
 Favorites and Recent belong to this launcher. Both versions use the same
 browser profile storage and take turns holding its write lock.
 
 Both editions can report protocol 118. If a live server omits its version,
 the launcher can reuse a confirmation from the past minute for the same
 address and name. Otherwise the server appears as Unknown under All versions.
-Join and invitation links then use the selected game version. A fresh server
-version always takes precedence.
+For an unknown version, Join uses the selected game version. The list,
+Connect to Address and invitation links all follow the same rule.
 
 The direct test pages are `stock/cod2.html` and `cod2x/cod2.html`. Use
 `python3 -B tests/browser/pair_site.py` for packaging tests with synthetic
@@ -110,7 +112,7 @@ name unchanged. Share the link without a name to use each player's own
 settings.
 
 The launcher checks the relay directory and requests a reply from just
-that server. A matching reply selects the edition on paired sites. The game
+that server. If the reply requires a switch, the launcher asks first. The game
 checks the relay again before it starts a connection. An address or port
 outside the directory gives a message instead of a connection timeout.
 

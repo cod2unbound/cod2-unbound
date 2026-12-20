@@ -125,17 +125,64 @@ test('manual refresh keeps the chosen game type even if no matching rows have re
   assert.equal(p.servers.state.mode, 'tdm');
 });
 
-test('a join link uses the saved client only when the server version is unknown', () => {
-  for (const preferExtended of [false, true]) {
-    for (const extended of [null, false, true]) {
-      const p = page({hash: 'join=127.0.0.1:28993', saved: {preferExtended}});
-      p.reply(extended);
-      const edition = (extended ?? preferExtended) ? 'cod2x' : 'stock';
-      const ticket = JSON.parse(p.data.get('cod2:/site/' + edition + '/:pending'));
-      assert.equal(ticket.address, '127.0.0.1:28993');
-      assert.equal(ticket.edition, edition);
-      assert.equal(JSON.parse(p.data.get(p.key)).preferExtended, preferExtended);
+function assertNoJoin({data}) {
+  assert(!data.has('cod2:/site/cod2x/:pending'));
+  assert(!data.has('cod2:/site/stock/:pending'));
+  assert(!data.has('cod2:/site/:recentInfo'));
+}
+
+test('list, address and link joins keep CoD2x and ask before leaving Original', () => {
+  const address = '127.0.0.1:28993';
+  for (const route of ['list', 'address', 'link']) {
+    for (const preferExtended of [true, false]) {
+      for (const extended of [false, true, null]) {
+        const p = page({hash: 'servers', saved: {preferExtended, name: 'Pat'}});
+        const browser = p.servers;
+        if (route === 'link') {
+          p.go('join=' + address + '&name=Lee');
+          p.reply(extended);
+        } else {
+          browser.list.servers.set(address, {address, extended});
+          if (route === 'address') {
+            browser.state.connect = {open: true, target: address, check: 'ready'};
+            browser.joinTarget();
+          } else {
+            browser.selected = address;
+            browser.join();
+          }
+        }
+        const needsSwitch = !preferExtended && extended === true;
+        assert.equal(!!browser.state.switchJoin, needsSwitch, route);
+        if (needsSwitch) {
+          assertNoJoin(p);
+          browser.answerSwitch(true);
+        }
+        const edition = preferExtended || needsSwitch ? 'cod2x' : 'stock';
+        const ticket = JSON.parse(p.data.get('cod2:/site/' + edition + '/:pending'));
+        assert.equal(ticket.address, address);
+        assert.equal(ticket.edition, edition);
+        assert.equal(JSON.parse(p.data.get('cod2:/site/:recentInfo'))[address].extended, extended);
+        assert.equal(ticket.name, route === 'link' ? 'Lee' : 'Pat');
+        assert.equal(JSON.parse(p.data.get(p.key)).preferExtended, preferExtended);
+      }
     }
+  }
+});
+
+test('cancelling or leaving a version question cannot start a game or record a join', () => {
+  for (const action of ['cancel', 'pagehide', 'home', 'missing', 'pending']) {
+    const address = '127.0.0.1:28993';
+    const p = page({hash: 'join=' + address, saved: {preferExtended: false}});
+    p.reply(true);
+    assert(p.servers.state.switchJoin);
+    if (action === 'cancel') p.servers.answerSwitch(false);
+    if (action === 'pagehide') p.servers.pagehide();
+    if (action === 'home') p.go('home');
+    if (action === 'missing') p.servers.list.servers.clear();
+    if (action === 'pending') p.servers.list.servers.get(address).pending = true;
+    p.servers.answerSwitch(true);
+    assert(!p.servers.state.switchJoin);
+    assertNoJoin(p);
   }
 });
 
@@ -159,13 +206,13 @@ test('Setup protects against a late reply and dropping the invitation prevents a
     const stale = p.reply;
     p.openSetup();
     stale(false);
-    const key = 'cod2:/site/stock/:pending';
-    assert(!p.data.has(key));
+    const key = 'cod2:/site/cod2x/:pending';
+    assertNoJoin(p);
     if (action === 'pagehide') p.servers.pagehide();
     if (['home', 'favorites'].includes(action)) p.go(action);
     p.closeSetup(action !== 'cancel');
     stale(false);
-    assert(!p.data.has(key));
+    assertNoJoin(p);
     if (action === 'finish') {
       assert.equal(p.calls.length, 2);
       p.reply(false);
@@ -189,9 +236,9 @@ test('a guest can retry a timed-out invitation until leaving the list or refresh
     await p.servers.retry();
     assert(!p.servers.state.showFirst);
     assert.notEqual(p.reply, stale);
-    const key = 'cod2:/site/' + (extended ? 'cod2x' : 'stock') + '/:pending';
+    const key = 'cod2:/site/cod2x/:pending';
     stale(extended);
-    assert(!p.data.has(key));
+    assertNoJoin(p);
     p.reply(extended);
     const ticket = JSON.parse(p.data.get(key));
     assert.equal(ticket.address, address);
@@ -213,25 +260,25 @@ test('a guest can retry a timed-out invitation until leaving the list or refresh
 
 test('a late invitation reply cannot launch after the player changes lists', () => {
   const hash = 'join=127.0.0.1:28993';
-  for (const edition of ['stock', 'cod2x']) {
-    const key = 'cod2:/site/' + edition + '/:pending';
+  for (const extended of [false, true]) {
+    const key = 'cod2:/site/cod2x/:pending';
     for (const tab of ['favorites', 'recent', 'home']) {
       const p = page({hash});
       p.go(tab);
       p.go('servers');
-      p.reply(edition === 'cod2x');
-      assert.equal(p.data.has(key), false, tab);
+      p.reply(extended);
+      assertNoJoin(p);
       assert.deepEqual(p.calls, ['/route']);
     }
     const auto = page({hash, saved: {page: {autoRefresh: true}}});
     auto.go('favorites');
     auto.go('recent');
-    auto.reply(edition === 'cod2x');
+    auto.reply(extended);
     assert.deepEqual(auto.calls, ['/route', '/route']);
-    assert.equal(auto.data.has(key), false);
+    assertNoJoin(auto);
 
     const p = page({hash});
-    p.reply(edition === 'cod2x');
+    p.reply(extended);
     assert.equal(JSON.parse(p.data.get(key)).address, '127.0.0.1:28993');
   }
 });

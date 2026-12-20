@@ -42,7 +42,7 @@ export class ServerBrowser {
       filtersShown: false, modes: [], refreshing: false, status: idle, rows: [], count: '', empty: true,
       showFirst: true, firstLabel: 'Refresh Server List', emptyTitle: 'Find a server', more: false,
       selected: null, details: null, notice: '', updated: null, hidden: 0, badLink: false,
-      sort: {key: 'ping', reverse: false}, invite: null, waiting: null,
+      sort: {key: 'ping', reverse: false}, invite: null, waiting: null, switchJoin: null,
       connect: {open: false, target: '', check: ''},
     };
     this.list = new env.LauncherServers(new env.CoD2GameTransport(), extended, message => {
@@ -74,13 +74,27 @@ export class ServerBrowser {
   get folder() { return extended => extended ? 'cod2x' : 'stock'; }
 
   /* Launch opens the game's menu; Join a listed server. Either way the game page takes the tab. */
-  start(address, options = this.preferences()) {
-    if (address && !this.list.servers.has(address)) return this.notify('Refresh the server list before joining.');
-    if (address && this.list.servers.get(address).pending) return this.notify('Waiting for a fresh reply from this server.');
-    const useExtended = this.list.servers.get(address)?.extended ?? options.preferExtended;
+  start(address, options = this.preferences(), confirmed = false) {
+    const server = this.list.servers.get(address);
+    if (address && !server) return this.notify('Refresh the server list before joining.');
+    if (server?.pending) return this.notify('Waiting for a fresh reply from this server.');
+    // CoD2x also speaks Original. Only an Original player can need a different client for this join.
+    const needsSwitch = this.paired && !options.preferExtended && server?.extended === true;
+    if (needsSwitch && !confirmed) {
+      this.state.switchJoin = {address, options};
+      return this.emit();
+    }
+    const folder = this.paired ? this.folder(options.preferExtended || needsSwitch) : '';
     if (address) this.rememberJoin(address);
-    try { this.launchGame(address, options, this.paired ? this.folder(useExtended) : '', this.listedRelay); }
+    try { this.launchGame(address, options, folder, this.listedRelay); }
     catch (error) { this.notify(error.message); }
+  }
+  answerSwitch(accepted) {
+    const request = this.state.switchJoin;
+    if (!request) return;
+    this.state.switchJoin = null;
+    this.emit();
+    if (accepted) this.start(request.address, request.options, true);
   }
   join() { if (this.selected) this.start(this.selected); }
   notify(message) {
@@ -286,6 +300,7 @@ export class ServerBrowser {
   }
 
   stop(keepRows = false) {
+    this.state.switchJoin = null;
     ++this.refreshId;
     this.activeInvite = null;
     this.waitingForSetup = null;
@@ -310,6 +325,7 @@ export class ServerBrowser {
 
   /* Follow the address bar: #home, #servers, #favorites, #recent and #join links. */
   navigate(find = false) {
+    this.state.switchJoin = null;
     const {env} = this;
     // A link checks only its own server. Changing lists cancels that join
     // and follows the normal refresh preference for the new list.

@@ -2,6 +2,7 @@ import { cn } from "cn"
 import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CopyIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, StarIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
+import { ConfirmDialog } from "@/components/confirm"
 import { Empty, GameName, Scene } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -238,6 +239,14 @@ export function Servers({ browser, paired }: { browser: ServerBrowser; paired: b
         <Details browser={browser} never={never} link={link ? { address: invite!.address, waiting: linkWait } : null} joinRef={joinRef} />
       </div>
       <ConnectDialog browser={browser} />
+      <ConfirmDialog
+        ask={state.switchJoin ? {
+          title: "Join with CoD2x?",
+          body: "This server requires CoD2x. Your preferred version will stay Original 1.3.",
+          action: "Join",
+        } : null}
+        close={accepted => browser.answerSwitch(accepted)}
+      />
       {state.badLink && (
         <div role="alert" className="glass absolute bottom-6 left-1/2 z-[8] flex max-w-[720px] -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pr-3 pl-[18px] text-[13px]">
           <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-negative" />
