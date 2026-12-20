@@ -81,6 +81,18 @@ export class LauncherSettings {
 
   pending() { return this.env.GameConfig.pending(this.env.GameLaunch.scope); }
 
+  recordProfileReset() {
+    // Keep newer choices from another tab, including a replacement queued
+    // while the browser was removing the file.
+    const current = this.read();
+    const page = fields(current.page);
+    if (!current.pending) page.configName = '';
+    this.env.localStorage.setItem(this.key, JSON.stringify({...current, page, previousConfigName: undefined}));
+    this.page = this.pageSettings(page);
+    this.preferences = this.env.GameLaunch.settings(current);
+    this.emit();
+  }
+
   cancelImport() {
     const current = this.read();
     if (!current.pending) return;

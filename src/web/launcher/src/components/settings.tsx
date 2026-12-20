@@ -43,7 +43,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
 import { checkFiles, type FileStatus } from "@/lib/game-files"
 import { type DownloadReview, type ServerArchive, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.ts"
-import { profileCopy, type PlayerConfig } from "@/lib/profile-config"
+import { profileCopy, resetProfileConfig, type PlayerConfig } from "@/lib/profile-config"
 import { maskKey, validKey } from "@/lib/key.ts"
 import { colourRuns } from "@/lib/names"
 import { downloadLimits, limitName } from "@/lib/settings.ts"
@@ -305,12 +305,35 @@ function Config({ launcher }: { launcher: Launcher }) {
   const input = useRef<HTMLInputElement>(null)
   const [problem, setProblem] = useState("")
   const [review, setReview] = useState("")
+  const confirm = useConfirm()
+  const [resetting, setResetting] = useState(false)
   const [copying, setCopying] = useState(false)
   const [notice, setNotice] = useState("")
   let pending: PlayerConfig | null = null
   let unreadable = false
   try { pending = settings.pending() } catch { unreadable = true }
   const configName = settings.page.configName
+  const reset = async () => {
+    setProblem("")
+    setNotice("")
+    setResetting(true)
+    try {
+      const removed = await resetProfileConfig(settings, name => confirm({
+        title: "Reset this config?",
+        body: `This permanently deletes the saved multiplayer settings and key bindings for “${name}” in both editions. Your launcher choices stay in place.`,
+        action: "Reset",
+        danger: true,
+      }))
+      if (removed) {
+        setReview("")
+        setNotice("The game will load its defaults at the next launch.")
+      }
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "Couldn’t reset the saved config.")
+    } finally {
+      setResetting(false)
+    }
+  }
   const download = async () => {
     setProblem("")
     setNotice("")
@@ -379,7 +402,7 @@ function Config({ launcher }: { launcher: Launcher }) {
             title={pending || unreadable ? "Saved game profile" : configName || "Game profile"}
             detail="Save supported settings and key bindings from your last game. The copy leaves out your name and CD key."
           >
-            <Button disabled={copying} onClick={download}>{copying ? "Reading…" : "Download a Copy"}</Button>
+            <Button disabled={copying || resetting} onClick={download}>{copying ? "Reading…" : "Download a Copy"}</Button>
           </Row>
           <Row
             title="Load a config file"
@@ -389,8 +412,14 @@ function Config({ launcher }: { launcher: Launcher }) {
               </>
             }
           >
-            <Button onClick={() => input.current?.click()}>Choose File…</Button>
+            <Button disabled={resetting} onClick={() => input.current?.click()}>Choose File…</Button>
             <input ref={input} type="file" accept=".cfg" hidden aria-hidden tabIndex={-1} onChange={event => choose(event.target.files?.[0])} />
+          </Row>
+          <Row
+            title="Start from the game’s defaults"
+            detail={pending || unreadable ? "Cancel the import or launch the game before resetting." : "Reset this profile’s multiplayer settings and key bindings for both editions. Launcher choices still apply."}
+          >
+            <Button variant="danger" disabled={resetting || copying || !!pending || unreadable} onClick={reset}>Reset…</Button>
           </Row>
         </Group>
         {notice && <p role="status" className="t-help px-1.5 pt-2 text-muted-foreground">{notice}</p>}

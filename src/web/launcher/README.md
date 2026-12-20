@@ -129,12 +129,19 @@ select a text `.cfg` file up to 1 MiB. The counts are shown once it is read. Onl
 bindings are queued in this browser. The launcher skips player names, keys
 for multiplayer access, server settings, scripts and custom commands. If a
 binding is unsupported, the import skips `unbindall` to preserve other controls.
-To remove a queued file, choose **Clear Pending Import**.
+To remove a queued file, choose **Cancel Import**.
 
 Launch or Join applies the selection to the active profile. Explicit display
 and graphics choices in the launcher take precedence. Quit through the game
 menu so the browser can finish saving. The next launch should keep any changes
 made in the game. A direct visit to `cod2.html` skips the launcher import.
+
+Under **Settings › Config**, **Download a Copy** saves supported settings and
+bindings from the last saved game. To start over, cancel any pending import,
+choose **Reset…** and confirm the profile name. This permanently deletes only
+that profile’s `config_mp.cfg`, shared by both editions. The next launch loads
+game defaults with your launcher choices. Other profiles and downloads stay
+in place.
 
 ## Review downloaded maps and mods
 

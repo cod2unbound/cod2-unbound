@@ -49,8 +49,8 @@ export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepte
         <DialogTitle className={cn(dialogTitle, "pt-1.5 text-sm font-bold")}>{ask?.title}</DialogTitle>
         <DialogDescription className={cn(dialogText, "pb-2 text-xs leading-[1.4]")}>{ask?.body}</DialogDescription>
         <div className="flex w-full gap-2">
-          <DialogClose render={<Button className="h-8 flex-1" />}>Cancel</DialogClose>
-          <Button className="h-8 flex-1" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus>
+          <DialogClose render={<Button className="h-8 flex-1" autoFocus={ask?.danger} />}>Cancel</DialogClose>
+          <Button className="h-8 flex-1" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus={!ask?.danger}>
             {ask?.action}
           </Button>
         </div>

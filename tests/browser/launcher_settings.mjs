@@ -662,3 +662,73 @@ test('cancelling successive imports restores the applied file name even after re
   next.cancelImport();
   assert.equal(next.page.configName, 'new.cfg');
 });
+
+test('reset only removes the confirmed active config and keeps current launcher choices', async () => {
+  const {resetProfileConfig} = await import(new URL('launcher/src/lib/profile-config.ts', root));
+  const removed = [];
+  let active = 'First', modified = 12, busy = false, held = false, denied = false;
+  const dir = path => ({
+    async getDirectoryHandle(name, options) {
+      assert(held && !options?.create);
+      return dir(path + '/' + name);
+    },
+    async getFileHandle(name, options) {
+      assert(held && !options?.create);
+      return {
+        path,
+        isSameEntry: async other => other.path === path,
+        getFile: async () => new File([name === 'active.txt' ? active : 'saved'], name, {lastModified: modified}),
+      };
+    },
+    async removeEntry(name, options) {
+      assert(held && !options?.recursive);
+      if (denied) throw Error('Read only');
+      removed.push(path + '/' + name);
+    },
+  });
+  const {settings, env, data, key} = page({
+    saved: {page: {configName: 'match.cfg', downloadLimit: 512}},
+    fs: {opfsHomeDir: async create => {
+      assert.equal(create, false);
+      return dir('home');
+    }},
+    locks: {request: async (name, opts, task) => {
+      assert.equal(name, 'cod2-player-home');
+      assert.equal(opts.ifAvailable, true);
+      held = !busy;
+      try { return await task(held ? {} : null); } finally { held = false; }
+    }},
+  });
+  const reset = ask => resetProfileConfig(settings, ask, env);
+  assert.equal(await reset(async name => {
+    assert.equal(name, 'First');
+    assert(!held);
+    return false;
+  }), false);
+  await assert.rejects(reset(async () => { busy = true; return true; }), /other tab/);
+  busy = false;
+  await assert.rejects(reset(async () => { active = 'Other'; return true; }), /changed/);
+  active = 'First';
+  await assert.rejects(reset(async () => { modified++; return true; }), /changed/);
+  denied = true;
+  await assert.rejects(reset(async () => true), /Read only/);
+  denied = false;
+  assert.equal(settings.page.configName, 'match.cfg');
+  const other = new LauncherSettings(env);
+  await assert.rejects(reset(async () => {
+    other.save(other.preferences, env.GameConfig.parse('seta sensitivity 2'), {...other.page, configName: 'next.cfg'});
+    return true;
+  }), /import/i);
+  assert.equal(new LauncherSettings(env).page.configName, 'next.cfg');
+  assert.deepEqual(removed, []);
+  other.cancelImport();
+  other.save({...other.preferences, name: 'Taylor'}, null, {...other.page, appearance: 'light'});
+  assert.equal(await reset(async () => true), true);
+  assert.deepEqual(removed, ['home/main/players/First/config_mp.cfg']);
+  assert.equal(settings.page.configName, '');
+  const after = new LauncherSettings(env);
+  assert.equal(after.page.configName, '');
+  assert.equal(after.preferences.name, 'Taylor');
+  assert.equal(after.page.appearance, 'light');
+  assert.equal(JSON.parse(data.get(key)).page.downloadLimit, 512);
+});
