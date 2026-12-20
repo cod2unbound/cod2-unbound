@@ -4,6 +4,11 @@ import Foundation
 @main struct LaunchSetupTests {
     @MainActor static func main() async throws {
         precondition(NSHomeDirectory() == ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"])
+        let args = CommandLine.arguments.dropFirst()
+        if args.first == "--display-defaults", let expected = args.dropFirst().first {
+            if try !displayDefaults(expected: expected) { exit(1) }
+            return
+        }
         try gameDataPathBoundary()
         try await bottleDiscovery()
         try launchAndJoin()
@@ -17,6 +22,61 @@ import Foundation
             try await updateWithHostedServer(feed: URL(string: standIn)!, game: URL(fileURLWithPath: fixture))
         }
         try await homeIdle()
+    }
+
+    @MainActor private static func displayDefaults(expected: String) throws -> Bool {
+        let files = FileManager.default
+        let model = LauncherModel()
+        let settings = model.home.appendingPathComponent("launcher-settings.json")
+        let marker = model.setupCompletionFile
+        var failures = 0
+
+        func expect(_ condition: Bool, _ result: String) {
+            if !condition { failures += 1 }
+            print("\(condition ? "PASS" : "FAIL"): \(result)")
+        }
+
+        expect(model.settings.fullscreen == expected && model.defaultSettings.fullscreen == expected,
+               "Fresh setup and Display defaults use \(expected) (startup: \(model.settings.fullscreen), defaults: \(model.defaultSettings.fullscreen)).")
+        if expected != "spaces" { return failures == 0 }
+
+        model.dataPath = NSHomeDirectory()
+        model.setupStep = .shaders
+        model.nextSetup()
+        expect(model.setupStep == .yours && model.setupDisplayMode == expected,
+               "Make it yours selects the fresh Mac display mode.")
+        model.alternateSetup()
+        expect(!files.fileExists(atPath: settings.path), "The setup fixture has no earlier settings save.")
+
+        try files.createDirectory(at: settings, withIntermediateDirectories: false)
+        model.finishSetup()
+        expect(!files.fileExists(atPath: marker.path), "Setup stays incomplete when settings cannot be saved.")
+        try files.removeItem(at: settings)
+        if files.fileExists(atPath: marker.path) { try files.removeItem(at: marker) }
+        model.finishSetup()
+        let stored = (try? Data(contentsOf: settings)).flatMap { try? JSONDecoder().decode(GameSettings.self, from: $0) }
+        expect(stored?.fullscreen == expected && files.fileExists(atPath: marker.path)
+               && LauncherModel().settings.fullscreen == expected,
+               "Finishing setup persists the selected default before marking setup complete.")
+
+        let returning = LauncherModel()
+        returning.dataPath = NSHomeDirectory()
+        returning.setupStep = .shaders
+        returning.nextSetup()
+        returning.setupDisplayMode = "windowed"
+        returning.nextSetup()
+        returning.finishSetup()
+        expect(LauncherModel().settings.fullscreen == "windowed", "A different choice in Make it yours survives completion.")
+
+        for mode in ["windowed", "borderless", "exclusive", "spaces"] {
+            try Data("{\"fullscreen\":\"\(mode)\"}".utf8).write(to: settings, options: .atomic)
+            expect(LauncherModel().settings.fullscreen == mode, "An existing \(mode) choice survives launcher startup.")
+        }
+        try Data(#"{"crashReportsAsked":true}"#.utf8).write(to: settings, options: .atomic)
+        expect(LauncherModel().settings.fullscreen == "borderless", "Existing settings without fullscreen keep Borderless.")
+        try files.removeItem(at: settings)
+        expect(LauncherModel().settings.fullscreen == "borderless", "A legacy completion marker alone keeps Borderless.")
+        return failures == 0
     }
 
     @MainActor private static func homeIdle() async throws {

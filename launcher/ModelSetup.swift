@@ -428,11 +428,16 @@ enum GameArchives {
     }
 
     // MARK: Finishing, Set Up Again and Cancel
+    func saveSetupCompletion() throws {
+        try writeLauncherSettings(settings)
+        try PrivateFile.write(Data("prepared\n".utf8), to: setupCompletionFile)
+    }
+
     func finishSetup(findServer: Bool = false) {
         guard !shaderBusy, !dataPath.isEmpty else { return }
         do {
             try commitSetupConfig()
-            if !snapshot { try PrivateFile.write(Data("prepared\n".utf8), to: setupCompletionFile) }
+            if !snapshot { try saveSetupCompletion() }
             useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
             onboard = false; setupReturnPage = nil
             let destination: LauncherPage = findServer ? .servers : .home
