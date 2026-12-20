@@ -2,6 +2,13 @@ import Foundation
 
 @main struct CoreTests {
     static func main() async throws {
+        if CommandLine.arguments.dropFirst().first == "--session-logs" {
+            let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: scratch) }
+            try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
+            try sessionLogs(scratch: scratch)
+            return
+        }
         try displayResolutions()
         let fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
         let release = HomeDispatches.builtIn(version: "0.5.1")
@@ -1118,12 +1125,16 @@ extension CoreTests {
         let log = try GameSessionLog(home: home, password: "fixture-secret")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", "printf 'Starting game\\n'; printf 'CoD2 slow frame: 373 ms\\n' >&2; printf 'pass'; printf 'word fixture-secret\\n'; printf '0000-0000-0000-0000-86D3\\n' >&2; printf 'unlabelled fixture-secret\\n'; printf 'final line' >&2; exit 7"]
+        process.arguments = ["-c", "printf 'Starting game\\n'; printf 'CoD2 slow frame: 373 ms\\n' >&2; printf 'pass'; printf 'word fixture-secret\\n'; printf '0000-0000-0000-0000-86D3\\n' >&2; printf 'unlabelled fixture-secret\\n'; printf 'Game state received from 192.0.2.8:28960\\n'; printf 'Failed download from https://maps.example.test/game.iwd\\n'; printf 'final line' >&2; exit 7"]
         process.standardOutput = log.pipe; process.standardError = log.pipe
         try process.run(); log.closeParentWriter(); process.waitUntilExit(); log.finish()
         let text = try String(contentsOf: log.url, encoding: .utf8)
         precondition(process.terminationStatus == 7 && text.contains("Starting game") && text.contains("373 ms") && text.contains("final line"))
         precondition(!text.contains("fixture-secret") && !text.contains("86D3") && !text.contains("0000"), "Filter before disk, across writes and streams")
+        if text.contains("192.0.2.8") || text.contains("maps.example.test") {
+            fatalError("Session log wrote a fixture address")
+        }
+        precondition(text.contains("Game state received from [address omitted]") && text.contains("Failed download from [address omitted]"))
         for file in [log.url, home.appendingPathComponent("logs")] {
             let attrs = try FileManager.default.attributesOfItem(atPath: file.path)
             precondition((attrs[.posixPermissions] as? NSNumber)?.intValue == (file == log.url ? 0o600 : 0o700))
@@ -1132,6 +1143,17 @@ extension CoreTests {
         precondition(GameSessionLog.filtered("OOB Print: getKeyAuthorize 0 ABCDEFGHIJKLMNOP PB digest").contains("omitted"))
         precondition(GameSessionLog.filtered("OOB Print: getchallenge 0 key-digest").contains("omitted"))
         precondition(!GameSessionLog.filtered("+set password secret").contains("secret"))
+        precondition(GameSessionLog.filtered("example.test resolved to 192.0.2.8:28960") == "[address omitted] resolved to [address omitted]")
+        precondition(GameSessionLog.filtered("Peer address 192.0.2.8") == "Peer address [address omitted]")
+        precondition(GameSessionLog.filtered("Game state received from 192.^20.2.8:28960") == "Game state received from [address omitted]")
+        precondition(GameSessionLog.filtered("unlabelled fixture-^1secret", secrets: ["fixture-secret"]).contains("omitted"))
+        precondition(GameSessionLog.filtered("IP: 192.168.20.5 (en1)") == "IP: [address omitted] (en1)")
+        precondition(GameSessionLog.filtered("[fe80::1%en0]:28960 refused") == "[address omitted] refused")
+        precondition(GameSessionLog.filtered("CoD2x 1.4.6.8 loaded") == "CoD2x 1.4.6.8 loaded")
+        precondition(GameSessionLog.filtered("^2[LOADED]^7 ~/Games/CoD2/main/iw_01.iwd") == "^2[LOADED]^7 ~/Games/CoD2/main/iw_01.iwd")
+        precondition(GameSessionLog.filtered("Server changing map mp_carentan_fix, gametype sd") == "Server changing map mp_carentan_fix, gametype sd")
+        precondition(GameSessionLog.filtered("Map change: no game state after 15 seconds of server traffic (client state 5), reconnecting")
+            == "Map change: no game state after 15 seconds of server traffic (client state 5), reconnecting")
         for index in 1...12 {
             let session = try GameSessionLog(home: home, now: Date().addingTimeInterval(Double(index)))
             try session.pipe.fileHandleForWriting.write(contentsOf: Data("session \(index)\n".utf8))
