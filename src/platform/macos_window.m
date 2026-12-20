@@ -25,6 +25,38 @@ int MacWindow_IsVisible(SDL_Window *window)
 }
 #if defined(__APPLE__) && defined(COD2_X64)
 
+#if COD2_X64
+int MacWindow_ShowStartupAlert(const SDL_MessageBoxData *message, int *result)
+{
+    @autoreleasepool {
+        if (!NSApp) {
+            [NSApplication sharedApplication];
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+            [NSApp finishLaunching];
+        }
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.alertStyle = message->flags & SDL_MESSAGEBOX_ERROR ? NSAlertStyleCritical :
+            (message->flags & SDL_MESSAGEBOX_WARNING ? NSAlertStyleWarning : NSAlertStyleInformational);
+        alert.messageText = [NSString stringWithUTF8String:message->title] ?: @"";
+        alert.informativeText = [NSString stringWithUTF8String:message->message] ?: @"";
+        for (int i = 0; i < message->numbuttons; ++i) {
+            const SDL_MessageBoxButtonData *button = &message->buttons[i];
+            NSButton *control = [alert addButtonWithTitle:[NSString stringWithUTF8String:button->text]];
+            control.keyEquivalent = button->flags & SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT ? @"\r" :
+                (button->flags & SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT ? @"\033" : @"");
+        }
+        [NSApp activate];
+        NSInteger choice = [alert runModal] - NSAlertFirstButtonReturn;
+        [alert release];
+        if (choice >= 0 && choice < message->numbuttons) {
+            *result = message->buttons[choice].buttonid;
+            return 0;
+        }
+        return -1;
+    }
+}
+#endif
+
 /* Carbon Mac 1.3 lazily builds a scrolling TXN view and a separate edit
  * control. Keep this in the existing ObjC bridge so neither the engine nor
  * dedicated/headless builds need AppKit types. All control access is main-thread. */

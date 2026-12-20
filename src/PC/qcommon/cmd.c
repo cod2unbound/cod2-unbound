@@ -86,6 +86,16 @@ static inline __attribute__((always_inline)) void Cbuf_AddTextInternal(const cha
     cmd_text->cmdsize += length;
 }
 
+#if defined(__APPLE__) && COD2_X64 && !defined(DEDICATED)
+int Cbuf_TryAddText(const char *text)
+{
+    if (strlen(text) >= (size_t)(cmd_text->maxsize - cmd_text->cmdsize))
+        return 0;
+    Cbuf_AddTextInternal(text);
+    return 1;
+}
+#endif
+
 void Cbuf_AddText(const char *text)
 {
     Cbuf_AddTextInternal(text);

@@ -215,6 +215,18 @@ time left and copied and total sizes.
 The Mac game browser keeps the PunkBuster labels and reads the flag each
 server advertises. The native Mac game does not run PunkBuster.
 
+## Native startup dialogs and server links
+
+Native Mac and Linux builds use the original English startup messages when
+their localization file cannot supply a message. The Linux dedicated server
+prints those messages to stderr. Windows already uses the same fallback table.
+
+On the Mac, the game accepts server links during startup, including while it
+waits for the player to answer an early dialog. The game keeps the links in
+arrival order and submits each one once after startup. Original 1.3 still
+checks the saved machine settings. CoD2x keeps its existing behavior of
+recording the current hardware without prompting.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -224,12 +236,25 @@ An additional edit in a listed file or object must also match the reviewed
 result. Update the record and recheck the projections and object controls when
 advancing the reviewed commit for a newly approved difference. See
 [parity verification](parity.md#ci-and-the-x86-reference) for the commands and
-the known upstream build failures.
+the known upstream build failures. The native entries describe behavior
+outside the legacy i386 comparisons.
 
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "223e189a25ff1e01ddb6d9b36cccee64c3855f6b",
+  "native_entries": [
+    {
+      "id": "Startup message fallback",
+      "platforms": ["macOS", "Linux"],
+      "source": "src/PC/win32/win_localize.c"
+    },
+    {
+      "id": "Server links during startup",
+      "platforms": ["macOS"],
+      "source": "src/platform/cod2x_native_macos.m"
+    }
+  ],
   "entries": [
     {
       "id": "Query allocation",
