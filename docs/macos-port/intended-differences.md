@@ -16,6 +16,7 @@ The 0.5.2 shared fixes (issues 1016, 1030, 1032 and 1033) add three catalogued f
 The mounted gun placement fix (issue 877) adds two catalogued files.
 The 0.5.2 download hardening (issues 1054, 1055 and 1056) adds two catalogued files,
 `com_fileaccess.c` and `com_fileaccess.h`, and affects three the record already lists.
+The stalled map change (issue 1073) affects two files the record already lists.
 The totals that follow were counted before these entries. Fifty-two catalogued files differ in all ten include-free
 configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
@@ -125,6 +126,8 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Wrapped menu text lines | [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), `Item_Text_Wrapped_Paint`, `Item_Text_AutoWrapped_Paint` | Copies each line of a menu item's text into a 1,024-byte buffer without a bound; translated text from a downloaded language file can have longer lines or a longer run without a space. | Draws such a line cut to the buffer. | `format_calls` checks the source of both painters. |
 | Stock IWD names from a server | [`files.c`](../../src/PC/qcommon/files.c), `FS_iwIwd` (Original edition) | Copies each IWD name the server lists into a 64-byte buffer to test for stock localized files. | Treats a name whose folder part cannot fit as not stock, which is what the comparison concluded for such names, and cuts the copies to the buffer. | `format_calls` checks the source. |
 | Demo message length | [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_ReadDemoMessage` | Ends playback at a message length of -1 and raises "demoMsglen > MAX_MSGLEN" for a length past the message buffer, with a signed comparison. Any other negative length passed and became the byte count of the file read, which in the Mac and Windows builds reads the rest of the file into the 128 KB buffer on the stack. A recording is a file players pass around, and the launcher opens recordings directly. | A negative length other than -1 raises the same error before anything is read: the player sees the error and is back at the main menu, as for a length past the buffer. Recordings the game writes hold only -1 or a length that fits, and play as before. The browser build's file read already returned nothing for a negative count, so there such a recording ended as truncated; by its source it now shows the same error. | `demo` test: against `e85c0e4c` the three negative lengths (-2, -65536 and the most negative value) fail with a stack-buffer-overflow write of the rest of the file; all ten cases pass after the change, in both editions. Mac Metal game windows, with the shader cache built by the app's setup named and the game's shaders compiled in process: a 50-second recording made with this build on a local server with test clients, and an older one, give the same `timedemo` frame counts before and after the change (1015 and 672) in both editions. A copy with one message length made negative shows the error and returns to the menu, and the recording then plays again. At `e85c0e4c` the same copy printed "Demo file was truncated." and the game stopped with a stack buffer overflow abort in `CL_ReadDemoMessage`. |
+| Stalled map change | [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_SetupForNewServerMap`, `CL_Frame` | After the server's map-change notice the client waits on the loading screen for the new map's game state. When server packets keep arriving without it (a notice that arrives after the client has already entered the new map, or a game state that never gets through), the ordinary timeout never fires and the client waits until the player leaves and joins again. The licensed Windows 1.3 client has the same wait. | After 15 seconds of server traffic with no game state and no download progress, the client prints a line and reconnects to the same server once for that notice, as a player would by hand. A server that is still loading the map sends nothing, so that time does not count. The game state, a download moving on, or entering the map ends the wait. | `timeout` online test; local relay runs that hold the notice or drop every game state after it, with both editions' clients, wait for ever before and reconnect and load the map after; ordinary map changes unchanged. |
+| Game state arrival line | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_ParseGamestate` | Prints nothing when a game state arrives, so a log cannot tell a game state that never came from one that came and stopped later. | Prints one line when a game state arrives (outside demo playback) and one when its server settings are applied, with the message number, the connection state and whether the server is pure. Console text only. | Local relay runs of the stalled map change. |
 | File read count | [`com_files.c`](../../src/PC/universal/com_files.c), `FS_Read` (the Mac and Windows copy) | Loops until the count reaches zero and passes the count to the system read, and to the IWD read, as an unsigned number. A negative count read the rest of the file into the caller's buffer. | A count below zero reads nothing and returns 0, as a count of zero did; the file position does not move. The browser build's copy already did this. | `file_read` test: against `1c7352fd` counts -1, -4096 and the most negative value give a heap-buffer-overflow write of the 4 KB file into a 64-byte buffer, and the IWD read is asked for 4294967295 and 2147483648 bytes; after the change none reads and the next ordinary read starts at the beginning, in both editions. |
 | Files shorter than their header | [`com_sndalias_load_obj.c`](../../src/PC/universal/com_sndalias_load_obj.c), `Com_LoadVolumeFalloffCurve`, `Com_LoadSoundAliasFile` (volume groups); [`g_combat_mp.c`](../../src/PC/game_mp/g_combat_mp.c), `G_ParseHitLocDmgTable`; [`bg_weapons_load_obj.c`](../../src/PC/bgame/bg_weapons_load_obj.c), `BG_LoadWeaponDefInternal`; [`g_weapon_load_obj.c`](../../src/PC/game/g_weapon_load_obj.c), `G_ParseWeaponAccurayGraphs` | Each reads a fixed header word, compares it, then reads the file's length minus the header into an 8 KB stack buffer and ends it with a zero at that length. A file shorter than its header, which a mod can carry, is read only in part, so the compare also sees whatever the stack held; when that matched, the length went negative and the zero was written before the buffer. | A file whose header cannot be read whole is refused with the loader's existing message for a file that is not of its kind ("does not appear to be a …"): an error for the volume groups file and the damage table, as for a wrong header, and a warning that skips the file for the others. Game and mod files, which carry the whole header, load as before. | `file_read` test, which leaves the header word on the stack before each load as an earlier call can: against `1c7352fd` all five loaders write the zero at index -3 of their 8 KB buffer; after the change each is refused, and a header-only file, a genuine file and a wrong header read as before, in both editions. Mac Metal game windows: listen servers and dedicated servers on `mp_toujane`, `mp_carentan` and `mp_burgundy` load the stock weapons and damage table with no refusal. |
 
@@ -141,6 +144,12 @@ The shared `va()` limit and its error behavior remain in place.
 | File handles and removal | [`com_files.c`](../../src/PC/universal/com_files.c), `FS_HandleForFile`, `FS_Shutdown`, `FS_Read`, `FS_DisplayPath`, `FS_OpenFileOverwrite`, `FS_WriteFile`, `FS_FOpenTextFileWrite`, `FS_FOpenFileAppend` | Spells the handle bounds as 61 and 74 and calls `remove` directly on write failure. | Expresses the same bounds arithmetically and calls `FS_Remove`, which forwards to libc `remove` on the legacy path. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | Sound global expression | [`snd_driver.c`](../../src/PC/win32/snd_driver.c), `SND_StartAlias2DSample`, `SND_StartAlias3DSample`, `SND_StartAliasStreamOnChannel`, `SND_Update3DChannel`, `SND_InitDriver`, `SND_SetStreamChannelFromSaveInfo` | Dereferences the imported sound-global pointer directly. | Parenthesizes the same dereference in the macro that selects the native or legacy pointer. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | Ban-list symbol spelling | [`bss.c`](../../src/blobs/bss.c), file-scope `g_banIPs_dvar` alias | Emits the ELF symbol spelling in the assembly alias even on Apple i386. | Emits leading underscores for Mach-O and 32-bit native PE, matching those ABIs. This affects symbol resolution at link time. | Both Apple i386 source projections show the prefix change. The Linux i386 object matches upstream. Mach-O i386 linking was outside the comparison. |
+
+## Native audio output
+
+| Entry | Source and functions | Previous native output | Current native output | Evidence |
+| --- | --- | --- | --- | --- |
+| Mixer lock contention | [`macos_audio.c`](../../src/platform/macos_audio.c), `RenderOutput`, `PrepareSample`, `AIL_load_sample_buffer` | A busy audio lock made the Mac and Windows callbacks return a full buffer of zeros and left the playback cursor where it was. | Game-side decoding and cleanup run outside the mixer lock. Each callback mixes the published audio state directly into the requested buffer, including while a game-side operation holds the control lock. | The device-free native output test holds the control lock while rendering eight buffers. The old code returned eight silent buffers. The current callback returns the expected consecutive source samples. |
 
 ## Windows Direct3D 9 rendering
 
@@ -215,6 +224,18 @@ time left and copied and total sizes.
 The Mac game browser keeps the PunkBuster labels and reads the flag each
 server advertises. The native Mac game does not run PunkBuster.
 
+## Native startup dialogs and server links
+
+Native Mac and Linux builds use the original English startup messages when
+their localization file cannot supply a message. The Linux dedicated server
+prints those messages to stderr. Windows already uses the same fallback table.
+
+On the Mac, the game accepts server links during startup, including while it
+waits for the player to answer an early dialog. The game keeps the links in
+arrival order and submits each one once after startup. Original 1.3 still
+checks the saved machine settings. CoD2x keeps its existing behavior of
+recording the current hardware without prompting.
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data
@@ -226,10 +247,31 @@ advancing the reviewed commit for a newly approved difference. See
 [parity verification](parity.md#ci-and-the-x86-reference) for the commands and
 the known upstream build failures.
 
+The native entries record backend-specific changes and describe behavior
+outside the legacy i386 comparisons. The legacy checker uses the i386 entries
+and their reviewed commit.
+
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "223e189a25ff1e01ddb6d9b36cccee64c3855f6b",
+  "reviewed": "9826ceeec9c6fd3eff5f64b03ab8de65d0f16d72",
+  "native_entries": [
+    {
+      "id": "Startup message fallback",
+      "platforms": ["macOS", "Linux"],
+      "source": "src/PC/win32/win_localize.c"
+    },
+    {
+      "id": "Server links during startup",
+      "platforms": ["macOS"],
+      "source": "src/platform/cod2x_native_macos.m"
+    },
+    {
+      "id": "Mixer lock contention",
+      "source": "src/platform/macos_audio.c",
+      "platforms": ["macOS", "Windows"]
+    }
+  ],
   "entries": [
     {
       "id": "Query allocation",
