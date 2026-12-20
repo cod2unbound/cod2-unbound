@@ -20,6 +20,22 @@ internal static partial class Program
         CultureInfo.CurrentCulture = culture;
         Check("advanced chain basename", () => Equal(root.String("chain"), ConfigStudioLaunch.ChainBasename("Daily.Stage")));
 
+        foreach (var row in root.GetProperty("admission").EnumerateArray())
+        {
+            var normal = row.String("normal") == "original" ? GameEdition.Original : GameEdition.Cod2x;
+            string? version = row.OptionalString("server");
+            Check($"Join admission for {normal} on {version ?? "an unknown server"}", () =>
+            {
+                var link = LaunchLink.Direct("127.0.0.1:28961");
+                var server = version is null ? null : new GameServer(link.Address,
+                    ImmutableDictionary<string, string>.Empty.Add("shortversion", version), 20, []);
+                var installed = ImmutableHashSet.Create(GameEdition.Original, GameEdition.Cod2x);
+                var decision = new ServerAdmission().Evaluate(link, server, normal, installed, false);
+                Equal(row.String("action"), decision.Action.ToString());
+                Equal(decision.Action == ServerAdmissionAction.ConfirmVersion ? GameEdition.Cod2x : normal, decision.Edition);
+            });
+        }
+
         foreach (var row in root.GetProperty("client").EnumerateArray())
         {
             Check(row.String("id")!, () =>

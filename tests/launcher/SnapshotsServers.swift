@@ -25,7 +25,7 @@ extension Snapshots {
         "servers-connect": ["Connect to an address", "Server address", "Server password", "Add to Favorites", "Recent addresses", "Join", "Cancel"],
         "servers-connect-error": ["Use a host name or IP address"],
         "servers-password": ["“Night Sessions” needs a password", "Password for Night Sessions", "Remember for this server, on this Mac only", "Join"],
-        "servers-version": ["“Sunday Rifles · EU” runs Original 1.3", "Don’t ask again; always use the version the server runs", "Join with Original 1.3"],
+        "servers-version": ["“Northern Lights | Public” runs CoD2x 1.4.6.8", "Don’t ask again; always use the version the server runs", "Join with CoD2x"],
         "servers-remove-favorite": ["Remove “Desert Fox SD” from Favorites?", "Remove", "Cancel"],
         "servers-refreshing": ["Stop refreshing", "86 of 212 answered"],
         "servers-refreshing-empty": ["Stop refreshing", "FINDING SERVERS"],
@@ -134,7 +134,7 @@ extension Snapshots {
               (try? LaunchLink(link))?.address == "203.0.113.24:28960" else { print("FAIL: Copy Join Link does not round-trip"); return false }
         print("PASS: Connect to Address reads addresses, host names and cod2:// and cod2x:// links; join links open in the app")
 
-        // Joining: a locked server asks for its password; a server on the other version asks to switch for one match.
+        // A locked server asks for its password. Only Original 1.3 asks to switch for a match on CoD2x.
         let review = LauncherModel(snapshot: true)
         let locked = review.servers.first { $0.password }!
         review.join(locked.address)
@@ -165,19 +165,24 @@ extension Snapshots {
             print("FAIL: Launch kept a pending server connection or one-match game version"); return false
         }
         print("PASS: Rejoin asks for the last server's password, Join uses the Servers selection, and Launch clears a pending join")
-        guard !review.admit(originalLink), case .switchVersion? = review.sheet, review.matchEngine == nil else {
-            print("FAIL: launching on an Original 1.3 server did not ask to switch versions"); return false
+        guard review.admit(originalLink), review.sheet == nil, review.chosenEngine == .cod2x, review.matchEngine == nil else {
+            print("FAIL: joining Original 1.3 from CoD2x did not keep CoD2x"); return false
+        }
+        let cod2x = review.servers.first { ServerFacts($0).isCoD2x && !$0.password }!
+        let cod2xLink = try LaunchLink.direct(cod2x.address)
+        review.settings.engine = .original
+        guard !review.admit(cod2xLink), case .switchVersion? = review.sheet, review.matchEngine == nil else {
+            print("FAIL: joining CoD2x from Original 1.3 did not ask to switch versions"); return false
         }
         review.dismissSheet()
         review.alwaysUseServerVersion = true
-        guard review.admit(originalLink), review.chosenEngine == .original, review.normalEngine == .cod2x, review.sheet == nil else {
-            print("FAIL: with Don’t ask again on, the match did not use Original 1.3"); return false
+        guard review.admit(cod2xLink), review.chosenEngine == .cod2x, review.normalEngine == .original, review.sheet == nil else {
+            print("FAIL: with Don’t ask again on, the match did not use CoD2x"); return false
         }
-        let cod2x = review.servers.first { ServerFacts($0).isCoD2x && !$0.password }!
-        guard review.admit(try LaunchLink.direct(cod2x.address)), review.chosenEngine == .cod2x, review.matchEngine == nil else {
-            print("FAIL: the next server did not go back to CoD2x"); return false
+        guard review.admit(originalLink), review.chosenEngine == .original, review.matchEngine == nil else {
+            print("FAIL: the next server did not go back to Original 1.3"); return false
         }
-        print("PASS: a locked server asks for its password; another game version asks first, or switches for one match with Don’t ask again")
+        print("PASS: a locked server asks for its password; an Original 1.3 player can switch to CoD2x for one match")
         return try await fittingLoadout()
     }
 

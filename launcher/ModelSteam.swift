@@ -129,7 +129,8 @@ struct SteamWork {
             return
         }
         if Self.steamDownloadUnfinished(note.folder) {
-            steamUnfinished = note
+            let current = note.folder == dataPath && currentGameData() != nil
+            steamUnfinished = current ? nil : note
         } else {
             steamUnfinished = nil
             // Before the sign-in nothing is in the folder yet: the note stays while a try is under way.

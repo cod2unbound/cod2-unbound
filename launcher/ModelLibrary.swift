@@ -5,15 +5,6 @@ import SwiftUI
 // match summaries Library lists, and the demos and screenshots on disk.
 // Stored state lives in Model.swift (in this unit's MARK region); methods and derived values live here.
 
-/// A loadout in Home's loadout menu.
-struct LoadoutChoice: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let inUse: Bool
-    /// The loadout's own resolution ("2560x1440"); nil until its first game gives it one.
-    var resolution: String? = nil
-}
-
 /// Something that keeps the next game from running as it should, with the place that fixes it.
 enum HomeAttention: String, CaseIterable, Identifiable {
     case data, key, shaders
@@ -190,30 +181,21 @@ enum PlayedDate {
     }
     /// The loadout Launch uses. Nil before loadouts exist or when the active one can't be read.
     var nextGameLoadoutName: String? {
-        guard usesLoadouts, let session = studio.session ?? configStudio else { return nil }
-        return (try? session.readActive())?.profile.displayName
+        usesLoadouts ? loadoutPresentation.active?.name : nil
     }
     /// The next game's resolution. It belongs to the loadout; one that has none yet starts from the
     /// size chosen for this display. `used` is set when the display can't show the loadout's size:
     /// the game then takes the largest it offers that fits inside.
     var nextGameResolution: (value: String, used: String?) {
-        guard usesLoadouts, let session = studio.session ?? configStudio else { return (settings.resolution, nil) }
-        let profile = try? session.readActive()
-        guard let raw = profile?.document.effectiveSetting(named: "r_mode")?.trimmingCharacters(in: .whitespaces), DisplayResolution(raw) != nil else { return (settings.resolution, nil) }
+        guard usesLoadouts, let raw = loadoutPresentation.active?.resolution else { return (settings.resolution, nil) }
         guard let sizes = mainDisplay?.resolutions, !sizes.isEmpty, !sizes.contains(where: { $0.value == raw }) else { return (raw, nil) }
         return (raw, DisplayResolutions.fitting(raw, in: sizes))
     }
     /// Home's loadout menu: every loadout with its resolution, the one in use ticked. Empty before loadouts exist.
     var loadoutChoices: [LoadoutChoice] { usesLoadouts ? loadoutCards : [] }
     /// Every loadout with its resolution, for Configs · Home.
-    var loadoutCards: [LoadoutChoice] {
-        guard let session = studio.session ?? configStudio else { return [] }
-        return session.profiles.map { profile in
-            let document = (try? session.readProfile(profile.id))?.document
-            let size = document?.effectiveSetting(named: "r_mode").map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { DisplayResolution($0) != nil ? $0 : nil }
-            return LoadoutChoice(id: profile.id, name: profile.displayName, inUse: profile.isActive, resolution: size)
-        }
-    }
+    var loadoutCards: [LoadoutChoice] { loadoutPresentation.choices }
+    var loadoutPresentation: LoadoutPresentation { (studio.session ?? configStudio)?.loadoutPresentation ?? .init() }
     /// Choose…: the next game's loadout in Configs, open at Display resolution.
     func openResolutionSettings() {
         guard usesLoadouts else { openSettings(.display); return }
@@ -250,7 +232,7 @@ enum PlayedDate {
     /// Looks again for what Home's attention chips report: game data that went missing, a CD key that was removed.
     func refreshAttention() {
         guard !snapshot, !onboard, !gameRunning else { return }
-        dataMissing = !dataPath.isEmpty && LauncherFindData(dataPath) == nil
+        dataMissing = !dataPath.isEmpty && currentGameData() == nil
         keyVerified = KeyStore.hasValidKey(at: preferences)
     }
     // MARK: Library: matches

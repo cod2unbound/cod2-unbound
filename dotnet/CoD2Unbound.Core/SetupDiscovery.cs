@@ -46,18 +46,28 @@ public static partial class SetupDiscovery
         }
     }
 
-    public static SetupDataChoice Inspect(IGameFiles files, string path, Func<string, bool>? unfinishedSteam = null)
+    public static SetupDataChoice Inspect(IGameFiles files, string path, Func<string, bool>? unfinishedSteam = null) =>
+        Inspect(files, path, unfinishedSteam, remembered: false);
+
+    /// <summary>A completed setup can keep its folder when all of the archives are still present.</summary>
+    public static SetupDataChoice InspectRemembered(IGameFiles files, string path, Func<string, bool>? unfinishedSteam = null) =>
+        Inspect(files, path, unfinishedSteam, remembered: true);
+
+    private static SetupDataChoice Inspect(IGameFiles files, string path, Func<string, bool>? unfinishedSteam, bool remembered)
     {
         var empty = new GameArchiveSurvey(0, GameArchives.Required);
         if (string.IsNullOrWhiteSpace(path))
             return new(path, SetupDataState.Missing, empty, null);
         if (DataPathProblem(path) is { } problem)
             return new(path, SetupDataState.PathTooLong, empty, problem);
-        if (unfinishedSteam?.Invoke(path) == true)
+        bool unfinished = unfinishedSteam?.Invoke(path) == true;
+        if (unfinished && !remembered)
             return new(path, SetupDataState.UnfinishedSteam, empty, SetupSession.SteamUnfinishedMessage);
         var survey = GameArchives.Survey(files, path);
         if (survey.IsComplete)
             return new(path, SetupDataState.Found, survey, null);
+        if (unfinished)
+            return new(path, SetupDataState.UnfinishedSteam, survey, SetupSession.SteamUnfinishedMessage);
         int more = survey.Missing.Length - 1;
         string missing = more > 0 ? $"{survey.Missing[0]} and {more} more game archive{(more == 1 ? "" : "s")}" : survey.Missing[0];
         return new(path, SetupDataState.Damaged, survey, $"This folder is missing {missing}. " +

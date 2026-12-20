@@ -166,6 +166,52 @@ internal static partial class Program
                 admission.Evaluate(link, target, GameEdition.Original, ImmutableHashSet.Create(GameEdition.Original), false).Action);
         });
 
+        foreach (bool remember in new[] { false, true })
+        {
+            Check($"CoD2x joins Original 1.3 without a switch (saved preference: {remember})", () =>
+            {
+                var link = LaunchLink.Direct("127.0.0.1:28961");
+                var original = new GameServer(link.Address, ImmutableDictionary<string, string>.Empty.Add("shortversion", "1.3"), 20, []);
+                var installed = ImmutableHashSet.Create(GameEdition.Original, GameEdition.Cod2x);
+                var admission = new ServerAdmission();
+                Equal(new ServerAdmissionResult(ServerAdmissionAction.Launch, GameEdition.Cod2x),
+                    admission.Evaluate(link, original, GameEdition.Cod2x, installed, remember));
+                Equal(null, admission.MatchEdition);
+            });
+        }
+
+        Check("Original 1.3 confirms CoD2x and clears a stale choice when the server changes edition", () =>
+        {
+            var link = LaunchLink.Direct("127.0.0.1:28961");
+            var cod2x = new GameServer(link.Address, ImmutableDictionary<string, string>.Empty.Add("shortversion", "1.4.6.8"), 20, []);
+            var original = cod2x with { Fields = ImmutableDictionary<string, string>.Empty.Add("shortversion", "1.3") };
+            var installed = ImmutableHashSet.Create(GameEdition.Original, GameEdition.Cod2x);
+            var admission = new ServerAdmission();
+            Equal(new ServerAdmissionResult(ServerAdmissionAction.ConfirmVersion, GameEdition.Cod2x),
+                admission.Evaluate(link, cod2x, GameEdition.Original, installed, false));
+            var missing = admission.Evaluate(link, cod2x, GameEdition.Original, ImmutableHashSet.Create(GameEdition.Original), true);
+            Equal(ServerAdmissionAction.MissingCod2x, missing.Action);
+            Equal("This server runs CoD2x, which this copy of CoD2 Unbound doesn’t include. Reinstall the app to get it.", missing.Problem);
+            Equal(new ServerAdmissionResult(ServerAdmissionAction.Launch, GameEdition.Cod2x),
+                admission.Evaluate(link, cod2x, GameEdition.Original, installed, true));
+            Equal(GameEdition.Cod2x, admission.MatchEdition);
+            Equal(new ServerAdmissionResult(ServerAdmissionAction.Launch, GameEdition.Original),
+                admission.Evaluate(link, original, GameEdition.Original, installed, true));
+            Equal(null, admission.MatchEdition);
+        });
+
+        Check("A join link cannot force Original 1.3 and the observed server takes precedence over the link", () =>
+        {
+            var link = LaunchLink.Direct("127.0.0.1:28961");
+            var cod2x = new GameServer(link.Address, ImmutableDictionary<string, string>.Empty.Add("shortversion", "1.4.6.8"), 20, []);
+            var installed = ImmutableHashSet.Create(GameEdition.Original, GameEdition.Cod2x);
+            var admission = new ServerAdmission();
+            Equal(new ServerAdmissionResult(ServerAdmissionAction.Launch, GameEdition.Cod2x),
+                admission.Evaluate(link, null, GameEdition.Cod2x, installed, false, advertisedEdition: GameEdition.Original));
+            Equal(new ServerAdmissionResult(ServerAdmissionAction.ConfirmVersion, GameEdition.Cod2x),
+                admission.Evaluate(link, cod2x, GameEdition.Original, installed, false, advertisedEdition: GameEdition.Original));
+        });
+
         Check("Browser retains cached rows until the last refresh batch", () =>
         {
             var clock = new AdvancingClock();

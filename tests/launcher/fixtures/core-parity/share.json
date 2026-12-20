@@ -335,7 +335,7 @@
       "status" : 302
     }
   ],
-  "swiftRevision" : "9f36cec64299ea2858401365df7c6b41aa86adb0",
+  "swiftRevision" : "faf6f54a3ffd0c39d2c5eede1d98f30dc497e5a1",
   "withdrawals" : [
     {
       "body" : "{\"state\":\"withdrawn\"}",

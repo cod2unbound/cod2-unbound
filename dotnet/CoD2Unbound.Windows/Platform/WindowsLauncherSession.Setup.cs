@@ -155,7 +155,7 @@ internal sealed partial class WindowsLauncherSession
 
     internal LaunchRecovery RecoverLaunch(GameEdition edition, string message) =>
         LaunchRecovery.Classify(Setup.DataPath,
-            SetupDiscovery.Inspect(files, Setup.DataPath, WindowsGameDiscovery.SteamDownloadUnfinished).State == SetupDataState.Found,
+            SetupDiscovery.InspectRemembered(files, Setup.DataPath, WindowsGameDiscovery.SteamDownloadUnfinished).State == SetupDataState.Found,
             HasClient(edition), message);
 
     internal async Task<SetupDataChoice> RepairGameDataAsync(string path)

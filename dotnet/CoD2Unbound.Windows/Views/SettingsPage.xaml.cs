@@ -783,8 +783,11 @@ public sealed partial class SettingsPage : Page
 
     private Task ChangeAsync(GameSettings settings, Control? editor = null)
     {
+        bool editionChanged = settings.Engine != model.Settings.Working.Engine;
         model.Settings.Replace(settings);
         shell.ApplyAppearance(settings.Appearance);
+        if (editionChanged)
+            shell.RefreshServerJoinEdition();
         if (editor is not null)
             saveEditor = editor;
         return SaveChangesAsync();

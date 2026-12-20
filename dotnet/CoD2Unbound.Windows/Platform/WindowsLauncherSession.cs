@@ -143,6 +143,7 @@ internal sealed partial class WindowsLauncherSession
                 unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished)
             : await CreateSetupAsync(remembered, hasKey, SetupComplete ? SetupStep.Complete : SetupStep.Welcome,
                 wizard: !SetupComplete);
+        SetupComplete = Setup.Step == SetupStep.Complete;
         RefreshUpdateOutcome();
         await ReadInstalledRecordAsync();
         await RecordInstalledUpdateAsync();
@@ -209,7 +210,7 @@ internal sealed partial class WindowsLauncherSession
 
     internal Task<SetupSession> ChangeGameDataAsync() => CreateSetupAsync(Setup.DataPath, Setup.HasStoredKey, SetupStep.Data);
 
-    internal void SetGameData(string path) => Setup.ChooseData(path);
+    internal void SetGameData(string path) => Setup.AdoptSavedData(path);
     internal async ValueTask<string?> KeyEndingAsync() =>
         SetupSession.KeyTail(await credentials.ReadAsync(SetupSession.KeySecret, default));
 
@@ -647,12 +648,14 @@ internal sealed partial class WindowsLauncherSession
         var (candidates, overlong) = await FindGameDataAsync(remembered);
         if (wizard)
             SetupCopies = candidates;
-        string? found = candidates.FirstOrDefault()?.DataPath ?? overlong?.DataPath;
+        bool reuseRemembered = review && SetupComplete && !string.IsNullOrEmpty(remembered) &&
+            SetupDiscovery.InspectRemembered(files, remembered, WindowsGameDiscovery.SteamDownloadUnfinished).State == SetupDataState.Found;
+        string? found = reuseRemembered ? remembered : candidates.FirstOrDefault()?.DataPath ?? overlong?.DataPath;
         string initialPath = SetupSession.InitialDataPath(found, remembered, SetupComplete);
         return new SetupSession(files, folder, credentials, initialPath, hasKey, canCancel: review, step: step,
             hasReportService: Reports.CrashAvailable && (review || (!Settings.Working.CrashReportsAsked && !SetupComplete)),
             hasUsageService: review ? Reports.Usage.Available : Reports.Usage.ShouldAsk && !SetupComplete,
-            unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard);
+            unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard, initialDataIsRemembered: reuseRemembered);
     }
 
 #if UPDATE_FIXTURES

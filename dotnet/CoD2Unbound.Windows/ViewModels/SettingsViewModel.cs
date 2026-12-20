@@ -11,7 +11,7 @@ internal sealed class SettingsViewModel(WindowsLauncherSession session)
     internal SetupDataChoice Data => pendingData?.Data ?? session.Setup.Data;
     internal bool HasPendingData => pendingData is not null;
 
-    internal void RefreshData() => session.Setup.ChooseData(session.Setup.DataPath);
+    internal void RefreshData() => session.Setup.RefreshSavedData();
     internal void CancelDataChange() => pendingData = null;
 
     internal async Task ChooseAsync(string path)
