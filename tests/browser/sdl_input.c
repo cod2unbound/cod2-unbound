@@ -6,6 +6,11 @@
 #include "unix/linux_input.c"
 
 static int expectedKey, edges, clears;
+static qkey_t bindings[256];
+qkey_t *keys = bindings;
+static int catchers;
+int CL_GetKeyCatchers(void) { return catchers; }
+
 static dvar_t language;
 const dvar_t *loc_language = &language;
 static unsigned char chars[32];
@@ -67,6 +72,44 @@ static void checkText(int locale, const char *text, const char *expected)
     assert(charCount == strlen(expected) && !memcmp(chars, expected, charCount));
 }
 
+static void keyEdge(int key, int down)
+{
+    SDL_Event event = {0};
+    event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    event.key.keysym.sym = key;
+    if (down) {
+        edges = 0;
+        expectedKey = key;
+    }
+    assert(SDL_PushEvent(&event) == 1);
+    assert(SDL_PumpInputEvents() == 1 && edges == (down ? 1 : 2));
+}
+
+static void checkChat(int key, char *binding)
+{
+    char letter[] = { key, 0 };
+    bindings[key].binding = binding;
+    catchers = 0;
+    keyEdge(key, 1);
+    /* The game opened chat between keydown and the browser's keypress. */
+    catchers = 0x10;
+    SDL_Event event = {.type = SDL_TEXTINPUT};
+    strcpy(event.text.text, letter);
+    charCount = 0;
+    assert(SDL_PushEvent(&event) == 1);
+    assert(SDL_PumpInputEvents() == 0 && !charCount);
+    keyEdge(key, 0);
+
+    keyEdge(key, 1);
+    checkText(0, letter, letter);
+    keyEdge(key, 0);
+    catchers = 0;
+    keyEdge(key, 1);
+    keyEdge(key, 0); /* A shortcut without a text event leaves nothing pending. */
+    catchers = 0x10;
+    checkText(0, letter, letter);
+}
+
 int main(void)
 {
     assert(SDL_Init(SDL_INIT_EVENTS) == 0);
@@ -103,5 +146,9 @@ int main(void)
     checkText(0, "ŠŒſ—€", "\x8a\x8c?\x97\x80");
     checkText(0, "\tX\n\r\x7f", "X");
     puts("PASS typed and pasted characters, language changes and control filtering");
+    checkChat('t', "chatmodepublic");
+    checkChat('y', "chatmodeteam");
+    checkChat('j', "ChatModePublic");
+    puts("PASS split public, team and rebound chat keys, followed by literal text");
     SDL_Quit();
 }

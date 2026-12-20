@@ -393,6 +393,9 @@ int SDL_PumpInputEvents(void)
         if (!eventTime) eventTime = 1;
 #endif
 #endif
+#if COD2_HOSTED
+        WebInput_TrackChatKey(&ev);
+#endif
         switch (ev.type) {
 #if COD2_HOSTED
 #include "linux_input/07.inc"

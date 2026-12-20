@@ -45,6 +45,27 @@ EMSCRIPTEN_KEEPALIVE void cod2_web_side_button(int button, int down)
 enum { INPUT_BLUR = -1, INPUT_ESCAPE = -2 };
 static char pageInputTag;
 
+/* The browser can deliver keypress after the worker has run the chat
+ * command. Associate its text with the shortcut, even across pumps. */
+static SDL_Keycode chatShortcut;
+
+static void WebInput_TrackChatKey(const SDL_Event *event)
+{
+    if (event->type == SDL_KEYDOWN) {
+        extern qkey_t *keys;
+        extern int CL_GetKeyCatchers(void);
+        SDL_Keycode key = event->key.keysym.sym;
+        chatShortcut = 0;
+        if (key < 32 || key > 126 || !keys || CL_GetKeyCatchers()) return;
+        const char *binding = keys[key].binding;
+        if (binding && (!SDL_strcasecmp(binding, "chatmodepublic") ||
+                        !SDL_strcasecmp(binding, "chatmodeteam")))
+            chatShortcut = key;
+    } else if (event->type == SDL_KEYUP && event->key.keysym.sym == chatShortcut) {
+        chatShortcut = 0;
+    }
+}
+
 static void WebInput_Queue(int code)
 {
     SDL_Event event = {0};

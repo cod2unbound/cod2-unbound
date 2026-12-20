@@ -3,6 +3,7 @@
             if (ev.user.data1 != &pageInputTag) break;
             if (ev.user.code == INPUT_BLUR) {
                 extern void Key_ClearStates(void);
+                chatShortcut = 0;
                 Key_ClearStates();
             } else if (ev.user.code == INPUT_ESCAPE) {
                 Sys_QueEvent(0, SE_KEY, 27, 1, 0, NULL);
