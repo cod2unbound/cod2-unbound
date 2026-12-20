@@ -12,3 +12,19 @@ int AudioOutput_Render(float *pcm, unsigned int frames, int *silent)
     *silent = (flags & kAudioUnitRenderAction_OutputIsSilence) != 0;
     return result;
 }
+
+/* The callback and reporter share these tests without opening a device. */
+void AudioOutput_LockMixer(void)
+{
+    pthread_mutex_lock(&audio_mutex);
+}
+
+void AudioOutput_UnlockMixer(void)
+{
+    pthread_mutex_unlock(&audio_mutex);
+}
+
+void AudioOutput_Report(const char *reason, void (*print)(const char *, ...))
+{
+    LogOutputStats(reason, print);
+}

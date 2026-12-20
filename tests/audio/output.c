@@ -7,6 +7,7 @@
 #undef main
 #include "imports.h"
 #include "snd_rounding.h"
+#include <stdarg.h>
 
 #if defined(COD2_CODX) && COD2_CODX
 /* CoD2x's obituary helpers live in units this test does not link. */
@@ -62,6 +63,10 @@ extern void AIL_set_3D_rolloff_factor(void *provider, float factor);
 extern int AIL_WAV_info(const void *data, void *info);
 extern void MacAudio_Mix(float *stereo, size_t frames);
 extern int AudioOutput_Render(float *pcm, unsigned int frames, int *silent);
+extern void AudioOutput_LockMixer(void);
+extern void AudioOutput_UnlockMixer(void);
+extern void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...));
+extern void AudioOutput_Report(const char *reason, void (*print)(const char *, ...));
 extern void SND_SetChannelInfo(int, int, const snd_alias_t *, const snd_alias_t *, float, const vec_t *, float,
                                float, int, int, int, int, int, int, snd_alias_system_t);
 extern int SND_StartAlias3DSample(const snd_alias_t *, const snd_alias_t *, float, int, const vec_t *, float,
@@ -362,6 +367,48 @@ static void FootstepsCase(void)
     puts("PASS 138 run/walk/prone first/third-person surface events: emitted alias slots reach native Render PCM");
 }
 
+static int reportCount;
+static char reportLine[256];
+
+static void CaptureReport(const char *format, ...)
+{
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(reportLine, sizeof(reportLine), format, arguments);
+    va_end(arguments);
+    ++reportCount;
+}
+
+static void ReportCase(void)
+{
+    float mixed[16];
+    int silent;
+    MacAudio_LogStats("disconnect", CaptureReport);
+    assert(reportCount == 0);
+
+    AudioOutput_LockMixer();
+    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
+    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
+    AudioOutput_UnlockMixer();
+    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
+    AudioOutput_LockMixer();
+    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
+    AudioOutput_UnlockMixer();
+    MacAudio_LogStats("map_end", CaptureReport);
+    assert(reportCount == 0);
+    AudioOutput_Report("map_end", CaptureReport);
+    assert(reportCount == 1);
+    assert(!strcmp(reportLine, "Audio output (map_end): callbacks=4 frames=32 audible_frames=0 "
+                   "lock_misses=3 longest_lock_miss_run=2 peak=0.000000 mix_peak=0.000000\n"));
+
+    assert(AudioOutput_Render(mixed, 8, &silent) == 0 && silent);
+    AudioOutput_Report("quit", CaptureReport);
+    assert(reportCount == 2);
+    assert(!strcmp(reportLine, "Audio output (quit): callbacks=1 frames=8 audible_frames=0 "
+                   "lock_misses=0 longest_lock_miss_run=0 peak=0.000000 mix_peak=0.000000\n"));
+    puts("PASS audio output reports count intervals independently and ignore disabled sound");
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2 || argc == 3);
@@ -384,6 +431,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "timeline")) TimelineCase();
     else if (!strcmp(argv[1], "rounding")) RoundingCase();
     else if (!strcmp(argv[1], "footsteps")) FootstepsCase();
+    else if (!strcmp(argv[1], "report")) ReportCase();
     else abort();
     AIL_release_sample_handle(milesGlob.handle_3D[0]);
     free(wave);

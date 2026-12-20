@@ -22,6 +22,7 @@ enum {
 };
 #endif
 #include <errno.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <math.h>
 #include <pthread.h>
@@ -112,6 +113,17 @@ static MacAudioSeekCallback file_seek;
 static MacAudioReadCallback file_read;
 static atomic_uint_fast64_t output_callbacks, output_frames, audible_frames, lock_misses;
 static _Atomic(float) output_peak;
+
+/* One serialized output callback writes an interval at a time. The game
+ * thread switches intervals and waits for a writer already in flight before
+ * reading the retired interval. The callback never waits for the reporter. */
+enum { OUTPUT_INTERVAL = 1, OUTPUT_RECORDING = 2 };
+static atomic_uint output_interval;
+static struct {
+    MacAudioStats stats;
+    uint64_t miss_run, longest_miss_run;
+    float mix_peak;
+} output_intervals[2];
 
 /* Measured software-reverb network: four damped combs followed by two
  * allpass stages. Coefficients and single-precision state reproduce the
@@ -629,7 +641,7 @@ static int DownsampleFrame(MacAudioSample *sample, double step, float *left, flo
     return 1;
 }
 
-static void MixLocked(float *stereo, size_t frame_count, int output_channels)
+static void MixLocked(float *stereo, size_t frame_count, int output_channels, float *mix_peak)
 {
     memset(stereo, 0, frame_count * output_channels * sizeof(float));
     int32_t wet_buffer[1024];
@@ -752,9 +764,12 @@ static void MixLocked(float *stereo, size_t frame_count, int output_channels)
                 --room_reverb.tail;
             }
             size_t output = (chunk + i) * output_channels;
-            stereo[output] = Clamp(stereo[output] + (double)wet[0] / 67108864.0, -1, 1);
-            if (output_channels == 2)
-                stereo[output + 1] = Clamp(stereo[output + 1] + (double)wet[driver_channels == 1 ? 0 : 1] / 67108864.0, -1, 1);
+            for (int c = 0; c < output_channels; ++c) {
+                float value = stereo[output + c] + (double)wet[driver_channels == 1 ? 0 : c] / 67108864.0;
+                if (mix_peak)
+                    *mix_peak = fmaxf(*mix_peak, fabsf(value));
+                stereo[output + c] = Clamp(value, -1, 1);
+            }
         }
     }
 }
@@ -762,40 +777,65 @@ static void MixLocked(float *stereo, size_t frame_count, int output_channels)
 void MacAudio_Mix(float *stereo, size_t frames)
 {
     pthread_mutex_lock(&audio_mutex);
-    MixLocked(stereo, frames, 2);
+    MixLocked(stereo, frames, 2, NULL);
     pthread_mutex_unlock(&audio_mutex);
+}
+
+static int RenderOutput(float *pcm, size_t frames, int channels)
+{
+    float mix_peak = 0, peak = 0;
+    uint64_t audible = 0;
+    int missed = pthread_mutex_trylock(&audio_mutex) != 0;
+    if (missed) {
+        memset(pcm, 0, frames * channels * sizeof(float));
+    } else {
+        MixLocked(pcm, frames, channels, &mix_peak);
+        pthread_mutex_unlock(&audio_mutex);
+        for (size_t i = 0; i < frames; ++i) {
+            float value = fabsf(pcm[i * channels]);
+            if (channels == 2) value = fmaxf(value, fabsf(pcm[i * 2 + 1]));
+            peak = fmaxf(peak, value);
+            audible += value > 0.00001f;
+        }
+    }
+
+    atomic_fetch_add_explicit(&output_callbacks, 1, memory_order_relaxed);
+    atomic_fetch_add_explicit(&output_frames, frames, memory_order_relaxed);
+    atomic_fetch_add_explicit(&audible_frames, audible, memory_order_relaxed);
+    if (missed)
+        atomic_fetch_add_explicit(&lock_misses, 1, memory_order_relaxed);
+    if (peak > atomic_load_explicit(&output_peak, memory_order_relaxed))
+        atomic_store_explicit(&output_peak, peak, memory_order_relaxed);
+
+    unsigned int slot = atomic_fetch_or(&output_interval, OUTPUT_RECORDING) & OUTPUT_INTERVAL;
+    MacAudioStats *stats = &output_intervals[slot].stats;
+    ++stats->callbacks;
+    stats->frames += frames;
+    stats->audible_frames += audible;
+    stats->lock_misses += missed;
+    stats->peak = fmaxf(stats->peak, peak);
+    output_intervals[slot].mix_peak = fmaxf(output_intervals[slot].mix_peak, mix_peak);
+    if (missed) {
+        uint64_t run = ++output_intervals[slot].miss_run;
+        if (run > output_intervals[slot].longest_miss_run)
+            output_intervals[slot].longest_miss_run = run;
+    } else {
+        output_intervals[slot].miss_run = 0;
+    }
+    atomic_fetch_and(&output_interval, ~OUTPUT_RECORDING);
+    return audible != 0;
 }
 
 #if defined(__APPLE__)
 static OSStatus Render(void *refcon, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *timestamp, UInt32 bus, UInt32 frames, AudioBufferList *buffers)
 {
     (void)refcon; (void)timestamp; (void)bus;
-    atomic_fetch_add_explicit(&output_callbacks, 1, memory_order_relaxed);
-    atomic_fetch_add_explicit(&output_frames, frames, memory_order_relaxed);
-    for (UInt32 i = 0; i < buffers->mNumberBuffers; ++i)
-        memset(buffers->mBuffers[i].mData, 0, buffers->mBuffers[i].mDataByteSize);
-    if (buffers->mNumberBuffers != 1 || buffers->mBuffers[0].mNumberChannels != (UInt32)driver_channels || buffers->mBuffers[0].mDataByteSize < frames * driver_channels * sizeof(float))
+    if (buffers->mNumberBuffers != 1 || buffers->mBuffers[0].mNumberChannels != (UInt32)driver_channels || buffers->mBuffers[0].mDataByteSize < frames * driver_channels * sizeof(float)) {
+        for (UInt32 i = 0; i < buffers->mNumberBuffers; ++i)
+            memset(buffers->mBuffers[i].mData, 0, buffers->mBuffers[i].mDataByteSize);
         return kAudio_ParamError;
-    if (pthread_mutex_trylock(&audio_mutex)) {
-        atomic_fetch_add_explicit(&lock_misses, 1, memory_order_relaxed);
-        *flags |= kAudioUnitRenderAction_OutputIsSilence;
-        return noErr;
     }
-    float *pcm = buffers->mBuffers[0].mData;
-    MixLocked(pcm, frames, driver_channels);
-    pthread_mutex_unlock(&audio_mutex);
-    float peak = 0;
-    uint64_t audible = 0;
-    for (UInt32 i = 0; i < frames; ++i) {
-        float value = fabsf(pcm[i * driver_channels]);
-        if (driver_channels == 2) value = fmaxf(value, fabsf(pcm[i * 2 + 1]));
-        peak = fmaxf(peak, value);
-        audible += value > 0.00001f;
-    }
-    atomic_fetch_add_explicit(&audible_frames, audible, memory_order_relaxed);
-    if (peak > atomic_load_explicit(&output_peak, memory_order_relaxed))
-        atomic_store_explicit(&output_peak, peak, memory_order_relaxed);
-    if (!audible)
+    if (!RenderOutput(buffers->mBuffers[0].mData, frames, driver_channels))
         *flags |= kAudioUnitRenderAction_OutputIsSilence;
     return noErr;
 }
@@ -805,28 +845,7 @@ static void SDLCALL Render(void *userdata, Uint8 *stream, int bytes)
     (void)userdata;
     const int channels = driver_channels;
     size_t frames = (size_t)bytes / (channels * sizeof(float));
-    float *pcm = (float *)stream;
-    atomic_fetch_add_explicit(&output_callbacks, 1, memory_order_relaxed);
-    atomic_fetch_add_explicit(&output_frames, frames, memory_order_relaxed);
-    if (pthread_mutex_trylock(&audio_mutex)) {
-        atomic_fetch_add_explicit(&lock_misses, 1, memory_order_relaxed);
-        memset(stream, 0, (size_t)bytes);
-        return;
-    }
-    MixLocked(pcm, frames, channels);
-    pthread_mutex_unlock(&audio_mutex);
-    float peak = 0;
-    uint64_t audible = 0;
-    for (size_t i = 0; i < frames; ++i) {
-        float value = fabsf(pcm[i * channels]);
-        if (channels == 2)
-            value = fmaxf(value, fabsf(pcm[i * channels + 1]));
-        peak = fmaxf(peak, value);
-        audible += value > 0.00001f;
-    }
-    atomic_fetch_add_explicit(&audible_frames, audible, memory_order_relaxed);
-    if (peak > atomic_load_explicit(&output_peak, memory_order_relaxed))
-        atomic_store_explicit(&output_peak, peak, memory_order_relaxed);
+    RenderOutput((float *)stream, frames, channels);
 }
 #endif
 
@@ -837,6 +856,34 @@ void MacAudio_GetStats(MacAudioStats *stats)
     stats->audible_frames = atomic_load(&audible_frames);
     stats->lock_misses = atomic_load(&lock_misses);
     stats->peak = atomic_load(&output_peak);
+}
+
+static void LogOutputStats(const char *reason, void (*print)(const char *, ...))
+{
+    unsigned int previous = atomic_fetch_xor(&output_interval, OUTPUT_INTERVAL);
+    if (previous & OUTPUT_RECORDING)
+        while (atomic_load(&output_interval) & OUTPUT_RECORDING)
+            usleep(50);
+    unsigned int slot = previous & OUTPUT_INTERVAL;
+    MacAudioStats stats = output_intervals[slot].stats;
+    uint64_t longest = output_intervals[slot].longest_miss_run;
+    float mix_peak = output_intervals[slot].mix_peak;
+    memset(&output_intervals[slot], 0, sizeof(output_intervals[slot]));
+    if (stats.callbacks)
+        print("Audio output (%s): callbacks=%" PRIu64 " frames=%" PRIu64 " audible_frames=%" PRIu64
+              " lock_misses=%" PRIu64 " longest_lock_miss_run=%" PRIu64 " peak=%.6f mix_peak=%.6f\n",
+              reason, stats.callbacks, stats.frames, stats.audible_frames, stats.lock_misses,
+              longest, stats.peak, mix_peak);
+}
+
+void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...))
+{
+#if defined(__APPLE__)
+    if (output_unit)
+#else
+    if (output_device)
+#endif
+        LogOutputStats(reason, print);
 }
 
 int AIL_startup(int flags)
