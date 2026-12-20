@@ -49,8 +49,10 @@ public sealed partial class ServersPage
         if (!ReferenceEquals(server, readyServer))
         {
             bool changedServer = readyServer?.Address != server.Address;
-            var edition = server.Fields.IsEmpty ? session.Settings.Working.Engine :
-                server.IsCod2x ? GameEdition.Cod2x : GameEdition.Original;
+            var normal = session.Settings.Working.Engine;
+            var edition = ServerAdmission.EditionFor(server.Fields.IsEmpty ? null : server, normal);
+            if (!session.HasClient(edition))
+                edition = normal;
             var mode = edition == GameEdition.Cod2x ? ConfigCatalogMode.Cod2x : ConfigCatalogMode.Stock;
             if (changedServer || mode != ReadyMode)
                 ClearReadyCheck();

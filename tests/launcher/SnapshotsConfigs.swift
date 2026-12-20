@@ -121,6 +121,8 @@ extension Snapshots {
         if screen == "home-loadout-unreadable" {
             guard let active = try session.readActive() else { throw ConfigProfileError.missingProfile }
             try FileManager.default.removeItem(at: home.appendingPathComponent("main/players/\(active.profile.id)/config_mp.cfg"))
+            // The preview has no game monitor to notice the deleted file.
+            try? session.refresh()
         }
         // The loading fixture supplies a bounded catalog source; onAppear starts the real load.
         if screen != "configs-catalog-loading" { model.studio.loadCatalogNow() }

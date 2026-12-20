@@ -46,7 +46,7 @@ internal sealed class HomeViewModel(WindowsLauncherSession session)
 
     internal async Task RefreshAsync()
     {
-        session.Setup.ChooseData(session.Setup.DataPath);
+        session.Setup.RefreshSavedData();
         Loadouts = await session.ReadLoadoutChoicesAsync();
         await session.Game.ReconcileAsync();
         await RefreshMatchesAsync();

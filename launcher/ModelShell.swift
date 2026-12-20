@@ -120,7 +120,7 @@ enum PlayerNameRules {
         failedDemo = demo; failedMenuLaunch = atMenu
         let problem: LaunchProblem
         if GameDataFolder.pathProblem(dataPath) != nil { problem = .dataPathTooLong(dataPath) }
-        else if !dataPath.isEmpty, LauncherFindData(dataPath) == nil { problem = .dataMissing(dataPath) }
+        else if !dataPath.isEmpty, currentGameData() == nil { problem = .dataMissing(dataPath) }
         else if !FileManager.default.isExecutableFile(atPath: chosenEngine.executable(in: gameBundle).path) { problem = .helperMissing }
         else { problem = .other(error.localizedDescription) }
         launchProblem = problem

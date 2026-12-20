@@ -106,7 +106,19 @@ enum LaunchParity {
         guard Cod2x_ParseURL(link.url, &nativeLink) != 0, Cod2x_URLCommands(&nativeLink, &connect, 512) != 0 else {
             throw CocoaError(.coderInvalidValue)
         }
-        return ["client": cases, "limits": limits, "dedicated": dedicated,
+        let admission: [[String: Any]] = GameEngine.allCases.flatMap { normal in
+            ["1.3", "1.4.6.8", nil].map { version in
+                let server = version.map { GameServer(address: link.address, fields: ["shortversion": $0], ping: 20, players: []) }
+                let action: String
+                switch normal.check(server: server, lookedUp: false) {
+                case .go: action = "Launch"
+                case .needsCoD2x: action = "ConfirmVersion"
+                case .lookUp: action = "LookUp"
+                }
+                return ["normal": normal.rawValue, "server": version as Any? ?? NSNull(), "action": action]
+            }
+        }
+        return ["client": cases, "limits": limits, "dedicated": dedicated, "admission": admission,
                 "chain": chain, "connectionConfig": String(decoding: connect.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }, as: UTF8.self)]
     }
 }

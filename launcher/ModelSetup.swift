@@ -190,6 +190,17 @@ enum GameArchives {
         recordUsage(.errorShown(.badGameData))
         return false
     }
+    var setupCompletionFile: URL { home.appendingPathComponent(".launcher-setup-complete") }
+
+    /// Validate the active folder again. A new selection still goes through LauncherFindData.
+    func currentGameData() -> String? {
+        guard !dataPath.isEmpty else { return nil }
+        if dataPath == confirmedDataPath, FileManager.default.fileExists(atPath: setupCompletionFile.path) {
+            return GameDataFolder.rememberedCopy(dataPath, setupComplete: true)
+        }
+        return LauncherFindData(dataPath)
+    }
+
     func rememberData() throws {
         if let problem = GameDataFolder.pathProblem(dataPath) { throw LauncherError(message: problem) }
         guard !dataPath.isEmpty, GameSettings.safeValue(dataPath), GameSettings.safeValue(home.path) else { throw LauncherError(message: "Choose a path without quotes, plus signs, semicolons or control characters.") }
@@ -235,7 +246,7 @@ enum GameArchives {
             case .data where steam.phase == .offer: startSteam()
             case .data:
                 if GameDataFolder.pathProblem(dataPath) != nil { showLongGameDataPath(dataPath); return }
-                guard snapshot || LauncherFindData(dataPath) != nil else {
+                guard snapshot || currentGameData() != nil else {
                     _ = chooseData(URL(fileURLWithPath: dataPath)); return
                 }
                 if !snapshot { try rememberData() }
@@ -417,11 +428,16 @@ enum GameArchives {
     }
 
     // MARK: Finishing, Set Up Again and Cancel
+    func saveSetupCompletion() throws {
+        try writeLauncherSettings(settings)
+        try PrivateFile.write(Data("prepared\n".utf8), to: setupCompletionFile)
+    }
+
     func finishSetup(findServer: Bool = false) {
         guard !shaderBusy, !dataPath.isEmpty else { return }
         do {
             try commitSetupConfig()
-            if !snapshot { try PrivateFile.write(Data("prepared\n".utf8), to: home.appendingPathComponent(".launcher-setup-complete")) }
+            if !snapshot { try saveSetupCompletion() }
             useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
             onboard = false; setupReturnPage = nil
             let destination: LauncherPage = findServer ? .servers : .home
@@ -441,7 +457,7 @@ enum GameArchives {
     /// Set Up Again: setup in the main window with Cancel at every step. Nothing changes until a step is confirmed.
     func restartSetup(at requested: SetupStep) {
         guard !gameRunning, !installingUpdate else { return }
-        if !onboard, !dataPath.isEmpty, snapshot || LauncherFindData(dataPath) != nil {
+        if !onboard, !dataPath.isEmpty, snapshot || currentGameData() != nil {
             setupReturnPage = page; confirmedDataPath = dataPath
         }
         keyInput = ""; replacingKey = false; setupError = ""; dataError = ""; attemptedDataPath = ""

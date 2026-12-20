@@ -117,7 +117,6 @@ internal sealed class PlayerCard : StackPanel
             bool stored = session.Setup.HasStoredKey;
             keyStatus.Text = stored ? "Verified · Stored only on this PC." : "Not entered · Needed to join most servers.";
             changeKey.Content = stored ? "Replace…" : "Enter Key…";
-            RenderTag();
             UpdateRunning(session.ClientIsRunning);
         }
         finally { loading = false; }
@@ -125,6 +124,7 @@ internal sealed class PlayerCard : StackPanel
 
     internal void UpdateRunning(bool gameRunning)
     {
+        RenderTag();
         running.IsOpen = gameRunning;
         editor.IsEnabled = !gameRunning && profileId is not null;
         changeKey.IsEnabled = !gameRunning;
@@ -154,6 +154,9 @@ internal sealed class PlayerCard : StackPanel
     {
         string name = QuakeColors.Plain(editor.NameText);
         tagName.Text = (string.IsNullOrWhiteSpace(name) ? SetupPlayer.Unknown : name).ToUpperInvariant();
-        tagGame.Text = session.Settings.Working.Engine == GameEdition.Cod2x ? "COD2X · 1.4" : "COD2 · 1.3";
+        var edition = session.Settings.Working.Engine;
+        if (session.Game.State.ActiveGame is { } game && session.RunningEdition(game) is { } runningEdition)
+            edition = runningEdition;
+        tagGame.Text = edition == GameEdition.Cod2x ? "COD2X · 1.4" : "COD2 · 1.3";
     }
 }

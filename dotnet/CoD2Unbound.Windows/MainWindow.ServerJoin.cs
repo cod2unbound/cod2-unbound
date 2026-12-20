@@ -11,6 +11,12 @@ public sealed partial class MainWindow
 {
     private readonly ServerAdmission serverAdmission = new();
 
+    internal void RefreshServerJoinEdition()
+    {
+        if (ContentFrame.Content is ServersPage servers)
+            servers.RefreshActiveLoadout();
+    }
+
     internal async Task<string?> JoinServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested = null,
         GameServer? known = null, bool lookupUnknown = false, ServerReadySession? readyCheck = null,
         string? loadoutId = null, bool alreadyLookedUp = false)
@@ -37,9 +43,8 @@ public sealed partial class MainWindow
         serverAdmission.EndGame();
         if (alreadyLookedUp)
             serverAdmission.LookUpFinished(target.Address, cancelled: false);
-        var decision = requested is { } edition
-            ? new ServerAdmissionResult(ServerAdmissionAction.Launch, edition)
-            : serverAdmission.Evaluate(link, known, runningEdition ?? normal, installed, session.AlwaysUseServerVersion);
+        var decision = serverAdmission.Evaluate(link, known, runningEdition ?? normal, installed,
+            session.AlwaysUseServerVersion, advertisedEdition: requested);
         if (decision.Problem is { } problem)
         {
             session.ShowError(UsageProblem.ServerVersion);

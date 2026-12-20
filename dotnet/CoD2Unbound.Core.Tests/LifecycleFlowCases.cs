@@ -91,6 +91,21 @@ internal static partial class Program
             Equal(GameLinkDelivery.Failed, lifecycle.ConnectToRunningAsync(target, LaunchLink.Direct("localhost")).GetAwaiter().GetResult());
         });
 
+        Check("Launch accepts a complete remembered Steam folder after setup", () =>
+        {
+            var clock = new AdvancingClock();
+            var processes = new TestProcessSupervisor();
+            var files = new MemoryPlatform("C:/data");
+            foreach (string archive in GameArchives.Required.SkipLast(1))
+                files.PutFile(archive);
+            var lifecycle = new GameLifecycle(processes, new TestGameHost(processes, clock), files, clock, _ => true);
+            var request = new ClientLaunchRequest(GameEdition.Cod2x, new GameSettings(), "C:/data", "C:/home");
+            Equal(GameStartState.MissingData, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+            files.PutFile(GameArchives.Required[^1]);
+            Equal(GameStartState.Started, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+            Equal(1, processes.Starts.Count);
+        });
+
         Check("Closing a starting game retries the graceful request when the window appears", () =>
         {
             var clock = new AdvancingClock();

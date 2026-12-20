@@ -206,16 +206,25 @@ extension KeyStore {
     /// r_monitor is a loadout setting; an explicit fullscreen monitor follows that loadout.
     var gameMonitor: Int {
         guard (try? settings.dvars())?.last(where: { $0.0.lowercased() == "r_fullscreen" })?.1 != "0" else { return 0 }
+        if usesLoadouts {
+            if let id = serverConnection.profileID {
+                return loadoutPresentation.choices.first { $0.id.caseInsensitiveCompare(id) == .orderedSame }?.monitor ?? 0
+            }
+            return loadoutPresentation.active?.monitor ?? 0
+        }
         let loadout = ConfigDocument.launchLoadout(home: home, profileID: serverConnection.profileID)
         let advanced = settings.advanced.components(separatedBy: "\n").compactMap(GameSettings.advancedPair)
             .last { $0.0.lowercased() == "r_monitor" }?.1
-        let value = usesLoadouts ? loadout?.effectiveSetting(named: "r_monitor") : advanced ?? loadout?.effectiveSetting(named: "r_monitor")
+        let value = advanced ?? loadout?.effectiveSetting(named: "r_monitor")
         return Int(value ?? "0") ?? 0
     }
     func refreshDisplay() {
         if snapshot {
             if mainDisplay == nil { mainDisplay = MainDisplay(name: "Built-in Liquid Retina XDR Display", nativeWidth: 3456, nativeHeight: 2234, modes: [.init(1728, 1117)]) }
-        } else { mainDisplay = MainDisplay.current(monitor: gameMonitor) }
+        } else {
+            let display = MainDisplay.current(monitor: gameMonitor)
+            if mainDisplay != display { mainDisplay = display }
+        }
         normalizeResolution()
         // Config Studio's Display resolution control lists what this display offers.
         studio.setDisplayResolutions(mainDisplay?.resolutions.map(\.value) ?? [], native: mainDisplay?.nativeKnown == true ? mainDisplay?.native.value : nil,
@@ -258,7 +267,7 @@ extension KeyStore {
     var defaultSettings: GameSettings {
         var defaults = GameSettings()
         if let display = mainDisplay { defaults.resolution = DisplayResolutions.initial(native: display.native) }
-        if let mode = Bundle.main.object(forInfoDictionaryKey: "CoD2DefaultFullscreen") as? String { defaults.fullscreen = mode }
+        defaults.fullscreen = Bundle.main.object(forInfoDictionaryKey: "CoD2DefaultFullscreen") as? String ?? "spaces"
         return defaults
     }
     /// Display › Restore Defaults: everything the Display pane shows. Returns what it replaced, for Undo.
@@ -294,7 +303,7 @@ extension KeyStore {
             return
         }
         var facts = gameData
-        facts.found = !dataPath.isEmpty && LauncherFindData(dataPath) != nil
+        facts.found = currentGameData() != nil
         facts.keyEnding = KeyStore.lastFour(at: preferences)
         let manifest = home.appendingPathComponent("shaders/manifest.json")
         if !approximate, let data = try? Data(contentsOf: manifest), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {

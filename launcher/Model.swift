@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 // The launcher's one model. Shared file: stored state sits in per-unit MARK regions below (add yours
@@ -362,6 +363,7 @@ struct MediaEntry: Identifiable {
     @Published var resolutionAdjustment: String?
     var sessionLog: GameSessionLog?
     var displaySubscription: Any?
+    private var loadoutSubscription: AnyCancellable?
 
     // MARK: - Core
     var gameBundle: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app") }
@@ -370,12 +372,20 @@ struct MediaEntry: Identifiable {
         Set(GameEngine.allCases.flatMap { engine in GameRenderer.allCases.map { engine.executable(in: gameBundle, renderer: $0).resolvingSymlinksInPath() } })
     }
     /// The engine the next game starts with: the one chosen in Settings, when this app carries it.
-    var chosenEngine: GameEngine { matchEngineOverride ?? (installedEngines.contains(settings.engine) ? settings.engine : .cod2x) }
+    var chosenEngine: GameEngine { matchEngineOverride ?? normalEngine }
     var originalAvailable: Bool { installedEngines.contains(.original) }
     var activeGamePID: pid_t? {
         if let engine, engine.isRunning { return engine.processIdentifier }
         if let app = attachedGames.values.filter({ !$0.isTerminated }).sorted(by: { $0.processIdentifier < $1.processIdentifier }).first { return app.processIdentifier }
         return nil
+    }
+    var runningGameEngine: GameEngine? { activeGamePID.flatMap(gameEngine(for:)) }
+
+    private func gameEngine(for pid: pid_t) -> GameEngine? {
+        let executable = engine?.processIdentifier == pid ? engine?.executableURL : attachedGames[pid]?.executableURL
+        return GameEngine.allCases.first { engine in
+            GameRenderer.allCases.contains { engine.executableName($0) == executable?.lastPathComponent }
+        }
     }
 
     init(snapshot: Bool = false, catalog: @escaping @Sendable () throws -> ConfigCatalog = { try ConfigStudioModel.bundledCatalog() }) {
@@ -418,6 +428,25 @@ struct MediaEntry: Identifiable {
         hosting.notify = { [weak self] in self?.notice = $0 }
         hosting.onStarted = { [weak self] reach, engine in self?.recordUsage(.hostingStarted(reach, engine: engine)) }
         hosting.onFailure = { [weak self] in self?.recordUsage(.errorShown(.hosting)) }
+        loadoutSubscription = studio.$session
+            .map { [weak self] attached -> AnyPublisher<Void, Never> in
+                guard let session = attached ?? self?.configStudio else { return Just(()).eraseToAnyPublisher() }
+                return session.$loadoutPresentation.combineLatest(session.$migrationCompleted)
+                    .removeDuplicates { $0 == $1 }
+                    .map { _ in () }
+                    .eraseToAnyPublisher()
+            }
+            .switchToLatest()
+            .dropFirst()
+            .sink { [weak self] in
+                self?.objectWillChange.send()
+                // Combine sends before the session's new values have been assigned.
+                Task { @MainActor [weak self] in
+                    guard let self, !self.snapshot else { return }
+                    if !self.gameRunning { self.readPlayerName() }
+                    self.refreshDisplay()
+                }
+            }
         if let sessionError { notice = sessionError }
         if snapshot {
             #if COD2_LAUNCHER_SNAPSHOTS
@@ -426,9 +455,11 @@ struct MediaEntry: Identifiable {
             return
         }
         mainDisplay = MainDisplay.current()
-        if let display = mainDisplay { settings.resolution = DisplayResolutions.initial(native: display.native) }
-        if let mode = Bundle.main.object(forInfoDictionaryKey: "CoD2DefaultFullscreen") as? String { settings.fullscreen = mode }
         LauncherMigrate()
+        let setupComplete = FileManager.default.fileExists(atPath: setupCompletionFile.path)
+        settings = defaultSettings
+        // A completed setup without saved settings used the old Mac default.
+        if setupComplete { settings.fullscreen = "borderless" }
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-settings.json")), let value = try? JSONDecoder().decode(GameSettings.self, from: data) { settings = value }
         else if let value = ConfigDocument.launchLoadout(home: home, profileID: nil)?.effectiveSetting(named: "r_mode"), DisplayResolution(value) != nil {
             settings.resolution = value // An existing player's game choice predates launcher settings.
@@ -454,10 +485,10 @@ struct MediaEntry: Identifiable {
         followEngine()
         studio.checkup.matchSummariesEnabled = settings.matchSummariesEnabled
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-library.json")), let value = try? JSONDecoder().decode(LauncherLibrary.self, from: data) { library = value; servers = value.cache }
-        let found = LauncherFindData(nil)
-        let setupComplete = FileManager.default.fileExists(atPath: home.appendingPathComponent(".launcher-setup-complete").path)
         let remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        let override = ProcessInfo.processInfo.environment["COD2_SETUP_GAME_DIR"]?.isEmpty == false
+        let found = (override ? nil : GameDataFolder.rememberedCopy(remembered, setupComplete: setupComplete)) ?? LauncherFindData(nil)
         let unfinished = found == nil && (!setupComplete || remembered.map(LauncherSteamDownloadUnfinished) == true)
             ? LauncherFindUnfinishedData() : nil
         dataPath = GameDataFolder.atStart(found: found, remembered: unfinished == nil ? remembered : nil, setupComplete: setupComplete)
@@ -473,12 +504,12 @@ struct MediaEntry: Identifiable {
             attemptedDataPath = unfinished
             dataError = Self.steamUnfinishedMessage
         }
+        confirmedDataPath = dataPath
         refreshSteamUnfinished()
         refreshCoD2xFiles()
         keyVerified = KeyStore.hasValidKey(at: preferences)
         approximate = !LauncherVerifyShaders()
         shaderCount = approximate ? 0 : Self.shaderTotal
-        confirmedDataPath = dataPath
         readPlayerName()
         // ship-shell: a finished setup isn't asked again for a skipped CD key or approximate shaders.
         onboard = dataPath.isEmpty || (!setupComplete && (!keyVerified || approximate))
@@ -528,7 +559,7 @@ struct MediaEntry: Identifiable {
         if ProcessInfo.processInfo.environment["COD2_SETUP_NONINTERACTIVE"] == "1" {
             setupTask = Task {
                 do {
-                    guard let data = LauncherFindData(nil) else { throw LauncherError(message: "Game data is missing or incomplete.") }
+                    guard let data = currentGameData() ?? LauncherFindData(nil) else { throw LauncherError(message: "Game data is missing or incomplete.") }
                     if let problem = GameDataFolder.pathProblem(data) { throw LauncherError(message: problem) }
                     dataPath = data
                     if !KeyStore.hasValidKey(at: preferences) {
@@ -539,7 +570,8 @@ struct MediaEntry: Identifiable {
                     shaderBusy = true
                     approximate = !(await Task.detached(priority: .utility) { LauncherPrepareShaders(data, nil) }.value)
                     shaderBusy = false
-                    try PrivateFile.write(Data("prepared\n".utf8), to: home.appendingPathComponent(".launcher-setup-complete"))
+                    try saveSetupCompletion()
+                    confirmedDataPath = data
                     onboard = false
                     if fastPlay || pendingLink != nil { play() }
                 } catch { notice = error.localizedDescription; if exitAfterGame { fputs("Launcher setup failed.\n", stderr); NSApp.terminate(nil) } }
@@ -560,6 +592,12 @@ struct MediaEntry: Identifiable {
     }
     /// The in-game name, read the way the engine loads it: the active profile's config_mp.cfg, then main's.
     func readPlayerName() {
+        let savedName = usesLoadouts ? loadoutPresentation.activePlayerName : nil
+        let name = savedName ?? playerNameOnDisk()
+        if playerName != name { playerName = name }
+    }
+
+    private func playerNameOnDisk() -> String {
         let main = home.appendingPathComponent("main")
         var configs: [URL] = []
         if let active = try? String(contentsOf: main.appendingPathComponent("players/active.txt"), encoding: .isoLatin1),
@@ -570,9 +608,9 @@ struct MediaEntry: Identifiable {
         for config in configs {
             guard let values = try? config.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]), values.isRegularFile == true,
                   (values.fileSize ?? 0) <= 262_144, let text = try? String(contentsOf: config, encoding: .isoLatin1) else { continue }
-            if let name = PlayerProfile.name(config: text) { playerName = name; return }
+            if let name = PlayerProfile.name(config: text) { return name }
         }
-        playerName = PlayerProfile.unnamed
+        return PlayerProfile.unnamed
     }
 
     // MARK: Navigation
@@ -721,9 +759,7 @@ struct MediaEntry: Identifiable {
                         let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL), targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid), returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
                         event.setParam(NSAppleEventDescriptor(string: link.url), forKeyword: AEKeyword(keyDirectObject))
                         _ = try event.sendEvent(options: .noReply, timeout: 2)
-                        let executable = engine?.executableURL ?? attachedGames[pid]?.executableURL
-                        let joinedEngine = GameEngine.allCases.first { engine in GameRenderer.allCases.contains { renderer in engine.executableName(renderer) == executable?.lastPathComponent } }
-                        recordUsage(.serverJoined(link.usageSource, engine: joinedEngine))
+                        recordUsage(.serverJoined(link.usageSource, engine: gameEngine(for: pid)))
                         library.joined(link.address); saveLibrary()
                         NSRunningApplication(processIdentifier: pid)?.activate(options: .activateAllWindows)
                     } catch { notice = "Could not deliver the server link to the game. Try again after the menu appears."; recordUsage(.errorShown(.serverLink)) }
@@ -778,11 +814,17 @@ struct MediaEntry: Identifiable {
         attachedGames = Dictionary(uniqueKeysWithValues: apps.map { ($0.processIdentifier, $0) })
         var pids = Set(attachedGames.keys)
         if let engine, engine.isRunning { pids.insert(engine.processIdentifier) }
-        let wasRunning = gameRunning
-        if !pids.isEmpty && !wasRunning { gameStartedAt = Date() }
-        gameRunning = !pids.isEmpty
-        do { try configStudio?.reconcileGames(pids) } catch { notice = error.localizedDescription }
-        if wasRunning && !gameRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
+        let wasRunning = gameRunning, isRunning = !pids.isEmpty
+        if isRunning != wasRunning {
+            if isRunning { gameStartedAt = Date() }
+            gameRunning = isRunning
+        }
+        do { try configStudio?.reconcileGames(pids) }
+        catch {
+            let message = error.localizedDescription
+            if notice != message { notice = message }
+        }
+        if wasRunning && !isRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
     }
     func play(demo: URL? = nil, atMenu: Bool = false) {
         if atMenu {
@@ -811,7 +853,7 @@ struct MediaEntry: Identifiable {
             try rememberData()
             // A folder that went missing (its drive was disconnected) gets the sheet with Choose Folder…, not a game
             // that starts without its files.
-            guard LauncherFindData(dataPath) != nil else { throw LauncherError(message: LaunchProblem.dataMissing(dataPath).message) }
+            guard currentGameData() != nil else { throw LauncherError(message: LaunchProblem.dataMissing(dataPath).message) }
             let gameEngine = chosenEngine
             let renderer = gameEngine.renderer(settings.renderer, in: gameBundle)
             let executable = gameEngine.executable(in: gameBundle, renderer: renderer)
@@ -941,7 +983,7 @@ struct MediaEntry: Identifiable {
     }
     private func gameEnded(code: Int32?) {
         connectionTask?.cancel(); handOffTask?.cancel()
-        engine = nil; gameRunning = false
+        engine = nil
         restoreRegularPolicy()
         NSApp.windows.first?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         let closed = code == 0 || code == 1

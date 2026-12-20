@@ -175,14 +175,14 @@ struct PasswordSheet: View {
     }
 }
 
-/// Joining a server that runs the other game version: start that version for this match only.
+/// Start CoD2x for a CoD2x server when the player's normal version is Original 1.3.
 struct SwitchVersionSheet: View {
     @ObservedObject var model: LauncherModel
     var request: EngineRequest
     @State private var dontAsk = false
     var body: some View {
         let server = (try? LaunchLink.canonicalAddress(request.link.address)).flatMap(model.knownServer)
-        let target = server.map(ServerVersion.engine) ?? (model.normalEngine == .cod2x ? .original : .cod2x)
+        let target = GameEngine.cod2x
         let normal = model.normalEngine
         let name = server.map { QuakeColors.plain($0.name) } ?? request.link.address
         let loadout = model.usesLoadouts ? model.studio.activeProfile?.displayName : nil

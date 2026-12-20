@@ -15,6 +15,18 @@ enum SetupParity {
             let accepted = LauncherFindData(main.deletingLastPathComponent().path) != nil
             cases.append(["indices": indices, "accepted": accepted])
         }
+        var rememberedSteam: [[String: Any]] = []
+        for count in [15, 16] {
+            let folder = root.appendingPathComponent("steam-\(count)")
+            let main = folder.appendingPathComponent("main")
+            try FileManager.default.createDirectory(at: main, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent(".DepotDownloader"), withIntermediateDirectories: true)
+            for name in GameArchives.names.prefix(count) { try Data().write(to: main.appendingPathComponent(name)) }
+            for complete in [false, true] {
+                rememberedSteam.append(["count": count, "setupComplete": complete,
+                    "accepted": GameDataFolder.rememberedCopy(folder.path, setupComplete: complete) != nil || LauncherFindData(folder.path) != nil])
+            }
+        }
         let keys = ["", "0000-0000 0000-0000 86d3", "000000000000000086D0", "000000000000000086D3\n",
                     "000000000000000086D30", "000000000000000086G3", "é😀 1234-ABcz", "000000000000000086D3\u{0}", "ß"]
         let keyCases: [[String: Any]] = keys.map { input in
@@ -70,6 +82,7 @@ enum SetupParity {
             return ["language": language.rawValue, "ids": depots.map(\.id),
                     "total": progress.total, "room": SteamGame.roomNeeded(language), "amounts": amounts]
         }
-        return ["cases": cases, "keys": keyCases, "preferences": preferences, "windows": windows, "steam": languages]
+        return ["cases": cases, "rememberedSteam": rememberedSteam, "keys": keyCases, "preferences": preferences,
+                "windows": windows, "steam": languages]
     }
 }
