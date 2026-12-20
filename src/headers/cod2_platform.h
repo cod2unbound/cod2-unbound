@@ -33,6 +33,9 @@
 #define COD2_APPLE_SDK 0
 #endif
 
+/* Native engine builds can start before a localization file is available. */
+#define COD2_STARTUP_ENGLISH COD2_APPLE_SDK
+
 /* Spots a 64-bit pointer that passed through a 32-bit slot, zero or sign extended.
  * Every 32-bit pointer would look like one, so this is false there. It is false
  * with the system Direct3D 9 too: with d3d9.dll loaded, 64-bit Windows places

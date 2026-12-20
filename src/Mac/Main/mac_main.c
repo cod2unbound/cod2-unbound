@@ -258,7 +258,7 @@ void Sys_Error(const char *error, ...)
     /* Windows Sys_Error displays the actual engine error before exiting. The
      * terminal-only native system console cannot provide that explanation. */
     const char *title = Win_LocalizeRef("WIN_ERROR");
-    MessageBoxA(NULL, text, !strcmp(title, "WIN_ERROR") ? "Error" : title, 0x10);
+    MessageBoxA(NULL, text, title, 0x10);
 #endif
 
     for (;;) {
@@ -582,9 +582,6 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     if (previousExit) {
         const char *title = Win_LocalizeRef("WIN_IMPROPER_QUIT_TITLE");
         const char *body = Win_LocalizeRef("WIN_IMPROPER_QUIT_BODY");
-        if (!strcmp(title, "WIN_IMPROPER_QUIT_TITLE")) title = "Run In Safe Mode?";
-        if (!strcmp(body, "WIN_IMPROPER_QUIT_BODY"))
-            body = "It appears that Call of Duty(R) 2 did not quit properly the last time it ran.\nDo you want to run the game in safe mode?\n\nThis is recommended for most people.\nIt will change your system settings but not your controls.";
         int answer = MessageBoxA(NULL, body, title, 0x33);
         if (answer == 2) return 0; /* Preserve the abnormal-exit marker. */
         if (answer == 6) { extern void Com_SetSafeMode(void); Com_SetSafeMode(); }
