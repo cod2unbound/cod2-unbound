@@ -209,6 +209,33 @@ test('both game paths return to the same launcher and contribute to one Recent l
   assert.deepEqual([...page().readList('recent')], ['192.0.2.2:28960','192.0.2.1:28960']);
 });
 
+test('Jump back in follows the last active map and mode on the same server after rotation', () => {
+  for (const edition of ['stock', 'cod2x']) {
+    const {page,localStorage} = tab();
+    const address = '192.0.2.1:28960', other = '192.0.2.2:28960';
+    const launcher = page(), key = launcher.scope + 'recentInfo';
+    const saved = {name:'Maple',map:'mp_brecourt',mode:'tdm',extended:false,when:123};
+    const stored = () => JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key,JSON.stringify({[address]:saved,[other]:saved}));
+    launcher.launch(address,{},edition);
+    const GameLaunch = page();
+    const gameLaunch = GameLaunch.consume();
+    const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+    const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch, failed:false,
+      enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{}}});
+    const report = (state,map,mode) => client.clientState(state,address,false,false,map,mode);
+    report(8,'mp_brecourt','tdm');
+    report(5,'mp_toujane','dm');
+    assert.deepEqual(stored()[address],saved);
+    report(8,'mp_toujane','dm');
+    assert.deepEqual(stored()[address],{...saved,map:'mp_toujane',mode:'dm'});
+    assert.deepEqual(stored()[other],saved);
+    assert.deepEqual([...launcher.readList('recent')],[address]);
+    report(8,'','');
+    assert.equal(stored()[address].map,'mp_toujane');
+  }
+});
+
 test('paired Launch always opens the preferred game menu without a server command', () => {
   for (const edition of ['stock','cod2x']) {
     const {page,location} = tab();

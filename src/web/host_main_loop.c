@@ -19,6 +19,8 @@
 #endif
 #include "web/frame_clock.h"
 
+extern const char *CL_GetConfigString(int index);
+extern char *Info_ValueForKey(const char *s, const char *key);
 extern void Com_Frame(void);
 extern void Com_Quit_f(void);
 extern int Web_TakeHandledConnectionEvent(void);
@@ -356,10 +358,16 @@ static void WebGameFrame(void)
         /* Only a real active connection belongs in the launcher's recent list. */
         const char *peer = state == CA_ACTIVE && !hosting && clc->serverAddress.type == NA_IP
                          ? NET_AdrToString(clc->serverAddress) : NULL;
+        /* Read the same server info as CG_ParseServerinfo, only after admission.
+         * Info_ValueForKey keeps two results alive for this synchronous handoff. */
+        const char *info = peer ? CL_GetConfigString(0) : NULL;
+        const char *map = info ? Info_ValueForKey(info, "mapname") : NULL;
+        const char *mode = info ? Info_ValueForKey(info, "g_gametype") : NULL;
         MAIN_THREAD_EM_ASM({
-            Module['clientState']?.($0, $1 ? UTF8ToString($1) : null, !!$3, !!$4);
+            Module['clientState']?.($0, $1 ? UTF8ToString($1) : null, !!$3, !!$4,
+                                    $5 ? UTF8ToString($5) : null, $6 ? UTF8ToString($6) : null);
             if ($2) Module['connectionEventComplete']?.();
-        }, state, peer, handled, (int)downloading, (int)receiving);
+        }, state, peer, handled, (int)downloading, (int)receiving, map, mode);
     }
     wasDownloading = downloading;
     wasReceiving = receiving;

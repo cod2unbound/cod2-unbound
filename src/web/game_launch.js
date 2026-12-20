@@ -191,11 +191,20 @@ const GameLaunch = (() => {
     return [];
   }
 
-  function remember(address) {
+  function remember(address, map, mode) {
     if (!endpoint(address)) return;
     try {
       const recent = readList('recent', recentScope).filter(value => value !== address);
       localStorage.setItem(recentScope + 'recent', JSON.stringify([address, ...recent].slice(0, 10)));
+      // A server can rotate several times after its last directory reply.
+      // Keep the listed name, edition and join time, even on a mixed-edition join.
+      if (!map || !mode) return;
+      const key = recentScope + 'recentInfo';
+      const info = JSON.parse(localStorage.getItem(key) || '{}');
+      const listed = info?.[address];
+      if (!listed || (listed.map === map && listed.mode === mode)) return;
+      info[address] = {...listed, map, mode};
+      localStorage.setItem(key, JSON.stringify(info));
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
