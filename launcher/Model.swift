@@ -370,12 +370,20 @@ struct MediaEntry: Identifiable {
         Set(GameEngine.allCases.flatMap { engine in GameRenderer.allCases.map { engine.executable(in: gameBundle, renderer: $0).resolvingSymlinksInPath() } })
     }
     /// The engine the next game starts with: the one chosen in Settings, when this app carries it.
-    var chosenEngine: GameEngine { matchEngineOverride ?? (installedEngines.contains(settings.engine) ? settings.engine : .cod2x) }
+    var chosenEngine: GameEngine { matchEngineOverride ?? normalEngine }
     var originalAvailable: Bool { installedEngines.contains(.original) }
     var activeGamePID: pid_t? {
         if let engine, engine.isRunning { return engine.processIdentifier }
         if let app = attachedGames.values.filter({ !$0.isTerminated }).sorted(by: { $0.processIdentifier < $1.processIdentifier }).first { return app.processIdentifier }
         return nil
+    }
+    var runningGameEngine: GameEngine? { activeGamePID.flatMap(gameEngine(for:)) }
+
+    private func gameEngine(for pid: pid_t) -> GameEngine? {
+        let executable = engine?.processIdentifier == pid ? engine?.executableURL : attachedGames[pid]?.executableURL
+        return GameEngine.allCases.first { engine in
+            GameRenderer.allCases.contains { engine.executableName($0) == executable?.lastPathComponent }
+        }
     }
 
     init(snapshot: Bool = false, catalog: @escaping @Sendable () throws -> ConfigCatalog = { try ConfigStudioModel.bundledCatalog() }) {
@@ -721,9 +729,7 @@ struct MediaEntry: Identifiable {
                         let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL), targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid), returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
                         event.setParam(NSAppleEventDescriptor(string: link.url), forKeyword: AEKeyword(keyDirectObject))
                         _ = try event.sendEvent(options: .noReply, timeout: 2)
-                        let executable = engine?.executableURL ?? attachedGames[pid]?.executableURL
-                        let joinedEngine = GameEngine.allCases.first { engine in GameRenderer.allCases.contains { renderer in engine.executableName(renderer) == executable?.lastPathComponent } }
-                        recordUsage(.serverJoined(link.usageSource, engine: joinedEngine))
+                        recordUsage(.serverJoined(link.usageSource, engine: gameEngine(for: pid)))
                         library.joined(link.address); saveLibrary()
                         NSRunningApplication(processIdentifier: pid)?.activate(options: .activateAllWindows)
                     } catch { notice = "Could not deliver the server link to the game. Try again after the menu appears."; recordUsage(.errorShown(.serverLink)) }

@@ -14,7 +14,7 @@ struct PlayerCardPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 16) {
-                PlayerDogTag(name: name, engine: model.chosenEngine)
+                PlayerDogTag(name: name, engine: model.runningGameEngine ?? model.chosenEngine)
                 VStack(alignment: .leading, spacing: 8) {
                     Eyebrow(text: "Player", size: 12, tracking: 0.28)
                     VStack(alignment: .leading, spacing: 6) {

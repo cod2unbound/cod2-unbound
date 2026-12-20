@@ -72,7 +72,6 @@ struct ServerBrowserPrefs: Codable {
 
 /// The game version a server runs, in the words the boards use.
 enum ServerVersion {
-    static func engine(_ server: GameServer) -> GameEngine { ServerFacts(server).isCoD2x ? .cod2x : .original }
     /// “CoD2x 1.4.6.8” or “Original 1.3”.
     static func label(_ server: GameServer) -> String {
         let facts = ServerFacts(server)
@@ -391,16 +390,16 @@ enum ServerPasswords {
     // MARK: Joining a server
     /// The engine the next game would normally start with (Settings › General), ignoring a one-match switch.
     var normalEngine: GameEngine { installedEngines.contains(settings.engine) ? settings.engine : .cod2x }
-    /// A switch to the server's game version for one match (read by `chosenEngine`).
+    /// An accepted switch from Original 1.3 to CoD2x for one match.
     var matchEngineOverride: GameEngine? {
-        guard let match = matchEngine, installedEngines.contains(match.engine) else { return nil }
+        guard let match = matchEngine, match.engine == .cod2x, installedEngines.contains(.cod2x),
+              gameRunning || normalEngine.check(server: knownServer(match.address), lookedUp: true) == .needsCoD2x else { return nil }
         return match.engine
     }
-    /// The engine a launch on this server uses: the version it runs when this app carries it.
+    /// Use the normal engine when it can join. Check a CoD2x server's loadout for CoD2x when available.
     func launchEngine(for server: GameServer?) -> GameEngine {
-        guard let server else { return chosenEngine }
-        let needed = ServerVersion.engine(server)
-        return installedEngines.contains(needed) ? needed : normalEngine
+        let normal = normalEngine
+        return normal.check(server: server, lookedUp: true) == .needsCoD2x && installedEngines.contains(.cod2x) ? .cod2x : normal
     }
     /// Join from the list, its details, a menu or Home. nil uses the selected server.
     func connect(_ server: GameServer? = nil, source: UsageJoinSource? = nil) {
@@ -432,57 +431,54 @@ enum ServerPasswords {
             else { pendingLink = link; play() }
         } catch { notice = ConfigImportReviewModel.message(for: error); recordUsage(.errorShown(.serverJoin)) }
     }
-    /// Before a game starts on a server: when it runs the other game version, launch with that version
-    /// for this match (asking first, unless “Don’t ask again” is on). Original 1.3 can't join a CoD2x
-    /// server, so a server it hasn't seen yet is asked for its version first, once.
+    /// CoD2x can join either server version. Original 1.3 checks an unseen server once and asks
+    /// before switching to CoD2x for the match, unless the player saved that choice.
     func admit(_ link: LaunchLink) -> Bool {
         loadServerPrefsOnce()
         let address = (try? LaunchLink.canonicalAddress(link.address)) ?? link.address
-        if let match = matchEngine {
-            if match.address == address { stampLaunch(address); return true }
+        if let match = matchEngine, match.address != address || matchEngineOverride == nil {
             matchEngine = nil; followEngine()
         }
-        let normal = normalEngine
-        guard let server = knownServer(address) else {
-            if normal == .original, !checkedAddresses.contains(address) {
-                guard lookingUp.insert(address).inserted else { return false }
-                Task {
-                    if let server = await ServerQueries.server(address) { remember(server) }
-                    lookingUp.remove(address); checkedAddresses.insert(address)
-                    if pendingLink?.url == link.url, !gameRunning { play() }
-                }
-                return false
-            }
+        switch normalEngine.check(server: knownServer(address), lookedUp: checkedAddresses.contains(address)) {
+        case .go:
             stampLaunch(address); return true
-        }
-        let needed = ServerVersion.engine(server)
-        guard needed != normal, installedEngines.contains(needed) else {
-            if needed == .cod2x, normal == .original, !installedEngines.contains(.cod2x) {
+        case .lookUp:
+            guard lookingUp.insert(address).inserted else { return false }
+            Task {
+                if let server = await ServerQueries.server(address) { remember(server) }
+                lookingUp.remove(address); checkedAddresses.insert(address)
+                if pendingLink?.url == link.url, !gameRunning { play() }
+            }
+            return false
+        case .needsCoD2x:
+            guard installedEngines.contains(.cod2x) else {
                 pendingLink = nil; fastPlay = false
                 notice = "This server runs CoD2x, which this copy of CoD2 Unbound doesn’t include. Reinstall the app to get it."
                 recordUsage(.errorShown(.serverVersion))
                 return false
             }
-            stampLaunch(address); return true
+            if matchEngineOverride != nil { stampLaunch(address); return true }
+            if alwaysUseServerVersion { useEngineForMatch(address: address); stampLaunch(address); return true }
+            pendingLink = nil; fastPlay = false
+            present(.switchVersion(EngineRequest(link: link)))
+            return false
         }
-        if alwaysUseServerVersion { useEngineForMatch(needed, address: address); stampLaunch(address); return true }
-        pendingLink = nil; fastPlay = false
-        present(.switchVersion(EngineRequest(link: link)))
-        return false
     }
     /// The Switching game version sheet's Join: start the server's version for this match.
     func joinWithServerVersion(_ request: EngineRequest, dontAskAgain: Bool) {
         dismissSheet()
         if dontAskAgain { alwaysUseServerVersion = true }
         guard let address = try? LaunchLink.canonicalAddress(request.link.address) else { return }
-        if let server = knownServer(address) { useEngineForMatch(ServerVersion.engine(server), address: address) }
+        if normalEngine.check(server: knownServer(address), lookedUp: true) == .needsCoD2x, installedEngines.contains(.cod2x) {
+            useEngineForMatch(address: address)
+        }
         do { try serverConnection.select(address: request.link.address) } catch { notice = error.localizedDescription; return }
         pendingLink = request.link
         play()
     }
     /// The engine for one match; the normal one comes back (with Config Studio's dialect) when the game ends.
-    private func useEngineForMatch(_ engine: GameEngine, address: String) {
-        matchEngine = (address, engine)
+    private func useEngineForMatch(address: String) {
+        matchEngine = (address, .cod2x)
         if matchEngineReset == nil {
             matchEngineReset = $gameRunning.removeDuplicates().dropFirst().sink { [weak self] running in
                 MainActor.assumeIsolated {
@@ -527,7 +523,7 @@ enum ServerPasswords {
     func readyCheck(for address: String, requireFresh: Bool = true) throws -> ConfigReadyReport? {
         guard let readyChecker, let configStudio = readySession else { return nil }
         let normalized = try LaunchLink.canonicalAddress(address)
-        let server = servers.first { (try? LaunchLink.canonicalAddress($0.address)) == normalized }
+        let server = knownServer(normalized)
         let chosenID = serverConnection.address == normalized ? serverConnection.profileID : nil
         guard let profile = try chosenID.map(configStudio.readProfile) ?? configStudio.readActive() else { return nil }
         return readyChecker.evaluate(server: server, profile: profile, mode: launchEngine(for: server).catalogMode,
@@ -537,7 +533,7 @@ enum ServerPasswords {
     /// would pass, needing no change of its own (values the server sets while you play don't count).
     func fittingLoadout(for address: String, except current: String?) -> ConfigProfile? {
         guard let readyChecker, let configStudio = readySession, let normalized = try? LaunchLink.canonicalAddress(address) else { return nil }
-        let server = servers.first { (try? LaunchLink.canonicalAddress($0.address)) == normalized }
+        let server = knownServer(normalized)
         let mode = launchEngine(for: server).catalogMode
         for summary in studio.profiles where summary.id != current {
             guard let profile = try? configStudio.readProfile(summary.id) else { continue }
@@ -691,8 +687,8 @@ enum ServerPasswords {
             previewPasswords[(try? LaunchLink.canonicalAddress(locked)) ?? locked] = "scrimnight"
             sheet = .password(server: locked)
         case "servers-version":
-            page = .servers
-            if let link = try? LaunchLink.direct(base[1].address) { sheet = .switchVersion(EngineRequest(link: link)) }
+            page = .servers; settings.engine = .original
+            if let link = try? LaunchLink.direct(base[0].address) { _ = admit(link) }
         default: return false
         }
         return true

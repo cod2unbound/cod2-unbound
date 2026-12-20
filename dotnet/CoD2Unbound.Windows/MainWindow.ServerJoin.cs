@@ -37,9 +37,8 @@ public sealed partial class MainWindow
         serverAdmission.EndGame();
         if (alreadyLookedUp)
             serverAdmission.LookUpFinished(target.Address, cancelled: false);
-        var decision = requested is { } edition
-            ? new ServerAdmissionResult(ServerAdmissionAction.Launch, edition)
-            : serverAdmission.Evaluate(link, known, runningEdition ?? normal, installed, session.AlwaysUseServerVersion);
+        var decision = serverAdmission.Evaluate(link, known, runningEdition ?? normal, installed,
+            session.AlwaysUseServerVersion, advertisedEdition: requested);
         if (decision.Problem is { } problem)
         {
             session.ShowError(UsageProblem.ServerVersion);

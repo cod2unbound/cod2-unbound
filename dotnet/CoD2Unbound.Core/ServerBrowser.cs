@@ -216,28 +216,31 @@ public sealed class ServerAdmission
     public GameEdition? MatchEdition => matchEdition;
     public void EndGame() { matchAddress = null; matchEdition = null; }
 
+    public static GameEdition EditionFor(GameServer? server, GameEdition normal) =>
+        server?.IsCod2x == true ? GameEdition.Cod2x : normal;
+
     public ServerAdmissionResult Evaluate(LaunchLink link, GameServer? server, GameEdition normal,
-        IReadOnlySet<GameEdition> installed, bool alwaysUseServerVersion)
+        IReadOnlySet<GameEdition> installed, bool alwaysUseServerVersion, GameEdition? advertisedEdition = null)
     {
         string address = LaunchLink.CanonicalAddress(link.Address);
-        if (matchAddress == address && matchEdition is { } choice && installed.Contains(choice))
-            return new(ServerAdmissionAction.Launch, choice);
+        if (server is not null && ServerBrowser.TryAddress(server.Address) != address)
+            server = null;
+        var needed = server is null && advertisedEdition == GameEdition.Cod2x
+            ? GameEdition.Cod2x : EditionFor(server, normal);
+        bool confirmed = matchAddress == address && matchEdition == GameEdition.Cod2x;
         EndGame();
-        if (server is null || ServerBrowser.TryAddress(server.Address) != address)
+        if (server is null && advertisedEdition is null)
         {
             return normal == GameEdition.Original && !checkedAddresses.Contains(address)
                 ? new(lookingUp.Add(address) ? ServerAdmissionAction.LookUp : ServerAdmissionAction.CheckInProgress, normal)
                 : new(ServerAdmissionAction.Launch, normal);
         }
-        var needed = server.IsCod2x ? GameEdition.Cod2x : GameEdition.Original;
         if (needed == normal)
             return new(ServerAdmissionAction.Launch, normal);
         if (!installed.Contains(needed))
-            return needed == GameEdition.Cod2x
-                ? new(ServerAdmissionAction.MissingCod2x, normal,
-                    "This server runs CoD2x, which this copy of CoD2 Unbound doesn’t include. Reinstall the app to get it.")
-                : new(ServerAdmissionAction.Launch, normal);
-        if (!alwaysUseServerVersion)
+            return new(ServerAdmissionAction.MissingCod2x, normal,
+                "This server runs CoD2x, which this copy of CoD2 Unbound doesn’t include. Reinstall the app to get it.");
+        if (!confirmed && !alwaysUseServerVersion)
             return new(ServerAdmissionAction.ConfirmVersion, needed);
         AcceptVersion(address, needed);
         return new(ServerAdmissionAction.Launch, needed);

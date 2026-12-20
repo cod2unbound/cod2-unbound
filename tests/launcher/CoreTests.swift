@@ -203,6 +203,8 @@ import Foundation
         precondition(GameEngine.cod2x.canJoin(stock) && GameEngine.cod2x.canJoin(codx))
         let secret = try LaunchLink.direct("203.0.113.24:28960", password: "hunter2")
         precondition(GameEngine.cod2x.check(server: codx, lookedUp: false) == .go)
+        precondition(GameEngine.cod2x.check(server: stock, lookedUp: false) == .go)
+        precondition(GameEngine.cod2x.check(server: nil, lookedUp: false) == .go)
         precondition(GameEngine.original.check(server: stock, lookedUp: false) == .go)
         precondition(GameEngine.original.check(server: codx, lookedUp: false) == .needsCoD2x)
         precondition(GameEngine.original.check(server: nil, lookedUp: false) == .lookUp)

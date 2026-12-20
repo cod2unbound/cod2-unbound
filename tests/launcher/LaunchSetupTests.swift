@@ -6,12 +6,61 @@ import Foundation
         try gameDataPathBoundary()
         try await bottleDiscovery()
         try launchAndJoin()
+        guard try serverVersions() else { exit(1) }
         try profileScope()
         try await setupImport()
         if let standIn = ProcessInfo.processInfo.environment["COD2_TEST_UPDATE_FEED"],
            let fixture = ProcessInfo.processInfo.environment["COD2_TEST_HOSTING_GAME_BUNDLE"] {
             try await updateWithHostedServer(feed: URL(string: standIn)!, game: URL(fileURLWithPath: fixture))
         }
+    }
+
+    @MainActor private static func serverVersions() throws -> Bool {
+        let model = LauncherModel(snapshot: true)
+        model.onboard = false
+        let original = GameServer(address: "127.0.0.1:28961", fields: ["shortversion": "1.3"], ping: 20, players: [])
+        let cod2x = GameServer(address: "127.0.0.1:28962", fields: ["shortversion": "1.4.6.8"], ping: 20, players: [])
+        model.servers = [original, cod2x]
+        model.settings.engine = .cod2x
+        let originalLink = try LaunchLink.direct(original.address)
+        let cod2xLink = try LaunchLink.direct(cod2x.address)
+
+        var compatible = true
+        for always in [false, true] {
+            model.alwaysUseServerVersion = always
+            let admitted = model.admit(originalLink)
+            let kept = admitted && model.sheet == nil && model.matchEngine == nil
+                && model.chosenEngine == .cod2x && model.launchEngine(for: original) == .cod2x
+            print(kept ? "PASS: CoD2x joins Original 1.3 without a switch (saved preference: \(always))."
+                       : "FAIL: CoD2x did not keep its version on Original 1.3 (saved preference: \(always)).")
+            compatible = compatible && kept
+            model.dismissSheet()
+        }
+
+        model.settings.engine = .original
+        model.alwaysUseServerVersion = false
+        precondition(!model.admit(cod2xLink) && model.launchEngine(for: cod2x) == .cod2x)
+        guard case .switchVersion(let request)? = model.sheet else { fatalError("An Original 1.3 player must be asked to switch to CoD2x") }
+        model.joinWithServerVersion(request, dontAskAgain: true)
+        precondition(model.chosenEngine == .cod2x && model.alwaysUseServerVersion && model.normalEngine == .original)
+        precondition(model.admit(originalLink) && model.matchEngine == nil && model.chosenEngine == .original)
+        precondition(model.admit(cod2xLink) && model.sheet == nil && model.chosenEngine == .cod2x)
+        print("PASS: Original 1.3 asks before switching to CoD2x, remembers the preference, and clears the switch on another server.")
+
+        // A server can restart with another edition at the same address before launch.
+        model.servers = [original, GameServer(address: cod2x.address, fields: original.fields, ping: 20, players: [])]
+        let cleared = model.admit(cod2xLink) && model.matchEngine == nil && model.chosenEngine == .original
+        print(cleared ? "PASS: a stale one-match switch is cleared when its server changes edition."
+                      : "FAIL: a stale one-match switch survived a server edition change.")
+
+        model.launch()
+        model.servers = [original, cod2x]
+        model.installedEngines = [.original]
+        let missing = !model.admit(cod2xLink) && model.sheet == nil && model.launchEngine(for: cod2x) == .original
+            && model.notice == "This server runs CoD2x, which this copy of CoD2 Unbound doesn’t include. Reinstall the app to get it."
+        print(missing ? "PASS: a build without CoD2x keeps the existing missing-edition message."
+                      : "FAIL: a build without CoD2x did not show the existing missing-edition message.")
+        return compatible && cleared && missing
     }
 
     @MainActor private static func updateWithHostedServer(feed: URL, game: URL) async throws {
