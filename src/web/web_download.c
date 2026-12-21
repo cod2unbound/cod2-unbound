@@ -316,14 +316,13 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     end <= received || end > total || (length && length !== end - received));
                 // A host can serve a full file even when it cannot confirm
                 // a saved prefix. Never append an unverified partial reply.
-                if (resume && (response.status === 416 || invalidRange)) {
+                if (requestRange && (response.status === 416 || invalidRange)) {
                     await response.body?.cancel();
                     if (signal.aborted) return;
-                    // A mirror can omit the ETag on a 206 or hide Content-Range
-                    // from Fetch. As with a refused preflight, allow one plain
-                    // GET after an interruption. Only a matching full response
-                    // can reuse the saved prefix. Never write the unverified range.
-                    if (retried && partial && (!response.headers.get('ETag') || !response.headers.get('Content-Range'))) {
+                    // If the retry hit a mirror that refuses ranges or hides
+                    // their metadata, try one plain GET. Only a matching full
+                    // response can reuse the saved prefix. A second 416 stops.
+                    if (retried && (response.status === 416 || !response.headers.get('ETag') || !response.headers.get('Content-Range'))) {
                         fullRequest = true;
                         continue;
                     }

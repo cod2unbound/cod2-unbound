@@ -132,11 +132,12 @@ test('a cross-origin host can allow full downloads but reject If-Range', async (
   assert.equal(unsolicited.bytes,'PK');
 });
 
-test('an interrupted download can fall back to one full GET if the range lacks verification headers', async () => {
+test('an interrupted download can fall back to one full GET if the range is unavailable or unverifiable', async () => {
   const request = {Range:'bytes=2-', 'If-Range':'"one"'};
   const partial = {status:206, data:'XX', length:2, range:'bytes 2-3/4'};
-  for (const missing of [{tag:''}, {range:''}]) {
-    const attempts = [{data:'PK'}, {...partial, ...missing}];
+  const refused = {status:416, data:'range unavailable'};
+  for (const reply of [{...partial,tag:''}, {...partial,range:''}, refused]) {
+    const attempts = [{data:'PK'}, reply];
     const complete = await transfer([...attempts, {data:'PKab'}]);
     assert.deepEqual(complete.calls, [{}, request, {}]);
     assert.equal(complete.result, 1);
@@ -147,6 +148,9 @@ test('an interrupted download can fall back to one full GET if the range lacks v
     assert.deepEqual(failed.calls, [{}, request, {}]);
     assert.equal(failed.result, -503);
     assert.equal(failed.bytes, 'PK');
+    const repeated = await transfer([...attempts, refused, {data:'PKab'}]);
+    assert.deepEqual(repeated.calls, [{}, request, {}]);
+    assert.notEqual(repeated.result, 1);
     const unsolicited = await transfer([...attempts, partial]);
     assert.equal(unsolicited.result, -1);
     assert.equal(unsolicited.bytes, 'PK');
