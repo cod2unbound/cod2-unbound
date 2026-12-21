@@ -3929,7 +3929,7 @@ void RB_DrawStretchPic(const Material *material, float x, float y, float w, floa
         ic = tess.indexCount;
     }
 
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || COD2_HOSTED
     {
         /* See the 2D projection in rb_shade.c: full-viewport passes keep exact texel centres. */
         extern int rb_wholeViewportBatch;

@@ -3172,6 +3172,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                 0, 0, -1.0f, 0,
                 -1.0f, 1.0f, 0, 1.0f
             };
+#if COD2_HOSTED
+#include "CDirect3DDevice/25.inc"
+#endif
             glMatrixMode(0x1701);
             glLoadMatrixf(ortho);
             glMatrixMode(0x1700);

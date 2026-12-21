@@ -124,7 +124,7 @@ void RB_EndSurface(void);
 
 extern int g_tess_since_begin;
 int g_begin_surface_calls = 0;
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || COD2_HOSTED
 /* Set while the batch being collected holds only pictures that fill their whole viewport
  * (RB_DrawStretchPic); read where the 2D projection is built, below. */
 int rb_wholeViewportBatch = 0;
@@ -279,7 +279,7 @@ void RB_BeginSurface(const Material *material, MaterialTechniqueType techType, i
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     RB_ClearNativeVertexColors();
 #endif
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || COD2_HOSTED
     rb_wholeViewportBatch = 0;
 #endif
 #if defined(COD2_X64)

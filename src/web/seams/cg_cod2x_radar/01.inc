@@ -14,7 +14,9 @@ static void CG_DrawRadarMap(float x, float y, float size, int angle,
      * center where the native renderer includes the upper one. Move
      * both horizontal edges together by one 8-bit subpixel only on ties.
      * Allow for rounding in the virtual-to-display scale and rotation. */
-    if (angle % 90 == 0) {
+    /* DX9 already applies this step to the whole HUD projection. */
+    extern const dvar_t *r_rendererInUse;
+    if (r_rendererInUse && r_rendererInUse->current.integer == 2 && angle % 90 == 0) {
         const float step = 1.0f / 256.0f;
         float halfHeight = (angle % 180 == 0 ? h : w) * 0.5f;
         float center = y + h * 0.5f;
