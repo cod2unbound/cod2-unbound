@@ -163,7 +163,7 @@ COD2_ASSERT_FIELD(struct LegacyHacks, sv_killreason, 0xde);
 
 void SV_AddServerCommand(client_t *client, svscmd_type type, const char *cmd)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int sequence;
     int replace = -1;
     int from;
