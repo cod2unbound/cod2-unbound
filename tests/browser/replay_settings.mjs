@@ -32,7 +32,10 @@ async function checkReplay(t, browser) {
   if (firefox || safari) process.argv.push("--" + browser);
   const run = name => import(`../../tools/web/compare_replay.mjs?${browser}-${name}`);
   let early, script, gameArgs, closed = 0;
-  const applied = { r_picmip_manual: "1", r_picmip_spec: "0" };
+  const applied = {
+    r_picmip_manual: "1", r_picmip_spec: "0",
+    cg_thirdPerson: "1", cg_thirdPersonAngle: "90", cg_thirdPersonRange: "160",
+  };
   function fakeModule() {
     return  {
       FS: { mkdirTree() {}, writeFile(path, data) { if (path.endsWith(".cfg")) script = data; } },
@@ -135,6 +138,8 @@ async function checkReplay(t, browser) {
   if (firefox || safari) assert.equal(closed, 2);
   const settings = JSON.parse(await readFile(output));
   assert.equal(settings.r_debugShader, "normal");
+  assert.equal(settings.cg_thirdPersonAngle, "90");
+  assert.equal(settings.cg_thirdPersonRange, "160");
   assert.equal(settings.r_picmip_manual, "1");
   assert.equal(settings.r_picmip_spec, "0");
 

@@ -130,6 +130,7 @@ const graphicsDvars = [
   "r_rendererInUse", "r_mode", "r_normalMap", "r_specularMap",
   // Playback can ignore protected camera and model commands in play.cfg.
   "cg_draw2D", "cg_drawGun", "cg_thirdPerson", "cg_drawCrosshair", "cg_crosshairAlpha",
+  "cg_thirdPersonAngle", "cg_thirdPersonRange",
   "r_drawSModels", "r_drawXModels", "r_lightMap", "r_specularColorScale",
   "r_gamma", "r_debugShader", ...allowedGraphics.keys(),
   // Loading the map before a demo runs its script and can change glow strength.
