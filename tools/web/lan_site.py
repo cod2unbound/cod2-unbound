@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
+import re
+from urllib.parse import urlsplit
 
 from aiohttp import web
 
@@ -23,12 +25,34 @@ def lan_address(value):
     return str(address)
 
 
+def download_instructions(directory):
+    # The game appends the archive path. The guest relay uses a directory
+    # prefix ending in a slash. Neither address belongs in the launcher URL.
+    address = directory.removesuffix('/')
+    url = urlsplit(address)
+    if (len(address) > 200 or not url.hostname or url.port == 0 or
+            not re.fullmatch(r'https?://[a-z0-9._~:/%-]+', address, re.ASCII | re.IGNORECASE)):
+        raise ValueError('Use a plain HTTP(S) download directory such as http://192.168.1.5:18836/cod2')
+    return ('Before starting the map, enter these lines in the game console for your file server\n'
+            '/set sv_allowDownload 1\n'
+            '/set sv_wwwDownload 1\n'
+            f'/set sv_wwwBaseURL "{address}"\n'
+            '/set sv_wwwDlDisconnected 0\n'
+            'Ask guests to add this option to their --join-site command\n'
+            f'--download-base {directory}\n')
+
+
 def prepare(args):
     if args.bind != '127.0.0.1' or not 1 <= args.listen <= 65535 or args.server or args.master:
         raise ValueError('A LAN site needs a loopback listener without --server or --master')
     args.origin = f'http://127.0.0.1:{args.listen}'
     relay = f'ws://127.0.0.1:{args.listen}'
     launcher = f'{args.origin}/?relay={relay}/route'
+    if args.download_base:
+        if args.host_site:
+            args.download_base = args.download_base.rstrip('/') + '/'
+        elif not args.download_base.endswith('/'):
+            args.download_base += '/'
     if args.host_site:
         if args.list_server or not args.host_port or not 1 <= args.host_port <= 65535 or not args.invite:
             raise ValueError('--host-site needs --host-port and --invite, without --list-server')
@@ -36,7 +60,9 @@ def prepare(args):
         invited = frozenset(map(lan_address, args.invite))
         if any(IPv4Address(ip).is_loopback != IPv4Address(address).is_loopback for ip in invited):
             raise ValueError('Use --host-bind with the LAN address of the hosting computer')
+        instructions = download_instructions(args.download_base) if args.download_base else ''
         links = (f'Host  {launcher}&hostRelay={relay}/host#home\n'
+                 f'{instructions}'
                  f'After the map opens, invite players with this line\nconnect {address}:{args.host_port}')
         return LanSite(links, pages(args.host_site), invited)
 

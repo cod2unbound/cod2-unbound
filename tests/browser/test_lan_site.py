@@ -18,7 +18,7 @@ class LanSite(unittest.IsolatedAsyncioTestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        self.args = SimpleNamespace(join_site=root, host_site=None, invite=[], local_cod2x_identity=None,
+        self.args = SimpleNamespace(join_site=root, host_site=None, invite=[], local_cod2x_identity=None, download_base=None,
                                     list_server=[('192.168.1.5', 28993)],
                                     server=None, master=[], host_port=None, bind='127.0.0.1', listen=18745)
         for name in ('index.html', *HOME, 'debug.log'):
@@ -79,6 +79,39 @@ class LanSite(unittest.IsolatedAsyncioTestCase):
                       '&hostRelay=ws://127.0.0.1:18745/host#home', host.links)
         self.assertIn('connect 192.168.1.5:28993', host.links)
         self.assertEqual(host.invited, {'192.168.1.6', '192.168.1.7'})
+
+    def test_guest_accepts_the_host_directory_with_or_without_the_last_slash(self):
+        for base in ('http://192.168.1.5:18836', 'https://maps.example.test/League/CoD2'):
+            for ending in ('', '/'):
+                with self.subTest(base=base, ending=ending):
+                    self.args.download_base = base + ending
+                    guest = lan_site.prepare(self.args)
+                    self.assertEqual(self.args.download_base, base + '/')
+                    self.assertNotIn(base, guest.links)
+
+    def test_host_prints_the_matching_download_settings_only_when_requested(self):
+        self.host()
+        self.assertNotIn('sv_www', lan_site.prepare(self.args).links)
+        base = 'http://192.168.1.5:18836/custom'
+        for ending in ('', '/', '///'):
+            self.args.download_base = base + ending
+            lines = lan_site.prepare(self.args).links.splitlines()
+            self.assertIn('connect 192.168.1.5:28993', lines)
+            self.assertIn('/set sv_allowDownload 1', lines)
+            self.assertIn('/set sv_wwwDownload 1', lines)
+            self.assertIn('/set sv_wwwBaseURL "' + base + '"', lines)
+            self.assertIn('/set sv_wwwDlDisconnected 0', lines)
+            self.assertIn('--download-base ' + base + '/', lines)
+            self.assertEqual(self.args.download_base, base + '/')
+
+    def test_host_prints_only_directory_addresses_suitable_for_the_game_console(self):
+        self.host()
+        for value in ('file:///maps', 'http://', 'http://example.test:70000/', 'http://host/mod?x=1',
+                      'https://host/name#part', 'http://user@host/', 'http://host/a b',
+                      'http://host/a;b', 'http://host/"', 'http://host/maps' + chr(10), 'http://host/' + 'a' * 200):
+            self.args.download_base = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                lan_site.prepare(self.args)
 
     def test_host_requires_local_listener_and_invited_players(self):
         self.host()

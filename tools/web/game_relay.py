@@ -636,7 +636,9 @@ if __name__ == "__main__":
     client.add_argument("--host-site", metavar="SITE", help="Serve a paired site locally to host a LAN match")
     parser.add_argument("--invite", action="append", default=[], metavar="IP",
                         help="Allow this player address to join --host-site (repeatable)")
-    parser.add_argument("--download-base", help="Server's HTTP(S) IWD directory, including the trailing slash")
+    parser.add_argument("--download-base",
+                        help="Server's HTTP(S) IWD directory (trailing slash optional for LAN sites). "
+                             "With --host-site, print the game settings and guest option for an existing file server.")
     parser.add_argument("--public-downloads", action="store_true",
                         help="Allow server IWD redirects for a local player joining master-listed servers")
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",
