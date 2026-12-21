@@ -1,5 +1,8 @@
 /* Capture the same play.cfg camera sequence used by the native replay runner.
- * Requires Node 22+, Chrome with remote debugging, and the provisioned stock site. */
+ * Requires Node 22+, a provisioned loopback site and a fresh test browser.
+ * Use Chrome remote debugging by default or --firefox for WebDriver BiDi.
+ * For Firefox, start a separate disposable profile with --no-remote and
+ * --remote-debugging-port PORT, then pass --port PORT to this script. */
 import fs from "node:fs/promises";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -34,6 +37,7 @@ function readReplayFrame(name, expectedWidth, expectedHeight) {
 
 const { values } = parseArgs({
   options: {
+    firefox: { type: "boolean" },
     site: { type: "string" },
     port: { type: "string" },
     demo: { type: "string" },
@@ -106,6 +110,8 @@ if (!mode || Number(mode[1]) > 65535 || Number(mode[2]) > 65535)
 const width = Number(mode[1]);
 const height = Number(mode[2]);
 const debug = new URL("http://127.0.0.1");
+if (!/^\d+$/.test(values.port) || Number(values.port) < 1 || Number(values.port) > 65535)
+  throw Error("Expected a loopback browser port from 1 to 65535");
 debug.port = values.port;
 const [demo, config] = await Promise.all([
   fs.readFile(values.demo),
@@ -140,10 +146,11 @@ const captureConfig = "set qa_replayCaptureTime 1\n" + config.split(/\r?\n/).map
 if (!shots.length || new Set(shots).size !== shots.length)
   throw Error("Expected uniquely named screenshot commands");
 await fs.mkdir(values.output, { recursive: true });
-const tab = await (
+const tab = values.firefox ? null : await (
   await fetch(new URL("/json/new?about:blank", debug), { method: "PUT" })
 ).json();
-const ws = new WebSocket(tab.webSocketDebuggerUrl);
+const ws = new WebSocket(tab ? tab.webSocketDebuggerUrl : "ws://127.0.0.1:" + values.port + "/session");
+let context, closeContext;
 try {
   await new Promise((resolve, reject) => {
     ws.onopen = resolve;
@@ -154,6 +161,11 @@ try {
     correctRenderer = false,
     failure;
   const calls = new Map();
+  ws.onclose = () => {
+    failure ??= Error("Browser disconnected during replay");
+    for (const call of calls.values()) call.reject(failure);
+    calls.clear();
+  };
   const written = new Set();
   const sceneTimes = new Map();
   const settings = new Map();
@@ -165,12 +177,14 @@ try {
       const call = calls.get(m.id);
       if (call) {
         calls.delete(m.id);
-        m.error ? call.reject(Error(m.error.message)) : call.resolve(m.result);
+        m.error ? call.reject(Error(m.message ?? m.error.message)) : call.resolve(m.result);
       }
-    } else if (m.method === "Runtime.exceptionThrown") {
+    } else if (m.method === "Runtime.exceptionThrown" ||
+               (m.method === "log.entryAdded" && m.params.type === "javascript" && m.params.level === "error")) {
       failure = Error("Browser exception during replay");
-    } else if (m.method === "Runtime.consoleAPICalled") {
-      const msg = m.params.args[0]?.value;
+    } else if (m.method === "Runtime.consoleAPICalled" ||
+               (m.method === "log.entryAdded" && m.params.type === "console")) {
+      const msg = m.params.args?.[0]?.value;
       if (typeof msg !== "string") return;
       if (
         msg.includes(
@@ -230,6 +244,11 @@ try {
       ws.send(JSON.stringify({ id, method, params }));
     });
   async function evaluate(expression, userGesture = false) {
+    if (values.firefox) {
+      const reply = await call("script.evaluate", {expression, awaitPromise: true, target: {context}});
+      if (reply.type !== "success") throw Error("Replay page evaluation failed: " + reply.exceptionDetails?.text);
+      return reply.result.value;
+    }
     const reply = await call("Runtime.evaluate", {
       expression,
       returnByValue: true,
@@ -247,18 +266,7 @@ try {
     }
     throw Error("Timed out waiting for " + description);
   }
-  await call("Runtime.enable");
-  await call("Page.enable");
-  await call("Page.bringToFront");
-  await call("Emulation.setFocusEmulationEnabled", { enabled: true });
-  await call("Emulation.setDeviceMetricsOverride", {
-    width,
-    height,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
-  await call("Page.addScriptToEvaluateOnNewDocument", {
-    source: `
+  const source = `
     Object.defineProperty(window, 'Module', {configurable:true, set(module) {
       Object.defineProperty(window, 'Module', {value:module, writable:true, configurable:true});
       const initialize=module.onRuntimeInitialized;
@@ -280,8 +288,24 @@ try {
         return initialize.apply(this, initArgs);
       };
     }});
-    `,
-  });
+    `;
+  if (values.firefox) {
+    const {capabilities} = await call("session.new", {capabilities: {alwaysMatch: {}}});
+    console.log("Firefox", capabilities.browserVersion);
+    ({context} = await call("browsingContext.create", {type: "tab"}));
+    closeContext = () => call("browsingContext.close", {context});
+    await call("session.subscribe", {events: ["log.entryAdded"], contexts: [context]});
+    await call("browsingContext.activate", {context});
+    await call("browsingContext.setViewport", {context, viewport: {width, height}, devicePixelRatio: 1});
+    await call("script.addPreloadScript", {contexts: [context], functionDeclaration: "() => {" + source + "}"});
+  } else {
+    await call("Runtime.enable");
+    await call("Page.enable");
+    await call("Page.bringToFront");
+    await call("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await call("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile: false});
+    await call("Page.addScriptToEvaluateOnNewDocument", {source});
+  }
   const saved = new Set();
   const started = performance.now();
   let replayStart;
@@ -310,7 +334,11 @@ try {
     return timedemoSummary && saved.size === shots.length;
   }
   try {
-    await call("Page.navigate", { url: site.href });
+    if (values.firefox) {
+      await call("browsingContext.navigate", {context, url: site.href, wait: "interactive"});
+    } else {
+      await call("Page.navigate", { url: site.href });
+    }
     await until(() => evaluate("window.replayStarted === true"), 900, "offline archive preparation");
     replayStart = performance.now();
     console.log("Archive preparation: %d ms", Math.round(replayStart - started));
@@ -330,6 +358,7 @@ try {
     shots.length + " frames captured at " + values.resolution + " · " + timedemoSummary,
   );
 } finally {
+  if (closeContext && ws.readyState === WebSocket.OPEN) await closeContext().catch(() => {});
   ws.close();
-  await fetch(new URL("/json/close/" + tab.id, debug));
+  if (tab) await fetch(new URL("/json/close/" + tab.id, debug));
 }
