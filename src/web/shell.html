@@ -1240,6 +1240,12 @@
           !event.altKey && !event.ctrlKey && !event.metaKey)
         event.preventDefault();
       if (event.key === 'Escape') {
+        // A held Escape must not cancel the first press's pending mouse
+        // capture. Stop repeats before SDL, leaving browser exit available.
+        if (event.repeat && acceptsGameInput()) {
+          event.stopPropagation();
+          return;
+        }
         escapeReleaseArmed = false;
         cancelCaptureAttempt();
         cancelUnlockEscape();
@@ -1247,10 +1253,7 @@
         // play, then use a movement key instead of requiring a mouse click.
         if (menuKey && connectionState === 8 && acceptsGameInput() && !document.hidden && captureFocused(true))
           captureAttempt = {escape:true, timer:setTimeout(cancelCaptureAttempt, 500)};
-        // SDL listens on window. Keep repeats out of the game while leaving
-        // the browser's own hold-to-exit action available.
-        if (event.repeat && acceptsGameInput()) event.stopPropagation();
-        else escapePressed = true;
+        escapePressed = true;
       }
     }, true);
     document.addEventListener('keyup', event => {

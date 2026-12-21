@@ -466,6 +466,26 @@ test('a normal Escape closing Options can recapture on a bound movement key with
   }
 });
 
+test('holding Escape to close Options preserves movement capture before and after the game resumes', () => {
+  for (const phase of ['closing', 'playing', 'blurred']) {
+    const {canvas, window, Module, keydown, keyup} = shell();
+    let requests = 0;
+    canvas.requestPointerLock = () => { ++requests; };
+    const escape = {key:'Escape', target:canvas, isTrusted:true};
+    const resume = () => Module.setGameMouseCapture(true, false, {87:true});
+    keydown(escape);
+    if (phase !== 'closing') resume();
+    if (phase === 'blurred') window.dispatchEvent(new Event('blur'));
+    for (let i = 0; i < 3; ++i)
+      keydown({...escape, repeat:true, stopPropagation() {}});
+    if (phase === 'closing') resume();
+    keyup(escape);
+    assert.equal(requests, 0);
+    keydown({key:'w', keyCode:87, target:canvas, isTrusted:true});
+    assert.equal(requests, Number(phase !== 'blurred'), phase);
+  }
+});
+
 test('a second Safari Escape can leave fullscreen and return from Options to mouse look', async () => {
   for (const action of ['resume','normal','blur','hidden','untrusted','other','quit','disconnected','focus','windowed']) {
     const {button,canvas,document,window,Module,keydown,keyup,calls,scope} = shell();
