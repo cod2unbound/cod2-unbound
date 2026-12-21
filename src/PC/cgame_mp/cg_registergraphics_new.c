@@ -129,7 +129,8 @@ void __attribute_regparm__(1) CG_RegisterGraphics(const char *mapname)
             continue;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+        /* BeginFrame sorts newly loaded materials before the next model. */
         SCR_UpdateScreen();
 #endif
         cgs->gameModels[i] = CL_RegisterModel(str);

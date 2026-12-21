@@ -1171,9 +1171,6 @@ MaterialHandle Material_Register(const char *name, int imageTrack)
 
     material = Material_Load(name, imageTrack);
     if (!material) {
-#if COD2_HOSTED
-#include "r_material/01.inc"
-#endif
         r_global_permanent_t *rgpPtr = (r_global_permanent_t *)imp_rgp;
         if (!rgpPtr->defaultMaterial)
             R_Error(0, "couldn't load material '$default'");
