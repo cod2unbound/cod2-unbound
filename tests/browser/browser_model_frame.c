@@ -26,7 +26,7 @@ EM_JS(void, observe_programs, (), {
     Module['gpuProgramResult'] = (name, ok, count) => {
         if (ok && count === links) ready.add(name);
     };
-    Module['checkPrograms'] = () => firstCheck === 16 && links === 16 && ready.size === 16;
+    Module['checkPrograms'] = () => firstCheck === 17 && links === 17 && ready.size === 17;
 });
 
 static int check_shadow_edges(int expected)
@@ -162,6 +162,26 @@ int main(void)
         glReadPixels(8, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lower);
         if (lower[0] != (draw == 2 ? 64 : expected)) return 1;
         if (draw == 2 && !check_shadow_edges(160)) return 1;
+        if (draw == 2) {
+            /* Switching from opaque lightmaps to a cutout must restore
+             * alpha rejection, then reuse the opaque program. */
+            GLint opaque, tested, again;
+            glGetIntegerv(GL_CURRENT_PROGRAM, &opaque);
+            webgl2_glEnable(0x0BC0); /* GL_ALPHA_TEST */
+            glAlphaFunc(GL_NEVER, 0);
+            glClearColor(0, 0, 0, 0);
+            glClear(GL_COLOR_BUFFER_BIT);
+            webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+            glGetIntegerv(GL_CURRENT_PROGRAM, &tested);
+            GLubyte rejected[4];
+            glReadPixels(8, 12, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, rejected);
+            webgl2_glDisable(0x0BC0);
+            webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+            glGetIntegerv(GL_CURRENT_PROGRAM, &again);
+            printf("opaque, cutout, opaque programs %d %d %d\n", opaque, tested, again);
+            if (opaque == tested || again != opaque || rejected[0] || !check_shadow_edges(160))
+                return 1;
+        }
         if (glGetError() != GL_NO_ERROR || pixel[0] != expected || pixel[1] != expected || pixel[2] != expected)
             return 1;
     }

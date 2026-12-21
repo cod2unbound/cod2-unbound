@@ -6,7 +6,7 @@ export async function checkGraphicsPrograms(evaluate) {
   const names = [
     'surface', 'sky', 'eye-offset effects', 'Gaussian filter', 'glow setup',
     'bloom', 'sky bleed', 'scene depth', 'soft particles', 'debug normals',
-    'shadow caster', 'shadow receiver', 'shadow blur', 'shadow display', 'alpha clear', 'point light',
+    'shadow caster', 'shadow receiver', 'shadow blur', 'shadow display', 'alpha clear', 'point light', 'opaque lightmap',
   ];
   const [linked, total, status] = await evaluate(`(() => {
     const progress = document.getElementById('gpuProgress');

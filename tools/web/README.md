@@ -497,7 +497,7 @@ python3 tests/browser/spectator.py build/web/cod2x-release
 
 To check DX9 model lighting without game data, build the WebGL pixel test
 and serve its output directory over HTTP. Open `model.html` in the browser.
-The test checks that all 16 programs are submitted before the first status
+The test checks that all 17 programs are submitted before the first status
 query, all link successfully, and a second preparation reuses them.
 The point-light check clears destination alpha, then checks opaque and blended
 light contributions and the outer edge of the falloff texture.

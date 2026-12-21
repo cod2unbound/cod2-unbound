@@ -234,7 +234,7 @@ typedef struct {
     WebMatrixUniform shadow_matrix, outdoor_matrix, view, probe_matrix, texture_matrix, mvp;
 } CompatProgram;
 enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_DEBUG_NORMALS,
-    PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_NULL, PROGRAM_POINT, PROGRAM_COUNT };
+    PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_NULL, PROGRAM_POINT, PROGRAM_OPAQUE_WORLD, PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -669,6 +669,14 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "  return normalize(N+inv*(T*slope.x+B*slope.y));\n"
         "}\n"
         "void main() {\n"
+        /* Fold the otherwise uniform branches for opaque directional
+         * lightmaps without duplicating any lighting or fog equations. */
+        "#ifdef OPAQUE_WORLD\n"
+        "#define u_probe false\n"
+        "#define u_tangent_frame true\n"
+        "#define u_use_tex1 1\n"
+        "#define u_directional true\n"
+        "#endif\n"
         "  vec4 c = v_color;\n"
         "  if (u_probe && u_ambient_probe.a >= 0.0) {\n"
         "    vec4 lighting=u_volume_probe ? texture(u_volume,v_volume_base) : u_ambient_probe;\n"
@@ -738,7 +746,9 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         /* Feedback blends use vertex opacity even where the scene texture is translucent. */
         "  if (u_alpha_source == 1) c.a = 1.0;\n"
         "  else if (u_alpha_source == 2) c.a = v_color.a;\n"
+        "#ifndef OPAQUE_WORLD\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
+        "#endif\n"
         "  float fogVisibility = clamp(v_visibility,0.0,1.0);\n"
         "  if (u_multiply==1) fragColor=vec4(mix(vec3(1.0),c.rgb,v_color.a),1.0);\n"
         "  else if (u_multiply==2) fragColor=vec4((1.0-c.rgb)*v_color.a*u_fog_color*(1.0-fogVisibility),1.0);\n"
@@ -909,7 +919,7 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
     } else if (kind == PROGRAM_COOKIE_BLUR || kind == PROGRAM_COOKIE_DISPLAY) {
         vertex_source = gaussian_vs;
         fragment_source = kind == PROGRAM_COOKIE_BLUR ? cookie_blur_fs : cookie_display_fs;
-    } else if (kind >= PROGRAM_GAUSSIAN) {
+    } else if (kind >= PROGRAM_GAUSSIAN && kind <= PROGRAM_GLOW_SKY) {
         vertex_source = gaussian_vs;
         fragment_source = kind == PROGRAM_GAUSSIAN ? gaussian_fs :
                           kind == PROGRAM_GLOW_SETUP ? glow_setup_fs : glow_apply_fs;
@@ -917,6 +927,7 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
     GLuint vert = compile_shader(GL_VERTEX_SHADER, vertex_source,
                                  kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" : "");
     GLuint frag = compile_shader(GL_FRAGMENT_SHADER, fragment_source,
+                                 kind == PROGRAM_OPAQUE_WORLD ? "#define OPAQUE_WORLD\n" :
                                  kind == PROGRAM_GLOW_SKY ? "#define SKY_BLEED\n" : "");
     GLuint name = glCreateProgram();
     glAttachShader(name, vert);
@@ -932,7 +943,7 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     GLint ok = 0;
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display", "alpha clear", "point light"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display", "alpha clear", "point light", "opaque lightmap"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -1409,6 +1420,10 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     if (sky) kind = PROGRAM_SKY;
     if (gaussian_count) kind = PROGRAM_GAUSSIAN;
     if (pixel_program) kind = pixel_program;
+    const unsigned *lightmaps = world_material.maps;
+    int directional = use_tex1 && lightmaps[3] && lightmaps[4] && lightmaps[5] && lightmaps[6];
+    if (kind == PROGRAM_SURFACE && directional && tangent_frame && !model_probe.active && !gl2.alpha_test)
+        kind = PROGRAM_OPAQUE_WORLD;
     CompatProgram *program = ensure_program(kind);
 
     const float *transform = kind == PROGRAM_CASTER ? caster_mvp : NULL;
@@ -1502,7 +1517,7 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         Web_SetInt3(&program->maps, lit && maps[0], lit && maps[1] && maps[7], maps[2] && (use_tex1 || model_detail));
         Web_SetInt(&program->alpha_source, vertex_alpha_pass ? 2 : !!opaque_lighting_pass);
         Web_SetInt(&program->multiply, multiply_pass);
-        Web_SetInt(&program->directional, use_tex1 && maps[3] && maps[4] && maps[5] && maps[6]);
+        Web_SetInt(&program->directional, directional);
         Web_SetMatrix(&program->view, gl2.modelview);
         Web_SetVec4(&program->fog, world_material.fog);
         Web_SetVec3(&program->fog_color, world_material.fog_color);
