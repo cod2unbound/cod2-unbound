@@ -124,7 +124,10 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
     <ConfirmProvider>
       {onServers ? (
         // Setup can open over Servers too, when a join link is the first visit: nothing behind it takes focus.
-        <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
+        <div
+          className={`relative flex h-screen flex-col overflow-hidden ${servers.rows.length && !servers.invite ? "min-h-120" : "min-h-150"}`}
+          inert={!!cardState || setup.open}
+        >
           <Contours />
           {top}
           <div className="min-h-0 flex-1">

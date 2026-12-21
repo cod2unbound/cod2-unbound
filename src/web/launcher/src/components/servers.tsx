@@ -466,7 +466,7 @@ function Details({
   return (
     <aside
       aria-label="Server details"
-      className="mbs-2 mbe-6 flex w-88 shrink-0 flex-col gap-3 rounded-window border p-3.5 bg-link-panel max-lg:gap-2"
+      className="mbs-2 mbe-6 flex w-88 shrink-0 flex-col gap-3 rounded-window border p-3.5 bg-link-panel max-lg:gap-2 short-window:mbs-0 short-window:mbe-2 short-window:gap-1.5 short-window:p-2.5"
     >
       {link ? (
         <div className="my-auto flex flex-col items-center gap-2 px-5 text-center">
@@ -481,12 +481,12 @@ function Details({
         </div>
       ) : (
         <>
-          <div className="relative h-37.5 min-h-0 overflow-hidden rounded-well">
+          <div className="relative h-37.5 min-h-0 overflow-hidden rounded-well short-window:hidden">
             {!details.unresolved && !details.unavailable && <Scene kind={scene(details.mapKey || "")} />}
             <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-black/50" />
           </div>
-          <div className="flex flex-col gap-1.5 px-1.5">
-            {details.map && <span className="eyebrow text-xs tracking-notice">{details.map.replace(/, [^·]+·/, " ·")}</span>}
+          <div className="flex flex-col gap-1.5 px-1.5 short-window:gap-0.5">
+            {details.map && <span className="eyebrow text-xs tracking-notice short-window:truncate" title={details.map}>{details.map.replace(/, [^·]+·/, " ·")}</span>}
             <span className="line-clamp-2 text-section leading-panel font-bold wrap-anywhere text-heading" title={colourRuns(details.hostname).map(run => run.text).join("")}>
               <GameName runs={colourRuns(details.hostname)} />
             </span>
@@ -503,7 +503,7 @@ function Details({
             </span>
           </div>
           {details.facts.length > 0 && (
-            <dl className="m-0 grid grid-cols-2 gap-2 px-1.5">
+            <dl className="m-0 grid grid-cols-2 gap-2 px-1.5 short-window:gap-y-1">
               {details.facts.map(([key, value]) => (
                 <div key={key} className="flex flex-col gap-0.75">
                   <dt className="text-caption text-tertiary">{key}</dt>
@@ -518,7 +518,7 @@ function Details({
             <span className="eyebrow text-xs tracking-section text-tertiary">Roster · {details.rosterCount}</span>
             <span className="text-caption text-tertiary">Score · Ping</span>
           </div>
-          <div className="flex min-h-16 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5">
+          <div className="flex min-h-16 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 short-window:min-h-8">
             {details.rosterNote && <span className="text-control text-muted-foreground">{details.rosterNote}</span>}
             {details.roster.map((player, index) => (
               <div key={index} className="flex h-6.5 shrink-0 items-center gap-2.5 text-control tabular-nums">

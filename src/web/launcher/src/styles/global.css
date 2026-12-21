@@ -25,6 +25,11 @@
   --system-sheet-edge: rgba(0, 0, 0, 0.06);
 }
 
+@custom-variant short-window {
+  @media (height < 37.5rem) {
+    @slot;
+  }
+}
 @custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
 @theme inline {
