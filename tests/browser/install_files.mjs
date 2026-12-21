@@ -11,7 +11,7 @@ const mods = ['modA/maps.iwd','modA/rules.cfg','zone/localized.txt',
   'mods/checkmod/zzz_~[league]!.iwd','mods/checkmod/rules.cfg','mods/other/maps.iwd'];
 const inMain = path => 'main/' + path;
 
-function fixture(cache, storage, locks) {
+function fixture(cache, storage, locks, environment = {}) {
   const values = new Map([['opfs-cache-meta',cache]]);
   function request(result) {
     const req = {result};
@@ -29,7 +29,7 @@ function fixture(cache, storage, locks) {
     return tx;
   }};
   const indexedDB = {open:() => request(db)};
-  return runInNewContext(source + '\nCod2Fs', {indexedDB, DOMException, crypto, navigator:{storage,locks}});
+  return runInNewContext(source + '\nCod2Fs', {indexedDB, DOMException, crypto, navigator:{storage,locks}, ...environment});
 }
 
 function fileList(paths) {
@@ -141,6 +141,75 @@ function objectStore(failAfter = Infinity) {
   };
   return {files, get writes() { return writes; }, getDirectory:async () => disk};
 }
+
+test('folder worker publishes complete objects and removes a failed staging file', async () => {
+  const storage = objectStore();
+  const disk = await storage.getDirectory();
+  const {files} = storage;
+  const open = disk.getFileHandle;
+  const writes = [];
+  let short = false, closed = 0, stopped = 0, workers = 0;
+  disk.getFileHandle = async (name, opts) => {
+    const handle = await open(name, opts);
+    handle.name = name;
+    handle.createWritable = () => assert.fail('unexpected temporary writable stream');
+    handle.createSyncAccessHandle = async () => {
+      assert.match(name, /^\.pending-[0-9a-f]{64}$/);
+      return {
+        truncate: size => { assert.equal(size, 0); files.set(name, new Blob()); },
+        write(bytes, {at}) {
+          assert.equal(at, files.get(name).size);
+          writes.push(bytes.byteLength);
+          files.set(name, new Blob([files.get(name), bytes]));
+          return bytes.byteLength - Number(short);
+        },
+        flush() {},
+        close() { ++closed; },
+      };
+    };
+    handle.move = async (dir, target) => {
+      assert.equal(dir, disk);
+      assert.equal(name, '.pending-' + target);
+      assert(closed > 0);
+      files.set(target, files.get(name));
+      files.delete(name);
+    };
+    return handle;
+  };
+  class Worker {
+    constructor(url, {name}) {
+      assert.equal(url, 'cod2_fs.js');
+      ++workers;
+      this.scope = {importScripts() {}, name, navigator:{storage}, postMessage:data => this.onmessage({data})};
+      runInNewContext(source, this.scope);
+    }
+    postMessage(data) { this.scope.onmessage({data}); }
+    terminate() { ++stopped; }
+  }
+  const api = fixture(null, storage, {request:(_, task) => task()},
+    {Worker, document:{currentScript:{src:'cod2_fs.js'}}});
+  const chunk = 4 * 1024 * 1024;
+  const input = [{path:'main/iw_00.iwd', file:new Blob([new Uint8Array(chunk),'A'])},
+                 {path:'main/iw_01.iwd', file:new Blob(['ok'])}];
+  const installed = await api.cacheFolderFiles(input);
+  assert.deepEqual(writes, [chunk, 1, 2]);
+  assert.equal(closed, 2);
+  assert.equal(workers, 1);
+  assert.equal(stopped, 1);
+  assert.equal(files.size, 2);
+  const key = installed.files[0].storagePath.split('/').pop();
+  assert.equal(await files.get(key).slice(-1).text(), 'A');
+  await api.cacheFolderFiles(input);
+  assert.equal(workers, 1, 'warm import needs no writer');
+  files.set(key, new Blob(['damaged']));
+  short = true;
+  await assert.rejects(api.cacheFolderFiles(input), /Incomplete folder import/);
+  assert.equal(closed, 3);
+  assert.equal(stopped, 2);
+  assert.equal(files.size, 2);
+  assert.equal(await files.get(key).text(), 'damaged');
+  assert.deepEqual((await api.getCacheMeta()).files, installed.files);
+});
 
 test('empty archives cannot qualify a folder or replace a working install', async () => {
   const storage = objectStore();

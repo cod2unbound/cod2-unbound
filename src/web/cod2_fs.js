@@ -233,11 +233,75 @@
     return navigator.locks.request('cod2-folder-install', () => task(true));
   }
 
+  // WebKit can retain a full temporary file after createWritable().close().
+  // Run this same script in one dedicated worker per import. A sync access
+  // handle writes only to a staging file, never to the installed object.
+  if (global.importScripts && global.name === 'cod2-folder-writer') {
+    global.onmessage = async ({data: {file, pending}}) => {
+      try {
+        // Safari cannot clone an OPFS handle into the worker.
+        const staged = await opfsFileHandle(await opfsRoot(), OPFS_ROOT + '/.objects/' + pending, false);
+        if (typeof staged.createSyncAccessHandle !== 'function') {
+          global.postMessage({unsupported: true});
+          return;
+        }
+        const access = await staged.createSyncAccessHandle();
+        try {
+          access.truncate(0);
+          const step = 4 * 1024 * 1024;
+          for (let at = 0; at < file.size; at += step) {
+            const block = await file.slice(at, at + step).arrayBuffer();
+            if (block.byteLength !== Math.min(step, file.size - at) ||
+                access.write(block, {at}) !== block.byteLength)
+              throw new Error('Incomplete folder import.');
+          }
+          access.flush();
+        } finally {
+          access.close();
+        }
+        global.postMessage({done: true});
+      } catch (error) {
+        global.postMessage({error: error.message, name: error.name});
+      }
+    };
+    return;
+  }
+
+  const folderScript = global.document?.currentScript?.src;
+  async function stageObject(worker, directory, name, file) {
+    // The install lock lets a retry reclaim the same interrupted write.
+    const pending = '.pending-' + name;
+    const staged = await directory.getFileHandle(pending, {create: true});
+    try {
+      const result = await new Promise((resolve, reject) => {
+        worker.onmessage = ({data}) => resolve(data);
+        worker.onerror = worker.onmessageerror = () => reject(new Error('Folder import worker failed.'));
+        worker.postMessage({pending, file});
+      });
+      if (result.unsupported) {
+        await directory.removeEntry(pending);
+        return false;
+      }
+      if (!result.done) throw new DOMException(result.error, result.name);
+      await staged.move(directory, name);
+      return true;
+    } catch (error) {
+      await directory.removeEntry(pending).catch(() => {});
+      throw error;
+    } finally {
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+    }
+  }
+
   function copyToOpfs(entries, onProgress, installHandle) {
     return withInstallLock(async locked => {
       const created = new Set();
+      let worker;
+      const writer = locked && folderScript && global.Worker
+        ? () => worker ||= new Worker(folderScript, {name: 'cod2-folder-writer'})
+        : null;
       try {
-        return await importFolder(entries, onProgress, installHandle, created);
+        return await importFolder(entries, onProgress, installHandle, created, writer);
       } catch (error) {
         // A browser may report more free space than it permits. Only undo
         // new writes made under the lock, never an old install or a repair.
@@ -251,11 +315,13 @@
           } catch { /* Preserve the original storage error. */ }
         }
         throw error;
+      } finally {
+        worker?.terminate();
       }
     });
   }
 
-  async function importFolder(entries, onProgress, installHandle, created) {
+  async function importFolder(entries, onProgress, installHandle, created, writer) {
     var root = await opfsRoot();
     var base = await opfsDir(root, OPFS_ROOT, true);
 
@@ -295,9 +361,9 @@
       if (!skip) {
         const fh = await opfsFileHandle(base, storagePath, true);
         if (missing) created.add(storagePath);
-        var writable = await fh.createWritable();
-
-        await e.file.stream().pipeTo(writable);
+        const staged = writer && typeof fh.move === 'function' &&
+          await stageObject(writer(), await base.getDirectoryHandle('.objects'), fh.name, e.file);
+        if (!staged) await e.file.stream().pipeTo(await fh.createWritable());
       }
       bytesDone += e.size;
       meta.files.push({ path: e.rel, size: e.size, storagePath: storagePath });
