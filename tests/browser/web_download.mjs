@@ -65,6 +65,25 @@ test('a compressed IWD is written in decoded bytes, never resumed at an encoded 
   assert.equal(retry.bytes,'PKab');
 });
 
+test('a direct CoD2x mod can expand past its CORS wire length without a size hint', async () => {
+  for (const tag of ['', '"one"']) {
+    const data = new ReadableStream({start(controller) {
+      for (const chunk of ['PK','ab','cd']) controller.enqueue(Buffer.from(chunk));
+      controller.close();
+    }});
+    const full = await transfer([{cors:true, data, tag}]);
+    assert.equal(full.result,1);
+    assert.equal(full.bytes,'PKabcd');
+    assert.deepEqual(full.calls,[{}]);
+  }
+  // An explicit identity response or a partial reply must still respect its bounds.
+  const plain = await transfer([{cors:true,encoding:'identity',data:'PKabc'}]);
+  assert.equal(plain.result,-1);
+  const part = await transfer([{cors:true,status:206,length:2,range:'bytes 2-3/4',data:'abc'}],4,'PK');
+  assert.equal(part.result,-1);
+  assert.equal(part.bytes,'PK');
+});
+
 test('a CoD2x mirror can resume a validated IWD without a game size hint', async () => {
   const full = {cors:true,data:'PK'};
   const rest = {cors:true,status:206,data:'ab',length:2,range:'bytes 2-3/4'};

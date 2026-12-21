@@ -380,7 +380,14 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     skip -= start;
                     const count = part.value.length - start;
                     if (!count) continue;
-                    if (total && received + count > (partial ? end : total)) return;
+                    if (total && received + count > (partial ? end : total)) {
+                        // A direct CoD2x GET can hide Content-Encoding and has
+                        // no game size hint. Once decoded bytes exceed the wire
+                        // length, stream to EOF and never resume at that offset.
+                        if (partial || header === null || coding || response.type !== 'cors' || advertised > 0) return;
+                        total = 0;
+                        tag = '';
+                    }
                     for (let offset = start; offset < part.value.length; offset += capacity) {
                         const bytes = part.value.subarray(offset, offset + capacity);
                         HEAPU8.set(bytes, buffer);
