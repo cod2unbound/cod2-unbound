@@ -24,7 +24,7 @@ interface BrowserOptions {
 // The classic directory script owns discovery and the lifetime of each reply.
 export interface Directory {
   servers: ReadonlyMap<string, ServerReply>;
-  unresolved: ReadonlyMap<string, Extract<ServerRow, {unresolved: true}>>;
+  unresolved: ReadonlyMap<string, Extract<ServerRow, {unresolved: true; pending: true}>>;
   unanswered: ReadonlySet<string>;
   lookup: Address;
   run: string | null;
@@ -126,24 +126,36 @@ export class ServerBrowser {
     this.emit();
   }
 
+  private favoriteStatus(address: string) {
+    if (this.list.unanswered.has(address)) return 'No compatible reply';
+    if (this.state.refreshing) return 'Checking server…';
+    return this.state.status === idleStatus ? 'Not checked yet' : 'Server unavailable';
+  }
+
   details(unavailable = false) {
     const {list, selected} = this;
     const server = selected && !unavailable ? list.servers.get(selected) || list.unresolved.get(selected) : undefined;
-    if (!selected || (!server && !unavailable)) {
+    const saved = this.page === 'favorites' && selected && this.favorites.has(selected);
+    if (!selected || (!server && !unavailable && !saved)) {
       this.state.details = null;
       return;
     }
     const prefs = this.preferences();
     const info = {
-      address: selected, unavailable, pending: !!server?.pending, unresolved: !!server?.unresolved,
+      address: selected, unavailable: !server, pending: !!server?.pending, unresolved: !!server?.unresolved,
       canJoin: !!server && !server.pending,
       join: !server ? 'Unavailable' : server.pending ? 'Checking server…' :
         this.paired && server.extended === null ? 'Join with ' + editionName(prefs.preferExtended) : 'Join',
       favorite: this.favorites.has(selected),
     };
     if (!server || server.unresolved) {
-      const hostname = unavailable ? (list.unanswered.has(selected) ? 'No compatible reply' :
-        list.servers.has(selected) ? 'No longer matches filters' : 'Server unavailable') : 'Waiting for reply…';
+      let hostname = 'Waiting for reply…';
+      if (unavailable) {
+        hostname = list.unanswered.has(selected) ? 'No compatible reply' :
+          list.servers.has(selected) ? 'No longer matches filters' : 'Server unavailable';
+      } else if (!server) {
+        hostname = this.favoriteStatus(selected);
+      }
       this.state.details = {...info, hostname, map:'', facts:[], rosterCount:'–', roster:[], rosterNote:''};
     } else {
       this.state.details = {
@@ -266,17 +278,26 @@ export class ServerBrowser {
         if (++waiting <= this.visibleLimit || address === this.selected || address === this.restoreSelection) rows.push(row);
         else hidden++;
       }
+      // A favorite belongs to the player even when it disappears from the directory.
+      // Keep these rows out of discovery and Join, which require a real reply.
+      if (page === 'favorites') {
+        for (const address of favorites) {
+          if (list.servers.has(address) || list.unresolved.has(address) || !address.includes(search)) continue;
+          rows.push({address, unresolved: true, pending: false, reason: this.favoriteStatus(address)});
+        }
+      }
     }
     if (page === 'recent') rows.sort((a, b) => recent.indexOf(a.address) - recent.indexOf(b.address));
     this.rememberRecent(servers);
     state.rows = rows;
     state.count = rows.length ? String(rows.length + hidden) : '';
     state.empty = rows.length === 0;
-    state.showFirst = !state.refreshing && list.servers.size === 0;
+    const hasSaved = page === 'favorites' && favorites.size > 0;
+    state.showFirst = !state.refreshing && list.servers.size === 0 && !hasSaved;
     const retry = state.showFirst && this.activeInvite;
     state.firstLabel = retry ? 'Retry Join' : 'Refresh Server List';
     state.emptyTitle = retry ? 'Couldn’t join ' + retry.address :
-      list.servers.size ? 'No matching servers' : state.refreshing ? 'Checking servers' : 'Find a server';
+      list.servers.size || hasSaved ? 'No matching servers' : state.refreshing ? 'Checking servers' : 'Find a server';
     state.more = !!hidden;
     state.hidden = hidden;
     const previous = this.selected;

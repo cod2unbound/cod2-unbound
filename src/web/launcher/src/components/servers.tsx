@@ -347,7 +347,7 @@ function ServerRow({
         onKeyDown={onKeyDown}
         aria-pressed={selected}
         onClick={onSelect}
-        onDoubleClick={onJoin}
+        onDoubleClick={server.unresolved ? undefined : onJoin}
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-well text-start max-lg:gap-2 outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
         aria-label={serverLabel(server)}
       >
@@ -363,7 +363,7 @@ function ServerRow({
           </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {server.unresolved ? (
-              <span className="text-tertiary">Waiting for a reply…</span>
+              <span className="text-tertiary">{server.reason || "Waiting for a reply…"}</span>
             ) : (
               <>
                 <span className="truncate">{mapPlace(server.map)} · {shortMode(server.mode)}</span>
@@ -389,7 +389,7 @@ function ServerRow({
           {ping === null ? <span className="text-tertiary">–</span> : <><PingBars bars={bars} />{ping} ms</>}
         </span>
       </button>
-      {server.unresolved ? <span className="w-5.5 shrink-0" /> : <Button
+      {server.unresolved && !favorite ? <span className="w-5.5 shrink-0" /> : <Button
         variant="icon"
         className={cn("size-5.5 rounded-full p-0", favorite ? "text-brand" : "text-tertiary")}
         tabIndex={tabIndex}

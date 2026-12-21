@@ -136,6 +136,54 @@ test('a stale launcher edits only the chosen favorite and follows the saved list
   assert.deepEqual(calls, []);
 });
 
+test('a saved favorite remains removable without a reply, but only a live reply enables Join', async () => {
+  const saved = '192.0.2.1:28960', other = '192.0.2.2:28960';
+  const {servers, go, calls, env} = page({hash: 'favorites', favorites: [saved]});
+  const {list, state: initial} = servers;
+  list.prioritize = () => {};
+  assert.equal(initial.showFirst, false);
+  assert.deepEqual(initial.rows.map(row => row.address), [saved]);
+  assert.deepEqual(calls, []);
+  assert.equal(list.servers.size, 0);
+  servers.choose(saved);
+  assert.equal(servers.state.details.canJoin, false);
+  assert.equal(servers.state.details.hostname, 'Not checked yet');
+  list.unresolved.set(saved, {address: saved, pending: true, unresolved: true});
+  servers.render(true);
+  assert.equal(servers.state.rows.length, 1);
+  assert.equal(servers.state.details.pending, true);
+  list.unresolved.clear();
+  list.unanswered.add(saved);
+  servers.render(true);
+  assert.equal(servers.state.details.hostname, 'No compatible reply');
+  assert.equal(servers.state.details.canJoin, false);
+  go('servers');
+  assert.equal(servers.state.rows.length, 0);
+  go('favorites');
+  servers.setFilter('active', true);
+  assert.equal(servers.state.rows.length, 0);
+  servers.clearFilters();
+  servers.setFilter('search', other);
+  assert.equal(servers.state.rows.length, 0);
+  servers.setFilter('search', saved);
+  assert.equal(servers.state.rows.length, 1);
+  servers.choose(saved);
+  list.unanswered.clear();
+  list.servers.set(saved, {address: saved, name: 'Live', map: '', mode: '', mod: '', ping: 1, pending: false});
+  servers.render(true);
+  assert.equal(servers.state.rows.length, 1);
+  assert.equal(servers.state.details.hostname, 'Live');
+  assert.equal(servers.state.details.canJoin, true);
+  list.servers.clear();
+  servers.render(true);
+  assert.equal(servers.state.details.canJoin, false);
+  await servers.toggleFavorite(saved);
+  assert.equal(servers.state.rows.length, 0);
+  assert.equal(servers.state.details, null);
+  assert.deepEqual([...env.GameLaunch.readList('favorites')], []);
+  assert.deepEqual(calls, []);
+});
+
 test('changing lists during a refresh gives priority to the visible saved addresses', () => {
   const recent = ['192.0.2.1:28960'], favorites = ['192.0.2.2:28960'];
   const p = page({recent, favorites, hash: 'servers', saved: {page: {autoRefresh: true}}});

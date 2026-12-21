@@ -1,4 +1,4 @@
-/** Replies and the address-only rows shown while the directory waits for them. */
+/** Replies and address-only rows for pending checks and saved favorites. */
 export interface ServerReply {
   address: string
   roster: ServerDetails["roster"] | null
@@ -19,7 +19,9 @@ export interface ServerReply {
   punkbuster: boolean
 }
 
-export type ServerRow = ServerReply | { address: string; unresolved: true; pending: true }
+export type ServerRow = ServerReply
+  | { address: string; unresolved: true; pending: true; reason?: never }
+  | { address: string; unresolved: true; pending: false; reason: string }
 
 interface ServerDetails {
   address: string

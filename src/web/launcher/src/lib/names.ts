@@ -42,7 +42,7 @@ export const mapName = (key: string) => maps.get(key.toLowerCase())
 export const mapPlace = (key: string) => mapName(key).split(',')[0];
 /** Announce the same facts as the visible row, including its icons and badges. */
 export function serverLabel(server: ServerRow) {
-  if (server.unresolved) return server.address + ', waiting for reply';
+  if (server.unresolved) return server.address + ', ' + (server.reason || 'waiting for reply');
   const name = server.name.replace(/\^\d/g, '').trim() || server.address;
   return [
     name, mapPlace(server.map), modeName(server.mode), version(server), server.mod,
