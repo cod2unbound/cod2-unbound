@@ -148,6 +148,25 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
           <Head eyebrow={stepNames[index]} view={view} />
         )}
 
+        {group === "data" && (
+          <input
+            ref={folderInput}
+            type="file"
+            hidden
+            aria-hidden
+            tabIndex={-1}
+            {...{ webkitdirectory: "" }}
+            multiple
+            onChange={event => {
+              const input = event.currentTarget
+              const files = input.files
+              if (!files?.length) return
+              // Clearing a directory input also empties its live FileList.
+              setup.selectFolder(async () => ({ files })).finally(() => { input.value = "" })
+            }}
+          />
+        )}
+
         {view === "data" && (
           <div className={panel}>
             <div
@@ -176,20 +195,6 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                   {state.ready ? "Choose Another Folder…" : "Choose Folder…"}
                 </Button>
               )}
-              <input
-                ref={folderInput}
-                type="file"
-                hidden
-                aria-hidden
-                tabIndex={-1}
-                {...{ webkitdirectory: "" }}
-                multiple
-                onChange={event => {
-                  const files = event.target.files
-                  if (files?.length) setup.selectFolder(async () => ({ files }))
-                  event.target.value = ""
-                }}
-              />
             </div>
             <Group inGlass>
               {[
