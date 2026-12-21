@@ -56,7 +56,8 @@ interface SetupState {
  * its last step offers to join), never once dismissed, never after a game was started from this tab. */
 export function firstVisit(env: SetupEnvironment = pageEnv) {
   const hash = env.location.hash;
-  let first = !hash || hash === '#home' || hash.startsWith('#join=');
+  // Match GameLaunch.invitation even when the optional name precedes the address.
+  let first = !hash || hash === '#home' || new URLSearchParams(hash.slice(1)).has('join');
   try {
     first = first && !env.localStorage.getItem(env.GameLaunch.scope + 'setup') &&
       !env.localStorage.getItem(env.GameLaunch.scope + 'preferences');

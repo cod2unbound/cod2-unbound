@@ -53,6 +53,19 @@ test('the CD key check is the game’s own: a CRC-16 of the first sixteen charac
   assert.equal(maskKey('8B18'), '•••• •••• •••• •••• 8B18');
 });
 
+test('first visit waits for Setup for every accepted ordering of a join link', () => {
+  for (const hash of ['#join=127.0.0.1:28993&name=Scout', '#name=Scout&join=127.0.0.1:28993',
+    '#name=Scout&%6Aoin=127.0.0.1:28993']) {
+    const fresh = page({paired: true, hash});
+    assert.equal(fresh.env.GameLaunch.invitation(hash)?.address, '127.0.0.1:28993');
+    assert(fresh.first(), hash);
+    fresh.setup.open();
+    fresh.setup.cancel();
+    assert(!page({paired: true, hash, old: Object.fromEntries(fresh.state)}).first());
+  }
+  assert(!page({paired: true, hash: '#name=Scout'}).first());
+});
+
 test('Open Game presents setup on #home, never after dismissing it or once a game started from this tab', () => {
   const fresh = page({paired: true, hash: '#home'});
   assert(fresh.first());

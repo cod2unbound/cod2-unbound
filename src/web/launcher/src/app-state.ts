@@ -60,10 +60,8 @@ export function createLauncher() {
   applyTheme()
 
   const follow = () => {
-    const tab = location.hash.slice(1)
-    page.set({ page: ["servers", "favorites", "recent"].includes(tab) || tab.startsWith("join=") ? "servers" : "home" })
     servers.navigate()
-    if (servers.page) page.set({ page: "servers" })
+    page.set({ page: servers.page ? "servers" : "home" })
   }
 
   const trim = async () => {
