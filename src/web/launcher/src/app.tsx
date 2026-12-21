@@ -78,7 +78,6 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const [stopped, setStopped] = useState(() => {
     try { return !!sessionStorage.getItem(GameLaunch.scope + "stopped") } catch { return false }
   })
-  const [recent] = useState(recentRows)
   const notice = servers.notice || page.notice
   useEffect(() => {
     if (!notice) return
@@ -141,7 +140,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
           preferExtended={preferences.preferExtended}
           display={preferences.display}
           configName={pageSettings.configName || ""}
-          recent={recent}
+          recent={recentRows()}
           onLaunch={launch}
           onJoin={address => { location.hash = "join=" + address }}
           onEdition={extended => {

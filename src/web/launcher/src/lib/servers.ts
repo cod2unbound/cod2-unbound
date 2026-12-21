@@ -43,8 +43,8 @@ export class ServerBrowser {
   readonly setupOpen;
   readonly launchGame;
   readonly list;
-  readonly favorites;
-  readonly recent;
+  favorites;
+  recent;
   readonly listeners = new Set<() => void>();
   state = initialServerState();
   selected: Address = null;
@@ -173,15 +173,39 @@ export class ServerBrowser {
     if (!automatic) this.emit();
   }
 
-  toggleFavorite(address: string) {
-    const next = new Set(this.favorites);
-    if (next.has(address)) next.delete(address);
-    else next.add(address);
-    try {
-      this.env.localStorage.setItem(this.env.GameLaunch.scope + 'favorites', JSON.stringify([...next]));
-      if (next.has(address)) this.favorites.add(address);
-      else this.favorites.delete(address);
+  reloadSaved(key: string | null) {
+    const {GameLaunch} = this.env;
+    const {scope} = GameLaunch;
+    // A match can update the map without changing the order of Recent.
+    // Only Home uses the cached details. Redrawing the directory would write them back.
+    if (key === scope + 'recentInfo') {
+      if (!this.page) this.emit();
+      return;
+    }
+    if (key !== null && key !== scope + 'favorites' && key !== scope + 'recent') return;
+    if (key === null || key === scope + 'favorites') this.favorites = new Set(GameLaunch.readList('favorites'));
+    if (key === null || key === scope + 'recent') this.recent = GameLaunch.readList('recent');
+    if (this.state.refreshing) this.list.preferList(this.priorityAddresses());
+    this.render();
+  }
+
+  async toggleFavorite(address: string) {
+    // Another tab may have saved first. Apply the action shown on the star
+    // to the latest list, even if the storage event has not arrived yet.
+    const remove = this.favorites.has(address);
+    const key = this.env.GameLaunch.scope + 'favorites';
+    const save = () => {
+      const next = new Set(this.env.GameLaunch.readList('favorites'));
+      if (remove) next.delete(address);
+      else next.add(address);
+      this.env.localStorage.setItem(key, JSON.stringify([...next]));
+      this.favorites = next;
       this.render();
+    };
+    try {
+      const locks = this.env.navigator?.locks;
+      if (locks) await locks.request(key, save);
+      else save();
     } catch { this.notify('Could not save your favorites.'); }
   }
 

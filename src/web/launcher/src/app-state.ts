@@ -112,12 +112,14 @@ export function createLauncher() {
     start() {
       addEventListener("storage", event => {
         if (event.key === settings.key || event.key === null) settings.reload()
+        servers.reloadSaved(event.key)
       })
       addEventListener("hashchange", follow)
       addEventListener("pagehide", () => servers.pagehide())
       addEventListener("pageshow", event => {
         if (event.persisted) {
           settings.reload()
+          servers.reloadSaved(null)
           follow()
           trim()
         }

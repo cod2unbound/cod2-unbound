@@ -98,6 +98,44 @@ test('one refresh per visit, including restored pages, and no launcher flags in 
   for (const field of ['page', 'autoRefresh', 'appearance', 'configName', 'downloadLimit']) assert(!(field in ticket));
 });
 
+test('a stale launcher edits only the chosen favorite and follows the saved lists without a refresh', async () => {
+  const first = '192.0.2.1:28960', second = '192.0.2.2:28960';
+  const {servers, env, data, calls} = page({hash: 'favorites'});
+  const scope = env.GameLaunch.scope;
+  servers.list.prioritize = () => {};
+  for (const address of [first, second]) {
+    servers.list.servers.set(address, {address, name: address, map: '', mode: '', mod: '', ping: 1});
+  }
+  const visible = () => servers.state.rows.map(row => row.address);
+  // A second tab saves a server before this tab gets the storage event.
+  data.set(scope + 'favorites', JSON.stringify([first]));
+  await servers.toggleFavorite(second);
+  assert.deepEqual(JSON.parse(data.get(scope + 'favorites')), [first, second]);
+  assert.deepEqual(visible(), [first, second]);
+
+  // Both tabs click Remove on the same star. Don't add it back.
+  data.set(scope + 'favorites', JSON.stringify([second]));
+  await servers.toggleFavorite(first);
+  assert.deepEqual(visible(), [second]);
+  assert.equal(servers.state.details.address, second);
+  assert.equal(servers.state.details.favorite, true);
+
+  data.delete(scope + 'favorites');
+  servers.reloadSaved('other:favorites');
+  assert.deepEqual(visible(), [second]);
+  servers.reloadSaved(scope + 'favorites');
+  assert.deepEqual(visible(), []);
+  assert.equal(servers.state.details, null);
+  servers.page = 'recent';
+  data.set(scope + 'recent', JSON.stringify([second, first]));
+  servers.reloadSaved(scope + 'recent');
+  assert.deepEqual(visible(), [second, first]);
+  data.clear();
+  servers.reloadSaved(null);
+  assert.deepEqual(visible(), []);
+  assert.deepEqual(calls, []);
+});
+
 test('changing lists during a refresh gives priority to the visible saved addresses', () => {
   const recent = ['192.0.2.1:28960'], favorites = ['192.0.2.2:28960'];
   const p = page({recent, favorites, hash: 'servers', saved: {page: {autoRefresh: true}}});
