@@ -318,7 +318,16 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 // a saved prefix. Never append an unverified partial reply.
                 if (resume && (response.status === 416 || invalidRange)) {
                     await response.body?.cancel();
-                    if (signal.aborted || !_Web_ResetArchive(0)) return;
+                    if (signal.aborted) return;
+                    // A mirror can omit the ETag on a 206 or hide Content-Range
+                    // from Fetch. As with a refused preflight, allow one plain
+                    // GET after an interruption. Only a matching full response
+                    // can reuse the saved prefix. Never write the unverified range.
+                    if (retried && partial && (!response.headers.get('ETag') || !response.headers.get('Content-Range'))) {
+                        fullRequest = true;
+                        continue;
+                    }
+                    if (!_Web_ResetArchive(0)) return;
                     if (!await retry()) return;
                     received = total = 0;
                     tag = '';

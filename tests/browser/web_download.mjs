@@ -132,6 +132,27 @@ test('a cross-origin host can allow full downloads but reject If-Range', async (
   assert.equal(unsolicited.bytes,'PK');
 });
 
+test('an interrupted download can fall back to one full GET if the range lacks verification headers', async () => {
+  const request = {Range:'bytes=2-', 'If-Range':'"one"'};
+  const partial = {status:206, data:'XX', length:2, range:'bytes 2-3/4'};
+  for (const missing of [{tag:''}, {range:''}]) {
+    const attempts = [{data:'PK'}, {...partial, ...missing}];
+    const complete = await transfer([...attempts, {data:'PKab'}]);
+    assert.deepEqual(complete.calls, [{}, request, {}]);
+    assert.equal(complete.result, 1);
+    assert.equal(complete.bytes, 'PKab');
+    const changed = await transfer([...attempts, {data:'NEW!', tag:'"two"'}]);
+    assert.equal(changed.bytes, 'NEW!');
+    const failed = await transfer([...attempts, {status:503}, {data:'PKab'}]);
+    assert.deepEqual(failed.calls, [{}, request, {}]);
+    assert.equal(failed.result, -503);
+    assert.equal(failed.bytes, 'PK');
+    const unsolicited = await transfer([...attempts, partial]);
+    assert.equal(unsolicited.result, -1);
+    assert.equal(unsolicited.bytes, 'PK');
+  }
+});
+
 test('a range-limited file host can finish a map without using the one retry', async () => {
   const byte = (offset, data) => ({status:206, range:'bytes '+offset+'-'+offset+'/4', length:1, data});
   const request = n => ({Range:'bytes='+n+'-', 'If-Range':'"one"'});
