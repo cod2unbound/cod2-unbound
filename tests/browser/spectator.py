@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check spectator instructions and font selection with a wasm32 compile database."""
+"""Check spectator instructions, fonts and the FPS overlay with a wasm32 compile database."""
 import argparse
 import json
 from pathlib import Path
@@ -48,6 +48,12 @@ def check_fonts(database, out):
     subprocess.run(['node', 'font.js'], cwd=out, check=True)
 
 
+def check_fps(database, out):
+    cmd = compile_object(database, DRAW, ROOT / 'tests/browser/fps_overlay.c', out / 'fps.o')
+    link(cmd, out, 'fps.js', 'fps.o')
+    subprocess.run(['node', 'fps.js'], cwd=out, check=True)
+
+
 def check_icons(database, out):
     players = 'src/PC/cgame_mp/cg_players_mp.c'
     spectator = 'src/PC/cgame_mp/cg_cod2x_spectator.c'
@@ -66,6 +72,7 @@ def main():
     args = parser.parse_args()
     database = json.loads((args.build / 'compile_commands.json').read_text())
     with tempfile.TemporaryDirectory() as tmp:
+        check_fps(database, Path(tmp))
         check_messages(database, Path(tmp))
         check_fonts(database, Path(tmp))
         check_icons(database, Path(tmp))

@@ -83,7 +83,7 @@ static int previous;
 static struct trStatistics_t rendererStats;
 static int fps_previousTimes[32];
 static int fps_index;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static vec4_t colorWhiteFaded = { 1.0f, 1.0f, 1.0f, 0.75f };
 static vec4_t colorGreenFaded = { 0.0f, 1.0f, 0.0f, 0.75f };
 static vec4_t colorRedFaded = { 0.75f, 0.25f, 0.0f, 0.75f };
@@ -1591,9 +1591,7 @@ static float CG_DrawFPS(float y)
     if (cg_drawFPS->current.integer <= 1)
         return y;
 
-#if defined(COD2_X64)
-    /* The native renderer exports TrackStatistics through the refexport table. */
-#else
+#if !COD2_RECONCILED
     if (!stricmp(Dvar_GetString("gfx_driver"), "ogl")) {
         y += (float)CG_DrawSmallDevStringColor(620.0f, y, "use d3d for stats", colorWhiteFaded, 6);
         return y;
@@ -2493,7 +2491,7 @@ unsigned int CG_Draw2D(void)
 
     CL_TrackStatistics(0);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg_drawSnapshot->current.enabled)
         debugY += (float)CG_DrawBigDevStringColor(620.0f, 0.0f,
 #else
