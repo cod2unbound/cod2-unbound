@@ -4,7 +4,9 @@ import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 
 const source = readFileSync(new URL('../../src/web/opfs_read.js', import.meta.url), 'utf8')
-  .replace('{{{ cDefs.EFAULT }}}', '21').replace('{{{ cDefs.EIO }}}', '29')
+  .replaceAll('{{{ cDefs.EFAULT }}}', '21').replaceAll('{{{ cDefs.EIO }}}', '29')
+  .replaceAll('{{{ cDefs.EACCES }}}', '2')
+  .replace("{{{ makeSetValue('idPtr', 0, 'id', 'i32') }}}", 'idPtr.id = id')
   .replace("{{{ makeSetValue('result', 0, 'count', 'i32') }}}", 'result.count = count');
 
 function fixture(sync) {
@@ -20,7 +22,15 @@ function fixture(sync) {
       },
     });
   }
+  const handles = new Map();
+  files.allocate = blob => {
+    assert.equal(files.has(1), false);
+    files.set(1, blob);
+    return 1;
+  };
+  files.free = id => assert(files.delete(id));
   const scope = {
+    wasmfsOPFSFileHandles: handles,
     HEAPU8: new Uint8Array(8192),
     wasmfsOPFSBlobs: files,
     wasmfsOPFSProxyFinish(ctx) { ctx.finished++; },
@@ -38,7 +48,15 @@ function fixture(sync) {
     assert.deepEqual(scope.HEAPU8.slice(4, 4 + expected.length), expected);
     assert.equal(scope.HEAPU8[4 + expected.length], 0xa5);
   }
-  return {calls, files, open, read};
+  async function mount(file) {
+    handles.set(7, file);
+    const result = {finished: 0};
+    await scope.lib._wasmfs_opfs_open_blob(result, 7, result);
+    assert.equal(result.finished, 1);
+    return result.id;
+  }
+  function close(id) { scope.lib._wasmfs_opfs_close_blob(id); }
+  return {calls, files, open, read, mount, close, scope};
 }
 
 for (const sync of [true, false]) {
@@ -67,4 +85,77 @@ test('A failed archive read completes once and the next request can retry', asyn
   await read(1, 0, 3, -29);
   open(1, new Uint8Array([4, 5, 6]));
   await read(1, 0, 3, new Uint8Array([4, 5, 6]));
+});
+
+test('Installed objects use shared read-only access and release it before ID reuse', async () => {
+  const {mount, close, files, read, scope} = fixture(false);
+  let closed = 0;
+  scope.FileSystemSyncAccessHandle = class {
+    get mode() { return 'read-only'; }
+    read(data, {at}) {
+      assert.equal(closed, 0);
+      assert.equal(data.buffer, scope.HEAPU8.buffer);
+      if (at === 0) throw new Error("read failed");
+      assert.equal(at, 1);
+      data.set([23, 45]);
+      return 2;
+    }
+    close() { closed++; }
+  };
+  const id = await mount({
+    name: 'b'.repeat(64),
+    async getFile() { return {size: 3}; },
+    async createSyncAccessHandle({mode}) {
+      assert.equal(mode, 'read-only');
+      return new scope.FileSystemSyncAccessHandle();
+    },
+  });
+  assert.equal(files.get(id).size, 3);
+  await read(id, 0, 3, -29);
+  await read(id, 1, 8, new Uint8Array([23, 45]));
+  close(id);
+  assert.equal(closed, 1);
+  assert.equal(files.size, 0);
+  const next = await mount({name: 'new.iwd', async getFile() { return new Blob(['a']); }});
+  assert.equal(next, id);
+  await read(next, 0, 1, new Uint8Array([97]));
+  close(next);
+});
+
+test('Leave ordinary files and unsupported or unavailable handles on Blob reads', async () => {
+  const {mount, close, read, scope} = fixture(false);
+  let attempts = 0, closed = 0;
+  const file = {
+    name: 'a'.repeat(64),
+    async getFile() { return new Blob(['abc']); },
+    async createSyncAccessHandle() {
+      attempts++;
+      if (attempts === 1) throw Error('busy');
+      return {mode: 'readwrite', close() { closed++; }};
+    },
+  };
+  async function check(entry) {
+    const id = await mount(entry);
+    await read(id, 1, 2, new Uint8Array([98, 99]));
+    close(id);
+  }
+  await check(file);
+  scope.FileSystemSyncAccessHandle = class {};
+  await check(file);
+  scope.FileSystemSyncAccessHandle = class { get mode() { return 'read-only'; } };
+  for (const name of ['profile.cfg', 'map.iwd', 'a'.repeat(63), 'x'.repeat(64)])
+    await check({...file, name});
+  assert.equal(attempts, 0);
+  await check(file);
+  await check(file);
+  assert.equal(attempts, 2);
+  assert.equal(closed, 1);
+});
+
+test('A denied or failed open returns the WasmFS error without allocating a file', async () => {
+  const {mount, files} = fixture(true);
+  for (const [name, code] of [['NotAllowedError', -2], ['NotFoundError', -29]]) {
+    assert.equal(await mount({async getFile() { throw {name}; }}), code);
+    assert.equal(files.size, 0);
+  }
 });
