@@ -285,6 +285,38 @@ test('folder preflight shows just the missing bytes and allows a retry', async (
   assert.equal(s().step, 2);
 });
 
+test('folder errors stay on the file step and a rejected replacement keeps the current install', async () => {
+  const {setup, s} = page({fs: {
+    folderFiles: files => files,
+    async cacheFolderFiles(files) {
+      if (files[0].size > 100) throw new DOMException('full', 'QuotaExceededError');
+      return {files};
+    },
+  }});
+  setup.open();
+  await setup.next();
+  const pick = files => setup.selectFolder(async () => ({files}));
+  await pick([]);
+  assert(s().missing && !s().ready);
+  setup.back();
+  assert.equal(s().view, 'welcome');
+  assert(!s().missing);
+  await setup.next();
+  await pick([{size: 50}]);
+  const ready = s().ready;
+  assert(ready);
+  for (const files of [[], [{size: 200}]]) {
+    await pick(files);
+    assert(files.length ? s().short : s().missing);
+    await setup.next();
+    assert.equal(s().view, 'key');
+    assert(!s().short && !s().missing);
+    setup.back();
+    assert.equal(s().view, 'data');
+    assert.equal(s().ready, ready);
+  }
+});
+
 test('an empty drop is rejected before import and a partial space estimate stays usable', async () => {
   let imports = 0;
   const {setup, env, s} = page({fs: {

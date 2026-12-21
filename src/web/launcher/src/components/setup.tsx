@@ -97,7 +97,10 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
   const keyOk = key.length === 20 && validKey(key)
   const blocked =
     (group === "data" && !state.ready) || state.busy || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
-  const primary = link && group === "ready" ? "Join Server" : group === "welcome" ? "Get Started" : group === "ready" ? "Open CoD2 Unbound" : "Continue"
+  const keepFiles = group === "data" && state.ready && (state.missing || state.short || state.problem)
+  const primary = group === "welcome" ? "Get Started"
+    : group === "ready" ? (link ? "Join Server" : "Open CoD2 Unbound")
+    : keepFiles ? "Keep Current Files" : "Continue"
   const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.config && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "" : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
   const index = state.step
   return (
@@ -105,18 +108,18 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
       role="dialog"
       aria-modal="true"
       aria-labelledby="setup-title"
-      className="fixed inset-0 z-30 overflow-y-auto"
+      className="fixed inset-0 z-30 flex flex-col"
       onKeyDown={event => { if (event.key === "Escape" && !state.busy) setup.cancel() }}
     >
       <SetupBackdrop light={light} />
       <div
+        key={group}
         className={cn(
-          "relative flex flex-col items-center gap-3 px-4",
-          // Let the top gap shrink before the retry button meets the fixed step bar.
-          view === "dataFull" ? "min-h-screen pbe-22 before:grow before:max-h-29" : "min-h-setup",
-          view !== "dataFull" && (
-            group === "welcome" ? "justify-center" : group === "key" || view === "data" ? "pbs-21 pbe-24" : "pbs-32 pbe-24"
-          )
+          "relative flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto px-4 *:shrink-0",
+          group === "welcome" ? "justify-center-safe"
+            : view === "dataFull" ? "pbe-1 before:grow before:max-h-29"
+            : group === "key" || view === "data" ? "setup-form-start pbe-3"
+            : "pbs-32 pbe-3"
         )}
       >
         {group === "welcome" ? (
@@ -434,7 +437,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
         {(state.problem && group !== "yours") && <span role="alert" className="t-help text-negative">{state.problem}</span>}
       </div>
 
-      <div className="glass fixed inset-be-5.5 inset-s-1/2 z-10 flex h-14 w-215 max-w-dialog -translate-x-1/2 items-center gap-2 rounded-capsule px-2">
+      <div className="glass relative z-10 mbs-1.5 mbe-5.5 flex h-14 w-215 max-w-dialog shrink-0 self-center items-center gap-2 rounded-capsule px-2">
         {index > 0 && view !== "copying" && (
           <Button size="md" disabled={state.busy} onClick={() => setup.back()}>Back</Button>
         )}

@@ -152,7 +152,7 @@ export class Setup {
     } catch { /* A missing or unreadable key leaves the field empty. */ }
   }
   show(step: number) {
-    this.set({step, view: steps[step], problem: '', keyProblem: ''});
+    this.set({step, view: steps[step], problem: '', keyProblem: '', missing: null, short: null});
   }
 
   rememberDismissal() {

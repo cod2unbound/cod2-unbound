@@ -164,8 +164,9 @@
 @utility min-h-home {
   min-block-size: max(100vh, 56.25rem);
 }
-@utility min-h-setup {
-  min-block-size: calc(100% - 5.25rem);
+/* Reduce the top gap in short windows so the folder picker fits above the step bar. */
+@utility setup-form-start {
+  padding-block-start: clamp(0.75rem, 100dvh - 28rem, 5.25rem);
 }
 @utility max-w-dialog {
   max-inline-size: calc(100vw - var(--web-gutter));
