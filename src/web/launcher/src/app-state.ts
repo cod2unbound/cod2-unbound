@@ -110,10 +110,14 @@ export function createLauncher() {
     },
     checkUpdate,
     start() {
+      addEventListener("storage", event => {
+        if (event.key === settings.key || event.key === null) settings.reload()
+      })
       addEventListener("hashchange", follow)
       addEventListener("pagehide", () => servers.pagehide())
       addEventListener("pageshow", event => {
         if (event.persisted) {
+          settings.reload()
           follow()
           trim()
         }

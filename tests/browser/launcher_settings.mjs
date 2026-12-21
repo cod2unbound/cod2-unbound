@@ -646,6 +646,22 @@ test('config export refuses a busy profile, creates no files and rejects ambiguo
   await assert.rejects(profileCopy(env), /storage/);
 });
 
+test('switching editions cannot restore a reset config name or rename another tab’s import', () => {
+  const {settings, env, data, key} = page({saved: {page: {configName: 'old.cfg'}}});
+  const other = new LauncherSettings(env);
+  settings.recordProfileReset();
+  // The other tab can save before its storage event arrives.
+  other.save({...other.preferences, preferExtended: false});
+  assert.equal(other.page.configName, '');
+  assert.equal(JSON.parse(data.get(key)).page.configName, '');
+  settings.save(settings.preferences, env.GameConfig.parse('seta sensitivity 2'), {...settings.page, configName: 'next.cfg'});
+  other.save({...other.preferences, preferExtended: true});
+  assert.equal(other.page.configName, 'next.cfg');
+  assert.equal(other.pending().script, settings.pending().script);
+  other.cancelImport();
+  assert.equal(other.page.configName, '');
+});
+
 test('cancelling successive imports restores the applied file name even after reloading Settings', () => {
   const {settings, env, key, data} = page({saved: {page: {configName: 'applied.cfg'}}});
   for (const configName of ['one.cfg', 'two.cfg']) {

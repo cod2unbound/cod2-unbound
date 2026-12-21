@@ -42,11 +42,20 @@ export class LauncherSettings {
     this.key = env.GameLaunch.scope + 'preferences';
     this.preferences = env.GameLaunch.settings();
     this.page = this.pageSettings();
+    this.reload();
+  }
+
+  reload() {
     try {
       const record = this.read();
-      this.preferences = env.GameLaunch.settings(record);
+      this.preferences = this.env.GameLaunch.settings(record);
       this.page = this.pageSettings(record.page);
-    } catch { this.problem = 'Saved settings are unavailable. Using your game profile.'; }
+      this.problem = '';
+    } catch {
+      this.problem = 'Saved settings are unavailable. Using your game profile.';
+      return;
+    }
+    this.emit();
   }
 
   private read() {
@@ -101,8 +110,14 @@ export class LauncherSettings {
   }
 
   // Omit config to keep the queued import. Pass null to cancel it.
-  save(options: LaunchPreferences, config = this.pending(), page: PageSettings & {downloadLimit?: number} = this.page) {
+  save(options: LaunchPreferences, config?: PlayerConfig | null, page: PageSettings & {downloadLimit?: number} = this.page) {
     const next = this.env.GameLaunch.settings(options);
+    // A reset or import in another tab can precede its storage event.
+    // Keep the stored name with the queued file on unrelated edits.
+    if (config === undefined) {
+      config = this.pending();
+      page = {...page, configName: this.pageSettings(this.read().page).configName};
+    }
     // A version change or an old settings window must not re-enable cleanup.
     if (page.downloadLimit === undefined) page = {...page, downloadLimit: this.storedLimit()};
     // A replacement is only queued. Remember the last applied name across
