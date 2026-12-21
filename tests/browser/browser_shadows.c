@@ -70,7 +70,7 @@ static void run(int samples, int feather)
     draw("shadowcookie_caster.hlsl", 0, 0.25f, 0);
     check(32, 88, 64, 255);
     check(32, 39, 128, 0);
-    assert(webgl2_copy_backbuffer(image[BLUR], 0, 128, 128, 128, 128, 1));
+    assert(webgl2_copy_backbuffer(image[BLUR], 0, 1, 128, 128, 128, 128, 1));
     assert(glIsEnabled(GL_SCISSOR_TEST));
     glDisable(GL_SCISSOR_TEST);
     draw("shadowcookie_blur", image[BLUR], 0, 0);

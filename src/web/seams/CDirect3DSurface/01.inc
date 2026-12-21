@@ -7,7 +7,8 @@ HRESULT CDirect3DSurface_CopyBackBuffer(const void *source, void *destination, i
     if (!back || !surface || surface->surfaceType != TEXTURE_SURFACE ||
         !CDirect3DSurface_GetGLBlitInfo(surface, &texture, NULL, NULL))
         return (HRESULT)0x8876086c;
-    if (!webgl2_copy_backbuffer(texture, surface->level, back->width, back->height,
+    int rgba8 = surface->format == D3DFMT_A8R8G8B8 || surface->format == D3DFMT_X8R8G8B8;
+    if (!webgl2_copy_backbuffer(texture, surface->level, rgba8, back->width, back->height,
                                 surface->width, surface->height, linear))
         return (HRESULT)0x8876086c;
     surface->isDirty = 0;

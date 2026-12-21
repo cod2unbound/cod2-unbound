@@ -123,7 +123,10 @@ static void check_filters(int requested, int sceneAlpha)
      * binding. It must ignore and then restore the caller's scissor. */
     glScissor(0, 0, 1, 1);
     glEnable(GL_SCISSOR_TEST);
-    assert(webgl2_copy_backbuffer(texture[2], 0, 16, 16, 16, 16, 1));
+    EM_ASM({ Module['blits'] = 0; });
+    assert(webgl2_copy_backbuffer(texture[2], 0, 1, 16, 16, 16, 16, 1));
+    /* The equal-sized RGBA8 copy should resolve straight into the texture. */
+    assert(EM_ASM_INT({ return Module['blits']; }) == (samples && !sceneAlpha ? 2 : 1));
     assert(glIsEnabled(GL_SCISSOR_TEST));
     assert(binding(GL_READ_FRAMEBUFFER_BINDING) == (GLint)read);
     assert(binding(GL_DRAW_FRAMEBUFFER_BINDING) == scene);
@@ -133,6 +136,19 @@ static void check_filters(int requested, int sceneAlpha)
     assert(copied[3] == (sceneAlpha ? 64 : 255));
     assert(glGetError() == GL_NO_ERROR);
     glDisable(GL_SCISSOR_TEST);
+
+    /* A scaled copy still needs a single-sample source before filtering. */
+    if (samples && sceneAlpha) {
+        glBindTexture(GL_TEXTURE_2D, texture[3]);
+        webgl2_upload_surface(GL_TEXTURE_2D, 0, GL_RGBA8, 8, 8, 1, GL_RGBA, GL_UNSIGNED_BYTE, NULL, 1);
+        EM_ASM({ Module['blits'] = 0; });
+        assert(webgl2_copy_backbuffer(texture[3], 0, 1, 16, 16, 8, 8, 1));
+        assert(EM_ASM_INT({ return Module['blits']; }) == 2);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture[3], 0);
+        glReadPixels(4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, copied);
+        assert(copied[0] == 0 && copied[1] == 0 && copied[2] == 255 && copied[3] == 64);
+        assert(glGetError() == GL_NO_ERROR);
+    }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, scene);
     glDeleteFramebuffers(1, &read);
     glDeleteTextures(4, texture);
@@ -150,6 +166,12 @@ int main(void)
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
     assert(ctx > 0 && emscripten_webgl_make_context_current(ctx) == EMSCRIPTEN_RESULT_SUCCESS);
     EM_ASM({
+        const blit = GLctx.blitFramebuffer.bind(GLctx);
+        GLctx.blitFramebuffer = function(...args) {
+            Module['blits']++;
+            return blit(...args);
+        };
+        Module['blits'] = 0;
         const check = GLctx.checkFramebufferStatus.bind(GLctx);
         GLctx.checkFramebufferStatus = function(target) {
             Module['statusChecks']++;

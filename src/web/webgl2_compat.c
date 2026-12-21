@@ -1299,7 +1299,7 @@ void webgl2_resume_after_present(void)
 
 /* StretchRect receives top-to-bottom D3D surfaces. A full GPU-to-GPU
  * copy retains the framebuffer row order for the post-processing pass. */
-int webgl2_copy_backbuffer(unsigned texture, int level,
+int webgl2_copy_backbuffer(unsigned texture, int level, int rgba8,
                            int srcWidth, int srcHeight, int width, int height, int linear)
 {
     if (!scene_copy_framebuffer) glGenFramebuffers(1, &scene_copy_framebuffer);
@@ -1311,7 +1311,19 @@ int webgl2_copy_backbuffer(unsigned texture, int level,
     if (scissor) glDisable(GL_SCISSOR_TEST);
 
     /* Both blur passes copy the currently bound caster, even with MSAA. */
-    GLuint source = cookie_depth && attached_depth == cookie_depth ? filter_framebuffer : resolved_scene();
+    GLuint source;
+    if (cookie_depth && attached_depth == cookie_depth) {
+        source = filter_framebuffer;
+    } else if (resolved_target && rgba8 && level == 0 &&
+               srcWidth == scene_width && srcHeight == scene_height &&
+               width == srcWidth && height == srcHeight) {
+        /* DX9 MSAA and the full-size RGBA8 texture match. Resolve into it
+         * directly. WebGL requires NEAREST and identical rectangles here. */
+        source = scene_target;
+        linear = 0;
+    } else {
+        source = resolved_scene();
+    }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, scene_copy_framebuffer);
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, level);
