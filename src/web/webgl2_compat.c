@@ -631,7 +631,10 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "uniform highp sampler2D u_shadow; uniform bool u_receive_shadows;\n"
         "highp float sunlightMask() {\n"
         "  if (!u_receive_shadows) return 1.0;\n"
-        "  return texelFetch(u_shadow,ivec2(gl_FragCoord.xy),0).r;\n"
+        /* Match RB_UpdateViewportConstants' projected lookup in the bottom-up mask.
+         * The clamped linear sampler blends across both half-texel offsets. */
+        "  vec2 uv = (gl_FragCoord.xy + vec2(0.5,-0.5)) / vec2(textureSize(u_shadow,0));\n"
+        "  return texture(u_shadow,uv).r;\n"
         "}\n"
         "uniform sampler2D u_coeff_g, u_coeff_b, u_visibility, u_weights, u_gloss;\n"
         "uniform vec2 u_detail_scale;\n"

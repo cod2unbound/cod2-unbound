@@ -29,6 +29,20 @@ EM_JS(void, observe_programs, (), {
     Module['checkPrograms'] = () => firstCheck === 16 && links === 16 && ready.size === 16;
 });
 
+static int check_shadow_edges(int expected)
+{
+    GLubyte vertical[4], horizontal[4];
+    glReadPixels(9, 12, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, vertical);
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, horizontal);
+    printf("shadow edges: %u %u (expected %d)\n", vertical[0], horizontal[0], expected);
+    for (int i = 0; i < 3; ++i) {
+        if (vertical[i] < expected - 2 || vertical[i] > expected + 2 ||
+            horizontal[i] < expected - 2 || horizontal[i] > expected + 2)
+            return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     EmscriptenWebGLContextAttributes attrs;
@@ -66,12 +80,13 @@ int main(void)
     glTexCoordPointer(2,GL_FLOAT,0,texcoords);
     webgl2_set_world_material(maps,zero,sun,white,1,zero,zero);
 
-    /* One quarter sunlight in the lower half only, in framebuffer row order. */
+    /* Quarter sunlight below row 8 or right of column 9. The projected
+     * lookup falls halfway towards the next column and the previous row. */
     GLuint shadow;
     GLubyte visibility[16][16][4];
     for (int y = 0; y < 16; ++y)
         for (int x = 0; x < 16; ++x)
-            for (int c = 0; c < 4; ++c) visibility[y][x][c] = y < 8 ? 64 : 255;
+            for (int c = 0; c < 4; ++c) visibility[y][x][c] = y < 8 || x >= 10 ? 64 : 255;
     glGenTextures(1, &shadow);
     glBindTexture(GL_TEXTURE_2D, shadow);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 16, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, visibility);
@@ -100,12 +115,13 @@ int main(void)
         else
             webgl2_glDrawArrays(GL_TRIANGLES, 1, 3);
         GLubyte pixel[4];
-        glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        glReadPixels(8, 12, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
         if (pass >= 5) {
             GLubyte lower[4];
             glReadPixels(8, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lower);
             int expected = pass == 5 ? 45 : 180;
             if (lower[0] < expected - 2 || lower[0] > expected + 2) return 1;
+            if (pass == 5 && !check_shadow_edges(113)) return 1;
         }
         printf("pass %d: %u %u %u\n", pass, pixel[0], pixel[1], pixel[2]);
         if (glGetError() != GL_NO_ERROR || pixel[0] != pixel[1] || pixel[1] != pixel[2] ||
@@ -139,12 +155,13 @@ int main(void)
             webgl2_set_world_frame(tangents[0], binormals[0], normals[0], sizeof(normals[0]), identity);
         webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
         GLubyte pixel[4];
-        glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        glReadPixels(8, 12, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
         printf("world frame %d: %u %u %u\n", draw, pixel[0], pixel[1], pixel[2]);
         int expected = draw >= 1 && draw <= 3 ? 255 : 0;
         GLubyte lower[4];
         glReadPixels(8, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, lower);
         if (lower[0] != (draw == 2 ? 64 : expected)) return 1;
+        if (draw == 2 && !check_shadow_edges(160)) return 1;
         if (glGetError() != GL_NO_ERROR || pixel[0] != expected || pixel[1] != expected || pixel[2] != expected)
             return 1;
     }
