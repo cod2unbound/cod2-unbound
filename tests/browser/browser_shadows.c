@@ -5,6 +5,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "webgl2_compat.h"
 
 extern void webgl2_set_samples(int requested, int width, int height, int scene_alpha);
@@ -13,17 +14,34 @@ extern void glTexCoord2f(float s, float t);
 extern void glVertex3f(float x, float y, float z);
 extern void glEnd(void);
 
+static int indexed;
+
 static void draw(const char *shader, unsigned texture, float lookupZ, float clipZ)
 {
     static const float constants[46][4] = {[45] = {0, 0, 0, 0.75f}};
-    const float matrix[] = {0.5f,0,0,0, 0,0.5f,0,0, 0,0,0,0, 0.5f,0.5f,lookupZ,1};
+    /* The caster writes lookupZ * W. Exercise explicit W without changing
+     * the expected shadow depth or its location on the render target. */
+    float w = indexed && !strcmp(shader, "shadowcookie_caster.hlsl") ? 2 : 1;
+    const float matrix[] = {0.5f,0,0,0, 0,0.5f,0,0, 0,0,0,0, 0.5f,0.5f,lookupZ/w,1};
     webgl2_set_material_shaders(shader, shader, constants);
     webgl2_set_shadow_pass(texture, matrix);
-    glBegin(GL_TRIANGLES);
-    glTexCoord2f(0, 0); glVertex3f(-1, -1, clipZ);
-    glTexCoord2f(2, 0); glVertex3f(3, -1, clipZ);
-    glTexCoord2f(0, 2); glVertex3f(-1, 3, clipZ);
-    glEnd();
+    if (indexed && strcmp(shader, "shadowcookie_blur")) {
+        const float xyzw[][4] = {{0}, {-w,-w,clipZ,w}, {3*w,-w,clipZ,w}, {-w,3*w,clipZ,w}};
+        const unsigned short indices[] = {1, 2, 3};
+        glEnableClientState(0x8074); /* GL_VERTEX_ARRAY */
+        glVertexPointer(4, GL_FLOAT, 0, xyzw);
+        webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+        glDisableClientState(0x8074);
+        GLint bytes;
+        glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
+        assert(bytes == 3 * sizeof(xyzw[0]));
+    } else {
+        glBegin(GL_TRIANGLES);
+        glTexCoord2f(0, 0); glVertex3f(-1, -1, clipZ);
+        glTexCoord2f(2, 0); glVertex3f(3, -1, clipZ);
+        glTexCoord2f(0, 2); glVertex3f(-1, 3, clipZ);
+        glEnd();
+    }
     webgl2_set_material_shaders(NULL, NULL, NULL);
 }
 
@@ -116,9 +134,11 @@ int main(void)
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
     assert(ctx > 0 && emscripten_webgl_make_context_current(ctx) == EMSCRIPTEN_RESULT_SUCCESS);
     assert(emscripten_webgl_enable_extension(ctx, "EXT_color_buffer_float"));
-    for (int feather = 0; feather <= 1; ++feather) {
-        run(1, feather);
-        run(4, feather);
+    for (indexed = 0; indexed <= 1; ++indexed) {
+        for (int feather = 0; feather <= 1; ++feather) {
+            run(1, feather);
+            run(4, feather);
+        }
     }
     webgl2_set_samples(1, 128, 128, 0);
     assert(glGetError() == GL_NO_ERROR);

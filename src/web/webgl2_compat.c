@@ -103,6 +103,7 @@ typedef struct {
     GLuint vbo;
     GLuint ibo;
     GLuint vao[3];
+    GLuint position_vao[2];
     GLuint depth_sampler, lookup_sampler;
     GLuint material_samplers[64];
     int material_anisotropy[64];
@@ -1030,6 +1031,13 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
             int attributes = layout == 2 ? 7 : 4 + layout;
             for (int i = 0; i < attributes; ++i)
                 glEnableVertexAttribArray(i);
+        }
+        glGenVertexArrays(2, gl2.position_vao);
+        for (int i = 0; i < 2; ++i) {
+            glBindVertexArray(gl2.position_vao[i]);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
+            glVertexAttribPointer(0, 3 + i, GL_FLOAT, GL_FALSE, 0, NULL);
+            glEnableVertexAttribArray(0);
         }
         glBindVertexArray(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -2044,7 +2052,16 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         return;
 
     size_t needed = source_vertices ? packed_count : max_index - min_index + 1;
-    size_t bytes = needed * (tangent_frame ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex));
+    /* The shadow and opaque depth shaders use only position. Preserve W
+     * when supplied and let WebGL default it to 1 for xyz. Alpha-tested
+     * depth still needs the full layout for color and texture coordinates. */
+    int components = gl2.vertex_array.size;
+    int positions_only = gl2.vertex_array.type == GL_FLOAT && (components == 3 || components == 4) &&
+                         (pixel_program == PROGRAM_CASTER || pixel_program == PROGRAM_RECEIVER ||
+                          (pixel_program == PROGRAM_FLOAT_Z && depth_mode == DEPTH_OPAQUE));
+    size_t stride = positions_only ? components * sizeof(float) :
+                    tangent_frame ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex);
+    size_t bytes = needed * stride;
     if (bytes > capacity) {
         size_t next = capacity ? capacity * 2 : 256;
         if (next < bytes) next = bytes;
@@ -2055,9 +2072,23 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     }
     legacy_indices = build_legacy_triangle_indices(mode, 0, count, type, indices, &legacy_count);
     if ((mode == GL_QUADS || mode == GL_QUAD_STRIP) && !legacy_indices) return;
-    fill_draw_vertices(verts, min_index, needed, tangent_frame, source_vertices);
-
-    bind_compat_arrays(verts, (int)needed, use_tex0, use_tex1, tangent_frame);
+    if (positions_only) {
+        unsigned char *dst = verts;
+        for (size_t j = 0; j < needed; ++j) {
+            unsigned index = source_vertices ? source_vertices[j] : min_index + j;
+            const unsigned char *src = gl2.vertex_array.pointer + index * gl2.vertex_array.stride;
+            if (components == 3) memcpy(dst, src, 3 * sizeof(float));
+            else memcpy(dst, src, 4 * sizeof(float));
+            dst += stride;
+        }
+        bind_compat_program(use_tex0, use_tex1, tangent_frame);
+        glBindVertexArray(gl2.position_vao[components - 3]);
+        glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
+        glBufferData(GL_ARRAY_BUFFER, bytes, verts, GL_STREAM_DRAW);
+    } else {
+        fill_draw_vertices(verts, min_index, needed, tangent_frame, source_vertices);
+        bind_compat_arrays(verts, (int)needed, use_tex0, use_tex1, tangent_frame);
+    }
     if (legacy_indices) {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(legacy_count * sizeof(uint32_t)), legacy_indices, GL_STREAM_DRAW);
         glDrawElements(webgl_draw_mode(mode), legacy_count, GL_UNSIGNED_INT, 0);

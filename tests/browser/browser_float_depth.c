@@ -12,6 +12,39 @@ extern void glTexCoord2f(float s, float t);
 extern void glVertex3f(float x, float y, float z);
 extern void glEnd(void);
 
+/* A sparse, indexed opaque draw only needs xyz. Cutouts still need
+ * the vertex alpha and texture coordinates from the full layout. */
+static void check_indexed_depth(void)
+{
+    const float positions[10][4] = {
+        [2] = {-6, -6, -6, 99}, [8] = {18, -6, -6, 99}, [9] = {-6, 18, -6, 99}
+    };
+    const unsigned short indices[] = {2, 8, 9};
+    glEnableClientState(0x8074); /* GL_VERTEX_ARRAY */
+    glVertexPointer(3, GL_FLOAT, sizeof(positions[0]), positions);
+    webgl2_set_material_shaders(NULL, "floatz_build", NULL);
+    webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+    GLint bytes;
+    glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
+    float pixel[4];
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+    printf("indexed depth %.6f, position bytes %d\n", pixel[0], bytes);
+    assert(pixel[0] == 3 && bytes == 3 * 3 * sizeof(float));
+
+    const float uv[10][2] = {[2] = {0.5f, 0.75f}, [8] = {0.5f, 0.75f}, [9] = {0.5f, 0.75f}};
+    glEnableClientState(0x8078); /* GL_TEXTURE_COORD_ARRAY */
+    glTexCoordPointer(2, GL_FLOAT, 0, uv);
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    webgl2_set_material_shaders(NULL, "floatz_build_atest", NULL);
+    webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+    assert(pixel[0] == 0);
+    glDisableClientState(0x8078);
+    glDisableClientState(0x8074);
+    assert(glGetError() == GL_NO_ERROR);
+}
+
 static void check_triangle(const char *vertex, const char *shader, const float (*constants)[4], float w0, float w1, float w2, float expected)
 {
     webgl2_set_material_shaders(vertex, shader, constants);
@@ -182,6 +215,7 @@ int main(void)
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, texels);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    check_indexed_depth();
     const float constants[3][4] = {[2] = {0, 0, 0.5f, 0}};
     check_triangle(NULL, "floatz_build", NULL, 6, 6, 6, 3);
     check_triangle(NULL, "floatz_build_atest", constants, 4, 4, 4, 3);
