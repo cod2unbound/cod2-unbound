@@ -7,9 +7,16 @@ body { margin: 0; color: #f5f2e7; background: #101210; }
 #openGameLink { cursor: pointer; }
 /* SDL restores an inline default pointer when leaving relative mouse mode. */
 #canvas { cursor: none !important; position: fixed; inset: 0; margin: auto; width: min(100vw, var(--canvas-width, 100vw)); height: min(100vh, var(--canvas-height, 100vh)); display: none; background: #000; outline: none; }
-/* Keep the pointer invisible while WebKit refreshes it after pointer lock. */
+/* WebKit can restore its arrow several frames after pointer lock ends.
+   Alternate two invisible cursors briefly, then let the shell reset to none. */
 #canvas[data-unlocking] {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E") 0 0, none !important;
+  --blank-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E") 0 0, none;
+  cursor: var(--unlock-cursor, var(--blank-cursor)) !important;
+  animation: refresh-cursor 40ms steps(1, end) 4;
+}
+@keyframes refresh-cursor {
+  0%, 100% { --unlock-cursor: var(--blank-cursor); }
+  50% { --unlock-cursor: none; }
 }
 #overlay { position: fixed; inset: 0; z-index: 5; overflow: auto; display: grid; align-items: end;
   background: linear-gradient(90deg,rgba(13,17,14,.91),rgba(17,21,17,.60) 48%,transparent 90%),
