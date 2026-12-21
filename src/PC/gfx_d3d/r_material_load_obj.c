@@ -3036,9 +3036,14 @@ Material *Material_Load(const char *name, int imageTrack)
     Bool result;
     result = Material_FinishLoadingInstance((MaterialObj *)mtlData, imageTrack);
     if (!result) {
-
+#if COD2_RECONCILED
+        /* Let Material_Register use the default material and its sort key,
+         * just as it does when desktop material loading fails. */
+        return NULL;
+#else
         Com_Printf("Material_Load: '%s' FinishLoadingInstance failed, using partial data\n", name);
         return (Material *)mtlData;
+#endif
     }
     return (Material *)mtlData;
 #endif
