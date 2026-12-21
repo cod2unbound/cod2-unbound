@@ -44,6 +44,36 @@ static void check_display_changes(void)
     assert(Web_ExceedsRefresh(&clock, 30));
 }
 
+static void check_rounded_refresh(void)
+{
+    WebRefreshClock clock = {0};
+    const int rates[] = {60, 120, 144, 165, 240, 60};
+    double time = 1000.0;
+    for (unsigned i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i) {
+        const int hz = rates[i];
+        for (int tick = 0; tick < hz; ++tick) {
+            time += 1000.0 / hz;
+            Web_SampleRefresh(&clock, (int)(time + 0.5));
+            if (tick >= hz / 2) {
+                assert(!Web_ExceedsRefresh(&clock, hz));
+                assert(Web_ExceedsRefresh(&clock, hz + 10));
+            }
+        }
+        /* One skipped callback must not lower the estimated rate. */
+        time += 2000.0 / hz;
+        Web_SampleRefresh(&clock, (int)(time + 0.5));
+        assert(!Web_ExceedsRefresh(&clock, hz));
+    }
+
+    /* Integer intervals mixed with fractional ones still use the precise clock. */
+    for (int tick = 0; tick < 30; ++tick) {
+        time += tick % 2 ? 10.25 : 10.0;
+        Web_SampleRefresh(&clock, time);
+    }
+    assert(!Web_ExceedsRefresh(&clock, 100));
+    assert(Web_ExceedsRefresh(&clock, 110));
+}
+
 static void check_timer(int cap)
 {
     WebFrameClock clock = {0};
@@ -68,6 +98,7 @@ int main(void)
     check_timer(125);
     check_timer(144);
     check_display_changes();
+    check_rounded_refresh();
     const int displays[] = {30, 50, 60, 90, 120, 144, 165, 240};
     const int caps[] = {0, 20, 24, 30, 40, 60, 75, 120, 125, 144, 200};
     for (unsigned i = 0; i < sizeof(displays) / sizeof(*displays); ++i)
