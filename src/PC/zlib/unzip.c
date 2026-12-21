@@ -70,47 +70,6 @@ unzFile unzOpen(const char *path);
 int unzClose(unzFile file);
 int unzOpenCurrentFile(unzFile file);
 
-#ifdef WEB_WASMFS
-/* The startup scan walks every IWD directory twice. Seeking on an OPFS
- * stream crosses threads even when the next record is only a few bytes away.
- * Keep just the directory of the archive being indexed in memory. */
-typedef struct {
-    unz_s archive;
-    FILE *directory;
-    void *bytes;
-} WebIndexedArchive;
-
-static void unzWebCacheDirectory(WebIndexedArchive *index)
-{
-    unz_s *s = &index->archive;
-    if (!s->size_central_dir || s->size_central_dir > 8 * 1024 * 1024 ||
-        s->size_central_dir > s->central_pos)
-        return;
-
-    index->bytes = malloc(s->size_central_dir);
-    if (!index->bytes)
-        return;
-    if (fseek(s->file, s->central_pos - s->size_central_dir, SEEK_SET) == 0 &&
-        fread(index->bytes, 1, s->size_central_dir, s->file) == s->size_central_dir)
-        index->directory = fmemopen(index->bytes, s->size_central_dir, "rb");
-    if (!index->directory) {
-        free(index->bytes);
-        index->bytes = NULL;
-    }
-}
-
-void unzWebReleaseDirectory(unzFile file)
-{
-    WebIndexedArchive *index = (WebIndexedArchive *)file;
-    if (index->directory) {
-        fclose(index->directory);
-        free(index->bytes);
-        index->directory = NULL;
-        index->bytes = NULL;
-    }
-}
-#endif
-
 static int unzlocal_ReadShort(FILE *file, uLong *value)
 {
     unsigned short raw;
@@ -218,6 +177,10 @@ static int unzlocal_CheckCurrentFileCoherencyHeader(
     return UNZ_OK;
 }
 
+#if COD2_HOSTED
+#include "unzip/01.inc"
+#endif
+
 static uLong unzlocal_SearchCentralDir(FILE *file)
 {
     unsigned char *buffer;
@@ -287,8 +250,8 @@ unzFile unzReOpen(const char *path, unzFile file)
     if (fin == NULL)
         return NULL;
 
-#ifdef WEB_WASMFS
-    reopened = (unz_s *)calloc(1, sizeof(WebIndexedArchive));
+#if COD2_HOSTED
+    reopened = unzHostAlloc();
 #else
     reopened = (unz_s *)malloc(sizeof(*reopened));
 #endif
@@ -366,6 +329,10 @@ int unzReadCurrentFile(unzFile file, voidp buf, unsigned int len)
             if (readInfo->rest_read_compressed < readThis)
                 readThis = readInfo->rest_read_compressed;
 
+#ifdef WEB_WASMFS
+            if (unzWebReadBlock(readInfo, readThis) != UNZ_OK)
+                return UNZ_ERRNO;
+#else
             if (FS_FileSeek(
                     readInfo->file,
                     readInfo->pos_in_zipfile + readInfo->byte_before_the_zipfile,
@@ -375,6 +342,7 @@ int unzReadCurrentFile(unzFile file, voidp buf, unsigned int len)
 
             if (FS_FileRead(readInfo->read_buffer, readThis, 1, readInfo->file) != 1)
                 return UNZ_ERRNO;
+#endif
 
             readInfo->pos_in_zipfile += readThis;
             readInfo->rest_read_compressed -= readThis;
@@ -783,8 +751,8 @@ unzFile unzOpen(const char *path)
     us.central_pos = centralPos;
     us.pfile_in_zip_read = NULL;
 
-#ifdef WEB_WASMFS
-    s = (unz_s *)calloc(1, sizeof(WebIndexedArchive));
+#if COD2_HOSTED
+    s = unzHostAlloc();
 #else
     s = (unz_s *)malloc(sizeof(*s));
 #endif
@@ -841,6 +809,12 @@ int unzOpenCurrentFile(unzFile file)
     if (s->pfile_in_zip_read != NULL)
         unzCloseCurrentFile(file);
 
+#ifdef WEB_WASMFS
+    unsigned loaded;
+    err = unzWebOpenEntry(s, &readInfo, &sizeVar, &offsetLocalExtrafield, &sizeLocalExtrafield, &loaded);
+    if (err != UNZ_OK)
+        return err;
+#else
     err = unzlocal_CheckCurrentFileCoherencyHeader(
         s,
         &sizeVar,
@@ -862,6 +836,7 @@ int unzOpenCurrentFile(unzFile file)
     readInfo->read_buffer = (char *)malloc(bytes ? bytes : 1);
 #else
     readInfo->read_buffer = (char *)malloc(UNZ_BUFSIZE);
+#endif
 #endif
     readInfo->offset_local_extrafield = offsetLocalExtrafield;
     readInfo->size_local_extrafield = sizeLocalExtrafield;
@@ -886,6 +861,10 @@ int unzOpenCurrentFile(unzFile file)
     readInfo->pos_in_zipfile =
         s->cur_file_info_internal.offset_curfile + UNZ_LOCAL_HEADER_SIZE + sizeVar;
     readInfo->stream.avail_in = 0;
+
+#ifdef WEB_WASMFS
+    unzWebPrimeEntry(readInfo, sizeVar, loaded);
+#endif
 
     s->pfile_in_zip_read = readInfo;
     return UNZ_OK;
