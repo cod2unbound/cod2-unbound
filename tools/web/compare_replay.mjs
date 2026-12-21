@@ -85,6 +85,8 @@ const allowedGraphics = new Map([
   ["sc_enable", /^[01]$/], ["sc_blur", /^[0-4]$/],
   ["r_aaSamples", /^[124]$/], ["r_zFeather", /^[01]$/],
   ["r_glow", /^[01]$/], ["r_distortion", /^[01]$/],
+  ["r_textureMode", /^(nearest|linear|bilinear|trilinear|anisotropic)$/],
+  ["r_anisotropy", /^([2-9]|1[0-6])$/],
   ["r_picmip_manual", /^[01]$/],
   ["r_picmip", /^[0-3]$/], ["r_picmip_bump", /^[0-3]$/], ["r_picmip_spec", /^[0-3]$/],
 ]);

@@ -33,6 +33,7 @@ async function checkReplay(t, browser) {
   const run = name => import(`../../tools/web/compare_replay.mjs?${browser}-${name}`);
   let early, script, gameArgs, closed = 0;
   const applied = {
+    r_textureMode: "bilinear", r_anisotropy: "8",
     r_picmip_manual: "1", r_picmip_spec: "0",
     cg_thirdPerson: "1", cg_thirdPersonAngle: "90", cg_thirdPersonRange: "160",
   };
@@ -138,6 +139,10 @@ async function checkReplay(t, browser) {
   if (firefox || safari) assert.equal(closed, 2);
   const settings = JSON.parse(await readFile(output));
   assert.equal(settings.r_debugShader, "normal");
+  assert.equal(settings.r_textureMode, "bilinear");
+  assert.equal(settings.r_anisotropy, "8");
+  assert(!gameArgs.includes("r_textureMode"));
+  assert(!gameArgs.includes("r_anisotropy"));
   assert.equal(settings.cg_thirdPersonAngle, "90");
   assert.equal(settings.cg_thirdPersonRange, "160");
   assert.equal(settings.r_picmip_manual, "1");
@@ -156,6 +161,24 @@ async function checkReplay(t, browser) {
     assert(!gameArgs.includes(tier));
     process.argv.push("--graphics", tier + "=0");
     await assert.rejects(run("conflict-" + tier), /Automatic texture detail/);
+    process.argv.splice(-2);
+  }
+
+  process.argv.push("--graphics", "r_textureMode=anisotropic", "--graphics", "r_anisotropy=16");
+  await assert.rejects(run("filter-override"), /expected r_textureMode=anisotropic, got bilinear/);
+  applied.r_textureMode = "anisotropic";
+  await assert.rejects(run("level-override"), /expected r_anisotropy=16, got 8/);
+  applied.r_anisotropy = "16";
+  await run("anisotropic");
+  const filtered = JSON.parse(await readFile(output));
+  for (const name of ["r_textureMode", "r_anisotropy"]) {
+    assert.equal(gameArgs[gameArgs.indexOf(name) + 1], applied[name]);
+    assert.equal(filtered[name], applied[name]);
+  }
+  process.argv.splice(-4);
+  for (const invalid of ["r_textureMode=unknown", "r_anisotropy=1", "r_anisotropy=17"]) {
+    process.argv.push("--graphics", invalid);
+    await assert.rejects(run(invalid), /Unexpected graphics setting/);
     process.argv.splice(-2);
   }
 }
