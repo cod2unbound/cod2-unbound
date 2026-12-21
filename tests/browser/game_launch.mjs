@@ -20,6 +20,45 @@ function tab() {
   return {page, ...ctx};
 }
 
+test('Mac Safari changes the address once, cancels the matching ticket and never repeats Join', () => {
+  const timers = [];
+  const {location, history, sessionStorage} = tab();
+  const document = {body:{}, documentElement:{style:{}}};
+  const navigator = {vendor:'Apple Computer, Inc.', userAgent:'Macintosh Version/27.0 Safari/605.1.15'};
+  const ctx = {URL, URLSearchParams, crypto, location, history, sessionStorage, navigator, document,
+    setTimeout:fn => timers.push(fn)};
+  const open = (params = {}) => runInNewContext(load('game_launch.js') + '\nGameLaunch', {...ctx,...params});
+  history.replaceState = (state, _, url) => { history.state = state; location.href = url; };
+  let reloads = 0;
+  location.reload = () => { reloads++; };
+  const address = '192.0.2.3:28960';
+  const launch = () => {
+    location.href = home;
+    open().launch(address, {}, 'cod2x');
+    assert.equal(location.pathname, '/original/cod2x/cod2.html');
+    assert.equal(location.hash, '');
+    assert.deepEqual(Object.keys(history.state), ['cod2Starting']);
+    assert.equal(document.body.inert, true);
+    timers.shift()();
+    assert.equal(document.documentElement.style.cursor, 'none');
+    timers.shift()();
+  };
+  launch();
+  const card = open({location:new URL('index.html?start', home), parent:{location,history}});
+  assert.equal(card.cancelStart(location.href), home);
+  assert.equal(open().prepare(), null);
+  launch();
+  assert.equal(reloads, 2);
+  assert.equal(open().prepare().address, address);
+  const game = open().consume();
+  assert.deepEqual([...game.args], ['+connect',address]);
+  assert.equal(history.state.cod2Launcher, 'cod2x');
+  assert.equal(history.state.cod2Starting, undefined);
+  const menu = open().consume();
+  assert.equal(menu.home, home);
+  assert.deepEqual([...menu.args], []);
+});
+
 function checkStartCancellation(edition) {
   const {page, location, sessionStorage} = tab();
   const launcher = page();

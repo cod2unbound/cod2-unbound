@@ -101,6 +101,22 @@ const GameLaunch = (() => {
         throw Error('Browser storage is full. Free some space, then try again.');
       throw Error('Allow site storage in this browser to start the game.');
     }
+    // Desktop Safari restores the Mac arrow on a URL change, even over
+    // cursor:none, until the mouse moves. Publish the final URL first.
+    // Keep only the ticket ID in this history entry so consuming a Join
+    // won't change the URL again. Other browsers keep the direct handoff.
+    if (globalThis.navigator?.vendor === 'Apple Computer, Inc.' &&
+        navigator.userAgent.includes('Macintosh') && navigator.userAgent.includes('Safari/')) {
+      history.replaceState({cod2Starting:id}, '', target.href);
+      document.body.inert = true;
+      // Let WebKit finish its cursor reset, then paint the hidden cursor
+      // before reloading at the new address. Timers also run in hidden tabs.
+      setTimeout(() => {
+        document.documentElement.style.cursor = 'none';
+        setTimeout(() => location.reload(), 50);
+      }, 100);
+      return;
+    }
     target.hash = 'launch=' + id;
     location.replace(target.href);
   }
@@ -112,7 +128,9 @@ const GameLaunch = (() => {
     if (game.origin !== root.origin ||
         !['', ...editions].some(edition => game.pathname === new URL(gamePath(edition), root).pathname))
       return new URL('index.html', root).href;
-    const id = new URLSearchParams(game.hash.slice(1)).get('launch');
+    let id = new URLSearchParams(game.hash.slice(1)).get('launch');
+    if (!game.hash && globalThis.parent?.location.href === game.href)
+      id = parent.history.state?.cod2Starting;
     if (id) {
       const ticket = scopeFor(game) + 'pending';
       try {
@@ -139,7 +157,8 @@ const GameLaunch = (() => {
   }
 
   function prepare() {
-    const id = new URLSearchParams(location.hash.slice(1)).get('launch');
+    const id = location.hash ? new URLSearchParams(location.hash.slice(1)).get('launch')
+      : globalThis.history?.state?.cod2Starting;
     if (!id) return menuAfterReload();
     const ticket = scope + 'pending';
     let request, data;
