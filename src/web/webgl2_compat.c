@@ -699,7 +699,8 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "        float highlight = texture(u_gloss,clamp(vec2(mask.a,dot(bump,H)),0.0,1.0)).r;\n"
         "        c.rgb += mix(0.3,1.0,visibility)*mask.rgb*highlight*u_sun_color.rgb*u_sun_color.a;\n"
         "      }\n"
-        "    } else c.rgb *= bake.rgb*u_stage_scale.y;\n"
+        /* The second fixed-function texture stage also saturates before fog. */
+        "    } else c.rgb = min(vec3(1),c.rgb*(bake.rgb*u_stage_scale.y));\n"
         "  }\n"
         "  if (u_probe && u_ambient_probe.a < 0.0) {\n"
         "    vec3 n=normalize(v_probe_normal);\n"

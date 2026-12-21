@@ -64,6 +64,31 @@ int main(void)
         printf("crossing the DX9 fog end returned %u %u %u\n", pixel[0], pixel[1], pixel[2]);
         return 1;
     }
-    puts("DX7 depth and DX9 radial fog matched all 9 reference pixels");
+    /* DX7 doubles the lightmap contribution before applying fog. Only red
+     * saturates here. Fog at half visibility should bring it back to 0.5. */
+    const unsigned char lightmap[] = {192, 64, 32, 255};
+    const float uv[3][2] = {{0}};
+    GLuint texture;
+    glActiveTextureARB(GL_TEXTURE1);
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, lightmap);
+    webgl2_glEnable(GL_TEXTURE_2D);
+    glTexEnvi(0x2300 /* GL_TEXTURE_ENV */, 0x8573 /* GL_RGB_SCALE */, 2);
+    glClientActiveTextureARB(GL_TEXTURE1);
+    glEnableClientState(0x8078 /* GL_TEXTURE_COORD_ARRAY */);
+    glTexCoordPointer(2, GL_FLOAT, 0, uv);
+    glVertexPointer(3, GL_FLOAT, 0, positions);
+    webgl2_set_world_material(maps, zero, zero, zero, 1, cases[0].fog, zero);
+    glClear(GL_COLOR_BUFFER_BIT);
+    webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    glDeleteTextures(1, &texture);
+    if (glGetError() || pixel[0] < 127 || pixel[0] > 128 || pixel[1] != 64 || pixel[2] != 32) {
+        printf("DX7 lightmap under fog returned %u %u %u\n", pixel[0], pixel[1], pixel[2]);
+        return 1;
+    }
+    puts("DX7 depth and DX9 radial fog matched all 10 reference pixels");
     return 0;
 }
