@@ -2,7 +2,10 @@
  * Requires Node 22+, a provisioned loopback site and a fresh test browser.
  * Use Chrome remote debugging by default or --firefox for WebDriver BiDi.
  * For Firefox, start a separate disposable profile with --no-remote and
- * --remote-debugging-port PORT, then pass --port PORT to this script. */
+ * --remote-debugging-port PORT, then pass --port PORT to this script.
+ * For Safari, run safaridriver -p PORT separately on a test Mac and use
+ * --safari --port PORT. The runner opens and deletes a WebDriver session.
+ * Stop the driver and clean its disposable profiles after the test. */
 import fs from "node:fs/promises";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -37,6 +40,7 @@ function readReplayFrame(name, expectedWidth, expectedHeight) {
 
 const { values } = parseArgs({
   options: {
+    safari: { type: "boolean" },
     firefox: { type: "boolean" },
     site: { type: "string" },
     port: { type: "string" },
@@ -63,6 +67,7 @@ if (
   throw Error(
     "Supply --site --port --demo --config --renderer --output",
   );
+if (values.firefox && values.safari) throw Error("Select only one browser");
 const timeoutSeconds = Number(values.timeout);
 if (!Number.isSafeInteger(timeoutSeconds) || timeoutSeconds <= 0)
   throw Error("Expected a positive timeout in seconds");
@@ -146,13 +151,31 @@ const captureConfig = "set qa_replayCaptureTime 1\n" + config.split(/\r?\n/).map
 if (!shots.length || new Set(shots).size !== shots.length)
   throw Error("Expected uniquely named screenshot commands");
 await fs.mkdir(values.output, { recursive: true });
-const tab = values.firefox ? null : await (
+
+// Safari WebDriver has no preload command or console subscription. Use a
+// fresh session and attach while the offline archives are being prepared.
+async function safariRequest(path, body) {
+  const response = await fetch(new URL(path, debug), {
+    method: body ? "POST" : "DELETE",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(60000),
+  });
+  const {value} = await response.json();
+  if (!response.ok) throw Error("Safari WebDriver: " + value?.error);
+  return value;
+}
+let safariSession;
+const safariExecute = (script, ...args) =>
+  safariRequest(safariSession + "/execute/sync", {script, args});
+
+const tab = values.safari || values.firefox ? null : await (
   await fetch(new URL("/json/new?about:blank", debug), { method: "PUT" })
 ).json();
-const ws = new WebSocket(tab ? tab.webSocketDebuggerUrl : "ws://127.0.0.1:" + values.port + "/session");
+const ws = values.safari ? null : new WebSocket(tab ? tab.webSocketDebuggerUrl : "ws://127.0.0.1:" + values.port + "/session");
 let context, closeContext;
 try {
-  await new Promise((resolve, reject) => {
+  if (ws) await new Promise((resolve, reject) => {
     ws.onopen = resolve;
     ws.onerror = reject;
   });
@@ -161,7 +184,7 @@ try {
     correctRenderer = false,
     failure;
   const calls = new Map();
-  ws.onclose = () => {
+  if (ws) ws.onclose = () => {
     failure ??= Error("Browser disconnected during replay");
     for (const call of calls.values()) call.reject(failure);
     calls.clear();
@@ -171,7 +194,7 @@ try {
   const settings = new Map();
   const rejectedSettings = new Set();
   let querying;
-  ws.onmessage = (event) => {
+  if (ws) ws.onmessage = (event) => {
     const m = JSON.parse(event.data);
     if (m.id) {
       const call = calls.get(m.id);
@@ -184,46 +207,48 @@ try {
       failure = Error("Browser exception during replay");
     } else if (m.method === "Runtime.consoleAPICalled" ||
                (m.method === "log.entryAdded" && m.params.type === "console")) {
-      const msg = m.params.args?.[0]?.value;
-      if (typeof msg !== "string") return;
-      if (
-        msg.includes(
-          "Using Direct3D " + values.renderer.slice(-1) + " code path",
-        )
-      )
-        correctRenderer = true;
-      const line = msg.replace(/\^[0-9]/g, "").trim();
-      const rejected = /^(\w+) is cheat protected\.$/.exec(line)?.[1];
-      if (graphicsDvars.includes(rejected) && !rejectedSettings.has(rejected)) {
-        rejectedSettings.add(rejected);
-        console.warn("Replay ignored " + rejected + ". Check the saved frame settings before comparing images.");
-      }
-      const marker = /^"qa_replayShot" is: "(\w+)"/i.exec(line);
-      if (marker && shots.includes(marker[1])) {
-        querying = new Map();
-        settings.set(marker[1], querying);
-      }
-      const dvar = /^"(\w+)" is: "([^"]*)"/.exec(line);
-      if (dvar && graphicsDvars.includes(dvar[1])) {
-        const [, name, value] = dvar;
-        for (const [shot, recorded] of settings) {
-          if (sceneTimes.has(shot) || !recorded.has(name)) continue;
-          if (recorded.get(name) !== value) {
-            failure ??= Error(shot + " changed " + name + " from " + recorded.get(name) +
-              " to " + value + " before readback. Wait after the screenshot before changing settings.");
-          }
-        }
-        querying?.set(name, value);
-        if (querying?.size === graphicsDvars.length) querying = undefined;
-      }
-      const capture = /^\[replay-capture\] screenshots\/(\w+)\.tga sceneTime=(-?\d+)$/.exec(line);
-      if (capture && shots.includes(capture[1])) sceneTimes.set(capture[1], Number(capture[2]));
-      const screenshot = msg.match(/^Wrote screenshots\/(\w+)\.tga\s*$/);
-      if (screenshot && shots.includes(screenshot[1])) written.add(screenshot[1]);
-      const timing = msg.match(/\b\d+ frames, [\d.]+ seconds: [\d.]+ fps/);
-      if (timing) timedemoSummary = timing[0];
+      observe(m.params.args?.[0]?.value);
     }
   };
+  function observe(msg) {
+    if (typeof msg !== "string") return;
+    if (
+      msg.includes(
+        "Using Direct3D " + values.renderer.slice(-1) + " code path",
+      )
+    )
+      correctRenderer = true;
+    const line = msg.replace(/\^[0-9]/g, "").trim();
+    const rejected = /^(\w+) is cheat protected\.$/.exec(line)?.[1];
+    if (graphicsDvars.includes(rejected) && !rejectedSettings.has(rejected)) {
+      rejectedSettings.add(rejected);
+      console.warn("Replay ignored " + rejected + ". Check the saved frame settings before comparing images.");
+    }
+    const marker = /^"qa_replayShot" is: "(\w+)"/i.exec(line);
+    if (marker && shots.includes(marker[1])) {
+      querying = new Map();
+      settings.set(marker[1], querying);
+    }
+    const dvar = /^"(\w+)" is: "([^"]*)"/.exec(line);
+    if (dvar && graphicsDvars.includes(dvar[1])) {
+      const [, name, value] = dvar;
+      for (const [shot, recorded] of settings) {
+        if (sceneTimes.has(shot) || !recorded.has(name)) continue;
+        if (recorded.get(name) !== value) {
+          failure ??= Error(shot + " changed " + name + " from " + recorded.get(name) +
+            " to " + value + " before readback. Wait after the screenshot before changing settings.");
+        }
+      }
+      querying?.set(name, value);
+      if (querying?.size === graphicsDvars.length) querying = undefined;
+    }
+    const capture = /^\[replay-capture\] screenshots\/(\w+)\.tga sceneTime=(-?\d+)$/.exec(line);
+    if (capture && shots.includes(capture[1])) sceneTimes.set(capture[1], Number(capture[2]));
+    const screenshot = msg.match(/^Wrote screenshots\/(\w+)\.tga\s*$/);
+    if (screenshot && shots.includes(screenshot[1])) written.add(screenshot[1]);
+    const timing = msg.match(/\b\d+ frames, [\d.]+ seconds: [\d.]+ fps/);
+    if (timing) timedemoSummary = timing[0];
+  }
   const call = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const id = ++sequence;
@@ -244,6 +269,7 @@ try {
       ws.send(JSON.stringify({ id, method, params }));
     });
   async function evaluate(expression, userGesture = false) {
+    if (values.safari) return safariExecute("return " + expression);
     if (values.firefox) {
       const reply = await call("script.evaluate", {expression, awaitPromise: true, target: {context}});
       if (reply.type !== "success") throw Error("Replay page evaluation failed: " + reply.exceptionDetails?.text);
@@ -266,30 +292,39 @@ try {
     }
     throw Error("Timed out waiting for " + description);
   }
-  const source = `
+  const installReplay = `
+    const originalMain=module.callMain;
+    module.callMain=args=>{
+      Module.FS.mkdirTree('/replayhome/main/demos');
+      Module.FS.writeFile('/replayhome/main/demos/'+${JSON.stringify(demoName)},Uint8Array.from(atob(${JSON.stringify(demo.toString("base64"))}),c=>c.charCodeAt(0)));
+      Module.FS.writeFile('/replayhome/main/compare.cfg',${JSON.stringify(captureConfig)});
+      if (args.includes('+connect')) throw Error('Offline replay attempted to connect');
+      const replayArgs=[...args];
+      const home=replayArgs.indexOf('fs_homepath');
+      if(home<0) throw Error('Replay requires a game home directory');
+      replayArgs[home+1]='/replayhome';
+      window.replayStarted = true;
+      return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode',${JSON.stringify(values.resolution)},
+        '+set','r_gamma','1',...${JSON.stringify(graphicsArgs)},'+exec','compare.cfg']);
+    };
+  `;
+  const source = values.safari ? null : `
     Object.defineProperty(window, 'Module', {configurable:true, set(module) {
       Object.defineProperty(window, 'Module', {value:module, writable:true, configurable:true});
       const initialize=module.onRuntimeInitialized;
       module.onRuntimeInitialized=function(...initArgs) {
-        const originalMain=module.callMain;
-        module.callMain=args=>{
-          Module.FS.mkdirTree('/replayhome/main/demos');
-          Module.FS.writeFile('/replayhome/main/demos/'+${JSON.stringify(demoName)},Uint8Array.from(atob(${JSON.stringify(demo.toString("base64"))}),c=>c.charCodeAt(0)));
-          Module.FS.writeFile('/replayhome/main/compare.cfg',${JSON.stringify(captureConfig)});
-          if (args.includes('+connect')) throw Error('Offline replay attempted to connect');
-          const replayArgs=[...args];
-          const home=replayArgs.indexOf('fs_homepath');
-          if(home<0) throw Error('Replay requires a game home directory');
-          replayArgs[home+1]='/replayhome';
-          window.replayStarted = true;
-          return originalMain([...replayArgs,'+set','r_rendererPreference',${JSON.stringify(values.renderer)},'+set','r_mode',${JSON.stringify(values.resolution)},
-            '+set','r_gamma','1',...${JSON.stringify(graphicsArgs)},'+exec','compare.cfg']);
-        };
+        ${installReplay}
         return initialize.apply(this, initArgs);
       };
     }});
     `;
-  if (values.firefox) {
+  if (values.safari) {
+    const {sessionId, capabilities} = await safariRequest("/session", {
+      capabilities: {alwaysMatch: {browserName: "safari"}},
+    });
+    safariSession = "/session/" + encodeURIComponent(sessionId);
+    console.log("Safari", capabilities.browserVersion);
+  } else if (values.firefox) {
     const {capabilities} = await call("session.new", {capabilities: {alwaysMatch: {}}});
     console.log("Firefox", capabilities.browserVersion);
     ({context} = await call("browsingContext.create", {type: "tab"}));
@@ -310,6 +345,13 @@ try {
   const started = performance.now();
   let replayStart;
   async function collectFrames() {
+    if (values.safari) {
+      const {logs, failed} = await safariExecute(
+        "return {logs: window.replayLogs.splice(0), failed: !!window.replayError}");
+      if (failed) throw Error("Browser exception during replay");
+      for (const msg of logs) observe(msg);
+      if (failure) throw failure;
+    }
     for (const shot of written) {
       if (failure) throw failure;
       if (saved.has(shot)) continue;
@@ -334,7 +376,26 @@ try {
     return timedemoSummary && saved.size === shots.length;
   }
   try {
-    if (values.firefox) {
+    if (values.safari) {
+      await safariRequest(safariSession + "/url", {url: site.href});
+      await until(() => safariExecute(
+        "return location.href === arguments[0] && typeof window.Module?.callMain === 'function' && !!window.Module.FS",
+        site.href), 30, "game runtime");
+      await safariExecute(`
+        if (location.href !== arguments[0]) throw Error("Unexpected replay page");
+        const logs = window.replayLogs = [];
+        for (const name of ["log", "warn", "error"]) {
+          const original = console[name];
+          console[name] = function(...args) {
+            if (typeof args[0] === "string") logs.push(args[0]);
+            return original.apply(this, args);
+          };
+        }
+        window.addEventListener("error", () => { window.replayError = true; });
+        const module = window.Module;
+        ${installReplay}
+      `, site.href);
+    } else if (values.firefox) {
       await call("browsingContext.navigate", {context, url: site.href, wait: "interactive"});
     } else {
       await call("Page.navigate", { url: site.href });
@@ -359,6 +420,7 @@ try {
   );
 } finally {
   if (closeContext && ws.readyState === WebSocket.OPEN) await closeContext().catch(() => {});
-  ws.close();
+  ws?.close();
+  if (safariSession) await safariRequest(safariSession);
   if (tab) await fetch(new URL("/json/close/" + tab.id, debug));
 }

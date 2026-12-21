@@ -6,10 +6,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-test("Chrome replay settings must stay stable until readback", t => checkReplay(t, false));
-test("Firefox replay settings must stay stable until readback", t => checkReplay(t, true));
+test("Chrome replay settings must stay stable until readback", t => checkReplay(t, "chrome"));
+test("Firefox replay settings must stay stable until readback", t => checkReplay(t, "firefox"));
 
-async function checkReplay(t, firefox) {
+test("Safari replay settings must stay stable until readback", t => checkReplay(t, "safari"));
+
+async function checkReplay(t, browser) {
+  const firefox = browser === "firefox";
+  const safari = browser === "safari";
   const dir = await mkdtemp(join(tmpdir(), "replay-settings-"));
   const { argv } = process;
   const { fetch, WebSocket } = globalThis;
@@ -25,11 +29,59 @@ async function checkReplay(t, firefox) {
   process.argv = [...argv.slice(0, 2), "--site", "http://127.0.0.1/", "--port", "1234",
     "--demo", demo, "--config", config, "--renderer", "dx9", "--output", dir];
 
-  if (firefox) process.argv.push("--firefox");
-  const run = name => import(`../../tools/web/compare_replay.mjs?${firefox}-${name}`);
+  if (firefox || safari) process.argv.push("--" + browser);
+  const run = name => import(`../../tools/web/compare_replay.mjs?${browser}-${name}`);
   let early, script, gameArgs, closed = 0;
   const applied = { r_picmip_manual: "1", r_picmip_spec: "0" };
-  globalThis.fetch = async () => {
+  function fakeModule() {
+    return  {
+      FS: { mkdirTree() {}, writeFile(path, data) { if (path.endsWith(".cfg")) script = data; } },
+      onRuntimeInitialized() { this.callMain(["+set", "fs_homepath", "/test"]); },
+      callMain(args) { gameArgs = args; },
+    };
+  }
+  function emitFrames(emit) {
+    const values = { qa_replayShot: "f20", r_rendererInUse: "dx9", r_debugShader: "normal", ...applied };
+    const capture = "[replay-capture] screenshots/f20.tga sceneTime=10650";
+    emit("Using Direct3D 9 code path");
+    for (const command of script.split("\n")) {
+      if (command === "screenshot f20" && !early) emit(capture);
+      if (command === "set r_debugShader 2") values.r_debugShader = "basisTangent";
+      if (/^\w+$/.test(command)) emit('"' + command + '" is: "' + (values[command] ?? "0") + '"');
+    }
+    if (early) emit(capture);
+    emit("Wrote screenshots/f20.tga");
+    emit("100 frames, 2 seconds: 50 fps");
+  }
+  let page;
+  globalThis.fetch = async (url, options) => {
+    if (safari) {
+      const ok = value => ({ok: true, json: async () => ({value})});
+      if (url.pathname === "/session") {
+        assert.equal(JSON.parse(options.body).capabilities.alwaysMatch.browserName, "safari");
+        return ok({sessionId: "test", capabilities: {browserVersion: "test"}});
+      }
+      if (options.method === "DELETE") {
+        assert.equal(url.pathname, "/session/test");
+        closed++;
+        return ok(null);
+      }
+      const { script: command, args } = JSON.parse(options.body);
+      if (url.pathname === "/session/test/url") {
+        page = { Module: fakeModule(), location: {href: "http://127.0.0.1/"}, atob,
+          console: {log() {}, warn() {}, error() {}}, addEventListener() {} };
+        page.window = page;
+        return ok(null);
+      }
+      assert.equal(url.pathname, "/session/test/execute/sync");
+      if (command.includes("function readReplayFrame")) return ok("data:image/png;base64,AA==");
+      const result = runInNewContext("(function() {" + command + "}).apply(window, args)", {...page, args});
+      if (page.replayLogs && !page.replayStarted) {
+        page.Module.onRuntimeInitialized();
+        emitFrames(value => page.console.log(value));
+      }
+      return ok(result);
+    }
     assert(!firefox);
     return { json: async () => ({ id: 1 }) };
   };
@@ -37,6 +89,7 @@ async function checkReplay(t, firefox) {
     static OPEN = 1;
     readyState = 1;
     constructor(url) {
+      assert(!safari);
       if (firefox) assert.equal(url, "ws://127.0.0.1:1234/session");
       queueMicrotask(() => this.onopen());
     }
@@ -52,11 +105,7 @@ async function checkReplay(t, firefox) {
         closed++;
       }
       if (method === (firefox ? "script.addPreloadScript" : "Page.addScriptToEvaluateOnNewDocument")) {
-        const window = {}, Module = {
-          FS: { mkdirTree() {}, writeFile(path, data) { if (path.endsWith(".cfg")) script = data; } },
-          onRuntimeInitialized() { this.callMain(["+set", "fs_homepath", "/test"]); },
-          callMain(args) { gameArgs = args; },
-        };
+        const window = {}, Module = fakeModule();
         const source = firefox ? "(" + params.functionDeclaration + ")()" : params.source;
         runInNewContext(source, { window, Module, atob });
         window.Module = Module;
@@ -66,17 +115,7 @@ async function checkReplay(t, firefox) {
         const emit = value => this.onmessage({ data: JSON.stringify({
           method: firefox ? "log.entryAdded" : "Runtime.consoleAPICalled", params: { type: "console", args: [{ value }] },
         }) });
-        const values = { qa_replayShot: "f20", r_rendererInUse: "dx9", r_debugShader: "normal", ...applied };
-        const capture = "[replay-capture] screenshots/f20.tga sceneTime=10650";
-        emit("Using Direct3D 9 code path");
-        for (const command of script.split("\n")) {
-          if (command === "screenshot f20" && !early) emit(capture);
-          if (command === "set r_debugShader 2") values.r_debugShader = "basisTangent";
-          if (/^\w+$/.test(command)) emit('"' + command + '" is: "' + (values[command] ?? "0") + '"');
-        }
-        if (early) emit(capture);
-        emit("Wrote screenshots/f20.tga");
-        emit("100 frames, 2 seconds: 50 fps");
+        emitFrames(emit);
       }
       if (method === (firefox ? "script.evaluate" : "Runtime.evaluate")) {
         if (firefox) assert.equal(params.target.context, "replay");
@@ -88,12 +127,12 @@ async function checkReplay(t, firefox) {
 
   early = true;
   await assert.rejects(run("early"), /f20 changed r_debugShader .*before readback/);
-  if (firefox) assert.equal(closed, 1);
+  if (firefox || safari) assert.equal(closed, 1);
   const output = join(dir, "f20.settings.json");
   await assert.rejects(readFile(output), { code: "ENOENT" });
   early = false;
   await run("late");
-  if (firefox) assert.equal(closed, 2);
+  if (firefox || safari) assert.equal(closed, 2);
   const settings = JSON.parse(await readFile(output));
   assert.equal(settings.r_debugShader, "normal");
   assert.equal(settings.r_picmip_manual, "1");
@@ -103,6 +142,7 @@ async function checkReplay(t, firefox) {
   await assert.rejects(run("overridden"), /expected r_picmip_manual=0, got 1/);
   Object.assign(applied, { r_picmip_manual: "0", r_picmip_spec: "1" });
   await run("automatic");
+  if (safari) assert.equal(closed, 4);
   const automatic = JSON.parse(await readFile(output));
   assert.equal(automatic.r_picmip_manual, "0");
   assert.equal(automatic.r_picmip_spec, "1");
