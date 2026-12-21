@@ -306,7 +306,7 @@ class LauncherServers {
     const value = key => info?.get(key) || status?.get(key) || '';
     const protocol = value('protocol');
     if (!['118','120'].includes(protocol)) return;
-    const name = this.clean(value('sv_hostname') || value('hostname'));
+    const {name, displayName} = this.readName(value('sv_hostname') || value('hostname'));
     // Both editions advertise 118. Only an explicit version or protocol
     // 120 identifies the edition. Keep an ambiguous result as null.
     const now = performance.now();
@@ -325,7 +325,7 @@ class LauncherServers {
     this.servers.set(address, {
       address, protocol, extended, pending, ping:query.ping, roster:query.roster ?? null,
       checkingEdition:pending && extended === null,
-      name:name || address, lastKnownEdition,
+      name:name || address, displayName, lastKnownEdition,
       editionUntil:lastKnownEdition ? previous.editionUntil : !pending && extended !== null ? now + 60000 : 0,
       map:this.clean(value('mapname')),
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
@@ -336,6 +336,14 @@ class LauncherServers {
       locked:value('pswrd') === '1' || value('g_password') === '1',
     });
     return true;
+  }
+
+  // Keep the plain name for search, recent servers and edition matching.
+  // Only the visible list, details and roster need the game's colour codes.
+  readName(text) {
+    const displayName = text.replace(/[\x00-\x1f\x7f]/g, '').trim();
+    const name = this.clean(displayName);
+    return name && displayName.length <= 96 && displayName !== name ? {name, displayName} : {name};
   }
 
   clean(text) {
@@ -380,7 +388,7 @@ class LauncherServers {
       query.roster = [];
       for (const line of lines.slice(2,66)) {
         const row = /^(-?\d+) +(-?\d+) +"(.*)"$/.exec(line);
-        if (row) query.roster.push({score:row[1], ping:row[2], name:this.clean(row[3])});
+        if (row) query.roster.push({score:row[1], ping:row[2], ...this.readName(row[3])});
       }
       if (this.completeStatus(fields, lines, query.roster.length)) {
         this.statusReady = true;

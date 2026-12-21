@@ -5,6 +5,7 @@ export interface ServerReply {
   unresolved?: false
   pending: boolean
   name: string
+  displayName?: string
   map: string
   mode: string
   mod: string
@@ -32,7 +33,7 @@ interface ServerDetails {
   join: string
   favorite: boolean
   facts: [string, string][]
-  roster: { name: string; score: string; ping: string }[]
+  roster: { name: string; displayName?: string; score: string; ping: string }[]
   rosterCount: string
   rosterNote: string
 }

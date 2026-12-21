@@ -148,7 +148,7 @@ export class ServerBrowser {
     } else {
       this.state.details = {
         ...info,
-        hostname: server.name,
+        hostname: server.displayName || server.name,
         mapKey: server.map,
         map: mapName(server.map) + ' · ' + modeName(server.mode),
         facts: [

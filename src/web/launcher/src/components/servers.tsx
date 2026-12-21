@@ -357,7 +357,7 @@ function ServerRow({
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex items-center gap-2">
             <span className="truncate text-intro font-semibold">
-              {server.unresolved ? <span className="font-mono text-sm font-normal text-address">{server.address}</span> : <GameName runs={colourRuns(name)} />}
+              {server.unresolved ? <span className="font-mono text-sm font-normal text-address">{server.address}</span> : <GameName runs={colourRuns(server.displayName || name)} />}
             </span>
             {!server.unresolved && server.locked && <LockIcon aria-label="Needs a password" className="size-3.25 shrink-0 text-muted-foreground" />}
           </span>
@@ -522,7 +522,7 @@ function Details({
             {details.rosterNote && <span className="text-control text-muted-foreground">{details.rosterNote}</span>}
             {details.roster.map((player, index) => (
               <div key={index} className="flex h-6.5 shrink-0 items-center gap-2.5 text-control tabular-nums">
-                <span className="min-w-0 flex-1 truncate"><GameName runs={colourRuns(player.name)} /></span>
+                <span className="min-w-0 flex-1 truncate"><GameName runs={colourRuns(player.displayName || player.name)} /></span>
                 <span className="w-8.5 text-end font-semibold">{player.score}</span>
                 <span className="w-8.5 text-end text-tertiary">{player.ping}</span>
               </div>

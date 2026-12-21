@@ -125,7 +125,7 @@ test('protocol selection follows the game edition and stale roster replies are i
     if (extended) {
       const server = servers.servers.get(address);
       assert.equal(server.roster.length,1);
-      assert.deepEqual({...server.roster[0]}, {name:'Test', score:'-1', ping:'48'});
+      assert.deepEqual({...server.roster[0]}, {name:'Test', displayName:'^3Test', score:'-1', ping:'48'});
     }
     servers.stop();
     assert.equal(timers.size,0);
@@ -320,6 +320,36 @@ test('Has room requires a known player count below the public capacity', async (
     [0,4,true], [3,4,true], [4,4,false], [5,4,false],
     [0,0,false], [0,null,false], [2,null,false], [null,4,false],
   ]) assert.equal(hasRoom({players,capacity}),expected,players+' / '+capacity);
+});
+
+test('server and roster colours survive discovery without changing plain names or search', async () => {
+  const {servers,sent,reply,run} = fixture(true);
+  const view = await browser(servers);
+  const {serverLabel} = await launcherLib('names.ts');
+  view.page = 'servers';
+  await servers.refresh('/route');
+  try {
+    reply(peer,sent[0].id,'\\protocol\\118\\hostname\\^3Map^5le ^7Club\\mapname\\mp_toujane\\gametype\\sd');
+    reply(peer,sent[1].id,'\n7 27 "^2Oa^1k"\n','statusResponse');
+    run(75);
+    reply(other,sent[2].id,'\\protocol\\118\\hostname\\^2^3');
+    reply(other,sent[3].id,'','statusResponse');
+    const row = servers.servers.get(address);
+    assert.equal(row.name,'Maple Club');
+    assert.equal(row.displayName,'^3Map^5le ^7Club');
+    assert.equal(row.roster[0].name,'Oak');
+    assert.equal(row.roster[0].displayName,'^2Oa^1k');
+    const unnamed = servers.servers.get('192.0.2.2:28960');
+    assert.equal(unnamed.name,unnamed.address);
+    assert.equal(unnamed.displayName,undefined);
+    assert.deepEqual({...servers.readName('^\t2')},{name:''});
+    assert.deepEqual({...servers.readName('^1' + 'a'.repeat(100))},{name:'a'.repeat(96)});
+    assert.match(serverLabel(row),/^Maple Club, Toujane, Search and Destroy/);
+    view.setFilter('search','maple club');
+    assert.deepEqual(view.state.rows.map(r => r.address),[address]);
+    assert.equal(view.state.details.hostname,row.displayName);
+    assert.equal(view.state.details.canJoin,true);
+  } finally { servers.stop(); }
 });
 
 test('a selected directory address acquires its map, mode and roster from the reply', async () => {
