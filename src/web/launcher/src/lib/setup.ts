@@ -128,17 +128,19 @@ export class Setup {
     for (const listener of this.listeners) listener();
   }
 
-  open() {
-    const s = this.initial();
-    s.open = true;
-    s.name = this.settings.preferences.name;
+  private savedYours() {
+    const name = this.settings.preferences.name;
     try {
-      const pending = this.settings.pending();
-      s.config = pending;
-      s.configName = pending ? this.settings.page.configName || 'config_mp.cfg' : '';
-    } catch { s.changed = true; }
-    this.state = s;
-    this.set({});
+      const config = this.settings.pending();
+      const configName = config ? this.settings.page.configName || 'config_mp.cfg' : '';
+      return {name, config, configName, changed: false, fromConfig: false};
+    } catch {
+      return {name, config: null, configName: '', changed: true, fromConfig: false};
+    }
+  }
+
+  open() {
+    this.set({...this.initial(), ...this.savedYours(), open: true});
     this.loadKey();
   }
   async loadKey() {
@@ -318,7 +320,8 @@ export class Setup {
   replaceKey() { this.set({replacing: true, key: ''}); }
 
   useDefaults() {
-    this.set({config: null, configName: '', changed: true, problem: '', fromConfig: false});
+    this.set({config: null, configName: '', changed: true, problem: '',
+      name: this.state.fromConfig ? '' : this.state.name, fromConfig: false});
   }
   async readConfig(file: File | undefined) {
     if (!file || this.state.busy) return;
@@ -327,16 +330,15 @@ export class Setup {
       const config = await this.env.GameConfig.read(file);
       const name = configuredName(await file.text());
       const patch = {config, configName: file.name, changed: true, problem: ''};
-      if (name && !this.state.name) Object.assign(patch, {name, fromConfig: true});
-      this.set(patch);
+      // A file can replace its own suggestion, but a player’s edit takes precedence.
+      if (this.state.fromConfig || !this.state.name) this.set({...patch, name, fromConfig: !!name});
+      else this.set(patch);
     } catch (error) { this.set({problem: error instanceof Error ? error.message : String(error)}); }
     finally { this.set({busy: false}); }
   }
   setName(name: string) { this.set({name, fromConfig: false}); }
   resetYours() {
-    let config = null;
-    try { config = this.settings.pending(); } catch { /* Choose again. */ }
-    this.set({changed: false, name: this.settings.preferences.name, config, fromConfig: false});
+    this.set(this.savedYours());
   }
   saveYours() {
     const {name, changed, config, configName} = this.state;

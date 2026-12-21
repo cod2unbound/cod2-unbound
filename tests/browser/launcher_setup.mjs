@@ -151,6 +151,53 @@ test('make it yours: a config fills an empty name, a bad name is refused, and th
   assert.equal(configuredName('seta name "a;b"'), '');
 });
 
+test('changing configs follows the imported name until the player types a name', async () => {
+  const {setup, s} = page();
+  setup.open();
+  setup.show(3);
+  const read = name => {
+    const text = 'seta ui_joinGametype 1\n' + (name ? 'seta name "' + name + '"' : '');
+    return setup.readConfig({name: 'config_mp.cfg', size: text.length, text: async () => text});
+  };
+  await read('Scout');
+  await read('Medic');
+  assert.equal(s().name, 'Medic');
+  assert(s().fromConfig);
+  await read('');
+  assert.equal(s().name, '');
+  assert(!s().fromConfig);
+  await read('Scout');
+  setup.useDefaults();
+  assert.equal(s().name, '');
+  assert(!s().fromConfig);
+  setup.setName('Pilot');
+  await read('Medic');
+  assert.equal(s().name, 'Pilot');
+  assert(!s().fromConfig);
+  setup.useDefaults();
+  assert.equal(s().name, 'Pilot');
+});
+
+test('skipping edits restores the saved config filename with its contents and player name', async () => {
+  const {setup, s} = page();
+  setup.open();
+  setup.show(3);
+  const text = 'seta ui_joinGametype 2';
+  await setup.readConfig({name: 'Blue.cfg', size: text.length, text: async () => text});
+  setup.setName('Pilot');
+  await setup.next();
+  await new Promise(done => setTimeout(done));
+  setup.back();
+  setup.useDefaults();
+  setup.setName('');
+  await setup.skip();
+  assert.equal(s().summary.config, 'Your name, with your own Blue.cfg');
+  assert.equal(s().summary.name, 'Pilot');
+  setup.back();
+  assert.equal(s().configName, 'Blue.cfg');
+  assert.equal(s().config.script, 'seta ui_joinGametype "2"\n');
+});
+
 test('Find a Server on the last step closes setup on Servers; Skip for Now on the name step keeps the old name', async () => {
   const {setup, s, location, state} = page({old: {}});
   setup.open();
