@@ -1557,16 +1557,35 @@ typedef struct {
     float normal[3], binormal[3], tangent[3];
 } WorldVertex;
 
+/* World draws revisit the same base vertices across materials and frames.
+ * Each layout points into the same map VBO and the live index buffer. */
+enum { WORLD_LAYOUT_SETS = 16, WORLD_LAYOUT_WAYS = 8 };
+typedef struct {
+    GLuint vao;
+    unsigned base;
+} WorldLayout;
+
+typedef struct {
+    WorldLayout layouts[WORLD_LAYOUT_WAYS];
+    unsigned next;
+} WorldLayoutSet;
+
 static struct {
     const unsigned char *data;
-    unsigned count, stride, base;
-    GLuint vao, vbo;
+    unsigned count, stride;
+    GLuint vbo;
+    WorldLayoutSet sets[WORLD_LAYOUT_SETS];
 } world_buffer;
 
 void Host_ForgetVertexBuffer(const void *data)
 {
     if (!data || data != world_buffer.data) return;
-    if (world_buffer.vao) glDeleteVertexArrays(1, &world_buffer.vao);
+    for (unsigned i = 0; i < WORLD_LAYOUT_SETS; ++i) {
+        for (unsigned j = 0; j < WORLD_LAYOUT_WAYS; ++j) {
+            GLuint vao = world_buffer.sets[i].layouts[j].vao;
+            if (vao) glDeleteVertexArrays(1, &vao);
+        }
+    }
     if (world_buffer.vbo) glDeleteBuffers(1, &world_buffer.vbo);
     memset(&world_buffer, 0, sizeof(world_buffer));
 }
@@ -1591,9 +1610,8 @@ static int upload_world_vertices(void)
     unsigned stride = full ? sizeof(WorldVertex) : offsetof(WorldVertex, normal);
     if (world_buffer.count > INT32_MAX / stride) return 0;
     GLint bytes = world_buffer.count * stride, allocated = 0;
-    glGenVertexArrays(1, &world_buffer.vao);
     glGenBuffers(1, &world_buffer.vbo);
-    if (!world_buffer.vao || !world_buffer.vbo) return 0;
+    if (!world_buffer.vbo) return 0;
     glBindBuffer(GL_ARRAY_BUFFER, world_buffer.vbo);
     glBufferData(GL_ARRAY_BUFFER, bytes, NULL, GL_STATIC_DRAW);
     glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &allocated);
@@ -1619,10 +1637,6 @@ static int upload_world_vertices(void)
         glBufferSubData(GL_ARRAY_BUFFER, first * stride, n * stride, batch);
         first += n;
     }
-    glBindVertexArray(world_buffer.vao);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
-    for (int i = 0; i < (full ? 7 : 4); ++i) glEnableVertexAttribArray(i);
-    world_buffer.base = UINT32_MAX;
     return 1;
 }
 
@@ -1654,25 +1668,44 @@ static int bind_world_vertices(unsigned max_index, int use_tex0, int use_tex1, i
         vertex_frame.binormals != p + 44)) return 0;
 
     bind_compat_program(use_tex0, use_tex1, tangent_frame);
-    if (!world_buffer.vao && !upload_world_vertices()) {
+    if (!world_buffer.vbo && !upload_world_vertices()) {
         Host_ForgetVertexBuffer(world_buffer.data);
         return 0;
     }
-    glBindVertexArray(world_buffer.vao);
-    if (world_buffer.base != base) {
-        static const unsigned offsets[] = {
-            offsetof(WorldVertex, xyz), offsetof(WorldVertex, color),
-            offsetof(WorldVertex, uv), offsetof(WorldVertex, lightmap),
-            offsetof(WorldVertex, normal), offsetof(WorldVertex, tangent), offsetof(WorldVertex, binormal)
-        };
-        static const int sizes[] = {3, 4, 2, 2, 3, 3, 3};
-        unsigned stride = full ? sizeof(WorldVertex) : offsetof(WorldVertex, normal);
-        glBindBuffer(GL_ARRAY_BUFFER, world_buffer.vbo);
-        for (int i = 0; i < (full ? 7 : 4); ++i)
-            glVertexAttribPointer(i, sizes[i], GL_FLOAT, GL_FALSE, stride,
-                                  (void *)(uintptr_t)(base * stride + offsets[i]));
-        world_buffer.base = base;
+    /* Mix high and low bits so regularly spaced bases use different sets. */
+    WorldLayoutSet *set = &world_buffer.sets[(base ^ (base >> 8)) % WORLD_LAYOUT_SETS];
+    glBindBuffer(GL_ARRAY_BUFFER, world_buffer.vbo);
+    for (unsigned i = 0; i < WORLD_LAYOUT_WAYS; ++i) {
+        WorldLayout *layout = &set->layouts[i];
+        if (layout->vao && layout->base == base) {
+            glBindVertexArray(layout->vao);
+            return 1;
+        }
     }
+
+    WorldLayout *layout = &set->layouts[set->next];
+    if (!layout->vao) {
+        glGenVertexArrays(1, &layout->vao);
+        if (!layout->vao) return 0;
+        glBindVertexArray(layout->vao);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
+        for (int i = 0; i < (full ? 7 : 4); ++i) glEnableVertexAttribArray(i);
+    } else {
+        glBindVertexArray(layout->vao);
+    }
+    set->next = (set->next + 1) % WORLD_LAYOUT_WAYS;
+    layout->base = base;
+
+    static const unsigned offsets[] = {
+        offsetof(WorldVertex, xyz), offsetof(WorldVertex, color),
+        offsetof(WorldVertex, uv), offsetof(WorldVertex, lightmap),
+        offsetof(WorldVertex, normal), offsetof(WorldVertex, tangent), offsetof(WorldVertex, binormal)
+    };
+    static const int sizes[] = {3, 4, 2, 2, 3, 3, 3};
+    unsigned stride = full ? sizeof(WorldVertex) : offsetof(WorldVertex, normal);
+    for (int i = 0; i < (full ? 7 : 4); ++i)
+        glVertexAttribPointer(i, sizes[i], GL_FLOAT, GL_FALSE, stride,
+                              (void *)(uintptr_t)(base * stride + offsets[i]));
     return 1;
 }
 

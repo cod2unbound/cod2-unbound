@@ -1,6 +1,7 @@
 /* Compare CPU-streamed and resident world vertices in a WebGL 2 context.
  * Alternate bases across the upload chunk boundary, then reuse the address. */
 #include <GLES3/gl3.h>
+#include <emscripten.h>
 #include <emscripten/html5.h>
 #include <assert.h>
 #include <stdio.h>
@@ -52,12 +53,20 @@ int main(void)
     attrs.antialias = 0;
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#canvas", &attrs);
     assert(ctx > 0 && emscripten_webgl_make_context_current(ctx) == EMSCRIPTEN_RESULT_SUCCESS);
+    EM_ASM({
+        const pointer = GLctx.vertexAttribPointer.bind(GLctx);
+        Module['layoutCalls'] = 0;
+        GLctx.vertexAttribPointer = function(...args) {
+            Module['layoutCalls']++;
+            pointer(...args);
+        };
+    });
     glViewport(0, 0, 16, 16);
     glEnableClientState(0x8074);
     glEnableClientState(0x8076);
     for (int stride = 32; stride <= 68; stride += 36) {
         memset(map, 0, sizeof(map));
-        triangle(stride, 0, 0);
+        for (int base = 0; base < second; base += 3) triangle(stride, base, base / 3 % 2);
         triangle(stride, second, 1);
         check(stride, 0, 0, 0);
         check(stride, second, 1, 0);
@@ -71,9 +80,16 @@ int main(void)
         check(stride, 0, 1, 1);
         glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &bound);
         assert(bound == stream);
+        /* Returning to either resident base must not rebuild its layout. */
+        EM_ASM({ Module['layoutCalls'] = 0; });
         check(stride, second, 1, 0);
         glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &bound);
         assert(bound == resident);
+        check(stride, 0, 0, 0);
+        assert(EM_ASM_INT({ return Module['layoutCalls']; }) == 0);
+        /* Cover replacement and reuse with more bases than the cache holds. */
+        for (int base = 0; base < second; base += 3) check(stride, base, base / 3 % 2, 0);
+        check(stride, second, 1, 0);
         Host_ForgetVertexBuffer(map);
         assert(!glIsBuffer(resident));
         triangle(stride, second, 0);
