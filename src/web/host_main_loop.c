@@ -80,6 +80,25 @@ int Host_PageHidden(void)
     return atomic_load(&webPageHidden);
 }
 
+/* A setTimeout chain eventually gets a 4 ms minimum delay, even when the
+ * frame itself took most of the requested period. Start the next timer from
+ * a message task. Emscripten still deducts elapsed work from the deadline. */
+EM_JS(void, Web_DeferFrameTimer, (), {
+    if (typeof MessageChannel !== 'function' || typeof MainLoop === 'undefined' ||
+        typeof MainLoop.scheduler !== 'function') return;
+    if (!MainLoop.cod2Timer) {
+        const channel = new MessageChannel();
+        const enqueue = () => channel.port2.postMessage(null);
+        channel.port1.onmessage = () => {
+            if (MainLoop.scheduler === enqueue) MainLoop.cod2Timer.schedule();
+        };
+        MainLoop.cod2Timer = { enqueue };
+    }
+    const timer = MainLoop.cod2Timer;
+    timer.schedule = MainLoop.scheduler;
+    MainLoop.scheduler = timer.enqueue;
+});
+
 int Sys_WebFrameDue(int frameCap, int rawMsec)
 {
     static WebFrameClock clock;
@@ -99,7 +118,10 @@ int Sys_WebFrameDue(int frameCap, int rawMsec)
     if (interval != webTimerInterval) {
         int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
                                   : emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval);
-        if (!result) webTimerInterval = interval;
+        if (!result) {
+            webTimerInterval = interval;
+            if (interval > 0) Web_DeferFrameTimer();
+        }
     }
     return due;
 }
