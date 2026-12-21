@@ -285,7 +285,10 @@ export class Setup {
     } catch (cause) {
       const error = cause instanceof Error || cause instanceof DOMException ? cause : Error(String(cause));
       if (error.name === 'AbortError') this.set({status: this.state.ready || ''});
-      else if (error.name === 'QuotaExceededError') {
+      else if (error.name === 'InstallSpaceError' &&
+               'need' in error && typeof error.need === 'number' && 'room' in error && typeof error.room === 'number') {
+        this.set({status: this.state.ready || '', short: {need: error.need, room: error.room}});
+      } else if (error.name === 'QuotaExceededError') {
         let estimate: StorageEstimate = {};
         try { estimate = await env.navigator.storage.estimate(); } catch { /* Shown without numbers. */ }
         const {quota, usage} = estimate;

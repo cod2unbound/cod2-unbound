@@ -343,8 +343,10 @@
       }
       if (needed > free) {
         const mb = 1024 * 1024;
-        throw new Error('Game files need ' + Math.ceil(needed / mb) + ' MiB of browser storage. ' +
+        const error = new Error('Game files need ' + Math.ceil(needed / mb) + ' MiB of browser storage. ' +
           Math.floor(free / mb) + ' MiB available. Free some space and choose the folder again.');
+        // Setup needs the distinct missing bytes, not the size of the whole folder.
+        throw Object.assign(error, {name: 'InstallSpaceError', need: needed, room: free});
       }
     }
 

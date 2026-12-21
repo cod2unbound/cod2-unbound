@@ -33,7 +33,7 @@ const heads: Record<string, [string, string]> = {
   data: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
   copying: ["Copying your game files", "From your folder into this browser’s storage on this computer. Nothing is uploaded."],
   dataError: ["That folder isn’t the game", "Nothing was copied. Choose again."],
-  dataFull: ["Not enough room in this browser", "The files are copied into this browser’s storage on this computer, and it is short of space."],
+  dataFull: ["Not enough room in this browser", "This browser needs more space to store your game files."],
   key: ["Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."],
   yours: ["Make it yours", "Your own config if you have one, and the name other players see. Skip this and you start with the game’s defaults."],
   ready: ["You’re ready to play", "Everything the game needs is in place."],
@@ -111,8 +111,12 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
       <SetupBackdrop light={light} />
       <div
         className={cn(
-          "relative flex min-h-setup flex-col items-center gap-3 px-4",
-          group === "welcome" ? "justify-center" : group === "key" || view === "data" ? "pbs-21 pbe-24" : "pbs-32 pbe-24"
+          "relative flex flex-col items-center gap-3 px-4",
+          // Let the top gap shrink before the retry button meets the fixed step bar.
+          view === "dataFull" ? "min-h-screen pbe-22 before:grow before:max-h-29" : "min-h-setup",
+          view !== "dataFull" && (
+            group === "welcome" ? "justify-center" : group === "key" || view === "data" ? "pbs-21 pbe-24" : "pbs-32 pbe-24"
+          )
         )}
       >
         {group === "welcome" ? (
@@ -260,7 +264,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
               </Row>
             </Group>
             <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
-              There isn’t enough room. Nothing was copied. Free some space on this computer, then try again.
+              Free some space on this computer, then choose the folder again.
             </Banner>
             <div className="flex items-center gap-2">
               <Button size="md" onClick={pick}>Try Again</Button>

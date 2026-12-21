@@ -277,7 +277,9 @@ test('folder import checks distinct missing bytes before writing when space is l
   }));
   const first = await api.cacheFolderFiles(input.slice(0,1));
   assert.equal(storage.writes,1);
-  await assert.rejects(api.cacheFolderFiles(input),/browser storage/);
+  await assert.rejects(api.cacheFolderFiles(input), {
+    name: 'InstallSpaceError', message: /browser storage/, need: 2, room: 1,
+  });
   assert.equal(storage.writes,1);
   assert.deepEqual((await api.getCacheMeta()).files,first.files);
   free = 2;
@@ -289,7 +291,9 @@ test('folder import checks distinct missing bytes before writing when space is l
   await api.cacheFolderFiles(input);
   assert.equal(storage.writes,3);
   storage.files.set(all.files[1].storagePath.split('/').pop(),new Blob(['X']));
-  await assert.rejects(api.cacheFolderFiles(input),/browser storage/);
+  await assert.rejects(api.cacheFolderFiles(input), {
+    name: 'InstallSpaceError', message: /browser storage/, need: 1, room: 0,
+  });
   assert.equal(storage.writes,3);
 });
 

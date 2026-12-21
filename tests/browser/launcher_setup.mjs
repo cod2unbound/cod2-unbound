@@ -261,6 +261,30 @@ test('picker cancellation, too little room, a folder that isn’t the game and a
   assert(s().ready && s().step === 1);
 });
 
+test('folder preflight shows just the missing bytes and allows a retry', async () => {
+  let attempts = 0;
+  const {setup, s} = page({fs: {
+    folderFiles: files => files,
+    async cacheFolderFiles(files, report) {
+      report({phase: 'scan'});
+      if (++attempts === 1) throw Object.assign(Error('Not enough space'), {
+        name: 'InstallSpaceError', need: 3_000_000, room: 1_000_000,
+      });
+      return {files};
+    },
+  }});
+  setup.open();
+  await setup.next();
+  const pick = () => setup.selectFolder(async () => ({files: [{size: 3_000_000}, {size: 3_000_000}]}));
+  await pick();
+  assert.deepEqual(s().short, {need: 3_000_000, room: 1_000_000});
+  assert(!s().problem && !s().ready && !s().busy);
+  await pick();
+  assert(s().ready && !s().short);
+  await setup.next();
+  assert.equal(s().step, 2);
+});
+
 test('an empty drop is rejected before import and a partial space estimate stays usable', async () => {
   let imports = 0;
   const {setup, env, s} = page({fs: {
