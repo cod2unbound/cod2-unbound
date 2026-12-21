@@ -1323,7 +1323,7 @@ static void CG_DrawPlayerStance(const rectDef_t *rect, vec_t *color, struct Font
     CG_DrawStanceIcon(rect, drawColor, x, y, fadeAlpha);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerAmmoValue(const rectDef_t *rect, struct Font_s *font, float scale, vec_t *color, MaterialHandle material, int textStyle, int type)
 {
     const playerState_t *ps = &cg->predictedPlayerState;
