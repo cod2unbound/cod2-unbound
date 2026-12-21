@@ -1,5 +1,6 @@
 """Check the local player's Internet download option with loopback fixtures only."""
 import asyncio
+import gzip
 from contextlib import suppress
 from pathlib import Path
 import socket
@@ -155,6 +156,26 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
                 async with self.client.get(self.url + '/archive', params=params) as reply:
                     self.assertEqual(reply.status, 504 if status == 408 else status)
                     self.assertEqual(await reply.read(), b'')
+
+    async def test_compressed_mirror(self):
+        # A mirror may compress an IWD even after a request for identity.
+        data = b'PK' + b'map' * 1024
+
+        async def archive(request):
+            return web.Response(body=gzip.compress(data), headers={'Content-Encoding': 'gzip'})
+
+        app = web.Application()
+        app.router.add_get('/main/test.iwd', archive)
+        files = TestServer(app)
+        await files.start_server()
+        self.addAsyncCleanup(files.close)
+        self.args.public_downloads = False
+        self.args.download_base = str(files.make_url('/main/'))
+        await self.start()
+        params = {'url': self.args.download_base + 'test.iwd'}
+        async with self.client.get(self.url + '/archive', params=params) as reply:
+            self.assertEqual(await reply.read(), data)
+            self.assertIn('Content-Encoding', reply.headers['Access-Control-Expose-Headers'])
 
     async def test_fixed_directory(self):
         async def archive(request):

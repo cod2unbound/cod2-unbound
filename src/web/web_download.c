@@ -291,10 +291,21 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     if (await retry()) continue;
                     return;
                 }
-                const header = response.headers.get('Content-Length');
-                const length = Number(header);
-                const validator = response.headers.get('ETag') || '';
                 const partial = response.status === 206;
+                // Fetch decodes the body, but Content-Length and Range count
+                // encoded bytes. CORS can hide Content-Encoding. If the two
+                // sizes disagree on a full CORS reply, stream it like a file
+                // without a length and let the normal IWD check verify it.
+                const coding = response.headers.get('Content-Encoding');
+                const wire = response.headers.get('Content-Length');
+                // A direct CoD2x download has no advertised size. Zero is
+                // not a mismatch and must not prevent a validated resume.
+                const useWireSize = coding ? coding.toLowerCase() === 'identity' :
+                    partial || response.type !== 'cors' || wire === null ||
+                    advertised <= 0 || Number(wire) === advertised;
+                const header = useWireSize ? wire : null;
+                const length = Number(header);
+                const validator = useWireSize ? response.headers.get('ETag') || '' : '';
                 if (partial && !requestRange) return;
                 // A file host may cap each range. Accept only the next contiguous
                 // bytes of this version, and stop writing at the advertised end.

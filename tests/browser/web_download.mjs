@@ -32,7 +32,10 @@ async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=(
       const {status=200,tag='"one"',data='',length=4,range=''}=response;
       const fields = {ETag:tag,'Content-Range':range};
       if (length !== null) fields['Content-Length'] = length;
-      return new Response(data,{status,headers:fields});
+      if (response.encoding) fields['Content-Encoding'] = response.encoding;
+      const reply = new Response(data,{status,headers:fields});
+      if (response.cors) Object.defineProperty(reply,'type',{value:'cors'});
+      return reply;
     },
     _Web_ReclaimDownloadSpace:reclaim,
     _Web_ResetArchive() { writes.length=0; return 1; },
@@ -42,6 +45,34 @@ async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=(
   });
   return {result:await done, keepPartial, calls, bytes:String.fromCharCode(...writes), progress};
 }
+
+test('a compressed IWD is written in decoded bytes, never resumed at an encoded offset', async () => {
+  for (const metadata of [{encoding:'gzip'}, {cors:true}]) {
+    // Fetch decodes both bodies. A separate mirror need not expose Content-Encoding.
+    for (const length of [2,24]) {
+      const file = {data:'PKab',length,...metadata};
+      const full = await transfer([file],4,'',true,undefined,4);
+      assert.equal(full.result,1);
+      assert.equal(full.bytes,'PKab');
+      assert.deepEqual(full.calls,[{}]);
+    }
+  }
+  const coded = {encoding:'gzip',length:24,data:'PKab'};
+  const slice = {status:206,encoding:'gzip',length:2,data:'xx',range:'bytes 2-3/4'};
+  const retry = await transfer([slice,coded],4,'PK',true,undefined,4);
+  assert.deepEqual(retry.calls,[{Range:'bytes=2-', 'If-Range':'"one"'},{}]);
+  assert.equal(retry.result,1);
+  assert.equal(retry.bytes,'PKab');
+});
+
+test('a CoD2x mirror can resume a validated IWD without a game size hint', async () => {
+  const full = {cors:true,data:'PK'};
+  const rest = {cors:true,status:206,data:'ab',length:2,range:'bytes 2-3/4'};
+  const resumed = await transfer([full,rest]);
+  assert.deepEqual(resumed.calls,[{}, {Range:'bytes=2-', 'If-Range':'"one"'}]);
+  assert.equal(resumed.result,1);
+  assert.equal(resumed.bytes,'PKab');
+});
 
 test('resume appends only the exact range of the same archive', async () => {
   const first = {data:'PK'};

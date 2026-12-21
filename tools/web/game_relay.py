@@ -190,7 +190,9 @@ async def stream_archive(request, http, target, headers, public_files, archive_s
             return web.Response(status=404, headers=headers)
         if public_files and (upstream.content_length or 0) > 2147483647:
             return web.Response(status=413, headers=headers)
-        for field in ('Content-Length', 'Content-Range', 'ETag'):
+        # The relay streams the wire bytes unchanged. Keep their coding so
+        # Fetch can decode mirrors that compress despite requesting identity.
+        for field in ('Content-Length', 'Content-Encoding', 'Content-Range', 'ETag'):
             if field in upstream.headers:
                 headers[field] = upstream.headers[field]
         response = web.StreamResponse(status=upstream.status, headers=headers)
@@ -428,7 +430,7 @@ async def run(args):
             # their own configured base and may never change the upstream host.
             target = base.geturl() + quote(name)
         headers = {'Access-Control-Allow-Origin': args.origin, 'Content-Type': 'application/octet-stream',
-                   'Access-Control-Expose-Headers': 'Content-Range, ETag', 'Cache-Control': 'no-store'}
+                   'Access-Control-Expose-Headers': 'Content-Encoding, Content-Range, ETag', 'Cache-Control': 'no-store'}
         if request.method == 'OPTIONS':
             return web.Response(status=204, headers={**headers, 'Access-Control-Allow-Methods': 'GET',
                                                       'Access-Control-Allow-Headers': 'Range, If-Range'})
