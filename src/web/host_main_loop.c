@@ -99,6 +99,38 @@ EM_JS(void, Web_DeferFrameTimer, (), {
     MainLoop.scheduler = timer.enqueue;
 });
 
+/* An uncapped worker can submit several frames before the GPU completes
+ * the first one. Keep one frame rendering and one queued. Poll only after
+ * Com_EventLoop, so a busy GPU cannot prevent input and packet processing. */
+static bool trackGameFrame;
+
+EM_JS(int, Web_GameFrameReady, (int active), {
+    const gl = GLctx;
+    const queue = gl?.cod2GameFrames;
+    if (!queue?.length) return 1;
+    const now = performance.now();
+    while (queue.length) {
+        const first = queue[0];
+        // Never wait on the CPU. Retire stale fences even on a stalled driver.
+        if (active && now - first.time < 100 &&
+            gl.clientWaitSync(first.sync, 0, 0) === gl.TIMEOUT_EXPIRED) break;
+        gl.deleteSync(first.sync);
+        queue.shift();
+    }
+    return queue.length < 2;
+});
+
+EM_JS(int, Web_TrackGameFrame, (), {
+    const gl = GLctx;
+    if (!gl?.fenceSync || gl.isContextLost()) return 0;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!sync) return 0;
+    if (!gl.cod2GameFrames) gl.cod2GameFrames = [];
+    gl.cod2GameFrames.push({ sync, time: performance.now() });
+    gl.flush();
+    return 1;
+});
+
 int Sys_WebFrameDue(int frameCap, int rawMsec)
 {
     static WebFrameClock clock;
@@ -113,8 +145,13 @@ int Sys_WebFrameDue(int frameCap, int rawMsec)
         return performance.now();
     });
     if (rawMsec < 0) clock.cap = 0;
-    int due = rawMsec > 0 && Web_FrameDue(&clock, frameCap, now);
-    if (timer) interval = Web_TimerDelay(&clock, now);
+    extern const clientConnection_t *clc;
+    int live = timer && clc && clc->state == CA_ACTIVE && !clc->demoplaying;
+    int ready = Web_GameFrameReady(live);
+    int due = ready && rawMsec > 0 && Web_FrameDue(&clock, frameCap, now);
+    trackGameFrame = live && due;
+    /* Don't spin on a full queue or consume the next capped deadline. */
+    if (timer) interval = ready ? Web_TimerDelay(&clock, now) : 2;
     if (interval != webTimerInterval) {
         int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
                                   : emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval);
@@ -345,7 +382,9 @@ static void WebGameFrame(void)
 {
     if (atomic_load(&webDisplayRate) != appliedDisplayRate) Web_ApplyDisplayRate();
     drewMenu = false;
+    trackGameFrame = false;
     Com_Frame();
+    if (trackGameFrame) Web_TrackGameFrame();
     if (drewMenu) {
         EM_ASM({
             const gl = GLctx;

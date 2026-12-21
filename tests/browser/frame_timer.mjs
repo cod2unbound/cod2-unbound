@@ -44,3 +44,65 @@ test('a worker without MessageChannel keeps the original timer', () => {
   install(loop, undefined);
   assert.equal(loop.scheduler, scheduler);
 });
+
+function gameFrames() {
+  let now = 0, id = 0;
+  const live = new Set(), done = new Set();
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3,
+    isContextLost: () => false,
+    fenceSync(condition, flags) {
+      assert.equal(condition, 1);
+      assert.equal(flags, 0);
+      live.add(++id);
+      return id;
+    },
+    clientWaitSync(fence, flags, timeout) {
+      assert(live.has(fence));
+      assert.equal(flags, 0);
+      assert.equal(timeout, 0);
+      return done.has(fence) ? this.CONDITION_SATISFIED : this.TIMEOUT_EXPIRED;
+    },
+    deleteSync(fence) { assert(live.delete(fence)); },
+    flush() {},
+  };
+  function load(name, args) {
+    const body = source.split('EM_JS(').find(s => s.startsWith('int, ' + name + ','));
+    assert(body, name);
+    return runInNewContext('((' + args + ') => ' + body.slice(body.indexOf('{'), body.indexOf('\n});') + 2) + ')',
+      {GLctx: gl, performance: {now: () => now}});
+  }
+  return {gl, live, done, advance: ms => { now += ms; },
+    ready: load('Web_GameFrameReady', 'active'), submit: load('Web_TrackGameFrame', '')};
+}
+
+test('two outstanding frames yield without blocking until the oldest finishes', () => {
+  const q = gameFrames();
+  assert(q.ready(1));
+  q.submit();
+  assert(q.ready(1));
+  q.submit();
+  assert(!q.ready(1));
+  assert(!q.ready(1));
+  q.done.add(1);
+  assert(q.ready(1));
+  assert.deepEqual([...q.live], [2]);
+  q.submit();
+  assert(!q.ready(1));
+  assert(q.ready(0));
+  assert.equal(q.live.size, 0);
+});
+
+test('missing or stalled GPU fences cannot stop play', () => {
+  const q = gameFrames();
+  q.submit();
+  q.submit();
+  q.advance(101);
+  assert(q.ready(1));
+  assert.equal(q.live.size, 0);
+  q.gl.fenceSync = () => null;
+  assert(!q.submit());
+  q.gl.fenceSync = undefined;
+  assert(!q.submit());
+  assert(q.ready(1));
+});
