@@ -602,7 +602,9 @@ async def run(args):
     app.router.add_get('/authorize', session)
     app.router.add_get('/archive', archive)
     app.router.add_options('/archive', archive)
-    runner = web.AppRunner(app, access_log=None)
+    # A player can cancel while the mirror is silent. Stop the upstream
+    # read on disconnect so a stale request cannot hold a download slot.
+    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files))
     async with archive_session(public_files, archive_socket) as http:
         await runner.setup()
         try:

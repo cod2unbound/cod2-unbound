@@ -177,6 +177,39 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await reply.read(), data)
             self.assertIn('Content-Encoding', reply.headers['Access-Control-Expose-Headers'])
 
+    async def test_cancel_stalled_download(self):
+        # Leaving the match must release the file host even if it never
+        # sends another chunk for the relay to write to the browser.
+        stopped = asyncio.Event()
+        release = asyncio.Event()
+
+        async def stalled(request):
+            reply = web.StreamResponse()
+            await reply.prepare(request)
+            await reply.write(b'PK')
+            try:
+                await release.wait()
+            finally:
+                stopped.set()
+            return reply
+
+        app = web.Application()
+        app.router.add_get('/main/slow.iwd', stalled)
+        files = TestServer(app)
+        await files.start_server()
+        self.addAsyncCleanup(files.close)
+        self.args.public_downloads = False
+        self.args.download_base = str(files.make_url('/main/'))
+        await self.start()
+        try:
+            params = {'url': self.args.download_base + 'slow.iwd'}
+            async with self.client.get(self.url + '/archive', params=params) as reply:
+                self.assertEqual(await reply.content.readexactly(2), b'PK')
+                reply.close()
+            await asyncio.wait_for(stopped.wait(), 2)
+        finally:
+            release.set()
+
     async def test_fixed_directory(self):
         async def archive(request):
             return web.Response(body=b'contents')
