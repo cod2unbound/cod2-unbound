@@ -370,6 +370,7 @@ import SwiftUI
         single.showServer(saved, fromRecent: true)
         check(single.selected?.id == saved, "Home still opens a server that answered")
         failures += await rowsStayWhereTheyAre()
+        failures += filtersFit()
         if failures > 0 { exit(1) }
     }
 
@@ -461,6 +462,19 @@ import SwiftUI
             }
         }
         return failures
+    }
+
+    /// The Filters popover gives “Game version” one line beside its three choices.
+    @MainActor private static func filtersFit() -> Int {
+        let model = LauncherModel()
+        func size(_ view: some View) -> CGSize { NSHostingView(rootView: view.environment(\.formContext, .inset)).fittingSize }
+        let needed = size(FormRow("Game version") {
+            ScopeSwitch("Game version", selection: .constant(ServerFilter.all), options: [(.all, "Any"), (.codx, "CoD2x"), (.stock, "Original 1.3")])
+        }.fixedSize()).width
+        let width = size(ServerFiltersPopover(model: model)).width - 28
+        let good = needed <= width
+        print("\(good ? "PASS" : "FAIL"): Filters has room for “Game version” on one line (needs \(needed), has \(width))")
+        return good ? 0 : 1
     }
 
     @MainActor private static func measureLoopback(_ addresses: [String]) async {

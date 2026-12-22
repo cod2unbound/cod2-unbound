@@ -198,7 +198,7 @@ struct ServerFiltersPopover: View {
             .padding(.leading, 4)
         }
         .padding(14)
-        .frame(width: 380)
+        .frame(width: 440)
         .environment(\.formContext, .inset)
     }
 }
