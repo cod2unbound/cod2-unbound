@@ -27,6 +27,8 @@ static char local[512], remote[512], renamed[512], commands[512];
 static char homePath[256] = "/private", events[2048], errorText[1024], queued[256];
 static int realFiles, renameFails, copies, removals, cancels, errors, beginFails, motd, redirectFlags;
 static int directActive, directCancelled, directFinished;
+static int serverFile, records, arrivals, failureLocal;
+static const char *failureReason = "";
 static void event(const char *name)
 {
     assert(strlen(events) + strlen(name) + 2 < sizeof(events));
@@ -65,6 +67,20 @@ void DL_DownloadLoop(void) { event("poll"); }
 dlStatus_t DL_GetStatus(void) { return downloadStatus; }
 int DL_DLIsMotd(void) { return motd; }
 void DL_CancelDownload(void) { ++cancels; event("cancel"); downloadStatus = DL_STATUS_CANCELLED; }
+const char *DL_FailureReason(void) { return failureReason; }
+int DL_FailureIsLocal(void) { return failureLocal; }
+int FS_DownloadMatchesServer(const char *osPath, const char *remoteName);
+void FS_RecordDownload(const char *relativePath);
+void FS_IwdArrived(void);
+/* 1: the game server's own file, 0: another version. The name asked about is the
+ * game server's, not the web address that is on the screen by then. */
+int FS_DownloadMatchesServer(const char *osPath, const char *remoteName)
+{
+    assert(!strcmp(osPath, local) && !strcmp(remoteName, "downloading"));
+    return serverFile;
+}
+void FS_RecordDownload(const char *relativePath) { assert(!strcmp(relativePath, "main/map.iwd")); ++records; }
+void FS_IwdArrived(void) { ++arrivals; }
 void Sys_OpenURL(const char *url, int active) { (void)url; (void)active; abort(); }
 void Cbuf_ExecuteText(int when, const char *text) { assert(when == 2); snprintf(queued, sizeof(queued), "%s", text); event("reconnect"); }
 int FS_ReadFile(const char *path, void **buf) { assert(!strcmp(path, "motd.txt")); *buf = "message of the day"; event("motd-read"); return 18; }
