@@ -36,13 +36,10 @@ public sealed partial class HomePage
                 $"{active.DisplayName} loadout, {Spoken(requested)}. Choose the loadout for your next game");
         }
 
-        string mode = settings.Fullscreen switch
-        {
-            "exclusive" => "Exclusive fullscreen", "borderless" => "Borderless", "windowed" => "Window", _ => "Fullscreen"
-        };
+        string mode = WindowsDisplays.ModeName(settings.Fullscreen);
         DisplayText.Text = loadouts ? mode : $"{LauncherText.Resolution(settings.Resolution)} · {mode}";
-        AutomationProperties.SetName(DisplayChip, (loadouts ? $"Display mode, {mode.ToLowerInvariant()}" :
-            $"Display, {Spoken(settings.Resolution)}, {mode.ToLowerInvariant()}") + ". Open Display settings");
+        AutomationProperties.SetName(DisplayChip, (loadouts ? $"Display mode, {mode}" :
+            $"Display, {Spoken(settings.Resolution)}, {mode}") + ". Open Display settings");
 
         var display = WindowsDisplays.ForLoadout(WindowsDisplayInventory.ReadForGame(), settings.WindowsMonitor, active?.RequestedMonitor);
         var adjustment = active is null ? null : WindowsDisplays.Adjustment(requested, display);

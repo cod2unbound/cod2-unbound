@@ -6,13 +6,6 @@ public static class SetupPlayer
 
     public static string? NameProblem(string name) => GameSettings.SafeValue(name)
         ? null : "A name can’t contain quotes, semicolons, plus signs or backslashes, and must fit in the game’s name field.";
-
-    public static string DisplayMode(string mode) => mode switch
-    {
-        "exclusive" => "Full screen",
-        "windowed" => "Window",
-        _ => "Borderless"
-    };
 }
 
 public enum LaunchRecoveryKind { Folder, MissingGame, Other }

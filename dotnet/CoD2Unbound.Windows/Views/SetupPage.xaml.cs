@@ -349,7 +349,7 @@ public sealed partial class SetupPage : Page
         for (int index = 0; index < ModeValues.Length; index++)
         {
             string value = ModeValues[index];
-            string title = SetupPlayer.DisplayMode(value);
+            string title = WindowsDisplays.ModeName(value);
             var content = new StackPanel { Spacing = 6 };
             content.Children.Add(new TextBlock { Text = title, Style = StyleFor("SetupCrateTitle") });
             if (index == 0)
@@ -414,7 +414,7 @@ public sealed partial class SetupPage : Page
                 : Row("key", "CD key", "Not entered. Most servers need it; add it from your player card.",
                     trailing: Status(SetupStatus.NeedsChange, "Skipped")),
             Row("person", "Player and display",
-                $"{player} · {SetupPlayer.DisplayMode(Setup.Personalization?.Display ?? settings.Fullscreen)} at {LauncherText.Resolution(settings.Resolution)}",
+                $"{player} · {WindowsDisplays.ModeName(Setup.Personalization?.Display ?? settings.Fullscreen)} at {LauncherText.Resolution(settings.Resolution)}",
                 trailing: Status(SetupStatus.Ready, "Set"))
         };
         if (Setup.Steps.Contains(SetupStep.CrashReports))

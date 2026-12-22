@@ -35,6 +35,9 @@ internal static partial class Program
             var plan = WindowsLaunchPlan.Client(request, new(GameEdition.Cod2x, EngineRole.Client, "C:/game.exe"), "C:/home", display: external);
             Equal(true, WindowsCommandLine.Format(plan.Start).Contains("+set r_monitor \"2\" +set r_mode \"1920x1080\""));
         });
+        Check("Each saved screen choice has one name", () =>
+            Sequence(["Borderless", "Full screen", "Window", "Borderless"],
+                new[] { "borderless", "exclusive", "windowed", "spaces" }.Select(WindowsDisplays.ModeName)));
         Check("Windows launch protects only explicit loadout graphics choices from autoconfigure", () =>
         {
             const string variable = "COD2_UNBOUND_CONFIGURE_KEEP";
