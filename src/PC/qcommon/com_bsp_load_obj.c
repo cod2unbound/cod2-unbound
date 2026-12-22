@@ -63,6 +63,12 @@ static void Com_BspCheckRange(int *first, int *count, int total)
 #define COM_BSP_MAX_TREE_DEPTH 1024
 #define COM_BSP_MAX_TREE_WALK (1 << 20)
 
+/* The collision loader compares each brush of a leaf or moving part with every
+   other one of it, and walks every list even when many share one. The longest
+   list in the game's own maps has 1155 brushes and all of them together 42111. */
+#define COM_BSP_MAX_LIST_BRUSHES 4096
+#define COM_BSP_MAX_LIST_TOTAL (1 << 17)
+
 typedef struct {
     float origin[3], halfSize[3];
     unsigned short materialIndex, childCount;
@@ -250,6 +256,7 @@ static const char *Com_CheckBspCollision(void)
     comBspWalk_t nodeWalk, aabbWalk;
     int side = 0;
     int lists = 0;
+    long long brushTotal = 0, aabbTotal = 0;
     int *seen, *marks;
     int i, j;
 
@@ -311,6 +318,12 @@ static const char *Com_CheckBspCollision(void)
             wrong = "a leaf names a brush that is not there";
             break;
         }
+        brushTotal += leaf[5];
+        aabbTotal += leaf[3];
+        if (leaf[5] > COM_BSP_MAX_LIST_BRUSHES) {
+            wrong = "a leaf has too many brushes";
+            break;
+        }
         Com_BspMark(marks, leaf[4], leaf[5]);
         if (leaf[6] < -1 || leaf[6] >= cellCount) {
             Com_BspStore(&leaf[6], -1, 4);
@@ -336,8 +349,14 @@ static const char *Com_CheckBspCollision(void)
         if (i) {
             Com_BspCheckRange(&model[8], &model[9], aabbWalk.count);
             Com_BspCheckRange(&model[10], &model[11], brushCount);
+            brushTotal += model[11];
+            aabbTotal += model[9];
+            if (model[11] > COM_BSP_MAX_LIST_BRUSHES)
+                return "a moving part has too many brushes";
         }
     }
+    if (brushTotal > COM_BSP_MAX_LIST_TOTAL || aabbTotal > COM_BSP_MAX_LIST_TOTAL)
+        return "the lists of its leafs and moving parts are too long";
 
     for (i = 0; i < partitionCount; i++) {
         byte *partition = partitions + i * 12;

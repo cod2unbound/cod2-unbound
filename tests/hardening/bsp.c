@@ -394,7 +394,8 @@ static void test_tree(void)
     expect_tree("1025 levels", 1);
 }
 
-/* Lists that all name the same long table must not make the check itself slow. */
+/* Lists that share a long table are checked at once, and refused when they are
+ * more work than the collision loader should be given. */
 static void test_shared_lists(void)
 {
     enum { LEAFS = 60000, ENTRIES = 60000 };
@@ -411,18 +412,46 @@ static void test_shared_lists(void)
     SHARED(26, leafs); SHARED(27, leafBrushes); SHARED(6, brushes); SHARED(34, aabbs);
     SHARED(4, planes); SHARED(0, materials); SHARED(33, partitions);
     for (int i = 0; i < LEAFS; ++i) {
-        shared.leafs[i][3] = shared.leafs[i][5] = ENTRIES;
+        shared.leafs[i][5] = 2;
         shared.leafs[i][6] = -1;
     }
     file = (unsigned char *)&shared;
     fileSize = sizeof(shared);
-    /* Walking the lists one by one takes 7,200,000,000 steps. */
     alarm(5);
-    CHECK(!load() && !printed);
-    Com_CleanupBsp();
+#define EXPECT(leaf, word, value, refused) do { \
+        int was = shared.leafs[leaf][word]; \
+        shared.leafs[leaf][word] = (value); \
+        if (refused) \
+            CHECK(load() && dropFormat && strstr(dropFormat, "is damaged")); \
+        else \
+            CHECK(!load() && !printed); \
+        Com_CleanupBsp(); \
+        shared.leafs[leaf][word] = was; \
+    } while (0)
+
+    /* The longest list that is allowed, and one more. */
+    EXPECT(7, 5, 4096, 0);
+    EXPECT(7, 5, 4097, 1);
+    /* 131,072 in all, and one more. */
+    for (int i = 0; i < 11072; ++i)
+        ++shared.leafs[i][5];
+    EXPECT(LEAFS - 1, 5, 2, 0);
+    EXPECT(LEAFS - 1, 5, 3, 1);
+    EXPECT(7, 3, ENTRIES, 0);
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = 2;
+    EXPECT(7, 3, 11074, 0);
+    EXPECT(7, 3, 11075, 1);
+    /* Walking these one by one takes 7,200,000,000 steps. */
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = shared.leafs[i][5] = ENTRIES;
+    EXPECT(0, 6, -1, 1);
+
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = shared.leafs[i][5] = 1;
+    EXPECT(9, 4, ENTRIES - 1, 0);
     shared.leafBrushes[ENTRIES - 1] = 4;
-    CHECK(load() && dropFormat && strstr(dropFormat, "is damaged"));
-    Com_CleanupBsp();
+    EXPECT(9, 4, ENTRIES - 1, 1);
     alarm(0);
 }
 
