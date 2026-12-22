@@ -13,11 +13,12 @@ void Dvar_SetStringByName(const char *name, const char *value)
     assert(!strcmp(name, "fs_basepath") && strlen(value) < sizeof(gamePath));
     strcpy(gamePath, value);
 }
-void Cbuf_AddText(const char *text)
+int Cbuf_TryAddText(const char *text)
 {
     assert(strlen(text) < sizeof(queued));
     strcpy(queued, text);
     ++queueCount;
+    return 1;
 }
 @interface NSObject (Cod2xURLProbe)
 - (void)openURL:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply;

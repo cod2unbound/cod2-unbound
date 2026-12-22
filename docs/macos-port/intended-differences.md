@@ -241,7 +241,9 @@ prints those messages to stderr. Windows already uses the same fallback table.
 
 On the Mac, the game accepts server links during startup, including while it
 waits for the player to answer an early dialog. The game keeps the links in
-arrival order and submits each one once after startup. Original 1.3 still
+arrival order and submits each one once after startup. It answers the launcher
+when it has used the link, and refuses a link it still holds when it closes, so
+the launcher records a join only once the game has acted on it. Original 1.3 still
 checks the saved machine settings. CoD2x keeps its existing behavior of
 recording the current hardware without prompting.
 
