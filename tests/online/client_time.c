@@ -137,6 +137,37 @@ int main(int argc, char **argv)
     assert(argc == 2);
     reset();
     const char *test = argv[1];
+#ifdef CL_DEMO_CONTROL_H
+    if (!strcmp(test, "controlled-clock")) {
+        for (int cadence = 4; cadence <= 8; cadence += 4) {
+            reset();
+            connection.demoplaying = 1;
+            cl_demoControl = (demoControl_t){
+                .active = 1, .targetTime = 1500, .speed = 2,
+                .lastRealtime = client.realtime, .clockStarted = 1,
+            };
+            for (int elapsed = cadence; elapsed <= 1000; elapsed += cadence) {
+                client.realtime = 1000 + elapsed;
+                CL_SetCGameTime();
+                assert(active.serverTime == 1500 + elapsed / 10);
+            }
+            assert(reads == 0);
+
+            cl_demoControl.paused = 1;
+            CL_SyncTimes(); /* Called by the game module on a round restart. */
+            client.realtime += 10000;
+            CL_SetCGameTime();
+            assert(active.serverTime == 1600 && reads == 0);
+            cl_demoControl.pendingSteps = 1;
+            CL_SetCGameTime();
+            assert(active.serverTime == 2000 && reads == 1);
+            client.realtime += 10000;
+            CL_SetCGameTime();
+            assert(active.serverTime == 2000 && reads == 1);
+        }
+        return 0;
+    }
+#endif
     if (!strcmp(test, "live-clock")) {
         for (int frozen = 0; frozen <= 1; ++frozen) {
             reset();

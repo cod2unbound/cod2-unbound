@@ -1,6 +1,7 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "imports.h"
+#include "cl_demo_control.h"
 
 #if !defined(__EMSCRIPTEN__) && !COD2_APPLE_SDK
 #    include <mmintrin.h>
@@ -1612,7 +1613,14 @@ void CL_SetCGameTime(void)
         int demoPlaying = clui->demoplaying;
         clientStatic_t *cls = CLS;
 
-        if (!demoPlaying || !CL_DvarCurrentBool(imp_cl_freezeDemo)) {
+        if (demoPlaying && cl_demoControl.active && !clui->isTimeDemo) {
+            int frozen = CL_DvarCurrentBool(imp_cl_freezeDemo);
+            int target = CL_DemoControlAdvance(cls->realtime, cl->snap.serverTime, frozen);
+            if (!frozen) {
+                cl->serverTime = target;
+                cl->oldServerTime = target;
+            }
+        } else if (!demoPlaying || !CL_DvarCurrentBool(imp_cl_freezeDemo)) {
 
             int timeDelta = cl->serverTimeDelta;
             int realtime = cls->realtime;

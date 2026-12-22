@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
+#include "client_mp/cl_demo_control.h"
 #if COD2_APPLE_SDK
 #include "snd_rounding.h"
 #endif
@@ -16,6 +17,8 @@ extern const dvar_t *snd_slaveFadeTime;
 extern const dvar_t *snd_enable2D;
 extern const dvar_t *snd_enable3D;
 extern const dvar_t *snd_enableStream;
+static Bool demoSoundPaused;
+static Bool demoSoundMuted;
 /* migrated from the ILP32 data blob to typed C (x64 port Stage 2). */
 const char *snd_roomStrings[32] = {
     "generic",
@@ -439,6 +442,32 @@ static void SND_UnpauseSounds(void)
 
     g_snd.paused = 0;
     g_snd.pausetime = 0;
+}
+
+static void SND_UpdatePause(void)
+{
+#if defined(COD2_X64)
+    Bool paused = cl_paused->current.integer != 0;
+#else
+    Bool paused = *(int *)((char *)cl_paused + 8) != 0;
+#endif
+    Bool demoPaused = CL_DemoControlAudioPaused() != 0;
+    if (demoPaused != demoSoundPaused) {
+        /* Reapply the pause when its channel policy changes, even if the
+         * game's own pause is already holding some channels. */
+        SND_UnpauseSounds();
+        for (int i = 0; i < 11; ++i)
+            g_snd.pauseSettings[i] = demoPaused || g_snd.defaultPauseSettings[i];
+        demoSoundPaused = demoPaused;
+    }
+
+    paused = paused || demoPaused;
+    if (paused != g_snd.paused) {
+        if (paused)
+            SND_PauseSounds();
+        else
+            SND_UnpauseSounds();
+    }
 }
 
 void SND_SetChannelVolumes(int priority, const float *channelvolume, int fademsec)
@@ -1088,6 +1117,8 @@ void SND_Init(void)
     if (!SND_InitDriver())
         return;
 
+    demoSoundPaused = 0;
+    demoSoundMuted = 0;
     g_snd.mastervol.volume = 1.0f;
     g_snd.mastervol.goalvolume = 1.0f;
     g_snd.mastervol.goalrate = 0.0f;
@@ -1523,19 +1554,7 @@ static __attribute_regparm__(3) void SND_StartBackground(int track, const snd_al
     int flags;
     float volume;
     float pitch;
-    Bool newPaused;
-
-#if defined(COD2_X64)
-    newPaused = (cl_paused->current.integer != 0);
-#else
-    newPaused = (*(int *)((char *)cl_paused + 8) != 0);
-#endif
-    if (newPaused != g_snd.paused) {
-        if (newPaused)
-            SND_PauseSounds();
-        else
-            SND_UnpauseSounds();
-    }
+    SND_UpdatePause();
 
     flags = pAlias->flags;
     entchannel = (flags & 0x780) >> 7;
@@ -2236,7 +2255,6 @@ void SND_Update(void)
     int fadeTime;
     float delta;
     Bool hasMaster;
-    Bool newPaused;
     snd_volume_info_t *vi;
     snd_enveffect *eff;
     MemoryFile memFile;
@@ -2259,17 +2277,7 @@ void SND_Update(void)
     g_snd.time = now;
     SND_DriverPreUpdate(frametime);
 
-#if defined(COD2_X64)
-    newPaused = (cl_paused->current.integer != 0);
-#else
-    newPaused = (*(int *)((char *)cl_paused + 8) != 0);
-#endif
-    if (newPaused != g_snd.paused) {
-        if (newPaused)
-            SND_PauseSounds();
-        else
-            SND_UnpauseSounds();
-    }
+    SND_UpdatePause();
 
     frametime_f = (float)frametime;
 
@@ -2293,6 +2301,8 @@ void SND_Update(void)
         }
     }
 
+    float demoRate = CL_DemoControlAudioRate();
+    Bool muteDemo = demoRate == 0.0f || demoSoundPaused;
     if (g_snd.mastervol.goalrate != 0.0f) {
         g_snd.mastervol.volume += frametime_f * g_snd.mastervol.goalrate;
 #if defined(COD2_X64)
@@ -2321,9 +2331,9 @@ void SND_Update(void)
         g_snd.volume = g_snd.mastervol.volume * *(float *)((char *)snd_volume + 8) * 0.75f;
 #endif
 #if defined(COD2_X64)
-    } else if (snd_volume->modified) {
+    } else if (snd_volume->modified || (demoSoundMuted && !muteDemo)) {
 #else
-    } else if (*(unsigned char *)((char *)snd_volume + 7)) {
+    } else if (*(unsigned char *)((char *)snd_volume + 7) || (demoSoundMuted && !muteDemo)) {
 #endif
 
         Dvar_ClearModified(snd_volume);
@@ -2333,6 +2343,9 @@ void SND_Update(void)
         g_snd.volume = g_snd.mastervol.volume * *(float *)((char *)snd_volume + 8) * 0.75f;
 #endif
     }
+    if (muteDemo)
+        g_snd.volume = 0.0f;
+    demoSoundMuted = muteDemo;
 
     if (!g_snd.paused) {
 
@@ -2345,6 +2358,8 @@ void SND_Update(void)
         }
 
         timescale = Com_GetTimescaleForSnd();
+        if (demoRate > 0.0f)
+            timescale *= demoRate;
 #if defined(COD2_X64)
         newTimescale = (timescale <= 0.0f) ? 1.0f : timescale;
 #else

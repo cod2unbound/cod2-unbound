@@ -85,7 +85,10 @@ if not args.baseline:
         subprocess.run([*flags, '-c', str(ROOT / path),
                         '-o', str(args.output / (Path(path).stem + '.o'))], cwd=ROOT, check=True)
 exe = args.output / 'scheduling'
+sources = [ROOT / 'tests/input/scheduling.c']
+if 'CL_DemoControlReset();' in generated:
+    sources.append(ROOT / 'src/PC/client_mp/cl_demo_control.c')
 subprocess.run([*flags, '-fno-sanitize-recover=all', '-Wl,-dead_strip',
-                str(ROOT / 'tests/input/scheduling.c'), '-o', str(exe)], cwd=ROOT, check=True)
+                *(str(path) for path in sources), '-o', str(exe)], cwd=ROOT, check=True)
 result = subprocess.run([str(exe)], cwd=ROOT)
 raise SystemExit(result.returncode)
