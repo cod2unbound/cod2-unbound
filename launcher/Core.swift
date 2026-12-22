@@ -81,6 +81,11 @@ enum WireParser {
         }
         return Array(Set(result)).sorted()
     }
+    /// Whether a master's packet closes its list: the end marker stands where the last address would.
+    static func masterEnds(_ packet: Data) -> Bool {
+        let end = Data("\\EOT".utf8)
+        return packet.count <= 65535 && packet.starts(with: marker) && (packet.suffix(7).starts(with: end) || packet.suffix(4) == end)
+    }
     static func status(_ packet: Data, address: String, ping: Int) throws -> GameServer {
         guard packet.count <= 65535, packet.starts(with: marker) else { throw LauncherError(message: "Invalid server response.") }
         let bytes = packet.dropFirst(4)
@@ -1404,15 +1409,23 @@ struct GameSettings: Codable, Sendable, Equatable {
 
 enum ServerSort: String {
     case ping, players, name
+    func sorted(_ servers: [GameServer], ascending: Bool) -> [GameServer] {
+        // A comparison by name reads it without its colour codes; each name loses them once, not once per comparison.
+        guard self == .name else { return servers.sorted { before($0, $1, ascending: ascending) } }
+        return servers.map { ($0, QuakeColors.plain($0.name)) }
+            .sorted { ascending ? Self.nameBefore($0, $1) : Self.nameBefore($1, $0) }.map(\.0)
+    }
+    private static func nameBefore(_ a: (GameServer, String), _ b: (GameServer, String)) -> Bool {
+        let order = a.1.localizedStandardCompare(b.1)
+        return order == .orderedSame ? a.0.address < b.0.address : order == .orderedAscending
+    }
     func before(_ lhs: GameServer, _ rhs: GameServer, ascending: Bool) -> Bool {
         // Without a reply there are no players or ping to compare: those rows come last in either direction.
         if self != .name, lhs.hasReply != rhs.hasReply { return lhs.hasReply }
         let a = ascending ? lhs : rhs, b = ascending ? rhs : lhs
         switch self {
         case .players: if a.playerCount != b.playerCount { return a.playerCount < b.playerCount }
-        case .name:
-            let order = QuakeColors.plain(a.name).localizedStandardCompare(QuakeColors.plain(b.name))
-            if order != .orderedSame { return order == .orderedAscending }
+        case .name: return Self.nameBefore((a, QuakeColors.plain(a.name)), (b, QuakeColors.plain(b.name)))
         case .ping: if a.ping != b.ping { return a.ping < b.ping }
         }
         return a.address < b.address
@@ -1488,9 +1501,37 @@ struct LauncherLibrary: Codable {
         return silentAddresses.contains(server.address) ? "It may be offline or busy. Join still tries to connect."
             : "Its name, map and players show here once it answers."
     }
-    func refreshAddresses(discovered: [String]) -> [String] {
-        let sorted = Set(discovered).union(favorites).union(recent).sorted()
-        return sorted.filter { !silentAddresses.contains($0) } + sorted.filter { silentAddresses.contains($0) }
+}
+
+/// Whom one refresh asks, and in which order: the saved servers, then each one a master names, and last the
+/// servers that stayed silent the time before. Nobody is asked twice.
+struct ServerRefreshQueue {
+    /// Servers asked at the same time, and the least time between two of them. A server gets two short questions.
+    static let window = 32
+    static let spacing = Duration.milliseconds(15)
+    private static let discoveredLimit = 2048
+    private let silent: Set<String>
+    private var next: [String] = [], last: [String] = []
+    private var discovered = 0
+    private(set) var addresses: Set<String> = []
+    init(_ library: LauncherLibrary, shown: [GameServer]) {
+        silent = library.silentAddresses
+        add(library.favorites.union(library.recent).union((shown + library.cache).map(\.address)))
+    }
+    private mutating func add(_ found: Set<String>) {
+        let new = found.subtracting(addresses).sorted()
+        addresses.formUnion(new)
+        next += new.filter { !silent.contains($0) }; last += new.filter { silent.contains($0) }
+    }
+    mutating func discover(_ found: [String]) {
+        let new = Set(found).subtracting(addresses).sorted().prefix(Self.discoveredLimit - discovered)
+        discovered += new.count
+        add(Set(new))
+    }
+    /// `silentToo`: a master has answered (or none will), so the servers it names had their turn first.
+    mutating func take(silentToo: Bool) -> String? {
+        if !next.isEmpty { return next.removeFirst() }
+        return silentToo && !last.isEmpty ? last.removeFirst() : nil
     }
 }
 

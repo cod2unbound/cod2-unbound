@@ -256,10 +256,12 @@ replace `ConfigStudioSession.trashItem` with a scratch folder and never use the 
 <!-- /ship-configs -->
 
 Server discovery sends both protocols to both masters, collects multiple UDP
-packets, deduplicates addresses and limits discovery to 2048 endpoints. Queries
-use Network.framework with a maximum of six concurrent endpoints, 40 ms between
-starts, status/info timeouts, cancellation, bounded parsers and a persistent
-last-successful cache. Refresh is explicit unless Settings › General › Refresh the server list
+packets, deduplicates addresses and limits discovery to 2048 endpoints. The saved list shows at
+once and its servers are asked while the masters answer; each server a master names joins as its
+packet arrives, and those that stayed silent last time come last. Queries
+use Network.framework with a maximum of 32 concurrent endpoints, at least 15 ms between
+starts, one status and one info question sent together, timeouts, cancellation, bounded parsers and a
+persistent cache, saved every two seconds during a refresh. Refresh is explicit unless Settings › General › Refresh the server list
 when Servers opens is on (off by default); opening the app itself never scans the server list.
 Checking for updates asks the GitHub Releases API first and falls back to
 `https://cod2unbound.com/update/releases.json`. It runs on Check Now or, with
