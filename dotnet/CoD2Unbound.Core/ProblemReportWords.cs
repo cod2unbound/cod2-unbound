@@ -66,7 +66,7 @@ public static class ProblemReportWords
             : "Your Windows user name in folder paths, and your name in the game, are blanked.")
     ];
 
-    public const string StaysIn = "Stays in: the names and addresses of servers you joined, and other players’ names and chat in the logs. The addresses of players on servers you host are blanked.";
+    public const string StaysIn = "Stays in: the names of servers you joined, and other players’ names and chat in the logs. Addresses in the logs are blanked.";
 
     public const string SavingTitle = "Saving the problem report…";
     public const string SavingMessage = "Gathering the logs and settings, then checking the saved file. This takes a few seconds.";

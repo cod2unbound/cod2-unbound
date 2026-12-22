@@ -28,7 +28,7 @@ enum ProblemReportWords {
         ("Passwords", "Server passwords, and the join and admin passwords of servers you host, are blanked."),
         ("Your name", "Your Mac account name in folder paths becomes ~, and your name in the game is blanked."),
     ]
-    static let staysIn = "Stays in: the names and addresses of servers you joined, and other players’ names and chat in the logs. The addresses of players on servers you host are blanked."
+    static let staysIn = "Stays in: the names of servers you joined, and other players’ names and chat in the logs. Addresses in the logs are blanked."
 
     static let savingTitle = "Saving the problem report…"
     static let savingMessage = "Gathering the logs and settings, then checking the saved file. This takes a few seconds."
