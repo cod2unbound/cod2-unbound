@@ -9,9 +9,15 @@ internal sealed class IwdDirectory
 {
     private const int DirectoryLimit = 32 * 1024 * 1024;
     private readonly Dictionary<string, Entry> entries = new(StringComparer.OrdinalIgnoreCase);
-    private readonly record struct Entry(int Method, uint Compressed, uint Expanded, uint Offset);
+    internal readonly record struct Entry(int Flags, int Method, uint Crc, uint Compressed, uint Expanded, uint Offset);
 
     internal IEnumerable<string> Names => entries.Keys;
+    /// <summary>Every entry the directory lists, in its own order, also when two share a name.</summary>
+    internal IReadOnlyList<Entry> Entries { get; }
+    /// <summary>Where the directory begins: every entry's bytes come before it.</summary>
+    internal long Start { get; }
+    /// <summary>The directory holds exactly as many entries as it says, with nothing after the last one.</summary>
+    internal bool Exact { get; }
 
     internal IwdDirectory(Stream file)
     {
@@ -35,6 +41,7 @@ internal sealed class IwdDirectory
         byte[] directory = new byte[(int)size];
         file.ReadExactly(directory);
         int offset = 0;
+        var listed = new List<Entry>();
         for (int index = 0; index < count; index++)
         {
             if (offset + 46 > directory.Length || Dword(directory, offset) != 0x02014b50)
@@ -44,10 +51,15 @@ internal sealed class IwdDirectory
             if (nameSize == 0 || next > directory.Length)
                 throw InvalidArchive();
             string name = Encoding.UTF8.GetString(directory, offset + 46, nameSize);
-            entries.TryAdd(name, new(Word(directory, offset + 10), Dword(directory, offset + 20),
-                Dword(directory, offset + 24), Dword(directory, offset + 42)));
+            var entry = new Entry(Word(directory, offset + 8), Word(directory, offset + 10), Dword(directory, offset + 16),
+                Dword(directory, offset + 20), Dword(directory, offset + 24), Dword(directory, offset + 42));
+            listed.Add(entry);
+            entries.TryAdd(name, entry);
             offset = next;
         }
+        Entries = listed;
+        Start = start;
+        Exact = offset == directory.Length && Word(tail, end + 8) == count;
     }
 
     internal string? ReadText(Stream file, string name, int limit = 65_536)
