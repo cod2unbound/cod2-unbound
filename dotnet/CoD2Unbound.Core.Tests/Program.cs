@@ -18,6 +18,8 @@ internal static partial class Program
                 () => HostingLiveAsync(install, data, fixture, output).GetAwaiter().GetResult());
             return failed == 0 ? 0 : 1;
         }
+        if (args is ["--game-files", var game])
+            return MeasureGameFiles(game);
         if (args is ["--hosting-only"])
         {
             HostingCases();
@@ -50,6 +52,7 @@ internal static partial class Program
         HostingPackageCases();
         SetupCases();
         SetupWorkflowCases();
+        GameFilesCases();
         WindowsConfigCases();
         SteamCases();
         LifecycleCases();

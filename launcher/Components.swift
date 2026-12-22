@@ -191,12 +191,14 @@ struct FormRow<Trailing: View>: View {
     var monospacedTitle = false
     /// Taller than the standard 44/52 when a control must keep the group's corner radius from the edges.
     var minHeight: CGFloat?
+    /// A bar under the detail while the row's work runs, 0 to 1.
+    var progress: Double?
     @ViewBuilder var trailing: Trailing
     @Environment(\.palette) private var palette
     @Environment(\.formContext) private var context
-    init(_ title: String, detail: String? = nil, symbol: String? = nil, monospacedTitle: Bool = false, minHeight: CGFloat? = nil,
+    init(_ title: String, detail: String? = nil, symbol: String? = nil, monospacedTitle: Bool = false, minHeight: CGFloat? = nil, progress: Double? = nil,
          @ViewBuilder trailing: () -> Trailing) {
-        self.title = title; self.detail = detail; self.symbol = symbol; self.monospacedTitle = monospacedTitle; self.minHeight = minHeight
+        self.title = title; self.detail = detail; self.symbol = symbol; self.monospacedTitle = monospacedTitle; self.minHeight = minHeight; self.progress = progress
         self.trailing = trailing()
     }
     var body: some View {
@@ -212,6 +214,10 @@ struct FormRow<Trailing: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
                     Text(detail).font(.system(size: 12)).foregroundStyle(palette.tertiary).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
+                }
+                if let progress {
+                    ProgressView(value: min(1, max(0, progress))).progressViewStyle(.linear).tint(palette.accent).padding(.top, 3)
+                        .accessibilityLabel(title)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -628,14 +634,16 @@ struct Toast<Actions: View>: View {
 /// Status is a symbol and words, never colour alone (Foundations: ready, needs a change, won't work, not measured).
 enum StatusKind {
     case ready, needsChange, wontWork, notMeasured
+    /// Red like `wontWork`, with the warning symbol.
+    case damaged
     var symbol: String {
-        switch self { case .ready: "checkmark.circle"; case .needsChange: "exclamationmark.triangle"; case .wontWork: "xmark.circle"; case .notMeasured: "minus.circle" }
+        switch self { case .ready: "checkmark.circle"; case .needsChange: "exclamationmark.triangle"; case .wontWork: "xmark.circle"; case .damaged: "exclamationmark.triangle"; case .notMeasured: "minus.circle" }
     }
     var words: String {
-        switch self { case .ready: "Ready"; case .needsChange: "Needs a change"; case .wontWork: "Won’t work"; case .notMeasured: "Not measured" }
+        switch self { case .ready: "Ready"; case .needsChange: "Needs a change"; case .wontWork: "Won’t work"; case .damaged: "Damaged"; case .notMeasured: "Not measured" }
     }
     func color(_ palette: Palette) -> Color {
-        switch self { case .ready: palette.positive; case .needsChange: palette.caution; case .wontWork: palette.negative; case .notMeasured: palette.secondary }
+        switch self { case .ready: palette.positive; case .needsChange: palette.caution; case .wontWork, .damaged: palette.negative; case .notMeasured: palette.secondary }
     }
 }
 

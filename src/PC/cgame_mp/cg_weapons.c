@@ -54,6 +54,7 @@ extern EffectTemplate * FX_RegisterEffect(const char *fileName);
 extern snd_alias_list_t *Com_FindSoundAlias(const char *name);
 extern const char *SEH_StringEd_GetString(const char *str);
 extern void Com_ClientDObjCreate(DObjModel_s *dobjModels, int numModels, struct XAnimTree_s *tree, int handle);
+extern int I_stricmp(const char *s1, const char *s2);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern void CL_RegisterHudMsgIconMaterial(const char *name);

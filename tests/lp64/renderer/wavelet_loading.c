@@ -10,6 +10,9 @@
 
 static byte *file;
 static int decoded, uploaded;
+static vidConfig_t vidConfig;
+void *imp_vidConfig = &vidConfig;
+void Image_GetPicmip(const GfxImage *image, Picmip *picmip) { memset(picmip, 0, sizeof *picmip); }
 int FS_ReadFile(const char *path, void **out)
 {
     assert(!strcmp(path, "images/fixture.iwi"));
@@ -56,6 +59,7 @@ int main(void)
 {
     GfxImage image = {.name = "fixture"};
     assert(Image_LoadFromFile(&image));
-    assert(!file && decoded == 1 && uploaded == 1);
+    /* Once to see that the file holds the picture, once to upload it. */
+    assert(!file && decoded == 2 && uploaded == 1);
     puts("native wavelet loader: explicit six-byte lookahead and BGRA upload");
 }

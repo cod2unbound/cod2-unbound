@@ -28,6 +28,7 @@ extern void CL_AddDebugString(const vec_t *xyz, const vec_t *color, float scale,
 #endif
 
 #define WALLBANG_SURFACES 23
+#define WALLBANG_SURF_SKY 0x4
 #define WALLBANG_MASK (0x2802831 & ~0x2000000) /* bullets' mask without player bodies */
 #define WALLBANG_MAX_SOLIDS 8      /* touching brushes or overlapping models one wall may be made of */
 #define WALLBANG_DEBUG_RANGE 256   /* how far a wall too thick to pass is measured, for the debug line only */
@@ -379,7 +380,7 @@ void G_Cod2xWallbangPenetrate(G_Cod2xBulletFire fire, const gentity_t *source, g
     if (!sv_wallbang->current.enabled || !wp->weapDef->bRifleBullet)
         return;
     /* Nothing hit, the sky or a body. */
-    if (tr->fraction >= 1.0f || (tr->surfaceFlags & 4) || entities[tr->entityNum].s.eType == 2) {
+    if (tr->fraction >= 1.0f || (tr->surfaceFlags & WALLBANG_SURF_SKY) || entities[tr->entityNum].s.eType == 2) {
         if (wallbangBullet.walls > 0)
             WB_Label(hitPos, wallbangBehind,
                      WB_LabelDamage(wp, hitPos, spread, wallbangBullet.walls, wallbangBullet.power));
@@ -427,7 +428,11 @@ void G_Cod2xWallbangPenetrate(G_Cod2xBulletFire fire, const gentity_t *source, g
         }
         depth = baseDepth * sv_wallbang_surface[surfType]->current.value;
         /* Weapon clip stops bullets on purpose. */
-        if (depth <= 0 || (face->contents & 0x2000)) {
+        if (depth <= 0 || (face->contents & 0x2000)
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            || (face->surfaceFlags & WALLBANG_SURF_SKY)
+#endif
+        ) {
             WB_Print(attacker, "%s | ^1not penetrable^7 | contents 0x%x flags 0x%x", surfName, face->contents,
                      face->surfaceFlags);
             WB_Point(entry, wallbangStop);

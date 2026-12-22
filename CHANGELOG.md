@@ -36,10 +36,30 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 - A map or mod that cannot be saved in the game folder now ends the download
   with a message. Before, the game fetched it again and again.
 - Your Allow Downloading setting stays as you set it.
+- Hosting says about how long players wait when your maps and mods come from
+  the game server, and what a web address changes.
+- A faulty or damaged custom map, model, effect or image no longer crashes or
+  freezes the game or a server. The game leaves the faulty part out, or
+  returns to the menu and says what is wrong.
+
+**Game files and setups**
+
+- Setup checks that your Call of Duty 2 folder is complete. If a file is
+  missing or damaged, it names the file and says what to do.
+- Settings › Game Data › Verify Game Files reads every file in full, and Home
+  tells you when one is damaged. Your game folder is only read, never changed.
+- When you share or import a setup, a key that does several things keeps its
+  main one, such as moving or firing. Before, the whole key was left out.
+- Loadout folders you copied over before the first start are used, or offered
+  when there are several. Before, the launcher stopped with "Refresh before
+  saving".
 
 **Joining and playing**
 
 - Joining an Original 1.3 server from CoD2x no longer switches your edition.
+- When a server wants to open a web page, the game asks you first and shows
+  the address. The page opens only if you choose Yes, and the game keeps
+  running.
 - If the next map never arrives after a match, the game joins the server
   again by itself.
 - If a server restarts the round while you download, you still get into the
@@ -51,13 +71,14 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 - In Original 1.3, some players could not be heard in voice chat, depending
   on their connection. That is fixed.
 - The launcher's server list opens with your saved servers and refreshes much
-  sooner. You can stop a refresh, and what already answered is kept.
+  sooner. You can stop a refresh or quit during one, and what already
+  answered is kept.
 - A favorite or recent server that doesn't answer stays in your list, says
   so, and can be refreshed on its own.
 - In the game's own server list, a server you just added to Favorites is
   asked for its details even when empty servers are hidden.
 - The game's local server list asks on every network your computer is on, not
-  on one of them only.
+  on one of them only, and lists a server that runs 0.5.2 once.
 - A new or imported loadout no longer makes Original 1.3 ask to set optimal
   settings.
 - An update no longer sends you back to Setup when your game folder still
@@ -74,6 +95,11 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 - New installations open the game in macOS Full Screen. If you already have
   CoD2 Unbound, your choice stays.
 - In macOS Full Screen, the game takes the mouse back after Mission Control.
+- Switching to another app from Fullscreen no longer leaves the game's window
+  on top of it.
+- In the smallest launcher window, the server count and Refresh stay in sight.
+- If a server on your local network doesn't answer, its details name the
+  macOS switch that may be off.
 - In the CoD2x edition, you can keep turning while a quick message menu is
   open.
 - A server you join by starting the game appears in Recent only once the game
@@ -88,7 +114,8 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 
 **On Windows**
 
-- The launcher opens again right after you close it.
+- The launcher opens again right after you close it, even while the servers
+  you host are still stopping.
 - If the game can't start its graphics, Home says why and offers the next
   step.
 - After an update, Home says that it went in. From the next update on, the
@@ -113,8 +140,7 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 - On a Windows laptop with two graphics chips, a new loadout may still raise
   "Set Optimal Settings?" once in Original 1.3. This was not tested.
 - In the game's local server list, a server that shares two networks with you
-  is listed once per network. This can happen with a server on your own
-  computer when it also runs a virtual machine.
+  and runs an older version is still listed once per network.
 - The anti-aliasing fix on Windows was seen only with the condition forced,
   because our test drivers offer one quality level.
 - Not tested, for lack of the hardware: a second display, a Windows 11 PC
@@ -124,8 +150,13 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 
 - Downloads follow only http and https addresses, never write through a link,
   and never grow past the size the server announced.
-- A server can no longer make the game open a web page and quit. The game
-  shows the address instead.
+- The game checks the numbers a server sends, and a server those its players
+  send, before it uses them.
+- Raising `sv_maxclients` during a match takes effect with the next map.
+  Before, it could crash the server.
+- A resolution typed in the console that your display doesn't offer is
+  refused, as in the original.
+- Two edge settings of bloom and fog no longer spoil the picture.
 - A mod's own `server.cfg` no longer replaces the settings of a server you
   host. The launcher's file is now `unbound_server.cfg`.
 - The game reads and writes `config_mp.cfg`, and a dedicated server
@@ -139,7 +170,8 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 - The CoD2x update message says which servers you can still join.
 - On Windows, the CoD2x crash report no longer carries console text, and time
   the computer spent asleep no longer counts as a freeze.
-- Game logs kept by the launcher hide server and network addresses.
+- Game logs kept by the launcher hide server and network addresses, and leave
+  out later lines that repeat a password typed in the console.
 - On Windows, script numbers print their exponents as the original does, and
   absolute mouse reports are ignored.
 - On Mac with OpenGL, decals such as the grime on window glass are drawn at
