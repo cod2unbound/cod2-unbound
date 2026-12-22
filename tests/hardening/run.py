@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
          'download_names', 'download_record', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
-         'fx_memory']
+         'fx_memory', 'test_clients']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -276,6 +276,10 @@ if selected('fx_memory'):
     generated = function(scheduler, 'FX_GetBoltingFrame') + function(scheduler, 'FxScheduler_CreateEffect')
     results.append(compile_and_run('fx_memory', generated, ['src/PC/EffectsCore/FxPrimitives.c',
                                                              'src/PC/EffectsCore/FxMemMgr.c']))
+
+if selected('test_clients'):
+    results.append(compile_and_run('test_clients', '', ['src/PC/server_mp/sv_main_mp.c',
+                                                        'src/PC/qcommon/net_hardening.c']))
 
 if selected('format_text'):
     if args.baseline:
