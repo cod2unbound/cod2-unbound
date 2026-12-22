@@ -18,6 +18,7 @@ extern Bool Image_LoadFromFile(GfxImage *image);
 static unsigned char file[4 << 20];
 static int fileSize, openFiles, quiet;
 static char lastText[512];
+static const char *reason = ""; /* what the console line must say */
 static const char *folder;
 
 int FS_ReadFile(const char *name, void **buffer)
@@ -234,7 +235,7 @@ static void Expect(const char *what, int loaded, int from, int to)
         for (int size = from; size <= to; ++size) {
             fileSize = size;
             int got = Load("built");
-            if (got != loaded || (!got && (!strstr(lastText, "images/built.iwi") || created))) {
+            if (got != loaded || (!got && (!strstr(lastText, "images/built.iwi") || !strstr(lastText, reason) || created))) {
                 fprintf(stderr, "%d bytes: %s: %s\n", size, got ? "loaded" : created ? "half loaded" : "missing", lastText);
                 _exit(2);
             }
@@ -359,6 +360,9 @@ static int Damaged(void)
     Build(13, 0, 64, 32, 1); Cut("DXT5 at a lower texture quality");
     Build(7, 0, 32, 32, 1); Whole("packed 24-bit at a lower texture quality", 1);
     Build(4, 0, 20000, 4, 1); picmipSetting = 1; Whole("too large only at full texture quality", 1);
+    /* The unpacked picture would need more bytes than an int can count. */
+    Build(6, 0, 8, 8, 1); file[6] = file[8] = 0xfe; file[7] = file[9] = 0x7f;
+    reason = "larger than"; Whole("a packed picture of more than 2 GB at a lower texture quality", 0); reason = "";
     printf("%d of %d as expected\n", cases - failures, cases);
     return failures != 0;
 }

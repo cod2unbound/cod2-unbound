@@ -611,6 +611,9 @@ static const char *Image_CheckHeader(const GfxImage *image, const GfxImageFileHe
         side = depth;
     if (maxSize > 0 && (side >> shift) > maxSize)
         return "is larger than the graphics card can take";
+    /* A packed picture is unpacked whole, at any texture quality. */
+    if (packed && (long long)width * height * (format == 7 ? 4 : unitBytes[format]) > 0x7fffffff)
+        return "is larger than the graphics card can take";
 
     *need = 0;
     topLevel = (header->flags & 2) ? 0 : Image_ComputeMipCount(width, height, depth);
