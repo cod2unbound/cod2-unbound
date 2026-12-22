@@ -473,9 +473,13 @@ skip_whitespace:
                         pi->token[len++] = '"';
                 }
                 pi->token[len] = '\0';
+#if defined(COD2_X64)
                 /* A text that ends within the quotes ends here: the next call
                    must not read on behind its zero byte. */
                 *data_p = c ? text : text - 1;
+#else
+                *data_p = text;
+#endif
                 return pi->token;
             }
 
