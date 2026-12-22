@@ -37,6 +37,8 @@ int CL_DemoLength(void);                     /* 0 until the recording has been r
 const void *CL_DemoFacts(void);              /* a demoFacts_t; NULL until the recording has been read */
 
 /* Called by the client and the game module */
+void CL_DemoOpened(const char *name);
+void CL_DemoStartAt(const char *time);
 void CL_DemoSeekFrame(void);
 void CL_DemoFactsFrame(void);
 int CL_DemoHoldAtEnd(void);
@@ -52,6 +54,8 @@ void CL_DemoSeekMusic(const char *alias);
 static inline void CL_DemoSeekRegisterCommands(void) {}
 static inline void CL_DemoSeekRemoveCommands(void) {}
 static inline void CL_DemoSeekReset(void) {}
+static inline void CL_DemoOpened(const char *name) { (void)name; }
+static inline void CL_DemoStartAt(const char *time) { (void)time; }
 static inline int CL_DemoSeekCancel(void) { return 0; }
 static inline void CL_DemoSeekFrame(void) {}
 static inline void CL_DemoFactsFrame(void) {}

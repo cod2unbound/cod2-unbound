@@ -17,6 +17,7 @@ typedef struct {
     int lastRealtime;
     int clockStarted;
     int seeking;                /* A seek is advancing snapshots without playback audio. */
+    int justSought;             /* The next frame's time was spent on the jump, not on playback. */
     int ended;                  /* The recording is over and its last picture stays. */
     demoCameraMode_t cameraMode;
     int followClientNum;        /* Only used in DEMO_CAMERA_FOLLOW. */

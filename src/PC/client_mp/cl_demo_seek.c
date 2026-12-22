@@ -26,7 +26,6 @@ extern void Com_Printf(const char *fmt, ...);
 extern int Sys_Milliseconds(void);
 extern int I_stricmp(const char *a, const char *b);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
-extern void Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern int FS_FOpenFileRead(const char *filename, fileHandle_t *file, qboolean uniqueFILE);
 extern void FS_FCloseFile(fileHandle_t f);
 extern int FS_Read(void *buffer, int len, fileHandle_t f);
@@ -104,6 +103,7 @@ typedef struct {
 } demoDvar_t;
 
 static struct {
+    char name[256]; /* the file; the connection keeps a shorter one */
     demoFacts_t *facts;
     fileHandle_t factsFile;
     int factsReady, factsFailed;
@@ -131,6 +131,11 @@ static int CL_DemoFactsRead(void *context, void *buffer, int length)
     return FS_Read(buffer, length, seek.factsFile);
 }
 
+void CL_DemoOpened(const char *name)
+{
+    I_strncpyz(seek.name, name, sizeof(seek.name));
+}
+
 /* Reads on for so long at most. Returns the facts when they are complete. */
 static const demoFacts_t *CL_DemoReadFacts(int msec)
 {
@@ -142,15 +147,7 @@ static const demoFacts_t *CL_DemoReadFacts(int msec)
         return NULL;
 
     if (!seek.facts) {
-        const char *demo = clientConnections[0].demoName;
-        const size_t length = strlen(demo);
-        char name[256];
-
-        if (length >= 5 && I_stricmp(demo + length - 5, ".dm_1") == 0)
-            Com_sprintf(name, sizeof(name), "demos/%s", demo);
-        else
-            Com_sprintf(name, sizeof(name), "demos/%s.dm_1", demo);
-        FS_FOpenFileRead(name, &seek.factsFile, 1);
+        FS_FOpenFileRead(seek.name, &seek.factsFile, 1);
         if (seek.factsFile)
             seek.facts = DemoFacts_Open(CL_DemoFactsRead, NULL);
         if (!seek.facts) {
@@ -225,12 +222,21 @@ int CL_DemoPosition(void)
 /* No message follows that can be read. */
 static int CL_DemoAtEnd(void)
 {
+    const fileHandle_t demo = clientConnections[0].demofile;
     const demoFacts_t *facts = CL_DemoReadFacts(FACTS_SLICE_MSEC);
-    const int file = FS_FTell(clientConnections[0].demofile);
+    const int file = FS_FTell(demo);
+    int head[2]; /* number, length */
+    int marker;
 
     if (seek.endFile && file >= seek.endFile)
         return 1;
-    return facts && file >= facts->stopOffset;
+    if (facts && facts->stop != DEMO_STOP_LIMIT)
+        return file >= facts->stopOffset;
+
+    /* The list is not there yet, or stopped at a limit of its own, and the recording goes on. */
+    marker = FS_Read(head, sizeof(head), demo) != sizeof(head) || head[1] == -1;
+    FS_Seek(demo, file, 2);
+    return marker;
 }
 
 /* Once a control has been used, the last picture stays instead of the menu coming back. */
@@ -242,7 +248,7 @@ int CL_DemoHoldAtEnd(void)
         return 0;
     if (!seek.endTold) {
         seek.endTold = 1;
-        if (seek.facts && seek.facts->stop != DEMO_STOP_END && seek.facts->stop != DEMO_STOP_NONE)
+        if (seek.factsReady && (seek.facts->stop == DEMO_STOP_CUT || seek.facts->stop == DEMO_STOP_DAMAGED))
             Com_Printf("The recording cannot be read any further.\n");
     }
     cl_demoControl.ended = 1;
@@ -444,6 +450,7 @@ static void CL_DemoSeekEnd(void)
     cl_demoControl.pendingSteps = 0;
     cl_demoControl.lastRealtime = cls.realtime;
     cl_demoControl.clockStarted = 1;
+    cl_demoControl.justSought = 1;
     cl->oldServerTime = cl->serverTime;
     cl->oldFrameServerTime = cl->snap.serverTime;
     cl->serverTimeDelta = cl->serverTime - cls.realtime;
@@ -677,6 +684,18 @@ int CL_DemoSeek(int time)
     cl_demoControl.pendingSteps = 0;
     cl_demoControl.seeking = 1;
     return 1;
+}
+
+/* `demo <name> <time>`: starts there. What is not a time in the recording changes nothing. */
+void CL_DemoStartAt(const char *text)
+{
+    char *end;
+    const long time = strtol(text, &end, 10);
+
+    if (*text < '0' || *text > '9' || *end || clientConnections[0].state < CA_PRIMED || !CL_DemoReadFacts(FACTS_WAIT_MSEC))
+        return;
+    if (time < CL_DemoLength())
+        CL_DemoSeek((int)time);
 }
 
 int CL_DemoSeekCancel(void)

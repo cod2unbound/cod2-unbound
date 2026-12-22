@@ -30,9 +30,9 @@ demoControl_t cl_demoControl;
 static demoFacts_t facts;
 static demoPart_t map_parts[2];
 static demoRound_t rounds[4];
-static int file, last, clock_ms, clock_step, factReads, factsOpen, files;
+static int file, last, clock_ms, clock_step, clock_reads, factReads, factsOpen, files;
 static int maps, processed, stepped, fogs, codinfos, ambients, musics, stops, cleared, freed, colours;
-static int lastTaken, printed, disconnectAt;
+static int lastTaken, printed, disconnectAt, headsRead;
 static char lastLine[256], dvarValue[64];
 static snapshot_t module_snap;
 
@@ -107,7 +107,7 @@ qboolean CG_DrawActiveFrame(int time, DemoType type, CubemapShot shot, int size,
 
 /* ---- Services ----------------------------------------------------------------------------------------- */
 
-int Sys_Milliseconds(void) { return clock_ms; }
+int Sys_Milliseconds(void) { return clock_ms += clock_reads; }
 int Cmd_Argc(void) { return 1; }
 char *Cmd_Argv(int arg) { (void)arg; return ""; }
 void Cmd_AddCommand(const char *name, void (*command)(void)) { (void)name, (void)command; }
@@ -122,13 +122,6 @@ void Com_Printf(const char *format, ...)
 }
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 void I_strncpyz(char *to, const char *from, int size) { snprintf(to, size, "%s", from); }
-void Com_sprintf(char *to, int size, const char *format, ...)
-{
-    va_list args;
-    va_start(args, format);
-    vsnprintf(to, size, format, args);
-    va_end(args);
-}
 int FS_FOpenFileRead(const char *name, fileHandle_t *handle, qboolean unique)
 {
     assert(!strcmp(name, "demos/made up.dm_1") && unique);
@@ -137,7 +130,16 @@ int FS_FOpenFileRead(const char *name, fileHandle_t *handle, qboolean unique)
     return 1;
 }
 void FS_FCloseFile(fileHandle_t f) { assert(f == 7); --files; }
-int FS_Read(void *buffer, int length, fileHandle_t f) { (void)buffer, (void)length, (void)f; return 0; }
+/* The next message's number and length: only the end marker is told apart. */
+int FS_Read(void *buffer, int length, fileHandle_t f)
+{
+    const int head[2] = { file / 100 + 1, file / 100 < last ? 92 : -1 };
+    assert(f == 3 && length == sizeof(head));
+    ++headsRead;
+    memcpy(buffer, head, sizeof(head));
+    file += sizeof(head);
+    return sizeof(head);
+}
 int FS_Seek(fileHandle_t f, long int offset, int origin) { assert(f == 3 && origin == 2); file = (int)offset; return 0; }
 int FS_FTell(fileHandle_t f) { assert(f == 3); return file; }
 static const dvar_t known;
@@ -237,7 +239,7 @@ static void begin(int messages, demoStop_t stop)
     last = messages;
     clientConnections[0].demoplaying = 1;
     clientConnections[0].demofile = 3;
-    strcpy(clientConnections[0].demoName, "made up");
+    CL_DemoOpened("demos/made up.dm_1");
     file = lastTaken = disconnectAt = printed = 0;
     strcpy(dvarValue, "mine");
 
@@ -363,6 +365,45 @@ int main(void)
         assert(CL_DemoHoldAtEnd() && CL_DemoHoldAtEnd() && printed == 1 && strstr(lastLine, "any further"));
         jump(20000, 20000);
     }
+
+    /* The list of a very long recording stops at its own limit, the recording does not: playback goes on past it
+     * and is held at the real end, with nothing said. */
+    begin(MESSAGES, DEMO_STOP_LIMIT);
+    facts.partCount = 1;
+    facts.stopOffset = 700 * 100;
+    map_parts[0].end = 698 * SNAP_MSEC;
+    jump(INT_MAX, 698 * SNAP_MSEC - 1);
+    printed = headsRead = 0;
+    while (file < MESSAGES * 100) {
+        assert(!CL_DemoHoldAtEnd());
+        CL_ReadDemoMessage();
+        clients[0].serverTime = clients[0].snap.serverTime;
+    }
+    assert(CL_DemoHoldAtEnd() && file == MESSAGES * 100 && headsRead && !printed);
+
+    /* The same before the list is there. */
+    begin(MESSAGES, DEMO_STOP_END);
+    CL_DemoControlStart();
+    file = MESSAGES * 100;
+    factReads = 0;
+    clock_ms += 1000;
+    clock_reads = 10;
+    assert(CL_DemoHoldAtEnd() && !CL_DemoFacts());
+    clock_reads = 0;
+
+    /* Starting at a time: only a whole number inside the recording counts. */
+    begin(MESSAGES, DEMO_STOP_END);
+    clientConnections[0].state = CA_PRIMED;
+    static const char *const others[] = { "", "-5", "+5", " 5", "12x", "1.5", "abc", "99999999", "99999999999999999999" };
+    for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); ++i) {
+        CL_DemoStartAt(others[i]);
+        assert(!cl_demoControl.seeking && !cl_demoControl.active);
+    }
+    assert(!printed);
+    CL_DemoStartAt("30000");
+    frames();
+    at(30000);
+    assert(!cl_demoControl.paused);
 
     /* The second map holds only its game state, or one snapshot: nothing there can be shown. */
     begin(FIRST_PART + 1, DEMO_STOP_CUT);
