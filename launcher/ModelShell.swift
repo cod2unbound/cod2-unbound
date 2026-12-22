@@ -116,8 +116,8 @@ enum PlayerNameRules {
 
     // MARK: Launch and its failures
     /// A launch that failed before the game started: the sheet says why and offers the fix.
-    func launchFailed(_ error: Error, demo: URL? = nil, atMenu: Bool = false) {
-        failedDemo = demo; failedMenuLaunch = atMenu
+    func launchFailed(_ error: Error, demo: URL? = nil, at time: Int? = nil, atMenu: Bool = false) {
+        failedDemo = demo; failedDemoTime = time; failedMenuLaunch = atMenu
         let problem: LaunchProblem
         if GameDataFolder.pathProblem(dataPath) != nil { problem = .dataPathTooLong(dataPath) }
         else if !dataPath.isEmpty, currentGameData() == nil { problem = .dataMissing(dataPath) }
@@ -130,13 +130,13 @@ enum PlayerNameRules {
     }
     /// The Game Couldn't Start sheet's default action.
     func fixLaunchProblem() {
-        let problem = launchProblem, demo = failedDemo, atMenu = failedMenuLaunch
-        dismissSheet(); launchProblem = nil; failedDemo = nil; failedMenuLaunch = false
+        let problem = launchProblem, demo = failedDemo, time = failedDemoTime, atMenu = failedMenuLaunch
+        dismissSheet(); launchProblem = nil; failedDemo = nil; failedDemoTime = nil; failedMenuLaunch = false
         switch problem {
         case .dataMissing, .dataPathTooLong: chooseGameFolderAndLaunch(atMenu: atMenu)
         case .helperMissing: NSWorkspace.shared.open(AppUpdate.releases)
         // Try Again repeats what failed: the recording, when one was starting, not the game's menu.
-        case .other, nil: play(demo: demo, atMenu: atMenu)
+        case .other, nil: play(demo: demo, at: time, atMenu: atMenu)
         }
     }
     /// Choose Folder… from the sheet: a valid folder is remembered and the game starts; a wrong one says what's missing.
@@ -223,7 +223,7 @@ enum PlayerNameRules {
     func openDemo(_ url: URL) {
         showMainWindow()
         guard !onboard else { notice = "Finish setup, then open the recording again."; return }
-        guard !gameRunning else { notice = "Close the game before playing a recording."; return }
+        guard !gameRunning else { notice = "Close the game before watching a recording."; return }
         let folder = home.appendingPathComponent("main/demos")
         // The copy gets a name the game can play (a browser's “round (1).dm_1” becomes “round__1_.dm_1”).
         let base = DemoName.playableName(url.deletingPathExtension().lastPathComponent)

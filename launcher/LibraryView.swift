@@ -8,13 +8,20 @@ import QuickLook
 struct LibraryView: View {
     @ObservedObject var model: LauncherModel
     @ObservedObject private var checkup: ConfigCheckupModel
+    @ObservedObject private var recordings: RecordingsModel
     @State private var origin = CGPoint.zero
     @State private var quickLookURL: URL?
-    init(model: LauncherModel) { self.model = model; checkup = model.studio.checkup }
+    init(model: LauncherModel) { self.model = model; checkup = model.studio.checkup; recordings = model.recordings }
 
     var body: some View {
-        LibraryTabContent(model: model, origin: origin, quickLookURL: $quickLookURL)
-            .id(model.libraryTab)
+        // One container, so that opening a recording doesn't make the toolbar and the reloading start over.
+        ZStack {
+            if model.libraryTab == .demos, recordings.page != nil {
+                RecordingPageView(model: model, recordings: recordings, origin: origin)
+            } else {
+                LibraryTabContent(model: model, origin: origin, quickLookURL: $quickLookURL).id(model.libraryTab)
+            }
+        }
             .ignoresSafeArea(.container, edges: .top)
             .background(WindowOriginReader(origin: $origin))
             .onAppear { model.reloadLibrary() }
@@ -24,6 +31,7 @@ struct LibraryView: View {
             }
             .onChange(of: model.libraryTab) { _, _ in
                 model.selectedMedia = nil; model.mediaMessage = nil; model.mediaError = false; model.trashedMedia = nil
+                recordings.close()
                 model.reloadLibrary()
             }
             .quickLookPreview($quickLookURL, in: model.media.map(\.url))
@@ -47,6 +55,27 @@ struct LibraryView: View {
     }
 }
 
+/// What the last action did, or what went wrong, with the one next step.
+struct LibraryBanner: View {
+    @ObservedObject var model: LauncherModel
+    var body: some View {
+        if let message = model.mediaMessage, model.libraryTab != .matches, !(model.mediaError && model.media.isEmpty) {
+            if model.mediaError {
+                Banner(.error, message: message) { Button("Refresh", action: model.loadMedia).glassAction().controlSize(.large) }
+            } else if model.trashedMedia != nil {
+                Banner(.neutral, symbol: "trash", message: message) {
+                    Button("Undo", action: model.undoTrash).glassAction().controlSize(.large)
+                    SymbolButton("xmark", label: "Dismiss") { model.mediaMessage = nil; model.trashedMedia = nil }.controlSize(.large)
+                }
+            } else {
+                Banner(.neutral, symbol: "checkmark.circle", message: message) {
+                    SymbolButton("xmark", label: "Dismiss") { model.mediaMessage = nil }.controlSize(.large)
+                }
+            }
+        }
+    }
+}
+
 /// One tab's page: its own scroll view, which keeps its offset in the model so the tab opens where it was left.
 private struct LibraryTabContent: View {
     @ObservedObject var model: LauncherModel
@@ -54,13 +83,14 @@ private struct LibraryTabContent: View {
     @Binding var quickLookURL: URL?
     @ObservedObject private var checkup: ConfigCheckupModel
     @ObservedObject private var artwork: MapArtworkStore
+    @ObservedObject private var recordings: RecordingsModel
     @Environment(\.palette) private var palette
     @State private var position = ScrollPosition()
     @FocusState private var listFocused: Bool
     private let tab: LibraryTab
     init(model: LauncherModel, origin: CGPoint, quickLookURL: Binding<URL?>) {
         self.model = model; self.origin = origin; _quickLookURL = quickLookURL
-        checkup = model.studio.checkup; artwork = model.artwork; tab = model.libraryTab
+        checkup = model.studio.checkup; artwork = model.artwork; recordings = model.recordings; tab = model.libraryTab
         // Opens where this tab was left; onAppear repeats it once the rows are laid out.
         _position = State(initialValue: ScrollPosition(y: model.libraryOffsets[model.libraryTab] ?? 0))
     }
@@ -73,7 +103,7 @@ private struct LibraryTabContent: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         header
-                        banner.padding(.bottom, 14)
+                        LibraryBanner(model: model).padding(.bottom, 14)
                         content(width: width, reader: reader)
                     }
                     .padding(.leading, lead).padding(.trailing, 24).padding(.top, 88).padding(.bottom, 32)
@@ -82,9 +112,11 @@ private struct LibraryTabContent: View {
                 .scrollPosition($position)
                 // A tab being left is emptied and scrolls back to the top on its way out; that isn't where it was left.
                 .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, offset in
-                    if model.libraryTab == tab { model.libraryOffsets[tab] = offset }
+                    if model.libraryTab == tab, recordings.page == nil { model.libraryOffsets[tab] = offset }
                 }
                 .onAppear {
+                    // Back from a recording's page: the arrow keys go on from its row.
+                    if tab == .demos, recordings.cameBack { recordings.cameBack = false; listFocused = true }
                     guard let offset = model.libraryOffsets[tab], offset > 1 else { return }
                     Task { @MainActor in try? await Task.sleep(for: .milliseconds(60)); position.scrollTo(y: offset) }
                 }
@@ -143,33 +175,15 @@ private struct LibraryTabContent: View {
     static func subtitle(_ tab: LibraryTab) -> String {
         switch tab {
         case .matches: "How your recent matches ran: ping and connection."
-        case .demos: "Recorded matches play back in the game, from any point."
+        case .demos: "Recorded matches play back in the game, from any point. Open one for its rounds and kills."
         case .screenshots: "Screenshots you take in a match, kept in your CoD2 Unbound folder."
-        }
-    }
-
-    /// What the last action did, or what went wrong, with the one next step.
-    @ViewBuilder private var banner: some View {
-        if let message = model.mediaMessage, tab != .matches, !(model.mediaError && model.media.isEmpty) {
-            if model.mediaError {
-                Banner(.error, message: message) { Button("Refresh", action: model.loadMedia).glassAction().controlSize(.large) }
-            } else if model.trashedMedia != nil {
-                Banner(.neutral, symbol: "trash", message: message) {
-                    Button("Undo", action: model.undoTrash).glassAction().controlSize(.large)
-                    SymbolButton("xmark", label: "Dismiss") { model.mediaMessage = nil; model.trashedMedia = nil }.controlSize(.large)
-                }
-            } else {
-                Banner(.neutral, symbol: "checkmark.circle", message: message) {
-                    SymbolButton("xmark", label: "Dismiss") { model.mediaMessage = nil }.controlSize(.large)
-                }
-            }
         }
     }
 
     @ViewBuilder private func content(width: CGFloat, reader: ScrollViewProxy) -> some View {
         switch tab {
         case .matches: matches(width: width)
-        case .demos: demos
+        case .demos: demos(compact: width < 900)
         case .screenshots: screenshots
         }
     }
@@ -213,13 +227,13 @@ private struct LibraryTabContent: View {
 
     // MARK: Demos
 
-    @ViewBuilder private var demos: some View {
+    @ViewBuilder private func demos(compact: Bool) -> some View {
         if model.media.isEmpty {
             if model.mediaError, let message = model.mediaMessage {
                 EmptyState("Library unavailable", message: message, actionTitle: "Try Again", prominent: false, action: model.loadMedia).padding(.top, 130)
             } else {
                 VStack(spacing: 10) {
-                    EmptyState("No recordings", message: "Record a match and watch it back here, from any point.")
+                    EmptyState("No recordings", message: "Record a match, then watch it back from any point.")
                     RecordingSteps().padding(.top, 8)
                     Button("Show Demos Folder", action: model.openMediaFolder).glassAction().actionControlSize().padding(.top, 8)
                 }
@@ -227,14 +241,16 @@ private struct LibraryTabContent: View {
                 .padding(.top, 130)
             }
         } else {
-            DemoColumnHeader()
+            DemoColumnHeader(compact: compact)
             LazyVStack(spacing: 4) {
                 ForEach(model.media) { entry in
                     let isSelected = entry.url == model.selectedMedia
-                    DemoRow(entry: entry, image: entry.facts.map.flatMap { artwork.image(for: $0) }, selected: isSelected, focused: listFocused,
-                            play: { model.play(demo: entry.url) }, select: { select(entry) },
+                    let header = recordings.headers[entry.url.lastPathComponent]
+                    DemoRow(entry: entry, header: header, image: (header?.map ?? entry.facts.map).flatMap { artwork.image(for: $0) },
+                            selected: isSelected, focused: listFocused, compact: compact,
+                            open: { open(entry) }, play: { model.play(demo: entry.url) }, select: { select(entry) },
                             more: { select(entry); return moreEntries(entry) })
-                        .onTapGesture(count: 2) { model.play(demo: entry.url) }
+                        .onTapGesture(count: 2) { open(entry) }
                         .onTapGesture { select(entry) }
                         .contextMenu { demoMenu(entry) }
                         .id(entry.id)
@@ -245,7 +261,8 @@ private struct LibraryTabContent: View {
     /// The demo's actions (Menus board), as the context menu. The shortcuts shown are the list's own
     /// (Space, ⌘⌫), which act on the selected demo.
     @ViewBuilder private func demoMenu(_ entry: MediaEntry) -> some View {
-        Button("Play") { model.play(demo: entry.url) }
+        Button("Open") { open(entry) }
+        Button("Watch") { model.play(demo: entry.url) }
         Button("Quick Look") { preview(entry) }.keyboardShortcut(.space, modifiers: [])
         Button("Show in Finder") { model.revealMedia(entry) }
         Divider()
@@ -256,7 +273,8 @@ private struct LibraryTabContent: View {
     }
     /// The same actions for the row's More button, which selects the row first so the shortcuts apply to it.
     private func moreEntries(_ entry: MediaEntry) -> [PullDownMenu.Entry] {
-        [.item("Play") { model.play(demo: entry.url) },
+        [.item("Open") { open(entry) },
+         .item("Watch") { model.play(demo: entry.url) },
          .item("Quick Look", key: " ") { preview(entry) },
          .item("Show in Finder") { model.revealMedia(entry) },
          .separator,
@@ -311,7 +329,13 @@ private struct LibraryTabContent: View {
     }
 
     private func select(_ entry: MediaEntry) { model.selectedMedia = entry.url; listFocused = true }
-    private func open(_ entry: MediaEntry) { if tab == .demos { model.play(demo: entry.url) } else { model.openMedia(entry) } }
+    /// Return and a double-click: a recording opens its page, a screenshot the player's image app.
+    private func open(_ entry: MediaEntry) {
+        guard tab == .demos else { model.openMedia(entry); return }
+        guard model.mediaFileExists(entry.url) else { return }
+        model.selectedMedia = entry.url; model.mediaMessage = nil; model.mediaError = false; model.trashedMedia = nil
+        recordings.open(entry.url)
+    }
     private func preview(_ entry: MediaEntry) { if model.mediaFileExists(entry.url) { quickLookURL = entry.url } }
 }
 
@@ -342,18 +366,17 @@ private struct MatchColumnHeader: View {
     private func title(_ text: String) -> some View { GroupLabel(text, header: false) }
 }
 
-/// The Demos columns (Library board): Map, Recording, Recorded and Size over the rows.
+/// The Demos columns (Library board): Map, Recording, File date and Size over the rows. In a small window
+/// Size gives way first.
 private struct DemoColumnHeader: View {
+    var compact: Bool
     var body: some View {
         HStack(spacing: 16) {
             GroupLabel("Map", header: false).frame(width: 80, alignment: .leading)
             GroupLabel("Recording", header: false).frame(maxWidth: .infinity, alignment: .leading)
-            GroupLabel("Recorded", header: false).frame(width: 130, alignment: .trailing)
-            GroupLabel("Size", header: false).frame(width: 70, alignment: .trailing)
-            // Room for Play and the More button, measured from a hidden Play.
-            Label { Text("Play") } icon: { Image(systemName: "play.fill").font(.system(size: 11)) }
-                .font(.system(size: 13, weight: .semibold)).padding(.horizontal, 14).hidden().frame(height: 1)
-            Color.clear.frame(width: 28, height: 1)
+            GroupLabel("File date", header: false).frame(width: DemoRow.dateWidth, alignment: .trailing)
+            if !compact { GroupLabel("Size", header: false).frame(width: DemoRow.sizeWidth, alignment: .trailing) }
+            Color.clear.frame(width: DemoRow.actionsWidth, height: 1)
         }
         .padding(.leading, RowMetrics.inset).padding(.trailing, RowMetrics.buttonTrailing(.large)).padding(.bottom, 8)
         .accessibilityHidden(true)
@@ -462,10 +485,15 @@ private struct MediaRenameSheet: View {
 }
 
 struct DemoRow: View {
+    static let dateWidth: CGFloat = 110, sizeWidth: CGFloat = 70, actionsWidth: CGFloat = 170
     var entry: MediaEntry
+    /// What the file itself says; nil while it isn't read yet, or can't be.
+    var header: RecordingHeader?
     var image: NSImage?
     var selected = false
     var focused = false
+    var compact = false
+    var open: () -> Void
     var play: () -> Void
     var select: () -> Void
     /// The More menu's entries, built when it opens.
@@ -474,41 +502,44 @@ struct DemoRow: View {
     @State private var hovering = false
     @State private var anchor = PullDownAnchorBox()
     var body: some View {
-        let map = entry.facts.map.map { "mp_" + $0 } ?? entry.url.lastPathComponent
+        let map = header?.map ?? entry.facts.map.map { "mp_" + $0 } ?? entry.url.lastPathComponent
         let name = entry.url.lastPathComponent
-        let mapName = entry.facts.map.map(MapCatalog.displayName)
         HStack(spacing: 16) {
             HStack(spacing: 16) {
                 MapArtFrame(map: map, image: image, size: .row, radius: RowMetrics.artRadius)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(name).font(.typewriter(14, bold: true)).foregroundStyle(palette.heading).lineLimit(1).truncationMode(.middle)
-                    Text([mapName, "Recorded match"].compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 12)).foregroundStyle(palette.secondary)
+                    RecordingRowFacts(header: header, mapHint: entry.facts.map)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(entry.facts.stamp).font(.typewriter(13)).foregroundStyle(palette.secondary).frame(width: 130, alignment: .trailing)
-                Text(entry.facts.size).font(.system(size: 13)).foregroundStyle(palette.tertiary).monospacedDigit().frame(width: 70, alignment: .trailing)
+                Text(entry.facts.stamp).font(.typewriter(13)).foregroundStyle(palette.secondary).lineLimit(1).frame(width: Self.dateWidth, alignment: .trailing)
+                if !compact { Text(entry.facts.size).font(.system(size: 13)).foregroundStyle(palette.tertiary).monospacedDigit().frame(width: Self.sizeWidth, alignment: .trailing) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(["Demo \(name)", mapName, entry.facts.stamp, entry.facts.size].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
-            // Pressing the row selects it (Return then plays, Space previews, Command-Delete moves it to the Trash).
+            .accessibilityLabel(["Demo \(name)", RecordingRowFacts.spoken(header, mapHint: entry.facts.map), entry.facts.stamp.isEmpty ? "" : "file date \(entry.facts.stamp)", entry.facts.size].filter { !$0.isEmpty }.joined(separator: ", "))
+            // Pressing the row selects it (Return then opens it, Space previews, Command-Delete moves it to the Trash).
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { select() }
-            .accessibilityAction(named: "Play") { play() }
-            Button(action: play) { Label { Text("Play") } icon: { Image(systemName: "play.fill").font(.system(size: 11)) } }
-                .glassAction().controlSize(.large)
-                .accessibilityLabel("Play \(name)")
-            Button {
-                let entries = more()
-                if let view = anchor.view { PullDownMenu.show(entries, below: view) }
-            } label: {
-                Image(systemName: "ellipsis.circle").font(.system(size: 17)).foregroundStyle(palette.chipIcon)
-                    .frame(width: 28, height: 28).contentShape(Circle())
+            .accessibilityAction(named: "Open") { open() }
+            .accessibilityAction(named: "Watch") { play() }
+            HStack(spacing: 8) {
+                Button(action: play) { Label { Text("Watch") } icon: { Image(systemName: "play.fill").font(.system(size: 11)) } }
+                    .glassAction().controlSize(.large)
+                    .accessibilityLabel("Watch \(name)")
+                Button {
+                    let entries = more()
+                    if let view = anchor.view { PullDownMenu.show(entries, below: view) }
+                } label: { symbol("ellipsis.circle", size: 17) }
+                    .buttonStyle(.plain)
+                    .background(PullDownAnchor(box: anchor))
+                    .accessibilityLabel("More actions for \(name)")
+                    .help("More actions")
+                Button(action: open) { symbol("chevron.right", size: 13, weight: .semibold) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open \(name)")
+                    .help("Open")
             }
-                .buttonStyle(.plain)
-                .background(PullDownAnchor(box: anchor))
-                .accessibilityLabel("More actions for \(name)")
-                .help("More actions")
+            .frame(width: Self.actionsWidth, alignment: .trailing)
         }
         .padding(.vertical, RowMetrics.inset).padding(.leading, RowMetrics.inset).padding(.trailing, RowMetrics.buttonTrailing(.large))
         .background(selected ? palette.selection : hovering ? palette.hover : .clear, in: RoundedRectangle(cornerRadius: RowMetrics.radius, style: .continuous))
@@ -518,6 +549,9 @@ struct DemoRow: View {
         .shapeAudit(.container, .rounded(RowMetrics.radius), "demo row")
         .onHover { hovering = $0 }
         .accessibilityElement(children: .contain)
+    }
+    private func symbol(_ name: String, size: CGFloat, weight: Font.Weight = .regular) -> some View {
+        Image(systemName: name).font(.system(size: size, weight: weight)).foregroundStyle(palette.chipIcon).frame(width: 28, height: 28).contentShape(Circle())
     }
 }
 

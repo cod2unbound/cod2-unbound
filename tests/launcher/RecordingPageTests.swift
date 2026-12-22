@@ -137,7 +137,7 @@ import Foundation
         check(RecordingText.runs("^1^2^3").isEmpty && RecordingText.runs(" \u{200B} ").isEmpty, "a name of nothing is nothing")
         let wide = String(repeating: "\u{1F0A1}W", count: 16)
         check(RecordingText.plain(wide) == wide, "32 wide characters stay whole")
-        check(RecordingText.plain(String(repeating: "W", count: 5000)).count == RecordingText.nameLimit, "a name has an end")
+        check(RecordingText.plain(String(repeating: "W", count: 5000)).count == RecordingText.nameLimit && RecordingText.plain(String(repeating: "W", count: 5000)).hasSuffix("…"), "a name has an end and says it was cut")
         check(RecordingText.plain("a" + String(repeating: "\u{0301}", count: 500)).unicodeScalars.count <= 3, "marks don't pile up")
         check(RecordingText.runs("^2Al^9pha^") == [ColorRun(text: "Al", code: 2), ColorRun(text: "pha^", code: 9)], "colours as in the server list")
         check(RecordingText.time(740_999) == "12:20" && RecordingText.time(-5) == "0:00" && RecordingText.time(3_600_000) == "1:00:00", "times")

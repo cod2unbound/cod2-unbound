@@ -12,7 +12,7 @@ extension Snapshots {
                                          "library-matches-empty", "library-matches-off", "library-matches-off-kept", "library-matches-error", "library-demos-selected",
                                          "library-screenshots-selected", "library-empty", "library-empty-screenshots", "library-reloaded",
                                          "library-error", "library-renaming", "library-rename-error", "library-trash", "library-running", "library-missing",
-                                         "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution", "home-silent"]
+                                         "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution", "home-silent"] + recordingScreens
     static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-running", "home-matches-off",
                                                   "library-matches", "library-demos", "library-screenshots"]
     static let homeLibraryLabels: [String: [String]] = [
@@ -40,14 +40,14 @@ extension Snapshots {
         "library-matches-off": ["MATCH SUMMARIES ARE OFF", "Turn On in Settings…"],
         "library-matches-off-kept": ["Match summaries are off, so new matches aren’t added", "Turn On in Settings…", "Toujane, Search & Destroy", "Delete Summaries…"],
         "library-matches-error": ["MATCHES UNAVAILABLE", "Try Again"],
-        "library-demos": ["Demo toujane_tdm_1110_2114.dm_1", "Play toujane_tdm_1110_2114.dm_1", "More actions for toujane_tdm_1110_2114.dm_1", "Show in Finder"],
+        "library-demos": ["Demo toujane_sd_1110_2114.dm_1", "Watch toujane_sd_1110_2114.dm_1", "Open toujane_sd_1110_2114.dm_1", "More actions for toujane_sd_1110_2114.dm_1", "Show in Finder"],
         "library-screenshots": ["Screenshot, Toujane", "Show in Finder"],
         "library-empty": ["NO RECORDINGS", "Step 1", "Show Demos Folder"],
         "library-empty-screenshots": ["NO SCREENSHOTS", "Show Screenshots Folder"],
         "library-renaming": ["Rename recording", "Recording name", "Cancel", "Rename"],
         "library-rename-error": ["Enter a name without slashes or colons", "Cancel", "Rename"],
         "library-trash": ["Move to Trash", "Cancel"],
-        "library-trashed": ["Moved “toujane_tdm_1110_2114.dm_1” to the Trash", "Undo"],
+        "library-trashed": ["Moved “toujane_sd_1110_2114.dm_1” to the Trash", "Undo"],
     ]
 }
 

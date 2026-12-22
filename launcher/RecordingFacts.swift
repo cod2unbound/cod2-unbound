@@ -9,7 +9,7 @@ import Foundation
 
 enum RecordingText {
     /// The longest name shown anywhere, in characters after the colour codes.
-    static let nameLimit = 64
+    static let nameLimit = 128
     /// A name without anything that could move or hide other text: no control, formatting or direction
     /// characters, no line breaks, and at most two marks on a letter. The game's colour codes stay.
     static func clean(_ text: String, limit: Int = nameLimit * 3) -> String {
@@ -29,10 +29,13 @@ enum RecordingText {
     }
     /// A name in runs of one colour, cut to the limit. Empty when nothing of it can be shown.
     static func runs(_ text: String) -> [ColorRun] {
-        var left = nameLimit
-        let runs = QuakeColors.runs(clean(text)).compactMap { run -> ColorRun? in
+        let all = QuakeColors.runs(clean(text)), cut = all.reduce(0) { $0 + $1.text.count } > nameLimit
+        // A name that is cut says so.
+        var left = cut ? nameLimit - 1 : nameLimit
+        let runs = all.compactMap { run -> ColorRun? in
             guard left > 0 else { return nil }
-            let part = String(run.text.prefix(left)); left -= part.count
+            var part = String(run.text.prefix(left)); left -= part.count
+            if cut, left == 0 { part += "…" }
             return part.isEmpty ? nil : ColorRun(text: part, code: run.code)
         }
         return runs.allSatisfy { $0.text.allSatisfy(\.isWhitespace) } ? [] : runs

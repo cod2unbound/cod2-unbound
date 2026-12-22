@@ -280,6 +280,7 @@ enum PlayedDate {
             // A reload clears a failure; what an action reported (copied, moved to the Trash) stays.
             if mediaError { mediaMessage = nil; mediaError = false }
             if !media.contains(where: { $0.url == selectedMedia }) { selectedMedia = nil }
+            if libraryTab == .demos { recordings.update(media.map { RecordingFile(url: $0.url) }) }
             loadLibraryArtwork()
         } catch { mediaError = true; mediaMessage = "Your library couldn’t be read. Check the folder in Finder, then try again." }
     }
@@ -289,6 +290,8 @@ enum PlayedDate {
         guard !snapshot, !dataPath.isEmpty else { return }
         var maps = pictureMaps + homeRecent.map(\.map) + recentServers.map(\.map) + visibleServers.prefix(32).map(\.map)
         if let selected { maps.append(selected.map) }
+        // A recording names its map itself; only the game's own maps have a picture to look for.
+        maps += recordings.headers.values.compactMap { MapCatalog.key($0.map) }.filter(MapCatalog.stockKeys.contains)
         maps += media.compactMap(\.facts.map) + storedMatches.suffix(24).map(\.map)
         let path = dataPath
         Task { await artwork.load(dataPath: path, maps: maps) }
@@ -447,6 +450,7 @@ enum PlayedDate {
         case "library-matches-off-kept": page = .library; libraryTab = .matches; previewMatches(); settings.matchSummariesEnabled = false; studio.checkup.matchSummariesEnabled = false
         case "library-matches-error": page = .library; libraryTab = .matches
             studio.checkup.readMatches = { _ in throw CocoaError(.fileReadNoPermission) }; studio.checkup.refreshMatches(home: home)
+        case _ where RecordingPreview.show(screen, self): break
         case "library-demos": page = .library; libraryTab = .demos
         case "library-demos-selected": page = .library; libraryTab = .demos; selectedMedia = media.first?.url
         case "library-empty": page = .library; libraryTab = .demos; media = []
@@ -464,7 +468,7 @@ enum PlayedDate {
             let gone = media.removeFirst()
             trashedMedia = (original: gone.url, trashed: URL(fileURLWithPath: "/Preview/.Trash").appendingPathComponent(gone.url.lastPathComponent))
             mediaMessage = "Moved “\(gone.url.lastPathComponent)” to the Trash."
-        case "library-running": page = .library; libraryTab = .demos; gameRunning = true; mediaError = true; mediaMessage = "Close the game before playing a recording."
+        case "library-running": page = .library; libraryTab = .demos; gameRunning = true; mediaError = true; mediaMessage = "Close the game before watching a recording."
         case "library-missing": page = .library; libraryTab = .demos; mediaError = true; mediaMessage = "This recording is no longer in the folder. Refresh your library to see what’s available."
         case "library-screenshots", "library-screenshots-selected":
             page = .library; libraryTab = .screenshots
@@ -498,12 +502,7 @@ enum PlayedDate {
                      calendar.date(from: DateComponents(year: 2026, month: 11, day: 8, hour: 21, minute: 30)) ?? yesterday,
                      calendar.date(from: DateComponents(year: 2026, month: 11, day: 6, hour: 19, minute: 2)) ?? yesterday]
         for (address, date) in zip(library.recent, dates) { library.played[address] = date }
-        // The demos the core seeds, dated like the board's.
-        media = [("toujane_tdm_1110_2114.dm_1", 10, 21, 14, 3_100_000), ("carentan_tdm_1108_2240.dm_1", 8, 22, 40, 4_800_000),
-                 ("leningrad_tdm_1104_1918.dm_1", 4, 19, 18, 2_000_000)].map { name, day, hour, minute, bytes in
-            MediaEntry(url: home.appendingPathComponent("main/demos/" + name),
-                       facts: MediaFacts(name: name, date: calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute)), bytes: bytes))
-        }
+        RecordingPreview.seedList(self)
     }
     /// Stored match summaries for the harness (invented, documentation-range server addresses), oldest first.
     private func previewMatches(_ rows: [MatchSummary]? = nil) {

@@ -30,6 +30,11 @@ Source layout:
   window, with Setup in its place until setup is done. Config Studio's document,
   profile, history, import, rules, binding, directory and match-summary models supply
   Configs through the shared session and store.
+- `RecordingFacts.swift`, `RecordingModel.swift`, `RecordingView.swift`: the page of one
+  recording in Library › Demos, and the facts in the list's rows. The launcher never opens a
+  recording itself: it runs `demofacts` (`tools/demofacts`, in the game app's Helpers), reads
+  its answer, and ends it when it takes too long. Names in the answer come from strangers and
+  are shown as cleaned text only. `Resources/WeaponNames.json` names the stock weapons.
 - `ConfigsHomeView.swift`: Configs · Home, the page Configs opens on: your loadouts, then
   player setups from the signed catalogue (`ConfigDirectory.swift` reads and verifies it,
   `ConfigDiscoverModel.swift` holds the page's state). With no public key in the build
@@ -230,7 +235,8 @@ exit; demos and screenshots are ordered by modification date and match summaries
 they ended, newest first, and each tab keeps its scroll position while the launcher runs.
 The library file also records when each recent server was joined, for Home's Jump back in;
 a server joined by address that no list has shown is kept with the map of its match
-summary. Config Studio edits the
+summary. What each recording's first message says is kept in `recording-headers.json` there
+and forgotten with its file. Config Studio edits the
 selected loadout's `main/players/<profile>/config_mp.cfg` through the shared
 profile store, with history and disk-conflict checks. The selected loadout and
 the one used for the next game are separate. After migration succeeds,

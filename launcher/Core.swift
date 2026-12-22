@@ -282,7 +282,7 @@ struct GameLaunchPlan {
     /// unset is supplied from GameSettings.loadoutDefaults.
     /// engine: the one that will start; its command line limits apply (EngineCommandLine). Only
     /// `largestStartProblem` passes nil, to count the arguments itself.
-    init(settings: GameSettings, dataPath: String, homePath: String, link: LaunchLink? = nil, demo: String? = nil, forwarded: [String] = [], configStudio: ConfigStudioLaunch? = nil, connection: ConfigConnectionLaunch? = nil,
+    init(settings: GameSettings, dataPath: String, homePath: String, link: LaunchLink? = nil, demo: String? = nil, demoTime: Int? = nil, forwarded: [String] = [], configStudio: ConfigStudioLaunch? = nil, connection: ConfigConnectionLaunch? = nil,
          loadout: ((String) -> String?)? = nil, metal: Bool = false, engine: GameEngine? = .cod2x) throws {
         guard GameSettings.safeValue(dataPath), GameSettings.safeValue(homePath) else { throw LauncherError(message: "Game paths contain unsupported characters.") }
         // The engine plays its three intro films when com_introPlayed is false and then records them as
@@ -312,7 +312,8 @@ struct GameLaunchPlan {
         }
         if let demo {
             guard DemoName.playable(demo) else { throw LauncherError(message: DemoName.problem) }
-            args += ["+demo", demo]
+            // From its beginning the recording plays exactly as it always did; a time follows its name.
+            args += ["+demo", demo] + (demoTime.map { $0 > 0 ? [String($0)] : [] } ?? [])
         }
         if connection != nil && (configStudio == nil || demo != nil) {
             throw LauncherError(message: "Temporary server settings require a saved loadout and a server connection.")
