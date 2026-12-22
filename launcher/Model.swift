@@ -402,7 +402,7 @@ struct MediaEntry: Identifiable {
         if snapshot { configStudio = nil }
         else {
             do {
-                configStudio = try ConfigStudioSession(home: home, dialect: .cod2x, discoverGames: {
+                configStudio = try ConfigStudioSession(home: home, dialect: .cod2x, hardware: .current(), discoverGames: {
                     Set(NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter {
                         !$0.isTerminated && $0.executableURL.map { expected.contains($0.resolvingSymlinksInPath()) } == true
                     }.map(\.processIdentifier))
