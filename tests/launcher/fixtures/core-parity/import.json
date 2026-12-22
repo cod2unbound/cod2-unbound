@@ -170,12 +170,12 @@
       ]
     },
     {
-      "binds" : 7,
-      "bytes" : "dW5iaW5kYWxsCmJpbmQgVyAiK2ZvcndhcmQiCmJpbmQgbW91c2UxICIrYXR0YWNrIgpiaW5kICJjIiAidG9nZ2xlY3JvdWNoIgpiaW5kIHIgIityZWxvYWQiCmJpbmQgZyAiK2ZyYWciCmJpbmQgVEFCICIrc2NvcmVzIgpiaW5kIEY2ICIrc21va2UiCg==",
+      "binds" : 9,
+      "bytes" : "dW5iaW5kYWxsCmJpbmQgVyAiK2ZvcndhcmQiCmJpbmQgbW91c2UxICIrYXR0YWNrIgpiaW5kICJjIiAidG9nZ2xlY3JvdWNoIgpiaW5kIHIgIityZWxvYWQiCmJpbmQgZyAiK2ZyYWciCmJpbmQgVEFCICIrc2NvcmVzIgpiaW5kIEY2ICIrc21va2UiCmJpbmQgdiAibXBfUXVpY2tNZXNzYWdlIgpiaW5kIGIgIm1wX3F1aWNrbWVzc2FnZSIK",
       "comments" : 0,
       "id" : "main actions",
-      "input" : "dW5iaW5kYWxsCmJpbmQgVyAiK2ZvcndhcmQ7IGdfVGVhbUNvbG9yX0F4aXMgMSAwIDAgMSIKYmluZCBtb3VzZTEgInNheSBjb3ZlciBtZTsgK0FUVEFDSzsgLWF0dGFjayIKYmluZCBTUEFDRSAid2FpdCA1Oy1nb3N0YW5kIgpiaW5kICJjIiAidG9nZ2xlY3JvdWNoO3dhaXQ7K21lbGVlIgpiaW5kIHIgInZzdHIgcmVsb2FkaW5nOyArcmVsb2FkIgpiaW5kIGcgK2ZyYWcgd2FpdApiaW5kIE5PVEFLRVkgIitiYWNrOyB3YWl0IgpiaW5kIHMgIitiYWNrOyB3YWl0CmJpbmQgcSAiYmluZCBtb3VzZTEgK2F0dGFjazsgd2FpdCIKYmluZCBUQUIgIitzY29yZXMiCmJpbmQgRjYgIitzbW9rZTsgcGFzc3dvcmQgYXVkaXQtbmVzdGVkIg==",
-      "kept" : 8,
+      "input" : "dW5iaW5kYWxsCmJpbmQgVyAiK2ZvcndhcmQ7IGdfVGVhbUNvbG9yX0F4aXMgMSAwIDAgMSIKYmluZCBtb3VzZTEgInNheSBjb3ZlciBtZTsgK0FUVEFDSzsgLWF0dGFjayIKYmluZCBTUEFDRSAid2FpdCA1Oy1nb3N0YW5kIgpiaW5kICJjIiAidG9nZ2xlY3JvdWNoO3dhaXQ7K21lbGVlIgpiaW5kIHIgInZzdHIgcmVsb2FkaW5nOyArcmVsb2FkIgpiaW5kIGcgK2ZyYWcgd2FpdApiaW5kIE5PVEFLRVkgIitiYWNrOyB3YWl0IgpiaW5kIHMgIitiYWNrOyB3YWl0CmJpbmQgcSAiYmluZCBtb3VzZTEgK2F0dGFjazsgd2FpdCIKYmluZCBUQUIgIitzY29yZXMiCmJpbmQgRjYgIitzbW9rZTsgcGFzc3dvcmQgYXVkaXQtbmVzdGVkIgpiaW5kIHYgIm1wX1F1aWNrTWVzc2FnZSIKYmluZCBiICJzYXkgb24gbXkgd2F5OyBtcF9RdWlja01lc3NhZ2Ui",
+      "kept" : 10,
       "leftOut" : [
         {
           "end" : 127,
@@ -329,6 +329,19 @@
             "bind",
             "F6",
             "+smoke; password audit-nested"
+          ]
+        },
+        {
+          "end" : 420,
+          "reasons" : [
+            "chat"
+          ],
+          "start" : 381,
+          "text" : "YmluZCBiICJzYXkgb24gbXkgd2F5OyBtcF9RdWlja01lc3NhZ2Ui",
+          "tokens" : [
+            "bind",
+            "b",
+            "say on my way; mp_QuickMessage"
           ]
         }
       ]
@@ -7887,5 +7900,5 @@
       ]
     }
   ],
-  "swiftRevision" : "153ae69bf962f84811a8a098daa2cacde145a654"
+  "swiftRevision" : "c5462643af638e5f81dddc44f992e3c8b2e884ba"
 }
