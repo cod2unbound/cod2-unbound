@@ -58,8 +58,10 @@ public sealed record RecordingPage
     public string Title { get; }
     /// <summary>With its colour codes; empty when the server gave none.</summary>
     public string Server { get; }
-    /// <summary>“Original 1.3 · 10 players · 21:30”, with “2 maps” before the players when there are.</summary>
+    /// <summary>“Original 1.3 · 10 players · 21:30”, with “2 maps” before the players when there are. Without the length
+    /// when the list ends before the recording does.</summary>
     public string Facts { get; }
+    /// <summary>Where the list ends.</summary>
     public string Length { get; }
     public ImmutableArray<Part> Parts { get; }
     public bool HasKillCams { get; }
@@ -82,7 +84,8 @@ public sealed record RecordingPage
         return round is { } id ? $"Round {Text(id.Number)} · {kills}" : count == 0 ? "Kills" : HasRounds ? "All rounds · " + kills : kills;
     }
 
-    public RecordingPage(RecordingFacts facts)
+    /// <param name="whole">False when the recording goes on after the end of the list.</param>
+    public RecordingPage(RecordingFacts facts, bool whole = true)
     {
         var names = new Dictionary<int, RecordingFacts.Player>();
         foreach (var player in facts.Players)
@@ -102,7 +105,8 @@ public sealed record RecordingPage
         {
             var (teams, ids) = Teams(part, facts.Players, shown.Length == 1, Shown);
             playing.UnionWith(ids);
-            parts.Add(new(index, MapCatalog.DisplayName(part.Map), [.. part.Rounds.Select(round => ShownRound(round, part, index))],
+            parts.Add(new(index, MapCatalog.DisplayName(part.Map), [.. part.Rounds.Select((round, place) =>
+                    ShownRound(round, part, index, listEnds: !whole && index == facts.Parts.Length - 1 && place == part.Rounds.Length - 1))],
                 [.. part.Kills.Select(kill => ShownKill(kill, part, index, Shown))], teams, part.Scoreboard?.Rows.Length > 0));
         }
         Parts = parts.ToImmutable();
@@ -113,12 +117,15 @@ public sealed record RecordingPage
         string version = RecordingText.Clean(facts.Version, 16);
         string edition = facts.Edition == "cod2x" ? "CoD2x" : version.Length == 0 ? "Original" : "Original " + version;
         string maps = Parts.Length > 1 ? $" · {Text(Parts.Length)} maps" : "";
-        Facts = $"{edition}{maps} · {Text(playing.Count)} player{(playing.Count == 1 ? "" : "s")} · {Length}";
+        Facts = $"{edition}{maps} · {Text(playing.Count)} player{(playing.Count == 1 ? "" : "s")}{(whole ? " · " + Length : "")}";
         HasKillCams = facts.Parts.Any(part => part.KillCams.Length > 0);
     }
 
-    private static Round ShownRound(RecordingFacts.Round round, RecordingFacts.Part part, int index)
+    private static Round ShownRound(RecordingFacts.Round round, RecordingFacts.Part part, int index, bool listEnds)
     {
+        // The list ends in the middle of this round; the round itself goes on.
+        if (round.End is null && listEnds)
+            return new(new(index, round.Number), "–", "–", $"Round {Text(round.Number)}, not listed in full", round.Start);
         long length = Math.Max(0, (round.End ?? Math.Min(round.Until, part.End)) - round.Start);
         var (score, spoken) = round.End is null ? ("Cut off", "cut off")
             : round.Allies is { } allies && round.Axis is { } axis ? ($"{Text(allies)} – {Text(axis)}", $"Allies {Text(allies)}, Axis {Text(axis)}") : ("–", "");

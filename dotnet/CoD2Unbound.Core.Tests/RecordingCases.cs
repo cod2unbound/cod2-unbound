@@ -83,7 +83,7 @@ internal static partial class Program
         Equal(row.TryGetProperty("page", out var expected), reading.Facts is not null);
         if (reading.Facts is null)
             return;
-        var page = new RecordingPage(reading.Facts);
+        var page = new RecordingPage(reading.Facts, whole: reading.State != RecordingState.TooLong);
         Equal((expected.String("map"), expected.String("title"), expected.String("server"), expected.String("facts"), expected.String("length")),
             (page.Map, page.Title, page.Server, page.Facts, page.Length));
         Equal((expected.GetProperty("killCams").GetBoolean(), expected.String("killsTitle")), (page.HasKillCams, page.KillsTitle(null)));

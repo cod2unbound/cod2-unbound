@@ -47,6 +47,12 @@ public sealed partial class LibraryPage
     private async void OnPlayDemo(object sender, RoutedEventArgs args)
     {
         if (sender is Button { Tag: MediaRow { CanPlay: true } row })
+            await shell.RunAsync(() => WatchAsync(row.Name));
+    }
+
+    private async void OnOpenRecording(object sender, RoutedEventArgs args)
+    {
+        if (sender is Button { Tag: MediaRow row })
             await shell.RunAsync(() => OpenFileAsync(row));
     }
 
@@ -72,8 +78,7 @@ public sealed partial class LibraryPage
             element.FindName("DemoActions") is FrameworkElement actions && IsInside(args.GetPosition(actions), actions))
             return;
         args.Handled = true;
-        if (row.CanPlay)
-            await shell.RunAsync(() => OpenFileAsync(row));
+        await shell.RunAsync(() => OpenFileAsync(row));
     }
 
     private void OnSearchKeyDown(object sender, KeyRoutedEventArgs args)
@@ -86,6 +91,11 @@ public sealed partial class LibraryPage
     {
         if (ShowingMatches || XamlRoot is not { } root)
             return;
+        if (openRecording is not null)
+        {
+            await OnRecordingKeyAsync(args);
+            return;
+        }
         var focus = FocusManager.GetFocusedElement(root);
         if (args.Key == VirtualKey.Escape && (ClearSearch() || MediaList.SelectedItem is not null))
         {
@@ -116,7 +126,7 @@ public sealed partial class LibraryPage
         Func<Task>? action = (args.Key, control, shift, alt) switch
         {
             (VirtualKey.Space, false, false, false) when !fromButton => () => PreviewMediaAsync(row),
-            (VirtualKey.Enter, false, false, false) when !fromButton && row.CanPlay => () => OpenFileAsync(row),
+            (VirtualKey.Enter, false, false, false) when !fromButton => () => OpenFileAsync(row),
             (VirtualKey.F2, false, false, false) when row.Kind == MediaKind.Demo => () => RenameAsync(row),
             (VirtualKey.Delete, false, false, false) => () => RecycleAsync(row),
             (VirtualKey.C, true, false, false) => () => CopyMediaAsync(row),
@@ -134,13 +144,20 @@ public sealed partial class LibraryPage
 
     private void ShowFileMenu(MediaRow row, FrameworkElement anchor, FlyoutShowOptions? options = null)
     {
-        MediaList.SelectedItem = row;
+        // The page of a recording has the same menu, without the ways to itself.
+        bool page = openRecording is not null;
+        if (!page)
+            MediaList.SelectedItem = row;
         bool demo = row.Kind == MediaKind.Demo;
         var menu = new MenuFlyout();
         if (anchor is Button)
             menu.Placement = FlyoutPlacementMode.BottomEdgeAlignedRight;
-        Add(demo ? "Play" : "Open", () => OpenFileAsync(row), "Enter", row.CanPlay);
-        Add("Preview", () => PreviewMediaAsync(row), LauncherShortcuts.Keys(ShellCommand.PreviewMedia));
+        if (!page)
+            Add("Open", () => OpenFileAsync(row), "Enter");
+        if (demo && (!page || Recording.Playable))
+            Add("Watch", () => WatchAsync(row.Name), enabled: row.CanPlay);
+        if (!page)
+            Add("Preview", () => PreviewMediaAsync(row), LauncherShortcuts.Keys(ShellCommand.PreviewMedia));
         Add("Show in File Explorer", () => RevealMediaAsync(row));
         menu.Items.Add(new MenuFlyoutSeparator());
         if (demo)
@@ -185,7 +202,7 @@ public sealed partial class LibraryPage
             string date = row.File.Modified?.ToLocalTime().ToString("g") ?? "Unknown";
             var details = Body($"Map: {map}\nLength: Reading…\nDate: {date}\nSize: {row.Size}");
             content.Children.Add(details);
-            dialog.PrimaryButtonText = "Play";
+            dialog.PrimaryButtonText = "Watch";
             dialog.IsPrimaryButtonEnabled = row.CanPlay;
             if (!row.CanPlay)
                 content.Children.Add(Body(row.PlaybackHint));
@@ -200,7 +217,7 @@ public sealed partial class LibraryPage
                 await duration;
             }
             if (choice == ContentDialogResult.Primary)
-                await OpenFileAsync(row);
+                await WatchAsync(row.Name);
             return;
 
             async Task LoadDurationAsync()
@@ -449,6 +466,8 @@ public sealed partial class LibraryPage
 
     private void SelectMedia(string name)
     {
+        if (openRecording is not null)
+            return;
         var list = MediaList;
         var row = list.Items.OfType<MediaRow>().FirstOrDefault(item => item.Name == name);
         if (row is null && !string.IsNullOrWhiteSpace(Search.Text))
@@ -505,7 +524,7 @@ public sealed partial class LibraryPage
 
     private StackPanel RecordingEmpty()
     {
-        var card = LibraryEmpty("No recordings", "Record a match and watch it back here, from any point.");
+        var card = LibraryEmpty("No recordings", "Record a match, then watch it back from any point.");
         card.Children.Add(new LibraryRecordingSteps());
         var folder = LibraryAction("Show Demos Folder", OpenCurrentFolderAsync);
         folder.Margin = new Thickness(0, 8, 0, 0);

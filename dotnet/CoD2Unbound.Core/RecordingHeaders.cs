@@ -51,7 +51,9 @@ public sealed class RecordingHeaders(IRecordingReader reader, ISettingsFolder re
         long shown = Stopwatch.GetTimestamp();
         while (reader.Available && files.FirstOrDefault(file => !unanswered.Contains(file) && known.GetValueOrDefault(file.Name)?.File != file) is { } file)
         {
-            var answer = await reader.ReadAsync(path(file.Name), header: true, CancellationToken.None);
+            RecordingAnswer? answer = null;
+            try { answer = await reader.ReadAsync(path(file.Name), header: true, CancellationToken.None); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             if (answer is { Status: 0 or 1 })
             {
                 known[file.Name] = new() { File = file, Header = RecordingHeader.From(answer) };

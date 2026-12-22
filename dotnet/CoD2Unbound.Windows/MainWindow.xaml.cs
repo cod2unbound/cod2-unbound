@@ -149,7 +149,7 @@ public sealed partial class MainWindow : Window
 
 #if UPDATE_FIXTURES
     /// Fixture builds only: the picture pass opens a page and a theme without clicking through the window
-    /// (COD2_UNBOUND_TEST_START_PLACE = hosting, servers, gamedata or updates; COD2_UNBOUND_TEST_APPEARANCE = light or dark).
+    /// (COD2_UNBOUND_TEST_START_PLACE = hosting, servers, library, gamedata or updates; COD2_UNBOUND_TEST_APPEARANCE = light or dark).
     private async Task OpenFixturePlaceAsync()
     {
         if (!WindowsLauncherSession.HasFixtureHome || !session.SetupComplete)
@@ -168,6 +168,10 @@ public sealed partial class MainWindow : Window
                 await NavigateAsync(LauncherPlace.Servers, ServerScope.All, refreshServers: false);
                 if (ContentFrame.Content is ServersPage servers)
                     _ = servers.FixtureRefreshAndSelectAsync();
+                break;
+            case "library":
+                LastLibrarySection = Views.LibrarySection.Demos;
+                await NavigateAsync(LauncherPlace.Library);
                 break;
             case "gamedata":
                 await NavigateAsync(LauncherPlace.GameDataSettings);

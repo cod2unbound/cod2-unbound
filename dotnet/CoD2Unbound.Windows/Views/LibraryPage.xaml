@@ -51,7 +51,7 @@
             </Button>
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,0,4,20">
+        <Grid x:Name="SectionHeader" Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,0,4,20">
             <StackPanel Spacing="6">
                 <TextBlock x:Name="SectionTitle" Style="{StaticResource PageTitle}" />
                 <TextBlock x:Name="SectionDetail" Style="{StaticResource SecondaryText}" />
@@ -171,10 +171,10 @@
             </Grid>
 
             <Grid x:Name="FileTable" RowDefinitions="Auto,*">
-                <Grid Padding="10,0,22,8" ColumnSpacing="16" ColumnDefinitions="80,*,130,70,118">
+                <Grid Padding="10,0,14,8" ColumnSpacing="16" ColumnDefinitions="80,*,110,70,184">
                     <TextBlock Text="Map" Style="{StaticResource LibraryColumnLabel}" />
                     <TextBlock Grid.Column="1" Text="Recording" Style="{StaticResource LibraryColumnLabel}" />
-                    <TextBlock Grid.Column="2" Text="Recorded" Style="{StaticResource LibraryColumnLabel}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Text="File date" Style="{StaticResource LibraryColumnLabel}" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="3" Text="Size" Style="{StaticResource LibraryColumnLabel}" HorizontalAlignment="Right" />
                 </Grid>
                 <ListView x:Name="Files" Grid.Row="1" SelectionMode="Single" TabNavigation="Once" IsSwipeEnabled="False"
@@ -197,27 +197,29 @@
                     </ListView.Resources>
                     <ListView.ItemTemplate>
                         <DataTemplate>
-                            <Grid Padding="10,10,22,10" ColumnSpacing="16" ColumnDefinitions="80,*,130,70,118"
+                            <Grid Padding="10,10,14,10" ColumnSpacing="16" ColumnDefinitions="80,*,110,70,184"
                                   AutomationProperties.Name="{Binding DemoName}"
                                   DoubleTapped="OnMediaDoubleTapped" ContextRequested="OnMediaContextRequested">
                                 <Border Style="{StaticResource LibraryArt}">
-                                    <Image Stretch="UniformToFill" Loaded="OnDemoArtLoaded" DataContextChanged="OnDemoArtChanged"
+                                    <Image x:Name="DemoArt" Stretch="UniformToFill" Loaded="OnDemoArtLoaded" DataContextChanged="OnDemoArtChanged"
                                            AutomationProperties.AccessibilityView="Raw" />
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
                                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="{Binding DemoDetail}" TextTrimming="CharacterEllipsis" Style="{ThemeResource ListRowSecondaryText}" />
+                                    <TextBlock x:Name="DemoFacts" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Style="{ThemeResource ListRowSecondaryText}"
+                                               Loaded="OnDemoFactsLoaded" DataContextChanged="OnDemoFactsChanged"
+                                               ActualThemeChanged="OnDemoFactsThemeChanged" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding Stamp}" Style="{ThemeResource ListRowMonoCaption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="3" Text="{Binding Size}" Style="{ThemeResource ListRowSecondaryText}"
                                            HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                <StackPanel x:Name="DemoActions" Grid.Column="4" Orientation="Horizontal" Spacing="16"
+                                <StackPanel x:Name="DemoActions" Grid.Column="4" Orientation="Horizontal" Spacing="4"
                                             HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Button Click="OnPlayDemo" Tag="{Binding}" IsEnabled="{Binding CanPlay}"
                                             AutomationProperties.Name="{Binding PlayName}" AutomationProperties.HelpText="{Binding PlaybackHint}">
                                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <FontIcon FontFamily="{StaticResource FluentFilled}" Glyph="{StaticResource FluentPlay}" FontSize="12" />
-                                            <TextBlock Text="Play" VerticalAlignment="Center" />
+                                            <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentPlayOutline}" FontSize="12" />
+                                            <TextBlock Text="Watch" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
                                     <Button x:Name="DemoMenuButton" Style="{StaticResource DemoMenuAction}" Click="OnFileMenu" Tag="{Binding}"
@@ -226,12 +228,20 @@
                                         <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentMore}" FontSize="17"
                                                   HighContrastAdjustment="None" />
                                     </Button>
+                                    <Button x:Name="DemoOpenButton" Style="{StaticResource DemoMenuAction}" Click="OnOpenRecording" Tag="{Binding}"
+                                            Loaded="OnDemoMenuLoaded" DataContextChanged="OnDemoMenuContextChanged"
+                                            AutomationProperties.Name="{Binding OpenName}" ToolTipService.ToolTip="Open">
+                                        <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentChevronRight}" FontSize="16"
+                                                  HighContrastAdjustment="None" />
+                                    </Button>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
             </Grid>
+
+            <views:RecordingView x:Name="Recording" Visibility="Collapsed" />
         </Grid>
     </Grid>
 </Page>

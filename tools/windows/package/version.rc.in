@@ -15,7 +15,7 @@ BEGIN
             VALUE "FileVersion", "@WIN_RELEASE_VERSION@"
             VALUE "ProductName", "CoD2 Unbound"
             VALUE "ProductVersion", "@COD2_PRODUCT_VERSION@"
-            VALUE "OriginalFilename", "@WIN_TARGET@.exe"
+            VALUE "OriginalFilename", "@WIN_ORIGINAL_NAME@"
         END
     END
     BLOCK "VarFileInfo"
