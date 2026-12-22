@@ -257,12 +257,15 @@ void CL_BoxDraw(void)
 {
     static const vec4_t whole = { 1.0f, 1.0f, 1.0f, 1.0f };
     static const vec4_t dark = { 0.0f, 0.0f, 0.0f, 0.9f };
+    static const vec4_t dimmed = { 0.0f, 0.0f, 0.0f, 0.3f };
     MaterialHandle picture, white;
     float height;
 
     if (!boxNow.active)
         return;
     white = CL_RegisterMaterialNoMip("white", BOX_MENU_IMAGES);
+    /* The game's own pop-ups dim what is behind them by as much. */
+    CL_DrawStretchPic(0.0f, 0.0f, 640.0f, 480.0f, 4, 4, 0.0f, 0.0f, 1.0f, 1.0f, dimmed, white);
     height = Box_Layout(0);
     picture = Box_Picture("popmenu_bg");
     if (picture)

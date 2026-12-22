@@ -93,8 +93,8 @@ MaterialHandle CL_RegisterMaterialNoMip(const char *name, int track)
 void CL_DrawStretchPic(float x, float y, float w, float h, int ha, int va, float s1, float t1, float s2, float t2,
                        const vec_t *color, MaterialHandle material)
 {
-    (void)x; (void)y; (void)w; (void)ha; (void)va; (void)s1; (void)t1; (void)s2; (void)t2; (void)color;
-    if (h > boxHeight)
+    (void)x; (void)y; (void)w; (void)va; (void)s1; (void)t1; (void)s2; (void)t2; (void)color;
+    if (h > boxHeight && ha != 4)
         boxHeight = h;
     if (!pictures && (void *)material == (void *)pictureHandle)
         ++failures; /* the "missing" pattern */
