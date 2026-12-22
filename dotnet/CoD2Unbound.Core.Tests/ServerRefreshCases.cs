@@ -233,7 +233,8 @@ internal static partial class Program
             Equal(2, run.Queries.Count(query => query.Command == "getservers"));
             Equal(48, run.Queries.Count(query => query.Command != "getservers"));
             var starts = run.Queries.Where(query => query.Command == "getstatus").Select(query => query.Started).ToArray();
-            AssertPace([.. starts.Select(start => Stopwatch.GetElapsedTime(starts[0], start))], TimeSpan.FromMilliseconds(5));
+            // Counted from the refresh: on a busy PC the first question itself can go out late.
+            AssertPace([.. starts.Select(start => Stopwatch.GetElapsedTime(run.Began, start))], TimeSpan.Zero);
             foreach (string address in rig.Addresses([.. Enumerable.Range(0, 24)]))
             {
                 var requests = run.Queries.Where(query => query.Address == address).ToArray();
@@ -507,10 +508,11 @@ internal static partial class Program
                 states.Add(state);
                 onProgress?.Invoke(state);
             });
+            long began = Stopwatch.GetTimestamp();
             var next = await browser.RefreshAsync(library, library.Cache, progress, timeout.Token,
                 [new UdpEndpoint("127.0.0.1", Port(master))]);
             Equal(cancellationToken.IsCancellationRequested, timeout.IsCancellationRequested);
-            return (next, new(udp.Queries.ToArray(), clock.Delays.ToArray(), [.. states], Stopwatch.GetTimestamp()));
+            return (next, new(udp.Queries.ToArray(), clock.Delays.ToArray(), [.. states], began, Stopwatch.GetTimestamp()));
         }
 
         private byte[]? ServerReply(int index, string command) => (replies[index], command) switch
@@ -558,7 +560,7 @@ internal static partial class Program
         public long? Replied { get; set; }
     }
 
-    private sealed record RefreshRun(RefreshQuery[] Queries, TimeSpan[] Delays, ServerRefreshState[] States, long Completed)
+    private sealed record RefreshRun(RefreshQuery[] Queries, TimeSpan[] Delays, ServerRefreshState[] States, long Began, long Completed)
     {
         public IEnumerable<string> Asked => Queries.Where(query => query.Command == "getstatus").Select(query => query.Address);
         private long Started => Queries.First(query => query.Command == "getstatus").Started;
