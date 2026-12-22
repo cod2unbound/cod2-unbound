@@ -22,7 +22,7 @@ temporary folder outside the repository and loads each through `Com_LoadBsp`.
 | Test | Production code | What it checks |
 | --- | --- | --- |
 | `net_hardening` | `net_hardening.c`, whole file | Download names, referenced IWDs, redirect addresses, the acknowledgement window, password compare, query rate limit. The names that must pass are real IWD, checksum-copy and `.tmp` names. |
-| `bsp` | `com_bsp_load_obj.c`, whole file | Lumps outside the file are refused; an entity lump past the end is cut; a short or wrong-version map is refused and freed once, with its name passed as text; a node tree that loops, is reached twice, is over 1024 levels deep or names a node or leaf that is not there is refused, and so are leaf words outside their tables; every stock map loads unchanged. |
+| `bsp` | `com_bsp_load_obj.c`, whole file | Lumps outside the file are refused; an entity lump past the end is cut; a short or wrong-version map is refused and freed once, with its name passed as text; a node tree that loops, is reached twice, is over 1024 levels deep or names a node or leaf that is not there is refused, and so are leaf brushes outside their tables; other wrong leaf words and a short visibility table are left out, with one console line; every stock map loads unchanged. |
 | `mover` | `ScriptMover_TimeToMsec`, `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` | Times under 1 ms; zero-length moves stay finite; ordinary moves give the same values. |
 | `packet` | `sv_main_mp.c`, whole file | Acknowledgements ahead of the server or far off are dropped; real ones pass. |
 | `download` | `SV_WriteDownloadToClient` | Only listed IWDs are opened or redirected; config files, `../`, `_svr_` and stock IWDs are refused. |

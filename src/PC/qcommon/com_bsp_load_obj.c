@@ -9,6 +9,7 @@ extern void FS_FCloseFile(fileHandle_t f);
 extern unsigned int Com_BlockChecksum(const void *buffer, int length);
 extern void Com_Error(int code, const char *fmt, ...);
 extern char *va(const char *fmt, ...);
+extern void Com_Printf(const char *fmt, ...);
 
 /* The entity text; cm_load_obj.c copies it as CMod_LoadEntityString does. */
 #define COM_BSP_LUMP_ENTITIES 37
@@ -17,10 +18,10 @@ static dheader_t *comBspGlob;
 static int comBspFileSize;
 static unsigned int comBspChecksum;
 
-static const int *Com_BspWords(int lump, int wordsEach, int *count)
+static int *Com_BspWords(int lump, int wordsEach, int *count)
 {
     *count = comBspGlob->lumps[lump].filelen / (wordsEach * 4);
-    return (const int *)((const byte *)comBspGlob + comBspGlob->lumps[lump].fileofs);
+    return (int *)((byte *)comBspGlob + comBspGlob->lumps[lump].fileofs);
 }
 
 /* Bounds the walks of the node tree: they call themselves once per level.
@@ -28,16 +29,19 @@ static const int *Com_BspWords(int lump, int wordsEach, int *count)
 #define COM_BSP_MAX_TREE_DEPTH 1024
 
 /* The collision code and the renderer follow the tree's words and the leafs'
-   words without a check. Returns what is wrong with them, or NULL. A lump of
-   an odd size is left to the loader that reads it, which refuses it. */
-static const char *Com_CheckBspTree(void)
+   words without a check. A tree or a list of brushes that is wrong hung or
+   crashed the game: the map is refused, and this returns why. The other words
+   were mostly read without harm, so a map with a wrong one still loads: in the
+   loaded copy the word is made to name nothing, and *changes counts it. A lump
+   of an odd size is left to the loader that reads it, which refuses it. */
+static const char *Com_CheckBspTree(int *changes)
 {
     struct { int child, depth; } later[COM_BSP_MAX_TREE_DEPTH];
     int nodeCount, leafCount, cellCount, aabbCount, leafBrushCount, brushCount;
     const int *nodes = Com_BspWords(25, 9, &nodeCount);
-    const int *leafs = Com_BspWords(26, 9, &leafCount);
+    int *leafs = Com_BspWords(26, 9, &leafCount);
     const int *leafBrushes = Com_BspWords(27, 1, &leafBrushCount);
-    const lump_t *vis = &comBspGlob->lumps[36];
+    lump_t *vis = &comBspGlob->lumps[36];
     const char *wrong = NULL;
     int laterCount = 0;
     int child = 0;
@@ -46,27 +50,36 @@ static const char *Com_CheckBspTree(void)
     byte *seen;
     int i, j;
 
+    *changes = 0;
     Com_BspWords(23, 13, &cellCount);
     Com_BspWords(34, 8, &aabbCount);
     Com_BspWords(6, 1, &brushCount);
 
     if (vis->filelen) {
-        /* A row of bits for each cluster, after the count and the row's size. */
+        /* A row of bits for each cluster, after the count and the row's size.
+           Without the table every cluster sees every other. */
         const int *head = (const int *)((const byte *)comBspGlob + vis->fileofs);
 
         if (vis->filelen < 8 || head[0] < 0 || head[1] < 0 || (long long)head[1] * 8 < head[0] ||
-            (long long)head[0] * head[1] > vis->filelen - 8)
-            return "the visibility table is too short";
-        clusterCount = head[0];
+            (long long)head[0] * head[1] > vis->filelen - 8) {
+            vis->filelen = 0;
+            ++*changes;
+        } else {
+            clusterCount = head[0];
+        }
     }
     for (i = 0; i < leafCount; i++) {
-        const int *leaf = leafs + i * 9;
+        int *leaf = leafs + i * 9;
 
-        if (leaf[0] < -1 || leaf[0] >= clusterCount)
-            return "a leaf names a cluster that is not there";
+        if (leaf[0] < -1 || leaf[0] >= clusterCount) {
+            leaf[0] = -1;
+            ++*changes;
+        }
         /* The first index of an empty list is not used. */
-        if (leaf[3] < 0 || (leaf[3] && (leaf[2] < 0 || leaf[3] > aabbCount || leaf[2] > aabbCount - leaf[3])))
-            return "a leaf names collision data that is not there";
+        if (leaf[3] < 0 || (leaf[3] && (leaf[2] < 0 || leaf[3] > aabbCount || leaf[2] > aabbCount - leaf[3]))) {
+            leaf[2] = leaf[3] = 0;
+            ++*changes;
+        }
         if (leaf[5] < 0 || (leaf[5] && (leaf[4] < 0 || leaf[5] > leafBrushCount || leaf[4] > leafBrushCount - leaf[5])))
             return "a leaf names a brush that is not there";
         /* An entry no leaf uses is never followed. */
@@ -76,8 +89,10 @@ static const char *Com_CheckBspTree(void)
             if (brush < 0 || brush >= brushCount)
                 return "a leaf names a brush that is not there";
         }
-        if (leaf[6] < -1 || leaf[6] >= cellCount)
-            return "a leaf names a cell that is not there";
+        if (leaf[6] < -1 || leaf[6] >= cellCount) {
+            leaf[6] = -1;
+            ++*changes;
+        }
     }
 
     if (!nodeCount)
@@ -135,6 +150,7 @@ void Com_LoadBsp(const char *filename)
     int h;
     int bytesRead;
     int i;
+    int changes;
     const char *wrong;
 
     comBspFileSize = FS_FOpenFileRead(filename, &h, 0);
@@ -198,12 +214,14 @@ void Com_LoadBsp(const char *filename)
         Com_Error(1, "Com_LoadBsp: lump %i lies outside the file %s", i, filename);
     }
 
-    wrong = Com_CheckBspTree();
+    wrong = Com_CheckBspTree(&changes);
     if (wrong) {
         Z_FreeInternal(comBspGlob);
         comBspGlob = 0;
         Com_Error(1, "\x15" "The map %s is damaged: %s", filename, wrong);
     }
+    if (changes)
+        Com_Printf("The map %s has %i entries that point outside its tables; they are left out.\n", filename, changes);
 }
 
 void Com_CleanupBsp(void)

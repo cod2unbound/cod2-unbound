@@ -81,6 +81,20 @@ void Com_Error(int code, const char *fmt, ...)
     longjmp(onDrop, 1);
 }
 
+/* The line that says how many entries were left out. */
+static int printed, leftOut;
+void Com_Printf(const char *fmt, ...)
+{
+    va_list args;
+
+    CHECK(strstr(fmt, "%i entries") != NULL);
+    va_start(args, fmt);
+    (void)va_arg(args, const char *);
+    leftOut = va_arg(args, int);
+    va_end(args);
+    ++printed;
+}
+
 char *va(const char *fmt, ...)
 {
     (void)fmt;
@@ -90,7 +104,7 @@ char *va(const char *fmt, ...)
 /* Loads the current file; returns 1 when the loader refused it. */
 static int load_named(const char *name)
 {
-    dropped = 0;
+    dropped = printed = leftOut = 0;
     if (setjmp(onDrop) == 0)
         Com_LoadBsp(name);
     return dropped;
@@ -259,18 +273,39 @@ static void expect_tree(const char *what, int refused)
         ++failures;
     }
     CHECK(!refused || (Com_GetBsp(NULL, NULL) == NULL && dropFormat && strstr(dropFormat, "is damaged")));
+    CHECK(!printed);
+    Com_CleanupBsp();
+}
+
+/* The map loads, one line says that "count" entries were left out, and "size"
+   bytes at "place" then name nothing. */
+static void expect_left_out(const char *what, int count, const void *place, const void *nothing, size_t size)
+{
+    size_t at = (size_t)((const char *)place - (const char *)&treeMap);
+
+    if (load()) {
+        fprintf(stderr, "tree map, %s: refused\n", what);
+        ++failures;
+    } else if (printed != 1 || leftOut != count ||
+               memcmp((const char *)Com_GetBsp(NULL, NULL) + at, nothing, size) != 0) {
+        fprintf(stderr, "tree map, %s: %d lines, %d left out\n", what, printed, leftOut);
+        ++failures;
+    }
     Com_CleanupBsp();
 }
 
 static void test_tree(void)
 {
+    static const int none[2] = { 0, 0 }, noLeaf = -1, noTable = 0;
+    static const struct { const char *what; int word, value; } leftOutCases[] = {
+        { "cluster below none", 0, -2 }, { "cluster", 0, 0x8000 },
+        { "collision index", 2, 2 }, { "negative collision index", 2, -1 },
+        { "collision count", 3, INT_MAX }, { "negative collision count", 3, -1 },
+        { "cell", 6, 2 }, { "cell below none", 6, -2 },
+    };
     static const struct { const char *what; int leaf, word, value; } leafCases[] = {
-        { "cluster below none", 1, 0, -2 }, { "cluster", 1, 0, 0x8000 },
-        { "collision index", 1, 2, 2 }, { "negative collision index", 1, 2, -1 },
-        { "collision count", 1, 3, INT_MAX }, { "negative collision count", 1, 3, -1 },
         { "brush index", 1, 4, 3 }, { "negative brush index", 1, 4, -1 },
         { "brush count", 1, 5, INT_MAX }, { "negative brush count", 1, 5, -1 },
-        { "cell", 1, 6, 2 }, { "cell below none", 1, 6, -2 },
     };
     static const struct { const char *what; int node, side, value; } nodeCases[] = {
         { "a node that names itself", 3, 2, 3 }, { "a loop to the root", 3, 2, 0 },
@@ -283,10 +318,27 @@ static void test_tree(void)
     set_tree_lump(36, treeMap.vis, 8 + 12);
     expect_tree("sound with visibility", 0);
     treeMap.leafs[1][0] = 3;
-    expect_tree("cluster outside the visibility table", 1);
+    expect_left_out("cluster outside the visibility table", 1, &treeMap.leafs[1][0], &noLeaf, 4);
     treeMap.leafs[1][0] = 1;
     set_tree_lump(36, treeMap.vis, 8 + 11);
-    expect_tree("short visibility table", 1);
+    expect_left_out("short visibility table", 1, &treeMap.header.lumps[36].filelen, &noTable, 4);
+    set_tree_lump(36, treeMap.vis, 7);
+    expect_left_out("visibility table without its head", 1, &treeMap.header.lumps[36].filelen, &noTable, 4);
+    set_tree_lump(36, treeMap.vis, 8 + 12);
+    treeMap.vis[1] = 0;
+    expect_left_out("visibility rows too short", 1, &treeMap.header.lumps[36].filelen, &noTable, 4);
+
+    for (size_t i = 0; i < sizeof(leftOutCases) / sizeof(leftOutCases[0]); ++i) {
+        int word = leftOutCases[i].word;
+
+        reset_tree(4);
+        treeMap.leafs[1][word] = leftOutCases[i].value;
+        expect_left_out(leftOutCases[i].what, 1, &treeMap.leafs[1][word == 3 ? 2 : word],
+                        word == 0 || word == 6 ? &noLeaf : none, word == 0 || word == 6 ? 4 : 8);
+    }
+    reset_tree(4);
+    treeMap.leafs[1][0] = treeMap.leafs[2][6] = treeMap.leafs[3][3] = 0x8000;
+    expect_left_out("three leafs", 3, &treeMap.leafs[1][0], &noLeaf, 4);
 
     for (size_t i = 0; i < sizeof(leafCases) / sizeof(leafCases[0]); ++i) {
         reset_tree(4);
@@ -336,6 +388,7 @@ static int test_map(const char *path)
         ok = 0;
     }
     bsp = Com_GetBsp(NULL, NULL);
+    CHECK(!printed);
     /* Nothing in a real map is cut or changed. */
     if (ok && (!bsp || memcmp(bsp, file, (size_t)size) != 0)) {
         fprintf(stderr, "%s was changed by the loader\n", path);
