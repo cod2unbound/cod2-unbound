@@ -331,11 +331,8 @@ void Conbuf_AppendText(const char *pMsg)
     {
         /* Sys_IsMainThread returns a one-byte Bool: test only that byte. */
         extern unsigned char Sys_IsMainThread(void);
-        extern void Cod2x_ConsoleMirrorText(const char *message);
-        if (!Sys_IsMainThread()) {
-            Cod2x_ConsoleMirrorText(pMsg);
+        if (!Sys_IsMainThread())
             return;
-        }
     }
     /* A very long message keeps its end. */
     if (strlen(pMsg) > CONSOLE_BUFFER_SIZE - 1)
@@ -361,14 +358,6 @@ void Conbuf_AppendText(const char *pMsg)
     *b = '\0';
     bufLen = (int)(b - buffer);
     (void)i;
-#    if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-    /* Kept for CoD2x's crash and error reports (CoD2x console.cpp). */
-    {
-        extern void Cod2x_ConsoleMirror(const char *text, size_t length);
-        if (bufLen > 0)
-            Cod2x_ConsoleMirror(buffer, (size_t)bufLen);
-    }
-#    endif
 
     if (!s_wcd.hwndBuffer) {
         fputs(buffer, stdout);

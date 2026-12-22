@@ -25,7 +25,8 @@ from tools.game_data import require_archives
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
          'download_names', 'download_record', 'www_redirect', 'client_message',
-         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read']
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
+         'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -207,6 +208,9 @@ if selected('download'):
 if selected('download_names'):
     path = 'src/PC/server_mp/sv_client_mp.c'
     generated = function(path, 'SV_DownloadNameTooLong') if present(path, 'SV_DownloadNameTooLong') else ''
+    if present(path, 'SV_DownloadWait'):
+        generated += re.search(r'typedef struct\s*\{[^}]*\} downloadWait_t;', active(path))[0] + '\n'
+        generated += function(path, 'SV_DownloadWait')
     generated += ''.join(function(path, n) for n in
                          ['SV_WriteDownloadToClient', 'SV_WWWRedirectClient', 'SV_BeginDownload_f'])
     results.append(compile_and_run('download_names', generated, ['src/PC/qcommon/net_hardening.c']))
@@ -269,6 +273,53 @@ if selected('file_read'):
                                                              'src/PC/game_mp/g_combat_mp.c',
                                                              'src/PC/bgame/bg_weapons_load_obj.c',
                                                              'src/PC/game/g_weapon_load_obj.c']))
+
+if selected('fx_memory'):
+    scheduler = 'src/PC/EffectsCore/FxScheduler.c'
+    generated = function(scheduler, 'FX_GetBoltingFrame') + function(scheduler, 'FxScheduler_CreateEffect')
+    results.append(compile_and_run('fx_memory', generated, ['src/PC/EffectsCore/FxPrimitives.c',
+                                                             'src/PC/EffectsCore/FxMemMgr.c']))
+
+if selected('test_clients'):
+    results.append(compile_and_run('test_clients', '', ['src/PC/server_mp/sv_main_mp.c',
+                                                        'src/PC/qcommon/net_hardening.c']))
+
+if selected('saved_config'):
+    files = 'src/PC/universal/com_files.c'
+    client_flags = flags
+    # The player's file, then the dedicated server's.
+    for flags in ([f for f in client_flags if f != '-DDEDICATED'],
+                  [*(f for f in client_flags if f != '-DDEDICATED'), '-DDEDICATED']):
+        preprocessed.clear()
+        generated = ''.join(function(files, n) for n in ['FS_IsSavedConfig'] if present(files, n))
+        generated += ''.join(function(files, n) for n in ['FS_SanitizeFilename', 'FS_BuildOSPath_Internal',
+                                                          'FS_FOpenFileRead_Internal', 'FS_FOpenFileWrite', 'FS_Restart'])
+        with tempfile.TemporaryDirectory(prefix='cod2-hardening-config-') as folder:
+            results.append(compile_and_run('saved_config', generated, ['src/PC/qcommon/cod2x_policy.c'] if codx else [],
+                                           [folder]))
+    flags = client_flags
+    preprocessed.clear()
+
+if selected('server_id'):
+    path = 'src/PC/client_mp/cl_parse_mp.c'
+    if present(path, 'CL_ServerIdWhileConnected'):
+        generated = function(path, 'CL_SystemInfoFromCommand') + function(path, 'CL_ServerIdWhileConnected')
+    else:
+        # Before the fix the command was only stored.
+        generated = 'static void CL_ServerIdWhileConnected(const char *command) { (void)command; }\n'
+    results.append(compile_and_run('server_id', generated, ['src/PC/universal/q_shared.c']))
+
+if selected('report_console'):
+    if not codx:
+        print('SKIP report_console: only the CoD2x edition sends these reports')
+    else:
+        # The Windows console's own function, raw: its conditions are the build's.
+        syscon = source_text('src/PC/win32/win_syscon.c')
+        start = syscon.index('void Conbuf_AppendText(const char *pMsg)\n{')
+        report = source_text('src/PC/qcommon/cod2x_report.c')
+        generated = report[report.index("/* ---- The console's text"):report.index('/* ---- Error reports')]
+        generated += syscon[start:syscon.index('\n}\n', start) + 3]
+        results.append(compile_and_run('report_console', generated))
 
 if selected('format_text'):
     if args.baseline:
