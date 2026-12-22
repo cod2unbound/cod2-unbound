@@ -13,6 +13,7 @@ static char selected[64], execOS[256];
 static int disconnected, resets;
 void FS_BuildOSPath(const char *, const char *, const char *, char *);
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
+int I_strnicmp(const char *a, const char *b, size_t n) { return strncasecmp(a, b, n); }
 void I_strncpyz(char *out, const char *s, int n) { snprintf(out, n, "%s", s); }
 void Com_Error(int code, const char *fmt, ...) { (void)code; (void)fmt; abort(); }
 void Com_Printf(const char *fmt, ...) { (void)fmt; }
@@ -87,30 +88,23 @@ int main(void)
     base.current.string = "/licensed"; home.current.string = "/writable";
     ProfileLifecycle("main", "/writable/main/players/New/", "/writable/main/players/Two/",
         "/writable/main/players/Two/config_mp.cfg", "/writable/main/players/active.txt");
-#if defined(COD2_CODX) && COD2_CODX
     ProfileLifecycle("pam", "/writable/pam/players/New/", "/writable/pam/players/Two/",
         "/writable/main/players/Two/config_mp.cfg", "/writable/pam/players/active.txt");
-#define PROFILE_GAME "main"
+#if defined(COD2_CODX) && COD2_CODX
 #define MOVIE_GAME "main"
 #else
-    ProfileLifecycle("pam", "/writable/pam/players/New/", "/writable/pam/players/Two/",
-        "/writable/pam/players/Two/config_mp.cfg", "/writable/pam/players/active.txt");
-#define PROFILE_GAME "pam"
 #define MOVIE_GAME "movie"
 #endif
     /* fs_gamedir is the resolved fs_game; NULL/empty game uses that mod. */
     const struct { const char *game, *qpath, *expected; } cases[] = {
-        /* Only the active profile (Two) is redirected by upstream CoD2x. */
+        /* Both editions keep only the active profile (Two) in main. */
         {"pam", "players/One/config_mp.cfg", "/writable/pam/players/One/config_mp.cfg"},
-        {"pam", "players/Two/config_mp.cfg", "/writable/" PROFILE_GAME "/players/Two/config_mp.cfg"},
-        {"mods/pam", "players/Two/config_mp.cfg",
-#if defined(COD2_CODX) && COD2_CODX
-            "/writable/main/players/Two/config_mp.cfg"},
-#else
-            "/writable/mods/pam/players/Two/config_mp.cfg"},
-#endif
-        {NULL, "players/Two/config_mp.cfg", "/writable/" PROFILE_GAME "/players/Two/config_mp.cfg"},
-        {"", "players/Two/config_mp.cfg", "/writable/" PROFILE_GAME "/players/Two/config_mp.cfg"},
+        {"pam", "players/Two/config_mp.cfg", "/writable/main/players/Two/config_mp.cfg"},
+        {"mods/pam", "players/Two/config_mp.cfg", "/writable/main/players/Two/config_mp.cfg"},
+        {"pam", "Players/two/Config_MP.cfg", "/writable/main/Players/two/Config_MP.cfg"},
+        {"pam", "players/TwoB/config_mp.cfg", "/writable/pam/players/TwoB/config_mp.cfg"},
+        {NULL, "players/Two/config_mp.cfg", "/writable/main/players/Two/config_mp.cfg"},
+        {"", "players/Two/config_mp.cfg", "/writable/main/players/Two/config_mp.cfg"},
         {"main", "config_mp.cfg", "/writable/main/config_mp.cfg"},
         {"pam", "config_mp.cfg", "/writable/pam/config_mp.cfg"},
         {NULL, "config_mp.cfg", "/writable/pam/config_mp.cfg"},
