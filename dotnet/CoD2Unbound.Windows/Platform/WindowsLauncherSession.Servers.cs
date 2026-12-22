@@ -32,7 +32,7 @@ internal sealed partial class WindowsLauncherSession
 
     private ConfigStudioSession OpenServerConfigStudio(GameEdition edition) =>
         new(new WindowsConfigProfiles(HomePath, 0), edition == GameEdition.Cod2x ? ConfigDialect.Cod2x : ConfigDialect.Stock,
-            () => ClientIsRunning, TimeProvider.System);
+            () => ClientIsRunning, TimeProvider.System, hardware: WindowsHardware.Read);
 
     internal async Task ClearRecentServersAsync()
     {

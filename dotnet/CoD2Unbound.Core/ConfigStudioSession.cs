@@ -22,6 +22,7 @@ public sealed partial class ConfigStudioSession
     private readonly Func<bool> verifiedGameRunning;
     private readonly TimeProvider clock;
     private readonly Func<Guid> newIdentifier;
+    private readonly Func<ConfigHardware?>? hardware;
     private ConfigProfileStore store;
     private ConfigStudioArchive? archive;
     private bool reserved;
@@ -36,9 +37,10 @@ public sealed partial class ConfigStudioSession
     private string? settingOperation;
 
     public ConfigStudioSession(IConfigProfileFiles files, ConfigDialect dialect, Func<bool> verifiedGameRunning, TimeProvider clock,
-        Func<Guid>? newIdentifier = null)
+        Func<Guid>? newIdentifier = null, Func<ConfigHardware?>? hardware = null)
     {
         this.files = files;
+        this.hardware = hardware;
         this.verifiedGameRunning = verifiedGameRunning;
         this.clock = clock;
         this.newIdentifier = newIdentifier ?? Guid.NewGuid;
@@ -386,7 +388,7 @@ public sealed partial class ConfigStudioSession
         Refresh();
     }
 
-    private ConfigProfileStore Open(ConfigDialect dialect) => new(files, dialect, () => IsReadOnly, () => draft is not null, clock);
+    private ConfigProfileStore Open(ConfigDialect dialect) => new(files, dialect, () => IsReadOnly, () => draft is not null, clock, hardware);
 
     internal ImmutableArray<ConfigProfile> ManagedProfiles(Action<string, Exception>? onUnreadable = null) =>
         [.. store.List(onUnreadable).Where(profile => !SameId(profile.Id, archive?.ConnectionSelection?.DisposableProfileId))];

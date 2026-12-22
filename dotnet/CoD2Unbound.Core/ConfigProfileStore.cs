@@ -77,10 +77,40 @@ public sealed record ConfigActiveSelection(string? ProfileId, ImmutableArray<byt
 public sealed record ConfigTransactionRecovery(string ProfileId, ConfigProfileVersion Current, ImmutableArray<byte> Journal);
 public enum ConfigSnapshotRevision { Before, After }
 
+/// <summary>What the game records about this computer in every loadout it saves. The original game compares them
+/// at each start and asks "Set Optimal Settings?" when they differ, so a loadout made here without them reads as one
+/// from another computer.</summary>
+public sealed record ConfigHardware(float ProcessorGHz, int MemoryMB, ImmutableArray<byte> Graphics)
+{
+    public static ImmutableArray<string> Settings { get; } = ["sys_cpuGHz", "sys_sysMB", "sys_gpu"];
+
+    /// <summary>Adds the values, as the game's config writer spells them, to a loadout that has none of them. One the
+    /// game has already written, here or on another computer, stays as it is, so a real change of hardware still raises
+    /// the game's question.</summary>
+    public ConfigDocument RecordedIn(ConfigDocument document)
+    {
+        if (Settings.Any(name => document.EffectiveSettingBytes(name) is not null))
+            return document;
+        try
+        {
+            // The game writes the processor's float with %g, which keeps six digits.
+            string speed = ((double)ProcessorGHz).ToString("G6", CultureInfo.InvariantCulture);
+            var result = document.SetSetting(Settings[0], speed)
+                .SetSetting(Settings[1], MemoryMB.ToString(CultureInfo.InvariantCulture)).SetSetting(Settings[2], Graphics.AsSpan());
+            // The game reads 65,535 bytes of a config; the player's own lines come first.
+            return result.Serialized.Length <= 65535 ? result : document;
+        }
+        catch (ConfigEditException)
+        {
+            return document;
+        }
+    }
+}
+
 /// <summary>Loadout state and journal policy for the shared engine filesystem layout.</summary>
 public sealed partial class ConfigProfileStore(
     IConfigProfileFiles files, ConfigDialect dialect, Func<bool>? gameIsRunning = null, Func<bool>? hasDraft = null,
-    TimeProvider? timeProvider = null) : IConfigImportStore
+    TimeProvider? timeProvider = null, Func<ConfigHardware?>? hardware = null) : IConfigImportStore
 {
     private const string Players = "main/players";
     private const string Active = Players + "/active.txt";
@@ -230,7 +260,8 @@ public sealed partial class ConfigProfileStore(
         CheckWritable();
         ValidateDialect(document);
         metadata = (metadata ?? new(displayName)) with { DisplayName = displayName };
-        CreateLocked(id, new(document.Serialized, ConfigProfileFormat.Encode(metadata)), ConfigHistorySource.You, "Created loadout");
+        CreateLocked(id, new(WithHardware(document).Serialized, ConfigProfileFormat.Encode(metadata)), ConfigHistorySource.You,
+            "Created loadout");
         return ReadLocked(id);
     }
 
@@ -243,7 +274,7 @@ public sealed partial class ConfigProfileStore(
             throw Conflict();
 
         var metadata = original.Metadata with { DisplayName = displayName, Origin = new(ConfigOriginKind.Copied, id) };
-        var version = new ConfigProfileVersion(original.Version.Config, ConfigProfileFormat.Encode(metadata), original.Version.Chain);
+        var version = new ConfigProfileVersion(WithHardware(original.Document).Serialized, ConfigProfileFormat.Encode(metadata), original.Version.Chain);
         CreateLocked(newId, version, ConfigHistorySource.You, "Copied loadout");
         return ReadLocked(newId);
     }
@@ -282,7 +313,8 @@ public sealed partial class ConfigProfileStore(
 
         string id = write.ProfileId;
         string directory = DirectoryName(id);
-        var target = new ConfigProfileVersion(write.Document.Serialized, ConfigProfileFormat.Encode(write.Metadata), write.Expected?.Chain);
+        var document = write.Expected is null ? WithHardware(write.Document) : write.Document;
+        var target = new ConfigProfileVersion(document.Serialized, ConfigProfileFormat.Encode(write.Metadata), write.Expected?.Chain);
         if (files.DirectoryExists(directory))
         {
             Recover(id, directory);
@@ -301,6 +333,9 @@ public sealed partial class ConfigProfileStore(
             : CreateLocked(id, target, ConfigHistorySource.Import, write.Summary, write.OperationId);
         return ValueTask.FromResult(new ConfigImportReceipt(id, result));
     }
+
+    // Only a loadout being made gets this computer's values; an edit or an import into an existing one never does.
+    private ConfigDocument WithHardware(ConfigDocument document) => hardware?.Invoke()?.RecordedIn(document) ?? document;
 
     private ConfigHistoryEntry CreateLocked(string id, ConfigProfileVersion version, ConfigHistorySource source,
         string summary, string? entryId = null, ConfigProfileVersion? before = null)
