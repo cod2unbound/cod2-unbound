@@ -34,6 +34,7 @@ snd_local_t g_snd;
 #define SND_GLOB_PTR (&g_snd)
 static struct MssLocal milesGlob;
 static MssSound sound;
+enum { FIXTURE_PCM16 = 8192, MILES_GAIN_STEPS = 2048 };
 static int16_t pcm[480];
 static snd_channelvolgroup channelVolumes;
 static snd_enveffect environment;
@@ -134,7 +135,7 @@ static void Setup(void)
     g_snd.Initialized2d = 1;
     g_snd.volume = g_snd.timescale = 1;
     for (int i = 0; i < 480; ++i)
-        pcm[i] = 8192;
+        pcm[i] = FIXTURE_PCM16;
     sound.info.format = 1;
     sound.info.data_ptr = pcm;
     sound.info.data_len = sizeof(pcm);
@@ -166,6 +167,16 @@ static void CheckPosition(const float *expected)
     }
 }
 
+static void CheckFrame(const float *mixed, size_t frame, float expectedLeft, float expectedRight)
+{
+    float left = mixed[frame * 2], right = mixed[frame * 2 + 1];
+    if (!(fabsf(left - expectedLeft) < 0.00001f && fabsf(right - expectedRight) < 0.00001f)) {
+        fprintf(stderr, "PCM frame %zu: observed=(%g,%g) expected=(%g,%g)\n",
+                frame, left, right, expectedLeft, expectedRight);
+        abort();
+    }
+}
+
 static void CheckOutput(float expectedLeft, float expectedRight, int render)
 {
     float mixed[16];
@@ -176,24 +187,22 @@ static void CheckOutput(float expectedLeft, float expectedRight, int render)
     } else {
         MacAudio_Mix(mixed, 8);
     }
-    for (int i = 0; i < 8; ++i) {
-        if (fabsf(mixed[i * 2] - expectedLeft) >= 0.00001f || fabsf(mixed[i * 2 + 1] - expectedRight) >= 0.00001f) {
-            fprintf(stderr, "PCM frame %d: observed=(%g,%g) expected=(%g,%g)\n",
-                    i, mixed[i * 2], mixed[i * 2 + 1], expectedLeft, expectedRight);
-            abort();
-        }
-    }
+    for (int i = 0; i < 8; ++i)
+        CheckFrame(mixed, i, expectedLeft, expectedRight);
 }
 
 /* The Windows 1.3 provider's law, as measured: linear in the angle off the
- * median plane, and three quarters behind the ear line. */
-static void ExpectedPan(const float *local, float amplitude, float *left, float *right)
+ * median plane, and three quarters behind the ear line (62daf0bd).
+ * The original Miles gain steps (8087afde) round each composed channel
+ * gain to the nearest 1/2048 before multiplying it by the PCM level. */
+static void ExpectedPannedPcm(const float *local, double volume, float *left, float *right)
 {
-    float distance = sqrtf(local[0] * local[0] + local[1] * local[1] + local[2] * local[2]);
-    float pan = distance > 0 ? asinf(local[0] / distance) * (float)(2.0 / M_PI) : 0;
-    float rear = local[2] < 0 ? 0.75f : 1.0f;
-    *left = amplitude * (1 - pan) * 0.5f * rear;
-    *right = amplitude * (1 + pan) * 0.5f * rear;
+    double distance = sqrt(local[0] * local[0] + local[1] * local[1] + local[2] * local[2]);
+    double pan = distance > 0 ? asin(local[0] / distance) * (2.0 / M_PI) : 0;
+    double center = volume * (local[2] < 0 ? 0.375 : 0.5) * MILES_GAIN_STEPS;
+    double levelPerStep = (FIXTURE_PCM16 / 32768.0) / MILES_GAIN_STEPS;
+    *left = nearbyint(center * (1 - pan)) * levelPerStep;
+    *right = nearbyint(center * (1 + pan)) * levelPerStep;
 }
 
 static void PositionCases(void)
@@ -217,7 +226,7 @@ static void PositionCases(void)
             CheckPosition(local[i]);
             AIL_resume_3D_sample(milesGlob.handle_3D[0]);
             float left, right;
-            ExpectedPan(local[i], 0.125f, &left, &right);
+            ExpectedPannedPcm(local[i], 0.5, &left, &right);
             CheckOutput(left, right, 0);
             CheckOutput(left, right, 1);
         }
@@ -242,9 +251,9 @@ static void UpdateCase(void)
     /* Yaw 90 maps the offset to world (25,0,12), yielding (92,39,33). */
     const float expected[] = {-10, -8, 75};
     CheckPosition(expected);
-    float distance = sqrtf(5625 + 100 + 64);
-    float amplitude = 0.125f * (1 - distance / 1000), left, right;
-    ExpectedPan(expected, amplitude, &left, &right);
+    double distance = sqrt(5625 + 100 + 64);
+    float left, right;
+    ExpectedPannedPcm(expected, 0.5 * (1 - distance / 1000), &left, &right);
     CheckOutput(left, right, 1);
     puts("PASS moving 3D channel preserves entity-space offset through Render PCM");
 }
@@ -262,15 +271,27 @@ static void TimelineCase(void)
     CheckOutput(0, 0, 0);
     SND_Update3DChannel(0, 16);
     assert(g_snd.chaninfo[0].startDelay == 0);
-    float amplitude = 0.1125f * 0.5f;
-    CheckOutput(amplitude, amplitude, 1);
+    /* 100 units into the linear 1000-unit falloff gives 0.9. The 0.5
+     * alias volume and centered 0.5 pan yield 461 steps of 1/2048
+     * (round(0.9 * 0.5 * 0.5 * 2048)). The original 2:1 Miles capture
+     * in tests/platform/audio_test.c (940848c1) truncates 461/2 to 230
+     * and sums pairs of samples, starting with a zero history sample. */
+    const int reducedGainSteps = 461 / 2;
+    const float first = (FIXTURE_PCM16 / 32768.0f) * reducedGainSteps / MILES_GAIN_STEPS;
+    const float steady = 2 * first;
+    float start[16];
+    int silent;
+    assert(AudioOutput_Render(start, 8, &silent) == 0 && !silent);
+    CheckFrame(start, 0, first, first);
+    for (int i = 1; i < 8; ++i)
+        CheckFrame(start, i, steady, steady);
     AIL_stop_3D_sample(milesGlob.handle_3D[0]);
     CheckOutput(0, 0, 1);
     AIL_resume_3D_sample(milesGlob.handle_3D[0]);
     float mixed[464];
     MacAudio_Mix(mixed, 232);
-    for (int i = 0; i < 232 * 2; ++i)
-        assert(fabsf(mixed[i] - amplitude) < 0.00001f);
+    for (int i = 0; i < 232; ++i)
+        CheckFrame(mixed, i, steady, steady);
     CheckOutput(0, 0, 1);
     assert(AIL_3D_sample_status(milesGlob.handle_3D[0]) == 2);
     puts("PASS sample start: 44.1k PCM, 88.2k playback, delay, stop/resume cursor and exact 240 output-frame duration");
@@ -299,18 +320,39 @@ static void RoundingCase(void)
     puts("PASS Windows sample rate order, nearest-even start rate, duration, start time and byte offset");
 }
 
-static float ExpectedPcm(size_t frame)
+static int16_t ReadPcm16(size_t sample)
 {
     const unsigned char *data = sound.info.data_ptr;
+    return (int16_t)(data[sample * 2] | (unsigned int)data[sample * 2 + 1] << 8);
+}
+
+static float ExpectedFootstepPcm(double cursor, double step)
+{
+    /* A unit-volume footstep at 100/1000 distance uses a 0.9 falloff
+     * and 0.5 centered pan. Miles rounds 0.9 * 0.5 * 2048 to 922 steps. */
+    const int gainSteps = 922;
     size_t samples = sound.info.data_len / 2;
-    double cursor = (double)frame * sound.info.rate / 44100;
     size_t current = (size_t)cursor;
     if (current >= samples)
         return 0;
+    if (step > 1) {
+        /* A higher-rate WAV uses the captured Miles integration rule from
+         * TimelineCase, including the fractional PCM accumulation. */
+        double end = cursor + step;
+        if (end - 1 >= samples)
+            return 0;
+        double sum = 0;
+        for (size_t i = current; i < end; ++i) {
+            double width = fmin(end, i + 1) - fmax(cursor, i);
+            if (i != 0)
+                sum += floor(ReadPcm16(i - 1) * width);
+        }
+        return (sum / 32768.0) * (int)(gainSteps / step) / MILES_GAIN_STEPS;
+    }
     size_t next = current + 1 < samples ? current + 1 : current;
-    int first = (int16_t)((unsigned int)data[current * 2] | (unsigned int)data[current * 2 + 1] << 8);
-    int second = (int16_t)((unsigned int)data[next * 2] | (unsigned int)data[next * 2 + 1] << 8);
-    return (first + (second - first) * (float)(cursor - current)) / 32768.0f;
+    int first = ReadPcm16(current), second = ReadPcm16(next);
+    double interpolated = first + (second - first) * (cursor - current);
+    return (interpolated / 32768.0) * gainSteps / MILES_GAIN_STEPS;
 }
 
 static void FootstepsCase(void)
@@ -358,11 +400,13 @@ static void FootstepsCase(void)
         int silent;
         assert(AudioOutput_Render(mixed, 8, &silent) == 0 && !silent);
         float energy = 0;
+        double step = (double)sound.info.rate / 44100, cursor = 0;
         for (int i = 0; i < 8; ++i) {
-            assert(isfinite(mixed[i * 2]) && fabsf(mixed[i * 2] - mixed[i * 2 + 1]) < 0.00001f);
-            float expected = ExpectedPcm((size_t)i) * 0.9f * 0.5f;
-            assert(fabsf(mixed[i * 2] - expected) < 0.00001f);
+            float expected = ExpectedFootstepPcm(cursor, step);
+            CheckFrame(mixed, i, expected, expected);
+            assert(fabsf(mixed[i * 2] - mixed[i * 2 + 1]) < 0.00001f);
             energy += fabsf(mixed[i * 2]);
+            cursor += step;
         }
         assert(energy > 0);
         AIL_end_3D_sample(milesGlob.handle_3D[0]);
