@@ -4835,7 +4835,7 @@ static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)
 
         RB_DrawStretchPic(blurMaterial,
                           1.0f, 1.0f, screenWidth - 2.0f, screenHeight - 2.0f,
-#if defined(COD2_X64)
+#if defined(COD2_X64) && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                           0.01171875f, 0.98828125f, 0.99609375f, 0.00390625f,
 #else
                           0.01171875f, 0.01171875f, 0.99609375f, 0.99609375f,
@@ -4852,7 +4852,7 @@ static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)
 
         RB_DrawStretchPic(blurMaterial,
                           1.0f, 1.0f, screenWidth - 2.0f, screenHeight - 2.0f,
-#if defined(COD2_X64)
+#if defined(COD2_X64) && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                           0.00390625f, 0.99609375f, 0.98828125f, 0.01171875f,
 #else
                           0.00390625f, 0.00390625f, 0.98828125f, 0.98828125f,
