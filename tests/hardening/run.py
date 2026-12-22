@@ -27,7 +27,7 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'download_names', 'download_record', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
-         'max_clients', 'file_copy', 'fx_nesting', 'map_tables',
+         'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'server_numbers',
          'far_cells', 'csv_text', 'files',
          'scheduling']
 FORMAT_BASELINE = '7cac1520'
@@ -302,6 +302,12 @@ if selected('fx_nesting'):
     generated += function(scheduler, 'FX_InitTemplates') + function(scheduler, 'FX_TryRegisterEffect')
     results.append(compile_and_run('fx_nesting', generated, ['src/PC/EffectsCore/FxScheduler_load_obj.c',
                                                               'src/PC/EffectsCore/GenericParser2.c']))
+
+if selected('server_numbers'):
+    game = 'src/PC/cgame_mp/'
+    results.append(compile_and_run('server_numbers', function(game + 'cg_weapons.c', 'CG_SetupWeaponDef'),
+                                   [game + 'cg_ents_mp.c', game + 'cg_snapshot_mp.c', game + 'cg_event_mp.c',
+                                    game + 'cg_servercmds_mp.c']))
 
 if selected('far_cells'):
     results.append(compile_and_run('far_cells', active('src/PC/gfx_d3d/r_dpvs.c')))

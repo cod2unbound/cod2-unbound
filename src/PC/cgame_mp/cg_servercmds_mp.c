@@ -40,6 +40,8 @@ extern qboolean CL_Popup(const char *menu);
 extern void CL_ClosePopup(const char *menuName);
 extern const char *Com_Parse(const char **data_p);
 extern WeaponDef *BG_GetWeaponDef(int weaponIndex);
+extern int BG_GetNumWeapons(void);
+extern void CG_WrongServerNumber(const char *what, int number);
 extern void CL_SwitchFog(int fogIndex, int serverTime, int transitionTime);
 extern void CL_SetFog(int fogIndex, float start, float halfDist, int r, int g, int b, float density);
 extern void SND_DeactivateChannelVolumes(int prio, int fadeTime);
@@ -96,6 +98,15 @@ extern LegacyHacks *legacyHacks;
 #endif
 
 #define CGUI_PTR ((char *)legacyHacks)
+
+/* A number in a server command that is followed as an index. */
+static qboolean CG_CommandNumberFits(const char *what, int number, int first, int last)
+{
+    if (number >= first && number <= last)
+        return 1;
+    CG_WrongServerNumber(what, number);
+    return 0;
+}
 
 static qboolean CG_DvarCurrentBool(void *importPtr)
 {
@@ -722,7 +733,9 @@ static void CG_DeactivateChannelVolCmd(void)
     fadeTime = (fval > 0.0f) ? (int)fval : 0;
 #endif
 
-    SND_DeactivateChannelVolumes(prio, fadeTime);
+    /* Priority 0 is what the sound falls back to; it cannot end. */
+    if (CG_CommandNumberFits("sound level", prio, 1, 3))
+        SND_DeactivateChannelVolumes(prio, fadeTime);
 }
 
 static void CG_SetChannelVolCmd(void)
@@ -748,7 +761,8 @@ static void CG_SetChannelVolCmd(void)
     fadeTime = (fval > 0.0f) ? (int)fval : 0;
 #endif
 
-    SND_SetChannelVolumes(prio, cgs->shellshockParms[shockIndex].sound.channelvolume, fadeTime);
+    if (CG_CommandNumberFits("sound level", prio, 0, 3) && CG_CommandNumberFits("shock", shockIndex, 0, 15))
+        SND_SetChannelVolumes(prio, cgs->shellshockParms[shockIndex].sound.channelvolume, fadeTime);
 }
 
 static void CG_DeactivateReverbCmd(void)
@@ -772,7 +786,8 @@ static void CG_DeactivateReverbCmd(void)
     fadeTime = (fval > 0.0f) ? (int)fval : 0;
 #endif
 
-    SND_DeactivateEnvironmentEffects(prio, fadeTime);
+    if (CG_CommandNumberFits("echo", prio, 1, 2))
+        SND_DeactivateEnvironmentEffects(prio, fadeTime);
 }
 
 void CG_SetConfigValues(void)
@@ -1224,7 +1239,8 @@ static void CG_ReverbCmd(void)
     fadeTime = CG_ParseFadeTimeArg(5);
     /* CG_Argv reuses one buffer; retrieve the room after the numeric arguments. */
     room = CG_Argv(2);
-    SND_SetEnvironmentEffects(priority, room, drylevel, wetlevel, fadeTime);
+    if (CG_CommandNumberFits("echo", priority, 0, 2))
+        SND_SetEnvironmentEffects(priority, room, drylevel, wetlevel, fadeTime);
 #else
     SND_SetEnvironmentEffects(
         atoi(CG_Argv(1)),
@@ -1274,6 +1290,8 @@ void CG_ServerCommand(void)
         return;
     case 'C':
         value = atoi(CG_Argv(1));
+        if (!CG_CommandNumberFits("weapon", value, 0, BG_GetNumWeapons()))
+            return;
 #if defined(COD2_X64)
         if (!value || ((offhand = BG_GetWeaponDef(value)) && offhand->offhandClass)) {
 #else
@@ -1301,13 +1319,17 @@ void CG_ServerCommand(void)
         CG_MenuShowNotify(atoi(CG_Argv(1)));
         return;
     case 'J':
-        CL_ResetPlayerMuting(atoi(CG_Argv(1)));
+        value = atoi(CG_Argv(1));
+        if (CG_CommandNumberFits("player", value, 0, 63))
+            CL_ResetPlayerMuting(value);
         return;
     case 'K':
         CL_CloseInGameMenu();
         return;
     case 'a':
-        CG_SelectWeaponIndex(atoi(CG_Argv(1)));
+        value = atoi(CG_Argv(1));
+        if (CG_CommandNumberFits("weapon", value, 0, BG_GetNumWeapons()))
+            CG_SelectWeaponIndex(value);
         return;
     case 'b':
         CG_ParseScores();
