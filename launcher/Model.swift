@@ -1070,6 +1070,7 @@ struct MediaEntry: Identifiable {
         library.recent = [servers[0].address, servers[1].address, servers[5].address]
         library.cachedAt = Date()
         settings.advanced = "com_hunkMegs 256"
+        settings.fullscreen = "spaces" // What a new install starts with.
         savedSettings = settings
         let calendar = Calendar(identifier: .gregorian)
         func date(_ day: Int, _ hour: Int, _ minute: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute)) ?? Date() }

@@ -1059,9 +1059,9 @@ extension CoreTests {
         precondition(long.first.map { $0.detail.count <= 41 && $0.detail.hasSuffix("…") } == true)
 
         let report = ReportDetails(version: "0.3.0", build: "412", engines: ["CoD2x 1.4.6.8", "Original 1.3"], macOS: "27.0",
-                                   model: "MacBook Pro, Apple M4 Pro", shaders: "original", display: "2560 × 1440 borderless")
+                                   model: "MacBook Pro, Apple M4 Pro", shaders: "original", display: "2560 × 1440, macOS Full Screen")
         precondition(report.lines == ["CoD2 Unbound 0.3.0 (412)", "CoD2x 1.4.6.8 · Original 1.3", "macOS 27.0 · MacBook Pro, Apple M4 Pro",
-                                      "Shaders: original · Display: 2560 × 1440 borderless"])
+                                      "Shaders: original · Display: 2560 × 1440, macOS Full Screen"])
         let issue = try requireValue(report.issueURL().flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
         precondition(issue.host == "github.com" && issue.path == "/cod2unbound/cod2-unbound/issues/new")
         let fields = Dictionary(uniqueKeysWithValues: (issue.queryItems ?? []).map { ($0.name, $0.value ?? "") })

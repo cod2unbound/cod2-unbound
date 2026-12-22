@@ -424,9 +424,9 @@ private struct HomeChips: View {
 
     private var displayChip: some View {
         let size = model.settings.resolution.replacingOccurrences(of: "x", with: " × ")
-        let mode = ["exclusive": "Exclusive fullscreen", "borderless": "Borderless", "spaces": "Native Space", "windowed": "Window"][model.settings.fullscreen] ?? "Fullscreen"
+        let mode = ScreenChoice.saved(model.settings.fullscreen).title
         let spokenSize = model.settings.resolution.replacingOccurrences(of: "x", with: " by ")
-        let spoken = model.usesLoadouts ? "Display mode, \(mode.lowercased())" : "Display, \(spokenSize), \(mode.lowercased())"
+        let spoken = model.usesLoadouts ? "Display mode, \(mode)" : "Display, \(spokenSize), \(mode)"
         return Chip("\(spoken). Open Display settings", size: .large, glass: true, action: { model.openSettings(.display) }) {
             Image(systemName: "display").font(.system(size: 14)).foregroundStyle(palette.chipIcon)
             Text(model.usesLoadouts ? mode : "\(size) · \(mode)")

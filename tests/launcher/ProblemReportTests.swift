@@ -114,7 +114,7 @@ import Foundation
         return ProblemReportInput(home: home, userHome: root.appendingPathComponent("alice").path, dataPath: root.appendingPathComponent("alice/CoD2").path,
                                   archives: ["iw_00.iwd", "iw_01.iwd"],
                                   details: ReportDetails(version: "0.5.2", build: "512", engines: ["CoD2x 1.4.6.8", "Original 1.3"], macOS: "27.0",
-                                                         model: "MacBook Pro, Apple M4 Pro", shaders: "original", display: "2560 × 1440 borderless"),
+                                                         model: "MacBook Pro, Apple M4 Pro", shaders: "original", display: "2560 × 1440, macOS Full Screen"),
                                   renderer: "Metal", renderScale: 100, menusInstalled: true, keyStored: true)
     }
 

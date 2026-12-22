@@ -45,6 +45,9 @@ import Foundation
         model.nextSetup()
         expect(model.setupStep == .yours && model.setupDisplayMode == expected,
                "Make it yours selects the fresh Mac display mode.")
+        expect(ScreenChoice.allCases.map(\.title) == ["macOS Full Screen", "Full Screen", "Borderless", "Window"]
+               && ScreenChoice.setup.first?.rawValue == expected && !ScreenChoice.setup.contains(.exclusive),
+               "The screen choices keep one order, and setup offers three, starting with the fresh Mac's.")
         model.alternateSetup()
         expect(!files.fileExists(atPath: settings.path), "The setup fixture has no earlier settings save.")
 
@@ -70,7 +73,10 @@ import Foundation
 
         for mode in ["windowed", "borderless", "exclusive", "spaces"] {
             try Data("{\"fullscreen\":\"\(mode)\"}".utf8).write(to: settings, options: .atomic)
-            expect(LauncherModel().settings.fullscreen == mode, "An existing \(mode) choice survives launcher startup.")
+            let model = LauncherModel(), title = ScreenChoice.saved(mode).title
+            expect(model.settings.fullscreen == mode, "An existing \(mode) choice survives launcher startup.")
+            expect(model.setupPlayerSummary.contains(" · \(title) at ") && model.reportDetails.display.hasSuffix(", \(title)"),
+                   "Ready and the problem report name the \(mode) choice as Settings does.")
         }
         try Data(#"{"crashReportsAsked":true}"#.utf8).write(to: settings, options: .atomic)
         expect(LauncherModel().settings.fullscreen == "borderless", "Existing settings without fullscreen keep Borderless.")

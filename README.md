@@ -139,7 +139,7 @@ Three things worth knowing before friends try to join:
 Its seven panes cover the launcher, display, game data, privacy, updates,
 advanced launch options and About. Changes save automatically. The game
 draws with Metal; Display has a Graphics row to choose OpenGL instead, and a
-Render scale for 4K and 5K displays. New installs start borderless at the display’s native size up to 3840 × 2160,
+Render scale for 4K and 5K displays. New installs start in macOS Full Screen at the display’s native size up to 3840 × 2160,
 or half its width and height above that (2560 × 1440 on a 5K panel).
 The resolution and vertical sync belong to each loadout: change them in
 Configs or in the game’s own Graphics menu and they stay as you set them.

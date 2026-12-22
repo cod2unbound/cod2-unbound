@@ -106,8 +106,8 @@ struct DisplayPane: View {
                     FormRow("Display", detail: model.gameMonitor > 0 ? "Chosen by the loadout for the next game" : "The main display") {
                         Text(model.mainDisplay?.name ?? "Main display").font(.system(size: 13)).foregroundStyle(palette.secondary).lineLimit(1)
                     }
-                    FormRow("Mode", detail: LauncherModel.displayModeDetail(model.settings.fullscreen)) {
-                        PopUpButton("Mode", selection: $model.settings.fullscreen, options: LauncherModel.displayModes)
+                    FormRow("Mode", detail: ScreenChoice.saved(model.settings.fullscreen).detail) {
+                        PopUpButton("Mode", selection: $model.settings.fullscreen, options: ScreenChoice.allCases.map { ($0.rawValue, $0.title) })
                     }
                     if model.offersRenderers {
                         FormRow("Graphics", detail: "Metal is how macOS draws today. OpenGL is the older way, kept in case something looks wrong.") {
@@ -125,6 +125,8 @@ struct DisplayPane: View {
                         }
                     }
                 }
+                Text("macOS can turn on Game Mode in macOS Full Screen and Full Screen.")
+                    .font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true).padding(.leading, 6)
                 if !legacy {
                     Text("The game has no control for these \(model.offersRenderers ? "four" : "two"), so they are set here and apply to every loadout.")
                         .font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true).padding(.leading, 6)
@@ -268,19 +270,17 @@ struct DisplayPreview: View {
     }
     /// The render scale when the next game draws its 3D picture below full size (Metal only).
     private var reducedScale: Int? { model.drawsWithMetal && model.settings.renderScale != 100 ? model.settings.renderScale : nil }
-    private var modeTitle: String { LauncherModel.displayModes.first { $0.value == model.settings.fullscreen }?.title ?? "Full Screen" }
+    private var modeTitle: String { ScreenChoice.saved(model.settings.fullscreen).title }
     private func caption(windowed: Bool, size: (width: Int, height: Int)) -> String {
         if model.usesLoadouts { return windowed ? "beside your other apps" : "fills the display" }
         let aspect = SettingsText.aspect(width: size.width, height: size.height)
-        let mode = LauncherModel.displayModes.first { $0.value == model.settings.fullscreen }?.title.lowercased() ?? "full screen"
-        return aspect + " · " + (windowed ? "in a window" : mode)
+        return aspect + " · " + (windowed ? "in a window" : modeTitle)
     }
     private func spoken(windowed: Bool, size: (width: Int, height: Int)) -> String {
-        let mode = LauncherModel.displayModes.first { $0.value == model.settings.fullscreen }?.title.lowercased() ?? "full screen"
         let how = windowed ? "the game in a window" : "the game fills the display"
         let scaled = reducedScale.map { ", with the 3D picture drawn at \($0)%" } ?? ""
-        if model.usesLoadouts { return "Preview: \(how), \(mode), on \(model.mainDisplay?.name ?? "the main display")" + scaled }
-        return "Preview: \(how), \(size.width) by \(size.height), \(mode), on \(model.mainDisplay?.name ?? "the main display")" + scaled
+        if model.usesLoadouts { return "Preview: \(how), \(modeTitle), on \(model.mainDisplay?.name ?? "the main display")" + scaled }
+        return "Preview: \(how), \(size.width) by \(size.height), \(modeTitle), on \(model.mainDisplay?.name ?? "the main display")" + scaled
     }
 }
 
