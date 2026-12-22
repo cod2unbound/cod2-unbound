@@ -261,7 +261,7 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "9826ceeec9c6fd3eff5f64b03ab8de65d0f16d72",
+  "reviewed": "e7e6b0f99c8be6d8bc856588c228ca9274c1adf5",
   "native_entries": [
     {
       "id": "Startup message fallback",
