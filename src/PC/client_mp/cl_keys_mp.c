@@ -1,5 +1,6 @@
 #include "PC/cgame_mp/cg_demo_camera.h"
 #include "common_types.h"
+#include "cl_demo_seek.h"
 #include "imports.h"
 #include "PC/client_mp/cl_box.h"
 #include <ctype.h>
@@ -1524,6 +1525,8 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
         CL_HandleConsoleToggleKey(down);
         return;
     }
+    if (key == K_ESCAPE && down && CL_DemoSeekCancel())
+        return;
 
     if (key != K_ESCAPE && (key < K_F1 || key > K_F15) &&
         CL_DemoCameraKey(key, down, keyState->binding))

@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "client_mp/cl_demo_control.h"
+#include "client_mp/cl_demo_seek.h"
 #if COD2_APPLE_SDK
 #include "snd_rounding.h"
 #endif
@@ -1184,6 +1185,9 @@ static __attribute_regparm__(3) int SND_PlaySoundAlias_Internal(const snd_alias_
 
     if (pChannel)
         *pChannel = -1;
+
+    if (cl_demoSeekStage != DEMO_SEEK_NONE)
+        return 0;
 
     if (pAlias0->pszSecondaryAliasName) {
         secondaryAlias = Com_PickSoundAlias(pAlias0->pszSecondaryAliasName);

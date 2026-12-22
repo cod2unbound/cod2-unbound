@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include "cl_demo_control.h"
 #include "PC/cgame_mp/cg_demo_camera.h"
+#include "cl_demo_seek.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -19,7 +20,7 @@ enum { DEMO_TIME_UNITS = 20 };
 
 demoControl_t cl_demoControl;
 
-static int CL_DemoControlAllowed(void)
+int CL_DemoControlAllowed(void)
 {
     if (!clientConnections[0].demoplaying) {
         Com_Printf("%s only works during recording playback.\n", Cmd_Argv(0));
@@ -97,6 +98,7 @@ void CL_DemoControlRegisterCommands(void)
     Cmd_AddCommand("demo_speed", CL_DemoSpeed_f);
     Cmd_AddCommand("demo_step", CL_DemoStep_f);
     CL_DemoCameraRegisterCommands();
+    CL_DemoSeekRegisterCommands();
 }
 
 void CL_DemoControlRemoveCommands(void)
@@ -105,10 +107,12 @@ void CL_DemoControlRemoveCommands(void)
     Cmd_RemoveCommand("demo_speed");
     Cmd_RemoveCommand("demo_step");
     CL_DemoCameraRemoveCommands();
+    CL_DemoSeekRemoveCommands();
 }
 
 void CL_DemoControlReset(void)
 {
+    CL_DemoSeekReset();
     cl_demoControl = (demoControl_t){ 0 };
 }
 

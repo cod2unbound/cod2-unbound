@@ -6,6 +6,7 @@
 #endif
 #endif
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "bytematch.h"
@@ -493,6 +494,8 @@ static void CG_Obituary(centity_t *cent)
         }
     }
 
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+        return;
     if (cg->inKillCam != 0)
         return;
 

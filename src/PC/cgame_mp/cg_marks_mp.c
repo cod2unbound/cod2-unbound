@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
 #include "bytematch.h"
 #include "headers/PC/cgame_mp/cg_local.h"
@@ -146,6 +147,8 @@ void CG_ImpactMark(MaterialHandle markMaterial, const vec_t *origin, const vec_t
         return;
 
     if (((cg_t *)cg)->nomarks != 0)
+        return;
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
         return;
 
     Vec3NormalizeTo(dir, axisDir);
