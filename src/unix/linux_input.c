@@ -701,9 +701,14 @@ void IN_Frame(void)
     /* Original menus consume relative counts in 640x480 virtual coordinates.
      * CoD2x has its own windowed desktop-pointer policy. */
     int fullscreen = MacDisplay_IsFullscreen();
+    int mouseCatchers = client ? client->keyCatchers : 0;
+#if defined(__APPLE__) && COD2_X64
+    extern const dvar_t *cl_bypassMouseInput;
+    mouseCatchers = MacInput_CatchersForMouse(mouseCatchers,
+        cl_bypassMouseInput && cl_bypassMouseInput->current.enabled);
+#endif
     int wantRelative = focused && in_mouse && in_mouse->current.enabled &&
-        MacInput_CaptureMouse(fullscreen, client && client->active,
-            client ? client->keyCatchers : 0,
+        MacInput_CaptureMouse(fullscreen, client && client->active, mouseCatchers,
 #if defined(COD2_CODX) && COD2_CODX
             1
 #else
@@ -760,11 +765,11 @@ void IN_Frame(void)
     mac_use_raw = win_cursor_mode && rawMode > 0 && MacRawMouse_Available();
 #else
     int rawMode = MacInput_RawMode();
-    mac_use_raw = MacInput_UseRaw(client && client->active, client ? client->keyCatchers : -1,
+    mac_use_raw = MacInput_UseRaw(client && client->active, mouseCatchers,
         mac_relative, rawMode, in_rawmouse && in_rawmouse->current.enabled, MacRawMouse_Available());
 #endif
 #else
-    mac_use_raw = MacInput_UseRaw(client && client->active, client ? client->keyCatchers : -1,
+    mac_use_raw = MacInput_UseRaw(client && client->active, mouseCatchers,
         mac_relative, 1, in_rawmouse && in_rawmouse->current.enabled, MacRawMouse_Available());
 #endif
     MacRawMouse_SetActive(mac_use_raw);

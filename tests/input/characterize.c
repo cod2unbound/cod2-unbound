@@ -11,6 +11,7 @@ dvar_t *in_mouse = &mouse, *in_rawmouse = &raw;
 SDL_Window *sdl_gl_window;
 void *imp_cl;
 const dvar_t *loc_language;
+const dvar_t *cl_bypassMouseInput;
 int Sys_Milliseconds(void) { return (int)SDL_GetTicks(); }
 void MacDisplay_PumpVisibility(void) {}
 void MacDisplay_WindowMoved(int x, int y) { (void)x; (void)y; }

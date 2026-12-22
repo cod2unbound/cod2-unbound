@@ -12,6 +12,7 @@ dvar_t *in_mouse = &mouse, *in_rawmouse = &raw;
 static clientActive_t *client;
 void *imp_cl = &client;
 const dvar_t *loc_language;
+const dvar_t *cl_bypassMouseInput;
 static struct { int time, type, value, value2; } events[64];
 static int count, absoluteX, absoluteY, relativeX, relativeY, cleared, quit;
 static int pumps;
