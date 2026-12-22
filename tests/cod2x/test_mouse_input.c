@@ -32,6 +32,8 @@ int SDL_ShowCursor(int toggle) { (void)toggle; return 0; }
 int MacPlatform_GetRenderSize(int *width, int *height) { *width = 640; *height = 480; return 1; }
 void MacDisplay_WindowMoved(int x, int y) { (void)x; (void)y; }
 void Com_Printf(const char *format, ...) { (void)format; }
+/* r_autopriority has its own fixture. */
+void Cod2x_FocusPriority(int focus) { (void)focus; }
 #endif
 
 const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned short flags)
