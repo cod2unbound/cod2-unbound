@@ -8,6 +8,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 extern void Com_LoadBsp(const char *filename);
 extern const dheader_t *Com_GetBsp(int *size, unsigned int *checksum);
@@ -393,6 +394,38 @@ static void test_tree(void)
     expect_tree("1025 levels", 1);
 }
 
+/* Lists that all name the same long table must not make the check itself slow. */
+static void test_shared_lists(void)
+{
+    enum { LEAFS = 60000, ENTRIES = 60000 };
+    static struct {
+        dheader_t header;
+        int leafs[LEAFS][9], leafBrushes[ENTRIES], brushes[4], aabbs[ENTRIES][8];
+        int planes[4], materials[18], partitions[3];
+    } shared;
+#define SHARED(lump, name) \
+    (shared.header.lumps[lump] = (lump_t){ sizeof(shared.name), (int)((char *)shared.name - (char *)&shared) })
+
+    shared.header.ident = 0x50534249;
+    shared.header.version = 4;
+    SHARED(26, leafs); SHARED(27, leafBrushes); SHARED(6, brushes); SHARED(34, aabbs);
+    SHARED(4, planes); SHARED(0, materials); SHARED(33, partitions);
+    for (int i = 0; i < LEAFS; ++i) {
+        shared.leafs[i][3] = shared.leafs[i][5] = ENTRIES;
+        shared.leafs[i][6] = -1;
+    }
+    file = (unsigned char *)&shared;
+    fileSize = sizeof(shared);
+    /* Walking the lists one by one takes 7,200,000,000 steps. */
+    alarm(5);
+    CHECK(!load() && !printed);
+    Com_CleanupBsp();
+    shared.leafBrushes[ENTRIES - 1] = 4;
+    CHECK(load() && dropFormat && strstr(dropFormat, "is damaged"));
+    Com_CleanupBsp();
+    alarm(0);
+}
+
 static int test_map(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -435,6 +468,7 @@ int main(int argc, char **argv)
 
     test_synthetic();
     test_tree();
+    test_shared_lists();
     for (i = 1; i < argc; ++i) {
         if (test_map(argv[i]))
             ++maps;

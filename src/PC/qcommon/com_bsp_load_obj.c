@@ -192,12 +192,26 @@ static const char *Com_BspWalk(const comBspWalk_t *walk, int entry)
     }
 }
 
-static const char *Com_BspWalkCollision(const comBspWalk_t *walk, int first, int count, int materialCount)
+/* Many lists may name the same entries. The start and the end of each list are
+   marked, and one pass over the table then meets every named entry once. */
+static void Com_BspMark(int *marks, int first, int count)
+{
+    if (count) {
+        ++marks[first];
+        --marks[first + count];
+    }
+}
+
+static const char *Com_BspWalkCollision(const comBspWalk_t *walk, const int *marks, int materialCount)
 {
     const char *wrong = NULL;
+    int lists = 0;
     int i;
 
-    for (i = first; i < first + count && !wrong; i++) {
+    for (i = 0; i < walk->count && !wrong; i++) {
+        lists += marks[i];
+        if (!lists)
+            continue;
         /* Only the entry a list names is asked for its material. */
         if (walk->aabbs[i].materialIndex >= materialCount) {
             Com_BspStore(&walk->aabbs[i].materialIndex, 0, 2);
@@ -206,6 +220,14 @@ static const char *Com_BspWalkCollision(const comBspWalk_t *walk, int first, int
         wrong = Com_BspWalk(walk, i);
     }
     return wrong;
+}
+
+static int *Com_BspZeros(int count)
+{
+    int *zeros = (int *)Z_MallocGarbageInternal(count * (int)sizeof(*zeros));
+
+    memset(zeros, 0, count * sizeof(*zeros));
+    return zeros;
 }
 
 static const char *Com_CheckBspCollision(void)
@@ -227,7 +249,8 @@ static const char *Com_CheckBspCollision(void)
     const char *wrong = NULL;
     comBspWalk_t nodeWalk, aabbWalk;
     int side = 0;
-    int *seen;
+    int lists = 0;
+    int *seen, *marks;
     int i, j;
 
     for (i = 0; i < brushCount; i++) {
@@ -275,6 +298,7 @@ static const char *Com_CheckBspCollision(void)
     nodeWalk.leafCount = leafCount;
     nodeWalk.planeCount = planeCount;
 
+    marks = Com_BspZeros(leafBrushCount + 1);
     for (i = 0; i < leafCount; i++) {
         int *leaf = leafs + i * 9;
 
@@ -283,20 +307,26 @@ static const char *Com_CheckBspCollision(void)
             ++comBspChanges;
         }
         Com_BspCheckRange(&leaf[2], &leaf[3], aabbWalk.count);
-        if (Com_BspOutside(leaf[4], leaf[5], leafBrushCount))
-            return "a leaf names a brush that is not there";
-        /* An entry no leaf uses is never followed. */
-        for (j = 0; j < leaf[5]; j++) {
-            int brush = leafBrushes[leaf[4] + j];
-
-            if (brush < 0 || brush >= brushCount)
-                return "a leaf names a brush that is not there";
+        if (Com_BspOutside(leaf[4], leaf[5], leafBrushCount)) {
+            wrong = "a leaf names a brush that is not there";
+            break;
         }
+        Com_BspMark(marks, leaf[4], leaf[5]);
         if (leaf[6] < -1 || leaf[6] >= cellCount) {
             Com_BspStore(&leaf[6], -1, 4);
             ++comBspChanges;
         }
     }
+
+    /* An entry no leaf uses is never followed. */
+    for (i = 0; i < leafBrushCount && !wrong; i++) {
+        lists += marks[i];
+        if (lists && (leafBrushes[i] < 0 || leafBrushes[i] >= brushCount))
+            wrong = "a leaf names a brush that is not there";
+    }
+    Z_FreeInternal(marks);
+    if (wrong)
+        return wrong;
 
     /* The first model is the world, whose lists are the leafs'. */
     for (i = 0; i < modelCount; i++) {
@@ -334,19 +364,20 @@ static const char *Com_CheckBspCollision(void)
 
     if (!nodeWalk.count && !aabbWalk.count)
         return NULL;
-    j = (nodeWalk.count + aabbWalk.count) * 2;
-    seen = (int *)Z_MallocGarbageInternal(j * (int)sizeof(*seen));
-    memset(seen, 0, j * sizeof(*seen));
+    seen = Com_BspZeros((nodeWalk.count + aabbWalk.count) * 2 + aabbWalk.count + 1);
     nodeWalk.cost = seen;
     nodeWalk.height = seen + nodeWalk.count;
     aabbWalk.cost = nodeWalk.height + nodeWalk.count;
     aabbWalk.height = aabbWalk.cost + aabbWalk.count;
+    marks = aabbWalk.height + aabbWalk.count;
+    for (i = 0; i < leafCount; i++)
+        Com_BspMark(marks, leafs[i * 9 + 2], leafs[i * 9 + 3]);
+    for (i = 1; i < modelCount; i++)
+        Com_BspMark(marks, models[i * 12 + 8], models[i * 12 + 9]);
     if (nodeWalk.count)
         wrong = Com_BspWalk(&nodeWalk, 0);
-    for (i = 0; i < leafCount && !wrong; i++)
-        wrong = Com_BspWalkCollision(&aabbWalk, leafs[i * 9 + 2], leafs[i * 9 + 3], materialCount);
-    for (i = 1; i < modelCount && !wrong; i++)
-        wrong = Com_BspWalkCollision(&aabbWalk, models[i * 12 + 8], models[i * 12 + 9], materialCount);
+    if (!wrong)
+        wrong = Com_BspWalkCollision(&aabbWalk, marks, materialCount);
     Z_FreeInternal(seen);
     return wrong;
 }
@@ -398,34 +429,48 @@ typedef struct {
     short vertCount, unused;
 } comBspOccluder_t;
 
-static qboolean Com_BspOccluderIsWrong(const comBspOccluder_t *occluder, int planeCount, int portalVertCount)
+static qboolean Com_BspOccluderIsWrong(const comBspOccluder_t *occluder, const int *wrongSides, int sideCount,
+                                       const int *furthest, int edgeCount, int portalVertCount)
 {
-    int sideCount, edgeCount;
-    const int *sides = (const int *)Com_BspTable(19, 4, &sideCount);
-    const byte *edges = (const byte *)Com_BspTable(20, 4, &edgeCount);
-    int i;
-
     if (Com_BspOutside(occluder->firstPlane, occluder->planeCount, sideCount) ||
         Com_BspOutside(occluder->firstEdge, occluder->edgeCount, edgeCount) ||
         Com_BspOutside(occluder->firstVert, occluder->vertCount, portalVertCount))
         return 1;
-    for (i = 0; i < occluder->planeCount; i++) {
-        int plane = sides[occluder->firstPlane + i];
-
-        if (plane < 0 || plane >= planeCount)
-            return 1;
-    }
+    if (occluder->planeCount && wrongSides[occluder->firstPlane + occluder->planeCount] != wrongSides[occluder->firstPlane])
+        return 1;
     /* The renderer reads the edges from the table's start for each occluder. */
-    for (i = 0; i < occluder->edgeCount; i++) {
-        const byte *edge = edges + i * 4;
-        int plane = edge[0] > edge[1] ? edge[0] : edge[1];
-        int vert = edge[2] > edge[3] ? edge[2] : edge[3];
+    return occluder->edgeCount &&
+           (Com_BspOutside(occluder->firstPlane, furthest[occluder->edgeCount * 2 - 2] + 1, sideCount) ||
+            Com_BspOutside(occluder->firstVert, furthest[occluder->edgeCount * 2 - 1] + 1, portalVertCount));
+}
 
-        if (Com_BspOutside(occluder->firstPlane, plane + 1, sideCount) ||
-            Com_BspOutside(occluder->firstVert, vert + 1, portalVertCount))
-            return 1;
+/* Leaves out the occluders that are wrong. */
+static void Com_CheckBspOccluders(comBspOccluder_t *occluders, int occluderCount, int planeCount, int portalVertCount)
+{
+    int sideCount, edgeCount;
+    const int *sides = (const int *)Com_BspTable(19, 4, &sideCount);
+    const byte *edges = (const byte *)Com_BspTable(20, 4, &edgeCount);
+    /* How many sides before this one are wrong, and the furthest plane and
+       vertex that the edges up to this one name. */
+    int *wrongSides = Com_BspZeros(sideCount + 1 + edgeCount * 2);
+    int *furthest = wrongSides + sideCount + 1;
+    int i, j;
+
+    for (i = 0; i < sideCount; i++)
+        wrongSides[i + 1] = wrongSides[i] + (sides[i] < 0 || sides[i] >= planeCount);
+    for (i = 0; i < edgeCount * 2; i++) {
+        furthest[i] = edges[i * 2] > edges[i * 2 + 1] ? edges[i * 2] : edges[i * 2 + 1];
+        if (i >= 2 && furthest[i] < furthest[i - 2])
+            furthest[i] = furthest[i - 2];
     }
-    return 0;
+    for (i = 0; i < occluderCount; i++) {
+        if (Com_BspOccluderIsWrong(&occluders[i], wrongSides, sideCount, furthest, edgeCount, portalVertCount)) {
+            for (j = 0; j < 5; j++)
+                Com_BspStore((int *)&occluders[i] + j, 0, 4);
+            ++comBspChanges;
+        }
+    }
+    Z_FreeInternal(wrongSides);
 }
 
 /* A portal's outline is cut in room for this many corners. */
@@ -450,6 +495,9 @@ static const char *Com_CheckBspPicture(void)
     int portalVertCount = Com_BspCount(17, 12);
     int colorCount = Com_BspCount(3, 24);
     int treeCount = Com_BspCount(22, 12);
+    long long indexTotal = 0;
+    const char *wrong = NULL;
+    int *wrongBefore;
     int i, j;
 
     for (i = 0; i < surfaceCount; i++) {
@@ -470,6 +518,10 @@ static const char *Com_CheckBspPicture(void)
             ++comBspChanges;
             continue;
         }
+        /* The renderer adds up the size of all lists in an int. */
+        indexTotal += (count * 2 + 31) & ~31;
+        if (indexTotal > 0x7fffffff)
+            return "its surfaces name too many vertices";
         for (j = 0; j < count; j++) {
             int k;
 
@@ -494,13 +546,7 @@ static const char *Com_CheckBspPicture(void)
         }
     }
 
-    for (i = 0; i < occluderCount; i++) {
-        if (Com_BspOccluderIsWrong(&occluders[i], planeCount, portalVertCount)) {
-            for (j = 0; j < 5; j++)
-                Com_BspStore((int *)&occluders[i] + j, 0, 4);
-            ++comBspChanges;
-        }
-    }
+    Com_CheckBspOccluders(occluders, occluderCount, planeCount, portalVertCount);
 
     for (i = 0; i < portalCount; i++) {
         int *portal = portals + i * 4;
@@ -514,27 +560,34 @@ static const char *Com_CheckBspPicture(void)
         }
     }
 
+    wrongBefore = Com_BspZeros(occluderIndexCount + 1);
+    for (i = 0; i < occluderIndexCount; i++) {
+        int occluder = occluderIndexes[i];
+
+        wrongBefore[i + 1] = wrongBefore[i] +
+            (occluder < 0 || occluder >= occluderCount ||
+             (!occluders[occluder].planeCount && !occluders[occluder].vertCount));
+    }
     for (i = 0; i < cellCount; i++) {
         int *cell = cells + i * 13;
 
-        if (cell[6] < 0 || cell[6] >= treeCount)
-            return "a cell names a surface tree that is not there";
+        if (cell[6] < 0 || cell[6] >= treeCount) {
+            wrong = "a cell names a surface tree that is not there";
+            break;
+        }
         Com_BspCheckRange(&cell[7], &cell[8], portalCount);
         Com_BspCheckRange(&cell[9], &cell[10], groupIndexCount);
         Com_BspCheckRange(&cell[11], &cell[12], occluderIndexCount);
         /* An occluder with nothing in it could hide the whole cell, so the
            cell goes without its occluders, which only save drawing. */
-        for (j = 0; j < cell[12]; j++) {
-            int occluder = occluderIndexes[cell[11] + j];
-
-            if (occluder < 0 || occluder >= occluderCount ||
-                (!occluders[occluder].planeCount && !occluders[occluder].vertCount)) {
-                Com_BspStore(&cell[12], 0, 4);
-                ++comBspChanges;
-                break;
-            }
+        if (cell[12] && wrongBefore[cell[11] + cell[12]] != wrongBefore[cell[11]]) {
+            Com_BspStore(&cell[12], 0, 4);
+            ++comBspChanges;
         }
     }
+    Z_FreeInternal(wrongBefore);
+    if (wrong)
+        return wrong;
 
     if (pointCount && !colorCount) {
         comBspGlob->lumps[2].filelen = 0; /* the light grid's default colors */
