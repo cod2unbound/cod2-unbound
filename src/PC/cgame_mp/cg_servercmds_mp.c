@@ -159,10 +159,10 @@ void CG_ParseServerinfo(void)
     info = CL_GetConfigString(0);
 
     val = Info_ValueForKey(info, (const char *)"sv_hostname");
-    strncpy(cgs->szHostName, val, 0x100);
+    I_strncpyz(cgs->szHostName, val, sizeof(cgs->szHostName));
 
     val = Info_ValueForKey(info, (const char *)"g_gametype");
-    strncpy(cgs->gametype, val, 0x20);
+    I_strncpyz(cgs->gametype, val, sizeof(cgs->gametype));
 
     if (cgs->localServer == 0) {
         Dvar_SetStringByName((const char *)"g_gametype", cgs->gametype);

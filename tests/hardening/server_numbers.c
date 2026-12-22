@@ -106,6 +106,17 @@ const char *CL_GetConfigString(int index)
     return configString[index] ? configString[index] : "";
 }
 
+char *Info_ValueForKey(const char *s, const char *key)
+{
+    static char name[401];
+
+    (void)s; (void)key;
+    memset(name, '7', sizeof(name) - 1);
+    return name;
+}
+const char *GetBspExtension(void) { return "d3dbsp"; }
+int Com_sprintf(char *dest, int size, const char *fmt, ...) { (void)fmt; if (size) dest[0] = 0; return 0; }
+
 /* What the game would draw, play or remember. */
 GfxEntity *R_AddRefEntityToScene(const GfxEntity *ent, GfxModel model, const centity_t *cent)
 { (void)ent; (void)model; (void)cent; ++drawn; return NULL; }
@@ -435,6 +446,15 @@ static void ListLong(void)
     CHECK(SetUp(0) && strstr(refusal, "too long"));
 }
 
+static void NamesLong(void)
+{   /* not a number, but the same file: a name as long as its place, or longer, must still end */
+    extern void CG_ParseServerinfo(void);
+    cgs->localServer = 1;
+    CG_ParseServerinfo();
+    CHECK(memchr(cgs->szHostName, 0, sizeof(cgs->szHostName)) && strlen(cgs->szHostName) == 255);
+    CHECK(memchr(cgs->gametype, 0, sizeof(cgs->gametype)) && strlen(cgs->gametype) == 31);
+}
+
 static void OneLine(void)
 {   /* one line for a map, however often and however much is wrong; the next map may say it again */
     extern void CG_SetNextSnap(snapshot_t *);
@@ -508,7 +528,7 @@ static const struct { const char *name; void (*run)(void); } cases[] = {
     CASE(OwnHint), CASE(OwnClimb), CASE(OwnSlots), CASE(CommandOffHand), CASE(CommandOffHandNegative), CASE(CommandWeapon),
     CASE(CommandMute), CASE(CommandMuteNegative), CASE(CommandVolumePriority), CASE(CommandVolumeShock), CASE(CommandVolumeEnd),
     CASE(CommandVolumeEndHigh), CASE(CommandEcho), CASE(CommandEchoEnd), CASE(ListFull), CASE(ListOver), CASE(ListOverCommand),
-    CASE(ListLonger), CASE(ListChanged), CASE(ListLong), CASE(OneLine),
+    CASE(ListLonger), CASE(ListChanged), CASE(ListLong), CASE(NamesLong), CASE(OneLine),
 };
 
 int main(void)
