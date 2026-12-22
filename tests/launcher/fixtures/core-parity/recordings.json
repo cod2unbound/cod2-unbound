@@ -10750,7 +10750,7 @@
       "id" : "too-long",
       "output" : "{\"format\":1,\"readable\":true,\"stopped\":\"limit\",\"edition\":\"original\",\"version\":\"1.3\",\"length\":4000000,\"players\":[{\"id\":0,\"name\":\"^2Alpha\",\"team\":\"allies\"},{\"id\":1,\"name\":\"^1\",\"team\":\"axis\"},{\"id\":2,\"name\":\"Watcher\",\"team\":\"spectator\"}],\"parts\":[{\"map\":\"mp_harbor_night\",\"mode\":\"sd\",\"server\":\"\",\"start\":0,\"end\":4000000,\"recorder\":null,\"rounds\":[{\"number\":1,\"start\":0,\"end\":60000,\"until\":70000,\"allies\":3,\"axis\":9},{\"number\":2,\"start\":70000,\"end\":90000,\"until\":100000,\"allies\":9,\"axis\":4},{\"number\":3,\"start\":100000,\"end\":110000,\"until\":111000,\"allies\":null,\"axis\":null},{\"number\":4,\"start\":111000,\"end\":null,\"until\":4000001,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null}]}",
       "page" : {
-        "facts" : "Original 1.3 · 2 players · 1:06:40",
+        "facts" : "Original 1.3 · 2 players",
         "killCams" : false,
         "killsTitle" : "Kills",
         "length" : "1:06:40",
@@ -10787,10 +10787,10 @@
                 "title" : "Round 3 · 0 kills"
               },
               {
-                "length" : "1:04:49",
+                "length" : "–",
                 "number" : 4,
-                "score" : "Cut off",
-                "spoken" : "Round 4, cut off, 1 hour 4 minutes 49 seconds",
+                "score" : "–",
+                "spoken" : "Round 4, not listed in full",
                 "start" : 111000,
                 "title" : "Round 4 · 0 kills"
               }
@@ -10826,6 +10826,192 @@
         "title" : "Harbor Night · Search & Destroy"
       },
       "state" : "tooLong",
+      "status" : 0
+    },
+    {
+      "id" : "too-long-second-map",
+      "output" : "{\"format\":1,\"readable\":true,\"stopped\":\"limit\",\"edition\":\"cod2x\",\"version\":\"1.4.6.8\",\"length\":200000,\"players\":[{\"id\":0,\"name\":\"^2Alpha\",\"team\":\"allies\"},{\"id\":1,\"name\":\"^1\",\"team\":\"axis\"},{\"id\":2,\"name\":\"Watcher\",\"team\":\"spectator\"}],\"parts\":[{\"map\":\"mp_toujane\",\"mode\":\"sd\",\"server\":\"\",\"start\":0,\"end\":100000,\"recorder\":0,\"rounds\":[{\"number\":1,\"start\":0,\"end\":60000,\"until\":70000,\"allies\":1,\"axis\":0},{\"number\":2,\"start\":70000,\"end\":null,\"until\":100000,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null},{\"map\":\"mp_carentan\",\"mode\":\"sd\",\"server\":\"\",\"start\":100000,\"end\":200000,\"recorder\":0,\"rounds\":[{\"number\":1,\"start\":100000,\"end\":160000,\"until\":170000,\"allies\":1,\"axis\":0},{\"number\":2,\"start\":170000,\"end\":null,\"until\":200000,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null}]}",
+      "page" : {
+        "facts" : "CoD2x · 2 maps · 0 players",
+        "killCams" : false,
+        "killsTitle" : "Kills",
+        "length" : "3:20",
+        "map" : "mp_toujane",
+        "parts" : [
+          {
+            "kills" : [
+
+            ],
+            "map" : "Toujane",
+            "rounds" : [
+              {
+                "length" : "1:00",
+                "number" : 1,
+                "score" : "1 – 0",
+                "spoken" : "Round 1, Allies 1, Axis 0, 1 minute",
+                "start" : 0,
+                "title" : "Round 1 · 0 kills"
+              },
+              {
+                "length" : "0:30",
+                "number" : 2,
+                "score" : "Cut off",
+                "spoken" : "Round 2, cut off, 30 seconds",
+                "start" : 70000,
+                "title" : "Round 2 · 0 kills"
+              }
+            ],
+            "scoreboard" : false,
+            "teams" : [
+              {
+                "name" : null,
+                "players" : [
+                  {
+                    "deaths" : null,
+                    "madeRecording" : true,
+                    "name" : "^2Alpha",
+                    "score" : null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kills" : [
+
+            ],
+            "map" : "Carentan",
+            "rounds" : [
+              {
+                "length" : "1:00",
+                "number" : 1,
+                "score" : "1 – 0",
+                "spoken" : "Round 1, Allies 1, Axis 0, 1 minute",
+                "start" : 100000,
+                "title" : "Round 1 · 0 kills"
+              },
+              {
+                "length" : "–",
+                "number" : 2,
+                "score" : "–",
+                "spoken" : "Round 2, not listed in full",
+                "start" : 170000,
+                "title" : "Round 2 · 0 kills"
+              }
+            ],
+            "scoreboard" : false,
+            "teams" : [
+              {
+                "name" : null,
+                "players" : [
+                  {
+                    "deaths" : null,
+                    "madeRecording" : true,
+                    "name" : "^2Alpha",
+                    "score" : null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "server" : "",
+        "title" : "Toujane · Search & Destroy"
+      },
+      "state" : "tooLong",
+      "status" : 0
+    },
+    {
+      "id" : "cut-second-map",
+      "output" : "{\"format\":1,\"readable\":true,\"stopped\":\"cut\",\"edition\":\"cod2x\",\"version\":\"1.4.6.8\",\"length\":200000,\"players\":[{\"id\":0,\"name\":\"^2Alpha\",\"team\":\"allies\"},{\"id\":1,\"name\":\"^1\",\"team\":\"axis\"},{\"id\":2,\"name\":\"Watcher\",\"team\":\"spectator\"}],\"parts\":[{\"map\":\"mp_toujane\",\"mode\":\"sd\",\"server\":\"\",\"start\":0,\"end\":100000,\"recorder\":0,\"rounds\":[{\"number\":1,\"start\":0,\"end\":60000,\"until\":70000,\"allies\":1,\"axis\":0},{\"number\":2,\"start\":70000,\"end\":null,\"until\":100000,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null},{\"map\":\"mp_carentan\",\"mode\":\"sd\",\"server\":\"\",\"start\":100000,\"end\":200000,\"recorder\":0,\"rounds\":[{\"number\":1,\"start\":100000,\"end\":160000,\"until\":170000,\"allies\":1,\"axis\":0},{\"number\":2,\"start\":170000,\"end\":null,\"until\":200000,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null}]}",
+      "page" : {
+        "facts" : "CoD2x · 2 maps · 0 players · 3:20",
+        "killCams" : false,
+        "killsTitle" : "Kills",
+        "length" : "3:20",
+        "map" : "mp_toujane",
+        "parts" : [
+          {
+            "kills" : [
+
+            ],
+            "map" : "Toujane",
+            "rounds" : [
+              {
+                "length" : "1:00",
+                "number" : 1,
+                "score" : "1 – 0",
+                "spoken" : "Round 1, Allies 1, Axis 0, 1 minute",
+                "start" : 0,
+                "title" : "Round 1 · 0 kills"
+              },
+              {
+                "length" : "0:30",
+                "number" : 2,
+                "score" : "Cut off",
+                "spoken" : "Round 2, cut off, 30 seconds",
+                "start" : 70000,
+                "title" : "Round 2 · 0 kills"
+              }
+            ],
+            "scoreboard" : false,
+            "teams" : [
+              {
+                "name" : null,
+                "players" : [
+                  {
+                    "deaths" : null,
+                    "madeRecording" : true,
+                    "name" : "^2Alpha",
+                    "score" : null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kills" : [
+
+            ],
+            "map" : "Carentan",
+            "rounds" : [
+              {
+                "length" : "1:00",
+                "number" : 1,
+                "score" : "1 – 0",
+                "spoken" : "Round 1, Allies 1, Axis 0, 1 minute",
+                "start" : 100000,
+                "title" : "Round 1 · 0 kills"
+              },
+              {
+                "length" : "0:30",
+                "number" : 2,
+                "score" : "Cut off",
+                "spoken" : "Round 2, cut off, 30 seconds",
+                "start" : 170000,
+                "title" : "Round 2 · 0 kills"
+              }
+            ],
+            "scoreboard" : false,
+            "teams" : [
+              {
+                "name" : null,
+                "players" : [
+                  {
+                    "deaths" : null,
+                    "madeRecording" : true,
+                    "name" : "^2Alpha",
+                    "score" : null
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "server" : "",
+        "title" : "Toujane · Search & Destroy"
+      },
+      "state" : "stopsEarly",
       "status" : 0
     },
     {
@@ -10954,7 +11140,7 @@
       "status" : 0
     }
   ],
-  "swiftRevision" : "22c72e1f8172b50ab81f9ca199f0a2ddbd01fcb1",
+  "swiftRevision" : "ccc05cb398f64a5c5bc9d996b507eae654074621",
   "texts" : [
     {
       "runs" : [
