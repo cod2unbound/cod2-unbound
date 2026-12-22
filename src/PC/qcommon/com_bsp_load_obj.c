@@ -65,7 +65,8 @@ static void Com_BspCheckRange(int *first, int *count, int total)
 
 /* The collision loader compares each brush of a leaf or moving part with every
    other one of it, and walks every list even when many share one. The longest
-   list in the game's own maps has 1155 brushes and all of them together 42111. */
+   list in the game's own maps has 1155 brushes and all of them together 42,111;
+   in 75 maps made by players it is 1611 and 49,579. */
 #define COM_BSP_MAX_LIST_BRUSHES 4096
 #define COM_BSP_MAX_LIST_TOTAL (1 << 17)
 
