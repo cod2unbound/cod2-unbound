@@ -383,6 +383,15 @@ extension GameServer {
         run.arrived = []
         servers = list
     }
+    /// The details panel's sentence for a server without a reply. macOS doesn't tell an app that its Local Network
+    /// access is off, so a silent server on this network only names the place to look.
+    func savedServerHelp(_ server: GameServer) -> String? {
+        guard let help = library.savedServerHelp(server) else { return nil }
+        let bytes = server.address.prefix { $0 != ":" }.split(separator: ".").compactMap { UInt8($0) }
+        guard library.silentAddresses.contains(server.address), bytes.count == 4, bytes[0] == 10 || (bytes[0], bytes[1]) == (192, 168)
+                || (bytes[0], bytes[1]) == (169, 254) || (bytes[0] == 172 && (16...31).contains(bytes[1])) else { return help }
+        return help + " If Local Network access is off, turn on CoD2 Unbound in System Settings › Privacy & Security › Local Network."
+    }
     /// Server row and details panel › Refresh This Server: asks that one server again and records what came of it.
     func refreshServer(_ server: GameServer) {
         guard !snapshot else { return }

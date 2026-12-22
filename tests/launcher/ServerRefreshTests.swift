@@ -355,6 +355,14 @@ import Foundation
         check(single.savedServerStatus(row()) == nil && answered.library.silentAddresses == [silent]
               && answered.favoriteServers.first { $0.id == unasked }?.name == "Quarry Row",
               "a single refresh with a reply clears the missing one, and the favorite keeps it after relaunch")
+        single.library.silentAddresses.formUnion(["192.168.1.20:28960", "172.32.0.1:28960"])
+        let unanswered = "It may be offline or busy. Join still tries to connect."
+        func help(_ address: String) -> String? { single.savedServerHelp(GameServer(address: address, fields: [:], ping: -1, players: [])) }
+        check(help("192.168.1.20:28960") == unanswered
+              + " If Local Network access is off, turn on CoD2 Unbound in System Settings › Privacy & Security › Local Network."
+              && help("172.32.0.1:28960") == unanswered && help(silent) == unanswered,
+              "only a silent server on the local network names the Local Network switch")
+        single.library.silentAddresses.subtract(["192.168.1.20:28960", "172.32.0.1:28960"])
         single.search = "hidden"
         single.serverScope = .all
         single.showServer(silent, fromRecent: true)
