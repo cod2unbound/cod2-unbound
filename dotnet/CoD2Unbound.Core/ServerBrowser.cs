@@ -15,6 +15,7 @@ public sealed record ServerFilters(ServerEditionFilter Version = ServerEditionFi
         HideEmpty, HideFull, HidePassworded }.Count(value => value);
 
     public bool Admits(GameServer server) =>
+        (server.HasReply || (Version == ServerEditionFilter.All && Mode is null && MaxPing is null)) &&
         (Version == ServerEditionFilter.All || (Version == ServerEditionFilter.Cod2x) == server.IsCod2x) &&
         (Mode is null || server.GameType.ToLowerInvariant() == Mode) &&
         (MaxPing is null || server.Ping < MaxPing) && (!HideEmpty || server.PlayerCount != 0) &&
@@ -118,22 +119,26 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
         IEnumerable<GameServer> selected = scope switch
         {
             ServerScope.All => current,
-            ServerScope.Favorites => SavedServers(library.Favorites.Order(StringComparer.Ordinal)),
+            ServerScope.Favorites => SavedServers(library.Favorites.Order(StringComparer.Ordinal), keepMissing: true),
             ServerScope.Recent => SavedServers(library.Recent.Take(30)),
             _ => []
         };
         string value = search.Trim();
         var compare = (culture ?? CultureInfo.CurrentCulture).CompareInfo;
         selected = selected.Where(server => filters.Admits(server) &&
-            (value.Length == 0 || compare.IndexOf(string.Join(' ', QuakeColors.Plain(server.Name), server.Map,
-                MapCatalog.DisplayName(server.Map), server.Mod, server.Address), value, CompareOptions.IgnoreCase) >= 0));
+            (value.Length == 0 || compare.IndexOf(SearchText(server), value, CompareOptions.IgnoreCase) >= 0));
         return [.. selected.Order(Comparer<GameServer>.Create((left, right) => ascending ? Compare(left, right) : Compare(right, left)))];
 
-        IEnumerable<GameServer> SavedServers(IEnumerable<string> addresses)
+        IEnumerable<GameServer> SavedServers(IEnumerable<string> addresses, bool keepMissing = false)
         {
             var byAddress = current.Concat(library.Cache).ToLookup(item => item.Address, StringComparer.Ordinal);
-            return addresses.Select(address => byAddress[address].FirstOrDefault()).OfType<GameServer>();
+            return addresses.Select(address => byAddress[address].FirstOrDefault() ??
+                (keepMissing ? GameServer.Saved(address) : null)).OfType<GameServer>();
         }
+
+        static string SearchText(GameServer server) => server.HasReply
+            ? string.Join(' ', QuakeColors.Plain(server.Name), server.Map, MapCatalog.DisplayName(server.Map), server.Mod, server.Address)
+            : string.Join(' ', QuakeColors.Plain(server.Name), server.Address);
 
         int Compare(GameServer left, GameServer right)
         {

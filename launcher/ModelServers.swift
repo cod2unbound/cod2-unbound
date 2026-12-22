@@ -46,6 +46,7 @@ struct ServerFilters: Codable, Equatable {
     var count: Int { [version != .all, mode != nil, maxPing != nil, hideEmpty, hideFull, hidePassworded].filter { $0 }.count }
     func admits(_ server: GameServer) -> Bool {
         let facts = ServerFacts(server)
+        if !server.hasReply && (version != .all || mode != nil || maxPing != nil) { return false }
         if version == .codx && !facts.isCoD2x { return false }
         if version == .stock && facts.isCoD2x { return false }
         if let mode, server.gametype.lowercased() != mode { return false }
@@ -147,13 +148,21 @@ enum ServerPasswords {
     static func remove(_ address: String) { SecItemDelete(query(address) as CFDictionary) }
 }
 
+extension GameServer {
+    static func saved(_ address: String) -> GameServer {
+        GameServer(address: address, fields: [:], ping: -1, players: [])
+    }
+}
+
 @MainActor extension LauncherModel {
     // MARK: Lists
     /// The selected server, only while it's visible: the selection never points at a hidden server.
     var selected: GameServer? { visibleServers.first { $0.address == selectedServer } }
     var recentServers: [GameServer] { recent(limit: 12) }
     var favoriteServers: [GameServer] {
-        library.favorites.sorted().compactMap { address in servers.first { $0.address == address } ?? library.cache.first { $0.address == address } }
+        library.favorites.sorted().map { address in
+            servers.first { $0.address == address } ?? library.cache.first { $0.address == address } ?? .saved(address)
+        }
     }
     private func recent(limit: Int) -> [GameServer] {
         library.recent.prefix(limit).compactMap { address in servers.first { $0.address == address } ?? library.cache.first { $0.address == address } }
@@ -171,8 +180,9 @@ enum ServerPasswords {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let filters = serverFilters
         return scopedServers.filter { server in
-            (query.isEmpty || [QuakeColors.plain(server.name), server.map, MapCatalog.displayName(server.map), server.mod, server.address]
-                .joined(separator: " ").localizedCaseInsensitiveContains(query)) && filters.admits(server)
+            let name = QuakeColors.plain(server.name)
+            let fields = server.hasReply ? [name, server.map, MapCatalog.displayName(server.map), server.mod, server.address] : [name, server.address]
+            return (query.isEmpty || fields.joined(separator: " ").localizedCaseInsensitiveContains(query)) && filters.admits(server)
         }
         .sorted { lhs, rhs in
             let a = sortAscending ? lhs : rhs, b = sortAscending ? rhs : lhs
@@ -214,7 +224,9 @@ enum ServerPasswords {
     /// Sidebar › a favourite, and Recent › a server: the server in the list, selected.
     func showServer(_ address: String) {
         navigate(to: .servers)
-        if !scopedServers.contains(where: { $0.address == address }) { serverScope = .all }
+        if !scopedServers.contains(where: { $0.address == address }) {
+            serverScope = isFavorite(address) && knownServer((try? LaunchLink.canonicalAddress(address)) ?? address) == nil ? .favorites : .all
+        }
         selectedServer = address
         if selected == nil { clearServerFilters(); selectedServer = address }
     }
@@ -234,6 +246,11 @@ enum ServerPasswords {
     }
 
     // MARK: Status
+    func savedServerStatus(_ server: GameServer) -> String? {
+        guard !server.hasReply else { return nil }
+        return library.silentAddresses.contains(server.address) ? "Didn’t answer" : nil
+    }
+
     /// The list's age for other pages (“Refreshed 2 minutes ago”).
     var serverCacheAge: String {
         guard let date = library.cachedAt else { return "Not refreshed yet" }
@@ -247,8 +264,8 @@ enum ServerPasswords {
     /// The toolbar's status pill.
     func serverStatusLine(now: Date = Date()) -> String {
         if refreshing { return refreshAsked == 0 ? "Asking the master servers…" : "\(refreshAnswered) of \(refreshAsked) answered" }
-        if serversNeverRefreshed && servers.isEmpty { return "Not refreshed yet" }
         let total = scopedServers.count, shown = visibleServers.count
+        if serversNeverRefreshed && total == 0 { return "Not refreshed yet" }
         let count = shown == total ? "\(total) \(total == 1 ? "server" : "servers")" : "\(shown) of \(total) servers"
         if shown != total { return count }
         guard let date = library.cachedAt else { return count }

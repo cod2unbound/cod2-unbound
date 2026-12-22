@@ -87,7 +87,7 @@ public sealed partial class ServersPage : Page
         var focus = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot);
         var focusedRow = RowFrom(focus);
         var next = model.Visible(shownRefresh?.Servers).DistinctBy(server => server.Address)
-            .Select(server => new ServerRow(server, model.IsFavorite(server.Address))).ToArray();
+            .Select(model.Row).ToArray();
         var updated = new List<ServerRow>();
         renderingRows = true;
         rows.Reconcile(next, row => row.Server.Address, (row, incoming) =>
@@ -327,12 +327,14 @@ public sealed partial class ServersPage : Page
         else
             AddGameName(name, server.Name, ActualTheme, false);
         var tag = (Border)row.FindName("RowEdition")!;
+        tag.Visibility = IsVisible(server.HasReply);
         tag.Style = StyleFor(server.IsCod2x ? "Cod2xTag" : "EditionTag");
         var tagText = (TextBlock)row.FindName("RowEditionText")!;
         var caption = (TextBlock)row.FindName("RowMapMode")!;
         SetRowTextBrush(tagText, server.IsCod2x ? "HeroAccentBrush" : "BodyBrush", contrast);
         SetRowTextBrush(caption, "CaptionBrush", contrast);
         var players = (TextBlock)row.FindName("RowPlayers")!;
+        players.Visibility = IsVisible(server.HasReply);
         players.Inlines.Clear();
         var used = new Run { Text = server.MaxPlayers > 0 ? server.PlayerCount.ToString() : "—",
             FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
@@ -355,10 +357,10 @@ public sealed partial class ServersPage : Page
         signal.Children.Clear();
         // The numeric ping uses the list item's native contrast foreground.
         // Keep it as the signal indicator while Windows controls the palette.
-        signal.Visibility = contrast ? Visibility.Collapsed : Visibility.Visible;
-        if (!contrast)
+        signal.Visibility = IsVisible(!contrast && server.HasReply);
+        if (!contrast && server.HasReply)
         {
-            int level = server.Ping < 0 ? 0 : facts.PingLevel;
+            int level = facts.PingLevel;
             for (int bar = 1; bar <= 4; bar++)
             {
                 signal.Children.Add(new Rectangle
@@ -372,7 +374,8 @@ public sealed partial class ServersPage : Page
         }
         SetFavorite((Button)row.FindName("RowFavorite")!, server, (TextBlock)row.FindName("RowPing")!);
         var artwork = (Image)row.FindName("RowArt")!;
-        if (!Equals(artwork.Tag, server.Map))
+        artwork.Visibility = IsVisible(server.HasReply);
+        if (server.HasReply && !Equals(artwork.Tag, server.Map))
             _ = previews.FillAsync(artwork, server.Map);
     }
 
@@ -457,8 +460,12 @@ public sealed partial class ServersPage : Page
         var facts = ServerFacts.From(server);
         DetailName.Inlines.Clear();
         AddGameName(DetailName, server.Name, ActualTheme, shell.IsHighContrast);
-        DetailMap.Text = (row.Map + " · " + GameModes.Long(server.GameType)).ToUpperInvariant();
-        RenderMapArtwork(server.Map);
+        DetailMap.Text = server.HasReply ? (row.Map + " · " + GameModes.Long(server.GameType)).ToUpperInvariant() : row.Status;
+        DetailMap.Visibility = IsVisible(DetailMap.Text.Length != 0);
+        DetailArtwork.Visibility = DetailFacts.Visibility = DetailReady.Visibility =
+            DetailRosterSeparator.Visibility = DetailRosterHeader.Visibility = IsVisible(server.HasReply);
+        if (server.HasReply)
+            RenderMapArtwork(server.Map);
         DetailAddress.Text = server.Address;
         DetailVersion.Text = facts.VersionLabel;
         DetailMod.Text = string.IsNullOrWhiteSpace(server.Mod) ? "None" : server.Mod;
@@ -487,7 +494,10 @@ public sealed partial class ServersPage : Page
             }
         }
         SetFavorite(FavoriteButton, server);
-        UpdateReadyCheck(server);
+        if (server.HasReply)
+            UpdateReadyCheck(server);
+        else
+            ClearReadyCheck();
         UpdateJoinButton();
     }
 

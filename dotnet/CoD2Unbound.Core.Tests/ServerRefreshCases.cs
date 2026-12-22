@@ -16,6 +16,8 @@ internal static partial class Program
             () => RememberedRefreshOrder().GetAwaiter().GetResult());
         Check("Cancelled and masterless refreshes preserve the last completed public result",
             () => IncompleteRefreshOrder().GetAwaiter().GetResult());
+        Check("Favorites retains unanswered addresses across refresh, relaunch, reply and removal",
+            () => SavedFavorites().GetAwaiter().GetResult());
         Check("Old and malformed library data starts with no silent addresses", () =>
         {
             foreach (string field in new[] { "", ",\"silentAddresses\":null", ",\"silentAddresses\":42",
@@ -29,6 +31,46 @@ internal static partial class Program
         });
         Check("24 loopback servers deliver the last usable reply earlier with the same query budget and spacing",
             () => RefreshTiming().GetAwaiter().GetResult());
+    }
+
+    private static async Task SavedFavorites()
+    {
+        await using var rig = new RefreshRig(RefreshReply.Both, RefreshReply.Both);
+        rig.Discover(0, 1);
+        string saved = rig.Address(0), other = rig.Address(1);
+        var (live, _) = await rig.RefreshAsync(new LauncherLibrary { Favorites = [saved, other] });
+        rig.Discover(1);
+        rig.SetReply(0, RefreshReply.Silent);
+        var (silent, completed) = await rig.RefreshAsync(live);
+        Sequence([other], completed.States[^1].Servers.Select(server => server.Address));
+        AssertOnlyAddress(SavedRows(silent, ServerScope.Favorites, saved).Single(), saved);
+        var reopened = LauncherLibrary.Read(silent.Write().AsMemory());
+        Sequence([saved, other], SavedRows(reopened, ServerScope.Favorites).Select(server => server.Address));
+        AssertOnlyAddress(SavedRows(reopened, ServerScope.Favorites, saved).Single(), saved);
+        Sequence([other], ServerBrowser.Visible(reopened, reopened.Cache, ServerScope.Favorites, new(MaxPing: 250),
+            "", ServerSort.Name, true).Select(server => server.Address));
+
+        rig.SetReply(0, RefreshReply.Both);
+        var (answered, _) = await rig.RefreshAsync(reopened);
+        var reply = SavedRows(answered, ServerScope.Favorites, saved).Single();
+        Equal(saved, reply.Address);
+        Equal(true, reply.Ping >= 0);
+        Equal("Fixture", reply.Name);
+
+        reopened = LauncherLibrary.Read((reopened with { Favorites = reopened.Favorites.Remove(saved) }).Write().AsMemory());
+        Sequence([other], SavedRows(reopened, ServerScope.Favorites).Select(server => server.Address));
+    }
+
+    private static GameServer[] SavedRows(LauncherLibrary library, ServerScope scope, string search = "") =>
+        [.. ServerBrowser.Visible(library, library.Cache, scope, new(), search, ServerSort.Name, true)];
+
+    private static void AssertOnlyAddress(GameServer row, string address)
+    {
+        Equal(address, row.Address);
+        Equal(-1, row.Ping);
+        Equal(false, row.Fields.ContainsKey("mapname"));
+        Equal(false, row.Fields.ContainsKey("clients"));
+        Equal(0, row.Players.Length);
     }
 
     private static async Task RememberedRefreshOrder()

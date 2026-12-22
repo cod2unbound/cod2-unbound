@@ -52,6 +52,9 @@ public sealed record ServerPlayer(int Id, long Score, long Ping, string Name);
 public sealed record GameServer(string Address, ImmutableDictionary<string, string> Fields, int Ping,
     ImmutableArray<ServerPlayer> Players, DateTimeOffset? ObservedAt = null, ImmutableArray<string> QueryConflicts = default)
 {
+    public bool HasReply => Ping >= 0;
+    internal static GameServer Saved(string address) => new(address, ImmutableDictionary<string, string>.Empty, -1, []);
+
     public string Name => Field("sv_hostname") ?? Field("hostname") ?? Address;
     public string Map => Field("mapname") ?? "Unknown";
     public string GameType => Field("g_gametype") ?? Field("gametype") ?? "—";

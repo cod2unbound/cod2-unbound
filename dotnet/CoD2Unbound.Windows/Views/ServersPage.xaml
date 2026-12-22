@@ -307,7 +307,7 @@
                                         </Button>
                                     </StackPanel>
                                 </StackPanel>
-                                <Grid Margin="6,0" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                                <Grid x:Name="DetailFacts" Margin="6,0" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
                                       ColumnSpacing="8" RowSpacing="8">
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="Version" Style="{StaticResource CaptionTextBlockStyle}" />
@@ -332,8 +332,8 @@
                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" x:Name="DetailFull" Text="This server is full." TextWrapping="Wrap"
                                            Foreground="{ThemeResource AddressBrush}" Visibility="Collapsed" />
                                 <ContentControl x:Name="DetailReady" Margin="6,0" HorizontalContentAlignment="Stretch" IsTabStop="False" />
-                                <Border Height="1" Margin="6,0" Background="{ThemeResource SeparatorBrush}" />
-                                <Grid ColumnSpacing="8">
+                                <Border x:Name="DetailRosterSeparator" Height="1" Margin="6,0" Background="{ThemeResource SeparatorBrush}" />
+                                <Grid x:Name="DetailRosterHeader" ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="40" />

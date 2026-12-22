@@ -73,6 +73,59 @@ import Foundation
         require(asked == [updated, late] + addresses[1..<6], "the next refresh asks known silent addresses last, once each")
         require(reopened.library.silentAddresses.isEmpty, "an answering address is no longer deferred")
         print("PASS: warm rows survive partial refresh, silent addresses survive cancellation and relaunch, and answering addresses recover")
+        await savedRows(reopened, saved: updated, other: late)
+    }
+
+    @MainActor private static func savedRows(_ model: LauncherModel, saved: String, other: String) async {
+        var failures = 0
+        func check(_ condition: Bool, _ message: String) {
+            if condition { print("PASS: \(message)") }
+            else { print("FAIL: \(message)"); failures += 1 }
+        }
+        model.favorite(saved)
+        model.favorite(other)
+        model.refresh(masterAddresses: { [saved, other] }) { address in
+            server(address, ping: 31, name: address == saved ? "Lantern Yard" : "Mill Lane")
+        }
+        await model.browserTask?.value
+        model.serverScope = .favorites
+        model.selectedServer = saved
+        model.refresh(masterAddresses: { [other] }) { address in
+            address == other ? server(other, ping: 34) : nil
+        }
+        await model.browserTask?.value
+        check(model.selected?.id == saved && model.selected?.ping == -1 && model.selected?.fields["mapname"] == nil
+              && model.selected?.fields["clients"] == nil && model.servers.map(\.id) == [other],
+              "Favorites keeps the selected saved address after a complete refresh without live figures")
+        let reopened = LauncherModel()
+        reopened.serverScope = .favorites
+        reopened.selectedServer = saved
+        check(Set(reopened.visibleServers.map(\.id)) == Set([saved, other]) && reopened.selected?.ping == -1,
+              "Favorites retains the unanswered row after relaunch")
+        reopened.search = saved
+        check(reopened.visibleServers.map(\.id) == [saved], "Favorites finds an unanswered row by address")
+        reopened.search = ""
+        reopened.serverFilters.maxPing = 50
+        check(reopened.visibleServers.map(\.id) == [other], "a ping filter requires a reply")
+        reopened.clearServerFilters()
+
+        reopened.refresh(masterAddresses: { [other] }) { address in
+            server(address, ping: 29, name: "Lantern Yard Returns")
+        }
+        await reopened.browserTask?.value
+        check(reopened.selected?.id == saved && reopened.selected?.ping == 29 && reopened.selected?.playerCount == 3,
+              "a later reply updates the same address in Favorites")
+
+        reopened.refresh(masterAddresses: { [other] }) { address in
+            address == other ? server(other, ping: 32, name: "Mill Lane") : nil
+        }
+        await reopened.browserTask?.value
+        if let row = reopened.selected { reopened.toggleFavorite(row); reopened.confirmation?.action() }
+        let afterRemoval = LauncherModel()
+        check(afterRemoval.library.favorites == Set([other]) && afterRemoval.favoriteServers.map(\.id) == [other],
+              "removing the unanswered favorite survives relaunch and leaves the other favorite")
+
+        if failures > 0 { exit(1) }
     }
 
     @MainActor private static func measureLoopback(_ addresses: [String]) async {
@@ -92,7 +145,8 @@ import Foundation
         }
     }
 
-    private static func server(_ address: String, ping: Int) -> GameServer {
-        GameServer(address: address, fields: [:], ping: ping, players: [])
+    private static func server(_ address: String, ping: Int, name: String? = nil) -> GameServer {
+        let fields = name.map { ["sv_hostname": $0, "mapname": "mp_toujane", "clients": "3", "sv_maxclients": "12"] } ?? [:]
+        return GameServer(address: address, fields: fields, ping: ping, players: [])
     }
 }

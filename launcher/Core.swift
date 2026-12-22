@@ -36,6 +36,7 @@ struct GameServer: Codable, Sendable, Identifiable {
     var observedAt: Date? = nil
     var queryConflicts: [String]? = nil
     var id: String { address }
+    var hasReply: Bool { ping >= 0 }
     var name: String { fields["sv_hostname"] ?? fields["hostname"] ?? address }
     var map: String { fields["mapname"] ?? "Unknown" }
     var gametype: String { fields["g_gametype"] ?? fields["gametype"] ?? "—" }
