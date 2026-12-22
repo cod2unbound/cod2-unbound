@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_control.h"
 #include "cg_cod2x_spectator.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
@@ -359,6 +360,10 @@ void CG_DrawDisconnect(void)
     FontHandle font;
     int textWidth;
     vec4_t color = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+    /* A recording on the player clock does not acknowledge live input. */
+    if (cg->demoType == DEMO_TYPE_CLIENT && cl_demoControl.active)
+        return;
 
     CL_GetUserCmd(CL_GetCurrentCmdNumber() - 127, &cmd);
     snap = cg->nextSnap;

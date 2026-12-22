@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_control.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -6,6 +7,7 @@
 clientConnection_t clientConnections[1];
 clientActive_t clients[1];
 clientStatic_t cls;
+demoControl_t cl_demoControl;
 static LegacyHacks hacks;
 LegacyHacks *legacyHacks = &hacks;
 void *imp_legacyHacks = &legacyHacks;
@@ -247,5 +249,16 @@ int main(void)
     assert(reconnects == 1 && drops == 1);
     puts("online: a stalled map change reconnects once; silence, downloads and a game state do not");
     test_file_request();
+
+    const int before = drops;
+    clientConnections[0] = (clientConnection_t){ .state = CA_ACTIVE, .demoplaying = 1 };
+    cl_demoControl.active = 1;
+    cl_demoControl.paused = 1;
+    seconds(40, 0);
+    assert(drops == before && clients[0].timeoutcount == 0);
+    clientConnections[0].demoplaying = 0;
+    seconds(6, 0);
+    assert(drops == before + 1);
+    puts("online: a paused recording ignores packet silence; a live session still times out");
     return 0;
 }
