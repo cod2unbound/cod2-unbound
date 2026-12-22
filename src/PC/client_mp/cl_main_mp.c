@@ -2259,6 +2259,12 @@ void CL_LocalServers_f(void)
     int pass;
     int port;
     netadr_t to;
+#if COD2_APPLE_SDK
+    extern int Sys_GetBroadcastAddresses(byte (*list)[4], int max);
+    byte networks[8][4];
+    int networkCount;
+    int network;
+#endif
 
     Com_Printf((const char *)"Scanning for servers on the local network...\n");
 
@@ -2272,6 +2278,9 @@ void CL_LocalServers_f(void)
     }
 
     Com_Memset(&to, 0, sizeof(to));
+#if COD2_APPLE_SDK
+    networkCount = Sys_GetBroadcastAddresses(networks, 8);
+#endif
 
     for (pass = 0; pass < 2; ++pass) {
 #if defined(COD2_CODX) && COD2_CODX
@@ -2290,6 +2299,16 @@ void CL_LocalServers_f(void)
             CL_Netchan_SendOOBPacket(0xf, (const void *)"\xff\xff\xff\xff"
                                                         "getinfo xxx",
                                      to);
+#if COD2_APPLE_SDK
+            /* 255.255.255.255 leaves by one interface only: ask on every network. */
+            for (network = 0; network < networkCount; ++network) {
+                memcpy(to.ip, networks[network], sizeof(to.ip));
+                CL_Netchan_SendOOBPacket(0xf, (const void *)"\xff\xff\xff\xff"
+                                                            "getinfo xxx",
+                                         to);
+            }
+            Com_Memset(to.ip, 0, sizeof(to.ip));
+#endif
         }
     }
 }
