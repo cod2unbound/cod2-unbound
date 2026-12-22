@@ -202,6 +202,18 @@ done:
 }
 #endif
 
+/* With hidden Content-Encoding, a clean EOF before Content-Length can
+ * still be a complete IWD. Only the server's requested version qualifies.
+ * Keep the normal final checks after closing the file. */
+EMSCRIPTEN_KEEPALIVE int Web_CompleteIwd(void)
+{
+#if WEB_BUILD
+    return archive && have_checksum && !fflush(archive) && Web_MatchesIwdVersion(stage);
+#else
+    return 0;
+#endif
+}
+
 /* A mirror may answer 200 with a web page. A completed response without
  * the IWD signature is a wrong file, just like a checksum mismatch. */
 static int Web_ArchiveHeader(FILE *file)
@@ -402,6 +414,14 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     }
                     received += count;
                     if (total > 0) _Web_ReportArchiveProgress(Math.min(99, Math.floor(100 * received / total)));
+                }
+                // Gzip overhead can make an already packed file smaller
+                // after decoding. A failed read or range still needs recovery.
+                if (!interrupted && !partial && !coding && header !== null &&
+                    response.type === 'cors' && advertised <= 0 &&
+                    received > 0 && received < total && _Web_CompleteIwd()) {
+                    result = 1;
+                    break;
                 }
                 if (!interrupted && (!total || received === total)) {
                     result = 1;

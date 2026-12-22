@@ -10,7 +10,7 @@ const body = source.slice(source.indexOf('    const controller ='),source.indexO
 async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=()=>0, advertised=0, url='https://game.example/map.iwd') {
   const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
-  let finish, keepPartial, watchdog, now = 0;
+  let finish, keepPartial, watchdog, now = 0, expectedIwd;
   const done = new Promise(resolve => {finish=resolve;});
   runInNewContext(body,{
     advertised, saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
@@ -29,6 +29,7 @@ async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=(
         watchdog();
         signal.throwIfAborted();
       }
+      expectedIwd = response.expectedIwd;
       const {status=200,tag='"one"',data='',length=4,range=''}=response;
       const fields = {ETag:tag,'Content-Range':range};
       if (length !== null) fields['Content-Length'] = length;
@@ -37,6 +38,7 @@ async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=(
       if (response.cors) Object.defineProperty(reply,'type',{value:'cors'});
       return reply;
     },
+    _Web_CompleteIwd() { return expectedIwd === String.fromCharCode(...writes); },
     _Web_ReclaimDownloadSpace:reclaim,
     _Web_ResetArchive() { writes.length=0; return 1; },
     _Web_WriteArchiveChunk(n) { if (!writeOK) return 0; writes.push(...heap.slice(0,n)); return 1; },
@@ -82,6 +84,24 @@ test('a direct CoD2x mod can expand past its CORS wire length without a size hin
   const part = await transfer([{cors:true,status:206,length:2,range:'bytes 2-3/4',data:'abc'}],4,'PK');
   assert.equal(part.result,-1);
   assert.equal(part.bytes,'PK');
+});
+
+test('a complete direct IWD can be shorter than its hidden gzip wire length', async () => {
+  for (const tag of ['', '"one"']) {
+    const file = {cors:true, data:'PKab', expectedIwd:'PKab', tag, length:24};
+    const full = await transfer([file]);
+    assert.equal(full.result,1);
+    assert.deepEqual(full.calls,[{}]);
+    assert.equal(full.bytes,'PKab');
+    // Without a matching server checksum, a short reply still needs recovery.
+    for (const expectedIwd of [undefined, 'PKxy']) {
+      const wrong = await transfer([{...file,expectedIwd},{...file,expectedIwd}]);
+      assert.equal(wrong.result,-7);
+      assert.equal(wrong.calls.length,2);
+    }
+    const identity = {...file,encoding:'identity'};
+    assert.equal((await transfer([identity,identity])).result,-7);
+  }
 });
 
 test('a CoD2x mirror can resume a validated IWD without a game size hint', async () => {
