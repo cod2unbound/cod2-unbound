@@ -13,7 +13,7 @@
             </Canvas>
         </Viewbox>
         <Grid x:Name="ServerToolbar" Margin="20,12,20,16" VerticalAlignment="Top"
-              RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" SizeChanged="OnToolbarSizeChanged">
+              RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" SizeChanged="OnToolbarSizeChanged">
             <SelectorBar x:Name="Scopes" AutomationProperties.Name="Server lists" VerticalAlignment="Center"
                          SelectionChanged="OnScopeChanged">
                 <SelectorBarItem Text="All" AccessKey="A" />
@@ -102,26 +102,28 @@
                     </Button.Flyout>
                 </Button>
             </StackPanel>
-            <StackPanel x:Name="BrowserActions" Grid.Column="2" Orientation="Horizontal" Spacing="12">
+            <!-- The status takes the room the buttons leave and is cut there; its tooltip has the whole text. -->
+            <Grid x:Name="BrowserActions" Grid.Column="2" ColumnDefinitions="*,Auto,Auto">
                 <Border x:Name="RefreshPill" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock x:Name="RefreshStatus" Style="{StaticResource CaptionTextBlockStyle}"
-                                   TextWrapping="NoWrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-                        <Button x:Name="RefreshButton" Style="{StaticResource IconAction}" AccessKey="R" Click="OnRefresh"
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <TextBlock x:Name="RefreshStatus" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Right"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="RefreshButton" Grid.Column="1" Style="{StaticResource IconAction}" AccessKey="R" Click="OnRefresh"
                                 AutomationProperties.AcceleratorKey="F5, Ctrl+R" AutomationProperties.Name="Refresh server list">
                             <FontIcon x:Name="RefreshGlyph" FontFamily="{StaticResource FluentRegular}"
                                       Glyph="{StaticResource FluentRefresh}" FontSize="17" />
                         </Button>
-                    </StackPanel>
+                    </Grid>
                 </Border>
-                <Button x:Name="ConnectButton" AccessKey="C" Click="OnConnect"
+                <Button x:Name="ConnectButton" Grid.Column="1" Margin="12,0,0,0" AccessKey="C" Click="OnConnect"
                         AutomationProperties.Name="Connect to address…" AutomationProperties.AcceleratorKey="Ctrl+L">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentAdd}" FontSize="18" />
                         <TextBlock Text="Connect to Address…" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="ToolbarOverflow"
+                <Button x:Name="ToolbarOverflow" Grid.Column="2" Margin="12,0,0,0"
                         Visibility="Collapsed" AutomationProperties.Name="More toolbar items">
                     <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentMore}" FontSize="18" />
                     <Button.Flyout>
@@ -134,8 +136,8 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
-            </StackPanel>
-            <StackPanel x:Name="HostingActions" Grid.Column="2" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
+            </Grid>
+            <StackPanel x:Name="HostingActions" Grid.Column="2" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
                 <Button x:Name="ExportHost" AccessKey="X"
                         AutomationProperties.Name="Export for another machine…" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal" Spacing="8">

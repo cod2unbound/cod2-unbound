@@ -649,6 +649,18 @@ public sealed partial class ServersPage : Page
         }
     }
 
+    /// <summary>The toolbar has room for a few words. A longer <paramref name="sentence"/> is the tooltip and what
+    /// Narrator reads.</summary>
+    private void ShowRefreshStatus(string text, string? sentence = null)
+    {
+        if (sentence is null)
+            RefreshStatus.ClearValue(AutomationProperties.NameProperty);
+        else
+            AutomationProperties.SetName(RefreshStatus, sentence);
+        RefreshStatus.Text = text;
+        ToolTipService.SetToolTip(RefreshStatus, sentence ?? text);
+    }
+
     private void UpdateRefreshStatus()
     {
         bool active = refreshing is not null;
@@ -660,7 +672,7 @@ public sealed partial class ServersPage : Page
             : filtered ? $"{rows.Count} of {total} {noun}"
             : model.CachedAt is { } date ? $"{total} {noun} · {CacheAge(date)}"
             : total == 0 ? "Not refreshed yet" : $"{total} {noun}";
-        RefreshStatus.Text = status;
+        ShowRefreshStatus(status);
         OverflowCount.Text = status;
         AutomationProperties.SetHelpText(ToolbarOverflow, status);
         RefreshBanner.Visibility = IsVisible(active);
@@ -715,7 +727,7 @@ public sealed partial class ServersPage : Page
         string? status = await shell.JoinServerAsync(target, source, dialog.RequestedEdition, dialog.Observation, alreadyLookedUp: true);
         Render(target.Address);
         if (status is not null)
-            RefreshStatus.Text = status;
+            ShowRefreshStatus(status);
     }
 
     private async void OnJoin(object sender, RoutedEventArgs args)
