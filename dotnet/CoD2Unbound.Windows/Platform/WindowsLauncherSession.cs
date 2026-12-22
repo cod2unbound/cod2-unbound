@@ -18,6 +18,7 @@ internal sealed partial class WindowsLauncherSession
     private readonly WindowsGameSessionHost gameHost;
     internal GameLifecycle Game { get; }
     internal string? MigrationProblem => gameHost.MigrationProblem;
+    internal bool NeedsLoadoutChoice => gameHost.NeedsLoadoutChoice;
     internal WindowsReports Reports { get; }
     internal ConfigShareSession Share { get; }
     private sealed record LaunchedGame(DateTimeOffset Started, GameEdition Edition, GameProcessIdentity Process,
@@ -293,7 +294,8 @@ internal sealed partial class WindowsLauncherSession
         await using var profile = await WindowsGameSessionHost.OpenLeaseAsync(HomePath, "main/players/.studio.lock", default);
         if (Game.State.Running || !inventory.FindRunning(EngineRole.Client, default).IsEmpty)
             throw new ConfigProfileException(ConfigProfileFailure.GameRunning);
-        await ConfigProfileStore.SelectForNextLaunchAsync(gameFolder, id);
+        if (!gameHost.ChooseFirstLoadout(id, profile))
+            await ConfigProfileStore.SelectForNextLaunchAsync(gameFolder, id);
     }
 
     internal async Task<(string Name, string? Loadout, string Key)> ReadPlayerAsync()

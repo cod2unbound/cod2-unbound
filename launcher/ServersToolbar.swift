@@ -15,19 +15,35 @@ private struct ServersToolbar: ViewModifier {
     @ObservedObject var model: LauncherModel
     var searchFocused: FocusState<Bool>.Binding
     var searchRequest: Int
+    /// The room beside the sidebar is too small for the full search field with the status and Refresh.
+    @State private var narrow = false
+    /// Points beside the sidebar that hold the full field, Filters with a count, and the longest usual status.
+    private static let fullRoom: CGFloat = 980
     func body(content: Content) -> some View {
+        toolbar(content).onGeometryChange(for: Bool.self) { $0.size.width < Self.fullRoom } action: { narrow = $0 }
+    }
+    @ViewBuilder private func toolbar(_ content: Content) -> some View {
         #if COD2_LIQUID_GLASS
         if #available(macOS 26.0, *) {
             // Item sizes stay fixed: a toolbar item that changes width after the window lays it out
             // overlaps its neighbours. In a narrow window macOS moves Connect to Address into the
-            // toolbar's overflow menu (it stays on ⌘L and File › Connect to Address…).
-            content.toolbar {
+            // toolbar's overflow menu (it stays on ⌘L and File › Connect to Address…), and a shorter
+            // search field, a different item, keeps the status and Refresh in sight.
+            if #available(macOS 26.1, *) {
+                content.toolbar {
+                    leading
+                    ToolbarSpacer(.flexible)
+                    ToolbarItem { ServersStatusPill(model: model) }.visibilityPriority(.high)
+                    ToolbarSpacer(.fixed)
+                    ToolbarItem { connect }.visibilityPriority(.low)
+                }
+            } else { content.toolbar {
                 leading
                 ToolbarSpacer(.flexible)
                 ToolbarItem { ServersStatusPill(model: model) }
                 ToolbarSpacer(.fixed)
                 ToolbarItem { connect }
-            }
+            } }
         } else { legacy(content) }
         #else
         legacy(content)
@@ -43,10 +59,16 @@ private struct ServersToolbar: ViewModifier {
     }
     @ToolbarContentBuilder private var leading: some ToolbarContent {
         ToolbarItem(placement: .navigation) { scope }
-        ToolbarItem(placement: .navigation) { search }
+        if narrow {
+            ToolbarItem(placement: .navigation) { search(prompt: "Search servers", width: 140) }
+        } else {
+            ToolbarItem(placement: .navigation) { search(prompt: "Search servers, maps or mods", width: 260) }
+        }
         ToolbarItem(placement: .navigation) { ServerFiltersButton(model: model) }
     }
-    private var search: some View { ToolbarSearchField(prompt: "Search servers, maps or mods", text: $model.search, focus: searchFocused, request: searchRequest) }
+    private func search(prompt: String, width: CGFloat) -> some View {
+        ToolbarSearchField(prompt: prompt, width: width, text: $model.search, focus: searchFocused, request: searchRequest)
+    }
     private var scope: some View {
         ScopeSwitch("Which servers", selection: $model.serverScope, options: ServerScope.allCases.map { ($0, $0.title) })
     }
@@ -76,9 +98,9 @@ struct ToolbarSearchField: View {
                 .focused(focus)
                 .onExitCommand { text = ""; focus.wrappedValue = false }
                 .accessibilityLabel(prompt)
-            if text.isEmpty {
+            if text.isEmpty, width >= 200 {
                 Text("⌘F").font(.system(size: 12)).tracking(0.5).foregroundStyle(palette.hint).accessibilityHidden(true)
-            } else {
+            } else if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(palette.tertiary) }
                     .buttonStyle(.plain).accessibilityLabel("Clear search").help("Clear search")
             }

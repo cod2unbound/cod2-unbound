@@ -85,7 +85,7 @@ struct ServerDetailsPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             ServerPlate(size: .fill, radius: Concentric.radius(in: radius, inset: inset)).frame(height: compact ? 104 : 150)
             header(server, caption: model.savedServerStatus(server))
-            if let help = model.library.savedServerHelp(server) {
+            if let help = model.savedServerHelp(server) {
                 Text(help).font(.system(size: 13)).foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
             }

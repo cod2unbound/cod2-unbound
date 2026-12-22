@@ -17,7 +17,7 @@ cc -arch arm64 -std=gnu99 -g -O0 -fcommon -ffp-contract=off \
   src/PC/EffectsCore/FxScheduler.c src/PC/EffectsCore/FxScheduler_load_obj.c \
   src/PC/EffectsCore/FxMemMgr.c \
   src/PC/EffectsCore/FxChannel.c src/PC/EffectsCore/FxCurve.c \
-  src/PC/EffectsCore/FxCurve_load_obj.c \
+  src/PC/EffectsCore/FxCurve_load_obj.c src/PC/universal/q_shared.c \
   -o build-macos/headless-fx-parser \
   >build-macos/headless-fx-parser-build.log 2>&1
 build-macos/headless-fx-parser

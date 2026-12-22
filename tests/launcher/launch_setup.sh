@@ -2,7 +2,12 @@
 # Exercise launcher actions and setup's import transaction without windows or an engine.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/cod2-launch-setup.XXXXXX")
+# Setup's search for a game folder follows no link, and macOS reaches its own temporary folders through one.
+temporary=$(CDPATH='' cd -- "${TMPDIR:-/tmp}" && pwd -P)
+case $temporary in
+    /private/*) temporary=$root/output; mkdir -p "$temporary" ;;
+esac
+scratch=$(mktemp -d "$temporary/cod2-launch-setup.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT INT TERM
 mkdir "$scratch/home" "$scratch/display-home" "$scratch/override-home"
 "$root/scripts/build-launcher.sh" "$scratch" --launch-setup-test

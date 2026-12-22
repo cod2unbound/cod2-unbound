@@ -40,8 +40,14 @@ values use the first mode. Valid numeric enum indices still work. Thus a saved
 6016×3384 request becomes 5120×2880 on a 5K panel, or 1920×1080 on today's virtual
 1080p display. It cannot silently retain a 6K render target.
 `Dvar_SetFromStringFromSource` applies the same rule when a startup `+set` is
-replayed after registration or an old configuration is imported later. This
-keeps the valid fallback saved instead of latching the generic enum reset.
+replayed after registration. This keeps the valid fallback saved instead of
+latching the generic enum reset. Once startup is over (`Dvar_FinishStartup`, the
+end of `Com_Init`) a size the display lacks, typed or from a file run later, is
+refused with the list of sizes, and the setting stays as it is.
+
+The Windows Direct3D 9 build takes its list from the adapter in
+`R_InitNativeDisplayModes`; `R_RegisterAdapterEnum` applies the same step-down
+to a saved size there.
 
 Windows uses `r_monitor 0` for the default/window monitor, `1` for the first
 monitor, `2` for the second, and so on (`0x100127d0`). Native enumeration and

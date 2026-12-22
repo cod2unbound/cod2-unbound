@@ -8,7 +8,7 @@ extension Snapshots {
     static let serversScreens = ["servers", "servers-filters", "servers-connect", "servers-connect-error", "servers-password", "servers-version",
                                  "servers-remove-favorite"]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
-    static let serversPageScreens = ["servers-refreshing", "servers-refreshing-empty", "servers-never", "servers-filtered", "servers-no-reply",
+    static let serversPageScreens = ["servers-refreshing", "servers-many", "servers-refreshing-empty", "servers-never", "servers-filtered", "servers-no-reply",
                                      "servers-favorites", "servers-favorites-empty", "servers-recent", "servers-inspector-empty",
                                      "servers-favorites-silent", "servers-recent-silent", "servers-favorites-not-refreshed",
                                      "servers-hosting", "servers-hosting-new", "servers-hosting-add-map", "servers-hosting-zpam-missing", "servers-hosting-zpam-getting",
@@ -29,6 +29,7 @@ extension Snapshots {
         "servers-version": ["“Northern Lights | Public” runs CoD2x 1.4.6.8", "Don’t ask again; always join CoD2x servers with CoD2x", "Join with CoD2x"],
         "servers-remove-favorite": ["Remove “Desert Fox SD” from Favorites?", "Remove", "Cancel"],
         "servers-refreshing": ["Stop refreshing", "86 of 212 answered"],
+        "servers-many": ["1200 servers · 23 min ago", "Refresh server list"],
         "servers-refreshing-empty": ["Stop refreshing", "FINDING SERVERS"],
         "servers-never": ["NO CONTACT YET", "Refresh Server List", "Not refreshed yet"],
         "servers-filtered": ["NO MATCH", "Clear Search and Filters", "Filters, 2 on"],

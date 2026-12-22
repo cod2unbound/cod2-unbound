@@ -34,8 +34,11 @@ internal static partial class Program
                 Sequence(Array.Empty<string>(), SavedSilentAddresses(library));
             }
         });
-        Check("24 loopback servers are asked once each, together, 15 ms apart, with silent ones last",
+        Check("24 loopback servers are asked once each, together, no faster than one every 15 ms, with silent ones last",
             () => RefreshTiming().GetAwaiter().GetResult());
+        foreach (var (wait, last) in new[] { (15, 885), (31, 899), (82, 1230) })
+            Check($"60 servers keep their pace when a wait of 15 ms takes {wait} ms, at most four at once",
+                () => RefreshPace(TimeSpan.FromMilliseconds(wait), TimeSpan.FromMilliseconds(last)).GetAwaiter().GetResult());
         Check("Saved servers are asked before a master answers, and one master's servers before the other finishes",
             () => ServersBeforeMasters().GetAwaiter().GetResult());
         Check("32 servers are asked at once and each answer lets one more start", () => RefreshWindow().GetAwaiter().GetResult());
@@ -230,8 +233,8 @@ internal static partial class Program
             Equal(2, run.Queries.Count(query => query.Command == "getservers"));
             Equal(48, run.Queries.Count(query => query.Command != "getservers"));
             var starts = run.Queries.Where(query => query.Command == "getstatus").Select(query => query.Started).ToArray();
-            Equal(true, starts.Zip(starts.Skip(1), Stopwatch.GetElapsedTime)
-                .All(gap => gap >= TimeSpan.FromMilliseconds(14)));
+            // Counted from the refresh: on a busy PC the first question itself can go out late.
+            AssertPace([.. starts.Select(start => Stopwatch.GetElapsedTime(run.Began, start))], TimeSpan.Zero);
             foreach (string address in rig.Addresses([.. Enumerable.Range(0, 24)]))
             {
                 var requests = run.Queries.Where(query => query.Address == address).ToArray();
@@ -254,6 +257,52 @@ internal static partial class Program
         Equal(true, ordered.Elapsed < TimeSpan.FromSeconds(2.5));
     }
 
+    /// <summary>Never more servers than one every 15 ms allows, and never more than four together.</summary>
+    private static void AssertPace(TimeSpan[] starts, TimeSpan tolerance)
+    {
+        for (int index = 0; index < starts.Length; index++)
+        {
+            if (index * ServerBrowser.Spacing > starts[index] + tolerance)
+                throw new InvalidDataException(FormattableString.Invariant($"Server {index + 1} of {starts.Length} started after {starts[index].TotalMilliseconds:F1} ms."));
+            Equal(true, index < 4 || starts[index] > starts[index - 4]);
+        }
+    }
+
+    /// <summary>A clock on which every wait takes as long as the test says, however short it was meant to be.</summary>
+    private sealed class SlowClock(TimeSpan wait) : TimeProvider
+    {
+        private long now;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Volatile.Read(ref now);
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Interlocked.Add(ref now, wait.Ticks);
+            ThreadPool.QueueUserWorkItem(_ => callback(state));
+            return new Ended();
+        }
+
+        private sealed class Ended : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    private static async Task RefreshPace(TimeSpan wait, TimeSpan last)
+    {
+        var clock = new SlowClock(wait);
+        var starts = new ConcurrentQueue<TimeSpan>();
+        var udp = new HeldTransport { OnAsked = () => starts.Enqueue(new(clock.GetTimestamp())) };
+        udp.FinishMasters();
+        var library = new LauncherLibrary { Cache = [.. Enumerable.Range(1, 60).Select(SavedRow)] };
+        await new ServerBrowser(new ServerQueryClient(udp), clock).RefreshAsync(library, library.Cache,
+            new DirectProgress<ServerRefreshState>(_ => { }), default, [new UdpEndpoint("127.0.0.1", 1)]);
+        Equal(60, starts.Count);
+        AssertPace([.. starts], TimeSpan.Zero);
+        Equal(true, starts.Max() <= last);
+    }
+
     /// <summary>Master packets arrive when the test sends them; servers answer or wait as it says.</summary>
     private sealed class HeldTransport : IUdpTransport
     {
@@ -263,6 +312,7 @@ internal static partial class Program
         private int waiting, most;
         public ConcurrentQueue<string> Asked { get; } = new();
         public bool Held { get; init; }
+        public Action? OnAsked { get; init; }
         public int Most => Volatile.Read(ref most);
         public void Release(int count) => releases.Release(count);
         public void FinishMasters() => mastersDone.TrySetResult();
@@ -280,6 +330,7 @@ internal static partial class Program
             }
             if (command == "getinfo")
                 return new([]);
+            OnAsked?.Invoke();
             Asked.Enqueue($"{exchange.Endpoint.Host}:{exchange.Endpoint.Port}");
             int now = Interlocked.Increment(ref waiting);
             most = Math.Max(most, now);
@@ -457,10 +508,11 @@ internal static partial class Program
                 states.Add(state);
                 onProgress?.Invoke(state);
             });
+            long began = Stopwatch.GetTimestamp();
             var next = await browser.RefreshAsync(library, library.Cache, progress, timeout.Token,
                 [new UdpEndpoint("127.0.0.1", Port(master))]);
             Equal(cancellationToken.IsCancellationRequested, timeout.IsCancellationRequested);
-            return (next, new(udp.Queries.ToArray(), clock.Delays.ToArray(), [.. states], Stopwatch.GetTimestamp()));
+            return (next, new(udp.Queries.ToArray(), clock.Delays.ToArray(), [.. states], began, Stopwatch.GetTimestamp()));
         }
 
         private byte[]? ServerReply(int index, string command) => (replies[index], command) switch
@@ -508,7 +560,7 @@ internal static partial class Program
         public long? Replied { get; set; }
     }
 
-    private sealed record RefreshRun(RefreshQuery[] Queries, TimeSpan[] Delays, ServerRefreshState[] States, long Completed)
+    private sealed record RefreshRun(RefreshQuery[] Queries, TimeSpan[] Delays, ServerRefreshState[] States, long Began, long Completed)
     {
         public IEnumerable<string> Asked => Queries.Where(query => query.Command == "getstatus").Select(query => query.Address);
         private long Started => Queries.First(query => query.Command == "getstatus").Started;

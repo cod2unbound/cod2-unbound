@@ -174,6 +174,14 @@ Over a minute on Home with no game running, its processor time fell from
 
 ### On Windows
 
+**The launcher opens again right after you close it.** In the virtual
+machine, seven of seven: closed and started again 0.1, 0.4 and 0.8 seconds
+later, and closed 0.3, 1, 3 and 5 seconds after its window appeared and
+started again 0.7 seconds later. A second start still brings the open window
+forward, and a server link still reaches it. What stays: a start that arrives
+while the close is already going through, for example while hosted servers
+stop, is dropped with the closing launcher.
+
 **If the game can't start its graphics, Home says why and offers the next
 step.** Every message was pictured in the virtual machine, in light and dark,
 with the failures simulated.
@@ -184,7 +192,9 @@ machine the question came up with a real dedicated server running, and
 confirming it stopped that server.
 
 **Setup and Hosting explain what the Windows firewall question is for.** The
-text is tested.
+text is tested, and was seen in the virtual machine in light and dark at
+1440x900 and 1100x700, on Setup's last step and on a stopped server's page,
+and at 1100x700 in the form for a new server.
 
 **Player Setups has a second address for when the first doesn't answer.**
 Tests with a local web server cover connection failures, refusals, bad
@@ -220,6 +230,12 @@ two-chip line and the hardware line name what was not tried.
 
 ## Technical
 
+- **Core tests on Windows.** 1,374 of 1,375 pass in the virtual machine. The
+  last one limits the total time of a refresh of 24 servers to 2.5 seconds;
+  alone on an idle machine it passed once in three runs, at 2.3 seconds, and
+  took 2.6 and 2.8 in the others. A 15 ms wait takes about 82 ms in that
+  machine, so 24 spaced questions need about 2 seconds there before the
+  launcher's own work. The same test takes about 1 second on the Mac.
 - **Downloads follow only http and https, never write through a link, never
   grow past the announced size.** Download tests in both editions; a Windows
   build ran them under Wine.

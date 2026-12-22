@@ -4,9 +4,10 @@ import IOKit
 
 enum ConfigProfileError: Error, LocalizedError, Equatable, Sendable {
     case invalidHome, invalidIdentifier, unsafePath, alreadyExists, missingProfile
-    case conflict, gameRunning, invalidMetadata, invalidHistory, invalidMigration, cannotLock, cannotPublish, inUse, cannotTrash
+    case conflict, gameRunning, invalidMetadata, invalidHistory, invalidMigration, cannotLock, cannotPublish, inUse, cannotTrash, chooseLoadout
     var errorDescription: String? {
         switch self {
+        case .chooseLoadout: return "None of your loadouts is chosen for your next game. Choose one on Home."
         case .inUse: return "This loadout is the one your next game uses. Choose another loadout for your next game first."
         case .cannotTrash: return "The loadout couldn’t be moved to the Trash. Nothing was removed."
         case .invalidHome: return "Choose a writable game home folder."
@@ -820,6 +821,40 @@ final class ConfigProfileStore: Sendable {
             record.completed = true
             try write(encode(record), to: recordURL)
             return ConfigMigrationResult(profileID: record.targetID, alreadyCompleted: false)
+        }
+    }
+
+    /// Loadouts that are there while none is chosen for the next game, as after their folders were copied
+    /// in by hand. The only one is taken as it is; of several, `id` is the player's choice. This writes the
+    /// selection and, before the first migration, its receipt; never a loadout. Nil when one is chosen
+    /// already, when there are none, or when an interrupted migration has to be resumed first.
+    @discardableResult
+    func adoptExisting(id: String? = nil, runningGame: Bool = false) throws -> ConfigMigrationResult? {
+        try guardWritable(runningGame)
+        return try withLock {
+            try guardWritable(runningGame)
+            let recordURL = migrationURL.appendingPathComponent("migration.json")
+            let saved = try optionalData(recordURL).map { try JSONDecoder().decode(MigrationRecord.self, from: $0) }
+            guard saved?.completed != false else { return nil }
+            let active = try selection()
+            guard active.profileID == nil else { return nil }
+            let there = try identifiers().filter { try optionalData(profileURL($0).appendingPathComponent("config_mp.cfg")) != nil }
+            guard !there.isEmpty else { return nil }
+            guard let chosen = id ?? (there.count == 1 ? there[0] : nil) else { throw ConfigProfileError.chooseLoadout }
+            let read = try readLocked(id: chosen)
+            var original = read.data
+            if saved == nil {
+                let backup = migrationURL.appendingPathComponent("original.cfg")
+                if let existing = try optionalData(backup) { original = existing } else { try write(original, to: backup) }
+            }
+            try guardWritable(runningGame)
+            try write(Data(chosen.utf8), to: playersURL.appendingPathComponent("active.txt"))
+            if saved == nil {
+                let target = try ConfigProfileVersion(config: read.data, metadata: read.version.metadata ?? encode(read.metadata))
+                try write(encode(MigrationRecord(schemaVersion: 1, source: .profile(chosen), original: original, targetID: chosen,
+                                                 expectedActive: active.originalBytes, target: target, completed: true)), to: recordURL)
+            }
+            return ConfigMigrationResult(profileID: chosen, alreadyCompleted: saved != nil)
         }
     }
 }

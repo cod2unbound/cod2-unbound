@@ -175,7 +175,7 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Status}" Style="{ThemeResource LoadoutStatusText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Status}" Style="{ThemeResource LoadoutStatusText}" TextWrapping="{Binding StatusWrapping}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                         <Border Grid.Column="2" Style="{StaticResource StatusGlyphTile}" Visibility="{Binding Checkmark}"
                                                 AutomationProperties.AccessibilityView="Raw">

@@ -282,6 +282,16 @@ public sealed partial class ConfigStudioSession
         return result;
     }
 
+    /// <summary>The player's choice after <see cref="ConfigProfileFailure.ChooseLoadout"/>. Null: one is chosen by now.</summary>
+    public ConfigMigrationResult? AdoptLoadout(string id)
+    {
+        CheckWritable(rejectDraft: true);
+        var result = store.Adopt(id);
+        if (result is not null)
+            Refresh();
+        return result;
+    }
+
     // The adapter holds a cross-process launch/activation lease across PrepareLaunch and process
     // creation. Keep the lease through commit or cancel and use the same lease for recovery.
     public ConfigStudioLaunch? PrepareLaunch(LaunchLink? link = null, string? connectionProfileId = null,

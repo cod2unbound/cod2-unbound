@@ -346,6 +346,7 @@ private enum InjectedFailure: Error { case write }
         require(polling.profiles.map(\.id) == ["other"])
         print("PASS: polling detects config, metadata, history, companion, selection and profile changes")
         try engineHandOff(scratch: scratch)
+        try loadoutsWithoutSelection(scratch)
     }
 
     /// Both engines share each loadout's config_mp.cfg. One Original 1.3 game must not change what the
@@ -424,5 +425,49 @@ private enum InjectedFailure: Error { case write }
         session.gameLaunched(pid: 4242)
         require((try? session.handOff(to: .cod2x, limits: limits)) == nil, "never while a game owns the config")
         print("PASS: game version hand-off: CoD2x's cl_maxpackets, snaps and r_lodScale survive an Original 1.3 game and the original's com_hunkMegs survives CoD2x; derived from the catalogue")
+    }
+
+    /// Loadout folders copied in by hand, without the file that names the one in use.
+    @MainActor private static func loadoutsWithoutSelection(_ scratch: URL) throws {
+        let files = FileManager.default
+        let first = Data("seta sensitivity \"3\"\n".utf8), second = Data("seta sensitivity \"6\"\n".utf8)
+        func home(_ name: String, _ loadouts: [String: Data]) throws -> (URL, ConfigStudioSession) {
+            let home = scratch.appendingPathComponent(name)
+            for (id, config) in loadouts { try PrivateFile.write(config, to: home.appendingPathComponent("main/players/\(id)/config_mp.cfg")) }
+            return (home, try ConfigStudioSession(home: home, dialect: .cod2x))
+        }
+        func bytes(_ home: URL, _ path: String) -> Data? { try? Data(contentsOf: home.appendingPathComponent("main/players/" + path)) }
+        func folders(_ home: URL) throws -> [String] {
+            try files.contentsOfDirectory(atPath: home.appendingPathComponent("main/players").path).filter { !$0.hasPrefix(".") }.sorted()
+        }
+
+        let (single, only) = try home("adopt-one", ["Clan": first])
+        do { try only.initialize(settings: GameSettings()) } catch { fatalError("FAIL: the only loadout is not used: \(error.localizedDescription)") }
+        require(only.migrationCompleted && only.migrationError == nil && only.current?.profile.id == "Clan")
+        require(bytes(single, "active.txt") == Data("Clan".utf8) && bytes(single, "Clan/config_mp.cfg") == first)
+        require(try folders(single) == ["Clan", "active.txt"] && files.contentsOfDirectory(atPath: single.appendingPathComponent("main/players/Clan").path) == ["config_mp.cfg"],
+                "the only loadout is used as it is, without a copy")
+        let again = try ConfigStudioSession(home: single, dialect: .cod2x)
+        try again.initialize(settings: GameSettings())
+        require(try again.readActive()?.profile.id == "Clan" && folders(single) == ["Clan", "active.txt"], "the next start keeps it")
+        try files.removeItem(at: single.appendingPathComponent("main/players/active.txt"))
+        let later = try ConfigStudioSession(home: single, dialect: .cod2x)
+        try later.initialize(settings: GameSettings())
+        require(try later.readActive()?.profile.id == "Clan", "a selection lost later is found again")
+        print("PASS: the only loadout there is used as it is when none is chosen")
+
+        let (several, choice) = try home("adopt-several", ["Clan": first, "Pub": second])
+        do { try choice.initialize(settings: GameSettings()); fatalError("FAIL: one of several loadouts was taken without asking") }
+        catch { require(error.localizedDescription == "None of your loadouts is chosen for your next game. Choose one on Home.", error.localizedDescription) }
+        require(choice.loadoutPresentation.choices.map(\.id) == ["Clan", "Pub"] && choice.loadoutPresentation.active == nil, "the list is there to choose from")
+        require(try folders(several) == ["Clan", "Pub"] && bytes(several, "Clan/config_mp.cfg") == first && bytes(several, "Pub/config_mp.cfg") == second)
+        require(!files.fileExists(atPath: several.appendingPathComponent("main/players/.studio-migration").path), "nothing is written before the choice")
+        try choice.selectProfile("Pub")
+        require(choice.migrationCompleted && choice.migrationError == nil && choice.current?.profile.id == "Pub")
+        let chosen = try ConfigStudioSession(home: several, dialect: .cod2x)
+        try chosen.initialize(settings: GameSettings())
+        require(try chosen.readActive()?.profile.id == "Pub" && folders(several) == ["Clan", "Pub", "active.txt"])
+        require(bytes(several, "Clan/config_mp.cfg") == first && bytes(several, "Pub/config_mp.cfg") == second)
+        print("PASS: several loadouts wait for the player's choice and stay as they are")
     }
 }

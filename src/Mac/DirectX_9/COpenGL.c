@@ -1,7 +1,6 @@
 #if defined(COD2_X64) && !defined(DEDICATED)
 #include "PC/qcommon/frame_activity.h"
 #endif
-#include "Mac/Metal/shim_dispatch.h"
 #include "common_types.h"
 #include "imports.h"
 #include <stdlib.h>
@@ -19,25 +18,11 @@ void *imp__ZN7COpenGL7sOpenGLE = &s_nativeOpenGL;
 
 unsigned char *COpenGL_TexUnitBase(const COpenGL *_this, UINT32 Unit)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit };
-    unsigned char * macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_TexUnitBase", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     return (unsigned char *)&((COpenGLNative *)_this)->texUnits[Unit];
 }
 
 void *COpenGL_GetVAOBindingList(const COpenGL *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    void * macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_GetVAOBindingList", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     COpenGLBindingList *head = &((COpenGLNative *)_this)->vaoBindings;
     if (!head->next) {
         head->next = head;
@@ -57,13 +42,6 @@ static unsigned char COpenGL_texUnitState[COPENGL_MAX_TEXUNITS * COPENGL_TEXUNIT
 
 unsigned char *COpenGL_TexUnitBase(const COpenGL *_this, UINT32 Unit)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit };
-    unsigned char * macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_TexUnitBase", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     unsigned char *p = (unsigned char *)_this;
 
     if (*(void **)(p + 1628) == 0)
@@ -189,13 +167,6 @@ GLint g_VAOID = 0;
 
 unsigned int COpenGL_SetColorMaterialEnable(const COpenGL *_this, int Value)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Value };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetColorMaterialEnable", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     if (gl->colorMaterialEnabled != (unsigned char)Value) {
@@ -214,13 +185,6 @@ unsigned int COpenGL_SetColorMaterialEnable(const COpenGL *_this, int Value)
 
 unsigned int COpenGL_SetActiveTexUnit(const COpenGL *_this, UINT32 Unit)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetActiveTexUnit", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     if (gl->activeTexUnit != Unit) {
@@ -239,13 +203,6 @@ unsigned int COpenGL_SetActiveTexUnit(const COpenGL *_this, UINT32 Unit)
 
 unsigned int COpenGL_SetDither(const COpenGL *_this, int Value)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Value };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetDither", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     if (gl->ditherEnabled != (unsigned char)Value) {
@@ -265,13 +222,6 @@ unsigned int COpenGL_SetDither(const COpenGL *_this, int Value)
 unsigned int COpenGL_SetBlendEXT(const COpenGL *_this, int ForceValidation,
                                  GLenum SrcFactorRGB, GLenum DstFactorRGB, GLenum SrcFactorAlpha, GLenum DstFactorAlpha)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &ForceValidation, &SrcFactorRGB, &DstFactorRGB, &SrcFactorAlpha, &DstFactorAlpha };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetBlendEXT", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     if (ForceValidation == 0 &&
@@ -301,13 +251,6 @@ unsigned int COpenGL_SetBlendEXT(const COpenGL *_this, int ForceValidation,
 unsigned int COpenGL_SetBlend(const COpenGL *_this, int ForceValidation,
                               GLenum SrcFactorRGB, GLenum DstFactorRGB)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &ForceValidation, &SrcFactorRGB, &DstFactorRGB };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetBlend", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     if (ForceValidation == 0 &&
@@ -330,13 +273,6 @@ unsigned int COpenGL_SetBlend(const COpenGL *_this, int ForceValidation,
 
 unsigned int COpenGL_SetVertexProgram(const COpenGL *_this, const COpenGLVertexProgram *pOGLVertexProgramInfo)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &pOGLVertexProgramInfo };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetVertexProgram", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     /* The native program provider stores its GLuint first in baseState. */
@@ -357,13 +293,6 @@ unsigned int COpenGL_SetVertexProgram(const COpenGL *_this, const COpenGLVertexP
 
 unsigned int COpenGL_SetVARInfo(const COpenGL *_this, const unsigned int *pVAStart, UINT32 Size)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &pVAStart, &Size };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetVARInfo", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     if (gl->vertexArrayStart != pVAStart || gl->vertexArraySize != Size) {
@@ -385,13 +314,6 @@ unsigned int COpenGL_SetVARInfo(const COpenGL *_this, const unsigned int *pVASta
 
 unsigned int COpenGL_DisableVertexProgramStream(const COpenGL *_this, UINT32 AttribArray)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &AttribArray };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_DisableVertexProgramStream", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     VertexProgramStreamStateNative *array = &((COpenGLNative *)_this)->genericArrays[AttribArray];
     if (array->mEnabled || array->mNeedsValidation) {
@@ -410,13 +332,6 @@ unsigned int COpenGL_DisableVertexProgramStream(const COpenGL *_this, UINT32 Att
 
 unsigned int COpenGL_CTexUnit_SetTex(const CTexUnit *_this, GLenum Target, const COpenGLTexture *pOpenGLTexInfo)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Target, &pOpenGLTexInfo };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_CTexUnit_SetTex", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     CTexUnitNative *unit = (CTexUnitNative *)_this;
     const COpenGLTexturePrefixNative *texture = (const COpenGLTexturePrefixNative *)pOpenGLTexInfo;
@@ -457,13 +372,6 @@ unsigned int COpenGL_CTexUnit_SetTex(const CTexUnit *_this, GLenum Target, const
 
 unsigned int COpenGL_SetTex(const COpenGL *_this, UINT32 Unit, GLenum Target, const COpenGLTexture *pOpenGLTexInfo)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit, &Target, &pOpenGLTexInfo };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetTex", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     CTexUnitNative *unit = &((COpenGLNative *)_this)->texUnits[Unit];
     const COpenGLTexturePrefixNative *texture = (const COpenGLTexturePrefixNative *)pOpenGLTexInfo;
@@ -491,13 +399,6 @@ unsigned int COpenGL_SetTex(const COpenGL *_this, UINT32 Unit, GLenum Target, co
 unsigned int COpenGL_SetVertexProgramStreamInfo(const COpenGL *_this, UINT32 AttribArray,
                                                 GLint VSize, GLenum VType, int Normalized, GLsizei Stride, const unsigned int *pStream)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &AttribArray, &VSize, &VType, &Normalized, &Stride, &pStream };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetVertexProgramStreamInfo", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     VertexProgramStreamStateNative *array = &gl->genericArrays[AttribArray];
@@ -538,13 +439,6 @@ unsigned int COpenGL_SetVertexProgramStreamInfo(const COpenGL *_this, UINT32 Att
 unsigned int COpenGL_CTexUnit_Reset(const CTexUnit *_this, int SupportsAnisotropicFiltering,
                                     int SupportsLODBias, int IsProgramableOnly)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &SupportsAnisotropicFiltering, &SupportsLODBias, &IsProgramableOnly };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_CTexUnit_Reset", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     CTexUnitNative *unit = (CTexUnitNative *)_this;
     unit->mIsProgramableOnly = (unsigned char)IsProgramableOnly;
@@ -618,13 +512,6 @@ unsigned int COpenGL_CTexUnit_Reset(const CTexUnit *_this, int SupportsAnisotrop
 unsigned int COpenGL_SetVAO(const COpenGL *_this, const COpenGLVAO *VAO,
                             int IsFixedFunction, int ForceValidation)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &VAO, &IsFixedFunction, &ForceValidation };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetVAO", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     const COpenGLVAOPrefixNative *vao = (const COpenGLVAOPrefixNative *)VAO;
@@ -668,13 +555,6 @@ unsigned int COpenGL_SetVAO(const COpenGL *_this, const COpenGLVAO *VAO,
 unsigned int COpenGL_EnableColorArray(const COpenGL *_this, GLint Size, GLenum Type,
                                       GLsizei Stride, const unsigned int *Pointer)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Size, &Type, &Stride, &Pointer };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_EnableColorArray", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     gl->genericArrays[5].mNeedsValidation = 1;
@@ -694,13 +574,6 @@ unsigned int COpenGL_EnableColorArray(const COpenGL *_this, GLint Size, GLenum T
 
 unsigned int COpenGL_DisableColorArray(const COpenGL *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_DisableColorArray", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGL_DisableArrayNative(&((COpenGLNative *)_this)->colorArray, 0x8076);
     return 0;
@@ -714,13 +587,6 @@ unsigned int COpenGL_DisableColorArray(const COpenGL *_this)
 
 unsigned int COpenGL_EnableNormalArray(const COpenGL *_this, GLenum Type, GLsizei Stride, const unsigned int *Pointer)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Type, &Stride, &Pointer };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_EnableNormalArray", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     gl->genericArrays[3].mNeedsValidation = 1;
@@ -739,13 +605,6 @@ unsigned int COpenGL_EnableNormalArray(const COpenGL *_this, GLenum Type, GLsize
 
 unsigned int COpenGL_DisableNormalArray(const COpenGL *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_DisableNormalArray", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGL_DisableArrayNative(&((COpenGLNative *)_this)->normalArray, 0x8075);
     return 0;
@@ -760,13 +619,6 @@ unsigned int COpenGL_DisableNormalArray(const COpenGL *_this)
 unsigned int COpenGL_EnableVertexArray(const COpenGL *_this, GLint Size, GLenum Type,
                                        GLsizei Stride, const unsigned int *Pointer)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Size, &Type, &Stride, &Pointer };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_EnableVertexArray", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     gl->genericArrays[0].mNeedsValidation = 1;
@@ -786,13 +638,6 @@ unsigned int COpenGL_EnableVertexArray(const COpenGL *_this, GLint Size, GLenum 
 
 unsigned int COpenGL_SetLight(const COpenGL *_this, UINT32 Light, const LightInfoType *Src)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Light, &Src };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetLight", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     LightInfoType *dst = &((COpenGLNative *)_this)->lights[Light];
     GLenum light = 0x4000 + Light;
@@ -832,13 +677,6 @@ unsigned int COpenGL_SetLight(const COpenGL *_this, UINT32 Light, const LightInf
 unsigned int COpenGL_EnableTexCoordArray(const COpenGL *_this, UINT32 Unit, GLint Size,
                                          GLenum Type, GLsizei Stride, const unsigned int *Pointer)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit, &Size, &Type, &Stride, &Pointer };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_EnableTexCoordArray", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     CBaseVAImpl *array = &gl->texUnits[Unit].mTexCoordArray;
@@ -863,13 +701,6 @@ unsigned int COpenGL_EnableTexCoordArray(const COpenGL *_this, UINT32 Unit, GLin
 
 unsigned int COpenGL_DisableTexCoordArray(const COpenGL *_this, UINT32 Unit)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_DisableTexCoordArray", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     CBaseVAImpl *array = &gl->texUnits[Unit].mTexCoordArray;
@@ -889,13 +720,6 @@ unsigned int COpenGL_DisableTexCoordArray(const COpenGL *_this, UINT32 Unit)
 #if defined(COD2_X64)
 unsigned int COpenGL_SetTexBorderColor(const COpenGL *_this, UINT32 Unit, GLenum Target, GLuint Color)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit, &Target, &Color };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetTexBorderColor", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     CTexUnitNative *unit = &((COpenGLNative *)_this)->texUnits[Unit];
     UINT32 index = COpenGL_TargetIndexNative(Target);
     if (unit->mTexBorderColor[index] != Color) {
@@ -915,13 +739,6 @@ unsigned int COpenGL_SetTexBorderColor(const COpenGL *_this, UINT32 Unit, GLenum
 
 unsigned int COpenGL_SetTexMatrix(const COpenGL *_this, UINT32 Unit, const float *m)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit, &m };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetTexMatrix", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     CTexUnitNative *unit = &gl->texUnits[Unit];
@@ -947,13 +764,6 @@ unsigned int COpenGL_SetTexMatrix(const COpenGL *_this, UINT32 Unit, const float
 
 unsigned int COpenGL_SetTexMatrixIdentity(const COpenGL *_this, UINT32 Unit)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetTexMatrixIdentity", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     CTexUnitNative *unit = &gl->texUnits[Unit];
@@ -978,13 +788,6 @@ unsigned int COpenGL_SetTexMatrixIdentity(const COpenGL *_this, UINT32 Unit)
 
 unsigned int COpenGL_Shutdown(const COpenGL *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_Shutdown", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     memcpy(gl->modelViewMatrix, s_identityNative, sizeof(gl->modelViewMatrix));
@@ -1019,13 +822,6 @@ unsigned int COpenGL_Shutdown(const COpenGL *_this)
 unsigned int COpenGL_SetTexGenEnable(const COpenGL *_this, UINT32 Unit,
                                      int Enable, int EnableReflection, int EnableNormalMap)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit, &Enable, &EnableReflection, &EnableNormalMap };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_SetTexGenEnable", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     CTexUnitNative *unit = &((COpenGLNative *)_this)->texUnits[Unit];
     unsigned count = Enable ? ((EnableReflection || EnableNormalMap) ? 3 : 4) : 0;
@@ -1064,13 +860,6 @@ unsigned int COpenGL_SetTexGenEnable(const COpenGL *_this, UINT32 Unit,
 
 unsigned int COpenGL_DisableTexUnit(const COpenGL *_this, UINT32 Unit)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Unit };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_DisableTexUnit", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     CTexUnitNative *unit = &((COpenGLNative *)_this)->texUnits[Unit];
     for (unsigned i = 0; i < 3; ++i) {
@@ -1092,13 +881,6 @@ unsigned int COpenGL_DisableTexUnit(const COpenGL *_this, UINT32 Unit)
 
 unsigned int COpenGL_ReleaseVAOBinding(const COpenGL *_this, const GLuint *TexID)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &TexID };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_ReleaseVAOBinding", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLBindingNodeNative *head = (COpenGLBindingNodeNative *)COpenGL_GetVAOBindingList(_this);
     for (COpenGLBindingNodeNative *node = head->next; node != head; node = node->next) {
@@ -1124,12 +906,6 @@ unsigned int COpenGL_ReleaseVAOBinding(const COpenGL *_this, const GLuint *TexID
 #if defined(COD2_X64)
 void COpenGL_RegisterTextureBinding(const COpenGL *_this, GLuint *name)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &name };
-    if (MacShim_Dispatch("COpenGL_RegisterTextureBinding", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     COpenGLBindingNodeNative *head = (COpenGLBindingNodeNative *)&((COpenGLNative *)_this)->textureBindings;
     if (!head->next) head->next = head->prev = head;
     for (COpenGLBindingNodeNative *existing = head->next; existing != head; existing = existing->next)
@@ -1143,13 +919,6 @@ void COpenGL_RegisterTextureBinding(const COpenGL *_this, GLuint *name)
 
 unsigned int COpenGL_ReleaseTextureBinding(const COpenGL *_this, const GLuint *TexID)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &TexID };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_ReleaseTextureBinding", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     /* Native texture providers own embedded names, so no name allocation is freed. */
@@ -1210,13 +979,6 @@ static void COpenGL_ResetProgramConstantsNative(void)
 
 unsigned int COpenGL_Init(const COpenGL *_this, UINT32 Buffers, UINT32 MaxTextureUnits, UINT32 MaxTextureImageUnits)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &Buffers, &MaxTextureUnits, &MaxTextureImageUnits };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_Init", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     COpenGL_sFrameCount = 0;
@@ -1353,13 +1115,6 @@ unsigned int COpenGL_Init(const COpenGL *_this, UINT32 Buffers, UINT32 MaxTextur
 
 unsigned int COpenGL_COpenGL(const COpenGL *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGL_COpenGL", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     COpenGL_ResetArrayNative(&gl->colorArray, imp___ZTV11CColorArray);
@@ -1388,12 +1143,6 @@ unsigned int COpenGL_COpenGL(const COpenGL *_this)
 
 void ZN7COpenGLD1Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN7COpenGLD1Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     COpenGLNative *gl = (COpenGLNative *)_this;
     COpenGLBindingNodeNative *heads[2] = {
@@ -1418,12 +1167,6 @@ void ZN7COpenGLD1Ev(void *_this)
 
 void ZN7COpenGLD0Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN7COpenGLD0Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     ZN7COpenGLD1Ev(_this);
     free(_this);
@@ -1436,12 +1179,6 @@ void ZN7COpenGLD0Ev(void *_this)
 
 void ZN7COpenGLD2Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN7COpenGLD2Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     ZN7COpenGLD1Ev(_this);
 #else
@@ -1478,7 +1215,6 @@ COD2_CONSTRUCTOR(GLOBAL__I__ZN7COpenGL7sOpenGLE)
 __attribute__((constructor)) void GLOBAL__I__ZN7COpenGL7sOpenGLE(void)
 #endif
 {
-
 #if defined(COD2_X64)
     __static_initialization_and_destruction_0(1, 0xffff);
 #else
@@ -1492,12 +1228,6 @@ __attribute__((constructor)) void GLOBAL__I__ZN7COpenGL7sOpenGLE(void)
  * supplied separately by the native shader-cache and vertex-declaration path. */
 unsigned int COpenGLVertexProgram_COpenGLVertexProgram(const COpenGLVertexProgram *_this, const char *pSrcData)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &pSrcData };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGLVertexProgram_COpenGLVertexProgram", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
     GLuint *program = (GLuint *)_this;
     GLint previousProgram;
     *program = 0;
@@ -1544,44 +1274,22 @@ static void COpenGLVertexProgram_Destroy(void *_this)
 
 void ZN20COpenGLVertexProgramD1Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN20COpenGLVertexProgramD1Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
     COpenGLVertexProgram_Destroy(_this);
 }
 
 void ZN20COpenGLVertexProgramD0Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN20COpenGLVertexProgramD0Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
     COpenGLVertexProgram_Destroy(_this);
     free(_this);
 }
 
 void ZN20COpenGLVertexProgramD2Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN20COpenGLVertexProgramD2Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
     COpenGLVertexProgram_Destroy(_this);
 }
 #else
 unsigned int COpenGLVertexProgram_COpenGLVertexProgram(const COpenGLVertexProgram *_this, const char *pSrcData)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &pSrcData };
-    unsigned int macResult = { 0 };
-    if (MacShim_Dispatch("COpenGLVertexProgram_COpenGLVertexProgram", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 
     GLuint *progIdPtr = (GLuint *)_this;
 
@@ -1621,34 +1329,16 @@ unsigned int COpenGLVertexProgram_COpenGLVertexProgram(const COpenGLVertexProgra
 
 void ZN20COpenGLVertexProgramD1Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN20COpenGLVertexProgramD1Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     (void)_this;
 }
 
 void ZN20COpenGLVertexProgramD0Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN20COpenGLVertexProgramD0Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     (void)_this;
 }
 
 void ZN20COpenGLVertexProgramD2Ev(void *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN20COpenGLVertexProgramD2Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     (void)_this;
 }
 
@@ -1656,7 +1346,6 @@ void ZN20COpenGLVertexProgramD2Ev(void *_this)
 
 void ZN7CBaseVAD1Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
 #else
@@ -1666,7 +1355,6 @@ void ZN7CBaseVAD1Ev(void *_this)
 }
 void ZN7CBaseVAD0Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
     free(_this);
@@ -1678,7 +1366,6 @@ void ZN7CBaseVAD0Ev(void *_this)
 
 unsigned int CColorArray_Enable(const CColorArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 1;
     glEnableClientState(0x8076);
@@ -1691,7 +1378,6 @@ unsigned int CColorArray_Enable(const CColorArray *_this)
 }
 unsigned int CColorArray_Disable(const CColorArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 0;
     glDisableClientState(0x8076);
@@ -1704,7 +1390,6 @@ unsigned int CColorArray_Disable(const CColorArray *_this)
 }
 unsigned int CSecondaryColorArray_Enable(const CSecondaryColorArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 1;
     glEnableClientState(0x845e);
@@ -1717,7 +1402,6 @@ unsigned int CSecondaryColorArray_Enable(const CSecondaryColorArray *_this)
 }
 unsigned int CSecondaryColorArray_Disable(const CSecondaryColorArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 0;
     glDisableClientState(0x845e);
@@ -1730,7 +1414,6 @@ unsigned int CSecondaryColorArray_Disable(const CSecondaryColorArray *_this)
 }
 unsigned int CNormalArray_Enable(const CNormalArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 1;
     glEnableClientState(0x8075);
@@ -1743,7 +1426,6 @@ unsigned int CNormalArray_Enable(const CNormalArray *_this)
 }
 unsigned int CNormalArray_Disable(const CNormalArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 0;
     glDisableClientState(0x8075);
@@ -1756,7 +1438,6 @@ unsigned int CNormalArray_Disable(const CNormalArray *_this)
 }
 unsigned int CVertexArray_Enable(const CVertexArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 1;
     glEnableClientState(0x8074);
@@ -1769,7 +1450,6 @@ unsigned int CVertexArray_Enable(const CVertexArray *_this)
 }
 unsigned int CVertexArray_Disable(const CVertexArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 0;
     glDisableClientState(0x8074);
@@ -1782,7 +1462,6 @@ unsigned int CVertexArray_Disable(const CVertexArray *_this)
 }
 unsigned int CTexCoordArray_Enable(const CTexCoordArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 1;
     glEnableClientState(0x8078);
@@ -1795,7 +1474,6 @@ unsigned int CTexCoordArray_Enable(const CTexCoordArray *_this)
 }
 unsigned int CTexCoordArray_Disable(const CTexCoordArray *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->mEnabled = 0;
     glDisableClientState(0x8078);
@@ -1809,7 +1487,6 @@ unsigned int CTexCoordArray_Disable(const CTexCoordArray *_this)
 
 void ZN14CTexCoordArrayD1Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
 #else
@@ -1819,7 +1496,6 @@ void ZN14CTexCoordArrayD1Ev(void *_this)
 }
 void ZN14CTexCoordArrayD0Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
     free(_this);
@@ -1830,7 +1506,6 @@ void ZN14CTexCoordArrayD0Ev(void *_this)
 }
 void ZN11CColorArrayD0Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
     free(_this);
@@ -1841,7 +1516,6 @@ void ZN11CColorArrayD0Ev(void *_this)
 }
 void ZN11CColorArrayD1Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
 #else
@@ -1851,7 +1525,6 @@ void ZN11CColorArrayD1Ev(void *_this)
 }
 void ZN20CSecondaryColorArrayD0Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
     free(_this);
@@ -1862,7 +1535,6 @@ void ZN20CSecondaryColorArrayD0Ev(void *_this)
 }
 void ZN20CSecondaryColorArrayD1Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
 #else
@@ -1872,7 +1544,6 @@ void ZN20CSecondaryColorArrayD1Ev(void *_this)
 }
 void ZN12CVertexArrayD0Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
     free(_this);
@@ -1883,7 +1554,6 @@ void ZN12CVertexArrayD0Ev(void *_this)
 }
 void ZN12CVertexArrayD1Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
 #else
@@ -1893,7 +1563,6 @@ void ZN12CVertexArrayD1Ev(void *_this)
 }
 void ZN12CNormalArrayD0Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
     free(_this);
@@ -1904,7 +1573,6 @@ void ZN12CNormalArrayD0Ev(void *_this)
 }
 void ZN12CNormalArrayD1Ev(void *_this)
 {
-
 #if defined(COD2_X64)
     ((CBaseVAImpl *)_this)->vtable = (void **)((char *)imp___ZTV7CBaseVA + 2 * sizeof(void *));
 #else

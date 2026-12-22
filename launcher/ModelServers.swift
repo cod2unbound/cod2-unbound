@@ -314,6 +314,7 @@ extension GameServer {
         if let list = UsageServerList(rawValue: serverScope.rawValue) { recordUsage(.serverListRefreshed(list)) }
         library.rememberRecentServerNames(servers)
         let run = ServerRefresh(ServerRefreshQueue(library, shown: servers))
+        refreshRun = run
         refreshing = true; refreshAsked = run.queue.addresses.count; refreshFinished = 0; refreshAnswered = 0
         browserTask = Task {
             await withTaskGroup(of: Void.self) { group in
@@ -350,7 +351,7 @@ extension GameServer {
                 library.cache = servers
                 saveLibrary()
             }
-            refreshing = false
+            refreshing = false; refreshRun = nil
             let count = "\(run.answered.count) \(run.answered.count == 1 ? "server" : "servers")"
             if !stopped, !run.mastersAnswered { recordUsage(.errorShown(.serverList)) }
             studio.announce(stopped ? "Refresh stopped. \(count) answered." : run.mastersAnswered ? "\(count) answered." : "The master servers didn’t answer.")
@@ -358,6 +359,14 @@ extension GameServer {
         }
     }
     func cancelRefresh() { browserTask?.cancel() }
+    /// Quitting during a refresh: one last write keeps the answers since the save every two seconds. It waits for
+    /// no server, and the list's age stays as it was, as for any refresh that didn't finish.
+    func saveRefreshOnQuit() {
+        guard refreshing, let run = refreshRun, !run.answered.isEmpty else { return }
+        show(run)
+        library.cache = servers
+        saveLibrary()
+    }
     /// Puts what has arrived into the list in one change: an answer replaces its server's row, a new server joins.
     private func show(_ run: ServerRefresh) {
         guard run.changed else { return }
@@ -373,6 +382,15 @@ extension GameServer {
         }
         run.arrived = []
         servers = list
+    }
+    /// The details panel's sentence for a server without a reply. macOS doesn't tell an app that its Local Network
+    /// access is off, so a silent server on this network only names the place to look.
+    func savedServerHelp(_ server: GameServer) -> String? {
+        guard let help = library.savedServerHelp(server) else { return nil }
+        let bytes = server.address.prefix { $0 != ":" }.split(separator: ".").compactMap { UInt8($0) }
+        guard library.silentAddresses.contains(server.address), bytes.count == 4, bytes[0] == 10 || (bytes[0], bytes[1]) == (192, 168)
+                || (bytes[0], bytes[1]) == (169, 254) || (bytes[0] == 172 && (16...31).contains(bytes[1])) else { return help }
+        return help + " If Local Network access is off, turn on CoD2 Unbound in System Settings › Privacy & Security › Local Network."
     }
     /// Server row and details panel › Refresh This Server: asks that one server again and records what came of it.
     func refreshServer(_ server: GameServer) {
@@ -700,6 +718,15 @@ extension GameServer {
             // The first four answers, by ping, while the rest are still being asked.
             page = .servers; refreshing = true; refreshAsked = 212; refreshFinished = 92; refreshAnswered = 86
             servers = [base[0], base[1], base[6], base[2]]
+        case "servers-many":
+            // A long list with an old age: the longest status the toolbar shows while nothing is refreshed.
+            page = .servers; mastersDidNotAnswer = false
+            library.cachedAt = Date().addingTimeInterval(-23 * 60)
+            servers += (0..<(1200 - servers.count)).map { index in
+                var row = base[index % base.count].fields
+                row["sv_hostname"] = "Lantern Yard \(index + 1)"
+                return GameServer(address: "198.51.\(100 + index / 250).\(index % 250 + 1):28960", fields: row, ping: 90 + index % 200, players: [])
+            }
         case "servers-refreshing-empty":
             page = .servers; servers = []; library.cache = []; library.cachedAt = nil; selectedServer = nil; refreshing = true
         case "servers-never", "servers-no-cache":
@@ -752,7 +779,7 @@ extension GameServer {
 }
 
 /// One refresh while it runs: who is still to be asked and what has come back.
-@MainActor private final class ServerRefresh {
+@MainActor final class ServerRefresh {
     var queue: ServerRefreshQueue
     var waiting = 0, done = 0
     var mastersAnswered = false, mastersFinished = false

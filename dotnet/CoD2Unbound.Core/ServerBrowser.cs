@@ -33,8 +33,10 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
 
     /// <summary>Servers asked at the same time. A server gets two short questions.</summary>
     public const int Window = 32;
-    /// <summary>The least time between two servers.</summary>
+    /// <summary>One server becomes due in this time.</summary>
     public static TimeSpan Spacing { get; } = TimeSpan.FromMilliseconds(15);
+    /// <summary>After a wait that took longer than <see cref="Spacing"/>, at most this many start together.</summary>
+    private const int Together = 4;
     private static readonly TimeSpan ReportEvery = TimeSpan.FromMilliseconds(100), SaveEvery = TimeSpan.FromSeconds(2);
 
     /// <summary>Asks the saved servers at once and the masters for the list beside them; every server a master names
@@ -61,24 +63,39 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
             long? reported = null;
             long saved = clock.GetTimestamp();
             int savedAnswers = 0;
+            // Windows rounds a short wait up, so the pace follows the clock and not the number of waits.
+            var due = Spacing;
+            long paced = saved;
             while (!cancellationToken.IsCancellationRequested)
             {
-                string? address;
+                due += clock.GetElapsedTime(paced);
+                if (due > Together * Spacing)
+                    due = Together * Spacing;
+                var next = new List<string>(Together);
                 bool done, report;
                 int answers;
                 lock (gate)
                 {
-                    address = waiting < Window ? queue.Take(mastersAnswered || mastersFinished) : null;
-                    if (address is not null)
+                    while (due >= Spacing && waiting < Window && queue.Take(mastersAnswered || mastersFinished) is { } address)
+                    {
+                        next.Add(address);
                         waiting++;
-                    done = address is null && mastersFinished && waiting == 0;
+                        due -= Spacing;
+                    }
+                    // With nobody left to ask for now, the time is not saved up for a burst later.
+                    bool nobody = due >= Spacing;
+                    if (nobody)
+                        due = TimeSpan.Zero;
+                    done = nobody && next.Count == 0 && mastersFinished && waiting == 0;
                     report = !done && changed && (reported is not { } last || clock.GetElapsedTime(last) >= ReportEvery);
                     if (report)
                         changed = false;
                     answers = fresh.Count;
                 }
-                if (address is not null)
+                foreach (string address in next)
                     questions.Add(AskAsync(address));
+                // Counted from here: a slow first question must not bring the second one forward.
+                paced = clock.GetTimestamp();
                 if (done)
                     break;
                 if (report)

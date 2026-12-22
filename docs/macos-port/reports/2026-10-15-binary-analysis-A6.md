@@ -68,7 +68,7 @@ pseudocode, private logs or symbol/type dumps were staged in Git.
 
 ## Next implementation decision
 
-Resume [the U1 integration map](../metal-integration-03.md) at U2a: establish the
+Resume the U1 integration map (`metal-integration-03.md`, since removed) at U2a: establish the
 opt-in Metal build boundary and a deployment-compatible SDL dependency, then
 U2b/U2c backend dispatch and resource lifecycle. Keep existing GL behavior as the
 baseline. Apply the private references to each renderer slice and validate live

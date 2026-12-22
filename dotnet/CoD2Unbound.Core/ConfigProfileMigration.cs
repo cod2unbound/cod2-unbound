@@ -65,7 +65,11 @@ public sealed partial class ConfigProfileStore
         using var lease = files.Acquire(default);
         CheckWritable();
         if (files.Read(MigrationJournal) is { } saved)
-            return CompleteMigration(ConfigProfileFormat.Migration(saved));
+        {
+            // A migration that finished earlier says nothing about the loadout chosen today.
+            var completed = CompleteMigration(ConfigProfileFormat.Migration(saved));
+            return AdoptLocked(null) ?? completed;
+        }
 
         var selection = Selection();
         ConfigProfileRead? profile = selection.ProfileId is { } id ? ReadLocked(id) : null;
@@ -82,9 +86,50 @@ public sealed partial class ConfigProfileStore
             input = new(new ConfigMigrationSource.FlattenedLegacy(), flat, personal);
         else if (profile is not null)
             input = new(new ConfigMigrationSource.Profile(profile.Profile.Id), profile.Version.Config, personal);
+        else if (AdoptLocked(null) is { } adopted)
+            return adopted;
         else
             input = new(new ConfigMigrationSource.EmptyHome(), [], personal);
         return CompleteMigration(StartMigration(input));
+    }
+
+    /// <summary>The player's choice when several loadouts are there and none is chosen. Null: one is chosen by now.</summary>
+    internal ConfigMigrationResult? Adopt(string id)
+    {
+        using var lease = files.Acquire(default);
+        CheckWritable();
+        return AdoptLocked(id);
+    }
+
+    /// <summary>Loadouts that are there while none is chosen for the next game, as after their folders were
+    /// copied in by hand. The only one is taken as it is; of several, <paramref name="id"/> is the player's
+    /// choice. This writes the selection and, before the first migration, its receipt; never a loadout. Null
+    /// when one is chosen already, when there are none, or when an interrupted migration has to be resumed first.</summary>
+    private ConfigMigrationResult? AdoptLocked(string? id)
+    {
+        var saved = files.Read(MigrationJournal) is { } journal ? ConfigProfileFormat.Migration(journal) : null;
+        var active = Selection();
+        if (saved is { Completed: false } || active.ProfileId is not null)
+            return null;
+        string[] there = [.. files.ListDirectories(Players).Where(name =>
+            ValidIdentifier(name) && files.Read(DirectoryName(name) + ConfigName) is not null)];
+        if (there.Length == 0)
+            return null;
+        string chosen = id ?? (there.Length == 1 ? there[0] : throw new ConfigProfileException(ConfigProfileFailure.ChooseLoadout));
+        var read = ReadLocked(chosen);
+        var original = read.Version.Config;
+        if (saved is null)
+        {
+            if (files.Read(MigrationBackup) is { } backup)
+                original = backup;
+            else
+                Write(MigrationBackup, original);
+        }
+        Write(Active, ImmutableArray.Create(Encoding.UTF8.GetBytes(chosen)));
+        if (saved is null)
+            Write(MigrationJournal, ConfigProfileFormat.Encode(new ConfigMigrationRecord(new ConfigMigrationSource.Profile(chosen), original,
+                chosen, active.OriginalBytes, new(read.Version.Config, read.Version.Metadata ?? ConfigProfileFormat.Encode(read.Metadata)), true)));
+        return new(chosen, saved is not null);
     }
 
     private ConfigMigrationResult CompleteMigration(ConfigMigrationRecord record)

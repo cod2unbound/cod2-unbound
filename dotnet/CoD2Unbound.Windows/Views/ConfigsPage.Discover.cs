@@ -51,6 +51,10 @@ public sealed partial class ConfigsPage
         count.VerticalAlignment = VerticalAlignment.Center;
         count.TextWrapping = TextWrapping.NoWrap;
         count.TextTrimming = TextTrimming.CharacterEllipsis;
+        // The words change while they stay shortened, so both events set the tooltip.
+        count.IsTextTrimmedChanged += (_, _) => ShowWhole();
+        count.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => ShowWhole());
+        void ShowWhole() => ToolTipService.SetToolTip(count, count.IsTextTrimmed ? count.Text : null);
         var refresh = new Button { Content = Fluent("Refresh", 20), Style = StyleFor("IconAction"), IsEnabled = false };
         AutomationProperties.SetName(refresh, "Refresh player setups");
         ToolTipService.SetToolTip(refresh, "Refresh player setups");
@@ -414,10 +418,10 @@ public sealed partial class ConfigsPage
     {
         var search = new AutoSuggestBox
         {
-            PlaceholderText = "Search players, teams or styles", Text = query,
+            PlaceholderText = ExtraLargeText ? "Search" : "Search players, teams or styles", Text = query,
             AccessKey = "F", QueryIcon = Fluent("Search", 20), VerticalAlignment = VerticalAlignment.Center
         };
-        AutomationProperties.SetName(search, search.PlaceholderText);
+        AutomationProperties.SetName(search, "Search players, teams or styles");
         catalogueFind = search;
         return search;
     }

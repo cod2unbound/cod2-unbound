@@ -21,11 +21,11 @@ r_backEndGlobals_t backEnd;
 materialCommands_t tess;
 r_global_permanent_t rgp;
 int alwaysfails;
-static dvar_t renderer, blur, disabled, fbDebug, shadowDebug;
+static dvar_t renderer, blur, disabled, fbDebug, shadowDebug, glow, cutoff;
 dvar_t *r_rendererInUse = &renderer;
-const dvar_t *r_blur = &blur, *r_glow = &disabled, *r_fullbright = &disabled;
+const dvar_t *r_blur = &blur, *r_glow = &glow, *r_fullbright = &disabled;
 const dvar_t *r_showFbColorDebug = &fbDebug, *sc_showDebug = &shadowDebug;
-const dvar_t *r_glowBloomCutoff = &disabled, *r_glowBloomDesaturation = &disabled;
+const dvar_t *r_glowBloomCutoff = &cutoff, *r_glowBloomDesaturation = &disabled;
 void *imp_dx = &dx, *imp_rgp = &rgp;
 static int passes;
 void *imp_g_TotalFilterPasses = &passes;
@@ -53,7 +53,8 @@ IDirect3DSurface9 *Image_GetSurface(GfxImage *value)
     return (IDirect3DSurface9 *)&surface;
 }
 void RB_EndSurface(void) {}
-void RB_GlowFilterImage(float *radius) { assert(0); }
+static int glowFilters;
+void RB_GlowFilterImage(float *radius) { assert(glow.current.enabled && radius[0] == 0 && radius[1] == 0); ++glowFilters; }
 void RB_GaussianFilterImage(float radius, GfxRenderTargetId id)
 {
     assert(id == R_RENDERTARGET_BLURRED_SCREEN);
@@ -103,6 +104,22 @@ int main(int argc, char **argv)
         } else {
             assert(draws == 1 && !memcmp(backEnd.codeConsts[27], initial, sizeof(initial)));
         }
+        return 0;
+    }
+    if (!strcmp(argv[1], "bloom-cutoff")) {
+        const float cutoffs[] = {0, 0.5f, 0.9f, 0.99999994f, 1};
+        dx.hasSeparateAlphaBlend = 1;
+        glow.current.enabled = 1;
+        for (int i = 0; i < 5; ++i) {
+            exec.cmd = (const byte *)&command;
+            cutoff.current.value = cutoffs[i];
+            RB_ApplyLatePostEffectsCmd(&exec);
+            const float *setup = backEnd.codeConsts[32];
+            assert(setup[0] == cutoffs[i] && isfinite(setup[1]));
+            if (cutoffs[i] < 1) assert(setup[1] == 1.0f / (1.0f - cutoffs[i]));
+            assert(1 + (1.0f - 1) * setup[1] == 1); /* what the shader makes of pure white */
+        }
+        assert(glowFilters == 5 && copies == 5);
         return 0;
     }
     blur.current.value = !strcmp(argv[1], "below-threshold") ? 1.5f : 4;

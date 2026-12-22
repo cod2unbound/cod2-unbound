@@ -138,7 +138,12 @@ void RB_SetIteratorFog(void)
     float *viewInfo = *(float **)g_viewInfo;
     float fogEnd = viewInfo[2];
 #endif
+#if defined(COD2_X64)
+    /* r_zfar at the fog's start leaves no range to divide by: keep the map's own end. */
+    if (fogEnd == 0.0f || fogEnd == fog->fogStart) {
+#else
     if (fogEnd == 0.0f) {
+#endif
         fogEnd = fog->fogEnd;
     }
     float invRange = 1.0f / (fogEnd - fog->fogStart);

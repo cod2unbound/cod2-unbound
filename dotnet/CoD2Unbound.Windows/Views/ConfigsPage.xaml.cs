@@ -115,10 +115,11 @@ public sealed partial class ConfigsPage : Page
     private void RenderLoadouts()
     {
         var state = model.State;
+        bool wrapStatus = ExtraLargeText;
         Loadouts.IsEnabled = state.Draft is null;
         syncing = true;
         loadoutRows.Reconcile(state.Profiles.Select(profile => new LoadoutRow(profile, state.Current is { } current && current.Profile.Id == profile.Id
-            ? LoadoutProvenance(current.Metadata.Origin) : null)).ToArray(), row => row.Profile.Id);
+            ? LoadoutProvenance(current.Metadata.Origin) : null, wrapStatus)).ToArray(), row => row.Profile.Id);
         var selected = DiscoverPlaces.SelectedItem is null
             ? loadoutRows.FirstOrDefault(row => row.Profile.Id == (state.Current?.Profile.Id ?? state.ReadProblem?.ProfileId)) : null;
         if (!ReferenceEquals(Loadouts.SelectedItem, selected))
@@ -843,10 +844,11 @@ public sealed partial class ConfigsPage : Page
 }
 
 
-internal sealed record LoadoutRow(ConfigProfile Profile, string? Provenance)
+internal sealed record LoadoutRow(ConfigProfile Profile, string? Provenance, bool WrapStatus)
 {
     public string Name => Profile.DisplayName;
     public string Initial => StringInfo.GetNextTextElement(Name).ToUpper(CultureInfo.CurrentCulture);
     public string Status => Profile.IsActive ? "In use" : Provenance ?? "Ready to use";
+    public TextWrapping StatusWrapping => WrapStatus ? TextWrapping.Wrap : TextWrapping.NoWrap;
     public Visibility Checkmark => IsVisible(Profile.IsActive);
 }

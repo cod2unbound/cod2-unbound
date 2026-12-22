@@ -37,8 +37,5 @@ void MacGL_ReadBuffer(unsigned int buffer);
 #if defined(COD2_X64)
 void MacGL_SelectReadBuffer(unsigned int buffer);
 #endif
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__)
-void MacPlatform_ConfigurePresentation(int metal, int edr);
-#endif
 
 #endif

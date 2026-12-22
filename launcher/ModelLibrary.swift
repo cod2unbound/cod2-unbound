@@ -193,7 +193,7 @@ enum PlayedDate {
         return (raw, DisplayResolutions.fitting(raw, in: sizes))
     }
     /// Home's loadout menu: every loadout with its resolution, the one in use ticked. Empty before loadouts exist.
-    var loadoutChoices: [LoadoutChoice] { usesLoadouts ? loadoutCards : [] }
+    var loadoutChoices: [LoadoutChoice] { usesLoadouts || needsLoadoutChoice ? loadoutCards : [] }
     /// Every loadout with its resolution, for Configs · Home.
     var loadoutCards: [LoadoutChoice] { loadoutPresentation.choices }
     var loadoutPresentation: LoadoutPresentation { (studio.session ?? configStudio)?.loadoutPresentation ?? .init() }

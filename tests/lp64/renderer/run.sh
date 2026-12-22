@@ -19,4 +19,12 @@ clang -arch arm64 -std=c11 -ffp-contract=off -DCOD2_X64=1 -DCOD2_WINDOWS_NATIVE=
     -fsanitize=address,undefined tests/lp64/renderer/viewport_constants.c \
     -o build-macos/ws6-tests/viewport_constants_d3d9
 build-macos/ws6-tests/viewport_constants_d3d9
+# And as the Mac's Metal client does.
+clang -arch arm64 -std=c11 -ffp-contract=off -DCOD2_X64=1 -DCOD2_MAC_D3D9=1 -DCOD2_WIN32_D3D9=1 \
+    -Isrc -Isrc/headers -Wno-deprecated-non-prototype \
+    -Wno-incompatible-pointer-types -Wno-typedef-redefinition \
+    -Wno-duplicate-decl-specifier -Wl,-dead_strip \
+    -fsanitize=address,undefined tests/lp64/renderer/viewport_constants.c \
+    -o build-macos/ws6-tests/viewport_constants_metal
+build-macos/ws6-tests/viewport_constants_metal
 python3 -B tests/lp64/renderer/run_shadow_cookie.py

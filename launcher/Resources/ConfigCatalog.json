@@ -39182,18 +39182,6 @@
                 "value": true
               },
               "name": "r_borderless"
-            },
-            {
-              "path": "src/Mac/Metal/metal_backend.m",
-              "line": 544,
-              "mechanism": "Dvar_RegisterBool",
-              "type": "bool",
-              "flags": 4097,
-              "default": {
-                "status": "literal",
-                "value": true
-              },
-              "name": "r_borderless"
             }
           ],
           "flags": 4097,
@@ -39230,18 +39218,6 @@
                 "value": true
               },
               "name": "r_borderless"
-            },
-            {
-              "path": "src/Mac/Metal/metal_backend.m",
-              "line": 544,
-              "mechanism": "Dvar_RegisterBool",
-              "type": "bool",
-              "flags": 4097,
-              "default": {
-                "status": "literal",
-                "value": true
-              },
-              "name": "r_borderless"
             }
           ],
           "flags": 4097,
@@ -39264,8 +39240,7 @@
       "details": "This setting comes from the macOS version of the game. The launcher's display settings cover it for most players.",
       "sources": [
         "src/Mac/DirectX_9/CDirect3D.c:577",
-        "src/Mac/DirectX_9/CDirect3DDevice.c:6300",
-        "src/Mac/Metal/metal_backend.m:544"
+        "src/Mac/DirectX_9/CDirect3DDevice.c:6300"
       ],
       "guided": false,
       "control": {

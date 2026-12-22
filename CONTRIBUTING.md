@@ -41,10 +41,13 @@ against upstream. It reports intended differences and fails on unlisted or
 stale ones.
 
 Verify behavior against actual commands, code and the original reference.
-Use reference implementations and retail behavior to check changes. The author
-of the published cod2engine repository gave CoD2 Unbound [project-specific permission](https://github.com/nawaftahir/cod2engine/issues/1#issuecomment-7019327494)
-to reuse their work. Credit the author and identify the source in files that
-draw on it. Check third-party material against its own terms.
+Use reference implementations and retail behavior to check changes. cod2engine
+and CoD2rev_Server are AGPL-3.0: read them to learn what the game does, and
+write the change yourself. Copy no code from any version of either into this
+project. The author of cod2engine gave an earlier permission to reuse it, but
+[has since said](https://github.com/nawaftahir/cod2engine/issues/3) that most of
+it came from CoD2rev_Server and should have carried that license from the
+start. Check other third-party material against its own terms.
 Record evidence and uncertainties. Preserve third-party notices.
 
 ## Keep private and proprietary material out
@@ -409,6 +412,8 @@ even when they use synthetic content.
 | `tools/tests`, `tools/datagen/test_datagen.py`, shader manifest tests, Wine trace parser tests | No | Python standard library; synthetic files only |
 | `tools/abi/test_audit.py`, `test_imports.py`, `test_raw_offsets.py` | No | Clang for synthetic independent translation units |
 | `tools/abi/raw_offsets.py` | No | Real native engine compile database; exact reviewed allowlist, both stock and CoD2x |
+| `tests/lp64/xanim/model_files.py` | Only with `--data` | Real native engine compile database; damaged model and animation files, both stock and CoD2x |
+| `tests/lp64/universal/text_steps.py` | No | The same database; runs the text steps that allowlist approves, both stock and CoD2x |
 | `tools/abi/audit.py`, `callback_tables.py` | No | Real native compile database; no game executable required |
 | `tools/abi/check.sh`, `imports.py` | **Mac binary** | Full-STABS reference plus compile database |
 | `tests/cod2x/run.sh`, `run_full.sh`, `run_native.sh` | No | Clang/SDK, SDL headers; synthetic archives, URL probe app, local HTTPS fixtures (openssl); native watchdog/crash fixtures |

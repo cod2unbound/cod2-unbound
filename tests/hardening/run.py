@@ -29,7 +29,7 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
          'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'server_numbers',
          'far_cells', 'csv_text', 'server_twice', 'files',
-         'scheduling']
+         'scheduling', 'display_mode']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -384,6 +384,17 @@ if selected('report_console'):
         generated = report[report.index("/* ---- The console's text"):report.index('/* ---- Error reports')]
         generated += syscon[start:syscon.index('\n}\n', start) + 3]
         results.append(compile_and_run('report_console', generated))
+
+if selected('display_mode'):
+    # The Windows adapter list's own functions, raw: their conditions are the build's.
+    renderer = source_text('src/PC/gfx_d3d/r_init.c')
+    start = renderer.index('static const dvar_t *R_SaveAdapterEnum(')
+    generated = renderer[start:renderer.index('#endif', start)]
+    if present('src/PC/universal/dvar.c', 'Dvar_FinishStartup'):
+        generated = 'void Dvar_FinishStartup(void);\n' + generated
+    else:
+        generated = 'static void Dvar_FinishStartup(void) {}\n' + generated
+    results.append(compile_and_run('display_mode', generated, ['src/PC/universal/dvar.c']))
 
 if selected('format_text'):
     if args.baseline:

@@ -26,8 +26,9 @@ public sealed partial class HomePage
         string requested = active?.RequestedResolution ?? settings.Resolution;
         if (active is null)
         {
-            LoadoutText.Text = "Loadout unavailable";
-            AutomationProperties.SetName(LoadoutChip, "Loadout unavailable. Choose the loadout for your next game");
+            LoadoutText.Text = session.NeedsLoadoutChoice ? "Choose a loadout" : "Loadout unavailable";
+            AutomationProperties.SetName(LoadoutChip, session.NeedsLoadoutChoice ? "Choose a loadout for your next game" :
+                "Loadout unavailable. Choose the loadout for your next game");
         }
         else
         {
