@@ -527,6 +527,8 @@ public sealed partial class SetupPage : Page
                 }
                 else if (await Setup.ContinueAsync(keyEditor?.Value ?? ""))
                 {
+                    if (previous == SetupStep.Data)
+                        session.AcceptSetupFolder();
                     if (previous == SetupStep.Data && Setup.DataWasPicked)
                         session.Record(UsageEvent.Setup(SetupStep.Data, ownFiles: true));
                     if (keyEditor is not null)
