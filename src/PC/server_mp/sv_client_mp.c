@@ -2060,6 +2060,11 @@ void SV_NextDownload_f(client_t *cl)
         return;
     }
 
+    /* The block has not been read from the file yet, so the client cannot have it.
+       Taking the answer ended the download or skipped a part of it. */
+    if (block >= cl->downloadCurrentBlock)
+        return;
+
     Com_DPrintf("clientDownload: %d : client acknowledge of block %d\n",
                 SV_ClientNumForClient(cl), block);
 
@@ -2213,6 +2218,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
     byte msgCompressed_buf[MAX_MSG_DECOMPRESS_BYTES];
     int serverId;
     int downloadWait = 0;
+    int commands = 0;
 
     MSG_Init(&msgCompressed, msgCompressed_buf, sizeof(msgCompressed_buf));
     msgCompressed.cursize = MSG_ReadBitsCompress(msg->data + msg->readcount,
@@ -2308,6 +2314,11 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
 #endif
 
         if (c == 2) {
+            /* A client keeps at most 128 commands until they are acknowledged. */
+            if (++commands > 128) {
+                Com_DPrintf("Ignored the rest of a message with too many commands from %s\n", cl->name);
+                return;
+            }
             int seq = MSG_ReadLong(&msgCompressed);
             char *s = MSG_ReadString(&msgCompressed);
 

@@ -468,6 +468,10 @@ void SV_AddServerCommand(client_t *client, svscmd_type type, const char *cmd)
 #endif
 }
 
+/* A query's challenge comes back in the reply. The game and server lists send
+ * a few characters; a long text only makes the reply larger. */
+enum { SV_MAX_CHALLENGE = 128 };
+
 void SV_VoicePacket(netadr_t from, msg_t *msg)
 {
     int qport;
@@ -491,11 +495,8 @@ void SV_VoicePacket(netadr_t from, msg_t *msg)
             continue;
         }
 
-        if (from.port != cl->netchan.remoteAddress.port) {
-            Com_Printf("SV_ReadPackets: fixing up a translated port\n");
-            cl->netchan.remoteAddress.port = from.port;
-        }
-
+        /* A voice packet carries nothing that shows it belongs to the connection,
+           so it does not move the client to its port. The next game packet does. */
         if (cl->state == 1) {
             continue;
         }
@@ -520,6 +521,9 @@ void SVC_Status(netadr_t from)
     int statusLength;
     int i;
     int mod;
+
+    if (strlen(SV_Cmd_Argv(1)) > SV_MAX_CHALLENGE)
+        return;
 
 #if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
     /* At most ten queries a second from one address and fifty in all, so the
@@ -700,6 +704,9 @@ void SVC_Info(netadr_t from)
     int hw;
     int mod;
     int argc;
+
+    if (strlen(SV_Cmd_Argv(1)) > SV_MAX_CHALLENGE)
+        return;
 
 #if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
     /* At most ten queries a second from one address and fifty in all, so the
@@ -964,11 +971,6 @@ void SV_PacketEvent(netadr_t from, msg_t *msg)
         return;
     }
 
-    if (from.port != cl->netchan.remoteAddress.port) {
-        Com_Printf("SV_ReadPackets: fixing up a translated port\n");
-        cl->netchan.remoteAddress.port = from.port;
-    }
-
     netchanResult = Netchan_Process(&cl->netchan, msg);
     if (!netchanResult)
         return;
@@ -988,6 +990,15 @@ void SV_PacketEvent(netadr_t from, msg_t *msg)
         return;
 #endif
 
+    /* A client in the game has read this server's messages, so it cannot name one
+       that was never sent. One that is still connecting may repeat a number from
+       its last connection until the gamestate reaches it. */
+    if (cl->state == 4 && cl->messageAcknowledge >= cl->netchan.outgoingSequence) {
+        Com_DPrintf("Ignored a packet from %s that acknowledges message %i before it was sent\n",
+                    cl->name, cl->messageAcknowledge);
+        return;
+    }
+
     cl->reliableAcknowledge = MSG_ReadLong(msg);
     /* The original tested only the old end of the window; a number ahead of
        the server's own sequence was accepted. Both ends are checked now. */
@@ -998,6 +1009,14 @@ void SV_PacketEvent(netadr_t from, msg_t *msg)
 #endif
         cl->reliableAcknowledge = cl->reliableSequence;
         return;
+    }
+
+    /* A router may give the client another port in the middle of a match. The
+       original followed any packet with the right channel number, before looking
+       at it; it has to be a new one of this connection. */
+    if (from.port != cl->netchan.remoteAddress.port) {
+        Com_Printf("SV_ReadPackets: fixing up a translated port\n");
+        cl->netchan.remoteAddress.port = from.port;
     }
 
     SV_Netchan_Decode(cl, msg->data + msg->readcount, msg->cursize - msg->readcount);

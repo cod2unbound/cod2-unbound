@@ -12,6 +12,9 @@
  *    meanwhile, gets a lost gamestate again, and once it uses the new id a
  *    further restart treats it as any loading client. A client that downloaded
  *    nothing, and an active one, are treated as before.
+ *  - Commands in one message: a client keeps at most 128 until they are
+ *    acknowledged, so the 129th in one message is left alone.
+ *  - A download block is acknowledged once the server has read it.
  * Engine services the file calls are small stand-ins; any other one aborts. */
 #include "common_types.h"
 #include "imports.h"
@@ -55,9 +58,9 @@ static int userinfoChanges;
 static int gamestatesSent;
 
 /* The packet: command kinds, numbers and packetStrings, read in order. */
-static int bits[16], bitCount, bitRead;
-static int longs[16], longCount, longRead;
-static const char *packetStrings[16];
+static int bits[1001], bitCount, bitRead;
+static int longs[1001], longCount, longRead;
+static const char *packetStrings[1001];
 static int packetStringCount, packetStringRead;
 
 static char argv[8][1024];
@@ -322,6 +325,7 @@ static void test_restart_during_download(void)
     send_command(50000, "download mod/mod.iwd");
     CHECK(!strcmp(client()->downloadName, "mod/mod.iwd"));
     ++serverId;
+    client()->downloadCurrentBlock = 1;
     send_command(50050, "nextdl 0"); /* the last block: its size here is 0 */
     CHECK(!client()->downloadName[0]);
     send_commands(50100, NULL, 0); /* the message that used to enter the world */
@@ -365,6 +369,7 @@ static void test_restart_during_download(void)
     reset_client(3);
     entered = 0;
     send_command(52000, "download mod/mod.iwd");
+    client()->downloadCurrentBlock = 1;
     send_command(52050, "nextdl 0");
     send_command(52100, "donedl");
     CHECK(gamestatesSent == 1);
@@ -372,6 +377,53 @@ static void test_restart_during_download(void)
     send_commands(52150, NULL, 0);
     CHECK(client()->state == 4 && entered == 1 && gamestatesSent == 1);
     serverId = first;
+}
+
+static void test_command_count(void)
+{
+    static const char *many[1000];
+    int i;
+
+    for (i = 0; i < 1000; ++i)
+        many[i] = "userinfo \"\\name\\Many\"";
+    floodProtectDvar.current.enabled = 1;
+
+    /* All a real client can hold, after a long loss: every one runs. */
+    reset_client(4);
+    send_commands(60000, many, 128);
+    CHECK(userinfoChanges == 128 && client()->lastClientCommand == 128 && client()->state == 4);
+
+    /* Sent again because the acknowledgement was lost: none runs twice, no one is dropped. */
+    client()->lastClientCommand = 0;
+    userinfoChanges = 0;
+    send_commands(60050, many, 100);
+    client()->lastClientCommand = 0;
+    send_commands(60100, many, 0);
+    client()->lastClientCommand = 100;
+    CHECK(userinfoChanges == 100 && client()->state == 4);
+
+    reset_client(4);
+    send_commands(60200, many, 1000);
+    CHECK(userinfoChanges == 128 && client()->lastClientCommand == 128 && client()->state == 4);
+}
+
+static void test_download_acknowledgement(void)
+{
+    reset_client(3);
+    send_command(70000, "download mod/mod.iwd");
+    /* Block 0 is not read yet: the download goes on as if nothing came. */
+    send_command(70050, "nextdl 0");
+    CHECK(!strcmp(client()->downloadName, "mod/mod.iwd") && client()->downloadClientBlock == 0);
+    CHECK(client()->state == 3);
+
+    /* Read and sent: the next one is due. Then again one that is not read. */
+    client()->downloadCurrentBlock = 1;
+    client()->downloadBlockSize[0] = 2048;
+    client()->downloadBlockSize[1] = 2048; /* left from an earlier turn of the eight blocks */
+    send_command(70100, "nextdl 0");
+    CHECK(client()->downloadClientBlock == 1);
+    send_command(70150, "nextdl 1");
+    CHECK(client()->downloadClientBlock == 1 && client()->downloadName[0]);
 }
 
 int main(void)
@@ -385,6 +437,8 @@ int main(void)
     test_flood_window();
     test_wrong_server_id();
     test_restart_during_download();
+    test_command_count();
+    test_download_acknowledgement();
     if (failures) {
         fprintf(stderr, "%d checks failed\n", failures);
         return 1;
