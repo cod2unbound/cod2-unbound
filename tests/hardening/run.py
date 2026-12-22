@@ -25,7 +25,7 @@ from tools.game_data import require_archives
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
          'download_names', 'download_record', 'www_redirect', 'client_message',
-         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read', 'saved_config', 'server_id']
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read', 'saved_config', 'server_id', 'report_console']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -294,6 +294,18 @@ if selected('server_id'):
         # Before the fix the command was only stored.
         generated = 'static void CL_ServerIdWhileConnected(const char *command) { (void)command; }\n'
     results.append(compile_and_run('server_id', generated, ['src/PC/universal/q_shared.c']))
+
+if selected('report_console'):
+    if not codx:
+        print('SKIP report_console: only the CoD2x edition sends these reports')
+    else:
+        # The Windows console's own function, raw: its conditions are the build's.
+        syscon = source_text('src/PC/win32/win_syscon.c')
+        start = syscon.index('void Conbuf_AppendText(const char *pMsg)\n{')
+        report = source_text('src/PC/qcommon/cod2x_report.c')
+        generated = report[report.index("/* ---- The console's text"):report.index('/* ---- Error reports')]
+        generated += syscon[start:syscon.index('\n}\n', start) + 3]
+        results.append(compile_and_run('report_console', generated))
 
 if selected('format_text'):
     if args.baseline:

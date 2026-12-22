@@ -131,6 +131,9 @@ These are acquisition mappings, not recorded machine values. The nine labeled te
   diagnostics, selected server settings, command line, module paths, system and process details,
   and recent CoD2x log text. The install ID and console buffer are empty. CoD2x error reports have a shorter
   body. See [what the Mac app sends](../../README.md#what-the-app-sends).
+- CoD2x's Windows client sends the console's recent text with its error, crash and freeze reports.
+  The Windows CoD2x edition leaves it out, as the Mac one does: the console repeats what a player
+  types, passwords included. The report's console part says "(no logs)".
 - The macOS CoD2x client update check sends computed hardware IDs and a system description.
   The Mac machine-history provider leaves the install number and old and changed hardware details
   empty. The IDs are derived from hardware values, which can include serial numbers, on this Mac.

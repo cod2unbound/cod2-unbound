@@ -645,6 +645,9 @@ int Cod2x_GetStart(Cod2xGet *get, int timeout)
 }
 
 /* ---- The console's text, kept for crash reports (CoD2x console.cpp) ---- */
+/* No build of ours fills it, so a report's console part says "(no logs)": the console
+   repeats what a player types, and a password typed there (rcon login, password,
+   a connect link) left with the report. CoD2x's own client sends the text. */
 #define COD2X_CONSOLE_MIRROR 65536
 static char consoleMirror[COD2X_CONSOLE_MIRROR];
 static size_t consoleMirrorLength;
