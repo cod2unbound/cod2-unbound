@@ -145,6 +145,10 @@ static char dl_reason[128];
 static int dl_retried;
 static int dl_retryAt;
 static long long dl_resumeFrom;
+/* The answer to a Range request was not surely the rest of the file begun, so
+ * nothing of it is used, and the whole file is asked for, once per download. */
+static int dl_rangeUnusable;
+static int dl_wholeAsked;
 static int dl_bodyStarted;
 static int dl_expected;
 static long long dl_webTotal;
@@ -425,23 +429,39 @@ static int DL_RestartFile(void)
     return dl_fp != NULL;
 }
 
+/* Whether a partial answer is the rest of the file begun: it starts at the byte
+ * asked for, has the same total, and its length ends where that file ends. */
+static int DL_RangeIsTheRest(void)
+{
+    return dl_responseStart == dl_resumeFrom &&
+           (dl_responseTotal <= 0 || dl_webTotal <= 0 || dl_responseTotal == dl_webTotal) &&
+           (dl_responseTotal <= 0 || dl_responseLength < 0 || dl_responseLength == dl_responseTotal - dl_resumeFrom);
+}
+
+/* A partial answer to a request without a Range. The first request takes one
+ * that says it is the whole file; the last one takes none. */
+static int DL_PartIsTheWhole(void)
+{
+    return !dl_wholeAsked && dl_responseStart == 0 && dl_responseTotal > 0 && dl_responseLength == dl_responseTotal;
+}
+
 /* The first data of an answer: keep or restart the file, learn the size and
  * check that the disk can hold the rest. */
 static int DL_FirstBody(const unsigned char *data, size_t length)
 {
     long long total;
 
-    if (dl_resumeFrom > 0 && dl_responseStatus == 206 && dl_responseStart == dl_resumeFrom) {
+    if (dl_resumeFrom > 0 && dl_responseStatus == 206) {
         char at[24];
-        Com_Printf("DL_DownloadLoop: continuing at byte %s\n", DL_Bytes(dl_resumeFrom, at, sizeof(at)));
-        total = dl_responseTotal;
-        /* The rest must belong to the file begun: the same total, and a length
-         * that ends where that file ends. */
-        if ((total > 0 && dl_webTotal > 0 && total != dl_webTotal) ||
-            (total > 0 && dl_responseLength >= 0 && dl_responseLength != total - dl_resumeFrom)) {
-            DL_SetReason("the file is not the size the server announced");
+        if (!DL_RangeIsTheRest()) {
+            dl_rangeUnusable = 1;
             return 0;
         }
+        Com_Printf("DL_DownloadLoop: continuing at byte %s\n", DL_Bytes(dl_resumeFrom, at, sizeof(at)));
+        total = dl_responseTotal;
+    } else if (dl_responseStatus == 206 && !DL_PartIsTheWhole()) {
+        DL_SetReason("not a game file");
+        return 0;
     } else {
         if (dl_resumeFrom > 0) {
             /* The web server sent the whole file: it ignores ranges, or the file changed. */
@@ -652,12 +672,43 @@ static void DL_WebDone(void)
     }
 }
 
+/* Ends the request that failed and plans the next one a second from now. */
+static void DL_TryAgain(void)
+{
+    curl_multi_remove_handle(dl_multi, dl_easy);
+    curl_easy_cleanup(dl_easy);
+    dl_easy = 0;
+    if (dl_rangeHeaders) {
+        curl_slist_free_all(dl_rangeHeaders);
+        dl_rangeHeaders = NULL;
+    }
+    dl_reason[0] = '\0';
+    dl_retryAt = Sys_Milliseconds() + 1000;
+    if (!dl_retryAt)
+        dl_retryAt = 1;
+}
+
 /* One try failed. A temporary failure is tried once more, from the bytes
- * already written when the first answer named its version of the file. */
+ * already written when the first answer named its version of the file. When the
+ * web server cannot give the rest of that file, one last request asks for the
+ * whole file. */
 static void DL_WebTryFailed(CURLcode res, long http, int stalled)
 {
     int temporary = 0;
     char text[96];
+
+    if (dl_resumeFrom > 0 && !dl_wholeAsked && (dl_rangeUnusable || http == 416)) {
+        Com_Printf("DL_DownloadLoop: the web server cannot continue the file, asking for all of it\n");
+        dl_wholeAsked = 1;
+        dl_rangeUnusable = 0;
+        dl_resumeFrom = 0;
+        if (!DL_RestartFile()) {
+            DL_WebFailed();
+            return;
+        }
+        DL_TryAgain();
+        return;
+    }
 
     if (stalled) {
         temporary = 1;
@@ -712,13 +763,6 @@ static void DL_WebTryFailed(CURLcode res, long http, int stalled)
     }
 
     dl_retried = 1;
-    curl_multi_remove_handle(dl_multi, dl_easy);
-    curl_easy_cleanup(dl_easy);
-    dl_easy = 0;
-    if (dl_rangeHeaders) {
-        curl_slist_free_all(dl_rangeHeaders);
-        dl_rangeHeaders = NULL;
-    }
     if (dl_bytesRead > 0 && dl_validator[0] && fflush(dl_fp) == 0) {
         char at[24];
         dl_resumeFrom = dl_bytesRead;
@@ -731,10 +775,19 @@ static void DL_WebTryFailed(CURLcode res, long http, int stalled)
         dl_resumeFrom = 0;
         Com_Printf("DL_DownloadLoop: trying again\n");
     }
-    dl_reason[0] = '\0';
-    dl_retryAt = Sys_Milliseconds() + 1000;
-    if (!dl_retryAt)
-        dl_retryAt = 1;
+    DL_TryAgain();
+}
+
+/* A request ended. An answer to a Range request without a byte of the rest
+ * leaves only the part already there: it is no better than a refusal. */
+static void DL_WebTryEnded(CURLcode res, long http)
+{
+    if (res == CURLE_OK && dl_resumeFrom > 0 && !dl_bodyStarted)
+        dl_rangeUnusable = 1;
+    if (res == CURLE_OK && !dl_rangeUnusable)
+        DL_WebDone();
+    else
+        DL_WebTryFailed(res, http, 0);
 }
 #endif
 
@@ -787,6 +840,8 @@ int DL_BeginDownload(const char *localName, const char *remoteName, int debug)
         dl_retried = 0;
         dl_retryAt = 0;
         dl_resumeFrom = 0;
+        dl_rangeUnusable = 0;
+        dl_wholeAsked = 0;
         dl_validator[0] = '\0';
         dl_webTotal = 0;
         dl_bytesRead = 0;
@@ -915,10 +970,7 @@ void DL_DownloadLoop(void)
 #endif
 #if defined(COD2_X64)
             if (dl_web) {
-                if (res == CURLE_OK)
-                    DL_WebDone();
-                else
-                    DL_WebTryFailed(res, http_code, 0);
+                DL_WebTryEnded(res, http_code);
                 return;
             }
 #endif
@@ -949,7 +1001,7 @@ void DL_DownloadLoop(void)
     if (!still_running) {
 #if defined(COD2_X64)
         if (dl_web) {
-            DL_WebDone();
+            DL_WebTryEnded(CURLE_OK, 0);
             return;
         }
 #endif

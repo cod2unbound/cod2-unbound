@@ -28,6 +28,16 @@ file's ETag with If-Range, unless the mode says otherwise.
               writing past the size the game server announced)
   huge3, huge5  Content-Length of 3 GB or 5 GB (past what the game's messages can carry),
               then the file's first bytes and the end of the connection
+  cutnotag, cutnowhere, cutshifted, cutcapped, cutempty, cutrefused
+              the first request is cut after half; one with a Range gets a 206 without the
+              ETag (still a valid answer), a 206 without Content-Range, a 206 that starts at
+              another byte, a 206 with only a part of the rest, a 206 with the right
+              headers and no body, or 416; one without a Range gets the file whole
+  alwayspart, alwaysrefused, wholecut
+              the first request is cut after half and a Range gets a 206 without
+              Content-Range (416 in alwaysrefused); the request without a Range that follows
+              gets such a 206 again, 416 again, or the file cut after half
+  partfirst   the first request, which asks for no Range, gets a 206 with the first half
   redirect    302 to the same file in `whole` mode at the same address (an allowed hop)
   redirftp    302 to an ftp:// address on 127.0.0.1 (FaultServer.ftp_port, a listener that
               only records connections): a hop to another kind of address
@@ -51,7 +61,11 @@ import time
 
 MODES = ['whole', 'slow', 'cut', 'cutnorange', 'cutalways', 'stall', 'missing', 'forbidden',
          'page', 'busy', 'change', 'nolength', 'older', 'secondmissing', 'overlong', 'huge3', 'huge5',
-         'redirect', 'redirftp', 'redirfile']
+         'redirect', 'redirftp', 'redirfile', 'cutnotag', 'cutnowhere', 'cutshifted', 'cutcapped', 'cutempty',
+         'cutrefused', 'alwayspart', 'alwaysrefused', 'wholecut', 'partfirst']
+# The first answer of these is cut after half the file.
+CUT_FIRST = {'cut', 'cutnorange', 'change', 'stall', 'cutnotag', 'cutnowhere', 'cutshifted', 'cutcapped', 'cutempty',
+             'cutrefused', 'alwayspart', 'alwaysrefused', 'wholecut'}
 PAGE = (b'<!DOCTYPE html>\n<html><head><title>Not here</title></head>'
         b'<body><p>This hosting account has no such file.</p></body></html>\n')
 LAST_MODIFIED = 'Fri, 18 Dec 2026 10:00:00 GMT'
@@ -209,15 +223,32 @@ class FaultServer:
             if_range = handler.headers.get('If-Range')
             if r and (not if_range or if_range == etag(body) or if_range == LAST_MODIFIED):
                 start = int(r[1])
-        cut = (mode in ('cut', 'cutnorange', 'change', 'stall') and first) or mode == 'cutalways'
+        if (start and mode == 'cutrefused') or (not first and mode == 'alwaysrefused'):
+            return self.send(handler, record, 416, b'', 'text/plain', {'Content-Range': f'bytes */{len(body)}'})
+        if mode == 'alwayspart' and not first:
+            start = len(body) // 2
+        cut = (mode in CUT_FIRST and first) or mode == 'cutalways' or (mode == 'wholecut' and not start)
+        if start and mode == 'cutshifted':
+            start += 1
         part = body[start:]
-        status = 206 if start else 200
+        if start and mode == 'cutcapped':
+            part = part[:len(part) // 2]
+        if start and mode == 'cutempty':
+            part = b''
+        if mode == 'partfirst':
+            part = body[:len(body) // 2]
+        status = 206 if start or mode == 'partfirst' else 200
         headers = {'Content-Type': 'application/octet-stream', 'ETag': etag(body),
                    'Last-Modified': LAST_MODIFIED, 'Accept-Ranges': 'none' if not honour_range else 'bytes'}
         if mode not in ('nolength', 'overlong'):
             headers['Content-Length'] = str(len(part))
-        if start:
-            headers['Content-Range'] = f'bytes {start}-{len(body) - 1}/{len(body)}'
+        if start or mode == 'partfirst':
+            last = len(body) if mode == 'cutempty' else start + len(part)
+            headers['Content-Range'] = f'bytes {start}-{last - 1}/{len(body)}'
+        if start and mode == 'cutnotag':
+            del headers['ETag'], headers['Last-Modified']
+        if start and mode in ('cutnowhere', 'alwayspart', 'wholecut'):
+            del headers['Content-Range']
         record.update(status=status, start=start, total=len(body))
         handler.send_response(status)
         for k, v in headers.items():

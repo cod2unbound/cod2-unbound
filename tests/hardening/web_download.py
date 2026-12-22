@@ -116,6 +116,20 @@ def cases(size, real_sha):
                 p.append(f"second answer {second.get('status')}, expected {status}")
         return p
 
+    def asked_whole(r, check):
+        # After an unusable answer to the Range request: one request for the whole file.
+        p = check(r)
+        if len(r['requests']) == 3:
+            second, third = r['requests'][1:]
+            if not (second.get('range') or '').startswith('bytes=') or not second.get('if_range'):
+                p.append(f"second request had Range {second.get('range')!r} and If-Range {second.get('if_range')!r}")
+            if third.get('range') or third.get('if_range'):
+                p.append(f"third request had Range {third.get('range')!r} and If-Range {third.get('if_range')!r}")
+        return p
+
+    def recovered(r):
+        return asked_whole(r, lambda r: done(r, 3))
+
     def stalled(r):
         p = resumed(r, 206)
         if int(r['milliseconds']) < 30000:
@@ -162,6 +176,22 @@ def cases(size, real_sha):
                 lambda r: failed(r, 'this kind of address is not supported', 0, 2000)),
         'nospace': ('whole', 'size', {'WEB_DL_DISK_FREE': '1000'}, lambda r: failed(r, 'not enough disk space', 0)),
         'nospacelate': ('whole', 0, {'WEB_DL_DISK_FREE': '1000'}, lambda r: failed(r, 'not enough disk space', 1)),
+        # An answer to the Range request that is not surely the rest of the same file is never
+        # used: the whole file is asked for once, without a Range (issue 1092).
+        'cutnotag': ('cutnotag', 'size', {}, lambda r: resumed(r, 206)),
+        'cutnowhere': ('cutnowhere', 'size', {}, recovered),
+        'cutshifted': ('cutshifted', 'size', {}, recovered),
+        'cutcapped': ('cutcapped', 'size', {}, recovered),
+        'cutempty': ('cutempty', 'size', {}, recovered),
+        'cutrefused': ('cutrefused', 'size', {}, recovered),
+        'cutnowhere-nosize': ('cutnowhere', 0, {}, recovered),
+        'cutrefused-nosize': ('cutrefused', 0, {}, recovered),
+        'alwayspart': ('alwayspart', 'size', {}, lambda r: asked_whole(r, lambda r: failed(r, 'not a game file', 3))),
+        'alwaysrefused': ('alwaysrefused', 'size', {},
+                          lambda r: asked_whole(r, lambda r: failed(r, 'the web server answered with error 416', 3))),
+        'wholecut': ('wholecut', 'size', {}, lambda r: asked_whole(r, lambda r: failed(r, 'the connection was cut', 3))),
+        'partfirst': ('partfirst', 'size', {}, lambda r: failed(r, 'not a game file', 1)),
+        'partfirst-nosize': ('partfirst', 0, {}, lambda r: failed(r, 'not a game file', 1)),
         # Never more than the announced size, whatever the reply (issue 1054).
         'overlong': ('overlong', 'size', {}, lambda r: capped(r, 'the file is not the size the server announced', size)),
         'overlongearly': ('whole', 'size-4096', {}, lambda r: capped(r, 'the file is not the size the server announced', size - 4096)),
