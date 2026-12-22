@@ -3470,9 +3470,10 @@ static void CDirect3DDevice_ApplyDepthBias(void)
         glEnable(0x8037 );
 
 #if COD2_HOSTED
-        /* Direct3D clip depth occupies half the WebGL window depth range. */
+        /* MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL maps [0,w]
+         * to [-w,w], so the window uses the full 24-bit depth range. */
         ((void (*)(float, float))glPolygonOffset)(g_slopeScaleDepthBias * g_scale1,
-                                                  g_depthBias * g_scale2 * 0.5f);
+                                                  g_depthBias * g_scale2);
 #else
         ((void (*)(float, float))glPolygonOffset)(g_slopeScaleDepthBias, g_depthBias * 16777216.0f);
 #endif

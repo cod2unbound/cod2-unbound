@@ -449,7 +449,15 @@ The browser reserves program image 12 for the full-size DX9 float-depth target. 
 
 ## Browser decal depth and surface slope
 
-The browser uses both WebGL 2 polygon offset terms. With the default settings, the Farmhouse decal pass now uses a slope factor of −1 and a constant offset of −128. Previously the browser omitted slope support during device setup. The shared renderer then doubled the constant bias and used a zero slope. The existing clip-depth conversion still applies.
+The browser uses both WebGL 2 polygon offset terms. The default one-step decal uses a slope factor of −1 and a constant offset of −256. The projection conversion maps Direct3D clip depth to the full OpenGL range. A bias of −1/65536 therefore spans 256 steps in 24-bit window depth. The slope term already measures window depth.
+
+On Carentan at 800×600, two flat surfaces differ by 210.66 depth steps at (500,253). Six retail Windows 1.3 DX9 runs at snapshot 755 put the visibility threshold between bias −0.80 and −0.85, consistent with 210.66 / 256. At the default −1, the decal covers all 210 samples of the window patch. Halving the constant hides it. Native Mac OpenGL still applies the half factor (#1097).
+
+In Chrome 156 on macOS, both editions retained all 24 pixels of the Farmhouse row 305 fix at 13,650 ms. Against the preceding browser build, six pixel samples changed by more than 32 levels across nine ordinary DX9 views. The corresponding nine debug and off views had 725 such changes. A physical Windows retail comparison of those Farmhouse frames remains open. The reference client exited before its first screenshot.
+
+### Earlier slope comparison at half bias
+
+The following measurements describe the earlier change from (0, −256) to (−1, −128). They predate the full-range correction.
 
 In nine 800×600 DX9 Farmhouse captures per edition (#746), Chrome on macOS and Mac OpenGL showed the same four debug views and the disabled control at matching scene times. Enabling slope support reduced the number of pixels differing by more than 32 levels in any channel from 2,843 to 130 per edition. The 24-pixel discrepancy on row 305 at 13,650 ms disappeared. Remaining differences above that threshold formed groups of at most two adjacent pixels. Individual channels at edges can still differ by 255 levels. Mean absolute RGB error stayed below 0.014 levels in each full frame.
 
