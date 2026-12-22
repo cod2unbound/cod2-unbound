@@ -60,7 +60,7 @@ public sealed partial class HomePage
             {
                 GraphicsMessageAction.TryOtherMode => "GraphicsTryOtherMode",
                 GraphicsMessageAction.OpenDisplaySettings => "GraphicsOpenDisplaySettings",
-                GraphicsMessageAction.ReportProblem => "GraphicsReportProblem",
+                GraphicsMessageAction.SaveProblemReport => "GraphicsSaveProblemReport",
                 _ => "GraphicsOpenPage"
             });
             if (item.Address is { } address)
@@ -75,7 +75,8 @@ public sealed partial class HomePage
     private async Task ShowGraphicsDetailsAsync(GraphicsStartNotice notice)
     {
         var dialog = new GraphicsDetailsDialog(notice.Details) { XamlRoot = shell.DialogRoot, RequestedTheme = shell.DialogTheme };
-        await shell.ShowShellSheetAsync(dialog);
+        if (await shell.ShowShellSheetAsync(dialog) == ContentDialogResult.Primary)
+            await shell.SaveProblemReportAsync();
     }
 
     private Task RunGraphicsActionAsync(GraphicsStartNotice notice, GraphicsMessageButton item) => item.Action switch
@@ -91,7 +92,7 @@ public sealed partial class HomePage
             HideGraphicsNotice();
             return shell.OpenSettingsPaneAsync("Display");
         }),
-        GraphicsMessageAction.ReportProblem => shell.RunAsync(() => shell.ShowProblemReportAsync()),
+        GraphicsMessageAction.SaveProblemReport => shell.RunAsync(() => shell.SaveProblemReportAsync()),
         _ => shell.RunAsync(() => OpenAsync(item.Address!))
     };
 
