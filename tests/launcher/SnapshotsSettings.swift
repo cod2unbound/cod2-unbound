@@ -26,7 +26,7 @@ extension Snapshots {
     ]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let settingsPageScreens = ["settings-invalid", "settings-save-error", "settings-legacy", "settings-legacy-custom", "settings-legacy-display-adjusted"]
-    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data", "settings-server-downloads-review",
+    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data", "settings-game-files-never", "settings-game-files-checking", "settings-game-files-waiting", "settings-game-files-damaged", "settings-game-files-damaged-one", "settings-server-downloads-review",
         "settings-privacy", "settings-privacy-contacts", "settings-updates", "settings-advanced", "about"]
     static let settingsLabels: [String: [String]] = [
         "settings-invalid": ["Extra launch options", "Your last valid options still apply"],
@@ -44,8 +44,8 @@ extension Snapshots {
         "settings-game-files-never": ["Not checked yet. The check reads every file, about 4 GB", "Verify Game Files"],
         "settings-game-files-checking": ["Cancel"],
         "settings-game-files-waiting": ["Waits while the game runs", "Cancel"],
-        "settings-game-files-damaged": ["2 damaged", "Verify Game Files", "main/iw_09.iwd and main/iw_12.iwd are damaged"],
-        "settings-game-files-damaged-one": ["1 damaged", "main/iw_09.iwd is damaged"],
+        "settings-game-files-damaged": ["2 damaged", "Verify Game Files", "Problem: main/iw_09.iwd and main/iw_12.iwd are damaged"],
+        "settings-game-files-damaged-one": ["1 damaged", "Problem: main/iw_09.iwd is damaged"],
         "settings-server-downloads-review": ["Server downloads", "Move main/coastal_pack.iwd to the Trash", "Move northwind/z_northwind.iwd to the Trash", "Remove All…", "Done"],
         "settings-privacy": ["Send crash reports to CoD2 Unbound", "See What’s Sent…", "Send CoD2x crash reports to the CoD2x project",
                              "Match summaries", "Delete Summaries…", "Master servers", "Steam, Only if you choose to download the game from Steam in setup"],

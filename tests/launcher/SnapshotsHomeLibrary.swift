@@ -13,7 +13,7 @@ extension Snapshots {
                                          "library-screenshots-selected", "library-empty", "library-empty-screenshots", "library-reloaded",
                                          "library-error", "library-renaming", "library-rename-error", "library-trash", "library-running", "library-missing",
                                          "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution", "home-silent"]
-    static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-running", "home-matches-off",
+    static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-game-files", "home-game-files-one", "home-running", "home-matches-off",
                                                   "library-matches", "library-demos", "library-screenshots"]
     static let homeLibraryLabels: [String: [String]] = [
         "home": ["Launch", "Join Northern Lights | Public", "Find a Server", "Jump back in", "All Recent", "Join Sunday Rifles · EU",
