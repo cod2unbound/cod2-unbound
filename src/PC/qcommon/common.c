@@ -3121,6 +3121,12 @@ void Com_Init_Try_Block_Function(char *commandLine)
     Com_Printf("CoD2x %s loaded\n", COD2X_RELEASE);
     Com_Printf("-----------------------------------\n");
 #endif
+#if COD2_APPLE_SDK
+    {
+        extern void Dvar_FinishStartup(void);
+        Dvar_FinishStartup();
+    }
+#endif
 }
 
 void Com_Init(char *commandLine)
