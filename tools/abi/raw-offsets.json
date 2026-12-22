@@ -8691,7 +8691,7 @@
     "text": "cur = nameEnd + 1;",
     "count": 1,
     "classification": "safe",
-    "reason": "Model file text: one past the terminating zero that memchr found before the end of the file."
+    "reason": "Model file text: one past the terminating zero that memchr found before the end of the file; tests/lp64/xanim/model_files.py cuts the file at every byte."
   },
   {
     "file": "src/PC/server_mp/cod2x_zpam.c",
@@ -8699,5 +8699,89 @@
     "count": 1,
     "classification": "safe",
     "reason": "File name text after the five characters of \"main/\", compared first; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/xanim/xanim_load_obj.c",
+    "text": "memcpy(&count, pos, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Reads the 16-bit key count of an animation file after a length check; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xanim_load_obj.c",
+    "text": "memcpy(&frames, pos + 2, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Animation file layout: 16-bit frame count after the 16-bit version, inside the nine checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xanim_load_obj.c",
+    "text": "memcpy(&bones, pos + 4, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Animation file layout: 16-bit bone count, inside the nine checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "memcpy(&value, pos, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Reads one 16-bit value of a model file; every caller checks the length first; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "pos = XModelFile_SkipTexts(pos + 2, end, count);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Model file layout: the names follow the 16-bit count, after a length check; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "children = XModelFile_Short(pos + 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Model parts file layout: 16-bit count after the 16-bit version, inside the six checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "roots = XModelFile_Short(pos + 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Model parts file layout: second 16-bit count, inside the six checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "vertCount = XModelFile_Short(pos + 1);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: 16-bit count after the one-byte tile mode, inside the seven checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "triCount = XModelFile_Short(pos + 3);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: second 16-bit count, inside the seven checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "bone = XModelFile_Short(pos + 5);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: 16-bit bone, inside the seven checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "bone = XModelFile_Short(pos + 49);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: 16-bit bone after 48 bytes of vertex data and one count byte, inside the 63 checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "memcpy(&index, pos, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: 16-bit vertex index, after the length check on all triangles; tests/lp64/xanim/model_files.py cuts the file at every byte."
   }
 ]
