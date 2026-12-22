@@ -28,7 +28,7 @@ suites = [
     ('callvote', 'src/PC/game_mp/g_cmds_mp.c', ['Cmd_CallVote_f']),
     ('infostring', 'src/PC/universal/q_shared.c', ['Info_RemoveKey', 'Info_RemoveKey_Big']),
     ('pure_iwds', 'src/PC/qcommon/files.c', ['FS_PureServerSetLoadedIwds']),
-    ('timeout', 'src/PC/client_mp/cl_main_mp.c', ['CL_SetupForNewServerMap', 'CL_Frame']),
+    ('timeout', 'src/PC/client_mp/cl_main_mp.c', ['CL_SetupForNewServerMap', 'CL_WatchFileRequest', 'CL_Frame']),
     ('map_loading', 'src/PC/client_mp/cl_main_mp.c', ['CL_ConnectionlessPacket']),
     ('netchan_decode', 'src/PC/client_mp/cl_net_chan_mp.c', ['CL_Netchan_Decode']),
     ('scheduled_fx', 'src/PC/EffectsCore/FxScheduler.c',
@@ -66,7 +66,8 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
             source = source[:source.index('extern const dvar_t *Dvar_RegisterBool')]
         functions = [] if names else [source]
         if name == 'timeout':
-            functions.append(re.search(r'^static struct \{\n[^}]+\} cl_mapChange;', source, re.M)[0])
+            for state in ('cl_mapChange', 'cl_fileRequest'):
+                functions.append(re.search(r'^static struct \{\n[^}]+\} ' + state + ';', source, re.M)[0])
         if name == 'www_download':
             functions.append('#include "PC/qcommon/net_hardening.h"')
             client_source = (root / 'src/PC/client_mp/cl_main_mp.c').read_text()
