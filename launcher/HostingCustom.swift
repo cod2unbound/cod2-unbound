@@ -19,9 +19,10 @@ struct IWDDirectory {
     /// What the directory lists, in its own order.
     let entries: [Entry]
     var names: [String] { entries.map(\.name) }
-    /// Where the directory begins: every entry's bytes come before it.
+    /// Where the directory begins: every entry's bytes come before it. Like the entries' offsets it counts from the
+    /// start of the file, also when something stands in front of the archive.
     let start: Int
-    /// The directory holds exactly as many entries as it says, with nothing after the last one.
+    /// The directory lists no more entries than it counts: the game would never see the ones after the last.
     let exact: Bool
 
     init(_ url: URL) throws {
@@ -41,7 +42,7 @@ struct IWDDirectory {
         defer { try? file.close() }
         return directory.read(name, from: file, limit: limit)
     }
-    struct Entry { var name: String; var flags: Int; var method: Int; var crc: UInt32; var compressed: Int; var expanded: Int; var offset: Int }
+    struct Entry: Equatable { var name: String; var flags: Int; var method: Int; var crc: UInt32; var compressed: Int; var expanded: Int; var offset: Int; var nameBytes: Int }
     /// A small text file inside the archive (a game type's description, a map list), or nil when it is
     /// missing, larger than `limit`, or can't be read. Stored and deflated entries only.
     func read(_ name: String, from file: FileHandle, limit: Int = 65_536) -> Data? {
@@ -74,20 +75,20 @@ struct IWDDirectory {
     private static func entries(_ file: FileHandle) throws -> ([Entry], start: Int, exact: Bool) {
         let length = Int(try file.seekToEnd())
         guard length >= 22, length < Int(UInt32.max) else { throw NotAnArchive() }
-        let tailStart = max(0, length - 65_557)
+        // As the game finds it: the last end record in the last 65,535 bytes, whatever stands after it.
+        let tailStart = max(0, length - 65_535)
         try file.seek(toOffset: UInt64(tailStart))
         let tail = [UInt8](try file.read(upToCount: length - tailStart) ?? Data())
         guard tail.count == length - tailStart else { throw NotAnArchive() }
         func word(_ bytes: [UInt8], _ at: Int) -> Int { Int(bytes[at]) | Int(bytes[at + 1]) << 8 }
         func dword(_ bytes: [UInt8], _ at: Int) -> Int { word(bytes, at) | word(bytes, at + 2) << 16 }
         var trailer: Int?
-        for offset in stride(from: tail.count - 22, through: 0, by: -1)
-        where dword(tail, offset) == 0x06054b50 && offset + 22 + word(tail, offset + 20) == tail.count {
-            trailer = offset; break
-        }
-        guard let trailer, word(tail, trailer + 4) == 0, word(tail, trailer + 6) == 0 else { throw NotAnArchive() }
-        let count = word(tail, trailer + 10), size = dword(tail, trailer + 12), start = dword(tail, trailer + 16)
-        guard count <= entryLimit, size <= directoryLimit, start + size == tailStart + trailer else { throw NotAnArchive() }
+        for offset in stride(from: tail.count - 4, through: 0, by: -1) where dword(tail, offset) == 0x06054b50 { trailer = offset; break }
+        guard let trailer, trailer + 22 <= tail.count, word(tail, trailer + 4) == 0, word(tail, trailer + 6) == 0 else { throw NotAnArchive() }
+        let count = word(tail, trailer + 10), size = dword(tail, trailer + 12)
+        // The directory ends at the end record. Bytes in front of the archive move every place in it by as much.
+        let start = tailStart + trailer - size, front = start - dword(tail, trailer + 16)
+        guard count <= entryLimit, size <= directoryLimit, start >= 0, front >= 0 else { throw NotAnArchive() }
         try file.seek(toOffset: UInt64(start))
         let directory = [UInt8](try file.read(upToCount: size) ?? Data())
         guard directory.count == size else { throw NotAnArchive() }
@@ -97,10 +98,10 @@ struct IWDDirectory {
             let nameSize = word(directory, offset + 28), next = offset + 46 + nameSize + word(directory, offset + 30) + word(directory, offset + 32)
             guard nameSize > 0, next <= size else { throw NotAnArchive() }
             found.append(Entry(name: String(decoding: directory[(offset + 46)..<(offset + 46 + nameSize)], as: UTF8.self),
-                               flags: word(directory, offset + 8), method: word(directory, offset + 10), crc: UInt32(dword(directory, offset + 16)), compressed: dword(directory, offset + 20), expanded: dword(directory, offset + 24), offset: dword(directory, offset + 42)))
+                               flags: word(directory, offset + 8), method: word(directory, offset + 10), crc: UInt32(dword(directory, offset + 16)), compressed: dword(directory, offset + 20), expanded: dword(directory, offset + 24), offset: front + dword(directory, offset + 42), nameBytes: nameSize))
             offset = next
         }
-        return (found, start, offset == size && word(tail, trailer + 8) == count)
+        return (found, start, word(tail, trailer + 8) == count && !(offset + 4 <= size && dword(directory, offset) == 0x02014b50))
     }
 }
 

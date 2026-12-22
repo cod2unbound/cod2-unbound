@@ -505,13 +505,39 @@ import Foundation
         next.gameFiles.verify()
         await wait("a clean check") { next.gameFiles.result != nil && !next.gameFiles.isChecking }
         precondition(next.gameFiles.result?.damaged == [] && next.gameFiles.detail.hasPrefix("Every file is complete. Checked on "), next.gameFiles.detail)
-        // The drive goes away: nothing is called damaged and the row keeps its words.
+        // The drive goes away: the row says so, nothing is called damaged and the earlier result stands.
         let kept = next.gameFiles.detail, away = home.appendingPathComponent("files-away")
         try files.moveItem(at: folder, to: away)
         next.gameFiles.verify()
         await wait("the check to stop") { !next.gameFiles.isChecking }
-        precondition(next.gameFiles.detail == kept && next.damagedGameFiles == 0, "a folder that is gone isn't damaged")
+        let gone = "The check stopped: the game folder couldn’t be read. Connect its drive, then verify again."
+        precondition(next.gameFiles.detail == gone && next.damagedGameFiles == 0 && next.gameFiles.result?.damaged == [], next.gameFiles.detail)
         try files.moveItem(at: away, to: folder)
+        // The window coming forward keeps the line; the next check takes it away, and Cancel puts none in its place.
+        next.refreshAttention()
+        try await Task.sleep(for: .milliseconds(300))
+        precondition(next.gameFiles.detail == gone, "kept: \(next.gameFiles.detail)")
+        next.gameRunning = true
+        next.gameFiles.verify()
+        next.gameFiles.cancel()
+        try await Task.sleep(for: .milliseconds(300))
+        precondition(next.gameFiles.detail == kept, "Cancel says nothing: \(next.gameFiles.detail)")
+        next.gameRunning = false
+        // One file that can't be read is named, not called damaged, and forgotten with another folder or a restart.
+        try files.setAttributes([.posixPermissions: 0], ofItemAtPath: nine.path)
+        next.gameFiles.verify()
+        await wait("the check to stop at a file") { !next.gameFiles.isChecking }
+        precondition(next.gameFiles.detail == "The check stopped: main/iw_09.iwd couldn’t be read. Verify again; if it stops there again, copy that file again."
+                     && next.damagedGameFiles == 0 && next.gameFiles.result?.damaged == [], next.gameFiles.detail)
+        let restarted = LauncherModel()
+        restarted.startGameFiles()
+        await wait("the answer after a restart") { restarted.gameFiles.result != nil }
+        precondition(restarted.gameFiles.detail == kept, "not saved: \(restarted.gameFiles.detail)")
+        let used = next.gameFiles.folder
+        next.gameFiles.refresh(home.path)
+        precondition(next.gameFiles.detail == "Not checked yet.", "another folder: \(next.gameFiles.detail)")
+        next.gameFiles.refresh(used)
+        try files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: nine.path)
         // Set Up Again opens on a folder that has lost a file since.
         try files.removeItem(at: folder.appendingPathComponent("main/iw_15.iwd"))
         precondition(!next.chooseData(folder) && next.dataError.hasPrefix("This is an older version of the game: main/iw_15.iwd "), next.dataError)

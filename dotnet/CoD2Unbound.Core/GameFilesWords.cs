@@ -87,6 +87,13 @@ public static class GameFilesWords
     public static string Checking(GameFilesProgress progress) =>
         $"Checking {progress.File} · {Amount(progress)}. You can go on using CoD2 Unbound.";
     public static string Waiting(GameFilesProgress progress) => $"Waits while the game runs · {Amount(progress)}.";
+    /// <summary>Why the last check gave no answer.</summary>
+    public static string Stopped(GameFilesStopped stopped) => "The check stopped: " + stopped.Why switch
+    {
+        GameFilesStop.File => $"{stopped.File} couldn’t be read. Verify again; if it stops there again, copy that file again.",
+        GameFilesStop.Folder => "the game folder couldn’t be read. Connect its drive, then verify again.",
+        _ => "the game files changed while it ran. Verify again."
+    };
     public static string Checked(int damaged, string when) => (damaged == 0 ? "Every file is complete. " : "") + $"Checked on {when}.";
     public static string Status(int damaged) => damaged == 0 ? "Complete" : $"{Text(damaged)} damaged";
     public static string BannerTitle(ImmutableArray<string> names) => DamagedNames(names) + ".";

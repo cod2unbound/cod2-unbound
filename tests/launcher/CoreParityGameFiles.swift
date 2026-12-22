@@ -11,7 +11,7 @@ enum GameFilesParity {
             try data.write(to: nine)
             return (try GameFilesCheck.look(scratch.path).damaged.isEmpty, try GameFilesCheck.full(scratch.path, control: GameFilesControl()).damaged.isEmpty)
         }
-        let archives = try ([("whole", whole)] + ArchiveFixture.damage().map { ($0.name, $0.data) }).map { name, data -> [String: Any] in
+        let archives = try ([("whole", whole)] + ArchiveFixture.harmless() + ArchiveFixture.damage().map { ($0.name, $0.data) }).map { name, data -> [String: Any] in
             let answer = try verdict(data)
             return ["name": name, "bytes": data.base64EncodedString(), "look": answer.look, "full": answer.full]
         }
@@ -42,6 +42,7 @@ enum GameFilesParity {
         let waits: [Int64] = [1, 1_499_999, 1_500_000, 2_249_999, 2_250_000, 3_600_000, 14_249_999, 14_999_999, 15_000_000, 52_000_000, 86_249_999, 86_250_000,
                               89_000_000, 89_999_999, 90_000_000, 97_499_999, 97_500_000, 117_000_000, 148_000_000, 195_000_000, 2_000_000_000]
         return ["archives": archives, "changes": changes, "words": words, "progress": progress,
+                "stopped": [("file", .file("main/iw_09.iwd")), ("folder", .folder), ("changed", .changed)].map { (why: String, stopped: GameFilesStopped) in ["why": why, "text": GameFilesWords.stopped(stopped)] },
                 "never": sizes.map { ["bytes": $0, "text": GameFilesWords.neverChecked($0)] },
                 "waits": waits.map { bytes -> [String: Any] in let wait = HostingCustom.wait(bytes); return ["bytes": bytes, "words": wait.words, "under": wait.underAMinute] },
                 "addresses": addresses()]

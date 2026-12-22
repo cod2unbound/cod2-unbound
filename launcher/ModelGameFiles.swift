@@ -11,6 +11,8 @@ import Foundation
     @Published private(set) var result: GameFilesResult?
     /// Set while a check runs.
     @Published private(set) var progress: GameFilesProgress?
+    /// Why the last check gave no answer, until the next one, another folder or a restart: never saved.
+    @Published private(set) var stopped: GameFilesStopped?
     /// The size of the archives that are there, for “about 4 GB”.
     @Published private(set) var bytes: Int64?
     @Published private(set) var gameRuns = false
@@ -67,6 +69,7 @@ import Foundation
         if result.folder != folder { leave(result.folder) }
         guard !isChecking else { return }
         turn += 1
+        stopped = nil
         bytes = result.files.reduce(0) { $0 + $1.bytes }
         keep(result)
     }
@@ -74,7 +77,7 @@ import Foundation
     private func leave(_ folder: String) {
         cancel()
         self.folder = folder
-        bytes = nil
+        bytes = nil; stopped = nil
         show(nil)
     }
     private func adopt(_ found: GameFilesResult?, bytes: Int64, turn: Int) {
@@ -96,7 +99,7 @@ import Foundation
         turn += 1
         let turn = turn, record = record, control = GameFilesControl()
         control.wait(gameRuns)
-        self.control = control
+        self.control = control; stopped = nil
         Self.queue.async { [weak self] in
             var shown = DispatchTime(uptimeNanoseconds: 0), name = ""
             do {
@@ -113,8 +116,9 @@ import Foundation
                 }
                 Task { @MainActor [weak self] in self?.finished(result, turn: turn, new: true) }
             } catch {
-                // Cancelled, or a file couldn't be read: neither says anything about the files.
-                Task { @MainActor [weak self] in self?.finished(nil, turn: turn, new: false) }
+                // Neither says anything about the files. Cancel needs no answer, a check that stopped by itself does.
+                let stopped = error is CancellationError ? nil : error as? GameFilesStopped ?? .folder
+                Task { @MainActor [weak self] in self?.finished(nil, stopped: stopped, turn: turn, new: false) }
             }
         }
     }
@@ -123,9 +127,9 @@ import Foundation
         bytes = progress.total
         self.progress = progress
     }
-    private func finished(_ result: GameFilesResult?, turn: Int, new: Bool) {
+    private func finished(_ result: GameFilesResult?, stopped: GameFilesStopped? = nil, turn: Int, new: Bool) {
         guard turn == self.turn else { return }
-        control = nil; progress = nil
+        control = nil; progress = nil; self.stopped = stopped
         guard let result else { return }
         bytes = result.files.reduce(0) { $0 + $1.bytes }
         if new { keep(result) } else { show(result) }
@@ -134,6 +138,7 @@ import Foundation
     // MARK: What the row says
     var detail: String {
         if let progress { return gameRuns ? GameFilesWords.waiting(progress) : GameFilesWords.checking(progress) }
+        if let stopped { return GameFilesWords.stopped(stopped) }
         guard let result else { return GameFilesWords.neverChecked(bytes) }
         return GameFilesWords.checked(damaged: result.damaged.count, when: Self.when(result.checkedAt))
     }
@@ -143,8 +148,8 @@ import Foundation
     }
 
     #if COD2_LAUNCHER_SNAPSHOTS
-    func preview(_ result: GameFilesResult?, progress: GameFilesProgress? = nil, bytes: Int64 = 4_100_000_000, gameRuns: Bool = false) {
-        self.bytes = bytes; self.progress = progress; self.gameRuns = gameRuns
+    func preview(_ result: GameFilesResult?, progress: GameFilesProgress? = nil, stopped: GameFilesStopped? = nil, bytes: Int64 = 4_100_000_000, gameRuns: Bool = false) {
+        self.bytes = bytes; self.progress = progress; self.stopped = stopped; self.gameRuns = gameRuns
         control = progress == nil ? nil : GameFilesControl()
         show(result)
     }

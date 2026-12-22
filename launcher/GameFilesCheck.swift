@@ -75,8 +75,13 @@ final class GameFilesControl: @unchecked Sendable {
     }
 }
 
+/// Why a full check ended without an answer. None of these says that a file is damaged.
+enum GameFilesStopped: Error, Equatable {
+    case file(String), folder, changed
+}
+
 enum GameFilesCheck {
-    /// A file or the folder can't be read, or changed under the check: that says nothing about the files.
+    /// The folder, or something in it, can't be read.
     struct Unreadable: Error {}
 
     /// The most of one entry held in memory, packed and unpacked.
@@ -112,27 +117,34 @@ enum GameFilesCheck {
         return look
     }
 
-    /// The full check, one archive at a time. `progress` is called for each piece read.
+    /// The full check, one archive at a time. `progress` is called for each piece read. Throws `GameFilesStopped`
+    /// when it can't come to an answer.
     static func full(_ folder: String, control: GameFilesControl, progress: (GameFilesProgress) -> Void = { _ in }) throws -> GameFilesResult {
-        let files = try files(folder)
-        guard !files.isEmpty else { throw Unreadable() }
+        guard let files = try? files(folder), !files.isEmpty else { throw GameFilesStopped.folder }
+        /// What went wrong when `name` couldn't be read, or nil for the look back at the end.
+        func stopped(_ name: String?) -> GameFilesStopped? {
+            // A drive that went away or a copy still being made is not damage.
+            guard let now = try? self.files(folder), !now.isEmpty else { return .folder }
+            return now == files ? name.map { .file($0) } : .changed
+        }
         let total = files.reduce(0) { $0 + $1.bytes }
         var done: Int64 = 0, damaged: [String] = []
         for file in files {
             try control.proceed()
             progress(.init(file: file.name, done: done, total: total))
-            guard let handle = open(folder, file) else { throw Unreadable() }
-            defer { try? handle.close() }
-            // 4 GB of game files must not push everything else out of the Mac's file cache.
-            _ = fcntl(handle.fileDescriptor, F_NOCACHE, 1)
-            let whole = try autoreleasepool {
-                try isWhole(handle, control: control) { read in progress(.init(file: file.name, done: done + min(read, file.bytes), total: total)) }
-            }
-            if !whole { damaged.append(file.name) }
+            do {
+                guard let handle = open(folder, file) else { throw Unreadable() }
+                defer { try? handle.close() }
+                // 4 GB of game files must not push everything else out of the Mac's file cache.
+                _ = fcntl(handle.fileDescriptor, F_NOCACHE, 1)
+                let whole = try autoreleasepool {
+                    try isWhole(handle, control: control) { read in progress(.init(file: file.name, done: done + min(read, file.bytes), total: total)) }
+                }
+                if !whole { damaged.append(file.name) }
+            } catch is Unreadable { throw stopped(file.name) ?? .file(file.name) }
             done += file.bytes
         }
-        // A drive that went away or a copy still being made is not damage.
-        guard try self.files(folder) == files else { throw Unreadable() }
+        if let stopped = stopped(nil) { throw stopped }
         return GameFilesResult(folder: folder, files: files, damaged: damaged, checkedAt: Date())
     }
 
@@ -145,17 +157,22 @@ enum GameFilesCheck {
     }
 
     /// The archive's entries in the order they lie in the file, or nil when its table of contents is missing or
-    /// doesn't add up: each entry must fit before the table and none may lie over another.
+    /// doesn't add up: each entry must fit before the table and none may lie over another. Names that share the
+    /// very same bytes, as some packers write them, are listed once.
     private static func contents(_ handle: FileHandle) throws -> (entries: [IWDDirectory.Entry], end: Int)? {
         let directory: IWDDirectory
         do { directory = try IWDDirectory(handle) } catch is IWDDirectory.NotAnArchive { return nil } catch { throw Unreadable() }
         guard directory.exact, !directory.entries.isEmpty else { return nil }
-        let entries = directory.entries.sorted { $0.offset < $1.offset }
-        var end = 0
-        for entry in entries {
+        var entries: [IWDDirectory.Entry] = [], end = 0
+        for entry in directory.entries.sorted(by: { $0.offset < $1.offset }) {
+            if var same = entries.last, same.offset == entry.offset {
+                same.name = entry.name; same.flags = entry.flags
+                if same == entry, entry.flags & 1 == 0 { continue }
+            }
             guard entry.offset >= end, [0, 8].contains(entry.method), entry.flags & 1 == 0 else { return nil }
             end = entry.offset + 30 + entry.compressed
             guard end <= directory.start else { return nil }
+            entries.append(entry)
         }
         return (entries, directory.start)
     }
@@ -181,7 +198,13 @@ enum GameFilesCheck {
             try control.proceed()
             try read(30, at: entry.offset)
             guard packed[0] == 0x50, packed[1] == 0x4b, packed[2] == 3, packed[3] == 4 else { return false }
-            var position = entry.offset + 30 + Int(packed[26]) + Int(packed[27]) << 8 + Int(packed[28]) + Int(packed[29]) << 8
+            // The game opens a file only when the header before it agrees with the table; with bit 3 of the flags
+            // the checksum and the sizes stand after the file instead.
+            func word(_ at: Int) -> Int { Int(packed[at]) | Int(packed[at + 1]) << 8 }
+            func dword(_ at: Int) -> Int { word(at) | word(at + 2) << 16 }
+            guard word(8) == entry.method, word(26) == entry.nameBytes,
+                  word(6) & 8 != 0 || (dword(14) == Int(entry.crc) && dword(18) == entry.compressed && dword(22) == entry.expanded) else { return false }
+            var position = entry.offset + 30 + word(26) + word(28)
             let limit = index + 1 < entries.count ? entries[index + 1].offset : end
             guard position + entry.compressed <= limit else { return false }
             var left = entry.compressed, length = 0, crc = crc32(0, nil, 0)
@@ -217,7 +240,8 @@ enum GameFilesCheck {
                     guard length <= entry.expanded else { return false }
                     crc = crc32(crc, unpacked, uInt(made))
                 }
-                guard left == 0, stream.avail_in == 0, length == entry.expanded else { return false }
+                // Packed bytes left over after the end hurt nobody: the game stops where the file is complete.
+                guard length == entry.expanded else { return false }
             }
             guard UInt32(crc) == entry.crc else { return false }
         }
@@ -319,6 +343,16 @@ enum GameFilesWords {
         "Checking \(progress.file) · \(amount(progress)). You can go on using CoD2 Unbound."
     }
     static func waiting(_ progress: GameFilesProgress) -> String { "Waits while the game runs · \(amount(progress))." }
+    /// Why the last check gave no answer.
+    static func stopped(_ why: GameFilesStopped) -> String {
+        "The check stopped: " + {
+            switch why {
+            case .file(let name): "\(name) couldn’t be read. Verify again; if it stops there again, copy that file again."
+            case .folder: "the game folder couldn’t be read. Connect its drive, then verify again."
+            case .changed: "the game files changed while it ran. Verify again."
+            }
+        }()
+    }
     static func checked(damaged: Int, when: String) -> String { (damaged == 0 ? "Every file is complete. " : "") + "Checked on \(when)." }
     static func status(damaged: Int) -> String { damaged == 0 ? "Complete" : "\(damaged) damaged" }
     static func bannerTitle(_ names: [String]) -> String { damaged(names) + "." }

@@ -54,6 +54,8 @@ internal static partial class Program
                 Equal(row.String("checking"), GameFilesWords.Checking(progress));
                 Equal(row.String("waiting"), GameFilesWords.Waiting(progress));
             }
+            GameFilesStopped[] stops = [new(GameFilesStop.File, "main/iw_09.iwd"), new(GameFilesStop.Folder), new(GameFilesStop.Changed)];
+            Sequence(fixture.GetProperty("stopped").EnumerateArray().Select(row => row.String("text")), stops.Select(GameFilesWords.Stopped));
             foreach (var row in fixture.GetProperty("never").EnumerateArray())
                 Equal(row.String("text"), GameFilesWords.NeverChecked(row.GetProperty("bytes").GetInt64()));
             Equal(@"main\iw_04.iwd and main\iw_15.iwd", GameFilesWords.Shown("main/iw_04.iwd and main/iw_15.iwd"));
@@ -99,7 +101,8 @@ internal static partial class Program
             Sequence(["main/iw_15.iwd"], GameFilesCheck.Look(game, "game").Missing);
             game.Refused = "main/iw_09.iwd";
             Equal(true, GameFilesCheck.Look(game, "game").Damaged.IsEmpty);
-            Equal(true, Stops<GameFilesUnreadableException>(() => GameFilesCheck.Full(game, "game", new(), TimeProvider.System)));
+            Equal(new(GameFilesStop.File, "main/iw_09.iwd"), Stopped(game, "game"));
+            Equal(new(GameFilesStop.Folder), Stopped(game, "gone"));
         });
 
         Check("the full check gives no answer when files change under it and ends within a second on Cancel", () =>
@@ -111,11 +114,17 @@ internal static partial class Program
                 Equal(true, progress.Done >= last && progress.Done <= progress.Total);
                 last = progress.Done;
             });
-            Equal(true, Stops<GameFilesUnreadableException>(() => GameFilesCheck.Full(game, "game", new(), TimeProvider.System, progress =>
+            Equal(new(GameFilesStop.Changed), Stopped(game, "game", progress =>
             {
                 if (progress.File == "main/iw_05.iwd")
                     game.Contents["main/iw_06.iwd"] = [];
-            })));
+            }));
+            // A read that fails in the middle names the file; with the folder gone too, it is the folder.
+            game.Contents["main/iw_06.iwd"] = whole;
+            game.Failing = "main/iw_06.iwd";
+            Equal(new(GameFilesStop.File, "main/iw_06.iwd"), Stopped(game, "game"));
+            Equal(new(GameFilesStop.Folder), Stopped(game, "game", progress => game.Gone = progress.File == "main/iw_06.iwd"));
+            (game.Failing, game.Gone) = (null, false);
             game.Contents["main/iw_06.iwd"] = whole;
             var control = new GameFilesControl();
             control.Wait(true);
@@ -193,12 +202,49 @@ internal static partial class Program
         Equal((false, before), (next.IsChecking, next.Detail));
         next.SetGameRuns(false);
 
-        // A file that can't be read says nothing about the files.
+        // A check that stops by itself says why: the earlier answer stands, and nothing else is called damaged.
+        async Task StopsWith(string line)
+        {
+            next.Verify();
+            Until(next, () => !next.IsChecking);
+            Equal(("The check stopped: " + line, 1), (next.Detail, next.Damaged));
+            await next.RefreshAsync("game");
+            Equal("The check stopped: " + line, next.Detail);
+        }
+        game.Refused = "main/iw_03.iwd";
+        await StopsWith("main/iw_03.iwd couldn’t be read. Verify again; if it stops there again, copy that file again.");
+        game.Refused = null;
+        game.Failing = "main/iw_04.iwd";
+        await StopsWith("main/iw_04.iwd couldn’t be read. Verify again; if it stops there again, copy that file again.");
+        game.Failing = null;
+        game.Gone = true;
+        await StopsWith("the game folder couldn’t be read. Connect its drive, then verify again.");
+        game.Gone = false;
+        var unchanged = game.Modified;
+        game.Opening = () => game.Modified = unchanged.AddSeconds(1);
+        next.Verify();
+        Until(next, () => !next.IsChecking);
+        Equal(("The check stopped: the game files changed while it ran. Verify again.", 1), (next.Detail, next.Damaged));
+        (game.Opening, game.Modified) = (null, unchanged);
+        // The next check takes the line away, and Cancel puts none in its place. A restart knows nothing of it.
+        next.SetGameRuns(true);
+        next.Verify();
+        next.Cancel();
+        await Task.Delay(200);
+        while (news.TryTake(out var late))
+            late();
+        Equal(before, next.Detail);
+        next.SetGameRuns(false);
         game.Refused = "main/iw_03.iwd";
         next.Verify();
         Until(next, () => !next.IsChecking);
-        Equal(before, next.Detail);
+        var restarted = Checker();
+        await restarted.RefreshAsync("game");
+        Equal(before, restarted.Detail);
+        await next.RefreshAsync("elsewhere");
+        Equal("Not checked yet.", next.Detail);
         game.Refused = null;
+        await next.RefreshAsync("game");
 
         // Put right: the old answer is forgotten, the new one is clean. Another folder starts with no answer.
         game.Contents["main/iw_09.iwd"] = whole;
@@ -246,6 +292,13 @@ internal static partial class Program
         return (answer.Item1.IsEmpty, answer.Item2.IsEmpty);
     }
 
+    private static GameFilesStopped? Stopped(MadeUpGame game, string folder, Action<GameFilesProgress>? progress = null)
+    {
+        try { GameFilesCheck.Full(game, folder, new(), TimeProvider.System, progress); }
+        catch (GameFilesUnreadableException error) { return error.Stopped; }
+        return null;
+    }
+
     private static bool Stops<T>(Action run) where T : Exception
     {
         try { run(); }
@@ -264,17 +317,29 @@ internal static partial class Program
 
         internal Dictionary<string, byte[]> Contents { get; } = [];
         internal string? Refused { get; set; }
+        /// <summary>Opens, but a read past its table of contents fails, as on a bad sector.</summary>
+        internal string? Failing { get; set; }
+        internal bool Gone { get; set; }
+        internal Action? Opening { get; set; }
         internal DateTimeOffset Modified { get; set; } = new(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
         internal int Opened;
 
-        public ImmutableArray<GameFile> List(string root) => root.Equals("game", StringComparison.OrdinalIgnoreCase)
+        public ImmutableArray<GameFile> List(string root) => !Gone && root.Equals("game", StringComparison.OrdinalIgnoreCase)
             ? [.. Contents.Select(file => new GameFile(file.Key, file.Value.Length, Modified))] : throw new DirectoryNotFoundException();
 
         public Stream Open(string root, string relativePath)
         {
             Interlocked.Increment(ref Opened);
-            return relativePath == Refused ? throw new UnauthorizedAccessException() : new MemoryStream(Contents[relativePath], writable: false);
+            Opening?.Invoke();
+            return Gone ? throw new DirectoryNotFoundException() : relativePath == Refused ? throw new UnauthorizedAccessException()
+                : relativePath == Failing ? new BadSector(Contents[relativePath]) : new MemoryStream(Contents[relativePath], writable: false);
         }
+    }
+
+    private sealed class BadSector(byte[] data) : MemoryStream(data, writable: false)
+    {
+        public override int Read(Span<byte> buffer) => Position == 0 ? throw new IOException("bad sector") : base.Read(buffer);
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
     }
 
     private sealed class PlainGame : IGameFileSource

@@ -880,6 +880,7 @@ extension KeyStore {
         case "settings-game-files-damaged", "settings-game-files-damaged-one":
             settingsPane = .gameData
             gameFiles.preview(Self.previewGameFiles(damaged: screen.hasSuffix("one") ? ["main/iw_09.iwd"] : ["main/iw_09.iwd", "main/iw_12.iwd"]))
+        case "settings-game-files-stopped": settingsPane = .gameData; gameFiles.preview(nil, stopped: .file("main/iw_09.iwd"))
         case "settings-game-data-building": settingsPane = .gameData; shaderBusy = true; shaderCount = 412
         case "settings-set-up-again": settingsPane = .gameData; settingsConfirmation = ConfirmationRequest(title: "Run setup again?",
             message: "You’ll go through game data, CD key and shaders. Your loadouts, demos and screenshots stay, and you can cancel at any step.", actionTitle: "Set Up Again", destructive: false) {}

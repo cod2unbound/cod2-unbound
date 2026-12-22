@@ -21,6 +21,8 @@ public sealed class GameFilesChecker(IGameFileSource source, ISettingsFolder rec
     public string Folder { get; private set; } = "";
     public GameFilesResult? Result { get; private set; }
     public GameFilesProgress? Progress { get; private set; }
+    /// <summary>Why the last check gave no answer, until the next one, another folder or a restart: never saved.</summary>
+    public GameFilesStopped? Stopped { get; private set; }
     public long? Bytes { get; private set; }
     public bool GameRuns { get; private set; }
     public bool IsChecking => control is not null;
@@ -92,6 +94,7 @@ public sealed class GameFilesChecker(IGameFileSource source, ISettingsFolder rec
 
     /// <summary>The line under “Game files”.</summary>
     public string Detail => Progress is { } progress ? GameRuns ? GameFilesWords.Waiting(progress) : GameFilesWords.Checking(progress)
+        : Stopped is { } stopped ? GameFilesWords.Stopped(stopped)
         : Result is { } result ? GameFilesWords.Checked(result.Damaged.Length, When(result.CheckedAt)) : GameFilesWords.NeverChecked(Bytes);
 
     /// <summary>“22 Dec at 14:02”, with the year when it isn't this one.</summary>
@@ -104,11 +107,12 @@ public sealed class GameFilesChecker(IGameFileSource source, ISettingsFolder rec
     }
 
     /// <summary>The picture pass only (the Windows fixture build): shows a state without checking any files.</summary>
-    public void Preview(string folder, GameFilesResult? result, GameFilesProgress? progress, long bytes, bool gameRuns)
+    public void Preview(string folder, GameFilesResult? result, GameFilesProgress? progress, long bytes, bool gameRuns,
+        GameFilesStopped? stopped = null)
     {
         previewed = true;
         turn++;
-        (Folder, Result, Progress, Bytes, GameRuns) = (folder, result, progress, bytes, gameRuns);
+        (Folder, Result, Progress, Bytes, GameRuns, Stopped) = (folder, result, progress, bytes, gameRuns, stopped);
         control = progress is null ? null : new();
         Changed?.Invoke();
     }
@@ -120,6 +124,7 @@ public sealed class GameFilesChecker(IGameFileSource source, ISettingsFolder rec
         Cancel();
         turn++;
         Folder = folder;
+        Stopped = null;
         Show(null, null);
     }
 
@@ -139,6 +144,7 @@ public sealed class GameFilesChecker(IGameFileSource source, ISettingsFolder rec
         var running = new GameFilesControl();
         running.Wait(GameRuns);
         control = running;
+        Stopped = null;
         Changed?.Invoke();
         // Minutes of reading, and hours of waiting for a game, belong on no shared thread.
         new Thread(() => Check(folder, running, mine, unlessRemembered))
@@ -150,6 +156,7 @@ public sealed class GameFilesChecker(IGameFileSource source, ISettingsFolder rec
     private void Check(string folder, GameFilesControl running, int mine, bool unlessRemembered)
     {
         GameFilesResult? result = null;
+        GameFilesStopped? stopped = null;
         try
         {
             if (unlessRemembered)
@@ -170,9 +177,13 @@ public sealed class GameFilesChecker(IGameFileSource source, ISettingsFolder rec
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             }
         }
-        // Cancelled, or a file couldn't be read: neither says anything about the files.
-        catch (Exception error) when (error is OperationCanceledException or IOException or UnauthorizedAccessException) { }
-        post(() => Finish(result, mine));
+        // Neither says anything about the files. Cancel needs no answer, a check that stopped by itself does.
+        catch (OperationCanceledException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            stopped = (error as GameFilesUnreadableException)?.Stopped ?? new(GameFilesStop.Folder);
+        }
+        post(() => Finish(result, stopped, mine));
     }
 
     private void Advance(GameFilesProgress progress, int mine)
@@ -184,12 +195,13 @@ public sealed class GameFilesChecker(IGameFileSource source, ISettingsFolder rec
         Changed?.Invoke();
     }
 
-    private void Finish(GameFilesResult? result, int mine)
+    private void Finish(GameFilesResult? result, GameFilesStopped? stopped, int mine)
     {
         if (mine != turn)
             return;
         control = null;
         Progress = null;
+        Stopped = stopped;
         if (result is not null)
         {
             Result = result;

@@ -20,8 +20,16 @@ public sealed record GameFilesResult(string Folder, ImmutableArray<GameFile> Fil
         string.Equals(Folder, folder, StringComparison.OrdinalIgnoreCase) && !files.IsEmpty && Files.AsSpan().SequenceEqual(files.AsSpan());
 }
 
+public enum GameFilesStop { File, Folder, Changed }
+
+/// <summary>Why a full check ended without an answer. None of these says that a file is damaged.</summary>
+public sealed record GameFilesStopped(GameFilesStop Why, string? File = null);
+
 /// <summary>A file or the folder can't be read, or changed under the check: that says nothing about the files.</summary>
-public sealed class GameFilesUnreadableException(Exception? inner = null) : IOException("The game files couldn’t be read.", inner);
+public sealed class GameFilesUnreadableException(GameFilesStopped stopped, Exception? inner = null) : IOException("The game files couldn’t be read.", inner)
+{
+    public GameFilesStopped Stopped { get; } = stopped;
+}
 
 /// <summary>Cancel, and the wait while the game runs. Read by the check between two pieces of a file.</summary>
 public sealed class GameFilesControl
@@ -77,7 +85,7 @@ public static partial class GameFilesCheck
         }
         catch (Exception error) when (Unreadable(error))
         {
-            throw new GameFilesUnreadableException(error);
+            throw new GameFilesUnreadableException(new(GameFilesStop.Folder), error);
         }
     }
 
@@ -106,7 +114,7 @@ public static partial class GameFilesCheck
     {
         var files = Files(source, folder);
         if (files.IsEmpty)
-            throw new GameFilesUnreadableException();
+            throw new GameFilesUnreadableException(new(GameFilesStop.Folder));
         long total = files.Sum(file => file.Bytes), done = 0;
         var damaged = ImmutableArray.CreateBuilder<string>();
         byte[] packed = new byte[Piece], unpacked = new byte[Piece];
@@ -123,20 +131,29 @@ public static partial class GameFilesCheck
             }
             catch (Exception error) when (Unreadable(error))
             {
-                throw new GameFilesUnreadableException(error);
+                throw new GameFilesUnreadableException(Stopped(source, folder, files) ?? new(GameFilesStop.File, file.Name), error);
             }
             done += file.Bytes;
         }
-        // A drive that went away or a copy still being made is not damage.
-        if (!Files(source, folder).AsSpan().SequenceEqual(files.AsSpan()))
-            throw new GameFilesUnreadableException();
+        if (Stopped(source, folder, files) is { } stopped)
+            throw new GameFilesUnreadableException(stopped);
         return new(folder, files, damaged.ToImmutable(), clock.GetUtcNow());
+    }
+
+    // A drive that went away or a copy still being made is not damage. Null while the folder is as it was.
+    private static GameFilesStopped? Stopped(IGameFileSource source, string folder, ImmutableArray<GameFile> files)
+    {
+        ImmutableArray<GameFile> now;
+        try { now = Files(source, folder); }
+        catch (GameFilesUnreadableException error) { return error.Stopped; }
+        return now.IsEmpty ? new(GameFilesStop.Folder) : now.AsSpan().SequenceEqual(files.AsSpan()) ? null : new(GameFilesStop.Changed);
     }
 
     private static bool Unreadable(Exception error) => error is IOException or UnauthorizedAccessException;
 
     // The entries in the order they lie in the file, or null when the table of contents is missing or doesn't add up:
-    // each entry must fit before the table and none may lie over another.
+    // each entry must fit before the table and none may lie over another. Names that share the very same bytes, as some
+    // packers write them, are listed once.
     private static (List<IwdDirectory.Entry> Entries, long End)? Contents(Stream file)
     {
         IwdDirectory directory;
@@ -144,15 +161,18 @@ public static partial class GameFilesCheck
         catch (InvalidDataException) { return null; }
         if (!directory.Exact || directory.Entries.Count == 0)
             return null;
-        var entries = directory.Entries.OrderBy(entry => entry.Offset).ToList();
+        var entries = new List<IwdDirectory.Entry>();
         long end = 0;
-        foreach (var entry in entries)
+        foreach (var entry in directory.Entries.OrderBy(entry => entry.Offset))
         {
+            if (entries.Count > 0 && entries[^1] with { Flags = entry.Flags } == entry && (entry.Flags & 1) == 0)
+                continue;
             if (entry.Offset < end || entry.Method is not (0 or 8) || (entry.Flags & 1) != 0)
                 return null;
             end = entry.Offset + 30L + entry.Compressed;
             if (end > directory.Start)
                 return null;
+            entries.Add(entry);
         }
         return (entries, directory.Start);
     }
@@ -169,6 +189,12 @@ public static partial class GameFilesCheck
             file.Position = entry.Offset;
             file.ReadExactly(header);
             if (Cod2xFiles.Dword(header, 0) != 0x04034b50)
+                return false;
+            // The game opens a file only when the header before it agrees with the table; with bit 3 of the flags the
+            // checksum and the sizes stand after the file instead.
+            if (Cod2xFiles.Word(header, 8) != entry.Method || Cod2xFiles.Word(header, 26) != entry.NameBytes ||
+                ((Cod2xFiles.Word(header, 6) & 8) == 0 && (Cod2xFiles.Dword(header, 14) != entry.Crc ||
+                    Cod2xFiles.Dword(header, 18) != entry.Compressed || Cod2xFiles.Dword(header, 22) != entry.Expanded)))
                 return false;
             long start = entry.Offset + 30L + Cod2xFiles.Word(header, 26) + Cod2xFiles.Word(header, 28);
             if (start + entry.Compressed > (index + 1 < entries.Count ? entries[index + 1].Offset : end))
@@ -190,7 +216,8 @@ public static partial class GameFilesCheck
                 }
             }
             catch (InvalidDataException) { return false; }
-            if (length != entry.Expanded || body.Left != 0 || crc != entry.Crc)
+            // Packed bytes left over after the end hurt nobody: the game stops where the file is complete.
+            if (length != entry.Expanded || crc != entry.Crc)
                 return false;
         }
         return true;
@@ -203,7 +230,7 @@ public static partial class GameFilesCheck
         private int at, have;
 
         /// <summary>Bytes not handed out yet.</summary>
-        internal long Left => unread + have - at;
+        private long Left => unread + have - at;
 
         public override int Read(Span<byte> buffer)
         {
@@ -221,8 +248,7 @@ public static partial class GameFilesCheck
                 unread -= have;
                 report(position);
             }
-            // The unpacker reads ahead. Handing out the last bytes one by one shows any left after the packed data ends.
-            int count = (int)Math.Min(Math.Min(buffer.Length, have - at), Math.Max(1, Left - 64));
+            int count = Math.Min(buffer.Length, have - at);
             piece.AsSpan(at, count).CopyTo(buffer);
             at += count;
             return count;

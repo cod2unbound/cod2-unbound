@@ -45,6 +45,10 @@ import Foundation
             expect(try look().damaged == (atOnce ? ["main/iw_09.iwd"] : []), "quick look: \(what)")
             expect(try full() == ["main/iw_09.iwd"], "full check: \(what)")
         }
+        for (what, data) in ArchiveFixture.harmless() {
+            try data.write(to: nine)
+            expect(try look().damaged.isEmpty && full().isEmpty, "the game reads it: \(what)")
+        }
         // Every place a copy can stop, and every byte of the table of contents changed: an answer, never a crash.
         for length in stride(from: 0, to: whole.count, by: 97) { try whole.prefix(length).write(to: nine); expect(try full() == ["main/iw_09.iwd"], "cut at \(length)") }
         let table = whole.range(of: Data([0x50, 0x4b, 1, 2]))!.lowerBound
@@ -65,9 +69,9 @@ import Foundation
         try files.removeItem(at: nine); try whole.write(to: nine)
         try files.setAttributes([.posixPermissions: 0], ofItemAtPath: nine.path)
         expect(try look().damaged.isEmpty, "a file that can't be read isn't damaged")
-        do { _ = try full(); expect(false, "the check stops at a file it can't read") } catch { expect(error is GameFilesCheck.Unreadable, "stopped: \(error)") }
+        do { _ = try full(); expect(false, "the check stops at a file it can't read") } catch { expect(error as? GameFilesStopped == .file("main/iw_09.iwd"), "stopped: \(error)") }
         try files.setAttributes([.posixPermissions: 0o444], ofItemAtPath: nine.path)
-        do { _ = try GameFilesCheck.full(folder.path + "-gone", control: GameFilesControl()); expect(false, "a folder that is gone") } catch { expect(error is GameFilesCheck.Unreadable, "gone: \(error)") }
+        do { _ = try GameFilesCheck.full(folder.path + "-gone", control: GameFilesControl()); expect(false, "a folder that is gone") } catch { expect(error as? GameFilesStopped == .folder, "gone: \(error)") }
     }
 
     static func control(_ folder: URL) throws {
@@ -78,7 +82,26 @@ import Foundation
                 if progress.file == "main/iw_05.iwd" { try? Data().write(to: folder.appendingPathComponent("main/iw_06.iwd")) }
             }
             expect(false, "files that change under the check")
-        } catch { expect(error is GameFilesCheck.Unreadable, "changed: \(error)") }
+        } catch { expect(error as? GameFilesStopped == .changed, "changed: \(error)") }
+        // The same for the file it is reading, which ends before the table of contents said it would.
+        try ArchiveFixture.archive().write(to: folder.appendingPathComponent("main/iw_06.iwd"))
+        do {
+            var pieces = 0
+            _ = try GameFilesCheck.full(folder.path, control: GameFilesControl()) { progress in
+                if progress.file == "main/iw_06.iwd" { pieces += 1; if pieces == 2 { truncate(folder.appendingPathComponent("main/iw_06.iwd").path, 60) } }
+            }
+            expect(false, "a file that is cut while it is read")
+        } catch { expect(error as? GameFilesStopped == .changed, "cut: \(error)") }
+        // And a folder that goes away meanwhile, whatever it was reading.
+        let away = folder.deletingLastPathComponent().appendingPathComponent("away")
+        try ArchiveFixture.archive().write(to: folder.appendingPathComponent("main/iw_06.iwd"))
+        do {
+            _ = try GameFilesCheck.full(folder.path, control: GameFilesControl()) { progress in
+                if progress.file == "main/iw_07.iwd" { try? FileManager.default.moveItem(at: folder, to: away) }
+            }
+            expect(false, "a folder that goes away under the check")
+        } catch { expect(error as? GameFilesStopped == .folder, "went away: \(error)") }
+        try FileManager.default.moveItem(at: away, to: folder)
         try ArchiveFixture.archive().write(to: folder.appendingPathComponent("main/iw_06.iwd"))
         var amounts: [Int64] = []
         let result = try GameFilesCheck.full(folder.path, control: GameFilesControl()) { amounts.append($0.done); expect($0.done <= $0.total, "never past the end") }
@@ -142,6 +165,10 @@ import Foundation
         expect(GameFilesWords.row(.init(missing: ["main/iw_15.iwd"])) == "15 of 16 game archives found", "the row for one missing")
         expect(GameFilesWords.neverChecked(3_693_000_000) == "Not checked yet. The check reads every file, about 4 GB, and usually takes about a minute.", "the size is measured")
         expect(GameFilesWords.checking(.init(file: "main/iw_07.iwd", done: 1_690_000_000, total: 4_100_000_000)) == "Checking main/iw_07.iwd · 1.6 of 4.1 GB. You can go on using CoD2 Unbound.", "checking")
+        for (why, words) in [(GameFilesStopped.file("main/iw_09.iwd"), "main/iw_09.iwd couldn’t be read. Verify again; if it stops there again, copy that file again."),
+                             (.folder, "the game folder couldn’t be read. Connect its drive, then verify again."), (.changed, "the game files changed while it ran. Verify again.")] {
+            expect(GameFilesWords.stopped(why) == "The check stopped: " + words, "stopped: \(why)")
+        }
         expect(GameFilesWords.bannerTitle((1...8).map { "main/iw_0\($0).iwd" }) == "main/iw_01.iwd, main/iw_02.iwd, main/iw_03.iwd, main/iw_04.iwd, main/iw_05.iwd and 3 more are damaged or weren’t copied completely.", "at most five are named")
         for (bytes, words) in [(Int64(1), "less than a minute"), (1_499_999, "less than a minute"), (1_500_000, "1 minute"), (3_600_000, "2 minutes"), (14_999_999, "10 minutes"),
                                (52_000_000, "35 minutes"), (89_000_000, "1 hour"), (90_000_000, "1 hour"), (117_000_000, "1 hour 20 minutes"), (148_000_000, "1 hour 40 minutes"),

@@ -11,7 +11,7 @@ extension Snapshots {
         "settings", "settings-running", "settings-original", "settings-original-missing",
         "settings-display", "settings-display-scale", "settings-display-opengl", "settings-display-windowed", "settings-display-restored",
         "settings-game-data", "settings-game-data-missing", "settings-game-data-building", "settings-set-up-again",
-        "settings-game-files-never", "settings-game-files-checking", "settings-game-files-waiting", "settings-game-files-damaged", "settings-game-files-damaged-one",
+        "settings-game-files-never", "settings-game-files-checking", "settings-game-files-waiting", "settings-game-files-stopped", "settings-game-files-damaged", "settings-game-files-damaged-one",
         "settings-server-downloads", "settings-server-downloads-empty", "settings-server-downloads-review", "settings-server-downloads-running",
         "settings-server-downloads-confirm",
         "settings-cod2x-installed", "settings-cod2x-downloading", "settings-cod2x-error", "settings-sheet-replace-key",
@@ -26,7 +26,7 @@ extension Snapshots {
     ]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let settingsPageScreens = ["settings-invalid", "settings-save-error", "settings-legacy", "settings-legacy-custom", "settings-legacy-display-adjusted"]
-    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data", "settings-game-files-never", "settings-game-files-checking", "settings-game-files-waiting", "settings-game-files-damaged", "settings-game-files-damaged-one", "settings-server-downloads-review",
+    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data", "settings-game-files-never", "settings-game-files-checking", "settings-game-files-waiting", "settings-game-files-stopped", "settings-game-files-damaged", "settings-game-files-damaged-one", "settings-server-downloads-review",
         "settings-privacy", "settings-privacy-contacts", "settings-updates", "settings-advanced", "about"]
     static let settingsLabels: [String: [String]] = [
         "settings-invalid": ["Extra launch options", "Your last valid options still apply"],
@@ -44,6 +44,7 @@ extension Snapshots {
         "settings-game-files-never": ["Not checked yet. The check reads every file, about 4 GB", "Verify Game Files"],
         "settings-game-files-checking": ["Cancel"],
         "settings-game-files-waiting": ["Waits while the game runs", "Cancel"],
+        "settings-game-files-stopped": ["The check stopped: main/iw_09.iwd couldn’t be read. Verify again; if it stops there again, copy that file again.", "Verify Game Files"],
         "settings-game-files-damaged": ["2 damaged", "Verify Game Files", "Problem: main/iw_09.iwd and main/iw_12.iwd are damaged"],
         "settings-game-files-damaged-one": ["1 damaged", "Problem: main/iw_09.iwd is damaged"],
         "settings-server-downloads-review": ["Server downloads", "Move main/coastal_pack.iwd to the Trash", "Move northwind/z_northwind.iwd to the Trash", "Remove All…", "Done"],

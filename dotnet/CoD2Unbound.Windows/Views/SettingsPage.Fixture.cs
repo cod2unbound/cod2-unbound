@@ -7,7 +7,7 @@ namespace CoD2Unbound.Windows.Views;
 /// Server downloads list, or its Remove All question, once Game Data has read the list.
 internal static class SettingsFixture
 {
-    /// COD2_UNBOUND_TEST_GAME_FILES = never, checking, waiting, damaged, damaged-one or clean: what the Game files
+    /// COD2_UNBOUND_TEST_GAME_FILES = never, checking, waiting, stopped, damaged, damaged-one or clean: what the Game files
     /// row, its banner and Home's chip say, without checking any files.
     internal static void ShowGameFiles(CoD2Unbound.Core.GameFilesChecker files, string folder)
     {
@@ -22,7 +22,8 @@ internal static class SettingsFixture
             "damaged-one" => Result("main/iw_09.iwd"),
             "clean" => Result(),
             _ => null
-        }, view is "checking" or "waiting" ? new("main/iw_07.iwd", 1_690_000_000, bytes) : null, bytes, view == "waiting");
+        }, view is "checking" or "waiting" ? new("main/iw_07.iwd", 1_690_000_000, bytes) : null, bytes, view == "waiting",
+            view == "stopped" ? new(CoD2Unbound.Core.GameFilesStop.File, "main/iw_09.iwd") : null);
     }
 
     private static bool done;
