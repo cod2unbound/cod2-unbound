@@ -123,6 +123,16 @@ if(NOT (COD2_X64 AND COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)"))
 endif()
 # export-end
 
+# export-begin: app
+option(COD2_CODX_147 "Enable experimental CoD2x 1.4.7 support" OFF)
+if(COD2_CODX_147)
+  if(NOT COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
+    message(FATAL_ERROR "COD2_CODX_147 requires COD2_CODX (-DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1)")
+  endif()
+  add_compile_definitions(COD2_CODX_147=1)
+endif()
+# export-end
+
 # x64 port: expose COD2_X64 to the source so the ILP32 layout pins
 # (COD2_ASSERT_FIELD/SIZE in cod2_defs.h) and other arch-specific code can adapt.
 # Global so every target/branch below inherits it. No-op for the default 32-bit
