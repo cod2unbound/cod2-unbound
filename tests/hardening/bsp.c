@@ -183,7 +183,19 @@ static void test_synthetic(void)
     expect_refused(4, -1, 16);
     expect_refused(4, 16, -1);
     expect_refused(0, 17, SYNTH_SIZE - 16);
-    expect_refused(38, 4, SYNTH_SIZE);
+    expect_refused(28, 4, SYNTH_SIZE);
+
+    /* A part that is never read does not refuse the map: it is emptied. */
+    for (size_t i = 0; i < 3; ++i) {
+        static const int unread[] = { 12, 16, 38 };
+
+        reset_synth();
+        header()->lumps[unread[i]] = (lump_t){ 40, SYNTH_SIZE - 20 };
+        CHECK(!load() && !printed);
+        bsp = Com_GetBsp(NULL, NULL);
+        CHECK(bsp && !bsp->lumps[unread[i]].filelen && bsp->lumps[4].filelen == 16);
+        Com_CleanupBsp();
+    }
 
     /* The entity lump of some custom maps runs past the end: it is cut at the
        end of the file and its text still ends in a zero byte. */

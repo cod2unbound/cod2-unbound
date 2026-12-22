@@ -3,7 +3,10 @@
  * renderer's loaders and the text parser (whole files) load the map, and the test then follows
  * all they built as the game does. Each case runs in its own process with
  * every allocation of its exact size, so that the sanitizers see a step outside
- * a table. A case either loads, with one console line, or is refused. */
+ * a table. A case either loads, with one console line, or is refused. Maps named
+ * on the command line are loaded and followed in the same way; they must load
+ * with nothing left out, or with --report each gets a line that says what
+ * became of it. */
 #include "common_types.h"
 #include <limits.h>
 #include <stdarg.h>
@@ -40,16 +43,31 @@ void *imp_vidConfig = &video;
 
 enum { LOADS = 0, REFUSED = 10, REFUSED_BY_LOADER = 11, WRONG = 12 };
 static int printed, leftOut;
+static const char *reported;
 
 void Com_Error(errorParm_t code, const char *fmt, ...)
 {
+    va_list args;
+
     (void)code;
+    va_start(args, fmt);
+    if (reported) {
+        printf("%s: refused: ", reported);
+        vprintf(fmt, args);
+        printf("\n");
+        fflush(stdout);
+    }
+    va_end(args);
     fprintf(stderr, "Com_Error: %s\n", fmt);
     _exit(strstr(fmt, "is damaged") ? REFUSED : REFUSED_BY_LOADER);
 }
 void R_Error(int level, const char *fmt, ...)
 {
     (void)level;
+    if (reported) {
+        printf("%s: refused by the renderer: %s\n", reported, fmt);
+        fflush(stdout);
+    }
     fprintf(stderr, "R_Error: %s\n", fmt);
     _exit(REFUSED_BY_LOADER);
 }
@@ -82,7 +100,7 @@ void CM_Hunk_CheckTempMemoryClear(void) { }
 void CM_Hunk_CheckTempMemoryHighClear(void) { }
 void CM_Hunk_ClearTempMemory(void) { }
 void CM_Hunk_ClearTempMemoryHigh(void) { }
-static char temp[1 << 16];
+static char temp[1 << 26];
 static int tempUsed;
 char *TempMalloc(int size)
 {
@@ -119,6 +137,8 @@ void PerpendicularVector(const float *plane, vec_t *out) { memcpy(out, plane, 12
 void Vec3Cross(const float *a, const vec_t *b, vec_t *out) { (void)a; memcpy(out, b, 12); }
 float ColorNormalize(const float *in, float *out) { memmove(out, in, 12); return 1; }
 const vec_t Vec3Normalize(vec_t *v) { (void)v; return 1; }
+
+struct XModel *R_RegisterModel(const char *name) { (void)name; return NULL; }
 
 static Material material;
 MaterialHandle Material_Register(const char *name, int track)
@@ -306,8 +326,10 @@ static void reset(void)
     set_table(37, map.entities, sizeof(text));
 }
 
-int FS_FOpenFileRead(const char *name, int *f, int unique) { (void)name; (void)unique; *f = 1; return sizeof(map); }
-int FS_Read(void *buffer, int length, int f) { (void)f; memcpy(buffer, &map, (size_t)length); return length; }
+static const void *file = &map;
+static int fileSize = sizeof(map);
+int FS_FOpenFileRead(const char *name, int *f, int unique) { (void)name; (void)unique; *f = 1; return fileSize; }
+int FS_Read(void *buffer, int length, int f) { (void)f; memcpy(buffer, file, (size_t)length); return length; }
 void FS_FCloseFile(fileHandle_t f) { (void)f; }
 
 static volatile float touched;
@@ -451,6 +473,14 @@ static int run(int expectLeftOut)
     for (const char *text = cm.entityString; text;)
         Com_Parse(&text);
     Com_UnloadBsp();
+    if (reported) {
+        printf("%s: accepted", reported);
+        if (printed)
+            printf(", %d left out", leftOut);
+        printf("\n");
+        fflush(stdout);
+        return LOADS;
+    }
     if (printed != !!expectLeftOut || leftOut != expectLeftOut) {
         fprintf(stderr, "%d lines, %d entries left out\n", printed, leftOut);
         return WRONG;
@@ -467,7 +497,7 @@ static void expect(const char *what, int expected, int left)
     if (!child) {
         if (!getenv("MAP_TABLES_VERBOSE"))
             (void)!freopen("/dev/null", "w", stderr);
-        alarm(20);
+        alarm(60);
         _exit(run(left));
     }
     waitpid(child, &status, 0);
@@ -480,7 +510,24 @@ static void expect(const char *what, int expected, int left)
     }
 }
 
-int main(void)
+static void read_map(const char *path)
+{
+    static void *last;
+    FILE *f = fopen(path, "rb");
+    long size;
+
+    free(last);
+    if (!f || fseek(f, 0, SEEK_END) || (size = ftell(f)) < 0 || fseek(f, 0, SEEK_SET) ||
+        !(last = malloc((size_t)size + 1)) || fread(last, 1, (size_t)size, f) != (size_t)size) {
+        fprintf(stderr, "cannot read %s\n", path);
+        exit(1);
+    }
+    fclose(f);
+    file = last;
+    fileSize = (int)size;
+}
+
+int main(int argc, char **argv)
 {
 #define WORD(expected, place, value) { #place " = " #value, &map.place, sizeof(map.place), value, expected }
     static const struct { const char *what; void *place; size_t size; long long value; int expected; } cases[] = {
@@ -571,7 +618,16 @@ int main(void)
     map.header.lumps[33] = map.header.lumps[26];
     map.header.lumps[33].filelen = 24;
     expect("partitions that lie over the leafs", LOADS, 2);
+    for (int report = 0, j = 1; j < argc; ++j) {
+        if (!strcmp(argv[j], "--report")) {
+            report = 1;
+            continue;
+        }
+        read_map(argv[j]);
+        reported = report ? argv[j] : NULL;
+        expect(argv[j], LOADS, 0);
+    }
     if (failures)
-        fprintf(stderr, "%d of %d cases failed\n", failures, (int)i + 7);
+        fprintf(stderr, "%d of %d cases failed\n", failures, (int)i + 6 + argc);
     return failures != 0;
 }

@@ -697,6 +697,13 @@ void Com_LoadBsp(const char *filename)
             ((char *)comBspGlob)[comBspFileSize - 1] = '\0';
             continue;
         }
+        /* Nothing here reads these; the last holds the paths of single player's
+           soldiers, where a map whose file is cut short ends. */
+        if ((i >= 12 && i <= 16) || i == 38) {
+            lump->filelen = 0;
+            lump->fileofs = sizeof(dheader_t);
+            continue;
+        }
         Z_FreeInternal(comBspGlob);
         comBspGlob = 0;
         Com_Error(1, "Com_LoadBsp: lump %i lies outside the file %s", i, filename);
