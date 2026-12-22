@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 from tools.game_data import require_archives
 
 SOURCES = ['src/PC/xanim/xmodel_load_obj.c', 'src/PC/xanim/xanim_load_obj.c', 'src/PC/xanim/xmodel.c',
-           'src/PC/gfx_d3d/r_xsurface_load_obj.c']
+           'src/PC/gfx_d3d/r_xsurface_load_obj.c', 'src/PC/xanim/dobj.c']
 KINDS = ('xmodel/', 'xmodelparts/', 'xmodelsurfs/', 'xanim/')
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--compile-db', type=Path, required=True)
