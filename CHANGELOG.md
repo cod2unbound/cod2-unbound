@@ -86,6 +86,7 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 
 **On Windows**
 
+- The launcher opens again right after you close it.
 - If the game can't start its graphics, Home says why and offers the next
   step.
 - After an update, Home says that it went in. From the next update on, the
