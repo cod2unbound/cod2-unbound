@@ -1385,11 +1385,7 @@ unsigned int CG_DrawChatMessages(void)
 
         y = (float)(hudChatY - (cgs->teamChatPos - i) * 10);
         textWidth = UI_TextWidth(msg, 0, font, 5.0f / 24.0f);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
         UI_DrawHandlePic(0.0f, y, (float)(textWidth + 24), 10.0f, 1, 1, color, cgs->media.teamStatusBar);
-#else
-        UI_DrawHandlePic(0.0f, y, (float)(textWidth + 24), 10.0f, 1, 1, color, cgs->media.whiteMaterial);
-#endif
 
         color[0] = 1.0f;
         color[1] = 1.0f;
@@ -1468,7 +1464,7 @@ unsigned int CG_DrawChatMessages(void)
 
         y = (float)(hudChatY - (cgs->teamChatPos - i) * 10);
         textWidth = UI_TextWidth(msg, 0, font, 1.0f / 3.0f);
-        UI_DrawHandlePic(0.0f, y, (float)(textWidth + 24), 10.0f, 1, 1, color, cgs->media.whiteMaterial);
+        UI_DrawHandlePic(0.0f, y, (float)(textWidth + 24), 10.0f, 1, 1, color, cgs->media.teamStatusBar);
 
         color[0] = 1.0f;
         color[1] = 1.0f;
