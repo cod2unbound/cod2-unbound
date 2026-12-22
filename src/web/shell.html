@@ -1505,7 +1505,7 @@
           catch { setMsg('Could not clear the pending config import.', true); }
         }
       },
-      clientState: function (state, address, downloading, receivingFromServer, map, mode) {
+      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey) {
         connectionState = state;
         if (receivingFromServer || state === 3 || state === 8) Module.dismissDownloadError?.();
         if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address, map, mode);
@@ -1521,7 +1521,7 @@
           if (restore) overlay.style.display = 'grid';
           // Only fixed connection messages belong on the launcher card. Loading logs stay in the console.
           const detail = {
-            3: 'Waiting for the server to respond…',
+            3: awaitingKey ? 'Waiting for CD key authorization…' : 'Waiting for the server to respond…',
             4: 'Requesting a server slot…',
             5: 'Receiving game state…',
             6: 'Loading the map…',

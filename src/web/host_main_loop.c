@@ -406,7 +406,7 @@ static void WebGameFrame(void)
     }
     extern LegacyHacks *legacyHacks;
     static int lastState = -1;
-    static bool wasDownloading, wasReceiving;
+    static bool wasDownloading, wasReceiving, wasAwaitingKey;
     int state = clc ? (int)clc->state : CA_DISCONNECTED;
     int handled = Web_TakeHandledConnectionEvent();
     /* Both redirected and in-band downloads can start several frames after
@@ -415,7 +415,11 @@ static void WebGameFrame(void)
     /* The UI counter also includes HTTP bytes. Only the connection's
      * own counter confirms a block arrived over the game connection. */
     bool receiving = downloading && clc->downloadCount > 0;
-    if (lastState != state || handled || downloading != wasDownloading || receiving != wasReceiving) {
+    /* A needcdkey reply changes the connection message without advancing
+     * the state. Pass only the engine's status, never server-supplied text. */
+    bool awaitingKey = state == CA_CONNECTING && !strcmp(clc->serverMessage, "EXE_AWAITINGCDKEYAUTH");
+    if (lastState != state || handled || downloading != wasDownloading || receiving != wasReceiving ||
+        awaitingKey != wasAwaitingKey) {
         lastState = state;
         /* Only a real active connection belongs in the launcher's recent list. */
         const char *peer = state == CA_ACTIVE && !hosting && clc->serverAddress.type == NA_IP
@@ -427,12 +431,13 @@ static void WebGameFrame(void)
         const char *mode = info ? Info_ValueForKey(info, "g_gametype") : NULL;
         MAIN_THREAD_EM_ASM({
             Module['clientState']?.($0, $1 ? UTF8ToString($1) : null, !!$3, !!$4,
-                                    $5 ? UTF8ToString($5) : null, $6 ? UTF8ToString($6) : null);
+                                    $5 ? UTF8ToString($5) : null, $6 ? UTF8ToString($6) : null, !!$7);
             if ($2) Module['connectionEventComplete']?.();
-        }, state, peer, handled, (int)downloading, (int)receiving, map, mode);
+        }, state, peer, handled, (int)downloading, (int)receiving, map, mode, (int)awaitingKey);
     }
     wasDownloading = downloading;
     wasReceiving = receiving;
+    wasAwaitingKey = awaitingKey;
 }
 
 static bool WebSampleDisplayTime(double timestamp, void *unused)

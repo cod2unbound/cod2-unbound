@@ -161,15 +161,18 @@ test('Join shows the connection stage on the starting card until play begins', (
   const client = runInNewContext('({' + state + '})', {Module:{}, gameLaunch:null, failed:false,
     cod2StartCard:card, setMsg:text => messages.push(text), enableBackgroundHost() {}, transport:{workerRoute:{}},
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
-  for (const phase of [3,4,5,6,7]) client.clientState(phase, '192.0.2.1:28960', false);
-  assert.deepEqual(details, ['Waiting for the server to respond…', 'Requesting a server slot…',
-    'Receiving game state…', 'Loading the map…', 'Waiting for the first game update…']);
+  // The server can request authorization without advancing past CA_CONNECTING.
+  client.clientState(3, null, false);
+  client.clientState(3, null, false, false, null, null, true);
+  for (const phase of [4,5,6,7]) client.clientState(phase, '192.0.2.1:28960', false);
+  assert.deepEqual(details, ['Waiting for the server to respond…', 'Waiting for CD key authorization…',
+    'Requesting a server slot…', 'Receiving game state…', 'Loading the map…', 'Waiting for the first game update…']);
   assert.deepEqual(messages, details);
   assert.equal(card.active, true);
   client.clientState(8, null, false);
   assert.equal(card.active, false);
   client.clientState(3, null, false);
-  assert.equal(details.length, 5);
+  assert.equal(details.length, 6);
 });
 
 test('only active matches contribute to a bounded, per-edition recent list', () => {
