@@ -16,6 +16,8 @@ static void prepare(int flags)
     memset(&cls, 0, sizeof(cls)); memset(&connection, 0, sizeof(connection)); memset(&hacks, 0, sizeof(hacks));
     reads = nextDownloads = copies = removals = cancels = errors = beginFails = motd = renameFails = 0;
     directActive = directCancelled = directFinished = 0;
+    serverFile = 1; records = arrivals = failureLocal = 0; failureReason = "";
+    memset(&wwwRetry, 0, sizeof(wwwRetry)); wwwRemoteName[0] = 0;
     commands[0] = events[0] = errorText[0] = queued[0] = renamed[0] = 0;
     redirectFlags = flags;
     strcpy(cls.downloadName, "main/map.iwd"); strcpy(cls.downloadTempName, "stage/map.iwd.tmp");
@@ -38,7 +40,7 @@ static void parse(void)
 static void completed(const char *expected)
 {
     assert(!strcmp(events, expected));
-    assert(!cls.wwwDlInProgress && nextDownloads == 1 && !errors);
+    assert(!cls.wwwDlInProgress && nextDownloads == 1 && !errors && records == 1 && arrivals == 1);
     assert(!cls.downloadName[0] && !cls.downloadTempName[0]);
     assert(!connection.downloadName[0] && !connection.downloadTempName[0] && !hacks.cl_downloadName[0]);
     assert(!strcmp(renamed, installed) && access(staged, F_OK));
@@ -80,11 +82,28 @@ int main(void)
     assert(cls.downloadName[0] && !access(staged, F_OK));
     printf("connected failure: %s\n", events); assert(!unlink(staged));
 
+    prepare(0); parse(); serverFile = 0; downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
+    assert(!strcmp(events, "poll|remove|wwwdl fail|") && !cls.wwwDlInProgress && !errors && !nextDownloads);
+    assert(!records && !arrivals && access(staged, F_OK) && access(installed, F_OK));
+    printf("another version of the file: %s\n", events);
+
     prepare(1); parse(); downloadStatus = DL_STATUS_FAILED; CL_WWWDownload();
     assert(!strcmp(events, "poll|cancel|error|") && errors == 1 && cancels == 1 && !nextDownloads);
     assert(!cls.wwwDlDisconnected && !cls.wwwDlInProgress && !cls.downloadName[0] && !cls.originalDownloadName[0]);
     assert(strstr(errorText, "Download failure while getting 'https://example.test/main/map.iwd'"));
     printf("disconnected failure: %s\n", events); assert(!unlink(staged));
+
+    /* With a server to go back to: one reconnect, then the server sends the file itself. */
+    prepare(1); strcpy(cls.servername, "127.0.0.1:28960"); parse();
+    failureReason = "the connection was cut"; downloadStatus = DL_STATUS_FAILED; CL_WWWDownload();
+    assert(!strcmp(events, "poll|cancel|reconnect|") && !strcmp(queued, "reconnect\n") && !errors);
+    assert(!cls.wwwDlInProgress && wwwRetry.pending);
+    reads = 0; redirectFlags = 0; commands[0] = events[0] = 0;
+    strcpy(cls.downloadName, "main/map.iwd"); strcpy(cls.downloadTempName, "stage/map.iwd.tmp");
+    msg_t again = {0}; CL_ParseWWWDownload(&again);
+    assert(!strcmp(events, "wwwdl ack|wwwdl fail|") && !cls.wwwDlInProgress && !wwwRetry.pending);
+    assert(!CL_RetryWWWFromServer() && !errors);
+    printf("disconnected failure, server retry: %s\n", events); assert(!unlink(staged));
 
     prepare(0); parse(); CL_ClearStaticDownload();
     assert(!strcmp(events, "cancel|") && cancels == 1 && !cls.wwwDlInProgress && downloadStatus == DL_STATUS_CANCELLED);
