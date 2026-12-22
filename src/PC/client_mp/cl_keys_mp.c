@@ -1,7 +1,7 @@
 #include "PC/cgame_mp/cg_demo_bar.h"
 #include "PC/cgame_mp/cg_demo_camera.h"
 #include "common_types.h"
-#include "cl_demo_seek.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
 #include "PC/client_mp/cl_box.h"
 #include <ctype.h>

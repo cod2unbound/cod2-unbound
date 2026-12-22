@@ -55,6 +55,7 @@ void Com_Printf(const char *fmt, ...)
 }
 
 void CL_DemoCompleted(void) { ++completed; }
+void CL_DemoMessageRead(void) {} /* notes the end of a map's first message for the jumps */
 
 void MSG_Init(msg_t *buf, byte *data, int length)
 {

@@ -130,6 +130,9 @@ void CL_InitCGame(void) { CHECK(demoInitExpected); ++cgameInitializations; }
 const char *FS_ReferencedIwdPureChecksums(void) { CHECK(demoInitExpected); return ""; }
 void Cod2x_Disconnect(void) { }
 void Cod2x_DemoClientDisconnect(void) { }
+/* The bar and the jumps have tests of their own. */
+void CL_DemoBarReset(void) { }
+void CL_DemoSeekReset(void) { }
 void MatchSummary_Finish(const char *reason) { (void)reason; }
 void CL_StopRecord_f(void) { clc->demorecording = 0; }
 void SCR_StopCinematic(void) { }
