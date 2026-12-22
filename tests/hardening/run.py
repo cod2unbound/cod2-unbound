@@ -25,7 +25,7 @@ from tools.game_data import require_archives
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
          'download_names', 'download_record', 'www_redirect', 'client_message',
-         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read']
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read', 'saved_config']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -269,6 +269,22 @@ if selected('file_read'):
                                                              'src/PC/game_mp/g_combat_mp.c',
                                                              'src/PC/bgame/bg_weapons_load_obj.c',
                                                              'src/PC/game/g_weapon_load_obj.c']))
+
+if selected('saved_config'):
+    files = 'src/PC/universal/com_files.c'
+    client_flags = flags
+    # The player's file, then the dedicated server's.
+    for flags in ([f for f in client_flags if f != '-DDEDICATED'],
+                  [*(f for f in client_flags if f != '-DDEDICATED'), '-DDEDICATED']):
+        preprocessed.clear()
+        generated = ''.join(function(files, n) for n in ['FS_IsSavedConfig'] if present(files, n))
+        generated += ''.join(function(files, n) for n in ['FS_SanitizeFilename', 'FS_BuildOSPath_Internal',
+                                                          'FS_FOpenFileRead_Internal', 'FS_FOpenFileWrite', 'FS_Restart'])
+        with tempfile.TemporaryDirectory(prefix='cod2-hardening-config-') as folder:
+            results.append(compile_and_run('saved_config', generated, ['src/PC/qcommon/cod2x_policy.c'] if codx else [],
+                                           [folder]))
+    flags = client_flags
+    preprocessed.clear()
 
 if selected('format_text'):
     if args.baseline:

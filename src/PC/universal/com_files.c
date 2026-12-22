@@ -913,6 +913,25 @@ static __attribute_regparm__(3)
     return 1;
 }
 
+/* The file the game saves its settings in: the active profile's config_mp.cfg, or
+   a dedicated server's config_mp_server.cfg. It is read and written in main/ only
+   and never comes from an archive, whatever mod is in use. The original also took
+   it from a mod's folder or any archive, so a mod or a file a server had the
+   player download could replace the player's settings. */
+static qboolean FS_IsSavedConfig(const char *qpath)
+{
+#if COD2_APPLE_SDK && defined(DEDICATED)
+    return !I_stricmp(qpath, "config_mp_server.cfg");
+#else
+    extern const dvar_t *com_playerProfile;
+    const char *profile = com_playerProfile ? com_playerProfile->current.string : "";
+    int length = strlen(profile);
+
+    return length && !I_strnicmp(qpath, "players/", 8) && !I_strnicmp(qpath + 8, profile, length) &&
+           !I_stricmp(qpath + 8 + length, "/config_mp.cfg");
+#endif
+}
+
 static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, const char *game, const char *qpath, char *ospath, qboolean streamThread)
 {
     const char *useGame;
@@ -927,6 +946,8 @@ static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, c
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     useGame = Cod2x_ConfigGame(useGame, qpath);
 #endif
+    if (FS_IsSavedConfig(qpath))
+        useGame = "main";
     lenBase = strlen(base);
     lenGame = strlen(useGame);
     lenQpath = strlen(qpath);
@@ -2131,6 +2152,8 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
     if (!strcmp(Cod2x_ConfigGame("", sanitizedName), "main"))
         fsOnly = 1;
 #endif
+    if (FS_IsSavedConfig(sanitizedName))
+        fsOnly = 1;
 
     if (!file) {
         for (search = fs_searchpaths; search; search = (searchpath_t *)(uintptr_t)search->next) {
@@ -2139,9 +2162,9 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
             }
 
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-            if (search->pack && strcmp(Cod2x_ConfigGame("", sanitizedName), "main")) {
+            if (search->pack && !FS_IsSavedConfig(sanitizedName) && strcmp(Cod2x_ConfigGame("", sanitizedName), "main")) {
 #else
-            if (search->pack) {
+            if (search->pack && !FS_IsSavedConfig(sanitizedName)) {
 #endif
                 pack_t *iwd = search->pack;
                 fileInPack_t *iwdFile;
@@ -2850,13 +2873,10 @@ void FS_Restart(int checksumFeed)
 #endif
     }
 
-    if (I_stricmp(fs_gameDirVar->current.string, lastValidGame) && !Com_SafeMode()) {
-#if COD2_APPLE_SDK && defined(DEDICATED)
-        Cbuf_AddText(va("exec %s\n", "config_mp_server.cfg"));
-#else
-        Cbuf_AddText(va("exec %s\n", "config_mp.cfg"));
-#endif
-    }
+    /* A new game folder leaves the settings as they are. The original ran
+       config_mp.cfg by its bare name here, so a file of that name in the mod's
+       folder, in main/ or in any archive replaced the player's settings, and the
+       game then saved them. The player's own file holds what is already set. */
 
     I_strncpyz(lastValidBase, fs_basepath->current.string, sizeof(lastValidBase));
     I_strncpyz(lastValidGame, fs_gameDirVar->current.string, sizeof(lastValidGame));
