@@ -362,7 +362,13 @@ jobs:
             --output "$HOME/Library/Application Support/CoD2-native-decomp/F2-utils.noindex/ci-stock"
           python3 tests/lp64/renderer/run_utils.py --compile-db build-macos-codx/compile_commands.engine.json \
             --output "$HOME/Library/Application Support/CoD2-native-decomp/F2-utils.noindex/ci-codx"
+          python3 tests/lp64/renderer/run_water.py --compile-commands build-macos/compile_commands.engine.json
+          python3 tests/lp64/renderer/run_water.py --compile-commands build-macos-codx/compile_commands.engine.json
           python3 tests/lp64/game/run.py --build build-macos
+          python3 tests/lp64/xanim/model_files.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/model-files-stock"
+          python3 tests/lp64/xanim/model_files.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/model-files-codx"
           python3 tests/lp64/network/f1_transport.py --compile-db build-macos/compile_commands.engine.json \
             --output "$RUNNER_TEMP/transport-stock"
           python3 tests/lp64/network/f1_transport.py --compile-db build-macos-codx/compile_commands.engine.json \
