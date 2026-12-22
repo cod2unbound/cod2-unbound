@@ -709,6 +709,15 @@ extension GameServer {
             // The first four answers, by ping, while the rest are still being asked.
             page = .servers; refreshing = true; refreshAsked = 212; refreshFinished = 92; refreshAnswered = 86
             servers = [base[0], base[1], base[6], base[2]]
+        case "servers-many":
+            // A long list with an old age: the longest status the toolbar shows while nothing is refreshed.
+            page = .servers; mastersDidNotAnswer = false
+            library.cachedAt = Date().addingTimeInterval(-23 * 60)
+            servers += (0..<(1200 - servers.count)).map { index in
+                var row = base[index % base.count].fields
+                row["sv_hostname"] = "Lantern Yard \(index + 1)"
+                return GameServer(address: "198.51.\(100 + index / 250).\(index % 250 + 1):28960", fields: row, ping: 90 + index % 200, players: [])
+            }
         case "servers-refreshing-empty":
             page = .servers; servers = []; library.cache = []; library.cachedAt = nil; selectedServer = nil; refreshing = true
         case "servers-never", "servers-no-cache":
