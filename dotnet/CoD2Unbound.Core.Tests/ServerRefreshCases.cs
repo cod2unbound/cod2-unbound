@@ -34,8 +34,14 @@ internal static partial class Program
                 Sequence(Array.Empty<string>(), SavedSilentAddresses(library));
             }
         });
-        Check("24 loopback servers deliver the last usable reply earlier with the same query budget and spacing",
+        Check("24 loopback servers are asked once each, together, 15 ms apart, with silent ones last",
             () => RefreshTiming().GetAwaiter().GetResult());
+        Check("Saved servers are asked before a master answers, and one master's servers before the other finishes",
+            () => ServersBeforeMasters().GetAwaiter().GetResult());
+        Check("32 servers are asked at once and each answer lets one more start", () => RefreshWindow().GetAwaiter().GetResult());
+        Check("What has arrived is saved in the middle of a refresh, and Stop keeps it beside the rows not reached",
+            () => PartialRefresh().GetAwaiter().GetResult());
+        Check("A master's list ends with its marker, after a short silence or with the timeout", () => MasterLists().GetAwaiter().GetResult());
     }
 
     private static async Task SavedFavorites()
@@ -155,7 +161,7 @@ internal static partial class Program
         var old = LauncherLibrary.Read(Encoding.UTF8.GetBytes(
             $$"""{"favorites":["{{rig.Address(1)}}","{{rig.Address(4)}}"],"recent":["{{rig.Address(5)}}"]}"""));
         var (learned, first) = await rig.RefreshAsync(old);
-        Sequence(rig.Addresses(0, 1, 2, 3, 4, 5), first.Asked);
+        Sequence(rig.Addresses(1, 4, 5, 0, 2, 3), first.Asked);
         Sequence(rig.Addresses(2, 3, 5), learned.Cache.Select(server => server.Address).Order(StringComparer.Ordinal));
 
         Equal(0, ServerBrowser.Visible(learned, learned.Cache, ServerScope.All, new(HideEmpty: true),
@@ -163,14 +169,14 @@ internal static partial class Program
         rig.Discover(0, 1, 2, 3, 6);
         rig.SetReply(0, RefreshReply.Both);
         var (recovered, second) = await rig.RefreshAsync(LauncherLibrary.Read(learned.Write().AsMemory()));
-        Sequence(rig.Addresses(2, 3, 5, 6, 0, 1, 4), second.Asked);
+        Sequence(rig.Addresses(2, 3, 5, 6, 1, 4, 0), second.Asked);
         Sequence(rig.Addresses(1, 4), SavedSilentAddresses(recovered));
 
         // A forgotten address rejoins the first group when it returns.
         rig.Discover(0, 2, 3);
         recovered = recovered with { Favorites = recovered.Favorites.Remove(rig.Address(1)) };
         var (withoutFormerServer, third) = await rig.RefreshAsync(recovered);
-        Sequence(rig.Addresses(0, 2, 3, 5, 4), third.Asked);
+        Sequence(rig.Addresses(0, 2, 3, 5, 6, 4), third.Asked);
         Sequence(rig.Addresses(4), SavedSilentAddresses(withoutFormerServer));
     }
 
@@ -184,13 +190,14 @@ internal static partial class Program
         using var stop = new CancellationTokenSource();
         var (stopped, cancelled) = await rig.RefreshAsync(learned, state =>
         {
-            if (state.Refreshing && state.Finished == 6)
+            if (state.Refreshing && state.Answered > 0)
                 stop.Cancel();
         }, stop.Token);
         Equal(true, stop.IsCancellationRequested);
-        Equal(5, cancelled.States[^1].Answered);
-        Sequence(rig.Addresses(1, 2, 3, 4, 5, 6), cancelled.Asked);
+        Equal(true, cancelled.States[^1].Answered > 0);
         Sequence(rig.Addresses(0), SavedSilentAddresses(stopped));
+        Sequence(rig.Addresses(1, 2, 3, 4, 5, 6), stopped.Cache.Select(server => server.Address).Order(StringComparer.Ordinal));
+        Equal(learned.CachedAt, stopped.CachedAt);
 
         rig.Discover();
         rig.SetReply(0, RefreshReply.Both);
@@ -199,7 +206,8 @@ internal static partial class Program
             Favorites = stopped.Favorites.Union(rig.Addresses(0, 1))
         });
         Equal(true, fallback.States[^1].MastersDidNotAnswer);
-        Sequence(rig.Addresses(1, 0), fallback.Asked);
+        Sequence(rig.Addresses(1, 2, 3, 4, 5, 6, 0), fallback.Asked);
+        Sequence(rig.Addresses(0, 1, 2, 3, 4, 5, 6), offline.Cache.Select(server => server.Address).Order(StringComparer.Ordinal));
         Sequence(rig.Addresses(0), SavedSilentAddresses(offline));
 
         rig.Discover(0, 1, 2, 3, 4, 5, 6);
@@ -223,18 +231,18 @@ internal static partial class Program
             Equal(48, run.Queries.Count(query => query.Command != "getservers"));
             var starts = run.Queries.Where(query => query.Command == "getstatus").Select(query => query.Started).ToArray();
             Equal(true, starts.Zip(starts.Skip(1), Stopwatch.GetElapsedTime)
-                .All(gap => gap >= TimeSpan.FromMilliseconds(25)));
+                .All(gap => gap >= TimeSpan.FromMilliseconds(14)));
             foreach (string address in rig.Addresses([.. Enumerable.Range(0, 24)]))
             {
                 var requests = run.Queries.Where(query => query.Address == address).ToArray();
                 Sequence(["getstatus", "getinfo"], requests.Select(query => query.Command));
-                Sequence([650d, 350d], requests.Select(query => query.Exchange.ResponseTimeout.TotalMilliseconds));
+                Equal(true, Stopwatch.GetElapsedTime(requests[0].Started, requests[1].Started) < TimeSpan.FromMilliseconds(100));
+                Sequence([650d, 650d], requests.Select(query => query.Exchange.ResponseTimeout.TotalMilliseconds));
                 Equal(true, requests.All(query => query.Exchange.ResponseLimit == 1 &&
                     query.Exchange.SetupTimeout == TimeSpan.FromSeconds(2)));
             }
-            Sequence(Enumerable.Repeat(TimeSpan.FromMilliseconds(40), 24), run.Delays);
-            Sequence([6, 12, 18, 24], run.States.Where(state => state.Refreshing && state.Finished > 0)
-                .Select(state => state.Finished));
+            Equal(true, run.Delays.All(delay => delay == TimeSpan.FromMilliseconds(15)));
+            Equal(true, run.States.Length <= run.Elapsed.TotalMilliseconds / 100 + 4);
             Equal(12, run.States[^1].Answered);
         }
 
@@ -242,7 +250,155 @@ internal static partial class Program
             $"24 loopback endpoints, 12 silent, measured from first status send: baseline last reply {baseline.LastReply.TotalSeconds:F3}s, refresh {baseline.Elapsed.TotalSeconds:F3}s"));
         Console.WriteLine(FormattableString.Invariant(
             $"24 loopback endpoints, 12 silent, measured from first status send: ordered last reply {ordered.LastReply.TotalSeconds:F3}s, refresh {ordered.Elapsed.TotalSeconds:F3}s"));
-        Equal(true, baseline.LastReply - ordered.LastReply > TimeSpan.FromSeconds(1));
+        Sequence(rig.Addresses([.. Enumerable.Range(0, 24).Where(index => index % 2 == 0)]), ordered.Asked.Skip(12));
+        Equal(true, ordered.Elapsed < TimeSpan.FromSeconds(2.5));
+    }
+
+    /// <summary>Master packets arrive when the test sends them; servers answer or wait as it says.</summary>
+    private sealed class HeldTransport : IUdpTransport
+    {
+        private readonly TaskCompletionSource mastersDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<Action<ImmutableArray<byte>>> firstMaster = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly SemaphoreSlim releases = new(0);
+        private int waiting, most;
+        public ConcurrentQueue<string> Asked { get; } = new();
+        public bool Held { get; init; }
+        public int Most => Volatile.Read(ref most);
+        public void Release(int count) => releases.Release(count);
+        public void FinishMasters() => mastersDone.TrySetResult();
+        public async Task SendAsync(params string[] addresses) => (await firstMaster.Task)([.. Packet("getserversResponse"),
+            .. addresses.SelectMany(address => new byte[] { 92, 127, 0, 0, byte.Parse(address.Split(':')[0].Split('.')[3], System.Globalization.CultureInfo.InvariantCulture), 113, 32 })]);
+
+        public async Task<UdpReplies> ExchangeAsync(UdpExchange exchange, CancellationToken cancellationToken)
+        {
+            string command = Encoding.ASCII.GetString(exchange.Request.AsSpan()[4..]).Split(' ', 2)[0];
+            if (command == "getservers")
+            {
+                firstMaster.TrySetResult(packet => exchange.Quiet!(packet));
+                await mastersDone.Task.WaitAsync(cancellationToken);
+                return new([]);
+            }
+            if (command == "getinfo")
+                return new([]);
+            Asked.Enqueue($"{exchange.Endpoint.Host}:{exchange.Endpoint.Port}");
+            int now = Interlocked.Increment(ref waiting);
+            most = Math.Max(most, now);
+            try
+            {
+                if (Held)
+                    await releases.WaitAsync(cancellationToken);
+            }
+            finally { Interlocked.Decrement(ref waiting); }
+            return new([[.. Packet("statusResponse\n\\sv_hostname\\Fresh\n")]], TimeSpan.FromMilliseconds(30));
+        }
+    }
+
+    private static string At(int index) => FormattableString.Invariant($"127.0.0.{index}:28960");
+    private static GameServer SavedRow(int index) =>
+        new(At(index), ImmutableDictionary<string, string>.Empty.Add("sv_hostname", "Saved"), 80, []);
+    private static async Task Settle(Func<bool> condition, double seconds = 5)
+    {
+        long start = Stopwatch.GetTimestamp();
+        while (!condition() && Stopwatch.GetElapsedTime(start).TotalSeconds < seconds)
+            await Task.Delay(5);
+    }
+
+    private static async Task ServersBeforeMasters()
+    {
+        var udp = new HeldTransport();
+        var browser = new ServerBrowser(new ServerQueryClient(udp), TimeProvider.System);
+        var library = new LauncherLibrary { Cache = [SavedRow(1), SavedRow(3), SavedRow(9)], Favorites = [At(8)], SilentAddresses = [At(8), At(9)] };
+        var states = new ConcurrentQueue<ServerRefreshState>();
+        var refresh = browser.RefreshAsync(library, library.Cache, new DirectProgress<ServerRefreshState>(states.Enqueue), default,
+            [new UdpEndpoint("127.0.0.1", 1)]);
+        await Settle(() => states.Any(state => state.Answered == 2));
+        Sequence([At(1), At(3)], udp.Asked);
+        Equal(true, states.All(state => state.Servers.Length == 3 && state.Refreshing));
+        Sequence([30, 30, 80], states.Last().Servers.Select(server => server.Ping));
+        await udp.SendAsync(At(4), At(1), At(9));
+        await udp.SendAsync(At(5), At(4), At(3));
+        await Settle(() => udp.Asked.Count == 6);
+        Sequence([At(1), At(3), At(4), At(5), At(8), At(9)], udp.Asked);
+        Equal(false, refresh.IsCompleted);
+        udp.FinishMasters();
+        await refresh;
+        Equal(6, states.Last().Answered);
+    }
+
+    private static async Task RefreshWindow()
+    {
+        var udp = new HeldTransport { Held = true };
+        var browser = new ServerBrowser(new ServerQueryClient(udp), TimeProvider.System);
+        var library = new LauncherLibrary { Cache = [.. Enumerable.Range(1, 60).Select(SavedRow)] };
+        udp.FinishMasters();
+        var refresh = browser.RefreshAsync(library, library.Cache, new DirectProgress<ServerRefreshState>(_ => { }), default,
+            [new UdpEndpoint("127.0.0.1", 1)]);
+        await Settle(() => udp.Asked.Count == 32);
+        await Task.Delay(100);
+        Equal(32, udp.Asked.Count);
+        udp.Release(1);
+        await Settle(() => udp.Asked.Count == 33);
+        await Task.Delay(60);
+        Equal(33, udp.Asked.Count);
+        udp.Release(100);
+        var refreshed = await refresh;
+        Equal(32, udp.Most);
+        Equal(60, udp.Asked.Distinct().Count());
+        Equal(60, udp.Asked.Count);
+        Equal(true, refreshed.Cache.All(server => server.Ping == 30));
+    }
+
+    private static async Task PartialRefresh()
+    {
+        var udp = new HeldTransport { Held = true };
+        var browser = new ServerBrowser(new ServerQueryClient(udp), TimeProvider.System);
+        var old = DateTimeOffset.UtcNow.AddMinutes(-10);
+        var library = new LauncherLibrary { Cache = [SavedRow(1), SavedRow(2)], CachedAt = old };
+        using var stop = new CancellationTokenSource();
+        var saves = new ConcurrentQueue<LauncherLibrary>();
+        var states = new ConcurrentQueue<ServerRefreshState>();
+        var refresh = browser.RefreshAsync(library, library.Cache, new DirectProgress<ServerRefreshState>(states.Enqueue), stop.Token,
+            [new UdpEndpoint("127.0.0.1", 1)], next => { saves.Enqueue(next); return Task.CompletedTask; });
+        await udp.SendAsync(At(1), At(2), At(3));
+        udp.Release(1);
+        await Settle(() => !saves.IsEmpty);
+        Equal(false, refresh.IsCompleted);
+        Sequence([30, 80], saves.Single().Cache.Select(server => server.Ping));
+        Equal(old, saves.Single().CachedAt);
+        stop.Cancel();
+        var stopped = await refresh;
+        Sequence([30, 80], stopped.Cache.Select(server => server.Ping));
+        Equal(old, stopped.CachedAt);
+        Equal(0, stopped.SilentAddresses.Count);
+        Sequence(stopped.Cache, states.Last().Servers);
+    }
+
+    private static async Task MasterLists()
+    {
+        byte[] PacketFor(byte last, bool ends) => [.. Packet("getserversResponse"), 92, 127, 0, 0, last, 0x71, 0x20, .. ends ? "\\EOT\0\0\0"u8 : []];
+        Equal(true, WireParser.MasterEnds(PacketFor(1, true)));
+        Equal(false, WireParser.MasterEnds(PacketFor(1, false)));
+        foreach (var (ends, atLeast, below) in new[] { (true, 0.3, 0.9), (false, 0.55, 1.2) })
+        {
+            using var master = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+            var reply = Task.Run(async () =>
+            {
+                for (int question = 0; question < 2; question++)
+                {
+                    var input = await master.ReceiveAsync();
+                    await master.SendAsync(PacketFor(1, ends), input.RemoteEndPoint);
+                    // A packet that overtook the last one still counts.
+                    _ = Task.Delay(100).ContinueWith(_ => master.Send(PacketFor(2, false), input.RemoteEndPoint), TaskScheduler.Default);
+                }
+            });
+            var client = new ServerQueryClient(new WindowsUdpTransport(loopbackOnly: true));
+            long start = Stopwatch.GetTimestamp();
+            var addresses = await client.MasterAddressesAsync([new("127.0.0.1", ((IPEndPoint)master.Client.LocalEndPoint!).Port)]);
+            double took = Stopwatch.GetElapsedTime(start).TotalSeconds;
+            await reply;
+            Sequence([At(1), At(2)], addresses);
+            Equal(true, took >= atLeast && took < below);
+        }
     }
 
     private static IEnumerable<string> SavedSilentAddresses(LauncherLibrary library)

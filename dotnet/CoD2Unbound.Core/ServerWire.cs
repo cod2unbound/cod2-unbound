@@ -139,6 +139,14 @@ public static class WireParser
         return [.. addresses];
     }
 
+    /// <summary>Whether a master's packet closes its list: the end marker stands where the last address would.</summary>
+    public static bool MasterEnds(ReadOnlySpan<byte> packet)
+    {
+        var end = "\\EOT"u8;
+        return packet.Length <= MaxPacketBytes && packet.StartsWith(Marker) &&
+            (packet.EndsWith(end) || (packet.Length >= 7 && packet[^7..].StartsWith(end)));
+    }
+
     public static GameServer Status(ReadOnlySpan<byte> packet, string address, int ping, DateTimeOffset observedAt)
     {
         if (packet.Length > MaxPacketBytes || !packet.StartsWith(Marker))
