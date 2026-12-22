@@ -459,7 +459,7 @@ import Foundation
         try ArchiveFixture.folder(folder)
         try ArchiveFixture.archive().dropLast(30).write(to: nine)
         model.checkDataAgain()
-        precondition(model.dataError.hasPrefix("main/iw_09.iwd is damaged or wasn’t copied completely, and the game") && !model.setupCanContinue
+        precondition(model.dataError.hasPrefix("main/iw_09.iwd is damaged or wasn’t copied completely, so parts of the game are missing. Copy it again ") && !model.setupCanContinue
                      && model.dataProblemSummary == "All 16 game archives present, one of them incomplete", "a copy that stopped is named: \(model.dataError)")
         var inside = ArchiveFixture.archive(); inside[200] ^= 1
         try inside.write(to: nine)
