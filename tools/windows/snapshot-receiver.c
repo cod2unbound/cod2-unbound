@@ -121,7 +121,7 @@ void Cbuf_ExecuteText(int exec, const char *text) { (void)exec; (void)text; CL_N
 void FS_BuildOSPath(const char *base, const char *game, const char *path, char *out)
 { (void)base; (void)game; (void)path; (void)out; CL_NextDownload(); }
 fileHandle_t FS_SV_FOpenFileWrite(const char *path) { (void)path; CL_NextDownload(); return 0; }
-void FS_SV_Rename(const char *from, const char *to) { (void)from; (void)to; CL_NextDownload(); }
+int FS_SV_Rename(const char *from, const char *to) { (void)from; (void)to; CL_NextDownload(); return 0; }
 int FS_Write(const void *data, int len, fileHandle_t fd)
 { (void)data; (void)len; (void)fd; CL_NextDownload(); return 0; }
 void FS_FCloseFile(fileHandle_t fd) { (void)fd; CL_NextDownload(); }

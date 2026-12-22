@@ -109,7 +109,7 @@ const char *Com_GetExtensionSubString(const char *s)
 {
     const char *p = strrchr(s, '.'); return p ? p : s + strlen(s);
 }
-extern void FS_SV_Rename(const char *from, const char *to);
+extern int FS_SV_Rename(const char *from, const char *to);
 extern int Sys_DirectoryHasContents(const char *directory);
 
 static void expect_os_file(const char *path, const char *expected)

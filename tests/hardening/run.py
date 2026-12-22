@@ -235,6 +235,8 @@ if selected('download_record'):
     else:
         generated = ''.join(function(path, n) for n in
                             ['FS_SV_BuildOSPath', 'FS_SV_DownloadProblem', 'FS_RecordDownload'])
+        if present(path, 'FS_SameFiles'):
+            generated += function(path, 'FS_SameFiles') + '\n#define HAVE_SAME_FILES 1\n'
         with tempfile.TemporaryDirectory(prefix='cod2-hardening-record-') as folder:
             results.append(compile_and_run('download_record', generated, ['src/PC/qcommon/com_fileaccess.c'],
                                            [str(Path(folder) / 'home')]))

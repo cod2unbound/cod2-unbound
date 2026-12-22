@@ -25,7 +25,7 @@ static int reads, nextDownloads;
 static dlStatus_t downloadStatus;
 static char local[512], remote[512], renamed[512], commands[512];
 static char homePath[256] = "/private", events[2048], errorText[1024], queued[256];
-static int realFiles, renameFails, copies, removals, cancels, errors, beginFails, motd, redirectFlags;
+static int realFiles, renameFails, copyFails, copies, removals, cancels, errors, beginFails, motd, redirectFlags;
 static int directActive, directCancelled, directFinished;
 static int serverFile, records, arrivals, failureLocal;
 static const char *failureReason = "";
@@ -100,7 +100,7 @@ static int Test_Remove(const char *path)
 void FS_CopyFile(char *from, char *to)
 {
     ++copies; event("copy");
-    if (realFiles) {
+    if (realFiles && !copyFails) {
         FILE *input = fopen(from, "rb"), *output = fopen(to, "wb");
         char buffer[256]; size_t size;
         assert(input && output);
@@ -109,6 +109,7 @@ void FS_CopyFile(char *from, char *to)
         assert(!ferror(input)); assert(!fclose(input) && !fclose(output));
     }
 }
+int FS_SameFiles(const char *first, const char *second) { (void)first; (void)second; return !copyFails; }
 #define rename Test_Rename
 #define remove Test_Remove
 #ifdef TEST_WWW_LIFECYCLE
