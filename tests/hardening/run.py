@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
          'download_names', 'download_record', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
-         'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console']
+         'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
+         'max_clients']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -310,6 +311,12 @@ if selected('server_id'):
         # Before the fix the command was only stored.
         generated = 'static void CL_ServerIdWhileConnected(const char *command) { (void)command; }\n'
     results.append(compile_and_run('server_id', generated, ['src/PC/universal/q_shared.c']))
+
+if selected('max_clients'):
+    generated = ''.join(function('src/PC/server_mp/sv_init_mp.c', n) for n in ['SV_Startup', 'SV_ChangeMaxClients'])
+    generated += function('src/PC/server_mp/sv_ccmds_mp.c', 'SV_MapRestart')
+    generated += ''.join(function('src/PC/game_mp/g_scr_main_mp.c', n) for n in ['GScr_CleanDvarValue', 'GScr_SetDvar'])
+    results.append(compile_and_run('max_clients', generated, ['src/PC/universal/dvar.c']))
 
 if selected('report_console'):
     if not codx:

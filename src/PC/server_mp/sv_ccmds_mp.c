@@ -282,7 +282,9 @@ static void __attribute_regparm__(1) SV_MapRestart(qboolean fast_restart)
     savepersist = G_GetSavePersist();
     svMaxclients = SV_ImportedDvar(imp_sv_maxclients);
 
-    if (svMaxclients->modified || stricmp(svGametype->current.string, sv.gametype) || !fast_restart) {
+    /* A new number of slots waits for the next map. Starting the game again would
+     * apply it here, over the slots of the old number, so load the map in full. */
+    if (svMaxclients->modified || svMaxclients->latched.integer != svMaxclients->current.integer || stricmp(svGametype->current.string, sv.gametype) || !fast_restart) {
         char mapname[64];
 
         G_SetSavePersist(0);

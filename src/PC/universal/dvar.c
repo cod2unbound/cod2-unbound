@@ -185,6 +185,7 @@ void Dvar_SetColorByName(const char *dvarName, int r, int g, int b, int a);
 const dvar_t *Dvar_SetFromStringByNameFromSource(const char *dvarName, const char *string, DvarSetSource source);
 void Dvar_SetCommand(const char *dvarName, const char *string);
 void Dvar_SetFromStringByName(const char *dvarName, const char *string);
+void Dvar_SetSizedLimit(const char *dvarName, int limit);
 
 typedef const dvar_t *(__attribute_regparm__(3) * DvarRegisterVariantRegparmFn)(
     const char *dvarName, int type, unsigned int flags, DvarValue value, DvarLimits domain);
@@ -2629,7 +2630,24 @@ void Dvar_SetCommand(const char *dvarName, const char *string)
     Dvar_UpdateResetValueReg(dvar, dvar->current);
 }
 
+/* Something of a fixed size was allocated for this dvar's value (the server's
+ * player slots). Scripts, menus and server commands set a latched dvar at once,
+ * so a value above the size waits for the next map, as it does from the console. */
+static const char *dvarSizedName;
+static int dvarSizedLimit;
+
+void Dvar_SetSizedLimit(const char *dvarName, int limit)
+{
+    dvarSizedName = dvarName;
+    dvarSizedLimit = limit;
+}
+
 void Dvar_SetFromStringByName(const char *dvarName, const char *string)
 {
-    Dvar_SetFromStringByNameFromSource(dvarName, string, (DvarSetSource)0);   /* C++ needs explicit int->enum */
+    DvarSetSource source = (DvarSetSource)0;   /* C++ needs explicit int->enum */
+
+    if (dvarSizedName && !I_stricmp(dvarName, dvarSizedName) && atoi(string) > dvarSizedLimit) {
+        source = (DvarSetSource)1;
+    }
+    Dvar_SetFromStringByNameFromSource(dvarName, string, source);
 }

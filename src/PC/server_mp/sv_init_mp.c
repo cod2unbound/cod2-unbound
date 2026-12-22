@@ -165,6 +165,7 @@ extern void SV_RemoveOperatorCommands(void);
 extern void SV_MasterShutdown(void);
 extern void SV_ShutdownGameProgs(void);
 extern void SV_FreeClients(void);
+extern void Dvar_SetSizedLimit(const char *dvarName, int limit);
 extern void SV_DropClient(client_t *client, const char *reason);
 extern void SV_SendClientSnapshot(client_t *client);
 extern void SV_RunFrame(void);
@@ -726,6 +727,7 @@ void SV_Shutdown(char *finalmsg)
     svs = (serverStatic_t *)imp_svs;
     if (svs->clients) {
         SV_FreeClients();
+        Dvar_SetSizedLimit(NULL, 0);
     }
 
     if (svs->cachedSnapshotEntities) {
@@ -813,6 +815,7 @@ void SV_Startup(void)
 
     numClients = maxclients->current.integer;
     svs->clients = (client_t *)(Z_VirtualAllocInternal(numClients * sizeof(client_t)));
+    Dvar_SetSizedLimit("sv_maxclients", numClients);
     if (!svs->clients) {
 #if defined(COD2_X64)
         Com_Error(0, "\025SV_Startup: unable to allocate svs.clients");
@@ -897,6 +900,7 @@ void SV_ChangeMaxClients(void)
 
     numClients = (sv_maxclients)->current.integer;
     svs->clients = (client_t *)(Z_VirtualAllocInternal(numClients * sizeof(client_t)));
+    Dvar_SetSizedLimit("sv_maxclients", numClients);
     if (!svs->clients) {
 #if defined(COD2_X64)
         Com_Error(0, "\025SV_Startup: unable to allocate svs.clients");
