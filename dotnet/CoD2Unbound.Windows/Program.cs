@@ -66,6 +66,17 @@ internal static class Program
                 _ = new App(window =>
                 {
                     window.UpdateNotifications = notifications;
+                    window.Closed += (_, _) =>
+                    {
+                        // The process can outlive its window. While it holds the key, a new start is handed to it
+                        // and shows nothing.
+                        try
+                        {
+                            current.UnregisterKey();
+                            StartupTrace.Mark("AppLifecycle key released");
+                        }
+                        catch (COMException error) { StartupTrace.Mark($"AppLifecycle key kept hr=0x{error.HResult:X8}"); }
+                    };
                     window.ReceiveActivation(ReadArguments(initial), bringForward: initial.Data is AppNotificationActivatedEventArgs);
                     Volatile.Write(ref schedule, () => dispatcher.TryEnqueue(Drain));
                     Drain();
