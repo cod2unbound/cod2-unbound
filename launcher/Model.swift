@@ -336,6 +336,8 @@ struct MediaEntry: Identifiable {
     /// The review harness keeps remembered passwords in memory instead of the Keychain.
     var previewPasswords: [String: String] = [:]
     var browserTask: Task<Void, Never>?
+    /// The refresh under way, for the last save when the launcher quits in the middle of it.
+    var refreshRun: ServerRefresh?
     private var listArtworkWaits = false
     /// Servers asked for their version before Original 1.3 joins them: answered (or not), and in flight.
     var checkedAddresses: Set<String> = []
@@ -483,7 +485,7 @@ struct MediaEntry: Identifiable {
         settingsReady = true
         if settings != savedSettings { scheduleSettingsSave() }
         settingsTerminationObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.flushSettings(); self?.steamShutdown() }
+            MainActor.assumeIsolated { self?.flushSettings(); self?.saveRefreshOnQuit(); self?.steamShutdown() }
         }
         displaySubscription = studio.objectWillChange.sink { [weak self] _ in
             Task { @MainActor [weak self] in self?.refreshDisplay() }

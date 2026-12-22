@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 
 namespace CoD2Unbound.Core.Tests;
 
@@ -95,13 +96,13 @@ internal static partial class Program
                 Equal(before.Length + (result is null ? 0 : 3), files.Files.Count);
                 if (row.String("receipt") is not { } receipt)
                     continue;
-                var expected = ConfigProfileFormat.Migration([.. Convert.FromBase64String(receipt)]);
-                var actual = ConfigProfileFormat.Migration(files.Files["main/players/.studio-migration/migration.json"]);
-                Equal(expected.Source, actual.Source);
-                Equal(expected.TargetId, actual.TargetId);
-                Equal(true, expected.Completed && actual.Completed);
-                Sequence(expected.Original, actual.Original);
-                Sequence(expected.Target.Config, actual.Target.Config);
+                const string Journal = "main/players/.studio-migration/migration.json";
+                using var expected = JsonDocument.Parse(Convert.FromBase64String(receipt));
+                using var actual = JsonDocument.Parse(files.Files[Journal].AsMemory());
+                foreach (string name in new[] { "schemaVersion", "source", "original", "targetID", "completed" })
+                    Equal(true, JsonElement.DeepEquals(expected.RootElement.GetProperty(name), actual.RootElement.GetProperty(name)));
+                Equal(expected.RootElement.GetProperty("target").String("config"), actual.RootElement.GetProperty("target").String("config"));
+                files.Files[Journal] = [.. Convert.FromBase64String(receipt)];
                 Equal(true, studio.MigrateLegacySettings(new())!.AlreadyCompleted);
                 Equal(result!.ProfileId, studio.ReadActive()?.Profile.Id);
                 files.Files.Remove(ActivePath);

@@ -314,6 +314,7 @@ extension GameServer {
         if let list = UsageServerList(rawValue: serverScope.rawValue) { recordUsage(.serverListRefreshed(list)) }
         library.rememberRecentServerNames(servers)
         let run = ServerRefresh(ServerRefreshQueue(library, shown: servers))
+        refreshRun = run
         refreshing = true; refreshAsked = run.queue.addresses.count; refreshFinished = 0; refreshAnswered = 0
         browserTask = Task {
             await withTaskGroup(of: Void.self) { group in
@@ -350,7 +351,7 @@ extension GameServer {
                 library.cache = servers
                 saveLibrary()
             }
-            refreshing = false
+            refreshing = false; refreshRun = nil
             let count = "\(run.answered.count) \(run.answered.count == 1 ? "server" : "servers")"
             if !stopped, !run.mastersAnswered { recordUsage(.errorShown(.serverList)) }
             studio.announce(stopped ? "Refresh stopped. \(count) answered." : run.mastersAnswered ? "\(count) answered." : "The master servers didn’t answer.")
@@ -358,6 +359,14 @@ extension GameServer {
         }
     }
     func cancelRefresh() { browserTask?.cancel() }
+    /// Quitting during a refresh: one last write keeps the answers since the save every two seconds. It waits for
+    /// no server, and the list's age stays as it was, as for any refresh that didn't finish.
+    func saveRefreshOnQuit() {
+        guard refreshing, let run = refreshRun, !run.answered.isEmpty else { return }
+        show(run)
+        library.cache = servers
+        saveLibrary()
+    }
     /// Puts what has arrived into the list in one change: an answer replaces its server's row, a new server joins.
     private func show(_ run: ServerRefresh) {
         guard run.changed else { return }
@@ -752,7 +761,7 @@ extension GameServer {
 }
 
 /// One refresh while it runs: who is still to be asked and what has come back.
-@MainActor private final class ServerRefresh {
+@MainActor final class ServerRefresh {
     var queue: ServerRefreshQueue
     var waiting = 0, done = 0
     var mastersAnswered = false, mastersFinished = false

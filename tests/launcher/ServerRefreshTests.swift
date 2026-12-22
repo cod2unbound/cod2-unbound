@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -193,6 +194,24 @@ import Foundation
         check(!saved.refreshing && saved.servers.map(\.ping) == [30, 80] && afterStop.servers.map(\.ping) == [30, 80]
               && saved.library.silentAddresses.isEmpty && afterStop.library.cachedAt.map { abs($0.timeIntervalSince(old)) < 1 } == true,
               "Stop keeps what arrived and the saved rows it had not reached")
+
+        // Quitting between two saves: what arrived since the last one is written once more, without waiting for anybody.
+        let quitting = model((1...1200).map { "203.0.113.\($0 % 250 + 1):\(20000 + $0)" }, cachedAt: old), replies = StandIns()
+        quitting.refresh(masters: AsyncStream { _ in }, query: replies.query)
+        replies.releases = 3
+        await settle(1) { replies.asked.count >= 3 && replies.releases == 0 }
+        try? await Task.sleep(for: .milliseconds(20))
+        check(quitting.refreshing && !LauncherModel().servers.contains { $0.ping == 30 }, "nothing is saved yet shortly after the first answers")
+        let quit = ContinuousClock.now
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+        let waited = quit.duration(to: .now)
+        let afterQuit = LauncherModel()
+        check(afterQuit.servers.count == 1200 && afterQuit.servers.filter { $0.ping == 30 }.count == 3
+              && afterQuit.library.cachedAt.map { abs($0.timeIntervalSince(old)) < 1 } == true,
+              "quitting during a refresh keeps every answer that had arrived, with the list's old age")
+        check(waited < .milliseconds(500), "the last save does not hold up quitting (\(waited) for 1,200 servers)")
+        quitting.cancelRefresh()
+        await quitting.browserTask?.value
 
         // No master answers: the saved servers are refreshed all the same, and nobody is dropped.
         let offline = model([address(1), address(2)], cachedAt: old), some = StandIns()
