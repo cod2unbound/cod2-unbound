@@ -187,6 +187,13 @@ static void test_times(void)
     assert(!bar.gapCount && !bar.markCount && DemoBar_KillAt(&bar, 600.0f) == -1);
     assert(DemoBar_OnTrack(&bar, 600.0f, bar.trackY) && !DemoBar_OnTrack(&bar, 600.0f, bar.top));
 
+    /* The next map was announced and never seen. */
+    parts[1] = (demoPart_t){ .start = facts.length, .end = facts.length };
+    facts.partCount = 2;
+    DemoBar_LayOut(&bar, 1280, 720, 1.0f, &facts);
+    assert(bar.partCount == 1 && fabsf(720 - bar.top - 74.0f * bar.unitY) < 0.01f);
+    facts.partCount = 1;
+
     /* Not read yet, damaged at the first message, or a single picture. */
     DemoBar_LayOut(&bar, 1280, 720, 1.0f, NULL);
     assert(bar.partCount == 1 && !DemoBar_OnTrack(&bar, 600.0f, bar.trackY) && DemoBar_TimeAt(&bar, 600.0f) == 0);

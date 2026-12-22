@@ -165,6 +165,9 @@ void DemoBar_LayOut(barLayout_t *bar, int width, int height, float aspect, const
     parts = facts ? facts->partCount : 1;
     if (parts > DEMO_MAX_PARTS)
         parts = DEMO_MAX_PARTS;
+    /* The server was already on its way to the next map: a map without a moment has no place here. */
+    while (parts > 1 && facts->parts[parts - 1].end <= facts->parts[parts - 1].start)
+        --parts;
     bar->partCount = parts;
 
     bar->top = height - (parts > 1 ? 84.0f : 74.0f) * unit;
