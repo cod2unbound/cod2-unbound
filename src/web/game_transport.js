@@ -364,6 +364,21 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return endpoint.href;
   }
 
+  closeAuthorization() {
+    if (!this.authSocket) return;
+    clearTimeout(this.authTimer);
+    this.authSocket.close();
+    this.authSocket = null;
+  }
+
+  writeAuthorization(bytes) {
+    this.authSocket.send(bytes);
+    // Keep retries on one socket. The next in-game refresh is minutes away,
+    // so return the second relay slot while the game route stays open.
+    clearTimeout(this.authTimer);
+    this.authTimer = setTimeout(() => this.closeAuthorization(), 15000);
+  }
+
   sendAuthorization(bytes) {
     if (this.suspended) return false;
     const url = new URL((this.workerRoute || this.socket).url);
@@ -371,17 +386,19 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     if (!local && (location.protocol !== 'https:' || url.protocol !== 'wss:' || location.hostname !== url.hostname))
       return false;
     if (this.authSocket?.readyState === WebSocket.OPEN) {
-      this.authSocket.send(bytes);
+      this.writeAuthorization(bytes);
       return true;
     }
     if (!this.authSocket || this.authSocket.readyState === WebSocket.CLOSED) {
       url.pathname = '/authorize';
       const socket = new WebSocket(url, 'cod2.auth.v1');
+      clearTimeout(this.authTimer);
       this.authSocket = socket;
       socket.binaryType = 'arraybuffer';
       const first = bytes.slice();
       socket.onopen = () => {
-        if (socket.protocol === 'cod2.auth.v1' && this.authSocket === socket) socket.send(first);
+        socket.onopen = null;
+        if (socket.protocol === 'cod2.auth.v1' && this.authSocket === socket) this.writeAuthorization(first);
         else socket.close();
       };
       socket.onmessage = event => {
@@ -426,8 +443,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     this.routeReady = false;
     this.openingRoute = null;
     this.pendingRoute = [];
-    if (this.authSocket) this.authSocket.close();
-    this.authSocket = null;
+    this.closeAuthorization();
     if (this.socket) this.socket.close();
     this.socket = null;
     this.incoming.length = 0;

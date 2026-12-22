@@ -17,6 +17,7 @@ function fixture(location = new URL('http://127.0.0.1/')) {
   class WebSocket {
     static OPEN = 1;
     static CLOSING = 2;
+    static CLOSED = 3;
     readyState = 0;
     bufferedAmount = 0;
     open(protocol = 'cod2.route.v1') {
@@ -25,7 +26,7 @@ function fixture(location = new URL('http://127.0.0.1/')) {
       this.onopen();
     }
     send(packet) { sent.push([...packet]); }
-    close() { this.readyState = 3; queueMicrotask(() => this.onclose()); }
+    close() { this.readyState = 3; queueMicrotask(() => this.onclose?.()); }
   }
   const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
     WebSocket, URL, URLSearchParams, location, setTimeout, clearTimeout, Uint8Array, ArrayBuffer,
@@ -36,6 +37,42 @@ function fixture(location = new URL('http://127.0.0.1/')) {
   transport.onDisconnect = () => ++drops;
   return {transport, sent, drops:() => drops};
 }
+
+test('authorization gives back its relay slot between requests without dropping the game', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {transport, sent, drops} = fixture(new URL('https://game.example/'));
+  const route = transport.delegateRoute(() => {});
+  transport.routeState(route, 1);
+  const request = query('getKeyAuthorize TEST-ONLY');
+  transport.send(request, true);
+  const first = transport.authSocket;
+  first.open('cod2.auth.v1');
+  t.mock.timers.tick(12000);
+  assert.equal(transport.send(request, true), true);
+  t.mock.timers.tick(14999);
+  assert.equal(first.readyState, 1);
+  t.mock.timers.tick(1);
+  assert.equal(first.readyState, 3);
+  assert.equal(transport.authSocket, null);
+  assert.equal(transport.workerRoute.ready, true);
+  assert.equal(drops(), 0);
+
+  // The engine refreshes authorization during a long match.
+  t.mock.timers.tick(300000);
+  transport.send(request, true);
+  const next = transport.authSocket;
+  assert.notEqual(next, first);
+  next.open('cod2.auth.v1');
+  first.onmessage({data:new ArrayBuffer(1)});
+  assert.equal(transport.incoming.length, 0);
+  next.onmessage({data:new ArrayBuffer(1)});
+  assert.equal(transport.incoming.length, 1);
+  assert.deepEqual(sent, [[...request], [...request], [...request]]);
+  transport.close();
+  assert.equal(next.readyState, 3);
+  t.mock.timers.tick(15000);
+  assert.equal(drops(), 0);
+});
 
 test('the first datagram owns its address and payload until the route opens', async () => {
   const {transport, sent} = fixture();
