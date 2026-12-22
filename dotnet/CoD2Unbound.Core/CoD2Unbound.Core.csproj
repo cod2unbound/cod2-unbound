@@ -4,5 +4,6 @@
     <EmbeddedResource Include="../../launcher/Resources/ConfigCatalog.json" LogicalName="ConfigCatalog.json" />
     <EmbeddedResource Include="../../launcher/Resources/ConfigRulesets.json" LogicalName="ConfigRulesets.json" />
     <EmbeddedResource Include="../../launcher/Resources/ConfigOptimizer.json" LogicalName="ConfigOptimizer.json" />
+    <EmbeddedResource Include="../../launcher/Resources/WeaponNames.json" LogicalName="WeaponNames.json" />
   </ItemGroup>
 </Project>

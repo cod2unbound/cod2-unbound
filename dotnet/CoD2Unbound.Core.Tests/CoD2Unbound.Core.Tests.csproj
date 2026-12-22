@@ -13,12 +13,14 @@
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsEngineInventory.cs" Link="Windows/WindowsEngineInventory.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsEngineProcess.cs" Link="Windows/WindowsEngineProcess.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/NativeEngineStart.cs" Link="Windows/NativeEngineStart.cs" />
+    <Compile Include="../CoD2Unbound.Windows/Platform/WindowsRecordingReader.cs" Link="Windows/WindowsRecordingReader.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsGraphicsFacts.cs" Link="Windows/WindowsGraphicsFacts.cs" />
     <Compile Include="../CoD2Unbound.Windows/Platform/WindowsReleaseSource.cs" Link="Windows/WindowsReleaseSource.cs" />
     <Compile Include="../CoD2Unbound.Windows/Views/ImportSourceIcon.cs" Link="Windows/ImportSourceIcon.cs" />
     <EmbeddedResource Include="../CoD2Unbound.Windows/Themes/LauncherStyles.xaml" LogicalName="WindowsLauncherStyles.xaml" />
     <EmbeddedResource Include="../CoD2Unbound.Windows/Views/PrivacyPresentation.cs" LogicalName="WindowsPrivacyPresentation.cs" />
     <None Include="../../tests/launcher/fixtures/core-parity/*.json" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../tests/launcher/fixtures/recordings/*.json" Link="Fixtures/recordings/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../tests/launcher/fixtures/core-parity/swift-reference.sha256" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
