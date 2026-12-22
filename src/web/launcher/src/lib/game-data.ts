@@ -107,9 +107,9 @@ export async function trimDownloads(storedLimit: () => number, env: DataEnvironm
   }
 }
 
-/* Server downloads › Review: list installed archives oldest first, optionally removing one reviewed entry first.
+/* Server downloads › Review: list installed archives oldest first, optionally removing the reviewed selection first.
  * Returns {info, entries}. `isCurrent` lets a newer review win over an older one still running. */
-export async function reviewDownloads(remove?: ServerArchive, isCurrent = () => true, env: DataEnvironment = pageEnv): Promise<DownloadReview> {
+export async function reviewDownloads(remove?: ServerArchive | ServerArchive[], isCurrent = () => true, env: DataEnvironment = pageEnv): Promise<DownloadReview> {
   try {
     if (!env.navigator.locks || !env.Cod2Fs.hasOpfs())
       return {info: 'This browser cannot manage saved downloads.', entries: null};
@@ -117,8 +117,13 @@ export async function reviewDownloads(remove?: ServerArchive, isCurrent = () => 
       if (!lock || !isCurrent()) return;
       const home = await downloadHome(env);
       if (!home) return [];
-      if (remove && !await removeArchive(home, remove, isCurrent))
-        return 'Downloads changed. Review the files again.';
+      // A new download can arrive while the confirmation is open. Only remove the
+      // confirmed handles, under one lock, then read the current directory once.
+      const selection = !remove ? [] : Array.isArray(remove) ? remove : [remove];
+      for (const entry of selection) {
+        if (!await removeArchive(home, entry, isCurrent))
+          return 'Downloads changed. Review the files again.';
+      }
       return installedArchives(home, isCurrent);
     });
     if (!result) return {info: 'Close the game in the other tab and try again.', entries: null};

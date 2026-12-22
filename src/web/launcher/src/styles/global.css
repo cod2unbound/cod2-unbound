@@ -176,6 +176,16 @@
 @utility max-w-dialog {
   max-inline-size: calc(100vw - var(--web-gutter));
 }
+/* Let the list scroll between the header and actions. Leave room below the sheet
+   when a short game window cannot fit the full list at its usual offset. */
+@utility review-sheet {
+  --review-start: clamp(--spacing(4), 100dvh - --spacing(144), --spacing(17.5));
+  max-block-size: calc(100dvh - var(--review-start) - --spacing(4));
+  /* Override the popup's default top even when Tailwind emits it later. */
+  &[data-slot="dialog-content"] {
+    inset-block-start: var(--review-start);
+  }
+}
 @utility max-h-dialog {
   max-block-size: calc(100vh - var(--web-gutter));
 }

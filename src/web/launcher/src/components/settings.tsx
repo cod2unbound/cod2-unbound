@@ -472,7 +472,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
     if (result && checking.current === current) setFiles(result)
   }
   // The downloads list, read when the pane opens and again after a removal.
-  const review = async (remove?: ServerArchive) => {
+  const review = async (remove?: ServerArchive | ServerArchive[]) => {
     const current = (reviewing.current = {})
     setBusy(true)
     const result = await reviewDownloads(remove, () => reviewing.current === current)
@@ -490,18 +490,12 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
   const total = entries.reduce((sum, entry) => sum + entry.bytes, 0)
   const count = (n: number) => n + (n === 1 ? " file" : " files")
   const removeOne = async (entry: ServerArchive) => {
-    if (await confirm({ title: `Remove “${entry.handle.name}”?`, body: `${downloadSize(entry.bytes)}, for both game versions. A server that needs it downloads it again when you join.`, action: "Remove", danger: true }))
+    if (await confirm({ title: `Remove “${entry.path}”?`, body: `${downloadSize(entry.bytes)}, for both game versions. A server that needs it downloads it again when you join.`, action: "Remove", danger: true }))
       review(entry)
   }
   const removeAll = async () => {
     if (!entries.length || !await confirm({ title: `Remove all ${count(entries.length)}?`, body: `${downloadSize(total)}, for both game versions. A server that needs one downloads it again when you join.`, action: "Remove All", danger: true })) return
-    for (const entry of entries) {
-      const current = (reviewing.current = {})
-      const result = await reviewDownloads(entry, () => reviewing.current === current)
-      if (reviewing.current !== current) return
-      setDownloads(result)
-      if (!result.entries && result.info !== "No downloaded maps or mods.") break
-    }
+    await review(entries)
   }
   const chooseLimit = async (value: number) => {
     if (value === limit) return
@@ -575,7 +569,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
       <Section title="Your files" foot="During a game, downloads can grow past the limit. They’re trimmed the next time this page opens.">
         <Group>
           <Row icon={<DownloadIcon aria-hidden />} title="Server downloads" detail={<span role="status">{downloadsDetail}</span>}>
-            <Button aria-haspopup="dialog" disabled={busy && !downloads.entries} onClick={() => { setReviewOpen(true); review() }}>Review…</Button>
+            <Button aria-haspopup="dialog" disabled={busy} onClick={() => { setReviewOpen(true); review() }}>Review…</Button>
           </Row>
           <Row title="Download storage limit" detail="When downloads grow past it, the oldest maps and mods are removed each time this page opens.">
             <DropdownMenu>
@@ -601,7 +595,7 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
         </Group>
       </Section>
       <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
-        <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "inset-bs-17.5 z-55 w-160 translate-y-0")}>
+        <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "review-sheet z-55 w-160 translate-y-0 overflow-y-auto")}>
           <div className={sheetHead}>
             <span className={sheetSymbol}><DownloadIcon aria-hidden /></span>
             <div className="flex flex-col gap-1">
@@ -612,23 +606,23 @@ function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => vo
             </div>
           </div>
           {downloads.entries ? (
-            <div className="flex flex-col">
+            <div role="table" aria-label="Server downloads" className="flex min-h-0 flex-col">
               <div role="row" className={cn(reviewGrid, "px-4 pbe-2 text-caption font-semibold text-tertiary")}>
                 <span role="columnheader">Folder</span>
                 <span role="columnheader">Name</span>
                 <span role="columnheader" className="text-end">Size</span>
                 <span role="columnheader">Downloaded</span>
-                <span />
+                <span role="columnheader" aria-label="Actions" />
               </div>
-              <div role="table" aria-label="Server downloads" className="max-h-80 overflow-y-auto rounded-crate border border-input bg-muted">
+              <div role="rowgroup" className="max-h-80 overflow-y-auto rounded-crate border border-input bg-muted">
                 {entries.map(entry => (
                   <div key={entry.path} role="row" className={cn(reviewGrid, "min-h-10 border-be border-separator px-4 py-1.5 last:border-be-0")}>
-                    <span role="cell" className="truncate text-control text-muted-foreground">{entry.folders.join("/")}</span>
-                    <span role="cell" className="truncate text-control">{entry.handle.name}</span>
+                    <span role="cell" title={entry.folders.join("/")} className="truncate text-control text-muted-foreground">{entry.folders.join("/")}</span>
+                    <span role="cell" title={entry.handle.name} className="truncate text-control">{entry.handle.name}</span>
                     <span role="cell" className="t-help text-end tabular-nums">{downloadSize(entry.bytes)}</span>
                     <span role="cell" className="t-help tabular-nums">{day(entry.time)}</span>
                     <span role="cell" className="text-end">
-                      <Button size="sm" className={sheetButton} aria-haspopup="dialog" aria-label={`Remove ${entry.handle.name}`} disabled={busy} onClick={() => removeOne(entry)}>
+                      <Button size="sm" className={sheetButton} aria-haspopup="dialog" aria-label={`Remove ${entry.path}`} disabled={busy} onClick={() => removeOne(entry)}>
                         Remove…
                       </Button>
                     </span>

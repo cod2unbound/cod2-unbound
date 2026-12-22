@@ -676,6 +676,36 @@ function downloads({limit, busy = false} = {}) {
   return {...p, removed, trim: () => trimDownloads(() => p.settings.storedLimit(), p.env)};
 }
 
+test('Remove All locks once and removes only reviewed archives, including duplicate names', async () => {
+  const {env, removed} = downloads();
+  const review = await reviewDownloads(undefined, () => true, env);
+  // A file outside the confirmed selection must survive even if it is in the new listing.
+  const selected = review.entries.slice(0, 2);
+  let requests = 0, scans = 0;
+  const lock = env.navigator.locks.request;
+  env.navigator.locks.request = (...args) => { ++requests; return lock(...args); };
+  const home = await env.Cod2Fs.opfsHomeDir();
+  const list = home.values;
+  home.values = function () { ++scans; return list.call(this); };
+  const after = await reviewDownloads(selected, () => true, env);
+  assert.deepEqual(removed, ['league/map.iwd', 'main/map.iwd']);
+  assert.deepEqual(after.entries.map(entry => entry.path), ['other/new.IWD']);
+  assert.equal(requests, 1);
+  assert.equal(scans, 1);
+});
+
+test('Remove All stops if a reviewed file was replaced or the game holds the lock', async () => {
+  const {env, removed} = downloads();
+  const {entries} = await reviewDownloads(undefined, () => true, env);
+  const stale = entries.map((entry, i) => i === 1 ? {...entry, time: entry.time - 1} : entry);
+  const result = await reviewDownloads(stale, () => true, env);
+  assert.match(result.info, /changed/);
+  assert.deepEqual(removed, ['league/map.iwd']);
+  const busy = downloads({busy: true});
+  assert.match((await reviewDownloads(entries, () => true, busy.env)).info, /other tab/);
+  assert.deepEqual(busy.removed, []);
+});
+
 test('automatic download cleanup is off unless a valid limit is saved', async () => {
   for (const limit of [undefined, 0, -1, true, '512', 513]) {
     const p = downloads({limit});

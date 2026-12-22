@@ -42,11 +42,11 @@ export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepte
         role="alertdialog"
         className={cn(
           dialogPanel,
-          "glass bg-glass inset-bs-57.5 z-60 flex w-75 translate-y-0 flex-col items-center gap-2 rounded-(--radius-window) px-4.5 pbs-5.5 pbe-4 text-center"
+          "glass bg-glass z-60 flex max-h-dialog w-75 flex-col overflow-y-auto items-center gap-2 rounded-(--radius-window) px-4.5 pbs-5.5 pbe-4 text-center"
         )}
       >
         <Mark size={56} />
-        <DialogTitle className={cn(dialogTitle, "pbs-1.5 text-sm font-bold")}>{ask?.title}</DialogTitle>
+        <DialogTitle className={cn(dialogTitle, "pbs-1.5 text-sm font-bold wrap-anywhere")}>{ask?.title}</DialogTitle>
         <DialogDescription className={cn(dialogText, "pbe-2 text-xs leading-help")}>{ask?.body}</DialogDescription>
         <div className="flex w-full gap-2">
           <DialogClose render={<Button className="h-8 flex-1" autoFocus={ask?.danger} />}>Cancel</DialogClose>
