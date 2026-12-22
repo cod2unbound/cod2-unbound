@@ -79,8 +79,8 @@ int DemoBar_OnTrack(const barLayout_t *bar, float x, float y);
 int DemoBar_KillAt(const barLayout_t *bar, float x);        /* -1: none */
 int64_t DemoBar_ClickTime(const barLayout_t *bar, float x); /* where a click on the line goes */
 barControl_t DemoBar_ControlAt(const barLayout_t *bar, float x, float y);
-int DemoBar_RoundAt(const demoFacts_t *facts, int64_t time);    /* index, -1: none */
-int DemoBar_RoundNumber(const demoFacts_t *facts, int round);   /* from 1 on each map */
+int DemoBar_RoundAt(const demoFacts_t *facts, int64_t time);  /* index, -1: none */
+int DemoBar_RoundNumber(const demoFacts_t *facts, int round); /* from 1 on each map */
 
 /* What a key stands for. */
 barControl_t DemoBar_KeyControl(int key, int shift, int freeCamera);

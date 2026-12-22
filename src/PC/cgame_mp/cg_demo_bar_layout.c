@@ -97,7 +97,8 @@ static int DemoBar_MarkCell(barLayout_t *bar, int part, int kill, int low, int h
 
         if (at >= until)
             break;
-        x = x < low ? low : x > high ? high : x;
+        x = x < low ? low : x > high ? high
+                                     : x;
         if (last && (x - last->x < near || bar->markCount == BAR_MARKS)) {
             ++last->count;
             continue;
@@ -269,7 +270,8 @@ barControl_t DemoBar_ControlAt(const barLayout_t *bar, float x, float y)
         const barSpan_t *span = &bar->controls[i];
         if (span->x1 <= span->x0)
             continue;
-        const float off = x < span->x0 ? span->x0 - x : x > span->x1 ? x - span->x1 : 0.0f;
+        const float off = x < span->x0 ? span->x0 - x : x > span->x1 ? x - span->x1
+                                                                     : 0.0f;
         if (off < best || (off == 0.0f && best > 0.0f)) {
             best = off;
             found = (barControl_t)i;
