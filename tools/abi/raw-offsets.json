@@ -8839,5 +8839,12 @@
     "count": 1,
     "classification": "safe",
     "reason": "Steps back over the zero byte the line before has read; text has moved on at least once."
+  },
+  {
+    "file": "src/PC/client_mp/cl_web_question.c",
+    "text": "CL_PlainFileName(webFile, sizeof(webFile), slash ? slash + 1 : file);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Text behind the slash that strrchr has just found; at the least its terminating zero."
   }
 ]
