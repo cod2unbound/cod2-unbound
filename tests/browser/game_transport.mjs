@@ -565,6 +565,33 @@ test('a configured HTTPS site serves only the two direct mod archive families', 
   assert.equal(local.searchParams.get('url'), root+'zpam334.iwd');
 });
 
+test('hosted HTTP mirrors handle plain IWD files in both editions', () => {
+  const launch = readFileSync(new URL('../../src/web/game_launch.js', import.meta.url), 'utf8');
+  function setup(extended, enabled = true, protocol = 'https:') {
+    const location = new URL(protocol + '//play.example/edition/cod2.html');
+    const config = launch.replace('@WEB_HTTP_MIRRORS@', enabled ? '1' : '0');
+    const t = runInNewContext(config + '\n' + source + '\nnew CoD2GameTransport()', {location, URL, URLSearchParams});
+    t.configureRuntime('/route', extended ? {_cod2_set_local_identity() {}} : {});
+    t.routeState(t.delegateRoute(() => {}), 1);
+    return t;
+  }
+  for (const extended of [false,true]) {
+    const t = setup(extended);
+    const file = 'http://files.example:8080/cod2//maps/[tag]map.iwd';
+    assert.equal(t.archiveURL(file), 'https://play.example/iwd/files.example:8080/cod2//maps/[tag]map.iwd');
+    const ip = 'http://192.0.2.1:8080/www/mod/MAP.IWD';
+    assert.equal(t.archiveURL(ip), 'https://play.example/iwd/192.0.2.1:8080/www/mod/MAP.IWD');
+    assert.equal(setup(extended,false).archiveURL(file),file);
+    assert.equal(setup(extended,true,'http:').archiveURL(file),file);
+    for (const other of [file+'?sig=example', file+'#fragment', file+'.txt',
+                         'http://user@files.example/main/file.iwd', 'https://files.example/map.iwd',
+                         'http://127.0.0.1:18782/archive/test.iwd', 'http://localhost/main/test.iwd'])
+      assert.equal(t.archiveURL(other),other);
+    t.routeState(t.workerRoute.id, 2);
+    assert.equal(new URL(t.archiveURL(file)).pathname, '/archive');
+  }
+});
+
 test('archive relay distinguishes CoD2x HTTPS from ordinary game downloads', () => {
   for (const extended of [false,true]) {
     const {transport} = fixture();

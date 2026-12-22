@@ -353,12 +353,21 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   archiveURL(url) {
     if (!(this.workerRoute?.files || this.socket?.protocol.endsWith('.files.v1'))) {
       // export-begin: codx
-      // Only remap Cod2x_ZpamDirectURL. Server redirects keep their own origin.
+      // Only remap the two HTTPS archives from Cod2x_ZpamDirectURL.
       if (this.acceptIdentity && typeof GameLaunch !== 'undefined' && GameLaunch.proxyZpam &&
           location.protocol === 'https:' &&
           /^https:\/\/cod2x\.me\/zpam\/main\/zpam(?:_maps_v)?[0-9]+\.iwd$/i.test(url))
         return location.origin + new URL(url).pathname;
       // export-end
+      // Mixed content cannot be fetched from the HTTPS game. The site
+      // serves only fixed mirror directories. Keep query strings and credentials out of this route.
+      if (typeof GameLaunch !== 'undefined' && GameLaunch.httpMirrors && location.protocol === 'https:' &&
+          /^http:\/\/[a-z0-9.-]+(?::[0-9]+)?\/[^?#\\]+[.]iwd$/i.test(url)) {
+        let file;
+        try { file = new URL(url); } catch { return url; }
+        if (!/^(?:127[.]|localhost[.]?$|.*[.]localhost[.]?$)/.test(file.hostname))
+          return location.origin + '/iwd/' + file.host + file.pathname;
+      }
       return url;
     }
     const endpoint = new URL((this.workerRoute || this.socket).url);

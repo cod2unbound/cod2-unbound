@@ -96,4 +96,52 @@ handle @zpam {
 The proxy streams only the two archive name patterns used by
 `Cod2x_ZpamDirectURL` from the fixed upstream. It preserves range requests
 for interrupted downloads. The browser still verifies the downloaded IWD.
-Original and unrelated server download URLs retain their usual handling.
+This zPAM option leaves Original and unrelated server downloads unchanged.
+
+## Serve approved HTTP map and mod directories
+
+Some game servers advertise an HTTP directory and require the browser
+to use it. An HTTPS page cannot fetch these archives directly. Enable
+`-DCOD2_WEB_HTTP_MIRRORS=ON` for both builds to request them from the
+game site under `/iwd/<host[:port]>/<path>`. This works for Original
+and CoD2x. The option defaults to off. HTTPS sources, loopback files,
+URLs containing a query or credentials, and connections with a file
+relay retain their existing handling.
+
+Configure one fixed handler per approved directory before the static
+site handler. The example accepts the IWD files directly under
+`http://192.0.2.1:8080/www/mod/`. Replace the example address, port and
+directory in the matcher, rewrite, upstream and Host header together.
+Use a distinct matcher name for each handler. Caddy collapses repeated slashes for path matching.
+For a server advertising `/www//mod/`, match `/www/mod/` but use
+`/www//mod/{re.maps.1}` in the rewrite to preserve the original path.
+Keep the upstream and directory fixed. Only the file name comes from the match.
+
+```caddyfile
+@maps {
+	method GET HEAD
+	path_regexp maps ^/iwd/192[.]0[.]2[.]1:8080/www/mod/([a-zA-Z0-9_!+~()\[\].-]+[.](?i:iwd))$
+	expression `{http.request.uri.query} == ""`
+}
+handle @maps {
+	rewrite * /www/mod/{re.maps.1}
+	reverse_proxy http://192.0.2.1:8080 {
+		header_up -*
+		header_up Host 192.0.2.1:8080
+		header_up User-Agent "CoD2 wwwdl"
+		header_up Accept-Encoding identity
+		header_up Range {http.request.header.Range}
+		header_up If-Range {http.request.header.If-Range}
+		header_down -Set-Cookie
+		header_down -Location
+		header_down Content-Type application/octet-stream
+		header_down Content-Disposition attachment
+	}
+}
+```
+
+Leave unconfigured directories unavailable. Do not construct an upstream
+from the request path or enable the local Internet file relay on a shared
+site. The player can still download through the game connection when the
+server supports it. The site uses HTTP for the last hop to these mirrors.
+The game checks the received IWD against the server's advertised checksum.

@@ -228,5 +228,5 @@ const GameLaunch = (() => {
   }
 
   return {launch, cancelStart, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay,
-          proxyZpam: '@WEB_ZPAM_PROXY@' === '1'};
+          proxyZpam: '@WEB_ZPAM_PROXY@' === '1', httpMirrors: '@WEB_HTTP_MIRRORS@' === '1'};
 })();
