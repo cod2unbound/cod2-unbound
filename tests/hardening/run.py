@@ -28,7 +28,7 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
          'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'server_numbers',
-         'far_cells', 'csv_text', 'files',
+         'far_cells', 'csv_text', 'server_twice', 'files',
          'scheduling']
 FORMAT_BASELINE = '7cac1520'
 
@@ -314,6 +314,13 @@ if selected('far_cells'):
 
 if selected('csv_text'):
     results.append(compile_and_run('csv_text', '', ['src/PC/universal/q_parse.c']))
+
+if selected('server_twice'):
+    client = 'src/PC/client_mp/cl_main_pc_mp.c'
+    generated = ''.join(re.findall(r'^static char localServerRuns[^;]*;\n', active(client), re.M))
+    generated += function('src/PC/server_mp/sv_main_mp.c', 'SVC_Info') + function(client, 'CL_ServerInfoPacket')
+    results.append(compile_and_run('server_twice', generated, ['src/PC/universal/q_shared.c',
+                                                                'src/PC/qcommon/net_hardening.c']))
 
 # Two older tests with their own runners; they read the same compile database.
 for name, script in [('files', 'tests/platform/run_files.py'), ('scheduling', 'tests/input/run_scheduling.py')]:
