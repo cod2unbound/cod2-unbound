@@ -21,6 +21,13 @@ public sealed partial class MainWindow
         if (bringForward)
         {
             StartupTrace.Mark($"main activation requested reason=external arguments={arguments.Length}");
+            if (closeRequested)
+            {
+                // The window was closed while a command still ran and stays until that command ends. This start
+                // was handed to it, so closing now would leave the player with no launcher at all.
+                closeRequested = false;
+                StartupTrace.Mark("queued launcher close withdrawn");
+            }
             BringMainWindowForward();
         }
         foreach (string argument in arguments)
