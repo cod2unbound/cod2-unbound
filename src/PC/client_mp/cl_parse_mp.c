@@ -120,7 +120,8 @@ extern int MSG_ReadBitsCompress(byte *from, byte *to, int size);
 extern char *va(const char *format, ...);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern fileHandle_t FS_SV_FOpenFileWrite(const char *filename);
-extern void FS_SV_Rename(const char *from, const char *to);
+extern int FS_SV_Rename(const char *from, const char *to);
+extern int FS_SameFiles(const char *first, const char *second);
 extern void FS_IwdArrived(void);
 extern int FS_DownloadMatchesServer(const char *osPath, const char *remoteName);
 extern LegacyHacks *legacyHacks;
@@ -575,7 +576,10 @@ void CL_ParseDownload(msg_t *msg)
             CL_RefuseDownload(clc, &data_large_local, problem);
             return;
         }
-        FS_SV_Rename(clc->downloadTempName, clc->downloadName);
+        if (!FS_SV_Rename(clc->downloadTempName, clc->downloadName)) {
+            CL_RefuseDownload(clc, &data_large_local, "the file could not be saved in the game folder");
+            return;
+        }
         FS_RecordDownload(clc->downloadName);
         FS_IwdArrived();
     }
@@ -818,19 +822,34 @@ void CL_WWWDownload(void)
         versionReason = "not the version the server uses";
         st = DL_STATUS_FAILED;
     }
-#endif
 
+    /* A file that is not at its name after the move is still missing: the next
+       join fetches it again, without end. Asking the game server for it would
+       end the same way, so the download stops here with the reason. */
+    int notSaved = 0;
     if (st == DL_STATUS_DONE) {
         char toOSPath[256];
 
-        cls.download = 0;
-#if defined(COD2_X64)
         /* downloadName now holds the URL; Mac 1.3 (0x1625cc) installs the
            file under the local name saved by CL_ParseWWWDownload. */
         FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath);
-#else
-        FS_BuildOSPath(fs_homepath, cls.downloadName, "", toOSPath);
+        if (toOSPath[0])
+            toOSPath[strlen(toOSPath) - 1] = '\0';
+        if (rename(cls.downloadTempName, toOSPath) != 0) {
+            FS_CopyFile(cls.downloadTempName, toOSPath);
+            notSaved = !FS_SameFiles(cls.downloadTempName, toOSPath);
+            remove(cls.downloadTempName);
+        }
+        if (notSaved)
+            st = DL_STATUS_FAILED;
+    }
 #endif
+
+    if (st == DL_STATUS_DONE) {
+        cls.download = 0;
+#if !defined(COD2_X64)
+        char toOSPath[256];
+        FS_BuildOSPath(fs_homepath, cls.downloadName, "", toOSPath);
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';
 
@@ -838,7 +857,7 @@ void CL_WWWDownload(void)
             FS_CopyFile(cls.downloadTempName, toOSPath);
             remove(cls.downloadTempName);
         }
-#if defined(COD2_X64)
+#else
         FS_RecordDownload(cls.originalDownloadName);
 #endif
         FS_IwdArrived();
@@ -875,7 +894,7 @@ void CL_WWWDownload(void)
         CL_NextDownload();
     } else {
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
-        if (Cod2x_ZpamDirectActive()) {
+        if (!notSaved && Cod2x_ZpamDirectActive()) {
             /* CoD2x: the download from CoD2x's site failed, so the game server is asked. */
             char localName[64], remoteName[64];
             I_strncpyz(localName, cls.originalDownloadName, sizeof(localName));
@@ -891,12 +910,13 @@ void CL_WWWDownload(void)
 #if defined(COD2_X64)
         /* The same line with the plain cause when it is known: not found, no
            answer, no data for 30 seconds, not a game file, no disk space. */
-        const char *reason = versionReason ? versionReason : DL_FailureReason();
+        const char *reason = notSaved ? "the file could not be saved in the game folder"
+                                      : versionReason ? versionReason : DL_FailureReason();
         char *err = reason[0] ? va("Download failure while getting '%s': %s\n", cls.downloadName, reason)
                               : va("Download failure while getting '%s'\n", cls.downloadName);
-        if (cls.wwwDlDisconnected) {
+        if (cls.wwwDlDisconnected || notSaved) {
             Com_Printf("%s", err);
-            if ((versionReason || !DL_FailureIsLocal()) && CL_RetryWWWFromServer())
+            if (!notSaved && (versionReason || !DL_FailureIsLocal()) && CL_RetryWWWFromServer())
                 return;
             cls.wwwDlDisconnected = 0;
             CL_ClearStaticDownload();

@@ -81,7 +81,8 @@ void MSG_ReadData(msg_t *msg, void *out, int count) { (void)msg; memset(out, 0x4
 int FS_SV_FOpenFileWrite(const char *path) { CHECK(strstr(path, ".tmp") != NULL); return openFailure ? 0 : 9; }
 int FS_Write(const void *data, int length, int file) { (void)data; CHECK(file == 9); return length; }
 void FS_FCloseFile(int file) { CHECK(file == 9); }
-void FS_SV_Rename(const char *from, const char *to) { CHECK(strstr(from, ".tmp") != NULL); snprintf(renamed, sizeof(renamed), "%s", to); }
+int FS_SV_Rename(const char *from, const char *to) { CHECK(strstr(from, ".tmp") != NULL); snprintf(renamed, sizeof(renamed), "%s", to); return 1; }
+int FS_SameFiles(const char *first, const char *second) { (void)first; (void)second; abort(); }
 qboolean NetHardening_ValidDownloadName(const char *name, qboolean allow)
 { (void)name; (void)allow; return !invalidName; }
 qboolean NetHardening_ValidUrl(const char *url) { return !strncmp(url, "https://", 8); }
