@@ -10,7 +10,7 @@ The Linux-only helpers are inlined on Mac.
 
 `G_ParseWeaponAccurayGraphs` restores the warning text at 0x2e44b0. The review found this.
 
-The uncalled static helper `G_ParseWeaponAccuracyGraph` has the wrong file magic and writes one byte past its
+Since removed from the source (issue 907). The uncalled static helper `G_ParseWeaponAccuracyGraph` has the wrong file magic and writes one byte past its
 header. It is dead code with no Mac counterpart and was left alone.
 
 ## Verification and limits

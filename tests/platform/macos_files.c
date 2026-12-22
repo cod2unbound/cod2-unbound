@@ -81,6 +81,11 @@ static void check_archive(const char *path)
 static dvar_t home, zero;
 const dvar_t *fs_homepath = &home, *fs_debug = &zero, *fs_restrict = &zero;
 const dvar_t *fs_copyfiles = &zero, *fs_cdpath = &zero, *fs_basepath = &home;
+const dvar_t *com_playerProfile;
+const char *Dvar_GetString(const char *name) { return strcmp(name, "fs_homepath") ? "" : home.current.string; }
+int Com_CrtRand(void) { return 1; }
+int Sys_Milliseconds(void) { return 0; }
+long long Sys_DiskFreeBytes(const char *path) { (void)path; return 1LL << 40; }
 int com_fileAccessed, fs_fakeChkSum, fs_loadStack, fs_checksumFeed, fs_serverIwds[1024];
 void Com_Printf(const char *fmt, ...) { (void)fmt; }
 void Com_DPrintf(const char *fmt, ...) { (void)fmt; }
@@ -196,7 +201,7 @@ static void check_case_paths(void)
     CHECK(Sys_RemoveDirTree("MIXEDROOT/mod/SUBDIR/removetree"));
     CHECK(!FS_FileExists("SubDir/RemoveTree/Nested/File.cfg"));
     CHECK(FS_WriteFile("SubDir/Download.tmp", "OLD", 3));
-    char downloadPath[] = "MIXEDROOT/mod/SUBDIR/download.TMP";
+    char downloadPath[] = "mixedroot/mod/SUBDIR/download.TMP";
     CHECK(DL_BeginDownload(downloadPath, "http://127.0.0.1:1/fixture", 0));
     DL_CancelDownload(); /* No download loop is run, so no network request is sent. */
     expect_os_file("mixedroot/MOD/subdir/DOWNLOAD.TMP", "");

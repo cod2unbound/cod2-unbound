@@ -571,6 +571,12 @@ void ZN14GenericParser2D1Ev(GenericParser2 *_this)
     GenericParser2_Destroy((byte *)_this);
 }
 
+/* Every group is one call deeper, here and in GPGroup_Clean, so a file could
+   run the stack out. The game's own effects nest groups three deep. */
+#define GP_MAX_GROUP_DEPTH 32
+static int groupDepth;
+int gpGroupsTooDeep;
+
 Bool GPGroup_Parse(const GPGroup *_this, char **dataPtr, TextPool **textPool)
 {
     byte *self = (byte *)_this;
@@ -600,13 +606,20 @@ Bool GPGroup_Parse(const GPGroup *_this, char **dataPtr, TextPool **textPool)
         if (strcmpi(tok, "{") == 0) {
 
             GPGroup *newGroup;
+
+            if (groupDepth >= GP_MAX_GROUP_DEPTH) {
+                gpGroupsTooDeep = 1;
+                return 0;
+            }
             newGroup = GPGroup_AddGroup(_this, lastToken, textPool);
 
             ((GPGroup *)newGroup)->cleanFlag = ((GPGroup *)_this)->cleanFlag;
 
+            ++groupDepth;
             if (!GPGroup_Parse((const GPGroup *)newGroup, dataPtr, textPool)) {
                 return 0;
             }
+            --groupDepth;
             continue;
         }
 
@@ -675,5 +688,7 @@ Bool GenericParser2_Parse(const GenericParser2 *_this, char **dataPtr, int clean
     ((GPGroup *)_this)->cleanFlag = (byte)writeable;
 
     topPool = gp->textPoolList;
+    groupDepth = 0;
+    gpGroupsTooDeep = 0;
     return (Bool)GPGroup_Parse((const GPGroup *)_this, dataPtr, &topPool);
 }

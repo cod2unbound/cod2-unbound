@@ -126,8 +126,22 @@ float FxScheduler_GetEffectLength(const FxScheduler *_this, EffectTemplate *fx)
     return maxLen;
 }
 
+/* An effect that names other effects loads them before it is registered
+   itself, so files that name each other never ended. The game's own effects
+   name others three deep. */
+#define FX_MAX_EFFECT_DEPTH 32
+static const char *effectsLoading[FX_MAX_EFFECT_DEPTH];
+static int effectDepth;
+
+/* An error leaves the effects that were loading without returning to them. */
+void FX_ErrorCleanup(void)
+{
+    effectDepth = 0;
+}
+
 void FX_InitTemplates(void)
 {
+    effectDepth = 0;
     effectTemplateArrayCount = 0;
 }
 
@@ -151,7 +165,25 @@ EffectTemplate *FX_TryRegisterEffect(const char *name)
         }
     }
 
+    for (effectIndex = 0; effectIndex < effectDepth; effectIndex++) {
+        if (strcmp(effectsLoading[effectIndex], name) == 0)
+            break;
+    }
+    if (effectIndex < effectDepth || effectDepth >= FX_MAX_EFFECT_DEPTH) {
+        FX_Print("^1Effect file load failed: fx/%s.efx: %s\n", name,
+                 effectIndex < effectDepth ? "the effect names itself" : "effects name each other too deeply");
+        ZN14GenericParser2D1Ev(&parser);
+        return NULL;
+    }
+    if (effectTemplateArrayCount == 256) {
+        /* Loading it first, and all it names, would end here as well. */
+        FX_Print("^1Max effect templates of '%i' exceeded\n", 256);
+        ZN14GenericParser2D1Ev(&parser);
+        return NULL;
+    }
+    effectsLoading[effectDepth++] = name;
     fx = FX_ParseEffect(&parser, name);
+    --effectDepth;
     if (!fx) {
         ZN14GenericParser2D1Ev(&parser);
         return NULL;

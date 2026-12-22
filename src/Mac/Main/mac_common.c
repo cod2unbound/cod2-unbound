@@ -429,6 +429,8 @@ void Sys_EndStreamedFile(fileHandle_t f)
 
 int Sys_StreamedRead(void *buffer, int size, int count, fileHandle_t f)
 {
+    if (size <= 0 || count <= 0 || size > 0x7fffffff / count)
+        return 0;
     return FS_Read(buffer, size * count, f);
 }
 

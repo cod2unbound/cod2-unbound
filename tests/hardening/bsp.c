@@ -207,6 +207,111 @@ static void test_synthetic(void)
     }
 }
 
+/* A map with a small sound tree, in which one word can then be spoilt. */
+enum { TREE_NODES = 1100, TREE_LEAFS = TREE_NODES + 1 };
+static struct {
+    dheader_t header;
+    int nodes[TREE_NODES][9], leafs[TREE_LEAFS][9], leafBrushes[4], brushes[4], cells[2][13], aabbs[4][8];
+    int vis[2 + 8];
+} treeMap;
+
+static void set_tree_lump(int lump, const void *data, size_t size)
+{
+    treeMap.header.lumps[lump] = (lump_t){ (int)size, (int)((const char *)data - (const char *)&treeMap) };
+}
+
+/* Each node has a leaf on one side and the next node on the other. */
+static void reset_tree(int nodes)
+{
+    memset(&treeMap, 0, sizeof(treeMap));
+    treeMap.header.ident = 0x50534249;
+    treeMap.header.version = 4;
+    for (int i = 0; i < nodes; ++i) {
+        treeMap.nodes[i][1] = -1 - i;
+        treeMap.nodes[i][2] = i + 1 < nodes ? i + 1 : -1 - nodes;
+    }
+    for (int i = 0; i <= nodes; ++i) {
+        treeMap.leafs[i][0] = i ? i % 3 : -1;
+        treeMap.leafs[i][6] = i ? i % 2 : -1;
+    }
+    /* Lists that end exactly at the end of their table. */
+    treeMap.leafs[1][2] = 1;
+    treeMap.leafs[1][3] = 3;
+    treeMap.leafs[1][4] = 2;
+    treeMap.leafs[1][5] = 2;
+    treeMap.leafBrushes[3] = 3;
+    treeMap.vis[0] = 3;
+    treeMap.vis[1] = 4;
+    set_tree_lump(25, treeMap.nodes, (size_t)nodes * sizeof(treeMap.nodes[0]));
+    set_tree_lump(26, treeMap.leafs, (size_t)(nodes + 1) * sizeof(treeMap.leafs[0]));
+    set_tree_lump(27, treeMap.leafBrushes, sizeof(treeMap.leafBrushes));
+    set_tree_lump(6, treeMap.brushes, sizeof(treeMap.brushes));
+    set_tree_lump(23, treeMap.cells, sizeof(treeMap.cells));
+    set_tree_lump(34, treeMap.aabbs, sizeof(treeMap.aabbs));
+    file = (unsigned char *)&treeMap;
+    fileSize = sizeof(treeMap);
+}
+
+static void expect_tree(const char *what, int refused)
+{
+    if (load() != refused) {
+        fprintf(stderr, "tree map, %s: %s\n", what, refused ? "accepted" : "refused");
+        ++failures;
+    }
+    CHECK(!refused || (Com_GetBsp(NULL, NULL) == NULL && dropFormat && strstr(dropFormat, "is damaged")));
+    Com_CleanupBsp();
+}
+
+static void test_tree(void)
+{
+    static const struct { const char *what; int leaf, word, value; } leafCases[] = {
+        { "cluster below none", 1, 0, -2 }, { "cluster", 1, 0, 0x8000 },
+        { "collision index", 1, 2, 2 }, { "negative collision index", 1, 2, -1 },
+        { "collision count", 1, 3, INT_MAX }, { "negative collision count", 1, 3, -1 },
+        { "brush index", 1, 4, 3 }, { "negative brush index", 1, 4, -1 },
+        { "brush count", 1, 5, INT_MAX }, { "negative brush count", 1, 5, -1 },
+        { "cell", 1, 6, 2 }, { "cell below none", 1, 6, -2 },
+    };
+    static const struct { const char *what; int node, side, value; } nodeCases[] = {
+        { "a node that names itself", 3, 2, 3 }, { "a loop to the root", 3, 2, 0 },
+        { "a node reached twice", 1, 1, 3 }, { "node out of range", 3, 2, 4 },
+        { "far node", 0, 1, INT_MAX }, { "leaf out of range", 3, 1, -6 }, { "far leaf", 3, 1, INT_MIN },
+    };
+
+    reset_tree(4);
+    expect_tree("sound", 0);
+    set_tree_lump(36, treeMap.vis, 8 + 12);
+    expect_tree("sound with visibility", 0);
+    treeMap.leafs[1][0] = 3;
+    expect_tree("cluster outside the visibility table", 1);
+    treeMap.leafs[1][0] = 1;
+    set_tree_lump(36, treeMap.vis, 8 + 11);
+    expect_tree("short visibility table", 1);
+
+    for (size_t i = 0; i < sizeof(leafCases) / sizeof(leafCases[0]); ++i) {
+        reset_tree(4);
+        treeMap.leafs[leafCases[i].leaf][leafCases[i].word] = leafCases[i].value;
+        expect_tree(leafCases[i].what, 1);
+    }
+    for (size_t i = 0; i < sizeof(nodeCases) / sizeof(nodeCases[0]); ++i) {
+        reset_tree(4);
+        treeMap.nodes[nodeCases[i].node][nodeCases[i].side] = nodeCases[i].value;
+        expect_tree(nodeCases[i].what, 1);
+    }
+    reset_tree(4);
+    treeMap.leafs[2][2] = treeMap.leafs[2][4] = 99; /* of empty lists */
+    expect_tree("unused indexes", 0);
+    treeMap.leafBrushes[0] = 4; /* no leaf uses it */
+    expect_tree("unused brush out of range", 0);
+    treeMap.leafBrushes[2] = 4;
+    expect_tree("brush out of range", 1);
+
+    reset_tree(1024);
+    expect_tree("1024 levels", 0);
+    reset_tree(1025);
+    expect_tree("1025 levels", 1);
+}
+
 static int test_map(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -247,6 +352,7 @@ int main(int argc, char **argv)
     int maps = 0;
 
     test_synthetic();
+    test_tree();
     for (i = 1; i < argc; ++i) {
         if (test_map(argv[i]))
             ++maps;

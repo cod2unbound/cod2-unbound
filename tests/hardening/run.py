@@ -26,7 +26,9 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
          'download_names', 'download_record', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
-         'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console']
+         'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
+         'max_clients', 'file_copy', 'fx_nesting', 'files',
+         'scheduling']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -282,6 +284,28 @@ if selected('fx_memory'):
     results.append(compile_and_run('fx_memory', generated, ['src/PC/EffectsCore/FxPrimitives.c',
                                                              'src/PC/EffectsCore/FxMemMgr.c']))
 
+if selected('fx_nesting'):
+    scheduler = 'src/PC/EffectsCore/FxScheduler.c'
+    generated = 'static int effectTemplateArrayCount;\nstatic EffectTemplate *effectTemplateArray[256];\n'
+    # The state kept while effects load each other, absent before this change.
+    generated += ''.join(re.findall(r'^static (?:const char \*effectsLoading\[\d+\]|int effectDepth);\n',
+                                    active(scheduler), re.M))
+    generated += function(scheduler, 'FX_ErrorCleanup') if present(scheduler, 'FX_ErrorCleanup') else (
+        'void FX_ErrorCleanup(void) { }\n')
+    generated += function(scheduler, 'FX_InitTemplates') + function(scheduler, 'FX_TryRegisterEffect')
+    results.append(compile_and_run('fx_nesting', generated, ['src/PC/EffectsCore/FxScheduler_load_obj.c',
+                                                              'src/PC/EffectsCore/GenericParser2.c']))
+
+# Two older tests with their own runners; they read the same compile database.
+for name, script in [('files', 'tests/platform/run_files.py'), ('scheduling', 'tests/input/run_scheduling.py')]:
+    if selected(name) and sys.platform == 'darwin':
+        with tempfile.TemporaryDirectory(prefix=f'{name}-', dir=out) as folder:
+            status = subprocess.run([sys.executable, '-B', str(ROOT / script), '--compile-db', str(database.resolve()),
+                                     '--output', folder, *(['--baseline', args.baseline] if args.baseline else [])],
+                                    cwd=ROOT).returncode
+        print(('FAIL ' if status else 'PASS ') + name, flush=True)
+        results.append(not status)
+
 if selected('test_clients'):
     results.append(compile_and_run('test_clients', '', ['src/PC/server_mp/sv_main_mp.c',
                                                         'src/PC/qcommon/net_hardening.c']))
@@ -310,6 +334,18 @@ if selected('server_id'):
         # Before the fix the command was only stored.
         generated = 'static void CL_ServerIdWhileConnected(const char *command) { (void)command; }\n'
     results.append(compile_and_run('server_id', generated, ['src/PC/universal/q_shared.c']))
+
+if selected('max_clients'):
+    generated = ''.join(function('src/PC/server_mp/sv_init_mp.c', n) for n in ['SV_Startup', 'SV_ChangeMaxClients'])
+    generated += function('src/PC/server_mp/sv_ccmds_mp.c', 'SV_MapRestart')
+    generated += ''.join(function('src/PC/game_mp/g_scr_main_mp.c', n) for n in ['GScr_CleanDvarValue', 'GScr_SetDvar'])
+    results.append(compile_and_run('max_clients', generated, ['src/PC/universal/dvar.c']))
+
+if selected('file_copy'):
+    generated = function('src/PC/universal/com_files.c', 'FS_CopyFile')
+    generated += function('src/PC/universal/com_sndalias_load_obj.c', 'Com_CopyFinalStringEdFile')
+    generated += function('src/Mac/Main/mac_common.c', 'Sys_StreamedRead')
+    results.append(compile_and_run('file_copy', generated))
 
 if selected('report_console'):
     if not codx:
