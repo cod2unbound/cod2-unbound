@@ -409,6 +409,7 @@ even when they use synthetic content.
 | `tools/tests`, `tools/datagen/test_datagen.py`, shader manifest tests, Wine trace parser tests | No | Python standard library; synthetic files only |
 | `tools/abi/test_audit.py`, `test_imports.py`, `test_raw_offsets.py` | No | Clang for synthetic independent translation units |
 | `tools/abi/raw_offsets.py` | No | Real native engine compile database; exact reviewed allowlist, both stock and CoD2x |
+| `tests/lp64/universal/text_steps.py` | No | The same database; runs the text steps that allowlist approves, both stock and CoD2x |
 | `tools/abi/audit.py`, `callback_tables.py` | No | Real native compile database; no game executable required |
 | `tools/abi/check.sh`, `imports.py` | **Mac binary** | Full-STABS reference plus compile database |
 | `tests/cod2x/run.sh`, `run_full.sh`, `run_native.sh` | No | Clang/SDK, SDL headers; synthetic archives, URL probe app, local HTTPS fixtures (openssl); native watchdog/crash fixtures |
