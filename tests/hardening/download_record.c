@@ -140,6 +140,29 @@ int main(int argc, char **argv)
     CHECK(FS_SV_DownloadProblem("main/zz_empty.iwd", 0) != NULL);
     CHECK(FS_SV_DownloadProblem("main/zz_absent.iwd", 10) != NULL);
 
+#ifdef HAVE_SAME_FILES
+    /* The check after a copy: the same bytes, whatever is at the new name. */
+    {
+        static char large[8192];
+        char first[1100], second[1100];
+        memset(large, 'y', sizeof(large));
+        snprintf(first, sizeof(first), "%s/main/zz_first.iwd", home);
+        snprintf(second, sizeof(second), "%s/main/zz_copy.iwd", home);
+        write_file("main/zz_first.iwd", large, sizeof(large));
+        CHECK(!FS_SameFiles(first, second));
+        write_file("main/zz_copy.iwd", large, sizeof(large));
+        CHECK(FS_SameFiles(first, second));
+        write_file("main/zz_copy.iwd", large, sizeof(large) - 1);
+        CHECK(!FS_SameFiles(first, second));
+        large[sizeof(large) - 1] = 'z';
+        write_file("main/zz_copy.iwd", large, sizeof(large));
+        CHECK(!FS_SameFiles(first, second));
+        unlink(second);
+        mkdir(second, 0755);
+        CHECK(!FS_SameFiles(first, second));
+    }
+#endif
+
     if (failures) {
         fprintf(stderr, "%d checks failed\n", failures);
         return 1;
