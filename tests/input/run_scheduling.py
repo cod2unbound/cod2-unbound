@@ -17,8 +17,6 @@ parser.add_argument('--net-hardening', action='store_true', help='Exercise optio
 parser.add_argument('--no-www', action='store_true', help='Disable the optional WWW feature')
 args = parser.parse_args()
 args.output = args.output.resolve()
-if args.output == ROOT or ROOT in args.output.parents:
-    parser.error('--output must be outside the checkout')
 args.output.mkdir(parents=True, exist_ok=True)
 os.environ.setdefault('UBSAN_OPTIONS', 'halt_on_error=1')
 rows = json.loads(args.compile_db.read_text())
@@ -74,7 +72,8 @@ selections = {
     'src/PC/client_mp/cl_input.c': ['CL_WritePacketDbg', 'CL_WritePacket', 'CL_SendCmdInternal'],
     'src/PC/client_mp/cl_main_mp.c': ['CL_ClearStaticDownload', 'CL_AddReliableCommand_core',
         'CL_BeginDownload', 'CL_DownloadsComplete', 'CL_NextDownload', 'CL_InitDownloads', 'CL_Disconnect'],
-    'src/PC/client_mp/cl_parse_mp.c': ['CL_ParseDownload', 'CL_ParseWWWDownload', 'CL_WWWDownload'],
+    'src/PC/client_mp/cl_parse_mp.c': ['CL_DownloadBlockNumber', 'CL_RefuseDownload', 'CL_SameWWWRetry',
+        'CL_ReportWWWRetry', 'CL_RetryWWWFromServer', 'CL_ParseDownload', 'CL_ParseWWWDownload', 'CL_WWWDownload'],
 }
 generated = ''
 for path, names in selections.items():

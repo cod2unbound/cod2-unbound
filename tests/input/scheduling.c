@@ -132,6 +132,34 @@ void CL_ClearState(void) { }
 void CL_ClearMutedList(void) { }
 void SND_DisconnectListener(void) { }
 Bool CL_AllLocalClientsDisconnected(void) { return 1; }
+/* File state of the selected functions. */
+static qboolean recursive;
+static char wwwRemoteName[64];
+static struct {
+    char server[sizeof(cls.servername)];
+    char file[sizeof(cls.originalDownloadName)];
+    int started;
+    int pending;
+} wwwRetry;
+int FS_DownloadMatchesServer(const char *path, const char *name) { (void)path; (void)name; return 1; }
+int FS_ConnectionIwdMounted(void) { return 0; }
+int FS_SV_FOpenDownloadWrite(const char *path) { return FS_SV_FOpenFileWrite(path); }
+const char *FS_SV_DownloadProblem(const char *path, int size) { (void)path; (void)size; return NULL; }
+void FS_SV_RemoveDownload(const char *path) { (void)path; }
+void FS_RecordDownload(const char *path) { (void)path; }
+void FS_IwdArrived(void) { }
+const char *DL_FailureReason(void) { return ""; }
+int DL_FailureIsLocal(void) { return 0; }
+#if COD2_CODX
+const char *Cod2x_ZpamDirectRemote(void) { return ""; }
+int Cod2x_ZpamDirectActive(void) { return 0; }
+void Cod2x_ZpamDirectEnd(int cancelled) { (void)cancelled; }
+int CL_Cod2xDirectDownload(const char *local, const char *remote) { (void)local; (void)remote; return 0; }
+#endif
+void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...)) { (void)reason; (void)print; }
+#if COD2_CODX
+static int cl_releaseConnectionIwd;
+#endif
 #include "scheduling_source.h"
 
 static void reset(connstate_t state)
@@ -299,17 +327,8 @@ static void detached_download_chain(void)
         downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
         CHECK(!strcmp(renamed, "/private/main/map.iwd") && reconnects == 1 && !wwwDone);
         CHECK(clc->state == CA_DISCONNECTED);
-        if (remaining) {
-            CHECK(!strcmp(cls.downloadTempName, "main/second.iwd.tmp") && cls.downloadRestart);
-            CHECK(!strcmp(clc->reliableCommands[clc->reliableSequence & 127], "download main/second.iwd"));
-            CHECK(!restarted && canceled == cancelBefore);
-            if (strcmp(cls.downloadTempName, "main/second.iwd.tmp"))
-                continue;
-            longIndex = 0; CL_ParseWWWDownload(&msg);
-            CHECK(starts == 2 && cls.wwwDlInProgress);
-            downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
-            CHECK(!strcmp(renamed, "/private/main/second.iwd") && reconnects == 2);
-        }
+        /* The reconnect brings a new list, so a second file is not started here. */
+        CHECK(starts == 1 && !cls.downloadList[0]);
         CHECK(restarted == 1 && canceled == cancelBefore + 1);
         CHECK(!cls.downloadRestart && !cls.downloadName[0] && !cls.downloadTempName[0]);
         CHECK(!clc->downloadName[0] && !clc->downloadTempName[0]);
