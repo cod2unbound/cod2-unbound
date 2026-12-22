@@ -1,5 +1,6 @@
 #include "cod2_feature_config.h"
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
 #include <math.h>
@@ -952,7 +953,8 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     CG_AddPacketEntities();
     R_UpdateEffectsNonBolt();
     CG_AddLocalEntities();
-    CL_Input();
+    if (!cl_demoSeekStepping)
+        CL_Input();
     CG_PredictPlayerState();
 
     CG_UpdateViewWeaponAnim(&cg->predictedPlayerState);
@@ -999,6 +1001,11 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     }
 
     R_UpdateEffectsBolt();
+
+    if (cl_demoSeekStepping) {
+        *(void **)imp_bgs = 0;
+        return 1;
+    }
 
     {
         int delayedHandle = CL_BeginDelayedDrawing();

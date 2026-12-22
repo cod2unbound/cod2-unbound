@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
+#include "PC/client_mp/cl_demo_control.h"
 #include "www_download.h"
 #include "cod2_feature_config.h"
 #include "PC/client_mp/cl_web_question.h"

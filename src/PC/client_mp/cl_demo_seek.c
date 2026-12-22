@@ -1,0 +1,814 @@
+/* See cl_demo_seek.h. */
+#if defined(COD2_X64) && !defined(DEDICATED)
+#include "common_types.h"
+#include "imports.h"
+#include "cod2_feature_config.h"
+#include "headers/PC/cgame_mp/cg_local.h"
+#include "PC/qcommon/demo_facts.h"
+#include "cl_demo_control.h"
+#include "cl_demo_seek.h"
+
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+extern clientConnection_t clientConnections[1];
+extern clientActive_t clients[1];
+extern clientStatic_t cls;
+extern LegacyHacks *legacyHacks;
+extern Bool r_skipScene;
+
+extern int Cmd_Argc(void);
+extern char *Cmd_Argv(int arg);
+extern void Cmd_AddCommand(const char *name, void (*command)(void));
+extern void Cmd_RemoveCommand(const char *name);
+extern void Com_Printf(const char *fmt, ...);
+extern int Sys_Milliseconds(void);
+extern int I_stricmp(const char *a, const char *b);
+extern void I_strncpyz(char *dest, const char *src, int destsize);
+extern int FS_FOpenFileRead(const char *filename, fileHandle_t *file, qboolean uniqueFILE);
+extern void FS_FCloseFile(fileHandle_t f);
+extern int FS_Read(void *buffer, int len, fileHandle_t f);
+extern int FS_Seek(fileHandle_t f, long int offset, int origin);
+extern int FS_FTell(fileHandle_t f);
+extern const dvar_t *Dvar_FindVar(const char *name);
+extern const char *Dvar_GetVariantString(const char *name);
+extern void Dvar_SetFromStringByName(const char *name, const char *value);
+extern void CL_ReadDemoMessage(void);
+extern void CL_ClearConfigStringParts(void);
+extern void CL_ResetSkeletonCache(int val);
+extern void CL_SetADS(int ads);
+extern snd_alias_t *CL_PickSoundAlias(const char *aliasname);
+extern void CG_ProcessSnapshots(void);
+extern qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType, CubemapShot cubemapShot, int cubemapSize,
+                                   qboolean renderScreen);
+extern void CG_SafeDObjFree(int entNum);
+extern void CG_InitLocalEntities(void);
+extern void CG_InitMarkPolys(void);
+extern void CG_ParseCodinfo(void);
+extern void CG_ParseFog(void);
+extern void CG_PlaySmokeGrenadesAtTime(int gametime);
+extern void CG_StartAmbient(void);
+extern void Com_ClientDObjClearAllSkel(void);
+extern void Con_ClearNotify(void);
+extern void Con_ClearSubtitles(void);
+extern void FX_FreeActive(void);
+extern void SND_FadeAllSounds(float volume, int fadetime);
+extern void SND_StopSounds(snd_stopsounds_arg_t which);
+extern void SND_DeactivateChannelVolumes(int priority, int fademsec);
+extern void SND_DeactivateEnvironmentEffects(int priority, int fademsec);
+extern void SND_PlayMusicAlias(const snd_alias_t *pAlias, snd_alias_system_t system);
+extern void XAnimClearTree(XAnimTree *tree);
+#if COD2_FEATURE_RUMBLE
+extern void CG_StopAllRumbles(void);
+#endif
+
+enum {
+    EFFECTS_MSEC = 5000,     /* how long before the target effects, marks and kill lines come back */
+    STEP_MSEC = 50,
+    FIRST_SLICE_MSEC = 300,  /* a jump longer than this lets the window live and shows how far it is */
+    NEXT_SLICE_MSEC = 100,
+    FACTS_MESSAGES = 50,     /* read between two looks at the clock */
+    FACTS_SLICE_MSEC = 3,    /* a frame */
+    FACTS_WAIT_MSEC = 5000,  /* the longest a jump waits; reading goes on in the frames after it */
+    ROUND_START_MSEC = 3000, /* later than this in a round, "previous" means its own start */
+    MOST_DVARS = 4096
+};
+
+demoSeekStage_t cl_demoSeekStage;
+int cl_demoSeekStepping;
+
+/* The client and the game module at one place of the recording. The game module's part holds pointers into the
+ * loaded map, so it is good only until that is loaded again. Kept once, after the map's first message; a second
+ * place could be kept the same way, at least two snapshots before the moment it is for. */
+typedef struct {
+    int valid;
+    int file;
+    int serverMessageSequence, serverCommandSequence, lastExecutedServerCommand;
+    char serverCommands[128][1024];
+    struct clSnapshot_t snap;
+    int oldSnapServerTime, parseEntitiesNum, parseClientsNum, serverId;
+    gameState_t gameState;
+    clSnapshot_t snapshots[32];
+    entityState_t parseEntities[2048];
+    clientState_t parseClients[2048];
+    cg_t cg;
+    cgs_t cgs;
+} demoPlace_t;
+
+/* A setting the recording's server changed, and what it was before. */
+typedef struct {
+    int part;
+    char *name, *value;
+} demoDvar_t;
+
+static struct {
+    char name[256]; /* the file; the connection keeps a shorter one */
+    demoFacts_t *facts;
+    fileHandle_t factsFile;
+    int factsReady, factsFailed;
+    int endFile; /* 0: the end the facts give */
+    int endTold;
+
+    demoPlace_t *start;
+    int newGame;
+
+    demoDvar_t *dvars;
+    int dvarCount, dvarCapacity;
+
+    int begun, skipped;
+    int part, target; /* server time of that map */
+    int from, to, slice;
+    int ambient;
+    char music[64];
+} seek;
+
+/* ---- What is in the recording ----------------------------------------------------------------------- */
+
+static int CL_DemoFactsRead(void *context, void *buffer, int length)
+{
+    (void)context;
+    return FS_Read(buffer, length, seek.factsFile);
+}
+
+void CL_DemoOpened(const char *name)
+{
+    I_strncpyz(seek.name, name, sizeof(seek.name));
+}
+
+/* Reads on for so long at most. Returns the facts when they are complete. */
+static const demoFacts_t *CL_DemoReadFacts(int msec)
+{
+    const int end = Sys_Milliseconds() + msec;
+
+    if (seek.factsReady)
+        return seek.facts;
+    if (seek.factsFailed)
+        return NULL;
+
+    if (!seek.facts) {
+        FS_FOpenFileRead(seek.name, &seek.factsFile, 1);
+        if (seek.factsFile)
+            seek.facts = DemoFacts_Open(CL_DemoFactsRead, NULL);
+        if (!seek.facts) {
+            if (seek.factsFile)
+                FS_FCloseFile(seek.factsFile);
+            seek.factsFile = 0;
+            seek.factsFailed = 1;
+            return NULL;
+        }
+    }
+
+    do {
+        if (!DemoFacts_Read(seek.facts, FACTS_MESSAGES)) {
+            DemoFacts_Finish(seek.facts);
+            FS_FCloseFile(seek.factsFile);
+            seek.factsFile = 0;
+            seek.factsReady = 1;
+            return seek.facts;
+        }
+    } while (Sys_Milliseconds() - end < 0);
+    return NULL;
+}
+
+void CL_DemoFactsFrame(void)
+{
+    if (cl_demoControl.active && !seek.factsReady)
+        CL_DemoReadFacts(FACTS_SLICE_MSEC);
+}
+
+const void *CL_DemoFacts(void)
+{
+    return seek.factsReady ? seek.facts : NULL;
+}
+
+static int CL_DemoTime(int64_t time)
+{
+    return time < 0 ? 0 : time > INT_MAX ? INT_MAX : (int)time;
+}
+
+int CL_DemoLength(void)
+{
+    const demoFacts_t *facts = CL_DemoFacts();
+    return facts && facts->partCount ? CL_DemoTime(facts->parts[facts->partCount - 1].end) : 0;
+}
+
+/* The map whose messages the file stands in. */
+static int CL_DemoPart(void)
+{
+    const int file = FS_FTell(clientConnections[0].demofile);
+    int part = 0;
+
+    while (part + 1 < seek.facts->partCount && seek.facts->parts[part + 1].offset < file)
+        ++part;
+    return part;
+}
+
+int CL_DemoPosition(void)
+{
+    const demoFacts_t *facts = CL_DemoFacts();
+    const demoPart_t *part;
+    int64_t time;
+
+    if (!facts || !facts->partCount || !clientConnections[0].demoplaying)
+        return 0;
+    part = &facts->parts[CL_DemoPart()];
+    if (clientConnections[0].state != CA_ACTIVE)
+        return CL_DemoTime(part->start);
+    time = part->start + ((int64_t)clients[0].serverTime - part->serverTime);
+    return CL_DemoTime(time < part->start ? part->start : time > part->end ? part->end : time);
+}
+
+/* No message follows that can be read. */
+static int CL_DemoAtEnd(void)
+{
+    const fileHandle_t demo = clientConnections[0].demofile;
+    const demoFacts_t *facts = CL_DemoReadFacts(FACTS_SLICE_MSEC);
+    const int file = FS_FTell(demo);
+    int head[2]; /* number, length */
+    int marker;
+
+    if (seek.endFile && file >= seek.endFile)
+        return 1;
+    if (facts && facts->stop != DEMO_STOP_LIMIT)
+        return file >= facts->stopOffset;
+
+    /* The list is not there yet, or stopped at a limit of its own, and the recording goes on. */
+    marker = FS_Read(head, sizeof(head), demo) != sizeof(head) || head[1] == -1;
+    FS_Seek(demo, file, 2);
+    return marker;
+}
+
+/* Once a control has been used, the last picture stays instead of the menu coming back. */
+int CL_DemoHoldAtEnd(void)
+{
+    clientActive_t *cl = &clients[0];
+
+    if (!cl_demoControl.active || clientConnections[0].isTimeDemo || !CL_DemoAtEnd())
+        return 0;
+    if (!seek.endTold) {
+        seek.endTold = 1;
+        if (seek.factsReady && (seek.facts->stop == DEMO_STOP_CUT || seek.facts->stop == DEMO_STOP_DAMAGED))
+            Com_Printf("The recording cannot be read any further.\n");
+    }
+    cl_demoControl.ended = 1;
+    cl_demoControl.targetTime = cl->snap.serverTime - 1;
+    cl_demoControl.remainder = 0;
+    cl_demoControl.pendingSteps = 0;
+    cl->serverTime = cl->oldServerTime = cl->snap.serverTime - 1;
+    return 1;
+}
+
+/* The server said goodbye. Untouched playback leaves with its message; here it is the recording's end. */
+void CL_DemoServerLeft(void)
+{
+    seek.endFile = FS_FTell(clientConnections[0].demofile);
+}
+
+/* ---- Settings the server changed --------------------------------------------------------------------- */
+
+void CL_DemoRememberDvar(const char *name)
+{
+    demoDvar_t *entry;
+    int part;
+
+    if (!clientConnections[0].demoplaying || !Dvar_FindVar(name))
+        return;
+    /* Counted here, not by the facts: they need not have been read yet. */
+    part = seek.start ? seek.start->file : 0;
+    for (int i = seek.dvarCount - 1; i >= 0 && seek.dvars[i].part == part; --i)
+        if (I_stricmp(seek.dvars[i].name, name) == 0)
+            return;
+    if (seek.dvarCount == seek.dvarCapacity) {
+        const int capacity = seek.dvarCapacity ? seek.dvarCapacity * 2 : 64;
+        demoDvar_t *grown = capacity <= MOST_DVARS ? realloc(seek.dvars, capacity * sizeof(*grown)) : NULL;
+        if (!grown)
+            return;
+        seek.dvars = grown;
+        seek.dvarCapacity = capacity;
+    }
+    entry = &seek.dvars[seek.dvarCount];
+    entry->part = part;
+    entry->name = strdup(name);
+    entry->value = strdup(Dvar_GetVariantString(name));
+    if (!entry->name || !entry->value) {
+        free(entry->name);
+        free(entry->value);
+        return;
+    }
+    ++seek.dvarCount;
+}
+
+/* Puts back what the settings were before the map that begins at `file`. */
+static void CL_DemoRestoreDvars(int file)
+{
+    while (seek.dvarCount && seek.dvars[seek.dvarCount - 1].part >= file) {
+        demoDvar_t *entry = &seek.dvars[--seek.dvarCount];
+        Dvar_SetFromStringByName(entry->name, entry->value);
+        free(entry->name);
+        free(entry->value);
+    }
+}
+
+/* ---- The place after the first message --------------------------------------------------------------- */
+
+static void CL_DemoKeepPlace(demoPlace_t *place)
+{
+    const clientConnection_t *conn = &clientConnections[0];
+    const clientActive_t *cl = &clients[0];
+
+    place->file = FS_FTell(conn->demofile);
+    place->serverMessageSequence = conn->serverMessageSequence;
+    place->serverCommandSequence = conn->serverCommandSequence;
+    place->lastExecutedServerCommand = conn->lastExecutedServerCommand;
+    memcpy(place->serverCommands, conn->serverCommands, sizeof(place->serverCommands));
+    place->snap = cl->snap;
+    place->oldSnapServerTime = cl->oldSnapServerTime;
+    place->parseEntitiesNum = cl->parseEntitiesNum;
+    place->parseClientsNum = cl->parseClientsNum;
+    place->serverId = cl->serverId;
+    place->gameState = cl->gameState;
+    memcpy(place->snapshots, cl->snapshots, sizeof(place->snapshots));
+    memcpy(place->parseEntities, cl->parseEntities, sizeof(place->parseEntities));
+    memcpy(place->parseClients, cl->parseClients, sizeof(place->parseClients));
+    place->cg = *cg;
+    place->cgs = *cgs;
+    place->valid = 1;
+}
+
+/* Everything that follows time in the client, the game module, effects and sound. The loaded map, models,
+ * materials, sounds and weapons stay. The camera (cl_demoControl) and the player's own input stay too, and so do
+ * the team colours, which follow their settings. */
+static void CL_DemoReturnToPlace(const demoPlace_t *place)
+{
+    clientConnection_t *conn = &clientConnections[0];
+    clientActive_t *cl = &clients[0];
+
+    SND_StopSounds((snd_stopsounds_arg_t)0);
+    SND_FadeAllSounds(1.0f, 0);
+    for (int priority = 3; priority >= 1; --priority)
+        SND_DeactivateChannelVolumes(priority, 0);
+    for (int priority = 2; priority >= 1; --priority)
+        SND_DeactivateEnvironmentEffects(priority, 0);
+    FX_FreeActive();
+    for (int i = 0; i < 1024; ++i)
+        CG_SafeDObjFree(i);
+
+    FS_Seek(conn->demofile, place->file, 2);
+    conn->serverMessageSequence = place->serverMessageSequence;
+    conn->serverCommandSequence = place->serverCommandSequence;
+    conn->lastExecutedServerCommand = place->lastExecutedServerCommand;
+    memcpy(conn->serverCommands, place->serverCommands, sizeof(place->serverCommands));
+    CL_ClearConfigStringParts();
+
+    cl->snap = place->snap;
+    cl->serverTime = cl->oldServerTime = cl->oldFrameServerTime = 0;
+    cl->oldSnapServerTime = place->oldSnapServerTime;
+    cl->extrapolatedSnapshot = cl->newSnapshots = 0;
+    cl->parseEntitiesNum = place->parseEntitiesNum;
+    cl->parseClientsNum = place->parseClientsNum;
+    cl->serverId = place->serverId;
+    cl->gameState = place->gameState;
+    memcpy(cl->snapshots, place->snapshots, sizeof(cl->snapshots));
+    memcpy(cl->parseEntities, place->parseEntities, sizeof(cl->parseEntities));
+    memcpy(cl->parseClients, place->parseClients, sizeof(cl->parseClients));
+
+    *cg = place->cg;
+    *cgs = place->cgs;
+    cg->snap = cg->nextSnap = NULL;
+    cg->latestSnapshotNum = 0;
+    cgs->processedSnapshotNum = place->serverMessageSequence;
+    memset(cg->iEntityLastType, 0, sizeof(cg->iEntityLastType));
+    memset(cg->pEntityLastXModel, 0, sizeof(cg->pEntityLastXModel));
+    memset(cg_entities, 0, 1024 * sizeof(*cg_entities));
+    for (int i = 0; i < 64; ++i) {
+        XAnimClearTree(cg->bgs.clientinfo[i].pXAnimTree);
+        cg->bgs.clientinfo[i].dobjDirty = 1;
+    }
+    for (int i = 0; i < 8; ++i) {
+        XAnimClearTree(cgs->corpseinfo[i].pXAnimTree);
+        cgs->corpseinfo[i].dobjDirty = 1;
+    }
+    CG_InitLocalEntities();
+    CG_InitMarkPolys();
+    Com_ClientDObjClearAllSkel();
+    CL_ResetSkeletonCache(0);
+    CL_SetADS(0);
+    legacyHacks->cl_stance = 0;
+    Con_ClearNotify();
+    Con_ClearSubtitles();
+
+    CG_ParseCodinfo();
+    CG_ParseFog();
+    seek.ambient = 1;
+    seek.music[0] = '\0';
+}
+
+/* The game module was started: by a new game state, or again in the middle by a change of the display. */
+void CL_DemoNewGame(void)
+{
+    if (seek.start)
+        seek.start->valid = 0;
+    seek.newGame = clientConnections[0].demoplaying;
+}
+
+void CL_DemoMessageRead(void)
+{
+    if (!seek.newGame)
+        return;
+    seek.newGame = 0;
+    if (clientConnections[0].state != CA_PRIMED || clients[0].snap.valid || clientConnections[0].isTimeDemo)
+        return;
+    if (!seek.start)
+        seek.start = calloc(1, sizeof(*seek.start));
+    if (seek.start)
+        CL_DemoKeepPlace(seek.start);
+}
+
+/* ---- The jump ---------------------------------------------------------------------------------------- */
+
+void CL_DemoSeekAmbient(void)
+{
+    seek.ambient = 1;
+}
+
+void CL_DemoSeekMusic(const char *alias)
+{
+    I_strncpyz(seek.music, alias, sizeof(seek.music));
+}
+
+static void CL_DemoSeekEnd(void)
+{
+    clientActive_t *cl = &clients[0];
+    const int ambient = seek.ambient;
+    const snd_alias_t *music = seek.music[0] ? CL_PickSoundAlias(seek.music) : NULL;
+
+    cl_demoSeekStage = DEMO_SEEK_NONE;
+    cl_demoControl.seeking = 0;
+    cl_demoControl.targetTime = cl->serverTime;
+    cl_demoControl.remainder = 0;
+    cl_demoControl.pendingSteps = 0;
+    cl_demoControl.lastRealtime = cls.realtime;
+    cl_demoControl.clockStarted = 1;
+    cl_demoControl.justSought = 1;
+    cl->oldServerTime = cl->serverTime;
+    cl->oldFrameServerTime = cl->snap.serverTime;
+    cl->serverTimeDelta = cl->serverTime - cls.realtime;
+    cl->newSnapshots = 0;
+#if COD2_FEATURE_RUMBLE
+    CG_StopAllRumbles();
+#endif
+    seek.ambient = 0;
+    seek.music[0] = '\0';
+    if (ambient)
+        CG_StartAmbient();
+    /* Only a looping piece is still playing at the target. */
+    if (music && (music->flags & 1))
+        SND_PlayMusicAlias(music, SASYS_CGAME);
+}
+
+/* 0: the end, or the recording is no longer playing. */
+static int CL_DemoReadNext(void)
+{
+    if (CL_DemoAtEnd())
+        return 0;
+    CL_ReadDemoMessage();
+    return cl_demoControl.seeking && clientConnections[0].state >= CA_PRIMED;
+}
+
+static int CL_DemoSliceOver(void)
+{
+    return Sys_Milliseconds() - seek.slice >= 0;
+}
+
+/* Back to the start of this map, to the start of another one, or on from here. */
+static int CL_DemoSeekBegin(void)
+{
+    clientConnection_t *conn = &clientConnections[0];
+    clientActive_t *cl = &clients[0];
+    const demoPart_t *part = &seek.facts->parts[seek.part];
+
+    if (CL_DemoPart() == seek.part) {
+        if (conn->state == CA_ACTIVE && cg->snap && seek.target >= cl->serverTime)
+            return 1;
+        if (seek.start && seek.start->valid) {
+            CL_DemoRestoreDvars(seek.start->file);
+            CL_DemoReturnToPlace(seek.start);
+            conn->state = CA_PRIMED;
+            return 1;
+        }
+    }
+
+    /* The first message of a map stands for itself, as at the start of a recording. */
+    SND_StopSounds((snd_stopsounds_arg_t)0);
+    Con_ClearNotify();
+    Con_ClearSubtitles();
+    CL_DemoRestoreDvars((int)part->offset);
+    FS_Seek(conn->demofile, (long)part->offset, 2);
+    memset(conn->serverCommands, 0, sizeof(conn->serverCommands));
+    conn->serverCommandSequence = conn->lastExecutedServerCommand = 0;
+    CL_ClearConfigStringParts();
+    seek.ambient = 1;
+    seek.music[0] = '\0';
+    CL_ReadDemoMessage();
+    if (!cl_demoControl.seeking || conn->state < CA_PRIMED)
+        return 0;
+    seek.slice = Sys_Milliseconds() + FIRST_SLICE_MSEC; /* the map had its own loading screen */
+    return 1;
+}
+
+/* State only, to `until`. 1: there, or no further; 0: the slice is over; -1: no recording any more. */
+static int CL_DemoSeekQuietly(int until)
+{
+    clientConnection_t *conn = &clientConnections[0];
+    clientActive_t *cl = &clients[0];
+
+    while (conn->state != CA_ACTIVE || cl->snap.serverTime <= until) {
+        if (!CL_DemoReadNext()) {
+            if (!cl_demoControl.seeking)
+                return -1;
+            if (conn->state != CA_ACTIVE)
+                return 1;
+            /* The server left before the end the facts gave. The last picture needs the last snapshot still ahead
+             * of it, so this begins again with the right target. */
+            seek.target = cl->snap.serverTime - 1;
+            seek.begun = 0;
+            return 0;
+        }
+        if (!cl->newSnapshots)
+            continue;
+        cl->newSnapshots = 0;
+        if (conn->state == CA_PRIMED) {
+            if (cl->snap.snapFlags & 2)
+                continue;
+            conn->state = CA_ACTIVE;
+        }
+        if (cl->snap.serverTime > until)
+            break;
+        cg->oldTime = cg->time;
+        cg->time = cg->bgs.time = cl->snap.serverTime;
+        cg->demoType = DEMO_TYPE_CLIENT;
+        cl->serverTime = cl->oldServerTime = cg->time;
+        *(void **)imp_bgs = &cg->bgs;
+        CG_ProcessSnapshots();
+        *(void **)imp_bgs = 0;
+        seek.skipped = 1;
+        if (!cl_demoControl.seeking)
+            return -1;
+        if (CL_DemoSliceOver())
+            return 0;
+    }
+    return 1;
+}
+
+/* A whole frame of the game module that is not drawn. */
+static int CL_DemoSeekStep(int time)
+{
+    clientActive_t *cl = &clients[0];
+
+    while (cl->snap.serverTime <= time)
+        if (!CL_DemoReadNext()) {
+            if (!cl_demoControl.seeking)
+                return 0;
+            if (time > cl->snap.serverTime - 1)
+                time = cl->snap.serverTime - 1;
+            seek.target = time;
+            break;
+        }
+    cl->newSnapshots = 0;
+    cl->serverTime = cl->oldServerTime = time;
+    cl_demoSeekStepping = 1;
+    r_skipScene = 1;
+    CG_DrawActiveFrame(time, DEMO_TYPE_CLIENT, (CubemapShot)0, 0, 1);
+    r_skipScene = 0;
+    cl_demoSeekStepping = 0;
+    return cl_demoControl.seeking;
+}
+
+void CL_DemoSeekFrame(void)
+{
+    clientActive_t *cl = &clients[0];
+
+    seek.slice = Sys_Milliseconds() + (seek.begun ? NEXT_SLICE_MSEC : FIRST_SLICE_MSEC);
+    if (!seek.begun) {
+        seek.begun = 1;
+        seek.skipped = 0;
+        cl_demoSeekStage = DEMO_SEEK_QUIET;
+        if (!CL_DemoSeekBegin()) {
+            CL_DemoSeekReset();
+            return;
+        }
+    }
+
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET) {
+        const int reached = CL_DemoSeekQuietly(seek.target - EFFECTS_MSEC);
+        if (reached < 0)
+            return;
+        if (!reached) {
+            cl->oldFrameServerTime = cl->snap.serverTime;
+            return;
+        }
+        if (clientConnections[0].state != CA_ACTIVE) { /* it ended before the map's first picture */
+            cl_demoSeekStage = DEMO_SEEK_NONE;
+            cl_demoControl.seeking = 0;
+            return;
+        }
+        cl_demoSeekStage = DEMO_SEEK_EFFECTS;
+        if (seek.skipped && cg->snap) { /* smoke outlives the seconds that follow */
+            *(void **)imp_bgs = &cg->bgs;
+            CG_PlaySmokeGrenadesAtTime(cg->time);
+            *(void **)imp_bgs = 0;
+        }
+    }
+
+    for (;;) {
+        int time = cg->snap ? cg->time + STEP_MSEC : cl->snap.serverTime;
+        if (time > seek.target)
+            time = seek.target;
+        if (!CL_DemoSeekStep(time))
+            return;
+        if (cl->serverTime >= seek.target)
+            break;
+        if (CL_DemoSliceOver()) {
+            cl->oldFrameServerTime = cl->snap.serverTime;
+            return;
+        }
+    }
+    CL_DemoSeekEnd();
+}
+
+static const demoFacts_t *CL_DemoFactsToJump(void)
+{
+    const demoFacts_t *facts = CL_DemoReadFacts(FACTS_WAIT_MSEC);
+
+    if (facts && facts->partCount)
+        return facts;
+    Com_Printf(facts || seek.factsFailed ? "This recording cannot be read for jumping.\n"
+                                         : "The recording is still being read. Try again in a moment.\n");
+    return NULL;
+}
+
+int CL_DemoSeek(int time)
+{
+    const demoFacts_t *facts;
+    int part;
+
+    if (!clientConnections[0].demoplaying || clientConnections[0].isTimeDemo)
+        return 0;
+    facts = CL_DemoFactsToJump();
+    if (!facts)
+        return 0;
+
+    /* The picture needs a snapshot after it as well, so the last one is a millisecond before the end. A map
+     * without two snapshots has no picture. */
+    part = -1;
+    for (int i = 0; i < facts->partCount; ++i)
+        if (facts->parts[i].end > facts->parts[i].start && (part < 0 || facts->parts[i].start <= time))
+            part = i;
+    if (part < 0) {
+        Com_Printf("This recording cannot be read for jumping.\n");
+        return 0;
+    }
+    if (time >= facts->parts[part].end)
+        time = CL_DemoTime(facts->parts[part].end - 1);
+    if (time < 0)
+        time = 0;
+    seek.part = part;
+    seek.target = (int)(facts->parts[seek.part].serverTime + (time - facts->parts[seek.part].start));
+    seek.from = CL_DemoPosition();
+    seek.to = time;
+    seek.begun = 0;
+
+    CL_DemoControlStart();
+    cl_demoControl.ended = 0;
+    cl_demoControl.pendingSteps = 0;
+    cl_demoControl.seeking = 1;
+    return 1;
+}
+
+/* `demo <name> <time>`: starts there. What is not a time in the recording changes nothing. */
+void CL_DemoStartAt(const char *text)
+{
+    char *end;
+    const long time = strtol(text, &end, 10);
+
+    if (*text < '0' || *text > '9' || *end || clientConnections[0].state < CA_PRIMED || !CL_DemoReadFacts(FACTS_WAIT_MSEC))
+        return;
+    if (time < CL_DemoLength())
+        CL_DemoSeek((int)time);
+}
+
+int CL_DemoSeekCancel(void)
+{
+    if (!cl_demoControl.seeking)
+        return 0;
+    if (!seek.begun) {
+        cl_demoControl.seeking = 0;
+        return 1;
+    }
+    /* Here the last seconds were not shown; the picture is that of the moment, without older effects. */
+    if (clientConnections[0].state == CA_ACTIVE && cg->snap) {
+        seek.target = clients[0].serverTime;
+        CL_DemoSeekEnd();
+    } else {
+        seek.target = seek.facts->parts[seek.part].serverTime;
+    }
+    return 1;
+}
+
+int CL_DemoSeekRound(int next)
+{
+    const demoFacts_t *facts;
+    int now, target = -1;
+
+    if (!clientConnections[0].demoplaying || clientConnections[0].isTimeDemo)
+        return 0;
+    facts = CL_DemoFactsToJump();
+    if (!facts)
+        return 0;
+    if (!facts->roundCount) {
+        Com_Printf("There are no rounds in this recording.\n");
+        return 0;
+    }
+    now = cl_demoControl.seeking ? seek.to : CL_DemoPosition();
+    for (int i = 0; i < facts->roundCount; ++i) {
+        const int start = CL_DemoTime(facts->rounds[i].start);
+        if (next) {
+            if (start > now)
+                return CL_DemoSeek(start);
+        } else if (start + ROUND_START_MSEC <= now || (target < 0 && start <= now)) {
+            target = start;
+        }
+    }
+    return target < 0 ? 0 : CL_DemoSeek(target);
+}
+
+void CL_DemoSeekState(demoSeekState_t *state)
+{
+    *state = (demoSeekState_t){
+        .running = cl_demoControl.seeking,
+        .from = seek.from,
+        .to = seek.to,
+        .now = seek.begun ? CL_DemoPosition() : seek.from,
+    };
+}
+
+void CL_DemoSeekReset(void)
+{
+    cl_demoSeekStage = DEMO_SEEK_NONE;
+    cl_demoSeekStepping = 0;
+    r_skipScene = 0;
+    cl_demoControl.seeking = 0;
+    if (seek.factsFile)
+        FS_FCloseFile(seek.factsFile);
+    DemoFacts_Close(seek.facts);
+    free(seek.start);
+    for (int i = 0; i < seek.dvarCount; ++i) {
+        free(seek.dvars[i].name);
+        free(seek.dvars[i].value);
+    }
+    free(seek.dvars);
+    memset(&seek, 0, sizeof(seek));
+}
+
+/* ---- Commands ---------------------------------------------------------------------------------------- */
+
+static void CL_DemoSeek_f(void)
+{
+    char *end = NULL;
+    long time;
+
+    if (!CL_DemoControlAllowed())
+        return;
+    time = Cmd_Argc() == 2 ? strtol(Cmd_Argv(1), &end, 10) : 0;
+    if (!end || end == Cmd_Argv(1) || *end) {
+        Com_Printf("Usage: demo_seek <milliseconds from the start of the recording>\n");
+        return;
+    }
+    CL_DemoSeek(time < 0 ? 0 : time > INT_MAX ? INT_MAX : (int)time);
+}
+
+static void CL_DemoRound_f(void)
+{
+    if (!CL_DemoControlAllowed())
+        return;
+    if (Cmd_Argc() == 2 && I_stricmp(Cmd_Argv(1), "next") == 0)
+        CL_DemoSeekRound(1);
+    else if (Cmd_Argc() == 2 && I_stricmp(Cmd_Argv(1), "previous") == 0)
+        CL_DemoSeekRound(0);
+    else
+        Com_Printf("Usage: demo_round <next|previous>\n");
+}
+
+void CL_DemoSeekRegisterCommands(void)
+{
+    Cmd_AddCommand("demo_seek", CL_DemoSeek_f);
+    Cmd_AddCommand("demo_round", CL_DemoRound_f);
+}
+
+void CL_DemoSeekRemoveCommands(void)
+{
+    Cmd_RemoveCommand("demo_seek");
+    Cmd_RemoveCommand("demo_round");
+}
+#endif
