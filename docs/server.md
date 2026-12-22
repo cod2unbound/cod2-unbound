@@ -25,8 +25,9 @@ servers it started.
   [Custom maps and mods](#custom-maps-and-mods)), the game's own logs, and one
   log per start,
   `logs/server-<time>-<id>.log`. The newest ten are kept, 4 MB each at most,
-  and lines that hold either password are left out. Report a Problem can copy
-  the last one for you to paste. The game folder is only read.
+  and lines that hold either password are left out. Save Problem Report… can
+  put them in one file with passwords and players' addresses blanked. The game
+  folder is only read.
 - **Who can join a CoD2x server.** A CoD2x server takes players on its own
   version or a newer one, never an older one. This app's CoD2x game and
   server run as CoD2x's latest stable release, 1.4.6.8, so players on that

@@ -900,11 +900,11 @@ enum CrashReporting {
     }
     static func carriesConnectionDetails(_ line: String) -> Bool {
         let plain = QuakeColors.plain(line).lowercased()
-        // showpackets can echo an authorization packet containing a key without its checksum.
-        let sensitive = ["password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
-                         "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"]
-        return sensitive.contains(where: plain.contains)
+        return sensitiveWords.contains(where: plain.contains)
     }
+    // showpackets can echo an authorization packet containing a key without its checksum.
+    static let sensitiveWords = ["password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
+                                 "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"]
     /// Twenty key characters, together or in the game's groups of four, that pass the game's key checksum.
     static func containsKey(_ text: String) -> Bool {
         if text.range(of: "codkey", options: .caseInsensitive) != nil { return true }

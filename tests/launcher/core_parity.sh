@@ -107,7 +107,7 @@ python3 -B "$root/tests/launcher/custom_content_fixture.py" --synthetic "$scratc
     "$root/launcher/ConfigImportCatalogAdapter.swift" "$root/launcher/ConfigClean.swift" "$root/launcher/WindowsProfiles.swift" \
     "$root/launcher/ConfigImportSession.swift" "$root/launcher/ConfigProfiles.swift" "$root/launcher/ConfigHistory.swift" \
     "$root/launcher/ConfigStudioSession.swift" "$root/launcher/ConfigShare.swift" \
-    "$root/launcher/Core.swift" "$root/launcher/MatchSummaries.swift" "$root/launcher/Presentation.swift" "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" \
+    "$root/launcher/Core.swift" "$root/launcher/MatchSummaries.swift" "$root/launcher/Presentation.swift" "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" "$root/launcher/ProblemReport.swift" \
     "$root/tests/launcher/CoreParity.swift" "$root/tests/launcher/CoreParityConfig.swift" "$root/tests/launcher/CoreParityWire.swift" \
     "$root/tests/launcher/CoreParityLaunch.swift" "$root/tests/launcher/CoreParitySettings.swift" \
     "$root/tests/launcher/CoreParityDirectory.swift" "$root/tests/launcher/DirectoryFixture.swift" \
@@ -123,7 +123,7 @@ python3 -B "$root/tests/launcher/custom_content_fixture.py" --synthetic "$scratc
     "$root/tests/launcher/CoreParityReady.swift" "$root/tests/launcher/CoreParityLibrary.swift" \
     "$root/tests/launcher/CoreParityChains.swift" "$root/tests/launcher/CoreParityCheckup.swift" \
     "$root/tests/launcher/CoreParityExtras.swift" "$scratch/ExtrasParityReference.swift" \
-    "$root/tests/launcher/CoreParityLifecycle.swift" \
+    "$root/tests/launcher/CoreParityLifecycle.swift" "$root/tests/launcher/CoreParityProblemReport.swift" \
     "$scratch/setup.o" "$scratch/shaders.o" "$scratch/url.o" -framework AppKit -lz -o "$scratch/parity"
 "$scratch/parity" "$mode" "$output" "$revision" "$root" "$scratch"
 python3 - "$mode" "$output" "$revision" <<'PYTHON'

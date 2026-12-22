@@ -31,6 +31,7 @@ sh "$root/tests/launcher/config_chains.sh"
 sh "$root/tests/launcher/config_discover.sh"
 sh "$root/tests/launcher/config_share.sh"
 sh "$root/tests/launcher/hosting.sh"
+sh "$root/tests/launcher/problem_report.sh"
 sh "$root/tests/launcher/steam_download.sh"
 COD2_USAGE_TEST_OUTPUT="${COD2_USAGE_TEST_OUTPUT:-$out/usage.noindex}" sh "$root/tests/launcher/usage_data.sh"
 "$root/scripts/fetch-launcher-fonts.sh" --check

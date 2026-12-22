@@ -16,7 +16,9 @@ extension Snapshots {
     static var shellScreens: [String] {
         setupScreens + ["home-notice", "home-game-running", "home-loadout-player-card", "home-loadout-player-card-no-key", "home-jump", "home-no-favorites",
                         "home-quit-running", "sheet-game-could-not-start", "sheet-game-could-not-start-other", "sheet-crash-reports-question",
-                        "sheet-usage-question", "sheet-usage-preview"]
+                        "sheet-usage-question", "sheet-usage-preview",
+                        "sheet-problem-report", "sheet-problem-report-panel", "sheet-problem-report-saving", "sheet-problem-report-saved", "sheet-problem-report-failed",
+                        "sheet-problem-report-failed-write", "sheet-problem-report-failed-check"]
     }
     /// Window-driving suites, run by `--suite NAME` (snapshots.py runs every suite `--list-suites` prints).
     static let shellSuites: [Suite] = [Suite(name: "shell-actions", run: ShellPreview.actions), Suite(name: "shell-accessibility", run: ShellPreview.accessibility)]
@@ -511,7 +513,13 @@ extension Snapshots {
         "home-loadout-player-card-no-key": ["Enter Key…", "Not entered"],
         "home-jump": ["Jump to"],
         "home-quit-running": ["Quit Launcher Only", "Quit Both", "Cancel"],
-        "sheet-game-could-not-start": ["Choose Folder…", "Show Log", "Cancel"],
-        "sheet-game-could-not-start-other": ["Try Again", "Show Log", "Cancel"],
+        "sheet-game-could-not-start": ["Choose Folder…", "Show Log", "Save Problem Report…", "Cancel"],
+        "sheet-game-could-not-start-other": ["Try Again", "Show Log", "Save Problem Report…", "Cancel"],
+        "sheet-problem-report": ["Save a problem report", "What goes in", "Left out or blanked", "Cancel", "Save…"],
+        "sheet-problem-report-saving": ["Saving the problem report…", "Blanking passwords and names in the logs · 3 of 5", "Cancel"],
+        "sheet-problem-report-saved": ["Problem report saved", "CoD2 Unbound problem report 2026-12-19 14.02.zip", "Show in Finder", "Done"],
+        "sheet-problem-report-failed": ["The problem report couldn’t be saved", "Cancel", "Try Again…"],
+        "sheet-problem-report-failed-write": ["CoD2 Unbound can’t save in “Shared”.", "Try Again…"],
+        "sheet-problem-report-failed-check": ["The saved file didn’t read back correctly", "Try Again…"],
     ]
 }

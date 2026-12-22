@@ -92,9 +92,10 @@ struct GameCouldNotStartSheet: View {
     @ObservedObject var model: LauncherModel
     var reason: String
     @Environment(\.palette) private var palette
+    @State private var reporting = false
     var body: some View {
         let problem = model.launchProblem ?? .other(reason)
-        SheetScaffold(icon: .symbol("exclamationmark.triangle", negative: true), title: "The game couldn’t start", message: reason, width: 480,
+        SheetScaffold(icon: .symbol("exclamationmark.triangle", negative: true), title: "The game couldn’t start", message: reason, width: 560,
                       actions: [.cancel { model.dismissSheet(); model.launchProblem = nil },
                                 .primary(problem.fixTitle) { model.fixLaunchProblem() }]) {
             if let path = problem.path {
@@ -103,6 +104,8 @@ struct GameCouldNotStartSheet: View {
             }
         } note: {
             Button("Show Log", action: model.showLogsInFinder).quietAction().help("Show the game’s logs in Finder")
+            Button(ProblemReportWords.action) { reporting = true }.quietAction()
         }
+        .sheet(isPresented: $reporting) { ProblemReportSheet(model: model) { reporting = false }.sheetShapeAudit() }
     }
 }

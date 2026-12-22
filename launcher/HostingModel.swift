@@ -99,13 +99,6 @@ enum ZPAMState: Equatable {
     func logURL(_ id: String) -> URL { latestLog(id) ?? logFolder(id).appendingPathComponent("console.log") }
     /// The log of the server's last start. One per start: the newest ten are kept, 4 MB each, 20 MB a server.
     func latestLog(_ id: String) -> URL? { GameSessionLog.latest(folder: logFolder(id), prefix: "server") }
-    /// The newest log among all the servers saved here.
-    func latestLog() -> URL? {
-        servers.compactMap { latestLog($0.id) }.max {
-            let dates = [$0, $1].map { (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
-            return dates[0] < dates[1]
-        }
-    }
     private func load() {
         guard let data = try? Data(contentsOf: listURL), let saved = try? JSONDecoder().decode([HostedServer].self, from: data) else { return }
         servers = saved

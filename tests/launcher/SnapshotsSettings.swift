@@ -21,7 +21,7 @@ extension Snapshots {
         "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation",
         "settings-updates-updated", "settings-update-stop-failed", "settings-update-stop-failed-two",
         "settings-advanced", "settings-reset",
-        "about", "about-footer", "about-update", "settings-sheet-report", "settings-sheet-report-server", "settings-sheet-acknowledgement",
+        "about", "about-footer", "about-update", "settings-sheet-report", "settings-sheet-acknowledgement",
     ]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let settingsPageScreens = ["settings-invalid", "settings-save-error", "settings-legacy", "settings-legacy-custom", "settings-legacy-display-adjusted"]
@@ -55,7 +55,8 @@ extension Snapshots {
         "settings-update-stop-failed-two": ["Problem: Your 2 servers didn’t stop in time, so nothing was installed."],
         "settings-advanced": ["Extra launch options, one per line", "Show in Finder", "Copy Last Game Log", "Reset Warnings", "Reset Settings…"],
         "about-footer": ["Call of Duty is a registered trademark"],
-        "about": ["CoD2 Unbound", "Copy Version Info", "Release Notes", "Website", "Report a Problem…", "Acknowledgements", "Check for Updates…"],
+        "settings-sheet-report": ["Report a problem", "Logs and settings", "Save Problem Report…", "Copy Details", "Open GitHub"],
+        "about": ["CoD2 Unbound", "Copy Version Info", "Save Problem Report…", "Release Notes", "Website", "Report a Problem…", "Acknowledgements", "Check for Updates…"],
     ]
 }
 

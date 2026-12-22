@@ -159,6 +159,7 @@ struct LauncherCommands: Commands {
             Divider()
             Button("Release Notes") { model.openReleaseNotes() }
             Button("Report a Problem…") { model.reportProblem() }
+            Button(ProblemReportWords.action) { model.saveProblemReport() }
             Divider()
             Button("Show Logs in Finder") { model.showLogsInFinder() }
         }

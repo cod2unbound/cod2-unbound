@@ -492,7 +492,7 @@ enum GameArchives {
     // MARK: Review harness
     /// Review-harness states for this unit's screens; true when `screen` is one of them.
     func previewShell(_ screen: String) -> Bool {
-        if previewSetup(screen) { return true }
+        if previewSetup(screen) || previewProblemReport(screen) { return true }
         switch screen {
         case "home-notice": page = .home; notice = "Couldn’t open the game. Your files are safe. Choose your Call of Duty 2 folder again in Settings, then try Launch. If the folder is on an external drive, connect the drive first. You can select and copy this message, or dismiss it when you’re ready."
         case "home-game-running": page = .home; gameRunning = true; notice = "Call of Duty 2 is running. Settings you change apply next time."
