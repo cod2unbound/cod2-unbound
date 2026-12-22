@@ -1756,6 +1756,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     extern void SEH_UpdateLanguageInfo(void);
     extern void Scr_Abort(void);
     extern void SND_ErrorCleanup(void);
+    extern void FX_ErrorCleanup(void);
     extern void Com_CleanupBsp(void);
     extern void CM_Cleanup(void);
     extern void Com_ResetParseSessions(void);
@@ -1772,6 +1773,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     int now, rendererStarted;
 
     LargeLocalReset();
+    FX_ErrorCleanup();
 
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
     {

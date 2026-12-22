@@ -44,16 +44,12 @@ static const char *Com_CheckBspTree(void)
     int depth = 0;
     int clusterCount = 0x8000;
     byte *seen;
-    int i;
+    int i, j;
 
     Com_BspWords(23, 13, &cellCount);
     Com_BspWords(34, 8, &aabbCount);
     Com_BspWords(6, 1, &brushCount);
 
-    for (i = 0; i < leafBrushCount; i++) {
-        if (leafBrushes[i] < 0 || leafBrushes[i] >= brushCount)
-            return "a leaf names a brush that is not there";
-    }
     if (vis->filelen) {
         /* A row of bits for each cluster, after the count and the row's size. */
         const int *head = (const int *)((const byte *)comBspGlob + vis->fileofs);
@@ -73,6 +69,13 @@ static const char *Com_CheckBspTree(void)
             return "a leaf names collision data that is not there";
         if (leaf[5] < 0 || (leaf[5] && (leaf[4] < 0 || leaf[5] > leafBrushCount || leaf[4] > leafBrushCount - leaf[5])))
             return "a leaf names a brush that is not there";
+        /* An entry no leaf uses is never followed. */
+        for (j = 0; j < leaf[5]; j++) {
+            int brush = leafBrushes[leaf[4] + j];
+
+            if (brush < 0 || brush >= brushCount)
+                return "a leaf names a brush that is not there";
+        }
         if (leaf[6] < -1 || leaf[6] >= cellCount)
             return "a leaf names a cell that is not there";
     }

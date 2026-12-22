@@ -133,6 +133,12 @@ float FxScheduler_GetEffectLength(const FxScheduler *_this, EffectTemplate *fx)
 static const char *effectsLoading[FX_MAX_EFFECT_DEPTH];
 static int effectDepth;
 
+/* An error leaves the effects that were loading without returning to them. */
+void FX_ErrorCleanup(void)
+{
+    effectDepth = 0;
+}
+
 void FX_InitTemplates(void)
 {
     effectDepth = 0;

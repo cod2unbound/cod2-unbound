@@ -290,6 +290,8 @@ if selected('fx_nesting'):
     # The state kept while effects load each other, absent before this change.
     generated += ''.join(re.findall(r'^static (?:const char \*effectsLoading\[\d+\]|int effectDepth);\n',
                                     active(scheduler), re.M))
+    generated += function(scheduler, 'FX_ErrorCleanup') if present(scheduler, 'FX_ErrorCleanup') else (
+        'void FX_ErrorCleanup(void) { }\n')
     generated += function(scheduler, 'FX_InitTemplates') + function(scheduler, 'FX_TryRegisterEffect')
     results.append(compile_and_run('fx_nesting', generated, ['src/PC/EffectsCore/FxScheduler_load_obj.c',
                                                               'src/PC/EffectsCore/GenericParser2.c']))

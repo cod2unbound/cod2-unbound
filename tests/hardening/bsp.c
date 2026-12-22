@@ -301,7 +301,9 @@ static void test_tree(void)
     reset_tree(4);
     treeMap.leafs[2][2] = treeMap.leafs[2][4] = 99; /* of empty lists */
     expect_tree("unused indexes", 0);
-    treeMap.leafBrushes[0] = 4;
+    treeMap.leafBrushes[0] = 4; /* no leaf uses it */
+    expect_tree("unused brush out of range", 0);
+    treeMap.leafBrushes[2] = 4;
     expect_tree("brush out of range", 1);
 
     reset_tree(1024);

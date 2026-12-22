@@ -4,6 +4,7 @@
  * Both ran the stack out. Each case runs in its own process. */
 #include "common_types.h"
 #include "imports.h"
+#include <setjmp.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -21,7 +22,7 @@ extern EffectTemplate *defaultEffect;
 static byte developer;
 byte *fx_developer_check_ptr = &developer;
 static char *text;
-static int opened, tooDeep, namesItself, nestedGroups;
+static int failing, opened, tooDeep, namesItself, nestedGroups;
 
 void FX_Print(const char *fmt, ...)
 {
@@ -34,7 +35,18 @@ void FX_Print(const char *fmt, ...)
     tooDeep += strstr(line, "name each other too deeply") != NULL;
     namesItself += strstr(line, "names itself") != NULL;
 }
-void Com_Error(int code, const char *fmt, ...) { (void)code; fprintf(stderr, "error: %s\n", fmt); exit(3); }
+static jmp_buf stopped;
+static int stops;
+void Com_Error(int code, const char *fmt, ...)
+{
+    (void)code;
+    if (!strcmp(fmt, "out of memory")) {
+        ++stops;
+        longjmp(stopped, 1);
+    }
+    fprintf(stderr, "error: %s\n", fmt);
+    exit(3);
+}
 
 void *Z_MallocInternal(int size) { return calloc(1, (size_t)size); }
 void Z_FreeInternal(void *p) { free(p); }
@@ -98,6 +110,8 @@ void PrimitiveTemplate_Shutdown(const PrimitiveTemplate *p) { (void)p; }
 Bool PrimitiveTemplate_ParsePrimitive(const PrimitiveTemplate *p, GPGroup *group)
 {
     (void)p;
+    if (failing)
+        Com_Error(1, "out of memory");
     for (GPValue *pair = group->pairList; pair; pair = (GPValue *)((GPObject *)pair)->next)
         if (!strcmp(pair->name, "playfx") && !FX_RegisterEffect(((GPObject *)pair->valueList)->name))
             return 0;
@@ -135,6 +149,17 @@ static int run(int test)
     case 6:
         fx = FX_RegisterEffect("fx/chain200.efx");
         return fx && fx != defaultEffect && opened == 32 && tooDeep == 1;
+    case 7:
+        /* Each error leaves an effect half loaded, as Com_ErrorCleanup finds it. */
+        failing = 1;
+        for (volatile int i = 0; i < 40; ++i) {
+            if (!setjmp(stopped))
+                FX_RegisterEffect("fx/plain.efx");
+            FX_ErrorCleanup();
+        }
+        failing = 0;
+        fx = FX_RegisterEffect("fx/plain.efx");
+        return stops == 40 && fx && fx != defaultEffect && !namesItself && !tooDeep;
     default:
         fx = FX_RegisterEffect("fx/plain.efx");
         return fx && fx != defaultEffect && fx == FX_RegisterEffect("fx/plain.efx") && opened == 1;
@@ -145,9 +170,10 @@ int main(void)
 {
     static const char *const names[] = {
         "groups at the limit", "groups past the limit", "very deep groups", "an effect that names itself",
-        "two effects that name each other", "a chain at the limit", "a chain past the limit", "an ordinary effect"};
+        "two effects that name each other", "a chain at the limit", "a chain past the limit",
+        "loading again after an error", "an ordinary effect"};
     int failures = 0;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 9; ++i) {
         int status;
         pid_t child = fork();
         if (!child) {
