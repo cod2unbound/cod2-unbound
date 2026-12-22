@@ -16,7 +16,13 @@ struct IWDDirectory {
     static let directoryLimit = 32 * 1024 * 1024
 
     private let index: [String: Entry]
-    let names: [String]
+    /// What the directory lists, in its own order.
+    let entries: [Entry]
+    var names: [String] { entries.map(\.name) }
+    /// Where the directory begins: every entry's bytes come before it.
+    let start: Int
+    /// The directory holds exactly as many entries as it says, with nothing after the last one.
+    let exact: Bool
 
     init(_ url: URL) throws {
         let file = try FileHandle(forReadingFrom: url)
@@ -25,8 +31,7 @@ struct IWDDirectory {
     }
     /// An archive already open for reading (a staged copy, read through its held folder).
     init(_ file: FileHandle) throws {
-        let entries = try Self.entries(file)
-        names = entries.map(\.name)
+        (entries, start, exact) = try Self.entries(file)
         index = Dictionary(entries.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -36,7 +41,7 @@ struct IWDDirectory {
         defer { try? file.close() }
         return directory.read(name, from: file, limit: limit)
     }
-    struct Entry { var name: String; var method: Int; var compressed: Int; var expanded: Int; var offset: Int }
+    struct Entry { var name: String; var flags: Int; var method: Int; var crc: UInt32; var compressed: Int; var expanded: Int; var offset: Int }
     /// A small text file inside the archive (a game type's description, a map list), or nil when it is
     /// missing, larger than `limit`, or can't be read. Stored and deflated entries only.
     func read(_ name: String, from file: FileHandle, limit: Int = 65_536) -> Data? {
@@ -66,7 +71,7 @@ struct IWDDirectory {
         output.removeLast()
         return output
     }
-    private static func entries(_ file: FileHandle) throws -> [Entry] {
+    private static func entries(_ file: FileHandle) throws -> ([Entry], start: Int, exact: Bool) {
         let length = Int(try file.seekToEnd())
         guard length >= 22, length < Int(UInt32.max) else { throw NotAnArchive() }
         let tailStart = max(0, length - 65_557)
@@ -91,11 +96,11 @@ struct IWDDirectory {
             guard offset + 46 <= size, dword(directory, offset) == 0x02014b50 else { throw NotAnArchive() }
             let nameSize = word(directory, offset + 28), next = offset + 46 + nameSize + word(directory, offset + 30) + word(directory, offset + 32)
             guard nameSize > 0, next <= size else { throw NotAnArchive() }
-            found.append(Entry(name: String(decoding: directory[(offset + 46)..<(offset + 46 + nameSize)], as: UTF8.self), method: word(directory, offset + 10),
-                               compressed: dword(directory, offset + 20), expanded: dword(directory, offset + 24), offset: dword(directory, offset + 42)))
+            found.append(Entry(name: String(decoding: directory[(offset + 46)..<(offset + 46 + nameSize)], as: UTF8.self),
+                               flags: word(directory, offset + 8), method: word(directory, offset + 10), crc: UInt32(dword(directory, offset + 16)), compressed: dword(directory, offset + 20), expanded: dword(directory, offset + 24), offset: dword(directory, offset + 42)))
             offset = next
         }
-        return found
+        return (found, start, offset == size && word(tail, trailer + 8) == count)
     }
 }
 
@@ -509,12 +514,41 @@ enum HostingCustom {
         let copied = "Added files are copied into this server’s own folder. Your game folder is never changed."
         return content.isEmpty ? copied : "\(files(content.archiveCount)), \(size(content.bytes)). \(copied)"
     }
+    /// The most a game server sends one player: a limit of the game's own network protocol, in bytes a second.
+    static let serverRate: Int64 = 25_000
+    /// How long one player waits, at best, for `bytes` from the game server, rounded to a step that suits its
+    /// length: whole minutes under ten, five under an hour, ten from there.
+    static func wait(_ bytes: Int64) -> (words: String, underAMinute: Bool) {
+        let minute = serverRate * 60
+        guard bytes >= minute else { return ("less than a minute", true) }
+        let step = minute * (bytes < 10 * minute ? 1 : bytes < 60 * minute ? 5 : 10)
+        let minutes = (bytes + step / 2) / step * (step / minute)
+        func count(_ value: Int64, _ unit: String) -> String { "\(value) \(unit)\(value == 1 ? "" : "s")" }
+        guard minutes >= 60 else { return (count(minutes, "minute"), false) }
+        return (count(minutes / 60, "hour") + (minutes % 60 == 0 ? "" : " " + count(minutes % 60, "minute")), false)
+    }
+    /// “, at least 1 hour 20 minutes each”; empty when there is nothing to download.
+    private static func waitEach(_ bytes: Int64) -> String {
+        guard bytes > 0 else { return "" }
+        let wait = wait(bytes)
+        return wait.underAMinute ? ", \(wait.words) each" : ", at least \(wait.words) each"
+    }
+    /// The text under “Web address for faster downloads” while the address has no problem.
+    static func addressDetail(_ server: HostedServer, _ content: HostedContent) -> String {
+        let bytes = content.downloads(mod: HostingConfig.activeMod(server, content)).bytes
+        guard server.allowDownload, bytes > 0 else { return "Optional, and much faster than the server. Put the same files there, in the same folders." }
+        guard HostingDownloads.check(server.downloadAddress).address == nil else {
+            return "Players download from here, as fast as this address sends. Keep the same files there, in the same folders."
+        }
+        let wait = wait(bytes)
+        return "Without one, each player waits \(wait.underAMinute ? "" : "at least ")\(wait.words): a game server sends no more than 25 KB a second. Put the same files on a web server, in the same folders."
+    }
     /// The Player downloads switch's line.
     static func downloadsLine(_ server: HostedServer, _ content: HostedContent) -> String {
         guard server.allowDownload else { return "Players need these files already to join." }
         let total = content.downloads(mod: HostingConfig.activeMod(server, content))
         if server.rules == .zpam {
-            return "Players who don’t have them download \(files(total.files)), \(size(total.bytes)), from this server. zPAM’s own files still come from cod2x.me."
+            return "Players who don’t have them download \(files(total.files)), \(size(total.bytes)), from this server\(waitEach(total.bytes)). zPAM’s own files still come from cod2x.me."
         }
         return "Players who don’t have them download \(files(total.files)), \(size(total.bytes))."
     }
@@ -529,7 +563,7 @@ enum HostingCustom {
         if server.rules == .open, HostingDownloads.check(server.downloadAddress).address != nil {
             return runs + " Players who don’t have them download them from your web address."
         }
-        return runs + " Players who don’t have them download them from this server."
+        return runs + " Players who don’t have them download them from this server\(waitEach(total.bytes))."
     }
     /// Server details: what a server says about its mod and map, for a player about to join. Nil when it
     /// runs no mod and a map the catalogue knows.
