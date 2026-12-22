@@ -86,6 +86,170 @@ int XModelGetStaticBounds(const XModel *model, vec3_t *axis, vec_t *mins, vec_t 
     return 1;
 }
 
+#if defined(COD2_X64)
+/* The original believed every count in a model's files, which a map or a mod can
+   bring along: it read past the end of a short file and wrote past its own
+   blocks. These walk a file as the loader does, before anything is taken from
+   it. A file that fails is treated like one that is missing. */
+
+/* Past `count` texts, or NULL when they do not end inside the file. */
+static const byte *XModelFile_SkipTexts(const byte *pos, const byte *end, int count)
+{
+    while (count-- > 0) {
+        pos = memchr(pos, 0, (size_t)(end - pos));
+        if (!pos)
+            return NULL;
+        pos++;
+    }
+    return pos;
+}
+
+static int XModelFile_Short(const byte *pos)
+{
+    short value;
+    memcpy(&value, pos, 2);
+    return value;
+}
+
+/* The surface names of every level of detail. */
+static qboolean XModelFile_LodsFit(const XModelConfig *config, const byte *pos, const byte *end)
+{
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        int count;
+
+        if (config->entries[i].filename[0] == '\0')
+            continue;
+        if (end - pos < 2)
+            return 0;
+        count = XModelFile_Short(pos);
+        if (count < 0)
+            return 0;
+        pos = XModelFile_SkipTexts(pos + 2, end, count);
+        if (!pos)
+            return 0;
+    }
+    return 1;
+}
+
+static qboolean XModelFile_PartsFit(const byte *pos, const byte *end)
+{
+    int children, roots, i;
+
+    if (end - pos < 6)
+        return 0;
+    children = XModelFile_Short(pos + 2);
+    roots = XModelFile_Short(pos + 4);
+    pos += 6;
+    if (children < 0 || roots < 0 || children + roots < 1)
+        return 0;
+    if (children + roots > 127)
+        return children + roots <= 0x7fff; /* the loader names this one itself */
+    if (end - pos < children * 19)
+        return 0;
+    /* A bone hangs on one before it; on itself, the walk up to the root never ends. */
+    for (i = 0; i < children; i++, pos += 19) {
+        if (pos[0] >= roots + i)
+            return 0;
+    }
+    pos = XModelFile_SkipTexts(pos, end, children + roots);
+    return pos && end - pos >= children + roots;
+}
+
+#    if !(COD2_APPLE_SDK && defined(DEDICATED))
+/* The highest bone a set of part bits names, or -1. */
+static int XModelSurfs_HighestBone(const XModelSurfs *surfs)
+{
+    const unsigned int *bits = (const unsigned int *)&surfs->partBits;
+    int bone;
+
+    for (bone = 127; bone >= 0; bone--) {
+        if (bits[bone >> 5] & (1u << (bone & 31)))
+            break;
+    }
+    return bone;
+}
+
+/* Surfaces another model loaded: at least as many as this one has names for?
+   The list ends in a null entry. */
+static qboolean XModelSurfs_Has(const XModelSurfs *surfs, int count)
+{
+    XSurface *const *list = (XSurface *const *)surfs->surfs;
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (!list[i])
+            return 0;
+    }
+    return 1;
+}
+
+static qboolean XModelFile_SurfsFit(const byte *pos, const byte *end, int surfCount)
+{
+    while (surfCount-- > 0) {
+        int vertCount, triCount, bone, i;
+
+        if (end - pos < 7)
+            return 0;
+        vertCount = XModelFile_Short(pos + 1);
+        triCount = XModelFile_Short(pos + 3);
+        bone = XModelFile_Short(pos + 5);
+        pos += 7;
+        /* The draw buffers hold 0x154a vertices of one surface, and the copy of
+           the triangles always takes a pair. An odd count of them is rounded up
+           in the same 16 bits. */
+        if (vertCount < 0 || vertCount > 0x154a || triCount < 1 || triCount == 0x7fff)
+            return 0;
+        if (bone == -1) {
+            int room;
+
+            if (end - pos < 2)
+                return 0;
+            room = XModelFile_Short(pos);
+            pos += 2;
+            for (i = 0; i < vertCount; i++) {
+                int weights;
+
+                if (end - pos < 63)
+                    return 0;
+                weights = pos[48];
+                bone = XModelFile_Short(pos + 49);
+                if (bone < 0 || bone > 127)
+                    return 0;
+                pos += 63;
+                room -= weights;
+                if (weights) {
+                    if (end - pos < 1 + weights * 16)
+                        return 0;
+                    for (pos++; weights > 0; weights--, pos += 16) {
+                        bone = XModelFile_Short(pos);
+                        if (bone < 0 || bone > 127)
+                            return 0;
+                    }
+                }
+            }
+            if (room < 0)
+                return 0;
+        } else {
+            if (bone < 0 || bone > 127 || end - pos < vertCount * 60)
+                return 0;
+            pos += vertCount * 60;
+        }
+        if (end - pos < triCount * 6)
+            return 0;
+        for (i = 0; i < triCount * 3; i++, pos += 2) {
+            unsigned short index;
+            memcpy(&index, pos, 2);
+            if (index >= vertCount)
+                return 0;
+        }
+    }
+    return 1;
+}
+#    endif
+#endif
+
 XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 {
     XModelConfig config;
@@ -179,7 +343,11 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
             cur = nameEnd + 1;
         }
 
+#if defined(COD2_X64)
+        if (bufEnd - cur < 8) /* the count of collision parts follows */
+#else
         if (bufEnd - cur < 4)
+#endif
             goto truncated_config;
         memcpy(&config.collLod, cur, 4);
         cur += 4;
@@ -330,6 +498,11 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
             }
         }
 
+#if defined(COD2_X64)
+        if (!XModelFile_LodsFit(&config, cur, bufEnd))
+            goto truncated_config;
+#endif
+
         lodFilename = (char *)model + sizeof(XModel);
         model->numLods = 0;
 
@@ -395,6 +568,15 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                     modelParts = NULL;
                     goto have_parts;
                 }
+
+#if defined(COD2_X64)
+                if (*(const short *)partsBuf == 0x14 &&
+                    !XModelFile_PartsFit((const byte *)partsBuf, (const byte *)partsBuf + i)) {
+                    Com_Printf("^1ERROR: xmodelparts '%s' is damaged\n", partsName);
+                    FS_FreeFile(partsBuf);
+                    goto cannot_find_parts;
+                }
+#endif
 
                 {
                     const byte *partsPos = (const byte *)partsBuf;
@@ -519,6 +701,17 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 
                         memcpy(modelParts->partClassification, filePos, (int)(signed short)totalBones);
 #if defined(COD2_X64)
+                        /* The hit tables have HITLOC_NUM entries. */
+                        for (i = 0; i < (int)(signed short)totalBones; i++) {
+                            if (modelParts->partClassification[i] >= HITLOC_NUM) {
+                                Com_Printf("^3WARNING: xmodelparts '%s' has an unknown hit group %i\n", partsName,
+                                           modelParts->partClassification[i]);
+                                do {
+                                    if (modelParts->partClassification[i] >= HITLOC_NUM)
+                                        modelParts->partClassification[i] = 0;
+                                } while (++i < (int)(signed short)totalBones);
+                            }
+                        }
                         FS_FreeFile(partsBuf);
 #endif
 
@@ -626,6 +819,26 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
             goto done;
         }
 
+#if defined(COD2_X64)
+        {
+            int bones = modelParts->numBones;
+            qboolean fits = bufEnd - cur >= bones * 24;
+
+            for (i = 0; i < model->numCollSurfs; i++) {
+                if (model->collSurfs[i].boneIdx < 0 || model->collSurfs[i].boneIdx >= bones)
+                    fits = 0;
+            }
+            if (!fits) {
+                Com_Printf("^1ERROR: xmodel '%s' does not fit the %i bones of '%s'\n", name, bones,
+                           model->lodInfo[0].filename);
+                FS_FreeFile(buf);
+                XModelFree(model);
+                model = NULL;
+                goto done;
+            }
+        }
+#endif
+
         {
             int numBones = (int)(signed short)modelParts->numBones;
             int boneInfoSize = numBones * 40;
@@ -721,6 +934,14 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                         goto have_surfs;
                     }
 
+#if defined(COD2_X64)
+                    if (i < 4) {
+                        Com_Printf("^1ERROR: xmodelsurfs '%s' is damaged\n", lodName);
+                        FS_FreeFile(buf);
+                        goto cannot_find_surfs;
+                    }
+#endif
+
                     {
                         const byte *surfsPos = (const byte *)buf;
                         short surfsVer;
@@ -752,6 +973,14 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                                 goto cannot_find_surfs;
                             }
 
+#if defined(COD2_X64)
+                            if (!XModelFile_SurfsFit(surfsPos, (const byte *)buf + i, modelNumSurfs)) {
+                                Com_Printf("^1ERROR: xmodelsurfs '%s' is damaged\n", lodName);
+                                FS_FreeFile(buf);
+                                goto cannot_find_surfs;
+                            }
+#endif
+
                             {
                                 /* x86 header was 0x14 (surfs ptr + int[4] partBits) and the
                                  * surf-pointer array used 4-byte slots. On x64 the header is
@@ -759,7 +988,12 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                                 int surfsAllocSize = (int)sizeof(XModelSurfs) + (int)(signed short)modelNumSurfs * (int)sizeof(XSurface *);
                                 XSurface **surfPtrs;
 
+#if defined(COD2_X64)
+                                /* One null entry more, for XModelSurfs_Has. */
+                                modelSurfs = (XModelSurfs *)Alloc(surfsAllocSize + (int)sizeof(XSurface *));
+#else
                                 modelSurfs = (XModelSurfs *)Alloc(surfsAllocSize);
+#endif
                                 model->memUsage += surfsAllocSize;
 
                                 surfPtrs = (XSurface **)((byte *)modelSurfs + sizeof(XModelSurfs));
@@ -780,6 +1014,13 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                 }
 
             have_surfs:
+#if defined(COD2_X64)
+                if (modelSurfs && (!XModelSurfs_Has(modelSurfs, modelNumSurfs) ||
+                                   XModelSurfs_HighestBone(modelSurfs) >= modelParts->numBones)) {
+                    Com_Printf("^1ERROR: xmodelsurfs '%s' does not fit xmodel '%s'\n", lodName, name);
+                    modelSurfs = NULL;
+                }
+#endif
                 model->lodInfo[lodIndex].surfs = modelSurfs;
                 if (!modelSurfs) {
 

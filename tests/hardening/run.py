@@ -27,7 +27,8 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'download_names', 'download_record', 'web_address', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
-         'max_clients', 'file_copy', 'fx_nesting', 'files',
+         'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'server_numbers',
+         'far_cells', 'csv_text', 'server_twice', 'files',
          'scheduling', 'display_mode']
 FORMAT_BASELINE = '7cac1520'
 
@@ -164,7 +165,7 @@ if selected('net_hardening'):
     else:
         results.append(compile_and_run('net_hardening', '', ['src/PC/qcommon/net_hardening.c']))
 
-if selected('bsp'):
+if selected('bsp') or selected('map_tables'):
     with tempfile.TemporaryDirectory(prefix='cod2-hardening-maps-') as maps:
         count = 0
         if args.data:
@@ -178,8 +179,14 @@ if selected('bsp'):
             if not count:
                 raise SystemExit('No BSP maps found in the supplied game archives')
             print(f'bsp: {count} maps from {args.data}')
-        results.append(compile_and_run('bsp', '', ['src/PC/qcommon/com_bsp_load_obj.c'],
-                                       sorted(str(p) for p in Path(maps).glob('*.d3dbsp'))))
+        paths = sorted(str(p) for p in Path(maps).glob('*.d3dbsp'))
+        if selected('bsp'):
+            results.append(compile_and_run('bsp', '', ['src/PC/qcommon/com_bsp_load_obj.c'], paths))
+        if selected('map_tables'):
+            results.append(compile_and_run('map_tables', '', [
+                'src/PC/qcommon/com_bsp_load_obj.c', 'src/PC/qcommon/cm_load_obj.c', 'src/PC/qcommon/cm_mesh.c',
+                'src/PC/qcommon/cm_test.c', 'src/PC/gfx_d3d/r_loadworld_new.c', 'src/PC/gfx_d3d/r_bsp_load_obj.c',
+                'src/PC/universal/q_parse.c'], paths))
 
 if selected('mover'):
     mover = 'src/PC/game_mp/g_scr_mover_mp.c'
@@ -300,6 +307,25 @@ if selected('fx_nesting'):
     generated += function(scheduler, 'FX_InitTemplates') + function(scheduler, 'FX_TryRegisterEffect')
     results.append(compile_and_run('fx_nesting', generated, ['src/PC/EffectsCore/FxScheduler_load_obj.c',
                                                               'src/PC/EffectsCore/GenericParser2.c']))
+
+if selected('server_numbers'):
+    game = 'src/PC/cgame_mp/'
+    results.append(compile_and_run('server_numbers', function(game + 'cg_weapons.c', 'CG_SetupWeaponDef'),
+                                   [game + 'cg_ents_mp.c', game + 'cg_snapshot_mp.c', game + 'cg_event_mp.c',
+                                    game + 'cg_servercmds_mp.c']))
+
+if selected('far_cells'):
+    results.append(compile_and_run('far_cells', active('src/PC/gfx_d3d/r_dpvs.c')))
+
+if selected('csv_text'):
+    results.append(compile_and_run('csv_text', '', ['src/PC/universal/q_parse.c']))
+
+if selected('server_twice'):
+    client = 'src/PC/client_mp/cl_main_pc_mp.c'
+    generated = ''.join(re.findall(r'^static char localServerRuns[^;]*;\n', active(client), re.M))
+    generated += function('src/PC/server_mp/sv_main_mp.c', 'SVC_Info') + function(client, 'CL_ServerInfoPacket')
+    results.append(compile_and_run('server_twice', generated, ['src/PC/universal/q_shared.c',
+                                                                'src/PC/qcommon/net_hardening.c']))
 
 # Two older tests with their own runners; they read the same compile database.
 for name, script in [('files', 'tests/platform/run_files.py'), ('scheduling', 'tests/input/run_scheduling.py')]:

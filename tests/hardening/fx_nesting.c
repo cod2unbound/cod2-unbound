@@ -1,7 +1,8 @@
 /* Effect files whose groups are nested without end, and effect files that
  * name each other in a circle: FX_RegisterEffect (FxScheduler_load_obj.c and
  * GenericParser2.c, whole files) with the production FX_TryRegisterEffect.
- * Both ran the stack out. Each case runs in its own process. */
+ * Both ran the stack out, and a name of 64 characters or more was written past
+ * its buffer. Each case runs in its own process. */
 #include "common_types.h"
 #include "imports.h"
 #include <setjmp.h>
@@ -22,7 +23,7 @@ extern EffectTemplate *defaultEffect;
 static byte developer;
 byte *fx_developer_check_ptr = &developer;
 static char *text;
-static int failing, opened, tooDeep, namesItself, nestedGroups;
+static int failing, opened, tooDeep, namesItself, nestedGroups, tooLong;
 
 void FX_Print(const char *fmt, ...)
 {
@@ -33,6 +34,7 @@ void FX_Print(const char *fmt, ...)
     va_end(args);
     nestedGroups += strstr(line, "groups are nested too deeply") != NULL;
     tooDeep += strstr(line, "name each other too deeply") != NULL;
+    tooLong += strstr(line, "name is too long") != NULL;
     namesItself += strstr(line, "names itself") != NULL;
 }
 static jmp_buf stopped;
@@ -160,6 +162,26 @@ static int run(int test)
         failing = 0;
         fx = FX_RegisterEffect("fx/plain.efx");
         return stops == 40 && fx && fx != defaultEffect && !namesItself && !tooDeep;
+    case 8: {
+        /* "fx/", 56 characters and ".efx" are the most that can be opened. */
+        static const char start[] = "fx/plain";
+        char longest[256];
+
+        memset(longest, 'a', sizeof(longest));
+        memcpy(longest, start, sizeof(start) - 1);
+        strcpy(longest + 3 + 56, ".efx");
+        fx = FX_RegisterEffect(longest);
+        if (!fx || fx == defaultEffect || tooLong || opened != 1)
+            return 0;
+        for (int length = 64; length < 250; length += 185) {
+            memset(longest, 'a', sizeof(longest));
+            memcpy(longest, start, sizeof(start) - 1);
+            longest[3 + length] = 0;
+            if (FX_RegisterEffect(longest) != defaultEffect)
+                return 0;
+        }
+        return tooLong == 2 && opened == 1;
+    }
     default:
         fx = FX_RegisterEffect("fx/plain.efx");
         return fx && fx != defaultEffect && fx == FX_RegisterEffect("fx/plain.efx") && opened == 1;
@@ -171,9 +193,9 @@ int main(void)
     static const char *const names[] = {
         "groups at the limit", "groups past the limit", "very deep groups", "an effect that names itself",
         "two effects that name each other", "a chain at the limit", "a chain past the limit",
-        "loading again after an error", "an ordinary effect"};
+        "loading again after an error", "a name that is too long", "an ordinary effect"};
     int failures = 0;
-    for (int i = 0; i < 9; ++i) {
+    for (int i = 0; i < 10; ++i) {
         int status;
         pid_t child = fork();
         if (!child) {

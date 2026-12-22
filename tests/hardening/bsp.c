@@ -8,6 +8,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 extern void Com_LoadBsp(const char *filename);
 extern const dheader_t *Com_GetBsp(int *size, unsigned int *checksum);
@@ -81,6 +82,20 @@ void Com_Error(int code, const char *fmt, ...)
     longjmp(onDrop, 1);
 }
 
+/* The line that says how many entries were left out. */
+static int printed, leftOut;
+void Com_Printf(const char *fmt, ...)
+{
+    va_list args;
+
+    CHECK(strstr(fmt, "%i entries") != NULL);
+    va_start(args, fmt);
+    (void)va_arg(args, const char *);
+    leftOut = va_arg(args, int);
+    va_end(args);
+    ++printed;
+}
+
 char *va(const char *fmt, ...)
 {
     (void)fmt;
@@ -90,7 +105,7 @@ char *va(const char *fmt, ...)
 /* Loads the current file; returns 1 when the loader refused it. */
 static int load_named(const char *name)
 {
-    dropped = 0;
+    dropped = printed = leftOut = 0;
     if (setjmp(onDrop) == 0)
         Com_LoadBsp(name);
     return dropped;
@@ -169,7 +184,19 @@ static void test_synthetic(void)
     expect_refused(4, -1, 16);
     expect_refused(4, 16, -1);
     expect_refused(0, 17, SYNTH_SIZE - 16);
-    expect_refused(38, 4, SYNTH_SIZE);
+    expect_refused(28, 4, SYNTH_SIZE);
+
+    /* A part that is never read does not refuse the map: it is emptied. */
+    for (size_t i = 0; i < 3; ++i) {
+        static const int unread[] = { 12, 16, 38 };
+
+        reset_synth();
+        header()->lumps[unread[i]] = (lump_t){ 40, SYNTH_SIZE - 20 };
+        CHECK(!load() && !printed);
+        bsp = Com_GetBsp(NULL, NULL);
+        CHECK(bsp && !bsp->lumps[unread[i]].filelen && bsp->lumps[4].filelen == 16);
+        Com_CleanupBsp();
+    }
 
     /* The entity lump of some custom maps runs past the end: it is cut at the
        end of the file and its text still ends in a zero byte. */
@@ -212,7 +239,7 @@ enum { TREE_NODES = 1100, TREE_LEAFS = TREE_NODES + 1 };
 static struct {
     dheader_t header;
     int nodes[TREE_NODES][9], leafs[TREE_LEAFS][9], leafBrushes[4], brushes[4], cells[2][13], aabbs[4][8];
-    int vis[2 + 8];
+    int vis[2 + 8], planes[4], materials[18], partitions[3], trees[3];
 } treeMap;
 
 static void set_tree_lump(int lump, const void *data, size_t size)
@@ -248,6 +275,10 @@ static void reset_tree(int nodes)
     set_tree_lump(6, treeMap.brushes, sizeof(treeMap.brushes));
     set_tree_lump(23, treeMap.cells, sizeof(treeMap.cells));
     set_tree_lump(34, treeMap.aabbs, sizeof(treeMap.aabbs));
+    set_tree_lump(4, treeMap.planes, sizeof(treeMap.planes));
+    set_tree_lump(0, treeMap.materials, sizeof(treeMap.materials));
+    set_tree_lump(33, treeMap.partitions, sizeof(treeMap.partitions));
+    set_tree_lump(22, treeMap.trees, sizeof(treeMap.trees));
     file = (unsigned char *)&treeMap;
     fileSize = sizeof(treeMap);
 }
@@ -259,22 +290,43 @@ static void expect_tree(const char *what, int refused)
         ++failures;
     }
     CHECK(!refused || (Com_GetBsp(NULL, NULL) == NULL && dropFormat && strstr(dropFormat, "is damaged")));
+    CHECK(!printed);
+    Com_CleanupBsp();
+}
+
+/* The map loads, one line says that "count" entries were left out, and "size"
+   bytes at "place" then name nothing. */
+static void expect_left_out(const char *what, int count, const void *place, const void *nothing, size_t size)
+{
+    size_t at = (size_t)((const char *)place - (const char *)&treeMap);
+
+    if (load()) {
+        fprintf(stderr, "tree map, %s: refused\n", what);
+        ++failures;
+    } else if (printed != 1 || leftOut != count ||
+               memcmp((const char *)Com_GetBsp(NULL, NULL) + at, nothing, size) != 0) {
+        fprintf(stderr, "tree map, %s: %d lines, %d left out\n", what, printed, leftOut);
+        ++failures;
+    }
     Com_CleanupBsp();
 }
 
 static void test_tree(void)
 {
+    static const int none[2] = { 0, 0 }, noLeaf = -1, noTable = 0;
+    static const struct { const char *what; int word, value; } leftOutCases[] = {
+        { "cluster below none", 0, -2 }, { "cluster", 0, 0x8000 },
+        { "collision index", 2, 2 }, { "negative collision index", 2, -1 },
+        { "collision count", 3, INT_MAX }, { "negative collision count", 3, -1 },
+        { "cell", 6, 2 }, { "cell below none", 6, -2 },
+    };
     static const struct { const char *what; int leaf, word, value; } leafCases[] = {
-        { "cluster below none", 1, 0, -2 }, { "cluster", 1, 0, 0x8000 },
-        { "collision index", 1, 2, 2 }, { "negative collision index", 1, 2, -1 },
-        { "collision count", 1, 3, INT_MAX }, { "negative collision count", 1, 3, -1 },
         { "brush index", 1, 4, 3 }, { "negative brush index", 1, 4, -1 },
         { "brush count", 1, 5, INT_MAX }, { "negative brush count", 1, 5, -1 },
-        { "cell", 1, 6, 2 }, { "cell below none", 1, 6, -2 },
     };
     static const struct { const char *what; int node, side, value; } nodeCases[] = {
         { "a node that names itself", 3, 2, 3 }, { "a loop to the root", 3, 2, 0 },
-        { "a node reached twice", 1, 1, 3 }, { "node out of range", 3, 2, 4 },
+        { "node out of range", 3, 2, 4 },
         { "far node", 0, 1, INT_MAX }, { "leaf out of range", 3, 1, -6 }, { "far leaf", 3, 1, INT_MIN },
     };
 
@@ -283,10 +335,27 @@ static void test_tree(void)
     set_tree_lump(36, treeMap.vis, 8 + 12);
     expect_tree("sound with visibility", 0);
     treeMap.leafs[1][0] = 3;
-    expect_tree("cluster outside the visibility table", 1);
+    expect_left_out("cluster outside the visibility table", 1, &treeMap.leafs[1][0], &noLeaf, 4);
     treeMap.leafs[1][0] = 1;
     set_tree_lump(36, treeMap.vis, 8 + 11);
-    expect_tree("short visibility table", 1);
+    expect_left_out("short visibility table", 1, &treeMap.header.lumps[36].filelen, &noTable, 4);
+    set_tree_lump(36, treeMap.vis, 7);
+    expect_left_out("visibility table without its head", 1, &treeMap.header.lumps[36].filelen, &noTable, 4);
+    set_tree_lump(36, treeMap.vis, 8 + 12);
+    treeMap.vis[1] = 0;
+    expect_left_out("visibility rows too short", 1, &treeMap.header.lumps[36].filelen, &noTable, 4);
+
+    for (size_t i = 0; i < sizeof(leftOutCases) / sizeof(leftOutCases[0]); ++i) {
+        int word = leftOutCases[i].word;
+
+        reset_tree(4);
+        treeMap.leafs[1][word] = leftOutCases[i].value;
+        expect_left_out(leftOutCases[i].what, 1, &treeMap.leafs[1][word == 3 ? 2 : word],
+                        word == 0 || word == 6 ? &noLeaf : none, word == 0 || word == 6 ? 4 : 8);
+    }
+    reset_tree(4);
+    treeMap.leafs[1][0] = treeMap.leafs[2][6] = treeMap.leafs[3][3] = 0x8000;
+    expect_left_out("three leafs", 3, &treeMap.leafs[1][0], &noLeaf, 4);
 
     for (size_t i = 0; i < sizeof(leafCases) / sizeof(leafCases[0]); ++i) {
         reset_tree(4);
@@ -306,10 +375,84 @@ static void test_tree(void)
     treeMap.leafBrushes[2] = 4;
     expect_tree("brush out of range", 1);
 
+    /* A node reached twice does not loop, unless there is no end of it. */
+    reset_tree(4);
+    treeMap.nodes[1][1] = 3;
+    expect_tree("a node reached twice", 0);
+    reset_tree(18);
+    for (int i = 0; i < 17; ++i)
+        treeMap.nodes[i][1] = i + 1;
+    expect_tree("each node reached twice, 18 levels", 0);
+    reset_tree(40);
+    for (int i = 0; i < 39; ++i)
+        treeMap.nodes[i][1] = i + 1;
+    expect_tree("each node reached twice, 40 levels", 1);
+
     reset_tree(1024);
     expect_tree("1024 levels", 0);
     reset_tree(1025);
     expect_tree("1025 levels", 1);
+}
+
+/* Lists that share a long table are checked at once, and refused when they are
+ * more work than the collision loader should be given. */
+static void test_shared_lists(void)
+{
+    enum { LEAFS = 60000, ENTRIES = 60000 };
+    static struct {
+        dheader_t header;
+        int leafs[LEAFS][9], leafBrushes[ENTRIES], brushes[4], aabbs[ENTRIES][8];
+        int planes[4], materials[18], partitions[3];
+    } shared;
+#define SHARED(lump, name) \
+    (shared.header.lumps[lump] = (lump_t){ sizeof(shared.name), (int)((char *)shared.name - (char *)&shared) })
+
+    shared.header.ident = 0x50534249;
+    shared.header.version = 4;
+    SHARED(26, leafs); SHARED(27, leafBrushes); SHARED(6, brushes); SHARED(34, aabbs);
+    SHARED(4, planes); SHARED(0, materials); SHARED(33, partitions);
+    for (int i = 0; i < LEAFS; ++i) {
+        shared.leafs[i][5] = 2;
+        shared.leafs[i][6] = -1;
+    }
+    file = (unsigned char *)&shared;
+    fileSize = sizeof(shared);
+    alarm(5);
+#define EXPECT(leaf, word, value, refused) do { \
+        int was = shared.leafs[leaf][word]; \
+        shared.leafs[leaf][word] = (value); \
+        if (refused) \
+            CHECK(load() && dropFormat && strstr(dropFormat, "is damaged")); \
+        else \
+            CHECK(!load() && !printed); \
+        Com_CleanupBsp(); \
+        shared.leafs[leaf][word] = was; \
+    } while (0)
+
+    /* The longest list that is allowed, and one more. */
+    EXPECT(7, 5, 4096, 0);
+    EXPECT(7, 5, 4097, 1);
+    /* 131,072 in all, and one more. */
+    for (int i = 0; i < 11072; ++i)
+        ++shared.leafs[i][5];
+    EXPECT(LEAFS - 1, 5, 2, 0);
+    EXPECT(LEAFS - 1, 5, 3, 1);
+    EXPECT(7, 3, ENTRIES, 0);
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = 2;
+    EXPECT(7, 3, 11074, 0);
+    EXPECT(7, 3, 11075, 1);
+    /* Walking these one by one takes 7,200,000,000 steps. */
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = shared.leafs[i][5] = ENTRIES;
+    EXPECT(0, 6, -1, 1);
+
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = shared.leafs[i][5] = 1;
+    EXPECT(9, 4, ENTRIES - 1, 0);
+    shared.leafBrushes[ENTRIES - 1] = 4;
+    EXPECT(9, 4, ENTRIES - 1, 1);
+    alarm(0);
 }
 
 static int test_map(const char *path)
@@ -336,6 +479,7 @@ static int test_map(const char *path)
         ok = 0;
     }
     bsp = Com_GetBsp(NULL, NULL);
+    CHECK(!printed);
     /* Nothing in a real map is cut or changed. */
     if (ok && (!bsp || memcmp(bsp, file, (size_t)size) != 0)) {
         fprintf(stderr, "%s was changed by the loader\n", path);
@@ -353,6 +497,7 @@ int main(int argc, char **argv)
 
     test_synthetic();
     test_tree();
+    test_shared_lists();
     for (i = 1; i < argc; ++i) {
         if (test_map(argv[i]))
             ++maps;

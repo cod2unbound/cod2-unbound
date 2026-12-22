@@ -542,6 +542,13 @@ GfxStaticModelSurfaceCached *R_CacheStaticModelSurface(GfxStaticSurface *staticS
         listIndex = 9 - bitCount;
     }
 
+#if defined(COD2_X64)
+    /* The index cache has room for two triangles a vertex; more ran into the
+       next surface's place, and past the end from the last one. */
+    if (xsurf->triCount > blockSize * 2)
+        return NULL;
+#endif
+
     if (s_cache.freelist[listIndex].next == (intptr_t)&s_cache.freelist[listIndex]) {
         if (!SMC_GetFreeBlockOfSize(&s_cache, listIndex))
             return NULL;

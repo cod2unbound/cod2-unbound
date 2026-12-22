@@ -348,7 +348,7 @@ static char *Com_ParseExt(const char **data_p, int allowLineBreaks)
             if (c == '"') {
 
                 text++;
-                while (1) {
+                while (*text) { /* a quote that never closes ends with the text */
                     c = *text;
                     if (c == '"') {
                         text++;
@@ -473,7 +473,9 @@ skip_whitespace:
                         pi->token[len++] = '"';
                 }
                 pi->token[len] = '\0';
-                *data_p = text;
+                /* A text that ends within the quotes ends here: the next call
+                   must not read on behind its zero byte. */
+                *data_p = c ? text : text - 1;
                 return pi->token;
             }
 

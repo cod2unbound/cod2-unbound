@@ -131,6 +131,31 @@ static void TestCachedVertexColors(void)
     assert(MacShader_ColorByteOrder(68, 24, 3) == COLOR_BYTES_RGBA);
 }
 
+GfxBackEndData *frontEndDataOut;
+void R_AddFrontendCmd(int type, void *data) { assert(type == 5); }
+
+/* A cached surface has room for two triangles a vertex slot: 64 for up to 32
+ * vertices. One with more is not cached and is drawn on its own. */
+static void TestCachedTriangles(void)
+{
+    static int triangles[33 * 3];
+    XSurface surface = {0};
+    GfxStaticSurface owner = {0};
+    static_model_node_list_t *node = &s_cache.trees[0].leafs[0].freenode, *list = &s_cache.freelist[4];
+
+    surface.vertCount = 32;
+    surface.triIndices = (void *)triangles;
+    for (int count = 66; count >= 64; count -= 2) {
+        dx.smodelCacheIndices = malloc(32 * 12);
+        list->next = list->prev = (intptr_t)node;
+        node->next = node->prev = (intptr_t)list;
+        surface.triCount = count;
+        assert(!R_CacheStaticModelSurface(&owner, &surface, 0, NULL) == (count == 66));
+        assert((list->next == (intptr_t)node) == (count == 66));
+        free(dx.smodelCacheIndices);
+    }
+}
+
 _Static_assert(sizeof(static_model_leaf_t) == 24, "STABS leaf16: two widened pointers");
 _Static_assert(offsetof(static_model_tree_t, leafs) == 144, "STABS leafs136: wider list");
 _Static_assert(sizeof(static_model_tree_t) == 528, "STABS tree392: list and16 leaves");
@@ -160,5 +185,6 @@ int main(void)
     assert(!surface.cachedLods[2] && !tree->nodes[1].inuse);
     assert(sentinel.prev == (intptr_t)&sentinel && sentinel.next == (intptr_t)&sentinel);
     TestCachedVertexColors();
+    TestCachedTriangles();
     puts("renderer static-model cache recursion, native leaf strides and producer BGRA colors: passed");
 }

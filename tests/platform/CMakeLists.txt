@@ -95,7 +95,9 @@ foreach(target macos_audio_test macos_voice_test)
   target_sources(${target} PRIVATE "${PORT_ROOT}/src/PC/qcommon/com_fileaccess.c")
   target_link_libraries(${target} PRIVATE ${AUDIO_FRAMEWORK} ${COREAUDIO_FRAMEWORK})
 endforeach()
-add_executable(macos_cpp_abi_test cpp_abi.cpp "${PORT_ROOT}/src/platform/macos_cpp_abi.cpp" "${PORT_ROOT}/src/PC/stringed/stringed_interface.c")
+add_executable(macos_cpp_abi_test cpp_abi.cpp "${PORT_ROOT}/src/platform/macos_cpp_abi.cpp" "${PORT_ROOT}/src/PC/stringed/stringed_interface.c"
+  "${PORT_ROOT}/src/PC/universal/q_shared.c")
+target_link_options(macos_cpp_abi_test PRIVATE -Wl,-dead_strip)
 target_compile_definitions(macos_cpp_abi_test PRIVATE COD2_CPP_TEST_STRINGED=1)
 add_executable(macos_threads_ring_test threads_ring.c "${PORT_ROOT}/src/platform/macos_threads.c" "${PORT_ROOT}/src/platform/macos_ring.c"
   "${PORT_ROOT}/src/Mac/Tools/MacWin32.c" "${PORT_ROOT}/src/platform/macos_system.c"
@@ -128,7 +130,7 @@ add_executable(macos_dedicated_fx_test macos_dedicated_fx.c
   "${PORT_ROOT}/src/PC/EffectsCore/FxScheduler.c" "${PORT_ROOT}/src/PC/EffectsCore/FxScheduler_load_obj.c"
   "${PORT_ROOT}/src/PC/EffectsCore/FxMemMgr.c"
   "${PORT_ROOT}/src/PC/EffectsCore/FxChannel.c" "${PORT_ROOT}/src/PC/EffectsCore/FxCurve.c"
-  "${PORT_ROOT}/src/PC/EffectsCore/FxCurve_load_obj.c")
+  "${PORT_ROOT}/src/PC/EffectsCore/FxCurve_load_obj.c" "${PORT_ROOT}/src/PC/universal/q_shared.c")
 target_compile_definitions(macos_dedicated_fx_test PRIVATE DEDICATED=1)
 target_link_options(macos_dedicated_fx_test PRIVATE -Wl,-dead_strip)
 add_test(NAME dedicated_fx COMMAND macos_dedicated_fx_test)

@@ -92,6 +92,87 @@ static void ConsumeQuat2(const char **pos, short int *out)
     out[1] = QuatSqrt(remainder);
 }
 
+#if defined(COD2_X64)
+/* The original believed every count in an animation file, which a map or a mod
+   can bring along: it read past the end of a short file and wrote past its own
+   blocks. These walk the file as the loader does, before anything is taken from
+   it. */
+
+/* Past one channel of `keySize` bytes a key, or NULL when it does not fit. */
+static const byte *XAnimFile_SkipKeys(const byte *pos, const byte *end, int frames, int keySize)
+{
+    unsigned short count;
+    int bytes;
+
+    if (end - pos < 2)
+        return NULL;
+    memcpy(&count, pos, 2);
+    pos += 2;
+    /* No frames at all count as 65535 when a moment is looked up. */
+    if (count > 1 && frames == 0)
+        return NULL;
+    bytes = count * keySize;
+    if (count > 1 && count < frames)
+        bytes += frames <= 0x100 ? count : count * 2;
+    return end - pos < bytes ? NULL : pos + bytes;
+}
+
+static qboolean XAnimFile_Fits(const byte *pos, const byte *end)
+{
+    unsigned short frames, bones;
+    const byte *simple = NULL;
+    int flags, i;
+
+    if (end - pos < 9)
+        return 0;
+    memcpy(&frames, pos + 2, 2);
+    memcpy(&bones, pos + 4, 2);
+    flags = pos[6];
+    pos += 9;
+    frames += flags & 1;
+    if (bones > 128) /* the size of XAnimToXModel.boneIndex */
+        return 0;
+    if (flags & 2) {
+        pos = XAnimFile_SkipKeys(pos, end, frames, 2);
+        if (pos)
+            pos = XAnimFile_SkipKeys(pos, end, frames, 12);
+        if (!pos)
+            return 0;
+    }
+    if (bones) {
+        int bytes = ((bones - 1) >> 3) + 1;
+
+        if (end - pos < bytes * 2)
+            return 0;
+        simple = pos + bytes;
+        pos += bytes * 2;
+        for (i = 0; i < bones; i++) {
+            pos = memchr(pos, 0, (size_t)(end - pos));
+            if (!pos)
+                return 0;
+            pos++;
+        }
+        for (i = 0; i < bones; i++) {
+            pos = XAnimFile_SkipKeys(pos, end, frames, (simple[i >> 3] >> (i & 7)) & 1 ? 2 : 6);
+            if (pos)
+                pos = XAnimFile_SkipKeys(pos, end, frames, 12);
+            if (!pos)
+                return 0;
+        }
+    }
+    /* The notes and the end note are counted in one byte. */
+    if (end - pos < 1 || pos[0] == 255)
+        return 0;
+    for (i = *pos++; i > 0; i--) {
+        pos = memchr(pos, 0, (size_t)(end - pos));
+        if (!pos || end - pos < 3)
+            return 0;
+        pos += 3;
+    }
+    return 1;
+}
+#endif
+
 XAnimParts *XAnimLoadFile(const char *name, Alloc_t Alloc)
 {
     char filename[64];
@@ -133,6 +214,13 @@ XAnimParts *XAnimLoadFile(const char *name, Alloc_t Alloc)
             FS_FreeFile(buf);
             return (XAnimParts *)0;
         }
+#if defined(COD2_X64)
+        if (*(const short *)buf == 14 && !XAnimFile_Fits((const byte *)buf, (const byte *)buf + fileLen)) {
+            Com_Printf("^1ERROR: xanim '%s' is damaged\n", name);
+            FS_FreeFile(buf);
+            return (XAnimParts *)0;
+        }
+#endif
     }
 
     pos = (const char *)buf;
