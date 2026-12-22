@@ -1368,6 +1368,52 @@ void CL_ParseSnapshot(msg_t *msg)
     ZN10LargeLocalD1Ev(&newSnap_large_local);
 }
 
+/* The system info in a command that changes configstring 1, or NULL. A long one
+   comes in parts (x, y and z), kept until the last. */
+static const char *CL_SystemInfoFromCommand(const char *command)
+{
+    static char parts[0x2000];
+    int length;
+
+    if (!command[0] || strncmp(command + 1, " 1 ", 3))
+        return NULL;
+    if (command[0] == 'd')
+        return command + 4;
+    if (command[0] == 'x')
+        parts[0] = '\0';
+    else if ((command[0] != 'y' && command[0] != 'z') || !parts[0])
+        return NULL;
+
+    length = strlen(parts);
+    if (length + strlen(command + 4) >= sizeof(parts)) {
+        parts[0] = '\0';
+        return NULL;
+    }
+    strcpy(parts + length, command + 4);
+    return command[0] == 'z' ? parts : NULL;
+}
+
+/* A server that restarts the round gives itself a new id and tells its clients in
+   a server command. While the client downloads there is no game module to run
+   that command, so the original went on sending the old id: the server ignored
+   its "donedl" and the join never ended. Take the id from the command itself. */
+static void CL_ServerIdWhileConnected(const char *command)
+{
+    clientConnection_t *clc = (clientConnection_t *)*clc_ptr;
+    const char *systemInfo, *id;
+
+    if (clc->state != CA_CONNECTED || clc->demoplaying)
+        return;
+    systemInfo = CL_SystemInfoFromCommand(command);
+    if (!systemInfo)
+        return;
+    id = Info_ValueForKey(systemInfo, "sv_serverid");
+    if (id[0] && atoi(id) != ((clientActive_t *)cl)->serverId) {
+        ((clientActive_t *)cl)->serverId = atoi(id);
+        Com_Printf("The server restarted while the game was connecting\n");
+    }
+}
+
 void CL_ParseServerMessage(msg_t *msg)
 {
     LargeLocal msgCompressed_buf_large_local;
@@ -1462,6 +1508,7 @@ void CL_ParseServerMessage(msg_t *msg)
             clc->serverCommandSequence = seq;
 
             I_strncpyz(clc->serverCommands[seq & 0x7f], str, 1024);
+            CL_ServerIdWhileConnected(clc->serverCommands[seq & 0x7f]);
             break;
         }
         case 5:
