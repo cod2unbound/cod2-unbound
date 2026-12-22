@@ -107,23 +107,11 @@ struct ProblemReportBlanker {
 
     init(home: String, secrets: Set<String>, names: Set<String>) {
         self.home = home
-        // A one- or two-letter password would take half a log with it and gives nothing away on its own.
-        self.secrets = Self.anyOf(secrets.filter { $0.count > 2 }, wholeWords: { $0.count < 6 })
+        self.secrets = GameSessionLog.secretWords(secrets)
         // Names always as whole words: “Al” must not empty every “Allies”.
         let names = Set(names.map { QuakeColors.plain($0).trimmingCharacters(in: .whitespaces) })
-        self.names = Self.anyOf(names, wholeWords: { _ in true })
+        self.names = GameSessionLog.anyOf(names, wholeWords: { _ in true })
         scan = LineScan(words: [home] + secrets.filter { $0.count > 2 } + names)
-    }
-    /// Any of `words`, in any case, longest first. The engine writes a letter outside ASCII as one Windows
-    /// byte, which a log read as UTF-8 shows as a replacement mark, so those match too.
-    private static func anyOf(_ words: Set<String>, wholeWords: (String) -> Bool) -> NSRegularExpression? {
-        let patterns = words.filter { !$0.isEmpty }.sorted { ($0.count, $0) > ($1.count, $1) }.map { word -> String in
-            let body = word.map { $0.isASCII ? NSRegularExpression.escapedPattern(for: String($0)) : "(?:\(NSRegularExpression.escapedPattern(for: String($0)))|\\x{FFFD}+)" }.joined()
-            guard wholeWords(word) else { return body }
-            func edge(_ character: Character?) -> Bool { character.map { $0.isLetter || $0.isNumber } ?? false }
-            return (edge(word.first) ? "(?<![\\p{L}\\p{N}])" : "") + body + (edge(word.last) ? "(?![\\p{L}\\p{N}])" : "")
-        }
-        return patterns.isEmpty ? nil : try? NSRegularExpression(pattern: patterns.joined(separator: "|"), options: .caseInsensitive)
     }
     private static func found(_ expression: NSRegularExpression?, in text: String) -> Bool {
         expression?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
@@ -151,6 +139,16 @@ struct ProblemReportBlanker {
     }
     /// The passwords a config or the extra launch options set.
     static func passwords(inConfig text: String) -> Set<String> { values([setPassword, rconLogin], in: text) }
+    /// The passwords typed in the console, or shown there, that a log written without the launcher's filter still holds.
+    static func passwords(inLog text: String) throws -> Set<String> {
+        let scan = LineScan(only: ["password", "login"])
+        var result: Set<String> = []
+        for (number, line) in Array(text.utf8).split(separator: 10).enumerated() {
+            if number % 1000 == 999 { try Task.checkCancellation() }
+            if scan.holdsWord(line) { result.formUnion(GameSessionLog.passwords(setIn: String(decoding: line, as: UTF8.self))) }
+        }
+        return result
+    }
     /// The in-game names a config sets, also in a bind. One saved as UTF-8 is looked for as it reads, too.
     static func names(inConfig text: String) -> Set<String> {
         let names = values([setName], in: text)
@@ -304,11 +302,16 @@ private struct LineScan {
     init(words extra: [String]) {
         let fixed = CrashReporting.sensitiveWords + CrashReporting.identifierMarks + ["://", " resolved to ", "/users/", "command", "cmdline", "arguments", "argv", "args",
                                                      "+set", "+exec", "+connect", "+demo"]
-        for word in Set(fixed + extra.map { $0.lowercased() }) {
+        self.init(only: fixed + extra.map { $0.lowercased() })
+    }
+    init(only words: [String]) {
+        for word in Set(words) {
             let bytes = Array(word.utf8)
-            if let first = bytes.first, bytes.allSatisfy({ $0 < 128 }) { words[Int(first)].append(bytes) }
+            if let first = bytes.first, bytes.allSatisfy({ $0 < 128 }) { self.words[Int(first)].append(bytes) }
         }
     }
+    /// Whether one of the words is in the line; colours inside a word are not looked through.
+    func holdsWord(_ line: ArraySlice<UInt8>) -> Bool { found(line.map { $0 >= 65 && $0 <= 90 ? $0 + 32 : $0 }[...]) }
     func needsRules(_ line: ArraySlice<UInt8>) -> Bool {
         var lower: [UInt8] = []
         lower.reserveCapacity(line.count)
@@ -328,11 +331,12 @@ private struct LineScan {
         }
         return result
     }
-    private func holds(_ line: ArraySlice<UInt8>) -> Bool {
+    private func holds(_ line: ArraySlice<UInt8>) -> Bool { found(line) || Self.mayHoldKey(line) || Self.mayHoldAddress(line) }
+    private func found(_ line: ArraySlice<UInt8>) -> Bool {
         for index in line.indices {
             for word in words[Int(line[index])] where index + word.count <= line.endIndex && line[index..<(index + word.count)].elementsEqual(word) { return true }
         }
-        return Self.mayHoldKey(line) || Self.mayHoldAddress(line)
+        return false
     }
     private static func isWord(_ byte: UInt8) -> Bool { (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte) }
     /// Three numbers with dots between them, as in an address or a version, or two colons in a row or seven in the line.
@@ -446,6 +450,14 @@ enum ProblemReportBuilder {
            let advanced = object["advanced"] as? String {
             secrets.formUnion(ProblemReportBlanker.passwords(inConfig: advanced)); names.formUnion(ProblemReportBlanker.names(inConfig: advanced))
         }
+        // The logs there are now; a game or server that is running keeps writing its own.
+        let gameLogs = GameSessionLog.files(home: home).prefix(GameSessionLog.sessionLimit)
+        let serverLogs = servers.map { GameSessionLog.files(folder: home.appendingPathComponent("hosting/servers/\($0.id)/logs"), prefix: "server").prefix(GameSessionLog.sessionLimit) }
+        let otherLogs = (CrashReports.all(in: home, since: .distantPast) + [home.appendingPathComponent("main/console_mp.log")]).filter(exists)
+        for file in gameLogs + serverLogs.joined() + otherLogs {
+            try Task.checkCancellation()
+            if let (text, _) = logText(file) { secrets.formUnion(try ProblemReportBlanker.passwords(inLog: text)) }
+        }
         var blanker = ProblemReportBlanker(home: input.userHome, secrets: secrets, names: names)
         var contents = ProblemReportContents(), zip = ProblemReportZip(), used: Set<String> = [ProblemReportWords.aboutName]
         /// A path no other entry has: two servers may share a name.
@@ -463,20 +475,17 @@ enum ProblemReportBuilder {
             contents.files.append(path)
         }
 
-        // The logs there are now; a game or server that is running keeps writing its own.
-        var logs = GameSessionLog.files(home: home).prefix(GameSessionLog.sessionLimit).map { Log(path: "logs/game/" + $0.lastPathComponent, file: $0) }
+        var logs = gameLogs.map { Log(path: "logs/game/" + $0.lastPathComponent, file: $0) }
         // One folder name for each server, for its logs and its config.
         var folders: [String: String] = [:]
-        for server in servers {
+        for (server, files) in Swift.zip(servers, serverLogs) {
             let base = blanker.component(server.name, fallback: "Server")
             var folder = base, number = 2
             while folders.values.contains(where: { $0.caseInsensitiveCompare(folder) == .orderedSame }) { folder = "\(base) \(number)"; number += 1 }
             folders[server.id] = folder
-            logs += GameSessionLog.files(folder: home.appendingPathComponent("hosting/servers/\(server.id)/logs"), prefix: "server")
-                .prefix(GameSessionLog.sessionLimit).map { Log(path: "logs/servers/\(folder)/" + $0.lastPathComponent, file: $0) }
+            logs += files.map { Log(path: "logs/servers/\(folder)/" + $0.lastPathComponent, file: $0) }
         }
-        let console = home.appendingPathComponent("main/console_mp.log")
-        logs += (CrashReports.all(in: home, since: .distantPast) + [console]).filter(exists).map { Log(path: "logs/crash/" + $0.lastPathComponent, file: $0) }
+        logs += otherLogs.map { Log(path: "logs/crash/" + $0.lastPathComponent, file: $0) }
         try Task.checkCancellation()
 
         progress(1)

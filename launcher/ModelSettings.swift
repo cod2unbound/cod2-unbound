@@ -308,7 +308,8 @@ extension KeyStore {
             gameData.myFilesBytes = bytes
         }
     }
-    /// Settings › Game Data › Server downloads: read off the main thread when the pane opens.
+    /// Settings › Game Data › Server downloads: read off the main thread when the pane opens,
+    /// when the game ends and when the launcher comes to the front.
     func refreshServerDownloads() {
         guard !snapshot else { return }
         let home = home, data = dataPath
