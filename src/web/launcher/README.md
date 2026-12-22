@@ -219,7 +219,8 @@ saves those choices. Skip for Now keeps the previously saved name and config.
 Launch and Join show the starting card at once: Home dimmed, one bar, and
 Cancel. The game page then draws the same card by loading this page with
 `?start` in a frame over itself, and reports how far the start is through
-`cod2Start.update({progress, failed, offerSetup})`. File names, counts and
+`cod2Start.update({progress, detail, failed, offerSetup})`. On Join, the card
+shows which connection step the game is waiting for. File names, counts and
 graphics programs go to the browser console. A failed start says why on the
 card with Back to Home. Missing game files and joins that require a valid CD
 key also offer Set Up Again. The card closes when the game draws. The game page

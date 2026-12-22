@@ -1519,10 +1519,16 @@
         Module.restoreLoadingPanel = downloading && (restore || overlay.style.display !== 'none');
         if (!downloading && (transport.socket || transport.workerRoute) && state >= 3 && state < 8) {
           if (restore) overlay.style.display = 'grid';
-          if (state === 3) setMsg('Waiting for server challenge…');
-          if (state === 4) setMsg('Requesting a server slot…');
-          if (state === 5) setMsg('Receiving game state…');
-          if (state === 7) setMsg('Waiting for the first snapshot…');
+          // Only fixed connection messages belong on the launcher card. Loading logs stay in the console.
+          const detail = {
+            3: 'Waiting for the server to respond…',
+            4: 'Requesting a server slot…',
+            5: 'Receiving game state…',
+            6: 'Loading the map…',
+            7: 'Waiting for the first game update…',
+          }[state];
+          setMsg(detail);
+          if (globalThis.cod2StartCard?.active) globalThis.cod2StartCard.send({detail});
           return;
         }
         const revealingGame = overlay.style.display !== 'none';

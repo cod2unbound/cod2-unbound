@@ -154,6 +154,24 @@ test('rejects command separators and malformed destinations before navigating', 
   assert.equal(location.href, original);
 });
 
+test('Join shows the connection stage on the starting card until play begins', () => {
+  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  const details = [], messages = [];
+  const card = {active:true, send(patch) { details.push(patch.detail); }, close() { this.active = false; }};
+  const client = runInNewContext('({' + state + '})', {Module:{}, gameLaunch:null, failed:false,
+    cod2StartCard:card, setMsg:text => messages.push(text), enableBackgroundHost() {}, transport:{workerRoute:{}},
+    voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
+  for (const phase of [3,4,5,6,7]) client.clientState(phase, '192.0.2.1:28960', false);
+  assert.deepEqual(details, ['Waiting for the server to respond…', 'Requesting a server slot…',
+    'Receiving game state…', 'Loading the map…', 'Waiting for the first game update…']);
+  assert.deepEqual(messages, details);
+  assert.equal(card.active, true);
+  client.clientState(8, null, false);
+  assert.equal(card.active, false);
+  client.clientState(3, null, false);
+  assert.equal(details.length, 5);
+});
+
 test('only active matches contribute to a bounded, per-edition recent list', () => {
   const {page} = tab();
   const GameLaunch = page();
