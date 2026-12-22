@@ -816,6 +816,12 @@ void SVC_Info(netadr_t from)
     Info_SetValueForKey(infostring, "pb", va("%i", sv_punkbuster->current.enabled));
 #endif
 
+    /* Last, and only when the whole answer keeps room for it and for what the asking game
+       adds: a server reached on two networks is then listed once on a player's local list. */
+    if (strlen("infoResponse\n") + strlen(infostring) + strlen("\\run\\0123456789abcdef") + strlen("\\nettype\\1") <
+        sizeof(response))
+        Info_SetValueForKey(infostring, "run", NetHardening_RunValue());
+
     I_strncpyz(response, "infoResponse\n", sizeof(response));
     I_strncat(response, sizeof(response), infostring);
     NET_OutOfBandPrint( (netsrc_t)(1), from, response);

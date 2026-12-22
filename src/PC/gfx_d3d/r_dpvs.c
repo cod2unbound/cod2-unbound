@@ -35,6 +35,11 @@ extern unsigned char dpvsGlob[224];
 
 #define dpvsG (*(struct DpvsGlobals *)(void *)&dpvsGlob)
 #define DPVS_MAX_PORTAL_QUEUE 0x100
+#if defined(COD2_X64)
+#define DPVS_MAX_FURTHER_CELLS 1024
+#else
+#define DPVS_MAX_FURTHER_CELLS 128
+#endif
 
 typedef struct DpvsPortalQueueEntry {
     GfxPortal *portal;
@@ -888,6 +893,10 @@ static int R_DPVS_REGPARM3_ABI R_GetFurtherCellList_r_impl(const GfxCell *cell, 
         if (occluded)
             continue;
 
+        /* A full list ends here; the cells behind it are not drawn. */
+        if (count >= DPVS_MAX_FURTHER_CELLS)
+            return count;
+
         if (vertCount > 0) {
             list[count] = destCell;
             count = R_GetFurtherCellList_r_impl(destCell, parentPlane, planes, planeCount, v, list, count + 1);
@@ -1568,11 +1577,7 @@ static void R_DPVS_REGPARM3_ABI R_VisitPortalsForCell_impl(const GfxCell *cell, 
         }
     } else {
 
-#if defined(COD2_X64)
-        const GfxCell *furtherCells[1024];
-#else
-        const GfxCell *furtherCells[128];
-#endif
+        const GfxCell *furtherCells[DPVS_MAX_FURTHER_CELLS];
         int cellCount = R_GetFurtherCellList_r_impl(cell, parentPlane, planes, planeCount, scratchBuf, furtherCells, 0);
         for (i = 0; i < cellCount; i++) {
             R_AddVisibleSurfacesInCell_impl(furtherCells[i], planes, planeCount);
