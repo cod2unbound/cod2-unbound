@@ -11,8 +11,8 @@ import Foundation
         }
         try displayResolutions()
         let fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
-        let release = HomeDispatches.builtIn(version: "0.5.1")
-        precondition(Dispatch.bundled.first?.title == "CoD2 Unbound 0.5.1", "bundled news must describe the shipping release")
+        let release = HomeDispatches.builtIn(version: "0.5.2")
+        precondition(Dispatch.bundled.first?.title == "CoD2 Unbound 0.5.2", "bundled news must describe the shipping release")
         precondition(!release.summary.isEmpty && release.summary == Dispatch.bundled.first?.summary, "Home and bundled news must describe the same release")
         precondition(!Dispatch.bundled.contains { $0.summary.contains("Planned for 0.3") }, "future work has no promised version")
         // Metal shipped in 0.4.0: nothing bundled may still call it the next thing.

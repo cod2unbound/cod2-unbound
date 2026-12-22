@@ -125,7 +125,7 @@ struct Dispatch: Codable, Equatable, Sendable {
     /// A place in the app that a news entry opens instead of a link (NewsFeed.places).
     var open: String? = nil
     static let bundled = [
-        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.5.1", summary: "Join Server, Create Server and damaged recordings no longer crash the game. On Windows, the resolution list comes from your display, keypad paging scrolls the scoreboard and r_gpuSync works as in the original.",
+        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.5.2", summary: "Host servers with your own maps and mods. Downloads resume, retry and say why they failed. On Mac, sound dropouts are fixed. On Windows, Home says why graphics didn’t start.",
                  link: "https://github.com/cod2unbound/cod2-unbound/releases"),
         Dispatch(stamp: "AHEAD", title: "What’s next", summary: "CoD2 Unbound for Linux comes next, then the browser. These are plans, not promises.",
                  link: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"),
@@ -204,7 +204,8 @@ enum NewsFeed {
 enum HomeDispatches {
     static func builtIn(version: String) -> Dispatch {
         Dispatch(stamp: "NOW", title: "CoD2 Unbound \(version)",
-                 summary: version == "0.5.1" ? (Dispatch.bundled.first?.summary ?? "")
+                 summary: version == "0.5.2" ? (Dispatch.bundled.first?.summary ?? "")
+                        : version == "0.5.1" ? "Join Server, Create Server and damaged recordings no longer crash the game. On Windows, the resolution list comes from your display, keypad paging scrolls the scoreboard and r_gpuSync works as in the original."
                         : version == "0.5.0" ? "CoD2 Unbound comes to Windows 10 and 11: one signed installer, the same launcher and both editions, Original 1.3 and CoD2x."
                         : version == "0.4.9" ? "Setup finds CrossOver and Wine copies. Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game. Player Setups has a backup catalogue. Updates warn hosts before install. Refresh asks previously silent servers last."
                         : version == "0.4.8" ? "Join from Connect to Address while the game is open. The Original 1.3 game window is now titled CoD2 Unbound when using Metal."

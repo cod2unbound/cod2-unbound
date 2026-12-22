@@ -6,6 +6,144 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-22
+
+Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
+
+### For players
+
+**Custom maps and mods**
+
+- Add your own maps and a mod to a server you host, from the launcher. They
+  stay in that server's own folder, and its maps and game types appear in the
+  usual menus.
+- Players who don't have them download them when they join, from your server
+  or from a web address you give.
+- Server details say when a server runs a mod or a custom map, before you
+  join.
+- Settings › Game Data › Server downloads lists what the game downloads from
+  this version on, and moves any of it to the Trash or the Recycle Bin. Files
+  you added by hand are never listed.
+- A download from a web address resumes after a broken connection, tries
+  again after a short failure, and falls back to the game server. If it still
+  fails, the game says why.
+- A map or mod that changes on the web server while you download it is
+  fetched again whole, and files from web servers that compress them now
+  download.
+- Maps and mods over 64 MB now finish when the game server sends them.
+- In the CoD2x edition, a custom map from a server that doesn't check files
+  (`sv_pure 0`) loads instead of downloading again and again.
+- Your Allow Downloading setting stays as you set it.
+
+**Joining and playing**
+
+- Joining an Original 1.3 server from CoD2x no longer switches your edition.
+- If the next map never arrives after a match, the game joins the server
+  again by itself.
+- If a server restarts the round while you download, you still get into the
+  match.
+- If a mod or a server's archive carries its own `config_mp.cfg`, your name,
+  controls and other saved settings are kept.
+- If a mod's menus don't load, the game shows the error and returns to the
+  main menu instead of a black screen.
+- In Original 1.3, some players could not be heard in voice chat, depending
+  on their connection. That is fixed.
+- The launcher's server list opens with your saved servers and refreshes much
+  sooner. You can stop a refresh, and what already answered is kept.
+- A favorite or recent server that doesn't answer stays in your list, says
+  so, and can be refreshed on its own.
+- In the game's own server list, a server you just added to Favorites is
+  asked for its details even when empty servers are hidden.
+- The game's local server list asks on every network your computer is on, not
+  on one of them only.
+- A new or imported loadout no longer makes Original 1.3 ask to set optimal
+  settings.
+- An update no longer sends you back to Setup when your game folder still
+  holds the download tool's leftovers.
+- In Original 1.3, long chat lines fade at the right edge again.
+- A player moving under a mounted machine gun no longer leaves the gunner
+  above the ground.
+- From the next update on, Home says which of your hosted servers the update
+  stopped, and can start them again.
+
+**On Mac**
+
+- Fixed short sound dropouts during play.
+- New installations open the game in macOS Full Screen. If you already have
+  CoD2 Unbound, your choice stays.
+- In macOS Full Screen, the game takes the mouse back after Mission Control.
+- In the CoD2x edition, you can keep turning while a quick message menu is
+  open.
+- A server you join by starting the game appears in Recent only once the game
+  has taken the link.
+- Each screen choice has one name and one description everywhere.
+- Startup questions show readable text, and a server link you opened
+  meanwhile connects after you answer.
+- With Metal, a blurred screen and the glow at small resolutions are no
+  longer upside down.
+- With Metal, player shadows fall where they do in the original game.
+- The launcher does much less work while it is open and nothing changes.
+
+**On Windows**
+
+- If the game can't start its graphics, Home says why and offers the next
+  step.
+- After an update, Home says that it went in. From the next update on, the
+  launcher asks before an update stops a server you host.
+- Setup and Hosting explain what the Windows firewall question is for.
+- Player Setups has a second address for when the first doesn't answer.
+- In the CoD2x edition, the film colour settings work with Direct3D 9.
+- With Direct3D 9, player shadows fall where they do in the original game.
+- With anti-aliasing, the world no longer disappears on graphics drivers that
+  offer several quality levels.
+
+**Getting help**
+
+- Save Problem Report… puts your logs, settings and version details in one
+  file for whoever helps you, with your CD key, passwords and name taken out
+  and the addresses in the logs blanked. The app sends it nowhere.
+
+### Known limitations
+
+- On Windows, a server you join with the game closed appears in Recent as
+  soon as the game starts, even if the join doesn't go through.
+- On a Windows laptop with two graphics chips, a new loadout may still raise
+  "Set Optimal Settings?" once in Original 1.3. This was not tested.
+- In the game's local server list, a server that shares two networks with you
+  is listed once per network. This can happen with a server on your own
+  computer when it also runs a virtual machine.
+- The anti-aliasing fix on Windows was seen only with the condition forced,
+  because our test drivers offer one quality level.
+- Not tested, for lack of the hardware: a second display, a Windows 11 PC
+  with its own graphics card, NVIDIA cards, and a Mac with a notch.
+
+### Technical
+
+- Downloads follow only http and https addresses, never write through a link,
+  and never grow past the size the server announced.
+- A server can no longer make the game open a web page and quit. The game
+  shows the address instead.
+- A mod's own `server.cfg` no longer replaces the settings of a server you
+  host. The launcher's file is now `unbound_server.cfg`.
+- The game reads and writes `config_mp.cfg`, and a dedicated server
+  `config_mp_server.cfg`, in `main` only. Copies inside a mod's folder are no
+  longer used.
+- A dedicated server also lets a player in when the round restarts while the
+  game server is sending them a file.
+- A kicked test client frees its slot, and running out of effects memory no
+  longer crashes the game.
+- CoD2x recordings find custom maps kept in the `movie` folder.
+- The CoD2x update message says which servers you can still join.
+- On Windows, the CoD2x crash report no longer carries console text, and time
+  the computer spent asleep no longer counts as a freeze.
+- Game logs kept by the launcher hide server and network addresses.
+- On Windows, script numbers print their exponents as the original does, and
+  absolute mouse reports are ignored.
+- On Mac with OpenGL, decals such as the grime on window glass are drawn at
+  the same depth as on Windows.
+- The Metal library is updated.
+- Mac and Windows packages are built from the same release commit.
+
 ## [0.5.1] - 2026-12-14
 
 Fixes for Windows and Mac.
