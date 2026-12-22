@@ -44,7 +44,10 @@ Verify behavior against actual commands, code and the original reference.
 Use reference implementations and retail behavior to check changes. The author
 of the published cod2engine repository gave CoD2 Unbound [project-specific permission](https://github.com/nawaftahir/cod2engine/issues/1#issuecomment-7019327494)
 to reuse their work. Credit the author and identify the source in files that
-draw on it. Check third-party material against its own terms.
+draw on it. The permission is older than that repository's AGPL-3.0 license, added
+on 13 December 2026: take nothing from versions after that date until its author
+has confirmed that the permission covers them. Check third-party material
+against its own terms.
 Record evidence and uncertainties. Preserve third-party notices.
 
 ## Keep private and proprietary material out
