@@ -27,7 +27,8 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'download_names', 'download_record', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
-         'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'files',
+         'max_clients', 'file_copy', 'fx_nesting', 'map_tables',
+         'csv_text', 'files',
          'scheduling']
 FORMAT_BASELINE = '7cac1520'
 
@@ -301,6 +302,9 @@ if selected('fx_nesting'):
     generated += function(scheduler, 'FX_InitTemplates') + function(scheduler, 'FX_TryRegisterEffect')
     results.append(compile_and_run('fx_nesting', generated, ['src/PC/EffectsCore/FxScheduler_load_obj.c',
                                                               'src/PC/EffectsCore/GenericParser2.c']))
+
+if selected('csv_text'):
+    results.append(compile_and_run('csv_text', '', ['src/PC/universal/q_parse.c']))
 
 # Two older tests with their own runners; they read the same compile database.
 for name, script in [('files', 'tests/platform/run_files.py'), ('scheduling', 'tests/input/run_scheduling.py')]:

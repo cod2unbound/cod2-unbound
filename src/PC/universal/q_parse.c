@@ -348,7 +348,7 @@ static char *Com_ParseExt(const char **data_p, int allowLineBreaks)
             if (c == '"') {
 
                 text++;
-                while (1) {
+                while (*text) { /* a quote that never closes ends with the text */
                     c = *text;
                     if (c == '"') {
                         text++;
