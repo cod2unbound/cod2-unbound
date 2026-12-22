@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include "www_download.h"
 #include "cod2_feature_config.h"
+#include "PC/client_mp/cl_web_question.h"
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -82,6 +83,9 @@ int FS_DownloadMatchesServer(const char *osPath, const char *remoteName)
 void FS_RecordDownload(const char *relativePath) { assert(!strcmp(relativePath, "main/map.iwd")); ++records; }
 void FS_IwdArrived(void) { ++arrivals; }
 void Sys_OpenURL(const char *url, int active) { (void)url; (void)active; abort(); }
+int CL_CheckWebAddress(const char *text, webAddress_t *address) { (void)text; (void)address; abort(); }
+void CL_PlainFileName(char *out, int size, const char *name) { (void)out; (void)size; (void)name; abort(); }
+void CL_WebQuestionAsk(const webAddress_t *address, const char *file) { (void)address; (void)file; abort(); }
 void Cbuf_ExecuteText(int when, const char *text) { assert(when == 2); snprintf(queued, sizeof(queued), "%s", text); event("reconnect"); }
 int FS_ReadFile(const char *path, void **buf) { assert(!strcmp(path, "motd.txt")); *buf = "message of the day"; event("motd-read"); return 18; }
 void FS_FreeFile(void *buf) { (void)buf; event("motd-free"); }
