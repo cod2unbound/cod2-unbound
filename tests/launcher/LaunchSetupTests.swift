@@ -356,6 +356,25 @@ import Foundation
                      && emptyWarning.message.hasSuffix("Nobody is playing right now. The launcher will reopen and your servers will stay stopped."),
                      "Multiple known empty servers must say nobody is playing")
         print("PASS: the confirmation says nobody is playing for one or two known empty servers")
+        model.confirmation = nil
+
+        // Only the stand-in server can refuse: a real one given to this test stops when asked.
+        guard fixtureData == nil else { return }
+        let holdout = try await startServer("Birch Holdouts")
+        let unwanted: AppUpdate.AssetFetch = { _, _ in fatalError("nothing may be downloaded while a server still runs") }
+        model.requestUpdateInstallation(fetch: unwanted)
+        guard let last = model.confirmation else { fatalError("Install Update did not ask") }
+        last.action()
+        model.confirmation = nil
+        precondition(model.installingUpdate && model.updateMessage == "Stopping your servers…")
+        await model.updateTask?.value
+        precondition(model.updateError && !model.installingUpdate && model.updateFailedStage == .install
+                     && model.updateMessage == AppUpdate.message(AppUpdate.Failure.serversDidNotStop(["Birch Holdouts"]))
+                     && model.updateMessage.hasPrefix("“Birch Holdouts” didn’t stop in time, so nothing was installed."),
+                     "a refused stop must name only the server that still runs: \(model.updateMessage)")
+        precondition(model.hosting.isRunning(holdout.id) && !HostingModel.portFree(holdout.port) && model.updateOffer?.version == "9.0.0",
+                     "the server that refused keeps running and the update is still offered")
+        print("PASS: a hosted server that refuses to stop holds the update: nothing is fetched and the message names that server")
     }
 
     @MainActor private static func gameDataPathBoundary() throws {
