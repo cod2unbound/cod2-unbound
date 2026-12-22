@@ -89,7 +89,7 @@ Coverage is 117 rows, with 49 ported, 0 planned, 4 partly ported, 48 UI and 16 A
 | Model.swift · navigation and windows | UI | WinUI shell and model binding |
 | ModelLibrary.swift · media | Ported in part | `MediaLibrary`, `MediaFacts`, `MatchFacts` and `MatchSummaries` supply media, playback, dates and match facts. Home’s combined recent-server, selected loadout/display and match artwork projections still need the Windows Home model. |
 | ModelLibrary.swift · OS actions and UI states | UI | Native open/reveal actions through the appropriate seam |
-| ModelServers.swift · browse/refresh logic | Ported | `ServerBrowser`, `ServerFilters`, `ServerBrowserPreferences`, `ServerAddress`, `ServerAdmission` and `ServerPasswordStore` cover batching, offline cache, scope, filters, sorting, validated joins, edition choice and saved launch times. |
+| ModelServers.swift · browse/refresh logic | Ported | `ServerBrowser`, `ServerFilters`, `ServerBrowserPreferences`, `ServerAddress`, `ServerAdmission` and `ServerPasswordStore` cover the refresh window, offline cache, scope, filters, sorting, validated joins, edition choice and saved launch times. |
 | ModelServers.swift · Keychain and native actions | Apple-only | Windows Credential Manager and shell/clipboard adapters |
 | ModelSettings.swift · settings lifecycle | Ported | `LauncherSettingsSession`, `AdvancedSettings` and `LauncherUpdates` provide reset and save timing, advanced text validation, release/news checks and live-process interlocks before installer handoff. |
 | ModelSettings.swift · Mac integration | Apple-only | Installer activation, monitor modes, application folders and system information |
