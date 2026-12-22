@@ -428,7 +428,7 @@ public sealed partial class SetupPage : Page
         StepContent.Children.Add(GlassPanel(6, 12, Group([.. rows])));
         var firewall = Note(HostingCatalog.FirewallNote);
         firewall.MaxWidth = panelWidth;
-        firewall.TextAlignment = TextAlignment.Center;
+        ((TextBlock)firewall.Children[0]).TextAlignment = TextAlignment.Center;
         AutomationProperties.SetAutomationId(firewall, "SetupFirewallNote");
         StepContent.Children.Add(firewall);
         var again = Note("Run setup again any time from Settings › Game Data.");
