@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_control.h"
 #include "cg_cod2x_spectator.h"
+#include "cg_demo_camera.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #include <stdlib.h>
@@ -1289,7 +1290,7 @@ void CG_DrawActive(void)
 
     CL_RenderScene(&cg->refdef);
 
-    if (!CL_IsRenderingSplitScreen()) {
+    if (!CL_IsRenderingSplitScreen() && !CG_DemoCameraDetached()) {
         /* Pass parms/startTime/duration with their real types. The decomp emitted
          * `*(float*)&field` reinterpretations here; on x86 they harmlessly launder
          * the same 4 bytes, but on x64 (Win64 ABI) a float arg is passed in an xmm
@@ -2223,8 +2224,10 @@ unsigned int CG_Draw2D(void)
         return 0;
 
 #if defined(COD2_X64)
-    CG_DrawDamageWarnings();
-    CG_DrawGrenadeWarnings();
+    if (!CG_DemoCameraDetached()) {
+        CG_DrawDamageWarnings();
+        CG_DrawGrenadeWarnings();
+    }
 
     if (!drewScoreboard) {
         CG_DrawSpectatorMessage();

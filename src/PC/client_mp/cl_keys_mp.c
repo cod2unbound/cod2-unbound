@@ -1,3 +1,4 @@
+#include "PC/cgame_mp/cg_demo_camera.h"
 #include "common_types.h"
 #include "imports.h"
 #include <ctype.h>
@@ -125,6 +126,8 @@ enum {
     K_PGUP = 0xa4,
     K_HOME = 0xa5,
     K_END = 0xa6,
+    K_F1 = 0xa7,
+    K_F15 = 0xb5,
 #if defined(COD2_X64)
     K_KP_UPARROW = 0xb7,
     K_KP_DOWNARROW = 0xbd,
@@ -1517,6 +1520,10 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
         return;
     }
 
+    if (key != K_ESCAPE && (key < K_F1 || key > K_F15) &&
+        CL_DemoCameraKey(key, down, keyState->binding))
+        return;
+
     if (down && (key <= 0x7f || key == 0xc8) &&
         (clc->demoplaying || clc->state == CA_CINEMATIC || clc->state == CA_LOGO) &&
         !cl->keyCatchers) {
@@ -1616,6 +1623,9 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     }
 
     if (repeated && !(cl->keyCatchers & (1 | 8 | 0x10)))
+        return;
+
+    if ((key < K_F1 || key > K_F15) && CL_DemoCameraKey(key, down, keyState->binding))
         return;
 
     if (!down) {

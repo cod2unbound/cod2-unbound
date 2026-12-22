@@ -26,6 +26,7 @@ extern demoControl_t cl_demoControl;
 void CL_DemoControlRegisterCommands(void);
 void CL_DemoControlRemoveCommands(void);
 void CL_DemoControlReset(void);
+void CL_DemoControlStart(void);
 int CL_DemoControlAdvance(int realtime, int nextSnapshotTime, int frozen);
 float CL_DemoControlAudioRate(void); /* Zero means mute. */
 int CL_DemoControlAudioPaused(void);

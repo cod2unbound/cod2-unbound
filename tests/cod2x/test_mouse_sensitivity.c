@@ -26,6 +26,7 @@ const dvar_t *Dvar_RegisterBool_mac(const char *name, int value, int flags)
 }
 Bool PM_IsBinocularsADS(const playerState_t *ps) { (void)ps; return 0; }
 void UI_MouseEvent(int dx, int dy) { (void)dx; (void)dy; }
+int CL_DemoCameraMouse(int dx, int dy) { (void)dx; (void)dy; return 0; }
 
 #include "mouse_sensitivity_source.h"
 
