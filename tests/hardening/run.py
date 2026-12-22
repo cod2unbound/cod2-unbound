@@ -25,7 +25,7 @@ from tools.game_data import require_archives
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
          'download_names', 'download_record', 'www_redirect', 'client_message',
-         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read', 'saved_config']
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read', 'saved_config', 'server_id']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -285,6 +285,15 @@ if selected('saved_config'):
                                            [folder]))
     flags = client_flags
     preprocessed.clear()
+
+if selected('server_id'):
+    path = 'src/PC/client_mp/cl_parse_mp.c'
+    if present(path, 'CL_ServerIdWhileConnected'):
+        generated = function(path, 'CL_SystemInfoFromCommand') + function(path, 'CL_ServerIdWhileConnected')
+    else:
+        # Before the fix the command was only stored.
+        generated = 'static void CL_ServerIdWhileConnected(const char *command) { (void)command; }\n'
+    results.append(compile_and_run('server_id', generated, ['src/PC/universal/q_shared.c']))
 
 if selected('format_text'):
     if args.baseline:
