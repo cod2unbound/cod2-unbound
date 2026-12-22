@@ -10,6 +10,93 @@ internal static partial class Program
     private const string MetadataPath = MainProfile + "studio.json";
     private const string ActivePath = "main/players/active.txt";
 
+    /// The game asks "Set Optimal Settings?" when a loadout's three hardware values are not this computer's.
+    private static void HardwareCases()
+    {
+        var hardware = new ConfigHardware(3.6f, 24576, [.. "Example Graphics 7"u8]);
+        byte[] recorded = [.. "seta sys_cpuGHz \"3.6\"\nseta sys_sysMB \"24576\"\nseta sys_gpu \"Example Graphics 7\"\n"u8];
+        const string elsewhere = "seta sys_cpuGHz \"2.1\"\nseta sys_sysMB \"2048\"\nseta sys_gpu \"Older Graphics\"\n";
+        string?[] ours = ["3.6", "24576", "Example Graphics 7"];
+        string?[] Values(ConfigDocument document) => [.. ConfigHardware.Settings.Select(document.EffectiveSetting)];
+
+        foreach (var dialect in new[] { ConfigDialect.Stock, ConfigDialect.Cod2x })
+        {
+            ConfigDocument Document(string text) => new(ImportBytes(text).AsSpan(), dialect);
+            ConfigProfileStore Store(FixtureProfileFiles files) => new(files, dialect, hardware: () => hardware);
+
+            Check($"A new {dialect} loadout gets this computer's values once, as the game writes them", () =>
+            {
+                var store = Store(new());
+                var empty = store.Create("Empty", "Empty", Document(""));
+                Sequence(recorded, empty.Version.Config);
+                Sequence(recorded, store.History("Empty").Single().After.Config);
+                var edited = ConfigHardware.Settings.Aggregate(empty.Document, (document, name) => document.RemoveSetting(name));
+                store.Update("Empty", edited, empty.Version, null, "Edited");
+                Sequence([null, null, null], Values(store.Read("Empty").Document));
+            });
+
+            Check($"A {dialect} loadout with any hardware value keeps its bytes, so the game still asks", () =>
+            {
+                var store = Store(new());
+                int index = 0;
+                foreach (string text in elsewhere.Split('\n', StringSplitOptions.RemoveEmptyEntries).Append(elsewhere))
+                {
+                    string id = $"Elsewhere{index++}";
+                    var read = store.Create(id, id, Document(text));
+                    Sequence(ImportBytes(text), read.Version.Config);
+                    Sequence(ImportBytes(text), store.Duplicate(id, id + "Copy", "Copy", read.Version).Version.Config);
+                }
+            });
+
+            Check($"A copy of a {dialect} loadout without the values gets them and its original stays", () =>
+            {
+                var files = new FixtureProfileFiles();
+                var older = new ConfigProfileStore(files, dialect).Create("Older", "Older", Document("seta sensitivity \"4\"\n"));
+                var store = Store(files);
+                Sequence(ours, Values(store.Duplicate("Older", "Copy", "Copy", older.Version).Document));
+                Sequence(older.Version.Config, store.Read("Older").Version.Config);
+            });
+        }
+
+        Check("A reviewed import gets the values in a new loadout and never in an existing one", () =>
+        {
+            var files = new FixtureProfileFiles();
+            var existing = new ConfigProfileStore(files, ConfigDialect.Cod2x).Create("Main", "Main", new("seta sensitivity 2\n"u8, ConfigDialect.Cod2x));
+            var store = new ConfigProfileStore(files, ConfigDialect.Cod2x, hardware: () => hardware);
+            var created = Sync(NewSession("seta sensitivity 9\n").ApplyAsync(store));
+            var read = store.Read(created.ProfileId);
+            Sequence(ours, Values(read.Document));
+            Equal("9", read.Document.EffectiveSetting("sensitivity"));
+            Sequence(read.Version.Config, created.HistoryEntry.After.Config);
+
+            var session = NewSession("seta sensitivity 9\n");
+            session.SetTarget(new ConfigImportTarget.Existing(existing));
+            Sync(session.ApplyAsync(store));
+            Sequence([null, null, null], Values(store.Read("Main").Document));
+        });
+
+        foreach (string original in new[] { "", "seta sensitivity \"6\"\n", elsewhere })
+            Check("The first loadout has this computer's values unless the game had saved some", () =>
+            {
+                var files = new FixtureProfileFiles();
+                if (original.Length > 0)
+                    files.Files["main/config_mp.cfg"] = ImportBytes(original);
+                var studio = new ConfigStudioSession(files, ConfigDialect.Cod2x, () => false, TimeProvider.System, hardware: () => hardware);
+                Equal(false, studio.MigrateLegacySettings(new())!.AlreadyCompleted);
+                Sequence(original == elsewhere ? ["2.1", "2048", "Older Graphics"] : ours, Values(studio.ReadActive()!.Document));
+            });
+
+        Check("Hardware values the config cannot hold, or has no room for, add nothing", () =>
+        {
+            var plain = new ConfigDocument("seta x 1\n"u8, ConfigDialect.Cod2x);
+            Sequence(plain.Serialized, (hardware with { Graphics = [.. "Example \"Graphics\""u8] }).RecordedIn(plain).Serialized);
+            var full = new ConfigDocument(ImportBytes("seta a \"" + new string('x', 65500) + "\"\n").AsSpan(), ConfigDialect.Cod2x);
+            Sequence(full.Serialized, hardware.RecordedIn(full).Serialized);
+            var store = new ConfigProfileStore(new FixtureProfileFiles(), ConfigDialect.Cod2x, hardware: () => null);
+            Sequence(plain.Serialized, store.Create("Plain", "Plain", plain).Version.Config);
+        });
+    }
+
     private static void ProfileCases()
     {
         using var fixture = Fixtures("profiles");
@@ -49,6 +136,8 @@ internal static partial class Program
             Equal(null, result.After.Chain);
             Equal(2, store.History("Main").Length);
         });
+
+        HardwareCases();
 
         Check("external conflict preserves bytes and exact recovery receipt", () =>
         {

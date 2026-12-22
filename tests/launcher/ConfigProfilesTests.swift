@@ -496,6 +496,78 @@ private final class WriteGate: @unchecked Sendable {
         print("PASS: private corpus store/create/copy/history round trip, \(count) files, \(byteCount) bytes, both dialects; content withheld")
     }
 
+    /// The game asks "Set Optimal Settings?" when a loadout's three hardware values are not this computer's.
+    /// A loadout made here gets them once, as the game spells them; one that has any keeps its bytes.
+    static func hardwareOfNewLoadouts() throws {
+        let hardware = ConfigHardware(processorGHz: 3.6, memoryMB: 24576, graphics: "Example Graphics 7")
+        let recorded = bytes("seta sys_cpuGHz \"3.6\"\nseta sys_sysMB \"24576\"\nseta sys_gpu \"Example Graphics 7\"\n")
+        func values(_ document: ConfigDocument) -> [String?] { ConfigHardware.settings.map { document.effectiveSetting(named: $0) } }
+        let ours: [String?] = ["3.6", "24576", "Example Graphics 7"]
+        for dialect in [ConfigDialect.stock, .cod2x] {
+            let home = try temporaryHome(); defer { try? FileManager.default.removeItem(at: home) }
+            let store = try ConfigProfileStore(homeURL: home, dialect: dialect, hardware: hardware)
+            func document(_ text: String) -> ConfigDocument { ConfigDocument(data: bytes(text), dialect: dialect) }
+
+            let empty = try store.create(id: "empty", displayName: "Empty", document: document(""))
+            require(empty.data == recorded, "an empty new loadout holds exactly the three lines the game writes")
+            let imported = try store.create(id: "imported", displayName: "Imported", document: document("seta sensitivity \"3\"\n"), source: .import)
+            require(values(imported.document) == ours && imported.document.effectiveSetting(named: "sensitivity") == "3", "an import gets this computer's values")
+            require(try store.history(id: "imported").first?.data == imported.data, "History's first entry is the loadout as saved")
+
+            let elsewhere = "seta sys_cpuGHz \"2.1\"\nseta sys_sysMB \"2048\"\nseta sys_gpu \"Older Graphics\"\n"
+            require(try store.create(id: "elsewhere", displayName: "Elsewhere", document: document(elsewhere)).data == bytes(elsewhere),
+                    "a loadout with another computer's values is not changed, so the game still asks")
+            for line in elsewhere.split(separator: "\n") {
+                let id = "only-\(line.split(separator: " ")[1])"
+                require(try store.create(id: id, displayName: id, document: document(line + "\n")).data == bytes(line + "\n"), "one value is enough to leave a loadout alone")
+            }
+            require(try store.duplicate(id: "elsewhere", as: "copy", displayName: "Copy", expected: store.read(id: "elsewhere").version).data == bytes(elsewhere),
+                    "a copy keeps the values it was copied with")
+            let plain = try ConfigProfileStore(homeURL: home, dialect: dialect).create(id: "older", displayName: "Older", document: document("seta sensitivity \"4\"\n"))
+            require(try store.read(id: "older").data == plain.data, "reading a loadout never adds the values")
+            let copied = try store.duplicate(id: "older", as: "older-copy", displayName: "Copy", expected: plain.version)
+            require(try values(copied.document) == ours && store.read(id: "older").data == plain.data, "a copy without values is a new loadout; its original stays")
+
+            // Later edits, a removal included, never bring them back: they are written once.
+            var edited = empty.document
+            for name in ConfigHardware.settings { try edited.removeSetting(named: name) }
+            _ = try store.update(id: "empty", document: edited, expected: empty.version, summary: "Edited")
+            require(try values(store.read(id: "empty").document) == [nil, nil, nil], "an edit does not write them again")
+        }
+
+        // Setup's first loadout, and settings moved from an earlier launcher.
+        for original in ["", "seta sensitivity \"6\"\n", "seta sys_cpuGHz \"2.1\"\nseta sys_gpu \"Older Graphics\"\n"] {
+            let home = try temporaryHome(); defer { try? FileManager.default.removeItem(at: home) }
+            let store = try ConfigProfileStore(homeURL: home, dialect: .cod2x, hardware: hardware)
+            if !original.isEmpty {
+                try FileManager.default.createDirectory(at: home.appendingPathComponent("main"), withIntermediateDirectories: true)
+                try bytes(original).write(to: home.appendingPathComponent("main/config_mp.cfg"))
+            }
+            let input = try ConfigMigrationInput(source: original.isEmpty ? .emptyHome : .flattenedLegacy, expectedOriginal: bytes(original),
+                                                 personalValues: ConfigPersonalValues(effectiveLauncherDvars: [], dpi: 800))
+            let result = try ConfigMigration.run(store: store, input: input)
+            require(try values(store.read(id: result.profileID).document) == (original.contains("sys_") ? ["2.1", nil, "Older Graphics"] : ours),
+                    "the first loadout has this computer's values unless the game had saved some")
+            require(try ConfigMigration.run(store: store, input: input).alreadyCompleted, "the migration still completes once")
+        }
+
+        // The bytes are never pushed past what the game reads.
+        let full = bytes("seta a \"" + String(repeating: "x", count: 65500) + "\"\n")
+        require(hardware.recorded(in: document(full)).serialized() == full, "a loadout with no room left is not changed")
+        let unwritable = ConfigHardware(processorGHz: 3.6, memoryMB: 24576, graphics: "Example \"Graphics\"")
+        require(unwritable.recorded(in: document(bytes("seta x 1\n"))).serialized() == bytes("seta x 1\n"), "values the config can't hold add nothing")
+    }
+
+    /// The launcher's reading of this Mac against the engine's own functions (engine_hardware.c).
+    static func hardwareMatchesEngine() throws {
+        guard let engine = ProcessInfo.processInfo.environment["COD2_TEST_ENGINE_HARDWARE"] else { fatalError("FAIL: run config_profiles.sh: it builds the engine's readers") }
+        let lines = engine.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        require(lines.count == 3 && !lines[2].isEmpty, "the engine reports three values")
+        let ours = ConfigHardware.current().map { $0.values.map { String(decoding: $0.value, as: UTF8.self) } }
+        require(ours == lines, "the launcher writes \(ours ?? []), the game \(lines)")
+        print("PASS: the launcher records this Mac exactly as the game does")
+    }
+
     static func main() throws {
         let cases: [(String, () throws -> Void)] = [
             ("profiles and transactions", profilesAndTransactions),
@@ -512,7 +584,9 @@ private final class WriteGate: @unchecked Sendable {
             ("invalid existing history", invalidExistingHistory),
             ("frozen migration", migrationFreezesValuesAndSelection),
             ("invalid transaction snapshot", invalidTransactionSnapshot),
-            ("chain companions", chainCompanions)
+            ("chain companions", chainCompanions),
+            ("hardware of new loadouts", hardwareOfNewLoadouts),
+            ("hardware matches the engine", hardwareMatchesEngine)
         ]
         var arguments = Array(CommandLine.arguments.dropFirst())
         var corpus: URL?

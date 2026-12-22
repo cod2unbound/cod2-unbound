@@ -216,7 +216,8 @@ read the same way) opens Connect to Address with the address filled in and never
 the game by itself; a link that arrives during setup waits until setup ends. Unattended
 runs (`COD2_SETUP_NONINTERACTIVE=1`, the hand-off checks) and command-line link arguments
 keep the direct join: cold links wait for the helper to finish launching, then use the same
-validated Apple-event path as live links. Passwords are held in memory and never put in
+validated Apple-event path as live links. The game answers that event once it has used the
+link, and only then is the join recorded (`GameLink`; `tests/launcher/game_link.sh`). Passwords are held in memory and never put in
 process arguments or cached. CD keys are validated
 by WS21's native CRC routine, written using mode-600 temporary files and rename,
 and removed from the child environment. The raw key is never printed.

@@ -17,7 +17,7 @@ internal sealed partial class ConfigsViewModel : IConfigImportStore
         this.session = session;
         files = new(session.HomePath, owner);
         Studio = new(files, session.Settings.Working.Engine == GameEdition.Cod2x ? ConfigDialect.Cod2x : ConfigDialect.Stock,
-            () => session.ClientIsRunning, TimeProvider.System);
+            () => session.ClientIsRunning, TimeProvider.System, hardware: WindowsHardware.Read);
         Studio.Refresh();
         Catalog = ConfigCatalog.LoadBundled();
         Model = new(Catalog, Dialect == ConfigDialect.Cod2x ? ConfigCatalogMode.Cod2x : ConfigCatalogMode.Stock, CultureInfo.CurrentCulture);

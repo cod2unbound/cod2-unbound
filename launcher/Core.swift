@@ -1,4 +1,5 @@
 import Foundation
+import Carbon
 import Darwin
 import CryptoKit
 import Security
@@ -136,6 +137,29 @@ struct LaunchLink: Sendable {
     static func canonicalAddress(_ address: String) throws -> String {
         let parsed = try direct(address.trimmingCharacters(in: .whitespacesAndNewlines)).address.lowercased()
         return parsed.contains(":") ? parsed : parsed + ":28960"
+    }
+}
+
+/// A server link sent to a game that is already running, as the Apple event the game takes links by. The game answers
+/// that event once it has used the link, which can be minutes later when it is waiting on a question at its start.
+enum GameLink {
+    struct NotTaken: Error {}
+    /// Returns when the game has used the link. Throws when it refuses the link, closes first or can't be reached.
+    /// The wait has no useful limit of its own: a game that ends answers or drops the event.
+    static func deliver(_ url: String, to pid: pid_t) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            // Waiting for the answer holds a thread, so it is one of its own.
+            Thread.detachNewThread {
+                done.resume(with: Result {
+                    let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL),
+                        targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                        returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+                    event.setParam(NSAppleEventDescriptor(string: url), forKeyword: AEKeyword(keyDirectObject))
+                    let reply = try event.sendEvent(options: .waitForReply, timeout: 24 * 60 * 60)
+                    if let error = reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)), error.int32Value != 0 { throw NotTaken() }
+                })
+            }
+        }
     }
 }
 

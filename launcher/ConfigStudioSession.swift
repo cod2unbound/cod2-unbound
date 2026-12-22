@@ -58,6 +58,7 @@ struct LoadoutPresentation: Equatable {
     @Published private(set) var recovery: ConfigTransactionRecovery?
     private var store: ConfigProfileStore
     private let guardState: ConfigGameGuard
+    private let hardware: ConfigHardware?
     private var observedDisk: [String: DiskStamp]?
     private struct DiskStamp: Equatable {
         let device: dev_t
@@ -101,10 +102,11 @@ struct LoadoutPresentation: Equatable {
     var home: URL { store.homeURL }
     var configDialect: ConfigDialect { store.dialect }
 
-    init(home: URL, dialect: ConfigDialect, discoverGames: @escaping @Sendable () -> Set<Int32> = { [] }) throws {
+    init(home: URL, dialect: ConfigDialect, hardware: ConfigHardware? = nil, discoverGames: @escaping @Sendable () -> Set<Int32> = { [] }) throws {
         let guardState = ConfigGameGuard(discover: discoverGames)
         self.guardState = guardState
-        store = try ConfigProfileStore(homeURL: home, dialect: dialect, gameIsRunning: { guardState.running() })
+        self.hardware = hardware
+        store = try ConfigProfileStore(homeURL: home, dialect: dialect, hardware: hardware, gameIsRunning: { guardState.running() })
         try ConfigProfileStore.checkPath(archiveURL, under: store.homeURL)
         if FileManager.default.fileExists(atPath: archiveURL.path) {
             let saved = try JSONDecoder().decode(SessionArchive.self, from: Data(contentsOf: archiveURL))
@@ -130,7 +132,7 @@ struct LoadoutPresentation: Equatable {
     func setDialect(_ dialect: ConfigDialect) throws {
         guard dialect != store.dialect else { return }
         let guardState = guardState
-        store = try ConfigProfileStore(homeURL: store.homeURL, dialect: dialect, gameIsRunning: { guardState.running() })
+        store = try ConfigProfileStore(homeURL: store.homeURL, dialect: dialect, hardware: hardware, gameIsRunning: { guardState.running() })
         if let draft { self.draft = ConfigDocument(data: draft.serialized(), dialect: dialect) }
         current = nil; observedDisk = nil
         try refresh()

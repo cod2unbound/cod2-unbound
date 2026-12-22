@@ -88,7 +88,7 @@ internal sealed class WindowsGameSessionHost(WindowsEngineInventory inventory, I
 
     private ConfigStudioSession OpenStudio(GameEdition edition, FileStream profileLease) =>
         new(new WindowsConfigProfiles(home, 0, profileLease), edition == GameEdition.Cod2x ? ConfigDialect.Cod2x : ConfigDialect.Stock,
-            () => !inventory.FindRunning(EngineRole.Client, default).IsEmpty, TimeProvider.System);
+            () => !inventory.FindRunning(EngineRole.Client, default).IsEmpty, TimeProvider.System, hardware: WindowsHardware.Read);
 
     public async ValueTask ReconcileProfilesAsync(ImmutableArray<GameProcessIdentity> games, CancellationToken cancellationToken)
     {

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -15,6 +16,8 @@ def dedicated():
     port = int(sys.argv[sys.argv.index("net_port") + 1])
     parent = os.getppid()
     config = Path("main", sys.argv[sys.argv.index("+exec") + 1]).read_text()
+    if "Birch Holdouts" in config:  # A server that does not stop when it is asked to.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
     players = b'0 8 "Juniper"\n3 12 "Linden"\n' if "Juniper Rifles" in config else b""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
         server.bind(("127.0.0.1", port))
@@ -63,7 +66,7 @@ def check(scratch, binary):
         thread = threading.Thread(target=feed.serve_forever)
         thread.start()
         try:
-            subprocess.run([binary], check=True, timeout=30, env={
+            subprocess.run([binary], check=True, timeout=60, env={
                 **os.environ,
                 "COD2_TEST_UPDATE_FEED": f"http://127.0.0.1:{feed.server_port}/",
                 "COD2_TEST_HOSTING_GAME_BUNDLE": str(game),
