@@ -58,6 +58,9 @@ import Foundation
         var library = try LibraryParity.build()
         library["swiftRevision"] = revision
         try fixture("library", payload: library, mode: mode, output: output)
+        var recordings = try RecordingsParity.build(root: root)
+        recordings["swiftRevision"] = revision
+        try fixture("recordings", payload: recordings, mode: mode, output: output)
         var chains = try ChainsParity.build(root: root, scratch: scratch)
         chains["swiftRevision"] = revision
         try fixture("chains", payload: chains, mode: mode, output: output)

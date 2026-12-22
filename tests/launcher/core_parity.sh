@@ -14,7 +14,7 @@ if ! git -C "$root" diff --quiet "$revision" -- launcher \
     ':(glob)tests/launcher/CoreParity*' tests/launcher/artwork_fixtures.py \
     tests/launcher/custom_content_fixture.py tests/launcher/DirectoryFixture.swift tests/launcher/ConfigImportTests.swift tests/launcher/ConfigImportSafetyTests.swift \
     tests/launcher/ConfigImportSessionTests.swift tests/launcher/ConfigShareTests.swift \
-    ':(glob)tests/launcher/fixtures/*.bin' tests/launcher/fixtures/releases.json tests/launcher/fixtures/match-freezes.json \
+    ':(glob)tests/launcher/fixtures/recordings/*' ':(glob)tests/launcher/fixtures/*.bin' tests/launcher/fixtures/releases.json tests/launcher/fixtures/match-freezes.json \
     tests/launcher/fixtures/match-freeze-legacy.json; then
     echo "Swift sources, resources or input fixtures differ from $revision." >&2
     exit 1
@@ -107,7 +107,7 @@ python3 -B "$root/tests/launcher/custom_content_fixture.py" --synthetic "$scratc
     "$root/launcher/ConfigImportCatalogAdapter.swift" "$root/launcher/ConfigClean.swift" "$root/launcher/WindowsProfiles.swift" \
     "$root/launcher/ConfigImportSession.swift" "$root/launcher/ConfigProfiles.swift" "$root/launcher/ConfigHistory.swift" \
     "$root/launcher/ConfigStudioSession.swift" "$root/launcher/ConfigShare.swift" \
-    "$root/launcher/Core.swift" "$root/launcher/MatchSummaries.swift" "$root/launcher/Presentation.swift" "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" "$root/launcher/ProblemReport.swift" \
+    "$root/launcher/Core.swift" "$root/launcher/MatchSummaries.swift" "$root/launcher/Presentation.swift" "$root/launcher/RecordingFacts.swift" "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" "$root/launcher/ProblemReport.swift" \
     "$root/tests/launcher/CoreParity.swift" "$root/tests/launcher/CoreParityConfig.swift" "$root/tests/launcher/CoreParityWire.swift" \
     "$root/tests/launcher/CoreParityLaunch.swift" "$root/tests/launcher/CoreParitySettings.swift" \
     "$root/tests/launcher/CoreParityDirectory.swift" "$root/tests/launcher/DirectoryFixture.swift" \
@@ -120,7 +120,7 @@ python3 -B "$root/tests/launcher/custom_content_fixture.py" --synthetic "$scratc
     "$root/launcher/ConfigRules.swift" "$root/tests/launcher/CoreParityStudio.swift" \
     "$root/launcher/ConfigChecker.swift" "$root/tests/launcher/CoreParityChecker.swift" \
     "$root/launcher/ConfigReadyCheck.swift" "$root/launcher/ConfigCheckup.swift" "$root/launcher/ConfigChains.swift" \
-    "$root/tests/launcher/CoreParityReady.swift" "$root/tests/launcher/CoreParityLibrary.swift" \
+    "$root/tests/launcher/CoreParityReady.swift" "$root/tests/launcher/CoreParityLibrary.swift" "$root/tests/launcher/CoreParityRecordings.swift" \
     "$root/tests/launcher/CoreParityChains.swift" "$root/tests/launcher/CoreParityCheckup.swift" \
     "$root/tests/launcher/CoreParityExtras.swift" "$scratch/ExtrasParityReference.swift" \
     "$root/tests/launcher/CoreParityLifecycle.swift" "$root/tests/launcher/CoreParityProblemReport.swift" \
