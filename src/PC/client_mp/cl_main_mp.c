@@ -3520,8 +3520,11 @@ void CL_PlayDemo_f(void)
     char name[256];
     int argLen;
     int extLen;
+    /* `demo <name> [milliseconds]`: where to start on the recording's own time line */
+    char startTime[16];
+    const int withTime = Cmd_Argc() == 3 && I_stricmp(Cmd_Argv(0), "demo") == 0;
 
-    if (Cmd_Argc() != 2) {
+    if (Cmd_Argc() != 2 && !withTime) {
         Com_Printf((const char *)"%s <demoname>\n", Cmd_Argv(0));
         return;
     }
@@ -3531,6 +3534,7 @@ void CL_PlayDemo_f(void)
         return;
     }
 
+    I_strncpyz(startTime, withTime ? Cmd_Argv(2) : "", sizeof(startTime));
     CL_Disconnect();
 
     arg = Cmd_Argv(1);
@@ -3549,6 +3553,7 @@ void CL_PlayDemo_f(void)
         Com_Error(1, (const char *)"EXE_ERR_NOT_FOUND\x15%s", name);
 
     I_strncpyz(conn->demoName, Cmd_Argv(1), sizeof(conn->demoName));
+    CL_DemoOpened(name);
     Con_Close();
 
     conn->state = CA_CONNECTED;
@@ -3563,6 +3568,8 @@ void CL_PlayDemo_f(void)
         CL_ReadDemoMessage();
 
     conn->firstDemoFrameSkipped = 0;
+    if (withTime)
+        CL_DemoStartAt(startTime);
 }
 
 void CL_ForwardCommandToServer(const char *string)

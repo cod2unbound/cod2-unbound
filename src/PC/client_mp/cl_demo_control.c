@@ -128,6 +128,11 @@ int CL_DemoControlAdvance(int realtime, int nextSnapshotTime, int frozen)
         control->clockStarted = 1;
     }
 
+    if (control->justSought) {
+        control->justSought = 0;
+        control->lastRealtime = realtime;
+    }
+
     /* Client realtime retains the engine's timescale and avidemo pacing. */
     const unsigned int elapsed = (unsigned int)realtime - (unsigned int)control->lastRealtime;
     control->lastRealtime = realtime;

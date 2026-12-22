@@ -202,6 +202,18 @@ int main(int argc, char **argv)
             client.realtime += 10000;
             CL_SetCGameTime();
             assert(active.serverTime == 2000 && reads == 1);
+#ifdef CL_DEMO_SEEK_H
+            /* A jump took a while, a map load perhaps: playback goes on from the picture it ended on. */
+            cl_demoControl.paused = 0;
+            cl_demoControl.speed = 20;
+            cl_demoControl.justSought = 1;
+            client.realtime += 1400;
+            CL_SetCGameTime();
+            assert(active.serverTime == 2000);
+            client.realtime += 8;
+            CL_SetCGameTime();
+            assert(active.serverTime == 2008);
+#endif
         }
         return 0;
     }
