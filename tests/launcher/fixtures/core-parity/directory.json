@@ -5,189 +5,189 @@
       "id" : "signed",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "verified",
-      "signature" : "u4CrpCDgeGsszAEdHbVtuCh77WDPbv7Fs54mr3npKsVIErbaDQr8QS4QWFevvlwB3ZXhe1rMmr7nUuo4L8MmDQ=="
+      "signature" : "QUFZ7k5oxjiXYyl4r9DDQFGKalXjx0k5eRiOvQsrkVKrL1bjB/VM/ScCbd9gche/DStnUFm9uwRvWuoKchs9AQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "newer",
       "index" : "eyJlbnRyaWVzIjpbXSwicmV2aXNpb24iOjIsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "verified",
-      "signature" : "5oZ7JGm9lt1tUJBBMK0QkPYmRo5ZfPEFA+eEEcLQZlZY8iqwTwFh0fyEv/rJIise0tdtwfdwoeabmmfMSGkwDw=="
+      "signature" : "XeGAuwB+mD74KIAiQaGRLvskmsG++snZzV7Q5/pC0r2oQ41JrmW/rxm1tK7im0MyG8+SeHrLTjka2F62MWM9BQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "same-revision-edited",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6Ik90aGVyIiwicHJvdmVuYW5jZSI6eyJhdHRyaWJ1dGlvbiI6InNlbGYtcHVibGlzaGVkIiwiY2hhbmdlcyI6IlByaXZhdGUgbGluZXMgcmVtb3ZlZC4iLCJwdWJsaXNoZWRCeSI6IkNvRDIgVW5ib3VuZCIsInJldHJpZXZlZEF0IjoiMjAyNC0wMi0yOSJ9LCJzaGEyNTYiOiI1YmQ2NWNmM2U4Y2E4ZjY3MGU0ZTM1ZGE2ZjdiMWVjNzZiM2VmMDcwNGZmMmFhNGRmYmE4YTg1YzFiZDU4YWQ3Iiwic291cmNlVVJMIjoiaHR0cHM6Ly9maXh0dXJlcy5pbnZhbGlkL3NldHVwcy9jcmVkaXRzL3NhbXBsZSIsInN0b3J5IjoiU2FtcGxlIHNldHVwLiIsInN0eWxlVGFncyI6WyJDbGFzc2ljIl0sInRlYW0iOiJOb3J0aHdpbmQifV0sInJldmlzaW9uIjoxLCJzY2hlbWFWZXJzaW9uIjoxfQ==",
       "outcome" : "verified",
-      "signature" : "D16Tt7gakE3fLIBdCaKsIR1m4FjTgd4h3+vVpZN9DKHdKvFLrPaEwsAATi8DUyUlNBOIsuonuoMBUpXLyGmNBw=="
+      "signature" : "mNBe+eDU1zV8u5ZKop6bnlm+YJ5bct7PGsoPvMZgxB2fqdxbNiO5MPLxWcAKhqOZOH8S7yAMSw1pQNsxn1QdDw=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "schema",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjJ9",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "psMJvSfFMcz5X4ypOJQSsx1lwd4nYJNxLVMgCMzgZ8WxRw76fTslZra7j0UoxEQWkgnyJxY3mTDI07hWNLY0Aw=="
+      "signature" : "2UtEaUV63ExRZ6j8TtpSmE7Ty82M4wxT6ro+DIEgciA8tISK8jubLNHAnMkXhOHs0/3SubBTS9G0E6pu5Q+cBw=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "zero-revision",
       "index" : "eyJlbnRyaWVzIjpbXSwicmV2aXNpb24iOjAsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "1Cvi5TKYgxyNaArntI9nbS/uwOF2nvJtFd/K/2IN6k3vLdp6K5xq3otyFGupBCZOkZpRLIPVusjYssHgYyHaBg=="
+      "signature" : "OOkC3JoKPICfb/USybOpouz4K3G2s26KugyDy7rEQ4wemBWShPcHpqRIaUsB+3QP6bNIuVHEF29OoUeKInsKCQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "duplicate-id",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9LHsiYnl0ZUNvdW50Ijo2OCwiY29uZmlnVVJMIjoiaHR0cHM6Ly9maXh0dXJlcy5pbnZhbGlkL3NldHVwcy9lbnRyaWVzL3NhbXBsZS9jb25maWcuY2ZnIiwiY3JlZGl0IjoiV3JlbiIsImVyYSI6IjIwMTAiLCJmYWN0cyI6eyJyZXNvbHV0aW9uIjoiMTAyNHg3NjgiLCJzZW5zaXRpdml0eSI6IjIuMSJ9LCJmZWF0dXJlZCI6dHJ1ZSwiZmVlbCI6IkxvdyBzZW5zaXRpdml0eSIsImlkIjoic2FtcGxlIiwicGxhdGZvcm0iOiJuYXRpdmUiLCJwbGF5ZXIiOiJXcmVuIiwicHJvdmVuYW5jZSI6eyJhdHRyaWJ1dGlvbiI6InNlbGYtcHVibGlzaGVkIiwiY2hhbmdlcyI6IlByaXZhdGUgbGluZXMgcmVtb3ZlZC4iLCJwdWJsaXNoZWRCeSI6IkNvRDIgVW5ib3VuZCIsInJldHJpZXZlZEF0IjoiMjAyNC0wMi0yOSJ9LCJzaGEyNTYiOiI1YmQ2NWNmM2U4Y2E4ZjY3MGU0ZTM1ZGE2ZjdiMWVjNzZiM2VmMDcwNGZmMmFhNGRmYmE4YTg1YzFiZDU4YWQ3Iiwic291cmNlVVJMIjoiaHR0cHM6Ly9maXh0dXJlcy5pbnZhbGlkL3NldHVwcy9jcmVkaXRzL3NhbXBsZSIsInN0b3J5IjoiU2FtcGxlIHNldHVwLiIsInN0eWxlVGFncyI6WyJDbGFzc2ljIl0sInRlYW0iOiJOb3J0aHdpbmQifV0sInJldmlzaW9uIjoxLCJzY2hlbWFWZXJzaW9uIjoxfQ==",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "eyx9a7yIwazI2aqAPOM4rdlk7sANIRS2WNsJ+0qqv0/M501JsTBWMgXbsUkPIjCHF2H0Z6VSLkUdHwrC04CSAw=="
+      "signature" : "tvUY+l1U3CNi3i2T+mWlNEwmhi8Q01EKTKhLdwkAHIXJ847RN/mDdmENGIFsX+joqU5aZDU27fke+GCCPj89CA=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "unknown-root",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjEsInVucmVjb2duaXplZCI6dHJ1ZX0=",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "BzOiedoA5LK8LHmNG4gmnkbvKrgGobbAhFmEH/HOul2iZ5REZG2o4b83GnnW9ry3GfShbnbP+qXRshLcaVaqBQ=="
+      "signature" : "A65mTMrIOYc2MBQYJrVZnGiUbGNuZaiGBkE06A/xXblDx5iwC6ziwzB8KNCEfYP/XobfS4Dn7qteDyAw26CbAQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "unknown-entry",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCIsInVucmVjb2duaXplZCI6dHJ1ZX1dLCJyZXZpc2lvbiI6MSwic2NoZW1hVmVyc2lvbiI6MX0=",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "EEiirJTkKMTKp/Co1FsupM/+thTPfCmhuI+QvNlUgu0srlPT79f5FNAWDmsrcKhWjXD8hhbKZWXDk30zp4MRCw=="
+      "signature" : "7woMJD997nwKuO0BXYoxdKMXQbmbQ1Sztyv6eB80+u6srMoftorcGxbN6Y0nPl7RhbCQmoPxlCq1hxAS3b7DBQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "missing-field",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJlcmEiOiIyMDEwIiwiZmFjdHMiOnsicmVzb2x1dGlvbiI6IjEwMjR4NzY4Iiwic2Vuc2l0aXZpdHkiOiIyLjEifSwiZmVhdHVyZWQiOnRydWUsImZlZWwiOiJMb3cgc2Vuc2l0aXZpdHkiLCJpZCI6InNhbXBsZSIsInBsYXRmb3JtIjoibmF0aXZlIiwicGxheWVyIjoiV3JlbiIsInByb3ZlbmFuY2UiOnsiYXR0cmlidXRpb24iOiJzZWxmLXB1Ymxpc2hlZCIsImNoYW5nZXMiOiJQcml2YXRlIGxpbmVzIHJlbW92ZWQuIiwicHVibGlzaGVkQnkiOiJDb0QyIFVuYm91bmQiLCJyZXRyaWV2ZWRBdCI6IjIwMjQtMDItMjkifSwic2hhMjU2IjoiNWJkNjVjZjNlOGNhOGY2NzBlNGUzNWRhNmY3YjFlYzc2YjNlZjA3MDRmZjJhYTRkZmJhOGE4NWMxYmQ1OGFkNyIsInNvdXJjZVVSTCI6Imh0dHBzOi8vZml4dHVyZXMuaW52YWxpZC9zZXR1cHMvY3JlZGl0cy9zYW1wbGUiLCJzdG9yeSI6IlNhbXBsZSBzZXR1cC4iLCJzdHlsZVRhZ3MiOlsiQ2xhc3NpYyJdLCJ0ZWFtIjoiTm9ydGh3aW5kIn1dLCJyZXZpc2lvbiI6MSwic2NoZW1hVmVyc2lvbiI6MX0=",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "3AuyPdoW5aEbsyaLR1Qj2l1mY7hdZYOOe0gTnAFXIoHM0VF10z8KssVhqtna0MpG+KG3sapMPF+vFNcx5/XcAA=="
+      "signature" : "9bMY2AMphkCfZvEG091cMuHA6bNaXD4q0KaPFONXm1czKLhh+SNUTdZaZcxzLV1oZmwsNLs2v5AjgQhgR/2lBg=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "unknown-provenance",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5IiwidW5yZWNvZ25pemVkIjoiZXh0cmEifSwic2hhMjU2IjoiNWJkNjVjZjNlOGNhOGY2NzBlNGUzNWRhNmY3YjFlYzc2YjNlZjA3MDRmZjJhYTRkZmJhOGE4NWMxYmQ1OGFkNyIsInNvdXJjZVVSTCI6Imh0dHBzOi8vZml4dHVyZXMuaW52YWxpZC9zZXR1cHMvY3JlZGl0cy9zYW1wbGUiLCJzdG9yeSI6IlNhbXBsZSBzZXR1cC4iLCJzdHlsZVRhZ3MiOlsiQ2xhc3NpYyJdLCJ0ZWFtIjoiTm9ydGh3aW5kIn1dLCJyZXZpc2lvbiI6MSwic2NoZW1hVmVyc2lvbiI6MX0=",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "6LYLVSKV4lWN/ID+vzly/gMNP9LZIHG157aKb61DI/CFWbcppLIm2ZH+1suarA5gA8H2bfTHXA67PLQw6fDoCQ=="
+      "signature" : "n7hWoVfyLoimLFW/C+r7jyqsrtxW+x5MccZFlUQpKllM2R4B1AgUJm5dlNHprnja+jf78p9ANBCfHBeoLxzMAg=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "unknown-attribution",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoib2ZmaWNpYWwiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "CzzJG3etO3qYJ4GZQlEqZwXO0DdqVqvQts4XzqHH9w4PAQwdzoSp0rJrLdQRdPCaBw/g6NHmb1u18FRiBeSzBQ=="
+      "signature" : "uOsZw9zkwKxCwMBU3Dc7gcO8ie0AhTfThkyl8vVkZgaw4LK6SpU4goUTkvia+cK6E8jL6pFBA1oU/vEOEEusAQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "invalid-date",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDIzLTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "S61LwNq926vd4Sa27+FhsSzdazNjdOzX5k1M6WhAPdQ4QN/LCfWX1exgK9+C6e7Hn+RKzNlBkW+AkgoRBNJSCg=="
+      "signature" : "r6mJSS/5ijWnEq5fWcaIytWlobwL41iqhlx3+A5R+DYifueQh2OxzIKuOCvkf4LX40AG4o3Ezfw7mAxPnamSCA=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "unknown-fact",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InVucmVjb2duaXplZCI6ImV4dHJhIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "0rBieLKELjXM1zws2Q1prhJL5KHB8d5CpWgspkoJ1TYGUvs9pdPUQQ23LXi4CYjnDAti1yFU7ahSc4EfkAbbBQ=="
+      "signature" : "lu+RCikYkzUtaSWGbsGuHMiv+kqtdVSj1wd934mLXWrBpwdvdGH1e4JruVPlEVuV7Pfiz4YsEObdAYC+ZVQvAw=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "null-facts",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjpudWxsLCJmZWF0dXJlZCI6dHJ1ZSwiZmVlbCI6IkxvdyBzZW5zaXRpdml0eSIsImlkIjoic2FtcGxlIiwicGxhdGZvcm0iOiJuYXRpdmUiLCJwbGF5ZXIiOiJXcmVuIiwicHJvdmVuYW5jZSI6eyJhdHRyaWJ1dGlvbiI6InNlbGYtcHVibGlzaGVkIiwiY2hhbmdlcyI6IlByaXZhdGUgbGluZXMgcmVtb3ZlZC4iLCJwdWJsaXNoZWRCeSI6IkNvRDIgVW5ib3VuZCIsInJldHJpZXZlZEF0IjoiMjAyNC0wMi0yOSJ9LCJzaGEyNTYiOiI1YmQ2NWNmM2U4Y2E4ZjY3MGU0ZTM1ZGE2ZjdiMWVjNzZiM2VmMDcwNGZmMmFhNGRmYmE4YTg1YzFiZDU4YWQ3Iiwic291cmNlVVJMIjoiaHR0cHM6Ly9maXh0dXJlcy5pbnZhbGlkL3NldHVwcy9jcmVkaXRzL3NhbXBsZSIsInN0b3J5IjoiU2FtcGxlIHNldHVwLiIsInN0eWxlVGFncyI6WyJDbGFzc2ljIl0sInRlYW0iOiJOb3J0aHdpbmQifV0sInJldmlzaW9uIjoxLCJzY2hlbWFWZXJzaW9uIjoxfQ==",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "TBUvELqQBlFTy/z0afelSMJVZjTZFJmliHALSAea/Z8H2GBn2Kss5kG/sekiE56KT4/PhAnPKzGR4e2YvO0sAQ=="
+      "signature" : "vs8DbYxVwosXYreUA17/qqtWZ/uFYbwv71+z+loBxH5VRSWUkiFpNZKAbxUuO2nR93Qi9xNhFSBIa9lsPYLQCQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "unknown-platform",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im90aGVyIiwicGxheWVyIjoiV3JlbiIsInByb3ZlbmFuY2UiOnsiYXR0cmlidXRpb24iOiJzZWxmLXB1Ymxpc2hlZCIsImNoYW5nZXMiOiJQcml2YXRlIGxpbmVzIHJlbW92ZWQuIiwicHVibGlzaGVkQnkiOiJDb0QyIFVuYm91bmQiLCJyZXRyaWV2ZWRBdCI6IjIwMjQtMDItMjkifSwic2hhMjU2IjoiNWJkNjVjZjNlOGNhOGY2NzBlNGUzNWRhNmY3YjFlYzc2YjNlZjA3MDRmZjJhYTRkZmJhOGE4NWMxYmQ1OGFkNyIsInNvdXJjZVVSTCI6Imh0dHBzOi8vZml4dHVyZXMuaW52YWxpZC9zZXR1cHMvY3JlZGl0cy9zYW1wbGUiLCJzdG9yeSI6IlNhbXBsZSBzZXR1cC4iLCJzdHlsZVRhZ3MiOlsiQ2xhc3NpYyJdLCJ0ZWFtIjoiTm9ydGh3aW5kIn1dLCJyZXZpc2lvbiI6MSwic2NoZW1hVmVyc2lvbiI6MX0=",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "PTRYNA24PdXitE37EuiucJ0u4X7X3oW+SmZ0MBQUZzUUE4KJnZB7yPKK9IzPV9xXeJ4jrGoDFqx7uLRbqct+AQ=="
+      "signature" : "nTZcLxP6T7keCIxEFb0a1YHVYLGFqXUF6Uj/Si+wne5rnkS8HZzObAJpEdqNnKH30q1ZnrGS70sncpCm/WAYAQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "bad-id",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJCYWQvaWQiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "NEZznSZ+PilC4XrqwNppW/lzCMiT3v8DE9svGWdvxfQQkwRk6HoaOlol4JSM6jTlj25XhQZKOu0vtT48P6uCDg=="
+      "signature" : "FCHt7iWvFMs2+fXeGUmhDIrlZ+BYI8QMesWcAq7BjsupuiTAYL4Y0qON1m9ZCHljfCIx42T3+ZIRgaJSWRCrBg=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "duplicate-tags",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiLCJDbGFzc2ljIl0sInRlYW0iOiJOb3J0aHdpbmQifV0sInJldmlzaW9uIjoxLCJzY2hlbWFWZXJzaW9uIjoxfQ==",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "CHsDgnApKrKvX13qLhMeSEphmxqD7Pvmnw4UPizwVVaYUUeW/I5rveXOMDC0uD/693qEJnnoJ7YYzHe7liYyDw=="
+      "signature" : "fLBCfuvA5oGIlN6Ph9xUcFBnEdR+ZH5D/eN+SbIFvJTX2GMpJcskgi3eWUXpO7Fcxc/gLArpkO/az/JgehTyAg=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "bad-hash",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjVCRDY1Q0YzRThDQThGNjcwRTRFMzVEQTZGN0IxRUM3NkIzRUYwNzA0RkYyQUE0REZCQThBODVDMUJENThBRDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "sCfD/b28lING00CRmyTchy001I8oPBKl5T+lCUkoarahJmIDKN1prnGlU6dSDNZw7gr/DqCj4GLAEjxK68hiDA=="
+      "signature" : "ICV1IfY/GWxHBL6pXCsiDKfCjFOytk9NTqfzNiUFI3ulqFGKiDnI7X8ywrlGe+mv0KjNwskrXmeZLcRo5mIeDA=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "bad-size",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY1NTM2LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "aF9E7gWLFw9FGyF9UbjR1exd/QryWB2Di3kvZKs7T0Eg9xR8jC7l3durLTR/7yah6kxwLZVlN+Vr+4mh+iivBQ=="
+      "signature" : "JrZ7RQmQSpXlM920fgZlx4o7qK2M1InFk1RoI34OjjXKupL/OCX1YLfQyt+DzkP6g0l0lF028aJXBHkq5U6FAA=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "control",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW5cdCIsInByb3ZlbmFuY2UiOnsiYXR0cmlidXRpb24iOiJzZWxmLXB1Ymxpc2hlZCIsImNoYW5nZXMiOiJQcml2YXRlIGxpbmVzIHJlbW92ZWQuIiwicHVibGlzaGVkQnkiOiJDb0QyIFVuYm91bmQiLCJyZXRyaWV2ZWRBdCI6IjIwMjQtMDItMjkifSwic2hhMjU2IjoiNWJkNjVjZjNlOGNhOGY2NzBlNGUzNWRhNmY3YjFlYzc2YjNlZjA3MDRmZjJhYTRkZmJhOGE4NWMxYmQ1OGFkNyIsInNvdXJjZVVSTCI6Imh0dHBzOi8vZml4dHVyZXMuaW52YWxpZC9zZXR1cHMvY3JlZGl0cy9zYW1wbGUiLCJzdG9yeSI6IlNhbXBsZSBzZXR1cC4iLCJzdHlsZVRhZ3MiOlsiQ2xhc3NpYyJdLCJ0ZWFtIjoiTm9ydGh3aW5kIn1dLCJyZXZpc2lvbiI6MSwic2NoZW1hVmVyc2lvbiI6MX0=",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "3vUQByXO3T2zuZtOZAQA/VC02KeaUMo++un1HO4+h5dF06biT5Ul8VnqrpEmoq/G3f519BV/bZF7dPwQBISNDg=="
+      "signature" : "6pCpvQzcKfQIKMJTeQldtiwHWC9qh6bAWFiM5k/jdiEpEcqAWkXdiRPFKnIOVR9/fMOd1Ql1iIuU5PWsd8ZOBw=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "insecure-url",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwOi8vZml4dHVyZXMuaW52YWxpZC9jb25maWcuY2ZnIiwiY3JlZGl0IjoiV3JlbiIsImVyYSI6IjIwMTAiLCJmYWN0cyI6eyJyZXNvbHV0aW9uIjoiMTAyNHg3NjgiLCJzZW5zaXRpdml0eSI6IjIuMSJ9LCJmZWF0dXJlZCI6dHJ1ZSwiZmVlbCI6IkxvdyBzZW5zaXRpdml0eSIsImlkIjoic2FtcGxlIiwicGxhdGZvcm0iOiJuYXRpdmUiLCJwbGF5ZXIiOiJXcmVuIiwicHJvdmVuYW5jZSI6eyJhdHRyaWJ1dGlvbiI6InNlbGYtcHVibGlzaGVkIiwiY2hhbmdlcyI6IlByaXZhdGUgbGluZXMgcmVtb3ZlZC4iLCJwdWJsaXNoZWRCeSI6IkNvRDIgVW5ib3VuZCIsInJldHJpZXZlZEF0IjoiMjAyNC0wMi0yOSJ9LCJzaGEyNTYiOiI1YmQ2NWNmM2U4Y2E4ZjY3MGU0ZTM1ZGE2ZjdiMWVjNzZiM2VmMDcwNGZmMmFhNGRmYmE4YTg1YzFiZDU4YWQ3Iiwic291cmNlVVJMIjoiaHR0cHM6Ly9maXh0dXJlcy5pbnZhbGlkL3NldHVwcy9jcmVkaXRzL3NhbXBsZSIsInN0b3J5IjoiU2FtcGxlIHNldHVwLiIsInN0eWxlVGFncyI6WyJDbGFzc2ljIl0sInRlYW0iOiJOb3J0aHdpbmQifV0sInJldmlzaW9uIjoxLCJzY2hlbWFWZXJzaW9uIjoxfQ==",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "XczVvdlvmIOTXJBoDEGgWhVE464IuZL5pYIrz5RDlRWxn41z9QUjns5d5wIN0LtdeAwh1tDfBvWmtE1wbBhmDA=="
+      "signature" : "LPnsYxg9Vr3nCACBUV3ivu6Pplp7zKn+rFA1JUm9JkStdYWQE+tejTCC8ZIVbw9gkH4rflkHxpVI+GjSa4V9DA=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "queried-url",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvY3JlZGl0P3g9MSIsInN0b3J5IjoiU2FtcGxlIHNldHVwLiIsInN0eWxlVGFncyI6WyJDbGFzc2ljIl0sInRlYW0iOiJOb3J0aHdpbmQifV0sInJldmlzaW9uIjoxLCJzY2hlbWFWZXJzaW9uIjoxfQ==",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "mwHhGnLgsFQUU6ArRjgX8W/D+q7InT5Xh4xT2tsfQNojW2JlWRBLbfUXrqBeq+dJcl8epqoCHtJE3mx+QYe2BA=="
+      "signature" : "hyubqhsdHMG7Yt63igC+ogZxVbqFSWatmMjBQ0EGG6SMvN1kvFbH8KbRir9A1f/cN7HTQSCyttTmYIDH149cDA=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "traversing-url",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzLyUyZSUyZS9jb25maWcuY2ZnIiwiY3JlZGl0IjoiV3JlbiIsImVyYSI6IjIwMTAiLCJmYWN0cyI6eyJyZXNvbHV0aW9uIjoiMTAyNHg3NjgiLCJzZW5zaXRpdml0eSI6IjIuMSJ9LCJmZWF0dXJlZCI6dHJ1ZSwiZmVlbCI6IkxvdyBzZW5zaXRpdml0eSIsImlkIjoic2FtcGxlIiwicGxhdGZvcm0iOiJuYXRpdmUiLCJwbGF5ZXIiOiJXcmVuIiwicHJvdmVuYW5jZSI6eyJhdHRyaWJ1dGlvbiI6InNlbGYtcHVibGlzaGVkIiwiY2hhbmdlcyI6IlByaXZhdGUgbGluZXMgcmVtb3ZlZC4iLCJwdWJsaXNoZWRCeSI6IkNvRDIgVW5ib3VuZCIsInJldHJpZXZlZEF0IjoiMjAyNC0wMi0yOSJ9LCJzaGEyNTYiOiI1YmQ2NWNmM2U4Y2E4ZjY3MGU0ZTM1ZGE2ZjdiMWVjNzZiM2VmMDcwNGZmMmFhNGRmYmE4YTg1YzFiZDU4YWQ3Iiwic291cmNlVVJMIjoiaHR0cHM6Ly9maXh0dXJlcy5pbnZhbGlkL3NldHVwcy9jcmVkaXRzL3NhbXBsZSIsInN0b3J5IjoiU2FtcGxlIHNldHVwLiIsInN0eWxlVGFncyI6WyJDbGFzc2ljIl0sInRlYW0iOiJOb3J0aHdpbmQifV0sInJldmlzaW9uIjoxLCJzY2hlbWFWZXJzaW9uIjoxfQ==",
       "outcome" : "The directory index has invalid metadata or an unsupported version.",
-      "signature" : "T69fBi359dqRiglvcgH8rbK/OFslPClW9u8klf4ZMJbSqnALbx2eQZKL69GGxPgE9Jk1Y7EDpkIifA+9lxFlCw=="
+      "signature" : "7y8Sf6GK55/WblOyaVUbhknYJo+mXpCYmI1kH0Gh6+ezaIPJ0EUhG8H8lh4Zh+e8P7O083c/cHfsVlUZhVEkAg=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "tampered",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9IA==",
       "outcome" : "The directory signature could not be verified.",
-      "signature" : "u4CrpCDgeGsszAEdHbVtuCh77WDPbv7Fs54mr3npKsVIErbaDQr8QS4QWFevvlwB3ZXhe1rMmr7nUuo4L8MmDQ=="
+      "signature" : "QUFZ7k5oxjiXYyl4r9DDQFGKalXjx0k5eRiOvQsrkVKrL1bjB/VM/ScCbd9gche/DStnUFm9uwRvWuoKchs9AQ=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "wrong-key",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory signature could not be verified.",
-      "signature" : "dWwP25mvtoP7hgYfcPfEfZN/1faZf124aELYoagA8HUFfyFlQwaVYQqsVHmPMcCcJMer3Rm8ro1y+wE/E/+0Dw=="
+      "signature" : "kCwc1Gtb13VNfwYdlzi9x+uh9eeITcH6vaEzSYE66VqSiiaBcF6D8e3xI91d4zh8VmVjWDuonNNHl82shsSyBw=="
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/index.json",
       "id" : "wrong-length",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The directory signature could not be verified.",
-      "signature" : "u4CrpCDgeGsszAEdHbVtuCh77WDPbv7Fs54mr3npKsVIErbaDQr8QS4QWFevvlwB3ZXhe1rMmr7nUuo4L8Mm"
+      "signature" : "QUFZ7k5oxjiXYyl4r9DDQFGKalXjx0k5eRiOvQsrkVKrL1bjB/VM/ScCbd9gche/DStnUFm9uwRvWuoKchs9"
     },
     {
       "finalURL" : "https://fixtures.invalid/setups/other.json",
       "id" : "wrong-identity",
       "index" : "eyJlbnRyaWVzIjpbeyJieXRlQ291bnQiOjY4LCJjb25maWdVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2VudHJpZXMvc2FtcGxlL2NvbmZpZy5jZmciLCJjcmVkaXQiOiJXcmVuIiwiZXJhIjoiMjAxMCIsImZhY3RzIjp7InJlc29sdXRpb24iOiIxMDI0eDc2OCIsInNlbnNpdGl2aXR5IjoiMi4xIn0sImZlYXR1cmVkIjp0cnVlLCJmZWVsIjoiTG93IHNlbnNpdGl2aXR5IiwiaWQiOiJzYW1wbGUiLCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInBsYXllciI6IldyZW4iLCJwcm92ZW5hbmNlIjp7ImF0dHJpYnV0aW9uIjoic2VsZi1wdWJsaXNoZWQiLCJjaGFuZ2VzIjoiUHJpdmF0ZSBsaW5lcyByZW1vdmVkLiIsInB1Ymxpc2hlZEJ5IjoiQ29EMiBVbmJvdW5kIiwicmV0cmlldmVkQXQiOiIyMDI0LTAyLTI5In0sInNoYTI1NiI6IjViZDY1Y2YzZThjYThmNjcwZTRlMzVkYTZmN2IxZWM3NmIzZWYwNzA0ZmYyYWE0ZGZiYThhODVjMWJkNThhZDciLCJzb3VyY2VVUkwiOiJodHRwczovL2ZpeHR1cmVzLmludmFsaWQvc2V0dXBzL2NyZWRpdHMvc2FtcGxlIiwic3RvcnkiOiJTYW1wbGUgc2V0dXAuIiwic3R5bGVUYWdzIjpbIkNsYXNzaWMiXSwidGVhbSI6Ik5vcnRod2luZCJ9XSwicmV2aXNpb24iOjEsInNjaGVtYVZlcnNpb24iOjF9",
       "outcome" : "The downloaded file is not the selected directory resource.",
-      "signature" : "u4CrpCDgeGsszAEdHbVtuCh77WDPbv7Fs54mr3npKsVIErbaDQr8QS4QWFevvlwB3ZXhe1rMmr7nUuo4L8MmDQ=="
+      "signature" : "QUFZ7k5oxjiXYyl4r9DDQFGKalXjx0k5eRiOvQsrkVKrL1bjB/VM/ScCbd9gche/DStnUFm9uwRvWuoKchs9AQ=="
     }
   ],
   "indexURL" : "https://fixtures.invalid/setups/index.json",
@@ -272,5 +272,5 @@
   "profile" : "c2V0YSBzZW5zaXRpdml0eSAyLjEKc2V0YSByY29ucGFzc3dvcmQgc2FtcGxlLXNlY3JldApleGVjIGV4dHJhLmNmZwo=",
   "publicKey" : "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
   "signatureURL" : "https://fixtures.invalid/setups/index.sig",
-  "swiftRevision" : "56f0ed703409e1dcf9355d7879ecd9c6aca41034"
+  "swiftRevision" : "a0785cbd7db752ada7687fa6ff2a799b204317ae"
 }
