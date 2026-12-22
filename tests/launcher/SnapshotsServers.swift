@@ -25,7 +25,7 @@ extension Snapshots {
         "servers-connect": ["Connect to an address", "Server address", "Server password", "Add to Favorites", "Recent addresses", "Join", "Cancel"],
         "servers-connect-error": ["Use a host name or IP address"],
         "servers-password": ["“Night Sessions” needs a password", "Password for Night Sessions", "Remember for this server, on this Mac only", "Join"],
-        "servers-version": ["“Northern Lights | Public” runs CoD2x 1.4.6.8", "Don’t ask again; always use the version the server runs", "Join with CoD2x"],
+        "servers-version": ["“Northern Lights | Public” runs CoD2x 1.4.6.8", "Don’t ask again; always join CoD2x servers with CoD2x", "Join with CoD2x"],
         "servers-remove-favorite": ["Remove “Desert Fox SD” from Favorites?", "Remove", "Cancel"],
         "servers-refreshing": ["Stop refreshing", "86 of 212 answered"],
         "servers-refreshing-empty": ["Stop refreshing", "FINDING SERVERS"],

@@ -86,6 +86,21 @@ internal static class SheetPresentation
         dialog.Content = scroll;
     }
 
+    /// Call once the dialog is open: its buttons exist only after its template is applied.
+    internal static void FocusPrimaryButton(this ContentDialog dialog) =>
+        Descendants(dialog).OfType<Button>().FirstOrDefault(button => button.Name == "PrimaryButton")?.Focus(FocusState.Programmatic);
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            yield return child;
+            foreach (var below in Descendants(child))
+                yield return below;
+        }
+    }
+
     internal static T WithWidth<T>(this T dialog, string widthKey) where T : ContentDialog
     {
         var width = (double)Application.Current.Resources[widthKey];

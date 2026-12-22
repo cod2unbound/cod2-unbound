@@ -35,7 +35,7 @@ struct GeneralPane: View {
             FormSection("Game") {
                 FormGroup {
                     FormRow("Game version", detail: model.originalAvailable
-                            ? "Used when you open the game’s own menu. Joining a server always uses the version that server runs."
+                            ? versionDetail
                             : "This copy of the app includes CoD2x only. The full release also includes Original 1.3.") { versionControl }
                     FormRow("Hide CoD2 Unbound while the game is running", detail: "It comes back when you quit the game.", isOn: $model.settings.hideWhilePlaying)
                 }
@@ -66,6 +66,12 @@ struct GeneralPane: View {
                 }
             }
         }
+    }
+    /// The second sentence follows the player's answer to “Don’t ask again” on the switch question.
+    private var versionDetail: String {
+        model.alwaysUseServerVersion
+            ? "Used for the game’s own menu and for Original 1.3 servers. CoD2x servers always start CoD2x; to be asked first again, use Reset Warnings in Advanced."
+            : "Used for the game’s own menu and for Original 1.3 servers. CoD2x servers need CoD2x: if you play Original 1.3, the launcher asks before it switches for that match."
     }
     @ViewBuilder private var versionControl: some View {
         if model.originalAvailable {
