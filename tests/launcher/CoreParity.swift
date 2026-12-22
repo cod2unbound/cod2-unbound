@@ -47,6 +47,9 @@ import Foundation
         hosting["updateInstalled"] = HostedUpdateParity.installed()
         hosting["swiftRevision"] = revision
         try fixture("hosting", payload: hosting, mode: mode, output: output)
+        var gameFiles = try GameFilesParity.build(scratch: scratch.appendingPathComponent("parity-game-files"))
+        gameFiles["swiftRevision"] = revision
+        try fixture("game-files", payload: gameFiles, mode: mode, output: output)
         var setup = try SetupParity.build(scratch: scratch)
         setup["swiftRevision"] = revision
         try fixture("setup", payload: setup, mode: mode, output: output)
