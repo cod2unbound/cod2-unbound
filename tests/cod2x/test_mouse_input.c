@@ -10,8 +10,9 @@ SDL_Window *sdl_gl_window = (SDL_Window *)(uintptr_t)1;
 static clientActive_t client;
 static clientActive_t *clientPointer = &client;
 void *imp_cl = &clientPointer;
-static dvar_t mouse, raw, variables[5];
+static dvar_t mouse, raw, bypass, variables[5];
 dvar_t *in_mouse = &mouse, *in_rawmouse = &raw;
+const dvar_t *cl_bypassMouseInput = &bypass;
 static int variableCount, relativeMode, rawMode, rawActive, focused = 1;
 static int rawX, rawY, resultX, resultY, pendingMotion;
 static uint64_t now, rawEvents;
@@ -31,9 +32,8 @@ void MacDisplay_PumpVisibility(void) {}
 int SDL_ShowCursor(int toggle) { (void)toggle; return 0; }
 int MacPlatform_GetRenderSize(int *width, int *height) { *width = 640; *height = 480; return 1; }
 void MacDisplay_WindowMoved(int x, int y) { (void)x; (void)y; }
+void Cod2x_FocusPriority(int focused) { (void)focused; }
 void Com_Printf(const char *format, ...) { (void)format; }
-/* r_autopriority has its own fixture. */
-void Cod2x_FocusPriority(int focus) { (void)focus; }
 #endif
 
 const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned short flags)
@@ -135,6 +135,20 @@ int main(void)
     focused = 1; raw.current.enabled = 0;
     IN_Frame();
     assert(!rawActive); /* WS3 in_rawmouse remains an independent preference */
-    puts("cod2x native input: modes, latch, suppression, focus and refresh dvars passed");
+    raw.current.enabled = 1;
+    client.keyCatchers = 8;
+    IN_Frame();
+    assert(!rawActive && !relativeMode); /* Ordinary windowed menu. */
+    bypass.current.enabled = 1;
+    pendingMotion = 1;
+    rawX = 3;
+    rawY = -2;
+    IN_Frame();
+    assert(rawActive && relativeMode);
+    assert(resultX == 12 && resultY == -9); /* Quick message accepts raw motion only. */
+    bypass.current.enabled = 0;
+    IN_Frame();
+    assert(!rawActive && !relativeMode);
+    puts("cod2x native input: modes, latch, suppression, focus, refresh dvars and quick messages passed");
     return 0;
 }
