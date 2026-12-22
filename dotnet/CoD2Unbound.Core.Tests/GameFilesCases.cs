@@ -96,6 +96,10 @@ internal static partial class Program
             game.Contents["main/z_custom.iwd"] = [1, 2, 3];
             var look = GameFilesCheck.Look(game, "game");
             Equal((17, 0, 0), (look.Files.Length, look.Missing.Length, look.Damaged.Length));
+            // A localized archive that is cut off never stops Setup, and the full check names it.
+            game.Contents["main/localized_english_iw00.iwd"] = whole[..(whole.Length / 2)];
+            Equal(true, GameFilesCheck.Look(game, "game").Damaged.IsEmpty);
+            Sequence(["main/localized_english_iw00.iwd"], GameFilesCheck.Full(game, "game", new(), TimeProvider.System).Damaged);
             game.Contents.Remove("main/localized_english_iw00.iwd");
             game.Contents.Remove("main/iw_15.iwd");
             Sequence(["main/iw_15.iwd"], GameFilesCheck.Look(game, "game").Missing);

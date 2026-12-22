@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace CoD2Unbound.Core;
 
-/// <summary>What the quick look found: missing files of the sixteen, and archives without a whole table of contents.</summary>
+/// <summary>What the quick look found: which of the sixteen archives are missing, and which have no whole
+/// table of contents. A localized one never stops Setup; the full check names it.</summary>
 public sealed record GameFilesLook(ImmutableArray<string> Missing, ImmutableArray<string> Damaged, ImmutableArray<GameFile> Files)
 {
     public long Bytes => Files.Sum(file => file.Bytes);
@@ -94,7 +95,7 @@ public static partial class GameFilesCheck
         var files = Files(source, folder);
         var there = files.Select(file => file.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var damaged = ImmutableArray.CreateBuilder<string>();
-        foreach (var file in files)
+        foreach (var file in files.Where(file => file.Name.StartsWith("main/iw_", StringComparison.OrdinalIgnoreCase)))
         {
             try
             {

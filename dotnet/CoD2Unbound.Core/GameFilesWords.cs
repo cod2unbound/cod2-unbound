@@ -31,13 +31,8 @@ public static class GameFilesWords
     /// <summary>The row under the folder for a folder that can't be used yet.</summary>
     public static string Row(GameFilesLook look)
     {
-        if (!look.Missing.IsEmpty)
-            return $"{Text(16 - look.Missing.Length)} of 16 game archives found";
-        // Localised archives aren't among the sixteen.
-        bool outside = look.Damaged.Any(name => !name.StartsWith("main/iw_", StringComparison.OrdinalIgnoreCase));
-        return "All 16 game archives present, " + (outside
-            ? $"{Text(look.Damaged.Length)} {(look.Damaged.Length == 1 ? "file" : "files")} incomplete"
-            : $"{Number(look.Damaged.Length)} of them incomplete");
+        return look.Missing.IsEmpty ? $"All 16 game archives present, {Number(look.Damaged.Length)} of them incomplete"
+            : $"{Text(16 - look.Missing.Length)} of 16 game archives found";
     }
 
     /// <summary>Why the folder can't be used yet, and what to do; null when the quick look found nothing wrong.</summary>
@@ -58,10 +53,10 @@ public static class GameFilesWords
         if (look.Damaged.IsEmpty)
             return null;
         if (look.Damaged.Length == 1 && HasNewest(look.Damaged))
-            return $"{DamagedNames(look.Damaged)}, and the game can’t start without it. " +
+            return $"{DamagedNames(look.Damaged)}, so parts of the game are missing. " +
                 "Install the official 1.3 update again, or let Steam verify the game, then check again.";
         string them = look.Damaged.Length == 1 ? "it" : "them";
-        return $"{DamagedNames(look.Damaged)}, and the game can’t start without {them}. " +
+        return $"{DamagedNames(look.Damaged)}, so parts of the game are missing. " +
             $"Copy {them} again from your disc or let Steam verify the game, then check again.{NewestNote(look.Damaged)}";
     }
 

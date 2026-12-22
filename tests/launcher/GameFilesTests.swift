@@ -57,6 +57,8 @@ import Foundation
         let language = folder.appendingPathComponent("main/localized_english_iw00.iwd")
         try ArchiveFixture.damage().first { !$0.atOnce }!.data.write(to: language)
         expect(try full() == ["main/localized_english_iw00.iwd"], "a localised archive is read too")
+        try whole.prefix(whole.count / 2).write(to: language)
+        expect(try look().damaged.isEmpty && full() == ["main/localized_english_iw00.iwd"], "a localised archive that is cut off never stops Setup, and the full check names it")
         try files.removeItem(at: language)
         expect(try full().isEmpty && look().missing.isEmpty, "no localised archive is said to be missing")
         try files.removeItem(at: folder.appendingPathComponent("main/iw_15.iwd"))
@@ -150,8 +152,8 @@ import Foundation
         expect(problem(missing: [4]) == "This file is missing: main/iw_04.iwd. Copy it from your disc or let Steam verify the game, then check again.", "one missing")
         expect(problem(missing: [15]) == "This is an older version of the game: main/iw_15.iwd comes with the 1.3 update. Install the official 1.3 update, or let Steam verify the game, then check again.", "an older version")
         expect(problem(missing: [4, 15]) == "These files are missing: main/iw_04.iwd and main/iw_15.iwd. Copy them from your disc or let Steam verify the game, then check again. main/iw_15.iwd comes with the official 1.3 update, not the disc.", "iw_15 among others")
-        expect(problem(damaged: ["main/iw_15.iwd"]) == "main/iw_15.iwd is damaged or wasn’t copied completely, and the game can’t start without it. Install the official 1.3 update again, or let Steam verify the game, then check again.", "iw_15 damaged")
-        expect(problem(damaged: ["main/iw_09.iwd", "main/iw_15.iwd"]) == "main/iw_09.iwd and main/iw_15.iwd are damaged or weren’t copied completely, and the game can’t start without them. Copy them again from your disc or let Steam verify the game, then check again. main/iw_15.iwd comes with the official 1.3 update, not the disc.", "iw_15 damaged with another")
+        expect(problem(damaged: ["main/iw_15.iwd"]) == "main/iw_15.iwd is damaged or wasn’t copied completely, so parts of the game are missing. Install the official 1.3 update again, or let Steam verify the game, then check again.", "iw_15 damaged")
+        expect(problem(damaged: ["main/iw_09.iwd", "main/iw_15.iwd"]) == "main/iw_09.iwd and main/iw_15.iwd are damaged or weren’t copied completely, so parts of the game are missing. Copy them again from your disc or let Steam verify the game, then check again. main/iw_15.iwd comes with the official 1.3 update, not the disc.", "iw_15 damaged with another")
         for (names, disc) in [(["main/iw_09.iwd"], "copy the file again"), (["main/iw_09.iwd", "main/iw_12.iwd"], "copy the two files again"), (["main/iw_15.iwd"], "install the official 1.3 update again"),
                               (["main/iw_09.iwd", "main/iw_15.iwd"], "copy the files again, and install the official 1.3 update again for main/iw_15.iwd"),
                               (["main/localized_english_iw11.iwd"], "copy it again, or install the official 1.3 update again if it isn’t on the disc"),
@@ -159,9 +161,8 @@ import Foundation
             expect(GameFilesWords.bannerText(names) == "From Steam: open the game’s Properties › Installed Files there and choose Verify integrity of game files. From a disc: \(disc). Then verify here once more. CoD2 Unbound never changes these files.", "from a disc: \(names)")
         }
         expect(problem(missing: Array(4..<16)) == "This folder is missing main/iw_04.iwd and 11 more game archives. Choose the Call of Duty 2 folder itself, the one that contains “main” with iw_00.iwd through iw_15.iwd.", "the wrong folder")
-        expect(problem(damaged: ["main/iw_09.iwd"]) == "main/iw_09.iwd is damaged or wasn’t copied completely, and the game can’t start without it. Copy it again from your disc or let Steam verify the game, then check again.", "one damaged")
+        expect(problem(damaged: ["main/iw_09.iwd"]) == "main/iw_09.iwd is damaged or wasn’t copied completely, so parts of the game are missing. Copy it again from your disc or let Steam verify the game, then check again.", "one damaged")
         expect(GameFilesWords.row(.init(damaged: ["main/iw_09.iwd", "main/iw_12.iwd"])) == "All 16 game archives present, two of them incomplete", "the row for two damaged")
-        expect(GameFilesWords.row(.init(damaged: ["main/localized_english_iw00.iwd"])) == "All 16 game archives present, 1 file incomplete", "a localised one isn't of the sixteen")
         expect(GameFilesWords.row(.init(missing: ["main/iw_15.iwd"])) == "15 of 16 game archives found", "the row for one missing")
         expect(GameFilesWords.neverChecked(3_693_000_000) == "Not checked yet. The check reads every file, about 4 GB, and usually takes about a minute.", "the size is measured")
         expect(GameFilesWords.checking(.init(file: "main/iw_07.iwd", done: 1_690_000_000, total: 4_100_000_000)) == "Checking main/iw_07.iwd · 1.6 of 4.1 GB. You can go on using CoD2 Unbound.", "checking")

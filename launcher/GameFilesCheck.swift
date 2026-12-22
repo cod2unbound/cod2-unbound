@@ -40,7 +40,8 @@ struct GameFile: Codable, Equatable, Sendable {
 struct GameFilesLook: Equatable, Sendable {
     /// Of the sixteen, `main/iw_00.iwd` through `main/iw_15.iwd`.
     var missing: [String] = []
-    /// Archives without a whole table of contents: a copy that stopped, or something else under that name.
+    /// Of the sixteen, those without a whole table of contents: a copy that stopped, or something else under
+    /// that name. A localised one never stops Setup; the full check names it.
     var damaged: [String] = []
     var files: [GameFile] = []
     var bytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
@@ -109,7 +110,7 @@ enum GameFilesCheck {
         look.files = try files(folder)
         let there = Set(look.files.map { $0.name.lowercased() })
         look.missing = GameArchives.names.map { "main/" + $0 }.filter { !there.contains($0) }
-        for file in look.files {
+        for file in look.files where file.name.lowercased().hasPrefix("main/iw_") {
             guard let handle = open(folder, file) else { continue }
             defer { try? handle.close() }
             if try contents(handle) == nil { look.damaged.append(file.name) }
@@ -291,9 +292,7 @@ enum GameFilesWords {
     /// The row under the folder for a folder that can't be used yet.
     static func row(_ look: GameFilesLook) -> String {
         guard look.missing.isEmpty else { return "\(16 - look.missing.count) of 16 game archives found" }
-        // Localised archives aren't among the sixteen.
-        let outside = look.damaged.contains { !$0.lowercased().hasPrefix("main/iw_") }
-        return "All 16 game archives present, " + (outside ? "\(look.damaged.count) \(look.damaged.count == 1 ? "file" : "files") incomplete" : "\(number(look.damaged.count)) of them incomplete")
+        return "All 16 game archives present, \(number(look.damaged.count)) of them incomplete"
     }
     /// Why the folder can't be used yet, and what to do; nil when the quick look found nothing wrong.
     static func problem(_ look: GameFilesLook) -> String? {
@@ -310,10 +309,10 @@ enum GameFilesWords {
         }
         guard !look.damaged.isEmpty else { return nil }
         if look.damaged.count == 1, hasNewest(look.damaged) {
-            return damaged(look.damaged) + ", and the game can’t start without it. Install the official 1.3 update again, or let Steam verify the game, then check again."
+            return damaged(look.damaged) + ", so parts of the game are missing. Install the official 1.3 update again, or let Steam verify the game, then check again."
         }
         let one = look.damaged.count == 1
-        return damaged(look.damaged) + ", and the game can’t start without \(one ? "it" : "them"). Copy \(one ? "it" : "them") again from your disc or let Steam verify the game, then check again.\(newestNote(look.damaged))"
+        return damaged(look.damaged) + ", so parts of the game are missing. Copy \(one ? "it" : "them") again from your disc or let Steam verify the game, then check again.\(newestNote(look.damaged))"
     }
     /// The last archive came with the updates of 2006: a disc of 2005 doesn't have it.
     private static func hasNewest(_ names: [String]) -> Bool { names.contains { $0.lowercased() == newest } }
