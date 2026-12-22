@@ -33,8 +33,8 @@ The five checks on client packets (issue 1114) affect two files the record alrea
 The file copies and the unused parser (issue 907) affect files the record already lists.
 Damaged map trees and nested effects (issue 884) add their files to the list.
 Three effect files join with that change.
-Numbers a server sends that name nothing on the client, a full list of visible cells and an open quote in a table were added on 2026-12-22 (one row, seven source entries).
-One local server listed once was added on 2026-12-22 (one row, three source entries).
+Numbers a server sends that name nothing on the client, a full list of visible cells and an open quote in a table were added on 2026-12-22 (one row; it adds `cg_ents_mp.c`, `cg_snapshot_mp.c` and `cg_event_mp.c` to the list).
+One local server listed once was added on 2026-12-22 (one row, in files the record already lists).
 The resolution the display lacks (issue 912) affects two files the record already lists and `dvar.c`, inside a platform guard.
 The damaged model and animation files (found under issue 1140) affect one file the record already
 lists and add three catalogued files, `xanim_load_obj.c`, `r_staticmodelcache.c` and `dobj.c`.
@@ -547,13 +547,6 @@ and their reviewed commit.
     {"id": "Numbers from a server, entities and players", "source": "src/PC/cgame_mp/cg_ents_mp.c"},
     {"id": "Numbers from a server, snapshots", "source": "src/PC/cgame_mp/cg_snapshot_mp.c"},
     {"id": "Numbers from a server, events", "source": "src/PC/cgame_mp/cg_event_mp.c"},
-    {"id": "Numbers from a server, commands", "source": "src/PC/cgame_mp/cg_servercmds_mp.c"},
-    {"id": "Numbers from a server, weapon list", "source": "src/PC/cgame_mp/cg_weapons.c"},
-    {"id": "Full list of visible cells", "source": "src/PC/gfx_d3d/r_dpvs.c"},
-    {"id": "Open quote in a table", "source": "src/PC/universal/q_parse.c"},
-    {"id": "One local server on two networks, answer", "source": "src/PC/server_mp/sv_main_mp.c"},
-    {"id": "One local server on two networks, list", "source": "src/PC/client_mp/cl_main_pc_mp.c"},
-    {"id": "One local server on two networks, value", "source": "src/PC/qcommon/net_hardening.c"},
     {"id": "Two bones of one name", "source": "src/PC/xanim/dobj.c"}
   ]
 }
