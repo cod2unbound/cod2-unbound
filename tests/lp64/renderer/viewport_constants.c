@@ -7,9 +7,9 @@
 
 #include "PC/gfx_d3d/rb_state.c"
 
-/* Windows Direct3D 9: the target's first row is the top of the picture, and a pixel's
+/* Windows Direct3D 9 and Metal: the target's first row is the top of the picture, and a pixel's
  * centre reads half a texel past the corner its position maps to. */
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_WIN32_D3D9
 #define TOP_FIRST 1
 #else
 #define TOP_FIRST 0
@@ -19,6 +19,11 @@ struct DxState dxState;
 r_backEndGlobals_t backEnd;
 static float subpixelX = 0.5f, subpixelY = -0.5f;
 static int constantCalls, offsetCalls;
+#if COD2_MAC_D3D9
+int R_SceneScaled(void) { return 0; }
+vidConfig_t vidConfig;
+void *imp_vidConfig = &vidConfig;
+#endif
 
 int MacOpenGLUtils_GetSubPixelOffset(float *x, float *y)
 { *x = subpixelX; *y = subpixelY; ++offsetCalls; return 0; }

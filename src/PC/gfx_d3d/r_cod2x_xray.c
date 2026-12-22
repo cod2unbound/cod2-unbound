@@ -1,17 +1,12 @@
 #include "common_types.h"
 #include "r_cod2x_xray.h"
 #if COD2X_XRAY_RENDER
-#if !defined(COD2_ENGINE_ONLY)
-#include "Mac/Metal/metal_backend.h"
-#else
-#define MacShim_IsMetal() 0 /* there is one renderer here, and it is OpenGL */
-#endif
 #if COD2_MAC_D3D9
 /* The Direct3D 9 on Metal path has no OpenGL context, and this pass is drawn with
- * OpenGL. Until it has a Direct3D 9 pass of its own it is off there, as on the
- * shim's own Metal backend. */
-#undef MacShim_IsMetal
-#define MacShim_IsMetal() 1
+ * OpenGL. Until it has a Direct3D 9 pass of its own it is off there. */
+#define XRAY_OPENGL 0
+#else
+#define XRAY_OPENGL 1
 #endif
 #include <string.h>
 extern r_backEndGlobals_t backEnd;
@@ -23,7 +18,7 @@ void R_Cod2xXraySettings(const Cod2xXraySettings *settings) { xray = *settings; 
 void R_Cod2xXrayBegin(GfxDrawSurf *surfaces, int count, int technique, int order)
 {
     drawing = 0;
-    if (MacShim_IsMetal()) return;
+    if (!XRAY_OPENGL) return;
     Cod2xXray_GLHead(0, 0);
     drawing = technique == 6 && xray.mode >= 2;
     if (!drawing) return;
@@ -68,11 +63,11 @@ void R_Cod2xXrayEnd(void)
 }
 int R_Cod2xHeadAvailable(void)
 {
-    return !MacShim_IsMetal() && Cod2xXray_GLHeadAvailable();
+    return XRAY_OPENGL && Cod2xXray_GLHeadAvailable();
 }
 void R_Cod2xHeadCommand(int operation, const float *point)
 {
-    if (MacShim_IsMetal()) return;
+    if (!XRAY_OPENGL) return;
     float depth = 0;
     if (operation && backEnd.viewParms) {
         const float *m = (const float *)&backEnd.viewParms->projectionMatrix;
@@ -87,6 +82,6 @@ void R_Cod2xHeadCommand(int operation, const float *point)
 void R_Cod2xXrayRelease(void)
 {
     drawing = 0;
-    if (!MacShim_IsMetal()) Cod2xXray_GLRelease();
+    if (XRAY_OPENGL) Cod2xXray_GLRelease();
 }
 #endif

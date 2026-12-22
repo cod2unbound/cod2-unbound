@@ -7,8 +7,9 @@
 # Metal engines. It keeps the newest frame for an unpaced window and can resolve
 # a whole multisampled target straight into the StretchRect destination.
 # Since 0.5.2 it also carries the library's own fixes for texture staging memory,
-# whole-level uploads, depth-only targets and depth at a render scale below 100%.
-# The tag cod2-unbound-0.5.2-pin keeps the commit.
+# whole-level uploads, depth-only targets and depth at a render scale below 100%,
+# and it logs a failed frame with the driver's full text and whose work failed.
+# The tag cod2-unbound-0.5.2-pin-2 keeps the commit.
 #
 # mtld3d is written in Rust, so this needs cargo 1.99 or later (`brew install rust`, or
 # rustup). cargo fetches the crates the library uses and checks each against the
@@ -18,9 +19,9 @@ cache=${1:?usage: build-d3d9metal.sh build-directory}
 mkdir -p "$cache"
 cache=$(cd "$cache" && pwd -P)
 prefix="$cache/install"
-commit=47c3b294ea963f881fe8a35275ca9e5b60fd9d30
+commit=be5350c44a6a036cbfa76ca8554507ed2c5372a7
 archive="mtld3d-$commit.tar.gz"
-checksum=2a37d2e478b6cf482d6767cbe17a2ce8f7cded9c72d6a7f62be3392cbee01d6b
+checksum=6c9de44ba7eaf89acff15d9407d8a0c4d7f681c10bb973cc7cd5bd3e6b0ec759
 if [[ $(/usr/bin/uname -s) != Darwin || $(/usr/bin/uname -m) != arm64 ]]; then
     printf 'libd3d9metal is built for Apple silicon Macs only.\n' >&2
     exit 1

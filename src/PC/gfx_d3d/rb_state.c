@@ -1268,7 +1268,7 @@ void RB_UpdateViewportConstants(void)
 #endif
     viewportCenterX = viewport.x * invRenderTargetWidth + halfViewportWidth;
     viewportCenterY = viewport.y * invRenderTargetHeight + halfViewportHeight;
-#if COD2_APPLE_SDK && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_APPLE_SDK && !COD2_WIN32_D3D9
     viewportCenterY = 1.0f - viewportCenterY;
 #endif
 
@@ -1301,7 +1301,7 @@ void RB_UpdateViewportConstants(void)
     verticalScale = (float)viewport.height / potHeight;
 #endif
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_WIN32_D3D9 /* Windows, and Metal on the Mac */
     /* renderTargetSize holds the target's size in pixels, then its inverse. */
     (void)potWidth;
     (void)potHeight;

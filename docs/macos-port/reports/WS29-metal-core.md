@@ -4,7 +4,7 @@ Branch: `port/metal-core`; starting commit: `fe779a2`. The clear-only native
 backend is implemented behind the existing D3D9 shim. GL remains the archived,
 latched default. No game resources, shaders or geometry are rendered by this
 slice. The exact integration contract is
-[`metal-interfaces.md`](../metal-interfaces.md); its native C headers are ABI 1.
+`metal-interfaces.md`, removed with that renderer; its native C headers are ABI 1.
 
 ## Ownership and timeline as built
 

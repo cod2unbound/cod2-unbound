@@ -1,4 +1,3 @@
-#include "Mac/Metal/shim_dispatch.h"
 #include "common_types.h"
 #include "imports.h"
 
@@ -127,13 +126,6 @@ static void **getVtblPtr(void *vtbl_ptr)
 
 UINT32 COpenGLVAO_GetCode(const COpenGLVAO *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    UINT32 macResult = { 0 };
-    if (MacShim_Dispatch("COpenGLVAO_GetCode", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     return (UINT32)(uintptr_t)((const COpenGLVAOImpl *)_this)->mpVAStart;
 #else
@@ -143,13 +135,6 @@ UINT32 COpenGLVAO_GetCode(const COpenGLVAO *_this)
 
 bool ZNK10COpenGLVAOeqERKS_(const COpenGLVAO *_this, const COpenGLVAO *v)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &v };
-    bool macResult = { 0 };
-    if (MacShim_Dispatch("ZNK10COpenGLVAOeqERKS_", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     return ((const COpenGLVAOImpl *)_this)->mpVAStart == ((const COpenGLVAOImpl *)v)->mpVAStart;
 #else
@@ -159,12 +144,6 @@ bool ZNK10COpenGLVAOeqERKS_(const COpenGLVAO *_this, const COpenGLVAO *v)
 
 void COpenGLVAO_CreateNewBinding(const COpenGLVAO *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("COpenGLVAO_CreateNewBinding", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     COpenGLVAOImpl *vao;
     GLuint *vaoId;
     COpenGLVAOBindingNode *bindingNode;
@@ -258,12 +237,6 @@ Tuple ChooseAndRemoveBestTriangle(const UInt16Deque *FIFO, TriangleNode *Triangl
 
 void COpenGLVAO_COpenGLVAO(const COpenGLVAO *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("COpenGLVAO_COpenGLVAO", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     COpenGLVAOImpl *vao = (COpenGLVAOImpl *)_this;
     int i;
 
@@ -302,12 +275,6 @@ void COpenGLVAO_COpenGLVAO(const COpenGLVAO *_this)
 
 void ZN10COpenGLVAOD2Ev(const COpenGLVAO *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN10COpenGLVAOD2Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     COpenGLVAOImpl *vao = (COpenGLVAOImpl *)_this;
     int i;
@@ -329,24 +296,12 @@ void ZN10COpenGLVAOD2Ev(const COpenGLVAO *_this)
 
 void ZN10COpenGLVAOD1Ev(const COpenGLVAO *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN10COpenGLVAOD1Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 
     ZN10COpenGLVAOD2Ev(_this);
 }
 
 void ZN10COpenGLVAOD0Ev(const COpenGLVAO *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN10COpenGLVAOD0Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 
     ZN10COpenGLVAOD2Ev(_this);
     __ZdlPv((void *)_this);
@@ -354,7 +309,6 @@ void ZN10COpenGLVAOD0Ev(const COpenGLVAO *_this)
 
 UINT32 Score(const UINT16 *pSrc, UINT32 NumIndices)
 {
-
     UINT16 fifo[16];
     UINT32 fifoSize = 0;
     UINT32 fifoStart = 0;
@@ -679,7 +633,6 @@ void ZNSt11_Deque_baseItSaItEE17_M_initialize_mapEm(UInt16Deque *deque, UINT32 c
 #else
 void Optimize(UINT16 *pDst, const UINT16 *pSrc, UINT32 NumIndices)
 {
-
     if (NumIndices > 0) {
         memmove(pDst, pSrc, NumIndices * sizeof(UINT16));
     }
@@ -687,31 +640,26 @@ void Optimize(UINT16 *pDst, const UINT16 *pSrc, UINT32 NumIndices)
 
 void ZNSt11_Deque_baseItSaItEED2Ev(void)
 {
-
     return;
 }
 
 void ZNSt5dequeItSaItEE17_M_reallocate_mapEmb(void)
 {
-
     return;
 }
 
 void ZNSt5dequeItSaItEE16_M_push_back_auxERKt(void)
 {
-
     return;
 }
 
 void ZNSt5dequeItSaItEE5clearEv(void)
 {
-
     return;
 }
 
 void ZNSt11_Deque_baseItSaItEE17_M_initialize_mapEm(void)
 {
-
     return;
 }
 

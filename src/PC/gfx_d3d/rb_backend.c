@@ -5214,7 +5214,12 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         float bloomCutoff = r_glowBloomCutoff->current.value;
         int bloomDesat = r_glowBloomDesaturation->current.integer;
         backEnd.codeConsts[32][0] = bloomCutoff;
+#if defined(COD2_X64)
+        /* At a cutoff of 1 only pure white passes, and white stays 1 at any finite scale. */
+        backEnd.codeConsts[32][1] = bloomCutoff < 1.0f ? 1.0f / (1.0f - bloomCutoff) : 1.0f;
+#else
         backEnd.codeConsts[32][1] = 1.0f / (1.0f - bloomCutoff);
+#endif
         backEnd.codeConsts[32][2] = 0.0f;
         *(int *)&backEnd.codeConsts[32][3] = bloomDesat;
 

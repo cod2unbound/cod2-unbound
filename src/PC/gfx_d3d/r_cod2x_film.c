@@ -7,16 +7,10 @@
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 #include "win32/win_film.h"
 extern const char *RB_Cod2xFilm_D3D9(const Cod2xFilmPass *pass);
-#elif !defined(COD2_ENGINE_ONLY)
-#include "Mac/Metal/metal_backend.h"
-#else
-#define MacShim_IsMetal() 0 /* there is one renderer here, and it is OpenGL */
 #endif
 #if COD2_MAC_D3D9
 /* The Direct3D 9 on Metal path has no OpenGL context. It draws this pass itself
  * (rb_backend.c: RB_Cod2xFilm_D3D9) and must never reach the OpenGL one. */
-#undef MacShim_IsMetal
-#define MacShim_IsMetal() 1
 extern const char *RB_Cod2xFilm_D3D9(const Cod2xFilmPass *pass);
 #endif
 
@@ -80,7 +74,7 @@ void R_Cod2xFilm_Apply(const Cod2xFilmPass *pass)
 #if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     const char *error = RB_Cod2xFilm_D3D9(pass);
 #else
-    const char *error = MacShim_IsMetal() ? "the native Metal renderer has no film pass" : Cod2xFilm_GLApply(pass);
+    const char *error = Cod2xFilm_GLApply(pass);
 #endif
     if (error) {
         failure = error;
@@ -92,9 +86,8 @@ void R_Cod2xFilm_Release(void)
 {
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     Win_D3D9_ReleaseFilm();
-#else
-    if (!MacShim_IsMetal())
-        Cod2xFilm_GLRelease();
+#elif !COD2_MAC_D3D9
+    Cod2xFilm_GLRelease();
 #endif
     failure = NULL;
     failed = 0;
