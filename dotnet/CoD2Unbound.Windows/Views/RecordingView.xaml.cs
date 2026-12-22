@@ -41,7 +41,7 @@ public sealed partial class RecordingView : UserControl
     internal MediaFile? File { get; private set; }
     internal RecordingState Shown => reading.State;
     internal bool Playable => reading.State != RecordingState.OtherVersion;
-    private double Scale => textSettings.TextScaleFactor;
+    private double TextScale => textSettings.TextScaleFactor;
 
     internal void Show(MediaFile file, RecordingHeader? header, RecordingReading what, MapPreviews pictures)
     {
@@ -152,12 +152,12 @@ public sealed partial class RecordingView : UserControl
     {
         if (page is null || width <= 0)
             return;
-        bool wasCompact = compact, stacked = page.HasRounds && width < 640 * Scale;
+        bool wasCompact = compact, stacked = page.HasRounds && width < 640 * TextScale;
         double rounds = width < 900 ? 250 : 320;
-        compact = width - (page.HasRounds && !stacked ? rounds * Scale : 0) < 640 * Scale;
+        compact = width - (page.HasRounds && !stacked ? rounds * TextScale : 0) < 640 * TextScale;
         RoundsPanel.Visibility = IsVisible(page.HasRounds);
-        RoundsPanel.Width = stacked ? double.NaN : rounds * Scale;
-        RoundsPanel.MaxHeight = stacked ? 170 * Scale : double.PositiveInfinity;
+        RoundsPanel.Width = stacked ? double.NaN : rounds * TextScale;
+        RoundsPanel.MaxHeight = stacked ? 170 * TextScale : double.PositiveInfinity;
         Grid.SetColumnSpan(RoundsPanel, stacked ? 2 : 1);
         Grid.SetRowSpan(RoundsPanel, stacked ? 1 : 2);
         Grid.SetColumn(SidePanel, page.HasRounds && !stacked ? 1 : 0);
@@ -173,9 +173,9 @@ public sealed partial class RecordingView : UserControl
             FillSide();
     }
 
-    private GridLength[] RoundColumns() => [new(1, GridUnitType.Star), new(90 * Scale), new(56 * Scale)];
-    private GridLength[] KillColumns() => [new((page!.Length.Length > 5 ? 60 : 44) * Scale), new(1, GridUnitType.Star),
-        new(compact ? 1.7 : 1.4, GridUnitType.Star), new(1, GridUnitType.Star), compact ? new(40) : new(130 * Scale)];
+    private GridLength[] RoundColumns() => [new(1, GridUnitType.Star), new(90 * TextScale), new(56 * TextScale)];
+    private GridLength[] KillColumns() => [new((page!.Length.Length > 5 ? 60 : 44) * TextScale), new(1, GridUnitType.Star),
+        new(compact ? 1.7 : 1.4, GridUnitType.Star), new(1, GridUnitType.Star), compact ? new(40) : new(130 * TextScale)];
 
     private void Headings(Grid grid, GridLength[] widths, params string[] labels)
     {
@@ -301,7 +301,7 @@ public sealed partial class RecordingView : UserControl
     }
 
     private GridLength[] PlayerColumns(bool scores) =>
-        scores ? [new(1, GridUnitType.Star), new(70 * Scale), new(70 * Scale)] : [new(1, GridUnitType.Star)];
+        scores ? [new(1, GridUnitType.Star), new(70 * TextScale), new(70 * TextScale)] : [new(1, GridUnitType.Star)];
 
     private void ShowRound(Grid grid, RoundRow row)
     {
@@ -323,7 +323,7 @@ public sealed partial class RecordingView : UserControl
     {
         SetColumns(grid, KillColumns());
         var kill = row.Kill;
-        var killer = Name(kill.Player);
+        var killer = PlayerName(kill.Player);
         killer.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         Put(grid, 0, Quiet(Cell(kill.Time)));
         Put(grid, 1, killer);
@@ -338,7 +338,7 @@ public sealed partial class RecordingView : UserControl
             weapon.Inlines.Add(missing);
         }
         Put(grid, 2, weapon);
-        Put(grid, 3, Name(kill.Killed));
+        Put(grid, 3, PlayerName(kill.Killed));
         var watch = new Button { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Visibility = IsVisible(chosen) };
         if (compact)
         {
@@ -358,7 +358,7 @@ public sealed partial class RecordingView : UserControl
     private void ShowPlayer(Grid grid, PlayerRow row)
     {
         SetColumns(grid, PlayerColumns(row.Scores));
-        var name = Name(row.Player.Name);
+        var name = PlayerName(row.Player.Name);
         name.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         if (row.Player.MadeRecording)
         {
@@ -396,7 +396,7 @@ public sealed partial class RecordingView : UserControl
         return cell;
     }
 
-    private TextBlock Name(string? name)
+    private TextBlock PlayerName(string? name)
     {
         var cell = Cell(name is null ? "–" : "");
         if (name is not null)
