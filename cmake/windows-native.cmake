@@ -99,7 +99,7 @@ else()
   list(FILTER WIN_TARGET_C EXCLUDE REGEX "/PC/win32/(snd_driver|win_voice)\\.c$")
   # export-begin: codx
   # The CoD2x client-only units stay out of the dedicated server.
-  list(FILTER WIN_TARGET_C EXCLUDE REGEX "/PC/qcommon/cod2x_(features|demo|url|vmix)\\.c$")
+  list(FILTER WIN_TARGET_C EXCLUDE REGEX "/PC/qcommon/cod2x_(features|text|demo|url|vmix)\\.c$")
   # export-end
   list(APPEND WIN_TARGET_C src/platform/macos_server.c src/win32/win_ded_stubs.c)
   # --gc-sections drops input sections, not objects, so the dedicated view gives

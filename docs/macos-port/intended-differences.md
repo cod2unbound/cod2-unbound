@@ -36,9 +36,9 @@ Three effect files join with that change.
 Numbers a server sends that name nothing on the client, a full list of visible cells and an open quote in a table were added on 2026-12-22 (one row; it adds `cg_ents_mp.c`, `cg_snapshot_mp.c` and `cg_event_mp.c` to the list).
 One local server listed once was added on 2026-12-22 (one row, in files the record already lists).
 The resolution the display lacks (issue 912) affects two files the record already lists and `dvar.c`, inside a platform guard.
+The question before a server's web page (issue 1060) affects three files the record already lists and adds two catalogued files, `linux_common.c` and `win32_stubs.c`.
 The damaged model and animation files (found under issue 1140) affect one file the record already
 lists and add three catalogued files, `xanim_load_obj.c`, `r_staticmodelcache.c` and `dobj.c`.
-The question before a server's web page (issue 1060) affects three files the record already lists and adds two catalogued files, `linux_common.c` and `win32_stubs.c`.
 The totals that follow were counted before these entries. Fifty-two catalogued files differ in all ten include-free
 configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
@@ -331,7 +331,7 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "2adb9111c182a7889b3355dd26b935ccf7307eeb",
+  "reviewed": "27637dca523f8ec12fc37d610e118eed4ac9a84d",
   "native_entries": [
     {
       "id": "Mac OpenGL decal depth bias",
@@ -549,6 +549,8 @@ and their reviewed commit.
     {"id": "Effects nested without end", "source": "src/PC/EffectsCore/GenericParser2.c"},
     {"id": "Effects nested without end, effects that name each other", "source": "src/PC/EffectsCore/FxScheduler.c"},
     {"id": "Zero compression links", "source": "src/PC/qcommon/huffman.c"},
+    {"id": "Outside web page request, the opening call", "source": "src/unix/linux_common.c"},
+    {"id": "Outside web page request, the older Windows build", "source": "src/win32/win32_stubs.c"},
     {"id": "Damaged model and animation files", "source": "src/PC/xanim/xanim_load_obj.c"},
     {"id": "Cached static model triangles", "source": "src/PC/gfx_d3d/r_staticmodelcache.c"},
     {"id": "Damaged maps, text that ends within quotes", "source": "src/PC/universal/q_parse.c"},

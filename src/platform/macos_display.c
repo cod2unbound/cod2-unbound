@@ -114,6 +114,7 @@ static int exclusiveResumeArmed;
 #if defined(__APPLE__) && defined(COD2_X64)
 extern int MacWindow_IsVisible(SDL_Window *window);
 extern void MacWindow_SetBorderless(int enabled);
+extern void MacWindow_StepBehind(SDL_Window *window);
 extern void MacWindow_HideSplash(void);
 #elif COD2_WINDOWS_NATIVE
 static int MacWindow_IsVisible(SDL_Window *window)
@@ -121,6 +122,7 @@ static int MacWindow_IsVisible(SDL_Window *window)
     return !(SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED));
 }
 #define MacWindow_SetBorderless(enabled) ((void)0)
+#define MacWindow_StepBehind(window) ((void)0)
 #endif
 static int refreshRate;
 static int initialized;
@@ -603,8 +605,10 @@ void MacDisplay_FocusChanged(int focused)
         exclusiveResumeArmed = 1;
     focused = focused && MacWindow_IsVisible(sdl_gl_window);
     if (!focused && !exclusiveSuspended) {
-        if (SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN_DESKTOP) == 0)
+        if (SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN_DESKTOP) == 0) {
             exclusiveSuspended = 1;
+            MacWindow_StepBehind(sdl_gl_window);
+        }
     } else if (focused && exclusiveSuspended && exclusiveResumeArmed) {
         if (SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN) == 0) {
             exclusiveSuspended = 0;

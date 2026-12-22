@@ -16,6 +16,9 @@ public sealed partial class GameSessionLog(IEnumerable<string> secrets, string h
     private int written;
     private bool dropping;
     private bool finished;
+    // Passwords read from lines of this log, and what finds them in the lines after. Only the drain uses them.
+    private readonly HashSet<string> typed = new(StringComparer.Ordinal);
+    private Regex? typedWords;
 
     public void Protect(string secret)
     {
@@ -54,7 +57,7 @@ public sealed partial class GameSessionLog(IEnumerable<string> secrets, string h
 
     private void WriteLine(ImmutableArray<byte>.Builder output)
     {
-        string text = dropping ? "[Long output line omitted]" : Filter(Encoding.UTF8.GetString(pending.ToArray()), Volatile.Read(ref secrets), home);
+        string text = dropping ? "[Long output line omitted]" : FilterTyped(Encoding.UTF8.GetString(pending.ToArray()));
         byte[] line = Encoding.UTF8.GetBytes(text + "\n");
         if (line.Length > FileLimit - 64 - written)
         {
@@ -69,6 +72,40 @@ public sealed partial class GameSessionLog(IEnumerable<string> secrets, string h
         dropping = false;
         pending.Clear();
     }
+
+    private string FilterTyped(string line)
+    {
+        // More than any player types; only a server's chat could ask for more.
+        if (typed.Count < 200)
+        {
+            int before = typed.Count;
+            typed.UnionWith(PasswordsSetIn(line));
+            if (typed.Count != before)
+                typedWords = ProblemReportBlanker.SecretWords(typed);
+        }
+        return typedWords is not null && (typedWords.IsMatch(line) || typedWords.IsMatch(CrashReporting.WithoutColors(line)))
+            ? PrivateMark : Filter(line, Volatile.Read(ref secrets), home);
+    }
+
+    /// <summary>The passwords a log's lines set or show.</summary>
+    internal static IEnumerable<string> PasswordsSetIn(string log) =>
+        log.Split('\n').Where(line => line.Contains("password", StringComparison.OrdinalIgnoreCase) || line.Contains("login", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(line => new[] { SetPassword(), RconLogin(), TypedPassword(), ShownPassword() }.SelectMany(pattern => pattern.Matches(line)))
+            .SelectMany(match => match.Groups.Values.Skip(1)).Select(group => group.Value.Trim()).Where(value => value.Length > 0);
+
+    // The Mac launcher's GameSessionLog.passwords(setIn:) has the same patterns in the same order.
+    private const string PasswordName = "(?:g_password|rcon_password|rconPassword|sv_privatePassword|password)";
+    private const string PasswordValue = """(?:"([^"]*)"|([^\s;"][^;"]*))""";
+    [GeneratedRegex(@"\bset[asu]?\s+" + PasswordName + @"\s+" + PasswordValue, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SetPassword();
+    [GeneratedRegex("""\brcon\s+login\s+(?:"([^"]*)"|([^\s;"]+))""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RconLogin();
+    // What the player types follows a "]"; the setting's name alone is a command.
+    [GeneratedRegex("""(?:^\]|^\].*?[;"])\s*[/\\]?""" + PasswordName + @"\s+" + PasswordValue, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TypedPassword();
+    // What the game answers when only the name is typed.
+    [GeneratedRegex("\"" + PasswordName + @""" is:\s*""(.*?)(?:\^7)?"" default:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ShownPassword();
 
     internal const string PrivateMark = "[Private connection or key details omitted]", AddressMark = "[address omitted]";
 

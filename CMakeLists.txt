@@ -112,6 +112,7 @@ endif()
 if(NOT (COD2_X64 AND COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)"))
   set_source_files_properties(
     src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_features.c
+    src/PC/qcommon/cod2x_text.c
     src/PC/qcommon/cod2x_demo.c src/PC/qcommon/cod2x_url.c src/PC/qcommon/cod2x_pose.c
     src/PC/cgame_mp/cg_cod2x_radar.c src/PC/server_mp/cod2x_server.c
     src/PC/game_mp/g_cod2x_wallbang.c src/PC/server_mp/cod2x_zpam.c
@@ -121,6 +122,16 @@ if(NOT (COD2_X64 AND COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)"))
     src/PC/qcommon/cod2x_vmix.c src/PC/cgame_mp/cg_cod2x_spectator.c
     src/PC/gfx_d3d/r_cod2x_xray.c
     PROPERTIES HEADER_FILE_ONLY TRUE)
+endif()
+# export-end
+
+# export-begin: app
+option(COD2_CODX_147 "Enable experimental CoD2x 1.4.7 support" OFF)
+if(COD2_CODX_147)
+  if(NOT COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
+    message(FATAL_ERROR "COD2_CODX_147 requires COD2_CODX (-DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1)")
+  endif()
+  add_compile_definitions(COD2_CODX_147=1)
 endif()
 # export-end
 

@@ -21,7 +21,7 @@ extern void UI_DrawText(const char *text, int maxChars, FontHandle font, float x
 extern int UI_PlayLocalSoundAliasByName(const char *name);
 
 /* Units of the 640 by 480 layout. The two pictures have the size they have in the
-   game's own pop-ups; the rest is measured from the top of the boxNow. */
+   game's own pop-ups; the rest is measured from the top of the box. */
 #define BOX_TOP 140.0f
 #define BOX_WIDTH 535.0f
 #define BOX_LINE_WIDTH 335.0f /* the gold line, and the widest a text may be */
@@ -354,7 +354,7 @@ int CL_BoxKeyEvent(int key, int down, int repeated, unsigned int time)
     }
     if (!boxNow.active)
         return 0;
-    /* The console opens over the boxNow. */
+    /* The console opens over the box. */
     if (key == '`' || key == '~' || ((*(clientActive_t **)imp_cl)->keyCatchers & 1))
         return 0;
     if (Sys_Milliseconds() - boxNow.openedAt < BOX_QUIET_MSEC)

@@ -365,6 +365,9 @@ struct GameDataPane: View {
             }
         }
         .onAppear { model.refreshGameData(); model.refreshCoD2xFiles(); model.refreshServerDownloads() }
+        // The game downloads while this pane stands open behind it.
+        .onChange(of: model.gameRunning) { _, running in if !running { model.refreshServerDownloads() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshServerDownloads() }
         .onDisappear { model.dataChangeError = nil; model.shaderRebuildMessage = nil }
         .sheet(isPresented: $model.showingServerDownloads) { ServerDownloadsSheet(model: model).sheetShapeAudit() }
     }

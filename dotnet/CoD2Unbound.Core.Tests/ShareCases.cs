@@ -35,6 +35,7 @@ internal static partial class Program
                     string? reason = omitted[i].String("because");
                     Equal(reason == "A file path on your Mac" ? "A file path on your PC" : reason, prepared.LeftOut[i].Because);
                     Sequence(omitted[i].Strings("reasons"), prepared.LeftOut[i].Reasons);
+                    Equal(omitted[i].GetProperty("shortened").GetBoolean(), prepared.LeftOut[i].Shortened);
                 }
                 var payload = ConfigShare.Request(prepared, "Fixture", ConfigDialect.Cod2x, "0.4.1-dev");
                 var expected = row.GetProperty("body");

@@ -1,5 +1,6 @@
+import AppKit
 import Combine
-import Foundation
+import SwiftUI
 
 @main struct LaunchSetupTests {
     @MainActor static func main() async throws {
@@ -22,6 +23,7 @@ import Foundation
             try await updateWithHostedServer(feed: URL(string: standIn)!, game: URL(fileURLWithPath: fixture))
         }
         try await homeIdle()
+        guard try await serverDownloads() else { exit(1) }
     }
 
     @MainActor private static func displayDefaults(expected: String) throws -> Bool {
@@ -82,6 +84,42 @@ import Foundation
         expect(LauncherModel().settings.fullscreen == "borderless", "Existing settings without fullscreen keep Borderless.")
         try files.removeItem(at: settings)
         expect(LauncherModel().settings.fullscreen == "borderless", "A legacy completion marker alone keeps Borderless.")
+        return failures == 0
+    }
+
+    /// Settings › Game Data stands open while the game downloads: its list is read again when the game
+    /// ends and when the launcher comes to the front.
+    @MainActor private static func serverDownloads() async throws -> Bool {
+        let model = LauncherModel(), window = NSWindow(contentRect: .init(x: 0, y: 0, width: 700, height: 700), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: GameDataPane(model: model))
+        window.contentView?.layoutSubtreeIfNeeded()
+        defer { window.contentView = nil; window.close() }
+        var record = "cod2-unbound-downloads 1\n", failures = 0
+        func download(_ name: String) throws {
+            let folder = model.home.appendingPathComponent("main")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(name.utf8).write(to: folder.appendingPathComponent(name))
+            record += "\(name.utf8.count) main/\(name)\n"
+            try Data(record.utf8).write(to: model.home.appendingPathComponent("server-downloads.txt"))
+        }
+        func expect(_ count: Int, _ result: String) async throws {
+            for _ in 0..<40 where model.serverDownloads.count != count { try await Task.sleep(for: .milliseconds(50)) }
+            let good = model.serverDownloads.count == count
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result) (\(model.serverDownloads.count) of \(count) listed)")
+        }
+        try download("first_map.iwd")
+        model.refreshServerDownloads()
+        try await expect(1, "Server downloads lists a downloaded map.")
+        model.gameRunning = true
+        try await Task.sleep(for: .milliseconds(100))
+        try download("second_map.iwd")
+        model.gameRunning = false
+        try await expect(2, "Server downloads is read again when the game ends.")
+        try download("third_map.iwd")
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApplication.shared)
+        try await expect(3, "Server downloads is read again when the launcher comes to the front.")
         return failures == 0
     }
 

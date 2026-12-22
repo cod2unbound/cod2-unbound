@@ -7,14 +7,15 @@ namespace CoD2Unbound.Core;
 
 public enum ConfigShareProblem { NothingToShare, TooLarge }
 
-public sealed record ConfigShareLeftOut(int Id, string Shown, ImmutableArray<string> Reasons)
+public sealed record ConfigShareLeftOut(int Id, string Shown, ImmutableArray<string> Reasons, bool Shortened = false)
 {
-    public string Because => ConfigShareReasons.Words(Reasons);
+    public string Because => Shortened ? "Keeps only its main action" : ConfigShareReasons.Words(Reasons);
 }
 
 public sealed record ConfigSharePrepared(ImmutableArray<byte> Bytes, int Settings, int Binds, ImmutableArray<ConfigShareLeftOut> LeftOut,
     ImmutableArray<string> Reasons, int Lines)
 {
+    public int Shortened => LeftOut.Count(line => line.Shortened);
     public string Digest => Convert.ToHexStringLower(SHA256.HashData(Bytes.AsSpan()));
     public string Text => Encoding.UTF8.GetString(Bytes.AsSpan());
     public ConfigShareProblem? Problem => Lines < ConfigShare.MinimumLines
@@ -45,8 +46,9 @@ public static class ConfigShare
     {
         var clean = await ConfigClean.CleanAsync(source, catalog, cancellationToken).ConfigureAwait(false);
         var left = ImmutableArray.CreateBuilder<ConfigShareLeftOut>();
-        foreach (var row in clean.LeftOut)
-            left.Add(new(left.Count, Shown(row.Text.AsSpan(), row.Tokens, row.Reasons), row.Reasons));
+        foreach (var (row, shortened) in clean.LeftOut.Select(row => (row, false)).Concat(clean.Shortened.Select(row => (row, true)))
+            .OrderBy(item => item.row.Span.Start))
+            left.Add(new(left.Count, Shown(row.Text.AsSpan(), row.Tokens, row.Reasons), row.Reasons, shortened));
 
         using var kept = new MemoryStream(clean.Bytes.Length);
         int count = 0, settings = 0, binds = 0;

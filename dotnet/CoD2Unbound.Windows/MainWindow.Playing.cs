@@ -94,6 +94,8 @@ public sealed partial class MainWindow
         lastGame = state;
         RefreshShellGameActions();
         settingsWindow?.Page.RefreshDisplayRunning(state.Running);
+        if (ended)
+            settingsWindow?.Page.RefreshServerDownloads();
         playerCard?.UpdateRunning(state.Running);
         if (ContentFrame.Content is HomePage home)
         {
