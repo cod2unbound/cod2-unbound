@@ -317,12 +317,13 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 // A host can serve a full file even when it cannot confirm
                 // a saved prefix. Never append an unverified partial reply.
                 if (requestRange && (response.status === 416 || invalidRange)) {
-                    await response.body?.cancel();
+                    // A decoding failure can already have closed the body.
+                    try { await response.body?.cancel(); } catch {}
                     if (signal.aborted) return;
-                    // If the retry hit a mirror that refuses ranges or hides
-                    // their metadata, try one plain GET. Only a matching full
+                    // If the retry hit an encoded range, a refusal or hidden
+                    // range metadata, try one plain GET. Only a matching full
                     // response can reuse the saved prefix. A second 416 stops.
-                    if (retried && (response.status === 416 || !response.headers.get('ETag') || !response.headers.get('Content-Range'))) {
+                    if (retried && (response.status === 416 || !useWireSize || !response.headers.get('ETag') || !response.headers.get('Content-Range'))) {
                         fullRequest = true;
                         continue;
                     }
@@ -368,6 +369,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     }
                 }
                 const reader = response.body.getReader();
+                const beforeRead = received;
                 let interrupted = false;
                 for (;;) {
                     let part;
@@ -406,6 +408,15 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     break;
                 }
                 if (!interrupted && partial && received === end) continue;
+                // A direct mirror may hide gzip behind CORS. Firefox can
+                // deliver the 206 headers, then fail decoding at the first
+                // read because the offset counts decoded bytes. Match the
+                // fetch rejection path without appending an unreadable range.
+                if (partial && interrupted && received === beforeRead && !signal.aborted &&
+                    response.type === 'cors' && !coding && advertised <= 0) {
+                    fullRequest = true;
+                    if (retried) continue;
+                }
                 // A short body can still be fetched from the game server.
                 // Keep invalid ranges and local failures out of this path.
                 if (!await retry()) {

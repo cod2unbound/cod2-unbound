@@ -93,6 +93,28 @@ test('a CoD2x mirror can resume a validated IWD without a game size hint', async
   assert.equal(resumed.bytes,'PKab');
 });
 
+test('a direct compressed mod can restart when the browser cannot decode its range', async () => {
+  const request = {Range:'bytes=2-', 'If-Range':'"one"'};
+  const first = {cors:true,data:'PK'};
+  const rest = {cors:true,status:206,length:2,range:'bytes 2-3/4'};
+  const unreadable = () => new ReadableStream({start(controller) {
+    controller.error(new TypeError('Decoding failed'));
+  }});
+  for (const encoding of [undefined, 'gzip']) {
+    const rerun = await transfer([first,{...rest,encoding,data:unreadable()},{cors:true,data:'PKabcd'}]);
+    assert.deepEqual(rerun.calls,[{},request,{}]);
+    assert.equal(rerun.result,1);
+    assert.equal(rerun.bytes,'PKabcd');
+  }
+  const offline = await transfer([first,{...rest,data:unreadable()},'offline']);
+  assert.deepEqual(offline.calls,[{},request,{}]);
+  assert.equal(offline.bytes,'PK');
+  assert.equal(offline.result,-4);
+  const identity = await transfer([first,{...rest,encoding:'identity',data:unreadable()}]);
+  assert.deepEqual(identity.calls,[{},request]);
+  assert.equal(identity.result,-7);
+});
+
 test('resume appends only the exact range of the same archive', async () => {
   const first = {data:'PK'};
   const rest = {status:206, data:'ab', length:2, range:'bytes 2-3/4'};
