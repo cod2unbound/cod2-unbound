@@ -64,7 +64,7 @@ internal sealed class ProblemReportSaveDialog : ContentDialog
         if (Path.GetDirectoryName(target) is { } folder && Directory.Exists(folder))
             picker.SuggestedFolder = folder;
         picker.FileTypeChoices.Add("ZIP file", [".zip"]);
-        IsPrimaryButtonEnabled = false;
+        // The button stays enabled: disabling it would move the keyboard to Cancel, where Enter closes the dialog.
         try
         {
             if (await picker.PickSaveFileAsync() is { } file && !closed.IsCancellationRequested)
@@ -75,7 +75,6 @@ internal sealed class ProblemReportSaveDialog : ContentDialog
             StartupTrace.Mark($"problem report save dialog failed code=0x{error.HResult:X8}");
             ShowFailed(ProblemReportWords.CannotWrite("Desktop"));
         }
-        finally { IsPrimaryButtonEnabled = true; }
     }
 
     private async Task SaveAsync(string path)
@@ -88,15 +87,20 @@ internal sealed class ProblemReportSaveDialog : ContentDialog
         });
         try
         {
-            var input = await read();
             var token = closed.Token;
-            var save = Task.Run(() => ProblemReportBuilder.Save(input, path, DateTimeOffset.Now, ((IProgress<int>)progress).Report, cancellationToken: token));
+            var save = GatherAndSaveAsync();
             // The progress shows only when saving takes more than a second.
             if (await Task.WhenAny(save, Task.Delay(1000)) != save && !token.IsCancellationRequested)
                 ShowSaving();
             int bytes = await save;
             if (!closed.IsCancellationRequested)
                 ShowSaved(path, bytes);
+
+            async Task<int> GatherAndSaveAsync()
+            {
+                var input = await read();
+                return await Task.Run(() => ProblemReportBuilder.Save(input, path, DateTimeOffset.Now, ((IProgress<int>)progress).Report, cancellationToken: token));
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception error)
