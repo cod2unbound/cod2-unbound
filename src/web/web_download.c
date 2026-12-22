@@ -332,10 +332,10 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     // A decoding failure can already have closed the body.
                     try { await response.body?.cancel(); } catch {}
                     if (signal.aborted) return;
-                    // If the retry hit an encoded range, a refusal or hidden
-                    // range metadata, try one plain GET. Only a matching full
-                    // response can reuse the saved prefix. A second 416 stops.
-                    if (retried && (response.status === 416 || !useWireSize || !response.headers.get('ETag') || !response.headers.get('Content-Range'))) {
+                    // An interrupted body already used the retry. Give the
+                    // mirror one plain GET for any unusable range. A full
+                    // response with a new validator replaces the prefix below.
+                    if (retried) {
                         fullRequest = true;
                         continue;
                     }

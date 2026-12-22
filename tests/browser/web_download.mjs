@@ -142,8 +142,6 @@ test('resume appends only the exact range of the same archive', async () => {
   assert.equal(ok.result,1);
   assert.deepEqual(ok.calls,[{}, {Range:'bytes=2-', 'If-Range':'"one"'}]);
   assert.equal(ok.bytes,'PKab');
-  for (const change of [{tag:'"two"'},{range:'bytes 1-2/4'}])
-    assert.equal((await transfer([first,{...rest,...change}])).result,-1);
   const updated = await transfer([first,{data:'PKxy',tag:'"two"'}]);
   assert.equal(updated.bytes,'PKxy');
   assert.equal(updated.result,1);
@@ -197,7 +195,10 @@ test('an interrupted download can fall back to one full GET if the range is unav
   const request = {Range:'bytes=2-', 'If-Range':'"one"'};
   const partial = {status:206, data:'XX', length:2, range:'bytes 2-3/4'};
   const refused = {status:416, data:'range unavailable'};
-  for (const reply of [{...partial,tag:''}, {...partial,range:''}, refused]) {
+  for (const reply of [
+    {...partial,tag:''}, {...partial,range:''}, refused,
+    {...partial,tag:'"two"'}, {...partial,range:'bytes 1-2/4'}, {...partial,length:3},
+  ]) {
     const attempts = [{data:'PK'}, reply];
     const complete = await transfer([...attempts, {data:'PKab'}]);
     assert.deepEqual(complete.calls, [{}, request, {}]);
