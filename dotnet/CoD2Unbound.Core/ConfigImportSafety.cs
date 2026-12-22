@@ -188,8 +188,10 @@ public sealed class ConfigImportSafety(IConfigImportCatalog catalog, int maximum
                 case "vote":
                 case "voicechat":
                 case "voiceteamchat":
-                case "mp_quickmessage":
                     result.Add(Chat);
+                    break;
+                case "mp_quickmessage":
+                    // Only opens the game's own menu; nothing is said until the player picks a line there.
                     break;
                 case "writeconfig":
                 case "writedefaults":

@@ -24,8 +24,7 @@ public sealed partial class ProblemReportBlanker
     public ProblemReportBlanker(ProblemReportOwner owner, IEnumerable<string> secrets, IEnumerable<string> names)
     {
         this.owner = owner;
-        // A one- or two-letter password would take half a log with it and gives nothing away on its own.
-        this.secrets = AnyOf(secrets.Where(secret => secret.Length > 2), wholeWords: secret => secret.Length < 6);
+        this.secrets = SecretWords(secrets);
         // Names always as whole words: “Al” must not empty every “Allies”. The game prints the PC's name as it starts.
         this.names = AnyOf(names.Append(owner.ComputerName).Select(name => CrashReporting.WithoutColors(name).Trim()), wholeWords: _ => true);
         // The Users folder is blanked whatever the name; this is for the name in another folder's path.
@@ -34,6 +33,10 @@ public sealed partial class ProblemReportBlanker
     }
 
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
+    /// <summary>A one- or two-letter password would take half a log with it and gives nothing away on its own; one of
+    /// up to five letters counts as a whole word.</summary>
+    internal static Regex? SecretWords(IEnumerable<string> secrets) => AnyOf(secrets.Where(secret => secret.Length > 2), wholeWords: secret => secret.Length < 6);
 
     /// <summary>Any of the words, in any case, longest first. The engine writes a letter outside ASCII as one Windows
     /// byte, which a log read as UTF-8 shows as a replacement mark, so those match too.</summary>

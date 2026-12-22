@@ -80,6 +80,8 @@ public sealed partial class MainWindow : Window
         gameWatcher.Tick += OnWatchGame;
         session.ClientStarted += OnClientStarted;
         session.Updates.Changed += OnUpdateChanged;
+        session.PostToWindow = run => DispatcherQueue.TryEnqueue(() => run());
+        session.GameFiles.Changed += OnGameFilesChanged;
         Activated += OnMainActivated;
         AppWindow.Closing += OnClosing;
         Closed += (_, _) =>
@@ -93,6 +95,8 @@ public sealed partial class MainWindow : Window
             serversPage?.StopRefresh();
             session.Reports.CancelCrash();
             session.Updates.Changed -= OnUpdateChanged;
+            session.GameFiles.Changed -= OnGameFilesChanged;
+            session.GameFiles.Cancel();
             if (updateRequest is { } request)
                 request.Cancel();
             else if (session.Updates.State.Phase == UpdatePhase.Ready)
@@ -137,6 +141,12 @@ public sealed partial class MainWindow : Window
             initialized = true;
             ShowMigrationProblem();
             StartupTrace.Mark("first page ready");
+#if UPDATE_FIXTURES
+            SettingsFixture.ShowGameFiles(session.GameFiles, session.Setup.DataPath);
+#endif
+            // What an earlier check said. Nothing is checked by itself: a player set up before the check existed is asked nothing.
+            if (session.SetupComplete)
+                _ = session.GameFiles.RefreshAsync(session.Setup.DataPath);
             _ = session.RecordStartupAsync(route, (ContentFrame.Content as HomePage)?.StartupLayout);
 #if UPDATE_FIXTURES
             CompositionTarget.Rendered += OnFirstContentRendered;
@@ -440,7 +450,18 @@ public sealed partial class MainWindow : Window
             action.Focus(FocusState.Programmatic);
     }
 
-    private void OnClientStarted() => MinimizeForGame();
+    private void OnClientStarted()
+    {
+        session.GameFiles.SetGameRuns(true);
+        MinimizeForGame();
+    }
+
+    private void OnGameFilesChanged()
+    {
+        settingsWindow?.Page.RefreshGameFiles();
+        if (ContentFrame.Content is HomePage home)
+            home.RefreshGameFiles();
+    }
 
     internal async Task RefreshPlayerAsync(bool loadoutChanged = false)
     {
@@ -528,6 +549,7 @@ public sealed partial class MainWindow : Window
             await session.Game.ReconcileAsync();
             ShowMigrationProblem();
             var state = session.Game.State;
+            session.GameFiles.SetGameRuns(state.Running);
             bool sameRunningState = lastGame?.Running == state.Running;
             var now = DateTimeOffset.UtcNow;
             await RefreshGameViewsAsync(state, now);

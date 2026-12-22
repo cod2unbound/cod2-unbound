@@ -6,7 +6,7 @@ import SwiftUI
 
 extension Snapshots {
     /// One screen per Setup board state (Setup, SetupData…, SetupAgain), plus the honest in-between states.
-    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-bottle", "setup-data-error", "setup-data-path-too-long", "setup-data-unfinished",
+    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-bottle", "setup-data-error", "setup-data-missing", "setup-data-damaged", "setup-data-older", "setup-data-path-too-long", "setup-data-unfinished",
                                "setup-steam-unfinished", "setup-steam", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
                                "setup-steam-checking", "setup-steam-stopped", "setup-steam-stopped-details", "setup-steam-sign-in-failed", "setup-steam-done", "setup-key", "setup-key-ok", "setup-key-bad",
                                "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused", "setup-crash", "setup-usage",
@@ -165,7 +165,7 @@ extension Snapshots {
             try require(!model.onboard && model.page == .library && model.dataPath == original, "Escape cancels and restores the unconfirmed folder and originating page")
             model.restartSetup()
             try FileManager.default.removeItem(at: folder.appendingPathComponent("main/iw_04.iwd"))
-            try require(!model.chooseData(folder) && model.dataError.hasPrefix("This folder is missing main/iw_04.iwd. ") && !model.setupCanContinue,
+            try require(!model.chooseData(folder) && model.dataError.hasPrefix("This file is missing: main/iw_04.iwd. ") && !model.setupCanContinue,
                         "A folder missing one archive names it and blocks Continue: \(model.dataError)")
             try require(model.dataArchivesFound == 15, "The refused folder's archives are counted")
             try require(model.notice.isEmpty, "Folder validation does not use the toast")
@@ -498,6 +498,9 @@ extension Snapshots {
         "setup-data-found": ["Choose a Different Folder…", "Game data found"],
         "setup-data-bottle": ["Choose a Different Folder…", "Game data found", "Juniper"],
         "setup-data-error": ["Choose Folder…", "4 of 16 game archives found"],
+        "setup-data-missing": ["Choose Folder…", "13 of 16 game archives found", "Check Again"],
+        "setup-data-damaged": ["Choose Folder…", "All 16 game archives present, one of them incomplete", "Check Again"],
+        "setup-data-older": ["Choose Folder…", "15 of 16 game archives found", "Check Again"],
         "setup-data-path-too-long": ["Choose Folder…", "16 of 16 game archives found", "This folder’s path is too long for the game."],
         "setup-key": ["CD key, twenty characters", "Paste", "Skip for Now"],
         "setup-key-bad": ["CD key, twenty characters", "Skip for Now"],

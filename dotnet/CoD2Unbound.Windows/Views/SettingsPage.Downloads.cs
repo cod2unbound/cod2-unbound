@@ -13,6 +13,16 @@ namespace CoD2Unbound.Windows.Views;
 // (ServerDownloadsReview); these views only show them.
 public sealed partial class SettingsPage
 {
+    private Func<Task>? fillServerDownloads;
+
+    /// The game downloads while this pane stands open behind it, so the row is read again when the game ends
+    /// and when the launcher comes to the front. Nothing happens on another pane.
+    internal void RefreshServerDownloads()
+    {
+        if (!detached && fillServerDownloads is { } fill)
+            _ = fill();
+    }
+
     private void ServerDownloadsRow()
     {
         var review = Action("Review…", () => ReviewServerDownloadsAsync());
@@ -23,6 +33,7 @@ public sealed partial class SettingsPage
         // The row's detail line is the second text of the row just added.
         var detail = Fields.Children[^1] is Border { Child: StackPanel rows } &&
             rows.Children[^1] is Border { Child: Grid layout } ? FindDetail(layout) : null;
+        fillServerDownloads = FillAsync;
         _ = FillAsync();
 
         async Task FillAsync()

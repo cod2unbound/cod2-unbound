@@ -851,4 +851,6 @@ internal sealed record LoadoutRow(ConfigProfile Profile, string? Provenance, boo
     public string Status => Profile.IsActive ? "In use" : Provenance ?? "Ready to use";
     public TextWrapping StatusWrapping => WrapStatus ? TextWrapping.Wrap : TextWrapping.NoWrap;
     public Visibility Checkmark => IsVisible(Profile.IsActive);
+    // A row that was just replaced is read out by this until the list names it.
+    public override string ToString() => Name;
 }

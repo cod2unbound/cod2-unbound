@@ -7,6 +7,16 @@
 #include "macos_console.h"
 #endif
 
+/* Leaving exclusive fullscreen puts the window, now as large as the desktop, on top
+ * of the app the player went to. That app stays in front; the game waits behind it. */
+void MacWindow_StepBehind(SDL_Window *window)
+{
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (!NSApp.active && SDL_GetWindowWMInfo(window, &info) && info.subsystem == SDL_SYSWM_COCOA)
+        [info.info.cocoa.window orderBack:nil];
+}
+
 /* SDL2 compatibility drops SDL3's occluded event. Query Cocoa after the event
  * pump instead: Mission Control can cover a key window without taking focus. */
 int MacWindow_IsVisible(SDL_Window *window)

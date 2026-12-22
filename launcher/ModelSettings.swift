@@ -170,6 +170,7 @@ extension KeyStore {
     // MARK: Start-up (boot calls this once)
     /// Applies the saved appearance, reopens Settings on the pane it was left on, and starts the daily check.
     func startSettings() {
+        startGameFiles()
         onUpdateReady = { [weak self] version, installsOnQuit in
             self?.notifyUpdateReady(version: version, installsOnQuit: installsOnQuit)
         }
@@ -295,6 +296,7 @@ extension KeyStore {
         }
         var facts = gameData
         facts.found = currentGameData() != nil
+        gameFiles.refresh(confirmedDataPath)
         facts.keyEnding = KeyStore.lastFour(at: preferences)
         let manifest = home.appendingPathComponent("shaders/manifest.json")
         if !approximate, let data = try? Data(contentsOf: manifest), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
@@ -308,7 +310,8 @@ extension KeyStore {
             gameData.myFilesBytes = bytes
         }
     }
-    /// Settings › Game Data › Server downloads: read off the main thread when the pane opens.
+    /// Settings › Game Data › Server downloads: read off the main thread when the pane opens,
+    /// when the game ends and when the launcher comes to the front.
     func refreshServerDownloads() {
         guard !snapshot else { return }
         let home = home, data = dataPath
@@ -339,6 +342,10 @@ extension KeyStore {
         return total
     }
     #if COD2_LAUNCHER_SNAPSHOTS
+    static func previewGameFiles(damaged: [String]) -> GameFilesResult {
+        let day = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 14, minute: 2)) ?? Date()
+        return GameFilesResult(folder: "", files: [], damaged: damaged, checkedAt: day)
+    }
     static let previewDate = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 11, day: 11, hour: 14, minute: 2)) ?? Date()
     #endif
     /// What the shaders row says.
@@ -382,6 +389,7 @@ extension KeyStore {
         dataPath = valid
         do { try rememberData() } catch { dataPath = previous; dataChangeError = error.localizedDescription; recordUsage(.errorShown(.badGameData)); return }
         confirmedDataPath = valid; dataChangeError = nil
+        gameFolderAccepted()
         if previous != valid { recordUsage(.settingChanged(.gameDataFolder)) }
         refreshGameData()
         loadArtwork()
@@ -865,6 +873,15 @@ extension KeyStore {
                 message: "412 MB. The game downloads a file again when a server you join needs it. Your own files and the game’s files aren’t touched.", actionTitle: "Move to Trash") {}
         case "settings-game-data-missing": settingsPane = .gameData; gameData.found = false; gameData.keyEnding = nil; keyVerified = false; approximate = true
             dataChangeError = "“CoD2 Demo” is incomplete, so the game still uses ~/Games/CoD2. Choose the folder whose main folder has all 16 game archives."
+        // The game files row (GameFiles board): never checked, checking, waiting for the game, whole, damaged.
+        case "settings-game-files-never": settingsPane = .gameData; gameFiles.preview(nil)
+        case "settings-game-files-checking", "settings-game-files-waiting":
+            settingsPane = .gameData; gameRunning = screen.hasSuffix("waiting")
+            gameFiles.preview(nil, progress: .init(file: "main/iw_07.iwd", done: 1_640_000_000, total: 4_100_000_000), gameRuns: gameRunning)
+        case "settings-game-files-damaged", "settings-game-files-damaged-one":
+            settingsPane = .gameData
+            gameFiles.preview(Self.previewGameFiles(damaged: screen.hasSuffix("one") ? ["main/iw_09.iwd"] : ["main/iw_09.iwd", "main/iw_12.iwd"]))
+        case "settings-game-files-stopped": settingsPane = .gameData; gameFiles.preview(nil, stopped: .file("main/iw_09.iwd"))
         case "settings-game-data-building": settingsPane = .gameData; shaderBusy = true; shaderCount = 412
         case "settings-set-up-again": settingsPane = .gameData; settingsConfirmation = ConfirmationRequest(title: "Run setup again?",
             message: "You’ll go through game data, CD key and shaders. Your loadouts, demos and screenshots stay, and you can cancel at any step.", actionTitle: "Set Up Again", destructive: false) {}

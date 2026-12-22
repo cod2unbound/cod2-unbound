@@ -4,7 +4,7 @@ import SwiftUI
 // Review harness, owner ship-home-library. Home and Library screens and the Library part of the page actions.
 
 extension Snapshots {
-    static let homeLibraryScreens = ["home", "home-first", "home-address", "home-attention", "home-running", "home-crash", "home-crash-log", "home-matches-off",
+    static let homeLibraryScreens = ["home", "home-first", "home-address", "home-attention", "home-game-files", "home-game-files-one", "home-running", "home-crash", "home-crash-log", "home-matches-off",
                                      "library-matches", "library-demos", "library-screenshots"]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let homeLibraryPageScreens = ["home-news-first", "home-news-long", "home-news-all", "home-update", "home-update-installing", "home-updated", "home-updated-server", "home-updated-servers",
@@ -13,7 +13,7 @@ extension Snapshots {
                                          "library-screenshots-selected", "library-empty", "library-empty-screenshots", "library-reloaded",
                                          "library-error", "library-renaming", "library-rename-error", "library-trash", "library-running", "library-missing",
                                          "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution", "home-silent"] + recordingScreens
-    static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-running", "home-matches-off",
+    static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-game-files", "home-game-files-one", "home-running", "home-matches-off",
                                                   "library-matches", "library-demos", "library-screenshots"]
     static let homeLibraryLabels: [String: [String]] = [
         "home": ["Launch", "Join Northern Lights | Public", "Find a Server", "Jump back in", "All Recent", "Join Sunday Rifles · EU",
@@ -23,6 +23,8 @@ extension Snapshots {
         "home-address": ["Join 203.0.113.77:28960", "203.0.113.77:28960, Joined by address"],
         "home-silent": ["Sunday Rifles · EU, Didn’t answer", "Join Sunday Rifles · EU"],
         "home-attention": ["Approximate shaders. Build the original shaders"],
+        "home-game-files": ["2 game files are damaged. Open Game Data settings"],
+        "home-game-files-one": ["1 game file is damaged. Open Game Data settings"],
         "home-crash-log": ["Show Game Log"],
         "home-running": ["Return to Game", "Quit Game"],
         "home-matches-off": ["MATCH SUMMARIES ARE OFF", "Turn On in Settings…"],

@@ -53,6 +53,9 @@ internal sealed partial class WindowsLauncherSession
     internal RecordingHeaders RecordingRows { get; }
     internal IRecordingReader RecordingReader { get; } = RecordingFixture.Reader ?? new WindowsRecordingReader(WindowsRecordingReader.InstalledTool);
     internal event Action? ClientStarted;
+    /// <summary>Settings › Game Data › Game files. Its news comes back through the main window's queue.</summary>
+    internal GameFilesChecker GameFiles { get; }
+    internal Action<Action> PostToWindow { get; set; } = run => run();
 
     private static string? FixtureHome()
     {
@@ -98,6 +101,7 @@ internal sealed partial class WindowsLauncherSession
         string installRoot = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, ".."));
         inventory = new WindowsEngineInventory(installRoot, files);
         discovery = new WindowsGameDiscovery(inventory);
+        GameFiles = new(files, folder, TimeProvider.System, run => PostToWindow(run));
         var processes = new WindowsProcessSupervisor(inventory, Path.Join(folder.Root, "logs"));
         gameHost = new(inventory, files, HomePath, () => Settings.Working, SaveIntroAsync);
         Game = new GameLifecycle(processes, gameHost, files, TimeProvider.System, WindowsGameDiscovery.SteamDownloadUnfinished);
@@ -214,7 +218,12 @@ internal sealed partial class WindowsLauncherSession
 
     internal Task<SetupSession> ChangeGameDataAsync() => CreateSetupAsync(Setup.DataPath, Setup.HasStoredKey, SetupStep.Data);
 
-    internal void SetGameData(string path) => Setup.AdoptSavedData(path);
+    internal void SetGameData(string path)
+    {
+        Setup.AdoptSavedData(path);
+        GameFiles.Accept(Setup.DataPath);
+    }
+
     internal async ValueTask<string?> KeyEndingAsync() =>
         SetupSession.KeyTail(await credentials.ReadAsync(SetupSession.KeySecret, default));
 
@@ -659,12 +668,23 @@ internal sealed partial class WindowsLauncherSession
             SetupCopies = candidates;
         bool reuseRemembered = review && SetupComplete && !string.IsNullOrEmpty(remembered) &&
             SetupDiscovery.InspectRemembered(files, remembered, WindowsGameDiscovery.SteamDownloadUnfinished).State == SetupDataState.Found;
-        string? found = reuseRemembered ? remembered : candidates.FirstOrDefault()?.DataPath ?? overlong?.DataPath;
+        // Of several copies found, one whose archives are whole comes first.
+        var whole = wizard && candidates.Length > 1
+            ? await Task.Run(() => candidates.FirstOrDefault(copy => LookAtFiles(copy.DataPath) is { Damaged.IsEmpty: true })) : null;
+        string? found = reuseRemembered ? remembered : (whole ?? candidates.FirstOrDefault())?.DataPath ?? overlong?.DataPath;
         string initialPath = SetupSession.InitialDataPath(found, remembered, SetupComplete);
         return new SetupSession(files, folder, credentials, initialPath, hasKey, canCancel: review, step: step,
             hasReportService: Reports.CrashAvailable && (review || (!Settings.Working.CrashReportsAsked && !SetupComplete)),
             hasUsageService: review ? Reports.Usage.Available : Reports.Usage.ShouldAsk && !SetupComplete,
-            unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard, initialDataIsRemembered: reuseRemembered);
+            unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard, initialDataIsRemembered: reuseRemembered,
+            look: wizard ? LookAtFiles : null);
+    }
+
+    /// <summary>Setup's quick look; null when the folder can't be read.</summary>
+    private GameFilesLook? LookAtFiles(string path)
+    {
+        try { return GameFilesCheck.Look(files, path); }
+        catch (GameFilesUnreadableException) { return null; }
     }
 
 #if UPDATE_FIXTURES

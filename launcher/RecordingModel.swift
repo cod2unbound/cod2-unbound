@@ -125,7 +125,7 @@ struct RecordingFile: Equatable, Sendable {
     }
     func show(_ reading: RecordingReading) {
         page?.reading = reading
-        page?.content = reading.facts.map { RecordingPage($0, weapons: weapons) }
+        page?.content = RecordingPage(reading, weapons: weapons)
     }
     /// The open recording after the list was read again: still there, renamed, changed or gone.
     private func followPage() {

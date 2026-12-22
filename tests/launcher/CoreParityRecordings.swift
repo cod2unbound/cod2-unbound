@@ -56,8 +56,7 @@ enum RecordingsParity {
         case .cannotBeRead: row["state"] = "cannotBeRead"
         case .otherVersion(let version): row["state"] = "otherVersion"; row["version"] = version
         }
-        guard let facts = reading.facts else { return row }
-        let page = RecordingPage(facts, weapons: weapons)
+        guard let page = RecordingPage(reading, weapons: weapons) else { return row }
         func or(_ value: Any?) -> Any { value ?? NSNull() }
         row["page"] = ["map": page.map, "title": page.title, "server": page.server, "facts": page.facts, "length": page.length, "killCams": page.hasKillCams,
                        "killsTitle": page.killsTitle(nil),
@@ -84,6 +83,13 @@ enum RecordingsParity {
             let part = #"{"map":"mp_harbor_night","mode":"sd","server":"","start":0,"end":4000000,"recorder":\#(recorder),"rounds":\#(rounds),"kills":[\#(kills.joined(separator: ","))],"killCams":[],"scoreboard":null}"#
             return #"{"format":1,"readable":true,"stopped":"\#(stopped)","edition":"original","version":"1.3","length":\#(length),"players":\#(players),"parts":[\#(part)]}"#
         }
+        /// Two maps, each with a last round that has no end: the first because the map changed.
+        func maps(_ stopped: String) -> String {
+            func part(_ map: String, _ start: Int, _ end: Int) -> String {
+                #"{"map":"\#(map)","mode":"sd","server":"","start":\#(start),"end":\#(end),"recorder":0,"rounds":[{"number":1,"start":\#(start),"end":\#(start + 60000),"until":\#(start + 70000),"allies":1,"axis":0},{"number":2,"start":\#(start + 70000),"end":null,"until":\#(end),"allies":null,"axis":null}],"kills":[],"killCams":[],"scoreboard":null}"#
+            }
+            return #"{"format":1,"readable":true,"stopped":"\#(stopped)","edition":"cod2x","version":"1.4.6.8","length":200000,"players":\#(players),"parts":[\#(part("mp_toujane", 0, 100000)),\#(part("mp_carentan", 100000, 200000))]}"#
+        }
         let kinds = [kill(500, "0", #""thompson_mp""#, "null"), kill(75000, "0", "null", #""headShot""#), kill(76000, "0", "null", #""melee""#), kill(77000, "null", "null", #""fell""#),
                      kill(78000, "null", "null", "null", bomb: true), kill(79000, "1", "null", #""suicide""#), kill(80000, "null", "null", #""crushed""#),
                      kill(81000, "0", "null", #""other""#), kill(82000, "0", "null", "null"), kill(83000, "9", "null", "null"), kill(3_752_000, "0", #""raygun_mp""#, "null")]
@@ -91,6 +97,7 @@ enum RecordingsParity {
         return [("kinds-of-kills", all, 0),
                 ("nobody-killed", whole("end", rounds: "[]", kills: [], recorder: "2"), 0),
                 ("too-long", whole("limit", rounds: rounds, kills: [], recorder: "null"), 0),
+                ("too-long-second-map", maps("limit"), 0), ("cut-second-map", maps("cut"), 0),
                 ("damaged", whole("damaged", rounds: rounds, kills: [], recorder: "0"), 0),
                 ("other-version", #"{"format":1,"readable":false,"stopped":"otherVersion","stopOffset":0,"edition":"original","version":"1.0","protocol":115}"#, 1),
                 ("other-version-unnamed", #"{"format":1,"readable":false,"stopped":"otherVersion","stopOffset":0,"edition":"original","version":"","protocol":1}"#, 1),

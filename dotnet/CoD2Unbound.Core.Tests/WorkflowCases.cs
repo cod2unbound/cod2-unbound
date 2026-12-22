@@ -259,6 +259,15 @@ internal static partial class Program
             Sequence(["y"], rows.Select(row => row.Key));
         });
 
+        Check("A password typed in the game's console stays out of later session log lines", () =>
+        {
+            const string mark = "[Private connection or key details omitted]";
+            var output = new GameSessionLog([], "/fake");
+            string text = Encoding.UTF8.GetString(output.Append(Encoding.UTF8.GetBytes(string.Join('\n',
+                "consoleword before it was typed", "]/password consoleword", "joined with ^1console^7word", "]password let me in", "said let me in, let him in",
+                "]rcon login \"abc\"", "abc alone", "abcdef stays", "]password xy", "xy stays", "")), complete: true).AsSpan());
+            Equal(string.Join('\n', "consoleword before it was typed", mark, mark, mark, mark, mark, mark, "abcdef stays", mark, "xy stays", ""), text);
+        });
         Check("Session log is bounded across chunk boundaries and retains only the allowed sessions", () =>
         {
             var output = new GameSessionLog(["synthetic-key"], "/fake");

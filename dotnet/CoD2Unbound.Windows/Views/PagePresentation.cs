@@ -179,12 +179,14 @@ internal static class PagePresentation
     }
 
     internal static Border SettingRow(string label, string? detail, FrameworkElement? action = null,
-        bool grouped = false, FontIcon? symbol = null)
+        bool grouped = false, FontIcon? symbol = null, UIElement? below = null)
     {
         var lines = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         lines.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap });
         if (!string.IsNullOrEmpty(detail))
             lines.Children.Add(Caption(detail));
+        if (below is not null)
+            lines.Children.Add(below);
         var layout = new Grid { MinHeight = grouped ? 28 : 34, ColumnSpacing = 12 };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         if (symbol is null)

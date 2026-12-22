@@ -897,7 +897,8 @@ import Foundation
             // Watch From Here gives the time after the name; from the beginning the command stays as it was.
             let later = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy, demoTime: 73_000)
             precondition(later.arguments.suffix(3) == ["+demo", copy, "73000"])
-            precondition(try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy, demoTime: 0).arguments == plan.arguments)
+            let beginning = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy, demoTime: 0)
+            precondition(beginning.arguments == plan.arguments)
         }
         precondition((try? GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: "round (1)")) == nil, "a demo name the game can't take was passed")
 
@@ -1216,6 +1217,25 @@ extension CoreTests {
         for index in 1...12 { try GameSessionLog(folder: serverFolder, prefix: "server", secrets: [], now: Date().addingTimeInterval(Double(index))).finish() }
         precondition(GameSessionLog.files(folder: serverFolder, prefix: "server").count == 10
                      && FileManager.default.fileExists(atPath: serverFolder.appendingPathComponent("console.log").path), "ten starts are kept; 0.3.0's single log is left alone")
+        // A password only the console saw: its line goes, and so does every later line with the word in it.
+        let typed = try GameSessionLog(home: scratch.appendingPathComponent("typed-log"))
+        try typed.pipe.fileHandleForWriting.write(contentsOf: Data("""
+        consoleword before it was typed
+        ]/password consoleword
+        joined with ^1console^7word
+        ]password let me in
+        said let me in, let him in
+        ]rcon login \"abc\"
+        abc alone
+        abcdef stays
+        ]password xy
+        xy stays
+
+        """.utf8))
+        typed.finish()
+        let typedText = try String(contentsOf: typed.url, encoding: .utf8), mark = "[Private connection or key details omitted]"
+        precondition(typedText.components(separatedBy: "\n") == ["consoleword before it was typed", mark, mark, mark, mark, mark, mark, "abcdef stays", mark, "xy stays", ""],
+                     "a password typed in the console stays out of later lines: \(typedText)")
         let unsafeHome = scratch.appendingPathComponent("unsafe-logs")
         try FileManager.default.createDirectory(at: unsafeHome, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: unsafeHome.appendingPathComponent("logs"), withDestinationURL: home)

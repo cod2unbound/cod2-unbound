@@ -5,7 +5,9 @@ namespace CoD2Unbound.Core;
 public enum SetupStep { Welcome, Data, Key, Personalize, CrashReports, Ready, Complete, UsageData }
 public enum SetupDataState { Missing, Damaged, Found, UnfinishedSteam, PathTooLong }
 public enum CrashConsentQuestion { Nothing, Answered, Ask }
-public sealed record SetupDataChoice(string Path, SetupDataState State, GameArchiveSurvey Survey, string? Problem);
+/// <param name="Look">What the quick look found when the problem is about files that are missing or not whole: the
+/// player can put them back and check again.</param>
+public sealed record SetupDataChoice(string Path, SetupDataState State, GameArchiveSurvey Survey, string? Problem, GameFilesLook? Look = null);
 public sealed record SetupPersonalization(string? Name, string Display);
 
 /// <summary>One setup attempt. The presentation host serializes calls, including asynchronous transitions.</summary>
@@ -22,6 +24,7 @@ public sealed class SetupSession
     private readonly ISettingsFolder folder;
     private readonly ISecretStore secrets;
     private readonly Func<string, bool>? unfinishedSteam;
+    private readonly Func<string, GameFilesLook?>? look;
     private readonly bool hasReportService;
     private readonly bool hasUsageService;
     private readonly bool deferWrites;
@@ -48,12 +51,13 @@ public sealed class SetupSession
     public SetupSession(IGameFiles files, ISettingsFolder folder, ISecretStore secrets, string initialData,
         bool hasStoredKey, bool canCancel = false, SetupStep step = SetupStep.Welcome,
         bool hasReportService = false, Func<string, bool>? unfinishedSteam = null, bool hasUsageService = false,
-        bool deferWrites = false, bool initialDataIsRemembered = false)
+        bool deferWrites = false, bool initialDataIsRemembered = false, Func<string, GameFilesLook?>? look = null)
     {
         this.files = files;
         this.folder = folder;
         this.secrets = secrets;
         this.unfinishedSteam = unfinishedSteam;
+        this.look = look;
         this.hasReportService = hasReportService;
         this.hasUsageService = hasUsageService;
         this.canCancel = canCancel;
@@ -288,9 +292,28 @@ public sealed class SetupSession
     private ValueTask WriteDataAsync(string path, CancellationToken cancellationToken) =>
         folder.WriteAsync(DataPathFile, [.. Encoding.UTF8.GetBytes(path + "\n")], cancellationToken);
 
-    private SetupDataChoice Inspect(string path) => SetupDiscovery.Inspect(files, path, unfinishedSteam);
+    private SetupDataChoice Inspect(string path) => LookAt(SetupDiscovery.Inspect(files, path, unfinishedSteam));
+
+    /// <summary>Setup's quick look at a folder that holds the game, or all but a few of its archives: each missing or
+    /// incomplete file by name. A folder that can't be looked at is taken as before.</summary>
+    private SetupDataChoice LookAt(SetupDataChoice choice)
+    {
+        if (look is null)
+            return choice;
+        var found = choice.State switch
+        {
+            SetupDataState.Damaged when choice.Survey.Missing.Length <= GameFilesWords.Named => new GameFilesLook(choice.Survey.Missing, [], []),
+            SetupDataState.Found => look(choice.Path),
+            _ => null
+        };
+        return found is not null && GameFilesWords.Problem(found) is { } problem
+            ? choice with { State = SetupDataState.Damaged, Problem = problem, Look = found } : choice;
+    }
+
+    /// <summary>Check Again: the same folder, after the player put a file back.</summary>
+    public SetupDataChoice CheckDataAgain() => ChooseData(Data.Path, DataWasPicked);
 
     private SetupDataChoice InspectAcceptedData(string path) =>
         initialDataIsRemembered && string.Equals(path, originalData, StringComparison.OrdinalIgnoreCase)
-            ? SetupDiscovery.InspectRemembered(files, path, unfinishedSteam) : Inspect(path);
+            ? LookAt(SetupDiscovery.InspectRemembered(files, path, unfinishedSteam)) : Inspect(path);
 }

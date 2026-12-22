@@ -144,7 +144,7 @@
           "hq",
           "unbtdm"
         ],
-        "runningLine" : "Runs the mod Unbound Test Mod with 2 custom files, 838 bytes. Players who don’t have them download them from this server.",
+        "runningLine" : "Runs the mod Unbound Test Mod with 2 custom files, 838 bytes. Players who don’t have them download them from this server, less than a minute each.",
         "server" : {
           "adminPassword" : "sampleadmin",
           "allowDownload" : true,
@@ -286,7 +286,7 @@
           "hq",
           "unbtdm"
         ],
-        "runningLine" : "Runs the mod Unbound Test Mod with 2 custom files, 838 bytes. Players who don’t have them download them from this server.",
+        "runningLine" : "Runs the mod Unbound Test Mod with 2 custom files, 838 bytes. Players who don’t have them download them from this server, less than a minute each.",
         "server" : {
           "adminPassword" : "sampleadmin",
           "allowDownload" : true,
@@ -410,7 +410,7 @@
             "map" : "mp_unbound_yard"
           }
         ],
-        "downloadsLine" : "Players who don’t have them download 1 file, 512 bytes, from this server. zPAM’s own files still come from cod2x.me.",
+        "downloadsLine" : "Players who don’t have them download 1 file, 512 bytes, from this server, less than a minute each. zPAM’s own files still come from cod2x.me.",
         "export" : {
           "README.txt" : "Scrim Room: server files written by CoD2 Unbound\n\n1. Copy unbound_server.cfg into the main folder of a Call of Duty 2 install on the server, patched to 1.3.\n2. Start the server with start-linux.sh or start-windows.bat from the game folder.\n3. Open UDP port 28962 to the server.\n\nGame files are not included: use your own licensed copy.\nPasswords are not included. Replace every CHANGE_ME in unbound_server.cfg before starting.\n\nCustom maps, not included: copy unbound_pack.iwd into main/ beside unbound_server.cfg.\nPlayers who lack these files download them from the server. Keep them on that machine as they are here.\n\nThis server uses zPAM 3.36, which is not included. Download zpam336.zip from https://github.com/eyza-cod2/zpam3/releases and copy its .iwd files into main/ beside unbound_server.cfg.\nA zPAM server asks CoD2x’s update service for newer versions, and players’ games fetch zPAM’s maps from cod2x.me.\n\nThe server lists itself on the public master servers. On Windows, change dedicated to 1 in start-windows.bat to keep it unlisted. A Linux server always lists itself: see below.\n\nOn Linux the game's server program ignores the dedicated setting and always reports to the public master server, so the server shows in everyone's server list. To keep a Linux server unlisted, add this line to /etc/hosts on that machine before you start it:\n\n127.0.0.1 cod2master.activision.com\n\n",
           "start-linux.sh" : "#!/bin/sh\n# Run from the game folder, beside main/. unbound_server.cfg goes into main/.\n./cod2_lnxded +set net_port 28962 +set dedicated 2 +exec unbound_server.cfg\n",
@@ -424,7 +424,7 @@
           "ctf",
           "hq"
         ],
-        "runningLine" : "Runs with 1 custom file, 512 bytes. Players who don’t have them download them from this server.",
+        "runningLine" : "Runs with 1 custom file, 512 bytes. Players who don’t have them download them from this server, less than a minute each.",
         "server" : {
           "adminPassword" : "secretword",
           "allowDownload" : true,
@@ -793,7 +793,7 @@
       "status" : null
     }
   ],
-  "swiftRevision" : "7637a56b12838efbae3f8f435dc711475451dcaf",
+  "swiftRevision" : "ccc05cb398f64a5c5bc9d996b507eae654074621",
   "updateHosting" : [
     {
       "confirmation" : null,

@@ -118,6 +118,12 @@ void Sys_OpenURL(const char *url, int activate)
     ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
 }
 
+/* An http or https address, checked by the caller. 1 when Windows took it. */
+int Sys_OpenWebPage(const char *address)
+{
+    return (INT_PTR)ShellExecuteA(NULL, "open", address, NULL, NULL, SW_SHOWNORMAL) > 32;
+}
+
 uintptr_t MacSystem_ImageOffset(const void *address)
 {
     return (uintptr_t)address - (uintptr_t)GetModuleHandleA(NULL);

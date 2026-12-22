@@ -8,6 +8,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 extern void Com_LoadBsp(const char *filename);
 extern const dheader_t *Com_GetBsp(int *size, unsigned int *checksum);
@@ -393,6 +394,67 @@ static void test_tree(void)
     expect_tree("1025 levels", 1);
 }
 
+/* Lists that share a long table are checked at once, and refused when they are
+ * more work than the collision loader should be given. */
+static void test_shared_lists(void)
+{
+    enum { LEAFS = 60000, ENTRIES = 60000 };
+    static struct {
+        dheader_t header;
+        int leafs[LEAFS][9], leafBrushes[ENTRIES], brushes[4], aabbs[ENTRIES][8];
+        int planes[4], materials[18], partitions[3];
+    } shared;
+#define SHARED(lump, name) \
+    (shared.header.lumps[lump] = (lump_t){ sizeof(shared.name), (int)((char *)shared.name - (char *)&shared) })
+
+    shared.header.ident = 0x50534249;
+    shared.header.version = 4;
+    SHARED(26, leafs); SHARED(27, leafBrushes); SHARED(6, brushes); SHARED(34, aabbs);
+    SHARED(4, planes); SHARED(0, materials); SHARED(33, partitions);
+    for (int i = 0; i < LEAFS; ++i) {
+        shared.leafs[i][5] = 2;
+        shared.leafs[i][6] = -1;
+    }
+    file = (unsigned char *)&shared;
+    fileSize = sizeof(shared);
+    alarm(5);
+#define EXPECT(leaf, word, value, refused) do { \
+        int was = shared.leafs[leaf][word]; \
+        shared.leafs[leaf][word] = (value); \
+        if (refused) \
+            CHECK(load() && dropFormat && strstr(dropFormat, "is damaged")); \
+        else \
+            CHECK(!load() && !printed); \
+        Com_CleanupBsp(); \
+        shared.leafs[leaf][word] = was; \
+    } while (0)
+
+    /* The longest list that is allowed, and one more. */
+    EXPECT(7, 5, 4096, 0);
+    EXPECT(7, 5, 4097, 1);
+    /* 131,072 in all, and one more. */
+    for (int i = 0; i < 11072; ++i)
+        ++shared.leafs[i][5];
+    EXPECT(LEAFS - 1, 5, 2, 0);
+    EXPECT(LEAFS - 1, 5, 3, 1);
+    EXPECT(7, 3, ENTRIES, 0);
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = 2;
+    EXPECT(7, 3, 11074, 0);
+    EXPECT(7, 3, 11075, 1);
+    /* Walking these one by one takes 7,200,000,000 steps. */
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = shared.leafs[i][5] = ENTRIES;
+    EXPECT(0, 6, -1, 1);
+
+    for (int i = 0; i < LEAFS; ++i)
+        shared.leafs[i][3] = shared.leafs[i][5] = 1;
+    EXPECT(9, 4, ENTRIES - 1, 0);
+    shared.leafBrushes[ENTRIES - 1] = 4;
+    EXPECT(9, 4, ENTRIES - 1, 1);
+    alarm(0);
+}
+
 static int test_map(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -435,6 +497,7 @@ int main(int argc, char **argv)
 
     test_synthetic();
     test_tree();
+    test_shared_lists();
     for (i = 1; i < argc; ++i) {
         if (test_map(argv[i]))
             ++maps;

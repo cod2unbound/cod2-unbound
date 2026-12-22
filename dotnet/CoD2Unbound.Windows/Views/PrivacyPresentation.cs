@@ -33,7 +33,10 @@ internal static class PrivacyPresentation
 
     internal static (string Sent, string LeftOut) ShareFacts(ConfigSharePrepared setup) =>
         ($"{Count(setup.Settings, "setting", "settings")} and {Count(setup.Binds, "key bind", "key binds")} from this loadout, the name above, the game and app versions, and how many lines were left out and why.",
-        $"Your name in the game, chat lines, passwords, server addresses and file paths: {Count(setup.LeftOut.Length, "line", "lines")} here. A config never holds your CD key.");
+        $"Your name in the game, chat lines, passwords, server addresses and file paths: {Count(setup.LeftOut.Length - setup.Shortened, "line", "lines")} here.{KeptActions(setup.Shortened)} A config never holds your CD key.");
+
+    private static string KeptActions(int keys) =>
+        keys == 0 ? "" : $" {Count(keys, "key keeps", "keys keep")} only {(keys == 1 ? "its" : "their")} main action.";
 
     private static string Count(int value, string one, string many) => $"{value} {(value == 1 ? one : many)}";
 

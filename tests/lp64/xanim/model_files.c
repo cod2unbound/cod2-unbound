@@ -3,6 +3,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include <ctype.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,7 @@
 
 extern XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl);
 extern XAnimParts *XAnimLoadFile(const char *name, Alloc_t Alloc);
+extern void DObjGetHierarchyBits(DObj *obj, int boneIndex, int *partBits);
 
 #define OUTSIDE(what)                              \
     do {                                           \
@@ -68,6 +70,8 @@ void FS_FreeFile(void *buffer) { openFiles--; free(buffer); }
 
 refexport_t re;
 struct XModelDefault g_default;
+static vec3_t zeroOrigin;
+void *imp_vec3_origin = zeroOrigin;
 static int quiet;
 void Com_Printf(const char *format, ...)
 {
@@ -86,9 +90,11 @@ int Com_sprintf(char *to, int size, const char *format, ...)
     return n >= size ? -1 : n;
 }
 static int heldStrings;
+static char duplicateParts[2048]; /* the list DObjCreateDuplicateParts keeps as a string */
 unsigned int SL_GetStringOfLen(const char *text, unsigned int user, unsigned int size, int type)
 {
     unsigned int hash = 5381;
+    if (type == 12) { memcpy(duplicateParts, text, size); return 0x8002; }
     for (unsigned int i = 0; i < size; ++i) hash = hash * 33 + (unsigned char)text[i];
     heldStrings++;
     return (hash & 0xfffe) + 1;
@@ -96,6 +102,11 @@ unsigned int SL_GetStringOfLen(const char *text, unsigned int user, unsigned int
 unsigned int SL_GetString_(const char *text, unsigned int user, int type)
 {
     return SL_GetStringOfLen(text, user, strlen(text) + 1, type);
+}
+const char *SL_ConvertToString(unsigned int name)
+{
+    static const char none[32];
+    return name == 0x8002 ? duplicateParts : none;
 }
 void SL_RemoveRefToString(unsigned int name)
 {
@@ -154,7 +165,21 @@ static void *Alloc(int size)
 static volatile unsigned int sink;
 static void Touch(const void *at, size_t size) { for (size_t i = 0; i < size; ++i) sink += ((const unsigned char *)at)[i]; }
 
-static int highestBone, surfaceBones;
+/* The walk from every bone up to the root, in one model or in one worn by another. */
+static void WalkBones(const XModel *wearer, const XModel *model)
+{
+    DObj obj = {0};
+    int bits[4];
+    if (wearer) obj.models[obj.numModels++] = (XModel *)wearer;
+    obj.models[obj.numModels++] = (XModel *)model;
+    memset(obj.modelParents, 0xff, sizeof obj.modelParents);
+    for (int i = 0; i < obj.numModels; ++i) obj.numBones += ((const XModelParts *)obj.models[i]->parts)->numBones;
+    alarm(2); /* a walk that never ends */
+    for (int bone = 0; bone < obj.numBones; ++bone) DObjGetHierarchyBits(&obj, bone, bits);
+    alarm(0);
+}
+
+static int highestBone;
 static void UseModel(const XModel *model)
 {
     const XModelParts *parts = (const XModelParts *)model->parts;
@@ -166,8 +191,8 @@ static void UseModel(const XModel *model)
     for (int i = 0; i < bones - roots; ++i) {
         int step = parts->hierarchy->parentList[i];
         if (step > roots + i) OUTSIDE("a bone's parent");
-        if (!step) OUTSIDE("a bone that is its own parent"); /* DObjGetHierarchyBits never comes to an end */
     }
+    WalkBones(NULL, model);
     for (int i = 0; i < bones; ++i)
         if (parts->partClassification[i] >= 19) OUTSIDE("a bone's hit group");
     for (int i = 0; i < model->numCollSurfs; ++i) {
@@ -258,7 +283,7 @@ static unsigned long long Digest(void)
 
 typedef struct {
     int version, flags, collSurfs, collTris, collBone, lodSurfs, collLod;
-    int partsVersion, children, roots, parent, group;
+    int partsVersion, children, roots, parent, group, chain, wearer;
     int surfsVersion, fileSurfs, verts, tris, bone, blendRoom, blends, vertBone, blendBone, index;
     int animVersion, frames, animBones, animFlags, simple, quats, trans, deltaQuats, deltaTrans, notes, order;
 } Spec;
@@ -307,8 +332,8 @@ static void Build(const Spec *s)
 
     Begin("xmodelparts/lod0");
     P2(s->partsVersion); P2(s->children); P2(s->roots);
-    for (int i = 0; i < s->children; ++i) { P1(s->parent); PF(3); P2(10); P2(20); P2(30); }
-    for (int i = 0; i < bones; ++i) PS(i ? "bone" : "tag_origin");
+    for (int i = 0; i < s->children; ++i) { P1(s->chain ? s->roots + i - 1 : s->parent); PF(3); P2(10); P2(20); P2(30); }
+    for (int i = 0; i < bones; ++i) PS(s->wearer ? "other" : i ? "bone" : "tag_origin");
     for (int i = 0; i < bones; ++i) P1(s->group);
 
     for (int lod = 0; lod < 2; ++lod) {
@@ -339,8 +364,8 @@ static void Build(const Spec *s)
 
 /* ---- running one load in its own process ---- */
 
-enum { REFUSED, LOADED, LEAK, BROKEN };
-static const char *const words[] = { "refused", "loaded", "left something open", "BROKE" };
+enum { REFUSED, LOADED, LEAK, BROKEN, ENDLESS };
+static const char *const words[] = { "refused", "loaded", "left something open", "BROKE", "NEVER ENDED" };
 
 static int Run(int anim)
 {
@@ -357,6 +382,7 @@ static int Run(int anim)
         _exit(LOADED);
     }
     waitpid(child, &status, 0);
+    if (WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM) return ENDLESS;
     return WIFEXITED(status) && WEXITSTATUS(status) <= LEAK ? WEXITSTATUS(status) : BROKEN;
 }
 
@@ -432,6 +458,34 @@ static void Cases(void)
         if (!WIFEXITED(status) || WEXITSTATUS(status) != REFUSED) {
             ++failures;
             printf("FAIL shared surfaces: 2 in the file, 3 in the second model\n");
+        }
+    }
+
+    {
+        /* Two bones of one name, the second hanging on the first, in a model worn by another. */
+        Spec s = whole;
+        int status;
+        fflush(NULL);
+        pid_t child = fork();
+        if (!child) {
+            if (!freopen("/dev/null", "w", stdout) || !freopen("/dev/null", "w", stderr)) _exit(4);
+            s.wearer = 1;
+            Build(&s);
+            const XModel *wearer = XModelLoad("m", Alloc, Alloc);
+            cached = 0;
+            s.wearer = 0;
+            s.chain = 1;
+            Build(&s);
+            const XModel *model = XModelLoad("m", Alloc, Alloc);
+            if (!wearer || !model) _exit(4);
+            WalkBones(wearer, model);
+            _exit(LOADED);
+        }
+        waitpid(child, &status, 0);
+        ++count;
+        if (!WIFEXITED(status) || WEXITSTATUS(status) != LOADED) {
+            ++failures;
+            printf("FAIL two bones of one name: %s\n", WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM ? words[ENDLESS] : words[BROKEN]);
         }
     }
 
