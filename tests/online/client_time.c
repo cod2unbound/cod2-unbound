@@ -138,6 +138,32 @@ int main(int argc, char **argv)
     reset();
     const char *test = argv[1];
 #ifdef CL_DEMO_CONTROL_H
+    if (!strcmp(test, "controlled-mapchange")) {
+        /* The server's time ran on, or began again, while it loaded the next map. */
+        for (int next = 500; next <= 90000; next += 89500) {
+            for (int paused = 0; paused <= 1; ++paused) {
+                reset();
+                connection.demoplaying = 1;
+                connection.state = CA_PRIMED;
+                connection.firstDemoFrameSkipped = 1;
+                memset(&active.snap, 0, sizeof(active.snap));
+                active.serverTime = active.oldServerTime = active.oldFrameServerTime = 0;
+                active.snap.serverTime = next - 50;
+                client.realtime = 9000;
+                cl_demoControl = (demoControl_t){
+                    .active = 1, .targetTime = 40000, .speed = 20, .remainder = 7,
+                    .lastRealtime = 7700, .clockStarted = 1, .paused = paused,
+                };
+                CL_SetCGameTime();
+                assert(connection.state == CA_ACTIVE && active.serverTime == next);
+                client.realtime += 8;
+                CL_SetCGameTime();
+                assert(active.serverTime == next + (paused ? 0 : 8));
+                assert(cl_demoControl.paused == paused && cl_demoControl.speed == 20);
+            }
+        }
+        return 0;
+    }
     if (!strcmp(test, "controlled-clock")) {
         for (int cadence = 4; cadence <= 8; cadence += 4) {
             reset();

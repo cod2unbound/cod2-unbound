@@ -115,6 +115,7 @@ int CL_DemoControlAdvance(int realtime, int nextSnapshotTime, int frozen)
     if (!control->clockStarted) {
         control->targetTime = nextSnapshotTime;
         control->lastRealtime = realtime;
+        control->remainder = 0;
         control->clockStarted = 1;
     }
 

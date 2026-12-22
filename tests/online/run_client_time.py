@@ -46,7 +46,7 @@ cases = ['live-clock', 'demo-clock', 'demo-freeze', 'timedemo', 'timedemo-frozen
          'timedemo-log-retry', 'extrapolation', 'extrapolation-smoothing',
          'extrapolation-debug', 'demo-read', 'primed', 'gates', 'errors-restart']
 if controlled:
-    cases.append('controlled-clock')
+    cases += ['controlled-clock', 'controlled-mapchange']
 for case in cases:
     result = subprocess.run([str(exe), case], capture_output=True, text=True,
                             env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0', 'UBSAN_OPTIONS': 'halt_on_error=1'})

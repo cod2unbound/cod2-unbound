@@ -1560,6 +1560,8 @@ void CL_SetCGameTime(void)
             cl->newSnapshots = 0;
             if (!(cl->snap.snapFlags & 2)) {
                 CL_FirstSnapshot();
+                /* A new game state: the server's time went on, or began again, while it loaded. */
+                cl_demoControl.clockStarted = 0;
             }
         }
 
