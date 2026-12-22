@@ -49,6 +49,7 @@ struct ConfigShareTests {
     static func main() async {
         do {
             try await cleaning()
+            try await mainActions()
             try await checkedConfigOutputs()
             try await tenLineRule()
             serviceRules()
@@ -107,6 +108,7 @@ struct ConfigShareTests {
         bind w "+forward"
         bind s "+back"
         bind MOUSE1 "+attack"
+        bind MOUSE4 "+attack"
         seta cl_maxpackets "100"
         seta com_maxfps "250"
         seta r_gamma "1.4"
@@ -117,7 +119,7 @@ struct ConfigShareTests {
 
         """
         require(sent == expected, "the cleaned text keeps settings and binds in order and nothing else:\n\(sent)")
-        require(prepared.settings == 7 && prepared.binds == 5 && prepared.lines == 13, "counts: \(prepared.settings) settings, \(prepared.binds) binds, \(prepared.lines) lines")
+        require(prepared.settings == 7 && prepared.binds == 6 && prepared.lines == 14, "counts: \(prepared.settings) settings, \(prepared.binds) binds, \(prepared.lines) lines")
         let left = Dictionary(uniqueKeysWithValues: prepared.leftOut.map { ($0.shown, $0) })
         require(prepared.leftOut.count == 6, "six lines left out, the comment not counted: \(prepared.leftOut.map(\.shown))")
         require(left["seta name \"^3Sgt. ^7Morrow\""]?.reasons.contains("identity") == true, "the name is left out as identity")
@@ -126,14 +128,16 @@ struct ConfigShareTests {
         require(!prepared.leftOut.contains { $0.shown.contains("sample-secret") }, "the secret never appears in the preview")
         require(left["bind F1 \"say good game\""]?.because == "Chat or a message to other players", "chat in plain words")
         require(left["bind F5 \"connect 203.0.113.24:28960\""]?.reasons.contains("connect") == true, "a server address is left out")
-        require(left["bind MOUSE4 \"+attack;wait;-attack\""]?.reasons.contains("macro") == true, "a timed macro is left out")
+        let macro = left["bind MOUSE4 \"+attack;wait;-attack\""]
+        require(macro?.reasons.contains("macro") == true && macro?.shortened == true && macro?.because == "Keeps only its main action"
+                && prepared.shortened == 1, "a timed macro is left out and its key keeps firing")
         require(left["seta sv_hostname \"Scrim night\""]?.because == "A setting for hosting a server", "hosting settings are left out")
-        require(prepared.problem == nil, "13 lines can be shared")
+        require(prepared.problem == nil, "14 lines can be shared")
         require(prepared.reasons == prepared.reasons.sorted() && prepared.reasons.contains("identity") && prepared.reasons.allSatisfy { $0.range(of: "^[A-Za-z]{1,32}$", options: .regularExpression) != nil },
                 "left reasons are the review's names: \(prepared.reasons)")
         // The same cleaning as the catalogue tool: ConfigClean keeps the same bytes before the service's rules.
         let clean = try await ConfigClean.clean(Data(loadout.utf8), catalog: try catalog())
-        require(clean.bytes == prepared.bytes && clean.comments == 1 && clean.leftOut.count == 6, "Share sends exactly what ConfigClean keeps here")
+        require(clean.bytes == prepared.bytes && clean.comments == 1 && clean.leftOut.count == 5 && clean.shortened.count == 1, "Share sends exactly what ConfigClean keeps here")
         print("PASS: cleaning keeps \(prepared.lines) lines and leaves out \(prepared.leftOut.count) with reasons")
 
         let credentialText = loadout + "\npassword audit-direct; seta password \"audit-assigned\"\nbind F10 \"password audit-nested\"\n"
@@ -148,6 +152,49 @@ struct ConfigShareTests {
                                      metadata: ConfigStudioMetadata(displayName: "Main"),
                                      version: .init(config: Data("seta a \"1\"".utf8), metadata: nil, chain: Data("bind m \"toggle cg_drawFPS 0 1\"\n".utf8)))
         require(ConfigShare.loadoutText(read) == Data("seta a \"1\"\nbind m \"toggle cg_drawFPS 0 1\"\n".utf8), "the loadout's text is its config and then its companion file")
+    }
+
+    /// A key that does more than one thing keeps its first game action and loses the rest.
+    static func mainActions() async throws {
+        let source = """
+        unbindall
+        bind W "+forward; g_TeamColor_Axis 1 0 0 1"
+        bind mouse1 "say cover me; +ATTACK; -attack"
+        bind SPACE "wait 5;-gostand"
+        bind "c" "togglecrouch;wait;+melee"
+        bind r "vstr reloading; +reload"
+        bind g +frag wait
+        bind NOTAKEY "+back; wait"
+        bind s "+back; wait
+        bind q "bind mouse1 +attack; wait"
+        bind TAB "+scores"
+        bind F6 "+smoke; password audit-nested"
+
+        """
+        let clean = try await ConfigClean.clean(Data(source.utf8), catalog: try catalog())
+        let expected = """
+        unbindall
+        bind W "+forward"
+        bind mouse1 "+attack"
+        bind "c" "togglecrouch"
+        bind r "+reload"
+        bind g "+frag"
+        bind TAB "+scores"
+        bind F6 "+smoke"
+
+        """
+        require(String(decoding: clean.bytes, as: UTF8.self) == expected, "keys keep their main action:\n\(String(decoding: clean.bytes, as: UTF8.self))\n\(clean.leftOut)")
+        require(clean.shortened.count == 6 && clean.binds == 7 && clean.kept == 8, "six shortened keys: \(clean.shortened)")
+        require(try await ConfigClean.clean(clean.bytes, catalog: catalog()).bytes == clean.bytes, "cleaning again changes nothing")
+        let prepared = try await ConfigShare.prepare(Data(source.utf8), catalog: try catalog())
+        require(prepared.bytes == clean.bytes && prepared.shortened == 6 && !prepared.leftOut.contains { $0.shown.contains("audit-") },
+                "Share shortens the same keys and masks a password beside an action")
+        require(prepared.leftOut.map(\.shown).first == "bind W \"+forward; g_TeamColor_Axis 1 0 0 1\"", "shortened keys stand where they were written")
+        for dialect in [ConfigDialect.stock, .cod2x] {
+            let unknown = ConfigClean.mainActions.filter { try! catalog().command(named: $0, dialect: dialect)?.bindable != true }
+            require(unknown.isEmpty, "every main action is in the game's bind list: \(unknown.sorted())")
+        }
+        print("PASS: a key with extra commands keeps its main action")
     }
 
     static func tenLineRule() async throws {

@@ -35,8 +35,10 @@ enum ConfigShare {
         /// The line as written, or its command and name only when it holds a secret.
         var shown: String
         var reasons: [String]
+        /// A key that is sent with only its main action.
+        var shortened = false
         /// The reason in plain words, for the See What’s Sent… sheet.
-        var because: String { ConfigShareReasons.words(reasons) }
+        var because: String { shortened ? "Keeps only its main action" : ConfigShareReasons.words(reasons) }
     }
 
     enum Problem: Equatable, Sendable {
@@ -55,6 +57,7 @@ enum ConfigShare {
         /// Every reason any left-out line carried, sorted, for the request's `left.reasons`.
         var reasons: [String]
         var lines: Int
+        var shortened: Int { leftOut.count(where: \.shortened) }
         var digest: String { ConfigShare.sha256(bytes) }
         var text: String { String(decoding: bytes, as: UTF8.self) }
         var problem: Problem? {
@@ -69,15 +72,15 @@ enum ConfigShare {
     static func prepare(_ source: Data, catalog: any ConfigImportCatalog) async throws -> Prepared {
         let cleaned = try await ConfigClean.clean(source, catalog: catalog)
         // The review's lines in the order they were written, then any line the service would refuse.
-        var left: [(shown: String, reasons: [String])] = cleaned.leftOut.map { line in
-            (shown(text: line.text, tokens: line.tokens, reasons: line.reasons), line.reasons)
-        }
+        let reviewed = cleaned.leftOut.map { ($0, false) } + cleaned.shortened.map { ($0, true) }
+        var left: [(shown: String, reasons: [String], shortened: Bool)] = reviewed.sorted { $0.0.range.lowerBound < $1.0.range.lowerBound }
+            .map { line, shortened in (shown(text: line.text, tokens: line.tokens, reasons: line.reasons), line.reasons, shortened) }
         var bytes = Data(), settings = 0, binds = 0, lines = 0
         for line in cleaned.bytes.split(separator: 10, omittingEmptySubsequences: false).dropLast() {
             let data = Data(line)
             let tokens = ServiceRules.tokenize(String(decoding: data, as: UTF8.self))
             if let reason = ServiceRules.refusal(data) {
-                left.append((shown(text: data, tokens: tokens ?? [], reasons: [reason]), [reason]))
+                left.append((shown(text: data, tokens: tokens ?? [], reasons: [reason]), [reason], false))
                 continue
             }
             bytes.append(data); bytes.append(10); lines += 1
@@ -87,7 +90,7 @@ enum ConfigShare {
             default: break
             }
         }
-        let leftOut = left.enumerated().map { LeftOutLine(id: $0.offset, shown: $0.element.shown, reasons: $0.element.reasons) }
+        let leftOut = left.enumerated().map { LeftOutLine(id: $0.offset, shown: $0.element.shown, reasons: $0.element.reasons, shortened: $0.element.shortened) }
         let reasons = Set(left.flatMap(\.reasons)).sorted()
         return Prepared(bytes: bytes, settings: settings, binds: binds, leftOut: leftOut, reasons: reasons, lines: lines)
     }

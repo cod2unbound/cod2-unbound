@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace CoD2Unbound.Core;
@@ -6,7 +7,7 @@ namespace CoD2Unbound.Core;
 public sealed record ConfigCleanLeftOut(ByteSpan Span, ImmutableArray<byte> Text, ImmutableArray<string> Reasons,
     ImmutableArray<string> Tokens);
 public sealed record ConfigCleanResult(ImmutableArray<byte> Bytes, int SettingLines, int Binds, int Kept, int Comments,
-    ImmutableArray<ConfigCleanLeftOut> LeftOut, ImmutableDictionary<string, string> Settings,
+    ImmutableArray<ConfigCleanLeftOut> LeftOut, ImmutableArray<ConfigCleanLeftOut> Shortened, ImmutableDictionary<string, string> Settings,
     ImmutableDictionary<string, int> Reasons);
 
 public enum ConfigCleanFailure { Unreadable, DifferentReadings }
@@ -26,6 +27,14 @@ public static partial class ConfigClean
         ConfigImportRisk.Cycle, ConfigImportRisk.NegativeWait, ConfigImportRisk.UnresolvedExec, ConfigImportRisk.UnresolvedVariable
     ];
     private static readonly string[] HostingPrefixes = ["sv_", "g_", "scr_", "ui_", "net_socks", "rcon"];
+
+    /// <summary>What a key does in the match, from the game's own bind list (the catalog's bindable commands):
+    /// no release, no chat and nothing that takes a value.</summary>
+    internal static readonly ImmutableHashSet<string> MainActions = ImmutableHashSet.Create(StringComparer.Ordinal,
+        "+activate", "+attack", "+back", "+binoculars", "+breath_binoculars", "+forward", "+frag", "+gostand", "+holdbreath",
+        "+leanleft", "+leanright", "+left", "+lookdown", "+lookup", "+melee", "+melee_breath", "+mlook", "+movedown", "+moveleft",
+        "+moveright", "+moveup", "+prone", "+reload", "+right", "+scores", "+smoke", "+speed", "+stance", "+strafe", "+usereload",
+        "gocrouch", "goprone", "toggleads", "togglecrouch", "toggleprone", "weapnext", "weapprev");
 
     public static bool Hosting(string name) => HostingPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
@@ -49,8 +58,11 @@ public static partial class ConfigClean
                     continue;
 
                 var span = candidate.Location.Span;
+                string? action = candidate.Command.Kind == ConfigCommandKind.Bind ? MainAction(candidate.Command, entry.Document) : null;
                 if (!verdicts.TryGetValue(span.Start, out var verdict))
-                    verdicts[span.Start] = verdict = new(span, candidate.Command);
+                    verdicts[span.Start] = verdict = new(span, candidate.Command) { MainAction = action };
+                if (verdict.MainAction != action)
+                    verdict.MainAction = null;
                 if (span != verdict.Span)
                     throw new ConfigCleanException(ConfigCleanFailure.DifferentReadings);
                 Consider(candidate, verdict);
@@ -59,6 +71,7 @@ public static partial class ConfigClean
 
         using var output = new MemoryStream(source.Length);
         var leftOut = ImmutableArray.CreateBuilder<ConfigCleanLeftOut>();
+        var shortened = ImmutableArray.CreateBuilder<ConfigCleanLeftOut>();
         var reasons = ImmutableDictionary.CreateBuilder<string, int>(StringComparer.Ordinal);
         var settingsNames = new HashSet<string>(StringComparer.Ordinal);
         int settingsCount = 0, binds = 0, kept = 0, comments = 0;
@@ -74,7 +87,19 @@ public static partial class ConfigClean
             if (!verdict.Keep)
             {
                 var rejected = verdict.Reasons.Count == 0 ? ["notImportable"] : verdict.Reasons.Order(StringComparer.Ordinal).ToImmutableArray();
-                leftOut.Add(new(verdict.Span, ImmutableArray.Create(text), rejected, command.Tokens.Select(token => token.Text).ToImmutableArray()));
+                var line = new ConfigCleanLeftOut(verdict.Span, ImmutableArray.Create(text), rejected,
+                    command.Tokens.Select(token => token.Text).ToImmutableArray());
+                if (verdict.MainAction is { } action)
+                {
+                    shortened.Add(line);
+                    output.Write("bind "u8);
+                    output.Write(command.Tokens[1].Span.Slice(source.AsSpan()));
+                    output.Write(Encoding.ASCII.GetBytes($" \"{action}\"\n"));
+                    kept++;
+                    binds++;
+                    continue;
+                }
+                leftOut.Add(line);
                 foreach (string reason in rejected)
                     reasons[reason] = reasons.GetValueOrDefault(reason) + 1;
                 continue;
@@ -101,8 +126,22 @@ public static partial class ConfigClean
             if (cleanedDocument.EffectiveSetting(name) is { } value)
                 settings[name] = value;
 
-        return new(ImmutableArray.Create(cleaned), settingsCount, binds, kept, comments, leftOut.ToImmutable(),
+        return new(ImmutableArray.Create(cleaned), settingsCount, binds, kept, comments, leftOut.ToImmutable(), shortened.ToImmutable(),
             settings.ToImmutable(), reasons.ToImmutable());
+    }
+
+    /// <summary>The first main action of a key's script. Null when the script has none or is nothing else, and when
+    /// the bind itself can't be read.</summary>
+    private static string? MainAction(ConfigCommand command, ConfigDocument document)
+    {
+        if (document.IgnoredSuffix is not null || command.SplitAtLimit || command.Syntax.Failure is not null ||
+            command.Tokens.Any(token => !token.Closed) || command.Tokens.Length < 3 ||
+            ConfigDocument.KeyNumber(command.Tokens[1].Text) is null || ConfigImportScript.BindingWasTruncated(command) ||
+            ConfigImportScript.Binding(command, document) is not { } script)
+            return null;
+        var steps = new ConfigDocument(script.AsSpan(), document.Dialect).Commands.Where(step => !step.Tokens.IsEmpty).ToArray();
+        return steps.Length > 1 || steps is [{ Tokens.Length: > 1 }]
+            ? steps.Select(step => step.Tokens[0].Text.ToLowerInvariant()).FirstOrDefault(MainActions.Contains) : null;
     }
 
     private static void Consider(ConfigImportCandidate candidate, Verdict verdict)
@@ -148,6 +187,7 @@ public static partial class ConfigClean
         internal ByteSpan Span { get; } = span;
         internal ConfigCommand Command { get; } = command;
         internal bool Keep { get; set; } = true;
+        internal string? MainAction { get; set; }
         internal bool Comment { get; set; }
         internal HashSet<string> Reasons { get; } = new(StringComparer.Ordinal);
     }
