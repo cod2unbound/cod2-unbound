@@ -62,6 +62,13 @@ int main(void)
     RB_SetIteratorFog();
     assert(backEnd.codeConsts[28][0] == -1.0f / 80);
     assert(backEnd.codeConsts[28][1] == 100.0f / 80);
+    /* An override at the fog's start would make the range zero: the map's own end holds. */
+    zfarDvar.current.value = 20;
+    fog->fogEnd = 60;
+    RB_SetIteratorFog();
+    assert(isfinite(backEnd.codeConsts[28][0]) && isfinite(backEnd.codeConsts[28][1]));
+    assert(backEnd.codeConsts[28][0] == -1.0f / 40 && backEnd.codeConsts[28][1] == 60.0f / 40);
+    zfarDvar.current.value = 100;
     rendererDvar.flags = 0xffff;
     rendererDvar.type = rendererDvar.modified = 0xff;
     rendererDvar.current.integer = 2;
