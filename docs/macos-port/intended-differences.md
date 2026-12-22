@@ -20,8 +20,10 @@ The stalled map change (issue 1073) affects two files the record already lists.
 The 0.5.2 download recovery (issues 1088, 1092 and 1095) affects `dl_main.c`, which the
 record's comparisons do not include. The unanswered file request (issue 1089) affects one
 file the record already lists.
-The menus that fail to load (issue 1107) affect `cl_main_mp.c`, which the record already lists, and `common.c`.
-The bolted effect without memory (issue 1106) affects `FxPrimitives.c`.
+The menu loading fix (issue 1107) affects `cl_main_mp.c` and `common.c`.
+The effects memory fix (issue 1106) affects `FxPrimitives.c`. Each file has
+one catalog entry. The entries for Engine error predicate and Effect attachment
+orientation also cover these fixes and retain the original object paths.
 The slot of a dropped test client (issue 1109) affects a file the record already lists.
 The saved settings file (issue 1108) affects one file the record already lists.
 The round restart during a download (issue 40) affects one file the record already lists.
@@ -2024,8 +2026,6 @@ and their reviewed commit.
     {"id": "Void preferences writer", "source": "src/Mac/Tools/MacPreferences.c"},
     {"id": "Unused entity attachment mask", "source": "src/PC/game_mp/g_utils_mp.c"},
     {"id": "Socket option buffer type", "source": "src/PC/win32/win_net.c"},
-    {"id": "Menus that fail to load", "source": "src/PC/qcommon/common.c"},
-    {"id": "Bolted effect with the effects memory full", "source": "src/PC/EffectsCore/FxPrimitives.c"},
     {"id": "Zero compression links", "source": "src/PC/qcommon/huffman.c"}
   ]
 }
