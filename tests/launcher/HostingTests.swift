@@ -307,6 +307,11 @@ import Network
         var noDownloads = custom; noDownloads.allowDownload = false
         require(HostingCustom.downloadsLine(noDownloads, content) == "Players need these files already to join.", "the switch off")
         require(HostingCustom.runningLine(custom, content)!.hasPrefix("Runs the mod Northwind Realism with 4 custom files, ") && HostingCustom.runningLine(custom, .none) == nil, "the running page's line")
+        require(HostingCustom.runningLine(custom, content)!.hasSuffix(" Players who don’t have them download them from your web address.")
+                && HostingCustom.addressDetail(custom, content).hasPrefix("Players download from here, as fast as this address sends."), "no waiting time with a web address")
+        var fromServer = custom; fromServer.downloadAddress = ""
+        require(HostingCustom.runningLine(fromServer, content)!.hasSuffix(" Players who don’t have them download them from this server, less than a minute each."), "how long players wait")
+        require(HostingCustom.addressDetail(fromServer, content).hasPrefix("Without one, each player waits less than a minute: a game server sends no more than 25 KB a second."), "why a web address helps")
         require(HostingCustom.serverLine(mod: "northwind", map: "mp_saltmarsh", allowsDownload: true) == "Runs the mod northwind and the custom map Saltmarsh. The game downloads what you don’t have when you join."
                 && HostingCustom.serverLine(mod: "", map: "mp_toujane") == nil && HostingCustom.serverLine(mod: "northwind", map: "mp_toujane", allowsDownload: true) == "Runs the mod northwind. The game downloads what you don’t have when you join."
                 && HostingCustom.serverLine(mod: "", map: "mp_old_mill", allowsDownload: true) == "Runs the custom map Old Mill. The game downloads what you don’t have when you join.",

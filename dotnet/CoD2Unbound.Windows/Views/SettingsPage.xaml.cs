@@ -208,11 +208,13 @@ public sealed partial class SettingsPage : Page
         {
             data.Path, data.Problem ?? (data.State == SetupDataState.Found ? SetupSession.FoundSummary : "")
         }.Where(line => line.Length != 0)), dataActions, Fluent("Folder", 14));
+        GameFilesRow();
         bool hasKey = session.Setup.HasStoredKey;
         var changeKey = Action(hasKey ? "Replace…" : "Add Key…", ReplaceKeyAsync);
         changeKey.IsEnabled = !session.ClientIsRunning;
         Row("CD key", hasKey ? "Stored only on this PC" : "No key stored. The game needs one to join servers.",
             Buttons(SettingStatus(hasKey ? "Verified" : "Missing", hasKey), changeKey), SystemIcon("SystemPermissions", 14));
+        Fields.Children.Add(filesBanner);
         Group("Your files");
         Row("Loadouts, demos and screenshots", session.HomePath,
             Action("Show in File Explorer", () => OpenAsync(session.HomePath)), Fluent("Document", 14));
@@ -645,12 +647,15 @@ public sealed partial class SettingsPage : Page
 
     private void UpdateProgressTheme()
     {
-        if (updateProgress is null)
-            return;
-        if (shell.IsHighContrast)
-            updateProgress.ClearValue(ProgressBar.ForegroundProperty);
-        else
-            updateProgress.Foreground = ThemeBrush("LauncherSelectionPillBrush", ActualTheme, false);
+        foreach (var bar in new[] { updateProgress, filesProgress })
+        {
+            if (bar is null)
+                continue;
+            if (shell.IsHighContrast)
+                bar.ClearValue(ProgressBar.ForegroundProperty);
+            else
+                bar.Foreground = ThemeBrush("LauncherSelectionPillBrush", ActualTheme, false);
+        }
     }
 
     internal void UpdateContrast() => UpdateProgressTheme();
@@ -921,7 +926,7 @@ public sealed partial class SettingsPage : Page
 
     // Rows that follow one another share one rounded group with hairlines between them,
     // as the Mac's grouped Form draws them (SettingsWin board).
-    private void Row(string label, string? description = null, FrameworkElement? action = null, FontIcon? symbol = null)
+    private void Row(string label, string? description = null, FrameworkElement? action = null, FontIcon? symbol = null, UIElement? below = null)
     {
         if (Fields.Children.Count == 0 || Fields.Children[^1] is not Border { Tag: RowGroupTag, Child: StackPanel rows })
         {
@@ -932,7 +937,7 @@ public sealed partial class SettingsPage : Page
         }
         else
             rows.Children.Add(new Border { Style = StyleFor("CardDivider"), Height = 1, Margin = new Thickness(16, 0, 16, 0) });
-        rows.Children.Add(SettingRow(label, description, action, grouped: true, symbol: symbol));
+        rows.Children.Add(SettingRow(label, description, action, grouped: true, symbol: symbol, below: below));
     }
 
     private const string RowGroupTag = "settings-row-group";

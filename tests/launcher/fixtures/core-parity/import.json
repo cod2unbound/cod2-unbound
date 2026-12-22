@@ -5587,6 +5587,121 @@
     {
       "candidates" : [
         {
+          "classification" : 0,
+          "default" : true,
+          "dependencies" : [
+
+          ],
+          "details" : "bind v \"mp_QuickMessage\"",
+          "effects" : [
+            {
+              "classification" : 0,
+              "details" : "mp_QuickMessage",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 15,
+                "file" : "private.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+
+              ]
+            }
+          ],
+          "importable" : true,
+          "location" : {
+            "context" : [
+
+            ],
+            "end" : 24,
+            "file" : "private.cfg",
+            "start" : 0
+          },
+          "reasons" : [
+
+          ]
+        }
+      ],
+      "catalog" : "persistence",
+      "dialect" : "stock",
+      "entry" : "private.cfg",
+      "files" : [
+        {
+          "bytes" : "YmluZCB2ICJtcF9RdWlja01lc3NhZ2UiCg==",
+          "path" : "private.cfg"
+        }
+      ]
+    },
+    {
+      "candidates" : [
+        {
+          "classification" : 1,
+          "default" : false,
+          "dependencies" : [
+
+          ],
+          "details" : "bind v \"mp_QuickMessage; say hi\"",
+          "effects" : [
+            {
+              "classification" : 0,
+              "details" : "mp_QuickMessage",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 15,
+                "file" : "private.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+
+              ]
+            },
+            {
+              "classification" : 1,
+              "details" : " say hi",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 23,
+                "file" : "private.cfg",
+                "start" : 16
+              },
+              "reasons" : [
+                "chat"
+              ]
+            }
+          ],
+          "importable" : true,
+          "location" : {
+            "context" : [
+
+            ],
+            "end" : 32,
+            "file" : "private.cfg",
+            "start" : 0
+          },
+          "reasons" : [
+            "chat"
+          ]
+        }
+      ],
+      "catalog" : "persistence",
+      "dialect" : "stock",
+      "entry" : "private.cfg",
+      "files" : [
+        {
+          "bytes" : "YmluZCB2ICJtcF9RdWlja01lc3NhZ2U7IHNheSBoaSIK",
+          "path" : "private.cfg"
+        }
+      ]
+    },
+    {
+      "candidates" : [
+        {
           "classification" : 1,
           "default" : false,
           "dependencies" : [
@@ -6899,6 +7014,121 @@
     {
       "candidates" : [
         {
+          "classification" : 0,
+          "default" : true,
+          "dependencies" : [
+
+          ],
+          "details" : "bind v \"mp_QuickMessage\"",
+          "effects" : [
+            {
+              "classification" : 0,
+              "details" : "mp_QuickMessage",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 15,
+                "file" : "private.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+
+              ]
+            }
+          ],
+          "importable" : true,
+          "location" : {
+            "context" : [
+
+            ],
+            "end" : 24,
+            "file" : "private.cfg",
+            "start" : 0
+          },
+          "reasons" : [
+
+          ]
+        }
+      ],
+      "catalog" : "persistence",
+      "dialect" : "cod2x",
+      "entry" : "private.cfg",
+      "files" : [
+        {
+          "bytes" : "YmluZCB2ICJtcF9RdWlja01lc3NhZ2UiCg==",
+          "path" : "private.cfg"
+        }
+      ]
+    },
+    {
+      "candidates" : [
+        {
+          "classification" : 1,
+          "default" : false,
+          "dependencies" : [
+
+          ],
+          "details" : "bind v \"mp_QuickMessage; say hi\"",
+          "effects" : [
+            {
+              "classification" : 0,
+              "details" : "mp_QuickMessage",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 15,
+                "file" : "private.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+
+              ]
+            },
+            {
+              "classification" : 1,
+              "details" : " say hi",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 23,
+                "file" : "private.cfg",
+                "start" : 16
+              },
+              "reasons" : [
+                "chat"
+              ]
+            }
+          ],
+          "importable" : true,
+          "location" : {
+            "context" : [
+
+            ],
+            "end" : 32,
+            "file" : "private.cfg",
+            "start" : 0
+          },
+          "reasons" : [
+            "chat"
+          ]
+        }
+      ],
+      "catalog" : "persistence",
+      "dialect" : "cod2x",
+      "entry" : "private.cfg",
+      "files" : [
+        {
+          "bytes" : "YmluZCB2ICJtcF9RdWlja01lc3NhZ2U7IHNheSBoaSIK",
+          "path" : "private.cfg"
+        }
+      ]
+    },
+    {
+      "candidates" : [
+        {
           "classification" : 1,
           "default" : false,
           "dependencies" : [
@@ -7900,5 +8130,5 @@
       ]
     }
   ],
-  "swiftRevision" : "22c72e1f8172b50ab81f9ca199f0a2ddbd01fcb1"
+  "swiftRevision" : "f578308f95081ae01e69bfde47030eb33500392b"
 }
