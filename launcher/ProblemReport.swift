@@ -159,7 +159,7 @@ struct ProblemReportBlanker {
     static func carriesKey(_ text: String) -> Bool {
         LineScan.mayHoldKey(Array(text.utf8)[...]) && (CrashReporting.containsKey(text) || CrashReporting.containsKey(plain(text)))
     }
-    /// The launcher's word check reads the first 1024 characters; a longer line is checked piece by piece.
+    /// A long line is checked piece by piece, each piece overlapping the one before it.
     private static func carriesDetails(_ line: String) -> Bool {
         guard line.utf8.count > 1000 else { return CrashReporting.carriesConnectionDetails(line) }
         let letters = Array(plain(line))

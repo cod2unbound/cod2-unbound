@@ -10,8 +10,9 @@ struct LauncherError: LocalizedError, Sendable {
 
 struct ColorRun: Equatable, Sendable { var text: String; var code: Int }
 enum QuakeColors {
-    static func runs(_ name: String) -> [ColorRun] {
-        let chars = Array(name.prefix(1024))
+    /// The name up to `limit` characters, in runs of one colour.
+    static func runs(_ name: String, limit: Int = 1024) -> [ColorRun] {
+        let chars = Array(name.prefix(limit))
         var result: [ColorRun] = [], text = "", code = 7, i = 0
         while i < chars.count {
             if chars[i] == "^", i + 1 < chars.count, let digit = chars[i + 1].wholeNumberValue, digit < 10 {
@@ -22,7 +23,7 @@ enum QuakeColors {
         if !text.isEmpty { result.append(ColorRun(text: text, code: code)) }
         return result
     }
-    static func plain(_ name: String) -> String { runs(name).map(\.text).joined() }
+    static func plain(_ name: String, limit: Int = 1024) -> String { runs(name, limit: limit).map(\.text).joined() }
 }
 
 struct ServerPlayer: Codable, Sendable, Identifiable {
@@ -898,8 +899,9 @@ enum CrashReporting {
         guard !containsKey(result) else { throw .key }
         return result
     }
+    /// The whole line counts, however long it is: a password can stand at its end.
     static func carriesConnectionDetails(_ line: String) -> Bool {
-        let plain = QuakeColors.plain(line).lowercased()
+        let plain = QuakeColors.plain(line, limit: .max).lowercased()
         return sensitiveWords.contains(where: plain.contains)
     }
     // showpackets can echo an authorization packet containing a key without its checksum.
