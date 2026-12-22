@@ -367,7 +367,7 @@ static float CG_DemoCameraEyes(int eFlags)
     return eFlags & 4 ? 11.0f : eFlags & 8 ? 40.0f : 60.0f;
 }
 
-int CG_DemoCameraInside(const vec3_t origin, int eFlags)
+int CG_DemoCameraInside(const float origin[3], int eFlags)
 {
     const float x = camera.origin[0] - origin[0], y = camera.origin[1] - origin[1];
     const float z = camera.origin[2] - origin[2] - CG_DemoCameraEyes(eFlags);
