@@ -310,5 +310,117 @@
     },
     "now" : 1795262400
   },
-  "swiftRevision" : "b885602cc77a698af276b660903821a66e016054"
+  "savedServers" : {
+    "cacheAfterReply" : [
+      "192.0.2.25:28960",
+      "192.0.2.24:28960",
+      "192.0.2.23:28960"
+    ],
+    "data" : "eyJjYWNoZSI6W3siYWRkcmVzcyI6IjE5Mi4wLjIuMjU6Mjg5NjAiLCJmaWVsZHMiOnsiY2xpZW50cyI6IjkifSwicGluZyI6ODAsInBsYXllcnMiOltdfSx7ImFkZHJlc3MiOiIxOTIuMC4yLjI0OjI4OTYwIiwiZmllbGRzIjp7ImNsaWVudHMiOiIzIn0sInBpbmciOjIwLCJwbGF5ZXJzIjpbXX1dLCJkaXNwYXRjaGVzIjpbXSwiZmF2b3JpdGVzIjpbIjE5Mi4wLjIuMjM6Mjg5NjAiXSwibmV3cyI6W10sInBsYXllZCI6e30sInJlY2VudCI6WyIxOTIuMC4yLjIxOjI4OTYwIiwiMTkyLjAuMi4yMjoyODk2MCJdLCJyZWNlbnRTZXJ2ZXJOYW1lcyI6e30sInNpbGVudEFkZHJlc3NlcyI6WyIxOTIuMC4yLjIxOjI4OTYwIl19",
+    "missed" : [
+      {
+        "address" : "192.0.2.21:28960",
+        "help" : "It may be offline or busy. Join still tries to connect.",
+        "status" : "Didn’t answer"
+      },
+      {
+        "address" : "192.0.2.22:28960",
+        "help" : "Its name, map and players show here once it answers.",
+        "status" : "Joined by address"
+      },
+      {
+        "address" : "192.0.2.23:28960",
+        "help" : "It may be offline or busy. Join still tries to connect.",
+        "status" : "Didn’t answer"
+      },
+      {
+        "address" : "192.0.2.24:28960",
+        "help" : "",
+        "status" : ""
+      },
+      {
+        "address" : "192.0.2.25:28960",
+        "help" : "",
+        "status" : ""
+      }
+    ],
+    "orders" : [
+      {
+        "ascending" : true,
+        "rows" : [
+          "192.0.2.24:28960",
+          "192.0.2.25:28960",
+          "192.0.2.21:28960",
+          "192.0.2.22:28960",
+          "192.0.2.23:28960"
+        ],
+        "sort" : "ping"
+      },
+      {
+        "ascending" : false,
+        "rows" : [
+          "192.0.2.25:28960",
+          "192.0.2.24:28960",
+          "192.0.2.23:28960",
+          "192.0.2.22:28960",
+          "192.0.2.21:28960"
+        ],
+        "sort" : "ping"
+      },
+      {
+        "ascending" : true,
+        "rows" : [
+          "192.0.2.24:28960",
+          "192.0.2.25:28960",
+          "192.0.2.21:28960",
+          "192.0.2.22:28960",
+          "192.0.2.23:28960"
+        ],
+        "sort" : "players"
+      },
+      {
+        "ascending" : false,
+        "rows" : [
+          "192.0.2.25:28960",
+          "192.0.2.24:28960",
+          "192.0.2.23:28960",
+          "192.0.2.22:28960",
+          "192.0.2.21:28960"
+        ],
+        "sort" : "players"
+      }
+    ],
+    "silentAfterReply" : [
+      "192.0.2.21:28960"
+    ],
+    "unasked" : "192.0.2.23:28960",
+    "words" : [
+      {
+        "address" : "192.0.2.21:28960",
+        "help" : "It may be offline or busy. Join still tries to connect.",
+        "status" : "Didn’t answer"
+      },
+      {
+        "address" : "192.0.2.22:28960",
+        "help" : "Its name, map and players show here once it answers.",
+        "status" : "Joined by address"
+      },
+      {
+        "address" : "192.0.2.23:28960",
+        "help" : "Its name, map and players show here once it answers.",
+        "status" : "Not refreshed yet"
+      },
+      {
+        "address" : "192.0.2.24:28960",
+        "help" : "",
+        "status" : ""
+      },
+      {
+        "address" : "192.0.2.25:28960",
+        "help" : "",
+        "status" : ""
+      }
+    ]
+  },
+  "swiftRevision" : "a45c65e5086545b5088ccbdba427bf87fbf4bdad"
 }
