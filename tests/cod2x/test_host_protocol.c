@@ -1,6 +1,7 @@
 #include "com_random.h"
 #include "common_types.h"
 #include "PC/qcommon/cod2x.h"
+#include "PC/qcommon/net_hardening.h"
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -26,6 +27,7 @@ const dvar_t *com_dedicated = &settings[8];
 const dvar_t *rcon_password = &settings[9];
 const dvar_t *sv_minPing = &settings[12], *sv_maxPing = &settings[13];
 const dvar_t *sv_voice = &settings[16];
+const dvar_t *sv_punkbuster = &settings[17];
 void *imp_net_lanauthorize = &pointers[10], *imp_sv_reconnectlimit = &pointers[11];
 void *imp_sv_minPing = &pointers[12], *imp_sv_maxPing = &pointers[13];
 void *imp_sv_privatePassword = &pointers[14], *imp_sv_privateClients = &pointers[3];
@@ -38,7 +40,10 @@ char *Info_ValueForKey(const char *, const char *);
 void Info_SetValueForKey(char *, const char *, const char *);
 int Cod2x_ServerGameVersion(void) { return revision; }
 int Cod2x_HostRevision(void) { return revision ? revision : COD2X_REVISION; }
-const char *Cod2x_HostRelease(void) { return revision == 6 ? "1.4.6.8" : COD2X_RELEASE; }
+#if defined(COD2_CODX) && COD2_CODX
+const char *ConfiguredCod2x_HostRelease(void);
+const char *Cod2x_HostRelease(void) { return revision == 6 ? "1.4.6.8" : ConfiguredCod2x_HostRelease(); }
+#endif
 qboolean NET_CompareBaseAdr(netadr_t a, netadr_t b) { return a.type == b.type && !memcmp(a.ip, b.ip, 4); }
 qboolean NET_CompareAdr(netadr_t a, netadr_t b) { return NET_CompareBaseAdr(a, b) && a.port == b.port; }
 qboolean NET_IsLocalAddress(netadr_t a) { return a.type == NA_LOOPBACK || a.type == NA_BOT; }
@@ -82,6 +87,128 @@ void ZN10LargeLocalD1Ev(LargeLocal *l) { (void)l; }
 int Com_sprintf(char *b, int n, const char *f, ...);
 void I_strncat(char *b, int n, const char *s);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/game_mp/g_cod2x_wallbang.h"
+#include "PC/qcommon/cod2x_json.h"
+#include "PC/server_mp/cod2x_server.h"
+
+static int scriptParams, scriptType, scriptClient, scriptErrors, scriptUndefined, scriptDrops;
+static const char *scriptReason;
+static char scriptResult[512], scriptBroadcast[512], scriptCommand[64];
+
+unsigned int Scr_GetNumParam(void) { return scriptParams; }
+int Scr_GetType(unsigned int n) { assert(n == 1); return scriptType; }
+const char *Scr_GetString(unsigned int n) { assert(n == 1); return scriptReason; }
+int Scr_GetInt(unsigned int n) { assert(n == 0); return scriptClient; }
+void Scr_Error(const char *text) { (void)text; ++scriptErrors; }
+void Scr_AddUndefined(void) { ++scriptUndefined; }
+void Scr_AddString(const char *text) { snprintf(scriptResult, sizeof(scriptResult), "%s", text); }
+void Cbuf_ExecuteText(int mode, const char *text)
+{
+    assert(mode == 2);
+    snprintf(scriptCommand, sizeof(scriptCommand), "%s", text);
+}
+void SV_DropClient(client_t *client, const char *reason);
+const char *SEH_StringEd_GetString(const char *key) { (void)key; return NULL; }
+void SV_Cod2xStripTextCodes(const char *text, char *out, size_t size)
+{
+    snprintf(out, size, "%s", text);
+}
+void SV_SendServerCommand(client_t *client, svscmd_type type, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    if (client == &clients[0] && type == SV_CMD_RELIABLE) {
+        ++scriptDrops;
+        vsnprintf(scriptResult, sizeof(scriptResult), format, args);
+    } else if (!client && type == SV_CMD_CAN_IGNORE) {
+        vsnprintf(scriptBroadcast, sizeof(scriptBroadcast), format, args);
+    }
+    va_end(args);
+}
+
+static int wallTraceCount, wallSecondFace, wallContinues;
+void *imp_g_entities = entities;
+static dvar_t wallDvars[32];
+static int wallDvarCount;
+
+const dvar_t *Dvar_RegisterBool(const char *name, unsigned char value, unsigned short flags)
+{
+    (void)flags;
+    dvar_t *var = &wallDvars[wallDvarCount++];
+    var->current.enabled = value || !strcmp(name, "sv_wallbang");
+    return var;
+}
+const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, unsigned short flags)
+{
+    (void)name; (void)min; (void)max; (void)flags;
+    dvar_t *var = &wallDvars[wallDvarCount++];
+    var->current.value = value;
+    return var;
+}
+const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned short flags)
+{
+    (void)name; (void)min; (void)max; (void)flags;
+    dvar_t *var = &wallDvars[wallDvarCount++];
+    var->current.integer = value;
+    return var;
+}
+void SV_Trace(trace_t *result, const vec_t *start, const vec_t *mins, const vec_t *maxs, const vec_t *end,
+              int pass, int mask, qboolean locational, unsigned char *map, qboolean models)
+{
+    (void)start; (void)mins; (void)maxs; (void)end; (void)pass; (void)mask; (void)locational; (void)map; (void)models;
+    memset(result, 0, sizeof(*result));
+    result->normal[0] = -1;
+    result->fraction = 0.125f;
+    if (++wallTraceCount == 1)
+        result->surfaceFlags = wallSecondFace;
+    if (wallTraceCount == 2)
+        result->startsolid = 1;
+}
+gentity_t *G_TempEntity(const vec_t *origin, int event)
+{
+    (void)origin; (void)event;
+    return &entities[1];
+}
+const byte DirToByte(const vec_t *direction) { (void)direction; return 0; }
+void CL_AddDebugLine(const vec_t *start, const vec_t *end, const vec_t *color, qboolean depth,
+                     int duration, qboolean fromServer)
+{
+    (void)start; (void)end; (void)color; (void)depth; (void)duration; (void)fromServer;
+}
+static void fixture_wall_fire(const gentity_t *source, gentity_s (*attacker)[16], vec_t *start, vec_t *end,
+                              float spread, int recursion, const weaponParms *wp, const gentity_t *weaponEnt,
+                              int gametime)
+{
+    (void)source; (void)attacker; (void)start; (void)end; (void)spread; (void)recursion;
+    (void)wp; (void)weaponEnt; (void)gametime;
+    ++wallContinues;
+}
+
+static int zpamWorker, zpamSwitchPending, zpamReports;
+static uint64_t zpamIdleSince;
+static char zpamWorkerError[512], zpamWorkerInstalled[512];
+static const dvar_t *com_sv_running = &settings[10];
+static int ZPAM_MainFolder(char *out, size_t size, const char *dvar)
+{
+    (void)out; (void)size; (void)dvar;
+    return 0;
+}
+static void ZPAM_UpdateSwitchPending(const char *folder) { (void)folder; }
+static int ZPAM_CanAutoUpdate(void) { return 0; }
+static int ZPAM_ServerEmpty(void) { return 0; }
+void Cbuf_AddText(const char *text) { (void)text; }
+void Cod2x_Lock(void) {}
+void Cod2x_Unlock(void) {}
+uint64_t Cod2x_Milliseconds64(void) { return 0; }
+void Cod2x_ReportError(const char *kind, const char *message)
+{
+    assert(!strcmp(kind, "zpam-update") && strstr(message, "fixture update error"));
+    ++zpamReports;
+}
+#include "host_zpam_source.h"
+#endif
+
 #if defined(COD2_CODX) && COD2_CODX && __has_include("PC/server_mp/cod2x_host_protocol.h")
 #include "PC/server_mp/cod2x_host_protocol.h"
 #endif
@@ -106,6 +233,120 @@ static void reset(void)
 static const netadr_t remote = {NA_IP, {8,7,6,5}, 100};
 static const char *digest = "00112233445566778899aabbccddeeff";
 static const char *hwid = "0123456789abcdef0123456789abcdef";
+
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static void script_147(void)
+{
+    scr_entref_t player = {0};
+    reset();
+    clients[0].state = 4;
+    clients[0].netchan.remoteAddress = remote;
+    strcpy(clients[0].name, "fixture player");
+    const char *languages[] = {"german", "abcdefghijklmno", "", "German", "de2", "abcdefghijklmnop"};
+    for (unsigned int i = 0; i < sizeof(languages) / sizeof(languages[0]); ++i) {
+        scriptUndefined = 0;
+        scriptResult[0] = '\0';
+        snprintf(clients[0].userinfo, sizeof(clients[0].userinfo), "\\cl_language\\%s", languages[i]);
+        PlayerCmd_Cod2xGetLanguage(player);
+        Verify(i < 2 ? !strcmp(scriptResult, languages[i]) : scriptUndefined == 1, "script player language result");
+    }
+    scriptUndefined = 0;
+    strcpy(clients[0].userinfo, "\\cl_language\\german");
+    clients[0].netchan.remoteAddress.type = NA_BOT;
+    PlayerCmd_Cod2xGetLanguage(player);
+    Verify(scriptUndefined == 1, "bot language is undefined");
+    player.entnum = 64;
+    PlayerCmd_Cod2xGetLanguage(player);
+    Verify(scriptErrors == 1 && scriptUndefined == 2, "nonplayer language reports a script error");
+
+    scriptClient = 0;
+    scriptParams = 1;
+    GScr_KickPlayer();
+    Verify(!strcmp(scriptCommand, "tempBanClient 0\n"), "one-argument kick keeps the temporary ban");
+    scriptCommand[0] = '\0';
+    scriptParams = 2;
+    scriptType = 6;
+    GScr_KickPlayer();
+    Verify(!strcmp(scriptCommand, "tempBanClient 0\n"), "nonstring kick keeps the temporary ban");
+    scriptCommand[0] = '\0';
+    scriptType = 2;
+    scriptReason = "";
+    GScr_KickPlayer();
+    Verify(!strcmp(scriptCommand, "tempBanClient 0\n"), "empty reason keeps the temporary ban");
+    scriptCommand[0] = '\0';
+    scriptReason = "was kicked for \"AFK\"";
+    scriptClient = 2;
+    GScr_KickPlayer();
+    Verify(scriptErrors == 2, "bad kick client number reports a script error");
+    scriptClient = 0;
+    clients[0].netchan.remoteAddress.type = NA_LOOPBACK;
+    GScr_KickPlayer();
+    SV_Cod2xRunScriptKicks();
+    Verify(scriptDrops == 0, "script cannot kick the listen host");
+    clients[0].netchan.remoteAddress = remote;
+    GScr_KickPlayer();
+    Verify(scriptDrops == 0 && !scriptCommand[0], "reason kick defers without banning");
+    SV_Cod2xRunScriptKicks();
+    Verify(scriptDrops == 1 && !strcmp(scriptResult, "w \"fixture player^7 was kicked for 'AFK'\" PB"),
+           "deferred kick sends the client a disconnect reason");
+    Verify(!strcmp(scriptBroadcast, "e \"\x15" "fixture player^7 was kicked for 'AFK'\""),
+           "deferred kick broadcasts the reason to the other players");
+    SV_Cod2xRunScriptKicks();
+    Verify(scriptDrops == 1, "pending reason is sent once");
+    clients[0].state = 4;
+    GScr_KickPlayer();
+    SV_Cod2xClearClientIdentity(&clients[0]);
+    SV_Cod2xRunScriptKicks();
+    Verify(scriptDrops == 1, "slot cleanup cancels a reason queued for its previous client");
+}
+
+static void wallbang_147(void)
+{
+    WeaponDef weapon = {0};
+    weaponParms wp = {.weapDef = &weapon};
+    vec3_t start = {0, 0, 0}, end = {80, 0, 0}, hit = {4, 0, 0};
+    trace_t entry = {.fraction = 0.05f, .normal = {-1, 0, 0}};
+    weapon.bRifleBullet = 1;
+    G_Cod2xWallbangInit();
+    for (int sky = 0; sky <= 1; ++sky) {
+        wallTraceCount = wallContinues = 0;
+        wallSecondFace = sky ? 4 : 0;
+        G_Cod2xWallbangStart(start);
+        G_Cod2xWallbangPenetrate(fixture_wall_fire, &entities[0], &entities[0], start, end, hit,
+                                 &entry, 1, 0, &wp, &entities[0], 0);
+        Verify(wallTraceCount == (sky ? 2 : 4) && wallContinues == !sky,
+               sky ? "a sky face behind a wall stops a rifle bullet" : "a second ordinary solid can be penetrated");
+    }
+}
+
+static void zpam_147(void)
+{
+    ZpamState state;
+    const char stateTail[] = "\"zpam\":\"zpam409.iwd\",\"block\":[\"zpam408.iwd\"],\"updated\":42}";
+    FILE *file = fopen("zpam.json", "wb");
+    assert(file);
+    fputc('{', file);
+    for (size_t i = 1; i < 8191 - strlen(stateTail); ++i)
+        fputc(' ', file);
+    fputs(stateTail, file);
+    fputc('\n', file);
+    assert(fclose(file) == 0);
+    Verify(ZPAM_ReadState(".", &state) && !strcmp(state.zpam, "zpam409.iwd") &&
+           state.updated == 42 && state.blockedCount == 1 && !strcmp(state.blocked[0], "zpam408.iwd"),
+           "zPAM reads a full buffer and terminates it before parsing");
+    free(state.blocked);
+    assert(remove("zpam.json") == 0);
+
+    zpamWorker = 2;
+    strcpy(zpamWorkerError, "fixture update error");
+    settings[8].current.integer = 0;
+    SV_Cod2xZpamFrame();
+    Verify(!zpamReports, "listen mode leaves zPAM worker state alone");
+    settings[8].current.integer = 2;
+    SV_Cod2xZpamFrame();
+    Verify(zpamReports == 1 && zpamWorker == 0, "dedicated 2 processes zPAM worker completion");
+}
+#endif
 
 static void challenge_forwarding(void)
 {
@@ -306,7 +547,6 @@ int main(void)
     connect_case(COD2X_REVISION,120,COD2X_REVISION,hwid,remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,hwid,remote,1,-2033168971);
     connect_case(COD2X_REVISION,118,COD2X_REVISION+1,hwid,remote,1,-2033168971);
-    connect_case(COD2X_REVISION,118,6,hwid,remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",remote,1,1032264773);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"00000000000000000000000000000000",remote,1,-255302587);
     /* Independent FNV-1a zero vector: 28 'a' bytes, then 7c a6 75 82. */
@@ -320,7 +560,6 @@ int main(void)
     reject_case(117,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour version is 1.2\nYou need version 1.3 and CoD2x\n");
     reject_case(120,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour CoD2 version is unknown\n");
     reject_case(118,0,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nDownload CoD2x at:\nhttp://cod2x.me/\n");
-    reject_case(118,6,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nUpdate CoD2x to version " COD2X_RELEASE " or above\n");
     reject_case(118,COD2X_REVISION,"short","error\n\x15You have invalid HWID2");
     /* A server run as the released 1.4.6.8 (sv_cod2xRevision 6) takes its players and newer ones,
        refuses older ones, and names 1.4.6.8 in every refusal. */
@@ -332,6 +571,21 @@ int main(void)
     reject_host_case(6,118,5,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" "1.4.6.8\n\nUpdate CoD2x to version 1.4.6.8 or above\n");
     reject_host_case(6,118,0,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" "1.4.6.8\n\nDownload CoD2x at:\nhttp://cod2x.me/\n");
     reject_host_case(6,115,6,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" "1.4.6.8\n\nYour version is 1.0\nYou need version 1.3 and CoD2x\n");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Verify(ConfiguredCod2x_HostRevision() == 7, "opt-in host revision is seven");
+    Verify(COD2X_REVISION == 6, "client revision remains six");
+    reject_host_case(7,118,6,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15"
+                     "1.4.7.1-test.1\n\nUpdate CoD2x to version 1.4.7.1-test.1 or above\n");
+    connect_case(7,118,7,hwid,remote,1,-2033168971);
+    connect_case(7,118,8,hwid,remote,1,-2033168971);
+    script_147();
+    wallbang_147();
+    reset();
+    zpam_147();
+#else
+    Verify(ConfiguredCod2x_HostRevision() == 6 &&
+           !strcmp(ConfiguredCod2x_HostRelease(), "1.4.6.8"), "default host stays on the stable release");
+#endif
 #else
     connect_case(COD2X_REVISION,118,0,"",remote,1,123);
 #endif

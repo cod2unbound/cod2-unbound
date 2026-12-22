@@ -20,6 +20,13 @@ void SV_Cod2xStripTextCodes(const char *text, char *out, size_t size);
 /* showPacketStrings: text is the packet after its connectionless marker,
    size the whole packet. */
 void SV_Cod2xShowPacket(int sent, netadr_t address, const void *text, int length, int size);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* Empty when the client has no valid language in its userinfo. */
+const char *SV_Cod2xClientLanguage(int clientNum);
+/* Returns 0 for an invalid slot. The frame applies kicks outside the script VM. */
+int SV_Cod2xQueueScriptKick(int clientNum, const char *reason);
+void SV_Cod2xRunScriptKicks(void);
+#endif
 /* Match service (cod2x_match.c). */
 void SV_Cod2xMatchInit(void);
 int SV_Cod2xMatchRunning(void);

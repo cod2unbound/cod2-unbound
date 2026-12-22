@@ -2366,6 +2366,19 @@ void GScr_SetVoteNoCount(void)
 
 void GScr_KickPlayer(void)
 {
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (Scr_GetNumParam() >= 2 && Scr_GetType(1) == 2) {
+        const char *reason = Scr_GetString(1);
+        if (reason[0]) {
+            int clientNum = Scr_GetInt(0);
+            if (!SV_Cod2xQueueScriptKick(clientNum, reason))
+                Scr_Error(va("kick: client number %d is out of range", clientNum));
+            return;
+        }
+    }
+#endif
+#endif
     if (Scr_GetNumParam())
         Cbuf_ExecuteText(2, va("tempBanClient %i\n", Scr_GetInt(0)));
 }

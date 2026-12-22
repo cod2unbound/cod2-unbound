@@ -47,6 +47,7 @@ public sealed partial class MainWindow
         if (args.WindowActivationState == WindowActivationState.Deactivated)
             return;
         RestoreFocusAfterSettings();
+        settingsWindow?.Page.RefreshServerDownloads();
         // A file may have been put right meanwhile: an answer about the old one no longer counts.
         if (initialized && session.SetupComplete && !session.ReviewingSetup)
             _ = session.GameFiles.RefreshAsync(session.Setup.DataPath);

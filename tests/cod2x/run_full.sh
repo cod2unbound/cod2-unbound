@@ -32,7 +32,7 @@ for test in policy features mouse url dvar_pool info; do
     clang $flags -Wl,-dead_strip "tests/cod2x/test_$test.c" $source -o "$work/$test"
     "$work/$test"
 done
-clang $flags tests/cod2x/test_features_engine.c src/PC/qcommon/cod2x_features.c src/PC/qcommon/cod2x_protocol.c \
+clang $flags tests/cod2x/test_features_engine.c src/PC/qcommon/cod2x_features.c src/PC/qcommon/cod2x_text.c src/PC/qcommon/cod2x_protocol.c \
     src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_json.c -o "$work/features-engine"
 "$work/features-engine"
 clang $flags -Wl,-dead_strip tests/cod2x/test_radar_engine.c -o "$work/radar-engine"

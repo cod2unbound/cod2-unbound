@@ -104,6 +104,7 @@ public sealed partial class SettingsPage : Page
         if (detached)
             return;
         Fields.Children.Clear();
+        fillServerDownloads = null;
         updateCard = null;
         updateReason = null;
         int pane = Panes.Items.IndexOf(Panes.SelectedItem);

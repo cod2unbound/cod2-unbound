@@ -4,6 +4,11 @@
 #include "common_types.h"
 #include "PC/qcommon/net_hardening.h"
 #include <string.h>
+#ifdef _WIN32
+extern __declspec(dllimport) int __cdecl rand_s(unsigned int *value);
+#else
+#include <stdio.h>
+#endif
 
 static int NetHardening_Lower(int c)
 {
@@ -306,4 +311,36 @@ int NetHardening_SVC_RateLimitAddress(netadr_t from, int nowMsec)
         return 0;
 
     return 1;
+}
+
+const char *NetHardening_RunValue(void)
+{
+    static char text[17];
+    static int asked;
+    unsigned int value[2];
+    int i;
+
+    if (asked)
+        return text;
+    asked = 1;
+#ifdef _WIN32
+    if (rand_s(&value[0]) != 0 || rand_s(&value[1]) != 0)
+        return text;
+#else
+    {
+        FILE *file = fopen("/dev/urandom", "rb");
+        size_t got;
+
+        if (!file)
+            return text;
+        setvbuf(file, NULL, _IONBF, 0);
+        got = fread(value, 1, sizeof(value), file);
+        fclose(file);
+        if (got != sizeof(value))
+            return text;
+    }
+#endif
+    for (i = 0; i < 16; ++i)
+        text[i] = "0123456789abcdef"[(value[i >> 3] >> ((i & 7) * 4)) & 15];
+    return text;
 }

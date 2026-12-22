@@ -263,6 +263,12 @@ EffectTemplate *FX_RegisterEffect(const char *fileName)
         fileName++;
 
     if (strnicmp(fileName, "fx/", 3) == 0) {
+        /* A longer name was written past the end of strippedFileName. It could
+           not be found anyway: "fx/", the name and ".efx" must fit 64 bytes. */
+        if (strlen(fileName + 3) >= sizeof(strippedFileName)) {
+            FX_Print("Effect file load failed: %s: the name is too long\n", fileName);
+            return defaultEffect;
+        }
         Com_StripExtension(fileName + 3, strippedFileName);
         strlwr(strippedFileName);
 
