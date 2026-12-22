@@ -42,7 +42,7 @@ internal sealed partial class WindowsLauncherSession
             string[] adapters = [.. WindowsGraphicsFacts.AdapterNames().Concat(displays.Select(item => item.Adapter))
                 .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
             return ProblemReport.Create(Version, Build, IncludedVersions, ReportWindowsVersion(), WindowsDisplays.GraphicsName(Renderer),
-                $"{LauncherText.Resolution(resolution)} {WindowsDisplays.ModeName(settings.Fullscreen).ToLowerInvariant()}",
+                $"{LauncherText.Resolution(resolution)} {WindowsDisplays.ModeName(settings.Fullscreen)}",
                 adapters.Length == 0 ? "Unavailable" : string.Join(" · ", adapters),
                 string.IsNullOrWhiteSpace(display?.Adapter) ? "Unavailable" : display.Adapter, privacy);
         });
