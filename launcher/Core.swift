@@ -883,11 +883,11 @@ enum CrashReporting {
         }
     }
 
-    /// The report as it may leave the Mac: home folder names become `~`, lines that carry the game's
-    /// command line are dropped, and anything that looks like a CD key stops it. The preferences
-    /// file that holds the key is never read; a key is recognised by its checksum.
+    /// The report as it may leave the Mac: home folder names become `~`, addresses are hidden, lines that carry the
+    /// game's command line, a password or the computer's own numbers are dropped, and anything that looks like
+    /// a CD key stops it. The preferences file that holds the key is never read; a key is recognised by its checksum.
     static func redact(_ text: String, home: String = NSHomeDirectory()) throws(Refusal) -> String {
-        guard !containsKey(text) else { throw .key }
+        guard !containsKey(text), !containsKey(GameSessionLog.withoutColours(text)) else { throw .key }
         var result = text
         if !home.isEmpty && home != "/" { result = result.replacingOccurrences(of: home, with: "~") }
         result = result.replacingOccurrences(of: "/Users/[^/\\s\"'<>:]+", with: "~", options: [.regularExpression, .caseInsensitive])
@@ -897,7 +897,7 @@ enum CrashReporting {
             let range = NSRange(line.startIndex..., in: line)
             return commandKey?.firstMatch(in: line, range: range) == nil && commandText?.firstMatch(in: line, range: range) == nil
                 && !carriesConnectionDetails(line)
-        }.joined(separator: "\n")
+        }.map(GameSessionLog.hidingAddresses).joined(separator: "\n")
         guard !containsKey(result) else { throw .key }
         return result
     }
@@ -905,7 +905,12 @@ enum CrashReporting {
     static func carriesConnectionDetails(_ line: String) -> Bool {
         let plain = QuakeColors.plainLine(line).lowercased()
         return sensitiveWords.contains(where: plain.contains)
+            || (identifierMarks.contains(where: plain.contains) && identifiers.firstMatch(in: plain, range: NSRange(plain.startIndex..., in: plain)) != nil)
     }
+    /// The computer's own numbers, named as whole words; the Windows launcher drops the same lines.
+    private static let identifiers = try! NSRegularExpression(pattern: #"\b(hwid\d*|serial(?:[ _-]*number)?|machine[ _-]*guid)\b"#)
+    /// Every line `identifiers` finds holds one of these.
+    static let identifierMarks = ["hwid", "serial", "machine"]
     // showpackets can echo an authorization packet containing a key without its checksum.
     static let sensitiveWords = ["password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
                                  "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"]
@@ -1634,13 +1639,20 @@ final class GameSessionLog: @unchecked Sendable {
     }
     static func filtered(_ line: String, secrets: Set<String> = []) -> String {
         // Colour codes can sit inside a password, key or address; look at the text without them too.
-        let plain = line.replacingOccurrences(of: "\\^[0-9]", with: "", options: .regularExpression)
+        let plain = withoutColours(line)
         if CrashReporting.carriesConnectionDetails(line) || secrets.contains(where: { line.contains($0) || plain.contains($0) })
             || CrashReporting.containsKey(line) || CrashReporting.containsKey(plain) {
             return "[Private connection or key details omitted]"
         }
-        let hidden = withoutAddresses(plain)
-        return (try? CrashReporting.redact(hidden == plain ? line : hidden)) ?? "[Private details omitted]"
+        return (try? CrashReporting.redact(line)) ?? "[Private details omitted]"
+    }
+    static func withoutColours(_ text: String) -> String {
+        text.contains("^") ? text.replacingOccurrences(of: "\\^[0-9]", with: "", options: .regularExpression) : text
+    }
+    /// The line without its addresses. One split by colour codes counts, and its line then loses them.
+    static func hidingAddresses(_ line: String) -> String {
+        let plain = withoutColours(line), hidden = withoutAddresses(plain)
+        return hidden == plain ? line : hidden
     }
     /// Server, master and local addresses and links become "[address omitted]"; the connection lines
     /// around them stay, so a map change or join can still be followed in the log.
@@ -1653,7 +1665,9 @@ final class GameSessionLog: @unchecked Sendable {
             "^[^\\s]+(?= resolved to )",
             "\\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%[A-Za-z0-9]+)?\\](?::[0-9]{1,5})?",
             "(?<![0-9A-Za-z.])[0-9]{1,3}(?:\\.[0-9]{1,3}){3}:[0-9]{1,5}(?![0-9])",
-            "(?<![0-9A-Za-z.])(?![0-9]\\.[0-9]\\.[0-9]\\.[0-9](?![0-9.]))[0-9]{1,3}(?:\\.[0-9]{1,3}){3}(?![0-9.])",
+            "(?<![0-9A-Za-z.])(?![0-9]\\.[0-9]\\.[0-9]\\.[0-9](?!\\.?[0-9]))[0-9]{1,3}(?:\\.[0-9]{1,3}){3}(?!\\.?[0-9])",
+            // An IPv6 address without brackets: eight groups, or fewer around a "::" with a digit somewhere. A time of day is neither.
+            "(?<![\\w:])(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?=[0-9A-Fa-f:]*[0-9])(?:[0-9A-Fa-f]{1,4}:){1,7}:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)(?:%[A-Za-z0-9]+)?(?![\\w:])",
         ]
         for pattern in patterns {
             result = result.replacingOccurrences(of: pattern, with: omitted, options: .regularExpression)

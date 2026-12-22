@@ -10,7 +10,7 @@ public enum GraphicsMessageKind
 }
 
 /// <summary>What a message's button does. The launcher opens <see cref="GraphicsMessageButton.Address"/> as it opens any link.</summary>
-public enum GraphicsMessageAction { OpenAddress, TryOtherMode, OpenDisplaySettings, ReportProblem }
+public enum GraphicsMessageAction { OpenAddress, TryOtherMode, OpenDisplaySettings, SaveProblemReport }
 
 public sealed record GraphicsMessageButton(string Title, GraphicsMessageAction Action, string? Address = null);
 
@@ -148,8 +148,8 @@ public static class WindowsGraphicsMessages
 
     public static GraphicsMessage BothModesFailed(GraphicsVendor vendor)
     {
-        const string report = "If it doesn’t, copy the details into a problem report.";
-        var problem = new GraphicsMessageButton("Report a Problem…", GraphicsMessageAction.ReportProblem);
+        const string report = "If it doesn’t, save a problem report for whoever is helping you.";
+        var problem = new GraphicsMessageButton(ProblemReportWords.Action, GraphicsMessageAction.SaveProblemReport);
         return MakerName(vendor) is { } maker
             ? new(GraphicsMessageKind.BothModesFailed, "The game couldn’t start its graphics in either mode",
                 $"Updating the graphics driver from {maker} usually fixes this. {report}", false, [problem, Drivers(vendor)])

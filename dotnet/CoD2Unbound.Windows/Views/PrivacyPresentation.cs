@@ -140,12 +140,7 @@ internal static class PrivacyPresentation
             return;
         var groups = new StackPanel();
         foreach (var (title, detail) in UsagePreviewRows)
-        {
-            var row = Columns(12, new(132), new(1, GridUnitType.Star));
-            Put(row, 0, Heading(title));
-            Put(row, 1, Detail(detail, 12, 17));
-            AddRow(groups, row);
-        }
+            AddFact(groups, title, detail);
         var list = new StackPanel { Spacing = 14 };
         list.Children.Add(new Border { Style = StyleFor("SetupGroup"), Child = groups });
 
@@ -201,6 +196,15 @@ internal static class PrivacyPresentation
 
     internal static Border GroupCard(StackPanel rows) =>
         new() { Style = StyleFor("FieldCard"), Padding = new Thickness(0), Child = rows };
+
+    /// A named fact in a sheet's list: the name in bold, then what it says.
+    internal static void AddFact(StackPanel facts, string title, string detail)
+    {
+        var row = Columns(12, new(132), new(1, GridUnitType.Star));
+        Put(row, 0, Heading(title));
+        Put(row, 1, Detail(detail, 12, 17));
+        AddRow(facts, row);
+    }
 
     internal static void AddContact(StackPanel contacts, string title, string detail)
     {

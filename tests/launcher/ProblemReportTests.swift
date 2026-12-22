@@ -190,7 +190,7 @@ import Foundation
             ["a \(word) b", word.uppercased(), "x^1" + word.prefix(2) + "^7" + word.dropFirst(2)]
         } + ["xy9", "say Xy9.", "Let Me In", "l^1et me in", "[tnw] pike left", "V^1A^2R^3G^4R", "10.0.0.1", "at 10.0.0.1:28960", "udp://a.example/x", "[fe80::1]:28960",
              "/USERS/alice/x", "/Users/alice", "argv = a", "  Args: b", "CmdLine=c", "arguments: d", "command: e", "x +SETA name", "+exec a.cfg", "+demo b", "+connect c",
-             "0000 0000-000000000000 0000", "0000000000000000 86d3", "\(key)x", "x\(key)", "(\(key))", "a.b.c.example resolved to nothing", "version 1.4.6.8", "1.2.3", "", "^", "^^1", "J\u{f6}rg"]
+             "0000 0000-000000000000 0000", "0000000000000000 86d3", "\(key)x", "x\(key)", "(\(key))", "a.b.c.example resolved to nothing", "version 1.4.6.8", "HWID2: 1234", "Ser^1ial number: AB12", "machine-guid 12", "IP: fe80::1c2b%en0 (en0)", "IP: 2001:db8:0:0:0:0:0:8", "1.2.3", "", "^", "^^1", "J\u{f6}rg"]
         let skipped = tricky.filter { !pass.scans($0) && pass.line($0) != $0 }
         check(skipped.isEmpty, "every line a rule changes is sent to the rules (\(tricky.count) lines)\(skipped.isEmpty ? "" : ": \(skipped)")")
         check(!pass.scans("Sound file not found: weapons/kar98k_fire_01.wav in main/iw_07.iwd at 12 of 340") && !pass.scans("^2Mako^7: nice shot 1.25"), "an ordinary line is not")

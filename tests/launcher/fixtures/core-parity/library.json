@@ -105,6 +105,434 @@
   ],
   "endpoint" : "https://fixture.invalid/reporting/path/api/123/envelope/",
   "envelope" : "eyJkc24iOiJodHRwczovL2V4YW1wbGVLZXk6ZXhhbXBsZVNlY3JldEBmaXh0dXJlLmludmFsaWQvcmVwb3J0aW5nL3BhdGgvMTIzIiwiZXZlbnRfaWQiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMSIsInNlbnRfYXQiOiIyMDI2LTExLTIxVDEyOjAwOjAwWiJ9CnsibGVuZ3RoIjo0MjksInR5cGUiOiJldmVudCJ9CnsiY29udGV4dHMiOnsiZGV2aWNlIjp7Im1vZGVsIjoiRml4dHVyZSIsInR5cGUiOiJkZXZpY2UifSwib3MiOnsibmFtZSI6Im1hY09TIiwidHlwZSI6Im9zIiwidmVyc2lvbiI6IjI2LjAifX0sImV2ZW50X2lkIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDEiLCJsZXZlbCI6ImZhdGFsIiwibG9nZW50cnkiOnsiZm9ybWF0dGVkIjoic3ludGhldGljIGxvZyJ9LCJwbGF0Zm9ybSI6Im5hdGl2ZSIsInJlbGVhc2UiOiIwLjUuMCIsInNkayI6eyJuYW1lIjoiY29kMi11bmJvdW5kLmxhdW5jaGVyIiwic2V0dGluZ3MiOnsiaW5mZXJfaXAiOiJuZXZlciJ9LCJ2ZXJzaW9uIjoiMC41LjAifSwidGFncyI6eyJlbmdpbmUiOiJvcmlnaW5hbCIsIm1hY19tb2RlbCI6IkZpeHR1cmUiLCJtYWNvcyI6IjI2LjAifSwidGltZXN0YW1wIjoxNzk1MjYyNDAwfQp7ImNvbnRlbnRfdHlwZSI6InRleHQvcGxhaW4iLCJmaWxlbmFtZSI6ImNvZDJfY3Jhc2hfMS50eHQiLCJsZW5ndGgiOjIyLCJ0eXBlIjoiYXR0YWNobWVudCJ9ClJlYXNvbjogc3ludGhldGljIGxvZwoK",
+  "filters" : [
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "HWID2: 1234"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "Serial number: AB12"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "serial=AB12"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "machine-guid 12"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "serialised 12 dvars",
+      "redacted" : "serialised 12 dvars",
+      "text" : "serialised 12 dvars"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[address omitted] resolved to [address omitted]",
+      "redacted" : "[address omitted] resolved to [address omitted]",
+      "text" : "example.test resolved to 192.0.2.8:28960"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "Peer address [address omitted]",
+      "redacted" : "Peer address [address omitted]",
+      "text" : "Peer address 192.0.2.8"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "dropped by [address omitted].",
+      "redacted" : "dropped by [address omitted].",
+      "text" : "dropped by 192.0.2.8."
+    },
+    {
+      "fill" : 0,
+      "filtered" : "CoD2x 1.4.6.8.",
+      "redacted" : "CoD2x 1.4.6.8.",
+      "text" : "CoD2x 1.4.6.8."
+    },
+    {
+      "fill" : 0,
+      "filtered" : "Game state received from [address omitted]",
+      "redacted" : "Game state received from [address omitted]",
+      "text" : "Game state received from 192.^20.2.8:28960"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "IP: [address omitted] (en1)",
+      "redacted" : "IP: [address omitted] (en1)",
+      "text" : "IP: 192.168.20.5 (en1)"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[address omitted] refused",
+      "redacted" : "[address omitted] refused",
+      "text" : "[fe80::1%en0]:28960 refused"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "IP: [address omitted] (en0)",
+      "redacted" : "IP: [address omitted] (en0)",
+      "text" : "IP: fe80::1c2b%en0 (en0)"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "IP: [address omitted] (en0)",
+      "redacted" : "IP: [address omitted] (en0)",
+      "text" : "IP: 2001:db8:0:0:0:0:0:8 (en0)"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "Failed download from [address omitted]",
+      "redacted" : "Failed download from [address omitted]",
+      "text" : "Failed download from https://maps.example.test/game.iwd"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "Master server [address omitted] answered in 12 ms",
+      "redacted" : "Master server [address omitted] answered in 12 ms",
+      "text" : "Master server 198.51.100.4:20710 answered in 12 ms"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "version    : 1.3 at 12:34:56, os::File 0x12::34",
+      "redacted" : "version    : 1.3 at 12:34:56, os::File 0x12::34",
+      "text" : "version    : 1.3 at 12:34:56, os::File 0x12::34"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "CoD2x 1.4.6.8 loaded",
+      "redacted" : "CoD2x 1.4.6.8 loaded",
+      "text" : "CoD2x 1.4.6.8 loaded"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "Fault at [address omitted]",
+      "redacted" : "Fault at [address omitted]",
+      "text" : "Fault at 1.2.3.45"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "^2[LOADED]^7 main/iw_01.iwd",
+      "redacted" : "^2[LOADED]^7 main/iw_01.iwd",
+      "text" : "^2[LOADED]^7 main/iw_01.iwd"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "Pass^1word: hidden"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "p^7a^7ssword hidden"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : null,
+      "text" : "0000-0000-0000-0000-8^16D3"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : null,
+      "text" : "0000 0000 0000 ^10000 86d3"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "unlabelled synthetic-^1secret"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "unlabelled synthetic-secret"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a password b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a passwd b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a cdkey b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a cd_key b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : null,
+      "text" : "a codkey b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a cd key b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a cd-key b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a rcon b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a login b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a token b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a secret b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a cl_hwid b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a apikey b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a api_key b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a authorization b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a getkeyauthorize b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a getchallenge b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a userinfo b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a cod2x:// b"
+    },
+    {
+      "fill" : 0,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : "a cod2:// b"
+    },
+    {
+      "fill" : 1000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " rcon_password hidden"
+    },
+    {
+      "fill" : 1000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " PASS^1WORD hidden"
+    },
+    {
+      "fill" : 1000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " cl_hwid hidden"
+    },
+    {
+      "fill" : 1000,
+      "filtered" : "… from [address omitted]",
+      "redacted" : "… from [address omitted]",
+      "text" : " from 192.0.2.8:28960"
+    },
+    {
+      "fill" : 1000,
+      "filtered" : "… loaded",
+      "redacted" : "… loaded",
+      "text" : " loaded"
+    },
+    {
+      "fill" : 1020,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " rcon_password hidden"
+    },
+    {
+      "fill" : 1020,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " PASS^1WORD hidden"
+    },
+    {
+      "fill" : 1020,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " cl_hwid hidden"
+    },
+    {
+      "fill" : 1020,
+      "filtered" : "… from [address omitted]",
+      "redacted" : "… from [address omitted]",
+      "text" : " from 192.0.2.8:28960"
+    },
+    {
+      "fill" : 1020,
+      "filtered" : "… loaded",
+      "redacted" : "… loaded",
+      "text" : " loaded"
+    },
+    {
+      "fill" : 1024,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " rcon_password hidden"
+    },
+    {
+      "fill" : 1024,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " PASS^1WORD hidden"
+    },
+    {
+      "fill" : 1024,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " cl_hwid hidden"
+    },
+    {
+      "fill" : 1024,
+      "filtered" : "… from [address omitted]",
+      "redacted" : "… from [address omitted]",
+      "text" : " from 192.0.2.8:28960"
+    },
+    {
+      "fill" : 1024,
+      "filtered" : "… loaded",
+      "redacted" : "… loaded",
+      "text" : " loaded"
+    },
+    {
+      "fill" : 5000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " rcon_password hidden"
+    },
+    {
+      "fill" : 5000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " PASS^1WORD hidden"
+    },
+    {
+      "fill" : 5000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " cl_hwid hidden"
+    },
+    {
+      "fill" : 5000,
+      "filtered" : "… from [address omitted]",
+      "redacted" : "… from [address omitted]",
+      "text" : " from 192.0.2.8:28960"
+    },
+    {
+      "fill" : 5000,
+      "filtered" : "… loaded",
+      "redacted" : "… loaded",
+      "text" : " loaded"
+    },
+    {
+      "fill" : 16000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " rcon_password hidden"
+    },
+    {
+      "fill" : 16000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " PASS^1WORD hidden"
+    },
+    {
+      "fill" : 16000,
+      "filtered" : "[Private connection or key details omitted]",
+      "redacted" : "",
+      "text" : " cl_hwid hidden"
+    },
+    {
+      "fill" : 16000,
+      "filtered" : "… from [address omitted]",
+      "redacted" : "… from [address omitted]",
+      "text" : " from 192.0.2.8:28960"
+    },
+    {
+      "fill" : 16000,
+      "filtered" : "… loaded",
+      "redacted" : "… loaded",
+      "text" : " loaded"
+    }
+  ],
   "maps" : [
     {
       "display" : "Unknown map",

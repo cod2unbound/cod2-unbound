@@ -21,7 +21,7 @@ internal static class SheetPresentation
     internal static async Task<ContentDialogResult> ShowSheetAsync(this ContentDialog dialog)
     {
         if (dialog.Content is FrameworkElement body &&
-            dialog is ConnectDialog or KeyboardShortcutsDialog or ProblemReportDialog or ShareSetupDialog)
+            dialog is ConnectDialog or KeyboardShortcutsDialog or ProblemReportDialog or ProblemReportSaveDialog or ShareSetupDialog)
             dialog.FitSheetBody(body);
 
         if (!new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)

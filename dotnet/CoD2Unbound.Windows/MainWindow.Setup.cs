@@ -87,6 +87,12 @@ public sealed partial class MainWindow
                 content.Children.Add(Caption(path));
             if (folderError is not null)
                 content.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Error, Message = folderError });
+            bool saveReport = false;
+            var help = new HyperlinkButton { Content = ProblemReportWords.Action, Padding = new Thickness(0) };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(help, "GameStartSaveReport");
+            var question = Caption("Need help with this?");
+            question.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(Buttons(question, help));
             var dialog = new ContentDialog
             {
                 XamlRoot = DialogRoot, RequestedTheme = DialogTheme, Title = "The game couldn’t start",
@@ -99,7 +105,18 @@ public sealed partial class MainWindow
                 },
                 SecondaryButtonText = "Show Log", CloseButtonText = "Close"
             }.WithSymbol("SystemWarning", tone: SheetPresentation.Tone.Negative);
-            switch (await ShowShellSheetAsync(dialog))
+            help.Click += (_, _) =>
+            {
+                saveReport = true;
+                dialog.Hide();
+            };
+            var answer = await ShowShellSheetAsync(dialog);
+            if (saveReport)
+            {
+                await SaveProblemReportAsync();
+                return false;
+            }
+            switch (answer)
             {
                 case ContentDialogResult.Secondary:
                     await ShowGameStartLogAsync();

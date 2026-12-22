@@ -184,6 +184,7 @@
         <Setter Property="Foreground" Value="{ThemeResource HeroAccentBrush}" />
     </Style>
     <x:Double x:Key="ShareSheetWidth">520</x:Double>
+    <x:Double x:Key="ProblemReportSheetWidth">548</x:Double>
     <x:Double x:Key="ServerPasswordSheetWidth">460</x:Double>
     <x:Double x:Key="ServerEditionSheetWidth">480</x:Double>
     <x:Double x:Key="HostingFilesSheetWidth">576</x:Double>

@@ -48,8 +48,7 @@ public sealed partial class MainWindow : Window
         StartupTrace.Mark("window XAML");
         InitializeJumpTo();
         InitializeTitleBarContent();
-        foreach (var notice in new[] { Problem, ReportCopied, ReportWarning })
-            notice.Margin = new Thickness(16, 0, 16, 0);
+        Problem.Margin = new Thickness(16, 0, 16, 0);
         bool windows11 = WindowsVersion.IsWindows11OrLater;
         if (windows11 && Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())
         {

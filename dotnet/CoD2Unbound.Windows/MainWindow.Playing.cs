@@ -123,9 +123,6 @@ public sealed partial class MainWindow
     {
         bool playing = session.Game.State.Running;
         Problem.ActionButton = playing ? Problem.ActionButton ?? NewReturnButton() : null;
-        ReportCopied.ActionButton = playing ? ReportCopied.ActionButton ?? NewReturnButton() : null;
-        // A report warning can already have a Show in File Explorer action.
-        ReportWarning.Content = playing ? ReportWarning.Content ?? NewReturnButton() : null;
     }
 
     private Button NewReturnButton()

@@ -7,7 +7,8 @@ using Microsoft.UI.Xaml.Media;
 namespace CoD2Unbound.Windows.Views;
 
 /// Details… on a graphics start message: the launcher's two summary lines and the game's record exactly as written,
-/// as read-only text to select or copy. Done is the default and the cancel button.
+/// as read-only text to select or copy. Done is the default and the cancel button;
+/// Save Problem Report… closes it as the primary button, and the caller shows that dialog next.
 internal sealed class GraphicsDetailsDialog : ContentDialog
 {
     internal GraphicsDetailsDialog(string details)
@@ -15,7 +16,8 @@ internal sealed class GraphicsDetailsDialog : ContentDialog
         DefaultStyleKey = typeof(ContentDialog);
         Title = WindowsGraphicsMessages.DetailsTitle;
         this.WithSymbol("FluentDocument", WindowsGraphicsMessages.DetailsText);
-        PrimaryButtonText = WindowsGraphicsMessages.CopyDetails;
+        PrimaryButtonText = ProblemReportWords.Action;
+        SecondaryButtonText = WindowsGraphicsMessages.CopyDetails;
         CloseButtonText = WindowsGraphicsMessages.Done;
         DefaultButton = ContentDialogButton.Close;
         Resources["ContentDialogMaxWidth"] = 560d;
@@ -39,28 +41,28 @@ internal sealed class GraphicsDetailsDialog : ContentDialog
         var copyStyle = new Style(typeof(Button));
         copyStyle.Setters.Add(new Setter(AutomationProperties.NameProperty, "Copy details"));
         copyStyle.Setters.Add(new Setter(AutomationProperties.AutomationIdProperty, "GraphicsDetailsCopy"));
-        PrimaryButtonStyle = copyStyle;
+        SecondaryButtonStyle = copyStyle;
 
         int copyGeneration = 0;
-        PrimaryButtonClick += async (_, args) =>
+        SecondaryButtonClick += async (_, args) =>
         {
             args.Cancel = true;
             int attempt = ++copyGeneration;
-            PrimaryButtonStyle = null;
+            SecondaryButtonStyle = null;
             try
             {
                 ProblemReportDialog.CopyText(details);
-                PrimaryButtonText = "Copied";
+                SecondaryButtonText = "Copied";
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
             {
-                PrimaryButtonText = "Couldn’t Copy";
+                SecondaryButtonText = "Couldn’t Copy";
             }
             await Task.Delay(1800);
             if (attempt == copyGeneration)
             {
-                PrimaryButtonText = WindowsGraphicsMessages.CopyDetails;
-                PrimaryButtonStyle = copyStyle;
+                SecondaryButtonText = WindowsGraphicsMessages.CopyDetails;
+                SecondaryButtonStyle = copyStyle;
             }
         };
     }

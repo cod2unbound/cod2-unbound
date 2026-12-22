@@ -302,7 +302,7 @@ private struct LineScan {
     /// By first byte, in lower case.
     private var words: [[[UInt8]]] = Array(repeating: [], count: 256)
     init(words extra: [String]) {
-        let fixed = CrashReporting.sensitiveWords + ["://", " resolved to ", "/users/", "command", "cmdline", "arguments", "argv", "args",
+        let fixed = CrashReporting.sensitiveWords + CrashReporting.identifierMarks + ["://", " resolved to ", "/users/", "command", "cmdline", "arguments", "argv", "args",
                                                      "+set", "+exec", "+connect", "+demo"]
         for word in Set(fixed + extra.map { $0.lowercased() }) {
             let bytes = Array(word.utf8)
@@ -335,10 +335,12 @@ private struct LineScan {
         return Self.mayHoldKey(line) || Self.mayHoldAddress(line)
     }
     private static func isWord(_ byte: UInt8) -> Bool { (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte) }
-    /// Three numbers with dots between them, as in an address or a version.
+    /// Three numbers with dots between them, as in an address or a version, or two colons in a row or seven in the line.
     private static func mayHoldAddress(_ line: ArraySlice<UInt8>) -> Bool {
-        var dots = 0, digits = 0
+        var dots = 0, digits = 0, colons = 0, before: UInt8 = 0
         for byte in line {
+            if byte == 58 { colons += 1; if before == 58 || colons == 7 { return true } }
+            before = byte
             if (48...57).contains(byte) { digits += 1; if dots == 2 { return true } }
             else if byte == 46, digits > 0 { dots += 1; digits = 0 }
             else { dots = 0; digits = 0 }

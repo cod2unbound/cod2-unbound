@@ -345,10 +345,18 @@ together by `tests/launcher/core_parity.sh`), with
 - `About(…)` is the text of `AboutName`; `ProblemReportContents` counts the
   blanked lines and lists the files that went in, those cut to their end,
   those that couldn't be read and those held back for something key-shaped.
-- The Mac's gatherer (`launcher/ProblemReport.swift`) is the reference for
-  the order: read every password and in-game name first, blank each file in
-  memory, look for a key once more in every file, then write beside the
-  chosen place, read back, compare, unpack, and only then rename.
+- `ProblemReportBuilder.Save` gathers, blanks, writes and checks the ZIP, in
+  the Mac's order (`launcher/ProblemReport.swift`): it reads every password
+  and in-game name first, blanks each file in memory, looks for a key once
+  more in every file, writes beside the chosen place, reads the file back,
+  compares and unpacks it, and only then renames it. `ProblemReportBlanker`
+  works line by line. Neither the credential store nor a running game's
+  launch file is on its list of what to read.
+- Windows' save dialog leaves an empty file under the chosen name. A save
+  that fails or is cancelled removes it with its own unfinished file.
+- `Views/ProblemReportSaveDialog.cs` is the dialog. Fixture builds open it in
+  a state that is hard to bring about with `COD2_UNBOUND_TEST_REPORT_VIEW`:
+  `saving`, `space` or `check`.
 
 ### Windows reporting configuration
 
