@@ -1402,6 +1402,23 @@ struct GameSettings: Codable, Sendable, Equatable {
     }
 }
 
+enum ServerSort: String {
+    case ping, players, name
+    func before(_ lhs: GameServer, _ rhs: GameServer, ascending: Bool) -> Bool {
+        // Without a reply there are no players or ping to compare: those rows come last in either direction.
+        if self != .name, lhs.hasReply != rhs.hasReply { return lhs.hasReply }
+        let a = ascending ? lhs : rhs, b = ascending ? rhs : lhs
+        switch self {
+        case .players: if a.playerCount != b.playerCount { return a.playerCount < b.playerCount }
+        case .name:
+            let order = QuakeColors.plain(a.name).localizedStandardCompare(QuakeColors.plain(b.name))
+            if order != .orderedSame { return order == .orderedAscending }
+        case .ping: if a.ping != b.ping { return a.ping < b.ping }
+        }
+        return a.address < b.address
+    }
+}
+
 struct LauncherLibrary: Codable {
     var favorites: Set<String> = []
     var recent: [String] = []
@@ -1449,6 +1466,27 @@ struct LauncherLibrary: Codable {
                 recentServerNames[server.address] = name
             }
         }
+    }
+    /// One server asked on its own answered. A saved one keeps the reply, so it still shows after a relaunch.
+    mutating func recordReply(_ server: GameServer) {
+        rememberRecentServerNames([server])
+        silentAddresses.remove(server.address)
+        if let index = cache.firstIndex(where: { $0.address == server.address }) { cache[index] = server }
+        else if favorites.contains(server.address) || recent.contains(server.address) { cache.append(server) }
+    }
+    /// One server asked on its own didn't answer. An earlier reply, if any, stays.
+    mutating func recordMissingReply(_ address: String) { silentAddresses.insert(address) }
+    /// What a saved server's row says when there is no reply to show.
+    func savedServerStatus(_ server: GameServer) -> String? {
+        guard !server.hasReply else { return nil }
+        if silentAddresses.contains(server.address) { return "Didn’t answer" }
+        return recent.contains(server.address) ? "Joined by address" : "Not refreshed yet"
+    }
+    /// The details panel's sentence for the same server.
+    func savedServerHelp(_ server: GameServer) -> String? {
+        guard !server.hasReply else { return nil }
+        return silentAddresses.contains(server.address) ? "It may be offline or busy. Join still tries to connect."
+            : "Its name, map and players show here once it answers."
     }
     func refreshAddresses(discovered: [String]) -> [String] {
         let sorted = Set(discovered).union(favorites).union(recent).sorted()

@@ -19,7 +19,7 @@ struct ServerDetailsPanel: View {
                 ScrollView {
                     Group {
                         if server.hasReply { content(server) }
-                        else { header(server, caption: model.savedServerStatus(server)).frame(maxWidth: .infinity, alignment: .leading) }
+                        else { withoutReply(server) }
                     }
                     .padding(.bottom, 8)
                 }
@@ -80,15 +80,37 @@ struct ServerDetailsPanel: View {
         }
     }
 
+    /// A saved server without a reply: what is known of it, why the rest is missing, and how to ask again.
+    private func withoutReply(_ server: GameServer) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ServerPlate(size: .fill, radius: Concentric.radius(in: radius, inset: inset)).frame(height: compact ? 104 : 150)
+            header(server, caption: model.savedServerStatus(server))
+            if let help = model.library.savedServerHelp(server) {
+                Text(help).font(.system(size: 13)).foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
+            }
+            Button { model.refreshServer(server) } label: { Label("Refresh This Server", systemImage: "arrow.clockwise") }
+                .glassAction().controlSize(.large).padding(.horizontal, 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func header(_ server: GameServer, caption: String?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        // Without a name the address is the title, with Copy beside it, and isn't repeated below.
+        let nameless = !server.hasReply && QuakeColors.plain(server.name) == server.address
+        return VStack(alignment: .leading, spacing: 6) {
             if let caption { Eyebrow(text: caption, size: 12, tracking: 0.28) }
-            QuakeName(name: server.name).font(.system(size: 20, weight: .bold)).lineLimit(2).accessibilityAddTraits(.isHeader)
             HStack(spacing: 4) {
-                // AppKit's selectable text loops answering VoiceOver for a relabelled view.
-                Text(server.address).font(.typewriter(13)).foregroundStyle(palette.address)
-                    .accessibilityLabel("Address \(server.address)")
-                CopyAddressButton { model.copyServer(server) }
+                QuakeName(name: server.name).font(.system(size: 20, weight: .bold)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                if nameless { CopyAddressButton { model.copyServer(server) } }
+            }
+            if !nameless {
+                HStack(spacing: 4) {
+                    // AppKit's selectable text loops answering VoiceOver for a relabelled view.
+                    Text(server.address).font(.typewriter(13)).foregroundStyle(palette.address)
+                        .accessibilityLabel("Address \(server.address)")
+                    CopyAddressButton { model.copyServer(server) }
+                }
             }
         }
         .padding(.horizontal, 6)

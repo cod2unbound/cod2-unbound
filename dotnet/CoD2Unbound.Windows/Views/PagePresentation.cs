@@ -52,6 +52,13 @@ internal static class PagePresentation
         FontSize = size
     };
 
+    /// The plate a saved server without a reply has where the map picture would be.
+    internal static Border ServerPlate(double width, double height, double symbol) => new()
+    {
+        Width = width, Height = height, Style = StyleFor("ServerPlate"),
+        Child = new FontIcon { Style = StyleFor("ServerPlateIcon"), FontSize = symbol }
+    };
+
     internal static FontIcon SystemIcon(string key, double size) => new()
     {
         Glyph = (string)Application.Current.Resources[key],

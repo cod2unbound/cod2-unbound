@@ -62,13 +62,13 @@ internal sealed partial class WindowsLauncherSession
         UpdateLibraryAsync(library => library with { Favorites = library.Favorites.Add(address) });
 
     internal Task RememberServerAsync(GameServer server) =>
-        UpdateLibraryAsync(library => WithServerObservation(library, server));
+        UpdateLibraryAsync(library => library.RecordReply(server));
 
     internal async Task<GameServer?> RefreshServerAsync(string address, CancellationToken cancellationToken)
     {
         var server = await ServerQuery.ServerAsync(address, cancellationToken);
-        if (server is not null)
-            await RememberServerAsync(server);
+        cancellationToken.ThrowIfCancellationRequested();
+        await UpdateLibraryAsync(library => server is null ? library.RecordMissingReply(address) : library.RecordReply(server));
         return server;
     }
 
@@ -110,14 +110,8 @@ internal sealed partial class WindowsLauncherSession
         return UpdateLibraryAsync(library =>
         {
             var joined = library.Joined(LaunchLink.CanonicalAddress(address), TimeProvider.System.GetUtcNow());
-            return observation is null ? joined : WithServerObservation(joined, observation);
+            // The row the player joined from can be an older reply, so a recorded missing one stays.
+            return observation is null ? joined : joined.RecordReply(observation) with { SilentAddresses = joined.SilentAddresses };
         });
     }
-
-    private static LauncherLibrary WithServerObservation(LauncherLibrary library, GameServer observation) =>
-        library.RememberRecentServerNames([observation]) with
-    {
-        Cache = [.. library.Cache.Where(server => !string.Equals(server.Address, observation.Address, StringComparison.OrdinalIgnoreCase)),
-            observation]
-    };
 }

@@ -10,6 +10,7 @@ extension Snapshots {
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let serversPageScreens = ["servers-refreshing", "servers-refreshing-empty", "servers-never", "servers-filtered", "servers-no-reply",
                                      "servers-favorites", "servers-favorites-empty", "servers-recent", "servers-inspector-empty",
+                                     "servers-favorites-silent", "servers-recent-silent", "servers-favorites-not-refreshed",
                                      "servers-hosting", "servers-hosting-new", "servers-hosting-add-map", "servers-hosting-zpam-missing", "servers-hosting-zpam-getting",
                                      "servers-hosting-zpam-ready", "servers-hosting-port-busy", "servers-hosting-running", "servers-hosting-running-wifi", "servers-hosting-full", "servers-hosting-players",
                                      "servers-hosting-export", "servers-hosting-custom", "servers-hosting-custom-add-map", "servers-hosting-custom-bad-address",
@@ -33,6 +34,9 @@ extension Snapshots {
         "servers-filtered": ["NO MATCH", "Clear Search and Filters", "Filters, 2 on"],
         "servers-no-reply": ["Problem: The master servers didn’t answer", "Try Again"],
         "servers-favorites": ["Join Northern Lights | Public"],
+        "servers-favorites-silent": ["Sunday Rifles · EU, Didn’t answer, favorite", "Refresh This Server", "Join Sunday Rifles · EU"],
+        "servers-recent-silent": ["Sunday Rifles · EU, Didn’t answer", "192.0.2.51:28960, Didn’t answer"],
+        "servers-favorites-not-refreshed": ["192.0.2.51:28960, Not refreshed yet, favorite", "Refresh This Server", "Copy address"],
         "servers-favorites-empty": ["NO FAVORITES YET", "Show All Servers"],
         "servers-hosting": ["HOST YOUR OWN SERVER", "New Server", "Write a server.cfg…", "Which servers"],
         "servers-hosting-new": ["New server, Not saved yet", "Server name", "Game version", "Who can join", "Password to join", "Admin password", "Rules",

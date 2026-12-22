@@ -315,6 +315,21 @@
         <Setter Property="Background" Value="{ThemeResource ControlFillBrush}" />
         <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
     </Style>
+    <!-- Where a saved server without a reply has no map to show: a plain plate with the Servers symbol. -->
+    <Style x:Key="ServerPlate" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource well}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource wellStroke}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Stroke}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+    </Style>
+    <Style x:Key="ServerPlateIcon" TargetType="FontIcon">
+        <Setter Property="FontFamily" Value="{StaticResource FluentRegular}" />
+        <Setter Property="Glyph" Value="{StaticResource FluentLive}" />
+        <Setter Property="Foreground" Value="{ThemeResource tertiary}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+    </Style>
     <Style x:Key="SmallAction" TargetType="Button" BasedOn="{StaticResource LauncherButton}" />
     <Style x:Key="SmallSubtleAction" TargetType="Button" BasedOn="{StaticResource QuietButton}" />
     <Style x:Key="SubtleLinkAction" TargetType="Button" BasedOn="{StaticResource QuietButton}" />

@@ -79,6 +79,7 @@ public sealed partial class ServersPage
     {
         bool busy = refreshing is not null || readyRefreshing;
         JoinButton.IsEnabled = !busy;
+        DetailRefresh.IsEnabled = refreshing is null;
         string label = refreshing is not null ? "Refreshing…" :
             readyRefreshing ? "Checking…" :
             model.GameRunning ? "Join" :

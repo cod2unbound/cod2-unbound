@@ -425,6 +425,11 @@ enum PlayedDate {
             page = .home; previewMatches()
             let address = "203.0.113.77:28960"
             library.played[address] = Date().addingTimeInterval(-50 * 60); library.recent.insert(address, at: 0)
+        case "home-silent":
+            // The second recent server didn't answer (ServersSilent board, Home).
+            page = .home; previewMatches()
+            let silent = servers.remove(at: 1)
+            library.recentServerNames[silent.address] = silent.name; library.silentAddresses = [silent.address]
         case "home-loadout", "home-loadout-unreadable": page = .home
         case "home-update-installing": page = .home; previewUpdateOffer(); installingUpdate = true; updateMessage = AppUpdate.Message.downloading("0.4.0")
         // After the launcher's own update (HomeUpdated, HomeUpdatedServer boards), and an install that failed because a

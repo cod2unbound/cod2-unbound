@@ -15,7 +15,7 @@ public sealed partial class HomePage
     /// Home's own row styles (HomePage.xaml), built from the shared tokens.
     private Style LocalStyle(string key) => (Style)Resources[key];
     private readonly List<Button> recentButtons = [];
-    private readonly List<(ListViewItem Item, bool Listed)> recentItems = [];
+    private readonly List<(ListViewItem Item, bool Shown)> recentItems = [];
 
     private ListView HomeList(string itemStyle) => new()
     {
@@ -60,8 +60,8 @@ public sealed partial class HomePage
         AutomationProperties.SetName(list, "Recent servers");
         list.ItemClick += async (_, args) =>
         {
-            if (args.ClickedItem is FrameworkElement { Tag: GameServer server } && RowOpens(!server.Fields.IsEmpty))
-                await shell.OpenServersAsync(ServerScope.All, server.Address);
+            if (args.ClickedItem is FrameworkElement { Tag: GameServer server } && RowOpens(ServersShow(server)))
+                await ShowInServersAsync(server);
         };
         foreach (var server in model.Recent)
             list.Items.Add(RecentRow(server));
@@ -69,8 +69,15 @@ public sealed partial class HomePage
         RenderRecentState(model.LaunchProblem);
     }
 
+    /// Whether clicking a recent server's row shows it in Servers: a list has shown it, or it didn't answer.
+    private bool ServersShow(GameServer server) => !server.Fields.IsEmpty || model.DidNotAnswer(server);
+
+    /// All holds only servers with a reply; the others are in Recent.
+    private Task ShowInServersAsync(GameServer server) =>
+        shell.OpenServersAsync(server.Fields.IsEmpty ? ServerScope.Recent : ServerScope.All, server.Address);
+
     /// A recent server: art, name, map · mode · version, when it was played and Join. The row shows the
-    /// server in Servers; a server never seen in a list is plain text.
+    /// server in Servers; a server only joined by address is plain text.
     private ListViewItem RecentRow(GameServer server)
     {
         string name = QuakeColors.Plain(server.Name);
@@ -82,9 +89,7 @@ public sealed partial class HomePage
         string? played = model.Played(server.Address);
 
         var content = Columns(12, new GridLength(64), new GridLength(1, GridUnitType.Star), GridLength.Auto);
-        var art = previews.Tile(server.Map, 64, 48);
-
-        Put(content, 0, art);
+        Put(content, 0, server.Map == "Unknown" ? ServerPlate(64, 48, 18) : previews.Tile(server.Map, 64, 48));
         var lines = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         lines.Children.Add(new TextBlock { Text = name, Style = LocalStyle("RecentName"),
             TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = LargeText ? TextWrapping.Wrap : TextWrapping.NoWrap });
@@ -128,7 +133,7 @@ public sealed partial class HomePage
 
         var item = new ListViewItem { Content = row, Tag = server, Style = LocalStyle("RecentItem"), ContextFlyout = RecentMenu(server) };
         AutomationProperties.SetName(item, spoken);
-        recentItems.Add((item, listed));
+        recentItems.Add((item, ServersShow(server)));
         return item;
     }
 
@@ -136,7 +141,7 @@ public sealed partial class HomePage
     {
         var menu = new MenuFlyout();
         Add("Join", () => JoinRecentAsync(server.Address));
-        Add("Show in Servers", () => shell.OpenServersAsync(ServerScope.All, server.Address));
+        Add("Show in Servers", () => ShowInServersAsync(server));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add("Copy Address", () =>
         {
@@ -155,15 +160,15 @@ public sealed partial class HomePage
         }
     }
 
-    /// As on the Mac, a row shows its server in Servers only when a list has shown that server and pages
-    /// can change (not while the game runs); otherwise it is plain text beside its Launch button.
-    private bool RowOpens(bool listed) => listed && !model.Game.Running;
+    /// As on the Mac, a row opens only while pages can change (not while the game runs); otherwise it is
+    /// plain text beside its Join button.
+    private bool RowOpens(bool shown) => shown && !model.Game.Running;
 
     private void RenderRecentState(string? reason)
     {
-        foreach (var (item, listed) in recentItems)
+        foreach (var (item, shown) in recentItems)
         {
-            bool opens = RowOpens(listed);
+            bool opens = RowOpens(shown);
             // The item's own lightweight resources: no hover or press fill on a row that does not open.
             if (opens)
             {

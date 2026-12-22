@@ -255,6 +255,12 @@ public sealed partial class ServersPage
         return Task.CompletedTask;
     });
 
+    private async void OnRefreshSelected(object sender, RoutedEventArgs args)
+    {
+        if (ServerList.SelectedItem is ServerRow row)
+            await RefreshRowAsync(row);
+    }
+
     private Task RefreshRowAsync(ServerRow row) => shell.RunAsync(async () =>
     {
         if (refreshing is not null)

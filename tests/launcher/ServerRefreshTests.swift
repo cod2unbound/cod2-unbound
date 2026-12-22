@@ -159,6 +159,44 @@ import Foundation
         afterClear.serverScope = .recent
         check(afterClear.visibleServers.isEmpty && afterClear.homeRecent.isEmpty
               && afterClear.library.favorites == Set([other]), "Clear Recent survives relaunch and leaves Favorites")
+
+        // Rows without a reply have no players or ping to compare, so they come last whichever way the list is sorted.
+        let silent = "192.0.2.21:28960", unasked = "192.0.2.22:28960"
+        let single = LauncherModel()
+        single.onboard = false
+        single.servers = [server(saved, ping: 80, name: "Lantern Yard"), server(other, ping: 20)]
+        single.library.cache = single.servers
+        single.library.favorites = [saved, other, silent, unasked]
+        single.library.recent = [silent, saved]
+        single.library.silentAddresses = [silent]
+        single.serverScope = .favorites
+        for (sort, ascending, replies) in [(ServerSort.ping, true, [other, saved]), (.ping, false, [saved, other]),
+                                           (.players, true, [other, saved]), (.players, false, [saved, other])] {
+            single.sort = sort; single.sortAscending = ascending
+            check(Array(single.visibleServers.map(\.id).prefix(2)) == replies && Set(single.visibleServers.map(\.id).suffix(2)) == [silent, unasked],
+                  "rows without a reply come last by \(sort) \(ascending ? "ascending" : "descending")")
+        }
+
+        // Refresh This Server records what came of it.
+        func row() -> GameServer { single.favoriteServers.first { $0.id == unasked }! }
+        check(single.savedServerStatus(row()) == "Not refreshed yet"
+              && single.library.savedServerHelp(row()) == "Its name, map and players show here once it answers.",
+              "a favorite no refresh has reached says so")
+        await single.refreshServer(row()) { _ in nil }
+        check(single.savedServerStatus(row()) == "Didn’t answer" && LauncherModel().library.silentAddresses == [silent, unasked]
+              && single.library.savedServerHelp(row()) == "It may be offline or busy. Join still tries to connect.",
+              "a single refresh without a reply is recorded and survives relaunch")
+        await single.refreshServer(row()) { server($0, ping: 44, name: "Quarry Row") }
+        let answered = LauncherModel()
+        check(single.savedServerStatus(row()) == nil && answered.library.silentAddresses == [silent]
+              && answered.favoriteServers.first { $0.id == unasked }?.name == "Quarry Row",
+              "a single refresh with a reply clears the missing one, and the favorite keeps it after relaunch")
+        single.search = "hidden"
+        single.serverScope = .all
+        single.showServer(silent, fromRecent: true)
+        check(single.serverScope == .recent && single.selected?.id == silent, "Home opens a server that didn’t answer in Recent, selected")
+        single.showServer(saved, fromRecent: true)
+        check(single.selected?.id == saved, "Home still opens a server that answered")
         if failures > 0 { exit(1) }
     }
 

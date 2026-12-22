@@ -48,7 +48,30 @@ enum LibraryParity {
             ["stamp": item.stamp, "title": item.title, "summary": item.summary,
              "link": item.link as Any? ?? NSNull(), "open": item.open as Any? ?? NSNull()]
         }
-        return ["demos": names.map { ["name": $0, "playable": DemoName.playable($0), "alias": DemoName.playableName($0)] },
+        // Favorites and Recent without a reply: their words, their place in the list, and one server asked on its own.
+        let silent = "192.0.2.21:28960", joined = "192.0.2.22:28960", unasked = "192.0.2.23:28960"
+        let near = GameServer(address: "192.0.2.24:28960", fields: ["clients": "3"], ping: 20, players: [])
+        let far = GameServer(address: "192.0.2.25:28960", fields: ["clients": "9"], ping: 80, players: [])
+        var saved = LauncherLibrary()
+        saved.recent = [silent, joined]; saved.silentAddresses = [silent]
+        saved.favorites = [unasked] // One, so the encoded set has one order.
+        saved.cache = [far, near]
+        let rows = [silent, joined, unasked].map { GameServer(address: $0, fields: [:], ping: -1, players: []) } + [near, far]
+        func words(_ library: LauncherLibrary) -> [[String: Any]] {
+            rows.map { ["address": $0.address, "status": library.savedServerStatus($0) ?? "", "help": library.savedServerHelp($0) ?? ""] }
+        }
+        let orders: [[String: Any]] = [ServerSort.ping, .players].flatMap { sort in
+            [true, false].map { ascending in
+                ["sort": sort.rawValue, "ascending": ascending, "rows": rows.sorted { sort.before($0, $1, ascending: ascending) }.map(\.address)]
+            }
+        }
+        var missed = saved; missed.recordMissingReply(unasked)
+        var answered = missed; answered.recordReply(GameServer(address: unasked, fields: ["sv_hostname": "Quarry Row"], ping: 44, players: []))
+        let sortedEncoder = JSONEncoder(); sortedEncoder.outputFormatting = .sortedKeys
+        let savedServers: [String: Any] = ["data": try sortedEncoder.encode(saved).base64EncodedString(), "words": words(saved), "orders": orders,
+                                           "unasked": unasked, "missed": words(missed), "silentAfterReply": answered.silentAddresses.sorted(),
+                                           "cacheAfterReply": answered.cache.map(\.address)]
+        return ["savedServers": savedServers, "demos": names.map { ["name": $0, "playable": DemoName.playable($0), "alias": DemoName.playableName($0)] },
                 "crashes": crashes, "envelope": envelope.base64EncodedString(), "endpoint": dsn.envelopeURL.absoluteString,
                 "authorization": dsn.authorization(client: "fixture/1"), "maps": maps, "media": media,
                 "news": ["input": news.base64EncodedString(), "now": now.timeIntervalSince1970,

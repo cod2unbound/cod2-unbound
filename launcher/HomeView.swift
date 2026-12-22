@@ -585,7 +585,7 @@ private struct RecentRow: View {
     @State private var hovering = false
     var body: some View {
         let name = QuakeColors.plain(server.name)
-        // A server joined by address and never listed: its version is unknown and Servers can't show it.
+        // A server joined by address and never listed: its version is unknown.
         let listed = model.isListed(server)
         let detail: [String] = [server.knownMap.map(MapCatalog.displayName), server.knownMode.map(GameModes.long),
                                 listed ? (ServerFacts(server).isCoD2x ? "CoD2x" : "Original 1.3") : nil].compactMap { $0 }
@@ -593,12 +593,16 @@ private struct RecentRow: View {
         let compactDetail = [server.knownMap.map(MapCatalog.displayName), server.knownMode.map(GameModes.short),
                              listed ? (ServerFacts(server).isCoD2x ? "CoD2x" : "Original 1.3") : nil].compactMap { $0 }.joined(separator: " · ")
         let played = model.lastPlayed(server.address)
-        // Clicking the row shows the server in Servers; a server no list has shown, or a page change
-        // while the game runs, leaves the row as plain text rather than a button that does nothing.
-        let opens = listed && model.canNavigate
+        // Clicking the row shows the server in Servers, on Recent when it didn't answer. One only joined by
+        // address, or a page change while the game runs, leaves the row as plain text.
+        let opens = (listed || model.library.silentAddresses.contains(server.address)) && model.canNavigate
         let label = "\(name), \(subtitle)" + (played.map { ", played \(PlayedDate.spoken($0))" } ?? "")
         let content = HStack(spacing: 12) {
-            MapArtFrame(map: server.knownMap ?? "mp_toujane", image: server.knownMap == nil ? nil : image, size: .card, radius: Concentric.radius(in: 16, inset: 7))
+            if let map = server.knownMap {
+                MapArtFrame(map: map, image: image, size: .card, radius: Concentric.radius(in: 16, inset: 7))
+            } else {
+                ServerPlate(size: .card, radius: Concentric.radius(in: 16, inset: 7))
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(name).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1)
                 // One line, the game type in full where it fits ("Team Deathmatch"), short in a narrow card ("TDM"):
@@ -616,7 +620,7 @@ private struct RecentRow: View {
         }
         HStack(spacing: 12) {
             if opens {
-                Button { model.showServer(server.address) } label: { content.contentShape(Rectangle()) }
+                Button { model.showServer(server.address, fromRecent: true) } label: { content.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(label)
                     .accessibilityHint("Shows this server in Servers")
@@ -635,7 +639,7 @@ private struct RecentRow: View {
         .onHover { hovering = $0 }
         .contextMenu {
             Button("Join") { model.connect(server) }
-            Button("Show in Servers") { model.showServer(server.address) }.disabled(!opens)
+            Button("Show in Servers") { model.showServer(server.address, fromRecent: true) }.disabled(!opens)
             Divider()
             Button(model.library.favorites.contains(server.address) ? "Remove from Favorites" : "Add to Favorites") { model.favorite(server.address) }
             Button("Copy Address") { model.copyServer(server) }

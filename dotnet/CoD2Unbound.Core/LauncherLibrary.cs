@@ -47,6 +47,16 @@ public sealed record LauncherLibrary
         return this with { RecentServerNames = names.ToImmutable() };
     }
 
+    /// <summary>One server asked on its own answered. The reply is kept, so it still shows after a relaunch.</summary>
+    public LauncherLibrary RecordReply(GameServer server) => RememberRecentServerNames([server]) with
+    {
+        Cache = [.. Cache.Where(item => !string.Equals(item.Address, server.Address, StringComparison.OrdinalIgnoreCase)), server],
+        SilentAddresses = SilentAddresses.Remove(server.Address)
+    };
+
+    /// <summary>One server asked on its own didn't answer. An earlier reply, if any, stays.</summary>
+    public LauncherLibrary RecordMissingReply(string address) => this with { SilentAddresses = SilentAddresses.Add(address) };
+
     public static LauncherLibrary Read(ReadOnlyMemory<byte> bytes)
     {
         if (bytes.Length > 16 * 1024 * 1024)

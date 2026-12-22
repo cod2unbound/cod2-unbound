@@ -224,8 +224,11 @@
                                         <ColumnDefinition Width="80" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource MediaTile}" Height="60">
+                                    <Border x:Name="RowArtTile" Style="{StaticResource MediaTile}" Height="60">
                                         <Image x:Name="RowArt" Stretch="UniformToFill" />
+                                    </Border>
+                                    <Border x:Name="RowPlate" Style="{StaticResource ServerPlate}" Height="60" Visibility="Collapsed">
+                                        <FontIcon Style="{StaticResource ServerPlateIcon}" FontSize="22" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
                                         <Grid views:GlyphAlign.IsEnabled="True" ColumnSpacing="4">
@@ -295,10 +298,23 @@
                                 <Border x:Name="DetailArtwork" Height="150" CornerRadius="{ThemeResource OverlayCornerRadius}">
                                     <Image x:Name="DetailArt" Stretch="UniformToFill" />
                                 </Border>
+                                <Border x:Name="DetailPlate" Height="150" Style="{StaticResource ServerPlate}" Visibility="Collapsed">
+                                    <FontIcon Style="{StaticResource ServerPlateIcon}" FontSize="34" />
+                                </Border>
                                 <StackPanel Spacing="6" Margin="6,0">
                                     <TextBlock x:Name="DetailMap" Style="{StaticResource Eyebrow}" Foreground="{ThemeResource accent}" />
-                                    <TextBlock x:Name="DetailName" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Grid ColumnSpacing="4" HorizontalAlignment="Left">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="DetailName" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <Button x:Name="DetailNameCopy" Grid.Column="1" Style="{StaticResource IconAction}" Click="OnCopyAddress" Visibility="Collapsed"
+                                                VerticalAlignment="Center" AutomationProperties.Name="Copy server address" ToolTipService.ToolTip="Copy server address">
+                                            <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentCopy}" FontSize="14" />
+                                        </Button>
+                                    </Grid>
+                                    <StackPanel x:Name="DetailAddressRow" Orientation="Horizontal" Spacing="4">
                                         <TextBlock x:Name="DetailAddress" IsTextSelectionEnabled="True" VerticalAlignment="Center"
                                                    MaxWidth="214" Style="{StaticResource AddressText}" />
                                         <Button Style="{StaticResource IconAction}" Click="OnCopyAddress"
@@ -306,6 +322,15 @@
                                             <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentCopy}" FontSize="14" />
                                         </Button>
                                     </StackPanel>
+                                </StackPanel>
+                                <StackPanel x:Name="DetailNoReply" Spacing="12" Margin="6,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="DetailHelp" Style="{StaticResource SecondaryText}" />
+                                    <Button x:Name="DetailRefresh" Click="OnRefreshSelected" AutomationProperties.Name="Refresh This Server">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentRefresh}" FontSize="14" />
+                                            <TextBlock Text="Refresh This Server" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
                                 <Grid x:Name="DetailFacts" Margin="6,0" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
                                       ColumnSpacing="8" RowSpacing="8">

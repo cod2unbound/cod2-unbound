@@ -24,6 +24,34 @@ internal static partial class Program
         });
         using var fixture = Fixtures("library");
         var root = fixture.RootElement;
+        Check("Swift words, order and single refresh for saved servers without a reply", () =>
+        {
+            var saved = root.GetProperty("savedServers");
+            var library = LauncherLibrary.Read(saved.GetProperty("data").GetBytesFromBase64());
+            var rows = saved.GetProperty("words").EnumerateArray().Select(row => row.GetProperty("address").GetString()!).ToArray();
+            void Words(LauncherLibrary current, string name)
+            {
+                foreach (var row in saved.GetProperty(name).EnumerateArray())
+                {
+                    var server = ServerBrowser.SavedServer(library, row.GetProperty("address").GetString()!);
+                    Equal(row.GetProperty("status").GetString(), ServerBrowser.SavedServerStatus(current, server));
+                    Equal(row.GetProperty("help").GetString(), ServerBrowser.SavedServerHelp(current, server));
+                }
+            }
+            Words(library, "words");
+            var listed = library with { Favorites = [.. rows] };
+            foreach (var order in saved.GetProperty("orders").EnumerateArray())
+                Sequence(order.GetProperty("rows").EnumerateArray().Select(row => row.GetString()!),
+                    ServerBrowser.Visible(listed, listed.Cache, ServerScope.Favorites, new(), "",
+                        Enum.Parse<ServerSort>(order.GetProperty("sort").GetString()!, ignoreCase: true),
+                        order.GetProperty("ascending").GetBoolean()).Select(server => server.Address));
+            string unasked = saved.GetProperty("unasked").GetString()!;
+            var missed = library.RecordMissingReply(unasked);
+            Words(missed, "missed");
+            var answered = missed.RecordReply(new(unasked, ImmutableDictionary<string, string>.Empty.Add("sv_hostname", "Quarry Row"), 44, []));
+            Sequence(saved.GetProperty("silentAfterReply").EnumerateArray().Select(row => row.GetString()!), answered.SilentAddresses);
+            Sequence(saved.GetProperty("cacheAfterReply").EnumerateArray().Select(row => row.GetString()!), answered.Cache.Select(server => server.Address));
+        });
         foreach (var row in root.GetProperty("demos").EnumerateArray())
             Check("Swift demo name " + row.GetProperty("name").GetString(), () =>
             {

@@ -61,7 +61,6 @@ enum UpdateState: Equatable {
 }
 
 enum ServerFilter: String, CaseIterable, Identifiable { case all = "All", stock = "Original 1.3", codx = "CoD2x 1.4.6.8"; var id: String { rawValue } }
-enum ServerSort: String { case ping, players, name }
 enum LibraryTab: String, CaseIterable, Identifiable { case matches = "Matches", demos = "Demos", screenshots = "Screenshots"; var id: String { rawValue } }
 
 extension GameEngine {

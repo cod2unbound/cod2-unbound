@@ -18,6 +18,7 @@ internal sealed class HomeViewModel(WindowsLauncherSession session)
     internal GameServer? LastServer => session.Library.Recent.FirstOrDefault() is { } address
         ? session.ServerForAddress(address) : null;
     internal string RecentStatus(GameServer server) => ServerBrowser.SavedServerStatus(session.Library, server);
+    internal bool DidNotAnswer(GameServer server) => !server.HasReply && session.Library.SilentAddresses.Contains(server.Address);
     internal string? Played(string address) => session.Library.Played.TryGetValue(address, out var date)
         ? MatchFacts.Played(date, DateTimeOffset.UtcNow, TimeZoneInfo.Local, includeTime: false)
         : null;

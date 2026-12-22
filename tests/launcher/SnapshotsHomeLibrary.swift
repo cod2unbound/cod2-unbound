@@ -12,7 +12,7 @@ extension Snapshots {
                                          "library-matches-empty", "library-matches-off", "library-matches-off-kept", "library-matches-error", "library-demos-selected",
                                          "library-screenshots-selected", "library-empty", "library-empty-screenshots", "library-reloaded",
                                          "library-error", "library-renaming", "library-rename-error", "library-trash", "library-running", "library-missing",
-                                         "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution"]
+                                         "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution", "home-silent"]
     static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-running", "home-matches-off",
                                                   "library-matches", "library-demos", "library-screenshots"]
     static let homeLibraryLabels: [String: [String]] = [
@@ -21,6 +21,7 @@ extension Snapshots {
         "home-news-all": ["What’s New", "Release Notes", "Done", "Open Configs: 14 more player setups"],
         "home-first": ["Launch", "Find a Server", "NOTHING PLAYED YET", "NOT MEASURED YET"],
         "home-address": ["Join 203.0.113.77:28960", "203.0.113.77:28960, Joined by address"],
+        "home-silent": ["Sunday Rifles · EU, Didn’t answer", "Join Sunday Rifles · EU"],
         "home-attention": ["Approximate shaders. Build the original shaders"],
         "home-crash-log": ["Show Game Log"],
         "home-running": ["Return to Game", "Quit Game"],

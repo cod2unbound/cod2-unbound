@@ -57,16 +57,15 @@ internal sealed class ServerRow(GameServer server, bool favorite, string status)
     public string Map => MapCatalog.DisplayName(Server.Map);
     public string MapMode => Server.HasReply
         ? Map + " · " + (GameModes.Short(Server.GameType) is "SD" ? "S&D" : GameModes.Short(Server.GameType))
-        : string.Join(" · ", new[] { Name == Server.Address ? "" : Server.Address, Status }.Where(text => text.Length != 0));
+        : Status;
     public string Edition => ServerFacts.From(Server).VersionLabel;
     public Microsoft.UI.Xaml.Visibility Lock => Views.PagePresentation.IsVisible(Server.PasswordRequired);
     public Microsoft.UI.Xaml.Visibility ModVisibility => Views.PagePresentation.IsVisible(Server.Mod.Length != 0);
     public string Players => Server.MaxPlayers > 0 ? $"{Server.PlayerCount}/{Server.MaxPlayers}" : "—";
-    public string Ping => Server.HasReply ? $"{Server.Ping} ms" : "";
+    public string Ping => Server.HasReply ? $"{Server.Ping} ms" : "—";
     public string Label => !Server.HasReply ? string.Join(", ", new[]
     {
         Name,
-        Name == Server.Address ? null : Server.Address,
         Status.Length == 0 ? null : Status,
         Favorite ? "favorite" : null
     }.OfType<string>()) : string.Join(", ", new[]

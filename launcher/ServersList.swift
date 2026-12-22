@@ -156,17 +156,17 @@ struct ServerRow: View {
         let facts = ServerFacts(server)
         Group {
             if !server.hasReply {
-                let address = QuakeColors.plain(server.name) == server.address ? nil : server.address
-                let subtitle = [address, status].compactMap { $0 }.joined(separator: " · ")
-                HStack(spacing: 16) {
-                    if !compact { Color.clear.frame(width: 80, height: 60).accessibilityHidden(true) }
+                HStack(spacing: compact ? 12 : 16) {
+                    ServerPlate(size: compact ? .card : .row, radius: RowMetrics.artRadius)
                     VStack(alignment: .leading, spacing: 6) {
                         serverName
-                        if !subtitle.isEmpty {
-                            Text(subtitle).font(.system(size: 12)).foregroundStyle(palette.secondary).lineLimit(1)
+                        if let status {
+                            Text(status).font(.system(size: 12)).foregroundStyle(palette.secondary).lineLimit(1)
                         }
                     }
-                    Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    noFigure.frame(width: compact ? nil : 80, alignment: .trailing)
+                    noFigure.frame(width: compact ? nil : 84, alignment: .trailing)
                     favoriteButton
                 }
             } else if compact {
@@ -228,11 +228,15 @@ struct ServerRow: View {
         let name = QuakeColors.plain(server.name)
         let starred = favorite ? ", favorite" : ""
         if !server.hasReply {
-            return [name, name == server.address ? nil : server.address, status].compactMap { $0 }.joined(separator: ", ") + starred
+            return [name, status].compactMap { $0 }.joined(separator: ", ") + starred
         }
         return "\(name), \(MapCatalog.displayName(server.map)), \(GameModes.long(server.gametype)), \(ServerVersion.label(server))\(server.mod.isEmpty ? "" : ", \(server.mod)"), \(server.playerCount) of \(server.maxPlayers) players, \(server.ping) milliseconds\(server.password ? ", needs a password" : "")\(starred)"
     }
 
+    /// Players and ping without a reply: “—”, the launcher's mark for a value it doesn't know.
+    private var noFigure: some View {
+        Text("—").font(.system(size: 13)).foregroundStyle(palette.tertiary).accessibilityHidden(true)
+    }
     private func mapAndMode(lines: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(MapCatalog.displayName(server.map)).lineLimit(lines)

@@ -189,17 +189,7 @@ extension GameServer {
             let fields = server.hasReply ? [name, server.map, MapCatalog.displayName(server.map), server.mod, server.address] : [name, server.address]
             return (query.isEmpty || fields.joined(separator: " ").localizedCaseInsensitiveContains(query)) && filters.admits(server)
         }
-        .sorted { lhs, rhs in
-            let a = sortAscending ? lhs : rhs, b = sortAscending ? rhs : lhs
-            switch sort {
-            case .players: if a.playerCount != b.playerCount { return a.playerCount < b.playerCount }
-            case .name:
-                let order = QuakeColors.plain(a.name).localizedStandardCompare(QuakeColors.plain(b.name))
-                if order != .orderedSame { return order == .orderedAscending }
-            case .ping: if a.ping != b.ping { return a.ping < b.ping }
-            }
-            return a.address < b.address
-        }
+        .sorted { sort.before($0, $1, ascending: sortAscending) }
     }
     /// Game modes the Filters popover offers: those the list holds, plus the one chosen.
     var serverModes: [String] {
@@ -226,11 +216,15 @@ extension GameServer {
     func toggleFavorite(_ server: GameServer) {
         if isFavorite(server.address) && serverScope == .favorites { requestRemoveFavorite(server) } else { favorite(server.address) }
     }
-    /// Sidebar › a favourite, and Recent › a server: the server in the list, selected.
-    func showServer(_ address: String) {
+    /// Sidebar › a favourite, and Home › a recent server: the server in the list, selected. One without a
+    /// reply isn't in All, so Home shows it in Recent and the sidebar in Favorites.
+    func showServer(_ address: String, fromRecent: Bool = false) {
         navigate(to: .servers)
-        if !scopedServers.contains(where: { $0.address == address }) {
-            serverScope = isFavorite(address) && knownServer((try? LaunchLink.canonicalAddress(address)) ?? address) == nil ? .favorites : .all
+        let replied = knownServer((try? LaunchLink.canonicalAddress(address)) ?? address) != nil
+        if fromRecent, !replied {
+            serverScope = .recent
+        } else if !scopedServers.contains(where: { $0.address == address }) {
+            serverScope = isFavorite(address) && !replied ? .favorites : .all
         }
         selectedServer = address
         if selected == nil { clearServerFilters(); selectedServer = address }
@@ -251,11 +245,7 @@ extension GameServer {
     }
 
     // MARK: Status
-    func savedServerStatus(_ server: GameServer) -> String? {
-        guard !server.hasReply else { return nil }
-        if library.silentAddresses.contains(server.address) { return "Didn’t answer" }
-        return library.recent.contains(server.address) ? "Joined by address" : nil
-    }
+    func savedServerStatus(_ server: GameServer) -> String? { library.savedServerStatus(server) }
 
     /// The list's age for other pages (“Refreshed 2 minutes ago”).
     var serverCacheAge: String {
@@ -360,24 +350,22 @@ extension GameServer {
         let answered = Set(fresh.map(\.address))
         return fresh + earlier.filter { !answered.contains($0.address) }
     }
-    /// Server row › Refresh This Server: asks that one server again.
+    /// Server row and details panel › Refresh This Server: asks that one server again and records what came of it.
     func refreshServer(_ server: GameServer) {
         guard !snapshot else { return }
+        Task { await refreshServer(server, query: ServerQueries.server) }
+    }
+    func refreshServer(_ server: GameServer, query: @MainActor @Sendable (String) async -> GameServer?) async {
         let name = QuakeColors.plain(server.name)
-        Task {
-            guard let fresh = await ServerQueries.server(server.address) else {
-                flash("\(name) didn’t answer. It may be offline or busy; try again in a moment."); return
-            }
-            remember(fresh)
-            if let index = library.cache.firstIndex(where: { $0.address == fresh.address }) {
-                library.cache[index] = fresh
-                saveLibrary()
-            } else if library.recent.contains(fresh.address) {
-                library.rememberRecentServerNames([fresh])
-                saveLibrary()
-            }
-            flash("\(QuakeColors.plain(fresh.name)) answered: \(fresh.playerCount) of \(fresh.maxPlayers) players, \(fresh.ping) ms.")
+        guard let fresh = await query(server.address) else {
+            library.recordMissingReply(server.address)
+            saveLibrary()
+            flash("\(name) didn’t answer. It may be offline or busy; try again in a moment."); return
         }
+        remember(fresh)
+        library.recordReply(fresh)
+        saveLibrary()
+        flash("\(QuakeColors.plain(fresh.name)) answered: \(fresh.playerCount) of \(fresh.maxPlayers) players, \(fresh.ping) ms.")
     }
 
     // MARK: Saved filters and choices
@@ -704,6 +692,18 @@ extension GameServer {
             page = .servers; serverScope = .favorites
             if let server = base.first(where: { QuakeColors.plain($0.name) == "Desert Fox SD" }) { selectedServer = server.address; toggleFavorite(server) }
         case "servers-recent": page = .servers; serverScope = .recent
+        // A saved server that didn't answer, and a favorite no refresh has reached (ServersSilent board).
+        case "servers-favorites-silent", "servers-recent-silent", "servers-favorites-not-refreshed":
+            page = .servers; serverScope = screen == "servers-recent-silent" ? .recent : .favorites
+            let nameless = "192.0.2.51:28960"
+            library.recentServerNames[base[1].address] = base[1].name
+            servers = [base[0]]
+            library.recent = [base[0].address, base[1].address, nameless]
+            library.silentAddresses = [base[1].address, nameless]
+            if screen == "servers-favorites-silent" { library.favorites = [base[0].address, base[1].address]; selectedServer = base[1].address }
+            if screen == "servers-favorites-not-refreshed" {
+                library.favorites = [base[0].address, nameless]; library.recent = [base[0].address]; library.silentAddresses = []; selectedServer = nameless
+            }
         case "servers-inspector-empty": page = .servers; selectedServer = nil
         case "servers-connect", "servers-connect-error":
             page = .servers

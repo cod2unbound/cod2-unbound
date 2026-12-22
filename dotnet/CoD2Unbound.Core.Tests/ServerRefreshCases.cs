@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -20,6 +21,8 @@ internal static partial class Program
             () => SavedFavorites().GetAwaiter().GetResult());
         Check("Recent retains an unanswered server's name across refresh, relaunch and reply",
             () => SavedRecent().GetAwaiter().GetResult());
+        Check("Saved servers without a reply sort last by players and by ping in both directions", RowsWithoutReplySortLast);
+        Check("Refreshing one server records a missing reply and clears it when the server answers", SingleRefreshOutcome);
         Check("Old and malformed library data starts with no silent addresses", () =>
         {
             foreach (string field in new[] { "", ",\"silentAddresses\":null", ",\"silentAddresses\":42",
@@ -91,6 +94,45 @@ internal static partial class Program
         var cleared = LauncherLibrary.Read(answered.ClearRecent().Write().AsMemory());
         Equal(0, SavedRows(cleared, ServerScope.Recent).Length);
         Equal(0, cleared.RecentServerNames.Count);
+    }
+
+    private static void RowsWithoutReplySortLast()
+    {
+        GameServer Reply(string address, int ping, string players) => new(address,
+            ImmutableDictionary<string, string>.Empty.Add("clients", players).Add("sv_maxclients", "12"), ping, []);
+        var library = new LauncherLibrary
+        {
+            Favorites = ["a:1", "b:1", "c:1", "d:1"],
+            Cache = [Reply("b:1", 80, "9"), Reply("d:1", 20, "3")]
+        };
+        foreach (var sort in new[] { ServerSort.Ping, ServerSort.Players })
+        {
+            Sequence(["d:1", "b:1", "a:1", "c:1"], Order(sort, true));
+            Sequence(["b:1", "d:1", "c:1", "a:1"], Order(sort, false));
+        }
+        Sequence(["a:1", "b:1", "c:1", "d:1"], Order(ServerSort.Name, true));
+
+        IEnumerable<string> Order(ServerSort sort, bool ascending) => ServerBrowser.Visible(library, library.Cache,
+            ServerScope.Favorites, new(), "", sort, ascending).Select(server => server.Address);
+    }
+
+    private static void SingleRefreshOutcome()
+    {
+        const string address = "192.0.2.22:28960";
+        var library = new LauncherLibrary { Favorites = [address] };
+        var row = ServerBrowser.SavedServer(library, address);
+        Equal("Not refreshed yet", ServerBrowser.SavedServerStatus(library, row));
+        Equal("Its name, map and players show here once it answers.", ServerBrowser.SavedServerHelp(library, row));
+        library = LauncherLibrary.Read(library.RecordMissingReply(address).Write().AsMemory());
+        Equal("Didn’t answer", ServerBrowser.SavedServerStatus(library, row));
+        Equal("It may be offline or busy. Join still tries to connect.", ServerBrowser.SavedServerHelp(library, row));
+        var reply = new GameServer(address, ImmutableDictionary<string, string>.Empty.Add("sv_hostname", "Quarry Row"), 44, []);
+        library = LauncherLibrary.Read(library.RecordReply(reply).Write().AsMemory());
+        Equal(0, library.SilentAddresses.Count);
+        row = ServerBrowser.SavedServer(library, address);
+        Equal("Quarry Row", row.Name);
+        Equal("", ServerBrowser.SavedServerStatus(library, row));
+        Equal("Quarry Row", ServerBrowser.SavedServer(library.RecordMissingReply(address), address).Name);
     }
 
     private static GameServer[] SavedRows(LauncherLibrary library, ServerScope scope, string search = "") =>

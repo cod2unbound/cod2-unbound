@@ -75,9 +75,18 @@ public sealed partial class ServersPage : Page
         if (scope is { } target)
             Scopes.SelectedItem = Scopes.Items[(int)target];
         Render(address);
+        // A saved server is always in its list, so only the search or a filter can hide the one asked for.
+        if (address is not null && model.Scope is ServerScope.Favorites or ServerScope.Recent && rows.All(row => row.Server.Address != address))
+            _ = ShowHiddenAsync(address);
         if (ShowsServerBrowser && refreshOnOpen && refreshing is null &&
             session.Browser.ShouldRefreshOnOpen(session.Settings.Working.RefreshServersOnOpen, session.Library))
             _ = RefreshAsync();
+    }
+
+    private async Task ShowHiddenAsync(string address)
+    {
+        await ClearFiltersAsync();
+        Render(address);
     }
 
     private void Render(string? address = null)
@@ -203,7 +212,7 @@ public sealed partial class ServersPage : Page
 
     private void OnBrowserSizeChanged(object sender, SizeChangedEventArgs args)
     {
-        DetailArtwork.Height = args.NewSize.Height < 830 ? 106 : 150;
+        DetailArtwork.Height = DetailPlate.Height = args.NewSize.Height < 830 ? 106 : 150;
         Details.Width = LargeText && args.NewSize.Width < 1020 ? 295 : 352;
     }
 
@@ -334,10 +343,10 @@ public sealed partial class ServersPage : Page
         SetRowTextBrush(tagText, server.IsCod2x ? "HeroAccentBrush" : "BodyBrush", contrast);
         SetRowTextBrush(caption, "CaptionBrush", contrast);
         var players = (TextBlock)row.FindName("RowPlayers")!;
-        players.Visibility = IsVisible(server.HasReply);
         players.Inlines.Clear();
         var used = new Run { Text = server.MaxPlayers > 0 ? server.PlayerCount.ToString() : "—",
-            FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+            FontSize = server.HasReply ? 16 : 13,
+            FontWeight = server.HasReply ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal };
         if (!contrast)
             used.Foreground = ThemeBrush(facts.Occupancy switch
             {
@@ -372,9 +381,15 @@ public sealed partial class ServersPage : Page
                 });
             }
         }
-        SetFavorite((Button)row.FindName("RowFavorite")!, server, (TextBlock)row.FindName("RowPing")!);
+        var ping = (TextBlock)row.FindName("RowPing")!;
+        if (server.HasReply)
+            ping.ClearValue(TextBlock.ForegroundProperty);
+        else
+            SetRowTextBrush(ping, "TertiaryBrush", contrast);
+        SetFavorite((Button)row.FindName("RowFavorite")!, server, ping);
         var artwork = (Image)row.FindName("RowArt")!;
-        artwork.Visibility = IsVisible(server.HasReply);
+        ((Border)row.FindName("RowArtTile")!).Visibility = IsVisible(server.HasReply);
+        ((Border)row.FindName("RowPlate")!).Visibility = IsVisible(!server.HasReply);
         if (server.HasReply && !Equals(artwork.Tag, server.Map))
             _ = previews.FillAsync(artwork, server.Map);
     }
@@ -460,10 +475,16 @@ public sealed partial class ServersPage : Page
         var facts = ServerFacts.From(server);
         DetailName.Inlines.Clear();
         AddGameName(DetailName, server.Name, ActualTheme, shell.IsHighContrast);
-        DetailMap.Text = server.HasReply ? (row.Map + " · " + GameModes.Long(server.GameType)).ToUpperInvariant() : row.Status;
+        DetailMap.Text = server.HasReply ? (row.Map + " · " + GameModes.Long(server.GameType)).ToUpperInvariant() : row.Status.ToUpperInvariant();
         DetailMap.Visibility = IsVisible(DetailMap.Text.Length != 0);
         DetailArtwork.Visibility = DetailFacts.Visibility = DetailReady.Visibility =
             DetailRosterSeparator.Visibility = DetailRosterHeader.Visibility = IsVisible(server.HasReply);
+        DetailPlate.Visibility = DetailNoReply.Visibility = IsVisible(!server.HasReply);
+        DetailHelp.Text = ServerBrowser.SavedServerHelp(session.Library, server);
+        // Without a name the address is the title, with Copy beside it, and isn't repeated below.
+        bool nameless = !server.HasReply && row.Name == server.Address;
+        DetailNameCopy.Visibility = IsVisible(nameless);
+        DetailAddressRow.Visibility = IsVisible(!nameless);
         if (server.HasReply)
             RenderMapArtwork(server.Map);
         DetailAddress.Text = server.Address;

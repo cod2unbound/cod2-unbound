@@ -131,7 +131,10 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
         var compare = (culture ?? CultureInfo.CurrentCulture).CompareInfo;
         selected = selected.Where(server => filters.Admits(server) &&
             (value.Length == 0 || compare.IndexOf(SearchText(server), value, CompareOptions.IgnoreCase) >= 0));
-        return [.. selected.Order(Comparer<GameServer>.Create((left, right) => ascending ? Compare(left, right) : Compare(right, left)))];
+        return [.. selected.Order(Comparer<GameServer>.Create((left, right) =>
+            // Without a reply there are no players or ping to compare: those rows come last in either direction.
+            sort != ServerSort.Name && left.HasReply != right.HasReply ? right.HasReply.CompareTo(left.HasReply)
+            : ascending ? Compare(left, right) : Compare(right, left)))];
 
         IEnumerable<GameServer> SavedServers(IEnumerable<string> addresses)
         {
@@ -163,7 +166,12 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
 
     public static string SavedServerStatus(LauncherLibrary library, GameServer server) => server.HasReply ? ""
         : library.SilentAddresses.Contains(server.Address) ? "Didn’t answer"
-        : library.Recent.Contains(server.Address) ? "Joined by address" : "";
+        : library.Recent.Contains(server.Address) ? "Joined by address" : "Not refreshed yet";
+
+    /// <summary>The details panel's sentence for a saved server without a reply.</summary>
+    public static string SavedServerHelp(LauncherLibrary library, GameServer server) => server.HasReply ? ""
+        : library.SilentAddresses.Contains(server.Address) ? "It may be offline or busy. Join still tries to connect."
+        : "Its name, map and players show here once it answers.";
 
     public static string? TryAddress(string address)
     {
