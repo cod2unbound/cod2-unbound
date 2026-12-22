@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_control.h"
 #include "cg_cod2x_spectator.h"
+#include "cg_demo_bar.h"
 #include "cg_demo_camera.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
@@ -2189,12 +2190,19 @@ unsigned int CG_Draw2D(void)
         return 0;
     }
 
+    /* Hidden from the recording bar. The scoreboard still answers its key. */
+    if (CG_DemoBarHudHidden()) {
+        CG_DrawScoreboard();
+        return 0;
+    }
+
     if (pm_type == 4) {
         if (drawHudMenus) {
             const char *str = UI_SafeTranslateString("CGAME_SPECTATOR");
             FontHandle font = UI_GetFontHandle(4, 0.5f);
-            UI_DrawText(str, 0x7fffffff, font,
-                        (float)-UI_TextWidth(str, 0, font, 0.5f) * 0.5f, -27.0f, 7, 3, 0.5f, colorWhite, 3);
+            if (!CG_DemoBarShown())
+                UI_DrawText(str, 0x7fffffff, font,
+                            (float)-UI_TextWidth(str, 0, font, 0.5f) * 0.5f, -27.0f, 7, 3, 0.5f, colorWhite, 3);
             CG_DrawCrosshairNames();
             CG_DrawChatMessages();
         }
@@ -2230,7 +2238,8 @@ unsigned int CG_Draw2D(void)
     }
 
     if (!drewScoreboard) {
-        CG_DrawSpectatorMessage();
+        if (!CG_DemoBarShown())
+            CG_DrawSpectatorMessage();
 #else
     if (!drewScoreboard) {
         CG_DrawSpectatorMessage();

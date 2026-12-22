@@ -2,6 +2,7 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
+#include "PC/cgame_mp/cg_demo_bar.h"
 #include "PC/cgame_mp/cg_demo_camera.h"
 #include <math.h>
 /* dvar globals */
@@ -809,6 +810,7 @@ void CL_MouseEvent(const int dx_in, const int dy_in)
     clientActive_t *ptr = *(clientActive_t **)imp_cl;
     int dx = dx_in, dy = dy_in;
     int index;
+    CL_DemoBarMouse(dx, dy);
     if (CL_DemoCameraMouse(dx, dy))
         return;
     if (!(ptr->keyCatchers & 8) || cl_bypassMouseInput->current.enabled) {
@@ -826,6 +828,10 @@ void CL_MouseEventAbsolute(const int x, const int y, const int dx_in, const int 
     int dx = dx_in, dy = dy_in;
     int index;
 
+    if (dx || dy)
+        CL_DemoBarMouse(dx, dy);
+    else
+        CL_DemoBarMouseTo(x, y);
     if (CL_DemoCameraMouse(dx, dy))
         return;
     if (!(ptr->keyCatchers & 8) || cl_bypassMouseInput->current.enabled) {

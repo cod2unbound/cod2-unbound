@@ -1,3 +1,4 @@
+#include "PC/cgame_mp/cg_demo_bar.h"
 #include "PC/cgame_mp/cg_demo_camera.h"
 #include "common_types.h"
 #include "cl_demo_seek.h"
@@ -1502,6 +1503,8 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     if (down && !repeated && (key < 0xcf || key > 0xde))
         CL_Gamepad_NoteKbmActive();
 #endif
+    if (CL_DemoBarKeyEvent(key, down, repeated))
+        return;
     if (CL_BoxKeyEvent(key, down, repeated, time))
         return;
 
@@ -1535,6 +1538,12 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     if (down && (key <= 0x7f || key == 0xc8) &&
         (clc->demoplaying || clc->state == CA_CINEMATIC || clc->state == CA_LOGO) &&
         !cl->keyCatchers) {
+        /* A recording that is being controlled does not end with a stray key. */
+        if (key != K_ESCAPE && CL_DemoBarUsed()) {
+            if (CL_DemoBarPasses(keyState->binding))
+                CL_ExecuteKeyBinding(key, 1, time);
+            return;
+        }
         Dvar_SetString(*(const dvar_t **)imp_nextdemo, "");
         CL_HandleEscapeKey(down);
         return;

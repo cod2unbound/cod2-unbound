@@ -7,6 +7,7 @@
 #include "PC/qcommon/demo_facts.h"
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
+#include "PC/cgame_mp/cg_demo_bar.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -176,7 +177,7 @@ static const demoFacts_t *CL_DemoReadFacts(int msec)
 
 void CL_DemoFactsFrame(void)
 {
-    if (cl_demoControl.active && !seek.factsReady)
+    if (CL_DemoBarWantsFacts() && !seek.factsReady)
         CL_DemoReadFacts(FACTS_SLICE_MSEC);
 }
 

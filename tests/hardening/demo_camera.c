@@ -81,7 +81,11 @@ static void refuse_all(void)
     assert(!CL_DemoCameraMouse(10, -5));
 }
 
-void CL_DemoBarReset(void) {} /* the bar has its own test */
+/* The bar and the jumps have tests of their own. */
+void CL_DemoBarReset(void) {}
+void CL_DemoSeekReset(void) {}
+void CL_DemoSeekRegisterCommands(void) {}
+void CL_DemoSeekRemoveCommands(void) {}
 
 static void select_camera(const char *mode)
 {

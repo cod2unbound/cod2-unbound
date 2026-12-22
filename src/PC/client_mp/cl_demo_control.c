@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "cl_demo_control.h"
+#include "PC/cgame_mp/cg_demo_bar.h"
 #include "PC/cgame_mp/cg_demo_camera.h"
 #include "cl_demo_seek.h"
 
@@ -112,6 +113,7 @@ void CL_DemoControlRemoveCommands(void)
 
 void CL_DemoControlReset(void)
 {
+    CL_DemoBarReset();
     CL_DemoSeekReset();
     cl_demoControl = (demoControl_t){ 0 };
 }
