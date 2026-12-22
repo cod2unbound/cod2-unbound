@@ -226,7 +226,7 @@ enum { TREE_NODES = 1100, TREE_LEAFS = TREE_NODES + 1 };
 static struct {
     dheader_t header;
     int nodes[TREE_NODES][9], leafs[TREE_LEAFS][9], leafBrushes[4], brushes[4], cells[2][13], aabbs[4][8];
-    int vis[2 + 8];
+    int vis[2 + 8], planes[4], materials[18], partitions[3], trees[3];
 } treeMap;
 
 static void set_tree_lump(int lump, const void *data, size_t size)
@@ -262,6 +262,10 @@ static void reset_tree(int nodes)
     set_tree_lump(6, treeMap.brushes, sizeof(treeMap.brushes));
     set_tree_lump(23, treeMap.cells, sizeof(treeMap.cells));
     set_tree_lump(34, treeMap.aabbs, sizeof(treeMap.aabbs));
+    set_tree_lump(4, treeMap.planes, sizeof(treeMap.planes));
+    set_tree_lump(0, treeMap.materials, sizeof(treeMap.materials));
+    set_tree_lump(33, treeMap.partitions, sizeof(treeMap.partitions));
+    set_tree_lump(22, treeMap.trees, sizeof(treeMap.trees));
     file = (unsigned char *)&treeMap;
     fileSize = sizeof(treeMap);
 }
@@ -309,7 +313,7 @@ static void test_tree(void)
     };
     static const struct { const char *what; int node, side, value; } nodeCases[] = {
         { "a node that names itself", 3, 2, 3 }, { "a loop to the root", 3, 2, 0 },
-        { "a node reached twice", 1, 1, 3 }, { "node out of range", 3, 2, 4 },
+        { "node out of range", 3, 2, 4 },
         { "far node", 0, 1, INT_MAX }, { "leaf out of range", 3, 1, -6 }, { "far leaf", 3, 1, INT_MIN },
     };
 
@@ -357,6 +361,19 @@ static void test_tree(void)
     expect_tree("unused brush out of range", 0);
     treeMap.leafBrushes[2] = 4;
     expect_tree("brush out of range", 1);
+
+    /* A node reached twice does not loop, unless there is no end of it. */
+    reset_tree(4);
+    treeMap.nodes[1][1] = 3;
+    expect_tree("a node reached twice", 0);
+    reset_tree(18);
+    for (int i = 0; i < 17; ++i)
+        treeMap.nodes[i][1] = i + 1;
+    expect_tree("each node reached twice, 18 levels", 0);
+    reset_tree(40);
+    for (int i = 0; i < 39; ++i)
+        treeMap.nodes[i][1] = i + 1;
+    expect_tree("each node reached twice, 40 levels", 1);
 
     reset_tree(1024);
     expect_tree("1024 levels", 0);
