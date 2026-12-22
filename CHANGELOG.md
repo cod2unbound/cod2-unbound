@@ -33,6 +33,8 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 - Maps and mods over 64 MB now finish when the game server sends them.
 - In the CoD2x edition, a custom map from a server that doesn't check files
   (`sv_pure 0`) loads instead of downloading again and again.
+- A map or mod that cannot be saved in the game folder now ends the download
+  with a message. Before, the game fetched it again and again.
 - Your Allow Downloading setting stays as you set it.
 
 **Joining and playing**
