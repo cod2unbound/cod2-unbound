@@ -787,6 +787,7 @@ enum ServerDownloads {
         var date: Date
         var url: URL
         var id: String { "\(folder)/\(name)" }
+        var removeLabel: String { "Remove \(id)" }
     }
     static func list(home: URL, dataPath: String, limit: Int = 2000) -> [Item] {
         let manager = FileManager.default

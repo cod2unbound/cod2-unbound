@@ -431,7 +431,7 @@ struct ServerDownloadsSheet: View {
             Text(HostingCustom.size(item.bytes)).frame(width: 64, alignment: .trailing).monospacedDigit().foregroundStyle(palette.secondary)
             Text(Self.day.string(from: item.date)).frame(width: 76, alignment: .leading).foregroundStyle(palette.secondary)
             Button("Remove") { model.removeServerDownloads([item]) }.glassAction().controlSize(.regular).frame(width: 70).disabled(running)
-                .accessibilityLabel("Move \(item.name) to the Trash")
+                .accessibilityLabel(item.removeLabel)
         }
         .font(.system(size: 13))
         .padding(.horizontal, FormMetrics.rowInset(.inset)).frame(minHeight: 40)
