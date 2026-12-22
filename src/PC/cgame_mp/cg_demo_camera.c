@@ -15,6 +15,7 @@ extern void Cmd_AddCommand(const char *name, void (*command)(void));
 extern void Cmd_RemoveCommand(const char *name);
 extern void Com_Printf(const char *fmt, ...);
 extern int I_stricmp(const char *a, const char *b);
+extern int I_strnicmp(const char *a, const char *b, size_t n);
 extern int Sys_Milliseconds(void);
 extern void CM_ModelBounds(clipHandle_t model, vec_t *mins, vec_t *maxs);
 extern float LerpAngle(float from, float to, float frac);
@@ -31,7 +32,7 @@ enum {
     CAM_FORWARD = 1 << 0, CAM_BACK = 1 << 1,
     CAM_LEFT = 1 << 2, CAM_RIGHT = 1 << 3,
     CAM_UP = 1 << 4, CAM_DOWN = 1 << 5,
-    CAM_SPRINT = 1 << 6, CAM_WALK = 1 << 7,
+    CAM_FAST = 1 << 6, CAM_SLOW = 1 << 7,
     CAM_CLIENTS = 64
 };
 
@@ -199,23 +200,74 @@ void CL_DemoCameraSetPointer(int visible)
     int pointer = visible && CL_DemoCameraMode() == DEMO_CAMERA_FREE;
     if (camera.pointer != pointer) {
         camera.pointer = pointer;
-        CG_DemoCameraClearInput();
+        camera.mouseX = camera.mouseY = 0.0f;
     }
 }
 
-int CL_DemoCameraKey(int key, int down, const char *binding)
+static const char *CL_DemoCameraBindingWord(const char *word, const char *end)
+{
+    while (word < end) {
+        if ((signed char)*word <= ' ') {
+            ++word;
+        } else if (*word == '/' && word[1] == '*') {
+            word += 2;
+            while (end - word >= 2 && !(word[0] == '*' && word[1] == '/'))
+                ++word;
+            if (end - word < 2)
+                return end;
+            word += 2;
+        } else {
+            break;
+        }
+    }
+    return word;
+}
+
+static unsigned char CL_DemoCameraBindingAction(const char *binding)
 {
     static const struct {
-        const char *binding;
+        const char *command;
         unsigned char action;
     } actions[] = {
         { "+forward", CAM_FORWARD }, { "+back", CAM_BACK },
         { "+moveleft", CAM_LEFT }, { "+moveright", CAM_RIGHT },
-        { "+moveup", CAM_UP }, { "+gostand", CAM_UP },
-        { "+movedown", CAM_DOWN }, { "+stance", CAM_DOWN },
-        { "+sprint", CAM_SPRINT }, { "+speed", CAM_WALK },
+        { "+leanright", CAM_UP }, { "+gostand", CAM_UP }, { "+moveup", CAM_UP },
+        { "+leanleft", CAM_DOWN }, { "+stance", CAM_DOWN }, { "+movedown", CAM_DOWN },
+        { "goprone", CAM_DOWN }, { "toggleprone", CAM_DOWN }, { "+prone", CAM_DOWN },
+        { "gocrouch", CAM_DOWN }, { "togglecrouch", CAM_DOWN },
+        { "+melee_breath", CAM_FAST }, { "+holdbreath", CAM_FAST },
+        { "+breath_binoculars", CAM_FAST }, { "+speed", CAM_SLOW },
     };
 
+    while (*binding) {
+        const char *end = binding;
+        int quoted = 0;
+        /* Match Cbuf_ExecuteInternal's command separators. */
+        while (*end && *end != '\r' && *end != '\n' && (*end != ';' || quoted)) {
+            if (*end++ == '"')
+                quoted = !quoted;
+        }
+        const char *word = CL_DemoCameraBindingWord(binding, end);
+        binding = *end ? end + 1 : end;
+        quoted = word < end && *word == '"';
+        word += quoted;
+
+        /* Inspect the command name without changing the engine's active argv. */
+        for (unsigned int i = 0; i < sizeof(actions) / sizeof(actions[0]); ++i) {
+            size_t length = strlen(actions[i].command);
+            if (length > (size_t)(end - word) || I_strnicmp(word, actions[i].command, length))
+                continue;
+            const char *rest = word + length;
+            if (rest == end || *rest == '"' || (!quoted &&
+                ((signed char)*rest <= ' ' || (*rest == '/' && (rest[1] == '/' || rest[1] == '*')))))
+                return actions[i].action;
+        }
+    }
+    return 0;
+}
+
+int CL_DemoCameraKey(int key, int down, const char *binding)
+{
     if (CL_DemoCameraMode() != DEMO_CAMERA_FREE || (unsigned int)key >= sizeof(camera.keys))
         return 0;
     if (!down) {
@@ -226,13 +278,11 @@ int CL_DemoCameraKey(int key, int down, const char *binding)
     if (!binding || !CL_DemoCameraCapturesInput())
         return 0;
 
-    for (unsigned int i = 0; i < sizeof(actions) / sizeof(actions[0]); ++i) {
-        if (!I_stricmp(binding, actions[i].binding)) {
-            camera.keys[key] = actions[i].action;
-            return 1;
-        }
-    }
-    return 0;
+    unsigned char action = CL_DemoCameraBindingAction(binding);
+    if (!action)
+        return 0;
+    camera.keys[key] = action;
+    return 1;
 }
 
 int CL_DemoCameraMouse(int dx, int dy)
@@ -262,8 +312,9 @@ int CG_DemoCameraDetached(void)
 
 static void CG_DemoCameraFree(unsigned int elapsed, const vec3_t mins, const vec3_t maxs)
 {
-    if (!CL_DemoCameraCapturesInput())
-        CG_DemoCameraClearInput();
+    int capturesInput = CL_DemoCameraCapturesInput();
+    if (!capturesInput)
+        camera.mouseX = camera.mouseY = 0.0f;
 
     camera.angles[0] = fminf(89.0f, fmaxf(-89.0f, camera.angles[0] +
                          m_pitch->current.value * cl_sensitivity->current.value * camera.mouseY));
@@ -273,19 +324,24 @@ static void CG_DemoCameraFree(unsigned int elapsed, const vec3_t mins, const vec
     camera.mouseX = camera.mouseY = 0.0f;
 
     unsigned int actions = 0;
-    for (unsigned int i = 0; i < sizeof(camera.keys); ++i)
-        actions |= camera.keys[i];
+    /* A pointer handoff suspends movement. Releases still clear captured keys. */
+    if (capturesInput) {
+        for (unsigned int i = 0; i < sizeof(camera.keys); ++i)
+            actions |= camera.keys[i];
+    }
 
     float forwardMove = !!(actions & CAM_FORWARD) - !!(actions & CAM_BACK);
     float rightMove = !!(actions & CAM_RIGHT) - !!(actions & CAM_LEFT);
     float upMove = !!(actions & CAM_UP) - !!(actions & CAM_DOWN);
-    float speed = actions & CAM_WALK ? 160.0f : (actions & CAM_SPRINT ? 960.0f : 400.0f);
-    vec3_t forward, right, up;
-    AngleVectors(camera.angles, forward, right, up);
+    float speed = actions & CAM_SLOW ? 160.0f : (actions & CAM_FAST ? 960.0f : 400.0f);
+    vec3_t forward, right;
+    AngleVectors(camera.angles, forward, right, NULL);
     float length = sqrtf(forwardMove * forwardMove + rightMove * rightMove + upMove * upMove);
     float distance = speed * (float)elapsed * 0.001f / fmaxf(1.0f, length);
     for (int i = 0; i < 3; ++i) {
-        float offset = forwardMove * forward[i] + rightMove * right[i] + upMove * up[i];
+        float offset = forwardMove * forward[i] + rightMove * right[i];
+        if (i == 2)
+            offset += upMove;
         camera.origin[i] = fminf(maxs[i], fmaxf(mins[i], camera.origin[i] + distance * offset));
     }
 }

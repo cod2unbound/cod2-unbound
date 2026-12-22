@@ -277,7 +277,8 @@ if selected('demo_camera'):
             capture_output=True).returncode:
         print('SKIP demo_camera: recording cameras did not exist in this baseline')
     else:
-        results.append(compile_and_run('demo_camera', '', [
+        angles = function('src/PC/universal/com_math.c', 'AngleVectors')
+        results.append(compile_and_run('demo_camera', angles, [
             camera_source, 'src/PC/client_mp/cl_demo_control.c']))
 
 if selected('file_read'):
