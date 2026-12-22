@@ -20,6 +20,7 @@
 #include "platform/macos_audio.h"
 #endif
 #include "PC/qcommon/net_hardening.h"
+#include "PC/client_mp/cl_web_question.h"
 #include <stdlib.h>
 
 #if COD2_IS_PATCH_13
@@ -677,22 +678,25 @@ void CL_ParseWWWDownload(msg_t *msg)
 
     /* The server asks the player to fetch the file from a web page outside
        the game. The original opened any address it sent and quit the game.
-       Nothing is opened and the game does not quit: the player gets the
-       address in the error box and can open it themselves. */
+       The connection still ends, but the game keeps running and asks the
+       player first (cl_web_question.c). ";" ends it without an error box. */
     if (cls.downloadFlags & 0x2) {
-        char page[sizeof(cls.downloadName)];
-        int valid = fits && NetHardening_ValidUrl(cls.downloadName);
-        I_strncpyz(page, cls.downloadName, sizeof(page));
-        Com_Printf("The server asks you to get '%s' from a web page%s%s\n", cls.originalDownloadName,
-                   valid ? ": " : " at an address that is not a web address", valid ? page : "");
+        char file[sizeof(cls.originalDownloadName)];
+        webAddress_t page;
+        int valid = fits && CL_CheckWebAddress(cls.downloadName, &page);
+        CL_PlainFileName(file, sizeof(file), cls.originalDownloadName);
+        Com_Printf("The server asks you to get '%s' from a web page%s%s\n", file,
+                   valid ? ": " : " at an address that is not a web address", valid ? page.text : "");
         CL_AddReliableCommand("wwwdl bbl8r");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
-        if (valid)
-            Com_Error(1, "The server asks you to get '%s' from this web page:\n%s\n", cls.originalDownloadName, page);
-        else
+        if (valid) {
+            CL_WebQuestionAsk(&page, file);
+            Com_Error(1, ";");
+        } else {
             Com_Error(1, "The server asks you to get '%s' from a web page, at an address that is not a web address.\n",
-                      cls.originalDownloadName);
+                      file);
+        }
         return;
     }
 

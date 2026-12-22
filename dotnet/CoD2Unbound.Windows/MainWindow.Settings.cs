@@ -44,8 +44,13 @@ public sealed partial class MainWindow
     private void OnMainActivated(object sender, WindowActivatedEventArgs args)
     {
         StartupTrace.Mark($"main activation state={args.WindowActivationState}");
-        if (args.WindowActivationState != WindowActivationState.Deactivated)
-            RestoreFocusAfterSettings();
+        if (args.WindowActivationState == WindowActivationState.Deactivated)
+            return;
+        RestoreFocusAfterSettings();
+        settingsWindow?.Page.RefreshServerDownloads();
+        // A file may have been put right meanwhile: an answer about the old one no longer counts.
+        if (initialized && session.SetupComplete && !session.ReviewingSetup)
+            _ = session.GameFiles.RefreshAsync(session.Setup.DataPath);
     }
 
     private void RestoreFocusAfterSettings()

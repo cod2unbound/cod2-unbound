@@ -19,7 +19,7 @@ import Foundation
     static let key = "0000-0000-0000-0000-86D3"
     static let forbidden = [
         "86d3", "8^16d3", "codkey",                                             // the key, whole, grouped and with a colour code inside
-        "joinword", "adminword", "oldrcon", "clientword", "launchword", "bindword", "privateword", "let me in", "letmein",
+        "joinword", "adminword", "oldrcon", "clientword", "consoleword", "word two", "shownword", "hatchword", "launchword", "bindword", "privateword", "let me in", "letmein",
         "alice", "bob smith",                                                    // account names in folder paths
         "vargr", "jörg", "j\u{fffd}rg", "kestrel",                               // names in the game
         "203.0.113.7", "198.51.100.20", "192.0.2.44",          // addresses in logs
@@ -47,6 +47,11 @@ import Foundation
     ----- R_Init: Mako's server Team Northwind -----
     [address omitted] resolved to [address omitted]
     CoD2x 1.4.6.8 started
+    joined with consoleword and ^1console^7word
+    tried word two
+    tried shownword
+    tried hatchword
+    xy marks the spot
     last whole line
 
     """
@@ -80,7 +85,7 @@ import Foundation
 
         """, "hosting/servers/one/main/unbound_server.cfg", in: home)
         try write("set g_password \"\"\nset sv_hostname \"Iron Larks\"\n", "hosting/servers/two/main/unbound_server.cfg", in: home)
-        try write("Reason: SIGSEGV\nCommand line: cod2 +connect 192.0.2.44\nPath: /Users/alice/Library/x\nconsole: vargr dropped by 192.0.2.44:28960\nframe 0 main\n",
+        try write("Reason: SIGSEGV\nCommand line: cod2 +connect 192.0.2.44\nPath: /Users/alice/Library/x\nconsole: vargr dropped by 192.0.2.44:28960\n]/password consoleword\n]set g_password word two; map mp_dawnville\n\"password\" is: \"shownword^7\" default: \"^7\"\n]\\rcon login \"hatchword\"\n]password xy\nframe 0 main\n",
                   "cod2x_crash.20261219.4242.log", in: home)
         try write("console from an older build\n", "main/console_mp.log", in: home)
         let config = """
@@ -145,7 +150,7 @@ import Foundation
         // MARK: What must still be in it
         let log = files["logs/game/game-2026-12-19T12-00-00.000Z-AAAAAAAA.log"] ?? ""
         for line in ["CoD2 MP 1.3 build", "couldn't exec autoexec.cfg", "Loading ~/Games/CoD2/main/iw_00.iwd", "vargrson joined the game", "Mako: nice shot, ^2rook",
-                     "----- R_Init: Mako's server Team Northwind -----", "[address omitted] resolved to [address omitted]", "CoD2x 1.4.6.8 started", "last whole line"] {
+                     "----- R_Init: Mako's server Team Northwind -----", "[address omitted] resolved to [address omitted]", "CoD2x 1.4.6.8 started", "xy marks the spot", "last whole line"] {
             check(log.components(separatedBy: "\n").contains(line), "the game log keeps: \(line)")
         }
         check(log.contains("[name omitted]: hello from me") && log.contains("[name omitted] killed Mako with a Kar98k"), "the player's name is blanked with and without colours, and the line stays")

@@ -8,6 +8,8 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
+#include "PC/client_mp/cl_box.h"
+#include "PC/client_mp/cl_web_question.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -1603,7 +1605,7 @@ void UI_MouseEvent(int dx, int dy)
     else if (*cursorY > 480)
         *cursorY = 480;
 
-    if (Menu_Count(&uiInfo->uiDC) > 0) {
+    if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive()) {
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
     }
 }
@@ -1628,7 +1630,7 @@ void UI_MouseEventAbsolute(int x, int y)
     *cursorX = x;
     *cursorY = y;
 
-    if (Menu_Count(&uiInfo->uiDC) > 0)
+    if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive())
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
 }
 #endif
@@ -3771,6 +3773,8 @@ void UI_Refresh(void)
 after_browser:
     UI_BuildServerStatus(0);
     UI_BuildFindPlayerList();
+
+    CL_WebQuestionFrame(uiInfo->uiDC.cursorx, uiInfo->uiDC.cursory);
 
 #if COD2_FEATURE_GAMEPAD
 
@@ -6202,7 +6206,7 @@ void UI_MouseEvent(int dx, int dy)
     else if (*cursorY > 480)
         *cursorY = 480;
 
-    if (Menu_Count(&uiInfo->uiDC) > 0) {
+    if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive()) {
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
     }
 }
@@ -6225,7 +6229,7 @@ void UI_MouseEventAbsolute(int x, int y)
     *cursorX = x;
     *cursorY = y;
 
-    if (Menu_Count(&uiInfo->uiDC) > 0)
+    if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive())
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
 }
 

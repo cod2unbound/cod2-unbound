@@ -113,7 +113,7 @@ public sealed record HostedContentPresentation(HostedServer Server, HostedConten
         Mods.IsEmpty ? "Add a mod in Custom files to choose it here." :
         Server.Mod.Length == 0 ? "The server starts without a mod." :
         "The server starts with this mod. Its game types join the list under Game type.");
-    public const string DownloadAddressDetail = "Optional, and much faster than the server. Put the same files there, in the same folders.";
+    public string DownloadAddressDetail => HostingCustom.AddressDetail(Server, Content);
     public ImmutableArray<(string Id, string Title)> GameTypes => [.. HostingConfig.GameTypes(Server, Content)
         .Select(type => (type, ActiveMod?.GameTypeTitle(type) ?? HostingCatalog.GameTypeTitle(type)))];
     public ImmutableArray<(string Map, string File)> CustomMaps => HostingConfig.CustomMaps(Server, Content);

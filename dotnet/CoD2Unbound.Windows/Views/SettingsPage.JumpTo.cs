@@ -11,7 +11,7 @@ public sealed partial class SettingsPage
         ("General", ["Game version", "Minimize CoD2 Unbound while the game is running", "Appearance",
             "Refresh the server list when Servers opens", "Loadout"]),
         ("Display", ["Monitor", "Mode", "Graphics", "Resolution", "Restore defaults"]),
-        ("Game Data", ["Game data folder", "CD key", "Loadouts, demos and screenshots", "Game versions installed", "Set up again"]),
+        ("Game Data", ["Game data folder", "Game files", "CD key", "Loadouts, demos and screenshots", "Game versions installed", "Set up again"]),
         ("Privacy", [PrivacyPresentation.CrashSwitch, PrivacyPresentation.Cod2xSwitch, PrivacyPresentation.UsageSwitch,
             "Install number", "Match summaries", "Saved match summaries"]),
         ("Updates", ["Check for updates automatically", "Check now", "What’s new", "Install and relaunch"]),

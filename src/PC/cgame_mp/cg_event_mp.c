@@ -27,7 +27,9 @@ extern void Com_Printf(const char *msg, ...);
 extern void Com_DPrintf(const char *msg, ...);
 extern void Com_Error(errorParm_t code, const char *fmt, ...);
 extern WeaponDef * BG_GetWeaponDef(int iWeapon);
+extern int BG_GetNumWeapons(void);
 extern int BG_WeaponIsClipOnly(int weapon);
+extern void CG_WrongServerNumber(const char *what, int number);
 extern int CG_PlayEntitySoundAlias(int entitynum, snd_alias_list_t *aliasList);   /* param 2 is a sound-alias ptr, not int (callers pass cgs->media.* which are snd_alias_list_t*) */
 extern int CG_PlaySoundAlias(int entNum, const vec_t *origin, snd_alias_list_t *aliasList);
 extern int CG_PlaySoundAliasByName(int entNum, const vec_t *origin, const char *aliasName);
@@ -181,6 +183,28 @@ static char **CG_EventNames(void)
     return (char **)imp_eventnames;
 }
 
+static const char *CG_EventName(int event)
+{
+    return (unsigned int)event < 199 ? CG_EventNames()[event] : "?";
+}
+
+/* The sounds and effects of a hit exist for 23 kinds of surface. */
+static int CG_EventSurface(int surfType)
+{
+    if ((unsigned int)surfType < 23)
+        return surfType;
+    CG_WrongServerNumber("surface", surfType);
+    return 0;
+}
+
+static qboolean CG_EventWeaponExists(int weapon)
+{
+    if (weapon >= 0 && weapon <= BG_GetNumWeapons())
+        return 1;
+    CG_WrongServerNumber("weapon", weapon);
+    return 0;
+}
+
 void CG_EntityEvent(centity_t *cent, int event);
 void CG_CheckEvents(centity_t *cent);
 
@@ -224,7 +248,7 @@ static void CG_Obituary(centity_t *cent)
     attacker = es->attackerEntityNum;
 
     int ep = es->eventParm;
-    if ((ep & 0x80) == 0) {
+    if ((ep & 0x80) == 0 && CG_EventWeaponExists(ep)) {
 
         char *weapDef = (char *)BG_GetWeaponDef(ep);
 
@@ -249,7 +273,7 @@ static void CG_Obituary(centity_t *cent)
         }
     } else {
 
-        int mod = (ep & 0x7f) - 7;
+        int mod = (ep & 0x80) ? (ep & 0x7f) - 7 : -1;
         if ((unsigned int)mod > 5) {
 
             iconWidth = f_1_4;
@@ -567,8 +591,7 @@ void CG_EntityEvent(centity_t *cent, int event)
 
         if (cg_debugEvents->current.enabled != 0) {
 
-            char **eventNames = CG_EventNames();
-            Com_Printf((const char *)"CG_EntityEvent:%s\n", eventNames[event]);
+            Com_Printf((const char *)"CG_EntityEvent:%s\n", CG_EventName(event));
         }
     }
 
@@ -770,9 +793,7 @@ void CG_EntityEvent(centity_t *cent, int event)
         int jmpIdx = event - 0x8b;
         if ((unsigned int)jmpIdx > 0x3b) {
 
-            char **eventNames = CG_EventNames();
-
-            Com_Error(ERR_DROP, (const char *)"\x15Unknown event: '%s'", eventNames[event]);
+            Com_Error(ERR_DROP, (const char *)"\x15Unknown event: '%s'", CG_EventName(event));
             return;
         }
 
@@ -1348,7 +1369,8 @@ void CG_EntityEvent(centity_t *cent, int event)
             if (!isFirstPerson)
                 return;
 #endif
-            CG_PrepOffHand(es, 0xa5, es->eventParm);
+            if (CG_EventWeaponExists(es->eventParm))
+                CG_PrepOffHand(es, 0xa5, es->eventParm);
             return;
         }
 
@@ -1359,7 +1381,8 @@ void CG_EntityEvent(centity_t *cent, int event)
             if (!isFirstPerson)
                 return;
 #endif
-            CG_UseOffHand(cent, 0xa6, es->eventParm);
+            if (CG_EventWeaponExists(es->eventParm))
+                CG_UseOffHand(cent, 0xa6, es->eventParm);
             return;
         }
 
@@ -1368,7 +1391,8 @@ void CG_EntityEvent(centity_t *cent, int event)
 
             if (!isFirstPerson)
                 return;
-            CG_SetEquippedOffHand(es->eventParm);
+            if (CG_EventWeaponExists(es->eventParm))
+                CG_SetEquippedOffHand(es->eventParm);
             return;
         }
 
@@ -1422,7 +1446,7 @@ void CG_EntityEvent(centity_t *cent, int event)
             ByteToDir(es->dmgFlags, reflect);
 
             CG_BulletHitEvent(es->otherEntityNum, position,
-                              dir, reflect, es->surfType, event);
+                              dir, reflect, CG_EventSurface(es->surfType), event);
             return;
         }
 
@@ -1431,7 +1455,7 @@ void CG_EntityEvent(centity_t *cent, int event)
         {
 
             CG_BulletHitClientEvent(es->otherEntityNum, position,
-                                    es->surfType, event);
+                                    CG_EventSurface(es->surfType), event);
             return;
         }
 
@@ -1440,7 +1464,7 @@ void CG_EntityEvent(centity_t *cent, int event)
 
             ByteToDir(es->eventParm, dir);
 
-            int surfType = es->surfType;
+            int surfType = CG_EventSurface(es->surfType);
             CG_PlaySoundAlias(0x3fe, position,
                               cgs->media.grenadeBounceSound[surfType]);
 
@@ -1465,7 +1489,7 @@ void CG_EntityEvent(centity_t *cent, int event)
 
             ByteToDir(es->eventParm, dir);
 
-            int surfType2 = es->surfType;
+            int surfType2 = CG_EventSurface(es->surfType);
             CG_PlaySoundAlias(0x3fe, position,
                               cgs->media.grenadeExplodeSound[surfType2]);
 
@@ -1523,13 +1547,13 @@ void CG_EntityEvent(centity_t *cent, int event)
                 int wepOff = weaponDataOffset(weapon);
                 char *wepDefs = CG_WeaponInfoBase();
 
-                int surfType3 = es->surfType;
+                int surfType3 = CG_EventSurface(es->surfType);
                 CG_PlaySoundAlias(0x3fe, position,
                                   cgs->media.rocketExplodeSound[surfType3]);
 
                 {
 #if COD2_X64
-                    EffectTemplate *effect = CG_EventImpactEffect(10, es->surfType);
+                    EffectTemplate *effect = CG_EventImpactEffect(10, CG_EventSurface(es->surfType));
 #else
                     char *fxLookup = (char *)cgs->media.fx;
                     char *fxData = *(char **)(fxLookup + 4);
@@ -1578,13 +1602,13 @@ void CG_EntityEvent(centity_t *cent, int event)
 
             ByteToDir(es->eventParm, dir);
 
-            int surfType5 = es->surfType;
+            int surfType5 = CG_EventSurface(es->surfType);
             CG_PlaySoundAlias(0x3fe, position,
                               cgs->media.rocketExplodeSound[surfType5]);
 
             {
 #if COD2_X64
-                EffectTemplate *effect = CG_EventImpactEffect(10, es->surfType);
+                EffectTemplate *effect = CG_EventImpactEffect(10, CG_EventSurface(es->surfType));
 #else
                 char *fxLookup = (char *)cgs->media.fx;
                 char *fxData = *(char **)(fxLookup + 4);
@@ -1754,9 +1778,13 @@ void CG_EntityEvent(centity_t *cent, int event)
 
             {
                 signed char c0 = csStr2[0];
-                signed char c1 = csStr2[1];
+                signed char c1 = c0 ? csStr2[1] : 0;
 #if COD2_X64
                 int fxIdx2 = (c0 - '0') * 10 + c1 - '0';
+                if ((unsigned int)(fxIdx2 - 1) > 62) {
+                    CG_WrongServerNumber("effect", fxIdx2);
+                    return;
+                }
                 EffectTemplate *effect = cgs->fxs[fxIdx2];
 #else
                 int fxIdx2 = c1 + c0 * 10;

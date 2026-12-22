@@ -223,21 +223,25 @@ internal static partial class Program
         Equal(row.Int("binds"), result.Binds);
         Equal(row.Int("kept"), result.Kept);
         Equal(row.Int("comments"), result.Comments);
-        var notes = row.GetProperty("leftOut");
-        Equal(notes.GetArrayLength(), result.LeftOut.Length);
-        for (int i = 0; i < result.LeftOut.Length; i++)
-        {
-            var item = result.LeftOut[i];
-            Equal(notes[i].Int("start"), item.Span.Start);
-            Equal(notes[i].Int("end"), item.Span.End);
-            Sequence(notes[i].Bytes("text"), item.Text);
-            Sequence(notes[i].Strings("reasons"), item.Reasons);
-            Sequence(notes[i].Strings("tokens"), item.Tokens);
-        }
+        foreach (var (name, lines) in new[] { ("leftOut", result.LeftOut), ("shortened", result.Shortened) })
+            CleanLinesEqual(row.GetProperty(name), lines);
         Sequence(row.GetProperty("settings").EnumerateObject().Select(item => (item.Name, item.Value.GetString())).Order(),
             result.Settings.Select(item => (item.Key, (string?)item.Value)).Order());
         Sequence(row.GetProperty("reasons").EnumerateObject().Select(item => (item.Name, item.Value.GetInt32())).Order(),
             result.Reasons.Select(item => (item.Key, item.Value)).Order());
+    }
+
+    private static void CleanLinesEqual(JsonElement expected, ImmutableArray<ConfigCleanLeftOut> lines)
+    {
+        Equal(expected.GetArrayLength(), lines.Length);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Equal(expected[i].Int("start"), lines[i].Span.Start);
+            Equal(expected[i].Int("end"), lines[i].Span.End);
+            Sequence(expected[i].Bytes("text"), lines[i].Text);
+            Sequence(expected[i].Strings("reasons"), lines[i].Reasons);
+            Sequence(expected[i].Strings("tokens"), lines[i].Tokens);
+        }
     }
 
     private static ImmutableArray<byte> ImportBytes(string text) => ImmutableArray.Create(Encoding.UTF8.GetBytes(text));

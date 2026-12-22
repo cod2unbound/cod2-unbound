@@ -492,7 +492,9 @@ int DObjGetSurfaces(const DObj *obj, DSurface *surfaces, int *partBits, char *lo
                     (surfPartBits[i] >> invTargBit) | (surfPartBits[i + 1] << targBit);
             }
 
-            partBits[targWord + numBoneBits] |= surfPartBits[numBoneBits] >> invTargBit;
+            /* Nothing is left for a fifth word: DObjCreate allows 127 bones, and the callers have room for four. */
+            if (targWord + numBoneBits < 4)
+                partBits[targWord + numBoneBits] |= surfPartBits[numBoneBits] >> invTargBit;
         } else if (numBoneBits >= 0) {
             int i;
 
@@ -545,7 +547,14 @@ static void __attribute_regparm__(1) DObjCreateDuplicateParts(const DObj *obj)
             int parentIndex = DObjFindBoneIndexForTag(obj, (unsigned int)name);
             int globalBoneIndex = boneIndex + localBoneIndex;
 
+#if defined(COD2_X64)
+            /* Only a bone before this one: with two bones of one name in this
+               model the lookup finds the later one, and if that hangs on this
+               one the walk up to the root never ended. */
+            if (parentIndex < globalBoneIndex) {
+#else
             if (parentIndex != globalBoneIndex) {
+#endif
                 if (localBoneIndex == 0) {
                     rootMelded = 1;
                 }

@@ -3,6 +3,7 @@
 #include "PC/client_mp/cl_demo_control.h"
 #include "www_download.h"
 #include "cod2_feature_config.h"
+#include "PC/client_mp/cl_web_question.h"
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -105,6 +106,9 @@ dlStatus_t DL_GetStatus(void) { return downloadStatus; }
 int DL_DLIsMotd(void) { return 0; }
 #endif
 void Sys_OpenURL(const char *url, int active) { (void)url; (void)active; abort(); }
+int CL_CheckWebAddress(const char *text, webAddress_t *address) { (void)text; (void)address; abort(); }
+void CL_PlainFileName(char *out, int size, const char *name) { (void)out; (void)size; (void)name; abort(); }
+void CL_WebQuestionAsk(const webAddress_t *address, const char *file) { (void)address; (void)file; abort(); }
 void Cbuf_ExecuteText(int when, const char *text) { CHECK(when == 2 && !strcmp(text, "reconnect\n")); ++reconnects; }
 int FS_ReadFile(const char *path, void **buf) { (void)path; (void)buf; return -1; }
 void FS_FreeFile(void *buf) { (void)buf; }

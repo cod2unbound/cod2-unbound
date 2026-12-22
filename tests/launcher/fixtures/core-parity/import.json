@@ -1,12 +1,12 @@
 {
   "clean" : [
     {
-      "binds" : 1,
-      "bytes" : "c2V0YSBzZW5zaXRpdml0eSAiMyIKYmluZCBqICJ3ZWFwbmV4dCIK",
+      "binds" : 2,
+      "bytes" : "c2V0YSBzZW5zaXRpdml0eSAiMyIKYmluZCBNT1VTRTQgIithdHRhY2siCmJpbmQgaiAid2VhcG5leHQiCg==",
       "comments" : 1,
       "id" : "mixed",
       "input" : "Ly8gc2FtcGxlCnNldGEgc2Vuc2l0aXZpdHkgIjMiCnNldCByY29ucGFzc3dvcmQgc2FtcGxlLXNlY3JldApzZXRhIG5hbWUgIldyZW4iCnNldGEgc3ZfaG9zdG5hbWUgIlNhbXBsZSBzZXJ2ZXIiCmJpbmQgTU9VU0U0ICIrYXR0YWNrO3dhaXQ7LWF0dGFjayIKYmluZCBrICJzYXkgaGVsbG8iCmJpbmQgaiAid2VhcG5leHQiCmV4ZWMgcHJvZmlsZS5jZmcKd2FpdA==",
-      "kept" : 2,
+      "kept" : 3,
       "leftOut" : [
         {
           "end" : 61,
@@ -48,21 +48,6 @@
             "seta",
             "sv_hostname",
             "Sample server"
-          ]
-        },
-        {
-          "end" : 146,
-          "reasons" : [
-            "keyRelease",
-            "macro",
-            "sideEffect"
-          ],
-          "start" : 112,
-          "text" : "YmluZCBNT1VTRTQgIithdHRhY2s7d2FpdDstYXR0YWNrIg==",
-          "tokens" : [
-            "bind",
-            "MOUSE4",
-            "+attack;wait;-attack"
           ]
         },
         {
@@ -110,18 +95,33 @@
         "credential" : 1,
         "hosting" : 2,
         "identity" : 1,
-        "keyRelease" : 1,
         "looseCommand" : 2,
-        "macro" : 1,
         "script" : 2,
-        "sideEffect" : 2,
+        "sideEffect" : 1,
         "unknownSetting" : 1,
         "unresolvedExec" : 1
       },
       "settingLines" : 1,
       "settings" : {
         "sensitivity" : "3"
-      }
+      },
+      "shortened" : [
+        {
+          "end" : 146,
+          "reasons" : [
+            "keyRelease",
+            "macro",
+            "sideEffect"
+          ],
+          "start" : 112,
+          "text" : "YmluZCBNT1VTRTQgIithdHRhY2s7d2FpdDstYXR0YWNrIg==",
+          "tokens" : [
+            "bind",
+            "MOUSE4",
+            "+attack;wait;-attack"
+          ]
+        }
+      ]
     },
     {
       "binds" : 0,
@@ -164,7 +164,187 @@
       "settingLines" : 0,
       "settings" : {
 
-      }
+      },
+      "shortened" : [
+
+      ]
+    },
+    {
+      "binds" : 9,
+      "bytes" : "dW5iaW5kYWxsCmJpbmQgVyAiK2ZvcndhcmQiCmJpbmQgbW91c2UxICIrYXR0YWNrIgpiaW5kICJjIiAidG9nZ2xlY3JvdWNoIgpiaW5kIHIgIityZWxvYWQiCmJpbmQgZyAiK2ZyYWciCmJpbmQgVEFCICIrc2NvcmVzIgpiaW5kIEY2ICIrc21va2UiCmJpbmQgdiAibXBfUXVpY2tNZXNzYWdlIgpiaW5kIGIgIm1wX3F1aWNrbWVzc2FnZSIK",
+      "comments" : 0,
+      "id" : "main actions",
+      "input" : "dW5iaW5kYWxsCmJpbmQgVyAiK2ZvcndhcmQ7IGdfVGVhbUNvbG9yX0F4aXMgMSAwIDAgMSIKYmluZCBtb3VzZTEgInNheSBjb3ZlciBtZTsgK0FUVEFDSzsgLWF0dGFjayIKYmluZCBTUEFDRSAid2FpdCA1Oy1nb3N0YW5kIgpiaW5kICJjIiAidG9nZ2xlY3JvdWNoO3dhaXQ7K21lbGVlIgpiaW5kIHIgInZzdHIgcmVsb2FkaW5nOyArcmVsb2FkIgpiaW5kIGcgK2ZyYWcgd2FpdApiaW5kIE5PVEFLRVkgIitiYWNrOyB3YWl0IgpiaW5kIHMgIitiYWNrOyB3YWl0CmJpbmQgcSAiYmluZCBtb3VzZTEgK2F0dGFjazsgd2FpdCIKYmluZCBUQUIgIitzY29yZXMiCmJpbmQgRjYgIitzbW9rZTsgcGFzc3dvcmQgYXVkaXQtbmVzdGVkIgpiaW5kIHYgIm1wX1F1aWNrTWVzc2FnZSIKYmluZCBiICJzYXkgb24gbXkgd2F5OyBtcF9RdWlja01lc3NhZ2Ui",
+      "kept" : 10,
+      "leftOut" : [
+        {
+          "end" : 127,
+          "reasons" : [
+            "macro",
+            "sideEffect"
+          ],
+          "start" : 99,
+          "text" : "YmluZCBTUEFDRSAid2FpdCA1Oy1nb3N0YW5kIg==",
+          "tokens" : [
+            "bind",
+            "SPACE",
+            "wait 5;-gostand"
+          ]
+        },
+        {
+          "end" : 241,
+          "reasons" : [
+            "macro",
+            "malformed"
+          ],
+          "start" : 215,
+          "text" : "YmluZCBOT1RBS0VZICIrYmFjazsgd2FpdCI=",
+          "tokens" : [
+            "bind",
+            "NOTAKEY",
+            "+back; wait"
+          ]
+        },
+        {
+          "end" : 261,
+          "reasons" : [
+            "keyRelease",
+            "macro",
+            "malformed",
+            "sideEffect"
+          ],
+          "start" : 242,
+          "text" : "YmluZCBzICIrYmFjazsgd2FpdA==",
+          "tokens" : [
+            "bind",
+            "s",
+            "+back; wait"
+          ]
+        },
+        {
+          "end" : 296,
+          "reasons" : [
+            "macro",
+            "sideEffect"
+          ],
+          "start" : 262,
+          "text" : "YmluZCBxICJiaW5kIG1vdXNlMSArYXR0YWNrOyB3YWl0Ig==",
+          "tokens" : [
+            "bind",
+            "q",
+            "bind mouse1 +attack; wait"
+          ]
+        }
+      ],
+      "reasons" : {
+        "keyRelease" : 1,
+        "macro" : 4,
+        "malformed" : 2,
+        "sideEffect" : 3
+      },
+      "settingLines" : 0,
+      "settings" : {
+
+      },
+      "shortened" : [
+        {
+          "end" : 53,
+          "reasons" : [
+            "hosting",
+            "keyRelease",
+            "sideEffect"
+          ],
+          "start" : 10,
+          "text" : "YmluZCBXICIrZm9yd2FyZDsgZ19UZWFtQ29sb3JfQXhpcyAxIDAgMCAxIg==",
+          "tokens" : [
+            "bind",
+            "W",
+            "+forward; g_TeamColor_Axis 1 0 0 1"
+          ]
+        },
+        {
+          "end" : 98,
+          "reasons" : [
+            "chat"
+          ],
+          "start" : 54,
+          "text" : "YmluZCBtb3VzZTEgInNheSBjb3ZlciBtZTsgK0FUVEFDSzsgLWF0dGFjayI=",
+          "tokens" : [
+            "bind",
+            "mouse1",
+            "say cover me; +ATTACK; -attack"
+          ]
+        },
+        {
+          "end" : 163,
+          "reasons" : [
+            "macro",
+            "sideEffect"
+          ],
+          "start" : 128,
+          "text" : "YmluZCAiYyIgInRvZ2dsZWNyb3VjaDt3YWl0OyttZWxlZSI=",
+          "tokens" : [
+            "bind",
+            "c",
+            "togglecrouch;wait;+melee"
+          ]
+        },
+        {
+          "end" : 196,
+          "reasons" : [
+            "unresolvedVariable"
+          ],
+          "start" : 164,
+          "text" : "YmluZCByICJ2c3RyIHJlbG9hZGluZzsgK3JlbG9hZCI=",
+          "tokens" : [
+            "bind",
+            "r",
+            "vstr reloading; +reload"
+          ]
+        },
+        {
+          "end" : 214,
+          "reasons" : [
+            "macro"
+          ],
+          "start" : 197,
+          "text" : "YmluZCBnICtmcmFnIHdhaXQ=",
+          "tokens" : [
+            "bind",
+            "g",
+            "+frag",
+            "wait"
+          ]
+        },
+        {
+          "end" : 355,
+          "reasons" : [
+            "credential",
+            "keyRelease",
+            "sideEffect"
+          ],
+          "start" : 316,
+          "text" : "YmluZCBGNiAiK3Ntb2tlOyBwYXNzd29yZCBhdWRpdC1uZXN0ZWQi",
+          "tokens" : [
+            "bind",
+            "F6",
+            "+smoke; password audit-nested"
+          ]
+        },
+        {
+          "end" : 420,
+          "reasons" : [
+            "chat"
+          ],
+          "start" : 381,
+          "text" : "YmluZCBiICJzYXkgb24gbXkgd2F5OyBtcF9RdWlja01lc3NhZ2Ui",
+          "tokens" : [
+            "bind",
+            "b",
+            "say on my way; mp_QuickMessage"
+          ]
+        }
+      ]
     },
     {
       "binds" : 0,
@@ -182,7 +362,10 @@
       "settingLines" : 0,
       "settings" : {
 
-      }
+      },
+      "shortened" : [
+
+      ]
     }
   ],
   "review" : [
@@ -5404,6 +5587,121 @@
     {
       "candidates" : [
         {
+          "classification" : 0,
+          "default" : true,
+          "dependencies" : [
+
+          ],
+          "details" : "bind v \"mp_QuickMessage\"",
+          "effects" : [
+            {
+              "classification" : 0,
+              "details" : "mp_QuickMessage",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 15,
+                "file" : "private.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+
+              ]
+            }
+          ],
+          "importable" : true,
+          "location" : {
+            "context" : [
+
+            ],
+            "end" : 24,
+            "file" : "private.cfg",
+            "start" : 0
+          },
+          "reasons" : [
+
+          ]
+        }
+      ],
+      "catalog" : "persistence",
+      "dialect" : "stock",
+      "entry" : "private.cfg",
+      "files" : [
+        {
+          "bytes" : "YmluZCB2ICJtcF9RdWlja01lc3NhZ2UiCg==",
+          "path" : "private.cfg"
+        }
+      ]
+    },
+    {
+      "candidates" : [
+        {
+          "classification" : 1,
+          "default" : false,
+          "dependencies" : [
+
+          ],
+          "details" : "bind v \"mp_QuickMessage; say hi\"",
+          "effects" : [
+            {
+              "classification" : 0,
+              "details" : "mp_QuickMessage",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 15,
+                "file" : "private.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+
+              ]
+            },
+            {
+              "classification" : 1,
+              "details" : " say hi",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 23,
+                "file" : "private.cfg",
+                "start" : 16
+              },
+              "reasons" : [
+                "chat"
+              ]
+            }
+          ],
+          "importable" : true,
+          "location" : {
+            "context" : [
+
+            ],
+            "end" : 32,
+            "file" : "private.cfg",
+            "start" : 0
+          },
+          "reasons" : [
+            "chat"
+          ]
+        }
+      ],
+      "catalog" : "persistence",
+      "dialect" : "stock",
+      "entry" : "private.cfg",
+      "files" : [
+        {
+          "bytes" : "YmluZCB2ICJtcF9RdWlja01lc3NhZ2U7IHNheSBoaSIK",
+          "path" : "private.cfg"
+        }
+      ]
+    },
+    {
+      "candidates" : [
+        {
           "classification" : 1,
           "default" : false,
           "dependencies" : [
@@ -6716,6 +7014,121 @@
     {
       "candidates" : [
         {
+          "classification" : 0,
+          "default" : true,
+          "dependencies" : [
+
+          ],
+          "details" : "bind v \"mp_QuickMessage\"",
+          "effects" : [
+            {
+              "classification" : 0,
+              "details" : "mp_QuickMessage",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 15,
+                "file" : "private.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+
+              ]
+            }
+          ],
+          "importable" : true,
+          "location" : {
+            "context" : [
+
+            ],
+            "end" : 24,
+            "file" : "private.cfg",
+            "start" : 0
+          },
+          "reasons" : [
+
+          ]
+        }
+      ],
+      "catalog" : "persistence",
+      "dialect" : "cod2x",
+      "entry" : "private.cfg",
+      "files" : [
+        {
+          "bytes" : "YmluZCB2ICJtcF9RdWlja01lc3NhZ2UiCg==",
+          "path" : "private.cfg"
+        }
+      ]
+    },
+    {
+      "candidates" : [
+        {
+          "classification" : 1,
+          "default" : false,
+          "dependencies" : [
+
+          ],
+          "details" : "bind v \"mp_QuickMessage; say hi\"",
+          "effects" : [
+            {
+              "classification" : 0,
+              "details" : "mp_QuickMessage",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 15,
+                "file" : "private.cfg",
+                "start" : 0
+              },
+              "reasons" : [
+
+              ]
+            },
+            {
+              "classification" : 1,
+              "details" : " say hi",
+              "location" : {
+                "context" : [
+                  "bind:v"
+                ],
+                "end" : 23,
+                "file" : "private.cfg",
+                "start" : 16
+              },
+              "reasons" : [
+                "chat"
+              ]
+            }
+          ],
+          "importable" : true,
+          "location" : {
+            "context" : [
+
+            ],
+            "end" : 32,
+            "file" : "private.cfg",
+            "start" : 0
+          },
+          "reasons" : [
+            "chat"
+          ]
+        }
+      ],
+      "catalog" : "persistence",
+      "dialect" : "cod2x",
+      "entry" : "private.cfg",
+      "files" : [
+        {
+          "bytes" : "YmluZCB2ICJtcF9RdWlja01lc3NhZ2U7IHNheSBoaSIK",
+          "path" : "private.cfg"
+        }
+      ]
+    },
+    {
+      "candidates" : [
+        {
           "classification" : 1,
           "default" : false,
           "dependencies" : [
@@ -7717,5 +8130,5 @@
       ]
     }
   ],
-  "swiftRevision" : "6fd1f15a3b027f37df5f23ab3be7cb11e0444d74"
+  "swiftRevision" : "f578308f95081ae01e69bfde47030eb33500392b"
 }

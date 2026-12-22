@@ -18,7 +18,7 @@ private struct ServersToolbar: ViewModifier {
     /// The room beside the sidebar is too small for the full search field with the status and Refresh.
     @State private var narrow = false
     /// Points beside the sidebar that hold the full field, Filters with a count, and the longest usual status.
-    private static let fullRoom: CGFloat = 980
+    nonisolated private static let fullRoom: CGFloat = 980
     func body(content: Content) -> some View {
         toolbar(content).onGeometryChange(for: Bool.self) { $0.size.width < Self.fullRoom } action: { narrow = $0 }
     }

@@ -19,7 +19,10 @@ def source(path, baseline):
 
 
 def function(text, name):
-    match = re.search(r'^([^\n]*\b' + name + r'\([^;]*?\)\n\{)', text, re.M)
+    # Some functions have a second signature for the 32-bit build, between #if and #endif.
+    match = re.search(r'^#if defined\(COD2_X64\)\n[^\n;]*\b' + name + r'\([^;{]*\)\n#else\n[^\n;]*\b' + name +
+                      r'\([^;{]*\)\n#endif\n\{', text, re.M)
+    match = match or re.search(r'^([^\n]*\b' + name + r'\([^;]*?\)\n\{)', text, re.M)
     if not match:
         raise ValueError(name)
     depth = 0

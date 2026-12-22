@@ -6,6 +6,9 @@ extern r_global_permanent_t rgp;
 
 extern void Image_Setup(GfxImage *image, int width, int height, int depth, int semantic, int flags, int imageFormat);
 extern int Image_CubemapFace(int face);
+#if defined(COD2_X64)
+extern void Image_GetPicmip(const GfxImage *image, Picmip *picmip);
+#endif
 extern void Image_UploadData(GfxImage *image, int imageFormat, int face, int mipLevel, byte *pixels);
 extern void Image_Create2DTexture(GfxImage *image, int width, int height, int depth, int flags, int format, int unused);
 extern const vec_t Vec3NormalizeTo(const vec_t *v, vec_t *out);
@@ -283,6 +286,9 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
     decode.bpp = pixelStride;
     decode.mipLevel = startLevel;
     decode.dataInitialized = 0;
+#if defined(COD2_X64)
+    decode.end = NULL; /* Image_PackedFits has read the whole file before */
+#endif
 
     for (i = 0; i < faceCount; i++) {
         hunkBufs[i] = (byte *)Hunk_AllocateTempMemoryInternal(totalSize);
@@ -560,6 +566,124 @@ extern void FS_FreeFile(void *buf);
 extern void Com_Printf(const char *fmt, ...);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
+#if defined(COD2_X64)
+/* A picture that lacks no more than this is still drawn, with zeroes there. */
+#define IMAGE_FILL 16
+/* What the reader of a packed file looks at past the end: two bytes it is
+   ahead, one that marks the end, and the four it reads at once. */
+#define IMAGE_LOOKAHEAD 7
+
+/* What is wrong with a picture's format or size, or NULL. *need is then the
+   length of its data: exact, or for a packed file the least it can be. */
+static const char *Image_CheckHeader(const GfxImage *image, const GfxImageFileHeader *header, long long *need)
+{
+    static const byte unitBytes[14] = { 0, 4, 3, 2, 1, 1, 4, 3, 2, 1, 1, 8, 16, 16 };
+    static const byte leastBlockBits[5] = { 0, 4, 14, 24, 28 };
+    int format = header->format;
+    int width = header->dimensions[0], height = header->dimensions[1], depth = header->dimensions[2];
+    int packed = format >= 6 && format <= 10;
+    int isCube = header->flags & 4;
+    int isVolume = !isCube && (header->flags & 8);
+    int faceCount = isCube ? 6 : 1;
+    int maxSize = ((const vidConfig_t *)imp_vidConfig)->maxTextureSize;
+    int topLevel, level, side, shift;
+    long long offset = 0, bits = 0;
+    Picmip picmip;
+
+    if (format < 1 || format > 13)
+        return "has an unknown format";
+    if (width < 1 || height < 1 || (isVolume && depth < 1))
+        return "has no size";
+    if (isCube && width != height)
+        return "is a cube map whose sides differ";
+    /* The 24-bit and the packed formats have room for one slice only. */
+    if (isVolume && depth > 1 && (format == 2 || packed))
+        return "has more than one layer in a format without layers";
+
+    /* The size that is created, as Image_Setup works it out. */
+    Image_GetPicmip(image, &picmip);
+    side = width < height ? width : height;
+    shift = picmip.platform[0] < 3 ? picmip.platform[0] : 3;
+    while (shift > 0 && (side >> shift) < (format >= 11 ? 4 : 1))
+        shift--;
+    side = width > height ? width : height;
+    if (isVolume && depth > side)
+        side = depth;
+    if (maxSize > 0 && (side >> shift) > maxSize)
+        return "is larger than the graphics card can take";
+    /* A packed picture is unpacked whole, at any texture quality. */
+    if (packed && (long long)width * height * (format == 7 ? 4 : unitBytes[format]) > 0x7fffffff)
+        return "is larger than the graphics card can take";
+
+    *need = 0;
+    topLevel = (header->flags & 2) ? 0 : Image_ComputeMipCount(width, height, depth);
+    for (level = topLevel; level >= 0; level--) {
+        int mipW = width >> level > 1 ? width >> level : 1;
+        int mipH = height >> level > 1 ? height >> level : 1;
+        int mipD = isVolume && depth >> level > 1 ? depth >> level : 1;
+        long long size;
+
+        if (packed) {
+            if (mipW == 1 || mipH == 1) {
+                bits += (long long)(mipW + mipH - 1) * unitBytes[format] * 8 * faceCount;
+            } else {
+                /* Each level is unpacked from the smaller one, two by two pixels. */
+                if (level == topLevel || (mipW & 1) || (mipH & 1))
+                    return "has a size that cannot be packed";
+                bits += ((long long)(mipW / 2) * (mipH / 2) * leastBlockBits[unitBytes[format]] + 1) * faceCount;
+            }
+            *need = (bits + 7) / 8;
+            continue;
+        }
+        if (format >= 11)
+            size = (long long)((mipW + 3) >> 2) * ((mipH + 3) >> 2) * unitBytes[format];
+        else
+            size = (long long)mipW * mipH * unitBytes[format];
+        /* The loaders step over one slice for each level and read them all. */
+        if (*need < offset + size * (faceCount - 1 + mipD))
+            *need = offset + size * (faceCount - 1 + mipD);
+        offset += size * faceCount;
+    }
+    return NULL;
+}
+
+/* Unpacks a whole file without keeping anything: does its data last? */
+static Bool Image_PackedFits(const GfxImageFileHeader *header, const byte *data, int length)
+{
+    static const byte channels[5] = { 4, 3, 2, 1, 1 };
+    WaveletDecode decode;
+    byte *buffers[6], *previous[6] = { NULL };
+    int faceCount = (header->flags & 4) ? 6 : 1;
+    int totalSize, face;
+
+    memset(&decode, 0, sizeof(decode));
+    decode.data = data;
+    decode.end = data + length + 2;
+    decode.width = header->dimensions[0];
+    decode.height = header->dimensions[1];
+    decode.channels = channels[header->format - 6];
+    decode.bpp = decode.channels == 3 ? 4 : decode.channels;
+    decode.mipLevel = (header->flags & 2) ? 0 : Image_ComputeMipCount(header->dimensions[0], header->dimensions[1], header->dimensions[2]);
+    totalSize = decode.width * decode.height * decode.bpp;
+
+    for (face = 0; face < faceCount; face++)
+        buffers[face] = (byte *)Hunk_AllocateTempMemoryInternal(totalSize);
+    for (; decode.mipLevel >= 0; decode.mipLevel--) {
+        int mipW = decode.width >> decode.mipLevel > 1 ? decode.width >> decode.mipLevel : 1;
+        int mipH = decode.height >> decode.mipLevel > 1 ? decode.height >> decode.mipLevel : 1;
+
+        for (face = 0; face < faceCount; face++) {
+            byte *pixels = buffers[face] + totalSize - mipW * mipH * decode.bpp;
+            Wavelet_DecompressLevel(previous[face], pixels, &decode);
+            previous[face] = pixels;
+        }
+    }
+    for (face = faceCount - 1; face >= 0; face--)
+        Hunk_FreeTempMemory(buffers[face]);
+    return decode.data <= decode.end;
+}
+#endif
+
 Bool Image_LoadFromFile(GfxImage *image)
 {
     byte *img = (byte *)image;
@@ -590,6 +714,7 @@ Bool Image_LoadFromFile(GfxImage *image)
 
 #if defined(COD2_X64)
     if (fileLen < (int)sizeof(GfxImageFileHeader)) {
+        Com_Printf("^1ERROR: image '%s' is cut short\n", filepath);
         FS_FreeFile(imageFile);
         return 0;
     }
@@ -614,23 +739,44 @@ Bool Image_LoadFromFile(GfxImage *image)
     }
 
 #if defined(COD2_X64)
-    if (fileData[4] >= 6 && fileData[4] <= 10) {
-        /* The wavelet reservoir refills four bytes beyond its two-byte lead.
-           FS_ReadFile promises only one trailing NUL, not this lookahead. */
-        if (fileLen > 0x7ffffff9) {
-            FS_FreeFile(imageFile);
-            return 0;
+    /* Nothing is created before the file is known to hold what its header says. */
+    {
+        int packed = fileData[4] >= 6 && fileData[4] <= 10;
+        int length = fileLen - (int)sizeof(GfxImageFileHeader);
+        long long need = 0;
+        byte *padded = NULL;
+        const char *problem = Image_CheckHeader(image, (const GfxImageFileHeader *)fileData, &need);
+
+        if (!problem && need > (long long)length + IMAGE_FILL)
+            problem = "is cut short";
+        if (!problem && (packed || need > length)) {
+            if (fileLen > 0x7fffffff - IMAGE_FILL - IMAGE_LOOKAHEAD) {
+                problem = "is too long";
+            } else {
+                /* FS_ReadFile promises only one trailing NUL. */
+                padded = Hunk_AllocateTempMemoryInternal(fileLen + IMAGE_FILL + IMAGE_LOOKAHEAD);
+                memcpy(padded, fileData, fileLen);
+                memset(padded + fileLen, 0, IMAGE_FILL + IMAGE_LOOKAHEAD);
+                fileData = padded;
+                if (packed && !Image_PackedFits((const GfxImageFileHeader *)fileData,
+                                                fileData + sizeof(GfxImageFileHeader), length + IMAGE_FILL))
+                    problem = "is cut short";
+            }
         }
-        byte *padded = Hunk_AllocateTempMemoryInternal(fileLen + 6);
-        memcpy(padded, fileData, fileLen);
-        memset(padded + fileLen, 0, 6);
-        Image_LoadFromData(image, (GfxImageFileHeader *)padded, padded + sizeof(GfxImageFileHeader));
-        Hunk_FreeTempMemory(padded);
-    } else
-#endif
+        if (problem)
+            Com_Printf("^1ERROR: image '%s' %s\n", filepath, problem);
+        else
+            Image_LoadFromData(image, (GfxImageFileHeader *)fileData, fileData + sizeof(GfxImageFileHeader));
+        if (padded)
+            Hunk_FreeTempMemory(padded);
+        FS_FreeFile(imageFile);
+        return problem == NULL;
+    }
+#else
     Image_LoadFromData(image, (GfxImageFileHeader *)fileData, fileData + sizeof(GfxImageFileHeader));
     FS_FreeFile(imageFile);
     return 1;
+#endif
 }
 
 GfxImage *R_CreateWaterMap(char *name, int imageWidth, int imageHeight)

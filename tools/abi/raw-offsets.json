@@ -8176,14 +8176,14 @@
     "reason": "URL parser skips the first validated alphabetic character and scans the remaining scheme bytes. unsigned char avoids ctype signed-character problems; no structure offset."
   },
   {
-    "file": "src/PC/qcommon/cod2x_features.c",
+    "file": "src/PC/qcommon/cod2x_text.c",
     "text": "index = (value - 0x40) % 40;",
     "count": 1,
     "classification": "safe",
     "reason": "Integer packed text-color decoding: removes the 0x40 encoding base and takes a 40-color palette index. value is int, not a pointer."
   },
   {
-    "file": "src/PC/qcommon/cod2x_features.c",
+    "file": "src/PC/qcommon/cod2x_text.c",
     "text": "rainbow = (value - 0x40) / 40;",
     "count": 1,
     "classification": "safe",
@@ -8559,5 +8559,292 @@
     "count": 1,
     "classification": "safe",
     "reason": "Character-string cursor stepping one character past each path separator; not engine object storage."
+  },
+  {
+    "file": "src/PC/botlib/l_precomp.c",
+    "text": "strncat(left->string, right->string + 1, sizeof(left->string) - strlen(left->string) - 1);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Menu token text: skips the opening quote of the second string token; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/botlib/l_precomp.c",
+    "text": "memmove(ptr, ptr + 1, strlen(ptr + 1) + 1);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Closes a doubled separator in a path text by moving the rest one character down, its end included; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/client_mp/cl_parse_mp.c",
+    "text": "if (!command[0] || strncmp(command + 1, \" 1 \", 3))",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Server command text: one letter, checked first, then \" 1 \"; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/client_mp/cl_parse_mp.c",
+    "text": "return command + 4;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Server command text after the four characters the check above it requires; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/client_mp/cl_parse_mp.c",
+    "text": "if (length + strlen(command + 4) >= sizeof(parts)) {",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Server command text after the four checked characters; the sum is held below the size of parts; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/client_mp/cl_parse_mp.c",
+    "text": "strcpy(parts + length, command + 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Copies the server command text after the four checked characters; the length check above it keeps it inside parts; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/qcommon/cod2x_url.c",
+    "text": "if (!url || !parsed || strncasecmp(url, \"cod2x://\", 8) || !JoinLink_ParsePayload(url + 8, &result))",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Link text after the eight characters of \"cod2x://\", which the same condition compares first; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "((char *)comBspGlob)[comBspFileSize - 1] = '\\0';",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Last byte of the map file block, which is comBspFileSize bytes long and at least 0x140; tests/hardening/bsp.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/dl_main.c",
+    "text": "dl_responseStatus = value ? (int)DL_Number(value + 1) : 0;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "HTTP status text after the space that strchr found; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/qcommon/dl_main.c",
+    "text": "dl_responseStart = DL_Number(value + 6);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "HTTP header text after the six characters of \"bytes \", compared first; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/qcommon/dl_main.c",
+    "text": "dl_responseTotal = slash ? DL_Number(slash + 1) : -1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "HTTP header text after the slash that strchr found; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/qcommon/files.c",
+    "text": "I_strncpyz(szFile, p + 10, sizeof(szFile));",
+    "count": 1,
+    "classification": "safe",
+    "reason": "File name text after the ten characters of \"localized_\" that strstr found; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/qcommon/net_hardening.c",
+    "text": "part = p + 1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Start of the next folder name, one character after a separator; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/universal/com_files.c",
+    "text": "return length && !I_strnicmp(qpath, \"players/\", 8) && !I_strnicmp(qpath + 8, profile, length) &&",
+    "count": 1,
+    "classification": "safe",
+    "reason": "File name text after the eight characters of \"players/\", compared first; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/universal/com_files.c",
+    "text": "!I_stricmp(qpath + 8 + length, \"/config_mp.cfg\");",
+    "count": 1,
+    "classification": "safe",
+    "reason": "File name text after \"players/\" and the profile name, both compared first; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/universal/q_shared.c",
+    "text": "char *kend = key + 8191;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Last character of the 8192-byte key buffer; the only caller, CL_SystemInfoChanged, allocates 0x2000 bytes; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/universal/q_shared.c",
+    "text": "char *vend = value + 8191;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Last character of the 8192-byte value buffer; the only caller, CL_SystemInfoChanged, allocates 0x2000 bytes; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/win32/win_net.c",
+    "text": "if (setsockopt(newsocket, SOL_SOCKET, SO_BROADCAST, (const char *)&sock_i, sizeof(sock_i)) == -1) {",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Not an offset: the whole int sock_i is passed with its own size to setsockopt."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "cur = nameEnd + 1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Model file text: one past the terminating zero that memchr found before the end of the file; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/server_mp/cod2x_zpam.c",
+    "text": "return ZPAM_Version(name + 5, zpamPrefix) >= 0 || ZPAM_Version(name + 5, zpamMapsPrefix) >= 0;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "File name text after the five characters of \"main/\", compared first; proven by running it in tests/lp64/universal/text_steps.py."
+  },
+  {
+    "file": "src/PC/xanim/xanim_load_obj.c",
+    "text": "memcpy(&count, pos, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Reads the 16-bit key count of an animation file after a length check; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xanim_load_obj.c",
+    "text": "memcpy(&frames, pos + 2, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Animation file layout: 16-bit frame count after the 16-bit version, inside the nine checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xanim_load_obj.c",
+    "text": "memcpy(&bones, pos + 4, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Animation file layout: 16-bit bone count, inside the nine checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "memcpy(&value, pos, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Reads one 16-bit value of a model file; every caller checks the length first; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "pos = XModelFile_SkipTexts(pos + 2, end, count);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Model file layout: the names follow the 16-bit count, after a length check; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "children = XModelFile_Short(pos + 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Model parts file layout: 16-bit count after the 16-bit version, inside the six checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "roots = XModelFile_Short(pos + 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Model parts file layout: second 16-bit count, inside the six checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "vertCount = XModelFile_Short(pos + 1);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: 16-bit count after the one-byte tile mode, inside the seven checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "triCount = XModelFile_Short(pos + 3);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: second 16-bit count, inside the seven checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "bone = XModelFile_Short(pos + 5);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: 16-bit bone, inside the seven checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "bone = XModelFile_Short(pos + 49);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: 16-bit bone after 48 bytes of vertex data and one count byte, inside the 63 checked bytes; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/xanim/xmodel_load_obj.c",
+    "text": "memcpy(&index, pos, 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Surface file layout: 16-bit vertex index, after the length check on all triangles; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/EffectsCore/FxScheduler_load_obj.c",
+    "text": "if (strlen(fileName + 3) >= sizeof(strippedFileName)) {",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Text behind the three characters \"fx/\" that the comparison just before found."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "memcpy(&bits, &none, 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Bit pattern of a float into an int: both are four bytes in every build."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "const int *first = (const int *)partition + 1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Map file layout: two 32-bit numbers at bytes 4 and 8 of a 12-byte partition, inside the table that Com_BspTable has measured. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "int firstVert = *(int *)(surface + 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Map file layout: 32-bit number at byte 4 of a 16-byte surface, inside the table that Com_BspTable has measured. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "int firstIndex = *(int *)(surface + 6);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Map file layout: 32-bit number at byte 12 of a 16-byte surface, inside the table that Com_BspTable has measured. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "(!lump->filelen || ((const byte *)comBspGlob)[lump->fileofs + lump->filelen - 1]))",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Last byte of a table that is not empty; the loader has checked before that every table lies inside the file. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "memset(larger + size + lump->filelen, 0, 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "The new block is sized with the length of each moved table and four bytes more. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/universal/q_parse.c",
+    "text": "*data_p = c ? text : text - 1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Steps back over the zero byte the line before has read; text has moved on at least once."
+  },
+  {
+    "file": "src/PC/client_mp/cl_web_question.c",
+    "text": "CL_PlainFileName(webFile, sizeof(webFile), slash ? slash + 1 : file);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Text behind the slash that strrchr has just found; at the least its terminating zero."
   }
 ]
