@@ -77,7 +77,7 @@ static void test_shapes(void)
     add_map(13, thirteen, 6);
     for (unsigned int i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
         const int w = sizes[i][0], h = sizes[i][1];
-        DemoBar_LayOut(&bar, w, h, 1.0f, &facts);
+        DemoBar_LayOut(&bar, w, h, &facts);
         DemoBar_PlaceControls(&bar, "Recording player", 0, "Hide HUD", text_width);
         if (w < 640)
             continue;
@@ -86,18 +86,15 @@ static void test_shapes(void)
         assert(bar.gapWidth >= 3 && bar.markWidth >= 1);
         /* The time line takes the width; the bar stays at the bottom. */
         assert(fabsf(bar.parts[0].x0 - (w - bar.parts[0].x1)) < 0.6f);
-        assert(fabsf(h - bar.top - 74.0f * bar.unitY) < 0.01f);
+        assert(fabsf(h - bar.top - 74.0f * bar.unit) < 0.01f);
         /* The row fits, left part, middle and right part side by side. */
         assert(bar.controls[BAR_CAMERA].x1 < bar.controls[BAR_ROUND_PREVIOUS].x0);
         assert(bar.controls[BAR_ROUND_NEXT].x1 < bar.controls[BAR_STEP].x0);
         assert(bar.controls[BAR_LEAVE].x1 <= w);
     }
     /* 5120 by 2880 has 61% of what plain scaling gives. */
-    DemoBar_LayOut(&bar, 5120, 2880, 1.0f, &facts);
-    assert(fabsf(bar.unitY / 6.0f - 0.612f) < 0.01f);
-    /* Pixels that are not square: the same height, a narrower unit. */
-    DemoBar_LayOut(&bar, 1280, 1024, 0.9375f, &facts);
-    assert(bar.unitX > bar.unitY);
+    DemoBar_LayOut(&bar, 5120, 2880, &facts);
+    assert(fabsf(bar.unit / 6.0f - 0.612f) < 0.01f);
 }
 
 static void test_hardest(void)
@@ -107,7 +104,7 @@ static void test_hardest(void)
     begin();
     add_map(24, many, 9);
     facts.killCount = 215;
-    DemoBar_LayOut(&bar, 640, 480, 1.0f, &facts);
+    DemoBar_LayOut(&bar, 640, 480, &facts);
     assert(bar.gapCount == 23);
     check_marks();
     for (int i = 0; i < facts.killCount; ++i) {
@@ -131,7 +128,7 @@ static void test_hardest(void)
         add_map(1, &one, 300);
     for (int i = 0; i < facts.killCount; ++i)
         kills[i].time = parts[kills[i].part].start;
-    DemoBar_LayOut(&bar, 640, 480, 1.0f, &facts);
+    DemoBar_LayOut(&bar, 640, 480, &facts);
     int all = 0;
     for (int i = 0; i < bar.markCount; ++i)
         all += bar.marks[i].count;
@@ -143,7 +140,7 @@ static void test_hardest(void)
     for (int i = 0; i < 1000; ++i)
         short_[i] = 1 + i % 3;
     add_map(1000, short_, 5);
-    DemoBar_LayOut(&bar, 5120, 2880, 1.0f, &facts);
+    DemoBar_LayOut(&bar, 5120, 2880, &facts);
     check_marks();
 }
 
@@ -154,10 +151,10 @@ static void test_times(void)
     begin();
     add_map(3, first, 5);
     add_map(2, second, 5);
-    DemoBar_LayOut(&bar, 1280, 720, 1.0f, &facts);
+    DemoBar_LayOut(&bar, 1280, 720, &facts);
     check_marks();
-    assert(fabsf(bar.parts[1].x0 - bar.parts[0].x1 - 12.0f * bar.unitX) < 0.01f);
-    assert(fabsf(720 - bar.top - 84.0f * bar.unitY) < 0.01f);
+    assert(fabsf(bar.parts[1].x0 - bar.parts[0].x1 - 12.0f * bar.unit) < 0.01f);
+    assert(fabsf(720 - bar.top - 84.0f * bar.unit) < 0.01f);
     for (int64_t time = 0; time <= facts.length; time += 700) {
         const int64_t back = DemoBar_TimeAt(&bar, DemoBar_X(&bar, time));
         assert(llabs(back - time) < 5);
@@ -170,7 +167,7 @@ static void test_times(void)
     /* A click on a kill goes to two seconds before it, but not to the map before. */
     assert(DemoBar_ClickTime(&bar, (float)bar.marks[0].x) == kills[DemoBar_KillAt(&bar, (float)bar.marks[0].x)].time - 2000);
     kills[15].time = parts[1].start + 100;
-    DemoBar_LayOut(&bar, 1280, 720, 1.0f, &facts);
+    DemoBar_LayOut(&bar, 1280, 720, &facts);
     for (int i = 0; i < bar.markCount; ++i)
         if (bar.marks[i].kill == 15)
             assert(DemoBar_ClickTime(&bar, (float)bar.marks[i].x) == parts[1].start);
@@ -183,25 +180,25 @@ static void test_times(void)
     begin();
     add_map(1, whole, 0);
     facts.roundCount = 0;
-    DemoBar_LayOut(&bar, 1280, 720, 1.0f, &facts);
+    DemoBar_LayOut(&bar, 1280, 720, &facts);
     assert(!bar.gapCount && !bar.markCount && DemoBar_KillAt(&bar, 600.0f) == -1);
     assert(DemoBar_OnTrack(&bar, 600.0f, bar.trackY) && !DemoBar_OnTrack(&bar, 600.0f, bar.top));
 
     /* The next map was announced and never seen. */
     parts[1] = (demoPart_t){ .start = facts.length, .end = facts.length };
     facts.partCount = 2;
-    DemoBar_LayOut(&bar, 1280, 720, 1.0f, &facts);
-    assert(bar.partCount == 1 && fabsf(720 - bar.top - 74.0f * bar.unitY) < 0.01f);
+    DemoBar_LayOut(&bar, 1280, 720, &facts);
+    assert(bar.partCount == 1 && fabsf(720 - bar.top - 74.0f * bar.unit) < 0.01f);
     facts.partCount = 1;
 
     /* Not read yet, damaged at the first message, or a single picture. */
-    DemoBar_LayOut(&bar, 1280, 720, 1.0f, NULL);
+    DemoBar_LayOut(&bar, 1280, 720, NULL);
     assert(bar.partCount == 1 && !DemoBar_OnTrack(&bar, 600.0f, bar.trackY) && DemoBar_TimeAt(&bar, 600.0f) == 0);
     facts.length = 0;
-    DemoBar_LayOut(&bar, 1280, 720, 1.0f, &facts);
+    DemoBar_LayOut(&bar, 1280, 720, &facts);
     assert(!bar.facts && DemoBar_X(&bar, 50) == bar.parts[0].x0);
     facts.partCount = 0;
-    DemoBar_LayOut(&bar, 1280, 720, 1.0f, &facts);
+    DemoBar_LayOut(&bar, 1280, 720, &facts);
     assert(!bar.facts);
 }
 
@@ -212,7 +209,7 @@ static void test_controls(void)
     begin();
     add_map(1, whole, 3);
     for (int following = 0; following < 2; ++following) {
-        DemoBar_LayOut(&bar, 640, 480, 1.0f, &facts);
+        DemoBar_LayOut(&bar, 640, 480, &facts);
         DemoBar_PlaceControls(&bar, following ? "IRON-LARKS.Quartermaster" : "Recording player", following, "Show HUD", text_width);
         for (int i = BAR_CAMERA; i < BAR_CONTROLS; ++i) {
             const barSpan_t *span = &bar.controls[i];

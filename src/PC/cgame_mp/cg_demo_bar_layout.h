@@ -2,8 +2,8 @@
 #define CG_DEMO_BAR_LAYOUT_H
 
 /* Where everything of the recording bar stands, in real pixels, and what a point or a key means there.
- * It draws nothing and asks the engine nothing. Sizes are units of the 640 by 480 layout; `unitX` and
- * `unitY` are how many pixels one is. */
+ * It draws nothing and asks the engine nothing. Sizes are units of the 640 by 480 layout; `unit` is
+ * how many pixels one is, across and down: the bar is never stretched with the shape of the screen. */
 
 #include "PC/qcommon/demo_facts.h"
 
@@ -50,7 +50,7 @@ typedef float (*barWidth_t)(const char *text, float size);
 
 typedef struct {
     int width, height;
-    float unitX, unitY;
+    float unit;
     float top, fadeTop, lineY, controlsTop; /* of the bar, the fade above it, the pale line, the row of controls */
     float trackY, trackHeight;
     float numbersTop, namesTop;
@@ -69,8 +69,8 @@ typedef struct {
     float cameraWord, cameraName, cameraNameWidth, cameraArrow, speed, speedWidth;
 } barLayout_t;
 
-/* `aspect` is the width of a pixel over its height. `facts` may be NULL: a line without marks. */
-void DemoBar_LayOut(barLayout_t *bar, int width, int height, float aspect, const demoFacts_t *facts);
+/* `facts` may be NULL: a line without marks. */
+void DemoBar_LayOut(barLayout_t *bar, int width, int height, const demoFacts_t *facts);
 void DemoBar_PlaceControls(barLayout_t *bar, const char *camera, int following, const char *hudWord, barWidth_t width);
 
 float DemoBar_X(const barLayout_t *bar, int64_t time);

@@ -85,7 +85,7 @@ int DemoBar_RoundNumber(const demoFacts_t *facts, int round)
 static int DemoBar_MarkCell(barLayout_t *bar, int part, int kill, int low, int high, float until)
 {
     const demoFacts_t *facts = bar->facts;
-    const int near = DemoBar_AtLeast(ceilf(1.6f * bar->unitX), bar->markWidth + 2);
+    const int near = DemoBar_AtLeast(ceilf(1.6f * bar->unit), bar->markWidth + 2);
     const int first = bar->markCount;
 
     if (high < low)
@@ -117,7 +117,7 @@ static void DemoBar_PlaceMarks(barLayout_t *bar)
     int round = 0, kill = 0;
 
     for (int part = 0; part < bar->partCount; ++part) {
-        const int inset = DemoBar_AtLeast(1.5f * bar->unitX, 2);
+        const int inset = DemoBar_AtLeast(1.5f * bar->unit, 2);
         const int left = (int)ceilf(bar->parts[part].x0) + inset;
         const int right = (int)floorf(bar->parts[part].x1) - inset - bar->markWidth;
         int low = left;
@@ -137,7 +137,7 @@ static void DemoBar_PlaceMarks(barLayout_t *bar)
     }
 }
 
-void DemoBar_LayOut(barLayout_t *bar, int width, int height, float aspect, const demoFacts_t *facts)
+void DemoBar_LayOut(barLayout_t *bar, int width, int height, const demoFacts_t *facts)
 {
     float unit, x0, room, between;
     int parts;
@@ -147,16 +147,13 @@ void DemoBar_LayOut(barLayout_t *bar, int width, int height, float aspect, const
         width = 1;
     if (height < 1)
         height = 1;
-    if (!(aspect > 0.0f))
-        aspect = 1.0f;
     /* The menus' layout up to 1080 lines; above that it grows with the square root, so it stays a bar. */
-    unit = fminf(height / 480.0f, width * aspect / 640.0f);
+    unit = fminf(height / 480.0f, width / 640.0f);
     if (height > 1080)
         unit *= sqrtf(1080.0f / height);
     bar->width = width;
     bar->height = height;
-    bar->unitX = unit / aspect;
-    bar->unitY = unit;
+    bar->unit = unit;
 
     if (facts && (facts->partCount < 1 || facts->length <= 0))
         facts = NULL;
@@ -178,14 +175,14 @@ void DemoBar_LayOut(barLayout_t *bar, int width, int height, float aspect, const
     bar->namesTop = bar->top + 6.0f * unit;
     bar->trackY = bar->top + (parts > 1 ? 32.0f : 22.0f) * unit;
     bar->trackHeight = 8.0f * unit;
-    bar->gapWidth = DemoBar_AtLeast(1.8f * bar->unitX, 3);
-    bar->markWidth = DemoBar_AtLeast(0.8f * bar->unitX, 1);
+    bar->gapWidth = DemoBar_AtLeast(1.8f * bar->unit, 3);
+    bar->markWidth = DemoBar_AtLeast(0.8f * bar->unit, 1);
 
-    x0 = BAR_EDGE * bar->unitX;
+    x0 = BAR_EDGE * bar->unit;
     room = width - 2.0f * x0;
     if (room < 1.0f)
         room = 1.0f;
-    between = parts > 1 ? fminf(BAR_MAP_GAP * bar->unitX, room * 0.25f / (parts - 1)) : 0.0f;
+    between = parts > 1 ? fminf(BAR_MAP_GAP * bar->unit, room * 0.25f / (parts - 1)) : 0.0f;
     room -= between * (parts - 1);
     for (int i = 0; i < parts; ++i) {
         const float share = facts ? (float)((double)(facts->parts[i].end - facts->parts[i].start) / (double)bar->length) : 1.0f;
@@ -205,7 +202,7 @@ void DemoBar_PlaceControls(barLayout_t *bar, const char *camera, int following, 
     } middle[] = {
         { BAR_ROUND_PREVIOUS, 24.0f }, { BAR_BACK, 32.0f }, { BAR_PLAY, 30.0f }, { BAR_FORWARD, 32.0f }, { BAR_ROUND_NEXT, 24.0f }
     };
-    const float ux = bar->unitX, all = bar->width / ux, center = all * 0.5f;
+    const float ux = bar->unit, all = bar->width / ux, center = all * 0.5f;
     float x = center - 82.0f, name;
 
     memset(bar->controls, 0, sizeof(bar->controls));
@@ -262,7 +259,7 @@ void DemoBar_PlaceControls(barLayout_t *bar, const char *camera, int following, 
 
 barControl_t DemoBar_ControlAt(const barLayout_t *bar, float x, float y)
 {
-    const float reach = BAR_REACH * bar->unitX;
+    const float reach = BAR_REACH * bar->unit;
     barControl_t found = BAR_NONE;
     float best = reach;
 
@@ -279,21 +276,21 @@ barControl_t DemoBar_ControlAt(const barLayout_t *bar, float x, float y)
         }
     }
     /* The arrow at the end of the camera's part opens its menu too. */
-    if (found == BAR_NONE && x >= bar->cameraArrow - reach * 0.5f && x <= bar->cameraArrow + 7.0f * bar->unitX + reach)
+    if (found == BAR_NONE && x >= bar->cameraArrow - reach * 0.5f && x <= bar->cameraArrow + 7.0f * bar->unit + reach)
         return BAR_CAMERA;
     return found;
 }
 
 int DemoBar_OnTrack(const barLayout_t *bar, float x, float y)
 {
-    const float reach = 5.0f * bar->unitX;
+    const float reach = 5.0f * bar->unit;
     return bar->facts && x >= bar->parts[0].x0 - reach && x <= bar->parts[bar->partCount - 1].x1 + reach &&
-           y >= bar->trackY - 4.0f * bar->unitY && y < bar->lineY;
+           y >= bar->trackY - 4.0f * bar->unit && y < bar->lineY;
 }
 
 int DemoBar_KillAt(const barLayout_t *bar, float x)
 {
-    const float reach = fmaxf(4.0f, 2.2f * bar->unitX);
+    const float reach = fmaxf(4.0f, 2.2f * bar->unit);
     float best = INFINITY;
     int kill = -1;
 
