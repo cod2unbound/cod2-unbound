@@ -73,7 +73,7 @@ list(FILTER MACOS_DED_C EXCLUDE REGEX "/Mac/Main/(mac_input|mac_decode|mac_sound
 # A dedicated build never loads the client sound driver or group voice output.
 list(FILTER MACOS_DED_C EXCLUDE REGEX "/PC/win32/(snd_driver|win_voice)\\.c$")
 # export-begin: codx
-list(FILTER MACOS_DED_C EXCLUDE REGEX "/PC/qcommon/cod2x_(features|demo|url|vmix)\\.c$")
+list(FILTER MACOS_DED_C EXCLUDE REGEX "/PC/qcommon/cod2x_(features|text|demo|url|vmix)\\.c$")
 # export-end
 
 # Typed LP64 data generated from the Mac binary's STABS (WS2, tools/datagen).

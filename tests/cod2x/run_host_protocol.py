@@ -2,6 +2,7 @@
 """Exercise real native admission/auth/discovery with engine ABI and flags."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -56,47 +57,93 @@ def main():
                                   text=True, capture_output=True, check=True).stdout
 
         client, main = active(CLIENT), active(MAIN)
+        runtime = active('src/PC/qcommon/cod2x_runtime.c')
         generated = '#define WS69_HAS_CHALLENGE_METADATA ' + str(int('cod2xChallengeIdentities' in client)) + '\n'
+        if '-DCOD2_CODX=1' in flags:
+            for name in ('Cod2x_HostRevision', 'Cod2x_HostRelease'):
+                generated += function(runtime, name).replace(name, 'Configured' + name)
+        # export-begin: app
+        script147 = '-DCOD2_CODX_147=1' in flags
+        if '-DCOD2_CODX=1' in flags:
+            player = active('src/PC/game_mp/g_client_script_cmd_mp.c')
+            methods = function(player, 'Player_Cod2xGetMethod')
+            assert ('"getLanguage"' in methods) == script147, 'getLanguage registration must follow the opt-in'
+        if script147:
+            generated += re.search(r'^enum \{ COD2X_SCRIPT_CLIENTS[^\n]*\nstatic char scriptKickReasons[^\n]*\n',
+                                   client, re.M)[0]
+            for name in ('SV_Cod2xClientLanguage', 'SV_Cod2xQueueScriptKick', 'SV_Cod2xRunScriptKicks'):
+                generated += function(client, name)
+            frame = function(main, 'SV_Frame')
+            assert frame.index('SV_Cod2xRunScriptKicks();') < frame.index('G_RunFrame(')
+            for name in ('PlayerCmd_Cod2xPlayer', 'PlayerCmd_Cod2xGetLanguage'):
+                generated += function(player, name)
+            generated += function(active('src/PC/game_mp/g_scr_main_mp.c'), 'GScr_KickPlayer')
+            zpam = active('src/PC/server_mp/cod2x_zpam.c')
+            source = re.search(r'^typedef struct \{\n    char zpam\[.*?\} ZpamState;', zpam, re.M | re.S)[0] + '\n'
+            source += ''.join(function(zpam, name) for name in ('ZPAM_Path', 'ZPAM_ReadState', 'SV_Cod2xZpamFrame'))
+            (out / 'host_zpam_source.h').write_text(source)
+        # export-end
         if 'cod2xChallengeIdentities' in client:
             generated += function(client, 'SV_ClientNumForClient')
             start = client.index('typedef struct Cod2x_ChallengeIdentity')
             end = client.index('\nvoid SV_AuthorizeRequest', start)
             generated += client[start:end] + '\n'
+        # export-begin: app
+        if script147:
+            generated += function(client, 'SV_DropClient')
+        # export-end
         names = ['SV_AuthorizeRequest', 'SV_AuthorizeIpPacket', 'SV_GetChallenge', 'SV_UserinfoChanged']
         if 'SV_Cod2xAdmitConnect' in client:
             names += ['SV_Cod2xTempBanned', 'SV_Cod2xAdmitConnect']
         for name in names + ['SV_DirectConnect']:
             generated += function(client, name)
+        if 'enum { SV_MAX_CHALLENGE' in main:
+            generated += re.search(r'^enum \{ SV_MAX_CHALLENGE[^\n]*', main, re.M)[0] + '\n'
         for name in ('SVC_Info', 'SVC_Status', 'SVC_GameCompleteStatus'):
             generated += function(main, name)
         (out / 'host_protocol_source.h').write_text(generated)
         exe = out / target
-        command = [*flags, '-Wl,-dead_strip', str(ROOT / 'tests/cod2x/test_host_protocol.c'),
-                   str(ROOT / 'src/PC/universal/q_shared.c'),
-                   str(ROOT / 'src/PC/universal/com_random.c'), '-o', str(exe)]
+        sources = ['tests/cod2x/test_host_protocol.c', 'src/PC/universal/q_shared.c',
+                   'src/PC/universal/com_random.c', 'src/PC/qcommon/net_hardening.c']
+        # export-begin: app
+        if script147:
+            sources += ['src/PC/game_mp/g_cod2x_wallbang.c', 'src/PC/qcommon/cod2x_json.c']
+        # export-end
+        home = out / 'home'
+        home.mkdir(exist_ok=True)
+        env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home),
+                   COD2X_TEST_SERVICE_URL='http://127.0.0.1:9',
+                   COD2X_TEST_UPDATER_ADDRESS='127.0.0.1:9',
+                   COD2X_TEST_UPDATER_URL='http://127.0.0.1:9/api/updater/check')
         log = out / (target + '-compile.log')
-        result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
-        log.write_text(result.stdout + result.stderr)
-        if result.returncode:
-            print(log.read_text()[-4000:])
-            raise SystemExit('fixture compilation failed: ' + target)
-        result = subprocess.run([str(exe)], cwd=ROOT, text=True, capture_output=True)
+        compile_fixture(flags, sources, exe, log)
+        result = subprocess.run([str(exe)], cwd=out, env=env, text=True, capture_output=True)
         (out / (target + '-result.log')).write_text(result.stdout + result.stderr)
         print(target + ': ' + result.stdout + result.stderr, flush=True)
         if result.returncode:
             failures.append(target)
         random_exe = out / (target + '-random')
-        random_command = [*flags, '-Wl,-dead_strip', str(ROOT / 'tests/cod2x/challenge_random.c'),
-                          str(ROOT / 'src/PC/universal/q_shared.c'), '-o', str(random_exe)]
-        with (out / (target + '-random-compile.log')).open('w') as log:
-            subprocess.run(random_command, cwd=ROOT, stdout=log, stderr=log, check=True)
-        result = subprocess.run([str(random_exe)], cwd=ROOT, text=True, capture_output=True)
+        compile_fixture(flags, ['tests/cod2x/challenge_random.c', 'src/PC/universal/q_shared.c'],
+                        random_exe, out / (target + '-random-compile.log'))
+        result = subprocess.run([str(random_exe)], cwd=out, env=env, text=True, capture_output=True)
         (out / (target + '-random-result.log')).write_text(result.stdout + result.stderr)
         print(target + ' random: ' + result.stdout + result.stderr, flush=True)
         if result.returncode:
             failures.append(target + '-random')
     if failures:
         raise SystemExit('Failed production fixtures: ' + ', '.join(failures))
+
+
+def compile_fixture(flags, sources, exe, log):
+    objects = []
+    with log.open('w') as transcript:
+        for source in sources:
+            obj = exe.with_name(exe.name + '-' + Path(source).stem + '.o')
+            subprocess.run([*flags, '-c', str(ROOT / source), '-o', str(obj)],
+                           cwd=ROOT, stdout=transcript, stderr=transcript, check=True)
+            objects.append(str(obj))
+        subprocess.run([*flags, '-Wl,-dead_strip', *objects, '-o', str(exe)],
+                       cwd=ROOT, stdout=transcript, stderr=transcript, check=True)
 
 
 if __name__ == '__main__':

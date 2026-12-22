@@ -98,12 +98,32 @@ class GeneratorTests(unittest.TestCase):
         result = subprocess.run([str(audit.with_name("clean")), str(source), str(audit.with_name("ConfigCatalog.json")), str(cleaned)],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(cleaned.read_bytes(), b'unbindall\nseta sensitivity "2.5"\nbind W "+forward"\n')
+        self.assertEqual(cleaned.read_bytes(), b'unbindall\nseta sensitivity "2.5"\nbind MOUSE1 "+attack"\nbind W "+forward"\n')
         summary = json.loads(result.stdout)
-        self.assertEqual((summary["kept"], summary["comments"], summary["settings"]["sensitivity"]), (3, 1, "2.5"))
-        for reason in ("identity", "credential", "hosting", "chat", "macro", "unknownSetting", "looseCommand"):
+        self.assertEqual((summary["kept"], summary["comments"], summary["settings"]["sensitivity"]), (4, 1, "2.5"))
+        self.assertEqual(summary["shortened"], 1)
+        for reason in ("identity", "credential", "hosting", "chat", "unknownSetting", "looseCommand"):
             self.assertIn(reason, summary["reasons"])
         self.assertNotIn("synthetic", result.stdout + result.stderr)
+
+    def test_cleaner_refuses_a_setup_without_its_forward_or_fire_key(self):
+        audit = Path(os.environ["COD2_DIRECTORY_AUDIT"])
+        source, cleaned = self.root / "published.cfg", self.root / "cleaned.cfg"
+
+        def clean(text):
+            cleaned.unlink(missing_ok=True)
+            source.write_bytes(text)
+            return subprocess.run([str(audit.with_name("clean")), str(source), str(audit.with_name("ConfigCatalog.json")), str(cleaned)],
+                                  capture_output=True, text=True)
+        lost = clean(b'unbindall\nbind W "+forward"\nset fire "+attack; wait"\nbind MOUSE1 "vstr fire"\n')
+        self.assertNotEqual(lost.returncode, 0)
+        self.assertIn("+attack", lost.stderr)
+        self.assertNotIn("+forward", lost.stderr)
+        self.assertFalse(cleaned.exists())
+        for text in (b'bind W "+forward"\nset fire "+attack; wait"\nbind MOUSE1 "vstr fire"\n',
+                     b'unbindall\nbind W "+forward; wait"\nbind MOUSE1 "say hi; +attack"\n',
+                     b'unbindall\nbind W "+forward"\n'):
+            self.assertEqual(clean(text).returncode, 0)
 
     def test_symlink_rejected(self):
         folder, _ = self.fixture()

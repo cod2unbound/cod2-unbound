@@ -373,7 +373,7 @@ enum ConfigSharePreview {
     static let sentLines = ["seta sensitivity \"2.6\"", "seta cl_mouseAccel \"0\"", "seta m_filter \"0\"", "seta cg_fov \"80\"", "seta com_maxfps \"250\"",
                             "seta cl_maxpackets \"100\"", "seta rate \"25000\"", "seta snaps \"30\"", "seta r_gamma \"1.4\"", "seta r_picmip \"2\"",
                             "seta cg_drawCrosshair \"1\"", "seta cg_crosshairAlpha \"0.8\"", "seta cg_hudChatPosition \"5 204\"", "bind W \"+forward\"",
-                            "bind S \"+back\"", "bind SPACE \"+gostand\"", "bind MOUSE1 \"+attack\"", "bind MOUSE2 \"+speed_throw\"",
+                            "bind S \"+back\"", "bind SPACE \"+gostand\"", "bind MOUSE1 \"+attack\"", "bind MOUSE4 \"+attack\"", "bind MOUSE2 \"+speed_throw\"",
                             "bind SHIFT \"+holdbreath\"", "bind CTRL \"+prone\""]
     static let leftOut: [ConfigShare.LeftOutLine] = [
         .init(id: 0, shown: "seta name \"^3Sgt. ^7Morrow\"", reasons: ["identity"]),
@@ -381,11 +381,11 @@ enum ConfigSharePreview {
         .init(id: 2, shown: "bind F1 \"say good game\"", reasons: ["chat"]),
         .init(id: 3, shown: "bind F5 \"connect 203.0.113.24:28960\"", reasons: ["connect"]),
         .init(id: 4, shown: "seta sv_hostname \"Scrim night\"", reasons: ["hosting"]),
-        .init(id: 5, shown: "bind MOUSE4 \"+attack;wait;-attack\"", reasons: ["macro"]),
+        .init(id: 5, shown: "bind MOUSE4 \"+attack;wait;-attack\"", reasons: ["macro"], shortened: true),
         .init(id: 6, shown: "exec practice.cfg", reasons: ["looseCommand", "unresolvedExec"]),
     ]
     static var prepared: ConfigShare.Prepared {
-        ConfigShare.Prepared(bytes: Data((sentLines.joined(separator: "\n") + "\n").utf8), settings: 13, binds: 7, leftOut: leftOut,
+        ConfigShare.Prepared(bytes: Data((sentLines.joined(separator: "\n") + "\n").utf8), settings: 13, binds: 8, leftOut: leftOut,
                              reasons: Set(leftOut.flatMap(\.reasons)).sorted(), lines: sentLines.count)
     }
     static var nothing: ConfigShare.Prepared {

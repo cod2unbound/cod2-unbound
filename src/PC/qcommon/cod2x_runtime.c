@@ -33,12 +33,20 @@ static int cod2x_serverActive, cod2x_remotePolicy, cod2x_dedicated;
 
 int Cod2x_HostRevision(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    return 7;
+#else
     return COD2X_REVISION;
+#endif
 }
 
 const char *Cod2x_HostRelease(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    return "1.4.7.1-test.1";
+#else
     return COD2X_RELEASE;
+#endif
 }
 #endif
 

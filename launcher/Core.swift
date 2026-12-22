@@ -1620,6 +1620,8 @@ final class GameSessionLog: @unchecked Sendable {
     private var written = 0
     private var finished = false
     private var secrets: Set<String>
+    /// Passwords read from lines of this log, and what finds them in the lines after.
+    private var typed: Set<String> = [], typedWords: NSRegularExpression?
 
     /// The game's own log, in the launcher's home.
     convenience init(home: URL, password: String? = nil, now: Date = Date()) throws {
@@ -1694,7 +1696,17 @@ final class GameSessionLog: @unchecked Sendable {
     }
     private func writeLine(_ bytes: Data) {
         guard written < Self.fileLimit else { return }
-        let line = Self.filtered(String(decoding: bytes, as: UTF8.self), secrets: secrets) + "\n"
+        let text = String(decoding: bytes, as: UTF8.self)
+        let found = Self.passwords(setIn: text).subtracting(typed)
+        // More than any player types; only a server's chat could ask for more.
+        if !found.isEmpty, typed.count < 200 {
+            typed.formUnion(found)
+            typedWords = Self.secretWords(typed)
+        }
+        let known = [text, Self.withoutColours(text)].contains { line in
+            typedWords?.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
+        }
+        let line = (known ? Self.privateMark : Self.filtered(text, secrets: secrets)) + "\n"
         let data = Data(line.utf8)
         if written + data.count > Self.fileLimit - 64 {
             try? handle.write(contentsOf: Data("[Session log reached its 4 MiB limit; later output omitted.]\n".utf8))
@@ -1703,12 +1715,52 @@ final class GameSessionLog: @unchecked Sendable {
             try? handle.write(contentsOf: data); written += data.count
         }
     }
+    private static let privateMark = "[Private connection or key details omitted]"
+    private static let settingPassword: [NSRegularExpression] = {
+        let name = "(?:g_password|rcon_password|rconPassword|sv_privatePassword|password)"
+        let value = #"(?:"([^"]*)"|([^\s;"][^;"]*))"#
+        return [#"\bset[asu]?\s+\#(name)\s+\#(value)"#,
+                #"\brcon\s+login\s+(?:"([^"]*)"|([^\s;"]+))"#,
+                // What the player types follows a "]"; the setting's name alone is a command.
+                #"(?:^\]|^\].*?[;"])\s*[/\\]?\#(name)\s+\#(value)"#,
+                // What the game answers when only the name is typed.
+                #""\#(name)" is:\s*"(.*?)(?:\^7)?" default:"#].map { try! NSRegularExpression(pattern: $0, options: .caseInsensitive) }
+    }()
+    /// The passwords a log line sets or shows. The Windows launcher's GameSessionLog.PasswordsSetIn has the same patterns.
+    static func passwords(setIn line: String) -> Set<String> {
+        guard ["password", "login"].contains(where: { line.range(of: $0, options: .caseInsensitive) != nil }) else { return [] }
+        var result: Set<String> = []
+        for pattern in settingPassword {
+            for match in pattern.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
+                for group in 1..<match.numberOfRanges {
+                    guard let range = Range(match.range(at: group), in: line) else { continue }
+                    let value = line[range].trimmingCharacters(in: .whitespaces)
+                    if !value.isEmpty { result.insert(value) }
+                }
+            }
+        }
+        return result
+    }
+    /// A one- or two-letter password would take half a log with it and gives nothing away on its own; one of
+    /// up to five letters counts as a whole word.
+    static func secretWords(_ secrets: Set<String>) -> NSRegularExpression? { anyOf(secrets.filter { $0.count > 2 }, wholeWords: { $0.count < 6 }) }
+    /// Any of `words`, in any case, longest first. The engine writes a letter outside ASCII as one Windows
+    /// byte, which a log read as UTF-8 shows as a replacement mark, so those match too.
+    static func anyOf(_ words: Set<String>, wholeWords: (String) -> Bool) -> NSRegularExpression? {
+        let patterns = words.filter { !$0.isEmpty }.sorted { ($0.count, $0) > ($1.count, $1) }.map { word -> String in
+            let body = word.map { $0.isASCII ? NSRegularExpression.escapedPattern(for: String($0)) : "(?:\(NSRegularExpression.escapedPattern(for: String($0)))|\\x{FFFD}+)" }.joined()
+            guard wholeWords(word) else { return body }
+            func edge(_ character: Character?) -> Bool { character.map { $0.isLetter || $0.isNumber } ?? false }
+            return (edge(word.first) ? "(?<![\\p{L}\\p{N}])" : "") + body + (edge(word.last) ? "(?![\\p{L}\\p{N}])" : "")
+        }
+        return patterns.isEmpty ? nil : try? NSRegularExpression(pattern: patterns.joined(separator: "|"), options: .caseInsensitive)
+    }
     static func filtered(_ line: String, secrets: Set<String> = []) -> String {
         // Colour codes can sit inside a password, key or address; look at the text without them too.
         let plain = withoutColours(line)
         if CrashReporting.carriesConnectionDetails(line) || secrets.contains(where: { line.contains($0) || plain.contains($0) })
             || CrashReporting.containsKey(line) || CrashReporting.containsKey(plain) {
-            return "[Private connection or key details omitted]"
+            return privateMark
         }
         return (try? CrashReporting.redact(line)) ?? "[Private details omitted]"
     }

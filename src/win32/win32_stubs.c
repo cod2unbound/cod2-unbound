@@ -153,3 +153,4 @@ int   curl_multi_perform(void*a,int*b){(void)a;if(b)*b=0;return 0;}
 void *curl_multi_info_read(void*a,int*b){(void)a;if(b)*b=0;return 0;}
 #endif
 void  Sys_OpenURL(const char *url, int activate){(void)url;(void)activate;}
+int   Sys_OpenWebPage(const char *address){(void)address;return 0;}

@@ -35,7 +35,7 @@ list(FILTER LINUX_DED_C EXCLUDE REGEX "/Mac/Main/(mac_input|mac_decode|mac_sound
 list(FILTER LINUX_DED_C EXCLUDE REGEX "/PC/win32/(snd_driver|win_voice)\\.c$")
 # export-begin: codx
 # The CoD2x client-only units stay out of the dedicated server.
-list(FILTER LINUX_DED_C EXCLUDE REGEX "/PC/qcommon/cod2x_(features|demo|url|vmix)\\.c$")
+list(FILTER LINUX_DED_C EXCLUDE REGEX "/PC/qcommon/cod2x_(features|text|demo|url|vmix)\\.c$")
 # export-end
 list(APPEND LINUX_DED_C src/platform/macos_server.c)
 

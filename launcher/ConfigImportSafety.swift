@@ -345,7 +345,9 @@ struct ConfigImportSafety: Sendable {
                     result.add(.credential, level: .blocked, importable: false)
                 } else { result.add(.chat) }
             case "name": result.add(.identity)
-            case "say", "say_team", "tell", "cmd", "callvote", "vote", "voicechat", "voiceteamchat", "mp_quickmessage": result.add(.chat)
+            case "say", "say_team", "tell", "cmd", "callvote", "vote", "voicechat", "voiceteamchat": result.add(.chat)
+            // Only opens the game's own menu; nothing is said until the player picks a line there.
+            case "mp_quickmessage": break
             case "writeconfig", "writedefaults", "condump", "record", "screenshot", "screenshotjpeg":
                 result.add(.fileWrite)
                 if tokens.dropFirst().contains(where: { Self.pathValue($0.text) }) { result.add(.filesystemPath, level: .blocked, importable: false) }

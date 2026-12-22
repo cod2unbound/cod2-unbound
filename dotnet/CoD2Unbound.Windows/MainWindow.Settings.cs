@@ -45,7 +45,10 @@ public sealed partial class MainWindow
     {
         StartupTrace.Mark($"main activation state={args.WindowActivationState}");
         if (args.WindowActivationState != WindowActivationState.Deactivated)
+        {
             RestoreFocusAfterSettings();
+            settingsWindow?.Page.RefreshServerDownloads();
+        }
     }
 
     private void RestoreFocusAfterSettings()

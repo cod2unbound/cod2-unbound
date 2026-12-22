@@ -74,7 +74,8 @@ struct ShareSetupSheet: View {
         let sent: String, left: String
         if let prepared = share.prepared {
             sent = "\(count(prepared.settings, "setting", "settings")) and \(count(prepared.binds, "key bind", "key binds")) from this loadout, the name above, the game and app versions, and how many lines were left out and why."
-            left = "Your name in the game, chat lines, passwords, server addresses and file paths: \(count(prepared.leftOut.count, "line", "lines")) here. A config never holds your CD key."
+            let shortened = prepared.shortened == 0 ? "" : " \(count(prepared.shortened, "key keeps", "keys keep")) only \(prepared.shortened == 1 ? "its" : "their") main action."
+            left = "Your name in the game, chat lines, passwords, server addresses and file paths: \(count(prepared.leftOut.count - prepared.shortened, "line", "lines")) here.\(shortened) A config never holds your CD key."
         } else {
             sent = "The settings and key binds from this loadout, the name above, the game and app versions, and how many lines were left out and why."
             left = "Your name in the game, chat lines, passwords, server addresses and file paths. A config never holds your CD key."
@@ -170,7 +171,7 @@ struct SharePreviewSheet: View {
                             .frame(width: 190, alignment: .trailing)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(line.shown). Left out: \(line.because)")
+                    .accessibilityLabel("\(line.shown). \(line.shortened ? "" : "Left out: ")\(line.because)")
                 }
             }
         }
