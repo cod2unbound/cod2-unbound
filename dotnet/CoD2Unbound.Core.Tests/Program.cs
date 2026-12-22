@@ -121,13 +121,6 @@ internal static partial class Program
         }
     }
 
-    private static bool Stops<T>(Action run) where T : Exception
-    {
-        try { run(); }
-        catch (T) { return true; }
-        return false;
-    }
-
     private static void Equal<T>(T expected, T actual)
     {
         if (!EqualityComparer<T>.Default.Equals(expected, actual))
