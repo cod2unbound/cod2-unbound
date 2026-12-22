@@ -32,6 +32,7 @@ void MacDisplay_PumpVisibility(void) {}
 int SDL_ShowCursor(int toggle) { (void)toggle; return 0; }
 int MacPlatform_GetRenderSize(int *width, int *height) { *width = 640; *height = 480; return 1; }
 void MacDisplay_WindowMoved(int x, int y) { (void)x; (void)y; }
+void Cod2x_FocusPriority(int focused) { (void)focused; }
 void Com_Printf(const char *format, ...) { (void)format; }
 #endif
 
