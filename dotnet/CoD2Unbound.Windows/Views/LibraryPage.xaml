@@ -210,7 +210,7 @@
                                                Loaded="OnDemoFactsLoaded" DataContextChanged="OnDemoFactsChanged"
                                                ActualThemeChanged="OnDemoFactsThemeChanged" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="2" Text="{Binding Stamp}" Style="{ThemeResource ListRowMonoCaption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="{Binding DemoStamp}" Style="{ThemeResource ListRowMonoCaption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="3" Text="{Binding Size}" Style="{ThemeResource ListRowSecondaryText}"
                                            HorizontalAlignment="Right" VerticalAlignment="Center" />
                                 <StackPanel x:Name="DemoActions" Grid.Column="4" Orientation="Horizontal" Spacing="4"

@@ -21,7 +21,8 @@ public sealed partial class RecordingView : UserControl
     private RecordingPage? page;
     private RecordingPage.RoundId? round;
     private RecordingHeader? known;
-    private bool contrast, canWatch = true, compact;
+    private bool contrast, canWatch = true, compact, stacked;
+    private const double RoundsRoom = 170;
 
     public RecordingView()
     {
@@ -72,6 +73,7 @@ public sealed partial class RecordingView : UserControl
         WatchAll.Style = what.State == RecordingState.CannotBeRead ? StyleFor("LauncherButton") : StyleFor("AccentButtonStyle");
         Side.SelectedItem = KillsSide;
         Redraw();
+        FitHeight();
         AllowWatching(canWatch);
     }
 
@@ -85,7 +87,7 @@ public sealed partial class RecordingView : UserControl
         // A recording nobody can read has only its file name.
         Title.Text = page?.Title ?? (reading.State == RecordingState.CannotBeRead ? name
             : known is not null ? RecordingText.Place(known.Map, known.Mode) : facts.Map is { } hint ? MapCatalog.DisplayName(hint) : name);
-        FileFacts.Text = $"{facts.Size} · file date {facts.Stamp}";
+        FileFacts.Text = $"{facts.Size} · file date {facts.ReadableStamp}";
     }
 
     /// <summary>While the game runs nothing can be watched; the buttons say why.</summary>
@@ -121,6 +123,18 @@ public sealed partial class RecordingView : UserControl
             Arrange(args.NewSize.Width);
     }
 
+    private void OnRoomChanged(object sender, SizeChangedEventArgs args) => FitHeight();
+
+    /// <summary>The lists take the room that is left. When that is too little for them, with large text or in a small
+    /// window, the page itself scrolls.</summary>
+    private void FitHeight()
+    {
+        double above = Trail.ActualHeight + Trail.Margin.Bottom + Header.ActualHeight + Header.Margin.Bottom +
+            (State.Visibility == Visibility.Visible ? State.ActualHeight + State.Margin.Bottom : 0);
+        double needed = page is null ? 0 : above + (stacked ? RoundsRoom * TextScale + 12 : 0) + 230 * TextScale;
+        Layout.Height = Math.Max(Room.ActualHeight, needed);
+    }
+
     /// <summary>Fills the header and the lists for the theme, the contrast and the text size of now.</summary>
     private void Redraw()
     {
@@ -152,12 +166,13 @@ public sealed partial class RecordingView : UserControl
     {
         if (page is null || width <= 0)
             return;
-        bool wasCompact = compact, stacked = page.HasRounds && width < 640 * TextScale;
+        bool wasCompact = compact;
+        stacked = page.HasRounds && width < 640 * TextScale;
         double rounds = width < 900 ? 250 : 320;
         compact = width - (page.HasRounds && !stacked ? rounds * TextScale : 0) < 640 * TextScale;
         RoundsPanel.Visibility = IsVisible(page.HasRounds);
         RoundsPanel.Width = stacked ? double.NaN : rounds * TextScale;
-        RoundsPanel.MaxHeight = stacked ? 170 * TextScale : double.PositiveInfinity;
+        RoundsPanel.MaxHeight = stacked ? RoundsRoom * TextScale : double.PositiveInfinity;
         Grid.SetColumnSpan(RoundsPanel, stacked ? 2 : 1);
         Grid.SetRowSpan(RoundsPanel, stacked ? 1 : 2);
         Grid.SetColumn(SidePanel, page.HasRounds && !stacked ? 1 : 0);
@@ -168,6 +183,7 @@ public sealed partial class RecordingView : UserControl
         RightAlign(RoundsHeading, 2);
         ((TextBlock)RoundsHeading.Children[1]).HorizontalAlignment = HorizontalAlignment.Center;
         Headings(KillsHeading, KillColumns(), "Time", "Player", "Weapon", "Killed");
+        FitHeight();
         // Rows that are drawn already have the old widths.
         if (wasCompact != compact && Kills.ItemsSource is not null)
             FillSide();
@@ -175,7 +191,7 @@ public sealed partial class RecordingView : UserControl
 
     private GridLength[] RoundColumns() => [new(1, GridUnitType.Star), new(90 * TextScale), new(56 * TextScale)];
     private GridLength[] KillColumns() => [new((page!.Length.Length > 5 ? 60 : 44) * TextScale), new(1, GridUnitType.Star),
-        new(compact ? 1.7 : 1.4, GridUnitType.Star), new(1, GridUnitType.Star), compact ? new(40) : new(130 * TextScale)];
+        new(compact ? 1.7 : 1.4, GridUnitType.Star), new(1, GridUnitType.Star), compact ? new(40) : new(112 * TextScale + 36)];
 
     private void Headings(Grid grid, GridLength[] widths, params string[] labels)
     {
@@ -392,7 +408,9 @@ public sealed partial class RecordingView : UserControl
 
     private TextBlock Quiet(TextBlock cell)
     {
-        SetRowTextBrush(cell, "secondary", contrast);
+        // A new cell doesn't know the page's theme yet.
+        if (!contrast)
+            cell.Foreground = ThemeBrush("secondary", ActualTheme, false);
         return cell;
     }
 

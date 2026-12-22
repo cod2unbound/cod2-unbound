@@ -11,6 +11,9 @@ public sealed record MediaFile(string Name, DateTimeOffset? Modified, long? Byte
 
 public sealed record MediaFacts(string? Map, string Stamp, string Size)
 {
+    /// <summary>“10 Nov 21:14”, as the recordings show it.</summary>
+    public string ReadableStamp => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(Stamp.ToLowerInvariant());
+
     public static MediaFacts From(MediaFile file, TimeZoneInfo timeZone) => new(MapHint(file.Name),
         file.Modified is { } date ? LauncherText.StencilTime(TimeZoneInfo.ConvertTime(date, timeZone)) : "",
         file.Bytes is { } bytes ? SizeLabel(bytes) : "");

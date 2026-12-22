@@ -340,7 +340,7 @@ internal sealed class MediaRow(MediaKind kind, MediaFile file, MediaFacts facts,
     public string Name => File.Name;
     public string ScreenshotTitle => Facts.Map is { } map ? MapCatalog.DisplayName(map) : Path.GetFileNameWithoutExtension(Name);
     public string ScreenshotName => $"Screenshot, {ScreenshotTitle}, {Stamp}";
-    public string DemoName => $"Demo {Name}, {DemoDetail}, file date {Stamp}, {Size}";
+    public string DemoName => $"Demo {Name}, {DemoDetail}, file date {DemoStamp}, {Size}";
     public string PlayName => $"Watch {Name}";
     public string OpenName => $"Open {Name}";
     public string PlaybackHint => CanPlay ? "" : PlayBlocked;
@@ -349,6 +349,7 @@ internal sealed class MediaRow(MediaKind kind, MediaFile file, MediaFacts facts,
         ? string.Join(" · ", new[] { RecordingText.Place(known.Map, known.Mode), RecordingText.Plain(known.Server) }.Where(words => words.Length > 0))
         : Facts.Map is { } map ? $"{MapCatalog.DisplayName(map)} · Recorded match" : "Recorded match";
     public string Stamp => Facts.Stamp;
+    public string DemoStamp => Facts.ReadableStamp;
     public string Size => Facts.Size;
     public override string ToString() => Name;
 
