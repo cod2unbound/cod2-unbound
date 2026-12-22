@@ -203,6 +203,19 @@ class VoiceRelay(LoopbackRelay):
             with self.assertRaises(asyncio.TimeoutError):
                 await asyncio.wait_for(host.receive(), 1.25)
 
+    async def test_full_size_game_datagram_keeps_socket_open(self):
+        async with self.http.ws_connect(self.url+'/host', origin=ORIGIN, protocols=['cod2.host.v1']) as host:
+            for path, protocol, header in [('/route', 'cod2.route.v1', self.address),
+                                           ('/game', 'cod2.game.v1', b'')]:
+                with self.subTest(path=path):
+                    async with self.http.ws_connect(self.url+path, origin=ORIGIN, protocols=[protocol]) as client:
+                        for data in (bytes(range(256)) * 8, b'next packet'):
+                            await client.send_bytes(header + data)
+                            frame = await host.receive_bytes(timeout=2)
+                            self.assertEqual(frame[6:], data)
+                            await host.send_bytes(frame)
+                            self.assertEqual(await client.receive_bytes(timeout=2), header + data)
+
     async def exchange(self, path, protocol, header):
         async with self.http.ws_connect(self.url+'/host', origin=ORIGIN, protocols=['cod2.host.v1']) as host, \
                 self.http.ws_connect(self.url+path, origin=ORIGIN, protocols=[protocol]) as client:

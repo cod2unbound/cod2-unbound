@@ -74,12 +74,19 @@ def requested_status(data, pending, sender, now):
     return pending.pop(sender)
 
 
+# aiohttp treats max_msg_size as an exclusive bound on incoming frames.
+# GamePacketBudget checks the inclusive UDP payload limit after framing.
+GAME_PAYLOAD = 2048
+GAME_FRAME_LIMIT = GAME_PAYLOAD + 1
+ADDRESSED_FRAME_LIMIT = 6 + GAME_FRAME_LIMIT
+
+
 class GamePacketBudget:
     def __init__(self):
         self.start = self.packets = self.size = self.queries = 0
 
     def accepts(self, data, now):
-        if not 0 < len(data) <= 2048:
+        if not 0 < len(data) <= GAME_PAYLOAD:
             return False
         if now - self.start >= 1:
             self.start = now
@@ -378,7 +385,8 @@ async def run(args):
         protocols.append('cod2.route.v1')
         if identity:
             protocols.insert(0, 'cod2x.local.route.files.v1' if base or public_files else 'cod2x.local.route.v1')
-        ws = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=2054, heartbeat=20)
+        ws = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=ADDRESSED_FRAME_LIMIT,
+                                   heartbeat=20)
         if not ws.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Addressed game transport required')
         loop = asyncio.get_running_loop()
@@ -419,7 +427,7 @@ async def run(args):
                 nonlocal joining
                 budget = GamePacketBudget()
                 async for msg in ws:
-                    if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 2054:
+                    if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 6 + GAME_PAYLOAD:
                         return
                     addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
                     data = msg.data[6:]
@@ -573,7 +581,8 @@ async def run(args):
             protocols = (['cod2x.local.files.v1'] if base else []) + ['cod2x.local.v1']
         else:
             protocols = (['cod2.files.v1'] if base else []) + ['cod2.game.v1']
-        client = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=256 if authorize else 2048)
+        client = web.WebSocketResponse(protocols=protocols, compress=False,
+                                       max_msg_size=256 if authorize else GAME_FRAME_LIMIT)
         if (authorize or identity) and not client.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Client subprotocol required')
         await client.prepare(request)
