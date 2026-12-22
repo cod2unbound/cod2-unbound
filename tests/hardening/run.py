@@ -24,7 +24,7 @@ from tools.game_data import require_archives
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
-         'download_names', 'download_record', 'www_redirect', 'client_message',
+         'download_names', 'download_record', 'web_address', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'demo_camera', 'demo_bar', 'file_read',
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
          'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'files',
@@ -127,8 +127,9 @@ def compile_and_run(name, generated, sources=(), run_args=(), options=()):
         obj = out / f'{name}_{index}.o'
         log = out / f'{name}_{index}.log'
         extra = [*options, *(['-DHARDENING_CODX=1'] if codx else [])]
-        if index < len(sources) and args.baseline:
-            # A whole production file is taken from the baseline commit too.
+        if index < len(sources) and args.baseline and not subprocess.run(
+                ['git', 'cat-file', '-e', f'{args.baseline}:{source}'], cwd=ROOT, stderr=subprocess.DEVNULL).returncode:
+            # A whole production file is taken from the baseline commit too, if it had it.
             text = source_text(source)
             source_path = out / f'{name}_{index}_baseline.c'
             source_path.write_text(text)
@@ -233,10 +234,14 @@ if selected('download_parse'):
     generated += function(path, 'CL_ParseDownload')
     results.append(compile_and_run('download_parse', generated, ['src/PC/qcommon/net_hardening.c']))
 
+if selected('web_address'):
+    results.append(compile_and_run('web_address', '', ['src/PC/client_mp/cl_web_address.c']))
+
 if selected('www_redirect'):
     path = 'src/PC/client_mp/cl_parse_mp.c'
     generated = ''.join(function(path, n) for n in ['CL_SameWWWRetry', 'CL_ReportWWWRetry', 'CL_ParseWWWDownload'])
-    results.append(compile_and_run('www_redirect', generated, ['src/PC/qcommon/net_hardening.c']))
+    results.append(compile_and_run('www_redirect', generated, [
+        'src/PC/qcommon/net_hardening.c', *(f'src/PC/client_mp/cl_{n}.c' for n in ('web_address', 'web_question', 'box'))]))
 
 if selected('download_record'):
     path = 'src/PC/qcommon/files.c'

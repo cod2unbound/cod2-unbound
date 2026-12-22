@@ -1,6 +1,7 @@
 #include "PC/cgame_mp/cg_demo_camera.h"
 #include "common_types.h"
 #include "imports.h"
+#include "PC/client_mp/cl_box.h"
 #include <ctype.h>
 #include <string.h>
 #if defined(COD2_X64)
@@ -764,6 +765,8 @@ void CL_CharEvent(int key)
         Field_CharEvent(&g_consoleField, key);
         return;
     }
+    if (CL_BoxActive())
+        return;
     if (keyCatchers & 8) {
         UI_KeyEvent(key | 0x400, 1);
         return;
@@ -1498,6 +1501,8 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     if (down && !repeated && (key < 0xcf || key > 0xde))
         CL_Gamepad_NoteKbmActive();
 #endif
+    if (CL_BoxKeyEvent(key, down, repeated, time))
+        return;
 
     if (key != '`' && key != '~' && !(cl->keyCatchers & 1)) {
         binding = keyState->binding;
@@ -1611,6 +1616,8 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     if (down && !repeated && (key < 0xcf || key > 0xde))
         CL_Gamepad_NoteKbmActive();
 #endif
+    if (CL_BoxKeyEvent(key, down, repeated, time))
+        return;
 
     if (key == '`' || key == '~') {
         CL_HandleConsoleToggleKey(down);
