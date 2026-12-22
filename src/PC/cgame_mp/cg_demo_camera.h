@@ -8,6 +8,7 @@ void CL_DemoCameraRemoveCommands(void);
 demoCameraMode_t CL_DemoCameraMode(void);
 int CL_DemoCameraKey(int key, int down, const char *binding);
 int CL_DemoCameraMouse(int dx, int dy);
+void CG_DemoCameraKeys(int *up, int *down, int *fast);
 
 /* The recording bar owns this while it is showing the pointer. */
 void CL_DemoCameraSetPointer(int visible);

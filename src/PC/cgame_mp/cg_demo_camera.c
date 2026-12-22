@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "cg_demo_camera.h"
+#include "cg_demo_bar_layout.h"
 
 #include <math.h>
 #include <string.h>
@@ -8,6 +9,7 @@
 extern clientConnection_t clientConnections[1];
 extern clientActive_t clients[1];
 extern const dvar_t *com_sv_running;
+extern qkey_t *keys;
 extern const dvar_t *cl_sensitivity, *m_pitch, *m_yaw;
 extern int Cmd_Argc(void);
 extern char *Cmd_Argv(int arg);
@@ -283,6 +285,19 @@ int CL_DemoCameraKey(int key, int down, const char *binding)
         return 0;
     camera.keys[key] = action;
     return 1;
+}
+
+/* The player's own keys for up, down and faster, -1 where there is none. Keys the bar takes first do not count. */
+void CG_DemoCameraKeys(int *up, int *down, int *fast)
+{
+    *up = *down = *fast = -1;
+    for (int key = 0; key < 256; ++key) {
+        const char *binding = keys[key].binding;
+        const unsigned char action = binding && DemoBar_KeyControl(key, 0, 1) == BAR_NONE ? CL_DemoCameraBindingAction(binding) : 0;
+        int *which = action == CAM_UP ? up : action == CAM_DOWN ? down : action == CAM_FAST ? fast : NULL;
+        if (which && *which < 0)
+            *which = key;
+    }
 }
 
 int CL_DemoCameraMouse(int dx, int dy)
