@@ -3,7 +3,8 @@ import Foundation
 enum ShareParity {
     static func build(catalogURL: URL, scratch: URL) async throws -> [String: Any] {
         let catalog = ConfigImportCatalogAdapter(catalog: try ConfigCatalog(data: Data(contentsOf: catalogURL)))
-        let inputs = [ConfigShareTests.loadout, "", "seta sensitivity 2\nseta name Wren\n"]
+        let inputs = [ConfigShareTests.loadout, "", "seta sensitivity 2\nseta name Wren\n",
+                      "unbindall\nbind W \"+forward; g_TeamColor_Axis 1\"\nseta name Wren\nbind MOUSE1 \"+attack; password audit-nested\"\nbind K \"say hello\"\n"]
         var preparedRows: [[String: Any]] = []
         for input in inputs {
             let prepared = try await ConfigShare.prepare(Data(input.utf8), catalog: catalog)
@@ -13,7 +14,7 @@ enum ShareParity {
                 "binds": prepared.binds, "lines": prepared.lines, "reasons": prepared.reasons, "digest": prepared.digest,
                 "problem": prepared.problem.map(String.init(describing:)) as Any? ?? NSNull(),
                 "body": try JSONSerialization.jsonObject(with: ConfigShareClient.encode(request)),
-                "leftOut": prepared.leftOut.map { ["shown": $0.shown, "reasons": $0.reasons, "because": $0.because] }
+                "leftOut": prepared.leftOut.map { ["shown": $0.shown, "reasons": $0.reasons, "because": $0.because, "shortened": $0.shortened] }
             ])
         }
         let names = ["  morrow  ", "Sgt   Morrow", "[CLAN] ~morrow* (2)", "Мороз 東京", "Cafe\u{0301}", "", "me@example", "a\tb"]

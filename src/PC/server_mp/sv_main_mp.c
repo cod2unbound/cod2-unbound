@@ -1201,6 +1201,12 @@ void SV_Frame(int msec)
         return;
     }
 
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    SV_Cod2xRunScriptKicks();
+#endif
+#endif
+
     if (svs.time > 0x70000000) {
         I_strncpyz(mapname, sv_mapname->current.string, sizeof(mapname));
         Com_Shutdown("EXE_SERVERRESTARTTIMEWRAP");

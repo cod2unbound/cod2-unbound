@@ -67,14 +67,26 @@ public static class ProblemReportBuilder
         }
         secrets.AddRange(serverConfigs.Select(entry => home.Text(entry.File)).OfType<string>().SelectMany(ProblemReportBlanker.Passwords));
 
+        // The logs there are now; a game or server that is running keeps writing its own.
+        var gameLogs = SessionLogs(home, "launcher/logs", "logs/game/").ToArray();
+        string[] updateLogs = home.Files("launcher/logs/updates", name => name.EndsWith(".log", StringComparison.OrdinalIgnoreCase));
+        string[] crashes = home.Files("", WindowsCrashReport.IsReportName);
+        // A log written without the launcher's filter can still hold a password that only the console saw.
+        foreach (string file in gameLogs.Concat(servers.SelectMany(server => SessionLogs(home, $"hosting/servers/{server.Id}/logs", ""))).Select(log => log.File)
+            .Concat(updateLogs.Select(name => "launcher/logs/updates/" + name)).Concat(crashes))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (home.End(file, LogLimit) is { } end)
+                secrets.AddRange(GameSessionLog.PasswordsSetIn(end.Text));
+        }
+
         var blanker = new ProblemReportBlanker(input.Owner, secrets, names);
         List<string> files = [], shortened = [], unread = [], withheld = [];
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ProblemReportWords.AboutName };
         using var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
         {
-            // The logs there are now; a game or server that is running keeps writing its own.
-            var logs = SessionLogs(home, "launcher/logs", "logs/game/").ToList();
+            var logs = gameLogs.ToList();
             // One folder name for each server, for its logs and its config.
             var folders = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var server in servers)
@@ -85,9 +97,7 @@ public static class ProblemReportBuilder
                 folders[server.Id] = folder;
                 logs.AddRange(SessionLogs(home, $"hosting/servers/{server.Id}/logs", $"logs/servers/{folder}/"));
             }
-            logs.AddRange(home.Files("launcher/logs/updates", name => name.EndsWith(".log", StringComparison.OrdinalIgnoreCase))
-                .Select(name => new Log("logs/updates/" + name, "launcher/logs/updates/" + name)));
-            string[] crashes = home.Files("", WindowsCrashReport.IsReportName);
+            logs.AddRange(updateLogs.Select(name => new Log("logs/updates/" + name, "launcher/logs/updates/" + name)));
 
             progress?.Invoke(1);
             Add("facts.txt", blanker.Text(Facts(input)), now);
