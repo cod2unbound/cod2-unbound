@@ -73,7 +73,7 @@ export function SettingsDialog({ launcher }: { launcher: Launcher }) {
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "block w-225 max-w-dialog overflow-hidden rounded-(--radius-window) bg-background shadow-settings in-data-[theme=light]:shadow-settings-light"
+          "block w-225 sm:max-w-dialog overflow-hidden rounded-(--radius-window) bg-background shadow-settings in-data-[theme=light]:shadow-settings-light"
         )}
       >
         <SettingsBody launcher={launcher} pane={page.settingsPane} onPane={pane => launcher.page.set({ settingsPane: pane })} onClose={close} />
