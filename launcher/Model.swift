@@ -757,13 +757,21 @@ struct MediaEntry: Identifiable {
                 guard !Task.isCancelled, activeGamePID == pid else { return }
                 if NSRunningApplication(processIdentifier: pid)?.isFinishedLaunching == true {
                     do {
-                        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL), targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid), returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
-                        event.setParam(NSAppleEventDescriptor(string: link.url), forKeyword: AEKeyword(keyDirectObject))
-                        _ = try event.sendEvent(options: .noReply, timeout: 2)
+                        // In front first: the game may be asking something before it can use the link.
+                        async let taken: Void = GameLink.deliver(link.url, to: pid)
+                        NSRunningApplication(processIdentifier: pid)?.activate(options: .activateAllWindows)
+                        try await taken
+                        // A later link took this one's place while the game was still starting.
+                        guard !Task.isCancelled else { return }
                         recordUsage(.serverJoined(link.usageSource, engine: gameEngine(for: pid)))
                         library.joined(link.address); saveLibrary()
-                        NSRunningApplication(processIdentifier: pid)?.activate(options: .activateAllWindows)
-                    } catch { notice = "Could not deliver the server link to the game. Try again after the menu appears."; recordUsage(.errorShown(.serverLink)) }
+                    } catch {
+                        // A game closed at its first question took no link, and needs no message about it.
+                        try? await Task.sleep(for: .seconds(1))
+                        guard !Task.isCancelled, activeGamePID == pid else { return }
+                        notice = "Could not deliver the server link to the game. Try again after the menu appears."
+                        recordUsage(.errorShown(.serverLink))
+                    }
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(200))
