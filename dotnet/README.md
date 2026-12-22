@@ -330,6 +330,26 @@ from `COD2_UNBOUND_TEST_UPDATE_INSTALLED` (the version before, then
 optional hosted server ids separated by colons), and
 `COD2_UNBOUND_TEST_START_PLACE=updates` opens Settings › Updates.
 
+### Save Problem Report…
+
+One ZIP the player saves and hands over; the launcher sends nothing. The
+words are the Mac launcher's (`ProblemReportWords` in both languages, held
+together by `tests/launcher/core_parity.sh`), with
+`ProblemReportPlatform.Windows` for the places where Windows differs.
+
+- The dialog's states use `InRows`, `OutRows`, `StaysIn`, `Step(0…4)`,
+  `Saved(folder, size)` (null for the Desktop), and `NoSpace`, `CannotWrite`
+  or `CheckFailed` as the reason. `NoSpace` takes the drive as it reads in
+  the sentence: `drive C:`.
+- `FileName(Stamp(DateTimeOffset.Now))` is the suggested name.
+- `About(…)` is the text of `AboutName`; `ProblemReportContents` counts the
+  blanked lines and lists the files that went in, those cut to their end,
+  those that couldn't be read and those held back for something key-shaped.
+- The Mac's gatherer (`launcher/ProblemReport.swift`) is the reference for
+  the order: read every password and in-game name first, blank each file in
+  memory, look for a key once more in every file, then write beside the
+  chosen place, read back, compare, unpack, and only then rename.
+
 ### Windows reporting configuration
 
 Pass the two MSBuild properties alongside `UpdatePublisherRules` when
