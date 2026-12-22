@@ -8783,5 +8783,61 @@
     "count": 1,
     "classification": "safe",
     "reason": "Surface file layout: 16-bit vertex index, after the length check on all triangles; tests/lp64/xanim/model_files.py cuts the file at every byte."
+  },
+  {
+    "file": "src/PC/EffectsCore/FxScheduler_load_obj.c",
+    "text": "if (strlen(fileName + 3) >= sizeof(strippedFileName)) {",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Text behind the three characters \"fx/\" that the comparison just before found."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "memcpy(&bits, &none, 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Bit pattern of a float into an int: both are four bytes in every build."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "const int *first = (const int *)partition + 1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Map file layout: two 32-bit numbers at bytes 4 and 8 of a 12-byte partition, inside the table that Com_BspTable has measured. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "int firstVert = *(int *)(surface + 2);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Map file layout: 32-bit number at byte 4 of a 16-byte surface, inside the table that Com_BspTable has measured. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "int firstIndex = *(int *)(surface + 6);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Map file layout: 32-bit number at byte 12 of a 16-byte surface, inside the table that Com_BspTable has measured. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "(!lump->filelen || ((const byte *)comBspGlob)[lump->fileofs + lump->filelen - 1]))",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Last byte of a table that is not empty; the loader has checked before that every table lies inside the file. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/qcommon/com_bsp_load_obj.c",
+    "text": "memset(larger + size + lump->filelen, 0, 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "The new block is sized with the length of each moved table and four bytes more. tests/hardening/map_tables.c runs it."
+  },
+  {
+    "file": "src/PC/universal/q_parse.c",
+    "text": "*data_p = c ? text : text - 1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Steps back over the zero byte the line before has read; text has moved on at least once."
   }
 ]
