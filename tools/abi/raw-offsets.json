@@ -8176,14 +8176,14 @@
     "reason": "URL parser skips the first validated alphabetic character and scans the remaining scheme bytes. unsigned char avoids ctype signed-character problems; no structure offset."
   },
   {
-    "file": "src/PC/qcommon/cod2x_features.c",
+    "file": "src/PC/qcommon/cod2x_text.c",
     "text": "index = (value - 0x40) % 40;",
     "count": 1,
     "classification": "safe",
     "reason": "Integer packed text-color decoding: removes the 0x40 encoding base and takes a 40-color palette index. value is int, not a pointer."
   },
   {
-    "file": "src/PC/qcommon/cod2x_features.c",
+    "file": "src/PC/qcommon/cod2x_text.c",
     "text": "rainbow = (value - 0x40) / 40;",
     "count": 1,
     "classification": "safe",
