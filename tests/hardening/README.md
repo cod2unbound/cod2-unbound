@@ -26,7 +26,7 @@ temporary folder outside the repository and loads each through `Com_LoadBsp`.
 | `mover` | `ScriptMover_TimeToMsec`, `BG_EvaluateTrajectory`, `BG_EvaluateTrajectoryDelta` | Times under 1 ms; zero-length moves stay finite; ordinary moves give the same values. |
 | `packet` | `sv_main_mp.c`, whole file | Acknowledgements ahead of the server or far off are dropped; real ones pass. |
 | `download` | `SV_WriteDownloadToClient` | Only listed IWDs are opened or redirected; config files, `../`, `_svr_` and stock IWDs are refused. |
-| `client_message` | `sv_client_mp.c`, whole file | A settings update no longer drops the next chat line; the flood window otherwise behaves as before; an active client is not sent the gamestate again. |
+| `client_message` | `sv_client_mp.c`, whole file | A settings update no longer drops the next chat line; the flood window otherwise behaves as before; an active client is not sent the gamestate again. A client whose round restarted while it downloaded has its "donedl" read, is not put into the world meanwhile and gets a lost gamestate again; one that downloaded nothing enters the world as before. |
 | `connect` | `sv_client_mp.c`, whole file | Reserved slots need a non-empty password; one unfinished connection per internet address. |
 | `commands` | `g_cmds_mp.c`, whole file | `printentities` needs cheats. |
 | `menu_source` | `l_precomp.c`, `l_script.c`, `l_memory.c`, whole files | Menu includes, pasted tokens, long menu names and doubled path separators stay in their buffers; ordinary menus read the same tokens. Set `MENU_DEBUG=1` to see the precompiler's messages. |
