@@ -24,7 +24,7 @@ enum QuakeColors {
         return result
     }
     static func plain(_ name: String) -> String { runs(name).map(\.text).joined() }
-    static func plain(wholeLine line: String) -> String { runs(line, limit: .max).map(\.text).joined() }
+    static func plainLine(_ line: String) -> String { runs(line, limit: .max).map(\.text).joined() }
 }
 
 struct ServerPlayer: Codable, Sendable, Identifiable {
@@ -902,7 +902,7 @@ enum CrashReporting {
     }
     /// The whole line counts, however long it is: a password can stand at its end.
     static func carriesConnectionDetails(_ line: String) -> Bool {
-        let plain = QuakeColors.plain(wholeLine: line).lowercased()
+        let plain = QuakeColors.plainLine(line).lowercased()
         return sensitiveWords.contains(where: plain.contains)
     }
     // showpackets can echo an authorization packet containing a key without its checksum.
