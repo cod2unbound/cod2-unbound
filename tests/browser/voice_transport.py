@@ -5,11 +5,12 @@ from pathlib import Path
 import socket
 import struct
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from aiohttp import ClientSession, WSServerHandshakeError, web
+from aiohttp import ClientSession, UnixConnector, WSServerHandshakeError, web
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 import game_relay as relay
@@ -33,14 +34,19 @@ class LoopbackRelay(unittest.IsolatedAsyncioTestCase):
                                host_bind=LOCAL, host_port=port, port=port,
                                list_server=[], master=[], local_cod2x_identity=helper,
                                download_base=None, forward_authorization=False)
+        self.url = await self.listen(args, web.TCPSite)
+        self.http = ClientSession()
+        self.addAsyncCleanup(self.http.close)
+
+    async def listen(self, args, site_type):
         ready = asyncio.get_running_loop().create_future()
-        start = web.TCPSite.start
+        start = site_type.start
 
         async def report(site):
             await start(site)
             ready.set_result(site.name)
 
-        with patch.object(web.TCPSite, 'start', report):
+        with patch.object(site_type, 'start', report):
             self.task = asyncio.create_task(relay.run(args))
             self.addAsyncCleanup(self.stop)
             done, _ = await asyncio.wait([ready, self.task], timeout=3,
@@ -48,9 +54,7 @@ class LoopbackRelay(unittest.IsolatedAsyncioTestCase):
             if self.task in done:
                 await self.task
             self.assertIn(ready, done)
-            self.url = ready.result()
-        self.http = ClientSession()
-        self.addAsyncCleanup(self.http.close)
+            return ready.result()
 
     async def stop(self):
         self.task.cancel()
@@ -76,6 +80,85 @@ class LocalIdentity(LoopbackRelay):
                     else:
                         with self.assertRaises(asyncio.TimeoutError):
                             await asyncio.wait_for(ws.receive(), .2)
+
+
+@unittest.skipUnless(sys.platform != 'win32' and hasattr(socket, 'AF_UNIX'), 'Unix proxy socket')
+class ProxyRelay(LoopbackRelay):
+    async def asyncSetUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / 'relay.sock'
+        self.origin = 'https://play.example.org'
+        self.args = SimpleNamespace(proxy_socket=str(self.path), origin=self.origin,
+                                    bind=LOCAL, listen=0, server=LOCAL, port=28960,
+                                    host_port=None, list_server=[], master=[], local_cod2x_identity=None,
+                                    download_base=None, forward_authorization=False)
+
+    async def start_proxy(self):
+        await self.listen(self.args, web.SockSite)
+        self.assertTrue(self.path.is_socket())
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o660)
+        self.http = ClientSession(connector=UnixConnector(path=str(self.path), limit=130))
+        self.addAsyncCleanup(self.http.close)
+
+    def connect(self, *addresses):
+        return self.http.ws_connect('http://localhost/route', origin=self.origin,
+                                    protocols=['cod2.route.v1'],
+                                    headers=[('X-Real-IP', address) for address in addresses])
+
+    async def test_proxy_counts_each_address_and_releases_slots(self):
+        await self.start_proxy()
+        async with AsyncExitStack() as stack:
+            for _ in range(8):
+                await stack.enter_async_context(self.connect('192.0.2.1'))
+            for address in ('192.0.2.2', '2001:db8::1'):
+                other = await stack.enter_async_context(self.connect(address))
+                self.assertEqual(other.protocol, 'cod2.route.v1')
+            for address in ('192.0.2.1', '::ffff:192.0.2.1'):
+                with self.assertRaises(WSServerHandshakeError) as refused:
+                    await self.connect(address)
+                self.assertEqual(refused.exception.status, 429)
+        async with self.connect('192.0.2.1') as again:
+            self.assertEqual(again.protocol, 'cod2.route.v1')
+        await self.stop()
+        self.assertFalse(self.path.exists())
+
+    async def test_proxy_keeps_the_shared_limit(self):
+        await self.start_proxy()
+        async with AsyncExitStack() as stack:
+            for index in range(128):
+                await stack.enter_async_context(self.connect(f'192.0.2.{1 + index // 8}'))
+            with self.assertRaises(WSServerHandshakeError) as refused:
+                await self.connect('192.0.2.17')
+            self.assertEqual(refused.exception.status, 429)
+
+    async def test_proxy_requires_one_address(self):
+        await self.start_proxy()
+        for headers in [(), ('unknown',), ('192.0.2.1', '192.0.2.2'), ('192.0.2.1, 192.0.2.2',)]:
+            with self.assertRaises(WSServerHandshakeError) as refused:
+                await self.connect(*headers)
+            self.assertEqual(refused.exception.status, 400)
+
+    async def test_private_socket_never_replaces_existing_file(self):
+        self.path.write_text('occupied')
+        with self.assertRaises((OSError, ValueError)):
+            await asyncio.wait_for(relay.run(self.args), 2)
+        self.assertEqual(self.path.read_text(), 'occupied')
+
+    async def test_private_socket_requires_restricted_directory(self):
+        self.path.parent.chmod(0o755)
+        with self.assertRaises(ValueError):
+            await asyncio.wait_for(relay.run(self.args), 2)
+        self.assertFalse(self.path.exists())
+
+    async def test_proxy_cannot_enable_local_modes(self):
+        for name, value in [('host_port', 28960), ('public_downloads', True),
+                            ('local_cod2x_identity', 'unused'), ('origin', ORIGIN)]:
+            args = SimpleNamespace(**vars(self.args))
+            setattr(args, name, value)
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                await asyncio.wait_for(relay.run(args), 2)
+            self.assertFalse(self.path.exists())
 
 
 class VoiceRelay(LoopbackRelay):
@@ -195,7 +278,8 @@ class VoiceRelay(LoopbackRelay):
                     self.url+'/route', origin=ORIGIN, protocols=['cod2.route.v1']))
             with self.assertRaises(WSServerHandshakeError) as refused:
                 await stack.enter_async_context(self.http.ws_connect(
-                    self.url+'/game', origin=ORIGIN, protocols=['cod2.game.v1']))
+                    self.url+'/game', origin=ORIGIN, protocols=['cod2.game.v1'],
+                    headers={'X-Real-IP': '192.0.2.2'}))
             self.assertEqual(refused.exception.status, 429)
         async with self.http.ws_connect(self.url+'/game', origin=ORIGIN, protocols=['cod2.game.v1']) as game:
             self.assertEqual(game.protocol, 'cod2.game.v1')

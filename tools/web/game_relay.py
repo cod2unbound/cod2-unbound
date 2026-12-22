@@ -3,10 +3,13 @@ import argparse
 import asyncio
 import errno
 import ipaddress
+import os
 import re
+import signal
 import socket
 import struct
-from contextlib import closing, suppress
+from contextlib import closing, contextmanager, nullcontext, suppress
+from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
@@ -232,12 +235,54 @@ async def archive_worker(path):
             await runner.cleanup()
 
 
+@contextmanager
+def proxy_listener(path):
+    """Only the reverse proxy and relay should have access to this socket."""
+    path = Path(path)
+    if os.name != 'posix' or not path.is_absolute():
+        raise ValueError('The proxy requires an absolute Unix socket path')
+    directory = path.parent.stat()
+    if directory.st_uid != os.geteuid() or directory.st_mode & 0o027:
+        raise ValueError('Use a relay-owned socket directory with mode 0700 or 0750')
+    with closing(socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)) as sock:
+        # Bind exclusively. Never unlink an existing listener to start a new one.
+        sock.bind(str(path))
+        created = path.lstat()
+        try:
+            path.chmod(0o660)
+            yield sock
+        finally:
+            with suppress(FileNotFoundError):
+                if os.path.samestat(created, path.lstat()):
+                    path.unlink()
+
+
+def proxy_peer(request):
+    """The proxy replaces X-Real-IP with the single address of its client."""
+    values = request.headers.getall('X-Real-IP', [])
+    if len(values) != 1 or '%' in values[0]:
+        raise web.HTTPBadRequest(text='Expected one client IP address')
+    try:
+        address = ipaddress.ip_address(values[0])
+    except ValueError:
+        raise web.HTTPBadRequest(text='Expected one client IP address') from None
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        return address.ipv4_mapped
+    return address
+
+
 async def run(args):
+    proxy = getattr(args, 'proxy_socket', None)
+    if proxy is not None:
+        if (not args.origin or urlsplit(args.origin).scheme != 'https' or
+                not urlsplit(args.origin).hostname or getattr(args, 'join_site', None) or
+                getattr(args, 'host_site', None) or args.host_port is not None):
+            raise ValueError('A proxy socket requires an HTTPS origin and a shared game relay')
     lan = None
     if getattr(args, 'join_site', None) or getattr(args, 'host_site', None):
         from lan_site import prepare
         lan = prepare(args)
-    local = args.bind == '127.0.0.1' and urlsplit(args.origin).hostname == '127.0.0.1'
+    local = proxy is None and args.bind == '127.0.0.1' and urlsplit(args.origin).hostname == '127.0.0.1'
     identity = None
     if args.local_cod2x_identity:
         if not local or urlsplit(args.origin).scheme not in ('http', 'https'):
@@ -273,7 +318,7 @@ async def run(args):
     async def limit_sockets(request, handler):
         if request.path not in ('/route', '/game', '/authorize', '/host'):
             return await handler(request)
-        peer = request.remote
+        peer = proxy_peer(request) if proxy is not None else request.remote
         if sum(connections.values()) >= 128 or connections.get(peer, 0) >= 8:
             raise web.HTTPTooManyRequests()
         connections[peer] = connections.get(peer, 0) + 1
@@ -605,15 +650,20 @@ async def run(args):
     # A player can cancel while the mirror is silent. Stop the upstream
     # read on disconnect so a stale request cannot hold a download slot.
     runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files))
-    async with archive_session(public_files, archive_socket) as http:
-        await runner.setup()
-        try:
-            await web.TCPSite(runner, args.bind, args.listen).start()
-            if lan:
-                print(lan.links, flush=True)
-            await asyncio.Future()
-        finally:
-            await runner.cleanup()
+    listener_context = proxy_listener(proxy) if proxy is not None else nullcontext()
+    with listener_context as listener:
+        async with archive_session(public_files, archive_socket) as http:
+            await runner.setup()
+            try:
+                if listener is not None:
+                    await web.SockSite(runner, listener).start()
+                else:
+                    await web.TCPSite(runner, args.bind, args.listen).start()
+                if lan:
+                    print(lan.links, flush=True)
+                await asyncio.Future()
+            finally:
+                await runner.cleanup()
 
 
 if __name__ == "__main__":
@@ -630,6 +680,8 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=28960)
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--listen", type=int, default=28961)
+    parser.add_argument("--proxy-socket", metavar="PATH",
+                        help="Listen only on a private Unix socket for an HTTPS proxy supplying X-Real-IP")
     parser.add_argument("--forward-authorization", action="store_true",
                         help="Forward the retail key exchange for the approved HTTPS client origin")
     client = parser.add_mutually_exclusive_group(required=True)
@@ -650,6 +702,9 @@ if __name__ == "__main__":
         parser.error("--invite requires --host-site")
     if not (args.server or args.list_server or args.master) and args.host_port is None:
         parser.error("select --server, --list-server, --master or --host-port")
+    if args.proxy_socket is not None and os.name == 'posix':
+        # A normal service stop should remove the socket just like Ctrl-C.
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         asyncio.run(run(args))
     except (ValueError, OSError) as error:
