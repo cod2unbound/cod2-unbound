@@ -1294,8 +1294,13 @@
         unlockEscape = setTimeout(() => {
           unlockEscape = null;
           if (!document.hidden && document.hasFocus() && !document.pointerLockElement &&
-              gameWantsMouse && acceptsGameInput())
+              gameWantsMouse && acceptsGameInput()) {
+            // Closing a quick message leaves capture enabled in the worker.
+            // There is no new capture request. A normal menu cancels this
+            // retry as soon as the worker releases the mouse.
+            waitForMovement();
             Module._cod2_web_escape();
+          }
         }, 16);
       }
       if (hadPointerLock && !locked) refreshHiddenCursor();

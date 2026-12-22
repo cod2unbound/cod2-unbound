@@ -11,6 +11,58 @@ qkey_t *keys = bindings;
 static int catchers;
 int CL_GetKeyCatchers(void) { return catchers; }
 
+static dvar_t bypass, raw;
+const dvar_t *cl_bypassMouseInput;
+
+const dvar_t *Dvar_RegisterBool(const char *name, unsigned char value, unsigned short flags)
+{
+    raw.current.enabled = value;
+    return &raw;
+}
+const dvar_t *Dvar_FindVar(const char *name) { return NULL; }
+Bool Dvar_GetBool(const char *name) { return 0; }
+#if defined(COD2_CODX) && COD2_CODX
+static dvar_t rawMode;
+const dvar_t *Dvar_RegisterInt(const char *name, int value, int lo, int hi, unsigned short flags)
+{
+    return &rawMode;
+}
+void Dvar_SetInt(const dvar_t *var, int value) { abort(); }
+#endif
+
+static void checkCapture(int mask, int expected)
+{
+    catchers = mask;
+    WebInput_UpdateCapture(mask == 0);
+    assert(EM_ASM_INT({ return Module['captured'] ? 1 : 0; }) == expected);
+}
+
+static void checkQuickMessages(void)
+{
+    EM_ASM({
+        Module['captureChanges'] = 0;
+        Module['setGameMouseCapture'] = function(wanted) {
+            Module['captured'] = wanted;
+            Module['captureChanges']++;
+        };
+    });
+    checkCapture(8, 0); /* before dvar registration */
+    cl_bypassMouseInput = &bypass;
+    checkCapture(0, 1);
+    bypass.current.enabled = 1;
+    checkCapture(8, 1); /* quick message and its submenus */
+    checkCapture(0, 1);
+    assert(EM_ASM_INT({ return Module['captureChanges']; }) == 2);
+    checkCapture(8 | 1, 0); /* console over a quick message */
+    checkCapture(8, 1);
+    checkCapture(8 | 16, 0); /* chat */
+    checkCapture(8, 1);
+    bypass.current.enabled = 0;
+    checkCapture(8, 0); /* ordinary menu */
+    checkCapture(0, 1);
+    puts("PASS quick messages keep mouse look, ordinary menus, console and chat release it");
+}
+
 static dvar_t language;
 const dvar_t *loc_language = &language;
 static unsigned char chars[32];
@@ -129,6 +181,7 @@ static void checkChat(int key, char *binding)
 int main(void)
 {
     assert(SDL_Init(SDL_INIT_EVENTS) == 0);
+    checkQuickMessages();
     expectedKey = 27;
     SDL_Event unrelated = {.type = SDL_USEREVENT};
     unrelated.user.code = 'A';

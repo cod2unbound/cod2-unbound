@@ -48,6 +48,14 @@ static const dvar_t *webMouseEnabled;
 
 static void WebInput_UpdateCapture(int wanted)
 {
+    extern const dvar_t *cl_bypassMouseInput;
+    extern int CL_GetKeyCatchers(void);
+    /* Quick messages use the UI catcher but route motion to the game.
+     * A console or chat catcher still needs the mouse released. */
+    if (!wanted && cl_bypassMouseInput && cl_bypassMouseInput->current.enabled &&
+        CL_GetKeyCatchers() == 8)
+        wanted = 1;
+
     extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
     extern const dvar_t *Dvar_FindVar(const char *);
     extern Bool Dvar_GetBool(const char *);

@@ -557,6 +557,32 @@ test('release refreshes a hidden cursor through the unlock transition without a 
   assert.equal(canvas.dataset.unlocking,undefined);
 });
 
+test('Escape consumed by the browser can resume mouse look after a quick message closes', () => {
+  for (const action of ['quick', 'options', 'blur', 'hidden', 'disconnected']) {
+    const {canvas, document, Module, window, timers, calls, keydown, scope} = shell();
+    let requests = 0;
+    canvas.requestPointerLock = () => { ++requests; };
+    Module.setGameMouseCapture(true, false, {73:true});
+    document.pointerLockElement = canvas;
+    document.dispatchEvent(new Event('pointerlockchange'));
+    document.pointerLockElement = null;
+    document.dispatchEvent(new Event('pointerlockchange'));
+    for (const [fn, ms] of [...timers]) {
+      if (ms <= 20) fn();
+    }
+    assert.deepEqual(calls, ['escape']);
+    // Quick messages leave the worker's capture request on throughout.
+    if (action === 'options') Module.setGameMouseCapture(false, false);
+    if (action === 'blur') window.dispatchEvent(new Event('blur'));
+    if (action === 'hidden') document.hidden = true;
+    if (action === 'disconnected') scope.connectionState = 0;
+    keydown({key:'w', keyCode:87, target:canvas, isTrusted:true});
+    assert.equal(requests, 0);
+    keydown({key:'i', keyCode:73, target:canvas, isTrusted:true});
+    assert.equal(requests, Number(action === 'quick'), action);
+  }
+});
+
 test('a queued timer before Chrome reports blur must not inject Escape', () => {
   for (const switchTabs of [true, false]) {
     const {canvas, document, Module, window, timers, calls} = shell();
