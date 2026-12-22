@@ -160,6 +160,13 @@ static long long dl_responseLength;
 static long long dl_responseTotal;
 static char dl_responseValidator[256];
 static int dl_responseWeak;
+/* The version named by an answer, and by the one that began the file. */
+typedef struct {
+    char tag[256];
+    char date[64];
+} dlVersion_t;
+static dlVersion_t dl_responseVersion;
+static dlVersion_t dl_version;
 
 static void DL_SetReason(const char *reason)
 {
@@ -208,6 +215,7 @@ static size_t DL_HeaderCb(char *ptr, size_t size, size_t count, void *context)
         dl_responseTotal = -1;
         dl_responseValidator[0] = '\0';
         dl_responseWeak = 0;
+        memset(&dl_responseVersion, 0, sizeof(dl_responseVersion));
         return length;
     }
     value = strchr(line, ':');
@@ -224,12 +232,14 @@ static size_t DL_HeaderCb(char *ptr, size_t size, size_t count, void *context)
             dl_responseStart = DL_Number(value + 6);
         dl_responseTotal = slash ? DL_Number(slash + 1) : -1;
     } else if (!I_strnicmp(line, "ETag:", 5)) {
+        Com_sprintf(dl_responseVersion.tag, sizeof(dl_responseVersion.tag), "%s", value);
         /* A weak tag cannot tie a range to the same file. */
         if (!strncmp(value, "W/", 2))
             dl_responseWeak = 1;
         else
             Com_sprintf(dl_responseValidator, sizeof(dl_responseValidator), "%s", value);
     } else if (!I_strnicmp(line, "Last-Modified:", 14)) {
+        Com_sprintf(dl_responseVersion.date, sizeof(dl_responseVersion.date), "%s", value);
         if (!dl_responseValidator[0] && !dl_responseWeak)
             Com_sprintf(dl_responseValidator, sizeof(dl_responseValidator), "%s", value);
     }
@@ -429,11 +439,26 @@ static int DL_RestartFile(void)
     return dl_fp != NULL;
 }
 
-/* Whether a partial answer is the rest of the file begun: it starts at the byte
- * asked for, has the same total, and its length ends where that file ends. */
+/* Whether an answer names the version of the file begun. The request names it
+ * too (If-Range), but a web server can answer with a part of another version
+ * all the same. An answer may leave its version out. */
+static int DL_SameVersion(void)
+{
+    if (dl_version.tag[0] && dl_responseVersion.tag[0]) {
+        if (strcmp(dl_version.tag, dl_responseVersion.tag))
+            return 0;
+        if (strncmp(dl_version.tag, "W/", 2))
+            return 1; /* the same file, whatever its date */
+    }
+    return !dl_version.date[0] || !dl_responseVersion.date[0] || !strcmp(dl_version.date, dl_responseVersion.date);
+}
+
+/* Whether a partial answer is the rest of the file begun: the same version, it
+ * starts at the byte asked for, has the same total, and its length ends where
+ * that file ends. */
 static int DL_RangeIsTheRest(void)
 {
-    return dl_responseStart == dl_resumeFrom &&
+    return DL_SameVersion() && dl_responseStart == dl_resumeFrom &&
            (dl_responseTotal <= 0 || dl_webTotal <= 0 || dl_responseTotal == dl_webTotal) &&
            (dl_responseTotal <= 0 || dl_responseLength < 0 || dl_responseLength == dl_responseTotal - dl_resumeFrom);
 }
@@ -472,6 +497,7 @@ static int DL_FirstBody(const unsigned char *data, size_t length)
         dl_resumeFrom = 0;
         total = dl_responseLength;
         Com_sprintf(dl_validator, sizeof(dl_validator), "%s", dl_responseValidator);
+        dl_version = dl_responseVersion;
         /* A game archive starts with a zip header; a web page in its place is
          * refused before it is written. */
         if (length >= 4 && !(data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4)) {
@@ -597,6 +623,7 @@ static int DL_StartRequest(void)
     dl_responseTotal = -1;
     dl_responseValidator[0] = '\0';
     dl_responseWeak = 0;
+    memset(&dl_responseVersion, 0, sizeof(dl_responseVersion));
     dl_bodyStarted = 0;
     curl_easy_setopt(dl_easy, CURLOPT_HEADERFUNCTION, DL_HeaderCb);
     curl_easy_setopt(dl_easy, CURLOPT_USERAGENT, "CoD2 wwwdl");

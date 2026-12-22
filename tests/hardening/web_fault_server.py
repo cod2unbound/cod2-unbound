@@ -37,6 +37,14 @@ file's ETag with If-Range, unless the mode says otherwise.
               the first request is cut after half and a Range gets a 206 without
               Content-Range (416 in alwaysrefused); the request without a Range that follows
               gets such a 206 again, 416 again, or the file cut after half
+  cutswap, cutswapdate, alwaysswap
+              the first request serves another version of the file (same size) and is cut
+              after half; a Range gets a 206 with the rest of the real file under the real
+              file's own ETag (its date only, in cutswapdate, which sends no ETag at all)
+              although If-Range named the other version; a request without a Range gets
+              the real file whole (that 206 again in alwaysswap)
+  cutdateonly, cutsametag
+              as cut, but the 206 carries only the same date, or the same ETag and another date
   partfirst   the first request, which asks for no Range, gets a 206 with the first half
   redirect    302 to the same file in `whole` mode at the same address (an allowed hop)
   redirftp    302 to an ftp:// address on 127.0.0.1 (FaultServer.ftp_port, a listener that
@@ -62,13 +70,18 @@ import time
 MODES = ['whole', 'slow', 'cut', 'cutnorange', 'cutalways', 'stall', 'missing', 'forbidden',
          'page', 'busy', 'change', 'nolength', 'older', 'secondmissing', 'overlong', 'huge3', 'huge5',
          'redirect', 'redirftp', 'redirfile', 'cutnotag', 'cutnowhere', 'cutshifted', 'cutcapped', 'cutempty',
-         'cutrefused', 'alwayspart', 'alwaysrefused', 'wholecut', 'partfirst']
+         'cutrefused', 'alwayspart', 'alwaysrefused', 'wholecut', 'partfirst',
+         'cutswap', 'cutswapdate', 'alwaysswap', 'cutdateonly', 'cutsametag']
 # The first answer of these is cut after half the file.
 CUT_FIRST = {'cut', 'cutnorange', 'change', 'stall', 'cutnotag', 'cutnowhere', 'cutshifted', 'cutcapped', 'cutempty',
-             'cutrefused', 'alwayspart', 'alwaysrefused', 'wholecut'}
+             'cutrefused', 'alwayspart', 'alwaysrefused', 'wholecut', 'cutswap', 'cutswapdate', 'alwaysswap',
+             'cutdateonly', 'cutsametag'}
+# The first answer of these is the other version of the file.
+OTHER_FIRST = {'change', 'cutswap', 'cutswapdate', 'alwaysswap'}
 PAGE = (b'<!DOCTYPE html>\n<html><head><title>Not here</title></head>'
         b'<body><p>This hosting account has no such file.</p></body></html>\n')
 LAST_MODIFIED = 'Fri, 18 Dec 2026 10:00:00 GMT'
+OTHER_MODIFIED = 'Thu, 17 Dec 2026 10:00:00 GMT'
 
 
 def etag(body):
@@ -213,7 +226,7 @@ class FaultServer:
             except OSError:
                 record['client_closed'] = True
             return
-        if (mode == 'change' and first) or mode == 'older':
+        if (mode in OTHER_FIRST and first) or mode == 'older':
             body = self.other.get(name) or bytes(b ^ 0x5a for b in body)
         honour_range = not (mode == 'cutnorange')
         start = 0
@@ -221,11 +234,11 @@ class FaultServer:
         if wanted and honour_range:
             r = re.match(r'^bytes=(\d+)-$', wanted)
             if_range = handler.headers.get('If-Range')
-            if r and (not if_range or if_range == etag(body) or if_range == LAST_MODIFIED):
+            if r and (mode in ('cutswap', 'cutswapdate', 'alwaysswap') or not if_range or if_range == etag(body) or if_range == LAST_MODIFIED):
                 start = int(r[1])
         if (start and mode == 'cutrefused') or (not first and mode == 'alwaysrefused'):
             return self.send(handler, record, 416, b'', 'text/plain', {'Content-Range': f'bytes */{len(body)}'})
-        if mode == 'alwayspart' and not first:
+        if mode in ('alwayspart', 'alwaysswap') and not first:
             start = len(body) // 2
         cut = (mode in CUT_FIRST and first) or mode == 'cutalways' or (mode == 'wholecut' and not start)
         if start and mode == 'cutshifted':
@@ -247,6 +260,10 @@ class FaultServer:
             headers['Content-Range'] = f'bytes {start}-{last - 1}/{len(body)}'
         if start and mode == 'cutnotag':
             del headers['ETag'], headers['Last-Modified']
+        if mode in OTHER_FIRST - {'change'} and first or start and mode == 'cutsametag':
+            headers['Last-Modified'] = OTHER_MODIFIED
+        if mode == 'cutswapdate' or start and mode == 'cutdateonly':
+            del headers['ETag']
         if start and mode in ('cutnowhere', 'alwayspart', 'wholecut'):
             del headers['Content-Range']
         record.update(status=status, start=start, total=len(body))

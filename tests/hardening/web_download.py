@@ -192,6 +192,15 @@ def cases(size, real_sha):
         'wholecut': ('wholecut', 'size', {}, lambda r: asked_whole(r, lambda r: failed(r, 'the connection was cut', 3))),
         'partfirst': ('partfirst', 'size', {}, lambda r: failed(r, 'not a game file', 1)),
         'partfirst-nosize': ('partfirst', 0, {}, lambda r: failed(r, 'not a game file', 1)),
+        # The rest of another version of the file is never joined to the part already there,
+        # though its place and size are right (issue 1095).
+        'cutswap': ('cutswap', 'size', {}, recovered),
+        'cutswap-nosize': ('cutswap', 0, {}, recovered),
+        'cutswapdate': ('cutswapdate', 'size', {}, recovered),
+        'alwaysswap': ('alwaysswap', 'size', {}, lambda r: asked_whole(r, lambda r: failed(r, 'not a game file', 3))),
+        'cutdateonly': ('cutdateonly', 'size', {}, lambda r: resumed(r, 206)),
+        'cutsametag': ('cutsametag', 'size', {}, lambda r: resumed(r, 206)),
+        'https-cutswap': ('cutswap', 'size', {}, recovered, {'https': True}),
         # Never more than the announced size, whatever the reply (issue 1054).
         'overlong': ('overlong', 'size', {}, lambda r: capped(r, 'the file is not the size the server announced', size)),
         'overlongearly': ('whole', 'size-4096', {}, lambda r: capped(r, 'the file is not the size the server announced', size - 4096)),
