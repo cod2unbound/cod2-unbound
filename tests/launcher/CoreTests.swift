@@ -897,7 +897,8 @@ import Foundation
             // Watch From Here gives the time after the name; from the beginning the command stays as it was.
             let later = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy, demoTime: 73_000)
             precondition(later.arguments.suffix(3) == ["+demo", copy, "73000"])
-            precondition(try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy, demoTime: 0).arguments == plan.arguments)
+            let beginning = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy, demoTime: 0)
+            precondition(beginning.arguments == plan.arguments)
         }
         precondition((try? GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: "round (1)")) == nil, "a demo name the game can't take was passed")
 
