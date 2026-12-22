@@ -12,8 +12,7 @@ After changing anything under `src/`, `index.html` or `design-tokens.json`:
 cd src/web/launcher
 pnpm install --offline --frozen-lockfile
 node scripts/build.mjs           # checks the tokens, then writes dist/
-node scripts/build.mjs --check   # fails unless dist/ is exactly a fresh build
-node node_modules/typescript/bin/tsc --noEmit
+pnpm check                       # type-checks and compares dist/ with a fresh build
 ```
 
 `design-tokens.json` is a copy of the design system's token file.
@@ -29,6 +28,10 @@ the generated token CSS. Keep the upstream files in `src/components/ui/`
 unchanged. Apply variants at the call site. Vite compiles the class merging
 rules for this theme so a custom size can override a component default
 without displacing its colour.
+
+The build rejects JavaScript modules under `src/` and lint or TypeScript
+suppression comments in launcher sources, registry components, build scripts
+and the Vite config.
 
 The React launcher uses TypeScript throughout `src/`. The page loads shared
 classic scripts such as `game_launch.js` and `cod2_fs.js` before the bundle.

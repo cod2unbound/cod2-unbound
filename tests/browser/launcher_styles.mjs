@@ -1,13 +1,37 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {checkStyles} from '../../src/web/launcher/scripts/styles.mjs';
+import {checkSource} from '../../src/web/launcher/scripts/styles.mjs';
 
 test('launcher screens use the scale and theme, including under variants', () => {
   const screen = 'src/components/home.tsx';
-  checkStyles(screen, 'data-[size=default]:h-6 [&>*+*]:row-divider rounded-(--radius-field) text-heading');
-  assert.throws(() => checkStyles(screen, 'md:max-w-[45rem]'), /arbitrary value/);
-  assert.throws(() => checkStyles(screen, 'focus:[color:red]'), /arbitrary value/);
-  assert.throws(() => checkStyles(screen, '<div style={{ height }} />'), /inline style/);
-  assert.throws(() => checkStyles('src/styles/tokens.css', '--radius: 0.5px'), /pixel length/);
-  checkStyles('src/components/ui/button.tsx', 'h-[24px]');
+  checkSource(screen, 'data-[size=default]:h-6 [&>*+*]:row-divider rounded-(--radius-field) text-heading');
+  assert.throws(() => checkSource(screen, 'md:max-w-[45rem]'), /arbitrary value/);
+  assert.throws(() => checkSource(screen, 'focus:[color:red]'), /arbitrary value/);
+  assert.throws(() => checkSource(screen, '<div style={{ height }} />'), /inline style/);
+  assert.throws(() => checkSource('src/styles/tokens.css', '--radius: 0.5px'), /pixel length/);
+  checkSource('src/components/ui/button.tsx', 'h-[24px]');
+});
+
+test('launcher rejects lint and type suppressions even in upstream components and tools', () => {
+  for (const [path, directive] of [
+    ['src/components/ui/button.tsx', '// @ts-ignore'],
+    ['src/lib/env.ts', '/// <reference types="vite/client" />\n// @ts-expect-error reason'],
+    ['src/lib/env.d.ts', '/* @ts-nocheck */'],
+    ['vite.config.ts', '/* eslint-disable no-console */'],
+    ['scripts/tokens.mjs', 'run(); // oxlint-disable-line no-console'],
+    ['src/components/home.tsx', '{/* oxlint-disable-next-line */}'],
+    ['src/components/setup.tsx', '/*\n * eslint-disable-next-line no-console\n */'],
+  ]) {
+    assert.throws(() => checkSource(path, directive), /suppression/, path);
+  }
+  checkSource('src/lib/setup.ts', '// TypeScript ignores this field when it is absent.');
+  checkSource('src/lib/setup.ts', 'const warning = "Do not use @ts-ignore";');
+});
+
+test('launcher runtime modules must stay in TypeScript', () => {
+  for (const suffix of ['js', 'jsx', 'mjs', 'cjs']) {
+    assert.throws(() => checkSource('src/lib/setup.' + suffix, 'export {}'), /TypeScript/);
+  }
+  checkSource('scripts/tokens.mjs', 'export {}');
+  checkSource('src/lib/setup.ts', 'export {}');
 });

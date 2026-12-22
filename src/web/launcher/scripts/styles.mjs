@@ -6,10 +6,19 @@ const checks = [
   [/[\w-]+-\[[^\]\n]+\](?![:/])|(?:^|[\s"'\x60:])\[(?:--)?[a-z][\w-]*:[^\]]+\](?!:)/, 'arbitrary value'],
 ];
 
-export function checkStyles(path, text) {
-  // The unmodified shadcn registry files keep their upstream utility classes.
-  if (/^src\/components\/ui\/[^/]+\.tsx$/.test(path)) return;
+const suppression = /(?:\/{2,}|\/\*+|^\s*\*|<!--)\s*(?:@ts-(?:ignore|expect-error|nocheck)|(?:eslint|oxlint)-disable)\b/i;
+
+export function checkSource(path, text) {
+  if (path.startsWith('src/') && /\.[cm]?jsx?$/.test(path)) {
+    throw Error(`${path} must use TypeScript.`);
+  }
+
+  // Registry components keep their upstream styles. The directive rule applies everywhere.
+  const checkStyles = (path === 'index.html' || path.startsWith('src/')) &&
+    !/^src\/components\/ui\/[^/]+\.tsx$/.test(path);
   for (const [index, line] of text.split('\n').entries()) {
+    if (suppression.test(line)) throw Error(`${path}:${index + 1} contains a lint or type suppression.`);
+    if (!checkStyles) continue;
     for (const [pattern, problem] of checks) {
       const match = pattern.exec(line);
       if (match) throw Error(`${path}:${index + 1} has a ${problem} (${match[0].trim()}). Use a scale utility or theme token.`);

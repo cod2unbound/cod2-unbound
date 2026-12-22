@@ -1,8 +1,8 @@
 // Builds the launcher's screens into dist/, the files CMake and tools/web/pair_site.py copy beside the game.
 //   node scripts/build.mjs           check the tokens, then build into dist/
-//   node scripts/build.mjs --check   build into a temporary folder and fail unless dist/ is exactly that build
+//   node scripts/build.mjs --check   type-check, then compare dist/ with a fresh build
 // dist/ is committed, so a build of the game needs neither Node nor this folder's packages.
-import {checkStyles} from './styles.mjs';
+import {checkSource} from './styles.mjs';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -22,8 +22,19 @@ function files(folder, prefix = '') {
   });
 }
 
-for (const path of ['index.html', ...files(join(root, 'src'), 'src/')]) {
-  if (/\.(css|html|tsx?)$/.test(path)) checkStyles(path, readFileSync(join(root, path), 'utf8'));
+const sources = [
+  'index.html', 'vite.config.ts',
+  ...files(join(root, 'src'), 'src/'),
+  ...files(join(root, 'scripts'), 'scripts/'),
+];
+for (const path of sources) {
+  if (/\.(css|html|[cm]?[jt]sx?)$/.test(path)) checkSource(path, readFileSync(join(root, path), 'utf8'));
+}
+
+if (check) {
+  execFileSync(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], {
+    stdio: 'inherit', cwd: root,
+  });
 }
 
 const out = check ? mkdtempSync(join(tmpdir(), 'cod2-launcher-')) : join(root, 'dist');
