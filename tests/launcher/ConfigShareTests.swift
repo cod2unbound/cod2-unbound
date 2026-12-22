@@ -169,6 +169,8 @@ struct ConfigShareTests {
         bind q "bind mouse1 +attack; wait"
         bind TAB "+scores"
         bind F6 "+smoke; password audit-nested"
+        bind v "mp_QuickMessage"
+        bind b "say on my way; mp_QuickMessage"
 
         """
         let clean = try await ConfigClean.clean(Data(source.utf8), catalog: try catalog())
@@ -181,13 +183,15 @@ struct ConfigShareTests {
         bind g "+frag"
         bind TAB "+scores"
         bind F6 "+smoke"
+        bind v "mp_QuickMessage"
+        bind b "mp_quickmessage"
 
         """
         require(String(decoding: clean.bytes, as: UTF8.self) == expected, "keys keep their main action:\n\(String(decoding: clean.bytes, as: UTF8.self))\n\(clean.leftOut)")
-        require(clean.shortened.count == 6 && clean.binds == 7 && clean.kept == 8, "six shortened keys: \(clean.shortened)")
+        require(clean.shortened.count == 7 && clean.binds == 9 && clean.kept == 10, "seven shortened keys: \(clean.shortened)")
         require(try await ConfigClean.clean(clean.bytes, catalog: catalog()).bytes == clean.bytes, "cleaning again changes nothing")
         let prepared = try await ConfigShare.prepare(Data(source.utf8), catalog: try catalog())
-        require(prepared.bytes == clean.bytes && prepared.shortened == 6 && !prepared.leftOut.contains { $0.shown.contains("audit-") },
+        require(prepared.bytes == clean.bytes && prepared.shortened == 7 && !prepared.leftOut.contains { $0.shown.contains("audit-") },
                 "Share shortens the same keys and masks a password beside an action")
         require(prepared.leftOut.map(\.shown).first == "bind W \"+forward; g_TeamColor_Axis 1 0 0 1\"", "shortened keys stand where they were written")
         for dialect in [ConfigDialect.stock, .cod2x] {

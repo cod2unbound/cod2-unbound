@@ -63,7 +63,7 @@ enum ConfigClean {
         "+activate", "+attack", "+back", "+binoculars", "+breath_binoculars", "+forward", "+frag", "+gostand", "+holdbreath",
         "+leanleft", "+leanright", "+left", "+lookdown", "+lookup", "+melee", "+melee_breath", "+mlook", "+movedown", "+moveleft",
         "+moveright", "+moveup", "+prone", "+reload", "+right", "+scores", "+smoke", "+speed", "+stance", "+strafe", "+usereload",
-        "gocrouch", "goprone", "toggleads", "togglecrouch", "toggleprone", "weapnext", "weapprev"
+        "gocrouch", "goprone", "mp_quickmessage", "toggleads", "togglecrouch", "toggleprone", "weapnext", "weapprev"
     ]
     /// The bind with its key as written and only the first main action of its script. Nil when the script
     /// has none or is nothing else, and when the bind itself can't be read.

@@ -47,6 +47,8 @@ enum ImportParity {
              bind q "bind mouse1 +attack; wait"
              bind TAB "+scores"
              bind F6 "+smoke; password audit-nested"
+             bind v "mp_QuickMessage"
+             bind b "say on my way; mp_QuickMessage"
              """.utf8)),
             ("empty", Data())
         ]
