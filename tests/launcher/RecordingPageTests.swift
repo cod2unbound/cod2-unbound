@@ -17,7 +17,7 @@ import Foundation
         .init(output: try Data(contentsOf: fixtures.appendingPathComponent(name)), status: status)
     }
     static func answer(json: String, status: Int32 = 0) -> RecordingProgram.Answer { .init(output: Data(json.utf8), status: status) }
-    static func page(_ reading: RecordingReading) -> RecordingPage? { reading.facts.map { RecordingPage($0, weapons: weapons) } }
+    static func page(_ reading: RecordingReading) -> RecordingPage? { RecordingPage(reading, weapons: weapons) }
     static func script(_ name: String, _ body: String, shell: String = "/bin/sh") throws -> URL {
         let url = scratch.appendingPathComponent(name)
         try Data(("#!" + shell + "\n" + body + "\n").utf8).write(to: url)
@@ -48,6 +48,12 @@ import Foundation
         if case .stopsEarly = RecordingReading(cut) { passes += 1 } else { check(false, "a cut file stops early") }
         let long = String(decoding: cut.output, as: UTF8.self).replacingOccurrences(of: "\"stopped\":\"cut\"", with: "\"stopped\":\"limit\"")
         if case .tooLong = RecordingReading(answer(json: long)) { passes += 1 } else { check(false, "a file beyond the program's limits is too long") }
+        // The list ends in the last round; the recording goes on, so neither the round nor the recording has that length.
+        if let listed = page(RecordingReading(answer(json: long))), let last = listed.parts.last?.rounds.last {
+            check(listed.facts == "Original 1.3 · 10 players" && listed.length == "4:35", "a list that ends early doesn't give the recording's length (\(listed.facts))")
+            check(last.score == "–" && last.length == "–" && last.spoken == "Round \(last.id.number), not listed in full", "the round the list ends in")
+            check(listed.parts.last?.rounds.dropLast().allSatisfy { $0.length != "–" } == true, "the rounds before it are whole")
+        } else { check(false, "a list that ends early has a page") }
         check(RecordingReading(try answer("state-not-a-recording.json", status: 1)) == .cannotBeRead, "another kind of file cannot be read")
         let other = #"{"format":1,"readable":false,"stopped":"otherVersion","stopOffset":0,"edition":"original","version":"1.0","protocol":115}"#
         check(RecordingReading(answer(json: other, status: 1)) == .otherVersion("1.0"), "another version says which")

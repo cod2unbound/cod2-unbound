@@ -475,7 +475,11 @@ private struct PlayersList: View {
             // Not lazy: a match has a few dozen players, and a lazy stack left the lines under them undrawn.
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(parts) { part in
-                    if severalMaps { MapHeading(name: part.mapName) }
+                    if severalMaps {
+                        // Above the names of the sides, so it is larger than they are.
+                        Text(part.mapName).font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1).accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 10)
+                    }
                     ForEach(Array(part.teams.enumerated()), id: \.offset) { _, team in
                         HStack(spacing: 12) {
                             Text(team.name ?? "").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary)

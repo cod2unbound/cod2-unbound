@@ -365,7 +365,12 @@ struct RecordingPage: Equatable, Sendable {
         return hasRounds ? "All rounds · \(kills)" : kills
     }
 
-    init(_ facts: RecordingFacts, weapons: WeaponNames) {
+    /// Nil when there is nothing to list.
+    init?(_ reading: RecordingReading, weapons: WeaponNames) {
+        guard let facts = reading.facts else { return nil }
+        // The list of a recording that is too long ends before the recording does: that time isn't its length,
+        // and the round the list ends in wasn't cut off.
+        let listEndsEarly = if case .tooLong = reading { true } else { false }
         let names = Dictionary(facts.players.map { ($0.id, $0) }) { first, _ in first }
         func shown(_ id: Int) -> String? {
             guard let player = names[id] else { return nil }
@@ -378,6 +383,9 @@ struct RecordingPage: Equatable, Sendable {
         var nextKill = 0, playing = Set<Int>()
         parts = shownParts.map { index, part in
             let rounds = part.rounds.map { round -> Round in
+                if listEndsEarly, index == facts.parts.count - 1, round.end == nil, round == part.rounds.last {
+                    return Round(id: .init(part: index, number: round.number), score: "–", length: "–", spoken: "Round \(round.number), not listed in full", start: round.start)
+                }
                 let length = max(0, (round.end ?? min(round.until, part.end)) - round.start)
                 let score: String, spokenScore: String
                 if round.end == nil { score = "Cut off"; spokenScore = "cut off" }
@@ -411,7 +419,7 @@ struct RecordingPage: Equatable, Sendable {
         let version = RecordingText.clean(facts.version, limit: 16)
         let edition = facts.edition == "cod2x" ? "CoD2x" : version.isEmpty ? "Original" : "Original \(version)"
         let maps = parts.count > 1 ? " · \(parts.count) maps" : ""
-        self.facts = "\(edition)\(maps) · \(playing.count) player\(playing.count == 1 ? "" : "s") · \(length)"
+        self.facts = "\(edition)\(maps) · \(playing.count) player\(playing.count == 1 ? "" : "s")" + (listEndsEarly ? "" : " · \(length)")
         hasKillCams = facts.parts.contains { !$0.killCams.isEmpty }
     }
 
