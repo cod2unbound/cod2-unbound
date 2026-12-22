@@ -48,13 +48,15 @@ ACCESS = 'src/PC/qcommon/com_fileaccess.c'
 PROJECTIONS = ['mac', 'windows']
 
 
-def archive_bytes(seed, size):
-    """A small game archive: a zip with one stored entry of random bytes."""
+def archive_bytes(seed, size, text=False):
+    """A small game archive: a zip with one stored entry of random bytes, or of text (which
+    a web server's compression makes much smaller; it makes random bytes a little larger)."""
     rng = random.Random(seed)
     path = Path(os.environ.get('TMPDIR', '/tmp')) / f'web_download_{os.getpid()}_{seed}.iwd'
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_STORED) as z:
         info = zipfile.ZipInfo('dl1022/filler.bin', date_time=(2026, 12, 18, 0, 0, 0))
-        z.writestr(info, bytes(rng.getrandbits(8) for _ in range(size)))
+        z.writestr(info, bytes(rng.choice(b'set the map line') if text and i % 4 else rng.getrandbits(8) & 127 if text
+                               else rng.getrandbits(8) for i in range(size)))
     data = path.read_bytes()
     path.unlink()
     return data
@@ -79,15 +81,16 @@ def certificate(out):
 
 # name: (mode, announced size: 'size' | 'size+1' | 'size-4096' | 0, environment, check, options)
 # options: https (served over TLS), codx (CoD2x edition only), link (the download's file
-# name is a link to another file before it starts), root (the game folder is elsewhere).
+# name is a link to another file before it starts), root (the game folder is elsewhere),
+# text (the archive compresses well).
 # A check returns a list of problems for the corrected code.
-def cases(size, real_sha):
+def cases(size):
     def done(r, requests=1):
         p = []
         if r['status'] != 'done':
             p.append(f"status {r['status']} ({r['reason']})")
-        if r['file'] != 'present' or r.get('sha') != real_sha:
-            p.append(f"file {r['file']} {r['size']} bytes, digest {'matches' if r.get('sha') == real_sha else 'differs'}")
+        if r['file'] != 'present' or r.get('sha') != r['wanted']:
+            p.append(f"file {r['file']} {r['size']} bytes, digest {'matches' if r.get('sha') == r['wanted'] else 'differs'}")
         if len(r['requests']) != requests:
             p.append(f"{len(r['requests'])} requests, expected {requests}")
         return p
@@ -115,6 +118,28 @@ def cases(size, real_sha):
             if second.get('status') != status:
                 p.append(f"second answer {second.get('status')}, expected {status}")
         return p
+
+    def asked_whole(r, check):
+        # After an unusable answer to the Range request: one request for the whole file.
+        p = check(r)
+        if len(r['requests']) == 3:
+            second, third = r['requests'][1:]
+            if not (second.get('range') or '').startswith('bytes=') or not second.get('if_range'):
+                p.append(f"second request had Range {second.get('range')!r} and If-Range {second.get('if_range')!r}")
+            if third.get('range') or third.get('if_range'):
+                p.append(f"third request had Range {third.get('range')!r} and If-Range {third.get('if_range')!r}")
+        return p
+
+    def recovered(r):
+        return asked_whole(r, lambda r: done(r, 3))
+
+    def no_range(r, check):
+        # A compressed transfer starts over: its bytes are not the file's bytes.
+        return check(r) + [f"request with Range {x['range']!r}" for x in r['requests'] if x.get('range')]
+
+    def wire(r, larger, check):
+        sent = r['requests'][-1]['sent'] if r['requests'] else 0
+        return check(r) + ([] if (sent > size) == larger else [f'{sent} bytes were sent for a file of {size}'])
 
     def stalled(r):
         p = resumed(r, 206)
@@ -162,6 +187,59 @@ def cases(size, real_sha):
                 lambda r: failed(r, 'this kind of address is not supported', 0, 2000)),
         'nospace': ('whole', 'size', {'WEB_DL_DISK_FREE': '1000'}, lambda r: failed(r, 'not enough disk space', 0)),
         'nospacelate': ('whole', 0, {'WEB_DL_DISK_FREE': '1000'}, lambda r: failed(r, 'not enough disk space', 1)),
+        # An answer to the Range request that is not surely the rest of the same file is never
+        # used: the whole file is asked for once, without a Range (issue 1092).
+        'cutnotag': ('cutnotag', 'size', {}, lambda r: resumed(r, 206)),
+        'cutnowhere': ('cutnowhere', 'size', {}, recovered),
+        'cutshifted': ('cutshifted', 'size', {}, recovered),
+        'cutcapped': ('cutcapped', 'size', {}, recovered),
+        'cutempty': ('cutempty', 'size', {}, recovered),
+        'cutrefused': ('cutrefused', 'size', {}, recovered),
+        'cutnowhere-nosize': ('cutnowhere', 0, {}, recovered),
+        'cutrefused-nosize': ('cutrefused', 0, {}, recovered),
+        'alwayspart': ('alwayspart', 'size', {}, lambda r: asked_whole(r, lambda r: failed(r, 'not a game file', 3))),
+        'alwaysrefused': ('alwaysrefused', 'size', {},
+                          lambda r: asked_whole(r, lambda r: failed(r, 'the web server answered with error 416', 3))),
+        'wholecut': ('wholecut', 'size', {}, lambda r: asked_whole(r, lambda r: failed(r, 'the connection was cut', 3))),
+        'partfirst': ('partfirst', 'size', {}, lambda r: failed(r, 'not a game file', 1)),
+        'partfirst-nosize': ('partfirst', 0, {}, lambda r: failed(r, 'not a game file', 1)),
+        # The rest of another version of the file is never joined to the part already there,
+        # though its place and size are right (issue 1095).
+        'cutswap': ('cutswap', 'size', {}, recovered),
+        'cutswap-nosize': ('cutswap', 0, {}, recovered),
+        'cutswapdate': ('cutswapdate', 'size', {}, recovered),
+        'alwaysswap': ('alwaysswap', 'size', {}, lambda r: asked_whole(r, lambda r: failed(r, 'not a game file', 3))),
+        'cutdateonly': ('cutdateonly', 'size', {}, lambda r: resumed(r, 206)),
+        'cutsametag': ('cutsametag', 'size', {}, lambda r: resumed(r, 206)),
+        'https-cutswap': ('cutswap', 'size', {}, recovered, {'https': True}),
+        # A web server that compresses the file though nobody asked: the file is saved as it
+        # is on the game server, and every size counts its own bytes (issue 1088).
+        'gzip': ('gzip', 'size', {}, lambda r: wire(r, False, lambda r: done(r)), {'text': True}),
+        'gziplarger': ('gzip', 'size', {}, lambda r: wire(r, True, lambda r: done(r))),
+        'gzip-nosize': ('gzip', 0, {}, lambda r: done(r), {'text': True}),
+        'gzipnolength': ('gzipnolength', 'size', {}, lambda r: done(r), {'text': True}),
+        'gzipdrip': ('gzipdrip', 'size', {}, lambda r: done(r), {'text': True}),
+        'gzipmembers': ('gzipmembers', 'size', {}, lambda r: done(r), {'text': True}),
+        'gzipplain': ('gzipplain', 'size', {}, lambda r: done(r), {'text': True}),
+        'gzipcut': ('gzipcut', 'size', {}, lambda r: no_range(r, lambda r: done(r, 2)), {'text': True}),
+        'gziplargercut': ('gzipcut', 'size', {}, lambda r: no_range(r, lambda r: done(r, 2))),
+        'gzipnolengthcut': ('gzipnolengthcut', 'size', {}, lambda r: no_range(r, lambda r: done(r, 2)), {'text': True}),
+        'gzipnolengthcut-nosize': ('gzipnolengthcut', 0, {}, lambda r: no_range(r, lambda r: done(r, 2)), {'text': True}),
+        'gzipcutalways': ('gzipcutalways', 'size', {}, lambda r: no_range(r, lambda r: failed(r, 'the connection was cut', 2)),
+                          {'text': True}),
+        'cutgziprange': ('cutgziprange', 'size', {}, recovered),
+        'cutgzipwhole': ('cutgzipwhole', 'size', {}, lambda r: resumed(r, 200)),
+        'gzippage': ('gzippage', 'size', {}, lambda r: capped(r, 'not a game file', 0)),
+        'gzipwrongsize': ('gzip', 'size+1', {}, lambda r: failed(r, 'the file is not the size the server announced', 1)),
+        'gzipoverlong': ('gzip', 'size-4096', {}, lambda r: capped(r, 'the file is not the size the server announced', size - 4096)),
+        'gzipbomb': ('gzipbomb', 'size', {}, lambda r: capped(r, 'the file is not the size the server announced', size)),
+        'gzipbomb-nospace': ('gzipbomb', 0, {'WEB_DL_DISK_FREE': '40000'},
+                             lambda r: capped(r, 'not enough disk space', 1 << 20)),
+        'gzipdamaged': ('gzipdamaged', 'size', {}, lambda r: failed(r, 'not a game file', 1)),
+        'gziptail': ('gziptail', 'size', {}, lambda r: failed(r, 'not a game file', 1)),
+        'gzipendless': ('gzipendless', 'size', {}, lambda r: capped(r, 'the file is not the size the server announced', 4)),
+        'https-gzip': ('gzip', 'size', {}, lambda r: done(r), {'https': True, 'text': True}),
+        'https-gzipcut': ('gzipcut', 'size', {}, lambda r: no_range(r, lambda r: done(r, 2)), {'https': True, 'text': True}),
         # Never more than the announced size, whatever the reply (issue 1054).
         'overlong': ('overlong', 'size', {}, lambda r: capped(r, 'the file is not the size the server announced', size)),
         'overlongearly': ('whole', 'size-4096', {}, lambda r: capped(r, 'the file is not the size the server announced', size - 4096)),
@@ -241,16 +319,16 @@ def main():
         exe = out / f'web_download_{projection}'
         subprocess.run(['clang', '-fsanitize=address,undefined', '-Wl,-U,_DL_FailureReason',
                         '-Wl,-U,_DL_Cod2xExpectZip', str(driver), str(obj), str(access),
-                        '-framework', 'CoreFoundation', '-lcurl', '-o', str(exe)],
+                        '-framework', 'CoreFoundation', '-lcurl', '-lz', '-o', str(exe)],
                        check=True)
         programs[projection] = exe
 
     size = 600 * 1024
     real = archive_bytes(1022, size)
     other = archive_bytes(1023, size)
-    assert len(real) == len(other)
-    real_sha = hashlib.sha256(real).hexdigest()
-    table = cases(len(real), real_sha)
+    text = archive_bytes(1024, size, text=True)
+    assert len(real) == len(other) == len(text)
+    table = cases(len(real))
     chosen = [n for n in (args.case or list(table))
               if codx or not (table[n][4] if len(table[n]) > 4 else {}).get('codx')]
     cert, key = certificate(out)
@@ -261,7 +339,7 @@ def main():
     others = {}
     for projection in programs:
         for name in chosen:
-            files[f'{projection}-{name}.iwd'] = real
+            files[f'{projection}-{name}.iwd'] = text if (table[name][4] if len(table[name]) > 4 else {}).get('text') else real
             others[f'{projection}-{name}.iwd'] = other
 
     results = {}
@@ -309,6 +387,7 @@ def main():
             result.setdefault('largest', '0')
             if result['file'] == 'present':
                 result['sha'] = hashlib.sha256(local.read_bytes()).hexdigest()
+            result['wanted'] = hashlib.sha256(files[file]).hexdigest()
             if options.get('link'):
                 result['victim'] = 'unchanged' if victim.read_bytes() == victim_bytes else 'overwritten'
             result['requests'] = [r for r in server.log() if r['path'].endswith('/' + file)]
