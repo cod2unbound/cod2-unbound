@@ -693,9 +693,16 @@ static void __attribute_regparm__(1)
     r_globals_t *rgg;
 
     whichToClear = 7;
+#if defined(COD2_X64)
+    /* The original clears colour alone when the driver's multisample quality is above
+     * zero and an earlier pass drew depth. That pass uses the single-sample depth
+     * buffer, never this multisampled one, which would keep the last frame's depth. */
+    (void)dynamicShadowType;
+#else
     if (dx.multiSampleQuality != 0 && dynamicShadowType == 1) {
         whichToClear = 1;
     }
+#endif
 
     rgg = &rg;
     if (rgg->fogSettings[2].registered != 0) {
