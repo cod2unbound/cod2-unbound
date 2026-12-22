@@ -7,6 +7,11 @@
  *  - Wrong server id: an active client is no longer sent the gamestate again
  *    (which put it back through the primed state); a connecting client whose
  *    gamestate was lost still gets it.
+ *  - Round restart during a download: a client whose id is one round behind has
+ *    its "donedl" read and gets the gamestate. It is not put into the world
+ *    meanwhile, gets a lost gamestate again, and once it uses the new id a
+ *    further restart treats it as any loading client. A client that downloaded
+ *    nothing, and an active one, are treated as before.
  * Engine services the file calls are small stand-ins; any other one aborts. */
 #include "common_types.h"
 #include "imports.h"
@@ -218,6 +223,14 @@ static void send_command(int time, const char *command)
     send_commands(time, &command, 1);
 }
 
+/* Entering the world after a round restart. */
+static int entered;
+static gentity_t worldEntity;
+gentity_t *SV_GentityNum(int num) { (void)num; return &worldEntity; }
+void ClientBegin(int clientNum) { (void)clientNum; ++entered; }
+int Cod2x_ServerGameVersion(void) { return 6; }
+void SV_SendServerCommand(client_t *cl, svscmd_type type, const char *fmt, ...) { (void)cl; (void)type; (void)fmt; }
+
 static void reset_client(int state)
 {
     memset(client(), 0, sizeof(*client()));
@@ -299,6 +312,68 @@ static void test_wrong_server_id(void)
     CHECK(gamestatesSent == 1);
 }
 
+static void test_restart_during_download(void)
+{
+    const int first = serverId;
+
+    /* The round restarts during the transfer, or after its last block. */
+    reset_client(3);
+    entered = 0;
+    send_command(50000, "download mod/mod.iwd");
+    CHECK(!strcmp(client()->downloadName, "mod/mod.iwd"));
+    ++serverId;
+    send_command(50050, "nextdl 0"); /* the last block: its size here is 0 */
+    CHECK(!client()->downloadName[0]);
+    send_commands(50100, NULL, 0); /* the message that used to enter the world */
+    CHECK(client()->state == 3 && !entered && !gamestatesSent);
+    client()->messageAcknowledge = 20;
+    client()->netchan.outgoingSequence = 25;
+    send_command(50150, "donedl");
+    CHECK(gamestatesSent == 1 && client()->state == 3);
+
+    /* On its way: the old id for a moment longer. */
+    send_commands(50200, NULL, 0);
+    CHECK(client()->state == 3 && !entered && gamestatesSent == 1);
+    /* Lost: a later message was received, the id is still the old one. */
+    client()->messageAcknowledge = 26;
+    client()->netchan.outgoingSequence = 27;
+    send_commands(50250, NULL, 0);
+    CHECK(gamestatesSent == 2 && !entered);
+
+    /* Arrived. Another restart while it loads the map: as any loading client. */
+    client()->serverId = serverId;
+    client()->messageAcknowledge = 28;
+    send_commands(50300, NULL, 0);
+    ++serverId;
+    send_commands(50350, NULL, 0);
+    CHECK(client()->state == 4 && entered == 1 && gamestatesSent == 2);
+
+    /* In the match: a restart sends no gamestate and reads no command. */
+    ++serverId;
+    send_command(50400, "say hello");
+    CHECK(client()->state == 4 && entered == 1 && gamestatesSent == 2 && !gameCommandCount);
+
+    /* A client that downloaded nothing. */
+    reset_client(3);
+    entered = 0;
+    ++serverId;
+    send_commands(51000, NULL, 0);
+    CHECK(client()->state == 4 && entered == 1 && !gamestatesSent);
+    serverId = first;
+
+    /* A download that ended without a restart leaves nothing behind. */
+    reset_client(3);
+    entered = 0;
+    send_command(52000, "download mod/mod.iwd");
+    send_command(52050, "nextdl 0");
+    send_command(52100, "donedl");
+    CHECK(gamestatesSent == 1);
+    ++serverId;
+    send_commands(52150, NULL, 0);
+    CHECK(client()->state == 4 && entered == 1 && gamestatesSent == 1);
+    serverId = first;
+}
+
 int main(void)
 {
     static char empty[1];
@@ -309,6 +384,7 @@ int main(void)
     svs.clients = calloc(8, sizeof(client_t));
     test_flood_window();
     test_wrong_server_id();
+    test_restart_during_download();
     if (failures) {
         fprintf(stderr, "%d checks failed\n", failures);
         return 1;

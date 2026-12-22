@@ -16,6 +16,9 @@ game data, system package installation, or a server.
 - `test_runtime.c`: actual policy adapter with a minimal dvar fixture; checks
   immutable connection identity, stock-server fallback, competitive settings,
   demo exemptions, legacy FPS restriction and restoration on disconnect.
+- `test_win_freeze_watch.c`: the decision of the Windows freeze watchdog with a
+  stand-in clock: a PC that slept does not look frozen, a real stall does, and a
+  game still frozen after the question was answered No stays so.
 - `test_animation.c`: actual controller helper with typed fixtures; checks
   expanded crouch classification including bit 39, first-leg initialization,
   stance blend durations, prone posture/reload/fire offsets, diagonal alignment,

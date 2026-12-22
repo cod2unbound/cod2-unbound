@@ -903,6 +903,8 @@ struct AboutPane: View {
                         .glassAction().controlSize(.regular)
                         .help("Copy the version, game versions, macOS, Mac model, shaders and display, as Report a Problem shows them")
                         .task(id: copied) { if copied { try? await Task.sleep(for: .seconds(2)); copied = false } }
+                        Button(action: model.saveProblemReport) { Label(ProblemReportWords.action, systemImage: "ladybug") }
+                            .glassAction().controlSize(.regular)
                     }
                     Text("Call of Duty 2 multiplayer, on every platform. Free and open source. You bring your own copy of the game.")
                         .font(.system(size: 13)).foregroundStyle(palette.secondary).frame(maxWidth: 520, alignment: .leading).fixedSize(horizontal: false, vertical: true)

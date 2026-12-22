@@ -778,6 +778,21 @@ void SV_DelayDropClient(client_t *drop, const char *reason)
     drop->dropReason = reason;
 }
 
+/* A client that asked for a file since its last gamestate has no game running:
+   it ends the download with "donedl" and waits for a new gamestate. */
+typedef struct
+{
+    int waiting; /* 1 until the gamestate is sent, 2 until the client uses its id */
+    int serverId; /* the outdated id it sends meanwhile */
+} downloadWait_t;
+
+static downloadWait_t *SV_DownloadWait(client_t *cl)
+{
+    static downloadWait_t waits[64];
+    int slot = (int)(cl - svs.clients);
+    return slot >= 0 && slot < 64 ? &waits[slot] : NULL;
+}
+
 void SV_SendClientGameState(client_t *client)
 {
     LargeLocal msgBuffer_large_local;
@@ -803,6 +818,13 @@ void SV_SendClientGameState(client_t *client)
     client->state = 3;
     client->pureAuthentic = 0;
     client->gamestateMessageNum = client->netchan.outgoingSequence;
+    {
+        downloadWait_t *wait = SV_DownloadWait(client);
+        if (wait && wait->waiting) {
+            wait->waiting = client->serverId != *(int *)imp_sv_serverId_value ? 2 : 0;
+            wait->serverId = client->serverId;
+        }
+    }
 
     MSG_Init(&msg, msgBuffer, MAX_MSG_DECOMPRESS_BYTES);
     MSG_WriteLong(&msg, client->lastClientCommand);
@@ -2067,6 +2089,8 @@ void SV_BeginDownload_f(client_t *cl)
        short (SV_WriteDownloadToClient sends the reason). */
     SV_DownloadNameTooLong(cl, 1, strlen(SV_Cmd_Argv(1)) >= sizeof(cl->downloadName));
     I_strncpyz(cl->downloadName, SV_Cmd_Argv(1), sizeof(cl->downloadName));
+    if (SV_DownloadWait(cl))
+        SV_DownloadWait(cl)->waiting = 1;
 }
 
 void SV_UserMove(client_t *cl, msg_t *msg, qboolean delta)
@@ -2188,6 +2212,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
     msg_t msgCompressed;
     byte msgCompressed_buf[MAX_MSG_DECOMPRESS_BYTES];
     int serverId;
+    int downloadWait = 0;
 
     MSG_Init(&msgCompressed, msgCompressed_buf, sizeof(msgCompressed_buf));
     msgCompressed.cursize = MSG_ReadBitsCompress(msg->data + msg->readcount,
@@ -2197,17 +2222,28 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
     serverId = *(int *)imp_sv_serverId_value;
     SV_ExecDbg("", cl->serverId, serverId, cl->state);
 
+    /* The round restarted while this client downloaded. The original took its
+       first message after the last block for that of a client done loading, put
+       it into the world and never read its "donedl": the player was left on a
+       black screen. Read its commands until then, and afterwards treat it as a
+       connecting client until it uses the new id. */
+    if (cl->state == 3 && cl->serverId != serverId && (cl->serverId & 0xf0) == (serverId & 0xf0)) {
+        const downloadWait_t *wait = SV_DownloadWait(cl);
+        if (wait && (wait->waiting == 1 || (wait->waiting == 2 && wait->serverId == cl->serverId)))
+            downloadWait = wait->waiting;
+    }
+
 #if COD2_IS_PATCH_13
     /* A client fetching a file from the web redirect is downloading too: its
        commands ("wwwdl done", then "donedl") are read even after a map restart,
        as a server download's are. The original read them only for a server
        download, so a map restart during a web download left the client waiting
        for a reply that never came. */
-    if (cl->serverId != serverId && !cl->downloadName[0] && !cl->clientDownloadingWWW) {
+    if (cl->serverId != serverId && !cl->downloadName[0] && !cl->clientDownloadingWWW && downloadWait != 1) {
 #else
-    if (cl->serverId != serverId && !cl->downloadName[0]) {
+    if (cl->serverId != serverId && !cl->downloadName[0] && downloadWait != 1) {
 #endif
-        if ((cl->serverId & 0xf0) == (serverId & 0xf0)) {
+        if (!downloadWait && (cl->serverId & 0xf0) == (serverId & 0xf0)) {
             if (cl->state != 3) {
                 return;
             }

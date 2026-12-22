@@ -199,12 +199,18 @@ browser, filled in with the app version, the game versions installed, your
 macOS version and Mac model, and the shader and display modes. You can edit
 all of it before you post.
 
-- **Include the last game log** copies the end of the last game session's log
-  to the clipboard for you to paste into the issue. **Include the last server
-  log** does the same for the last server you hosted, when there is one.
-- Logs are filtered as they are written: lines with a password or a CD key
-  are left out, and your user name is replaced in paths. A log can still hold
-  server names and player names, so read what you paste.
+- **Save Problem Report…** (in **Settings → About**, the **Help** menu and
+  wherever a problem is already on screen) saves one ZIP where you choose:
+  the logs of the game's last 10 sessions and of servers you host, crash and
+  freeze reports, the launcher's settings, each loadout's config, graphics
+  and version details, and which game archives are there. Attach it to the
+  issue, or give it to whoever is helping you. The app sends it nowhere.
+- The report never holds your CD key. Passwords, your name in the game, your
+  account name in folder paths and the addresses in logs are blanked, and
+  `about-this-report.txt` inside says how much was. The names and chat of
+  other players and the names of servers stay in.
+- Logs are filtered as they are written, too: lines with a password or a CD
+  key are left out, and your user name is replaced in paths.
 - The game's logs are under `logs` in
   `~/Library/Application Support/CoD2 Unbound` (**Settings → Advanced → Logs →
   Show in Finder**); a hosted server's are in its own folder (**Show in

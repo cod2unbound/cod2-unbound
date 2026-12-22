@@ -104,6 +104,7 @@ Coverage is 117 rows, with 49 ported, 0 planned, 4 partly ported, 48 UI and 16 A
 | PlayerCard.swift | UI | Native player card and CD-key status |
 | Presentation.swift · release rules, mouse math, eligibility | Ported | `ReleaseNotes`, `ReleaseFeed`, `ReleaseNoteItem`, `MouseDistance`, `GameCapabilities` |
 | Presentation.swift · other lookups | Ported | `MapCatalog`, `GameModes`, `ServerFacts`, `NewsFeed`, `MediaFacts`, `MatchFacts`, `LauncherText` and `ScrimMath` provide portable presentation rules. |
+| ProblemReport.swift · words and about-this-report.txt | Ported | `ProblemReportWords`, `ProblemReportContents`; the gatherer, blanking and ZIP are not in the core yet |
 | Presentation.swift · display copy and composition | UI | Localized date/size/copy for native views and Windows report metadata |
 | RootView.swift | UI | WinUI main navigation and workspace |
 | ServerDetailsPanel.swift | UI | Server details and actions |

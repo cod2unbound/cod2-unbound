@@ -1151,6 +1151,18 @@ extension CoreTests {
         precondition(GameSessionLog.filtered("unlabelled fixture-^1secret", secrets: ["fixture-secret"]).contains("omitted"))
         precondition(GameSessionLog.filtered("IP: 192.168.20.5 (en1)") == "IP: [address omitted] (en1)")
         precondition(GameSessionLog.filtered("[fe80::1%en0]:28960 refused") == "[address omitted] refused")
+        // A password word counts wherever it stands in a long line, for the session log and the crash report alike.
+        for start in [0, 1_000, 1_020, 1_024, 5_000, 16_000] {
+            let filler = String(repeating: "x", count: start)
+            for words in [" rcon_password hidden", " PASS^1WORD hidden", " cl_hwid hidden"] {
+                let line = filler + words
+                precondition(GameSessionLog.filtered(line) == "[Private connection or key details omitted]", "session log: \(words) after \(start) characters")
+                let report = try CrashReporting.redact("Reason: test\n" + line)
+                precondition(report == "Reason: test", "crash report: \(words) after \(start) characters")
+            }
+            let harmless = filler + " loaded"
+            precondition(GameSessionLog.filtered(harmless) == harmless, "a long line without one stays")
+        }
         precondition(GameSessionLog.filtered("CoD2x 1.4.6.8 loaded") == "CoD2x 1.4.6.8 loaded")
         precondition(GameSessionLog.filtered("^2[LOADED]^7 ~/Games/CoD2/main/iw_01.iwd") == "^2[LOADED]^7 ~/Games/CoD2/main/iw_01.iwd")
         precondition(GameSessionLog.filtered("Server changing map mp_carentan_fix, gametype sd") == "Server changing map mp_carentan_fix, gametype sd")

@@ -2877,6 +2877,9 @@ static int cl_releaseConnectionIwd;
 extern int FS_ConnectionIwdMounted(void);
 #endif
 
+/* The menus stopped on an error while they were loading. */
+static qboolean cl_menusFailed;
+
 void CL_ShutdownAll(void)
 {
     void (*syncRenderThread)(void) = re.SyncRenderThread;
@@ -2884,7 +2887,14 @@ void CL_ShutdownAll(void)
     if (syncRenderThread)
         syncRenderThread();
 
-    if (cls.hunkUsersStarted) {
+    /* CL_InitUI marks the menus as started before it loads them; the hunk users
+       count as started only once that is done. The original looked at the
+       second mark alone, so menus that failed to load were never shut down and
+       never loaded again: the screen stayed black. */
+    if (cls.uiStarted && !cls.hunkUsersStarted)
+        cl_menusFailed = 1;
+
+    if (cls.hunkUsersStarted || cl_menusFailed) {
         CL_ShutdownCGame();
         CL_ShutdownUI();
         cls.whiteMaterial = 0;
@@ -3308,6 +3318,23 @@ void CL_Disconnect(void)
     *(int *)imp_cl_connectedToPureServer = 0;
     *(int *)imp_fs_checksumFeed = 0;
     *(void **)imp_bgs = 0;
+}
+
+/* After an error: a mod whose menus cannot be loaded would fail again, and a
+   second failure ends the game. The main menu comes back without the mod. */
+void CL_UnloadFailedMod(void)
+{
+    extern const dvar_t *Dvar_FindVar(const char *name);
+    const dvar_t *game = Dvar_FindVar("fs_game");
+
+    if (!cl_menusFailed)
+        return;
+    cl_menusFailed = 0;
+    if (!game || !game->current.string[0])
+        return;
+    Com_Printf("The menus of %s could not be loaded; the game goes on without it.\n", game->current.string);
+    Dvar_SetString(game, "");
+    FS_Restart(0);
 }
 
 void CL_Shutdown(void)

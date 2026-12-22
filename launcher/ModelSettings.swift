@@ -552,27 +552,6 @@ extension KeyStore {
         let modified = (try? log.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
         return ((try? CrashReporting.redact(raw)), modified)
     }
-    /// The log of the hosted server that was started last, if any server here has been started.
-    func lastServerLog() -> URL? { hosting.latestLog() }
-    /// Report a Problem's logs: the last game log, the last hosted server's log, or both under a heading
-    /// each, on the clipboard. Nothing is copied unless every chosen log can be.
-    @discardableResult func copyReportLogs(game: Bool, server: Bool) -> (text: String, copied: Bool) {
-        guard !snapshot else { return ("Copied.", true) }
-        var parts: [(title: String, text: String)] = []
-        for (wanted, title, log, missing) in [(game, "Game log", lastGameLog(), "There’s no game log yet. Launch the game once, then try again."),
-                                              (server, "Server log", lastServerLog(), "There’s no server log yet. Start a server once, then try again.")] where wanted {
-            guard let log, let shortened = Self.shortened(log) else { return (missing, false) }
-            guard let text = shortened.text else {
-                return ("Nothing was copied: \(title == "Game log" ? "the game log" : "the server log") looks like it holds your CD key. Open it from Show in Finder to check it yourself.", false)
-            }
-            parts.append((title, text))
-        }
-        guard !parts.isEmpty else { return ("", true) }
-        let text = parts.count == 1 ? parts[0].text : parts.map { "===== \($0.title) =====\n\($0.text)" }.joined(separator: "\n\n")
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        return (parts.count == 1 ? "Copied \(parts[0].title == "Game log" ? "the game log" : "the server log")." : "Copied both logs.", true)
-    }
     /// Settings › Advanced › Reset Settings…, behind its alert.
     func requestResetSettings() {
         confirm(ConfirmationRequest(title: "Reset launcher settings?",
@@ -954,10 +933,6 @@ extension KeyStore {
         case "about", "about-footer": settingsPane = .about
         case "settings-sheet-replace-key": settingsPane = .gameData; settingsSheet = .replaceKey
         case "settings-sheet-report": settingsPane = .about; settingsSheet = .reportProblem
-        case "settings-sheet-report-server":
-            // A server has been hosted here: the sheet offers its log too.
-            hosting.preview(servers: [HostedServer.new(id: "friends", name: "Friday Night Rifles")], selection: nil)
-            settingsPane = .about; settingsSheet = .reportProblem
         case "settings-sheet-acknowledgement": settingsPane = .about; settingsSheet = .acknowledgements; selectedAcknowledgement = "vkd3d 2.1"
         case "settings-running": settingsPane = .general; gameRunning = true
         case "settings-legacy": settingsPane = .display
