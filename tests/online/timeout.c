@@ -34,7 +34,8 @@ void Cod2x_DemoClientFrame(void) {}
 void Voice_GetLocalVoiceData(ClientVoicePacket_t *p) { (void)p; }
 void Voice_Playback(void) {}
 void CL_UpdateColor(void) {}
-int DL_InProgress(void) { return 0; }
+static int webDownload;
+int DL_InProgress(void) { return webDownload; }
 void CL_WWWDownload(void) {}
 void CL_CheckForResend(void) {}
 void CL_SetCGameTime(void) {}
@@ -42,7 +43,7 @@ void CL_SendCmd(void) {}
 void Dvar_SetBool(const dvar_t *d, unsigned char value) { ((dvar_t *)d)->current.enabled = value; }
 void Dvar_SetInt(const dvar_t *d, int value) { ((dvar_t *)d)->current.integer = value; }
 void Com_Printf(const char *format, ...) { (void)format; }
-static int reconnects;
+static int reconnects, failures;
 void Cbuf_AddText(const char *text) { assert(!strcmp(text, "reconnect\n")); ++reconnects; }
 void UI_SetMap(const char *map, const char *gametype) { (void)map; (void)gametype; }
 void SCR_UpdateScreenInternal(void) {}
@@ -53,10 +54,124 @@ void MSG_WriteReliableCommandToBuffer(const char *text, char *buffer, int size)
 { (void)text; (void)buffer; (void)size; }
 void Com_Error(int code, const char *format, ...)
 {
+    if (code == 1 && !strcmp(format, "Download failure while getting '%s'\n")) {
+        ++failures;
+        clientConnections[0].state = CA_DISCONNECTED;
+        return;
+    }
     assert(code == 1 && !strcmp(format, "EXE_ERR_SERVER_TIMEOUT"));
     ++drops;
 }
 #include "timeout_source.h"
+/* Seconds in which the server sends (or, silent, does not), one frame each. */
+static void seconds(int count, int sending)
+{
+    for (int i = 0; i < count; ++i) {
+        cls.realtime += 1000;
+        if (sending)
+            clientConnections[0].lastPacketTime = cls.realtime;
+        CL_Frame(8);
+    }
+}
+
+/* What a join does up to its request for a file. */
+static void join(const char *server, const char *file)
+{
+    memset(clientConnections, 0, sizeof(clientConnections));
+    snprintf(cls.servername, sizeof(cls.servername), "%s", server);
+    clientConnections[0].state = CA_CONNECTING;
+    seconds(1, 1);
+    clientConnections[0].state = CA_CONNECTED;
+    snprintf(clientConnections[0].downloadName, sizeof(clientConnections[0].downloadName), "%s", file);
+    hacks.cl_downloadTime = cls.realtime;
+}
+
+static void leave(void)
+{
+    clientConnections[0].state = CA_DISCONNECTED;
+    clientConnections[0].downloadName[0] = 0;
+    seconds(1, 0);
+}
+
+static void test_file_request(void)
+{
+    const int before = drops;
+    reconnects = 0;
+
+    /* Never answered: one reconnect after 15 s, then the error, and no more. */
+    join("a", "main/x.iwd");
+    seconds(15, 1);
+    assert(!reconnects);
+    seconds(2, 1);
+    assert(reconnects == 1 && !failures);
+    join("a", "main/x.iwd");
+    seconds(15, 1);
+    assert(reconnects == 1 && !failures);
+    seconds(2, 1);
+    assert(reconnects == 1 && failures == 1);
+    seconds(40, 1);
+    assert(reconnects == 1 && failures == 1);
+
+    /* The player joins again by hand: a fresh retry. Leaving ends the wait. */
+    join("a", "main/x.iwd");
+    seconds(17, 1);
+    assert(reconnects == 2 && failures == 1);
+    leave();
+    join("a", "main/x.iwd");
+    seconds(10, 1);
+    leave();
+    seconds(40, 1);
+    assert(reconnects == 2 && failures == 1);
+
+    /* An answer after 14 s, then a transfer that takes long. */
+    join("a", "main/x.iwd");
+    seconds(14, 1);
+    clientConnections[0].downloadBlock = 1;
+    seconds(60, 1);
+    assert(reconnects == 2 && failures == 1);
+
+    /* A web transfer is not a request to the server; the request after it is. */
+    join("a", "main/x.iwd");
+    webDownload = 1;
+    seconds(60, 1);
+    webDownload = 0;
+    hacks.cl_downloadTime = cls.realtime;
+    seconds(15, 1);
+    assert(reconnects == 2);
+    seconds(2, 1);
+    assert(reconnects == 3 && failures == 1);
+
+    /* The next file of the same join has its own retry. */
+    join("a", "main/y.iwd");
+    seconds(17, 1);
+    assert(reconnects == 4 && failures == 1);
+
+    /* A silent server has the ordinary timeout only. */
+    leave();
+    join("a", "main/x.iwd");
+    seconds(29, 0);
+    assert(reconnects == 4 && failures == 1 && drops == before);
+
+    /* A gap in what the server sends stops the count after three seconds and does
+       not start it again: 7 of each 9 seconds here count. */
+    leave();
+    join("a", "main/x.iwd");
+    for (int i = 0; i < 2; ++i) {
+        seconds(4, 1);
+        seconds(5, 0);
+    }
+    assert(reconnects == 4);
+    seconds(4, 1);
+    assert(reconnects == 5 && failures == 1 && drops == before);
+
+    /* In the game: nothing to wait for. */
+    clientConnections[0].state = CA_ACTIVE;
+    seconds(40, 1);
+    assert(reconnects == 5 && failures == 1 && drops == before);
+    puts("online: an unanswered file request reconnects once, then ends with an error; "
+         "slow answers, transfers, silence and leaving do not");
+}
+
 int main(void)
 {
     hacks.cl_running = 1;
@@ -140,5 +255,7 @@ int main(void)
     CL_Frame(8);
     assert(drops == 2);
     puts("online: active and connecting timeouts follow received packets and still detect silence");
+
+    test_file_request();
     return 0;
 }

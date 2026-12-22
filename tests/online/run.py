@@ -28,7 +28,7 @@ suites = [
     ('callvote', 'src/PC/game_mp/g_cmds_mp.c', ['Cmd_CallVote_f', 'Cmd_Vote_f']),
     ('infostring', 'src/PC/universal/q_shared.c', ['Info_RemoveKey', 'Info_RemoveKey_Big']),
     ('pure_iwds', 'src/PC/qcommon/files.c', ['FS_PureServerSetLoadedIwds']),
-    ('timeout', 'src/PC/client_mp/cl_main_mp.c', ['CL_SetupForNewServerMap', 'CL_Frame']),
+    ('timeout', 'src/PC/client_mp/cl_main_mp.c', ['CL_SetupForNewServerMap', 'CL_WatchFileRequest', 'CL_Frame']),
     ('map_loading', 'src/PC/client_mp/cl_main_mp.c', ['CL_ConnectionlessPacket']),
     ('netchan_decode', 'src/PC/client_mp/cl_net_chan_mp.c', ['CL_Netchan_Decode']),
     ('scheduled_fx', 'src/PC/EffectsCore/FxScheduler.c',
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
     trace_obj = out / 'port_debug.o'
     subprocess.run([*flags, '-c', str(root / 'src/PC/qcommon/port_debug.c'),
                     '-o', str(trace_obj)], check=True, cwd=root)
-    for name, path, names in suites:
+    def run_suite(name, path, names):
         source = (root / path).read_text()
         if '-DCOD2_CODX=1' in flags and name == 'www_download_begin':
             names = ['CL_Cod2xDirectDownload', *names]
@@ -66,13 +66,17 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
             source = source[:source.index('extern const dvar_t *Dvar_RegisterBool')]
         functions = [] if names else [source]
         if name == 'timeout':
-            functions.append(re.search(r'^static struct \{\n[^}]+\} cl_mapChange;', source, re.M)[0])
+            for state in ('cl_mapChange', 'cl_fileRequest'):
+                functions.append(re.search(r'^static struct \{\n[^}]+\} ' + state + ';', source, re.M)[0])
         if name == 'www_download':
             functions.append('#include "PC/qcommon/net_hardening.h"')
             client_source = (root / 'src/PC/client_mp/cl_main_mp.c').read_text()
             clear_start = client_source.index('int CL_ClearStaticDownload(void)\n{')
             clear_end = client_source.index('\n}\n', clear_start) + 3
             functions.append(client_source[clear_start:clear_end])
+            # The name and retry state both functions share, with their helpers.
+            functions.append(source[source.index('static char wwwRemoteName['):
+                                    source.index('#endif\n\nvoid CL_ParseWWWDownload(')])
         if name == 'ui_text_color':
             functions.append(source[source.index('#if defined(COD2_X64)'):
                                     source.index('extern commandDef_t')])
@@ -128,3 +132,18 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
                        check=True)
         subprocess.run([str(exe)], check=True, timeout=20,
                        env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0'})
+
+    # A suite that does not build or fails counts against the run; the others still run.
+    failed = []
+    for suite in suites:
+        try:
+            run_suite(*suite)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            command = Path(error.cmd[0]).name
+            failed.append(suite[0])
+            print(f'FAIL {suite[0]}: ' + (f'{command} exited {error.returncode}'
+                                          if isinstance(error, subprocess.CalledProcessError)
+                                          else f'{command} timed out'), flush=True)
+print(f'online: {len(suites) - len(failed)} of {len(suites)} suites pass'
+      + (f"; failed: {', '.join(failed)}" if failed else ''))
+sys.exit(1 if failed else 0)
