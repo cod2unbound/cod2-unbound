@@ -28,7 +28,7 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
          'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'files',
-         'scheduling', 'display_mode']
+         'scheduling', 'display_mode', 'demo_facts']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -36,6 +36,8 @@ parser.add_argument('--build', type=Path, required=True, help='a configured COD2
 parser.add_argument('--test', action='append', choices=TESTS)
 parser.add_argument('--baseline', help='extract production code from this local git commit')
 parser.add_argument('--data', type=Path, help='licensed game folder (the parent of main/) for map and text checks')
+parser.add_argument('--recordings', type=Path, help='folder with .dm_1 files, further seeds of the demo_facts test')
+parser.add_argument('--changed-files', type=int, default=55000, help='files the demo_facts test tries; one in 32 is left unchanged as a control')
 args = parser.parse_args()
 archives = require_archives(args.data / 'main') if args.data else []
 
@@ -118,13 +120,13 @@ def link_with_stubs(name, objects):
     return exe
 
 
-def compile_and_run(name, generated, sources=(), run_args=()):
+def compile_and_run(name, generated, sources=(), run_args=(), options=()):
     (out / f'{name}_source.h').write_text(generated)
     objects = []
     for index, source in enumerate([*sources, f'tests/hardening/{name}.c']):
         obj = out / f'{name}_{index}.o'
         log = out / f'{name}_{index}.log'
-        extra = ['-DHARDENING_CODX=1'] if codx else []
+        extra = [*options, *(['-DHARDENING_CODX=1'] if codx else [])]
         if index < len(sources) and args.baseline:
             # A whole production file is taken from the baseline commit too.
             text = source_text(source)
@@ -375,6 +377,16 @@ if selected('display_mode'):
     else:
         generated = 'static void Dvar_FinishStartup(void) {}\n' + generated
     results.append(compile_and_run('display_mode', generated, ['src/PC/universal/dvar.c']))
+
+if selected('demo_facts'):
+    if not (ROOT / 'src/PC/qcommon/demo_facts.c').exists() or args.baseline:
+        print('SKIP demo_facts: the reader of recordings did not exist before this change')
+    else:
+        seeds = sorted(str(p) for p in args.recordings.rglob('*.dm_1')) if args.recordings else []
+        # The wire format is unaligned by design, and `-1 << bits` is the engine's sign extension.
+        results.append(compile_and_run('demo_facts', '', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c'],
+                                       [str(args.changed_files), str(os.cpu_count() or 1), *seeds],
+                                       ['-UDEDICATED', '-O1', '-fno-sanitize=alignment,shift-base']))
 
 if selected('format_text'):
     if args.baseline:

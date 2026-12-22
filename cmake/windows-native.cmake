@@ -260,6 +260,19 @@ else()
   # export-end
 endif()
 
+# The reader of recordings, a program of its own; it goes beside the client.
+if(COD2_WIN32_CLIENT)
+  include(${CMAKE_SOURCE_DIR}/cmake/demofacts.cmake)
+  cod2_add_demofacts(-ffunction-sections -fdata-sections -mno-ms-bitfields
+    -include ${COD2_SRC_DIR}/headers/win32_compat.h)
+  target_include_directories(cod2_demofacts PRIVATE ${COD2_SRC_DIR}/win32/shims ${COD2_SRC_DIR}/win32/sdl2/include)
+  target_compile_definitions(cod2_demofacts PRIVATE _GNU_SOURCE=1 COD2_WINDOWS_NATIVE=1)
+  target_link_options(cod2_demofacts PRIVATE -static -static-libgcc -Wl,--gc-sections
+    -Wl,--defsym,${WIN_SYM}__mh_execute_header=0x1000)
+  target_link_libraries(cod2_demofacts PRIVATE shell32)
+  set_target_properties(cod2_demofacts PROPERTIES SUFFIX ".exe")
+endif()
+
 # export-begin: codx
 include(${CMAKE_SOURCE_DIR}/cmake/cod2x-layer.cmake)
 cod2x_layer_order(${WIN_TARGET})

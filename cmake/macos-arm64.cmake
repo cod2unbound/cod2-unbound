@@ -253,6 +253,10 @@ target_link_options(cod2_macos_ded PRIVATE -Wl,-dead_strip)
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
   COMPILE_DEFINITIONS "COD2_GIT_HASH=\"${COD2_GIT_HASH}\"")
 
+# The reader of recordings, a program of its own.
+include(${CMAKE_SOURCE_DIR}/cmake/demofacts.cmake)
+cod2_add_demofacts(-Wno-typedef-redefinition -Wno-duplicate-decl-specifier)
+
 # export-begin: codx
 # The CoD2x units link as one run, so a fault can be placed in or out of them.
 include(${CMAKE_SOURCE_DIR}/cmake/cod2x-layer.cmake)
