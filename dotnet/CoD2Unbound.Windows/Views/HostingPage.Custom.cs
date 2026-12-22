@@ -194,7 +194,7 @@ public sealed partial class HostingPage
             addressGuide.IsEnabled = on;
             addressRow.Opacity = on ? 1 : 0.55;
             var check = presentation.DownloadAddress;
-            addressDetail.Text = check.Problem ?? HostedContentPresentation.DownloadAddressDetail;
+            addressDetail.Text = check.Problem ?? presentation.DownloadAddressDetail;
             addressDetail.Style = StyleFor(check.Problem is null ? "SecondaryCaption" : "NegativeText");
             AutomationProperties.SetHelpText(downloadAddress, addressDetail.Text);
             showFiles.IsEnabled = page.hosting.HasServerFolder(server.Id);

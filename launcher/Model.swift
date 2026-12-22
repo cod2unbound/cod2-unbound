@@ -188,6 +188,8 @@ struct MediaEntry: Identifiable {
     static let shaderTotal = 834
     @Published var step = 0
     @Published var dataError = ""
+    /// What the quick look found when `dataError` is about files that are missing or not whole (Check Again shows).
+    @Published var dataLook: GameFilesLook?
     @Published var attemptedDataPath = ""
     @Published var setupError = ""
     @Published var replacingKey = false
@@ -361,6 +363,11 @@ struct MediaEntry: Identifiable {
     var libraryOffsets: [LibraryTab: CGFloat] = [:]
     /// Game data that was found once and has since gone missing (Home's attention chip).
     @Published var dataMissing = false
+    /// Settings › Game Data › Game files: the full check of the player's game files.
+    lazy var gameFiles = GameFilesChecker(home: home)
+    var gameFilesFollow: AnyCancellable?
+    /// Damaged files the last full check found (Home's attention chip).
+    @Published var damagedGameFiles = 0
     /// Quit Game was clicked and the game hasn't closed yet.
     @Published var quittingGame = false
 
@@ -580,6 +587,7 @@ struct MediaEntry: Identifiable {
                     shaderBusy = false
                     try saveSetupCompletion()
                     confirmedDataPath = data
+                    gameFiles.refresh(data)
                     onboard = false
                     if fastPlay || pendingLink != nil { play() }
                 } catch { notice = error.localizedDescription; if exitAfterGame { fputs("Launcher setup failed.\n", stderr); NSApp.terminate(nil) } }
@@ -1093,6 +1101,7 @@ struct MediaEntry: Identifiable {
             let day = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: item.3 > 20 ? 11 : 12, day: item.3)) ?? Date()
             return ServerDownloads.Item(folder: item.0, name: item.1, bytes: Int64(item.2) * 1_000_000, date: day, url: URL(fileURLWithPath: "/tmp/\(item.0)/\(item.1)"))
         }
+        gameFiles.preview(Self.previewGameFiles(damaged: []))
         library.favorites = [servers[0].address, servers[2].address]
         library.recent = [servers[0].address, servers[1].address, servers[5].address]
         library.cachedAt = Date()

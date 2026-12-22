@@ -275,6 +275,46 @@ public static partial class HostingCustom
         return content.IsEmpty ? copied : $"{FileCount(content.ArchiveCount)}, {Size(content.Bytes)}. {copied}";
     }
 
+    /// <summary>The most a game server sends one player: a limit of the game's own network protocol, in bytes a second.</summary>
+    public const long ServerRate = 25_000;
+
+    /// <summary>How long one player waits, at best, for these bytes from the game server, rounded to a step that suits
+    /// its length: whole minutes under ten, five under an hour, ten from there.</summary>
+    public static (string Words, bool UnderAMinute) Wait(long bytes)
+    {
+        const long minute = ServerRate * 60;
+        if (bytes < minute)
+            return ("less than a minute", true);
+        long step = minute * (bytes < 10 * minute ? 1 : bytes < 60 * minute ? 5 : 10);
+        long minutes = (bytes + step / 2) / step * (step / minute);
+        if (minutes < 60)
+            return (Count(minutes, "minute"), false);
+        return (Count(minutes / 60, "hour") + (minutes % 60 == 0 ? "" : " " + Count(minutes % 60, "minute")), false);
+
+        static string Count(long value, string unit) => FormattableString.Invariant($"{value} {unit}{(value == 1 ? "" : "s")}");
+    }
+
+    private static string WaitEach(long bytes)
+    {
+        if (bytes <= 0)
+            return "";
+        var (words, underAMinute) = Wait(bytes);
+        return underAMinute ? $", {words} each" : $", at least {words} each";
+    }
+
+    /// <summary>The text under “Web address for faster downloads” while the address has no problem.</summary>
+    public static string AddressDetail(HostedServer server, HostedContent content)
+    {
+        long bytes = content.Downloads(HostingConfig.ActiveMod(server, content)).Bytes;
+        if (!server.AllowDownload || bytes <= 0)
+            return "Optional, and much faster than the server. Put the same files there, in the same folders.";
+        if (HostingDownloads.Check(server.DownloadAddress).Address is not null)
+            return "Players download from here, as fast as this address sends. Keep the same files there, in the same folders.";
+        var (words, underAMinute) = Wait(bytes);
+        return $"Without one, each player waits {(underAMinute ? "" : "at least ")}{words}: a game server sends no more than 25 KB a second. " +
+            "Put the same files on a web server, in the same folders.";
+    }
+
     public static string DownloadsLine(HostedServer server, HostedContent content)
     {
         if (!server.AllowDownload)
@@ -282,7 +322,7 @@ public static partial class HostingCustom
         var (files, bytes) = content.Downloads(HostingConfig.ActiveMod(server, content));
         string sentence = $"Players who don’t have them download {FileCount(files)}, {Size(bytes)}";
         return server.Rules == HostedRules.Zpam
-            ? sentence + ", from this server. zPAM’s own files still come from cod2x.me." : sentence + ".";
+            ? $"{sentence}, from this server{WaitEach(bytes)}. zPAM’s own files still come from cod2x.me." : sentence + ".";
     }
 
     public static string? RunningLine(HostedServer server, HostedContent content)
@@ -297,7 +337,7 @@ public static partial class HostingCustom
             return runs + " " + DownloadsOff;
         return runs + (server.Rules == HostedRules.Public && HostingDownloads.Check(server.DownloadAddress).Address is not null
             ? " Players who don’t have them download them from your web address."
-            : " Players who don’t have them download them from this server.");
+            : $" Players who don’t have them download them from this server{WaitEach(bytes)}.");
     }
 
     public static string? ServerLine(string mod, string map, bool allowsDownload = false)

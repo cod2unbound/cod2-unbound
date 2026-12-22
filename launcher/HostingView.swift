@@ -441,7 +441,7 @@ private struct HostingForm: View {
                             if let problem = check.problem {
                                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(palette.negative)
                             } else {
-                                Text("Optional, and much faster than the server. Put the same files there, in the same folders.")
+                                Text(HostingCustom.addressDetail(current, content)).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
@@ -1024,6 +1024,10 @@ extension LauncherModel {
         switch screen {
         case "servers-hosting-custom-add-map": hosting.addingMap = true; custom.maps = ["mp_toujane", "mp_carentan", "mp_railyard", "mp_brecourt", "mp_saltmarsh"]
         case "servers-hosting-custom-bad-address": custom.downloadAddress = "maps.example.net/cod2"
+        case "servers-hosting-custom-address": custom.downloadAddress = "https://maps.example.net/cod2"
+        case "servers-hosting-custom-zpam", "servers-hosting-custom-zpam-running":
+            custom.rules = .zpam
+            if screen.hasSuffix("running") { phases["northwind"] = .running(since: Date().addingTimeInterval(-42 * 60)) }
         case "servers-hosting-custom-downloads-off": custom.allowDownload = false
         case "servers-hosting-custom-mod-missing": contents["northwind"] = HostedContent(files: [pack, mill])
         case "servers-hosting-custom-running":

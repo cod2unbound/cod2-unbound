@@ -24,6 +24,17 @@ public interface IGameFiles
     bool IsRegularFile(string root, string relativePath);
 }
 
+/// <summary>One archive of the game as it is on disk: main/iw_07.iwd, its size and its file date.</summary>
+public sealed record GameFile(string Name, long Bytes, DateTimeOffset Modified);
+
+/// <summary>The player's game folder, read only. Links and junctions are not followed.</summary>
+public interface IGameFileSource
+{
+    // The regular .iwd files directly in main, as main/<name>. Throws IOException or UnauthorizedAccessException.
+    ImmutableArray<GameFile> List(string root);
+    Stream Open(string root, string relativePath);
+}
+
 public enum EngineRole { Client, Dedicated }
 public sealed record GameBinary(GameEdition Edition, EngineRole Role, string Path);
 public enum GameInstallSource { Chosen, Steam, Disc }

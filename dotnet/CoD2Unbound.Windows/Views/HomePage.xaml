@@ -161,6 +161,17 @@
                                                VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="FilesChip"
+                                    BorderBrush="{ThemeResource selectionStroke}" Click="OnFilesChip" Visibility="Collapsed"
+                                    ToolTipService.ToolTip="Open Game Data settings">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE7BA;" FontSize="15" Margin="0,0,4,0" Foreground="{ThemeResource HeroAccentBrush}"
+                                              VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock x:Name="FilesText" VerticalAlignment="Center" />
+                                    <TextBlock Text="Show…" FontWeight="SemiBold" Foreground="{ThemeResource HeroAccentBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
                             <Button x:Name="KeyChip"
                                     BorderBrush="{ThemeResource selectionStroke}" Click="OnKeyChip" Visibility="Collapsed"
                                     AutomationProperties.Name="No CD key. Enter your CD key" ToolTipService.ToolTip="Enter your CD key">

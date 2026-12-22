@@ -219,7 +219,7 @@ public sealed class IwdArtworkArchive
             }
             catch (EndOfStreamException) { throw InvalidArchive(); }
         }
-        if (data.Length != entry.Expanded || ZipCrc32(data) != entry.Crc)
+        if (data.Length != entry.Expanded || ZipCrc32.Of(data) != entry.Crc)
             throw InvalidArchive();
         return data;
     }
@@ -243,22 +243,6 @@ public sealed class IwdArtworkArchive
             return bytes;
         }
         catch (EndOfStreamException) { throw InvalidArchive(); }
-    }
-
-    private static readonly uint[] CrcTable = [.. Enumerable.Range(0, 256).Select(index =>
-    {
-        uint value = (uint)index;
-        for (int bit = 0; bit < 8; bit++)
-            value = (value & 1) == 0 ? value >> 1 : (value >> 1) ^ 0xedb88320u;
-        return value;
-    })];
-
-    private static uint ZipCrc32(ReadOnlySpan<byte> data)
-    {
-        uint crc = uint.MaxValue;
-        foreach (byte value in data)
-            crc = CrcTable[(byte)(crc ^ value)] ^ (crc >> 8);
-        return ~crc;
     }
 
     private static InvalidDataException InvalidArchive() => new("Invalid map artwork archive.");

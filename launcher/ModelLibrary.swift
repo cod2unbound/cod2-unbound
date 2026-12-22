@@ -6,20 +6,24 @@ import SwiftUI
 // Stored state lives in Model.swift (in this unit's MARK region); methods and derived values live here.
 
 /// Something that keeps the next game from running as it should, with the place that fixes it.
-enum HomeAttention: String, CaseIterable, Identifiable {
-    case data, key, shaders
-    var id: String { rawValue }
+enum HomeAttention: Hashable, Identifiable {
+    case data, files(damaged: Int), key, shaders
+    var id: Self { self }
     var title: String {
-        switch self { case .data: "Game data not found"; case .key: "No CD key"; case .shaders: "Approximate shaders" }
+        switch self { case .data: "Game data not found"; case .files(let damaged): GameFilesWords.attention(damaged); case .key: "No CD key"; case .shaders: "Approximate shaders" }
     }
     /// What VoiceOver says the chip does.
     var fix: String {
         switch self {
         case .data: "Choose your game folder again"
+        case .files: GameFilesWords.attentionFix
         case .key: "Enter your CD key"
         case .shaders: "Build the original shaders"
         }
     }
+    /// Damaged files are only shown, also while the game runs: the launcher never changes them.
+    var onlyShows: Bool { if case .files = self { true } else { false } }
+    var action: String { onlyShows ? "Show…" : "Fix…" }
 }
 
 extension GameServer {
@@ -218,6 +222,7 @@ enum PlayedDate {
     var homeAttention: [HomeAttention] {
         var items: [HomeAttention] = []
         if dataPath.isEmpty || dataMissing { items.append(.data) }
+        else if damagedGameFiles > 0 { items.append(.files(damaged: damagedGameFiles)) }
         if !keyVerified { items.append(.key) }
         if approximate { items.append(.shaders) }
         return items
@@ -226,6 +231,7 @@ enum PlayedDate {
     func fix(_ item: HomeAttention) {
         switch item {
         case .data: restartSetup(at: 0)
+        case .files: openSettings(.gameData)
         case .key: presentReplaceKey()
         case .shaders: restartSetup(at: 2)
         }
@@ -235,6 +241,7 @@ enum PlayedDate {
         guard !snapshot, !onboard, !gameRunning else { return }
         dataMissing = !dataPath.isEmpty && currentGameData() == nil
         keyVerified = KeyStore.hasValidKey(at: preferences)
+        gameFiles.refresh(confirmedDataPath)
     }
     // MARK: Library: matches
 
@@ -407,9 +414,13 @@ enum PlayedDate {
                             link: "https://github.com/cod2unbound/cod2-unbound/releases", date: Date(timeIntervalSince1970: 1_791_849_600), version: "0.2.1")]
             library.news = library.news.map { var line = $0; line.summary = "New in Configs: fourteen setups from the 2008 and 2009 seasons, each credited to the page it was published on and reviewed line by line before anything is imported."; return line }
             if screen == "home-news-all" { present(.news) }
-        case "home", "home-attention", "home-update", "home-crash", "home-crash-log", "home-crash-sent", "home-crash-not-sent", "home-running", "home-matches-off":
+        case "home", "home-attention", "home-game-files", "home-game-files-one", "home-update", "home-crash", "home-crash-log", "home-crash-sent", "home-crash-not-sent", "home-running", "home-matches-off":
             page = .home; previewMatches()
             if screen == "home-attention" { approximate = true }
+            if screen.hasPrefix("home-game-files") {
+                gameFiles.onDamaged = { [weak self] in self?.damagedGameFiles = $0 }
+                gameFiles.preview(Self.previewGameFiles(damaged: screen.hasSuffix("one") ? ["main/iw_09.iwd"] : ["main/iw_09.iwd", "main/iw_12.iwd"]))
+            }
             if screen == "home-update" { previewUpdateOffer() }
             if screen == "home-running" { gameRunning = true; gameStartedAt = Date().addingTimeInterval(-12 * 60); library.played[library.recent[0]] = gameStartedAt.addingTimeInterval(20) }
             if screen == "home-matches-off" { settings.matchSummariesEnabled = false; studio.checkup.matchSummariesEnabled = false }

@@ -582,6 +582,9 @@ struct WaveletDecode {
     int bpp;
     int mipLevel;
     Bool dataInitialized;
+#if defined(COD2_X64)
+    const byte *end; /* where the reader stops, when it is set */
+#endif
 };
 
 struct WaveletHuffmanDecode {
