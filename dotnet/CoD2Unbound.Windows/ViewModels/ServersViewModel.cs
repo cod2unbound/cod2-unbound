@@ -20,7 +20,7 @@ internal sealed class ServersViewModel(WindowsLauncherSession session, ServerSco
         ServerBrowser.Visible(session.Library, live ?? session.Library.Cache, Scope, Filters, Search, Sort, Ascending);
 
     internal ServerRow Row(GameServer server) => new(server, IsFavorite(server.Address),
-        !server.HasReply && session.Library.SilentAddresses.Contains(server.Address) ? "Didn’t answer" : "");
+        ServerBrowser.SavedServerStatus(session.Library, server));
 
     internal int ScopedCount(ImmutableArray<GameServer>? live = null) => Scope switch
     {

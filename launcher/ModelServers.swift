@@ -149,8 +149,8 @@ enum ServerPasswords {
 }
 
 extension GameServer {
-    static func saved(_ address: String) -> GameServer {
-        GameServer(address: address, fields: [:], ping: -1, players: [])
+    static func saved(_ address: String, name: String?) -> GameServer {
+        GameServer(address: address, fields: name.map { ["sv_hostname": $0] } ?? [:], ping: -1, players: [])
     }
 }
 
@@ -161,8 +161,11 @@ extension GameServer {
     var recentServers: [GameServer] { recent(limit: 12) }
     var favoriteServers: [GameServer] {
         library.favorites.sorted().map { address in
-            servers.first { $0.address == address } ?? library.cache.first { $0.address == address } ?? .saved(address)
+            servers.first { $0.address == address } ?? library.cache.first { $0.address == address } ?? savedServer(address)
         }
+    }
+    func savedServer(_ address: String) -> GameServer {
+        .saved(address, name: library.recentServerNames[address])
     }
     private func recent(limit: Int) -> [GameServer] {
         library.recent.prefix(limit).compactMap { address in servers.first { $0.address == address } ?? library.cache.first { $0.address == address } }
@@ -172,7 +175,9 @@ extension GameServer {
         switch serverScope {
         case .all: servers
         case .favorites: favoriteServers
-        case .recent: recent(limit: 30)
+        case .recent: library.recent.prefix(30).map { address in
+            knownServer((try? LaunchLink.canonicalAddress(address)) ?? address) ?? savedServer(address)
+        }
         case .hosting: []
         }
     }
@@ -248,7 +253,8 @@ extension GameServer {
     // MARK: Status
     func savedServerStatus(_ server: GameServer) -> String? {
         guard !server.hasReply else { return nil }
-        return library.silentAddresses.contains(server.address) ? "Didn’t answer" : nil
+        if library.silentAddresses.contains(server.address) { return "Didn’t answer" }
+        return library.recent.contains(server.address) ? "Joined by address" : nil
     }
 
     /// The list's age for other pages (“Refreshed 2 minutes ago”).
@@ -335,6 +341,8 @@ extension GameServer {
             if stopped && fresh.isEmpty {
                 servers = earlier
             } else {
+                library.rememberRecentServerNames(earlier)
+                library.rememberRecentServerNames(fresh)
                 if answered { servers = fresh; library.cachedAt = Date() }
                 if answered && !stopped { library.silentAddresses = Set(addresses).subtracting(fresh.map(\.address)) }
                 library.cache = servers
@@ -361,7 +369,13 @@ extension GameServer {
                 flash("\(name) didn’t answer. It may be offline or busy; try again in a moment."); return
             }
             remember(fresh)
-            if let index = library.cache.firstIndex(where: { $0.address == fresh.address }) { library.cache[index] = fresh; saveLibrary() }
+            if let index = library.cache.firstIndex(where: { $0.address == fresh.address }) {
+                library.cache[index] = fresh
+                saveLibrary()
+            } else if library.recent.contains(fresh.address) {
+                library.rememberRecentServerNames([fresh])
+                saveLibrary()
+            }
             flash("\(QuakeColors.plain(fresh.name)) answered: \(fresh.playerCount) of \(fresh.maxPlayers) players, \(fresh.ping) ms.")
         }
     }
@@ -614,7 +628,7 @@ extension GameServer {
     func copyJoinLink(_ server: GameServer) { copyServer(server, link: true) }
     /// Server › Clear Recent Servers.
     func clearRecentServers() {
-        library.recent = []; saveLibrary()
+        library.recent = []; library.played = [:]; library.recentServerNames = [:]; saveLibrary()
         serverPrefs.launchedAt = [:]; saveServerPrefs()
     }
     /// Server › Filters… (⌥⌘F): Servers with its Filters popover open.

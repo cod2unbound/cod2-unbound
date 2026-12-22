@@ -18,6 +18,8 @@ internal static partial class Program
             () => IncompleteRefreshOrder().GetAwaiter().GetResult());
         Check("Favorites retains unanswered addresses across refresh, relaunch, reply and removal",
             () => SavedFavorites().GetAwaiter().GetResult());
+        Check("Recent retains an unanswered server's name across refresh, relaunch and reply",
+            () => SavedRecent().GetAwaiter().GetResult());
         Check("Old and malformed library data starts with no silent addresses", () =>
         {
             foreach (string field in new[] { "", ",\"silentAddresses\":null", ",\"silentAddresses\":42",
@@ -59,6 +61,36 @@ internal static partial class Program
 
         reopened = LauncherLibrary.Read((reopened with { Favorites = reopened.Favorites.Remove(saved) }).Write().AsMemory());
         Sequence([other], SavedRows(reopened, ServerScope.Favorites).Select(server => server.Address));
+    }
+
+    private static async Task SavedRecent()
+    {
+        await using var rig = new RefreshRig(RefreshReply.Both, RefreshReply.Both);
+        rig.Discover(0, 1);
+        string saved = rig.Address(0), other = rig.Address(1);
+        var (live, _) = await rig.RefreshAsync(new LauncherLibrary().Joined(other, DateTimeOffset.UtcNow)
+            .Joined(saved, DateTimeOffset.UtcNow));
+        rig.Discover(1);
+        rig.SetReply(0, RefreshReply.Silent);
+        var (silent, _) = await rig.RefreshAsync(live);
+        AssertOnlyAddress(SavedRows(silent, ServerScope.Recent, saved).Single(), saved);
+        var reopened = LauncherLibrary.Read(silent.Write().AsMemory());
+        Sequence(reopened.Recent, SavedRows(reopened, ServerScope.Recent).Select(server => server.Address));
+        var row = SavedRows(reopened, ServerScope.Recent, saved).Single();
+        AssertOnlyAddress(row, saved);
+        Equal("Fixture", row.Name);
+        Equal(row.Name, ServerBrowser.SavedServer(reopened, saved).Name);
+        Equal("Didn’t answer", ServerBrowser.SavedServerStatus(reopened, row));
+
+        rig.SetReply(0, RefreshReply.Both);
+        var (answered, _) = await rig.RefreshAsync(reopened);
+        var reply = SavedRows(answered, ServerScope.Recent, saved).Single();
+        Equal(saved, reply.Address);
+        Equal(true, reply.Ping >= 0);
+        Equal("", ServerBrowser.SavedServerStatus(answered, reply));
+        var cleared = LauncherLibrary.Read(answered.ClearRecent().Write().AsMemory());
+        Equal(0, SavedRows(cleared, ServerScope.Recent).Length);
+        Equal(0, cleared.RecentServerNames.Count);
     }
 
     private static GameServer[] SavedRows(LauncherLibrary library, ServerScope scope, string search = "") =>

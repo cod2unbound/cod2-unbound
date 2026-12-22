@@ -84,6 +84,8 @@ import Foundation
         }
         model.favorite(saved)
         model.favorite(other)
+        model.library.joined(saved)
+        model.library.joined(other)
         model.refresh(masterAddresses: { [saved, other] }) { address in
             server(address, ping: 31, name: address == saved ? "Lantern Yard" : "Mill Lane")
         }
@@ -97,6 +99,12 @@ import Foundation
         check(model.selected?.id == saved && model.selected?.ping == -1 && model.selected?.fields["mapname"] == nil
               && model.selected?.fields["clients"] == nil && model.servers.map(\.id) == [other],
               "Favorites keeps the selected saved address after a complete refresh without live figures")
+        model.serverScope = .recent
+        let homeRow = model.homeRecent.first { $0.id == saved }
+        check(model.selected?.id == saved && model.selected?.name == "Lantern Yard"
+              && model.selected?.ping == -1 && homeRow.flatMap { model.savedServerStatus($0) } == "Didn’t answer",
+              "Recent keeps the last name and reports the missing reply after a complete refresh")
+
         let reopened = LauncherModel()
         reopened.serverScope = .favorites
         reopened.selectedServer = saved
@@ -109,6 +117,18 @@ import Foundation
         check(reopened.visibleServers.map(\.id) == [other], "a ping filter requires a reply")
         reopened.clearServerFilters()
 
+        reopened.onboard = false
+        reopened.serverScope = .all
+        reopened.search = "Lantern"
+        reopened.serverFilters.maxPing = 50
+        reopened.showRecentServers()
+        check(reopened.serverScope == .recent && reopened.search.isEmpty && reopened.serverFilters.count == 0
+              && Set(reopened.visibleServers.map(\.id)) == Set([saved, other])
+              && reopened.homeRecent.first { $0.id == saved }?.name == "Lantern Yard"
+              && reopened.selected?.name == "Lantern Yard"
+              && reopened.serverStatusLine().hasPrefix("2 servers"),
+              "All Recent and Home share the saved row and its last known name after relaunch")
+        reopened.serverScope = .favorites
         reopened.refresh(masterAddresses: { [other] }) { address in
             server(address, ping: 29, name: "Lantern Yard Returns")
         }
@@ -125,6 +145,20 @@ import Foundation
         check(afterRemoval.library.favorites == Set([other]) && afterRemoval.favoriteServers.map(\.id) == [other],
               "removing the unanswered favorite survives relaunch and leaves the other favorite")
 
+        afterRemoval.serverScope = .recent
+        afterRemoval.selectedServer = saved
+        afterRemoval.refresh(masterAddresses: { [other] }) { address in
+            server(address, ping: 29, name: "Lantern Yard Returns")
+        }
+        await afterRemoval.browserTask?.value
+        check(afterRemoval.selected?.id == saved && afterRemoval.selected?.name == "Lantern Yard Returns"
+              && afterRemoval.selected?.ping == 29 && afterRemoval.selected?.playerCount == 3
+              && afterRemoval.selected?.map == "mp_toujane", "a later reply updates the selected Recent row")
+        afterRemoval.clearRecentServers()
+        let afterClear = LauncherModel()
+        afterClear.serverScope = .recent
+        check(afterClear.visibleServers.isEmpty && afterClear.homeRecent.isEmpty
+              && afterClear.library.favorites == Set([other]), "Clear Recent survives relaunch and leaves Favorites")
         if failures > 0 { exit(1) }
     }
 

@@ -78,7 +78,7 @@ public sealed partial class HomePage
         bool listed = !server.Fields.IsEmpty;
         string?[] parts = [map is null ? null : MapCatalog.DisplayName(map), server.GameType == "—" ? null : GameModes.Long(server.GameType),
             listed ? server.IsCod2x ? "CoD2x" : "Original 1.3" : null];
-        string subtitle = parts.Any(part => part is not null) ? string.Join(" · ", parts.OfType<string>()) : "Joined by address";
+        string subtitle = parts.Any(part => part is not null) ? string.Join(" · ", parts.OfType<string>()) : model.RecentStatus(server);
         string? played = model.Played(server.Address);
 
         var content = Columns(12, new GridLength(64), new GridLength(1, GridUnitType.Star), GridLength.Auto);

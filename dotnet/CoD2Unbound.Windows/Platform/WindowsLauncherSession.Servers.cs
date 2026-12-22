@@ -114,7 +114,8 @@ internal sealed partial class WindowsLauncherSession
         });
     }
 
-    private static LauncherLibrary WithServerObservation(LauncherLibrary library, GameServer observation) => library with
+    private static LauncherLibrary WithServerObservation(LauncherLibrary library, GameServer observation) =>
+        library.RememberRecentServerNames([observation]) with
     {
         Cache = [.. library.Cache.Where(server => !string.Equals(server.Address, observation.Address, StringComparison.OrdinalIgnoreCase)),
             observation]

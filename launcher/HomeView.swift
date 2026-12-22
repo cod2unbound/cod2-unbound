@@ -589,7 +589,7 @@ private struct RecentRow: View {
         let listed = model.isListed(server)
         let detail: [String] = [server.knownMap.map(MapCatalog.displayName), server.knownMode.map(GameModes.long),
                                 listed ? (ServerFacts(server).isCoD2x ? "CoD2x" : "Original 1.3") : nil].compactMap { $0 }
-        let subtitle = listed || !detail.isEmpty ? detail.joined(separator: " · ") : "Joined by address"
+        let subtitle = listed || !detail.isEmpty ? detail.joined(separator: " · ") : model.savedServerStatus(server) ?? "Joined by address"
         let compactDetail = [server.knownMap.map(MapCatalog.displayName), server.knownMode.map(GameModes.short),
                              listed ? (ServerFacts(server).isCoD2x ? "CoD2x" : "Original 1.3") : nil].compactMap { $0 }.joined(separator: " · ")
         let played = model.lastPlayed(server.address)

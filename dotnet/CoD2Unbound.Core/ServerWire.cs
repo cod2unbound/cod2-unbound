@@ -53,9 +53,11 @@ public sealed record GameServer(string Address, ImmutableDictionary<string, stri
     ImmutableArray<ServerPlayer> Players, DateTimeOffset? ObservedAt = null, ImmutableArray<string> QueryConflicts = default)
 {
     public bool HasReply => Ping >= 0;
-    internal static GameServer Saved(string address) => new(address, ImmutableDictionary<string, string>.Empty, -1, []);
+    private string? SavedName { get; init; }
+    internal static GameServer Saved(string address, string? name) =>
+        new(address, ImmutableDictionary<string, string>.Empty, -1, []) { SavedName = name };
 
-    public string Name => Field("sv_hostname") ?? Field("hostname") ?? Address;
+    public string Name => Field("sv_hostname") ?? Field("hostname") ?? SavedName ?? Address;
     public string Map => Field("mapname") ?? "Unknown";
     public string GameType => Field("g_gametype") ?? Field("gametype") ?? "—";
     public long MaxPlayers => WireParser.Integer(Field("sv_maxclients") ?? Field("sv_maxClients") ?? "") ?? 0;

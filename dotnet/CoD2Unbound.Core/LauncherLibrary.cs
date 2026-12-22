@@ -21,16 +21,31 @@ public sealed record LauncherLibrary
     public ImmutableArray<ReleaseDetails> Releases { get; init; } = [];
     public ImmutableArray<string> NotifiedUpdates { get; init; } = [];
     public ImmutableDictionary<string, DateTimeOffset> Played { get; init; } = ImmutableDictionary<string, DateTimeOffset>.Empty;
+    public ImmutableDictionary<string, string> RecentServerNames { get; init; } = ImmutableDictionary<string, string>.Empty;
 
     public LauncherLibrary Joined(string address, DateTimeOffset now)
     {
         ImmutableArray<string> recent = [.. Recent.Where(item => item != address).Prepend(address).Take(30)];
         var kept = recent.ToHashSet(StringComparer.Ordinal);
-        return this with { Recent = recent, Played = Played.SetItem(address, now).Where(pair => kept.Contains(pair.Key))
-            .ToImmutableDictionary(StringComparer.Ordinal) };
+        return this with
+        {
+            Recent = recent,
+            Played = Played.SetItem(address, now).Where(pair => kept.Contains(pair.Key)).ToImmutableDictionary(StringComparer.Ordinal),
+            RecentServerNames = RecentServerNames.RemoveRange(RecentServerNames.Keys.Where(key => !kept.Contains(key)))
+        };
     }
 
-    public LauncherLibrary ClearRecent() => this with { Recent = [], Played = Played.Clear() };
+    public LauncherLibrary ClearRecent() => this with { Recent = [], Played = Played.Clear(), RecentServerNames = RecentServerNames.Clear() };
+
+    public LauncherLibrary RememberRecentServerNames(IEnumerable<GameServer> observations)
+    {
+        var names = RecentServerNames.ToBuilder();
+        foreach (var server in observations)
+            if (server.HasReply && server.Name != server.Address && !string.IsNullOrWhiteSpace(QuakeColors.Plain(server.Name)) &&
+                Recent.Contains(server.Address))
+                names[server.Address] = server.Name;
+        return this with { RecentServerNames = names.ToImmutable() };
+    }
 
     public static LauncherLibrary Read(ReadOnlyMemory<byte> bytes)
     {
@@ -73,7 +88,10 @@ public sealed record LauncherLibrary
             NotifiedUpdates = TryRead(() => ReadValue(root, "notifiedUpdates", LibraryJson.Default.ImmutableArrayString,
                 ImmutableArray<string>.Empty).Where(UpdateNotification.IsVersion).Distinct(StringComparer.Ordinal).ToImmutableArray(),
                 ImmutableArray<string>.Empty),
-            Played = played
+            Played = played,
+            RecentServerNames = TryRead(() => ReadValue(root, "recentServerNames", LibraryJson.Default.DictionaryStringString,
+                new Dictionary<string, string>()).Where(pair => !string.IsNullOrWhiteSpace(pair.Value) && recent.Contains(pair.Key))
+                .ToImmutableDictionary(StringComparer.Ordinal), ImmutableDictionary<string, string>.Empty)
         };
     }
 
@@ -82,7 +100,8 @@ public sealed record LauncherLibrary
         [.. SilentAddresses.Order(StringComparer.Ordinal)],
         [.. Dispatches.Take(5).Select(LibraryDispatch.From)], Number(DispatchesCheckedAt),
         [.. News.Take(12).Select(LibraryDispatch.From)], NewsNext is { } next ? LibraryDispatch.From(next) : null,
-        Played.ToDictionary(pair => pair.Key, pair => Number(pair.Value)!.Value, StringComparer.Ordinal), Releases, NotifiedUpdates),
+        Played.ToDictionary(pair => pair.Key, pair => Number(pair.Value)!.Value, StringComparer.Ordinal), Releases, NotifiedUpdates,
+        RecentServerNames.ToDictionary(StringComparer.Ordinal)),
         LibraryJson.Default.LibraryState)];
 
     public static async ValueTask<LauncherLibrary> LoadAsync(ISettingsFolder files, CancellationToken cancellationToken = default)
@@ -168,7 +187,8 @@ internal sealed record LibraryDispatch(string Stamp, string Title, string Summar
 internal sealed record LibraryState(ImmutableArray<string> Favorites, ImmutableArray<string> Recent,
     ImmutableArray<LibraryServer> Cache, double? CachedAt, ImmutableArray<string> SilentAddresses, ImmutableArray<LibraryDispatch> Dispatches,
     double? DispatchesCheckedAt, ImmutableArray<LibraryDispatch> News, LibraryDispatch? NewsNext,
-    Dictionary<string, double> Played, ImmutableArray<ReleaseDetails> Releases, ImmutableArray<string> NotifiedUpdates);
+    Dictionary<string, double> Played, ImmutableArray<ReleaseDetails> Releases, ImmutableArray<string> NotifiedUpdates,
+    Dictionary<string, string> RecentServerNames);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

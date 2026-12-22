@@ -84,7 +84,11 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
 
             bool completed = !cancellationToken.IsCancellationRequested;
             if (completed || fresh.Count > 0)
-                library = library with { Cache = Result(), CachedAt = masters ? clock.GetUtcNow() : library.CachedAt };
+                library = library.RememberRecentServerNames(earlier.Concat(fresh)) with
+                {
+                    Cache = Result(),
+                    CachedAt = masters ? clock.GetUtcNow() : library.CachedAt
+                };
             if (completed && masters)
                 library = library with
                 {
@@ -119,7 +123,7 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
         IEnumerable<GameServer> selected = scope switch
         {
             ServerScope.All => current,
-            ServerScope.Favorites => SavedServers(library.Favorites.Order(StringComparer.Ordinal), keepMissing: true),
+            ServerScope.Favorites => SavedServers(library.Favorites.Order(StringComparer.Ordinal)),
             ServerScope.Recent => SavedServers(library.Recent.Take(30)),
             _ => []
         };
@@ -129,11 +133,11 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
             (value.Length == 0 || compare.IndexOf(SearchText(server), value, CompareOptions.IgnoreCase) >= 0));
         return [.. selected.Order(Comparer<GameServer>.Create((left, right) => ascending ? Compare(left, right) : Compare(right, left)))];
 
-        IEnumerable<GameServer> SavedServers(IEnumerable<string> addresses, bool keepMissing = false)
+        IEnumerable<GameServer> SavedServers(IEnumerable<string> addresses)
         {
             var byAddress = current.Concat(library.Cache).ToLookup(item => item.Address, StringComparer.Ordinal);
             return addresses.Select(address => byAddress[address].FirstOrDefault() ??
-                (keepMissing ? GameServer.Saved(address) : null)).OfType<GameServer>();
+                GameServer.Saved(address, library.RecentServerNames.GetValueOrDefault(address)));
         }
 
         static string SearchText(GameServer server) => server.HasReply
@@ -152,6 +156,14 @@ public sealed class ServerBrowser(ServerQueryClient query, TimeProvider clock)
             return order == 0 ? StringComparer.Ordinal.Compare(left.Address, right.Address) : order;
         }
     }
+
+    public static GameServer SavedServer(LauncherLibrary library, string address) =>
+        library.Cache.FirstOrDefault(server => server.Address == address) ??
+        GameServer.Saved(address, library.RecentServerNames.GetValueOrDefault(address));
+
+    public static string SavedServerStatus(LauncherLibrary library, GameServer server) => server.HasReply ? ""
+        : library.SilentAddresses.Contains(server.Address) ? "Didn’t answer"
+        : library.Recent.Contains(server.Address) ? "Joined by address" : "";
 
     public static string? TryAddress(string address)
     {

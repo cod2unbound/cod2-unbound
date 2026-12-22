@@ -153,13 +153,14 @@ enum PlayedDate {
     /// The server behind a recent address: what the launcher last saw of it, or for one it never listed
     /// (joined by address), a bare entry with the map and mode of its newest match summary, if any.
     func recentServer(_ address: String) -> GameServer {
-        if let known = knownServer((try? LaunchLink.canonicalAddress(address)) ?? address) { return known }
-        var fields: [String: String] = [:]
         let wanted = (try? LaunchLink.canonicalAddress(address)) ?? address
+        if let known = knownServer(wanted) { return known }
+        var saved = savedServer(address)
+        guard !library.silentAddresses.contains(wanted) else { return saved }
         if let match = storedMatches.last(where: { $0.serverAddress == address || (try? LaunchLink.canonicalAddress($0.serverAddress)) == wanted }) {
-            fields["mapname"] = match.map; fields["g_gametype"] = match.mode
+            saved.fields["mapname"] = match.map; saved.fields["g_gametype"] = match.mode
         }
-        return GameServer(address: address, fields: fields, ping: 0, players: [])
+        return saved
     }
     /// Home's hero and Jump back in: the most recent joins, newest first, including servers joined by address.
     var homeRecent: [GameServer] { library.recent.prefix(3).map(recentServer) }

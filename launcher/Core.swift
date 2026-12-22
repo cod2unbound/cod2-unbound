@@ -1413,6 +1413,8 @@ struct LauncherLibrary: Codable {
     var newsNext: Dispatch? = nil
     /// ship-home-library: when each recent server was last joined (Home's “Played yesterday at 21:14”).
     var played: [String: Date] = [:]
+    // Keep the last name when a completed refresh drops an unanswered recent server from the public cache.
+    var recentServerNames: [String: String] = [:]
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1428,10 +1430,22 @@ struct LauncherLibrary: Codable {
         // Older libraries have no dates; a damaged entry loses only the dates, never the library.
         let recent = recent
         played = ((try? c.decodeIfPresent([String: Date].self, forKey: .played)) ?? [:]).filter { recent.contains($0.key) }
+        recentServerNames = ((try? c.decodeIfPresent([String: String].self, forKey: .recentServerNames)) ?? [:])
+            .filter { recent.contains($0.key) && !$0.value.isEmpty }
     }
     mutating func joined(_ address: String) {
         recent.removeAll { $0 == address }; recent.insert(address, at: 0); recent = Array(recent.prefix(30))
         played[address] = Date(); played = played.filter { recent.contains($0.key) }
+        recentServerNames = recentServerNames.filter { recent.contains($0.key) }
+    }
+    mutating func rememberRecentServerNames(_ observations: [GameServer]) {
+        let addresses = Set(recent)
+        for server in observations where addresses.contains(server.address) && server.hasReply {
+            let name = server.name
+            if name != server.address && !QuakeColors.plain(name).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                recentServerNames[server.address] = name
+            }
+        }
     }
     func refreshAddresses(discovered: [String]) -> [String] {
         let sorted = Set(discovered).union(favorites).union(recent).sorted()
