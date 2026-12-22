@@ -536,6 +536,35 @@ test('the game worker imports the directory with its address table and cached de
   transport.close();
 });
 
+test('a configured HTTPS site serves only the two direct mod archive families', () => {
+  const launch = readFileSync(new URL('../../src/web/game_launch.js', import.meta.url), 'utf8');
+  const root = 'https://cod2x.me/zpam/main/';
+  function setup(enabled, extended = true, protocol = 'https:') {
+    const location = new URL(protocol + '//play.example/edition/cod2.html');
+    const config = launch.replace('@WEB_ZPAM_PROXY@', enabled ? '1' : '0');
+    const t = runInNewContext(config + '\n' + source + '\nnew CoD2GameTransport()', {location, URL, URLSearchParams});
+    t.configureRuntime('/route', extended ? {_cod2_set_local_identity() {}} : {});
+    const route = t.delegateRoute(() => {});
+    t.routeState(route, 1);
+    return t;
+  }
+  const enabled = setup(true);
+  for (const name of ['zpam334.iwd','zpam_maps_v17.iwd','ZPAM408.IWD']) {
+    const url = root + name;
+    assert.equal(enabled.archiveURL(url), 'https://play.example/zpam/main/' + name);
+    for (const other of [setup(false), setup(true,false), setup(true,true,'http:')])
+      assert.equal(other.archiveURL(url), url);
+  }
+  for (const url of [root+'mod.iwd',root+'zpam.iwd',root+'zpam334.iwd?test=1',
+                     root+'zpam334.iwd#frag',root+'sub/zpam334.iwd',
+                     'https://mirror.example/zpam/main/zpam334.iwd'])
+    assert.equal(enabled.archiveURL(url), url);
+  enabled.routeState(enabled.workerRoute.id, 2);
+  const local = new URL(enabled.archiveURL(root+'zpam334.iwd'));
+  assert.equal(local.pathname, '/archive');
+  assert.equal(local.searchParams.get('url'), root+'zpam334.iwd');
+});
+
 test('archive relay distinguishes CoD2x HTTPS from ordinary game downloads', () => {
   for (const extended of [false,true]) {
     const {transport} = fixture();

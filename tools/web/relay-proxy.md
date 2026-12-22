@@ -59,3 +59,41 @@ Run `python3 -B tests/browser/voice_transport.py` with aiohttp installed to
 check direct connections, per-address and shared limits, and socket cleanup.
 See [Caddy upstreams and headers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 and [request placeholders](https://caddyserver.com/docs/caddyfile/concepts#placeholders).
+
+## Serve direct zPAM downloads
+
+When a CoD2x game requests a missing zPAM archive, the file host can
+accept a native download while omitting the cross-origin header a browser
+needs. To serve those requests on the game's HTTPS origin, add the following
+handlers before the static site handler. Build both editions with
+`-DCOD2_WEB_ZPAM_PROXY=ON` so they share the same launcher. The option
+defaults to off. A relay that already provides archive downloads takes
+precedence.
+
+```caddyfile
+@zpam {
+    method GET HEAD
+    path_regexp pack ^/zpam/main/((?i:zpam(_maps_v)?[0-9]+[.]iwd))$
+    expression `{http.request.uri.query} == ""`
+}
+handle @zpam {
+    rewrite * /zpam/main/{re.pack.1}
+    reverse_proxy https://cod2x.me {
+        header_up -*
+        header_up Host cod2x.me
+        header_up User-Agent CoD2x
+        header_up Accept-Encoding identity
+        header_up Range {http.request.header.Range}
+        header_up If-Range {http.request.header.If-Range}
+        header_down -Set-Cookie
+        header_down -Location
+        header_down Content-Type application/octet-stream
+        header_down Content-Disposition attachment
+    }
+}
+```
+
+The proxy streams only the two archive name patterns used by
+`Cod2x_ZpamDirectURL` from the fixed upstream. It preserves range requests
+for interrupted downloads. The browser still verifies the downloaded IWD.
+Original and unrelated server download URLs retain their usual handling.

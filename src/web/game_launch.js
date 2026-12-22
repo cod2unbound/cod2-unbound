@@ -227,5 +227,6 @@ const GameLaunch = (() => {
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
-  return {launch, cancelStart, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay};
+  return {launch, cancelStart, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay,
+          proxyZpam: '@WEB_ZPAM_PROXY@' === '1'};
 })();

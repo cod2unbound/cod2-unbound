@@ -351,7 +351,16 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   archiveURL(url) {
-    if (!(this.workerRoute?.files || this.socket?.protocol.endsWith('.files.v1'))) return url;
+    if (!(this.workerRoute?.files || this.socket?.protocol.endsWith('.files.v1'))) {
+      // export-begin: codx
+      // Only remap Cod2x_ZpamDirectURL. Server redirects keep their own origin.
+      if (this.acceptIdentity && typeof GameLaunch !== 'undefined' && GameLaunch.proxyZpam &&
+          location.protocol === 'https:' &&
+          /^https:\/\/cod2x\.me\/zpam\/main\/zpam(?:_maps_v)?[0-9]+\.iwd$/i.test(url))
+        return location.origin + new URL(url).pathname;
+      // export-end
+      return url;
+    }
     const endpoint = new URL((this.workerRoute || this.socket).url);
     endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
     endpoint.pathname = '/archive';
