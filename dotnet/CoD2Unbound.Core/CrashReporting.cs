@@ -147,11 +147,14 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
 
     /// <summary><see cref="Redact"/> for text written on Windows. Its home folders go first: read as a Mac's,
     /// <c>C:/Users/Bob Smith</c> would lose only the first name.</summary>
-    internal static string? RedactWindows(string text, string home)
+    internal static string? RedactWindows(string text, string home) => Redact(HideHomes(text, home), "");
+
+    /// <summary>The text with <paramref name="home"/> and every Windows account's folder as <c>~</c>.</summary>
+    internal static string HideHomes(string text, string home)
     {
         if (home.Length > 3)
             text = text.Replace(home, "~", StringComparison.OrdinalIgnoreCase);
-        return Redact(WindowsHomes().Replace(text, "~"), "");
+        return WindowsHomes().Replace(text, "~");
     }
 
     public static string Reason(string text, string name)
@@ -318,7 +321,7 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
     [GeneratedRegex("""/Users/[^/\s"'<>:]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MacHomes();
 
-    [GeneratedRegex("""(?:[A-Z]:|\\\\[^\\/\s]+[\\/][^\\/\s]+)[\\/]Users[\\/][^\\/\r\n"'<>:]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?:[A-Z]:|\\\\[^\\/\s]+[\\/][^\\/\s]+)[\\/]+Users[\\/]+[^\\/\r\n"'<>:]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WindowsHomes();
 
     [GeneratedRegex(@"^\s*(command|command ?line|cmdline|arguments|argv|args)\s*[:=]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
