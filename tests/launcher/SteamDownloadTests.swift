@@ -79,6 +79,8 @@ import Foundation
         try Data().write(to: marker)
         require(!model.chooseData(folder), "a marker file also keeps the folder from being treated as ready")
         try files.removeItem(at: marker)
+        require(!model.chooseData(folder) && model.dataLook?.damaged.count == 16, "without the marker, archives that were never filled are still refused")
+        try ArchiveFixture.folder(folder)
         require(model.chooseData(folder) && LauncherFindData(nil) != nil, "the same folder is discoverable after the marker is removed")
         print("PASS: game data readiness and remaining download space")
     }

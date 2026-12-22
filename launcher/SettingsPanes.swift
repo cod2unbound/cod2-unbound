@@ -331,6 +331,7 @@ struct GameDataPane: View {
             VStack(alignment: .leading, spacing: 10) {
                 FormGroup {
                     GameFolderRow(model: model)
+                    GameFilesRow(model: model, files: model.gameFiles)
                     KeyRow(model: model)
                     ShaderRow(model: model)
                 }
@@ -339,6 +340,7 @@ struct GameDataPane: View {
                     Label(message, systemImage: model.approximate ? "exclamationmark.triangle" : "checkmark").font(.system(size: 12))
                         .padding(.horizontal, 6).accessibilityAddTraits(.isStaticText)
                 }
+                GameFilesBanner(files: model.gameFiles)
                 SettingsFeedbackLine(model: model, pane: .gameData)
             }
             FormSection("Your files") {
@@ -456,6 +458,36 @@ private struct GameFolderRow: View {
             StatusLabel(found ? .ready : .wontWork, found ? "Found" : "Not found")
             Button("Show in Finder", action: model.showGameDataInFinder).glassAction().controlSize(.large).disabled(!found)
             Button("Change…", action: model.changeGameData).glassAction().controlSize(.large).disabled(model.gameRunning || model.shaderBusy)
+        }
+    }
+}
+
+/// Whether every game file is whole: the last check's answer, or the check while it runs.
+private struct GameFilesRow: View {
+    @ObservedObject var model: LauncherModel
+    @ObservedObject var files: GameFilesChecker
+    var body: some View {
+        FormRow("Game files", detail: files.detail, symbol: "checkmark.shield", progress: files.progress.map { $0.total > 0 ? Double($0.done) / Double($0.total) : 0 }) {
+            if files.isChecking {
+                Button("Cancel", action: files.cancel).glassAction().controlSize(.large).accessibilityLabel("Cancel the check of the game files")
+            } else {
+                if let result = files.result {
+                    let damaged = result.damaged.count
+                    StatusLabel(damaged == 0 ? .ready : .damaged, GameFilesWords.status(damaged: damaged))
+                }
+                Button("Verify Game Files", action: files.verify).glassAction().controlSize(.large)
+                    .disabled(model.dataPath.isEmpty || !model.gameData.found)
+            }
+        }
+    }
+}
+
+/// The damaged files by name, and where to get them again.
+private struct GameFilesBanner: View {
+    @ObservedObject var files: GameFilesChecker
+    var body: some View {
+        if let damaged = files.result?.damaged, !damaged.isEmpty, !files.isChecking {
+            Banner(.error, title: GameFilesWords.bannerTitle(damaged), message: GameFilesWords.bannerText(damaged))
         }
     }
 }

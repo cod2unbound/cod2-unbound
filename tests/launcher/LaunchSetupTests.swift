@@ -11,6 +11,7 @@ import Foundation
         }
         try gameDataPathBoundary()
         try await bottleDiscovery()
+        try await gameFiles()
         try launchAndJoin()
         let keptGameData = try rememberedSteamData()
         let compatibleJoins = try serverVersions()
@@ -394,7 +395,7 @@ import Foundation
         for folder in [limit, over, longer] {
             let main = folder.appendingPathComponent("main")
             try files.createDirectory(at: main, withIntermediateDirectories: true)
-            for archive in GameArchives.names { try Data().write(to: main.appendingPathComponent(archive)) }
+            for archive in GameArchives.names { try ArchiveFixture.archive().write(to: main.appendingPathComponent(archive)) }
         }
         defer { for folder in [limit, over, prefix] { try? files.removeItem(at: folder) } }
         let model = LauncherModel()
@@ -435,6 +436,86 @@ import Foundation
         installed.useGameData(limit)
         precondition(installed.dataPath == limit.path && installed.dataChangeError == nil)
         print("PASS: Setup and Settings enforce the 160-byte game folder limit and Launch offers to replace an older long path.")
+    }
+
+    /// Setup's quick look with Check Again, the check in the background, Settings' row and Home's chip.
+    @MainActor private static func gameFiles() async throws {
+        let files = FileManager.default, home = URL(fileURLWithPath: NSHomeDirectory())
+        let folder = home.appendingPathComponent("files-test"), nine = folder.appendingPathComponent("main/iw_09.iwd")
+        try ArchiveFixture.folder(folder)
+        let model = LauncherModel()
+        let saved = model.home.appendingPathComponent("data-path.txt"), complete = model.home.appendingPathComponent(".launcher-setup-complete")
+        let record = model.home.appendingPathComponent(GameFilesRecord.name)
+        defer { for file in [folder, saved, complete, record] { try? files.removeItem(at: file) } }
+        func wait(_ what: String, _ ready: () -> Bool) async {
+            for _ in 0..<500 where !ready() { try? await Task.sleep(for: .milliseconds(10)) }
+            precondition(ready(), "never happened: \(what)")
+        }
+        model.startGameFiles()
+        model.onboard = true; model.setupStep = .data
+        for index in [4, 11, 13] { try files.removeItem(at: folder.appendingPathComponent("main/iw_\(String(format: "%02d", index)).iwd")) }
+        precondition(!model.chooseData(folder) && model.dataLook != nil && !model.setupCanContinue && model.dataProblemSummary == "13 of 16 game archives found"
+                     && model.dataError.hasPrefix("These files are missing: main/iw_04.iwd, main/iw_11.iwd and main/iw_13.iwd. "), "a gap is named: \(model.dataError)")
+        try ArchiveFixture.folder(folder)
+        try ArchiveFixture.archive().dropLast(30).write(to: nine)
+        model.checkDataAgain()
+        precondition(model.dataError.hasPrefix("main/iw_09.iwd is damaged or wasn’t copied completely, and the game") && !model.setupCanContinue
+                     && model.dataProblemSummary == "All 16 game archives present, one of them incomplete", "a copy that stopped is named: \(model.dataError)")
+        var inside = ArchiveFixture.archive(); inside[200] ^= 1
+        try inside.write(to: nine)
+        model.checkDataAgain()
+        precondition(model.dataError.isEmpty && model.dataLook == nil && model.dataPath == folder.path && model.setupCanContinue, "Check Again goes on once the folder is complete")
+        // A folder setup already shows as found is looked at once more on Continue.
+        try Data().write(to: nine)
+        model.nextSetup()
+        precondition(model.setupStep == .data && model.dataLook?.damaged == ["main/iw_09.iwd"] && !files.fileExists(atPath: saved.path), "Continue looks again")
+        try inside.write(to: nine)
+        model.checkDataAgain()
+        precondition(model.gameFiles.result == nil && !model.gameFiles.isChecking, "nothing is checked before the folder is accepted")
+        model.nextSetup()
+        precondition(model.setupStep == .key && model.gameFiles.isChecking, "accepting the folder starts the check and holds nobody up")
+        await wait("the damage") { !model.gameFiles.isChecking }
+        model.onboard = false
+        precondition(model.gameFiles.result?.damaged == ["main/iw_09.iwd"] && model.homeAttention.contains(.files(damaged: 1)),
+                     "the damage is on Home: \(model.gameFiles.result?.damaged as Any), \(model.damagedGameFiles), data missing \(model.dataMissing), \(model.homeAttention)")
+        precondition(HomeAttention.files(damaged: 2).title == "2 game files are damaged" && HomeAttention.files(damaged: 1).title == "1 game file is damaged"
+                     && HomeAttention.files(damaged: 1).fix == "Open Game Data settings" && HomeAttention.files(damaged: 1).action == "Show…" && HomeAttention.shaders.action == "Fix…", "the chip's words")
+
+        // The next start knows the answer without reading the files again, and checks nothing by itself.
+        try Data().write(to: complete)
+        let next = LauncherModel()
+        next.startGameFiles()
+        await wait("the remembered answer") { next.gameFiles.result != nil }
+        precondition(next.gameFiles.result == model.gameFiles.result && next.damagedGameFiles == 1 && !next.gameFiles.isChecking, "remembered")
+        // While the game runs the check waits; Cancel brings back what the row said.
+        let before = next.gameFiles.detail
+        precondition(before.hasPrefix("Checked on "), before)
+        next.gameRunning = true
+        next.gameFiles.verify()
+        try await Task.sleep(for: .milliseconds(300))
+        precondition(next.gameFiles.isChecking && next.gameFiles.gameRuns, "it waits for the game")
+        next.gameFiles.cancel()
+        precondition(!next.gameFiles.isChecking && next.gameFiles.detail == before, "Cancel: \(next.gameFiles.detail)")
+        next.gameRunning = false
+        // A file put right: the old answer is forgotten, then the new check says all is well.
+        try ArchiveFixture.archive().write(to: nine)
+        next.refreshAttention()
+        await wait("the old answer to go") { next.gameFiles.result == nil }
+        precondition(next.damagedGameFiles == 0 && next.gameFiles.detail.hasPrefix("Not checked yet. The check reads every file, about "), next.gameFiles.detail)
+        next.gameFiles.verify()
+        await wait("a clean check") { next.gameFiles.result != nil && !next.gameFiles.isChecking }
+        precondition(next.gameFiles.result?.damaged == [] && next.gameFiles.detail.hasPrefix("Every file is complete. Checked on "), next.gameFiles.detail)
+        // The drive goes away: nothing is called damaged and the row keeps its words.
+        let kept = next.gameFiles.detail, away = home.appendingPathComponent("files-away")
+        try files.moveItem(at: folder, to: away)
+        next.gameFiles.verify()
+        await wait("the check to stop") { !next.gameFiles.isChecking }
+        precondition(next.gameFiles.detail == kept && next.damagedGameFiles == 0, "a folder that is gone isn't damaged")
+        try files.moveItem(at: away, to: folder)
+        // Set Up Again opens on a folder that has lost a file since.
+        try files.removeItem(at: folder.appendingPathComponent("main/iw_15.iwd"))
+        precondition(!next.chooseData(folder) && next.dataError.hasPrefix("This is an older version of the game: main/iw_15.iwd "), next.dataError)
+        print("PASS: Setup names missing and incomplete game files, and the full check is remembered, waits for the game and can be cancelled.")
     }
 
     @MainActor private static func bottleDiscovery() async throws {
