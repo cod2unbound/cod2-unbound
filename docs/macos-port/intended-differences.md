@@ -526,7 +526,7 @@ and their reviewed commit.
     {"id": "More player slots during a match, server start", "source": "src/PC/server_mp/sv_init_mp.c"},
     {"id": "More player slots during a match, restart", "source": "src/PC/server_mp/sv_ccmds_mp.c"},
     {"id": "Effects nested without end", "source": "src/PC/EffectsCore/GenericParser2.c"},
-    {"id": "Effects nested without end", "source": "src/PC/EffectsCore/FxScheduler.c"},
+    {"id": "Effects nested without end, effects that name each other", "source": "src/PC/EffectsCore/FxScheduler.c"},
     {"id": "Zero compression links", "source": "src/PC/qcommon/huffman.c"}
   ]
 }
