@@ -207,6 +207,9 @@ if selected('download'):
 if selected('download_names'):
     path = 'src/PC/server_mp/sv_client_mp.c'
     generated = function(path, 'SV_DownloadNameTooLong') if present(path, 'SV_DownloadNameTooLong') else ''
+    if present(path, 'SV_DownloadWait'):
+        generated += re.search(r'typedef struct\s*\{[^}]*\} downloadWait_t;', active(path))[0] + '\n'
+        generated += function(path, 'SV_DownloadWait')
     generated += ''.join(function(path, n) for n in
                          ['SV_WriteDownloadToClient', 'SV_WWWRedirectClient', 'SV_BeginDownload_f'])
     results.append(compile_and_run('download_names', generated, ['src/PC/qcommon/net_hardening.c']))
