@@ -6,18 +6,21 @@
 #include <string.h>
 
 static char queued[512];
-static int queueCount;
+static int queueCount, commandsFull;
 static char gamePath[1024];
 void Dvar_SetStringByName(const char *name, const char *value)
 {
     assert(!strcmp(name, "fs_basepath") && strlen(value) < sizeof(gamePath));
     strcpy(gamePath, value);
 }
-void Cbuf_AddText(const char *text)
+int Cbuf_TryAddText(const char *text)
 {
+    if (commandsFull)
+        return 0;
     assert(strlen(text) < sizeof(queued));
     strcpy(queued, text);
     ++queueCount;
+    return 1;
 }
 @interface NSObject (Cod2xURLProbe)
 - (void)openURL:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply;
@@ -45,6 +48,10 @@ int main(void)
         assert(!Cod2xNativeURL_Queue("cod2x://%2Bconnect%20localhost/"));
         assert(Cod2xNativeURL_Queue("cod2x://connect/localhost"));
 #endif
+        commandsFull = 1; /* A link waits until the engine takes its commands. */
+        Cod2xNativeURL_Frame();
+        assert(queueCount == 0);
+        commandsFull = 0;
         Cod2xNativeURL_Frame();
         assert(queueCount == 1 && !strcmp(queued, "connect localhost\n"));
         Cod2xNativeURL_Frame();
