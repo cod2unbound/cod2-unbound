@@ -12,13 +12,15 @@
 #if defined(COD2_CODX) && COD2_CODX
 /* CoD2x's obituary helpers live in units this test does not link. */
 int BG_GetNumWeapons(void) { return 0; }
-/* Obituary/head-icon branches are outside this sound-output fixture. */
+/* Obituary branches are outside this sound-output fixture. */
 int Cod2x_GameVersion(void) { abort(); }
 int Cod2x_TextEnabled(void) { abort(); }
 void CG_Cod2xHeadEvent(const centity_t *cent, int event)
 {
-    (void)cent; (void)event;
-    abort();
+    (void)cent;
+    /* CG_EntityEvent calls the hook first. The real hook handles offhand
+     * events 0xa5/0xa6 and has no effect on run/walk/prone events 1–69. */
+    assert(event >= 1 && event <= 69);
 }
 void CL_DeathMessageExtendedIcons(int extended, const char *const *icons) { (void)extended; (void)icons; }
 void SV_Cod2xStripTextCodes(const char *text, char *out, size_t size)
