@@ -45,10 +45,6 @@ file(GLOB_RECURSE MACOS_MAC_C CONFIGURE_DEPENDS "${COD2_SRC_DIR}/Mac/*.c")
 file(GLOB_RECURSE MACOS_STUBS_C CONFIGURE_DEPENDS "${COD2_SRC_DIR}/stubs/*.c")
 file(GLOB MACOS_ROOT_C CONFIGURE_DEPENDS "${COD2_SRC_DIR}/*.c")
 set(MACOS_C ${MACOS_PC_C} ${MACOS_MAC_C} ${MACOS_STUBS_C} ${MACOS_ROOT_C})
-# export-begin: app
-# Metal providers belong only to the native client, never the dedicated graph.
-list(FILTER MACOS_C EXCLUDE REGEX "/Mac/Metal/")
-# export-end
 # Use the SDK zlib, as in the native Linux build. No 32-bit data generators or ASM.
 list(FILTER MACOS_C EXCLUDE REGEX "/PC/zlib/(inflate|infblock|infcodes|inffast|inftrees|infutil|adler32|zutil)\\.c$")
 list(FILTER MACOS_C EXCLUDE REGEX "/(data|import_pointers|literals)\\.c$")
@@ -142,18 +138,6 @@ target_sources(cod2_macos PRIVATE src/unix/linux_input.c src/platform/macos_disp
   src/platform/macos_record.c src/platform/macos_microphone.m
   src/platform/macos_jpeg.c)
 set_property(SOURCE src/platform/macos_rawmouse.m APPEND PROPERTY COMPILE_OPTIONS -fobjc-arc)
-# export-begin: app
-# Native object/resource/presentation providers; Classic remains the default.
-target_sources(cod2_macos PRIVATE src/Mac/Metal/metal_core.m
-  src/Mac/Metal/metal_dispatch.m src/Mac/Metal/metal_gpu.m
-  src/Mac/Metal/metal_backend.m src/Mac/Metal/metal_frame.m
-  src/Mac/Metal/metal_resources.m src/Mac/Metal/resource_formats.m
-  src/platform/macos_metal_present.m)
-set_property(SOURCE src/Mac/Metal/metal_gpu.m src/Mac/Metal/metal_frame.m
-  src/Mac/Metal/metal_resources.m src/platform/macos_metal_present.m APPEND PROPERTY COMPILE_OPTIONS
-  -fobjc-arc -Werror=unguarded-availability -Werror=unguarded-availability-new)
-target_link_libraries(cod2_macos PRIVATE "-framework Metal" "-framework QuartzCore" "-framework IOSurface")
-# export-end
 # The renderer renders into the exact r_mode framebuffer; presentation scales it.
 set_source_files_properties(src/PC/gfx_d3d/rb_state.c src/PC/gfx_d3d/r_screenshot.c PROPERTIES
   COMPILE_DEFINITIONS "glDrawBuffer=MacGL_DrawBuffer;glReadBuffer=MacGL_ReadBuffer")

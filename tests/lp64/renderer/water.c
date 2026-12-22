@@ -60,9 +60,6 @@ void CFence_CFence(const CFence *p, const void *start, UINT32 size, UINT32 frame
 { (void)p; (void)start; (void)size; (void)frame; abort(); }
 void CVAOPacket_ReleaseBuffer(const void *p, UINT32 n)
 { (void)p; (void)n; abort(); }
-void MacShim_RecordObject(const void *p, int backend)
-{ (void)p; (void)backend; abort(); }
-void MacShim_ForgetObject(const void *p) { (void)p; abort(); }
 void glFinishFenceAPPLE(GLuint fence) { (void)fence; abort(); }
 void glFlushVertexArrayRangeAPPLE(GLsizei length, const void *pointer)
 { (void)length; (void)pointer; abort(); }

@@ -1,7 +1,7 @@
 # WS24: existing renderer contract audit
 
 This is a characterization of the native arm64 renderer at the WS24 starting
-revision. It accompanies [the Metal design](metal-design.md). It changes no
+revision. It accompanies the Metal design, since removed with the first Metal renderer. It changes no
 engine or shim behavior. Source citations below use repository paths and line
 numbers; the reproducible inventory supplies each active preprocessed callsite.
 
