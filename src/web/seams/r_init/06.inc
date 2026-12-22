@@ -7,6 +7,9 @@
             /* WebGL 2 supports both polygonOffset terms. Without the slope
              * capability the renderer doubles the constant bias for decals. */
             dx.slopeScaleDepthBias = 1;
+            /* WebGL 2 supports complete cubemap mip chains. Without this flag
+             * the image loader allocates and uploads only the largest faces. */
+            dx.canMipCubemaps = 1;
             dx.maxAnisotropy = EM_ASM_INT({
                 const gl = GLctx;
                 const ext = gl.getExtension('EXT_texture_filter_anisotropic');

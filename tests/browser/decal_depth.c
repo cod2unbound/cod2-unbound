@@ -1,10 +1,10 @@
-/* Exercise the browser capability used by RB_SupportsSlopeScaleDepthBias. */
+/* Check browser capabilities used by decals and cubemap uploads. */
 #include <stdio.h>
 
 typedef struct { struct { int integer; } current; } dvar_t;
 static dvar_t samples;
 const dvar_t *r_aaSamples = &samples;
-static struct { int hasSeparateAlphaBlend, slopeScaleDepthBias, maxAnisotropy; } dx;
+static struct { int hasSeparateAlphaBlend, slopeScaleDepthBias, canMipCubemaps, maxAnisotropy; } dx;
 static struct { int maxTextureMaps; } vidConfig;
 #define EM_ASM_INT(...) 1
 
@@ -16,7 +16,12 @@ static int check(int renderer, int count)
     int width = 800, height = 600;
     samples.current.integer = count;
     dx.slopeScaleDepthBias = 0;
+    dx.canMipCubemaps = 0;
 #include "../../src/web/seams/r_init/06.inc"
+    if (!dx.canMipCubemaps) {
+        fprintf(stderr, "Missing cubemap mipmaps with renderer %d, AA %d\n", renderer, count);
+        return 1;
+    }
     if (dx.slopeScaleDepthBias)
         return 0;
     fprintf(stderr, "Missing slope-scaled depth bias with renderer %d, AA %d\n", renderer, count);
