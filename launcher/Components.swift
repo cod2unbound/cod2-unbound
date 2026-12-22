@@ -114,6 +114,8 @@ struct WindowOriginReader: View {
 /// Trailing content keeps the corner radius from the edge; a button there sits as far in as from the top.
 enum RowMetrics {
     static let inset: CGFloat = 10, radius: CGFloat = 20, trailing: CGFloat = 20, height: CGFloat = 60 + 2 * 10
+    /// The server list's figures in the small window, under their headings.
+    static let compactPlayers: CGFloat = 64, compactPing: CGFloat = 76, figureSpacing: CGFloat = 16
     static var artRadius: CGFloat { Concentric.radius(in: radius, inset: inset) }
     static func buttonTrailing(_ size: ControlSize) -> CGFloat { (height - ControlMetrics.height(size)) / 2 }
 }
@@ -662,11 +664,13 @@ enum BadgeTone { case neutral, accent, negative }
 struct Badge: View {
     var text: String
     var tone: BadgeTone
+    /// Cut the text at its end where the room is short, instead of keeping the badge whole.
+    var shortens: Bool
     @Environment(\.palette) private var palette
-    init(_ text: String, tone: BadgeTone = .neutral) { self.text = text; self.tone = tone }
+    init(_ text: String, tone: BadgeTone = .neutral, shortens: Bool = false) { self.text = text; self.tone = tone; self.shortens = shortens }
     var body: some View {
         let color = tone == .accent ? palette.accent : tone == .negative ? palette.negative : palette.secondary
-        Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
+        Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize(horizontal: !shortens, vertical: true)
             .foregroundStyle(color)
             .padding(.horizontal, 7).frame(height: 18)
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(tone == .accent ? palette.selectionStroke : tone == .negative ? palette.negative : palette.track, lineWidth: 1))
