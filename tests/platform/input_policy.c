@@ -1,8 +1,29 @@
 #include "macos_input_policy.h"
 #include <assert.h>
 #include <stdio.h>
+
+static void test_quick_message_menu(void)
+{
+    int quickMessage = MacInput_CatchersForMouse(8, 1);
+    int ordinaryMenu = MacInput_CatchersForMouse(8, 0);
+    int quickMessageWithConsole = MacInput_CatchersForMouse(8 | 1, 1);
+
+    for (int codx = 0; codx < 2; ++codx) {
+        assert(MacInput_CaptureMouse(0, 1, quickMessage, codx));
+        assert(MacInput_CaptureMouse(1, 1, quickMessage, codx));
+        assert(MacInput_CaptureMouse(0, 1, ordinaryMenu, codx) == !codx);
+        assert(!MacInput_CaptureMouse(0, 1, quickMessageWithConsole, codx));
+    }
+    assert(!MacInput_CaptureMouse(0, 0, quickMessage, 1));
+    assert(MacInput_UseRaw(1, quickMessage, 1, 1, 1, 1));
+    assert(!MacInput_UseRaw(1, quickMessage, 0, 1, 1, 1));
+    assert(!MacInput_UseRaw(1, ordinaryMenu, 1, 1, 1, 1));
+    assert(!MacInput_UseRaw(1, quickMessageWithConsole, 1, 1, 1, 1));
+}
+
 int main(void)
 {
+    test_quick_message_menu();
     assert(!MacInput_UseRaw(0, 2, 1, 1, 1, 1));
     assert(MacInput_UseRaw(1, 0, 1, 1, 1, 1));
     assert(MacInput_UseRaw(1, 16, 1, 1, 1, 1));
@@ -36,5 +57,5 @@ int main(void)
     assert(x == 320 && y == 240);
     MacInput_RenderToUI(10, 20, 0, 0, &x, &y);
     assert(x == 0 && y == 0);
-    puts("PASS system menus/console, raw gameplay, sign-only wheel, absolute UI coordinates");
+    puts("PASS quick message capture and raw input, menus/console, raw gameplay, sign-only wheel, absolute UI coordinates");
 }

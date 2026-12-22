@@ -1706,6 +1706,7 @@ void Com_ShutdownInternal(char *finalmsg)
     extern void CL_Disconnect(void);
     extern void CL_ShutdownAll(void);
     extern void CL_ShutdownDemo(void);
+    extern void CL_UnloadFailedMod(void);
     extern void SV_Shutdown(char *finalmsg);
 
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
@@ -1734,6 +1735,9 @@ void Com_ShutdownInternal(char *finalmsg)
     ;
 #endif
     SV_Shutdown(finalmsg);
+#if !(COD2_APPLE_SDK && defined(DEDICATED))
+    CL_UnloadFailedMod();
+#endif
     Com_Restart();
 }
 

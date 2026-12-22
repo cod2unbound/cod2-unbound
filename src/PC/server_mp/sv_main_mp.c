@@ -1362,10 +1362,13 @@ void SV_Frame(int msec)
             cl->lastPacketTime = svs.time;
         }
 
+        /* A test client sends no packets, so it never times out. Once dropped it
+           gives its slot back like any other client; the original skipped it here
+           too, and the slot of a kicked bot was never free again. */
 #if defined(COD2_X64)
-        if (cl->bIsTestClient) {
+        if (cl->bIsTestClient && cl->state != 1) {
 #else
-        if (*(int *)((byte *)cl + 0x765f4)) {
+        if (*(int *)((byte *)cl + 0x765f4) && cl->state != 1) {
 #endif
             continue;
         }

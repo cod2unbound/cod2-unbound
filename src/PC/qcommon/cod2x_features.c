@@ -1048,12 +1048,13 @@ void Cod2x_UpdateConfirmed(void)
     extern void Sys_OpenURL(const char *, int);
     Sys_OpenURL("https://github.com/cod2unbound/cod2-unbound/releases", 1);
     Com_Error(1, "CoD2x %s is available.\n\nCheck for CoD2 Unbound updates in the launcher or on the release page opened in your browser.\n"
-              "Upstream Windows updates cannot be installed in this native Mac build.\n"
-              "You can still join servers compatible with this version.\n",
+              "Until then, servers that have moved to the new CoD2x will refuse this version. "
+              "Servers still on this CoD2x version and Original 1.3 servers work as before.\n",
               updateVersion ? updateVersion->current.string : "");
 #else
     Com_Error(1, "CoD2x %s is available.\n\nThis build does not download or install CoD2x's files.\n"
-              "You can still join servers compatible with this version.\n",
+              "Servers that have moved to the new CoD2x will refuse this version. "
+              "Servers still on this CoD2x version and Original 1.3 servers work as before.\n",
               updateVersion ? updateVersion->current.string : "");
 #endif
 }

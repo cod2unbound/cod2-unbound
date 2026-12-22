@@ -1073,8 +1073,13 @@ static void FxBoltFrame_Acquire_impl(byte *retPtr, byte *bolt)
 #else
     byte *newFrame = (byte *)__Znam(sizeof(FxBoltFrame));
 #endif
-    if (newFrame)
-        memset(newFrame, 0, sizeof(FxBoltFrame));
+    /* The effects memory can be full. The original cleared the frame only when
+       it had one but wrote its fields either way, and crashed. */
+    if (!newFrame) {
+        *(byte **)retPtr = NULL;
+        return;
+    }
+    memset(newFrame, 0, sizeof(FxBoltFrame));
     (((FxBoltFrame *)(newFrame))->refCount) = 0;
     (((FxBoltFrame *)(newFrame))->cachedServerTime) = 0;
     (((FxBoltFrame *)(newFrame))->mBolt.dobjHandle) = entity;

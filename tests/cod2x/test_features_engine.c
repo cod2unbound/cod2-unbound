@@ -385,6 +385,9 @@ int main(void)
 #if !defined(COD2_ENGINE_ONLY)
         assert(strstr(openedURL, "github.com/cod2unbound/cod2-unbound/releases"));
         assert(strstr(lastError, "CoD2 Unbound") && strstr(lastError, "launcher"));
+        assert(strstr(lastError, "Until then, servers that have moved to the new CoD2x will refuse this version. "
+                                 "Servers still on this CoD2x version and Original 1.3 servers work as before."));
+        assert(!strstr(lastError, "native Mac build")); /* Windows players read it too. */
 #else
         assert(!openedURL[0] && strstr(lastError, "does not download"));
 #endif

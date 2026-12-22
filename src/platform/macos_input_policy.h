@@ -1,6 +1,14 @@
 #ifndef COD2_MACOS_INPUT_POLICY_H
 #define COD2_MACOS_INPUT_POLICY_H
 
+#if defined(__APPLE__) && COD2_X64
+static inline int MacInput_CatchersForMouse(int keyCatchers, int bypassMouseInput)
+{
+    /* A bypassing menu leaves the gameplay mouse path in charge. */
+    return bypassMouseInput ? keyCatchers & ~8 : keyCatchers;
+}
+#endif
+
 static inline int MacInput_UseRaw(int active, int keyCatchers, int relative, int rawMode, int enabled, int available)
 {
     return active && !(keyCatchers & ~16) && relative && rawMode > 0 && enabled && available;
