@@ -23,6 +23,7 @@
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_url.h"
 #include "win32/win_cod2x.h"
+#include "win32/win_freeze_watch.h"
 #include "win32/win_paths.h"
 
 #define COD2X_APP_VERSION "1.4.6.8"
@@ -629,21 +630,28 @@ static const void *freezeWatch;
 static HANDLE watchThread;
 static volatile LONG heartbeat, stopping, enabled, userWait;
 
-static int Win_Cod2xStalled(DWORD limit)
+static DWORD Win_Cod2xSilence(Win_FreezeWatch *watch)
 {
-    return GetTickCount() - (DWORD)heartbeat > limit;
+    /* The heartbeat first, then the clock: two statements, in this order. */
+    DWORD last = (DWORD)InterlockedCompareExchange(&heartbeat, 0, 0);
+    DWORD now = GetTickCount();
+    return Win_FreezeWatchSilence(watch, last, now);
 }
 
 static DWORD WINAPI Win_Cod2xWatch(LPVOID argument)
 {
+    Win_FreezeWatch watch;
+    DWORD silence;
     (void)argument;
+    Win_FreezeWatchStart(&watch, GetTickCount());
     while (!stopping && !crashed) {
         Sleep(1000);
-        if (!enabled || userWait || com_errorEntered || !Win_Cod2xStalled(12000))
+        silence = Win_Cod2xSilence(&watch);
+        if (!enabled || userWait || com_errorEntered || silence <= 12000)
             continue;
         /* The stacks of the main and render threads while the game is still frozen. */
         Win_Cod2xFreezeReport("Main thread did not finish a frame (freeze watchdog)",
-                              GetTickCount() - (DWORD)heartbeat);
+                              silence);
         if (MessageBoxA(NULL, "Call of Duty 2 has frozen.\n\nDo you want to create a diagnostic file and exit the "
                               "process?",
                         "Application frozen", MB_YESNO | MB_ICONERROR | MB_TOPMOST) == IDYES) {
@@ -659,7 +667,8 @@ static DWORD WINAPI Win_Cod2xWatch(LPVOID argument)
             ExitProcess(1);
         }
         /* Ignored: wait until the game answers again. */
-        while (Win_Cod2xStalled(5000) && !stopping && !crashed)
+        Win_FreezeWatchBack(&watch, GetTickCount());
+        while (Win_Cod2xSilence(&watch) > 5000 && !stopping && !crashed)
             Sleep(1000);
     }
     return 0;
