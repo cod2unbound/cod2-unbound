@@ -98,6 +98,8 @@ enum ConfigShare {
     /// A left-out line as the preview shows it. A line with a secret shows its command and name only.
     static func shown(text: Data, tokens: [String], reasons: [String]) -> String {
         if reasons.contains("credential") {
+            // The key is no secret, and a shortened key is still sent.
+            if tokens.count >= 2, tokens[0].lowercased() == "bind", ConfigDocument.keyNumber(tokens[1]) != nil { return "bind \(tokens[1]) …" }
             return ConfigImportSafety.credentialPreview(tokens, mask: "…")
         }
         let line = String(decoding: text, as: UTF8.self).replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: " ")
