@@ -554,8 +554,6 @@ and their reviewed commit.
     {"id": "Damaged model and animation files", "source": "src/PC/xanim/xanim_load_obj.c"},
     {"id": "Cached static model triangles", "source": "src/PC/gfx_d3d/r_staticmodelcache.c"},
     {"id": "Damaged maps, text that ends within quotes", "source": "src/PC/universal/q_parse.c"},
-    {"id": "Outside web page request, the opening call", "source": "src/unix/linux_common.c"},
-    {"id": "Outside web page request, the older Windows build", "source": "src/win32/win32_stubs.c"},
     {"id": "Numbers from a server, entities and players", "source": "src/PC/cgame_mp/cg_ents_mp.c"},
     {"id": "Numbers from a server, snapshots", "source": "src/PC/cgame_mp/cg_snapshot_mp.c"},
     {"id": "Numbers from a server, events", "source": "src/PC/cgame_mp/cg_event_mp.c"},
