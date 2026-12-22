@@ -148,9 +148,9 @@ static qboolean XModelFile_PartsFit(const byte *pos, const byte *end)
         return children + roots <= 0x7fff; /* the loader names this one itself */
     if (end - pos < children * 19)
         return 0;
-    /* A bone hangs on one before it. */
+    /* A bone hangs on one before it; on itself, the walk up to the root never ends. */
     for (i = 0; i < children; i++, pos += 19) {
-        if (pos[0] > roots + i)
+        if (pos[0] >= roots + i)
             return 0;
     }
     pos = XModelFile_SkipTexts(pos, end, children + roots);
@@ -196,8 +196,10 @@ static qboolean XModelFile_SurfsFit(const byte *pos, const byte *end, int surfCo
         triCount = XModelFile_Short(pos + 3);
         bone = XModelFile_Short(pos + 5);
         pos += 7;
-        /* An odd count of triangles is rounded up in the same 16 bits. */
-        if (vertCount < 0 || triCount < 0 || triCount == 0x7fff)
+        /* The draw buffers hold 0x154a vertices of one surface, and the copy of
+           the triangles always takes a pair. An odd count of them is rounded up
+           in the same 16 bits. */
+        if (vertCount < 0 || vertCount > 0x154a || triCount < 1 || triCount == 0x7fff)
             return 0;
         if (bone == -1) {
             int room;

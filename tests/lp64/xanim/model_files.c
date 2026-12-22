@@ -164,8 +164,9 @@ static void UseModel(const XModel *model)
     Touch(model->boneInfo, bones * sizeof(XBoneInfo));
     Touch(parts->hierarchy->names, bones * 2);
     for (int i = 0; i < bones - roots; ++i) {
-        int parent = roots + i - parts->hierarchy->parentList[i];
-        if (parent < 0) OUTSIDE("a bone's parent");
+        int step = parts->hierarchy->parentList[i];
+        if (step > roots + i) OUTSIDE("a bone's parent");
+        if (!step) OUTSIDE("a bone that is its own parent"); /* DObjGetHierarchyBits never comes to an end */
     }
     for (int i = 0; i < bones; ++i)
         if (parts->partClassification[i] >= 19) OUTSIDE("a bone's hit group");
@@ -184,7 +185,8 @@ static void UseModel(const XModel *model)
         for (int i = 0; i < model->lodInfo[lod].numsurfs; ++i) {
             const XSurface *surf = ((XSurface *const *)surfs->surfs)[i];
             const unsigned short *index = (const unsigned short *)surf->triIndices;
-            if (surf->vertCount < 0 || surf->triCount < 0) OUTSIDE("a surface's counts");
+            /* XSurfaceGetTris copies at least one pair; the draw buffers hold 5450 vertices. */
+            if (surf->vertCount < 1 || surf->vertCount > 5450 || surf->triCount < 1) OUTSIDE("a surface's counts");
             Touch(surf->verts, surf->vertCount * 64);
             for (int j = 0; j < surf->triCount * 3; ++j)
                 if (index[j] >= surf->vertCount) OUTSIDE("a triangle's vertex");
@@ -377,9 +379,8 @@ static void Cases(void)
     M("a whole model", LOADED, (void)0);
     M("a whole model with blended vertices", LOADED, s.blends = 2; s.blendRoom = 6; s.blendBone = 1);
     M("an even count of triangles", LOADED, s.tris = 2);
-    M("a surface without triangles", LOADED, s.tris = 0);
+    M("the most vertices the game has room for", LOADED, s.verts = 5450);
     M("an unused collision level", LOADED, s.collLod = 99);
-    M("a bone that is its own parent", LOADED, s.children = 1; s.parent = 1; s.collBone = s.bone = 1);
     M("model: -1 surfaces", REFUSED, s.lodSurfs = -1);
     B("model: 30000 surfaces", 0, *(short *)(built[0].data + lodCountAt) = 30000);
     M("model: collision on bone 3 of 3", REFUSED, s.collBone = 3);
@@ -389,10 +390,13 @@ static void Cases(void)
     B("parts: counts that wrap", 0, *(short *)(built[1].data + 2) = 32767; *(short *)(built[1].data + 4) = 32767);
     M("parts: 128 bones", REFUSED, s.children = 0; s.roots = 128; s.collSurfs = 0; s.lodSurfs = s.fileSurfs = 0);
     M("parts: no bones", REFUSED, s.children = s.roots = 0; s.collSurfs = 0);
+    M("parts: a bone that is its own parent", REFUSED, s.children = 1; s.parent = 1; s.collBone = s.bone = 1);
     M("parts: a parent after the bone", REFUSED, s.parent = 3);
     M("parts: a parent far outside", REFUSED, s.parent = 200);
     M("surfaces: 1 in the file, 2 in the model", REFUSED, s.fileSurfs = 1);
     M("surfaces: 40000 vertices", REFUSED, s.verts = 40000);
+    M("surfaces: 5451 vertices", REFUSED, s.verts = 5451);
+    M("surfaces: no triangles", REFUSED, s.tris = 0);
     M("surfaces: 40000 triangles", REFUSED, s.tris = 40000);
     M("surfaces: 32767 triangles", REFUSED, s.tris = 32767);
     M("surfaces: more blends than room", REFUSED, s.blends = 2; s.blendRoom = 5);
