@@ -9,7 +9,7 @@ public sealed record ServerDownloadItem(string Folder, string Name, long Bytes, 
     public string Id => $"{Folder}/{Name}";
     public string Size => HostingCustom.Size(Bytes);
     public string Downloaded => Date.LocalDateTime.ToString("d MMM", CultureInfo.InvariantCulture);
-    public string RemoveLabel => $"Remove {Id}";
+    public string RemoveLabel => $"Move {Id} to the Recycle Bin";
 }
 
 public sealed record ServerDownloadsReview(ImmutableArray<ServerDownloadItem> Items, bool GameRunning)

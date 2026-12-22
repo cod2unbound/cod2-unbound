@@ -422,7 +422,7 @@ internal static partial class Program
                     "cod2-unbound-downloads 1\n1 main/map.iwd\n1 mods/league/map.iwd\n"u8.ToArray());
                 var downloads = new ServerDownloads();
                 var review = downloads.Review(root, "", gameRunning: false);
-                Sequence(["Remove main/map.iwd", "Remove mods/league/map.iwd"],
+                Sequence(["Move main/map.iwd to the Recycle Bin", "Move mods/league/map.iwd to the Recycle Bin"],
                     review.Items.Select(item => item.RemoveLabel));
                 var remaining = downloads.Remove(review, [review.Items[0]], root, "", () => false, File.Delete);
                 Equal(false, File.Exists(first));

@@ -322,7 +322,7 @@ import Network
         try Data("cod2-unbound-downloads 1\n1 main/map.iwd\n1 mods/league/map.iwd\n".utf8)
             .write(to: sameNames.appendingPathComponent("server-downloads.txt"))
         let sameNamed = ServerDownloads.list(home: sameNames, dataPath: "")
-        require(sameNamed.map(\.removeLabel) == ["Remove main/map.iwd", "Remove mods/league/map.iwd"],
+        require(sameNamed.map(\.removeLabel) == ["Move main/map.iwd to the Trash", "Move mods/league/map.iwd to the Trash"],
                 "Remove names identify both same-named downloads by relative path: \(sameNamed.map(\.removeLabel))")
         try ServerDownloads.remove(sameNamed[0], home: sameNames, dataPath: "") { try FileManager.default.removeItem(at: $0) }
         require(ServerDownloads.list(home: sameNames, dataPath: "").map(\.id) == ["mods/league/map.iwd"],
