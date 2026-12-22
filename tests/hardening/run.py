@@ -27,7 +27,7 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'download_names', 'download_record', 'www_redirect', 'client_message',
          'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
-         'max_clients', 'file_copy']
+         'max_clients', 'file_copy', 'fx_nesting']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -282,6 +282,16 @@ if selected('fx_memory'):
     generated = function(scheduler, 'FX_GetBoltingFrame') + function(scheduler, 'FxScheduler_CreateEffect')
     results.append(compile_and_run('fx_memory', generated, ['src/PC/EffectsCore/FxPrimitives.c',
                                                              'src/PC/EffectsCore/FxMemMgr.c']))
+
+if selected('fx_nesting'):
+    scheduler = 'src/PC/EffectsCore/FxScheduler.c'
+    generated = 'static int effectTemplateArrayCount;\nstatic EffectTemplate *effectTemplateArray[256];\n'
+    # The state kept while effects load each other, absent before this change.
+    generated += ''.join(re.findall(r'^static (?:const char \*effectsLoading\[\d+\]|int effectDepth);\n',
+                                    active(scheduler), re.M))
+    generated += function(scheduler, 'FX_InitTemplates') + function(scheduler, 'FX_TryRegisterEffect')
+    results.append(compile_and_run('fx_nesting', generated, ['src/PC/EffectsCore/FxScheduler_load_obj.c',
+                                                              'src/PC/EffectsCore/GenericParser2.c']))
 
 if selected('test_clients'):
     results.append(compile_and_run('test_clients', '', ['src/PC/server_mp/sv_main_mp.c',

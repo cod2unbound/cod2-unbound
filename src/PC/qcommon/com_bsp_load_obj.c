@@ -17,6 +17,101 @@ static dheader_t *comBspGlob;
 static int comBspFileSize;
 static unsigned int comBspChecksum;
 
+static const int *Com_BspWords(int lump, int wordsEach, int *count)
+{
+    *count = comBspGlob->lumps[lump].filelen / (wordsEach * 4);
+    return (const int *)((const byte *)comBspGlob + comBspGlob->lumps[lump].fileofs);
+}
+
+/* Bounds the walks of the node tree: they call themselves once per level.
+   The game's own maps are at most 69 levels deep. */
+#define COM_BSP_MAX_TREE_DEPTH 1024
+
+/* The collision code and the renderer follow the tree's words and the leafs'
+   words without a check. Returns what is wrong with them, or NULL. A lump of
+   an odd size is left to the loader that reads it, which refuses it. */
+static const char *Com_CheckBspTree(void)
+{
+    struct { int child, depth; } later[COM_BSP_MAX_TREE_DEPTH];
+    int nodeCount, leafCount, cellCount, aabbCount, leafBrushCount, brushCount;
+    const int *nodes = Com_BspWords(25, 9, &nodeCount);
+    const int *leafs = Com_BspWords(26, 9, &leafCount);
+    const int *leafBrushes = Com_BspWords(27, 1, &leafBrushCount);
+    const lump_t *vis = &comBspGlob->lumps[36];
+    const char *wrong = NULL;
+    int laterCount = 0;
+    int child = 0;
+    int depth = 0;
+    int clusterCount = 0x8000;
+    byte *seen;
+    int i;
+
+    Com_BspWords(23, 13, &cellCount);
+    Com_BspWords(34, 8, &aabbCount);
+    Com_BspWords(6, 1, &brushCount);
+
+    for (i = 0; i < leafBrushCount; i++) {
+        if (leafBrushes[i] < 0 || leafBrushes[i] >= brushCount)
+            return "a leaf names a brush that is not there";
+    }
+    if (vis->filelen) {
+        /* A row of bits for each cluster, after the count and the row's size. */
+        const int *head = (const int *)((const byte *)comBspGlob + vis->fileofs);
+
+        if (vis->filelen < 8 || head[0] < 0 || head[1] < 0 || (long long)head[1] * 8 < head[0] ||
+            (long long)head[0] * head[1] > vis->filelen - 8)
+            return "the visibility table is too short";
+        clusterCount = head[0];
+    }
+    for (i = 0; i < leafCount; i++) {
+        const int *leaf = leafs + i * 9;
+
+        if (leaf[0] < -1 || leaf[0] >= clusterCount)
+            return "a leaf names a cluster that is not there";
+        /* The first index of an empty list is not used. */
+        if (leaf[3] < 0 || (leaf[3] && (leaf[2] < 0 || leaf[3] > aabbCount || leaf[2] > aabbCount - leaf[3])))
+            return "a leaf names collision data that is not there";
+        if (leaf[5] < 0 || (leaf[5] && (leaf[4] < 0 || leaf[5] > leafBrushCount || leaf[4] > leafBrushCount - leaf[5])))
+            return "a leaf names a brush that is not there";
+        if (leaf[6] < -1 || leaf[6] >= cellCount)
+            return "a leaf names a cell that is not there";
+    }
+
+    if (!nodeCount)
+        return NULL;
+    seen = (byte *)Z_MallocGarbageInternal(nodeCount);
+    for (i = 0; i < nodeCount; i++)
+        seen[i] = 0;
+    for (;;) {
+        if (child >= 0) {
+            if (child >= nodeCount)
+                wrong = "a node names a node that is not there";
+            else if (seen[child])
+                wrong = "a node is reached twice";
+            else if (depth == COM_BSP_MAX_TREE_DEPTH)
+                wrong = "the tree is too deep";
+            if (wrong)
+                break;
+            seen[child] = 1;
+            /* At most one waits for each level above. */
+            later[laterCount].child = nodes[child * 9 + 2];
+            later[laterCount++].depth = ++depth;
+            child = nodes[child * 9 + 1];
+            continue;
+        }
+        if (-1 - child >= leafCount) {
+            wrong = "a node names a leaf that is not there";
+            break;
+        }
+        if (!laterCount)
+            break;
+        child = later[--laterCount].child;
+        depth = later[laterCount].depth;
+    }
+    Z_FreeInternal(seen);
+    return wrong;
+}
+
 const dheader_t *Com_GetBsp(int *fileSize, unsigned int *checksum)
 {
     if (fileSize)
@@ -37,6 +132,7 @@ void Com_LoadBsp(const char *filename)
     int h;
     int bytesRead;
     int i;
+    const char *wrong;
 
     comBspFileSize = FS_FOpenFileRead(filename, &h, 0);
     if (!h) {
@@ -97,6 +193,13 @@ void Com_LoadBsp(const char *filename)
         Z_FreeInternal(comBspGlob);
         comBspGlob = 0;
         Com_Error(1, "Com_LoadBsp: lump %i lies outside the file %s", i, filename);
+    }
+
+    wrong = Com_CheckBspTree();
+    if (wrong) {
+        Z_FreeInternal(comBspGlob);
+        comBspGlob = 0;
+        Com_Error(1, "\x15" "The map %s is damaged: %s", filename, wrong);
     }
 }
 
