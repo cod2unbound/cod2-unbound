@@ -25,7 +25,7 @@ The bolted effect without memory (issue 1106) affects `FxPrimitives.c`.
 The slot of a dropped test client (issue 1109) affects a file the record already lists.
 The saved settings file (issue 1108) affects one file the record already lists.
 The round restart during a download (issue 40) affects one file the record already lists.
-The finished download that cannot be saved affects two files the record already lists.
+The finished download that cannot be saved affects two files the record already lists and one declaration.
 The same restart on the server side (issue 40) affects one file the record already lists.
 The local server list on every network (issue 1104) affects two files the record already lists.
 The totals that follow were counted before these entries. Fifty-two catalogued files differ in all ten include-free
@@ -300,7 +300,7 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "030ff1c7036572c1a769fbd2f599e2eeaac5aee1",
+  "reviewed": "2adb9111c182a7889b3355dd26b935ccf7307eeb",
   "native_entries": [
     {
       "id": "Mac OpenGL decal depth bias",
@@ -467,6 +467,7 @@ and their reviewed commit.
     {"id": "Item mask and model paths", "source": "src/PC/cgame_mp/cg_weapons.c"},
     {"id": "Shellshock paths", "source": "src/PC/cgame_mp/cg_shellshock.c"},
     {"id": "Map base name bound", "source": "src/PC/qcommon/files.c"},
+    {"id": "Finished download that cannot be saved", "source": "src/headers/PC/qcommon/qcommon_funcs.h"},
     {"id": "Arena name bound", "source": "src/PC/ui_mp/ui_gameinfo_mp.c"},
     {"id": "Impact effect diagnostics", "source": "src/PC/cgame/cg_effects_load_obj.c"},
     {"id": "Model detail names", "source": "src/PC/xanim/xmodel_load_obj.c"},
