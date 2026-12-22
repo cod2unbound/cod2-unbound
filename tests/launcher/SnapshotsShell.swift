@@ -17,11 +17,12 @@ extension Snapshots {
         setupScreens + ["home-notice", "home-game-running", "home-loadout-player-card", "home-loadout-player-card-no-key", "home-jump", "home-no-favorites",
                         "home-quit-running", "sheet-game-could-not-start", "sheet-game-could-not-start-other", "sheet-crash-reports-question",
                         "sheet-usage-question", "sheet-usage-preview",
-                        "sheet-problem-report", "sheet-problem-report-panel", "sheet-problem-report-saving", "sheet-problem-report-saved", "sheet-problem-report-failed",
+                        "sheet-problem-report", "sheet-problem-report-saving", "sheet-problem-report-saved", "sheet-problem-report-failed",
                         "sheet-problem-report-failed-write", "sheet-problem-report-failed-check"]
     }
     /// Window-driving suites, run by `--suite NAME` (snapshots.py runs every suite `--list-suites` prints).
-    static let shellSuites: [Suite] = [Suite(name: "shell-actions", run: ShellPreview.actions), Suite(name: "shell-accessibility", run: ShellPreview.accessibility)]
+    static let shellSuites: [Suite] = [Suite(name: "shell-actions", run: ShellPreview.actions), Suite(name: "shell-accessibility", run: ShellPreview.accessibility),
+                                      Suite(name: "problem-report", run: ProblemReportChecks.run)]
 }
 
 /// Shell and setup checks exercise the shipping views with synthetic data only.
@@ -522,4 +523,102 @@ extension Snapshots {
         "sheet-problem-report-failed-write": ["CoD2 Unbound can’t save in “Shared”.", "Try Again…"],
         "sheet-problem-report-failed-check": ["The saved file didn’t read back correctly", "Try Again…"],
     ]
+}
+
+/// Save Problem Report… with real clicks and real files in a private home. macOS draws its save panel in
+/// another process, so a stand-in answers for it here.
+@MainActor enum ProblemReportChecks {
+    final class Panel: NSSavePanel {
+        static var answer: NSApplication.ModalResponse = .OK
+        static var folder: URL!
+        static var asked: [(folder: URL?, name: String)] = []
+        override var url: URL? { Self.folder.appendingPathComponent(nameFieldStringValue) }
+        override func beginSheetModal(for window: NSWindow, completionHandler handler: @escaping (NSApplication.ModalResponse) -> Void) {
+            Self.asked.append((directoryURL, nameFieldStringValue))
+            handler(Self.answer)
+        }
+    }
+    static func run(output: URL) async -> Bool {
+        let files = FileManager.default
+        guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], home != "/Users/" + NSUserName(),
+              URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath() == URL(fileURLWithPath: home).resolvingSymlinksInPath() else {
+            print("FAIL: the problem report's checks need a private home"); return false
+        }
+        let folder = output.appendingPathComponent("saved-reports")
+        let model = LauncherModel()
+        model.onboard = false
+        model.makeExportPanel = { Panel() }
+        func saved() -> [String] { ((try? files.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }
+        do {
+            try? files.removeItem(at: folder)
+            try files.createDirectory(at: folder, withIntermediateDirectories: true)
+            let logs = model.home.appendingPathComponent("logs"), player = model.home.appendingPathComponent("main/players/scrim")
+            for path in [logs, player] { try files.createDirectory(at: path, withIntermediateDirectories: true) }
+            try Data("seta name \"kestrel\"\n".utf8).write(to: player.appendingPathComponent("config_mp.cfg"))
+            try Data("kestrel joined from 192.0.2.10:28960\n".utf8).write(to: logs.appendingPathComponent("game-2026-12-19T12-00-00.000Z-AAAAAAAA.log"))
+            Panel.folder = folder
+            let window = await Snapshots.show(model: model, dark: true, glass: true)
+            defer { window.orderOut(nil); window.close() }
+            // From The game couldn't start: the report rises over it, and closing it comes back there.
+            model.launchProblem = .dataMissing("/Volumes/Games/CoD2")
+            model.sheet = .gameCouldNotStart(reason: "The game data folder has moved or its drive isn’t connected.")
+            await ShellPreview.settle(900)
+            func front() -> NSWindow { window.attachedSheet?.attachedSheet ?? window.attachedSheet ?? window }
+            func click(_ title: String) async throws { AccessibilityTree.wake(front()); try await ShellPreview.click(title, in: front()); await ShellPreview.settle() }
+            func says(_ words: String) -> Bool { AccessibilityTree.elements(of: front()).contains { $0.label.contains(words) || $0.fullValue.contains(words) } }
+            try await click(ProblemReportWords.action)
+            try ShellPreview.require(window.attachedSheet?.attachedSheet != nil && says(ProblemReportWords.title), "Save Problem Report… opens its sheet over the first one")
+            Panel.answer = .cancel
+            try await click(ProblemReportWords.save)
+            try ShellPreview.require(saved().isEmpty && says(ProblemReportWords.title), "Cancel in the save panel saves nothing and keeps the sheet")
+            Panel.answer = .OK
+            try await click(ProblemReportWords.save)
+            await ShellPreview.settle(1500)
+            let desktop = files.urls(for: .desktopDirectory, in: .userDomainMask).first
+            try ShellPreview.require(Panel.asked.last?.folder?.standardizedFileURL.path == desktop?.standardizedFileURL.path
+                                     && Panel.asked.last?.name.range(of: #"^CoD2 Unbound problem report \d{4}-\d\d-\d\d \d\d\.\d\d\.zip$"#, options: .regularExpression) != nil,
+                                     "the save panel starts at the Desktop with the dated name (\(Panel.asked.last.map { "\($0)" } ?? "never asked"))")
+            try ShellPreview.require(saved().count == 1 && says(ProblemReportWords.savedTitle) && says("It’s in “saved-reports”") && says(saved()[0]), "the sheet says where the report is (\(saved()))")
+            let entries = try ProblemReportZip.entries(Data(contentsOf: folder.appendingPathComponent(saved()[0])))
+            let text = entries.map { $0.name + String(decoding: $0.data, as: UTF8.self) }.joined()
+            try ShellPreview.require(entries.contains { $0.name.hasPrefix("logs/game/") } && !text.contains("kestrel") && !text.contains("192.0.2.10"), "the saved report holds the log without the name and the address")
+            try await click(ProblemReportWords.done)
+            try ShellPreview.require(window.attachedSheet != nil && window.attachedSheet?.attachedSheet == nil && says("Choose Folder…"), "Done goes back to The game couldn't start")
+
+            // A folder that can't be written, then Try Again… somewhere else.
+            try await click(ProblemReportWords.action)
+            let closed = output.appendingPathComponent("Shared")
+            try files.createDirectory(at: closed, withIntermediateDirectories: true)
+            chmod(closed.path, 0o500)
+            Panel.folder = closed
+            try await click(ProblemReportWords.save)
+            await ShellPreview.settle(1500)
+            try ShellPreview.require(says(ProblemReportWords.cannotWrite(folder: "Shared")), "a folder that can't be written is named in the sheet")
+            Panel.folder = folder
+            let before = saved().count
+            try await click(ProblemReportWords.tryAgain)
+            await ShellPreview.settle(1500)
+            chmod(closed.path, 0o700)
+            try ShellPreview.require(Panel.asked.last?.folder?.lastPathComponent == "Shared" && says(ProblemReportWords.savedTitle) && saved().count >= before, "Try Again… asks at the same place and saves")
+            try await click(ProblemReportWords.done)
+
+            // Enough logs to take longer than a second: the sheet says so, and Cancel leaves nothing behind.
+            for file in saved() { try files.removeItem(at: folder.appendingPathComponent(file)) }
+            let slow = Data(String(repeating: "^2kestrel^7: hello [all] from 192.0.2.10\n", count: 95_000).utf8)
+            for index in 0..<5 { try slow.write(to: logs.appendingPathComponent("game-2026-12-2\(index)T12-00-00.000Z-SLOW000\(index).log")) }
+            try await click(ProblemReportWords.action)
+            try await click(ProblemReportWords.save)
+            await ShellPreview.settle(1200)
+            try ShellPreview.require(says(ProblemReportWords.savingTitle) && says(ProblemReportWords.step(2)), "a save that takes longer says which step it is at")
+            try await click("Cancel")
+            await ShellPreview.settle(1500)
+            try ShellPreview.require(saved().isEmpty && window.attachedSheet?.attachedSheet == nil, "Cancel closes the sheet and leaves no file (\(saved()))")
+            print("PASS: Save Problem Report… opens over another sheet, asks once, saves, says where, fails in words, tries again and cancels cleanly")
+            model.dismissSheet()
+            return true
+        } catch {
+            print("FAIL: problem report: \((error as? ShellPreview.Failure)?.message ?? error.localizedDescription)")
+            return false
+        }
+    }
 }

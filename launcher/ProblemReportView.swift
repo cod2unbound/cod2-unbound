@@ -87,12 +87,6 @@ struct ProblemReportSheet: View {
             }
         }
         .onDisappear { saver.cancel() }
-        .task {
-            // The review harness's picture of the save panel over the sheet.
-            guard model.previewProblemReportPanel else { return }
-            try? await Task.sleep(for: .milliseconds(400))
-            choose()
-        }
     }
     private func choose() {
         saver.choose(in: NSApp.keyWindow, panel: model.makeExportPanel()) { model.snapshot ? nil : model.problemReportInput() }
@@ -178,7 +172,6 @@ struct ProblemReportSheet: View {
         let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first ?? home
         switch screen {
         case "sheet-problem-report": break
-        case "sheet-problem-report-panel": previewProblemReportPanel = true
         case "sheet-problem-report-saving": previewProblemReport = .saving(step: 2)
         case "sheet-problem-report-saved": previewProblemReport = .saved(desktop.appendingPathComponent("CoD2 Unbound problem report 2026-12-19 14.02.zip"), bytes: 1_800_000)
         case "sheet-problem-report-failed": previewProblemReport = .failed(.noSpace(volume: "Macintosh HD", bytes: 1_800_000))
