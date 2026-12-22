@@ -21,7 +21,7 @@ internal static class SheetPresentation
     internal static async Task<ContentDialogResult> ShowSheetAsync(this ContentDialog dialog)
     {
         if (dialog.Content is FrameworkElement body &&
-            dialog is ConnectDialog or KeyboardShortcutsDialog or ProblemReportDialog or ShareSetupDialog)
+            dialog is ConnectDialog or KeyboardShortcutsDialog or ProblemReportDialog or ProblemReportSaveDialog or ShareSetupDialog)
             dialog.FitSheetBody(body);
 
         if (!new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
@@ -84,6 +84,21 @@ internal static class SheetPresentation
         }
         scroll.MaxHeight = Math.Clamp(root.Size.Height - 270, 160, 460);
         dialog.Content = scroll;
+    }
+
+    /// Call once the dialog is open: its buttons exist only after its template is applied.
+    internal static void FocusPrimaryButton(this ContentDialog dialog) =>
+        Descendants(dialog).OfType<Button>().FirstOrDefault(button => button.Name == "PrimaryButton")?.Focus(FocusState.Programmatic);
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            yield return child;
+            foreach (var below in Descendants(child))
+                yield return below;
+        }
     }
 
     internal static T WithWidth<T>(this T dialog, string widthKey) where T : ContentDialog

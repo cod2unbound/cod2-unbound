@@ -19,6 +19,9 @@ internal sealed class ServersViewModel(WindowsLauncherSession session, ServerSco
     internal ImmutableArray<GameServer> Visible(ImmutableArray<GameServer>? live = null) =>
         ServerBrowser.Visible(session.Library, live ?? session.Library.Cache, Scope, Filters, Search, Sort, Ascending);
 
+    internal ServerRow Row(GameServer server) => new(server, IsFavorite(server.Address),
+        ServerBrowser.SavedServerStatus(session.Library, server));
+
     internal int ScopedCount(ImmutableArray<GameServer>? live = null) => Scope switch
     {
         ServerScope.All => (live ?? session.Library.Cache).Length,
@@ -44,20 +47,28 @@ internal sealed class ServersViewModel(WindowsLauncherSession session, ServerSco
     internal Task FavoriteAsync(GameServer server) => session.ToggleFavoriteAsync(server.Address);
 }
 
-internal sealed class ServerRow(GameServer server, bool favorite) : INotifyPropertyChanged
+internal sealed class ServerRow(GameServer server, bool favorite, string status) : INotifyPropertyChanged
 {
     public GameServer Server { get; private set; } = server;
     public bool Favorite { get; private set; } = favorite;
+    public string Status { get; private set; } = status;
     public string Mod => Server.Mod;
     public string Name => QuakeColors.Plain(Server.Name);
     public string Map => MapCatalog.DisplayName(Server.Map);
-    public string MapMode => Map + " · " + (GameModes.Short(Server.GameType) is "SD" ? "S&D" : GameModes.Short(Server.GameType));
+    public string MapMode => Server.HasReply
+        ? Map + " · " + (GameModes.Short(Server.GameType) is "SD" ? "S&D" : GameModes.Short(Server.GameType))
+        : Status;
     public string Edition => ServerFacts.From(Server).VersionLabel;
     public Microsoft.UI.Xaml.Visibility Lock => Views.PagePresentation.IsVisible(Server.PasswordRequired);
     public Microsoft.UI.Xaml.Visibility ModVisibility => Views.PagePresentation.IsVisible(Server.Mod.Length != 0);
     public string Players => Server.MaxPlayers > 0 ? $"{Server.PlayerCount}/{Server.MaxPlayers}" : "—";
-    public string Ping => Server.Ping < 0 ? "—" : $"{Server.Ping} ms";
-    public string Label => string.Join(", ", new[]
+    public string Ping => Server.HasReply ? $"{Server.Ping} ms" : "—";
+    public string Label => !Server.HasReply ? string.Join(", ", new[]
+    {
+        Name,
+        Status.Length == 0 ? null : Status,
+        Favorite ? "favorite" : null
+    }.OfType<string>()) : string.Join(", ", new[]
     {
         Name, Map, GameModes.Long(Server.GameType), Edition,
         Server.Mod.Length == 0 ? null : Server.Mod,
@@ -71,10 +82,11 @@ internal sealed class ServerRow(GameServer server, bool favorite) : INotifyPrope
 
     internal bool Update(ServerRow incoming)
     {
-        if (Server == incoming.Server && Favorite == incoming.Favorite)
+        if (Server == incoming.Server && Favorite == incoming.Favorite && Status == incoming.Status)
             return false;
         Server = incoming.Server;
         Favorite = incoming.Favorite;
+        Status = incoming.Status;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
         return true;
     }

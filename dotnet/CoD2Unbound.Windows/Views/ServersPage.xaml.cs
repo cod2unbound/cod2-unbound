@@ -75,9 +75,18 @@ public sealed partial class ServersPage : Page
         if (scope is { } target)
             Scopes.SelectedItem = Scopes.Items[(int)target];
         Render(address);
+        // A saved server is always in its list, so only the search or a filter can hide the one asked for.
+        if (address is not null && model.Scope is ServerScope.Favorites or ServerScope.Recent && rows.All(row => row.Server.Address != address))
+            _ = ShowHiddenAsync(address);
         if (ShowsServerBrowser && refreshOnOpen && refreshing is null &&
             session.Browser.ShouldRefreshOnOpen(session.Settings.Working.RefreshServersOnOpen, session.Library))
             _ = RefreshAsync();
+    }
+
+    private async Task ShowHiddenAsync(string address)
+    {
+        await ClearFiltersAsync();
+        Render(address);
     }
 
     private void Render(string? address = null)
@@ -87,7 +96,7 @@ public sealed partial class ServersPage : Page
         var focus = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot);
         var focusedRow = RowFrom(focus);
         var next = model.Visible(shownRefresh?.Servers).DistinctBy(server => server.Address)
-            .Select(server => new ServerRow(server, model.IsFavorite(server.Address))).ToArray();
+            .Select(model.Row).ToArray();
         var updated = new List<ServerRow>();
         renderingRows = true;
         rows.Reconcile(next, row => row.Server.Address, (row, incoming) =>
@@ -203,7 +212,7 @@ public sealed partial class ServersPage : Page
 
     private void OnBrowserSizeChanged(object sender, SizeChangedEventArgs args)
     {
-        DetailArtwork.Height = args.NewSize.Height < 830 ? 106 : 150;
+        DetailArtwork.Height = DetailPlate.Height = args.NewSize.Height < 830 ? 106 : 150;
         Details.Width = LargeText && args.NewSize.Width < 1020 ? 295 : 352;
     }
 
@@ -327,6 +336,7 @@ public sealed partial class ServersPage : Page
         else
             AddGameName(name, server.Name, ActualTheme, false);
         var tag = (Border)row.FindName("RowEdition")!;
+        tag.Visibility = IsVisible(server.HasReply);
         tag.Style = StyleFor(server.IsCod2x ? "Cod2xTag" : "EditionTag");
         var tagText = (TextBlock)row.FindName("RowEditionText")!;
         var caption = (TextBlock)row.FindName("RowMapMode")!;
@@ -335,7 +345,8 @@ public sealed partial class ServersPage : Page
         var players = (TextBlock)row.FindName("RowPlayers")!;
         players.Inlines.Clear();
         var used = new Run { Text = server.MaxPlayers > 0 ? server.PlayerCount.ToString() : "—",
-            FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+            FontSize = server.HasReply ? 16 : 13,
+            FontWeight = server.HasReply ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal };
         if (!contrast)
             used.Foreground = ThemeBrush(facts.Occupancy switch
             {
@@ -355,10 +366,10 @@ public sealed partial class ServersPage : Page
         signal.Children.Clear();
         // The numeric ping uses the list item's native contrast foreground.
         // Keep it as the signal indicator while Windows controls the palette.
-        signal.Visibility = contrast ? Visibility.Collapsed : Visibility.Visible;
-        if (!contrast)
+        signal.Visibility = IsVisible(!contrast && server.HasReply);
+        if (!contrast && server.HasReply)
         {
-            int level = server.Ping < 0 ? 0 : facts.PingLevel;
+            int level = facts.PingLevel;
             for (int bar = 1; bar <= 4; bar++)
             {
                 signal.Children.Add(new Rectangle
@@ -370,9 +381,16 @@ public sealed partial class ServersPage : Page
                 });
             }
         }
-        SetFavorite((Button)row.FindName("RowFavorite")!, server, (TextBlock)row.FindName("RowPing")!);
+        var ping = (TextBlock)row.FindName("RowPing")!;
+        if (server.HasReply)
+            ping.ClearValue(TextBlock.ForegroundProperty);
+        else
+            SetRowTextBrush(ping, "TertiaryBrush", contrast);
+        SetFavorite((Button)row.FindName("RowFavorite")!, server, ping);
         var artwork = (Image)row.FindName("RowArt")!;
-        if (!Equals(artwork.Tag, server.Map))
+        ((Border)row.FindName("RowArtTile")!).Visibility = IsVisible(server.HasReply);
+        ((Border)row.FindName("RowPlate")!).Visibility = IsVisible(!server.HasReply);
+        if (server.HasReply && !Equals(artwork.Tag, server.Map))
             _ = previews.FillAsync(artwork, server.Map);
     }
 
@@ -457,8 +475,18 @@ public sealed partial class ServersPage : Page
         var facts = ServerFacts.From(server);
         DetailName.Inlines.Clear();
         AddGameName(DetailName, server.Name, ActualTheme, shell.IsHighContrast);
-        DetailMap.Text = (row.Map + " · " + GameModes.Long(server.GameType)).ToUpperInvariant();
-        RenderMapArtwork(server.Map);
+        DetailMap.Text = server.HasReply ? (row.Map + " · " + GameModes.Long(server.GameType)).ToUpperInvariant() : row.Status.ToUpperInvariant();
+        DetailMap.Visibility = IsVisible(DetailMap.Text.Length != 0);
+        DetailArtwork.Visibility = DetailFacts.Visibility = DetailReady.Visibility =
+            DetailRosterSeparator.Visibility = DetailRosterHeader.Visibility = IsVisible(server.HasReply);
+        DetailPlate.Visibility = DetailNoReply.Visibility = IsVisible(!server.HasReply);
+        DetailHelp.Text = ServerBrowser.SavedServerHelp(session.Library, server);
+        // Without a name the address is the title, with Copy beside it, and isn't repeated below.
+        bool nameless = !server.HasReply && row.Name == server.Address;
+        DetailNameCopy.Visibility = IsVisible(nameless);
+        DetailAddressRow.Visibility = IsVisible(!nameless);
+        if (server.HasReply)
+            RenderMapArtwork(server.Map);
         DetailAddress.Text = server.Address;
         DetailVersion.Text = facts.VersionLabel;
         DetailMod.Text = string.IsNullOrWhiteSpace(server.Mod) ? "None" : server.Mod;
@@ -487,7 +515,10 @@ public sealed partial class ServersPage : Page
             }
         }
         SetFavorite(FavoriteButton, server);
-        UpdateReadyCheck(server);
+        if (server.HasReply)
+            UpdateReadyCheck(server);
+        else
+            ClearReadyCheck();
         UpdateJoinButton();
     }
 
@@ -618,6 +649,18 @@ public sealed partial class ServersPage : Page
         }
     }
 
+    /// <summary>The toolbar has room for a few words. A longer <paramref name="sentence"/> is the tooltip and what
+    /// Narrator reads.</summary>
+    private void ShowRefreshStatus(string text, string? sentence = null)
+    {
+        if (sentence is null)
+            RefreshStatus.ClearValue(AutomationProperties.NameProperty);
+        else
+            AutomationProperties.SetName(RefreshStatus, sentence);
+        RefreshStatus.Text = text;
+        ToolTipService.SetToolTip(RefreshStatus, sentence ?? text);
+    }
+
     private void UpdateRefreshStatus()
     {
         bool active = refreshing is not null;
@@ -629,7 +672,7 @@ public sealed partial class ServersPage : Page
             : filtered ? $"{rows.Count} of {total} {noun}"
             : model.CachedAt is { } date ? $"{total} {noun} · {CacheAge(date)}"
             : total == 0 ? "Not refreshed yet" : $"{total} {noun}";
-        RefreshStatus.Text = status;
+        ShowRefreshStatus(status);
         OverflowCount.Text = status;
         AutomationProperties.SetHelpText(ToolbarOverflow, status);
         RefreshBanner.Visibility = IsVisible(active);
@@ -684,7 +727,7 @@ public sealed partial class ServersPage : Page
         string? status = await shell.JoinServerAsync(target, source, dialog.RequestedEdition, dialog.Observation, alreadyLookedUp: true);
         Render(target.Address);
         if (status is not null)
-            RefreshStatus.Text = status;
+            ShowRefreshStatus(status);
     }
 
     private async void OnJoin(object sender, RoutedEventArgs args)

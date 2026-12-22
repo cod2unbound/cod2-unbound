@@ -66,6 +66,7 @@ internal static partial class Program
         WorkflowCases();
         WindowsUpdateCases();
         ProblemReportCases();
+        ProblemReportFileCases();
         UsageCases();
         ShellCases();
         NewsCases();

@@ -38,6 +38,7 @@ public static class WindowsDisplays
             ? displays.FirstOrDefault(display => display.Monitor == ordinal) ?? displays.FirstOrDefault()
             : Selected(displays, preferred);
 
+    /// <summary>The one name of a screen choice: Settings, setup and Home all show it.</summary>
     public static string ModeName(string mode) => mode switch
     {
         "windowed" => "Window",

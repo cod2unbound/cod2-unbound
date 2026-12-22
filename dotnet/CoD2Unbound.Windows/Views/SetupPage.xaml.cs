@@ -349,7 +349,7 @@ public sealed partial class SetupPage : Page
         for (int index = 0; index < ModeValues.Length; index++)
         {
             string value = ModeValues[index];
-            string title = SetupPlayer.DisplayMode(value);
+            string title = WindowsDisplays.ModeName(value);
             var content = new StackPanel { Spacing = 6 };
             content.Children.Add(new TextBlock { Text = title, Style = StyleFor("SetupCrateTitle") });
             if (index == 0)
@@ -414,7 +414,7 @@ public sealed partial class SetupPage : Page
                 : Row("key", "CD key", "Not entered. Most servers need it; add it from your player card.",
                     trailing: Status(SetupStatus.NeedsChange, "Skipped")),
             Row("person", "Player and display",
-                $"{player} · {SetupPlayer.DisplayMode(Setup.Personalization?.Display ?? settings.Fullscreen)} at {LauncherText.Resolution(settings.Resolution)}",
+                $"{player} · {WindowsDisplays.ModeName(Setup.Personalization?.Display ?? settings.Fullscreen)} at {LauncherText.Resolution(settings.Resolution)}",
                 trailing: Status(SetupStatus.Ready, "Set"))
         };
         if (Setup.Steps.Contains(SetupStep.CrashReports))
@@ -426,6 +426,11 @@ public sealed partial class SetupPage : Page
                 ? Row("people", "Usage data", "Sent to the project · Change in Settings › Privacy", trailing: Status(SetupStatus.Ready, "On"))
                 : Row("people", "Usage data", "Not sent · Change in Settings › Privacy", trailing: Status(SetupStatus.Off, "Off")));
         StepContent.Children.Add(GlassPanel(6, 12, Group([.. rows])));
+        var firewall = Note(HostingCatalog.FirewallNote);
+        firewall.MaxWidth = panelWidth;
+        firewall.TextAlignment = TextAlignment.Center;
+        AutomationProperties.SetAutomationId(firewall, "SetupFirewallNote");
+        StepContent.Children.Add(firewall);
         var again = Note("Run setup again any time from Settings › Game Data.");
         again.HorizontalAlignment = HorizontalAlignment.Center;
         again.Margin = new Thickness(0, 6, 0, 0);

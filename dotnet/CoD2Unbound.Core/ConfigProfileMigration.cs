@@ -144,6 +144,7 @@ public sealed partial class ConfigProfileStore
         var document = new ConfigDocument(original.AsSpan(), Dialect);
         foreach (var (name, value) in input.PersonalValues.Settings)
             document = document.SetSetting(name, value);
+        document = WithHardware(document);
         var names = files.ListDirectories(Players).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string id = "Main";
         for (int suffix = 2; names.Contains(id); suffix++)

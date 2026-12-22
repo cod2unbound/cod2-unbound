@@ -17,7 +17,11 @@ struct ServerDetailsPanel: View {
         VStack(spacing: 12) {
             if let server {
                 ScrollView {
-                    content(server).padding(.bottom, 8)
+                    Group {
+                        if server.hasReply { content(server) }
+                        else { withoutReply(server) }
+                    }
+                    .padding(.bottom, 8)
                 }
                 .scrollIndicators(.automatic)
                 .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24) })
@@ -57,18 +61,7 @@ struct ServerDetailsPanel: View {
             .clipShape(RoundedRectangle(cornerRadius: artRadius, style: .continuous))
             .shapeAudit(.inset, .rounded(artRadius), "details art")
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Eyebrow(text: "\(MapCatalog.displayName(server.map)) · \(GameModes.long(server.gametype))", size: 12, tracking: 0.28)
-                QuakeName(name: server.name).font(.system(size: 20, weight: .bold)).lineLimit(2).accessibilityAddTraits(.isHeader)
-                HStack(spacing: 4) {
-                    // Not selectable: AppKit's selectable-text view loops forever answering VoiceOver
-                    // for a relabelled text (a stack overflow); Copy and ⇧⌘C copy the address.
-                    Text(server.address).font(.typewriter(13)).foregroundStyle(palette.address)
-                        .accessibilityLabel("Address \(server.address)")
-                    CopyAddressButton { model.copyServer(server) }
-                }
-            }
-            .padding(.horizontal, 6)
+            header(server, caption: "\(MapCatalog.displayName(server.map)) · \(GameModes.long(server.gametype))")
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow { fact("Version", ServerVersion.label(server)); fact("Mod", server.mod.isEmpty ? "None" : server.mod) }
                 GridRow { fact("Access", facts.access) }
@@ -85,6 +78,42 @@ struct ServerDetailsPanel: View {
             Rectangle().fill(palette.separator).frame(height: 1).padding(.horizontal, 6)
             roster(server)
         }
+    }
+
+    /// A saved server without a reply: what is known of it, why the rest is missing, and how to ask again.
+    private func withoutReply(_ server: GameServer) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ServerPlate(size: .fill, radius: Concentric.radius(in: radius, inset: inset)).frame(height: compact ? 104 : 150)
+            header(server, caption: model.savedServerStatus(server))
+            if let help = model.library.savedServerHelp(server) {
+                Text(help).font(.system(size: 13)).foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
+            }
+            Button { model.refreshServer(server) } label: { Label("Refresh This Server", systemImage: "arrow.clockwise") }
+                .glassAction().controlSize(.large).padding(.horizontal, 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func header(_ server: GameServer, caption: String?) -> some View {
+        // Without a name the address is the title, with Copy beside it, and isn't repeated below.
+        let nameless = !server.hasReply && QuakeColors.plain(server.name) == server.address
+        return VStack(alignment: .leading, spacing: 6) {
+            if let caption { Eyebrow(text: caption, size: 12, tracking: 0.28) }
+            HStack(spacing: 4) {
+                QuakeName(name: server.name).font(.system(size: 20, weight: .bold)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                if nameless { CopyAddressButton { model.copyServer(server) } }
+            }
+            if !nameless {
+                HStack(spacing: 4) {
+                    // AppKit's selectable text loops answering VoiceOver for a relabelled view.
+                    Text(server.address).font(.typewriter(13)).foregroundStyle(palette.address)
+                        .accessibilityLabel("Address \(server.address)")
+                    CopyAddressButton { model.copyServer(server) }
+                }
+            }
+        }
+        .padding(.horizontal, 6)
     }
 
     private func roster(_ server: GameServer) -> some View {
@@ -122,7 +151,7 @@ struct ServerDetailsPanel: View {
     private func actions(_ server: GameServer) -> some View {
         let favorite = model.isFavorite(server.address)
         let presentation = check.presentation(model, loadout: "")
-        let unfixed = check.address == server.address && presentation.kind == .needsChange && model.serverConnection.overrides.isEmpty
+        let unfixed = server.hasReply && check.address == server.address && presentation.kind == .needsChange && model.serverConnection.overrides.isEmpty
         return GlassContainer(spacing: 8) {
             HStack(spacing: 8) {
                 Button { model.connect(server) } label: {

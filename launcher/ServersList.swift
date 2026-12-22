@@ -23,7 +23,8 @@ struct ServerList: View {
                     LazyVStack(spacing: 4) {
                         ForEach(rows) { server in
                             ServerRow(server: server, image: artwork.image(for: server.map), selected: server.address == selected,
-                                      favorite: model.isFavorite(server.address), compact: compact, focused: focus.wrappedValue) {
+                                      favorite: model.isFavorite(server.address), status: model.savedServerStatus(server),
+                                      compact: compact, focused: focus.wrappedValue) {
                                 withAnimation(reduceMotion ? nil : .launcherSpring) { model.selectedServer = server.address }
                                 focus.wrappedValue = true
                             } toggleFavorite: { model.toggleFavorite(server) } launch: { model.connect(server) }
@@ -143,6 +144,7 @@ struct ServerRow: View {
     var image: NSImage?
     var selected: Bool
     var favorite: Bool
+    var status: String?
     var compact = false
     var focused = false
     var select: () -> Void
@@ -153,7 +155,21 @@ struct ServerRow: View {
     var body: some View {
         let facts = ServerFacts(server)
         Group {
-            if compact {
+            if !server.hasReply {
+                HStack(spacing: compact ? 12 : 16) {
+                    ServerPlate(size: compact ? .card : .row, radius: RowMetrics.artRadius)
+                    VStack(alignment: .leading, spacing: 6) {
+                        serverName
+                        if let status {
+                            Text(status).font(.system(size: 12)).foregroundStyle(palette.secondary).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    noFigure.frame(width: compact ? nil : 80, alignment: .trailing)
+                    noFigure.frame(width: compact ? nil : 84, alignment: .trailing)
+                    favoriteButton
+                }
+            } else if compact {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         serverName
@@ -201,13 +217,26 @@ struct ServerRow: View {
         .onTapGesture(perform: select)
         .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(QuakeColors.plain(server.name)), \(MapCatalog.displayName(server.map)), \(GameModes.long(server.gametype)), \(ServerVersion.label(server))\(server.mod.isEmpty ? "" : ", \(server.mod)"), \(server.playerCount) of \(server.maxPlayers) players, \(server.ping) milliseconds\(server.password ? ", needs a password" : "")\(favorite ? ", favorite" : "")")
+        .accessibilityLabel(accessibilityName)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { select() }
         .accessibilityAction(named: "Join", launch)
         .accessibilityAction(named: favorite ? "Remove from Favorites" : "Add to Favorites", toggleFavorite)
     }
 
+    private var accessibilityName: String {
+        let name = QuakeColors.plain(server.name)
+        let starred = favorite ? ", favorite" : ""
+        if !server.hasReply {
+            return [name, status].compactMap { $0 }.joined(separator: ", ") + starred
+        }
+        return "\(name), \(MapCatalog.displayName(server.map)), \(GameModes.long(server.gametype)), \(ServerVersion.label(server))\(server.mod.isEmpty ? "" : ", \(server.mod)"), \(server.playerCount) of \(server.maxPlayers) players, \(server.ping) milliseconds\(server.password ? ", needs a password" : "")\(starred)"
+    }
+
+    /// Players and ping without a reply: “—”, the launcher's mark for a value it doesn't know.
+    private var noFigure: some View {
+        Text("—").font(.system(size: 13)).foregroundStyle(palette.tertiary).accessibilityHidden(true)
+    }
     private func mapAndMode(lines: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(MapCatalog.displayName(server.map)).lineLimit(lines)

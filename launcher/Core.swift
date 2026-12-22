@@ -1,4 +1,5 @@
 import Foundation
+import Carbon
 import Darwin
 import CryptoKit
 import Security
@@ -38,6 +39,7 @@ struct GameServer: Codable, Sendable, Identifiable {
     var observedAt: Date? = nil
     var queryConflicts: [String]? = nil
     var id: String { address }
+    var hasReply: Bool { ping >= 0 }
     var name: String { fields["sv_hostname"] ?? fields["hostname"] ?? address }
     var map: String { fields["mapname"] ?? "Unknown" }
     var gametype: String { fields["g_gametype"] ?? fields["gametype"] ?? "—" }
@@ -79,6 +81,11 @@ enum WireParser {
             i += 7
         }
         return Array(Set(result)).sorted()
+    }
+    /// Whether a master's packet closes its list: the end marker stands where the last address would.
+    static func masterEnds(_ packet: Data) -> Bool {
+        let end = Data("\\EOT".utf8)
+        return packet.count <= 65535 && packet.starts(with: marker) && (packet.suffix(7).starts(with: end) || packet.suffix(4) == end)
     }
     static func status(_ packet: Data, address: String, ping: Int) throws -> GameServer {
         guard packet.count <= 65535, packet.starts(with: marker) else { throw LauncherError(message: "Invalid server response.") }
@@ -130,6 +137,29 @@ struct LaunchLink: Sendable {
     static func canonicalAddress(_ address: String) throws -> String {
         let parsed = try direct(address.trimmingCharacters(in: .whitespacesAndNewlines)).address.lowercased()
         return parsed.contains(":") ? parsed : parsed + ":28960"
+    }
+}
+
+/// A server link sent to a game that is already running, as the Apple event the game takes links by. The game answers
+/// that event once it has used the link, which can be minutes later when it is waiting on a question at its start.
+enum GameLink {
+    struct NotTaken: Error {}
+    /// Returns when the game has used the link. Throws when it refuses the link, closes first or can't be reached.
+    /// The wait has no useful limit of its own: a game that ends answers or drops the event.
+    static func deliver(_ url: String, to pid: pid_t) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            // Waiting for the answer holds a thread, so it is one of its own.
+            Thread.detachNewThread {
+                done.resume(with: Result {
+                    let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL),
+                        targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                        returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+                    event.setParam(NSAppleEventDescriptor(string: url), forKeyword: AEKeyword(keyDirectObject))
+                    let reply = try event.sendEvent(options: .waitForReply, timeout: 24 * 60 * 60)
+                    if let error = reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)), error.int32Value != 0 { throw NotTaken() }
+                })
+            }
+        }
     }
 }
 
@@ -882,11 +912,11 @@ enum CrashReporting {
         }
     }
 
-    /// The report as it may leave the Mac: home folder names become `~`, lines that carry the game's
-    /// command line are dropped, and anything that looks like a CD key stops it. The preferences
-    /// file that holds the key is never read; a key is recognised by its checksum.
+    /// The report as it may leave the Mac: home folder names become `~`, addresses are hidden, lines that carry the
+    /// game's command line, a password or the computer's own numbers are dropped, and anything that looks like
+    /// a CD key stops it. The preferences file that holds the key is never read; a key is recognised by its checksum.
     static func redact(_ text: String, home: String = NSHomeDirectory()) throws(Refusal) -> String {
-        guard !containsKey(text) else { throw .key }
+        guard !containsKey(text), !containsKey(GameSessionLog.withoutColours(text)) else { throw .key }
         var result = text
         if !home.isEmpty && home != "/" { result = result.replacingOccurrences(of: home, with: "~") }
         result = result.replacingOccurrences(of: "/Users/[^/\\s\"'<>:]+", with: "~", options: [.regularExpression, .caseInsensitive])
@@ -896,7 +926,7 @@ enum CrashReporting {
             let range = NSRange(line.startIndex..., in: line)
             return commandKey?.firstMatch(in: line, range: range) == nil && commandText?.firstMatch(in: line, range: range) == nil
                 && !carriesConnectionDetails(line)
-        }.joined(separator: "\n")
+        }.map(GameSessionLog.hidingAddresses).joined(separator: "\n")
         guard !containsKey(result) else { throw .key }
         return result
     }
@@ -904,7 +934,12 @@ enum CrashReporting {
     static func carriesConnectionDetails(_ line: String) -> Bool {
         let plain = QuakeColors.plainLine(line).lowercased()
         return sensitiveWords.contains(where: plain.contains)
+            || (identifierMarks.contains(where: plain.contains) && identifiers.firstMatch(in: plain, range: NSRange(plain.startIndex..., in: plain)) != nil)
     }
+    /// The computer's own numbers, named as whole words; the Windows launcher drops the same lines.
+    private static let identifiers = try! NSRegularExpression(pattern: #"\b(hwid\d*|serial(?:[ _-]*number)?|machine[ _-]*guid)\b"#)
+    /// Every line `identifiers` finds holds one of these.
+    static let identifierMarks = ["hwid", "serial", "machine"]
     // showpackets can echo an authorization packet containing a key without its checksum.
     static let sensitiveWords = ["password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
                                  "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"]
@@ -1401,6 +1436,31 @@ struct GameSettings: Codable, Sendable, Equatable {
     }
 }
 
+enum ServerSort: String {
+    case ping, players, name
+    func sorted(_ servers: [GameServer], ascending: Bool) -> [GameServer] {
+        // A comparison by name reads it without its colour codes; each name loses them once, not once per comparison.
+        guard self == .name else { return servers.sorted { before($0, $1, ascending: ascending) } }
+        return servers.map { ($0, QuakeColors.plain($0.name)) }
+            .sorted { ascending ? Self.nameBefore($0, $1) : Self.nameBefore($1, $0) }.map(\.0)
+    }
+    private static func nameBefore(_ a: (GameServer, String), _ b: (GameServer, String)) -> Bool {
+        let order = a.1.localizedStandardCompare(b.1)
+        return order == .orderedSame ? a.0.address < b.0.address : order == .orderedAscending
+    }
+    func before(_ lhs: GameServer, _ rhs: GameServer, ascending: Bool) -> Bool {
+        // Without a reply there are no players or ping to compare: those rows come last in either direction.
+        if self != .name, lhs.hasReply != rhs.hasReply { return lhs.hasReply }
+        let a = ascending ? lhs : rhs, b = ascending ? rhs : lhs
+        switch self {
+        case .players: if a.playerCount != b.playerCount { return a.playerCount < b.playerCount }
+        case .name: return Self.nameBefore((a, QuakeColors.plain(a.name)), (b, QuakeColors.plain(b.name)))
+        case .ping: if a.ping != b.ping { return a.ping < b.ping }
+        }
+        return a.address < b.address
+    }
+}
+
 struct LauncherLibrary: Codable {
     var favorites: Set<String> = []
     var recent: [String] = []
@@ -1415,6 +1475,8 @@ struct LauncherLibrary: Codable {
     var newsNext: Dispatch? = nil
     /// ship-home-library: when each recent server was last joined (Home's “Played yesterday at 21:14”).
     var played: [String: Date] = [:]
+    // Keep the last name when a completed refresh drops an unanswered recent server from the public cache.
+    var recentServerNames: [String: String] = [:]
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1430,14 +1492,75 @@ struct LauncherLibrary: Codable {
         // Older libraries have no dates; a damaged entry loses only the dates, never the library.
         let recent = recent
         played = ((try? c.decodeIfPresent([String: Date].self, forKey: .played)) ?? [:]).filter { recent.contains($0.key) }
+        recentServerNames = ((try? c.decodeIfPresent([String: String].self, forKey: .recentServerNames)) ?? [:])
+            .filter { recent.contains($0.key) && !$0.value.isEmpty }
     }
     mutating func joined(_ address: String) {
         recent.removeAll { $0 == address }; recent.insert(address, at: 0); recent = Array(recent.prefix(30))
         played[address] = Date(); played = played.filter { recent.contains($0.key) }
+        recentServerNames = recentServerNames.filter { recent.contains($0.key) }
     }
-    func refreshAddresses(discovered: [String]) -> [String] {
-        let sorted = Set(discovered).union(favorites).union(recent).sorted()
-        return sorted.filter { !silentAddresses.contains($0) } + sorted.filter { silentAddresses.contains($0) }
+    mutating func rememberRecentServerNames(_ observations: [GameServer]) {
+        let addresses = Set(recent)
+        for server in observations where addresses.contains(server.address) && server.hasReply {
+            let name = server.name
+            if name != server.address && !QuakeColors.plain(name).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                recentServerNames[server.address] = name
+            }
+        }
+    }
+    /// One server asked on its own answered. A saved one keeps the reply, so it still shows after a relaunch.
+    mutating func recordReply(_ server: GameServer) {
+        rememberRecentServerNames([server])
+        silentAddresses.remove(server.address)
+        if let index = cache.firstIndex(where: { $0.address == server.address }) { cache[index] = server }
+        else if favorites.contains(server.address) || recent.contains(server.address) { cache.append(server) }
+    }
+    /// One server asked on its own didn't answer. An earlier reply, if any, stays.
+    mutating func recordMissingReply(_ address: String) { silentAddresses.insert(address) }
+    /// What a saved server's row says when there is no reply to show.
+    func savedServerStatus(_ server: GameServer) -> String? {
+        guard !server.hasReply else { return nil }
+        if silentAddresses.contains(server.address) { return "Didn’t answer" }
+        return recent.contains(server.address) ? "Joined by address" : "Not refreshed yet"
+    }
+    /// The details panel's sentence for the same server.
+    func savedServerHelp(_ server: GameServer) -> String? {
+        guard !server.hasReply else { return nil }
+        return silentAddresses.contains(server.address) ? "It may be offline or busy. Join still tries to connect."
+            : "Its name, map and players show here once it answers."
+    }
+}
+
+/// Whom one refresh asks, and in which order: the saved servers, then each one a master names, and last the
+/// servers that stayed silent the time before. Nobody is asked twice.
+struct ServerRefreshQueue {
+    /// Servers asked at the same time, and the least time between two of them. A server gets two short questions.
+    static let window = 32
+    static let spacing = Duration.milliseconds(15)
+    private static let discoveredLimit = 2048
+    private let silent: Set<String>
+    private var next: [String] = [], last: [String] = []
+    private var discovered = 0
+    private(set) var addresses: Set<String> = []
+    init(_ library: LauncherLibrary, shown: [GameServer]) {
+        silent = library.silentAddresses
+        add(library.favorites.union(library.recent).union((shown + library.cache).map(\.address)))
+    }
+    private mutating func add(_ found: Set<String>) {
+        let new = found.subtracting(addresses).sorted()
+        addresses.formUnion(new)
+        next += new.filter { !silent.contains($0) }; last += new.filter { silent.contains($0) }
+    }
+    mutating func discover(_ found: [String]) {
+        let new = Set(found).subtracting(addresses).sorted().prefix(Self.discoveredLimit - discovered)
+        discovered += new.count
+        add(Set(new))
+    }
+    /// `silentToo`: a master has answered (or none will), so the servers it names had their turn first.
+    mutating func take(silentToo: Bool) -> String? {
+        if !next.isEmpty { return next.removeFirst() }
+        return silentToo && !last.isEmpty ? last.removeFirst() : nil
     }
 }
 
@@ -1581,13 +1704,20 @@ final class GameSessionLog: @unchecked Sendable {
     }
     static func filtered(_ line: String, secrets: Set<String> = []) -> String {
         // Colour codes can sit inside a password, key or address; look at the text without them too.
-        let plain = line.replacingOccurrences(of: "\\^[0-9]", with: "", options: .regularExpression)
+        let plain = withoutColours(line)
         if CrashReporting.carriesConnectionDetails(line) || secrets.contains(where: { line.contains($0) || plain.contains($0) })
             || CrashReporting.containsKey(line) || CrashReporting.containsKey(plain) {
             return "[Private connection or key details omitted]"
         }
-        let hidden = withoutAddresses(plain)
-        return (try? CrashReporting.redact(hidden == plain ? line : hidden)) ?? "[Private details omitted]"
+        return (try? CrashReporting.redact(line)) ?? "[Private details omitted]"
+    }
+    static func withoutColours(_ text: String) -> String {
+        text.contains("^") ? text.replacingOccurrences(of: "\\^[0-9]", with: "", options: .regularExpression) : text
+    }
+    /// The line without its addresses. One split by colour codes counts, and its line then loses them.
+    static func hidingAddresses(_ line: String) -> String {
+        let plain = withoutColours(line), hidden = withoutAddresses(plain)
+        return hidden == plain ? line : hidden
     }
     /// Server, master and local addresses and links become "[address omitted]"; the connection lines
     /// around them stay, so a map change or join can still be followed in the log.
@@ -1600,7 +1730,9 @@ final class GameSessionLog: @unchecked Sendable {
             "^[^\\s]+(?= resolved to )",
             "\\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%[A-Za-z0-9]+)?\\](?::[0-9]{1,5})?",
             "(?<![0-9A-Za-z.])[0-9]{1,3}(?:\\.[0-9]{1,3}){3}:[0-9]{1,5}(?![0-9])",
-            "(?<![0-9A-Za-z.])(?![0-9]\\.[0-9]\\.[0-9]\\.[0-9](?![0-9.]))[0-9]{1,3}(?:\\.[0-9]{1,3}){3}(?![0-9.])",
+            "(?<![0-9A-Za-z.])(?![0-9]\\.[0-9]\\.[0-9]\\.[0-9](?!\\.?[0-9]))[0-9]{1,3}(?:\\.[0-9]{1,3}){3}(?!\\.?[0-9])",
+            // An IPv6 address without brackets: eight groups, or fewer around a "::" with a digit somewhere. A time of day is neither.
+            "(?<![\\w:])(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?=[0-9A-Fa-f:]*[0-9])(?:[0-9A-Fa-f]{1,4}:){1,7}:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)(?:%[A-Za-z0-9]+)?(?![\\w:])",
         ]
         for pattern in patterns {
             result = result.replacingOccurrences(of: pattern, with: omitted, options: .regularExpression)

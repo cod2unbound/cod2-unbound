@@ -52,7 +52,12 @@ public sealed record ServerPlayer(int Id, long Score, long Ping, string Name);
 public sealed record GameServer(string Address, ImmutableDictionary<string, string> Fields, int Ping,
     ImmutableArray<ServerPlayer> Players, DateTimeOffset? ObservedAt = null, ImmutableArray<string> QueryConflicts = default)
 {
-    public string Name => Field("sv_hostname") ?? Field("hostname") ?? Address;
+    public bool HasReply => Ping >= 0;
+    private string? SavedName { get; init; }
+    internal static GameServer Saved(string address, string? name) =>
+        new(address, ImmutableDictionary<string, string>.Empty, -1, []) { SavedName = name };
+
+    public string Name => Field("sv_hostname") ?? Field("hostname") ?? SavedName ?? Address;
     public string Map => Field("mapname") ?? "Unknown";
     public string GameType => Field("g_gametype") ?? Field("gametype") ?? "—";
     public long MaxPlayers => WireParser.Integer(Field("sv_maxclients") ?? Field("sv_maxClients") ?? "") ?? 0;
@@ -132,6 +137,14 @@ public static class WireParser
                 addresses.Add(FormattableString.Invariant($"{packet[index + 1]}.{packet[index + 2]}.{packet[index + 3]}.{packet[index + 4]}:{port}"));
         }
         return [.. addresses];
+    }
+
+    /// <summary>Whether a master's packet closes its list: the end marker stands where the last address would.</summary>
+    public static bool MasterEnds(ReadOnlySpan<byte> packet)
+    {
+        var end = "\\EOT"u8;
+        return packet.Length <= MaxPacketBytes && packet.StartsWith(Marker) &&
+            (packet.EndsWith(end) || (packet.Length >= 7 && packet[^7..].StartsWith(end)));
     }
 
     public static GameServer Status(ReadOnlySpan<byte> packet, string address, int ping, DateTimeOffset observedAt)

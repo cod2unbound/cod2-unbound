@@ -53,7 +53,7 @@ struct ServersView: View {
             model.serversAppeared()
             Task { @MainActor in listFocused = true }
         }
-        .onChange(of: model.visibleServers.count) { _, _ in model.loadArtwork() }
+        .onChange(of: model.visibleServers.count) { _, _ in model.loadListArtwork() }
         .onChange(of: model.serverSearchRequested) { _, _ in searchRequest += 1 }
     }
 

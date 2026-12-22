@@ -16,7 +16,31 @@ extern int Cbuf_TryAddText(const char *text);
 extern void Dvar_SetStringByName(const char *name, const char *value);
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
 /* Apple events and the engine's frame loop both run on the main thread. */
-static NSMutableArray<NSData *> *pendingLinks;
+@interface Cod2xPendingLink : NSObject
+@property NSData *commands;
+/* The launcher's event, held open until the link has been used; NULL when nothing waits for an answer. */
+@property NSAppleEventManagerSuspensionID event;
+@end
+@implementation Cod2xPendingLink
+@end
+
+static NSMutableArray<Cod2xPendingLink *> *pendingLinks;
+/* Submitted in the frame that is running; answered once that frame has run its connect. */
+static Cod2xPendingLink *submittedLink;
+
+static void Cod2xNativeURL_Refuse(NSAppleEventDescriptor *reply)
+{
+    [reply setParamDescriptor:[NSAppleEventDescriptor descriptorWithInt32:errAEEventFailed] forKeyword:keyErrorNumber];
+}
+
+static void Cod2xNativeURL_Answer(Cod2xPendingLink *link, BOOL used)
+{
+    if (!link.event) return;
+    NSAppleEventManager *manager = NSAppleEventManager.sharedAppleEventManager;
+    if (!used) Cod2xNativeURL_Refuse([manager replyAppleEventForSuspensionID:link.event]);
+    [manager resumeWithSuspensionID:link.event];
+    link.event = NULL;
+}
 
 @interface Cod2xURLHandler : NSObject
 - (void)openURL:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply;
@@ -24,12 +48,16 @@ static NSMutableArray<NSData *> *pendingLinks;
 @implementation Cod2xURLHandler
 - (void)openURL:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply
 {
-    (void)reply;
     NSString *url = [event paramDescriptorForKeyword:keyDirectObject].stringValue;
     const char *text = url.UTF8String;
     if (!text || strlen(text) != [url lengthOfBytesUsingEncoding:NSUTF8StringEncoding] ||
-        !Cod2xNativeURL_Queue(text))
+        !Cod2xNativeURL_Queue(text)) {
         fprintf(stderr, "CoD2 Unbound: rejected launch link; only connect and password are accepted.\n");
+        Cod2xNativeURL_Refuse(reply);
+        return;
+    }
+    /* The reply goes out when the link is used, which can be long after an early box is answered. */
+    pendingLinks.lastObject.event = [NSAppleEventManager.sharedAppleEventManager suspendCurrentAppleEvent];
 }
 @end
 
@@ -130,7 +158,9 @@ int Cod2xNativeURL_Queue(const char *url)
         return 0;
     @autoreleasepool {
         if (!pendingLinks) pendingLinks = [[NSMutableArray alloc] init];
-        [pendingLinks addObject:[NSData dataWithBytes:commands length:strlen(commands) + 1]];
+        Cod2xPendingLink *link = [[Cod2xPendingLink alloc] init];
+        link.commands = [NSData dataWithBytes:commands length:strlen(commands) + 1];
+        [pendingLinks addObject:link];
     }
     return 1;
 #else
@@ -162,6 +192,9 @@ void Cod2xNativeURL_Shutdown(void)
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
     [NSAppleEventManager.sharedAppleEventManager removeEventHandlerForEventClass:kInternetEventClass andEventID:kAEGetURL];
     urlHandler = nil;
+    Cod2xNativeURL_Answer(submittedLink, YES);
+    submittedLink = nil;
+    for (Cod2xPendingLink *link in pendingLinks) Cod2xNativeURL_Answer(link, NO);
     pendingLinks = nil;
 #endif
 }
@@ -169,9 +202,15 @@ void Cod2xNativeURL_Shutdown(void)
 void Cod2xNativeURL_Frame(void)
 {
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
-    NSData *commands = pendingLinks.firstObject;
-    if (commands && Cbuf_TryAddText(commands.bytes))
+    if (submittedLink) {
+        Cod2xNativeURL_Answer(submittedLink, YES);
+        submittedLink = nil;
+    }
+    Cod2xPendingLink *link = pendingLinks.firstObject;
+    if (link && Cbuf_TryAddText(link.commands.bytes)) {
+        submittedLink = link;
         [pendingLinks removeObjectAtIndex:0];
+    }
 #endif
 }
 #endif

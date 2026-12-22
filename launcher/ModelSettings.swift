@@ -254,15 +254,6 @@ extension KeyStore {
         let own = mainDisplay.map { $0.nativeKnown ? " This display’s own size is \(SettingsText.resolution($0.native.value)) pixels." : " macOS hasn’t reported this display’s native size." } ?? ""
         return "Larger sizes are sharper and slower; anti-aliasing multiplies the work." + own
     }
-    static let displayModes: [(value: String, title: String)] = [("borderless", "Borderless"), ("exclusive", "Full Screen"), ("spaces", "macOS Full Screen"), ("windowed", "Window")]
-    static func displayModeDetail(_ mode: String) -> String {
-        switch mode {
-        case "borderless": "Borderless fills the screen and switches apps instantly."
-        case "spaces": "macOS full screen gives the game its own Space; switching apps slides between Spaces."
-        case "windowed": "A window at the chosen size, beside your other apps."
-        default: "Full Screen shows the chosen size pixel for pixel; switching apps takes a moment. Borderless stretches it to the desktop."
-        }
-    }
     /// What a new install starts with (this app's own defaults, then the built-in ones).
     var defaultSettings: GameSettings {
         var defaults = GameSettings()
@@ -800,10 +791,10 @@ extension KeyStore {
         return value == "1" || value == version ? "" : value
     }
     var reportDetails: ReportDetails {
-        let mode = Self.displayModes.first { $0.value == settings.fullscreen }?.title.lowercased() ?? settings.fullscreen
+        let mode = ScreenChoice(rawValue: settings.fullscreen)?.title ?? settings.fullscreen
         return ReportDetails(version: version, build: build, engines: installedEngineNames,
                              macOS: snapshot ? "27.0" : MacFacts.macOS, model: snapshot ? "MacBook Pro, Apple M4 Pro" : MacFacts.model,
-                             shaders: approximate ? "approximate" : "original", display: SettingsText.resolution(settings.resolution) + " " + mode)
+                             shaders: approximate ? "approximate" : "original", display: SettingsText.resolution(settings.resolution) + ", " + mode)
     }
     /// About › Copy Version Info: the lines Report a Problem shows.
     func copyVersionInfo() {

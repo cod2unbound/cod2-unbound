@@ -988,6 +988,25 @@ struct MapArtFrame: View {
     }
 }
 
+/// Where a saved server without a reply has no map to show: a plain plate with the Servers symbol, in the frame
+/// the map picture would have (the row, the details panel and Home).
+struct ServerPlate: View {
+    var size: MapArtFrame.Size
+    var radius: CGFloat?
+    @Environment(\.palette) private var palette
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius ?? size.radius, style: .continuous)
+        Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: symbol)).foregroundStyle(palette.tertiary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: size.size?.width, height: size.size?.height)
+            .background(palette.well, in: shape)
+            .overlay(shape.strokeBorder(palette.wellStroke, lineWidth: 1))
+            .shapeAudit(.inset, .rounded(radius ?? size.radius), "server plate")
+            .accessibilityHidden(true)
+    }
+    private var symbol: CGFloat { switch size { case .row: 20; case .card: 16; case .fill: 32 } }
+}
+
 // MARK: - r037-servers
 
 /// A form row in a narrow column (.row.wide with .row-top): the title and the control on one line, and

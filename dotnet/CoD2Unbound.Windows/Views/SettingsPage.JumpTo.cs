@@ -15,7 +15,7 @@ public sealed partial class SettingsPage
         ("Privacy", [PrivacyPresentation.CrashSwitch, PrivacyPresentation.Cod2xSwitch, PrivacyPresentation.UsageSwitch,
             "Install number", "Match summaries", "Saved match summaries"]),
         ("Updates", ["Check for updates automatically", "Check now", "What’s new", "Install and relaunch"]),
-        ("Advanced", ["Launch options", "Logs", "Warnings", "Launcher settings"]),
+        ("Advanced", ["Launch options", "Logs", "Warnings you dismissed", "Launcher settings"]),
         ("About", ["Release notes", "Support", "Help", "Acknowledgements"])
     ];
 

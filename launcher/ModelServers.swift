@@ -46,6 +46,7 @@ struct ServerFilters: Codable, Equatable {
     var count: Int { [version != .all, mode != nil, maxPing != nil, hideEmpty, hideFull, hidePassworded].filter { $0 }.count }
     func admits(_ server: GameServer) -> Bool {
         let facts = ServerFacts(server)
+        if !server.hasReply && (version != .all || mode != nil || maxPing != nil) { return false }
         if version == .codx && !facts.isCoD2x { return false }
         if version == .stock && facts.isCoD2x { return false }
         if let mode, server.gametype.lowercased() != mode { return false }
@@ -147,44 +148,60 @@ enum ServerPasswords {
     static func remove(_ address: String) { SecItemDelete(query(address) as CFDictionary) }
 }
 
+extension GameServer {
+    static func saved(_ address: String, name: String?) -> GameServer {
+        GameServer(address: address, fields: name.map { ["sv_hostname": $0] } ?? [:], ping: -1, players: [])
+    }
+}
+
 @MainActor extension LauncherModel {
     // MARK: Lists
     /// The selected server, only while it's visible: the selection never points at a hidden server.
     var selected: GameServer? { visibleServers.first { $0.address == selectedServer } }
     var recentServers: [GameServer] { recent(limit: 12) }
     var favoriteServers: [GameServer] {
-        library.favorites.sorted().compactMap { address in servers.first { $0.address == address } ?? library.cache.first { $0.address == address } }
+        library.favorites.sorted().map { address in
+            servers.first { $0.address == address } ?? library.cache.first { $0.address == address } ?? savedServer(address)
+        }
+    }
+    func savedServer(_ address: String) -> GameServer {
+        .saved(address, name: library.recentServerNames[address])
     }
     private func recent(limit: Int) -> [GameServer] {
         library.recent.prefix(limit).compactMap { address in servers.first { $0.address == address } ?? library.cache.first { $0.address == address } }
     }
     /// The servers in the current scope, before search and filters.
-    var scopedServers: [GameServer] {
+    var scopedServers: [GameServer] { currentLists.scoped }
+    /// The same after search and filters, in the chosen order: the rows on the page.
+    var visibleServers: [GameServer] { currentLists.visible }
+    /// One redraw of the page reads these many times, and a refresh redraws it many times a second.
+    private var currentLists: (scoped: [GameServer], visible: [GameServer]) {
+        if let serverLists { return serverLists }
+        let scoped = serversInScope()
+        let lists = (scoped, shown(scoped))
+        serverLists = lists
+        return lists
+    }
+    private func serversInScope() -> [GameServer] {
         switch serverScope {
         case .all: servers
         case .favorites: favoriteServers
-        case .recent: recent(limit: 30)
+        case .recent: library.recent.prefix(30).map { address in
+            knownServer((try? LaunchLink.canonicalAddress(address)) ?? address) ?? savedServer(address)
+        }
         case .hosting: []
         }
     }
-    var visibleServers: [GameServer] {
+    private func shown(_ scoped: [GameServer]) -> [GameServer] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let filters = serverFilters
-        return scopedServers.filter { server in
-            (query.isEmpty || [QuakeColors.plain(server.name), server.map, MapCatalog.displayName(server.map), server.mod, server.address]
-                .joined(separator: " ").localizedCaseInsensitiveContains(query)) && filters.admits(server)
-        }
-        .sorted { lhs, rhs in
-            let a = sortAscending ? lhs : rhs, b = sortAscending ? rhs : lhs
-            switch sort {
-            case .players: if a.playerCount != b.playerCount { return a.playerCount < b.playerCount }
-            case .name:
-                let order = QuakeColors.plain(a.name).localizedStandardCompare(QuakeColors.plain(b.name))
-                if order != .orderedSame { return order == .orderedAscending }
-            case .ping: if a.ping != b.ping { return a.ping < b.ping }
-            }
-            return a.address < b.address
-        }
+        return sort.sorted(scoped.filter { server in
+            guard filters.admits(server) else { return false }
+            if query.isEmpty { return true }
+            let name = QuakeColors.plain(server.name)
+            let fields = server.hasReply ? [name, server.map, MapCatalog.displayName(server.map), server.mod, server.address] : [name, server.address]
+            return fields.joined(separator: " ").localizedCaseInsensitiveContains(query)
+        }, ascending: sortAscending)
     }
     /// Game modes the Filters popover offers: those the list holds, plus the one chosen.
     var serverModes: [String] {
@@ -211,10 +228,16 @@ enum ServerPasswords {
     func toggleFavorite(_ server: GameServer) {
         if isFavorite(server.address) && serverScope == .favorites { requestRemoveFavorite(server) } else { favorite(server.address) }
     }
-    /// Sidebar › a favourite, and Recent › a server: the server in the list, selected.
-    func showServer(_ address: String) {
+    /// Sidebar › a favourite, and Home › a recent server: the server in the list, selected. One without a
+    /// reply isn't in All, so Home shows it in Recent and the sidebar in Favorites.
+    func showServer(_ address: String, fromRecent: Bool = false) {
         navigate(to: .servers)
-        if !scopedServers.contains(where: { $0.address == address }) { serverScope = .all }
+        let replied = knownServer((try? LaunchLink.canonicalAddress(address)) ?? address) != nil
+        if fromRecent, !replied {
+            serverScope = .recent
+        } else if !scopedServers.contains(where: { $0.address == address }) {
+            serverScope = isFavorite(address) && !replied ? .favorites : .all
+        }
         selectedServer = address
         if selected == nil { clearServerFilters(); selectedServer = address }
     }
@@ -234,6 +257,8 @@ enum ServerPasswords {
     }
 
     // MARK: Status
+    func savedServerStatus(_ server: GameServer) -> String? { library.savedServerStatus(server) }
+
     /// The list's age for other pages (“Refreshed 2 minutes ago”).
     var serverCacheAge: String {
         guard let date = library.cachedAt else { return "Not refreshed yet" }
@@ -247,8 +272,8 @@ enum ServerPasswords {
     /// The toolbar's status pill.
     func serverStatusLine(now: Date = Date()) -> String {
         if refreshing { return refreshAsked == 0 ? "Asking the master servers…" : "\(refreshAnswered) of \(refreshAsked) answered" }
-        if serversNeverRefreshed && servers.isEmpty { return "Not refreshed yet" }
         let total = scopedServers.count, shown = visibleServers.count
+        if serversNeverRefreshed && total == 0 { return "Not refreshed yet" }
         let count = shown == total ? "\(total) \(total == 1 ? "server" : "servers")" : "\(shown) of \(total) servers"
         if shown != total { return count }
         guard let date = library.cachedAt else { return count }
@@ -277,76 +302,94 @@ enum ServerPasswords {
         if let date = library.cachedAt, Date().timeIntervalSince(date) < 120 { return }
         refresh()
     }
-    /// Asks both master servers for the list, then every server (and your favourites and recent servers)
-    /// for its status. Answers appear as they arrive; Stop keeps what has arrived.
+    /// Asks the saved servers at once and the master servers for the list beside them; every server a master
+    /// names joins as it arrives. Answers appear as they come; Stop keeps what has arrived.
     func refresh() {
-        refresh(masterAddresses: ServerQueries.masterAddresses, query: ServerQueries.server)
+        refresh(masters: ServerQueries.masterAddresses(), query: ServerQueries.server)
     }
-    func refresh(masterAddresses: @escaping @MainActor @Sendable () async -> [String],
-                 query: @escaping @MainActor @Sendable (String) async -> GameServer?) {
+    /// `masters` yields the servers each master packet names and ends when every master has finished.
+    func refresh(masters: AsyncStream<[String]>, query: @escaping @MainActor @Sendable (String) async -> GameServer?) {
         guard !snapshot, !refreshing else { return }
         loadServerPrefsOnce()
         if let list = UsageServerList(rawValue: serverScope.rawValue) { recordUsage(.serverListRefreshed(list)) }
-        refreshing = true; refreshAsked = 0; refreshFinished = 0; refreshAnswered = 0
+        library.rememberRecentServerNames(servers)
+        let run = ServerRefresh(ServerRefreshQueue(library, shown: servers))
+        refreshing = true; refreshAsked = run.queue.addresses.count; refreshFinished = 0; refreshAnswered = 0
         browserTask = Task {
-            let discovered = await masterAddresses()
-            guard !Task.isCancelled else { refreshing = false; studio.announce("Refresh stopped."); return }
-            let answered = !discovered.isEmpty
-            mastersDidNotAnswer = !answered
-            let addresses = library.refreshAddresses(discovered: discovered)
-            refreshAsked = addresses.count
-            let earlier = servers.isEmpty ? library.cache : servers
-            var fresh: [GameServer] = []
-            if servers.isEmpty && !earlier.isEmpty { servers = earlier }
-            for start in stride(from: 0, to: addresses.count, by: 6) {
-                if Task.isCancelled { break }
-                let batch = Array(addresses[start..<min(start + 6, addresses.count)])
-                await withTaskGroup(of: GameServer?.self) { group in
-                    for address in batch {
-                        group.addTask { await query(address) }
-                        try? await Task.sleep(for: .milliseconds(40))
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await run.listen(to: masters) }
+                var shownAt: ContinuousClock.Instant?, savedAt = ContinuousClock.now, saved = 0
+                while !Task.isCancelled {
+                    if run.waiting < ServerRefreshQueue.window,
+                       let address = run.queue.take(silentToo: run.mastersAnswered || run.mastersFinished) {
+                        run.waiting += 1
+                        group.addTask { await run.ask(address, query) }
+                    } else if run.mastersFinished, run.waiting == 0 { break }
+                    let now = ContinuousClock.now
+                    if run.changed, shownAt.map({ $0.duration(to: now) >= .milliseconds(100) }) ?? true { show(run); shownAt = now }
+                    // A quit or a crash from here on keeps these answers; the list's age changes only at the end.
+                    if run.answered.count > saved, savedAt.duration(to: now) >= .seconds(2) {
+                        show(run); library.cache = servers; saveLibrary()
+                        saved = run.answered.count; shownAt = now; savedAt = now
                     }
-                    for await value in group {
-                        refreshFinished += 1
-                        if let value { fresh.append(value); refreshAnswered = fresh.count }
-                    }
+                    try? await Task.sleep(for: ServerRefreshQueue.spacing)
                 }
-                // Replace rows as they answer and keep the others while their queries run.
-                servers = Self.merge(fresh, over: earlier)
             }
+            show(run)
             let stopped = Task.isCancelled
-            if stopped && fresh.isEmpty {
-                servers = earlier
-            } else {
-                if answered { servers = fresh; library.cachedAt = Date() }
-                if answered && !stopped { library.silentAddresses = Set(addresses).subtracting(fresh.map(\.address)) }
+            if run.mastersAnswered { mastersDidNotAnswer = false } else if !stopped { mastersDidNotAnswer = true }
+            if !stopped || !run.answered.isEmpty {
+                library.rememberRecentServerNames(servers)
+                let complete = run.mastersAnswered && !stopped
+                if complete {
+                    library.silentAddresses = run.queue.addresses.subtracting(run.answered)
+                    servers.removeAll { library.silentAddresses.contains($0.address) }
+                }
+                // Stopped early, the rows not reached are as old as they were, and so is the list.
+                if complete || (run.mastersAnswered && servers.allSatisfy { run.answered.contains($0.address) }) { library.cachedAt = Date() }
                 library.cache = servers
                 saveLibrary()
             }
             refreshing = false
-            let count = "\(fresh.count) \(fresh.count == 1 ? "server" : "servers")"
-            if !stopped, !answered { recordUsage(.errorShown(.serverList)) }
-            studio.announce(stopped ? "Refresh stopped. \(count) answered." : answered ? "\(count) answered." : "The master servers didn’t answer.")
+            let count = "\(run.answered.count) \(run.answered.count == 1 ? "server" : "servers")"
+            if !stopped, !run.mastersAnswered { recordUsage(.errorShown(.serverList)) }
+            studio.announce(stopped ? "Refresh stopped. \(count) answered." : run.mastersAnswered ? "\(count) answered." : "The master servers didn’t answer.")
             loadArtwork()
         }
     }
     func cancelRefresh() { browserTask?.cancel() }
-    private static func merge(_ fresh: [GameServer], over earlier: [GameServer]) -> [GameServer] {
-        let answered = Set(fresh.map(\.address))
-        return fresh + earlier.filter { !answered.contains($0.address) }
+    /// Puts what has arrived into the list in one change: an answer replaces its server's row, a new server joins.
+    private func show(_ run: ServerRefresh) {
+        guard run.changed else { return }
+        run.changed = false
+        if refreshAsked != run.queue.addresses.count { refreshAsked = run.queue.addresses.count }
+        if refreshFinished != run.done { refreshFinished = run.done }
+        guard !run.arrived.isEmpty else { return }
+        refreshAnswered = run.answered.count
+        var list = servers
+        let rows = Dictionary(list.enumerated().map { ($1.address, $0) }, uniquingKeysWith: { first, _ in first })
+        for server in run.arrived {
+            if let row = rows[server.address] { list[row] = server } else { list.append(server) }
+        }
+        run.arrived = []
+        servers = list
     }
-    /// Server row › Refresh This Server: asks that one server again.
+    /// Server row and details panel › Refresh This Server: asks that one server again and records what came of it.
     func refreshServer(_ server: GameServer) {
         guard !snapshot else { return }
+        Task { await refreshServer(server, query: ServerQueries.server) }
+    }
+    func refreshServer(_ server: GameServer, query: @MainActor @Sendable (String) async -> GameServer?) async {
         let name = QuakeColors.plain(server.name)
-        Task {
-            guard let fresh = await ServerQueries.server(server.address) else {
-                flash("\(name) didn’t answer. It may be offline or busy; try again in a moment."); return
-            }
-            remember(fresh)
-            if let index = library.cache.firstIndex(where: { $0.address == fresh.address }) { library.cache[index] = fresh; saveLibrary() }
-            flash("\(QuakeColors.plain(fresh.name)) answered: \(fresh.playerCount) of \(fresh.maxPlayers) players, \(fresh.ping) ms.")
+        guard let fresh = await query(server.address) else {
+            library.recordMissingReply(server.address)
+            saveLibrary()
+            flash("\(name) didn’t answer. It may be offline or busy; try again in a moment."); return
         }
+        remember(fresh)
+        library.recordReply(fresh)
+        saveLibrary()
+        flash("\(QuakeColors.plain(fresh.name)) answered: \(fresh.playerCount) of \(fresh.maxPlayers) players, \(fresh.ping) ms.")
     }
 
     // MARK: Saved filters and choices
@@ -597,7 +640,7 @@ enum ServerPasswords {
     func copyJoinLink(_ server: GameServer) { copyServer(server, link: true) }
     /// Server › Clear Recent Servers.
     func clearRecentServers() {
-        library.recent = []; saveLibrary()
+        library.recent = []; library.played = [:]; library.recentServerNames = [:]; saveLibrary()
         serverPrefs.launchedAt = [:]; saveServerPrefs()
     }
     /// Server › Filters… (⌥⌘F): Servers with its Filters popover open.
@@ -673,6 +716,18 @@ enum ServerPasswords {
             page = .servers; serverScope = .favorites
             if let server = base.first(where: { QuakeColors.plain($0.name) == "Desert Fox SD" }) { selectedServer = server.address; toggleFavorite(server) }
         case "servers-recent": page = .servers; serverScope = .recent
+        // A saved server that didn't answer, and a favorite no refresh has reached (ServersSilent board).
+        case "servers-favorites-silent", "servers-recent-silent", "servers-favorites-not-refreshed":
+            page = .servers; serverScope = screen == "servers-recent-silent" ? .recent : .favorites
+            let nameless = "192.0.2.51:28960"
+            library.recentServerNames[base[1].address] = base[1].name
+            servers = [base[0]]
+            library.recent = [base[0].address, base[1].address, nameless]
+            library.silentAddresses = [base[1].address, nameless]
+            if screen == "servers-favorites-silent" { library.favorites = [base[0].address, base[1].address]; selectedServer = base[1].address }
+            if screen == "servers-favorites-not-refreshed" {
+                library.favorites = [base[0].address, nameless]; library.recent = [base[0].address]; library.silentAddresses = []; selectedServer = nameless
+            }
         case "servers-inspector-empty": page = .servers; selectedServer = nil
         case "servers-connect", "servers-connect-error":
             page = .servers
@@ -694,4 +749,28 @@ enum ServerPasswords {
         return true
     }
     #endif
+}
+
+/// One refresh while it runs: who is still to be asked and what has come back.
+@MainActor private final class ServerRefresh {
+    var queue: ServerRefreshQueue
+    var waiting = 0, done = 0
+    var mastersAnswered = false, mastersFinished = false
+    /// Something the page shows changed since it was last shown.
+    var changed = false
+    var arrived: [GameServer] = []
+    var answered: Set<String> = []
+    init(_ queue: ServerRefreshQueue) { self.queue = queue }
+    func listen(to masters: AsyncStream<[String]>) async {
+        for await found in masters where !found.isEmpty {
+            mastersAnswered = true; changed = true
+            queue.discover(found)
+        }
+        mastersFinished = true
+    }
+    func ask(_ address: String, _ query: @MainActor @Sendable (String) async -> GameServer?) async {
+        let server = await query(address)
+        waiting -= 1; done += 1; changed = true
+        if let server { arrived.append(server); answered.insert(address) }
+    }
 }

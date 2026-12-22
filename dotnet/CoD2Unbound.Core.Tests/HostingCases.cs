@@ -12,6 +12,9 @@ internal static partial class Program
         var root = fixture.RootElement;
         var listing = root.Bytes("listing");
         var release = ZpamRelease.Newest(ZpamLine.Three, listing)!;
+        Check("the firewall sentence says what the question is for and that joining needs no Allow", () =>
+            Equal("Windows may ask whether to let the game through the firewall. You can say no and still join servers; " +
+                "choose Allow if you want others to join a server you host.", HostingCatalog.FirewallNote));
         foreach (var row in root.GetProperty("configs").EnumerateArray())
         {
             Check("hosted config, saved server, export and portable port selection", () =>

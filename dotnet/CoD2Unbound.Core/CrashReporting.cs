@@ -98,10 +98,11 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     });
-    private static readonly string[] PrivateWords =
+    /// <summary>A log line with one of these goes. The Mac launcher's <c>CrashReporting.sensitiveWords</c>, word for word.</summary>
+    internal static readonly string[] PrivateWords =
     [
-        "password", "passwd", "cdkey", "codkey", "cd key", "cd-key", "rcon", "authorization",
-        "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"
+        "password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
+        "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"
     ];
 
     public static void ApplyConsent(IDictionary<string, string> environment, GameEdition edition, bool cod2xReports)
@@ -130,27 +131,30 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
     public static bool ContainsKey(string text) => text.Contains("codkey", StringComparison.OrdinalIgnoreCase) ||
         KeyCandidates().Matches(text).Cast<Match>().Any(match => CdKey.IsValid(match.Groups[1].Value));
 
+    /// <summary>A report as it may leave the computer, or null when something in it looks like a CD key: home folders
+    /// become <c>~</c>, addresses are hidden, and lines with the game's command line, a password or the computer's own numbers go.</summary>
     public static string? Redact(string text, string home)
     {
-        if (ContainsKey(text))
+        if (ContainsKey(text) || ContainsKey(WithoutColors(text)))
             return null;
         string result = home.Length > 0 && home is not ("/" or "\\") ? text.Replace(home, "~", StringComparison.Ordinal) : text;
         result = MacHomes().Replace(result, "~");
-        string redacted = string.Join('\n', result.Split('\n').Where(line => !CommandKey().IsMatch(line) && !CommandValue().IsMatch(line)));
+        string redacted = string.Join('\n', result.Split('\n')
+            .Where(line => !CommandKey().IsMatch(line) && !CommandValue().IsMatch(line) && !HasPrivateWord(line))
+            .Select(GameSessionLog.HideAddresses));
         return ContainsKey(redacted) ? null : redacted;
     }
 
-    // Windows logs can carry credentials and identifiers in addition to the Mac report format.
-    internal static string? RedactForSessionLog(string text, string home) =>
-        Redact(text, home) is { } redacted ? WindowsHomes().Replace(redacted, "~") : null;
+    /// <summary><see cref="Redact"/> for text written on Windows. Its home folders go first: read as a Mac's,
+    /// <c>C:/Users/Bob Smith</c> would lose only the first name.</summary>
+    internal static string? RedactWindows(string text, string home) => Redact(HideHomes(text, home), "");
 
-    private static string? RedactWindows(string text, string home, IEnumerable<string> secrets)
+    /// <summary>The text with <paramref name="home"/> and every Windows account's folder as <c>~</c>.</summary>
+    internal static string HideHomes(string text, string home)
     {
-        if (Redact(text, home) is not { } redacted)
-            return null;
-        var known = secrets.Where(secret => secret.Length > 0).ToArray();
-        return string.Join('\n', redacted.Split('\n').Where(line => !IsPrivate(line, known) && !Identifiers().IsMatch(line))
-            .Select(line => InternetAddresses().Replace(WindowsHomes().Replace(line, "~"), "[address omitted]")));
+        if (home.Length > 3)
+            text = text.Replace(home, "~", StringComparison.OrdinalIgnoreCase);
+        return WindowsHomes().Replace(text, "~");
     }
 
     public static string Reason(string text, string name)
@@ -237,8 +241,10 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
             if (bytes.Value.Length > SizeLimit) return CrashReportStatus.TooLarge;
             string digest = Convert.ToHexStringLower(SHA256.HashData(bytes.Value.AsSpan()));
             if (lease.WasSent(digest)) return null;
-            string? text = RedactWindows(Encoding.UTF8.GetString(bytes.Value.AsSpan()), home, secrets ?? []);
+            string? text = RedactWindows(Encoding.UTF8.GetString(bytes.Value.AsSpan()), home);
             if (text is null) return CrashReportStatus.Key;
+            var known = (secrets ?? []).ToArray();
+            text = string.Join('\n', text.Split('\n').Where(line => !IsPrivate(line, known)));
             var upload = new CrashUpload(dsn.EnvelopeUrl, Envelope(file.Name, text, file.Modified, facts, dsn,
                 newEventId?.Invoke() ?? Guid.NewGuid(), clock.GetUtcNow().ToUniversalTime()), TimeSpan.FromSeconds(15),
                 dsn.Authorization("cod2-unbound-launcher/" + facts.Release));
@@ -289,14 +295,24 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
         return result;
     }
 
+    /// <summary>Colour codes can sit inside a password, key or address, so a line is looked at without them too.</summary>
     internal static bool IsPrivate(string line, IEnumerable<string> secrets)
     {
-        string plain = ColorMarkup().Replace(line, "");
-        return PrivateWords.Any(word => plain.Contains(word, StringComparison.OrdinalIgnoreCase) || line.Contains(word, StringComparison.OrdinalIgnoreCase)) ||
-            secrets.Any(secret => secret.Length > 0 && line.Contains(secret, StringComparison.Ordinal)) || ContainsKey(line);
+        string plain = WithoutColors(line);
+        return HasPrivateWord(line) || ContainsKey(line) || ContainsKey(plain) ||
+            secrets.Any(secret => secret.Length > 0 && (line.Contains(secret, StringComparison.Ordinal) || plain.Contains(secret, StringComparison.Ordinal)));
     }
 
-    [GeneratedRegex(@"\^\p{Nd}", RegexOptions.CultureInvariant)]
+    /// <summary>The whole line counts, however long it is: a password can stand at its end.</summary>
+    internal static bool HasPrivateWord(string line)
+    {
+        string plain = WithoutColors(line);
+        return PrivateWords.Any(word => plain.Contains(word, StringComparison.OrdinalIgnoreCase)) || Identifiers().IsMatch(plain);
+    }
+
+    internal static string WithoutColors(string text) => text.Contains('^') ? ColorMarkup().Replace(text, "") : text;
+
+    [GeneratedRegex(@"\^[0-9]", RegexOptions.CultureInvariant)]
     private static partial Regex ColorMarkup();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9])(?=((?:[A-Za-z0-9]{4}[- ]?){4}[A-Fa-f0-9]{4})(?![A-Za-z0-9]))", RegexOptions.CultureInvariant)]
@@ -305,7 +321,7 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
     [GeneratedRegex("""/Users/[^/\s"'<>:]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MacHomes();
 
-    [GeneratedRegex("""(?:[A-Z]:|\\\\[^\\/\s]+[\\/][^\\/\s]+)[\\/]Users[\\/][^\\/\r\n"'<>:]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?:[A-Z]:|\\\\[^\\/\s]+[\\/][^\\/\s]+)[\\/]+Users[\\/]+[^\\/\r\n"'<>:]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WindowsHomes();
 
     [GeneratedRegex(@"^\s*(command|command ?line|cmdline|arguments|argv|args)\s*[:=]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -316,9 +332,6 @@ public sealed partial class CrashReporting(ICrashReportService service, TimeProv
 
     [GeneratedRegex(@"\b(hwid\d*|serial(?:[ _-]*number)?|machine[ _-]*guid)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Identifiers();
-
-    [GeneratedRegex(@"\b(?:\d{1,3}\.){3}\d{1,3}\b|(?<![\w:/])[0-9a-f]*:[0-9a-f]*:(?:[0-9a-f]*:)*[0-9a-f]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex InternetAddresses();
 }
 
 internal sealed record CrashEvent(string EventId, long Timestamp, string Platform, string Level, CrashLogEntry Logentry,

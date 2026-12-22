@@ -255,6 +255,12 @@ public sealed partial class ServersPage
         return Task.CompletedTask;
     });
 
+    private async void OnRefreshSelected(object sender, RoutedEventArgs args)
+    {
+        if (ServerList.SelectedItem is ServerRow row)
+            await RefreshRowAsync(row);
+    }
+
     private Task RefreshRowAsync(ServerRow row) => shell.RunAsync(async () =>
     {
         if (refreshing is not null)
@@ -274,9 +280,12 @@ public sealed partial class ServersPage
             Render();
             if (found is not null)
                 shell.RefreshFavorites();
-            RefreshStatus.Text = found is null
-                ? $"{row.Name} didn’t answer. It may be offline or busy."
-                : $"{QuakeColors.Plain(found.Name)} answered. {found.PlayerCount} of {found.MaxPlayers} players, {found.Ping} ms.";
+            // The details panel beside the list says the rest.
+            if (found is null)
+                ShowRefreshStatus("Didn’t answer", $"{row.Name} didn’t answer. It may be offline or busy.");
+            else
+                ShowRefreshStatus($"Answered · {found.Ping} ms",
+                    $"{QuakeColors.Plain(found.Name)} answered. {found.PlayerCount} of {found.MaxPlayers} players, {found.Ping} ms.");
             StartupTrace.Mark("server row refresh finished");
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -303,7 +312,7 @@ public sealed partial class ServersPage
         var target = new ServerAddress(LaunchLink.CanonicalAddress(row.Server.Address), null);
         string? status = await shell.JoinServerAsync(target, source, known: row.Server, readyCheck: check, loadoutId: id);
         if (status is not null)
-            RefreshStatus.Text = status;
+            ShowRefreshStatus(status);
         RenderDetails();
     });
 }

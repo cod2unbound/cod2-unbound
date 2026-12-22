@@ -390,13 +390,16 @@ struct SetupView: View {
                 Text("How the game fills your screen").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary).padding(.leading, 6)
                     .accessibilityAddTraits(.isHeader)
                 HStack(alignment: .top, spacing: 10) {
-                    ForEach(SetupDisplayMode.allCases) { mode in
+                    ForEach(ScreenChoice.setup) { mode in
                         SetupChoiceCrate(title: mode.title, detail: mode.detail, selected: model.setupDisplayMode == mode.rawValue,
-                                         group: "How the game fills your screen", recommended: mode == .borderless) {
+                                         group: "How the game fills your screen", recommended: mode == .spaces) {
                             model.setupDisplayMode = mode.rawValue
                         }
+                        // The badge needs more room than a third of the row beside the longest name.
+                        .frame(width: mode == .spaces ? 272 : nil)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true) // One height for the row's cards.
             }
             note("All three can be changed any time: the config in Configs, the name on your player card, the display in Settings.").padding(.leading, 6)
         }
@@ -415,6 +418,7 @@ struct SetupView: View {
                     if !config.custom { model.pickSetupConfig() }
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             if config.reading {
                 ProgressView("Reading \(config.filename)…").controlSize(.small)
             } else if let error = config.error {
@@ -510,7 +514,7 @@ private struct SetupChoiceCrate: View {
                 Text(detail).font(.system(size: 11)).foregroundStyle(palette.secondary).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 14).padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .topLeading)
             .background(selected ? palette.selection : palette.crate, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(selected ? palette.selectionStroke : palette.wellStroke, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

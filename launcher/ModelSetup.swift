@@ -33,22 +33,31 @@ enum CrashReportsQuestion {
     }
 }
 
-/// How the game fills the screen, as Setup › Make it yours offers it (settings.fullscreen values).
-enum SetupDisplayMode: String, CaseIterable, Identifiable {
-    case borderless, spaces, windowed
+/// How the game fills the screen (`settings.fullscreen` values), in the order Settings › Display lists them.
+/// Every surface takes a choice's name and description from here, and shows the name as it is written.
+enum ScreenChoice: String, CaseIterable, Identifiable {
+    case spaces, exclusive, borderless, windowed
+    /// Make it yours offers these; Full Screen is in Settings only.
+    static let setup: [ScreenChoice] = [.spaces, .borderless, .windowed]
     var id: String { rawValue }
-    var title: String { switch self { case .borderless: "Borderless"; case .spaces: "Native Space"; case .windowed: "Window" } }
-    var detail: String {
+    var title: String {
         switch self {
-        case .borderless: "Fills the screen. Switching apps is instant."
-        case .spaces: "A macOS full-screen Space of its own."
-        case .windowed: "A resizable window on your desktop."
+        case .spaces: "macOS Full Screen"
+        case .exclusive: "Full Screen"
+        case .borderless: "Borderless"
+        case .windowed: "Window"
         }
     }
-    /// The words for any saved mode, including the exclusive full screen older launchers wrote.
-    static func title(_ value: String) -> String {
-        SetupDisplayMode(rawValue: value)?.title ?? (value == "exclusive" ? "Full screen" : value.capitalized)
+    var detail: String {
+        switch self {
+        case .spaces: "The game gets its own Space, and switching apps slides between Spaces. Minimize isn’t available there."
+        case .exclusive: "Shows the chosen size pixel for pixel. Switching apps takes a moment."
+        case .borderless: "Stretches the picture to fill the screen. Switching apps is instant."
+        case .windowed: "A window at the chosen size, beside your other apps."
+        }
     }
+    /// The choice a saved value stands for; one this version doesn't know reads as Full Screen.
+    static func saved(_ value: String) -> ScreenChoice { ScreenChoice(rawValue: value) ?? .exclusive }
 }
 
 /// The game's sixteen archives, main/iw_00.iwd through main/iw_15.iwd.
@@ -340,7 +349,7 @@ enum GameArchives {
     private func enterYours() {
         useSetupDefaults()
         setupName = playerName == PlayerProfile.unnamed ? "" : playerName
-        setupDisplayMode = SetupDisplayMode(rawValue: settings.fullscreen) != nil ? settings.fullscreen : ""
+        setupDisplayMode = ScreenChoice.setup.contains { $0.rawValue == settings.fullscreen } ? settings.fullscreen : ""
         setupNameError = nil
         setupStep = .yours
     }
@@ -363,7 +372,7 @@ enum GameArchives {
         let value = staged ? setupName.trimmingCharacters(in: .whitespaces) : playerName
         let name = value.isEmpty || value == PlayerProfile.unnamed ? "No name yet" : QuakeColors.plain(value)
         let size = settings.resolution.replacingOccurrences(of: "x", with: " × ")
-        return "\(name) · \(SetupDisplayMode.title(settings.fullscreen)) at \(size)"
+        return "\(name) · \(ScreenChoice.saved(settings.fullscreen).title) at \(size)"
     }
 
     // MARK: Shaders
@@ -540,7 +549,7 @@ enum GameArchives {
         case "setup-shaders-done": setupStep = .shaders; shaderCount = Self.shaderTotal; approximate = false; shaderSeconds = 48
         case "setup-shaders-failed": setupStep = .shaders; approximate = true; shaderFailed = true; shaderCount = 0
         case "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused":
-            setupStep = .yours; setupName = playerName; setupDisplayMode = "borderless"; settings.resolution = "2560x1440"
+            setupStep = .yours; setupName = playerName; setupDisplayMode = "spaces"; settings.resolution = "2560x1440"
             if screen == "setup-yours-found" {
                 let players = URL(fileURLWithPath: dataPath).appendingPathComponent("main/players")
                 setupSuggestedProfile = .init(profileName: "vargr", configURL: players.appendingPathComponent("vargr/config_mp.cfg"),
@@ -568,8 +577,8 @@ enum GameArchives {
             }
         case "setup-crash": setupStep = .crash
         case "setup-usage": previewUsage = (.notAsked, nil); setupStep = .usage
-        case "setup-ready-reports": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "borderless"; approximate = false; settings.sendCrashReports = true
-        case "setup-ready": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "borderless"; approximate = false
+        case "setup-ready-reports": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "spaces"; approximate = false; settings.sendCrashReports = true
+        case "setup-ready": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "spaces"; approximate = false
         case "setup-ready-approximate": setupStep = .ready; approximate = true; keyVerified = false
         case "setup-ready-link": setupStep = .ready; pendingLink = try? LaunchLink.direct("192.0.2.10:28960")
         case "setup-again": onboard = false; navigate(to: .library); restartSetup(at: .key)

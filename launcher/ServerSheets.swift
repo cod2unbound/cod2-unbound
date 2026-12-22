@@ -194,7 +194,7 @@ struct SwitchVersionSheet: View {
                                 .primary("Join with \(target.versionName)", symbol: "play.fill", enabled: model.canNavigate) {
                                     model.joinWithServerVersion(request, dontAskAgain: dontAsk)
                                 }]) {
-            Checkbox("Don’t ask again; always use the version the server runs", isOn: $dontAsk).padding(.leading, 6)
+            Checkbox("Don’t ask again; always join CoD2x servers with CoD2x", isOn: $dontAsk).padding(.leading, 6)
                 .help("Settings › Advanced › Reset Warnings brings this question back")
         }
     }

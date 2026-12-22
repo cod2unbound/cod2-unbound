@@ -25,7 +25,7 @@ extension Snapshots {
     ]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let settingsPageScreens = ["settings-invalid", "settings-save-error", "settings-legacy", "settings-legacy-custom", "settings-legacy-display-adjusted"]
-    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data",
+    static let settingsAccessibilityScreens = ["settings", "settings-display", "about-footer", "settings-game-data", "settings-server-downloads-review",
         "settings-privacy", "settings-privacy-contacts", "settings-updates", "settings-advanced", "about"]
     static let settingsLabels: [String: [String]] = [
         "settings-invalid": ["Extra launch options", "Your last valid options still apply"],
@@ -40,7 +40,7 @@ extension Snapshots {
                                    "The game has no control for these four"],
         "settings-display-opengl": ["Graphics", "Render scale", "Needs Metal. OpenGL always draws the 3D picture at full size.", "The game has no control for these four"],
         "settings-game-data": ["Show in Finder", "Change…", "Replace…", "Rebuild", "Set Up Again…", "Game versions installed"],
-        "settings-server-downloads-review": ["Server downloads", "Move coastal_pack.iwd to the Trash", "Remove All…", "Done"],
+        "settings-server-downloads-review": ["Server downloads", "Move main/coastal_pack.iwd to the Trash", "Move northwind/z_northwind.iwd to the Trash", "Remove All…", "Done"],
         "settings-privacy": ["Send crash reports to CoD2 Unbound", "See What’s Sent…", "Send CoD2x crash reports to the CoD2x project",
                              "Match summaries", "Delete Summaries…", "Master servers", "Steam, Only if you choose to download the game from Steam in setup"],
         // AccessibilityTree limits static values to 80 characters in the review harness.

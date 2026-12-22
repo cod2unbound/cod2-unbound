@@ -5,12 +5,18 @@ namespace CoD2Unbound.Core;
 
 public readonly record struct UdpEndpoint(string Host, int Port);
 public sealed record UdpExchange(UdpEndpoint Endpoint, ImmutableArray<byte> Request, TimeSpan SetupTimeout,
-    TimeSpan ResponseTimeout, int ResponseLimit, int MaxPacketBytes);
+    TimeSpan ResponseTimeout, int ResponseLimit, int MaxPacketBytes)
+{
+    /// <summary>For a reply of several packets: gets each as it arrives and says how much longer without
+    /// another one means the reply is complete. The response timeout still ends it.</summary>
+    public Func<ImmutableArray<byte>, TimeSpan>? Quiet { get; init; }
+}
 public sealed record UdpReplies(ImmutableArray<ImmutableArray<byte>> Packets, TimeSpan? FirstRoundTrip = null);
 
 public interface IUdpTransport
 {
     // Use connected UDP, a separate setup deadline and a reply timer starting at send.
+    // Call the exchange's Quiet, when it has one, with each packet as it arrives.
     // Timeout/socket failure returns packets already received. Cancellation may throw.
     Task<UdpReplies> ExchangeAsync(UdpExchange exchange, CancellationToken cancellationToken);
 }
@@ -25,12 +31,19 @@ public sealed class ServerQueryClient(IUdpTransport transport, TimeProvider? tim
     public async Task<ImmutableArray<string>> MasterAddressesAsync(CancellationToken cancellationToken = default) =>
         await MasterAddressesAsync(Masters, cancellationToken).ConfigureAwait(false);
 
-    public async Task<ImmutableArray<string>> MasterAddressesAsync(IEnumerable<UdpEndpoint> endpoints,
-        CancellationToken cancellationToken = default)
+    /// <summary>A master sends its list as a burst of packets. <paramref name="found"/> gets each packet's servers
+    /// as it arrives, from any master and on any thread. After the packet with the end marker only a late one can
+    /// still come; without a marker a longer silence ends the list.</summary>
+    public async Task<ImmutableArray<string>> MasterAddressesAsync(IEnumerable<UdpEndpoint>? endpoints,
+        CancellationToken cancellationToken = default, Action<ImmutableArray<string>>? found = null)
     {
         int[] protocols = [118, 120];
-        var requests = endpoints.SelectMany(endpoint => protocols.Select(protocol =>
-            ExchangeAsync(endpoint, FormattableString.Invariant($"getservers {protocol} full empty"), 1500, 64, cancellationToken)));
+        var requests = (endpoints ?? Masters).SelectMany(endpoint => protocols.Select(protocol =>
+            ExchangeAsync(endpoint, FormattableString.Invariant($"getservers {protocol} full empty"), 1500, 64, cancellationToken, packet =>
+            {
+                found?.Invoke(WireParser.Master(packet.AsSpan()));
+                return TimeSpan.FromMilliseconds(WireParser.MasterEnds(packet.AsSpan()) ? 250 : 500);
+            })));
         var replies = await Task.WhenAll(requests).ConfigureAwait(false);
         return [.. replies.SelectMany(reply => reply.Packets).SelectMany(packet => WireParser.Master(packet.AsSpan()))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(2048)];
@@ -47,8 +60,11 @@ public sealed class ServerQueryClient(IUdpTransport transport, TimeProvider? tim
             ? new UdpEndpoint(link.Address, LaunchLink.DefaultPort)
             : new UdpEndpoint(link.Address[..colon], (int)(WireParser.Integer(link.Address[(colon + 1)..]) ?? LaunchLink.DefaultPort));
         string challenge = challengeFactory().ToString().ToUpperInvariant()[..12];
-        var status = Parse(await ExchangeAsync(endpoint, $"getstatus {challenge}", 650, 1, cancellationToken).ConfigureAwait(false), address);
-        var info = Parse(await ExchangeAsync(endpoint, $"getinfo {challenge}", 350, 1, cancellationToken).ConfigureAwait(false), address);
+        // Both questions go out together and wait equally long for their answers.
+        var replies = await Task.WhenAll(ExchangeAsync(endpoint, $"getstatus {challenge}", 650, 1, cancellationToken),
+            ExchangeAsync(endpoint, $"getinfo {challenge}", 650, 1, cancellationToken)).ConfigureAwait(false);
+        var status = Parse(replies[0], address);
+        var info = Parse(replies[1], address);
         if (info is null)
             return status;
         return status?.MergeInfo(info) ?? info with { ObservedAt = null };
@@ -66,11 +82,11 @@ public sealed class ServerQueryClient(IUdpTransport transport, TimeProvider? tim
     }
 
     private Task<UdpReplies> ExchangeAsync(UdpEndpoint endpoint, string command, int milliseconds, int limit,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<ImmutableArray<byte>, TimeSpan>? quiet = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ImmutableArray<byte> request = [.. WireParser.Marker, .. Encoding.UTF8.GetBytes(command)];
         return transport.ExchangeAsync(new(endpoint, request, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(milliseconds),
-            limit, WireParser.MaxPacketBytes), cancellationToken);
+            limit, WireParser.MaxPacketBytes) { Quiet = quiet }, cancellationToken);
     }
 }

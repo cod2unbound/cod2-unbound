@@ -313,6 +313,22 @@ import Network
                 "server details: a mod, or a map the catalogue doesn't know")
 
         // MARK: Settings › Game Data › Server downloads
+        let sameNames = lab.appendingPathComponent("same-names")
+        for id in ["main/map.iwd", "mods/league/map.iwd"] {
+            let file = sameNames.appendingPathComponent(id)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data([1]).write(to: file)
+        }
+        try Data("cod2-unbound-downloads 1\n1 main/map.iwd\n1 mods/league/map.iwd\n".utf8)
+            .write(to: sameNames.appendingPathComponent("server-downloads.txt"))
+        let sameNamed = ServerDownloads.list(home: sameNames, dataPath: "")
+        require(sameNamed.map(\.removeLabel) == ["Move main/map.iwd to the Trash", "Move mods/league/map.iwd to the Trash"],
+                "Remove names identify both same-named downloads by relative path: \(sameNamed.map(\.removeLabel))")
+        try ServerDownloads.remove(sameNamed[0], home: sameNames, dataPath: "") { try FileManager.default.removeItem(at: $0) }
+        require(ServerDownloads.list(home: sameNames, dataPath: "").map(\.id) == ["mods/league/map.iwd"],
+                "removing a download leaves the same-named download in the other folder")
+        print("PASS: same-named server downloads have distinct Remove labels and remove only the chosen file")
+
         let gameHome = lab.appendingPathComponent("game-home"), gameData = gameHome.appendingPathComponent("steam/Call of Duty 2")
         for (path, bytes) in [("main/coastal_pack.iwd", 96), ("main/old_mill.iwd", 21), ("main/old_mill.1a2b3c4d.iwd", 22), ("main/iw_00.iwd", 9), ("main/localized_english_iw01.iwd", 9),
                               ("main/iw_CoD2x_01.iwd", 9), ("main/players/me/config_mp.cfg", 3), ("main/old_mill.iwd.tmp", 5), ("northwind/z_northwind.iwd", 31),

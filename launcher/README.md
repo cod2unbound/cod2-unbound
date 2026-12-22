@@ -169,11 +169,16 @@ time). Settings › General › Game version chooses which one starts; CoD2x is 
 is saved in `launcher-settings.json`. Config Studio's dialect and settings, Check-up's rules and
 the server ready check follow it. Both engines carry the app layer (link handler, bundle
 arguments, freeze watcher, crash and freeze reports in the app home), so links, passworded ones
-included, reach either engine the same way. Launching on a server that runs the other version
-asks (the Switching game version sheet) and then starts that version for the match only
-(`matchEngine`, which `chosenEngine` follows until the game ends); “Don’t ask again” skips the
-question. The original 1.3 can't join a CoD2x server, so a server it hasn't seen yet is asked
-for its version first. A bundle without `cod2_macos_stock` (the CMake `cod2_macos_app` target)
+included, reach either engine the same way.
+
+CoD2x joins servers of both versions, so a player on CoD2x is never asked and never switched.
+The original 1.3 can't join a CoD2x server: joining one asks first (the Switching game version
+sheet), then starts CoD2x for that match only (`matchEngine`, which `chosenEngine` follows until
+the game ends). A server the original hasn't seen yet is asked for its version first. “Don’t ask
+again” skips the question and always joins CoD2x servers with CoD2x; Settings › Advanced › Reset
+Warnings brings it back.
+
+A bundle without `cod2_macos_stock` (the CMake `cod2_macos_app` target)
 disables the choice, and CoD2x then joins both kinds.
 Both engines read and write each loadout's `config_mp.cfg`, and an engine that can't hold a
 saved value keeps its own default and writes that back: CoD2x's `cl_maxpackets` above 100,
@@ -211,7 +216,8 @@ read the same way) opens Connect to Address with the address filled in and never
 the game by itself; a link that arrives during setup waits until setup ends. Unattended
 runs (`COD2_SETUP_NONINTERACTIVE=1`, the hand-off checks) and command-line link arguments
 keep the direct join: cold links wait for the helper to finish launching, then use the same
-validated Apple-event path as live links. Passwords are held in memory and never put in
+validated Apple-event path as live links. The game answers that event once it has used the
+link, and only then is the join recorded (`GameLink`; `tests/launcher/game_link.sh`). Passwords are held in memory and never put in
 process arguments or cached. CD keys are validated
 by WS21's native CRC routine, written using mode-600 temporary files and rename,
 and removed from the child environment. The raw key is never printed.
@@ -251,10 +257,12 @@ replace `ConfigStudioSession.trashItem` with a scratch folder and never use the 
 <!-- /ship-configs -->
 
 Server discovery sends both protocols to both masters, collects multiple UDP
-packets, deduplicates addresses and limits discovery to 2048 endpoints. Queries
-use Network.framework with a maximum of six concurrent endpoints, 40 ms between
-starts, status/info timeouts, cancellation, bounded parsers and a persistent
-last-successful cache. Refresh is explicit unless Settings › General › Refresh the server list
+packets, deduplicates addresses and limits discovery to 2048 endpoints. The saved list shows at
+once and its servers are asked while the masters answer; each server a master names joins as its
+packet arrives, and those that stayed silent last time come last. Queries
+use Network.framework with a maximum of 32 concurrent endpoints, at least 15 ms between
+starts, one status and one info question sent together, timeouts, cancellation, bounded parsers and a
+persistent cache, saved every two seconds during a refresh. Refresh is explicit unless Settings › General › Refresh the server list
 when Servers opens is on (off by default); opening the app itself never scans the server list.
 Checking for updates asks the GitHub Releases API first and falls back to
 `https://cod2unbound.com/update/releases.json`. It runs on Check Now or, with
