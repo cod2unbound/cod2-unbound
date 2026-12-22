@@ -299,7 +299,8 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 }
                 if (signal.aborted) return;
                 if (!retried && [408, 500, 502, 503, 504].includes(response.status)) {
-                    await response.body?.cancel();
+                    // The error body can fail after headers arrive. Still retry the request.
+                    try { await response.body?.cancel(); } catch {}
                     if (await retry()) continue;
                     return;
                 }

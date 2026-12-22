@@ -247,6 +247,29 @@ test('a range-limited file host can finish a map without using the one retry', a
   assert.equal(changed.result,1);
 });
 
+test('a failed error body does not cancel the one retry for a map or a saved prefix', async () => {
+  const outage = () => ({status:503, data:new ReadableStream({start(controller) {
+    controller.error(new TypeError('Connection closed after response headers'));
+  }})});
+  const fresh = await transfer([outage(),{data:'PKab'}]);
+  assert.deepEqual(fresh.calls,[{},{}]);
+  assert.equal(fresh.result,1);
+  assert.equal(fresh.bytes,'PKab');
+
+  const request = {Range:'bytes=2-', 'If-Range':'"one"'};
+  const rest = {status:206,range:'bytes 2-3/4',length:2,data:'ab'};
+  const resumed = await transfer([outage(),rest],2,'PK');
+  assert.deepEqual(resumed.calls,[request,request]);
+  assert.equal(resumed.result,1);
+  assert.equal(resumed.bytes,'PKab');
+
+  const failed = await transfer([outage(),outage(),rest],2,'PK');
+  assert.deepEqual(failed.calls,[request,request]);
+  assert.equal(failed.result,-503);
+  assert.equal(failed.bytes,'PK');
+  assert.equal(failed.keepPartial,1);
+});
+
 test('one retry for a temporary outage, no retry for a missing file or full storage', async () => {
   for (const status of [408,500,502,503,504]) {
     const ok = await transfer([{status},{data:'PKab'}]);
