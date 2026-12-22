@@ -235,6 +235,53 @@ void SV_UserMove(client_t *cl, msg_t *msg, qboolean delta);
 void SV_ExecuteClientMessage(client_t *cl, msg_t *msg);
 gentity_t *SV_AddTestClient(void);
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+enum { COD2X_SCRIPT_CLIENTS = 64 };
+static char scriptKickReasons[COD2X_SCRIPT_CLIENTS][256];
+
+const char *SV_Cod2xClientLanguage(int clientNum)
+{
+    const char *language;
+    size_t length;
+    if ((unsigned int)clientNum >= COD2X_SCRIPT_CLIENTS || !svs.clients || !sv_maxclients ||
+        clientNum >= sv_maxclients->current.integer ||
+        svs.clients[clientNum].state < 2 || svs.clients[clientNum].netchan.remoteAddress.type == NA_BOT)
+        return "";
+    language = Info_ValueForKey(svs.clients[clientNum].userinfo, "cl_language");
+    length = strspn(language, "abcdefghijklmnopqrstuvwxyz");
+    return length > 0 && length < 16 && language[length] == '\0' ? language : "";
+}
+
+int SV_Cod2xQueueScriptKick(int clientNum, const char *reason)
+{
+    client_t *client;
+    char *pending;
+    if ((unsigned int)clientNum >= COD2X_SCRIPT_CLIENTS || !svs.clients || !sv_maxclients ||
+        clientNum >= sv_maxclients->current.integer)
+        return 0;
+    client = &svs.clients[clientNum];
+    if (client->state < 2 || client->netchan.remoteAddress.type == NA_LOOPBACK)
+        return 1;
+    pending = scriptKickReasons[clientNum];
+    I_strncpyz(pending, reason, sizeof(scriptKickReasons[0]));
+    for (char *quote = strchr(pending, '"'); quote; quote = strchr(quote + 1, '"'))
+        *quote = '\'';
+    return 1;
+}
+
+void SV_Cod2xRunScriptKicks(void)
+{
+    for (int i = 0; i < sv_maxclients->current.integer && i < COD2X_SCRIPT_CLIENTS; ++i) {
+        char reason[sizeof(scriptKickReasons[0])];
+        if (!scriptKickReasons[i][0])
+            continue;
+        I_strncpyz(reason, scriptKickReasons[i], sizeof(reason));
+        scriptKickReasons[i][0] = '\0';
+        if (svs.clients[i].state >= 2)
+            SV_DropClient(&svs.clients[i], reason);
+    }
+}
+#endif
 
 /* Native metadata belongs to the real challenge, without changing shared layouts. */
 typedef struct Cod2x_ChallengeIdentity
@@ -308,12 +355,19 @@ void SV_Cod2xClientIp(int clientNum, unsigned char ip[4])
 static void SV_Cod2xClearClientIdentity(client_t *client)
 {
     int clientNum = SV_ClientNumForClient(client);
-    if ((unsigned int)clientNum < 64)
+    if ((unsigned int)clientNum < 64) {
         memset(&cod2xClientIdentities[clientNum], 0, sizeof(cod2xClientIdentities[clientNum]));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        scriptKickReasons[clientNum][0] = '\0';
+#endif
+    }
 }
 
 void SV_Cod2xClearIdentities(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    memset(scriptKickReasons, 0, sizeof(scriptKickReasons));
+#endif
     memset(cod2xClientIdentities, 0, sizeof(cod2xClientIdentities));
     memset(cod2xChallengeIdentities, 0, sizeof(cod2xChallengeIdentities));
 }
