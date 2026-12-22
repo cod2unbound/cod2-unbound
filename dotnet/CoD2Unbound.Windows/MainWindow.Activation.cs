@@ -11,13 +11,23 @@ namespace CoD2Unbound.Windows;
 public sealed partial class MainWindow
 {
     private readonly Queue<string> activations = new();
+    /// <summary>Starts handed over while the window was closing. They open here if the close is refused, and in a
+    /// new launcher if it is not.</summary>
+    private readonly List<string[]> lateStarts = [];
     private bool initialized;
     private string? activeNotification;
 
     internal void ReceiveActivation(string[] arguments, bool bringForward)
     {
-        if (closing)
+        if (closing || flushedForClose)
+        {
+            StartupTrace.Mark($"start arrived during close committed={flushedForClose} arguments={arguments.Length}");
+            lateStarts.Add(arguments);
+            // A question can still be open behind other windows.
+            if (!flushedForClose)
+                BringMainWindowForward();
             return;
+        }
         if (bringForward)
         {
             StartupTrace.Mark($"main activation requested reason=external arguments={arguments.Length}");
@@ -35,6 +45,16 @@ public sealed partial class MainWindow
                 (activeNotification != argument && !activations.Contains(argument)))
                 activations.Enqueue(argument);
         ScheduleActivation();
+    }
+
+    /// <summary>Setup and the end of the Windows session must not find a new launcher.</summary>
+    internal bool StaysClosed => windowsSessionEnding || session.Updates.State.Phase == UpdatePhase.Installing;
+
+    internal string[][] TakeLateStarts()
+    {
+        string[][] starts = [.. lateStarts];
+        lateStarts.Clear();
+        return starts;
     }
 
     private void BringMainWindowForward()

@@ -55,6 +55,8 @@ struct LoadoutPresentation: Equatable {
     @Published private(set) var runningPIDs: Set<Int32> = []
     @Published private(set) var launchReserved = false
     @Published private(set) var migrationCompleted = false
+    /// Several loadouts are there and none is chosen: the player picks the one the next game uses.
+    @Published private(set) var needsLoadoutChoice = false
     @Published private(set) var recovery: ConfigTransactionRecovery?
     private var store: ConfigProfileStore
     private let guardState: ConfigGameGuard
@@ -357,7 +359,12 @@ struct LoadoutPresentation: Equatable {
     func selectProfile(_ id: String) throws {
         guard !isReadOnly else { throw ConfigProfileError.gameRunning }
         guard draft == nil else { throw ConfigProfileError.conflict }
-        try store.select(id: id, expectedActive: store.activeSelection().originalBytes)
+        if needsLoadoutChoice, try store.adoptExisting(id: id) != nil {
+            migrationCompleted = true; migrationError = nil
+        } else {
+            try store.select(id: id, expectedActive: store.activeSelection().originalBytes)
+        }
+        needsLoadoutChoice = false
         try refresh()
     }
     /// Review an alternative without changing the active loadout or a draft.
@@ -450,7 +457,7 @@ struct LoadoutPresentation: Equatable {
         try refresh()
     }
 
-    private func migrationInput(settings: GameSettings, forwarded: [String]) throws -> ConfigMigrationInput {
+    private func migrate(settings: GameSettings, forwarded: [String]) throws {
         let effective = try settings.dvars()
         var mod = effective.last { $0.0.lowercased() == "fs_game" }?.1 ?? ""
         for index in forwarded.indices where index + 2 < forwarded.count {
@@ -468,11 +475,13 @@ struct LoadoutPresentation: Equatable {
         } else if let id = try store.activeSelection().profileID {
             source = .profile(id); original = try store.read(id: id).data
         } else {
-            guard try store.list().isEmpty else { throw ConfigProfileError.conflict }
+            if try store.adoptExisting() != nil { return }
             source = .emptyHome; original = Data()
         }
-        return try ConfigMigrationInput(source: source, expectedOriginal: original,
-            personalValues: ConfigPersonalValues(effectiveLauncherDvars: effective, dpi: settings.dpi))
+        _ = try ConfigMigration.run(store: store, input: ConfigMigrationInput(source: source, expectedOriginal: original,
+            personalValues: ConfigPersonalValues(effectiveLauncherDvars: effective, dpi: settings.dpi)))
+        // A migration that finished earlier says nothing about the loadout chosen today.
+        try store.adoptExisting()
     }
 
     /// Migration failure is a visible fallback to the old, complete launch plan.
@@ -480,11 +489,13 @@ struct LoadoutPresentation: Equatable {
     func initialize(settings: GameSettings, forwarded: [String] = []) throws {
         guard !isReadOnly else { throw ConfigProfileError.gameRunning }
         do {
-            _ = try ConfigMigration.run(store: store, input: migrationInput(settings: settings, forwarded: forwarded))
-            migrationCompleted = true; migrationError = nil
+            try migrate(settings: settings, forwarded: forwarded)
+            migrationCompleted = true; migrationError = nil; needsLoadoutChoice = false
             try refresh()
         } catch {
             migrationCompleted = false; migrationError = error.localizedDescription
+            needsLoadoutChoice = error as? ConfigProfileError == .chooseLoadout
+            if needsLoadoutChoice { try? refresh() }
             throw error
         }
     }

@@ -111,7 +111,13 @@ public sealed partial class MainWindow
             if (!flushedForClose && !windowsSessionEnding)
                 await ShowProblemAsync(ConfirmCloseAsync);
         }
-        finally { closing = false; }
+        finally
+        {
+            closing = false;
+            if (!flushedForClose && !windowsSessionEnding)
+                foreach (string[] arguments in TakeLateStarts())
+                    ReceiveActivation(arguments, bringForward: true);
+        }
     }
 
     private async Task ConfirmCloseAsync()
@@ -157,6 +163,11 @@ public sealed partial class MainWindow
                     if (session.Settings is { } settings)
                         await settings.FlushAsync();
                     await session.Hosting.ShutdownAsync();
+#if UPDATE_FIXTURES
+                    // Stands in for hosted servers that take this many milliseconds to stop.
+                    if (int.TryParse(Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_CLOSE_DELAY"), out int delay))
+                        await Task.Delay(delay);
+#endif
                     flushedForClose = true;
                     StartupTrace.Mark("launcher close committed");
                     Close();
@@ -175,7 +186,11 @@ public sealed partial class MainWindow
             PrimaryButtonText = primary, SecondaryButtonText = secondary, CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary
         }.AsAlert();
-        return await ShowShellSheetAsync(dialog);
+        var answer = await ShowShellSheetAsync(dialog);
+        // Those starts brought this question forward, and the player chose to close all the same.
+        if (answer != ContentDialogResult.None)
+            lateStarts.Clear();
+        return answer;
     }
 
     private void EndWindowsSession()

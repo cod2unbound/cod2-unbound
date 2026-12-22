@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using CoD2Unbound.Windows.Platform;
 using Microsoft.UI.Dispatching;
@@ -58,6 +60,7 @@ internal static class Program
             var initial = current.GetActivatedEventArgs();
 
             StartupTrace.Mark("AppLifecycle registration");
+            bool gone = false;
             Application.Start(initialization =>
             {
                 StartupTrace.Mark("Application.Start callback");
@@ -76,6 +79,11 @@ internal static class Program
                             StartupTrace.Mark("AppLifecycle key released");
                         }
                         catch (COMException error) { StartupTrace.Mark($"AppLifecycle key kept hr=0x{error.HResult:X8}"); }
+                        // Settings are saved and hosted servers have stopped by now. A start that came too late for
+                        // this window gets a new launcher.
+                        gone = true;
+                        Volatile.Write(ref schedule, () => OpenAgain(window));
+                        OpenAgain(window);
                     };
                     window.ReceiveActivation(ReadArguments(initial), bringForward: initial.Data is AppNotificationActivatedEventArgs);
                     Volatile.Write(ref schedule, () => dispatcher.TryEnqueue(Drain));
@@ -83,7 +91,7 @@ internal static class Program
 
                     void Drain()
                     {
-                        while (pending.TryDequeue(out var arguments))
+                        while (!gone && pending.TryDequeue(out var arguments))
                             window.ReceiveActivation(arguments, bringForward: true);
                     }
                 });
@@ -91,6 +99,29 @@ internal static class Program
             return 0;
         }
         finally { current.Activated -= Redirected; }
+
+        void OpenAgain(MainWindow closed)
+        {
+            lock (pending)
+            {
+                List<string[]> starts = [.. closed.TakeLateStarts()];
+                while (pending.TryDequeue(out var arguments))
+                    starts.Add(arguments);
+                if (starts.Count == 0 || closed.StaysClosed)
+                    return;
+                string?[] inputs = [.. starts.SelectMany(arguments => arguments).Distinct(StringComparer.Ordinal)];
+                StartupTrace.Mark($"new launcher for starts during close count={starts.Count} inputs={inputs.Length}");
+                // A launcher reads one input. The first process takes the key and the others hand theirs to it.
+                foreach (string? input in inputs.Length == 0 ? [null] : inputs)
+                {
+                    var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true };
+                    if (input is not null)
+                        start.ArgumentList.Add(input);
+                    try { using var process = Process.Start(start); }
+                    catch (Win32Exception error) { StartupTrace.Mark($"new launcher not started error={error.NativeErrorCode}"); }
+                }
+            }
+        }
 
         void Redirected(object? sender, AppActivationArguments activation) => Enqueue(ReadArguments(activation));
 

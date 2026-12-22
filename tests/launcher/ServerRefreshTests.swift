@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -194,6 +195,24 @@ import Foundation
               && saved.library.silentAddresses.isEmpty && afterStop.library.cachedAt.map { abs($0.timeIntervalSince(old)) < 1 } == true,
               "Stop keeps what arrived and the saved rows it had not reached")
 
+        // Quitting between two saves: what arrived since the last one is written once more, without waiting for anybody.
+        let quitting = model((1...1200).map { "203.0.113.\($0 % 250 + 1):\(20000 + $0)" }, cachedAt: old), replies = StandIns()
+        quitting.refresh(masters: AsyncStream { _ in }, query: replies.query)
+        replies.releases = 3
+        await settle(1) { replies.asked.count >= 3 && replies.releases == 0 }
+        try? await Task.sleep(for: .milliseconds(20))
+        check(quitting.refreshing && !LauncherModel().servers.contains { $0.ping == 30 }, "nothing is saved yet shortly after the first answers")
+        let quit = ContinuousClock.now
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+        let waited = quit.duration(to: .now)
+        let afterQuit = LauncherModel()
+        check(afterQuit.servers.count == 1200 && afterQuit.servers.filter { $0.ping == 30 }.count == 3
+              && afterQuit.library.cachedAt.map { abs($0.timeIntervalSince(old)) < 1 } == true,
+              "quitting during a refresh keeps every answer that had arrived, with the list's old age")
+        check(waited < .milliseconds(500), "the last save does not hold up quitting (\(waited) for 1,200 servers)")
+        quitting.cancelRefresh()
+        await quitting.browserTask?.value
+
         // No master answers: the saved servers are refreshed all the same, and nobody is dropped.
         let offline = model([address(1), address(2)], cachedAt: old), some = StandIns()
         some.held = false; some.silent = [address(2)]
@@ -336,6 +355,14 @@ import Foundation
         check(single.savedServerStatus(row()) == nil && answered.library.silentAddresses == [silent]
               && answered.favoriteServers.first { $0.id == unasked }?.name == "Quarry Row",
               "a single refresh with a reply clears the missing one, and the favorite keeps it after relaunch")
+        single.library.silentAddresses.formUnion(["192.168.1.20:28960", "172.32.0.1:28960"])
+        let unanswered = "It may be offline or busy. Join still tries to connect."
+        func help(_ address: String) -> String? { single.savedServerHelp(GameServer(address: address, fields: [:], ping: -1, players: [])) }
+        check(help("192.168.1.20:28960") == unanswered
+              + " If Local Network access is off, turn on CoD2 Unbound in System Settings › Privacy & Security › Local Network."
+              && help("172.32.0.1:28960") == unanswered && help(silent) == unanswered,
+              "only a silent server on the local network names the Local Network switch")
+        single.library.silentAddresses.subtract(["192.168.1.20:28960", "172.32.0.1:28960"])
         single.search = "hidden"
         single.serverScope = .all
         single.showServer(silent, fromRecent: true)

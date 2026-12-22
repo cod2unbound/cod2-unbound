@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 
 namespace CoD2Unbound.Core.Tests;
 
@@ -65,6 +66,51 @@ internal static partial class Program
             Equal("Custom", studio.ReadActive()?.Profile.Id);
             Equal("4", studio.ReadActive()?.Document.EffectiveSetting("sensitivity"));
             Equal(null, store.OriginalMigrationBackup());
+        });
+
+        Check("loadout folders without a selection follow the Swift reference and are never changed", () =>
+        {
+            using var fixture = Fixtures("profiles");
+            foreach (var row in fixture.RootElement.GetProperty("withoutSelection").EnumerateArray())
+            {
+                var files = new FixtureProfileFiles();
+                foreach (var loadout in row.GetProperty("loadouts").EnumerateObject())
+                    files.Files[$"main/players/{loadout.Name}/config_mp.cfg"] = [.. loadout.Value.GetBytesFromBase64()];
+                var before = files.Files.ToArray();
+                var studio = new ConfigStudioSession(files, ConfigDialect.Cod2x, () => false, new FixedClock());
+                string? problem = null;
+                ConfigMigrationResult? result = null;
+                try
+                {
+                    // Without loadouts the ordinary first start follows; there is nothing to adopt.
+                    if (before.Length != 0)
+                        result = row.String("choice") is { } choice ? studio.AdoptLoadout(choice) : studio.MigrateLegacySettings(new());
+                }
+                catch (ConfigProfileException error) { problem = error.Message; }
+                Equal(row.String("problem"), problem);
+                Equal(row.String("adopted"), result?.ProfileId);
+                foreach (var (name, path) in new[] { ("active", ActivePath), ("backup", "main/players/.studio-migration/original.cfg") })
+                    Equal(row.String(name), files.Files.TryGetValue(path, out var bytes) ? Convert.ToBase64String(bytes.AsSpan()) : null);
+                foreach (var (path, bytes) in before)
+                    Sequence(bytes, files.Files[path]);
+                Equal(before.Length + (result is null ? 0 : 3), files.Files.Count);
+                if (row.String("receipt") is not { } receipt)
+                    continue;
+                const string Journal = "main/players/.studio-migration/migration.json";
+                using var expected = JsonDocument.Parse(Convert.FromBase64String(receipt));
+                using var actual = JsonDocument.Parse(files.Files[Journal].AsMemory());
+                foreach (string name in new[] { "schemaVersion", "source", "original", "targetID", "completed" })
+                    Equal(true, JsonElement.DeepEquals(expected.RootElement.GetProperty(name), actual.RootElement.GetProperty(name)));
+                Equal(expected.RootElement.GetProperty("target").String("config"), actual.RootElement.GetProperty("target").String("config"));
+                files.Files[Journal] = [.. Convert.FromBase64String(receipt)];
+                Equal(true, studio.MigrateLegacySettings(new())!.AlreadyCompleted);
+                Equal(result!.ProfileId, studio.ReadActive()?.Profile.Id);
+                files.Files.Remove(ActivePath);
+                if (before.Length == 1)
+                    Equal(result.ProfileId, studio.MigrateLegacySettings(new())?.ProfileId);
+                else
+                    ProfileRejects(ConfigProfileFailure.ChooseLoadout, () => studio.MigrateLegacySettings(new()));
+            }
         });
 
         Check("client launch reserves the chosen loadout and restores the previous selection", () =>
