@@ -457,10 +457,10 @@ private struct HomeChips: View {
         Chip("\(item.title). \(item.fix)", size: .large, glass: true, action: { model.fix(item) }) {
             Image(systemName: "exclamationmark.triangle").font(.system(size: 14, weight: .medium)).foregroundStyle(palette.accent)
             Text(item.title + " ·")
-            Text("Fix…").fontWeight(.semibold).foregroundStyle(palette.accent)
+            Text(item.action).fontWeight(.semibold).foregroundStyle(palette.accent)
         }
         .overlay(Capsule().strokeBorder(palette.selectionStroke, lineWidth: 1).allowsHitTesting(false))
-        .disabled(model.gameRunning || model.installingUpdate)
+        .disabled(model.gameRunning && !item.onlyShows || model.installingUpdate)
         .help(item.fix)
     }
 }

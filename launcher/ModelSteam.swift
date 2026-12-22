@@ -68,6 +68,8 @@ struct SteamWork {
     var notOwned = false
     var stopRequested = false
     var stalled = false
+    /// The folder held none of the game's archives when this try began.
+    var startedEmpty = false
     var timedOut = false
     var failure: String?
     /// The tool printed its closing line.
@@ -159,7 +161,7 @@ struct SteamWork {
     func finishSteamDownload() {
         guard dataIsUnfinishedSteam, !attemptedDataPath.isEmpty else { return }
         steam.folder = attemptedDataPath
-        dataError = ""; attemptedDataPath = ""
+        dataError = ""; dataLook = nil; attemptedDataPath = ""
         offerSteam()
     }
 
@@ -239,6 +241,7 @@ struct SteamWork {
         let generation = steamWork.generation + 1
         steamWork = SteamWork(generation: generation, progress: SteamProgress(depots: SteamGame.depots(steam.language)))
         let folder = URL(fileURLWithPath: steam.folder), language = steam.language, tool = steamTool, scratch = steamScratch
+        steamWork.startedEmpty = ((try? GameFilesCheck.files(folder.path)) ?? []).isEmpty
         steamWork.task = Task { [weak self] in
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -428,7 +431,8 @@ struct SteamWork {
                 self.steamWork.progress.finish()
                 self.steam.doneBytes = self.steam.totalBytes
                 self.steam.downloadedBytes = bytes
-                self.attemptedDataPath = valid; self.dataPath = valid; self.dataError = ""
+                self.attemptedDataPath = valid; self.dataPath = valid; self.dataError = ""; self.dataLook = nil
+                self.rememberSteamCheck(folder: valid, language: self.steam.language)
                 self.steam.phase = .done
                 self.recordUsage(.setupStepReached(.gameData, source: .steam))
                 if let app = NSApp, !app.isActive {

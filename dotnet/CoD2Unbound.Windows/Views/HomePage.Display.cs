@@ -15,7 +15,7 @@ namespace CoD2Unbound.Windows.Views;
 public sealed partial class HomePage
 {
     private readonly MenuFlyout loadoutMenu = new() { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
-    private bool showsResolution, showsData, showsKey;
+    private bool showsResolution, showsData, showsFiles, showsKey;
 
     /// The chips' words and which of them show; the rows are fitted in FitChips.
     private void RenderChips()
@@ -56,6 +56,10 @@ public sealed partial class HomePage
 
         bool running = model.Game.Running;
         showsData = session.Setup.Data.State != SetupDataState.Found;
+        int damaged = session.GameFiles.Damaged;
+        showsFiles = !showsData && damaged > 0;
+        FilesText.Text = GameFilesWords.Attention(damaged) + " ·";
+        AutomationProperties.SetName(FilesChip, $"{GameFilesWords.Attention(damaged)}. {GameFilesWords.AttentionFix}");
         showsKey = !session.Setup.HasStoredKey;
         LoadoutChip.Visibility = IsVisible(loadouts);
         DataChip.IsEnabled = KeyChip.IsEnabled = ResolutionChip.IsEnabled = !running;
@@ -75,8 +79,9 @@ public sealed partial class HomePage
         var second = new List<Button>();
         if (showsResolution) second.Add(ResolutionChip);
         if (showsData) second.Add(DataChip);
+        if (showsFiles) second.Add(FilesChip);
         if (showsKey) second.Add(KeyChip);
-        foreach (var chip in new[] { ResolutionChip, DataChip, KeyChip })
+        foreach (var chip in new[] { ResolutionChip, DataChip, FilesChip, KeyChip })
             chip.Visibility = IsVisible(second.Contains(chip));
         NewsChip.Visibility = IsVisible(stacked);
         var news = stacked ? new[] { NewsChip } : [];
@@ -86,7 +91,7 @@ public sealed partial class HomePage
         var top = one ? chips : first;
         List<Button> below = one ? [] : [.. second, .. news];
         // Hidden chips wait at the end of the first row.
-        top.AddRange(new[] { LoadoutChip, DisplayChip, ResolutionChip, DataChip, KeyChip, NewsChip }.Where(chip => !top.Contains(chip) && !below.Contains(chip)));
+        top.AddRange(new[] { LoadoutChip, DisplayChip, ResolutionChip, DataChip, FilesChip, KeyChip, NewsChip }.Where(chip => !top.Contains(chip) && !below.Contains(chip)));
         if (!ChipRowOne.Children.SequenceEqual(top) || !ChipRowTwo.Children.SequenceEqual(below))
         {
             ChipRowOne.Children.Clear();
@@ -163,6 +168,17 @@ public sealed partial class HomePage
 
     private async void OnDataChip(object sender, RoutedEventArgs args) =>
         await shell.RunAsync(() => shell.OpenSetupAgainAsync(LauncherPlace.Home));
+
+    // Damaged files are only shown, also while the game runs: the launcher never changes them.
+    private async void OnFilesChip(object sender, RoutedEventArgs args) =>
+        await shell.RunAsync(() => shell.NavigateAsync(LauncherPlace.GameDataSettings));
+
+    /// The check of the game files found something, or found nothing wrong this time.
+    internal void RefreshGameFiles()
+    {
+        if (showsFiles != (!showsData && session.GameFiles.Damaged > 0) || showsFiles)
+            RenderChips();
+    }
 
     private async void OnKeyChip(object sender, RoutedEventArgs args) =>
         await shell.RunAsync(async () => { await shell.EditCdKeyAsync(); });

@@ -165,6 +165,7 @@ enum PlayerNameRules {
             self.dataPath = valid
             do { try self.rememberData() } catch { self.dataPath = previous; self.notice = error.localizedDescription; return }
             self.confirmedDataPath = valid
+            self.gameFolderAccepted()
             self.loadArtwork()
             self.play(atMenu: atMenu)
         }

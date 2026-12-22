@@ -200,7 +200,7 @@ struct SetupView: View {
         if !model.dataError.isEmpty {
             panel {
                 group {
-                    row("folder", PathDisplay.short(model.attemptedDataPath), model.dataIsUnfinishedSteam ? "An unfinished Steam download" : "\(model.dataArchivesFound) of 16 game archives found",
+                    row("folder", PathDisplay.short(model.attemptedDataPath), model.dataProblemSummary,
                         mono: true, negative: true, control: true) {
                         Button("Choose Folder…", action: model.pickData).glassAction().controlSize(.large).focused($focus, equals: .folder)
                     }
@@ -208,6 +208,8 @@ struct SetupView: View {
                 cornered { Banner(.error, symbol: "exclamationmark.triangle", message: model.dataError) }
                 if model.dataIsUnfinishedSteam {
                     cornered { Button("Finish the Download…", action: model.finishSteamDownload).glassAction().controlSize(.large) }
+                } else if model.dataLook != nil {
+                    cornered { Button("Check Again", action: model.checkDataAgain).glassAction().controlSize(.large) }
                 }
             }
             .dropZone(model: model, targeted: $dropTarget)
@@ -216,7 +218,7 @@ struct SetupView: View {
                 group {
                     row("folder", model.dataPathDisplay, model.dataFoundSummary, mono: true) { StatusLabel(.ready, "Game data found") }
                     divider()
-                    note("Used where it is. Nothing is copied or changed. Configs, demos and screenshots get their own folder.")
+                    note("Used where it is. Nothing is copied or changed. Configs, demos and screenshots get their own folder. The files are checked in the background; you can go on.")
                         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 cornered { Button("Choose a Different Folder…", action: model.pickData).glassAction().controlSize(.large).focused($focus, equals: .folder) }

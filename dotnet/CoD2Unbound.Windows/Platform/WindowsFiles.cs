@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace CoD2Unbound.Windows.Platform;
 
-internal sealed class WindowsFiles : IGameFiles
+internal sealed class WindowsFiles : IGameFiles, IGameFileSource
 {
     internal const int MaximumStudioFileBytes = 16 * 1024 * 1024;
 
@@ -21,6 +21,17 @@ internal sealed class WindowsFiles : IGameFiles
             return false;
         }
     }
+
+    ImmutableArray<GameFile> IGameFileSource.List(string root)
+    {
+        string main = Under(root, "main");
+        using var parent = new DirectoryHandles(main);
+        return [.. new DirectoryInfo(main).EnumerateFiles("*.iwd")
+            .Where(file => (file.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) == 0)
+            .Select(file => new GameFile("main/" + file.Name, file.Length, new(file.LastWriteTimeUtc, TimeSpan.Zero)))];
+    }
+
+    Stream IGameFileSource.Open(string root, string relativePath) => Open(root, relativePath);
 
     internal static FileStream Open(string root, string relative, FileShare share = FileShare.ReadWrite | FileShare.Delete)
     {

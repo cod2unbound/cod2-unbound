@@ -33,8 +33,12 @@ internal sealed partial class WindowsLauncherSession
             return false;
         Setup = previous;
         priorSetup = null;
+        _ = GameFiles.RefreshAsync(Setup.DataPath);
         return true;
     }
+
+    /// <summary>Setup's Continue took the game folder: its files are checked while the player goes on.</summary>
+    internal void AcceptSetupFolder() => GameFiles.Accept(Setup.DataPath);
 
     internal async Task<bool> CommitSetupAsync()
     {
