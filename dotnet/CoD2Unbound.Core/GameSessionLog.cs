@@ -1,9 +1,10 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace CoD2Unbound.Core;
 
-public sealed class GameSessionLog(IEnumerable<string> secrets, string home)
+public sealed partial class GameSessionLog(IEnumerable<string> secrets, string home)
 {
     public const int SessionLimit = 10;
     public const int FileLimit = 4 * 1024 * 1024;
@@ -69,9 +70,40 @@ public sealed class GameSessionLog(IEnumerable<string> secrets, string home)
         pending.Clear();
     }
 
+    internal const string PrivateMark = "[Private connection or key details omitted]", AddressMark = "[address omitted]";
+
     public static string Filter(string line, IEnumerable<string> secrets, string home) =>
-        CrashReporting.IsPrivate(line, secrets) ? "[Private connection or key details omitted]" :
-            CrashReporting.RedactForSessionLog(line, home) ?? "[Private details omitted]";
+        CrashReporting.IsPrivate(line, secrets) ? PrivateMark : CrashReporting.RedactWindows(line, home) ?? "[Private details omitted]";
+
+    /// <summary>Server, master and local addresses and links become <see cref="AddressMark"/>; the line around them stays,
+    /// so a join or map change can still be followed. An address split by colour codes counts, and its line then loses them.</summary>
+    internal static string HideAddresses(string line)
+    {
+        string plain = CrashReporting.WithoutColors(line);
+        string hidden = Links().Replace(plain, AddressMark);
+        hidden = ResolvedName().Replace(hidden, AddressMark);
+        hidden = BracketedAddress().Replace(hidden, AddressMark);
+        hidden = AddressWithPort().Replace(hidden, AddressMark);
+        hidden = Address().Replace(hidden, AddressMark);
+        hidden = LongAddress().Replace(hidden, AddressMark);
+        return hidden == plain ? line : hidden;
+    }
+
+    // The Mac launcher's GameSessionLog.withoutAddresses has the same patterns in the same order.
+    [GeneratedRegex("""[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>]+""", RegexOptions.CultureInvariant)]
+    private static partial Regex Links();
+    [GeneratedRegex(@"^[^\s]+(?= resolved to )", RegexOptions.CultureInvariant)]
+    private static partial Regex ResolvedName();
+    [GeneratedRegex(@"\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%[A-Za-z0-9]+)?\](?::[0-9]{1,5})?", RegexOptions.CultureInvariant)]
+    private static partial Regex BracketedAddress();
+    [GeneratedRegex(@"(?<![0-9A-Za-z.])[0-9]{1,3}(?:\.[0-9]{1,3}){3}:[0-9]{1,5}(?![0-9])", RegexOptions.CultureInvariant)]
+    private static partial Regex AddressWithPort();
+    // Four single digits (CoD2x 1.4.6.8) are a version number, not an address.
+    [GeneratedRegex(@"(?<![0-9A-Za-z.])(?![0-9]\.[0-9]\.[0-9]\.[0-9](?!\.?[0-9]))[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?!\.?[0-9])", RegexOptions.CultureInvariant)]
+    private static partial Regex Address();
+    // An IPv6 address without brackets: eight groups, or fewer around a "::" with a digit somewhere. A time of day is neither.
+    [GeneratedRegex(@"(?<![\w:])(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?=[0-9A-Fa-f:]*[0-9])(?:[0-9A-Fa-f]{1,4}:){1,7}:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)(?:%[A-Za-z0-9]+)?(?![\w:])", RegexOptions.CultureInvariant)]
+    private static partial Regex LongAddress();
 
     public static ImmutableArray<string> Prune(string prefix, string current, IEnumerable<MediaFile> files)
     {

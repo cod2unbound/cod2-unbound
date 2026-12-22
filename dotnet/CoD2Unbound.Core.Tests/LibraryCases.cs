@@ -58,6 +58,43 @@ internal static partial class Program
                 Equal(row.GetProperty("reason").GetString(), result is null ? null : CrashReporting.Reason(result, row.GetProperty("name").GetString()!));
                 Equal(row.GetProperty("filtered").GetString(), GameSessionLog.Filter(text.Split('\n')[0], ["synthetic-secret"], home));
             });
+        foreach (var row in root.GetProperty("filters").EnumerateArray())
+        {
+            int fill = row.GetProperty("fill").GetInt32();
+            string text = row.GetProperty("text").GetString()!;
+            Check($"Both launchers' log filters agree on: {(fill > 0 ? $"{fill} letters," : "")}{text}", () =>
+            {
+                string filler = new('x', fill), line = filler + text;
+                Equal(row.GetProperty("filtered").GetString(), Short(GameSessionLog.Filter(line, ["synthetic-secret"], "/home/test")));
+                Equal(row.GetProperty("redacted").GetString(), CrashReporting.Redact(line, "/home/test") is { } redacted ? Short(redacted) : null);
+
+                string Short(string value) => fill > 0 && value.StartsWith(filler, StringComparison.Ordinal) ? "…" + value[fill..] : value;
+            });
+        }
+        Check("The Windows session log hides addresses and account names and keeps the lines around them", () =>
+        {
+            var output = new GameSessionLog(["synthetic-key"], @"C:\Users\Alice\AppData\Local\CoD2 Unbound");
+            string log = Encoding.UTF8.GetString(output.Append(Encoding.UTF8.GetBytes("""
+                master.example.test resolved to 198.51.100.4:20710
+                IP: 192.168.20.5
+                Connected to 203.0.113.^17:28960
+                rejected: synthetic-^3key
+                0000-0000-0000-0000-8^16D3
+                Loading C:\Users\Alice\AppData\Local\CoD2 Unbound\main\iw_01.iwd
+                Loading C:/Users/Bob Smith/Games/CoD2/main/iw_00.iwd
+                Loading D:\Games\CoD2\main\iw_00.iwd
+                """.ReplaceLineEndings("\n") + "\n"), complete: true).AsSpan());
+            Equal("""
+                [address omitted] resolved to [address omitted]
+                IP: [address omitted]
+                Connected to [address omitted]
+                [Private connection or key details omitted]
+                [Private connection or key details omitted]
+                Loading ~\main\iw_01.iwd
+                Loading ~/Games/CoD2/main/iw_00.iwd
+                Loading D:\Games\CoD2\main\iw_00.iwd
+                """.ReplaceLineEndings("\n") + "\n", log);
+        });
         Check("Swift Sentry envelope framing, redaction metadata and endpoint", () =>
         {
             var dsn = SentryDsn.Parse("https://exampleKey:exampleSecret@fixture.invalid/reporting/path/123")!;
