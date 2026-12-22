@@ -1,4 +1,4 @@
-/** Replies and address-only rows for pending checks and saved favorites. */
+/** Replies and unconfirmed addresses, optionally with a name from Recent. */
 export interface ServerReply {
   address: string
   roster: ServerDetails["roster"] | null
@@ -20,8 +20,8 @@ export interface ServerReply {
 }
 
 export type ServerRow = ServerReply
-  | { address: string; unresolved: true; pending: true; reason?: never }
-  | { address: string; unresolved: true; pending: false; reason: string }
+  | { address: string; unresolved: true; pending: true; lastName?: string; reason?: never }
+  | { address: string; unresolved: true; pending: false; lastName?: string; reason: string }
 
 interface ServerDetails {
   address: string

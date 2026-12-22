@@ -357,13 +357,18 @@ function ServerRow({
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex items-center gap-2">
             <span className="truncate text-intro font-semibold">
-              {server.unresolved ? <span className="font-mono text-sm font-normal text-address">{server.address}</span> : <GameName runs={colourRuns(server.displayName || name)} />}
+              {server.unresolved
+                ? server.lastName || <span className="font-mono text-sm font-normal text-address">{server.address}</span>
+                : <GameName runs={colourRuns(server.displayName || name)} />}
             </span>
             {!server.unresolved && server.locked && <LockIcon aria-label="Needs a password" className="size-3.25 shrink-0 text-muted-foreground" />}
           </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {server.unresolved ? (
-              <span className="text-tertiary">{server.reason || "Waiting for a reply…"}</span>
+              <>
+                {server.lastName && <span className="font-mono text-address">{server.address}</span>}
+                <span className="text-tertiary">{server.reason || "Waiting for a reply…"}</span>
+              </>
             ) : (
               <>
                 <span className="truncate">{mapPlace(server.map)} · {shortMode(server.mode)}</span>

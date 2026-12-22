@@ -126,7 +126,7 @@ export class ServerBrowser {
     this.emit();
   }
 
-  private favoriteStatus(address: string) {
+  private savedStatus(address: string) {
     if (this.list.unanswered.has(address)) return 'No compatible reply';
     if (this.state.refreshing) return 'Checking server…';
     return this.state.status === idleStatus ? 'Not checked yet' : 'Server unavailable';
@@ -135,7 +135,8 @@ export class ServerBrowser {
   details(unavailable = false) {
     const {list, selected} = this;
     const server = selected && !unavailable ? list.servers.get(selected) || list.unresolved.get(selected) : undefined;
-    const saved = this.page === 'favorites' && selected && this.favorites.has(selected);
+    const saved = selected && (this.page === 'favorites' ? this.favorites.has(selected) :
+      this.page === 'recent' && this.recent.includes(selected));
     if (!selected || (!server && !unavailable && !saved)) {
       this.state.details = null;
       return;
@@ -154,7 +155,7 @@ export class ServerBrowser {
         hostname = list.unanswered.has(selected) ? 'No compatible reply' :
           list.servers.has(selected) ? 'No longer matches filters' : 'Server unavailable';
       } else if (!server) {
-        hostname = this.favoriteStatus(selected);
+        hostname = this.savedStatus(selected);
       }
       this.state.details = {...info, hostname, map:'', facts:[], rosterCount:'–', roster:[], rosterNote:''};
     } else {
@@ -189,9 +190,10 @@ export class ServerBrowser {
     const {GameLaunch} = this.env;
     const {scope} = GameLaunch;
     // A match can update the map without changing the order of Recent.
-    // Only Home uses the cached details. Redrawing the directory would write them back.
+    // Update the cached name without writing the directory back over another tab’s update.
     if (key === scope + 'recentInfo') {
-      if (!this.page) this.emit();
+      if (this.page === 'recent') this.render(false, false);
+      else if (!this.page) this.emit();
       return;
     }
     if (key !== null && key !== scope + 'favorites' && key !== scope + 'recent') return;
@@ -227,7 +229,7 @@ export class ServerBrowser {
   }
 
   /* Recompute the rows from the replies, the list and the filters, as the old page redrew its table. */
-  render(updatingPings = false) {
+  render(updatingPings = false, remember = true) {
     const {list, state} = this;
     if (!this.page) return this.emit();
     const search = state.search.toLowerCase().trim();
@@ -270,29 +272,33 @@ export class ServerBrowser {
         key === 'players' ? (a, b) => (b.players ?? -1) - (a.players ?? -1) || a.ping - b.ping : (a, b) => a.ping - b.ping;
       replies.sort(reverse ? (a, b) => order(b, a) : order);
     }
+    const info = recentInfo(this.env);
+    const saved = page === 'favorites' ? favorites : page === 'recent' ? recent : [];
     const rows: ServerRow[] = replies;
     let waiting = 0, hidden = 0;
     if (!needsDetails) {
+      // Recent and Favorites retain saved addresses even when the directory drops them.
+      // Cached names are labels only. Discovery, live filters and Join require a reply.
+      const lastName = (address: string) => page === 'recent' ? info[address]?.name : undefined;
+      const matches = (address: string) => inList(address) &&
+        (address.includes(search) || lastName(address)?.toLowerCase().includes(search));
       for (const [address, row] of list.unresolved) {
-        if (!inList(address) || !address.includes(search)) continue;
-        if (++waiting <= this.visibleLimit || address === this.selected || address === this.restoreSelection) rows.push(row);
-        else hidden++;
+        if (!matches(address)) continue;
+        if (++waiting <= this.visibleLimit || address === this.selected || address === this.restoreSelection) {
+          rows.push(page === 'recent' ? {...row, lastName: lastName(address)} : row);
+        } else hidden++;
       }
-      // A favorite belongs to the player even when it disappears from the directory.
-      // Keep these rows out of discovery and Join, which require a real reply.
-      if (page === 'favorites') {
-        for (const address of favorites) {
-          if (list.servers.has(address) || list.unresolved.has(address) || !address.includes(search)) continue;
-          rows.push({address, unresolved: true, pending: false, reason: this.favoriteStatus(address)});
-        }
+      for (const address of saved) {
+        if (list.servers.has(address) || list.unresolved.has(address) || !matches(address)) continue;
+        rows.push({address, unresolved: true, pending: false, lastName: lastName(address), reason: this.savedStatus(address)});
       }
     }
     if (page === 'recent') rows.sort((a, b) => recent.indexOf(a.address) - recent.indexOf(b.address));
-    this.rememberRecent(servers);
+    if (remember) this.rememberRecent(servers, info);
     state.rows = rows;
     state.count = rows.length ? String(rows.length + hidden) : '';
     state.empty = rows.length === 0;
-    const hasSaved = page === 'favorites' && favorites.size > 0;
+    const hasSaved = page === 'favorites' ? favorites.size > 0 : page === 'recent' && recent.length > 0;
     state.showFirst = !state.refreshing && list.servers.size === 0 && !hasSaved;
     const retry = state.showFirst && this.activeInvite;
     state.firstLabel = retry ? 'Retry Join' : 'Refresh Server List';
@@ -324,8 +330,7 @@ export class ServerBrowser {
   }
 
   /* Jump back in on Home shows a recent server's name and map: keep the last reply for each recent address. */
-  rememberRecent(servers: ServerReply[]) {
-    const info = recentInfo(this.env);
+  rememberRecent(servers: ServerReply[], info: Record<string, RecentServer>) {
     let changed = false;
     for (const server of servers) {
       if (!this.recent.includes(server.address) || server.unresolved || server.pending) continue;

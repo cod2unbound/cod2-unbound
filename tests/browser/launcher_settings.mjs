@@ -136,6 +136,53 @@ test('a stale launcher edits only the chosen favorite and follows the saved list
   assert.deepEqual(calls, []);
 });
 
+test('All Recent keeps the saved order and names when a server misses a refresh', () => {
+  const saved = '192.0.2.1:2981', longer = saved + '0';
+  const {servers, go, calls, data} = page({hash: 'recent', recent: [saved, longer]});
+  const {list} = servers;
+  list.prioritize = () => {};
+  const addresses = () => servers.state.rows.map(row => row.address);
+  assert.deepEqual(addresses(), [saved, longer]);
+  assert.equal(servers.state.showFirst, false);
+  assert.deepEqual(calls, []);
+  data.set('cod2:/site/:recentInfo', JSON.stringify({
+    [saved]: {name: 'Maple Club', map: 'mp_toujane', mode: 'sd', extended: false},
+  }));
+  list.unanswered.add(saved);
+  servers.render(true);
+  assert.equal(servers.state.rows[0].lastName, 'Maple Club');
+  assert.equal(servers.state.rows[0].reason, 'No compatible reply');
+  assert.equal(servers.state.rows[0].players, undefined);
+  assert.equal(list.servers.size, 0);
+  servers.choose(saved);
+  assert.equal(servers.state.details.canJoin, false);
+  servers.setFilter('search', saved);
+  assert.deepEqual(addresses(), [saved]);
+  servers.setFilter('search', 'maple');
+  assert.deepEqual(addresses(), [saved]);
+  servers.setFilter('active', true);
+  assert.deepEqual(addresses(), []);
+  servers.clearFilters();
+  servers.setFilter('search', '');
+  go('servers');
+  assert.deepEqual(addresses(), []);
+  go('recent');
+  servers.choose(saved);
+  list.unanswered.clear();
+  list.unresolved.set(saved, {address: saved, pending: true, unresolved: true});
+  servers.render(true);
+  assert.deepEqual(addresses(), [saved, longer]);
+  assert.equal(servers.state.details.canJoin, false);
+  list.unresolved.clear();
+  list.servers.set(saved, {address: saved, name: 'Birch Club', map: 'mp_brecourt', mode: 'tdm',
+    mod: '', extended: false, pending: false, players: 2, capacity: 12, ping: 38});
+  servers.render(true);
+  assert.deepEqual(addresses(), [saved, longer]);
+  assert.equal(servers.state.details.hostname, 'Birch Club');
+  assert.equal(servers.state.details.canJoin, true);
+  assert.deepEqual(calls, []);
+});
+
 test('a saved favorite remains removable without a reply, but only a live reply enables Join', async () => {
   const saved = '192.0.2.1:28960', other = '192.0.2.2:28960';
   const {servers, go, calls, env} = page({hash: 'favorites', favorites: [saved]});
