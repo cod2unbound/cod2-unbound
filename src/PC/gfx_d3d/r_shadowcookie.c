@@ -122,10 +122,12 @@ static void R_AddShadowCookie(const GfxViewParms *viewParms, int receiverCount,
     }
     shadow->viewMatrix.m[3][3] = 1.0f;
     memcpy(shadow->axis, axis, sizeof(axis));
-    /* Aspyr's OpenGL caster renders into a bottom-up texture. Windows puts
+#if !COD2_WIN32_D3D9
+    /* Aspyr's OpenGL caster renders into a bottom-up texture. Direct3D puts
      * this sign in the lookup instead; the final receiver lookup is equal. */
     for (i = 0; i < 4; ++i)
         shadow->viewMatrix.m[i][1] = -shadow->viewMatrix.m[i][1];
+#endif
     /* Original OrthographicMatrix(256/126, 256/126, 1). */
     shadow->projectionMatrix.m[0][0] = 2.0f / 2.0317461f;
     shadow->projectionMatrix.m[1][1] = 2.0f / 2.0317461f;
@@ -140,6 +142,11 @@ static void R_AddShadowCookie(const GfxViewParms *viewParms, int receiverCount,
 
     cookie->fade = fade;
     cookie->shadowLookupMatrix = shadow->viewProjectionMatrix;
+#if COD2_WIN32_D3D9 /* Windows, and Metal on the Mac */
+    /* The target's first row is the top of the picture, so v runs against clip-space y. */
+    for (i = 0; i < 4; ++i)
+        cookie->shadowLookupMatrix.m[i][1] = -cookie->shadowLookupMatrix.m[i][1];
+#endif
     for (i = 0; i < 4; ++i) {
         cookie->shadowLookupMatrix.m[i][0] *= 0.5f;
         cookie->shadowLookupMatrix.m[i][1] *= 0.5f;
