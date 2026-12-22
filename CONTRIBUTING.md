@@ -41,13 +41,13 @@ against upstream. It reports intended differences and fails on unlisted or
 stale ones.
 
 Verify behavior against actual commands, code and the original reference.
-Use reference implementations and retail behavior to check changes. The author
-of the published cod2engine repository gave CoD2 Unbound [project-specific permission](https://github.com/nawaftahir/cod2engine/issues/1#issuecomment-7019327494)
-to reuse their work. Credit the author and identify the source in files that
-draw on it. The permission is older than that repository's AGPL-3.0 license, added
-on 13 December 2026: take nothing from versions after that date until its author
-has confirmed that the permission covers them. Check third-party material
-against its own terms.
+Use reference implementations and retail behavior to check changes. cod2engine
+and CoD2rev_Server are AGPL-3.0: read them to learn what the game does, and
+write the change yourself. Copy no code from any version of either into this
+project. The author of cod2engine gave an earlier permission to reuse it, but
+[has since said](https://github.com/nawaftahir/cod2engine/issues/3) that most of
+it came from CoD2rev_Server and should have carried that license from the
+start. Check other third-party material against its own terms.
 Record evidence and uncertainties. Preserve third-party notices.
 
 ## Keep private and proprietary material out
