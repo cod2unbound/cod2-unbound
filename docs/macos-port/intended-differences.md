@@ -34,6 +34,7 @@ The file copies and the unused parser (issue 907) affect files the record alread
 Damaged map trees and nested effects (issue 884) add their files to the list.
 Three effect files join with that change.
 The resolution the display lacks (issue 912) affects two files the record already lists and `dvar.c`, inside a platform guard.
+The question before a server's web page (issue 1060) affects three files the record already lists and adds two catalogued files, `linux_common.c` and `win32_stubs.c`.
 The totals that follow were counted before these entries. Fifty-two catalogued files differ in all ten include-free
 configurations, bringing the total to 520. Player effects come from source
 inspection. The compiler controls establish which objects change.
@@ -531,7 +532,9 @@ and their reviewed commit.
     {"id": "More player slots during a match, restart", "source": "src/PC/server_mp/sv_ccmds_mp.c"},
     {"id": "Effects nested without end", "source": "src/PC/EffectsCore/GenericParser2.c"},
     {"id": "Effects nested without end, effects that name each other", "source": "src/PC/EffectsCore/FxScheduler.c"},
-    {"id": "Zero compression links", "source": "src/PC/qcommon/huffman.c"}
+    {"id": "Zero compression links", "source": "src/PC/qcommon/huffman.c"},
+    {"id": "Outside web page request, the opening call", "source": "src/unix/linux_common.c"},
+    {"id": "Outside web page request, the older Windows build", "source": "src/win32/win32_stubs.c"}
   ]
 }
 ```
