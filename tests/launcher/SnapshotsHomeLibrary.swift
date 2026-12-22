@@ -5,7 +5,7 @@ import SwiftUI
 
 extension Snapshots {
     static let homeLibraryScreens = ["home", "home-first", "home-address", "home-attention", "home-game-files", "home-game-files-one", "home-running", "home-crash", "home-crash-log", "home-matches-off",
-                                     "library-matches", "library-demos", "library-screenshots"]
+                                     "library-matches", "library-demos", "library-screenshots", "library-recording", "library-recording-players", "library-recording-unread"]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let homeLibraryPageScreens = ["home-news-first", "home-news-long", "home-news-all", "home-update", "home-update-installing", "home-updated", "home-updated-server", "home-updated-servers",
                                          "home-update-failed", "home-crash-sent", "home-crash-not-sent",
@@ -14,7 +14,7 @@ extension Snapshots {
                                          "library-error", "library-renaming", "library-rename-error", "library-trash", "library-running", "library-missing",
                                          "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution", "home-silent"] + recordingScreens
     static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-game-files", "home-game-files-one", "home-running", "home-matches-off",
-                                                  "library-matches", "library-demos", "library-screenshots"]
+                                                  "library-matches", "library-demos", "library-screenshots", "library-recording", "library-recording-players", "library-recording-unread"]
     static let homeLibraryLabels: [String: [String]] = [
         "home": ["Launch", "Join Northern Lights | Public", "Find a Server", "Jump back in", "All Recent", "Join Sunday Rifles · EU",
                  "Last match", "All Matches", "Connection Steady", "Open Check-up", "What’s New", "See All"],
