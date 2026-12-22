@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "cl_demo_control.h"
+#include "PC/cgame_mp/cg_demo_camera.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -31,7 +32,7 @@ static int CL_DemoControlAllowed(void)
     return 1;
 }
 
-static void CL_DemoControlStart(void)
+void CL_DemoControlStart(void)
 {
     if (cl_demoControl.active)
         return;
@@ -95,6 +96,7 @@ void CL_DemoControlRegisterCommands(void)
     Cmd_AddCommand("demo_pause", CL_DemoPause_f);
     Cmd_AddCommand("demo_speed", CL_DemoSpeed_f);
     Cmd_AddCommand("demo_step", CL_DemoStep_f);
+    CL_DemoCameraRegisterCommands();
 }
 
 void CL_DemoControlRemoveCommands(void)
@@ -102,6 +104,7 @@ void CL_DemoControlRemoveCommands(void)
     Cmd_RemoveCommand("demo_pause");
     Cmd_RemoveCommand("demo_speed");
     Cmd_RemoveCommand("demo_step");
+    CL_DemoCameraRemoveCommands();
 }
 
 void CL_DemoControlReset(void)

@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
+#include "cg_demo_camera.h"
 #include <math.h>
 #if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
@@ -113,8 +114,7 @@ void CG_FxTest(void);
 float CG_GetViewFov(void);
 static void CG_CalcFov(void);
 void CG_FxSetTestPosition(void);
-static void CG_OffsetThirdPersonView(void);
-static void CG_CalcViewValues(void);
+static void CG_CalcViewValues(int detachedCamera);
 void CG_InitView(void);
 qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType, CubemapShot cubemapShot, int cubemapSize, qboolean renderScreen);
 
@@ -214,14 +214,11 @@ float CG_GetViewFov(void)
     return fov_x;
 }
 
-static void CG_CalcFov(void)
+static void CG_CalcFovFor(float fov)
 {
-    float fov;
     double halfAngle;
     float tanVal;
     float fov_x, fov_y;
-
-    fov = CG_GetViewFov();
 
     halfAngle = (double)fov * 0.017453292519943295 * 0.5;
     tanVal = (float)tan(halfAngle) * 0.75f;
@@ -243,6 +240,11 @@ static void CG_CalcFov(void)
     }
 }
 
+static void CG_CalcFov(void)
+{
+    CG_CalcFovFor(CG_GetViewFov());
+}
+
 void CG_FxSetTestPosition(void)
 {
     float *start = cg->refdef.vieworg;
@@ -257,7 +259,7 @@ void CG_FxSetTestPosition(void)
                (double)result[0], (double)result[1], (double)result[2]);
 }
 
-static void CG_OffsetThirdPersonView(void)
+void CG_OffsetThirdPersonView(float height, int clientNum, int chase)
 {
     byte *origin;
     byte *viewAngles;
@@ -276,13 +278,13 @@ static void CG_OffsetThirdPersonView(void)
         origin = (byte *)cg->refdef.vieworg;
         viewAngles = (byte *)cg->refdefViewAngles;
 
-        cg->refdef.vieworg[2] += cg->predictedPlayerState.viewHeightCurrent;
+        cg->refdef.vieworg[2] += height;
 
         focusAngles[0] = cg->refdefViewAngles[0];
         focusAngles[1] = cg->refdefViewAngles[1];
         focusAngles[2] = cg->refdefViewAngles[2];
 
-        if (cg->predictedPlayerState.pm_type > 5) {
+        if (!chase && cg->predictedPlayerState.pm_type > 5) {
 
             focusAngles[1] = (float)cg->predictedPlayerState.stats[1];
             cg->refdefViewAngles[1] = (float)cg->predictedPlayerState.stats[1];
@@ -312,7 +314,8 @@ static void CG_OffsetThirdPersonView(void)
 
     *(float *)(viewAngles + 0) *= 0.5f;
 
-    *(float *)(viewAngles + 4) -= (cg_thirdPersonAngle)->current.value;
+    if (!chase)
+        *(float *)(viewAngles + 4) -= (cg_thirdPersonAngle)->current.value;
 
     AngleVectors((float *)viewAngles, forward, right, up);
 
@@ -332,7 +335,7 @@ static void CG_OffsetThirdPersonView(void)
     view[1] += scale * forward[1];
     view[2] += scale * forward[2];
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-    if (Cod2x_ThirdPersonMode() == 1) {
+    if (!chase && Cod2x_ThirdPersonMode() == 1) {
         memcpy(cg->refdef.vieworg, view, sizeof(view));
         cg->refdefViewAngles[0] *= 1.2f;
         return;
@@ -340,7 +343,7 @@ static void CG_OffsetThirdPersonView(void)
 #endif
 
     CG_TraceCapsule((trace_t *)trace, (const vec_t *)origin, (const vec_t *)&mins, (const vec_t *)&maxs,
-                    (const vec_t *)view, ((cg_t *)cg)->predictedPlayerState.clientNum, 0x811);
+                    (const vec_t *)view, clientNum, 0x811);
 
     trace_fraction = *(float *)trace;
 
@@ -355,7 +358,7 @@ static void CG_OffsetThirdPersonView(void)
         }
 
         CG_TraceCapsule((trace_t *)trace, (const vec_t *)origin, (const vec_t *)&mins, (const vec_t *)&maxs,
-                        (const vec_t *)view, ((cg_t *)cg)->predictedPlayerState.clientNum, 0x811);
+                        (const vec_t *)view, clientNum, 0x811);
         trace_fraction = *(float *)trace;
 
         view[0] = *(float *)(origin + 0) + trace_fraction * (view[0] - *(float *)(origin + 0));
@@ -394,7 +397,7 @@ static void CG_OffsetThirdPersonView(void)
     }
 }
 
-static void CG_CalcViewValues(void)
+static void CG_CalcViewValues(int detachedCamera)
 {
     playerState_t *ps;
     int framerate;
@@ -530,6 +533,13 @@ static void CG_CalcViewValues(void)
     }
 
     SetScreenScaling(1.0f, 1.0f, viewX, viewY, bobX, bobY);
+
+    if (detachedCamera) {
+        CG_DemoCameraApply();
+        CG_CalcFovFor(fmaxf(cg_fovMin->current.value,
+                           cg_fov->current.value * cg_fovScale->current.value));
+        return;
+    }
 
     if (cg->predictedPlayerState.pm_type == 5) {
         cg->refdef.vieworg[0] = cg->predictedPlayerState.origin[0];
@@ -699,7 +709,7 @@ static void CG_CalcViewValues(void)
     goto post_lean;
 
 do_third_person:
-    CG_OffsetThirdPersonView();
+    CG_OffsetThirdPersonView(ps->viewHeightCurrent, ps->clientNum, 0);
 
 post_lean:
 
@@ -794,7 +804,7 @@ void CG_InitView(void)
     CL_ResetSkeletonCache(0);
 
     CG_UpdateViewWeaponAnim(&cg->predictedPlayerState);
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     CL_FX_AdjustCamera( (refdef_t *)((void *)&cg->refdef));
     FX_AdjustTime(cg->time);
 }
@@ -861,6 +871,8 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
         vieworg[2] += (float)cg->nextSnap->ps.viewHeightCurrent;
     }
 
+    CG_DemoCameraUpdate();
+    const int detachedCamera = CG_DemoCameraDetached();
     CL_SetLodOrigin(&cg->refdef);
 
     FX_AdjustTime(cg->time - cg->nextSnap->ps.deltaTime);
@@ -868,7 +880,12 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     {
         snapshot_t *shockSnap = cg->snap;
         int shockIndex = shockSnap->ps.shellshockIndex;
-        if (shockIndex != 0) {
+        if (detachedCamera) {
+            cg->shellshock.parms = &cgs->shellshockParms[0];
+            cg->shellshock.startTime = 0;
+            cg->shellshock.duration = 0;
+            cg->shellshock.hasSavedScreen = 0;
+        } else if (shockIndex != 0) {
             cg->shellshock.parms = &cgs->shellshockParms[shockIndex];
             cg->shellshock.startTime = shockSnap->ps.shellshockTime;
             cg->shellshock.duration = shockSnap->ps.shellshockDuration;
@@ -882,7 +899,7 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
                             cg->shellshock.duration);
     }
 
-    if (cg_thirdPerson->current.enabled != 0 ||
+    if (detachedCamera || cg_thirdPerson->current.enabled != 0 ||
         cg->nextSnap->ps.pm_type > 5) {
         cg->renderingThirdPerson = 1;
     } else {
@@ -956,11 +973,12 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     CG_PredictPlayerState();
 
     CG_UpdateViewWeaponAnim(&cg->predictedPlayerState);
-    CG_CalcViewValues();
+    CG_CalcViewValues(detachedCamera);
 
     SND_SetListener(cg->nextSnap->ps.clientNum, cg->refdef.vieworg, cg->refdef.viewaxis);
 
-    CG_AddViewWeapon(&cg->predictedPlayerState);
+    if (!detachedCamera)
+        CG_AddViewWeapon(&cg->predictedPlayerState);
     CL_FX_AdjustCamera(&cg->refdef);
 
     if (cg->testFxRespawnTime > 0) {
@@ -970,7 +988,9 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
         }
     }
 
-    if ((cg->nextSnap->ps.pm_flags & 0xc00000) != 0) {
+    if (detachedCamera) {
+        CG_DemoCameraDrawPlayer();
+    } else if ((cg->nextSnap->ps.pm_flags & 0xc00000) != 0) {
         struct DObj_s *obj = Com_GetClientDObj(cg->nextSnap->ps.clientNum, 0);
         if (obj != 0) {
             CG_DObjUpdateInfo(obj);
