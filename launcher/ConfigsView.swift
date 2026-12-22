@@ -189,8 +189,10 @@ struct ConfigsShell: View {
                 }
             } else {
                 ConfigBanners(studio: studio, session: session)
-                StudioEmptyState(title: "NO LOADOUTS",
-                                 message: session.migrationError.map { "Your current settings couldn’t be brought into a loadout yet: \($0)" }
+                StudioEmptyState(title: session.needsLoadoutChoice ? "CHOOSE A LOADOUT" : "NO LOADOUTS",
+                                 message: session.needsLoadoutChoice
+                                    ? "None of your loadouts is chosen for your next game. Select one in the list, then click Use for Next Game."
+                                    : session.migrationError.map { "Your current settings couldn’t be brought into a loadout yet: \($0)" }
                                     ?? "Your current game settings become your first loadout, Main, the first time CoD2 Unbound prepares a game. You can also start a new one.",
                                  action: model.canNewLoadout ? ("New Loadout…", { model.newLoadout() }) : nil)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

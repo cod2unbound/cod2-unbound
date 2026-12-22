@@ -448,6 +448,7 @@ struct MediaEntry: Identifiable {
                 // Combine sends before the session's new values have been assigned.
                 Task { @MainActor [weak self] in
                     guard let self, !self.snapshot else { return }
+                    if !self.needsLoadoutChoice, self.notice == ConfigProfileError.chooseLoadout.errorDescription { self.notice = "" }
                     if !self.gameRunning { self.readPlayerName() }
                     self.refreshDisplay()
                 }
@@ -720,6 +721,8 @@ struct MediaEntry: Identifiable {
 
     // MARK: Loadouts and engine
     var usesLoadouts: Bool { (studio.session ?? configStudio)?.migrationCompleted == true }
+    /// Loadouts are there and none is chosen, as after copying their folders in by hand: Home's loadout menu asks.
+    var needsLoadoutChoice: Bool { (studio.session ?? configStudio)?.needsLoadoutChoice == true }
     /// Config Studio reads, checks and edits loadouts in the language of the engine the next game starts with.
     func followEngine() {
         let dialect = chosenEngine.dialect

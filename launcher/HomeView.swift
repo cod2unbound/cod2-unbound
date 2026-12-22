@@ -412,14 +412,17 @@ private struct HomeChips: View {
 
     /// The loadout chip's words: the next game's loadout and its resolution, which belongs to the loadout.
     private var loadoutFace: (text: String, spoken: String) {
-        guard let name = model.nextGameLoadoutName else { return ("Loadout unavailable", "Loadout unavailable") }
+        guard let name = model.nextGameLoadoutName else {
+            let words = model.needsLoadoutChoice ? "Choose a loadout" : "Loadout unavailable"
+            return (words, words)
+        }
         let size = model.nextGameResolution.value
         return ("\(name) loadout · " + SettingsText.resolution(size), "\(name) loadout, " + size.replacingOccurrences(of: "x", with: " by "))
     }
 
     /// Before loadouts exist there is nothing to choose: the display chip carries the resolution.
     @ViewBuilder private var loadoutChip: some View {
-        if model.usesLoadouts { LoadoutChip(model: model, face: loadoutFace) }
+        if model.usesLoadouts || model.needsLoadoutChoice { LoadoutChip(model: model, face: loadoutFace) }
     }
 
     private var displayChip: some View {
@@ -484,7 +487,7 @@ private struct LoadoutChip: View {
     private var label: some View { Text(face.text).lineLimit(1) }
     private func showMenu(_ choices: [LoadoutChoice]) {
         guard let view = anchor.view else { return }
-        let current = choices.first(where: \.inUse) ?? choices[0]
+        let current = model.needsLoadoutChoice ? nil : choices.first(where: \.inUse) ?? choices[0]
         // While the game runs, it keeps the loadout it started with: the choice applies next time, so it waits.
         let entries: [PullDownMenu.Entry] = [.header("Use for your next game")]
             + choices.map { choice in
@@ -493,7 +496,8 @@ private struct LoadoutChip: View {
                     model.useLoadoutForNextGame(choice.id)
                 }
             }
-            + [.separator, .item("Edit \(current.name) in Configs…", enabled: model.canNavigate, action: model.openLoadoutInConfigs)]
+            + [.separator, .item(current.map { "Edit \($0.name) in Configs…" } ?? "Open Configs", enabled: model.canNavigate,
+                                action: current == nil ? model.openConfigs : model.openLoadoutInConfigs)]
         PullDownMenu.show(entries, below: view)
     }
 }

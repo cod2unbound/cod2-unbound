@@ -67,6 +67,51 @@ internal static partial class Program
             Equal(null, store.OriginalMigrationBackup());
         });
 
+        Check("loadout folders without a selection follow the Swift reference and are never changed", () =>
+        {
+            using var fixture = Fixtures("profiles");
+            foreach (var row in fixture.RootElement.GetProperty("withoutSelection").EnumerateArray())
+            {
+                var files = new FixtureProfileFiles();
+                foreach (var loadout in row.GetProperty("loadouts").EnumerateObject())
+                    files.Files[$"main/players/{loadout.Name}/config_mp.cfg"] = [.. loadout.Value.GetBytesFromBase64()];
+                var before = files.Files.ToArray();
+                var studio = new ConfigStudioSession(files, ConfigDialect.Cod2x, () => false, new FixedClock());
+                string? problem = null;
+                ConfigMigrationResult? result = null;
+                try
+                {
+                    // Without loadouts the ordinary first start follows; there is nothing to adopt.
+                    if (before.Length != 0)
+                        result = row.String("choice") is { } choice ? studio.AdoptLoadout(choice) : studio.MigrateLegacySettings(new());
+                }
+                catch (ConfigProfileException error) { problem = error.Message; }
+                Equal(row.String("problem"), problem);
+                Equal(row.String("adopted"), result?.ProfileId);
+                foreach (var (name, path) in new[] { ("active", ActivePath), ("backup", "main/players/.studio-migration/original.cfg") })
+                    Equal(row.String(name), files.Files.TryGetValue(path, out var bytes) ? Convert.ToBase64String(bytes.AsSpan()) : null);
+                foreach (var (path, bytes) in before)
+                    Sequence(bytes, files.Files[path]);
+                Equal(before.Length + (result is null ? 0 : 3), files.Files.Count);
+                if (row.String("receipt") is not { } receipt)
+                    continue;
+                var expected = ConfigProfileFormat.Migration([.. Convert.FromBase64String(receipt)]);
+                var actual = ConfigProfileFormat.Migration(files.Files["main/players/.studio-migration/migration.json"]);
+                Equal(expected.Source, actual.Source);
+                Equal(expected.TargetId, actual.TargetId);
+                Equal(true, expected.Completed && actual.Completed);
+                Sequence(expected.Original, actual.Original);
+                Sequence(expected.Target.Config, actual.Target.Config);
+                Equal(true, studio.MigrateLegacySettings(new())!.AlreadyCompleted);
+                Equal(result!.ProfileId, studio.ReadActive()?.Profile.Id);
+                files.Files.Remove(ActivePath);
+                if (before.Length == 1)
+                    Equal(result.ProfileId, studio.MigrateLegacySettings(new())?.ProfileId);
+                else
+                    ProfileRejects(ConfigProfileFailure.ChooseLoadout, () => studio.MigrateLegacySettings(new()));
+            }
+        });
+
         Check("client launch reserves the chosen loadout and restores the previous selection", () =>
         {
             var files = new FixtureProfileFiles();

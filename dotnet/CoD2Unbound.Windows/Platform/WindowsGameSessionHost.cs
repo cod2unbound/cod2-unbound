@@ -14,6 +14,7 @@ internal sealed class WindowsGameSessionHost(WindowsEngineInventory inventory, I
     private ImmutableHashSet<GameProcessIdentity>? reconciledGames;
     private bool reserving;
     private bool migrationComplete;
+    internal bool NeedsLoadoutChoice { get; private set; }
     internal string? MigrationProblem { get; private set; }
 
     public ValueTask<ImmutableArray<GameProcessIdentity>> FindClientsAsync(CancellationToken cancellationToken) =>
@@ -116,12 +117,30 @@ internal sealed class WindowsGameSessionHost(WindowsEngineInventory inventory, I
                 return;
             studio.MigrateLegacySettings(current);
             migrationComplete = true;
+            NeedsLoadoutChoice = false;
             MigrationProblem = null;
+        }
+        catch (ConfigProfileException error) when (error.Failure == ConfigProfileFailure.ChooseLoadout)
+        {
+            NeedsLoadoutChoice = true;
+            MigrationProblem = error.Message;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or LaunchPlanException)
         {
             MigrationProblem = $"Couldn’t move existing settings into a loadout. {error.Message}";
         }
+    }
+
+    /// <summary>Takes the loadout the player picked when several were there and none was chosen. False: an ordinary choice.</summary>
+    internal bool ChooseFirstLoadout(string id, FileStream profileLease)
+    {
+        if (!NeedsLoadoutChoice)
+            return false;
+        bool adopted = OpenStudio(settings().Engine, profileLease).AdoptLoadout(id) is not null;
+        migrationComplete = adopted;
+        NeedsLoadoutChoice = false;
+        MigrationProblem = null;
+        return adopted;
     }
 
     public ValueTask<GameLinkDelivery> DeliverAsync(GameProcessIdentity target, LaunchLink link, CancellationToken cancellationToken)
