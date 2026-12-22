@@ -80,6 +80,10 @@ internal sealed partial class HostedServerJsonContext : JsonSerializerContext;
 
 public static class HostingCatalog
 {
+    /// <summary>Windows asks about the firewall the first time a game or a server starts. Setup's last step and the
+    /// Hosting form say beforehand what the question is for.</summary>
+    public const string FirewallNote = "Windows may ask whether to let the game through the firewall. You can say no and still " +
+        "join servers; choose Allow if you want others to join a server you host.";
     public static ImmutableArray<(string Id, string Title)> GameTypes { get; } =
     [
         ("tdm", "Team Deathmatch"), ("dm", "Deathmatch"), ("sd", "Search & Destroy"), ("ctf", "Capture the Flag"),

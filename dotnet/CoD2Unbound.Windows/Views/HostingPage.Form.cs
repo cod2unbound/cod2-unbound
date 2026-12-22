@@ -136,6 +136,9 @@ public sealed partial class HostingPage
                 var alternate = isNew ? page.Action("Cancel", page.CancelDraftAsync, "U")
                     : page.Action("Delete Server…", () => page.DeleteServerAsync(server), "D");
                 Content.Children.Add(RunningHeader(isNew ? "New server" : server.Name, formHint, Buttons(alternate, start)));
+                var firewall = Caption(HostingCatalog.FirewallNote);
+                AutomationProperties.SetAutomationId(firewall, "HostingFirewallNote");
+                Content.Children.Add(firewall);
             }
 
             var state = page.State(server);
