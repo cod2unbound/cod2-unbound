@@ -104,8 +104,9 @@ engine's flags, once as the Mac and Linux builds compile it and once as the
 Windows build does (its own libcurl declarations, no Mac-only parts), links it
 with the Mac's libcurl and small stand-ins, and downloads from that server: a
 cut or stalled transfer continues from its last byte, an answer that is not
-surely the rest of that file is dropped and the whole file asked for once, a 503
-is tried once more, a web page, a file of the wrong size or a disk without room is refused
+surely the rest of that file is dropped and the whole file asked for once, a file
+sent compressed is saved decompressed and never past its size, a 503 is tried
+once more, a web page, a file of the wrong size or a disk without room is refused
 with a plain reason and leaves no file behind, and an ftp address fails at once
 when libcurl lacks ftp, as the Windows build's does. Stalls take about 30
 seconds; the cases run side by side. No game, server or window.

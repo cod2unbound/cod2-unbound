@@ -46,6 +46,24 @@ file's ETag with If-Range, unless the mode says otherwise.
   cutdateonly, cutsametag
               as cut, but the 206 carries only the same date, or the same ETag and another date
   partfirst   the first request, which asks for no Range, gets a 206 with the first half
+  gzip, gzipnolength
+              every answer is the file compressed, with Content-Encoding: gzip, although the
+              client asked for no such thing; with the compressed length, or with none. A
+              Range counts compressed bytes, as such servers count them
+  gzipcut, gzipnolengthcut, gzipcutalways
+              the same, with the first answer (every answer) cut after half
+  cutgziprange, cutgzipwhole
+              the first request gets the file as it is and is cut after half; one with a Range
+              then gets a 206 with that range of the compressed file (cutgziprange) or the
+              whole compressed file (cutgzipwhole); one without gets the whole compressed file
+  gzipdrip    as gzip, its first 40 bytes one at a time
+  gzipmembers as gzip, in two members, under the older name x-gzip
+  gzipplain   says Content-Encoding: gzip but sends the file as it is
+  gzippage    a web page, compressed
+  gzipbomb    a compressed archive start and 64 MB of zeros after it
+  gzipdamaged as gzip, with a wrong checksum at its end
+  gziptail    as gzip, with other data after its end
+  gzipendless a compressed start and then 8 MB of compressed data that holds nothing
   redirect    302 to the same file in `whole` mode at the same address (an allowed hop)
   redirftp    302 to an ftp:// address on 127.0.0.1 (FaultServer.ftp_port, a listener that
               only records connections): a hop to another kind of address
@@ -58,6 +76,7 @@ Every request is recorded (mode, file, Range, If-Range, status, bytes sent). Use
 web_download.py (the shared download code, no game) and by the live game test.
 Standard library only; nothing leaves 127.0.0.1.
 """
+import gzip
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -66,22 +85,47 @@ import socket
 import ssl
 import threading
 import time
+import zlib
 
 MODES = ['whole', 'slow', 'cut', 'cutnorange', 'cutalways', 'stall', 'missing', 'forbidden',
          'page', 'busy', 'change', 'nolength', 'older', 'secondmissing', 'overlong', 'huge3', 'huge5',
          'redirect', 'redirftp', 'redirfile', 'cutnotag', 'cutnowhere', 'cutshifted', 'cutcapped', 'cutempty',
          'cutrefused', 'alwayspart', 'alwaysrefused', 'wholecut', 'partfirst',
-         'cutswap', 'cutswapdate', 'alwaysswap', 'cutdateonly', 'cutsametag']
+         'cutswap', 'cutswapdate', 'alwaysswap', 'cutdateonly', 'cutsametag',
+         'gzip', 'gzipnolength', 'gzipcut', 'gzipnolengthcut', 'gzipcutalways', 'cutgziprange', 'cutgzipwhole',
+         'gzipdrip', 'gzipmembers', 'gzipplain', 'gzippage', 'gzipbomb', 'gzipdamaged', 'gziptail', 'gzipendless']
 # The first answer of these is cut after half the file.
 CUT_FIRST = {'cut', 'cutnorange', 'change', 'stall', 'cutnotag', 'cutnowhere', 'cutshifted', 'cutcapped', 'cutempty',
              'cutrefused', 'alwayspart', 'alwaysrefused', 'wholecut', 'cutswap', 'cutswapdate', 'alwaysswap',
-             'cutdateonly', 'cutsametag'}
+             'cutdateonly', 'cutsametag', 'gzipcut', 'gzipnolengthcut', 'cutgziprange', 'cutgzipwhole'}
 # The first answer of these is the other version of the file.
 OTHER_FIRST = {'change', 'cutswap', 'cutswapdate', 'alwaysswap'}
 PAGE = (b'<!DOCTYPE html>\n<html><head><title>Not here</title></head>'
         b'<body><p>This hosting account has no such file.</p></body></html>\n')
 LAST_MODIFIED = 'Fri, 18 Dec 2026 10:00:00 GMT'
 OTHER_MODIFIED = 'Thu, 17 Dec 2026 10:00:00 GMT'
+
+
+def compressed(mode, body):
+    """What the gzip modes send for the file."""
+    if mode == 'gzipplain':
+        return body
+    if mode == 'gzippage':
+        return gzip.compress(PAGE)
+    if mode == 'gzipbomb':
+        return gzip.compress(body[:4] + bytes(64 * 1024 * 1024))
+    if mode == 'gzipmembers':
+        return gzip.compress(body[:100000]) + gzip.compress(body[100000:])
+    if mode == 'gzipendless':
+        # A stored block without data is five bytes that decode to nothing.
+        start = zlib.compressobj(wbits=31)
+        return start.compress(body[:4]) + start.flush(zlib.Z_SYNC_FLUSH) + b'\0\0\0\xff\xff' * (8 * 1024 * 1024 // 5)
+    data = gzip.compress(body)
+    if mode == 'gzipdamaged':
+        data = data[:-8] + bytes(b ^ 0xff for b in data[-8:-4]) + data[-4:]
+    if mode == 'gziptail':
+        data += b'something else'
+    return data
 
 
 def etag(body):
@@ -228,19 +272,22 @@ class FaultServer:
             return
         if (mode in OTHER_FIRST and first) or mode == 'older':
             body = self.other.get(name) or bytes(b ^ 0x5a for b in body)
-        honour_range = not (mode == 'cutnorange')
+        coded = mode.startswith('gzip') or (mode in ('cutgziprange', 'cutgzipwhole') and not first)
+        if coded:
+            body = compressed(mode, body)
+        honour_range = mode not in ('cutnorange', 'cutgzipwhole')
         start = 0
         wanted = handler.headers.get('Range')
         if wanted and honour_range:
             r = re.match(r'^bytes=(\d+)-$', wanted)
             if_range = handler.headers.get('If-Range')
-            if r and (mode in ('cutswap', 'cutswapdate', 'alwaysswap') or not if_range or if_range == etag(body) or if_range == LAST_MODIFIED):
+            if r and (mode in ('cutgziprange', 'cutswap', 'cutswapdate', 'alwaysswap') or not if_range or if_range == etag(body) or if_range == LAST_MODIFIED):
                 start = int(r[1])
         if (start and mode == 'cutrefused') or (not first and mode == 'alwaysrefused'):
             return self.send(handler, record, 416, b'', 'text/plain', {'Content-Range': f'bytes */{len(body)}'})
         if mode in ('alwayspart', 'alwaysswap') and not first:
             start = len(body) // 2
-        cut = (mode in CUT_FIRST and first) or mode == 'cutalways' or (mode == 'wholecut' and not start)
+        cut = (mode in CUT_FIRST and first) or mode in ('cutalways', 'gzipcutalways') or (mode == 'wholecut' and not start)
         if start and mode == 'cutshifted':
             start += 1
         part = body[start:]
@@ -253,7 +300,9 @@ class FaultServer:
         status = 206 if start or mode == 'partfirst' else 200
         headers = {'Content-Type': 'application/octet-stream', 'ETag': etag(body),
                    'Last-Modified': LAST_MODIFIED, 'Accept-Ranges': 'none' if not honour_range else 'bytes'}
-        if mode not in ('nolength', 'overlong'):
+        if coded:
+            headers['Content-Encoding'] = 'x-gzip' if mode == 'gzipmembers' else 'gzip'
+        if mode not in ('nolength', 'overlong', 'gzipnolength', 'gzipnolengthcut'):
             headers['Content-Length'] = str(len(part))
         if start or mode == 'partfirst':
             last = len(body) if mode == 'cutempty' else start + len(part)
@@ -277,6 +326,12 @@ class FaultServer:
         try:
             sent = 0
             step = 16384
+            if mode == 'gzipdrip':
+                handler.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                for sent in range(1, 41):
+                    handler.wfile.write(part[sent - 1:sent])
+                    handler.wfile.flush()
+                    time.sleep(0.01)
             while sent < limit:
                 chunk = part[sent:min(limit, sent + step)]
                 handler.wfile.write(chunk)
