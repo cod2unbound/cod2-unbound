@@ -101,6 +101,17 @@ void CL_ReadDemoMessage(void)
     active.newSnapshots = 1;
 }
 
+#if defined(CL_DEMO_SEEK_H) && defined(COD2_X64) && !defined(DEDICATED)
+/* Jumps have a test of their own, demo_seek.c. */
+demoSeekStage_t cl_demoSeekStage;
+void CL_DemoSeekFrame(void) { assert(!"no jump was asked for"); }
+void CL_DemoFactsFrame(void) {}
+int CL_DemoHoldAtEnd(void) { return 0; }
+void CL_DemoSeekReset(void) {}
+void CL_DemoSeekRegisterCommands(void) {}
+void CL_DemoSeekRemoveCommands(void) {}
+#endif
+
 static void reset(void)
 {
     memset(&active, 0, sizeof(active));

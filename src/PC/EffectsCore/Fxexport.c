@@ -2,6 +2,7 @@
 #include "PC/qcommon/port_debug.h"
 #endif
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
 #if defined(COD2_X64) && defined(__APPLE__) && defined(__aarch64__)
 #include <stdlib.h>
@@ -71,6 +72,8 @@ void FX_PlaySimpleEffect(EffectTemplate *fx, const vec_t *org)
 #endif
     /* no orientation, no bolt: pass explicit NULLs so the trailing axis/bolt args
        aren't garbage x64 registers (was UB: too few args for the 5-param callee). */
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+        return;
     FxScheduler_PlayEffect(*(void **)*(void **)&fx_scheduler_ptr, fx, org, (MediaHandles *(*)[4])0, (const FxBoltInfo *)0);
 }
 
@@ -83,9 +86,13 @@ void FX_PlayEffect(EffectTemplate *fx, const vec_t *org, const vec_t *fwd)
     vec3_t axis[3];
     memcpy(axis[0], fwd, sizeof(vec3_t));
     MakeNormalVectors(axis[0], axis[1], axis[2]);
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+        return;
     FxScheduler_PlayEffect(*(void **)*(void **)&fx_scheduler_ptr, fx, org, (MediaHandles *(*)[4])axis, NULL);
 #else
     /* fwd used as the axis; no bolt -> pass explicit NULL bolt (x64: else garbage r9). */
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+        return;
     FxScheduler_PlayEffect(*(void **)*(void **)&fx_scheduler_ptr, fx, org, (MediaHandles *(*)[4])fwd, (const FxBoltInfo *)0);
 #endif
 }
@@ -100,6 +107,8 @@ void FX_PlayOrientedEffect(EffectTemplate *fx, const vec_t *org, const vec_t *fo
     memcpy(axis[0], forward, sizeof(vec3_t));
     memcpy(axis[2], up, sizeof(vec3_t));
     Vec3Cross(axis[0], axis[2], axis[1]);
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+        return;
     FxScheduler_PlayEffect(*(void **)*(void **)&fx_scheduler_ptr, fx, org, (MediaHandles *(*)[4])axis, NULL);
 }
 #endif
@@ -109,6 +118,8 @@ void FX_PlayEntityEffect(EffectTemplate *fx, const vec_t *org, vec3_t *axis, con
 #if defined(COD2_X64) && defined(__APPLE__) && defined(__aarch64__)
     FX_CombatReceipt(fx, org);
 #endif
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+        return;
     FxScheduler_PlayEffect(*(void **)*(void **)&fx_scheduler_ptr, fx, org, axis, bolt);
 }
 

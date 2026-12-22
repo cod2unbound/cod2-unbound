@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #if COD2_APPLE_SDK
 #include "PC/universal/windows_number.h"
 #endif
@@ -640,6 +641,7 @@ static void __attribute_regparm__(2) CG_SetClientDvarFromServer(const char *dvar
     /* Keep the same player choice as CL_SystemInfoChanged on later updates. */
     if (I_stricmp(dvarname, "cl_allowDownload") == 0)
         return;
+    CL_DemoRememberDvar(dvarname);
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_SetClientDvar(dvarname, value))
         return;
@@ -855,7 +857,7 @@ void CG_MapRestart(qboolean savepersist)
 
     CL_SetADS(0);
 
-    if (!savepersist) {
+    if (!savepersist && cl_demoSeekStage == DEMO_SEEK_NONE) {
         cgui = CGUI_PTR;
         ((LegacyHacks *)cgui)->ui_scriptMenuAllowResponse  = 0;
 
@@ -965,7 +967,8 @@ static void CG_ServerCommandChat(const char *context, qboolean addToTeamChat)
         CG_AddToTeamChat(message);
 #endif
     }
-    Com_Printf("%s\n", message);
+    if (cl_demoSeekStage == DEMO_SEEK_NONE)
+        Com_Printf("%s\n", message);
 }
 
 static void CG_ParseScores(void)
@@ -1304,7 +1307,8 @@ void CG_ServerCommand(void)
         CL_ResetPlayerMuting(atoi(CG_Argv(1)));
         return;
     case 'K':
-        CL_CloseInGameMenu();
+        if (cl_demoSeekStage == DEMO_SEEK_NONE)
+            CL_CloseInGameMenu();
         return;
     case 'a':
         CG_SelectWeaponIndex(atoi(CG_Argv(1)));
@@ -1338,11 +1342,16 @@ void CG_ServerCommand(void)
         return;
     case 'o':
         if (CG_PlaySoundOnFirstClient()) {
-            SND_PlayMusicAlias(CL_PickSoundAlias(CG_Argv(1)), SASYS_CGAME);
+            if (cl_demoSeekStage != DEMO_SEEK_NONE)
+                CL_DemoSeekMusic(CG_Argv(1));
+            else
+                SND_PlayMusicAlias(CL_PickSoundAlias(CG_Argv(1)), SASYS_CGAME);
         }
         return;
     case 'p':
         if (CG_PlaySoundOnFirstClient()) {
+            if (cl_demoSeekStage != DEMO_SEEK_NONE)
+                CL_DemoSeekMusic("");
             SND_StopMusic(atoi(CG_Argv(1)));
         }
         return;
@@ -1366,10 +1375,12 @@ void CG_ServerCommand(void)
     case 't':
         if (COD2_DEBUG_ENV("MTRACE"))
             Com_Printf("[menu-trace] client received server command '%s'\n", cmd);
-        CG_OpenScriptMenu();
+        if (cl_demoSeekStage == DEMO_SEEK_NONE)
+            CG_OpenScriptMenu();
         return;
     case 'u':
-        CG_CloseScriptMenu();
+        if (cl_demoSeekStage == DEMO_SEEK_NONE)
+            CG_CloseScriptMenu();
         return;
     case 'v': {
         char dvarName[150];

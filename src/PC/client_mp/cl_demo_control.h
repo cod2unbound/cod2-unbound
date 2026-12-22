@@ -17,6 +17,7 @@ typedef struct {
     int lastRealtime;
     int clockStarted;
     int seeking;                /* A seek is advancing snapshots without playback audio. */
+    int ended;                  /* The recording is over and its last picture stays. */
     demoCameraMode_t cameraMode;
     int followClientNum;        /* Only used in DEMO_CAMERA_FOLLOW. */
 } demoControl_t;
@@ -26,6 +27,8 @@ extern demoControl_t cl_demoControl;
 void CL_DemoControlRegisterCommands(void);
 void CL_DemoControlRemoveCommands(void);
 void CL_DemoControlReset(void);
+void CL_DemoControlStart(void);
+int CL_DemoControlAllowed(void); /* Says why not. */
 int CL_DemoControlAdvance(int realtime, int nextSnapshotTime, int frozen);
 float CL_DemoControlAudioRate(void); /* Zero means mute. */
 int CL_DemoControlAudioPaused(void);

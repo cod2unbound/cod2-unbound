@@ -54,5 +54,17 @@ for case in cases:
     print(f'{case}: {result.returncode}')
     if result.returncode:
         failed.append(case)
+if controlled and (ROOT / 'src/PC/client_mp/cl_demo_seek.c').exists() and not a.baseline:
+    exe = a.output / 'demo_seek'
+    subprocess.run([*flags, '-UNDEBUG', '-I' + str(ROOT / 'src'), '-iquote', str((ROOT / path).parent),
+                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
+                    '-ffunction-sections', '-Wl,-dead_strip', str(ROOT / 'tests/online/demo_seek.c'),
+                    '-o', str(exe)], check=True, cwd=ROOT)
+    result = subprocess.run([str(exe)], capture_output=True, text=True,
+                            env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0', 'UBSAN_OPTIONS': 'halt_on_error=1'})
+    (a.output / 'demo-seek.log').write_text(result.stdout + result.stderr)
+    print(f'demo-seek: {result.returncode}')
+    if result.returncode:
+        failed.append('demo-seek')
 if failed:
     raise SystemExit('Failed: ' + ', '.join(failed))

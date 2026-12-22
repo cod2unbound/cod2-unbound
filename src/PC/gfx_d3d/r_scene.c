@@ -225,6 +225,9 @@ static int R_CompareDrawSurfs(const void *drawSurf0, const void *drawSurf1)
     return 0;
 }
 
+/* The game module runs a frame that nobody sees (a jump in a recording). */
+Bool r_skipScene;
+
 void R_ClearScene(void)
 {
     GfxBackEndData *buf;
@@ -247,6 +250,8 @@ void R_AddLightToScene(const vec_t *org, float radius, float r, float g, float b
     int dlightCount;
     r_global_permanent_t *rgpp;
 
+    if (r_skipScene)
+        return;
     if (!rg.registered)
         return;
     rgpp = &rgp;
@@ -506,6 +511,8 @@ void R_AddPolyToScene(MaterialHandle materialHandle, int lmapIndex, int vertCoun
     int surfType;
     int vc;
 
+    if (r_skipScene)
+        return;
     if (!rg.registered)
         return;
 
@@ -1294,6 +1301,8 @@ int R_AddStaticModelToScene(int smodelIndex)
 
 GfxEntity *R_AddRefEntityToScene(const GfxEntity *refEnt, GfxModel sceneModel, const struct centity_s *cent)
 {
+    if (r_skipScene)
+        return NULL;
 
     {
         extern int g_gfxV60DllActive;

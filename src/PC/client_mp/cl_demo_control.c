@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "cl_demo_control.h"
+#include "cl_demo_seek.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -18,7 +19,7 @@ enum { DEMO_TIME_UNITS = 20 };
 
 demoControl_t cl_demoControl;
 
-static int CL_DemoControlAllowed(void)
+int CL_DemoControlAllowed(void)
 {
     if (!clientConnections[0].demoplaying) {
         Com_Printf("%s only works during recording playback.\n", Cmd_Argv(0));
@@ -31,7 +32,7 @@ static int CL_DemoControlAllowed(void)
     return 1;
 }
 
-static void CL_DemoControlStart(void)
+void CL_DemoControlStart(void)
 {
     if (cl_demoControl.active)
         return;
@@ -95,6 +96,7 @@ void CL_DemoControlRegisterCommands(void)
     Cmd_AddCommand("demo_pause", CL_DemoPause_f);
     Cmd_AddCommand("demo_speed", CL_DemoSpeed_f);
     Cmd_AddCommand("demo_step", CL_DemoStep_f);
+    CL_DemoSeekRegisterCommands();
 }
 
 void CL_DemoControlRemoveCommands(void)
@@ -102,10 +104,12 @@ void CL_DemoControlRemoveCommands(void)
     Cmd_RemoveCommand("demo_pause");
     Cmd_RemoveCommand("demo_speed");
     Cmd_RemoveCommand("demo_step");
+    CL_DemoSeekRemoveCommands();
 }
 
 void CL_DemoControlReset(void)
 {
+    CL_DemoSeekReset();
     cl_demoControl = (demoControl_t){ 0 };
 }
 

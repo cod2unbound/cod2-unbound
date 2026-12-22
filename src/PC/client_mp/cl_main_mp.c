@@ -13,6 +13,7 @@
 #endif
 #include "common_types.h"
 #include "cl_demo_control.h"
+#include "cl_demo_seek.h"
 #if COD2_APPLE_SDK
 #include "PC/universal/windows_number.h"
 #endif
@@ -3508,6 +3509,7 @@ void CL_ReadDemoMessage(void)
     }
 
     CL_ParseServerMessage(&buf);
+    CL_DemoMessageRead();
 }
 
 void CL_PlayDemo_f(void)
