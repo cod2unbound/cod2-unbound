@@ -812,6 +812,68 @@ void CL_SetupForNewServerMap(const char *pszMapName, const char *pszGametype)
     SCR_UpdateScreenInternal();
 }
 
+#if COD2_IS_PATCH_13
+/* A required file asked for over the game connection, by itself or after its web
+   address failed. A server that never answers the request but keeps sending
+   leaves the client on the connecting screen for good, as above. The client
+   reconnects once by itself; when the same server leaves the same file
+   unanswered again, the join ends with an error. */
+static struct {
+    Bool waiting;
+    int lastTime;
+    int waited; /* msec without an answer from a server that keeps sending */
+    int requestTime;
+    Bool retried;
+    char server[sizeof(cls.servername)];
+    char file[sizeof(clientConnections[0].downloadName)];
+} cl_fileRequest;
+
+static void CL_WatchFileRequest(const clientConnection_t *conn)
+{
+    const int requestTime = legacyHacks->cl_downloadTime;
+
+    /* Left, by the player or an error, or in the game: the next join starts
+       afresh. A reconnect goes on to connecting without a frame in between. */
+    if (conn->state == CA_DISCONNECTED || conn->state > CA_CONNECTED)
+        cl_fileRequest.retried = 0;
+    /* Only a request without any answer: no block came, and nothing is on its
+       way from the web address, whose transfer has its own limits. */
+    if (conn->state != CA_CONNECTED || conn->demoplaying || !conn->downloadName[0] || conn->download ||
+        conn->downloadBlock || cls.wwwDlInProgress || DL_InProgress() || cl_mapChange.waiting) {
+        cl_fileRequest.waiting = 0;
+        return;
+    }
+    if (!cl_fileRequest.waiting || cl_fileRequest.requestTime != requestTime) {
+        cl_fileRequest.waiting = 1;
+        cl_fileRequest.requestTime = requestTime;
+        cl_fileRequest.lastTime = cls.realtime;
+        cl_fileRequest.waited = 0;
+        return;
+    }
+    /* A silent server has the ordinary timeout, so only time spent receiving
+       counts. A gap stops the count and does not start it again. */
+    if (cls.realtime - conn->lastPacketTime <= 3000)
+        cl_fileRequest.waited += cls.realtime - cl_fileRequest.lastTime;
+    cl_fileRequest.lastTime = cls.realtime;
+    if (cl_fileRequest.waited <= 15000)
+        return;
+    cl_fileRequest.waiting = 0;
+    if (!cl_fileRequest.retried || strcmp(cl_fileRequest.server, cls.servername) ||
+        strcmp(cl_fileRequest.file, conn->downloadName)) {
+        cl_fileRequest.retried = 1;
+        I_strncpyz(cl_fileRequest.server, cls.servername, sizeof(cl_fileRequest.server));
+        I_strncpyz(cl_fileRequest.file, conn->downloadName, sizeof(cl_fileRequest.file));
+        Com_Printf("The server did not answer the request for '%s' in 15 seconds, reconnecting\n",
+                   cl_fileRequest.file);
+        Cbuf_AddText("reconnect\n");
+        return;
+    }
+    cl_fileRequest.retried = 0;
+    Com_Printf("The server did not answer the request for '%s' again\n", cl_fileRequest.file);
+    Com_Error(1, "Download failure while getting '%s'\n", cl_fileRequest.file);
+}
+#endif
+
 extern void CL_WriteVoicePacket(void);
 void CL_VoiceTransmit(void)
 {
@@ -2962,6 +3024,9 @@ Ltail:
             }
         }
     }
+#if COD2_IS_PATCH_13
+    CL_WatchFileRequest(clc_p);
+#endif
     CL_SendCmd();
 #if defined(COD2_X64) && COD2_IS_PATCH_13
     if (clc->state == CA_ACTIVE && cls.realtime - lastUpdateKeyAuthTime > 300000 &&

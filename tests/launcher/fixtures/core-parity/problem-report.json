@@ -1,0 +1,184 @@
+{
+  "abouts" : [
+    {
+      "blanked" : [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "files" : [
+        "facts.txt"
+      ],
+      "release" : "CoD2 Unbound 0.5.2 (512)",
+      "shortened" : [
+
+      ],
+      "stamp" : "2026-12-19 14.02",
+      "system" : "macOS 27.0",
+      "text" : "CoD2 Unbound problem report, 2026-12-19 14.02\nOne file for whoever is helping you. CoD2 Unbound sends it nowhere; you choose who gets it.\n\nWhat goes in\nLogs: The game’s last 10 sessions, your hosted servers’ last sessions, and any crash or freeze reports.\nSettings: Launcher settings, each loadout’s game config, and the settings of servers you host.\nGraphics: Metal or OpenGL, render scale, whether the shaders are original or approximate, and your display.\nGame files: Checked as you save: which of the 16 game archives are there, and their sizes.\nVersions: CoD2 Unbound 0.5.2 (512), both game versions, macOS 27.0 and your Mac’s model.\n\nLeft out or blanked\nCD key: Never read. A line that looks like a key is left out.\nPasswords: Server passwords, and the join and admin passwords of servers you host, are blanked.\nYour name: Your Mac account name in folder paths becomes ~, and your name in the game is blanked.\n\nStays in: the names of servers you joined, and other players’ names and chat in the logs. Addresses in the logs are blanked.\n\nLines blanked in this report\nLeft out, for a possible key, password or command line: 0\nPassword blanked: 0\nYour name in the game blanked: 0\nYour account name in a folder path blanked: 0\nAddress blanked: 0\n\nFiles in this report\nfacts.txt\n",
+      "unread" : [
+
+      ],
+      "withheld" : [
+
+      ]
+    },
+    {
+      "blanked" : [
+        3,
+        2,
+        14,
+        5,
+        7
+      ],
+      "files" : [
+        "facts.txt",
+        "logs/game/game-1.log"
+      ],
+      "release" : "CoD2 Unbound 0.5.2 (512)",
+      "shortened" : [
+        "logs/crash/console_mp.log"
+      ],
+      "stamp" : "2026-12-19 14.02",
+      "system" : "macOS 27.0",
+      "text" : "CoD2 Unbound problem report, 2026-12-19 14.02\nOne file for whoever is helping you. CoD2 Unbound sends it nowhere; you choose who gets it.\n\nWhat goes in\nLogs: The game’s last 10 sessions, your hosted servers’ last sessions, and any crash or freeze reports.\nSettings: Launcher settings, each loadout’s game config, and the settings of servers you host.\nGraphics: Metal or OpenGL, render scale, whether the shaders are original or approximate, and your display.\nGame files: Checked as you save: which of the 16 game archives are there, and their sizes.\nVersions: CoD2 Unbound 0.5.2 (512), both game versions, macOS 27.0 and your Mac’s model.\n\nLeft out or blanked\nCD key: Never read. A line that looks like a key is left out.\nPasswords: Server passwords, and the join and admin passwords of servers you host, are blanked.\nYour name: Your Mac account name in folder paths becomes ~, and your name in the game is blanked.\n\nStays in: the names of servers you joined, and other players’ names and chat in the logs. Addresses in the logs are blanked.\n\nLines blanked in this report\nLeft out, for a possible key, password or command line: 3\nPassword blanked: 2\nYour name in the game blanked: 14\nYour account name in a folder path blanked: 5\nAddress blanked: 7\n\nFiles in this report\nfacts.txt\nlogs/game/game-1.log\n\nOnly the end of these logs is in this report\nlogs/crash/console_mp.log\n\nCouldn’t be read\nsettings/launcher-settings.json\n\nLeft out, because something in it still looked like a CD key\nlogs/game/game-2.log\n",
+      "unread" : [
+        "settings/launcher-settings.json"
+      ],
+      "withheld" : [
+        "logs/game/game-2.log"
+      ]
+    }
+  ],
+  "cannotWrite" : {
+    "folder" : "Shared",
+    "text" : "CoD2 Unbound can’t save in “Shared”. Choose another place, such as your Desktop."
+  },
+  "fileName" : "CoD2 Unbound problem report 2026-12-19 14.02.zip",
+  "inRows" : [
+    [
+      "Logs",
+      "The game’s last 10 sessions, your hosted servers’ last sessions, and any crash or freeze reports."
+    ],
+    [
+      "Settings",
+      "Launcher settings, each loadout’s game config, and the settings of servers you host."
+    ],
+    [
+      "Graphics",
+      "Metal or OpenGL, render scale, whether the shaders are original or approximate, and your display."
+    ],
+    [
+      "Game files",
+      "Checked as you save: which of the 16 game archives are there, and their sizes."
+    ],
+    [
+      "Versions",
+      "CoD2 Unbound 0.5.2 (512), both game versions, macOS 27.0 and your Mac’s model."
+    ]
+  ],
+  "noSpace" : [
+    {
+      "bytes" : 0,
+      "text" : "There isn’t enough space on “Macintosh HD”. Free up 1 MB, or choose another place.",
+      "volume" : "Macintosh HD"
+    },
+    {
+      "bytes" : 1,
+      "text" : "There isn’t enough space on “Macintosh HD”. Free up 1 MB, or choose another place.",
+      "volume" : "Macintosh HD"
+    },
+    {
+      "bytes" : 1000000,
+      "text" : "There isn’t enough space on “Macintosh HD”. Free up 1 MB, or choose another place.",
+      "volume" : "Macintosh HD"
+    },
+    {
+      "bytes" : 1000001,
+      "text" : "There isn’t enough space on “Macintosh HD”. Free up 2 MB, or choose another place.",
+      "volume" : "Macintosh HD"
+    },
+    {
+      "bytes" : 1800000,
+      "text" : "There isn’t enough space on “Macintosh HD”. Free up 2 MB, or choose another place.",
+      "volume" : "Macintosh HD"
+    },
+    {
+      "bytes" : 25400000,
+      "text" : "There isn’t enough space on “Macintosh HD”. Free up 26 MB, or choose another place.",
+      "volume" : "Macintosh HD"
+    }
+  ],
+  "outRows" : [
+    [
+      "CD key",
+      "Never read. A line that looks like a key is left out."
+    ],
+    [
+      "Passwords",
+      "Server passwords, and the join and admin passwords of servers you host, are blanked."
+    ],
+    [
+      "Your name",
+      "Your Mac account name in folder paths becomes ~, and your name in the game is blanked."
+    ]
+  ],
+  "release" : "CoD2 Unbound 0.5.2 (512)",
+  "saved" : [
+    {
+      "folder" : null,
+      "size" : "1.8 MB",
+      "text" : "It’s on your Desktop, 1.8 MB. Give it to whoever is helping you, for example as an attachment to a message."
+    },
+    {
+      "folder" : "Shared",
+      "size" : "640 KB",
+      "text" : "It’s in “Shared”, 640 KB. Give it to whoever is helping you, for example as an attachment to a message."
+    }
+  ],
+  "stamps" : [
+    {
+      "seconds" : 1797681720,
+      "stamp" : "2026-12-19 12.02"
+    },
+    {
+      "seconds" : 1767225599,
+      "stamp" : "2025-12-31 23.59"
+    },
+    {
+      "seconds" : 1772323200,
+      "stamp" : "2026-03-01 00.00"
+    }
+  ],
+  "steps" : [
+    "Gathering the logs · 1 of 5",
+    "Gathering the settings · 2 of 5",
+    "Blanking passwords and names in the logs · 3 of 5",
+    "Saving the file · 4 of 5",
+    "Checking the saved file · 5 of 5"
+  ],
+  "swiftRevision" : "33f373dcbe371864e0ece819b3a8a8c51f56fff7",
+  "system" : "macOS 27.0",
+  "words" : {
+    "aboutName" : "about-this-report.txt",
+    "action" : "Save Problem Report…",
+    "checkFailed" : "The saved file didn’t read back correctly, so it was removed. Try again, or choose another place.",
+    "done" : "Done",
+    "failedTitle" : "The problem report couldn’t be saved",
+    "inTitle" : "What goes in",
+    "message" : "One file for whoever is helping you. CoD2 Unbound sends it nowhere; you choose who gets it.",
+    "outTitle" : "Left out or blanked",
+    "rowDetail" : "Save a problem report, then attach the file to the issue.",
+    "rowTitle" : "Logs and settings",
+    "save" : "Save…",
+    "savedTitle" : "Problem report saved",
+    "savingMessage" : "Gathering the logs and settings, then checking the saved file. This takes a few seconds.",
+    "savingTitle" : "Saving the problem report…",
+    "show" : "Show in Finder",
+    "staysIn" : "Stays in: the names of servers you joined, and other players’ names and chat in the logs. Addresses in the logs are blanked.",
+    "title" : "Save a problem report",
+    "tryAgain" : "Try Again…"
+  }
+}

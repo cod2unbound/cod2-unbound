@@ -67,6 +67,9 @@ import Foundation
             extras["swiftRevision"] = revision
             try fixture("extras", payload: extras, mode: mode, output: output)
         }
+        var report = ProblemReportParity.build()
+        report["swiftRevision"] = revision
+        try fixture("problem-report", payload: report, mode: mode, output: output)
         var studio = try StudioParity.build(root: root)
         studio["swiftRevision"] = revision
         try fixture("studio", payload: studio, mode: mode, output: output)

@@ -286,9 +286,17 @@ download or check until the new app is about to take the old one's place.
 
 Report a Problem opens GitHub's bug form in the browser, filled in by field id with the lines
 Copy Version Info copies (app version, game versions, macOS, Mac model, shaders, display; never the
-CD key or player name). With its switch on, the last game log goes to the clipboard for the
-player to paste. It uses the retained session output or an older console, crash or freeze report
-shortened like a crash report.
+CD key or player name). Logs leave only as the file Save Problem Report… saves.
+
+Save Problem Report… (`ProblemReport.swift`, `ProblemReportView.swift`) gathers the game's and the
+hosted servers' session logs, crash and freeze reports, `launcher-settings.json`, each loadout's
+`config_mp.cfg`, `servers.json`, each `unbound_server.cfg` and a `facts.txt` off the main actor. Each
+file is blanked in memory: logs go through the session log's filter again, then every password the
+configs and hosted servers hold and every in-game name a loadout sets are looked for; the launcher's
+JSON is blanked value by value. A file that still holds something key-shaped is left out and listed.
+The ZIP is written beside the chosen place under another name, read back, compared and unpacked, and
+only then renamed. The saved preferences with the CD key are never opened for it. The words are
+shared with the Windows launcher (`ProblemReportWords` in both languages).
 GitHub receives the prefilled fields when the browser opens the form. Reset Settings returns
 `launcher-settings.json` to its defaults and leaves loadouts, demos, screenshots and the CD key
 alone. Delete Summaries removes `main/stats/matches.jsonl`.

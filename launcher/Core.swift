@@ -10,8 +10,9 @@ struct LauncherError: LocalizedError, Sendable {
 
 struct ColorRun: Equatable, Sendable { var text: String; var code: Int }
 enum QuakeColors {
-    static func runs(_ name: String) -> [ColorRun] {
-        let chars = Array(name.prefix(1024))
+    /// The name up to `limit` characters, in runs of one colour.
+    static func runs(_ name: String, limit: Int = 1024) -> [ColorRun] {
+        let chars = Array(name.prefix(limit))
         var result: [ColorRun] = [], text = "", code = 7, i = 0
         while i < chars.count {
             if chars[i] == "^", i + 1 < chars.count, let digit = chars[i + 1].wholeNumberValue, digit < 10 {
@@ -23,6 +24,7 @@ enum QuakeColors {
         return result
     }
     static func plain(_ name: String) -> String { runs(name).map(\.text).joined() }
+    static func plainLine(_ line: String) -> String { runs(line, limit: .max).map(\.text).joined() }
 }
 
 struct ServerPlayer: Codable, Sendable, Identifiable {
@@ -899,13 +901,14 @@ enum CrashReporting {
         guard !containsKey(result) else { throw .key }
         return result
     }
+    /// The whole line counts, however long it is: a password can stand at its end.
     static func carriesConnectionDetails(_ line: String) -> Bool {
-        let plain = QuakeColors.plain(line).lowercased()
-        // showpackets can echo an authorization packet containing a key without its checksum.
-        let sensitive = ["password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
-                         "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"]
-        return sensitive.contains(where: plain.contains)
+        let plain = QuakeColors.plainLine(line).lowercased()
+        return sensitiveWords.contains(where: plain.contains)
     }
+    // showpackets can echo an authorization packet containing a key without its checksum.
+    static let sensitiveWords = ["password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
+                                 "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://"]
     /// Twenty key characters, together or in the game's groups of four, that pass the game's key checksum.
     static func containsKey(_ text: String) -> Bool {
         if text.range(of: "codkey", options: .caseInsensitive) != nil { return true }

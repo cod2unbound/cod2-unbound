@@ -16,6 +16,12 @@ extern void *imp_legacyHacks;
 int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern int I_strnicmp(const char *s0, const char *s1, size_t n);
 extern int Sys_Milliseconds(void);
+/* zlib, as unzip.c uses it: every build links one that reads gzip data. */
+extern int inflateInit2_(z_streamp strm, int windowBits, const char *version, int stream_size);
+extern int inflate(z_streamp strm, int flush);
+extern int inflateReset(z_streamp strm);
+extern int inflateEnd(z_streamp strm);
+extern const char *zlibVersion(void);
 /* Free bytes on the disk that holds the file's folder, or -1 when unknown. */
 extern long long Sys_DiskFreeBytes(const char *path);
 #endif
@@ -145,6 +151,10 @@ static char dl_reason[128];
 static int dl_retried;
 static int dl_retryAt;
 static long long dl_resumeFrom;
+/* The answer to a Range request was not surely the rest of the file begun, so
+ * nothing of it is used, and the whole file is asked for, once per download. */
+static int dl_rangeUnusable;
+static int dl_wholeAsked;
 static int dl_bodyStarted;
 static int dl_expected;
 static long long dl_webTotal;
@@ -156,6 +166,32 @@ static long long dl_responseLength;
 static long long dl_responseTotal;
 static char dl_responseValidator[256];
 static int dl_responseWeak;
+/* The version named by an answer, and by the one that began the file. */
+typedef struct {
+    char tag[256];
+    char date[64];
+} dlVersion_t;
+static dlVersion_t dl_responseVersion;
+static dlVersion_t dl_version;
+
+/* A web server can compress a file nobody asked it to compress
+ * (Content-Encoding: gzip). The file is saved decompressed, so every size and
+ * check here is about the file itself; the answer's own lengths and ranges
+ * count compressed bytes and are not used. libcurl does not decompress it: the
+ * Windows build's has no zlib. */
+enum { DL_CODING_NONE, DL_CODING_GZIP, DL_CODING_OTHER };
+static int dl_responseCoding;
+enum { DL_GZIP_OFF, DL_GZIP_READING, DL_GZIP_ENDED };
+static int dl_gzip;
+static z_stream dl_gzipStream;
+static long long dl_gzipRead;
+
+static void DL_EndGzip(void)
+{
+    if (dl_gzip != DL_GZIP_OFF)
+        inflateEnd(&dl_gzipStream);
+    dl_gzip = DL_GZIP_OFF;
+}
 
 static void DL_SetReason(const char *reason)
 {
@@ -204,6 +240,8 @@ static size_t DL_HeaderCb(char *ptr, size_t size, size_t count, void *context)
         dl_responseTotal = -1;
         dl_responseValidator[0] = '\0';
         dl_responseWeak = 0;
+        memset(&dl_responseVersion, 0, sizeof(dl_responseVersion));
+        dl_responseCoding = DL_CODING_NONE;
         return length;
     }
     value = strchr(line, ':');
@@ -219,13 +257,22 @@ static size_t DL_HeaderCb(char *ptr, size_t size, size_t count, void *context)
         if (!I_strnicmp(value, "bytes ", 6))
             dl_responseStart = DL_Number(value + 6);
         dl_responseTotal = slash ? DL_Number(slash + 1) : -1;
+    } else if (!I_strnicmp(line, "Content-Encoding:", 17)) {
+        /* The whole value: more than one coding is not read here. */
+        if (*value && I_strnicmp(value, "identity", 9))
+            dl_responseCoding = dl_responseCoding == DL_CODING_NONE &&
+                                        (!I_strnicmp(value, "gzip", 5) || !I_strnicmp(value, "x-gzip", 7))
+                                    ? DL_CODING_GZIP
+                                    : DL_CODING_OTHER;
     } else if (!I_strnicmp(line, "ETag:", 5)) {
+        Com_sprintf(dl_responseVersion.tag, sizeof(dl_responseVersion.tag), "%s", value);
         /* A weak tag cannot tie a range to the same file. */
         if (!strncmp(value, "W/", 2))
             dl_responseWeak = 1;
         else
             Com_sprintf(dl_responseValidator, sizeof(dl_responseValidator), "%s", value);
     } else if (!I_strnicmp(line, "Last-Modified:", 14)) {
+        Com_sprintf(dl_responseVersion.date, sizeof(dl_responseVersion.date), "%s", value);
         if (!dl_responseValidator[0] && !dl_responseWeak)
             Com_sprintf(dl_responseValidator, sizeof(dl_responseValidator), "%s", value);
     }
@@ -366,13 +413,103 @@ static void DL_Cod2xFinish(CURLcode result, long status)
 
 #if defined(COD2_X64)
 static int DL_FirstBody(const unsigned char *data, size_t length);
+
+/* The most the file may hold: the size the game server announced, the size the
+ * web server announced, or the largest size the game can take. */
+static long long DL_FileLimit(void)
+{
+    if (dl_web && dl_expected > 0)
+        return dl_expected;
+    if (dl_web && dl_webTotal > 0 && dl_webTotal < DL_MAX_FILE_BYTES)
+        return dl_webTotal;
+    return DL_MAX_FILE_BYTES;
+}
+
+static void DL_RefusePastLimit(void)
+{
+    Com_Printf("DL_DownloadLoop: refusing data past the file's size\n");
+    if (dl_web && !dl_reason[0])
+        DL_SetReason(DL_FileLimit() == DL_MAX_FILE_BYTES ? "the file is too large to download"
+                                                         : "the file is not the size the server announced");
+}
+
+/* Adds bytes to the file. Nothing is written past its limit: a reply without a
+ * length, or a compressed one, cannot fill the disk. */
+static size_t DL_StoreBytes(const void *data, size_t bytes)
+{
+    size_t written;
+    if ((long long)bytes > DL_FileLimit() - dl_bytesRead) {
+        DL_RefusePastLimit();
+        return 0;
+    }
+    errno = 0;
+    written = fwrite(data, 1, bytes, dl_fp);
+    if (dl_web && written != bytes && !dl_reason[0])
+        DL_SetReason(errno == ENOSPC ? "not enough disk space" : "the file could not be written");
+    dl_bytesRead += (long long)written;
+    (*(LegacyHacks **)imp_legacyHacks)->cl_downloadCount = (int)dl_bytesRead;
+    return written;
+}
+
+/* Adds what these compressed bytes hold to the file. */
+static int DL_StoreGzip(unsigned char *data, size_t length)
+{
+    static const unsigned char archiveStart[4] = {'P', 'K', 3, 4};
+    static unsigned char out[0x10000];
+    const long long limit = DL_FileLimit();
+
+    /* Compressed data can also go on without holding anything. Compression
+     * that does not help adds far less than an eighth. */
+    dl_gzipRead += (long long)length;
+    if (dl_gzipRead > limit + limit / 8 + 0x10000) {
+        DL_RefusePastLimit();
+        return 0;
+    }
+    dl_gzipStream.next_in = data;
+    dl_gzipStream.avail_in = (unsigned int)length;
+    do {
+        int result, i;
+        size_t got;
+        if (dl_gzip == DL_GZIP_ENDED) {
+            /* gzip data can have more than one member, one after the other. */
+            if (!dl_gzipStream.avail_in)
+                break;
+            inflateReset(&dl_gzipStream);
+            dl_gzip = DL_GZIP_READING;
+        }
+        dl_gzipStream.next_out = out;
+        dl_gzipStream.avail_out = sizeof(out);
+        result = inflate(&dl_gzipStream, 2 /* Z_SYNC_FLUSH */);
+        got = sizeof(out) - dl_gzipStream.avail_out;
+        /* A web page in the archive's place is refused before it is written. */
+        for (i = (int)dl_bytesRead; dl_bytesRead < 4 && i < 4 && i - dl_bytesRead < (long long)got; ++i) {
+            if (out[i - dl_bytesRead] != archiveStart[i]) {
+                DL_SetReason("not a game file");
+                return 0;
+            }
+        }
+        if (got && !dl_expected && !DL_HasRoom((long long)got)) {
+            DL_SetReason("not enough disk space");
+            return 0;
+        }
+        if (got && DL_StoreBytes(out, got) != got)
+            return 0;
+        if (result == 1 /* Z_STREAM_END */)
+            dl_gzip = DL_GZIP_ENDED;
+        else if (result == -5 /* Z_BUF_ERROR: it needs more data */)
+            break;
+        else if (result) {
+            DL_SetReason("not a game file");
+            return 0;
+        }
+    } while (dl_gzipStream.avail_in || !dl_gzipStream.avail_out);
+    return 1;
+}
 #endif
 
 static size_t DL_WriteCb(void *ptr, size_t size, size_t nmemb, void *stream)
 {
 #if defined(COD2_X64)
-    size_t written;
-    long long limit;
     if (size && nmemb) dl_lastActivity = Sys_Milliseconds();
     if (dl_web && !dl_bodyStarted) {
         dl_bodyStarted = 1;
@@ -382,30 +519,11 @@ static size_t DL_WriteCb(void *ptr, size_t size, size_t nmemb, void *stream)
     (void)stream;
     if (!dl_fp)
         return 0;
-    /* Nothing is written past the size the game server announced, the size the
-     * web server announced, or the largest size the game can take: a reply
-     * without a length cannot fill the disk. */
-    limit = DL_MAX_FILE_BYTES;
-    if (dl_web && dl_expected > 0)
-        limit = dl_expected;
-    else if (dl_web && dl_webTotal > 0 && dl_webTotal < limit)
-        limit = dl_webTotal;
     if (nmemb && size > (size_t)DL_MAX_FILE_BYTES / nmemb)
         return 0;
-    if ((long long)(size * nmemb) > limit - dl_bytesRead) {
-        Com_Printf("DL_DownloadLoop: refusing data past the file's size\n");
-        if (dl_web && !dl_reason[0])
-            DL_SetReason(limit == DL_MAX_FILE_BYTES ? "the file is too large to download"
-                                                     : "the file is not the size the server announced");
-        return 0;
-    }
-    errno = 0;
-    written = fwrite(ptr, size, nmemb, dl_fp) * size;
-    if (dl_web && written != size * nmemb && !dl_reason[0])
-        DL_SetReason(errno == ENOSPC ? "not enough disk space" : "the file could not be written");
-    dl_bytesRead += (long long)written;
-    (*(LegacyHacks **)imp_legacyHacks)->cl_downloadCount = (int)dl_bytesRead;
-    return written;
+    if (dl_gzip != DL_GZIP_OFF)
+        return DL_StoreGzip((unsigned char *)ptr, size * nmemb) ? size * nmemb : 0;
+    return DL_StoreBytes(ptr, size * nmemb);
 #else
     return fwrite(ptr, size, nmemb, (FILE *)stream);
 #endif
@@ -425,23 +543,54 @@ static int DL_RestartFile(void)
     return dl_fp != NULL;
 }
 
+/* Whether an answer names the version of the file begun. The request names it
+ * too (If-Range), but a web server can answer with a part of another version
+ * all the same. An answer may leave its version out. */
+static int DL_SameVersion(void)
+{
+    if (dl_version.tag[0] && dl_responseVersion.tag[0]) {
+        if (strcmp(dl_version.tag, dl_responseVersion.tag))
+            return 0;
+        if (strncmp(dl_version.tag, "W/", 2))
+            return 1; /* the same file, whatever its date */
+    }
+    return !dl_version.date[0] || !dl_responseVersion.date[0] || !strcmp(dl_version.date, dl_responseVersion.date);
+}
+
+/* Whether a partial answer is the rest of the file begun: the same version, not
+ * compressed (its range would count compressed bytes), it starts at the byte
+ * asked for, has the same total, and its length ends where that file ends. */
+static int DL_RangeIsTheRest(void)
+{
+    return DL_SameVersion() && dl_responseCoding == DL_CODING_NONE && dl_responseStart == dl_resumeFrom &&
+           (dl_responseTotal <= 0 || dl_webTotal <= 0 || dl_responseTotal == dl_webTotal) &&
+           (dl_responseTotal <= 0 || dl_responseLength < 0 || dl_responseLength == dl_responseTotal - dl_resumeFrom);
+}
+
+/* A partial answer to a request without a Range. The first request takes one
+ * that says it is the whole file; the last one takes none. */
+static int DL_PartIsTheWhole(void)
+{
+    return !dl_wholeAsked && dl_responseStart == 0 && dl_responseTotal > 0 && dl_responseLength == dl_responseTotal;
+}
+
 /* The first data of an answer: keep or restart the file, learn the size and
  * check that the disk can hold the rest. */
 static int DL_FirstBody(const unsigned char *data, size_t length)
 {
     long long total;
 
-    if (dl_resumeFrom > 0 && dl_responseStatus == 206 && dl_responseStart == dl_resumeFrom) {
+    if (dl_resumeFrom > 0 && dl_responseStatus == 206) {
         char at[24];
-        Com_Printf("DL_DownloadLoop: continuing at byte %s\n", DL_Bytes(dl_resumeFrom, at, sizeof(at)));
-        total = dl_responseTotal;
-        /* The rest must belong to the file begun: the same total, and a length
-         * that ends where that file ends. */
-        if ((total > 0 && dl_webTotal > 0 && total != dl_webTotal) ||
-            (total > 0 && dl_responseLength >= 0 && dl_responseLength != total - dl_resumeFrom)) {
-            DL_SetReason("the file is not the size the server announced");
+        if (!DL_RangeIsTheRest()) {
+            dl_rangeUnusable = 1;
             return 0;
         }
+        Com_Printf("DL_DownloadLoop: continuing at byte %s\n", DL_Bytes(dl_resumeFrom, at, sizeof(at)));
+        total = dl_responseTotal;
+    } else if (dl_responseStatus == 206 && !DL_PartIsTheWhole()) {
+        DL_SetReason("not a game file");
+        return 0;
     } else {
         if (dl_resumeFrom > 0) {
             /* The web server sent the whole file: it ignores ranges, or the file changed. */
@@ -452,9 +601,26 @@ static int DL_FirstBody(const unsigned char *data, size_t length)
         dl_resumeFrom = 0;
         total = dl_responseLength;
         Com_sprintf(dl_validator, sizeof(dl_validator), "%s", dl_responseValidator);
+        dl_version = dl_responseVersion;
+        if (dl_responseCoding != DL_CODING_NONE) {
+            /* The answer's length is not the file's. A cut transfer starts over:
+             * no byte of the file has a place in the compressed data. */
+            total = dl_expected;
+            dl_validator[0] = '\0';
+        }
+        if (dl_responseCoding == DL_CODING_GZIP && data[0] == 0x1f) {
+            memset(&dl_gzipStream, 0, sizeof(dl_gzipStream));
+            if (inflateInit2_(&dl_gzipStream, 15 + 16 /* gzip */, zlibVersion(), sizeof(dl_gzipStream))) {
+                DL_SetReason("not a game file");
+                return 0;
+            }
+            dl_gzip = DL_GZIP_READING;
+            dl_gzipRead = 0;
+            Com_Printf("DL_DownloadLoop: the web server sends the file compressed\n");
+        }
         /* A game archive starts with a zip header; a web page in its place is
          * refused before it is written. */
-        if (length >= 4 && !(data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4)) {
+        if (dl_gzip == DL_GZIP_OFF && length >= 4 && !(data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4)) {
             DL_SetReason("not a game file");
             return 0;
         }
@@ -507,6 +673,7 @@ static void DL_Teardown(void)
         dl_rangeHeaders = NULL;
     }
     dl_retryAt = 0;
+    DL_EndGzip();
 #endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     if (dl_headers) {
@@ -577,6 +744,8 @@ static int DL_StartRequest(void)
     dl_responseTotal = -1;
     dl_responseValidator[0] = '\0';
     dl_responseWeak = 0;
+    memset(&dl_responseVersion, 0, sizeof(dl_responseVersion));
+    dl_responseCoding = DL_CODING_NONE;
     dl_bodyStarted = 0;
     curl_easy_setopt(dl_easy, CURLOPT_HEADERFUNCTION, DL_HeaderCb);
     curl_easy_setopt(dl_easy, CURLOPT_USERAGENT, "CoD2 wwwdl");
@@ -652,12 +821,44 @@ static void DL_WebDone(void)
     }
 }
 
+/* Ends the request that failed and plans the next one a second from now. */
+static void DL_TryAgain(void)
+{
+    curl_multi_remove_handle(dl_multi, dl_easy);
+    curl_easy_cleanup(dl_easy);
+    dl_easy = 0;
+    DL_EndGzip();
+    if (dl_rangeHeaders) {
+        curl_slist_free_all(dl_rangeHeaders);
+        dl_rangeHeaders = NULL;
+    }
+    dl_reason[0] = '\0';
+    dl_retryAt = Sys_Milliseconds() + 1000;
+    if (!dl_retryAt)
+        dl_retryAt = 1;
+}
+
 /* One try failed. A temporary failure is tried once more, from the bytes
- * already written when the first answer named its version of the file. */
+ * already written when the first answer named its version of the file. When the
+ * web server cannot give the rest of that file, one last request asks for the
+ * whole file. */
 static void DL_WebTryFailed(CURLcode res, long http, int stalled)
 {
     int temporary = 0;
     char text[96];
+
+    if (dl_resumeFrom > 0 && !dl_wholeAsked && (dl_rangeUnusable || http == 416)) {
+        Com_Printf("DL_DownloadLoop: the web server cannot continue the file, asking for all of it\n");
+        dl_wholeAsked = 1;
+        dl_rangeUnusable = 0;
+        dl_resumeFrom = 0;
+        if (!DL_RestartFile()) {
+            DL_WebFailed();
+            return;
+        }
+        DL_TryAgain();
+        return;
+    }
 
     if (stalled) {
         temporary = 1;
@@ -712,13 +913,6 @@ static void DL_WebTryFailed(CURLcode res, long http, int stalled)
     }
 
     dl_retried = 1;
-    curl_multi_remove_handle(dl_multi, dl_easy);
-    curl_easy_cleanup(dl_easy);
-    dl_easy = 0;
-    if (dl_rangeHeaders) {
-        curl_slist_free_all(dl_rangeHeaders);
-        dl_rangeHeaders = NULL;
-    }
     if (dl_bytesRead > 0 && dl_validator[0] && fflush(dl_fp) == 0) {
         char at[24];
         dl_resumeFrom = dl_bytesRead;
@@ -731,10 +925,22 @@ static void DL_WebTryFailed(CURLcode res, long http, int stalled)
         dl_resumeFrom = 0;
         Com_Printf("DL_DownloadLoop: trying again\n");
     }
-    dl_reason[0] = '\0';
-    dl_retryAt = Sys_Milliseconds() + 1000;
-    if (!dl_retryAt)
-        dl_retryAt = 1;
+    DL_TryAgain();
+}
+
+/* A request ended. An answer to a Range request without a byte of the rest
+ * leaves only the part already there: it is no better than a refusal. */
+static void DL_WebTryEnded(CURLcode res, long http)
+{
+    if (res == CURLE_OK && dl_resumeFrom > 0 && !dl_bodyStarted)
+        dl_rangeUnusable = 1;
+    /* Compressed data says itself where it ends, also without a length. */
+    if (res == CURLE_OK && dl_gzip == DL_GZIP_READING)
+        res = CURLE_PARTIAL_FILE;
+    if (res == CURLE_OK && !dl_rangeUnusable)
+        DL_WebDone();
+    else
+        DL_WebTryFailed(res, http, 0);
 }
 #endif
 
@@ -787,6 +993,8 @@ int DL_BeginDownload(const char *localName, const char *remoteName, int debug)
         dl_retried = 0;
         dl_retryAt = 0;
         dl_resumeFrom = 0;
+        dl_rangeUnusable = 0;
+        dl_wholeAsked = 0;
         dl_validator[0] = '\0';
         dl_webTotal = 0;
         dl_bytesRead = 0;
@@ -915,10 +1123,7 @@ void DL_DownloadLoop(void)
 #endif
 #if defined(COD2_X64)
             if (dl_web) {
-                if (res == CURLE_OK)
-                    DL_WebDone();
-                else
-                    DL_WebTryFailed(res, http_code, 0);
+                DL_WebTryEnded(res, http_code);
                 return;
             }
 #endif
@@ -949,7 +1154,7 @@ void DL_DownloadLoop(void)
     if (!still_running) {
 #if defined(COD2_X64)
         if (dl_web) {
-            DL_WebDone();
+            DL_WebTryEnded(CURLE_OK, 0);
             return;
         }
 #endif
