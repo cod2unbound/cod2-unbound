@@ -35,7 +35,8 @@ enum {
     CAM_LEFT = 1 << 2, CAM_RIGHT = 1 << 3,
     CAM_UP = 1 << 4, CAM_DOWN = 1 << 5,
     CAM_FAST = 1 << 6, CAM_SLOW = 1 << 7,
-    CAM_CLIENTS = 64
+    CAM_CLIENTS = 64,
+    CAM_INSIDE = 40 /* units from a player's eyes: their helmet would fill the picture */
 };
 
 static struct {
@@ -361,6 +362,18 @@ static void CG_DemoCameraFree(unsigned int elapsed, const vec3_t mins, const vec
     }
 }
 
+static float CG_DemoCameraEyes(int eFlags)
+{
+    return eFlags & 4 ? 11.0f : eFlags & 8 ? 40.0f : 60.0f;
+}
+
+int CG_DemoCameraInside(const vec3_t origin, int eFlags)
+{
+    const float x = camera.origin[0] - origin[0], y = camera.origin[1] - origin[1];
+    const float z = camera.origin[2] - origin[2] - CG_DemoCameraEyes(eFlags);
+    return CG_DemoCameraDetached() && camera.hasPose && x * x + y * y + z * z < (float)(CAM_INSIDE * CAM_INSIDE);
+}
+
 static void CG_DemoCameraChase(const vec3_t origin, const vec3_t angles, float height, int clientNum)
 {
     memcpy(cg->refdef.vieworg, origin, sizeof(vec3_t));
@@ -396,8 +409,7 @@ static void CG_DemoCameraFollow(void)
 
         centity_t *cent = &cg_entities[clientNum];
         CG_CalcEntityLerpPositions(cent);
-        const float height = es->eFlags & 4 ? 11.0f : es->eFlags & 8 ? 40.0f : 60.0f;
-        CG_DemoCameraChase(cent->lerpOrigin, cg->bgs.clientinfo[clientNum].playerAngles, height, clientNum);
+        CG_DemoCameraChase(cent->lerpOrigin, cg->bgs.clientinfo[clientNum].playerAngles, CG_DemoCameraEyes(es->eFlags), clientNum);
         return;
     }
 

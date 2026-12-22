@@ -16,6 +16,8 @@ int CG_DemoCameraFollowMissing(void);
 const char *CG_DemoCameraFollowName(void);
 
 int CG_DemoCameraDetached(void);
+/* 1: the camera is in this player's head, so the player is not drawn. */
+int CG_DemoCameraInside(const vec3_t origin, int eFlags);
 void CG_DemoCameraUpdate(void);
 void CG_DemoCameraApply(void);
 void CG_DemoCameraDrawPlayer(void);

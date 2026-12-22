@@ -81,6 +81,8 @@ static void refuse_all(void)
     assert(!CL_DemoCameraMouse(10, -5));
 }
 
+void CL_DemoBarReset(void) {} /* the bar has its own test */
+
 static void select_camera(const char *mode)
 {
     args[0] = "demo_camera";
@@ -215,6 +217,18 @@ static void check_detached_camera(void)
     select_camera("free");
     update_camera();
     assert(CG_DemoCameraDetached());
+
+    /* A player whose eyes are within 40 units of the camera is not drawn: standing, crouched, prone. */
+    static const struct { int eFlags; float eyes; } stances[] = { { 0, 60.0f }, { 8, 40.0f }, { 4, 11.0f } };
+    for (int i = 0; i < 3; ++i) {
+        const float *at = cg->refdef.vieworg;
+        vec3_t feet = { at[0], at[1], at[2] - stances[i].eyes };
+        assert(CG_DemoCameraInside(feet, stances[i].eFlags));
+        feet[0] += 39.0f;
+        assert(CG_DemoCameraInside(feet, stances[i].eFlags));
+        feet[0] += 2.0f;
+        assert(!CG_DemoCameraInside(feet, stances[i].eFlags));
+    }
     cl_demoControl.paused = 1;
     const unsigned int speeds[] = {2, 5, 10, 20, 40, 80};
     for (unsigned int i = 0; i < sizeof(speeds) / sizeof(*speeds); ++i) {
